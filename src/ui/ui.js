@@ -13,6 +13,7 @@ import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
+import { openGearComparison } from './gearcompareui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
@@ -1494,6 +1495,7 @@ export class UI {
         opts.push(...(mixed && !this.game.goesOffhand(s.id) ? [inMain, off] : [off, inMain]));
       } else opts.push({ label: item.equip.slot === 'weapon' ? 'Wield' : 'Wear', target: item.name, fn: () => this.game.equipItem(i) });
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
+      if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
       if (item.equip.bonuses && !item.tool) {
         opts.push({ label: 'Refine…', target: item.name, fn: () => this.openRefine(s.id) });
         opts.push({ label: 'Enchant…', target: item.name, fn: () => this.openEnchant(s.id) });

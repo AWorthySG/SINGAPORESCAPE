@@ -6,6 +6,8 @@ import { openEntry } from './encyclopediaui.js';
 import { keyedSlots, placeSlots } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
+import { canCompareGear } from '../game/gearcomparison.js';
+import { gearCompareButton } from './gearcompareui.js';
 
 const number = new Intl.NumberFormat('en-GB');
 const coins = (n) => `${number.format(n)} coins`;
@@ -129,12 +131,19 @@ function itemRow(ui, id, quantity, { detail, label, total, ...options }) {
 // nearby item without scrolling the player away from the current list.
 function updateList(list, rows, fallback) {
   const active = document.activeElement;
-  const index = active?.parentElement === list ? [...list.children].indexOf(active) : -1;
+  const row = active?.closest('.trade-offer') || active;
+  const index = row?.parentElement === list ? [...list.children].indexOf(row) : -1;
   placeSlots(list, rows);
   if (index >= 0 && document.activeElement !== active) {
-    const same = rows.find((row) => row.dataset.bankItem === active.dataset.bankItem && !row.disabled);
-    (same || rows.slice(index).find((row) => !row.disabled) || rows.findLast((row) => !row.disabled)
-      || fallback).focus({ preventScroll: true });
+    const focusOf = (el) => {
+      if (!el.classList.contains('trade-offer')) return el.disabled ? null : el;
+      const compare = el.querySelector('.gc-trigger');
+      return active.classList.contains('gc-trigger') ? compare : el.querySelector('.trade-item:enabled') || compare;
+    };
+    const same = rows.find((el) => el.dataset.bankItem === row.dataset.bankItem && focusOf(el));
+    const next = (same && focusOf(same)) || rows.slice(index).map(focusOf).find(Boolean)
+      || rows.map(focusOf).findLast(Boolean) || fallback;
+    next.focus({ preventScroll: true });
   }
 }
 
@@ -283,7 +292,12 @@ export function openShop(ui, shopId) {
     cell.classList.add('hot');
     cell._hot = (n) => execute(n === Infinity ? (buying ? 100 : qty) : n);
     cell.disabled = amount < 1;
-    return cell;
+    if (!buying || !canCompareGear(id)) return cell;
+    const offer = document.createElement('div');
+    offer.className = 'trade-offer';
+    offer.dataset.bankItem = cell.dataset.bankItem;
+    offer.append(cell, gearCompareButton(ui, id, 'shop'));
+    return offer;
   }
 
   function fill() {

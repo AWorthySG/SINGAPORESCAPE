@@ -1,0 +1,98 @@
+import { COMBAT_BEAT_MS } from '../config.js';
+import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noShieldMsg, shieldBarred, sigBarred } from '../data/classes.js';
+import { ITEMS, getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
+import { applyCarry, planCarry } from './carry.js';
+import { Equipment, canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
+import { STAT_LABELS, reqLevel, swingBeats } from './gear.js';
+import { validQuality } from './loot.js';
+
+export function canCompareGear(id) {
+  const item = ITEMS[id];
+  return !!item?.equip && !item.tool;
+}
+
+function requirements(game, item, slot, main) {
+  const { equip: eq, id } = item;
+  const cls = CLASS_BY_ID[game.jobClass];
+  const checks = [];
+  for (const [skill, needed] of Object.entries(eq.req || {})) {
+    const level = reqLevel(id, skill, game.skills);
+    checks.push({ label: `${SKILL_BY_ID[skill]?.name || skill} level ${needed}`, detail: `You have ${level}`, met: level >= needed });
+  }
+  if (item.signature) {
+    const name = CLASS_BY_ID[item.signature.classId].name;
+    checks.push({ label: `${name} exclusive`, met: !sigBarred(cls?.id, id) });
+  }
+  if (eq.weaponType && cls && (!item.signature || !canWield(cls.id, eq.weaponType))) {
+    checks.push({ label: `Can wield ${WEAPON_TYPE_NAMES[eq.weaponType] || eq.weaponType}`, met: canWield(cls.id, eq.weaponType) });
+  }
+  if (shieldBarred(cls?.id, id)) checks.push({ label: noShieldMsg(cls.id), met: false });
+  if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
+  if (slot === 'shield' && offhandBlocked(main, id)) {
+    checks.push({ label: `${getItem(main).name} needs both hands`, met: false });
+  }
+  return checks;
+}
+
+const roundStat = (n) => Math.round(n * 100) / 100;
+
+function compareStats(id, worn, next, current, slot) {
+  const stats = [];
+  function add(key, label, before, after, unit = '', lowerIsBetter = false) {
+    const from = before == null ? null : roundStat(before);
+    const to = roundStat(after);
+    const delta = from == null ? null : roundStat(to - from);
+    stats.push({ key, label, from, to, delta, unit, lowerIsBetter });
+  }
+  for (const [key, label] of Object.entries(STAT_LABELS)) {
+    const from = current[key] || 0, to = next[key] || 0;
+    if (from || to) add(key, label.replace(/ %$/, ''), from, to, label.endsWith('%') ? '%' : '');
+  }
+  if (slot === 'weapon') {
+    const swing = (id) => getItem(id).equip?.slot === 'weapon' ? swingBeats(id) * COMBAT_BEAT_MS / 1000 : null;
+    add('swing', 'Base swing time', worn ? swing(worn) : null, swing(id), ' s', true);
+  }
+  return stats;
+}
+
+/** Compare individual pieces, including the copy's quality and the upgrades
+ *  that would carry over. Run the swap on a private Equipment instance. */
+export function gearComparison(game, id, quality = null, wantedSlot = null) {
+  if (!canCompareGear(id)) return null;
+  const item = getItem(id);
+  const baseSlot = item.equip.slot;
+  const eq = game.equipment;
+  const main = eq.get('weapon');
+  const paired = baseSlot === 'weapon' && canDualPair(id, main);
+  const canSelect = paired && !offhandBlocked(main, id);
+  const slots = canSelect ? ['weapon', 'shield'] : [baseSlot];
+  const slot = slots.includes(wantedSlot) ? wantedSlot : canSelect && game.goesOffhand(id) ? 'shield' : baseSlot;
+  const q = validQuality(quality);
+  const checks = requirements(game, item, slot, main);
+  const ready = checks.every((req) => req.met);
+  const worn = eq.get(slot);
+  const wornQuality = eq.qualityIn(slot);
+  const current = worn ? eq.itemBonuses(worn, eq.copyIn(slot), wornQuality) : {};
+  const carry = ready ? planCarry(eq, id, slot, q) : null;
+
+  const preview = new Equipment();
+  preview.load(eq.serialize());
+  preview.set(slot, id, q);
+  if (carry) applyCarry(preview, carry, { quiet: true });
+  const off = eq.get('shield');
+  const stowed = slot === 'weapon' && off && (offhandBlocked(id, off)
+    || (canDualWield(off) && !canDualPair(id, off))) ? off : null;
+  if (stowed) preview.clearSlot('shield');
+  const beforeSets = eq.activeSets(), afterSets = preview.activeSets();
+
+  return {
+    id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed,
+    stats: compareStats(id, worn, preview.itemBonuses(id, preview.copyIn(slot), q), current, slot),
+    gainedSets: afterSets.filter((set) => !beforeSets.includes(set)),
+    lostSets: beforeSets.filter((set) => !afterSets.includes(set)),
+    twoHanded: isTwoHanded(id),
+    style: item.equip.style || null,
+    styleFits: preview.styleFits(id),
+  };
+}

@@ -10,6 +10,8 @@ import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
 import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
+import { canCompareGear } from '../game/gearcomparison.js';
+import { gearCompareButton } from './gearcompareui.js';
 
 const number = new Intl.NumberFormat('en-GB');
 const format = (n) => number.format(n);
@@ -92,7 +94,11 @@ function renderCard(ui, details, skill, verb, onMake) {
   const make = action('', onMake);
   make.className = 'recipe-make';
   make.disabled = !details.ready;
-  footer.append(count, make);
+  const buttons = document.createElement('div');
+  buttons.className = 'recipe-card-actions';
+  if (canCompareGear(details.result)) buttons.append(gearCompareButton(ui, details.result, 'recipe'));
+  buttons.append(make);
+  footer.append(count, buttons);
   card.append(head, req, materials, footer);
 
   return {
@@ -115,6 +121,7 @@ function renderCard(ui, details, skill, verb, onMake) {
 
 function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No recipes here.' }) {
   const game = ui.game;
+  let readyOnly = false;
   ui.openModal(title, (body) => {
     const root = document.createElement('div');
     root.className = 'recipe-view';
@@ -153,13 +160,12 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
     });
     all.title = 'Uses available materials for eligible recipes, highest level first';
     all.disabled = !nextJob(game, mode);
-    let readyOnly = false;
     const filter = action('Ready only', () => {
       readyOnly = !readyOnly;
       filter.setAttribute('aria-pressed', String(readyOnly));
       redraw();
     });
-    filter.setAttribute('aria-pressed', 'false');
+    filter.setAttribute('aria-pressed', String(readyOnly));
 
     function redraw() {
       let shown = 0;
