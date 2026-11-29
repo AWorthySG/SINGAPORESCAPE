@@ -112,6 +112,7 @@ export class NoticeLane {
     });
     (document.getElementById('game-root') || document.body).appendChild(el);
     this.el = el;
+    if (typeof window !== 'undefined') window.addEventListener?.('resize', () => this.placeSoon());
     return el;
   }
 
@@ -226,7 +227,7 @@ export function laneMode() {
 }
 
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
-  'hp-bar', 'sidepanel', 'quickbar', 'combat-resources', 'adrenaline', 'xp-hud'];
+  'hp-bar', 'sidepanel', 'quickbar', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar'];
 
 /** The on-screen boxes the lane steers round, by id (missing when hidden). */
 function liveBoxes() {
@@ -285,6 +286,15 @@ export function placeLane(b, vw, mode) {
       clearRight();
       if (column.width >= width) ({ left, top, width } = column);
     }
+  } else if (mode === 'flat' && b.sidepanel?.width >= 100) {
+    // An open landscape sheet uses the right half. Read the notices in the
+    // remaining play area, under the status bars, without cutting off their actions.
+    left = b['quest-tracker']?.left ?? b['hp-bar']?.left ?? 6;
+    const edge = b.sidepanel.left - 8;
+    const thumb = Math.max(b.joystick?.right ?? 0, b['ability-bar']?.right ?? 0);
+    if (thumb && edge - thumb >= 172) left = Math.max(left, thumb + 8);
+    width = Math.min(290, edge - left);
+    top = below(6, left, width);
   } else if (mode === 'flat') {
     // A phone on its side: right of the strip (objectives, boss bar, gate
     // panel), left of the Bag launcher and the minimap.

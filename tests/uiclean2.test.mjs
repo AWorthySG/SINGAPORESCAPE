@@ -1,6 +1,6 @@
 // UI clean-up, round 2: Settings in grouped cards of switch rows, a shorter
-// phone sheet (no title row, Bag | Gear and the filters in one strip, the Bag
-// opening full), the quick actions grid, the Monster Codex opening on what
+// phone sheet (the Bag opens full), the inventory controls, the quick actions
+// grid, the Monster Codex opening on what
 // you have met, dialogue farewells, bank pins only where chosen, one sticker
 // family for banners and toasts, and one close button. Headless: a small
 // stand-in DOM where a method builds elements, the CSS checked as text.
@@ -83,6 +83,16 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     UI.prototype._buildSettingsPanel.call(ui);
     const groups = panel.children.filter((c) => c.classList.contains('set-group'));
     assert.deepEqual(groups.map((x) => x.children[0].textContent), ['Account', 'Sound', 'Display', 'Gameplay', 'Help']);
+    const jump = panel.children.find((c) => c.classList.contains('set-jump'));
+    assert.deepEqual(jump.children.map((c) => c.textContent), groups.map((c) => c.children[0].textContent));
+    const heading = groups[2].children[0];
+    const jumped = [];
+    heading.style = {}; jump.offsetHeight = 40;
+    heading.focus = (opts) => jumped.push(opts.preventScroll);
+    heading.scrollIntoView = (opts) => jumped.push(opts.block);
+    jump.children[2].click();
+    assert.deepEqual(jumped, [true, 'start']);
+    assert.equal(heading.style.scrollMarginBlockStart, '46px');
     const sound = groups[1];
     assert.deepEqual(sound.children.filter((c) => c.className === 'set-slider').length, 3, 'the three volume sliders sit together in Sound');
     assert.ok(groups.every((x, i) => i === 1 || !x.children.some((c) => c.className === 'set-slider')));
@@ -143,7 +153,7 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
 });
 
 // ---------------- Phone sheet ----------------
-test('the phone sheet: the Bag, Gear and Skills open full; the bag filters join the Bag | Gear row on a touch phone', () => {
+test('the phone sheet opens the Bag, worn gear and Skills at full height', () => {
   const g = newGame();
   const panel = el();
   panel.classList.add('compact-ui');
@@ -171,35 +181,67 @@ test('the phone sheet: the Bag, Gear and Skills open full; the bag filters join 
   UI.prototype._fullForBag.call(ui);
   assert.ok(!panel.classList.contains('sheet-full'), 'desktop: no snap');
 
-  // The strip: the filters move into the sub-tab row and back out.
-  const view = el(), row = el(), bar = el(), grid = el();
-  view.appendChild(bar); view.appendChild(grid);
-  const byId = { 'panel-subtabs': row, 'inventory-bar': bar, 'inventory-grid': grid };
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'document'), hadMM = globalThis.matchMedia;
-  globalThis.document = { getElementById: (id) => byId[id] || null, createElement: el };
-  globalThis.matchMedia = (q) => ({ matches: q.includes('coarse') });
-  try {
-    panel.classList.add('compact-ui');
-    UI.prototype._renderSubtabs.call(ui, 'inventory', 'inventory');
-    assert.equal(bar.parentNode, row, 'in the row on the Bag');
-    assert.ok(row.classList.contains('with-bag'));
-    UI.prototype._renderSubtabs.call(ui, 'inventory', 'equipment');
-    assert.equal(bar.parentNode, view, 'back over the bag under Gear');
-    assert.ok(view.children.indexOf(bar) < view.children.indexOf(grid));
-    UI.prototype._renderSubtabs.call(ui, 'inventory', 'inventory');
-    UI.prototype._renderSubtabs.call(ui, 'skills', 'skills');
-    assert.equal(bar.parentNode, view, 'and before the row is redrawn for another tab');
-    globalThis.matchMedia = () => ({ matches: false });
-    UI.prototype._renderSubtabs.call(ui, 'inventory', 'inventory');
-    assert.equal(bar.parentNode, view, 'a mouse keeps the old layout');
-  } finally {
-    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
-    if (hadMM) globalThis.matchMedia = hadMM; else delete globalThis.matchMedia;
-  }
   const css = strip(read('styles/compact.css'));
   assert.match(css, /#sidepanel:not\(\.collapsed\) #panel-collapse \{ width: 44px; height: 44px; \}/, 'the sheet has a full-sized close button');
   assert.match(css, /#sidepanel\.sheet-full:not\(\.collapsed\):has\(\[data-view="inventory"\]:not\(\.hidden\)\) \{ height: auto; \}/, 'the Bag fits its contents');
-  assert.match(css, /#panel-subtabs\.with-bag \{[^}]*overflow-x: auto/, 'one sideways strip');
+  const html = read('index.html');
+  assert.match(html, /data-view="inventory">\s*<div id="inventory-bar">[\s\S]*?id="inv-search"[\s\S]*?id="inv-filter"/);
+});
+
+test('Bag search and categories compose while keeping the original slot actions', () => {
+  const g = newGame(), grid = el(), search = el('input'), filter = el('select'), empty = el('p');
+  const byId = { 'inv-search': search, 'inv-filter': filter, 'inventory-empty': empty };
+  search.value = ''; filter.value = 'all';
+  g.inventory.slots = [{ id: 'bronze_axe', qty: 1, q: 'fine' }, { id: 'coins', qty: 650 }, { id: 'cooked_chicken', qty: 3 }, null];
+  let used = null;
+  const ui = { game: g, el: { inventory: grid }, _dropTips() {}, _tip() {}, _invDefault(i) { used = i; },
+    renderInventory: UI.prototype.renderInventory, _buildInvBar: UI.prototype._buildInvBar, _qualityPip: UI.prototype._qualityPip };
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = { getElementById: (id) => byId[id] || null, createElement: el };
+  try {
+    ui.renderInventory();
+    const [axe, coins, food, free] = grid.children;
+    assert.ok(axe.tag === 'button' && axe.type === 'button' && !axe.disabled && free.disabled);
+    assert.match(coins.getAttribute('aria-label'), /coins, 650/i);
+    const visible = () => grid.children.filter((c) => !c.hidden);
+    search.value = '  AXE   fine '; search.on.input[0]();
+    assert.deepEqual(visible(), [axe]);
+    filter.value = 'food'; filter.on.change[0]();
+    assert.equal(visible().length, 0);
+    assert.equal(empty.hidden, false);
+    assert.match(empty.textContent, /No items match/);
+    search.value = ''; search.on.input[0]();
+    assert.deepEqual(visible(), [food]);
+    food.click(); assert.equal(used, 2, 'uses the underlying bag position');
+    filter.value = 'other'; filter.on.change[0]();
+    assert.deepEqual(visible(), [coins]);
+    assert.ok(empty.hidden);
+  } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document; }
+});
+
+test('item actions open inside the viewport and return keyboard focus to the Bag', () => {
+  const menu = el(), opener = el('button'), focus = [];
+  menu.style = {}; menu.offsetWidth = 200; menu.offsetHeight = 180;
+  menu.classList.add('hidden');
+  opener.isConnected = true;
+  opener.focus = () => focus.push('slot');
+  menu.querySelector = () => ({ focus: () => focus.push('action') });
+  const ui = { el: { contextMenu: menu }, _dropTips() {}, hideContextMenu: UI.prototype.hideContextMenu };
+  const doc = globalThis.document, win = globalThis.window;
+  globalThis.document = { createElement: el }; globalThis.window = { innerWidth: 320, innerHeight: 240 };
+  try {
+    let used = false;
+    UI.prototype.showContextMenu.call(ui, 315, 239, [{ label: 'Examine', fn: () => { used = true; } }], 'Coins', opener);
+    assert.match(menu.innerHTML, /ctx-title">Coins/);
+    assert.equal(menu.children[0].tag, 'button');
+    assert.deepEqual(menu.style, { left: '116px', top: '56px' });
+    menu.children[0].click();
+    assert.ok(used && menu.classList.contains('hidden'));
+    assert.deepEqual(focus, ['action', 'slot']);
+  } finally {
+    if (doc === undefined) delete globalThis.document; else globalThis.document = doc;
+    if (win === undefined) delete globalThis.window; else globalThis.window = win;
+  }
 });
 
 // ---------------- Quick actions ----------------

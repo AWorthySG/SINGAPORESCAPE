@@ -388,25 +388,10 @@ body.cb-safe #hp-bar.low::after {
   #settings-panel .set-act, #settings-panel .acct-open { min-height: 44px; }
 }
 
-/* ---------- Touch menus (ui.js _renderSubtabs, _fullForBag) ----------
-   A close button in the header and the same Bag | Gear strip on both sheets
-   and tablet panels. The filters can scroll sideways on smaller screens. */
+/* ---------- Touch menus (ui.js _fullForBag) ---------- */
 @media (pointer: coarse) {
   #sidepanel:not(.collapsed) #panel-head { min-height: 44px; padding: 0 8px 0 12px; }
   #sidepanel:not(.collapsed) #panel-collapse { width: 44px; height: 44px; }
-  #panel-subtabs.with-bag {
-    gap: 6px; align-items: center; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  }
-  #panel-subtabs.with-bag::-webkit-scrollbar { display: none; }
-  #panel-subtabs[data-tab="inventory"] { justify-content: flex-start; }
-  #panel-subtabs[data-tab="inventory"] .subtab-btn { flex: none; padding: 6px 14px; }   /* the same small pair under Gear */
-  #panel-subtabs.with-bag .subtab-btn:first-child { margin-right: -6px; }   /* Bag | Gear stay one joined pair */
-  #panel-subtabs.with-bag #inventory-bar {
-    flex: none; display: flex; align-items: center; gap: 6px; margin: 0; padding-left: 8px;
-    border-left: 2px dashed var(--aw-ink-faint);
-  }
-  #panel-subtabs.with-bag #inv-tabs { flex: none; flex-wrap: nowrap; overflow: visible; }
-  #panel-subtabs.with-bag .inv-tab, #panel-subtabs.with-bag #inv-sort { flex: none; }
 }
 @media (pointer: coarse) and (max-width: 540px) and (min-height: 501px) {
   #sidepanel:not(.collapsed) .sheet-handle {
