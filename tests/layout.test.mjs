@@ -226,6 +226,11 @@ test('the notification lane: top centre on a desktop, under the objectives on a 
   const fight = placeLane(side({ 'boss-bar': rect(6, 6, 300, 50), 'wave-hud': rect(6, 60, 300, 50) }), 750, 'flat');
   assert.equal(fight.left, 314);
   assert.equal(fight.top, 68, 'too little room beside the Bag, so just below it');
+  const sheet = placeLane(side({ sidepanel: rect(326, 0, 424, 390), 'hp-bar': rect(6, 6, 220, 28) }), 750, 'flat');
+  assert.deepEqual(sheet, { top: 70, left: 6, width: 290 });
+  assert.ok(sheet.left + sheet.width < 326, 'the open side sheet cannot cover the notice');
+  const withStick = placeLane(side({ sidepanel: rect(420, 0, 424, 390), joystick: rect(10, 286, 92, 92) }), 844, 'flat');
+  assert.deepEqual(withStick, { top: 70, left: 110, width: 290 }, 'the notice clears the joystick as well');
 });
 
 test('phone sheet: the five tabs share one row, and the body is not size-contained', () => {

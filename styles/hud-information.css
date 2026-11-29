@@ -203,7 +203,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
-  font-size: var(--fs-xs);
+  font-size: max(12px, var(--fs-xs));
   font-weight: 650;
 }
 

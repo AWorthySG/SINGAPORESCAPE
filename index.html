@@ -435,9 +435,20 @@
         <div id="panel-subtabs" class="hidden" role="tablist"></div>
         <section class="panel-view" data-view="inventory">
           <div id="inventory-bar">
-            <div id="inv-tabs"></div>
-            <button id="inv-sort" title="Sort: merge stacks and group by type" aria-label="Sort"><img class="ui-ic gl-art" src="assets/icons/ui-sort.webp" width="18" height="18" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">&#8645;</span></button>
+            <label class="inv-search">
+              <img src="assets/icons/ui-search.webp" width="18" height="18" alt="" draggable="false" />
+              <input id="inv-search" type="search" aria-label="Find an item" placeholder="Find an item" autocomplete="off" spellcheck="false" />
+            </label>
+            <select id="inv-filter" aria-label="Item category">
+              <option value="all">All items</option>
+              <option value="gear">Equipment</option>
+              <option value="food">Food &amp; drink</option>
+              <option value="materials">Materials</option>
+              <option value="other">Other items</option>
+            </select>
+            <button type="button" id="inv-sort" title="Sort inventory by item type" aria-label="Sort inventory"><img class="ui-ic gl-art" src="assets/icons/ui-sort.webp" width="18" height="18" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">&#8645;</span></button>
           </div>
+          <p id="inventory-empty" role="status" hidden></p>
           <div id="inventory-grid"></div>
         </section>
         <section class="panel-view hidden" data-view="equipment">

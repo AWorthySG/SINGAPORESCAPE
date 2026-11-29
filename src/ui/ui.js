@@ -55,7 +55,7 @@ import { planCarry, carrySummary } from '../game/carry.js';
 import { MATERIAL_KINDS, feedKind, FEED_CAP, FEED_CAP_RANK, materialKind } from '../game/materials.js';
 import { SHRINE_TRACKS, SHRINE_TRACK_IDS, trackText } from '../game/shrine.js';
 import { isSalvageable, sameKind, nearOfferingShrine } from '../game/salvage.js';
-import { QUALITY, qualityNameHTML } from '../game/loot.js';
+import { QUALITY, qualityName, qualityNameHTML } from '../game/loot.js';
 import { ranksCardHTML, openRanksGuide, masteryLine, masteryProgressText, qualityLine } from './ranksui.js';
 import { openSacrifice, openSacrificeFrom, openDismantle, shrineGearSection, askOffer, redraw } from './salvageui.js';
 import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
@@ -179,7 +179,7 @@ export const PANEL_TABS = {
   quests: ['quests', 'achievements', 'story'],
   settings: ['settings'],
 };
-const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Gear', combat: 'Combat', prayer: 'Blessings', stats: 'Stats', quests: 'Quests', achievements: 'Awards', story: 'Story' };
+const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Combat', prayer: 'Blessings', stats: 'Stats', quests: 'Quests', achievements: 'Awards', story: 'Story' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
 
@@ -338,11 +338,11 @@ export class UI {
     this.el.modalClose.addEventListener('click', () => this.closeModal());
     initWindowEase(this);   // a tap outside closes the window (and walks there); swipe the title down (windowease.js)
     document.addEventListener('mousedown', (e) => {
-      if (!this.el.contextMenu.contains(e.target)) this.hideContextMenu();
+      if (!this.el.contextMenu.contains(e.target)) this.hideContextMenu(false);
     });
     // HUD feedback belongs to a deliberate selection, never a panel redraw.
     document.addEventListener('click', (e) => {
-      const tabs = '.tab-btn, .subtab-btn, .chat-tab, .inv-tab, [role="tab"]';
+      const tabs = '.tab-btn, .subtab-btn, .chat-tab, [role="tab"]';
       const items = '.inv-slot.filled, .equip-slot.filled, .item-cell';
       const choices = '.ctx-item, .dialogue-option, .dlg-bye, .class-spot-go';
       const control = e.target.closest?.(`button, .orb, ${tabs}, ${items}, ${choices}`);
@@ -819,6 +819,7 @@ export class UI {
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
+      this.lane?.placeSoon?.();
     };
     // Start with the activity log closed. Small windows fold the side panel too.
     const compact = typeof matchMedia === 'function' && matchMedia(COMPACT_MENU).matches;
@@ -1094,14 +1095,10 @@ export class UI {
     if (this._alignStale) draw('renderAlignment');
   }
 
-  /** The "Bag | Gear" style row of sub-tabs at the top of the panel body. */
+  /** The row of sub-tabs at the top of the panel body. */
   _renderSubtabs(tab, view) {
     const row = document.getElementById('panel-subtabs');
     if (!row) return;
-    // Phones: the bag's filters ride in this row (moved back first: the
-    // row's buttons are redrawn below).
-    const bag = document.getElementById('inventory-bar');
-    if (bag && bag.parentNode === row) document.getElementById('inventory-grid')?.before(bag);
     const views = PANEL_TABS[tab] || [], combat = tab === 'combat';
     row.classList.toggle('hidden', views.length < 2);
     if (row.dataset.tab !== tab) {
@@ -1141,13 +1138,6 @@ export class UI {
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       if (combat) b.tabIndex = on ? 0 : -1;
     });
-    // On a touch phone, Bag | Gear and the bag's filters are one strip of
-    // chips that scrolls sideways (two stacked rows of pills, under the tabs,
-    // ate a third of the short sheet before the first item).
-    const merge = bag && tab === 'inventory' && view === 'inventory' && this.el?.sidepanel?.classList.contains('compact-ui')
-      && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    if (merge) row.appendChild(bag);
-    row.classList.toggle('with-bag', !!merge);
   }
 
   /** Open the side panel on a view, wherever it lives: lights its tab, picks
@@ -1321,22 +1311,14 @@ export class UI {
 
   // ---------------- Inventory ----------------
   _buildInvBar() {
-    const tabs = document.getElementById('inv-tabs');
-    if (!tabs || this._invBarBuilt) return;
-    this._invBarBuilt = true;
-    this.invFilter = 'all';
-    for (const [id, label] of [['all', 'All'], ['gear', 'Gear'], ['food', 'Food'], ['materials', 'Mats'], ['other', 'Misc']]) {
-      const b = document.createElement('button');
-      b.className = 'inv-tab' + (id === 'all' ? ' active' : '');
-      b.dataset.cat = id;
-      b.textContent = label;
-      b.addEventListener('click', () => {
-        this.invFilter = id;
-        for (const x of tabs.children) x.classList.toggle('active', x.dataset.cat === id);
-        this.renderInventory();
-      });
-      tabs.appendChild(b);
-    }
+    if (this._invTools) return;
+    const search = document.getElementById('inv-search'), filter = document.getElementById('inv-filter');
+    if (!search || !filter) return;
+    const empty = document.getElementById('inventory-empty');
+    this._invTools = { search, filter, empty };
+    const changed = () => { this._dropTips(); this.renderInventory(); };
+    search.addEventListener('input', changed);
+    filter.addEventListener('change', changed);
     document.getElementById('inv-sort')?.addEventListener('click', () => { this.game.inventory.sort(); this.game.msg('You tidy your pack.', 'system'); });
   }
 
@@ -1364,14 +1346,25 @@ export class UI {
     }
     this._invStale = false;
     const slots = this.game.inventory.slots;
-    const f = this.invFilter || 'all';
+    const filter = this._invTools?.filter.value || 'all';
+    const query = this._invTools?.search.value.trim().toLowerCase() || '';
+    const words = query ? query.split(/\s+/) : [];
+    const filtering = filter !== 'all' || !!query;
+    let found = false;
     const cells = this._invCells || (this._invCells = []);
     while (cells.length < slots.length) {
       const i = cells.length;
-      const cell = document.createElement('div');
+      const cell = document.createElement('button');
+      cell.type = 'button';
       cell.className = 'inv-slot';
+      cell.setAttribute('aria-keyshortcuts', 'Shift+F10');
       cell.addEventListener('click', () => this._invDefault(i));
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this._invContext(i, e); });
+      cell.addEventListener('keydown', (e) => {
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault(); e.stopPropagation(); this._invContext(i, e);
+        } else if (e.key === ' ') e.stopPropagation();
+      });
       this._tip(cell, () => {
         const sl = this.game.inventory.slotAt(i);
         if (!sl) return '';
@@ -1395,13 +1388,17 @@ export class UI {
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       const cell = cells[i];
-      // Category tabs show only matching items (coins count as "Other").
-      const show = f === 'all' || (s && (itemCategory(s.id) === 'coins' ? 'other' : itemCategory(s.id)) === f);
-      cell.style.display = show ? '' : 'none';
+      const item = s && getItem(s.id);
+      const category = s && filter !== 'all' ? itemCategory(s.id) : '';
+      const label = query && s ? qualityName(s.id, s.q).toLowerCase() : '';
+      const show = !filtering || !!s && (filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
+        && words.every((word) => label.includes(word));
+      cell.hidden = !show;
+      if (!show) continue;
+      if (s) found = true;
       let sig = 'empty';
       let up = 0, rl = 0, better = false;
       if (s) {
-        const item = getItem(s.id);
         if (item.equip) {
           up = this.game.equipment.masteryRank(s.id);
           rl = this.game.equipment.refineLevel(s.id);
@@ -1418,8 +1415,10 @@ export class UI {
       if (cell._sig === sig) continue;
       cell._sig = sig;
       cell.className = 'inv-slot' + (s ? ' filled' : '');
-      if (!s) { cell.innerHTML = ''; continue; }
-      const item = getItem(s.id);
+      cell.disabled = !s;
+      if (!s) { cell.innerHTML = ''; cell.removeAttribute('aria-label'); continue; }
+      const name = qualityName(s.id, s.q);
+      cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
       let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
       if (item.stackable || s.qty > 1) {
         const lbl = stackLabel(s.qty);
@@ -1430,6 +1429,12 @@ export class UI {
       // Green arrow on gear that beats what you're wearing (and you can wear it).
       if (better) html += '<span class="gear-up" title="Better than what you are wearing">▲</span>';
       cell.innerHTML = html;
+    }
+    const empty = this._invTools?.empty;
+    if (empty) {
+      empty.hidden = found;
+      const message = filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
+      if (empty.textContent !== message) empty.textContent = message;
     }
   }
 
@@ -1451,8 +1456,18 @@ export class UI {
   }
 
   _invContext(i, e) {
+    const slot = this.game.inventory.slotAt(i);
+    if (!slot) return;
     const opts = this._invOptions(i);
-    if (opts.length) this.showContextMenu(e.clientX, e.clientY, opts);
+    if (!opts.length) return;
+    const keyboard = e.type === 'keydown';
+    const opener = keyboard ? e.currentTarget : null;
+    const bounds = opener?.getBoundingClientRect();
+    const title = qualityName(slot.id, slot.q);
+    // The item is already named in the header. Keep the actions easy to scan.
+    const baseName = getItem(slot.id).name;
+    for (const option of opts) if (option.target === baseName) delete option.target;
+    this.showContextMenu(bounds?.left ?? e.clientX, bounds?.bottom ?? e.clientY, opts, title, opener);
   }
 
   /** Everything you can do with an inventory item (right-click menu / hold card). */
@@ -3359,14 +3374,26 @@ export class UI {
   _buildSettingsPanel() {
     const p = this.el.settings;
     p.innerHTML = '';
+    const jump = p.appendChild(document.createElement('nav'));
+    jump.className = 'set-jump';
+    jump.setAttribute('aria-label', 'Settings sections');
     let group = p;
     // A card of settings under a small heading; what follows goes in it.
     const sec = (label) => {
       group = p.appendChild(document.createElement('div'));
       group.className = 'set-group';
-      const h = group.appendChild(document.createElement('div'));
+      const h = group.appendChild(document.createElement('h2'));
       h.className = 'set-section';
       h.textContent = label;
+      h.tabIndex = -1;
+      const link = jump.appendChild(document.createElement('button'));
+      link.type = 'button';
+      link.textContent = label;
+      link.addEventListener('click', () => {
+        h.style.scrollMarginBlockStart = (jump.offsetHeight + 6) + 'px';
+        h.focus({ preventScroll: true });
+        h.scrollIntoView({ block: 'start' });
+      });
       return group;
     };
     const mk = (label, fn, danger) => {
@@ -3942,24 +3969,33 @@ export class UI {
   }
 
   // ---------------- Context menu ----------------
-  showContextMenu(x, y, options) {
+  showContextMenu(x, y, options, title = 'Actions', opener = null) {
     this._dropTips();   // the item's description never stays up beside its menu
     const menu = this.el.contextMenu;
-    menu.innerHTML = '<div class="ctx-title">Choose Option</div>';
+    this._contextReturn = opener;
+    menu.innerHTML = `<div class="ctx-title">${escapeHtml(title)}</div>`;
     for (const o of options) {
-      const item = document.createElement('div');
+      const item = document.createElement('button');
+      item.type = 'button';
       item.className = 'ctx-item';
       item.innerHTML = `${escapeHtml(o.label)}${o.target ? ` <span class="ctx-target">${escapeHtml(o.target)}</span>` : ''}`;
       item.addEventListener('click', () => { this.hideContextMenu(); o.fn(); });
+      item.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Tab') e.stopPropagation(); });
       menu.appendChild(item);
     }
     menu.classList.remove('hidden');
     const mw = menu.offsetWidth, mh = menu.offsetHeight;
-    menu.style.left = Math.min(x, window.innerWidth - mw - 4) + 'px';
-    menu.style.top = Math.min(y, window.innerHeight - mh - 4) + 'px';
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - mw - 4)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - mh - 4)) + 'px';
+    if (opener) menu.querySelector('.ctx-item')?.focus({ preventScroll: true });
   }
 
-  hideContextMenu() { this.el.contextMenu.classList.add('hidden'); }
+  hideContextMenu(restore = true) {
+    this.el.contextMenu.classList.add('hidden');
+    const opener = this._contextReturn;
+    this._contextReturn = null;
+    if (restore && opener?.isConnected && !opener.hidden) opener.focus({ preventScroll: true });
+  }
 
   // ---------------- Tooltip ----------------
   showTooltip(e, html, owner = null) {

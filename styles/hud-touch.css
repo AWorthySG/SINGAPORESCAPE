@@ -121,7 +121,9 @@
     left: var(--hud-left); right: auto; top: auto; bottom: var(--hud-log-bottom); transform: none;
   }
   #game-root #chatbox.collapsed { min-width: 64px; min-height: 44px; }
-  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) { width: 106px; max-width: 106px; }
+  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) {
+    width: min(188px, calc(100dvw - var(--hud-left) - var(--hud-right) - 132px)); max-width: none;
+  }
   #game-root #chatbox:not(.collapsed) {
     width: min(258px, calc(100dvw - var(--hud-left) - var(--hud-right))); max-width: none;
     height: clamp(108px, calc(100dvh - var(--hud-log-bottom) - var(--hud-tracker-top) - 18px), 158px);

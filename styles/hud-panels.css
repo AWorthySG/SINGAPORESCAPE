@@ -1,116 +1,376 @@
-/* The navigation reads as one enamel rail, and the open panel as ivory paper. */
+/* Enamel around the window and ivory behind its contents. */
+#game-root {
+  --menu-ink: #243b3f;
+  --menu-paper: #fffaf0;
+  --menu-well: #f4ecdc;
+  --menu-line: #cdb793;
+  --menu-action: #28534e;
+  --menu-accent: #927039;
+}
+
 #game-root #sidepanel {
-  --panel-ink: #223b3b;
-  --panel-paper: #fffaed;
-  --panel-well: #f3e9d7;
-  --panel-line: #c7b08b;
-  --panel-select: #285953;
+  --bag-cell: 52px;
   font-family: var(--font);
 }
 
-#game-root #sidepanel:not(.collapsed) {
-  border-color: var(--heritage-brass);
-  background: var(--panel-paper);
-  box-shadow: 0 3px 9px #162a3240, 0 12px 24px -14px #162a3273;
+#game-root #sidepanel.menu-big { --bag-cell: 58px; }
+
+#game-root :is(#sidepanel:not(.collapsed), #modal-window) {
+  border-color: var(--hud-gold);
+  background: var(--menu-paper);
+  box-shadow: 0 4px 12px #101f2d52, 0 16px 36px -18px #101f2d9c;
 }
 
-#game-root #sidepanel #panel-head {
-  color: var(--panel-ink);
-  background: linear-gradient(115deg, #f5e8cb, var(--panel-paper) 75%);
-  border-bottom-color: var(--panel-line);
+#game-root :is(#sidepanel #panel-head, #modal-window #modal-title) {
+  color: var(--hud-ivory);
+  background: var(--hud-shell);
+  border-bottom: 1px solid var(--hud-gold);
   box-shadow: none;
-}
-
-#game-root #sidepanel #panel-title {
-  font-family: var(--font);
   text-shadow: none;
 }
 
-#game-root #sidepanel #panel-body {
-  color: var(--panel-ink);
-  background: var(--panel-paper);
-  scrollbar-color: #8d7656 var(--panel-well);
+#game-root #sidepanel #panel-head { min-height: 40px; }
+#game-root #sidepanel .sheet-handle::before { background: var(--hud-gold); }
+#game-root #sidepanel #panel-title {
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  text-shadow: none;
+}
+
+#game-root #modal-window #modal-title {
+  line-height: 1.2;
+  padding-inline: 54px;
+  overflow-wrap: anywhere;
+}
+
+#game-root :is(#sidepanel #panel-body, #modal-window #modal-body) {
+  color: var(--menu-ink);
+  background: var(--menu-paper);
+  scrollbar-color: #9b815c var(--menu-well);
+  overscroll-behavior: contain;
 }
 
 #game-root #sidepanel #panel-tabs {
-  background: #203e42;
-  border-color: #b99b6d;
+  background: #233d45;
+  border-color: var(--hud-line);
+  gap: 3px;
 }
 
 #game-root #sidepanel #panel-tabs .tab-btn {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  color: var(--panel-paper);
+  color: var(--hud-ivory);
 }
 
-#game-root #sidepanel #panel-tabs .tab-btn:is(.active, [aria-selected="true"]) {
-  background: var(--panel-select);
-  border-color: #bfa77d;
-  box-shadow: inset 0 -1px #f0c987;
+#game-root #sidepanel #panel-tabs .tab-label {
+  font-size: max(11px, var(--fs-cap));
+  font-weight: 800;
+}
+
+#game-root #sidepanel #panel-tabs .tab-btn.active {
+  background: #325d58;
+  border-color: var(--hud-gold);
+  box-shadow: inset 0 -2px #ddbb7f;
   color: #fffdf5;
 }
 
 #game-root #sidepanel #panel-tabs .tab-btn .panel-key {
-  background: #193438;
-  border-color: #77958c;
+  background: #182e37;
+  border-color: #7e9c9a;
   color: #fff6e4;
 }
 
 #game-root #sidepanel #panel-subtabs .panel-key {
-  background: var(--panel-paper);
-  border-color: var(--panel-line);
-  color: var(--panel-ink);
+  background: var(--menu-paper);
+  border-color: var(--menu-line);
+  color: var(--menu-ink);
 }
 
-#game-root #sidepanel :is(#panel-subtabs .subtab-btn, #inventory-bar .inv-tab, #inv-sort) {
-  background: #f7efde;
-  border-color: var(--panel-line);
+#game-root #sidepanel #panel-subtabs[data-tab="inventory"] {
+  justify-content: stretch;
+  border-bottom: 1px solid var(--menu-line);
+  background: #f7ecda;
+}
+
+#game-root #sidepanel #panel-subtabs[data-tab="inventory"] .subtab-btn { flex: 1; min-width: 0; }
+
+#game-root #sidepanel #panel-subtabs .subtab-btn {
+  background: #fff8e9;
+  border-color: var(--menu-line);
   box-shadow: none;
-  color: var(--panel-ink);
+  color: var(--menu-ink);
 }
 
-#game-root #sidepanel :is(#panel-subtabs .subtab-btn, #inventory-bar .inv-tab):is(.active, [aria-selected="true"]) {
-  background: var(--panel-select);
-  border-color: var(--panel-select);
+#game-root #sidepanel #panel-subtabs .subtab-btn[aria-selected="true"] {
+  background: var(--menu-action);
+  border-color: var(--menu-action);
   box-shadow: inset 0 -1px #d3b480;
   color: #fffdf5;
 }
 
-#game-root #sidepanel #inventory-grid .inv-slot:not(.filled) {
-  background: var(--panel-well);
-  border-color: #d9c8aa;
+/* The Bag controls fit together without pushing categories past the edge. */
+#game-root #sidepanel #inventory-bar {
+  --inv-control: 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(106px, 34%)) var(--inv-control);
+  align-items: stretch;
+  gap: 5px;
+  margin: 0 0 9px;
+}
+
+#game-root #sidepanel #inventory-bar :is(.inv-search, #inv-filter, #inv-sort) {
+  min-height: 36px;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  background: #fffdf6;
+  color: var(--menu-ink);
   box-shadow: none;
 }
 
-#game-root #sidepanel #inventory-grid .inv-slot.filled {
-  background: #fffdf5;
-  border-color: #b49a72;
+#game-root #sidepanel .inv-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 7px 3px;
+}
+
+#game-root #sidepanel .inv-search img { flex: none; width: 16px; height: 16px; }
+
+#game-root #sidepanel #inv-search {
+  flex: 1;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0;
+  padding: 3px 4px 3px 0;
+  font: 750 var(--fs-sm) / 1.25 var(--font);
+  color: var(--menu-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+}
+
+#game-root #sidepanel #inv-search::placeholder { color: #5d6c65; opacity: 1; }
+
+#game-root #sidepanel #inv-filter {
+  width: 100%;
+  padding-inline: 5px 2px;
+  font: 850 var(--fs-sm) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+  text-overflow: ellipsis;
+}
+
+#game-root #sidepanel #inv-sort { width: 100%; padding: 0; }
+
+#game-root #sidepanel #inventory-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bag-cell)), 1fr));
+  gap: 5px;
+}
+
+#game-root #sidepanel #inventory-grid .inv-slot {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+#game-root #sidepanel #inventory-grid .inv-slot[hidden] { display: none; }
+
+#game-root #sidepanel #inventory-grid .inv-slot:not(.filled) {
+  opacity: 1;
+  background: var(--menu-well);
+  border-color: #e4d6be;
   box-shadow: none;
+  cursor: default;
+}
+
+#game-root #sidepanel #inventory-grid .inv-slot.filled {
+  background: linear-gradient(155deg, #fffef9, #faf0dc);
+  border-color: #c4a67e;
+  box-shadow: inset 0 1px #fff, 0 1px 1px #71552a15;
 }
 
 #game-root #sidepanel #inventory-grid .inv-slot:has(> .q-pip) {
   box-shadow: inset 0 0 0 2.5px var(--qc, transparent);
 }
 
-#game-root #sidepanel #inventory-grid .inv-slot .qty {
+#game-root #sidepanel #inventory-grid .inv-slot:has(> .qty) .icon { translate: 0 -3px; }
+
+#game-root :is(#sidepanel #inventory-grid .inv-slot, #modal-body .item-cell) .qty {
+  inset: auto 2px 2px auto;
+  z-index: 1;
+  max-width: calc(100% - 4px);
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #203b44;
+  color: #fff8e9;
+  font-size: max(11px, var(--fs-cap));
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px #fffdf5, 0 -1px #fffdf5, 1px 0 #fffdf5, -1px 0 #fffdf5;
+  line-height: 1.2;
+  text-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+#game-root #inventory-empty {
+  margin: 10px 0;
+  padding: 12px 8px;
+  color: var(--menu-ink);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+#game-root #inventory-empty[hidden] { display: none; }
+
+/* Small, scrollable action menus keep the item name apart from the actions. */
+#game-root #context-menu {
+  max-width: min(330px, calc(100dvw - 8px));
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--hud-line);
+  background: var(--menu-paper);
+  padding: 0 5px 5px;
+  box-shadow: var(--hud-shadow);
+}
+#game-root #context-menu .ctx-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-inline: -5px;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--hud-line);
+  background: var(--hud-shell);
+  color: var(--hud-ivory);
+  text-shadow: none;
+  text-transform: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+#game-root #context-menu .ctx-item {
+  display: block;
+  width: 100%;
+  min-height: 35px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--menu-ink);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #context-menu .ctx-target { color: #694f29; }
+#game-root #tooltip.touch-card {
+  color: var(--menu-ink);
+  background: var(--menu-paper);
+  border-color: var(--hud-line);
+  line-height: 1.4;
+}
+
+#game-root #settings-panel {
+  --set-gap: 8px;
+}
+#game-root #settings-panel .set-jump {
+  position: sticky;
+  top: -9px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
+  margin: -9px -9px var(--set-gap);
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--menu-line);
+  background: #f7ecda;
+}
+#game-root #settings-panel .set-jump button {
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 31px;
+  margin: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--menu-line);
+  border-radius: 6px;
+  background: #fffaf0;
+  color: var(--menu-ink);
+  box-shadow: none;
+  font-size: var(--fs-xs);
+}
+#game-root #settings-panel .set-group {
+  margin-block-end: var(--set-gap);
+  padding: 0 9px 7px;
+  border: 1px solid var(--menu-line);
+  border-radius: 9px;
+  background: #fffdf6;
+  box-shadow: none;
+}
+#game-root #settings-panel .set-group > .set-section {
+  margin: 0 -9px 3px;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--menu-line);
+  border-radius: 8px 8px 0 0;
+  background: var(--menu-well);
+  color: var(--menu-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #settings-panel .set-row {
+  min-height: 40px;
+  border-top: 1px solid #e9deca;
+  color: var(--menu-ink);
+}
+#game-root #settings-panel .set-section + .set-row { border-top: 0; }
+#game-root #settings-panel .set-row.on .ab-switch { background: #327166; }
+#game-root #settings-panel .set-val {
+  border: 1px solid #c4aa7f;
+  border-radius: 6px;
+  color: var(--menu-ink);
+  background: var(--menu-well);
+}
+#game-root #settings-panel :is(.set-act,.acct-open) {
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  color: var(--menu-ink);
+  background: var(--menu-paper);
+  box-shadow: none;
+}
+#game-root #settings-panel .set-act.danger { background: #fff2ed; color: #923526; }
+#game-root #settings-panel .set-row:focus-visible,
+#game-root #settings-panel .set-jump button:focus-visible,
+#game-root #context-menu .ctx-item:focus-visible,
+#game-root #sidepanel #inventory-grid .inv-slot:focus-visible,
+#game-root #sidepanel #inventory-bar :is(#inv-filter, #inv-sort):focus-visible {
+  outline: 2px solid var(--menu-accent);
+  outline-offset: -2px;
+}
+#game-root #sidepanel .inv-search:focus-within { outline: 2px solid var(--menu-accent); outline-offset: -2px; }
+#game-root #sidepanel #panel-tabs .tab-btn:focus-visible { outline: 2px solid #ffe6a8; outline-offset: -2px; }
+
 @media (hover: hover) {
-  #game-root #sidepanel #panel-tabs .tab-btn:not(.active, [aria-selected="true"]):hover {
-    background: #2b5053;
-    border-color: #64837d;
-  }
+  #game-root #sidepanel #panel-tabs .tab-btn:not(.active):hover { background: #2e5056; }
+  #game-root #sidepanel #inventory-grid .inv-slot.filled:hover { background: #fbebcb; border-color: var(--menu-action); }
+  #game-root #context-menu .ctx-item:hover,
+  #game-root #settings-panel :is(.set-jump button, .set-act, .acct-open):hover { background: #f5e7cb; }
+}
 
-  #game-root #sidepanel :is(#panel-subtabs .subtab-btn, #inventory-bar .inv-tab, #inv-sort):not(.active, [aria-selected="true"]):hover {
-    background: #efe0c2;
-    border-color: #a18355;
-  }
+@media (pointer: coarse) {
+  #game-root #sidepanel #panel-head,
+  #game-root #sidepanel #inventory-bar :is(.inv-search, #inv-filter, #inv-sort),
+  #game-root #settings-panel :is(.set-row, .set-jump button, .set-act, .acct-open),
+  #game-root #context-menu .ctx-item { min-height: 44px; }
+  #game-root #sidepanel #inventory-bar { --inv-control: 44px; }
+  /* Avoid iOS zoom when the Bag search gets focus. */
+  #game-root #sidepanel #inv-search { font-size: max(16px, var(--fs-sm)); }
+}
 
-  #game-root #sidepanel #inventory-grid .inv-slot.filled:hover {
-    background: #faf0d8;
-    border-color: var(--panel-select);
-  }
+@media (max-width: 360px) {
+  #game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, min(96px, 34%)) var(--inv-control); }
+  #game-root #sidepanel .inv-search { padding-inline-start: 5px; gap: 3px; }
 }
