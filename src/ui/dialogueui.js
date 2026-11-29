@@ -12,7 +12,7 @@ export function farewellSplit(options = []) {
 
 /** Present the NPC's existing dialogue tree through native reply buttons. */
 export function openConversation(ui, npc, tree) {
-  const art = speakerArt(npc.npcId);
+  const art = speakerArt(npc.artId || npc.npcId);
   const show = (id, reply) => {
     const node = tree[id];
     if (!node || id === 'end') { ui.closeModal(); return; }

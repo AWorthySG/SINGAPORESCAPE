@@ -289,9 +289,44 @@ test('a dialogue keeps its farewell apart, as a small button', () => {
   assert.equal(farewellSplit([ask, act]).bye, null, 'a choice that does something is not a farewell');
   assert.equal(farewellSplit([bye, ask]).bye, null, 'only the last one');
   const src = read('src/ui/dialogueui.js');
-  assert.match(src, /const art = speakerArt\(npc\.npcId\);/, 'the speaker\'s portrait');
   assert.match(src, /createElement\('button'\)/);
   assert.match(src, /isBye \? 'dlg-bye' : 'dialogue-option'/);
+});
+
+test('the Crying kid opens his dialogue and accepts a choice with his borrowed portrait', () => {
+  const game = newGame(), kid = game.npcs.find((n) => n.def.moral === 'lost_child');
+  const body = el(), talk = body.querySelector('.talk'), options = talk.querySelector('.talk-options');
+  talk.querySelector('img').style = {};
+  options.append = (...buttons) => { options.children = buttons; };
+  body.querySelector('.dlg-words').focus = () => {};
+  const ui = {
+    game, el: { modalBody: body }, _moralTree: UI.prototype._moralTree,
+    openModal(title, render) { this.modal = { title, render }; render(body); },
+  };
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = { createElement: el };
+  try {
+    UI.prototype.openDialogue.call(ui, kid);
+    assert.equal(ui.modal.kind, 'dialogue');
+    assert.match(body.innerHTML, /townsfolk\/villager\.webp/);
+    const [good, evil] = options.children;
+    assert.match(good.textContent, /Help him find his mum/);
+    assert.match(evil.textContent, /Take the purse/);
+    good.click();
+    assert.equal(game.moral.choices.lost_child, 'good');
+    assert.match(body.innerHTML, /a frantic auntie scoops him up/);
+    UI.prototype.openDialogue.call(ui, kid);
+    assert.match(body.innerHTML, /Mummy says you are a hero/);
+    assert.deepEqual(options.children.map((b) => b.textContent), ['Goodbye.']);
+
+    const alias = { ...kid, npcId: 'unregistered_speaker', artId: null };
+    UI.prototype.openDialogue.call(ui, alias);
+    assert.match(body.innerHTML, /Mummy says you are a hero/);
+    assert.doesNotMatch(body.innerHTML, /dlg-portrait/);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had);
+    else delete globalThis.document;
+  }
 });
 
 // ---------------- Bank pins ----------------
