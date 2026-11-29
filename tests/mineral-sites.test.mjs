@@ -8,7 +8,7 @@ import { xpForLevel } from '../src/data/xp.js';
 import { craftingRecipeKey, readCraftingProject } from '../src/game/craftingtracker.js';
 import { Game } from '../src/game/game.js';
 import { readResumeTask } from '../src/game/resumetask.js';
-import { guideEntries, itemSources } from '../src/game/skillguide.js';
+import { guideEntries, itemSources, resourceCat } from '../src/game/skillguide.js';
 import { gatheringTrip } from '../src/game/whatnext.js';
 
 const SOURCES = [
@@ -38,6 +38,7 @@ test('the new minerals can be found in the Mining and item guides and reached by
   const game = boot(), { world } = game;
   for (const { id, item, area, level: required } of SOURCES) {
     assert.ok(guideEntries('mining').some((row) => row.level === required && row.objIds.includes(id)));
+    assert.equal(resourceCat(item), 'ore');
     assert.ok(itemSources(item).some((row) => row.kind === 'node' && row.source.objIds.includes(id)));
     const rocks = world.objects.filter((o) => o.objId === id);
     assert.equal(rocks.length, 6, area);
