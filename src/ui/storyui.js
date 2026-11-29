@@ -5,7 +5,7 @@
 // panel's HTML builder returns a plain string so tests can render it headlessly.
 import { CHAPTERS, STORY_NAME } from '../data/story.js';
 import { LORE_SETS, STORY_SET, STORY_SET_REWARD } from '../data/lore.js';
-import { getNpc } from '../data/npcs.js';
+import { getNpc, NPCS } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { pageCount, spotTile, guardianKind } from '../game/lore.js';
 import { townPortrait, portraitFor } from '../render/sprites.js';
@@ -22,7 +22,7 @@ const HOW = { drop: 'a rare drop from monsters here', spot: 'a glinting note hid
 export function speakerArt(who) {
   const town = townPortrait(who);
   if (town) return town;
-  const def = getNpc(who);
+  const def = NPCS[who];
   const p = def && portraitFor(who, def);
   return p ? { src: p.src, filter: '', pos: p.pos } : null;
 }

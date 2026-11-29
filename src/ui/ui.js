@@ -524,7 +524,9 @@ export class UI {
     const btn = this.el.interact || (this.el.interact = document.getElementById('interact-btn'));
     if (!btn) return;
     const keep = !!(label && label[0] === 'Attack' && label[4]);   // the Attack button would go for another foe (game._interactLabel)
-    const key = label ? `${label[0]}|${label[2] || ''}|${label[3] || keep ? label[1] : ''}` : '';
+    const target = this.game?.interactTarget;
+    const shortName = target?.kind === 'obj' ? target.ref?.def?.label : '';
+    const key = label ? `${label.join('|')}|${target?.kind || ''}|${shortName || ''}` : '';
     if (key === this._interactKey) return;
     this._interactKey = key;
     btn.classList.toggle('idle', !label);
@@ -543,7 +545,7 @@ export class UI {
       ic.innerHTML = skillIconSVG(skill, 26);
     } else ic?.remove();
     // Always what it will do, short enough to fit: "Chop Oak", "Talk to Aziz" (hudease.js).
-    const [verb, noun] = interactCaption(label, this.game?.interactTarget);
+    const [verb, noun] = interactCaption(label, target);
     btn.querySelector('.ib-verb').innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
     btn.title = label ? `${label[0]} ${label[1]}` : 'Interact with the nearest thing (E or Space)';
     btn.setAttribute?.('aria-label', btn.title);

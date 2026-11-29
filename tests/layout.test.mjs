@@ -184,6 +184,9 @@ test('touch screens show one Attack button: Interact steps aside when it would s
   assert.ok(!cls.has('is-attack'), 'it comes back for anything else');
   assert.equal(btn.attrs['aria-label'], 'Talk to Auntie Mei');
   assert.equal(verb.innerHTML, 'Talk to<span class="ib-noun">Auntie Mei</span>', 'naming the action and who it is with');
+  UI.prototype.setInteractLabel.call(ui, ['Talk to', 'Crying kid']);
+  assert.equal(btn.attrs['aria-label'], 'Talk to Crying kid');
+  assert.equal(verb.innerHTML, 'Talk to<span class="ib-noun">Crying kid</span>', 'the caption changes when the next person has the same action');
   UI.prototype.setInteractLabel.call(ui, null);
   assert.ok(!cls.has('is-attack'));
 });
