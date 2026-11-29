@@ -13,6 +13,7 @@ import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './her
 import { drawHeroBack, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
+import { drawCapeLook, drawFrontLook, drawWeaponLook } from './appearanceart.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
@@ -2565,7 +2566,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
       }
       const g = opts.gait;
-      const puppet = PUPPET_HEROES.has(opts.jobClass);
+      const puppet = PUPPET_HEROES.has(opts.jobClass) && !opts.appearance?.weapon;
       const working = anim?.kind === 'skill' || anim?.ch?.mix > 0.05;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
       const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-back`) : null;
@@ -2581,6 +2582,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, -Math.max(0, view.rise - turnHop(turn)));
         c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
       }
+      drawCapeLook(c, opts.appearance, g?.move, g?.phase);
       const layered = !puppet && ((rear && drawHeroBack(c, { ...opts, backView: true })) || drawHeroRig(c, opts) || drawRangedHeroRig(c, opts));
       if (!layered) {
         const pic = workReady ? work : puppet && rear ? back : himg;
@@ -2605,6 +2607,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           c.restore();
         }
       }
+      drawFrontLook(c, opts.appearance, { rear });
       c.restore();
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       // A melee clip draws its own weapon's swoosh in place of the generic crescent.
@@ -2621,7 +2624,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     const q = strideKey();
     const was = _anim.stride; _anim.stride = q;
     // cape (behind everything), sways with motion
-    if (opts.hasCape) {
+    if (opts.hasCape && !opts.appearance?.cape) {
       const sw = Math.sin((opts.time || 0) * 0.012) * 1.4;
       c.fillStyle = '#8a2f44';
       path(c, () => { c.moveTo(-6, -4); c.lineTo(6, -4); c.lineTo(8 + sw, 13); c.lineTo(-8 + sw, 13); });
@@ -2629,17 +2632,19 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#a83a52'; rr(c, -6, -5, 12, 3, 1); c.fill();
       c.strokeStyle = '#6e2436'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-2, -3); c.lineTo(-3 + sw, 12); c.moveTo(2, -3); c.lineTo(3 + sw, 12); c.stroke();
     }
+    drawCapeLook(c, opts.appearance, opts.gait?.move, opts.gait?.phase);
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
-    drawCached(c, `hero|${dancer ? 'd' : opts.hasBody ? 1 : 0}|${opts.hasHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
-    mascot(c, { shirt: body, noCross: opts.hasHelm && !dancer });
+    const showHelm = opts.hasHelm && !opts.appearance?.head;
+    drawCached(c, `hero|${dancer ? 'd' : opts.hasBody ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
+    mascot(c, { shirt: body, noCross: showHelm && !dancer });
     if (dancer) {
       // A flared silk skirt with a gold waistband, and a feathered headdress.
       path(c, () => { c.moveTo(-6.5, 5); c.lineTo(6.5, 5); c.quadraticCurveTo(10, 10, 10.5, 13); c.quadraticCurveTo(0, 15.5, -10.5, 13); c.quadraticCurveTo(-10, 10, -6.5, 5); });
       fill(c, '#FFD6E6'); line(c, M_INK, 1);
       c.strokeStyle = 'rgba(239,138,180,0.7)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-3, 6); c.lineTo(-5, 13.4); c.moveTo(3, 6); c.lineTo(5, 13.4); c.moveTo(0, 6); c.lineTo(0, 14); c.stroke();
       rr(c, -7, 3.6, 14, 2.2, 1); fill(c, '#F5B82E'); line(c, M_INK, 0.8);
-      if (opts.hasHelm) {
+      if (showHelm) {
         path(c, () => { c.moveTo(-6, -15); c.quadraticCurveTo(0, -18.5, 6, -15); c.lineTo(5.5, -13.6); c.quadraticCurveTo(0, -16.6, -5.5, -13.6); });
         fill(c, '#F5B82E'); line(c, M_INK, 0.8);
         c.fillStyle = '#EF8AB4';
@@ -2655,7 +2660,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       // a small gold sun pip on the tunic, the brand's marker pop
       c.fillStyle = '#F5B82E'; circle(c, -3.4, 2.2, 1.3); c.fill(); line(c, M_INK, 0.7);
     }
-    if (opts.hasHelm && !dancer) {
+    if (showHelm && !dancer) {
       path(c, () => { c.arc(0, -12, 7.6, Math.PI, 0); c.closePath(); }); fill(c, '#9aa6b2'); line(c, M_INK, 1.2);
       rr(c, -7.8, -13.4, 15.6, 2.2, 1); fill(c, '#cfd6dd'); line(c, M_INK, 0.8);
       c.fillStyle = '#b9c2cc'; rr(c, -1.4, -22, 2.8, 3.4, 1); c.fill();
@@ -2664,10 +2669,15 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     }
     });
     _anim.stride = was;
+    drawFrontLook(c, opts.appearance, { fallback: true });
     // weapon, held in the right mitten, animated through each attack
     // (opts.swingK: 0..1 progress of the current swing, or -1 when idle).
     const k = opts.swingK ?? -1;
-    if (opts.hasWeapon && opts.weaponType === 'ranged') {
+    if (opts.appearance?.weapon && anim?.kind !== 'skill') {
+      drawWeaponLook(c, opts.appearance.weapon, 10.6, 4.2, k >= 0 ? -0.65 * Math.sin(k * Math.PI) : 0);
+    }
+    const showWeapon = opts.hasWeapon && !opts.appearance?.weapon;
+    if (showWeapon && opts.weaponType === 'ranged') {
       // Bow: the string draws back with an arrow nocked, then snaps on release.
       const draw = k < 0 ? 0 : k < 0.55 ? Math.sin((k / 0.55) * Math.PI / 2) : 0;
       const twang = k >= 0.55 ? Math.sin((k - 0.55) * 40) * (1 - k) * 2.2 : 0;
@@ -2682,7 +2692,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       c.lineCap = 'butt';
       circle(c, sx - 1.5 + (draw > 0.05 ? 0 : 3), 3 + (draw > 0.05 ? -2 : 1), 1.8); fill(c, '#ffffff'); line(c, M_INK, 1);
-    } else if (opts.hasWeapon && opts.weaponType === 'magic') {
+    } else if (showWeapon && opts.weaponType === 'magic') {
       // Staff: tips toward the foe while the orb swells and flares.
       const flare = k < 0 ? 0 : Math.sin(k * Math.PI);
       c.save(); c.translate(10.8, 4); c.rotate(flare * 0.45); c.translate(-10.8, -4);
@@ -2697,7 +2707,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = 'rgba(255,255,255,0.7)'; circle(c, 12, -16.9, 0.9 + flare); c.fill();
       c.restore();
       circle(c, 10.8, 4, 1.8); fill(c, '#ffffff'); line(c, M_INK, 1);
-    } else if (opts.hasWeapon && dancer) {
+    } else if (showWeapon && dancer) {
       // Whip: coiled at rest; on an attack it winds back, then snaps out in a
       // travelling wave and cracks at the tip.
       const t = opts.time || 0;
@@ -2728,7 +2738,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.restore();
       rr(c, 8.8, 2.4, 3.6, 4, 1.4); fill(c, '#5A3A1E'); line(c, M_INK, 0.8);   // handle
       circle(c, 10.6, 4, 1.8); fill(c, '#ffffff'); line(c, M_INK, 1);
-    } else if (opts.hasWeapon) {
+    } else if (showWeapon) {
       // Sword: wind up behind, sweep through the strike, follow through, recover.
       const ease = (t) => 1 - (1 - t) * (1 - t);
       const ang = k < 0 ? 0

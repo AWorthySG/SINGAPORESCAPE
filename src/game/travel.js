@@ -13,11 +13,11 @@ export function legalMrtDeparture(world, x, y) {
 
 /** Build the network from the current map. Transit uses its real arrival
  *  tiles, including the dry fallback if an entrance has become blocked. */
-export function planTravel(game, goals, { range = 0, cfg = game.pathCfg() } = {}) {
+export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true, details = false } = {}) {
   if (!goals.length) return null;
   const { world } = game;
   const arrivalAt = ({ x, y }) => game._nearestFree(x, y);
-  const stations = hasMrtFareAndClearance(game)
+  const stations = fare && hasMrtFareAndClearance(game)
     ? world.stations.map((station) => ({ station, arrival: arrivalAt(station) }))
     : [];
   const ferries = [];
@@ -28,5 +28,5 @@ export function planTravel(game, goals, { range = 0, cfg = game.pathCfg() } = {}
     }
   }
   const canBoardMrtAt = (x, y) => legalMrtDeparture(world, x, y);
-  return findTravelRoute(cfg, game.playerTile(), goals, { range, stations, ferries, canBoardMrtAt });
+  return findTravelRoute(cfg, from, goals, { range, stations, ferries, canBoardMrtAt, details });
 }

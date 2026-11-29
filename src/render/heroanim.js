@@ -35,6 +35,7 @@
 // WEAPON_CLIP. tests/hero-anim.test.mjs checks every action and weapon type
 // has a clip and that every clip draws.
 import { TICK_MS, TILE, COMBAT_BEAT_MS } from '../config.js';
+import { heroCanvasPoint } from './actorlight.js';
 import { ITEMS } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { agilityClipId } from '../data/objects.js';
@@ -1657,8 +1658,8 @@ const ROPE = '#a8743a', LINE = 'rgba(250,248,235,0.95)', LINE_INK = 'rgba(34,48,
  *  where the context can't say (the headless tests' stand-in). */
 function devicePoint(c, x, y) {
   if (!c.getTransform) return null;
-  const m = c.getTransform();
-  return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+  const at = heroCanvasPoint(c, x, y, {});
+  return [at.x, at.y];
 }
 /** The reverse: a canvas point in the current drawing space. */
 function toLocal(c, p) {

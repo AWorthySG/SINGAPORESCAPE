@@ -9,6 +9,7 @@ const FILTERS = [
   { id: 'mrt', name: 'MRT', badge: 'mrt' },
   { id: 'ferry', name: 'Ferries', badge: 'ferry' },
   { id: 'bank', name: 'Banks', badge: 'bank', types: ['bank'] },
+  { id: 'shop', name: 'Shops', badge: 'shop' },
   { id: 'boss', name: 'Bosses', badge: 'boss' },
   { id: 'tree', name: 'Trees', colour: '#95cd72', types: ['tree'] },
   { id: 'rock', name: 'Rocks', colour: '#c6ccd2', types: ['rock'] },
@@ -35,8 +36,13 @@ function terrainMarkers(game) {
   for (const { from, to } of game.world.ferryLinks || []) {
     buckets.ferry.push(ferryMarker(from, to), ferryMarker(to, from));
   }
-  for (const n of game.npcs) if (n.def.boss && !n.temporary && n.alive) {
-    buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: `${n.name} (level ${n.def.level})` });
+  for (const n of game.npcs) {
+    if (!n.temporary && n.def.shop) {
+      buckets.shop.push({ f: 'shop', x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, label: n.name });
+    }
+    if (n.def.boss && !n.temporary && n.alive) {
+      buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: `${n.name} (level ${n.def.level})` });
+    }
   }
   for (const obj of game.world.objects) {
     const d = obj.def, f = filterByType.get(d.type);
@@ -48,7 +54,7 @@ function terrainMarkers(game) {
   return buckets;
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, onSelect, onTravel }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, onSelect, onTravel, onAddStop }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
@@ -114,6 +120,16 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     });
     if (sel.obj) button('Go', () => game.goToObject(sel.obj));
     else button(sel.crossing ? 'Go to landing' : 'Travel here', () => onTravel(sel));
+    if (onAddStop) {
+      const at = sel;
+      button('Add stop', () => {
+        const added = onAddStop({ x: at.x, y: at.y, label: heading.textContent });
+        const b = actions.lastElementChild;
+        b.textContent = added ? 'Stop added' : 'Already queued or full';
+        b.disabled = true;
+        view?.refresh();
+      });
+    }
     info.appendChild(actions);
   }
 
@@ -133,10 +149,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     choices = [];
     choose.replaceChildren(new Option('Choose a landmark', ''));
     for (const f of FILTERS) {
-      if (!f.badge || !filters.has(f.id) || !markers[f.id].length) continue;
+      if (!filters.has(f.id) || !markers[f.id].length) continue;
       const group = document.createElement('optgroup');
-      group.label = f.name;
-      for (const m of [...markers[f.id]].sort((a, b) => a.label.localeCompare(b.label))) {
+      group.label = f.badge ? f.name : `Nearby · ${f.name}`;
+      const distance = (m) => Math.max(Math.abs(player.x - m.x), Math.abs(player.y - m.y));
+      const listed = f.badge ? markers[f.id] : [...markers[f.id]].sort((a, b) => distance(a) - distance(b)).slice(0, 16);
+      for (const m of [...listed].sort((a, b) => a.label.localeCompare(b.label))) {
         const label = m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
         group.appendChild(new Option(label, String(choices.length)));
         choices.push(m);
@@ -259,6 +277,24 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
         c.globalAlpha = 1;
       }
       hits.push({ x, y, marker: m });
+    }
+
+    const tidal = world.tidalRoute;
+    if (tidal) {
+      c.save(); c.setLineDash(tidal.open ? [] : [3, 3]); c.lineWidth = 3;
+      c.strokeStyle = tidal.open ? '#e9d398' : '#385b74';
+      c.beginPath(); c.moveTo(X(tidal.start.x), Y(tidal.start.y)); c.lineTo(X(tidal.end.x), Y(tidal.end.y)); c.stroke();
+      c.restore();
+    }
+    for (const [i, stop] of (game.tripStops || []).entries()) {
+      const x = X(stop.x), y = Y(stop.y);
+      if (!inside(x, y, 9)) continue;
+      c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2);
+      c.fillStyle = stop.done ? '#3c6a58' : '#e9bd76'; c.fill();
+      c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();
+      c.fillStyle = stop.done ? '#fff7e6' : INK;
+      c.font = '900 12px Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(stop.done ? '✓' : String(i + 1), x, y);
     }
 
     if (sel && inside(X(sel.x), Y(sel.y))) {

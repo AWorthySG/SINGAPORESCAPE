@@ -1,0 +1,111 @@
+/* Trip, field notes and wardrobe use the bank and crafting panels' palette. */
+.field-panel { display: grid; gap: 9px; color: var(--menu-ink); overflow-wrap: anywhere; }
+.field-panel p { margin: 0; font-size: var(--fs-md); }
+.field-panel h3 { margin: 0; font: 900 var(--fs-lg) / 1.2 var(--font-display); }
+.field-list { display: grid; gap: 7px; list-style: none; padding: 0; margin: 0; min-width: 0; }
+.field-card {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--menu-line);
+  border-radius: 11px;
+  background: linear-gradient(155deg, #fffdf6, #fcf3e2);
+}
+.field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.map-field-actions { margin-bottom: 8px; }
+.field-form { display: grid; gap: 4px; min-width: 0; color: var(--menu-ink); font-weight: 800; }
+#modal-body :is(.field-panel button, .field-actions button, .field-form select, .field-records button) {
+  min-height: 36px;
+  border: 1px solid #aa9270;
+  border-radius: 9px;
+  padding: 5px 10px;
+  background: #fffaf0;
+  color: var(--menu-ink);
+  font: 800 var(--fs-md) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+}
+#modal-body .field-form select { width: 100%; padding-inline-end: 25px; text-overflow: ellipsis; font-size: max(16px, var(--fs-md)); }
+#modal-body :is(.field-primary, .field-panel button[aria-pressed="true"], .field-records button[aria-pressed="true"]) {
+  background: var(--menu-action);
+  border-color: #254b45;
+  color: #fffaf0;
+}
+#modal-body :is(.field-panel, .field-records) button:disabled { opacity: .65; cursor: default; }
+.field-card > button { justify-self: start; }
+.trip-leg, .trophy-progress { color: #465853; font-variant-numeric: tabular-nums; }
+.trophy-exchange { margin-top: 12px; }
+.trophy-exchange progress { width: min(150px, 100%); accent-color: var(--menu-action); }
+.trophy-spare { justify-content: space-between; }
+.field-record-title { display: flex; align-items: center; gap: 7px; }
+.field-records p { margin: 0; white-space: pre-line; }
+.wardrobe { grid-template-columns: minmax(115px, 1fr) minmax(0, 1.5fr); }
+.wardrobe > p { grid-column: 1 / -1; }
+.wardrobe canvas {
+  display: block; width: 100%; aspect-ratio: 1;
+  border: 1px solid var(--menu-line); border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 65%, #fff9e8, #e1eadd);
+}
+#open-wardrobe { margin: 5px 0; }
+.layout-preview {
+  position: relative; margin-inline: auto; width: min(100%, 330px);
+  height: 160px; border: 1px solid #a5ab85; border-radius: 12px;
+  background: linear-gradient(150deg, #c6d8ac, #efe1b4);
+}
+.layout-preview.portrait { width: min(100%, 150px); height: 195px; }
+.layout-control {
+  position: absolute; display: grid; place-items: center;
+  border: 1px solid #b3935a; border-radius: 50%; background: #2a544c; color: #fff7e1;
+  transform: translate(-50%, -50%); font-size: 10px; font-weight: 900; text-align: center;
+  touch-action: none; cursor: grab;
+}
+.layout-control.quick { border-radius: 7px; font-size: 0; }
+.layout-control.quick::after { content: '•••'; font-size: 10px; }
+.layout-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.layout-fields fieldset { min-width: 0; margin: 0; padding: 6px; border: 1px solid var(--menu-line); border-radius: 8px; }
+.layout-fields legend { font-weight: 900; }
+.layout-fields label { display: grid; gap: 2px; font-size: var(--fs-sm); }
+.layout-fields input { width: 100%; min-height: 24px; margin: 0; accent-color: var(--menu-action); }
+
+@media (pointer: coarse), (max-width: 620px) {
+  #modal-body :is(.field-panel button, .field-actions button, .field-form select, .field-records button) { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .wardrobe { grid-template-columns: minmax(0, 1fr); }
+  .wardrobe canvas { width: min(50%, 170px); margin-inline: auto; }
+}
+@media (pointer: coarse) {
+  #game-root.custom-touch-layout #joystick {
+    --half-stick: calc(var(--ctl-stick-size) / 2);
+    left: clamp(max(8px, env(safe-area-inset-left)), calc(var(--ctl-stick-x) - var(--half-stick)),
+      calc(100% - var(--ctl-stick-size) - max(8px, env(safe-area-inset-right))));
+    top: clamp(max(8px, env(safe-area-inset-top)), calc(var(--ctl-stick-y) - var(--half-stick)),
+      calc(100% - var(--ctl-stick-size) - max(8px, env(safe-area-inset-bottom))));
+    right: auto; bottom: auto;
+    width: var(--ctl-stick-size); height: var(--ctl-stick-size);
+  }
+  #game-root.custom-touch-layout #quickbar {
+    left: clamp(max(8px, env(safe-area-inset-left)), calc(var(--ctl-quick-x) - var(--ctl-quick-size)),
+      calc(100% - var(--ctl-quick-size) * 2 - 6px - max(8px, env(safe-area-inset-right))));
+    top: clamp(max(8px, env(safe-area-inset-top)), calc(var(--ctl-quick-y) - var(--ctl-quick-size) / 2),
+      calc(100% - var(--ctl-quick-size) - max(8px, env(safe-area-inset-bottom))));
+    right: auto; bottom: auto; width: max-content;
+  }
+  #game-root.custom-touch-layout #quickbar > .qb-btn { width: var(--ctl-quick-size); height: var(--ctl-quick-size); }
+  #game-root.custom-touch-layout #quickbar.open .qb-pop {
+    --tray-width: calc(var(--ctl-quick-size) * 2 + 22px);
+    position: fixed;
+    left: clamp(8px, calc(var(--ctl-quick-x) - var(--tray-width) / 2), calc(100% - var(--tray-width) - 8px));
+    right: auto;
+    top: calc(var(--ctl-quick-y) + var(--ctl-quick-size) / 2 + 8px);
+    bottom: auto;
+    max-height: max(100px, calc(100dvh - var(--ctl-quick-y) - var(--ctl-quick-size) / 2 - 16px));
+    grid-template-columns: repeat(2, var(--ctl-quick-size));
+  }
+  #game-root.custom-touch-layout.custom-quick-up #quickbar.open .qb-pop {
+    top: auto; bottom: calc(100dvh - var(--ctl-quick-y) + var(--ctl-quick-size) / 2 + 8px);
+    max-height: max(100px, calc(var(--ctl-quick-y) - var(--ctl-quick-size) / 2 - 16px));
+  }
+  #game-root.custom-touch-layout #quickbar.open .qb-pop .qb-btn {
+    width: var(--ctl-quick-size); height: var(--ctl-quick-size); min-width: 44px; min-height: 44px;
+  }
+}

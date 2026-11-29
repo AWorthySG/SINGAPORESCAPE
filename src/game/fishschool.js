@@ -20,6 +20,7 @@
 import { getItem } from '../data/items.js';
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
+import { recordFishHaul } from './fieldrecords.js';
 import { mulberry32 } from './pets.js';
 import { toolBonus } from './tools.js';
 import { schoolJackpot, SEAM_MULT, tallyWhole } from './jackpot.js';
@@ -204,6 +205,7 @@ export class FishSchools {
     const n = Math.min(want, g.inventory.canAdd(fishId, want));
     if (n <= 0) return 0;
     g.inventory.add(fishId, n);
+    recordFishHaul(g, fishId, n);
     tallyWhole(fishId, n);   // never copied by an unlock double (skillunlocks.js)
     const xpEach = (obj.def.catches.find((c) => c.id === fishId)?.xp || 0) * xpMult;
     g.skills.addXp('fishing', xpEach * n);

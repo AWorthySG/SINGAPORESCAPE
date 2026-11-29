@@ -220,6 +220,9 @@ const RAW = {
   lemongrass: { name: 'Lemongrass', icon: '🌿', value: 9, stackable: true, tags: ['herb'], examine: 'A fragrant stalk of lemongrass.' },
   pandan_leaves: { name: 'Pandan leaves', icon: '🍃', value: 7, stackable: true, tags: ['herb'], examine: 'Sweet, fragrant pandan — the vanilla of the East.' },
   turmeric: { name: 'Turmeric', icon: '🫚', value: 11, stackable: true, tags: ['herb'], examine: 'A golden root that colours and flavours a dish.' },
+  raincap_mushroom: { name: 'Raincap mushroom', icon: '🍄', value: 8, stackable: true, examine: 'A tender mushroom from the damp Bukit Timah trail.' },
+  raincap_soup: { name: 'Raincap soup', icon: '🥣', value: 32, heal: 12, stackable: true, examine: 'A warm forest mushroom soup.' },
+
   // ---- Cultural capes ----
   batik_cape: { name: 'Batik cape', icon: '🧣', value: 6000, examine: 'A cape block-printed with traditional batik patterns.',
     equip: { slot: 'cape', req: {}, bonuses: { attack: 3, strength: 3, defence: 4, ranged: 3, magic: 3 } } },

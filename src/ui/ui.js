@@ -50,6 +50,11 @@ import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSl
 import { MRT_FARE } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { renderTerrainMap } from './terrainmap.js';
+import { openTripPlanner } from './tripui.js';
+import { addTripStop } from '../game/tripplanner.js';
+import { openFieldRecords, openFieldWeather } from './fieldui.js';
+import { openWardrobe } from './wardrobeui.js';
+import { installTouchLayout } from './touchlayout.js';
 import { EQUIP_SLOTS, canDualPair, isTwoHanded, offhandBlocked, takesQuiver } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
@@ -229,6 +234,7 @@ export class UI {
       b.setAttribute('aria-keyshortcuts', key);
       b.title = `${b.title} (${key})`;
     });
+    document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => openKeyboardControls(this));
     this.el.panelHead = document.getElementById('panel-head');
     this.el.panelTitle = document.getElementById('panel-title');
@@ -328,7 +334,7 @@ export class UI {
     });
 
     // Bus subscriptions.
-    this.bus.on('tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._tipsTick(); });
+    this.bus.on('tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     this._initMinimalHud();
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
     this.playHud = new PlayHud(this);   // Focus, Rested and the Grave button (playhud.js)
@@ -419,7 +425,8 @@ export class UI {
     this.renderSpec();
     this.renderAbilities();
     this.renderTracker();
-    installHomeUI(this);   // the kampong home's panel and its button by the map (homeui.js)
+    installHomeUI(this);
+    installTouchLayout(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
@@ -3647,6 +3654,7 @@ export class UI {
     sec('Help');
     mk('Opening quest', () => this.openFirstJourney());
     mk('Keyboard controls (?)', () => openKeyboardControls(this));
+    mk('Touch layout', () => this.openTouchLayout());
     mk('Compendium: how the game works', () => openCompendium(this));
     const hint = document.createElement('div');
     hint.className = 'hint';
@@ -3871,6 +3879,11 @@ export class UI {
     btn.addEventListener('click', () => this.openBestiary());
     panel.insertBefore(btn, panel.firstChild);
     addCollectionButton(this, panel);   // the Collection log and pets (collectionui.js)
+    const records = document.createElement('button');
+    records.type = 'button'; records.className = 'bestiary-open collection-open';
+    records.textContent = 'Personal records';
+    records.onclick = () => openFieldRecords(this);
+    panel.append(records);
     // (The Compendium is one tap away in the Codex and in Settings: a third
     // copy at the top of the Journal only pushed the quests down.)
   }
@@ -4577,7 +4590,7 @@ export class UI {
   // ---------------- World map ----------------
   openWorldMap(focus = null, { back } = {}) {
     const game = this.game, world = game.world;
-    const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank']);
+    const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
     let mode = selected ? 'terrain' : this._mapMode || 'atlas';
     const terrain = () => {
@@ -4614,6 +4627,19 @@ export class UI {
         switcher.appendChild(b);
       }
       body.appendChild(switcher);
+      const tools = document.createElement('div');
+      tools.className = 'field-actions map-field-actions';
+      const trips = document.createElement('button');
+      const setTripLabel = () => { trips.textContent = `Trip planner (${game.tripStops?.length || 0})`; };
+      const weather = document.createElement('button');
+      trips.type = weather.type = 'button';
+      setTripLabel();
+      weather.textContent = 'Weather and tides';
+      const returnToMap = () => this.openWorldMap(selected, { back });
+      trips.onclick = () => openTripPlanner(this, returnToMap);
+      weather.onclick = () => openFieldWeather(this, returnToMap);
+      tools.append(trips, weather);
+      body.append(tools);
       if (mode === 'atlas') {
         this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, (target) => {
           selected = target;
@@ -4625,6 +4651,7 @@ export class UI {
         this._mapViewport = renderTerrainMap(body, {
           game, filters, terrain: terrain(), selected,
           onSelect: (target) => { selected = target; },
+          onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
           onTravel: (target) => { game.travelToTile({ x: target.x, y: target.y }); this.closeModal(); },
         });
       }

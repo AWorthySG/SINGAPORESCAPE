@@ -52,6 +52,9 @@ import { labelMode, objectLabelAlpha, npcNameVisible, targetTag, targetTagY, TAG
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, SERVE_RELEASE_MS } from './heroanim.js';
+import { visibleAppearance } from '../game/appearance.js';
+import { fieldForecast } from '../game/fieldweather.js';
+import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart.js';
 import { petDrawable } from './petsprite.js';
 import { RARITY } from '../game/loot.js';
 // The effects a melee blow spawns that wait for its strike (see _holdForStrike).
@@ -375,6 +378,7 @@ export class Renderer {
     // Weather (weather.js): the sky for this region and moment, then puddles and
     // ripples on the ground, under everyone. Looks only; never gameplay.
     this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
+    drawTidalFlats(ctx, game.world.tidalRoute, ox, oy, vw, vh);
     // Critters move on and objects near you react (bushes sway, tall things fade).
     this.react.update(game, fdt);
     {
@@ -412,6 +416,13 @@ export class Renderer {
     for (const o of visObjs) {
       if (o.def.footprint) continue;   // landmarks: below, by their own list
       const type = o.def.type;
+      if (type === 'raincap') {
+        const f = fieldForecast(game.playMs);
+        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
+        drawables.push({ sortY: o.y + 0.4, z: 1,
+          draw: () => drawRaincapPatch(ctx, cx, cy, f.damp && game.lastRaincapSlot !== f.slot) });
+        continue;
+      }
       if (type === 'rock') {
         const rock = miningRockSpriteLayout(o), cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
         const selected = !o.depleted && (game.hover?.obj === o || game.player.action?.obj === o);
@@ -472,6 +483,7 @@ export class Renderer {
           const tray = this._servedDish;
           if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, now - tray.at, calm)) this._servedDish = null;
         }
+        if (o.objId === 'home_trophy') drawRecordTrophies(ctx, game, cx, cy);
         if (o.objId === 'bank_booth' && o.x === bank.x && o.y === bank.y) drawHeritageBank(ctx, cx, cy);
         if (o.objId === 'stall_food' && o.x === market.x && o.y === market.y) drawMarketValance(ctx, cx, cy, timeMs, trim || calm);
       } });
@@ -699,7 +711,7 @@ export class Renderer {
         const offhand = game.equipment.get('shield'), dualWield = game.equipment.isDualWielding();
         const offhandWeapon = !!offhand && !!getItem(offhand).equip?.weaponType;
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-          anim, calm, light: characterLight, low: game.lowFx,
+          anim, calm, light: characterLight, low: game.lowFx, appearance: visibleAppearance(game),
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
           hasBody: !!game.equipment.get('body'), hasWeapon: !!game.equipment.get('weapon'), weaponType: style,
