@@ -698,6 +698,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'ui-places', 'ui-search', 'ui-daily', 'ui-report',   // the Codex's Places and Search, Daily revision, Report card (FX-1)
     // The small controls, one family (UI-5): close, more, edit, settings, postcard, compass, day, night, fold, sort, next target.
     'ui-close', 'ui-more', 'ui-edit', 'ui-settings', 'ui-photo', 'ui-compass', 'ui-day', 'ui-night', 'ui-collapse', 'ui-sort', 'ui-target',
+    'ui-faith', 'ui-auto-gather',
     ...['fine', 'superior', 'epic', 'legendary', 'mythic'].map((q) => `quality-${q}`),
   ];
   export const playIconHTML = (name, size, cls = '') => `<img class="ui-ic ${cls}" src="assets/icons/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" onerror="this.remove()" />`;

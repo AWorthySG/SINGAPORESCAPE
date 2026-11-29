@@ -20,6 +20,41 @@ test('the Auto button names what is switched on, and a waiting grave', () => {
   assert.equal(autoLabel({ grave: true }), 'Auto · Grave');
 });
 
+test('the folded Auto button shows the basket when Gather is its only mode', () => {
+  const caption = { textContent: 'Auto' };
+  const classes = new Set();
+  const button = {
+    querySelector: (selector) => selector === '.am-text' ? caption : null,
+    setAttribute() {},
+    classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
+  };
+  const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-menu-btn': button };
+  const game = { bus: { on() {} } };
+  const hud = new CompactHud({ game });
+  globalThis.document = { getElementById: (id) => elements[id] };
+  try {
+    game.autoGather = true;
+    hud.tick();
+    assert.equal(caption.textContent, 'Auto Gather');
+    assert.ok(classes.has('gathering'));
+    game.play = { grave: {} };
+    hud.tick();
+    assert.equal(caption.textContent, 'Auto Gather · Grave');
+    assert.ok(classes.has('gathering') && classes.has('grave'));
+    game.autoBattle = true;
+    game.play.grave = null;
+    hud.tick();
+    assert.equal(caption.textContent, 'Battle + Gather');
+    assert.ok(classes.has('running') && !classes.has('gathering'));
+    game.autoBattle = game.autoGather = false;
+    hud.tick();
+    assert.equal(caption.textContent, 'Auto');
+    assert.equal(classes.size, 0);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
 test('the folded log previews pickups and named drops', () => {
   assert.equal(lootExcerpt('You loot: 2 x Copper ore.', 'game'), 'Loot · 2 x Copper ore');
   assert.equal(lootExcerpt('You pick up a Rusty sword.', 'game'), 'Loot · a Rusty sword');
