@@ -267,7 +267,7 @@ export function sheetBounds(panel) {
   const x = (parent?.left ?? 0) + panel.offsetLeft, y = (parent?.top ?? 0) + panel.offsetTop;
   const width = panel.offsetWidth, height = panel.offsetHeight;
   const left = Math.min(live.left, x - width * .02), top = Math.min(live.top, y - height * .02);
-  const right = Math.max(live.right, x + width), bottom = Math.max(live.bottom, y + height);
+  const right = Math.max(live.right, x + width * 1.02), bottom = Math.max(live.bottom, y + height * 1.02);
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 

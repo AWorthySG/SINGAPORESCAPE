@@ -3950,11 +3950,11 @@ export class UI {
     (this.lane ||= new NoticeLane(this)).push({ html, tag, kind: 'banner' });
   }
 
-  showCelebration({ title, name, itemId, boss, detail }) {
-    const portrait = boss && portraitFor(boss.npcId, boss.def);
+  showCelebration({ title, name, itemId, boss, pet, detail }) {
+    const portrait = boss ? portraitFor(boss.npcId, boss.def) : pet ? portraitFor(pet, getNpc(pet)) : null;
     const paint = portrait
       ? `<img src="${portrait.src}" style="${portrait.tint ? `filter:${portrait.tint}` : ''}" alt="" onerror="this.remove()" />`
-      : itemId ? itemIconSVG(itemId, 52) : playIconHTML('ui-monster-journal', 48);
+      : itemId ? itemIconSVG(itemId, 52) : playIconHTML(pet ? 'ui-pets' : 'ui-monster-journal', 48);
     const html = `<span class="nl-award-art" aria-hidden="true">${paint}</span>`
       + `<span class="nl-award-copy"><span class="nl-award-title">${escapeHtml(title)}</span>`
       + `<b>${escapeHtml(name)}</b>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>`;

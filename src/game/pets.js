@@ -139,7 +139,7 @@ export class Pets {
       g.msg?.(`You have a funny feeling you would have been followed... (${P.name} again: ${this.owned[id]} found)`, 'level');
     } else {
       g.msg?.(`You have a funny feeling you're being followed... ${P.name} has joined you! (from ${P.source})`, 'level');
-      g.banner?.(`<span class="big">New pet!</span>${P.name} is following you`);
+      g.bus?.emit('celebration', { title: 'New companion', name: P.name, pet: P.npcId, detail: `From ${P.source}` });
       g.bus?.emit('sfx', 'dropepic');
       if (g.player) g.spawnSparkle?.(g.player, '#ffd24a', 20);
       if (!this.active) this.summon(id);
