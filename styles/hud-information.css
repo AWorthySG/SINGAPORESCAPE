@@ -142,6 +142,63 @@
 
 #game-root #notice-lane .nl-more { background: var(--hud-enamel); }
 #game-root #notice-lane .nl-leaving { pointer-events: none; }
+#game-root #notice-lane.covered { visibility: hidden; }
+
+.hud-icon-plate {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  vertical-align: middle;
+}
+.hud-icon-plate > :is(.hud-icon-paint, .hud-icon-fallback) { grid-area: 1 / 1; }
+.hud-icon-plate > .hud-icon-paint,
+.hud-icon-plate.paint-ready > .hud-icon-fallback { visibility: hidden; }
+.hud-icon-plate.paint-ready > .hud-icon-paint { visibility: visible; }
+
+.nl-level-icon { display: inline-flex; vertical-align: middle; margin-inline-end: 5px; }
+#game-root #notice-lane .nl-milestone {
+  border-inline-start-color: #b57b30;
+  background: linear-gradient(110deg, #f6dfab, #fff6df 50%, #f7eedb);
+}
+.nl-milestone .nl-level-icon {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff2b9 28%, #edc978);
+  padding: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .nl-milestone:not(.nl-kept) .nl-level-icon { animation: milestoneGlint .4s var(--ease-out) both; }
+}
+@keyframes milestoneGlint {
+  from { opacity: .55; transform: scale(.8); }
+  to { opacity: 1; transform: none; }
+}
+#game-root #notice-lane .nl-celebration {
+  padding: 6px 8px;
+  border-color: #ad8753;
+  border-inline-start-color: #bd822d;
+  background: linear-gradient(110deg, #f5dfae, #fff7e5 37%, #f5ead3);
+  gap: 8px;
+  min-height: 59px;
+}
+.nl-celebration .nl-more { align-self: center; }
+.nl-award-art {
+  inline-size: 49px;
+  block-size: 49px;
+  border: 1px solid #9b794a;
+  border-radius: 45% 45% 35% 35%;
+  background: radial-gradient(ellipse at 50% 38%, #fff0c9, #e3c490);
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+}
+.nl-award-art :is(img, svg) { width: 94%; height: 94%; object-fit: contain; }
+.nl-award-copy { flex: 1; min-width: 0; line-height: 1.2; }
+.nl-award-copy :is(b, small), .nl-award-title { display: block; overflow-wrap: anywhere; }
+.nl-award-copy b { font-size: var(--fs-md); color: #293e43; }
+.nl-award-title { font-size: var(--fs-xs); font-weight: 900; color: #79521c; }
+#notice-lane .nl-mini.nl-celebration .nl-text { display: flex; align-items: center; gap: 6px; }
+.nl-mini .nl-award-art { inline-size: 32px; block-size: 32px; }
 
 #game-root #chatbox {
   box-sizing: border-box;

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  DUR, motionOff, easeHeight, swapIn, staggerIn, bump, exitGhost, sheetCloseGhost, celebrateLevel, installPressStates,
+  DUR, motionOff, easeHeight, swapIn, staggerIn, bump, exitGhost, sheetCloseGhost, installPressStates,
   STAGGER_MAX,
 } from '../src/ui/motion.js';
 import { countUp } from '../src/ui/uifx.js';
@@ -47,10 +47,9 @@ test('motion helpers do nothing headless, and the real change still happens', ()
   easeHeight(el(), () => ran++);
   assert.equal(ran, 1, 'easeHeight always runs the redraw');
   for (const f of [() => swapIn(el()), () => staggerIn({ children: [el()] }), () => bump({}), () => exitGhost({}, 'x'),
-    () => sheetCloseGhost({}), () => celebrateLevel({ skill: 'attack', name: 'Melee', level: 10 }), () => installPressStates()]) {
+    () => sheetCloseGhost({}), () => installPressStates()]) {
     assert.doesNotThrow(f);
   }
-  assert.equal(celebrateLevel({ skill: 'attack', name: 'Melee', level: 10 }), null);
   assert.deepEqual(DUR, { fast: 120, med: 180, slow: 260 });
 });
 
@@ -135,12 +134,11 @@ test('the motion block: tokens, exits, burst and stillness rules', () => {
     const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
     for (const p of props) assert.ok(['transform', 'opacity'].includes(p), `${name} moves only transform/opacity (found ${p})`);
   }
-  // Stillness: both the system setting and Settings > Reduce motion hide the burst and ghosts.
-  assert.match(bare, /@media \(prefers-reduced-motion: reduce\) \{[^]*#lvl-burst, \.ui-ghost \{ display: none !important; \}/);
-  assert.match(bare, /body\.reduce-motion :is\(#lvl-burst, \.ui-ghost\) \{ display: none !important; \}/);
-  // Ghosts never take taps; the burst never does either.
+  // Stillness: both the system setting and Settings > Reduce motion hide the ghosts.
+  assert.match(bare, /@media \(prefers-reduced-motion: reduce\) \{[^]*\.ui-ghost \{ display: none !important; \}/);
+  assert.match(bare, /body\.reduce-motion \.ui-ghost \{ display: none !important; \}/);
+  // Ghosts never take taps.
   assert.match(bare, /\.ui-ghost, \.ui-ghost \* \{ pointer-events: none !important; \}/);
-  assert.match(bare, /#lvl-burst \{[^}]*pointer-events: none;/);
   // Not the phone block's exact header (layout tests read main.css's by its text).
   assert.ok(!block.includes('@media (pointer: coarse) and (max-width: 540px) {'));
 });
@@ -152,7 +150,9 @@ test('ui.js hooks the motion in without changing when state changes', () => {
   assert.match(src, /sheetCloseGhost\(panel, this\.game\);\n\s*panel\.classList\.toggle\('collapsed', collapsed\);/);
   // A window opened from another fades in; a fresh one staggers its sections.
   assert.match(src, /if \(swap\) swapIn\(this\.el\.modalBody, this\.game\);\n\s*else staggerIn\(this\.el\.modalBody, this\.game\);/);
-  assert.match(src, /celebrateLevel\(\{ skill: last\.sk\.id/);
+  assert.match(src, /const kind = big \? 'milestone' : 'level'/);
+  const hud = read('styles/hud-information.css');
+  assert.match(hud, /@media \(prefers-reduced-motion: no-preference\) \{\s*body:not\(\.reduce-motion\) \.nl-milestone/);
 });
 
 test('the modulepreload list carries motion.js', () => {

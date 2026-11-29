@@ -175,7 +175,10 @@ export function makeBatch(game, a, once) {
   if (any > 0) {
     const { skill } = makeInfo(a);
     game.bus.emit('sfx', `make:${skill === 'hawkering' ? 'hawker' : skill}`);
-    game.spawnSparkle?.(game.player, '#ffd24a', 10);
+    const meal = makeInfo(worked);
+    if (worked.obj && (meal.skill === 'cooking' || meal.skill === 'hawkering')) {
+      game.bus.emit('mealready', { id: meal.result, station: worked.obj });
+    } else game.spawnSparkle?.(game.player, '#ffd24a', 10);
     game.bus.emit('skillpose', { action: worked, target: worked.obj });
   }
   return false;

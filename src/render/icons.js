@@ -1039,6 +1039,15 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
     'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music']);
   export const skillIconSVG = (id, size = 20, cls) => (SKILL_ART.has(id) ? artImg(`skill-${id}`, size, cls) : svg(S[id] || S.attack, size, cls));
+
+  // Both layers occupy the same box. Show the vector until the paint has
+  // loaded, including when the request fails or is still decoding.
+  const hudArt = (file, fallback, size) => `<span class="hud-icon-plate" aria-hidden="true">${svg(fallback, size, 'hud-icon-fallback')}`
+    + `<img class="hud-icon-paint" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" draggable="false" decoding="async"`
+    + ` onload="this.parentElement.classList.add('paint-ready')" onerror="this.remove()" /></span>`;
+
+  export const hudSkillIcon = (id, size) => SKILL_ART.has(id)
+    ? hudArt(`skill-${id}`, S[id] || T.skills, size) : skillIconSVG(id, size);
   /** Prayer and spell icons (assets/icons/prayer-<id>.webp, spell-<id>.webp). */
   export const prayerIconHTML = (id, size = 28, cls, tint) => artImg(`prayer-${id}`, size, cls, tint);
   export const spellIconHTML = (id, size = 28, cls) => (SPELL_SVG[id] ? svg(SPELL_SVG[id], size, cls) : artImg(`spell-${id}`, size, cls));
@@ -1073,6 +1082,11 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   const ABILITY_SVG = {};
   // Each ability has its own icon; an ability may borrow another's with `art`.
   export const abilityIconHTML = (id, size = 34, cls) => (ABILITY_SVG[id] ? svg(ABILITY_SVG[id], size, cls) : artImg(`ability-${ABILITY_BY_ID[id]?.art || id}`, size, cls));
+  export function hudAbilityIcon(id, size) {
+    const ability = ABILITY_BY_ID[id];
+    const fallback = { guard: S.defence, heal: S.hitpoints, buff: S.prayer }[ability?.kind] || S.attack;
+    return hudArt(`ability-${ability?.art || id}`, ABILITY_SVG[id] || fallback, size);
+  }
   // Side-panel tabs that have a real A-Worthy mascot icon use the artwork;
   // the rest keep their stickered vector until artwork exists.
   const TAB_ART = new Set(['inventory', 'equipment', 'skills', 'combat', 'prayer', 'quests', 'achievements', 'settings']);

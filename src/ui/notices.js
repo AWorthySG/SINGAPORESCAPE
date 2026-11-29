@@ -34,6 +34,15 @@ export class NoticeQueue {
       id: ++this._id, key, html: n.html || '', kind: n.kind || 'note', tag: n.tag ?? null,
       ttl: n.ttl ?? DEFAULT_TTL, priority: n.priority || 0, count: 1, shownAt: null,
     };
+    // Show a victory or exceptional drop while the player can still see what
+    // earned it. The interrupted hint returns when the award leaves.
+    if (item.kind === 'celebration') {
+      const showing = this.visible();
+      if (showing.length >= this.max) {
+        const ordinary = showing.find(x => x.kind !== 'celebration' && x.priority < item.priority);
+        if (ordinary) ordinary.shownAt = null;
+      }
+    }
     this.items.push(item);
     this._trim();
     this._promote(now);

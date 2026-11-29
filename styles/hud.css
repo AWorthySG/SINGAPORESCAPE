@@ -132,7 +132,19 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
   pointer-events: none;
 }
 #attack-btn .atk-art { width: min(36px, 48%); height: auto; }
-#attack-btn .atk-art + .atk-icon { display: none; }
+#attack-btn .atk-art:not(.paint-ready), #attack-btn .atk-art.paint-ready + .atk-icon { display: none; }
+.hud-control-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  min-height: 18px;
+  flex: none;
+  color: #efc482;
+  line-height: 1;
+}
+.hud-control-icon > * { grid-area: 1 / 1; }
+.hud-control-icon .hud-control-art:not(.paint-ready),
+.hud-control-icon .hud-control-art.paint-ready + span { visibility: hidden; }
 #game-root #ability-bar #auto-menu-btn {
   padding-inline: 8px;
   color: var(--hud-ivory);
@@ -156,8 +168,8 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #game-root #ability-bar #auto-menu-btn.running .am-dot { background: #a6e1ad; }
 #game-root #ability-bar #auto-menu-btn.grave .am-dot { background: #ffd68d; }
 #auto-menu-btn .am-mark { position: relative; display: grid; place-items: center; flex: none; }
-#auto-menu-btn .am-mark .hud-control-art[hidden] { display: none; }
-#auto-menu-btn .am-mark:has(.hud-control-art:not([hidden])) .am-dot {
+#auto-menu-btn .am-mark .hud-control-art:is([hidden], :not(.paint-ready)) { display: none; }
+#auto-menu-btn .am-mark:has(.hud-control-art.paint-ready:not([hidden])) .am-dot {
   position: absolute;
   bottom: 0;
   right: 0;
@@ -277,7 +289,7 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #boss-bar #boss-bar-life { color: #fff6e6; text-shadow: 0 1px 2px #27171a, 0 0 2px #27171a; }
 
 @media (pointer: coarse) {
-  #game-root #ability-bar #auto-menu-btn:has(.am-mark .hud-control-art:not([hidden])) { max-width: 128px; }
+  #game-root #ability-bar #auto-menu-btn:has(.am-mark .hud-control-art.paint-ready:not([hidden])) { max-width: 128px; }
   #joystick {
     border-color: var(--hud-gold);
     background: radial-gradient(circle at 50% 35%, #416362, #1e3539);

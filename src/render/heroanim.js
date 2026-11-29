@@ -41,7 +41,7 @@ import { agilityClipId } from '../data/objects.js';
 import { itemIconImage } from './icons.js';
 import { bestTool } from '../game/tools.js';
 import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
-import { rockImpactPoint } from './miningRock.js';
+import { rockImpactPoint, rockLayout } from './miningRock.js';
 
 const EASE = {
   lin: (x) => x,
@@ -1329,8 +1329,12 @@ function beatFx(game, skillId, a) {
   const o = a?.obj, p = game.player;
   const pc = p.renderCenter ? p.renderCenter() : { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
   if (skillId === 'mining' && o?.def?.type === 'rock') {
+    const state = stateOf(p);
+    if (state.oreTick === game.tickCount && state.oreNode === o) return;
+    state.oreTick = game.tickCount;
+    state.oreNode = o;
     const strike = rockImpactPoint(o, pc);
-    spawnBeatFx(game, kind, strike.x, strike.y);
+    spawnBeatFx(game, 'ore', strike.x, strike.y, rockLayout(o).stone);
     return;
   }
   // The spot struck: between the hero and the object, a little up off the ground.
@@ -1339,7 +1343,7 @@ function beatFx(game, skillId, a) {
   spawnBeatFx(game, kind, x, y);
 }
 const R = Math.random;
-export function spawnBeatFx(game, kind, x, y) {
+export function spawnBeatFx(game, kind, x, y, stone) {
   const push = (n, f) => { for (let i = 0; i < n; i++) game._pushParticle(f(i)); };
   const spray = (n, cols, { up = 0.1, spread = 0.07, g = 0.0005, life = 420, size = 1.6, add = false, dy = 0 } = {}) =>
     push(n, (i) => ({ x: x + (R() - 0.5) * 6, y: y + dy + (R() - 0.5) * 4, vx: (R() - 0.5) * spread * 2, vy: -up * (0.5 + R() * 0.7),
@@ -1351,6 +1355,19 @@ export function spawnBeatFx(game, kind, x, y) {
         size: 2.2, color: R() < 0.5 ? '#5fae4a' : '#8fcf5a', shape: 'leaf', rot: R() * 6, spin: (R() - 0.5) * 0.006 }));
       break;
     case 'sparks': spray(3, ['#ffe9a8', '#ffb347'], { up: 0.13, spread: 0.1, add: true, life: 300, size: 1.3 }); spray(3, ['#9a9a9a', '#6f6f6f'], { up: 0.1 }); break;
+    case 'ore': {
+      const still = game.reduceMotion, few = game.lowFx || game.fxTrim || still;
+      const count = few ? 2 : 5;
+      push(count, (i) => ({
+        x: x + (still ? (i ? 3 : -3) : 0), y: y - (still ? 3 : 0),
+        vx: still ? 0 : ((i + 0.5) / count - 0.5) * .20,
+        vy: still ? 0 : -(.055 + R() * .07), g: still ? 0 : .00048,
+        life: 310 + R() * 90, maxLife: 400, size: 1.7 + R() * 1.3,
+        color: stone, shape: 'ore-chip', rot: R() * 6, spin: still ? 0 : (R() - .5) * .015,
+      }));
+      if (!few) spray(2, ['#ffe9a8', '#ffb347'], { up: .12, spread: .07, add: true, life: 230, size: 1.1 });
+      break;
+    }
     case 'anvil': spray(6, ['#fff1b0', '#ffb347', '#ff7a3a'], { up: 0.14, spread: 0.11, add: true, life: 320, size: 1.2 }); break;
     case 'splash': spray(6, ['#bfe3ff', '#ffffff', '#7fc8ff'], { up: 0.12, spread: 0.06, g: 0.0006, life: 450, size: 1.7 }); break;
     case 'puff': spray(3, ['rgba(230,230,230,0.8)', 'rgba(200,200,200,0.7)'], { up: 0.04, spread: 0.02, g: -0.00002, life: 700, size: 3, dy: -6 }); spray(2, ['#ffb347'], { up: 0.08, add: true, life: 300, size: 1.2 }); break;
@@ -1891,6 +1908,20 @@ function flyingHarpoon(c, id, x, y, ang) {
 /** The caught fish (its own sticker, else a little silver fish) flipping
  *  from the water at a into the hero at b, s 0..1. Returns where it is. */
 function fishFlip(c, id, a, b, s, face, low) {
+  if (id && !low && s > 0 && s < .84) {
+    const k = s / .84;
+    // A hooked catch breaks out over a pair of teal-edged rings. Casts only
+    // disturb the float, so landing a fish reads differently at a glance.
+    c.save();
+    c.globalAlpha *= 1 - k;
+    const radius = 5 + k * 12;
+    c.strokeStyle = '#337893'; c.lineWidth = 1.8;
+    c.beginPath(); c.ellipse(a[0], a[1] + 1, radius, radius * .3, 0, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    ripple(c, a[0], a[1], k, 1.7);
+    ripple(c, a[0], a[1] + 1, (k - .16) / .84, 1.1);
+    splash(c, a[0], a[1], k, 9);
+  }
   const mx = (a[0] + b[0]) / 2, my = Math.min(a[1], b[1]) - 40, u = 1 - s;
   const x = u * u * a[0] + 2 * u * s * mx + s * s * b[0], y = u * u * a[1] + 2 * u * s * my + s * s * b[1];
   const sc = s > 0.8 ? 1 - (s - 0.8) * 3 : 1;
@@ -1911,7 +1942,7 @@ function fishFlip(c, id, a, b, s, face, low) {
 export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
   const f = anim?.fish;
   if (!f) return;
-  const low = !!anim.low, k = f.k, t = f.t, face = f.face;
+  const low = !!(anim.low || anim.calm), k = f.k, t = f.t, face = f.face;
   const hand = toLocal(c, f.hand) || [hx + face * 10, hy - 6];
   const tip = toLocal(c, f.tip) || (f.tool === 'rod' ? [hx + face * 20, hy - 26] : hand);
   // The line lands a little beyond the middle of the spot (so it reads clear of
@@ -1950,7 +1981,6 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
         line(c, tip, P, 0);
       } else if (k < 0.82) {
         const s = (k - 0.42) / 0.4;
-        if (fx) splash(c, out[0], out[1], s * 2);
         line(c, tip, fishFlip(c, f.id, out, chest, s, face, low), 0);
       } else {
         const s = (k - 0.82) / 0.18, B = lerp2(chest, [tip[0], tip[1] + 6], EASE.out(s));

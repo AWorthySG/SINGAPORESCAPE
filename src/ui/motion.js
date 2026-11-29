@@ -8,11 +8,10 @@
 //
 // Off when there is no page (the headless tests), when the browser or
 // Settings > Reduce motion asks for stillness, and, for the costlier extras
-// (the level-up burst, the sheet's slide away), in low graphics.
+// (such as the sheet's slide away), in low graphics.
 //
 // The durations match the CSS motion tokens (--dur-1/2/3 in styles/compact.css).
 import { motionReduced, copyCanvases } from './uifx.js';
-import { skillIconSVG } from '../render/icons.js';
 
 export const DUR = { fast: 120, med: 180, slow: 260 };
 /** Curves as the CSS has them (--ease-std / --ease-pop / --ease-exit). */
@@ -135,38 +134,4 @@ export function sheetCloseGhost(panel, game) {
   const d = panel._dragD || 0;
   if (d > 0) ghost.style.transform = side ? `translateX(${d}px)` : `translateY(${d}px)`;
   return ghost;
-}
-
-// ---------------- Level-up celebration ----------------
-let celebrateEl = null, celebrateTimer = 0;
-const RAYS = 10;
-
-/** A milestone level (every tenth, 99): a big gold badge at the top of the
- *  screen with a burst of rays and confetti, then it floats away. One element,
- *  reused; a second milestone while it shows replaces the words. It takes no
- *  taps and moves nothing else on screen. Off in reduced motion and low
- *  graphics (the lane's card and the XP ring's toast still say it). */
-export function celebrateLevel({ skill, name, level, more = 0 }, game) {
-  if (motionOff(game, true)) return null;
-  const root = document.getElementById('game-root') || document.body;
-  if (!celebrateEl || !celebrateEl.isConnected) {
-    celebrateEl = document.createElement('div');
-    celebrateEl.id = 'lvl-burst';
-    celebrateEl.setAttribute('aria-hidden', 'true');   // the lane's card is the one read out
-    root.appendChild(celebrateEl);
-  }
-  const el = celebrateEl;
-  const rays = Array.from({ length: RAYS }, (_, i) => `<i style="--a:${(360 / RAYS) * i}deg;--d:${i % 2 ? 46 : 62}px"></i>`).join('');
-  el.innerHTML = `<div class="lb-rays"></div><div class="lb-bits">${rays}</div>`
-    + `<div class="lb-card"><span class="lb-ic">${skillIconSVG(skill, 34)}</span>`
-    + `<span class="lb-words"><b class="lb-lvl">Level ${level}</b><span class="lb-name">${name}${more ? ` <i>+${more} more</i>` : ''}</span></span></div>`;
-  el.classList.remove('show', 'out');
-  void el.offsetWidth;
-  el.classList.add('show');
-  clearTimeout(celebrateTimer);
-  celebrateTimer = setTimeout(() => {
-    el.classList.add('out');
-    celebrateTimer = setTimeout(() => el.classList.remove('show', 'out'), DUR.slow + 40);
-  }, 1700);
-  return el;
 }

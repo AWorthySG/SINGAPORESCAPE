@@ -3455,7 +3455,7 @@ body.reduce-motion #boss-bar.warn { animation: none; }
   box-shadow: 0 0 0 2px var(--aw-ink), var(--shadow-sticker-sm); pointer-events: auto;
 }
 .xph-ring::before { content: ''; position: absolute; inset: -4px; }   /* a 44px tap area */
-.xph-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.xph-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .xph-ring circle { fill: none; stroke-width: 3.5; }
 .xph-ring .bg { stroke: var(--aw-muted); }
 .xph-ring .fg { stroke: var(--aw-grass); stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
@@ -3486,23 +3486,8 @@ body.reduce-motion #boss-bar.warn { animation: none; }
 .xph-pill .xp-ic { display: flex; }
 .xph-pill img, .xph-pill svg { width: 14px; height: 14px; display: block; }
 @keyframes xphPill { 0% { opacity: 0; transform: translateY(-4px); } 10% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
-/* Level-up toasts: a short line at the left edge of the screen. */
-#xp-toasts { position: absolute; left: 10px; top: 40%; z-index: 24; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
-.xph-toast {
-  display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--aw-text);
-  background: var(--aw-sun-bg); border: 2px solid var(--aw-ink); border-left: 5px solid var(--aw-sun);
-  border-radius: 10px; padding: 3px 10px 3px 6px; box-shadow: var(--shadow-sticker-sm);
-  animation: xphToast .25s ease-out; transition: opacity .3s ease, transform .3s ease;
-}
-.xph-toast b { font-weight: 900; }
-.xph-toast i { font-style: normal; font-weight: 900; color: var(--aw-sun-deep); }
-.xph-toast img, .xph-toast svg { width: 18px; height: 18px; display: block; }
-.xph-toast.out { opacity: 0; transform: translateX(-12px); }
-@keyframes xphToast { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 @media (max-width: 540px) {
   .xph-count { font-size: var(--fs-sm); padding: 1px 8px 1px 4px; }
-  #xp-toasts { left: 8px; top: 36%; }
-  .xph-toast { font-size: var(--fs-xs); }
 }
 
 /* ---------- Compendium (compendiumui.js): the Codex window's game guide ---------- */

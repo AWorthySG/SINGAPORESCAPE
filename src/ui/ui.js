@@ -77,7 +77,7 @@ import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOption
 import { openMuseum } from './museumui.js';
 import { eventTrackerRows, drawEventMarker } from './worldeventsui.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
-import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML } from '../render/icons.js';
+import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -108,7 +108,7 @@ import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { applyAccessibility, playCloseGhost, inlineIcon } from './uifx.js';
-import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel, motionOff } from './motion.js';
+import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
@@ -331,6 +331,7 @@ export class UI {
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
     this.playHud = new PlayHud(this);   // Focus, Rested and the Grave button (playhud.js)
     this.lane ||= new NoticeLane(this);   // the one notification lane (noticelane.js)
+    this.bus.on('celebration', (award) => this.showCelebration(award));
     this.quickSlot = new QuickSlot(this);   // food / potion button beside Attack (hudease.js)
     this.bus.on('tick', () => this.lane.placeSoon());
     this.bus.on('tick', () => this._warmWorldMap());
@@ -440,6 +441,7 @@ export class UI {
       const btn = document.createElement('button');
       btn.className = 'ability-btn';
       btn.dataset.ability = ab.id;
+      btn.setAttribute('aria-label', ab.name);
       // Our own hover card (the browser's title tip didn't show: the button redraws
       // every tick as its cooldown counts down). Mouse only: a touch uses the skill.
       btn.dataset.tipHost = '';
@@ -449,7 +451,7 @@ export class UI {
       btn.addEventListener('mouseleave', () => this._lingerHide());
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
-        `<span class="ab-icon">${abilityIconHTML(ab.id, 36)}</span>` +
+        `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
         `<span class="ab-cd"></span>`;
       this._bindSkillAim(btn, ab);
@@ -800,6 +802,7 @@ export class UI {
     if (!panel || !btn) return;
     let wired = false;
     const apply = (collapsed) => {
+      if (key === 'panel') this.xpHud?.closeTip();
       const focusMenu = key === 'panel' && collapsed && this._touchLayout?.matches
         && panel.contains(panel.ownerDocument?.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
@@ -1040,6 +1043,7 @@ export class UI {
   /** Show one view of the side panel (and its sub-tab row), without touching
    *  which tab button is lit or folding anything. */
   _showPanelView(view) {
+    this.xpHud?.closeTip();
     const tab = tabOfView(view) || view;
     const previousScroll = document.getElementById('panel-body')?.scrollTop;
     this._panelView = view;
@@ -3918,13 +3922,14 @@ export class UI {
         : `Congratulations, you just advanced ${aOrAn(sk.name)} level! You are now level ${to}.`) + (news ? ` ${news}` : ''), 'level');
       if (!big || crossesMilestone(from, to)) last = { sk, n, to, news };   // the banner names a milestone skill
       big = big || crossesMilestone(from, to);
-      this.xpHud?.levelUp(skill, from, to);   // a gold pulse on the ring and a toast at the edge
     }
-    // The big centre banner is kept for milestone levels (every tenth, 99).
-    if (!big) { q.clear(); return; }
+    this.xpHud?.levelUp(last.sk.id);
     const more = q.size > 1 ? ` (and ${q.size - 1} more skill${q.size > 2 ? 's' : ''})` : '';
-    this.showBanner(`<span class="big">Level up!</span>Your ${last.sk.name} is now level ${last.to}${last.n > 1 ? ` (+${last.n})` : ''}${more}.${last.news ? ` <span class="lvl-news">${escapeHtml(last.news)}</span>` : ''}`);
-    celebrateLevel({ skill: last.sk.id, name: last.sk.name, level: last.to, more: q.size - 1 }, this.game);   // the gold burst (motion.js)
+    const kind = big ? 'milestone' : 'level';
+    (this.lane ||= new NoticeLane(this)).push({ kind, key: `${kind}:${last.sk.id}`, ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
+      html: `<span class="nl-level-icon">${hudSkillIcon(last.sk.id, 18)}</span><span class="big">${last.sk.name} ${last.to}</span>`
+        + `${last.n > 1 ? `+${last.n} levels` : 'Level up!'}${more}${last.news && big ? ` <span class="lvl-news">${escapeHtml(last.news)}</span>` : ''}`,
+    });
     q.clear();
   }
 
@@ -3943,6 +3948,17 @@ export class UI {
   // a couple at a time, the same one twice shown once as "x2".
   showBanner(html, tag = null) {
     (this.lane ||= new NoticeLane(this)).push({ html, tag, kind: 'banner' });
+  }
+
+  showCelebration({ title, name, itemId, boss, pet, detail }) {
+    const portrait = boss ? portraitFor(boss.npcId, boss.def) : pet ? portraitFor(pet, getNpc(pet)) : null;
+    const paint = portrait
+      ? `<img src="${portrait.src}" style="${portrait.tint ? `filter:${portrait.tint}` : ''}" alt="" onerror="this.remove()" />`
+      : itemId ? itemIconSVG(itemId, 52) : playIconHTML(pet ? 'ui-pets' : 'ui-monster-journal', 48);
+    const html = `<span class="nl-award-art" aria-hidden="true">${paint}</span>`
+      + `<span class="nl-award-copy"><span class="nl-award-title">${escapeHtml(title)}</span>`
+      + `<b>${escapeHtml(name)}</b>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>`;
+    (this.lane ||= new NoticeLane(this)).push({ kind: 'celebration', html, ttl: 5700, priority: boss ? 4 : 3 });
   }
 
   /** Take down early only what `tag` put up (leaving the Endless Gate clears
@@ -4033,6 +4049,7 @@ export class UI {
 
   /** Close every item pop-up: the hover tip and a held-open touch card. */
   _dropTips() {
+    this.xpHud?.closeTip();
     if (this._cardOpen) this.closeTouchCard();
     this._tipOwner = null;
     this.el.tooltip?.classList.add('hidden');
@@ -4140,6 +4157,7 @@ export class UI {
     this.el.modalTitle.textContent = title;
     this.el.modalClose?.classList.toggle('hidden', locked);
     this.el.modalOverlay.classList.remove('hidden');
+    this.lane?.placeSoon();
     // A new window starts at its top. The body element is shared, so without
     // this a window opened from a scrolled one (Gear Mastery -> Dismantle)
     // opened part-way down, its intro and first rows out of sight.
@@ -4339,6 +4357,7 @@ export class UI {
     this.modal = null;
     this.winMem?.closed();
     this.el.modalOverlay.classList.add('hidden');
+    this.lane?.placeSoon();
     this.el.modalBody.innerHTML = '';
     // Removed cells never fire mouseleave, and the hover tip now sits above
     // the modal, so drop it here rather than leave it floating over the game.

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NoticeLane, LANE_SHOWN, LANE_CYCLE_MS, laneTtl, cardHTML } from '../src/ui/noticelane.js';
+import { NoticeLane, LANE_SHOWN, LANE_CYCLE_MS, laneTtl, cardHTML, fitLane } from '../src/ui/noticelane.js';
 
 test('one card shows at a time; the rest wait their turn', () => {
   const lane = new NoticeLane({});
@@ -32,4 +32,26 @@ test('a note\'s own button stays outside the one-line words, and +N rides on the
   assert.ok(!words.includes('nl-act'), 'the button is not inside the clipped words');
   assert.match(html, /class="nl-act" data-act="wearbest">Wear it<\/button>/);
   assert.match(html, /class="nl-more"[^>]*>\+6<\/button>/);
+});
+
+test('an illustrated notice fits beside a landscape sheet or waits for a full screen panel', () => {
+  const anchor = { left: 220, top: 62, width: 260 };
+  const sheet = { left: 320, right: 667, top: 10, bottom: 367 };
+  const tracker = { left: 6, right: 170, top: 8, bottom: 74 };
+  const boxes = { sidepanel: sheet, 'quest-tracker': tracker };
+  const notice = fitLane(boxes, 667, 375, anchor, 60);
+  assert.ok(notice.left + notice.width <= sheet.left - 6);
+  assert.ok(notice.top >= tracker.bottom + 6);
+  assert.equal(fitLane({ ...boxes, modal: true }, 667, 375, anchor, 60), null);
+  assert.equal(fitLane({ sidepanel: { left: 0, top: 0, right: 390, bottom: 844 } }, 390, 844, anchor, 60), null);
+});
+
+test('an exceptional award takes the lane immediately and the interrupted hint returns', () => {
+  const { queue } = new NoticeLane({});
+  const hint = queue.push({ kind: 'tip', html: 'Try a ferry' }, 100);
+  const victory = queue.push({ kind: 'celebration', html: 'First victory', priority: 4 }, 200);
+  assert.deepEqual(queue.visible(), [victory]);
+  assert.deepEqual(queue.queued(), [hint]);
+  queue.dismiss(victory.id, 400);
+  assert.deepEqual(queue.visible(), [hint]);
 });

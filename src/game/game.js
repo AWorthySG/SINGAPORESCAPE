@@ -4029,7 +4029,10 @@ export class Game {
     ClassEl.onKill(this, npc);   // Ash's Cinders
     if (npc.def.boss) {
       this.msg(`You have slain ${npc.name}!`, 'combat');
-      this.banner(`<span class="big">${npc.name} defeated!</span>The spoils are yours.`);
+      if (!this.bossRecord.beat[npc.npcId] && !this.kills[npc.npcId]) {
+        this.bus.emit('celebration', { title: 'First victory', name: `${npc.name} defeated`, boss: npc });
+        this.saveSoon = true;
+      } else this.banner(`<span class="big">${npc.name} defeated!</span>The spoils are yours.`);
       this.cine.bossDown(this);   // slow motion and a flash as it falls
     } else if (npc.champion) {
       this.msg(`You have defeated the ${npc.name}! Champions drop extra loot.`, 'level');
@@ -4090,12 +4093,17 @@ export class Game {
     this.progressBounties(npc);
     this.checkAchievements();
     this._deathBurst(npc);
-    this.rollDrops(npc);
+    let highlight = this.rollDrops(npc, true);
+    const extraLoot = () => {
+      const extra = this.rollDrops(npc, true);
+      if (extra && (!highlight || extra.score > highlight.score)) highlight = extra;
+    };
     this.pets.onKill(npc);   // a boss's very rare pet (pets.js)
     Life.lifeOnKill(this, npc, onTask);   // region reputation and the deeds townsfolk talk about
     // Slayer: a task monster sometimes drops a second helping of loot.
-    if (onTask && Math.random() < this.slayerBonus().loot / 100) { this.rollDrops(npc); this.msg('Slayer bonus: extra loot!', 'system'); }
-    if (npc.worldBoss) { for (let k = 1; k < WORLD_BOSS_LOOT_ROLLS; k++) this.rollDrops(npc); this.msg('World Boss slain! Triple loot.', 'level'); }
+    if (onTask && Math.random() < this.slayerBonus().loot / 100) { extraLoot(); this.msg('Slayer bonus: extra loot!', 'system'); }
+    if (npc.worldBoss) { for (let k = 1; k < WORLD_BOSS_LOOT_ROLLS; k++) extraLoot(); this.msg('World Boss slain! Triple loot.', 'level'); }
+    if (highlight) this._showDropHighlight(highlight);
     Culling.onKill(this, npc);   // codex mastery, Pest Control contracts, Stewardship, Hunter
     this.worldEvents.onKill(npc, byAlly);   // world event credit, weekly region challenge
     this._refundRunes(npc);
@@ -4287,9 +4295,13 @@ export class Game {
     this.ui?.setRegion?.(name, lvl);
   }
 
-  rollDrops(npc) {
+  rollDrops(npc, deferHighlight = false) {
     const def = npc.def;
     const loot = [];
+    let highlight = null;
+    const consider = (drop, title, score, detail = '') => {
+      if (!highlight || score > highlight.score) highlight = { drop, title, score, detail };
+    };
     for (const d of def.alwaysDrop || []) {
       const q = d.min ? randInt(d.min, d.max) : 1;
       loot.push([d.id, q, 'common']);
@@ -4299,7 +4311,9 @@ export class Game {
     const rareBone = def.boss && RARE_BOSS_BONES[npc.npcId];
     if (rareBone && Math.random() < RARE_BONE_CHANCE) {
       const [a, b] = RARE_BONE_QTY[rareBone], q = randInt(a, b);
-      loot.push([rareBone, q, 'epic']);
+      const drop = [rareBone, q, 'epic'];
+      loot.push(drop);
+      consider(drop, 'Rare drop', 40);
       this.msg(`A rare drop! ${q > 1 ? q + ' x ' : ''}${getItem(rareBone).name}.`, 'level');
     }
     // A champion's loot is CHAMPION_LOOT_KILLS normal kills' worth of its monster.
@@ -4332,10 +4346,11 @@ export class Game {
     for (let rr = 0; rr < (def.boss ? 5 : kills); rr++) if (Math.random() < rareChance) {
       const pick = weightedPick(RARE_DROP_TABLE);
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
-      loot.push([pick.id, q, dropRarity(pick.id, 'rare')]);
+      const drop = [pick.id, q, dropRarity(pick.id, 'rare')];
+      loot.push(drop);
       const nm = getItem(pick.id).name;
       this.msg(`A rare drop! ${q > 1 ? q + ' x ' : ''}${nm}.`, 'level');
-      if (getItem(pick.id).value >= 5000) this.banner(`<span class="big">Rare drop!</span>${nm}`);
+      if (getItem(pick.id).value >= 5000) consider(drop, 'Rare drop', pick.weight <= 2 ? 30 : 1);
     }
     // Bosses always drop an accessory for your fighting style, and champions half the time.
     if ((def.boss || (npc.champion && Math.random() < 0.5))) {
@@ -4355,13 +4370,18 @@ export class Game {
     // The strongest bosses also carry an ascended one for another class, rolled on its own.
     if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) if (Math.random() < SIGNATURE_DROP_CHANCE) {
       const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
-      loot.push([sid, 1, 'legendary', 'sig']);
+      const drop = [sid, 1, 'legendary', 'sig'];
+      loot.push(drop);
       this.msg(`Signature drop! ${nm} (for ${who})`, 'level');
-      this.banner(`<span class="big">Signature drop!</span>${nm} (for ${who})`);
+      consider(drop, 'Signature drop', 60, who ? `For ${who}` : '');
     }
     // A world boss now and then leaves an upgraded gathering tool of its level (bosstools.js).
     const tool = bossToolDrop(npc);
-    if (tool) { loot.push(tool); this.msg(`Tool drop! ${getItem(tool[0]).name}.`, 'level'); }
+    if (tool) {
+      loot.push(tool);
+      this.msg(`Tool drop! ${getItem(tool[0]).name}.`, 'level');
+      consider(tool, 'World boss tool', 45);
+    }
     // Upgrade materials: stones from anything (bosses and champions most), wards from bosses.
     // A late boss's longer siege (npcs.js bossSiegeScale) leaves a bigger pile of
     // stones, wards and scrolls, and a bigger hoard below, so they come as fast per
@@ -4422,7 +4442,9 @@ export class Game {
     // Trophies enter after class substitutions so they always keep their identity.
     const trophy = def.boss && rollBossReward(def.trophyDrops);
     if (trophy) {
-      loot.push([trophy, 1, 'legendary']);
+      const drop = [trophy, 1, 'legendary'];
+      loot.push(drop);
+      consider(drop, 'Boss trophy', 50);
       this.msg(`Boss trophy! ${getItem(trophy).name}.`, 'level');
     }
     // Gear quality: the copy that drops keeps it (loot.js), and it multiplies that copy's stats.
@@ -4435,17 +4457,28 @@ export class Game {
       l[2] = namedDrop ? 'legendary' : QUALITY[q].rarity;
       l[3] = q;
       this._announceQuality(l[0], q);
+      if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);
+      else if (q === 'legendary') consider(l, 'Legendary drop', 2);
     }
     Play.trimLoot(this, loot);   // automatic play with no Focus left: a lighter haul
     this.collection.onDrops(npc, loot);   // tick off the Collection log
     this._autoLoot(loot, npc.x, npc.y);
+    if (highlight && !deferHighlight) this._showDropHighlight(highlight);
+    return highlight;
   }
 
-  /** A quality drop is named in its colour (a banner from Legendary up). */
+  _showDropHighlight({ drop, title, score, detail }) {
+    const id = drop[0], name = getItem(id).name;
+    if (score >= 30) {
+      this.bus.emit('celebration', { title, name, itemId: id, detail });
+      this.saveSoon = true;
+    } else this.banner(`<span class="big">${title}!</span>${name}`);
+  }
+
+  /** Each quality roll still gets its own line in the log. */
   _announceQuality(id, q) {
     const Q = QUALITY[q];
     this.msg(`${qualityName(id, q)}! ${AOrAn(Q.label)} copy: +${Math.round(Q.gain * 100)}% to its stats.`, `qual-${q}`);
-    if (Q.step >= QUALITY.legendary.step) this.banner(`<span class="big">${Q.label} drop!</span>${getItem(id).name}`);
   }
 
   /** Every kill trains the gear you are wearing: each gear type worn gains

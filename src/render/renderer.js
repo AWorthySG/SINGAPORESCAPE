@@ -1,6 +1,6 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService } from './heritagewalk.js';
-import { drawDistrictScenery, visibleDistrictScenery } from './districtscenery.js';
+import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, visibleDistrictScenery } from './districtscenery.js';
 import { buildingSun, isDepthShop } from './streetdepth.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
@@ -65,7 +65,7 @@ import { AmbientLife, swayLean } from './ambient.js';
 import { AirMotes } from './airmotes.js';
 import { RegionPostcards, titleRoom } from './postcard.js';
 import { Weather } from './weather.js';
-import { fxImage, fxTinted, drawFx, drawStrip, badgeKey, DARK_REGIONS } from './fxart.js';
+import { fxImage, fxLoop, fxTinted, drawFx, drawStrip, badgeKey, DARK_REGIONS } from './fxart.js';
 import { introCurve, titleAlpha, DEATH_FLASH_MS } from '../game/cinematics.js';
 import { TerrainFx, growBox, tileHash, paintGroundWash, naturalStone } from './terrainfx.js';
 import { sunShadow, drawSunShadow, drawCreatureContact, footfall } from './shadows.js';
@@ -208,6 +208,9 @@ export class Renderer {
     this.groundTex = this._loadGroundTextures();
     this.depth = new DepthView();    // the depth view: tilted ground, cast shadows, haze (depthview.js)
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
+    game.bus?.on('mealready', ({ id, station }) => {
+      this._meal = { img: itemIconImage(id), station, born: performance.now() };
+    });
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -342,6 +345,8 @@ export class Renderer {
     } else {
       this._drawTerrain(x0, y0, x1, y1, ox, oy, stillWater ? 0 : timeMs);
     }
+    drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
+    drawMarinaSkyline(ctx, W, ox, oy, vw, vh);
     this.weather.update(game, fdt);
     const wx = this.weather.state;
     const look = this.atmos.update(game, this._moodOf, fdt);
@@ -469,6 +474,16 @@ export class Renderer {
         drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, shop ? fade : 1, buildingLight);
         if (!shop && fade < 1) ctx.restore();
       } });
+    }
+    const meal = this._meal;
+    if (meal) {
+      const k = (performance.now() - meal.born) / 1120, { x, y } = meal.station;
+      if (k >= 1) this._meal = null;
+      else if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        drawables.push({ sortY: y + .68, z: 3, draw: () => {
+          this._drawMeal(meal, (x + .5) * TILE - ox, (y + .5) * TILE - oy, k, calm || trim);
+        } });
+      }
     }
     const fishSchoolTick = (game.tickCount || 0) + Math.max(0, Math.min(1, game.tickAcc / TICK_MS || 0));
     for (const sc of game.fishSchools?.list || []) {   // a school of fish at a spot (fishschool.js): one or two at most
@@ -1497,6 +1512,25 @@ export class Renderer {
     return e.y !== undefined ? e.y - oy : pj.fcy;
   }
 
+  _drawMeal({ img }, x, y, k, still) {
+    const { ctx } = this;
+    const lift = still ? 0 : 7 * (1 - (1 - Math.min(1, k * 4)) ** 2);
+    const cy = y - 24 - lift;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, (1 - k) * 5);
+    ctx.fillStyle = '#283e44';
+    ctx.beginPath(); ctx.ellipse(x, cy + 7, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8dfb0';
+    ctx.beginPath(); ctx.ellipse(x, cy + 6, 10.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    if (img?.complete && img.naturalWidth) drawFx(ctx, img, x, cy - 2, 24);
+    const steam = fxLoop('particle', 'steam', 0, 0, 0, still ? .3 : k);
+    if (steam) {
+      ctx.globalAlpha *= .8 * (1 - k);
+      drawFx(ctx, steam, x + 3, cy - 13 - (still ? 0 : k * 12), 18);
+    }
+    ctx.restore();
+  }
+
   _drawParticles(ox, oy) {
     const { ctx, game } = this;
     if (!game.particles || !game.particles.length) return;
@@ -1525,7 +1559,16 @@ export class Renderer {
         ctx.restore();
         continue;
       }
-      if (p.shape === 'confetti' || p.shape === 'leaf') {
+      if (p.shape === 'ore-chip') {
+        ctx.save(); ctx.translate(p.x - ox, p.y - oy); ctx.rotate(p.rot);
+        const s = p.size;
+        ctx.beginPath(); ctx.moveTo(-s, .4 * s); ctx.lineTo(-.36 * s, -.86 * s);
+        ctx.lineTo(.86 * s, -.52 * s); ctx.lineTo(.55 * s, .82 * s); ctx.closePath();
+        ctx.fill(); ctx.strokeStyle = '#22304a'; ctx.lineWidth = .65; ctx.stroke();
+        ctx.strokeStyle = '#d2b992';
+        ctx.beginPath(); ctx.moveTo(-.37 * s, -.58 * s); ctx.lineTo(.55 * s, -.36 * s); ctx.stroke();
+        ctx.restore();
+      } else if (p.shape === 'confetti' || p.shape === 'leaf') {
         // Flat pieces that tumble: squash one axis with the spin to fake a flip.
         ctx.save(); ctx.translate(p.x - ox, p.y - oy); ctx.rotate(p.rot || 0);
         ctx.scale(1, Math.abs(Math.cos((p.rot || 0) * 1.7)) * 0.8 + 0.2);

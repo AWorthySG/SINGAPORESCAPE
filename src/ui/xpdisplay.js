@@ -5,11 +5,10 @@
 //    after XP_IDLE_MS without a gain.
 //  - Per skill: one compact pill per skill, merging quick gains (the old
 //    behaviour, smaller and out of the way).
-//  - Off: nothing, bar the level-up toasts.
+//  - Off: level-up notices still appear in the shared lane.
 // Beside it, a progress ring round the icon of the skill trained last; hover
 // it (desktop) or tap it (touch) for level, XP to next and a rolling XP/hour.
-// Level-ups pulse that ring gold and post a short toast at the screen's edge;
-// ui.js keeps its big centre banner for milestone levels only.
+// Level-ups pulse that ring gold. Text notices share the HUD notice lane.
 //
 // The bookkeeping is in game/xptrack.js (tested headlessly). DOM work happens
 // at most once a frame however many XP events a tick brings, and nothing runs
@@ -17,10 +16,11 @@
 import { XpTracker, XP_IDLE_MS, xpDisplayMode } from '../game/xptrack.js';
 import { levelProgress, xpToNext, maxLevelFor, levelForXp } from '../data/xp.js';
 import { SKILLS } from '../data/skills.js';
-import { skillIconSVG } from '../render/icons.js';
+import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
 import { countUp } from './uifx.js';
 import { bump } from './motion.js';
+import { sheetBounds } from './noticelane.js';
 
 const RING_C = 2 * Math.PI * 15;       // the ring's circumference (r = 15 in a 36 box)
 const RING_LINGER_MS = 60 * 1000;      // the ring stays (dimmed) this long after the last gain
@@ -51,36 +51,29 @@ export class XpDisplay {
     el.id = 'xp-hud';
     el.className = 'idle no-ring';
     el.innerHTML = '<div class="xph-row"><div class="xph-count"><span class="xph-skills"></span><span class="xph-amt"></span></div>'
-      + '<button class="xph-ring" type="button" aria-label="Skill progress">'
+      + '<button class="xph-ring" type="button" aria-label="Skill progress" aria-controls="xph-tip" aria-expanded="false">'
       + `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" cx="18" cy="18" r="15" stroke-dasharray="${RING_C.toFixed(2)}" stroke-dashoffset="${RING_C.toFixed(2)}"/></svg>`
       + '<span class="xph-ic"></span></button></div>'
-      + '<div class="xph-tip hidden"></div><div class="xph-pills"></div>';
+      + '<div id="xph-tip" class="xph-tip hidden"></div><div class="xph-pills"></div>';
     host.appendChild(el);
-    // A separate strip at the screen's right edge for level-up toasts (they
-    // show whatever the XP display setting).
-    const toasts = document.createElement('div');
-    toasts.id = 'xp-toasts';
-    (document.getElementById('game-root') || document.body).appendChild(toasts);
-    this.toasts = toasts;
     const ring = el.querySelector('.xph-ring');
     const tip = el.querySelector('.xph-tip');
-    const open = (on) => {
-      this._tipOpen = on;
-      tip.classList.toggle('hidden', !on);
-      el.classList.toggle('tip-open', on);
-      if (on) this._renderTip();
-      clearTimeout(this._tipTimer);
-    };
-    // Desktop: hover shows it. Touch (and pen): a tap toggles it.
-    ring.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(true); });
-    ring.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') open(false); });
+    ring.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this._setTip(true); });
+    ring.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !ring.matches(':focus-visible')) this.closeTip(); });
+    ring.addEventListener('focus', () => { if (ring.matches(':focus-visible')) this._setTip(true); });
+    ring.addEventListener('blur', () => this.closeTip());
+    ring.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this._tipOpen) { e.stopPropagation(); this.closeTip(); }
+    });
     ring.addEventListener('pointerdown', (e) => { this._tapType = e.pointerType; });
     ring.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (this._tapType === 'mouse') return;
-      open(!this._tipOpen);
-      if (this._tipOpen) this._tipTimer = setTimeout(() => open(false), 5000);   // touch: tap to show, it closes itself
+      if (e.detail && this._tapType === 'mouse') return;
+      this._setTip(!this._tipOpen);
+      if (this._tipOpen && e.detail) this._tipTimer = setTimeout(() => this.closeTip(), 5000);
     });
+    document.addEventListener('pointerdown', (e) => { if (!el.contains(e.target)) this.closeTip(); }, true);
+    window.addEventListener('resize', () => this.closeTip());
     this.parts = {
       amt: el.querySelector('.xph-amt'), skills: el.querySelector('.xph-skills'),
       ring, fg: el.querySelector('.xph-ring .fg'), ic: el.querySelector('.xph-ic'), tip,
@@ -89,6 +82,26 @@ export class XpDisplay {
     this.el = el;
     return el;
   }
+
+  _setTip(on) {
+    if (!this.el) return;
+    on = on && !this.ui.modal;
+    if (on === !!this._tipOpen) return;
+    this._tipOpen = on;
+    this.parts.ring.setAttribute('aria-expanded', String(on));
+    this.parts.tip.classList.toggle('hidden', !on);
+    this.el.classList.toggle('tip-open', on);
+    clearTimeout(this._tipTimer);
+    if (!on) return;
+    this._renderTip();
+    const panel = this.ui.el?.sidepanel;
+    if (panel && !panel.classList.contains('collapsed')) {
+      const card = this.parts.tip.getBoundingClientRect(), sheet = sheetBounds(panel);
+      if (card.left < sheet.right && card.right > sheet.left && card.top < sheet.bottom && card.bottom > sheet.top) this.closeTip();
+    }
+  }
+
+  closeTip() { this._setTip(false); }
 
   /** The bus's 'xp' event: { skill, amount, total }. */
   onXp({ skill, amount }) {
@@ -116,7 +129,7 @@ export class XpDisplay {
       const sig = run.skills.join(',');
       if (sig !== this._skillsSig) {
         this._skillsSig = sig;
-        P.skills.innerHTML = run.skills.map((s) => skillIconSVG(s, 16)).join('');
+        P.skills.innerHTML = run.skills.map((s) => hudSkillIcon(s, 16)).join('');
       }
       const to = Math.round(run.total);
       countUp(P.amt, 'xp-hud', to, (n) => `+${fmtXp(n)} XP`, this._shown);
@@ -137,7 +150,7 @@ export class XpDisplay {
     const P = this.parts;
     if (skill !== this._ringSkill || force) {
       this._ringSkill = skill;
-      P.ic.innerHTML = skillIconSVG(skill, 18);
+      P.ic.innerHTML = hudSkillIcon(skill, 18);
       P.ring.setAttribute('aria-label', `${skillName(skill)} progress`);
     }
     const xp = this.game.skills?.xp?.[skill] ?? 0;
@@ -169,46 +182,31 @@ export class XpDisplay {
     }
     const div = document.createElement('div');
     div.className = 'xph-pill';
-    div.innerHTML = `<span class="xp-ic">${skillIconSVG(skill, 14)}</span><span class="xp-amt">+${fmtXp(amount)}</span>`;
+    div.innerHTML = `<span class="xp-ic">${hudSkillIcon(skill, 14)}</span><span class="xp-amt">+${fmtXp(amount)}</span>`;
     this.parts.pills.appendChild(div);
     this._pills[skill] = { div, total: amount, t: now };
     while (this.parts.pills.children.length > 4) this.parts.pills.firstElementChild.remove();
     setTimeout(() => div.remove(), 2300);
   }
 
-  /** A level-up (gathered by ui.js, one call per skill): a gold pulse on the
-   *  ring and a short toast at the screen's edge. */
-  levelUp(skill, from, to) {
+  /** A level-up (gathered by ui.js): a gold pulse on the last skill's ring. */
+  levelUp(skill) {
+    if (xpDisplayMode(this.game) === 'off') return;
     if (!this._root()) return;
-    const mode = xpDisplayMode(this.game);
-    if (mode !== 'off') {
-      this.track.last = skill;
-      this._renderRing(true);
-      const el = this.el;
-      el.classList.remove('idle', 'no-ring');
-      if (!this.track.active(this._now())) el.classList.add('ring-only');   // a running counter stays up
-      const r = this.parts.ring;
-      // Reduce motion and low graphics: the ring just glows gold, no pulse.
-      const cls = this.game.reduceMotion || this.game.lowFx ? 'lvl-still' : 'lvl';
-      r.classList.remove('lvl', 'lvl-still'); void r.offsetWidth; r.classList.add(cls);
-      clearTimeout(this._lvlTimer);
-      this._lvlTimer = setTimeout(() => r.classList.remove('lvl', 'lvl-still'), 1600);
-      clearTimeout(this._ringTimer);
-      this._ringTimer = setTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
-    }
-    // One toast per skill: another level-up while it shows updates it ("Hitpoints
-    // 66 +6") instead of stacking a second one (phones showed the same skill twice).
-    const live = (this._lvlToasts ||= {})[skill];
-    const t = live?.el?.isConnected ? live.el : document.createElement('div');
-    const first = t === live?.el ? live.from : from;
-    t.className = 'xph-toast';
-    const n = to - first;
-    t.innerHTML = `${skillIconSVG(skill, 18)}<span><b>${skillName(skill)} ${to}</b>${n > 1 ? ` <i>+${n}</i>` : ''}</span>`;
-    if (!t.isConnected) this.toasts.appendChild(t);
-    while (this.toasts.children.length > 3) this.toasts.firstElementChild.remove();
-    clearTimeout(live?.timer);
-    const timer = setTimeout(() => { t.classList.add('out'); setTimeout(() => { t.remove(); if (this._lvlToasts[skill]?.el === t) delete this._lvlToasts[skill]; }, 300); }, 2600);
-    this._lvlToasts[skill] = { el: t, from: first, timer };
+    this.track.last = skill;
+    this._renderRing(true);
+    if (this._tipOpen) this._renderTip();
+    const el = this.el;
+    el.classList.remove('idle', 'no-ring');
+    if (!this.track.active(this._now())) el.classList.add('ring-only');
+    const r = this.parts.ring;
+    // Reduce motion and low graphics: the ring just glows gold, no pulse.
+    const cls = this.game.reduceMotion || this.game.lowFx ? 'lvl-still' : 'lvl';
+    r.classList.remove('lvl', 'lvl-still'); void r.offsetWidth; r.classList.add(cls);
+    clearTimeout(this._lvlTimer);
+    this._lvlTimer = setTimeout(() => r.classList.remove('lvl', 'lvl-still'), 1600);
+    clearTimeout(this._ringTimer);
+    this._ringTimer = setTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
   }
 
   /** Settings changed the mode: tidy away what the new one doesn't show. */
@@ -216,7 +214,7 @@ export class XpDisplay {
     if (!this.el) return;
     const mode = xpDisplayMode(this.game);
     this.el.classList.toggle('per-skill', mode === 'skill');
-    if (mode === 'off') this.el.classList.add('idle', 'no-ring');
+    if (mode === 'off') { this.closeTip(); this.el.classList.add('idle', 'no-ring'); }
     if (mode !== 'skill') this.parts.pills.innerHTML = '';
   }
 }
