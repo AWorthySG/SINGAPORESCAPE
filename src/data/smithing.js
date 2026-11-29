@@ -130,12 +130,11 @@ for (const M of [..._SMETALS, ..._ENDGAME]) {
 // Construction, never Smithing's best hour.
 SMITH.push(...NAIL_SMITH);
 
-// ---- Tiered gathering tools (tooltiers.js): axes, pickaxes, harpoons, fishing rods and snares ----
+// ---- Tiered gathering tools (tooltiers.js) ----
 // Two bars each, at the bar's smelting level plus a little, for the tier's XP
 // a bar. `upgrade` keeps them out of "Smith all" too: a tool is made when
-// chosen, never by the batch. (The tier-1 harpoon, rod and snare are bought, so
-// they start at iron. Rods and snares can also be fletched from logs and a bar.)
-export const SMITH_TOOL_KINDS = [['axe', 1], ['pickaxe', 2], ['harpoon', 3], ['rod', 2], ['snare', 4]];
+// chosen, never by the batch. The basic fishing and hunting tools are bought.
+export const SMITH_TOOL_KINDS = [['axe', 1], ['pickaxe', 2], ['harpoon', 3], ['rod', 2], ['snare', 4], ['net', 2], ['lobster_pot', 3]];
 for (const [tag, off] of SMITH_TOOL_KINDS) {
   TOOL_TIERS.forEach((T, i) => {
     if (i === 0 && tag !== 'axe' && tag !== 'pickaxe') return;

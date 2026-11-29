@@ -1,6 +1,6 @@
 // Which gathering tool the player works with: the best one they carry or
 // wield that their level lets them use (tiers in src/data/tooltiers.js), and
-// what it adds. Tools without a tier (hammer, chisel, net...) are always usable.
+// what it adds. Tools without a tier (hammer, chisel...) are always usable.
 import { ITEMS } from '../data/items.js';
 import { TOOL_TIERS, TOOL_KIND, TOOL_KINDS, toolId, toolBonusText } from '../data/tooltiers.js';
 import { DIVE_TAG, DIVE_GEAR } from '../data/diving.js';

@@ -34,8 +34,8 @@ function newGame() {
 }
 const noon = (g) => { g.playMs = 0.5 * 10 * 60 * 1000; };   // no night bonuses (moonfish, moonlit kapok)
 const ADJ = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-// The tiered tools each skill works with; the net and lobster pot have no tiers.
-const TOOLS = { fishing: ['rod', 'harpoon'], woodcutting: ['axe'], mining: ['pickaxe'], hunter: ['snare'] };
+// The tiered tools each skill works with.
+const TOOLS = { fishing: ['rod', 'harpoon', 'net', 'lobster_pot'], woodcutting: ['axe'], mining: ['pickaxe'], hunter: ['snare'] };
 
 // XP an hour from auto gather at the densest cluster of node `id`, XP pinned at `lvl`.
 function rate(skill, id, lvl, ticks, seed) {
@@ -44,7 +44,6 @@ function rate(skill, id, lvl, ticks, seed) {
   g.skills.xp[skill] = xpForLevel(lvl);
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   for (const tag of TOOLS[skill]) g.inventory.add(toolId(tag, tier), 1);
-  if (skill === 'fishing') for (const id2 of ['small_net', 'lobster_pot']) if (!g.inventory.has(id2)) g.inventory.add(id2, 1);
   noon(g);
   const all = g.world.objects.filter((o) => o.objId === id);
   const near = (o) => all.filter((p) => chebyshev(p.x, p.y, o.x, o.y) <= 15).length;

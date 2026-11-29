@@ -1,6 +1,6 @@
 // World bosses drop gathering tools: now and then a boss in the open world
-// leaves an upgraded axe, pickaxe, fishing rod, harpoon or hunting snare, of
-// the best metal its level reaches (a level-70 boss adamant, a level-130 one
+// leaves an upgraded gathering tool of the best metal its level reaches
+// (a level-70 boss adamant, a level-130 one
 // orichalcum, ... eternal from 300), never below iron (the owner's ask).
 //
 // Kept out of game.js: rollDrops calls bossToolDrop once per kill. Rolls use

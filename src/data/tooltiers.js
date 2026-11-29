@@ -1,5 +1,5 @@
-// Tiered gathering tools: an axe, pickaxe, fishing rod, harpoon and hunting
-// snare for each of the twelve smithing metals. The tier-1 tool of each kind
+// Tiered gathering tools: axes, pickaxes, rods, harpoons, snares, nets and
+// lobster pots for each of the twelve smithing metals. The tier-1 tool of each kind
 // is the one the game always had (bronze_axe, fishing_rod, harpoon...).
 //
 // A better tool needs a level in its skill to use (the same ladder as the
@@ -43,6 +43,8 @@ export const TOOL_KINDS = [
   { tag: 'rod', skill: 'fishing', base: 'fishing_rod', id: (m) => `${m}_rod`, name: (M) => `${M} fishing rod`, verb: 'fishing' },
   { tag: 'harpoon', skill: 'fishing', base: 'harpoon', id: (m) => `${m}_harpoon`, name: (M) => `${M} harpoon`, verb: 'fishing' },
   { tag: 'snare', skill: 'hunter', base: 'hunting_snare', id: (m) => `${m}_snare`, name: (M) => `${M} hunting snare`, verb: 'trapping' },
+  { tag: 'net', skill: 'fishing', base: 'small_net', id: (m) => `${m}_net`, name: (M) => `${M} fishing net`, verb: 'netting' },
+  { tag: 'lobster_pot', skill: 'fishing', base: 'lobster_pot', id: (m) => `${m}_lobster_pot`, name: (M) => `${M} lobster pot`, verb: 'trapping' },
 ];
 export const TOOL_KIND = Object.fromEntries(TOOL_KINDS.map((k) => [k.tag, k]));
 
