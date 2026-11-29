@@ -12,7 +12,7 @@ import { World } from '../src/game/world.js';
 import { TILE } from '../src/config.js';
 import {
   BLEND_RANK, blendPlan, blendMask, scatterPlan, waterDetailPlan, shadowPlan, detailTable,
-  GROUND_DETAILS, DETAIL_ART, TerrainFx, tileHash, kerbPlan, paintGroundWash, districtGroundPlan, marinaGlintPlan, marinaPromenadePlan,
+  GROUND_DETAILS, DETAIL_ART, TerrainFx, tileHash, kerbPlan, paintGroundWash, districtGroundPlan, marinaGlintPlan, marinaPromenadePlan, celestialFrostPlan,
 } from '../src/render/terrainfx.js';
 
 let _world;
@@ -108,6 +108,24 @@ test('grass feathers into the Peaks’ rock, while the same edge in town has a k
   w.zoneAt = () => ({ name: 'Kampong Glam' });
   assert.deepEqual(blendPlan(w, 10, 10), []);
   assert.equal(kerbPlan(w, 10, 10, 11, 11).length, 1);
+});
+
+test('Peaks frost gathers in deterministic patches at verges and keeps walking surfaces clear in the centre', () => {
+  const w = {
+    terrainAt: (_x, y) => y === 10 ? TERRAIN.PATH : y < 10 ? TERRAIN.GRASS : TERRAIN.WATER,
+    zoneAt: () => ({ name: 'The Celestial Peaks' }),
+  };
+  const patches = () => Array.from({ length: 32 }, (_, x) => celestialFrostPlan(w, x, 10));
+  const planned = patches();
+  const marks = planned.filter(Boolean);
+  assert.ok(marks.length > 0 && marks.length < planned.length);
+  assert.deepEqual(patches(), planned);
+  for (const p of marks) {
+    assert.equal(p.edge, 0);
+    assert.ok(p.along - p.width > 0 && p.along + p.width < TILE && p.depth < TILE / 2);
+  }
+  w.zoneAt = () => ({ name: 'Kampong Glam' });
+  assert.ok(patches().every(p => !p));
 });
 
 test('blend plans are the same on every build of the world', () => {
@@ -327,7 +345,7 @@ test('terrain chunks meet on a device pixel at a fractional ground scale', async
   assert.ok(Math.abs(x + width - right) < 1e-9 && Math.abs(y + height - bottom) < 1e-9);
 });
 
-test('the animated water layer paints ripples in open water and a thin edge at a quay', async () => {
+test('the animated water layer paints ripples in open water and contact paint at a quay', async () => {
   const { Renderer } = await import('../src/render/renderer.js');
   const calls = [], ctx = stubFactory(calls)(32, 32).getContext('2d');
   const open = { terrainAt: () => TERRAIN.WATER };
@@ -337,7 +355,12 @@ test('the animated water layer paints ripples in open water and a thin edge at a
   assert.ok(calls.every((c) => !c.startsWith('fillRect:')), 'whole tiles don’t change brightness');
   const pier = { terrainAt: (_x, y) => y === 0 ? TERRAIN.WOOD : TERRAIN.WATER };
   draw(pier, 1, 1);
-  assert.ok(calls.includes(`fillRect:0,0,${TILE + 1},2`));
+  assert.ok(calls.includes(`fillRect:0,0,${TILE},3`));
+  assert.ok(calls.some((c) => /^fillRect:[\d.]+,2,[\d.]+,0.8$/.test(c)));
+  calls.length = 0;
+  draw({ terrainAt: (_x, y) => y === 0 ? TERRAIN.STONE : TERRAIN.WATER,
+    zoneAt: () => ({ name: 'The Celestial Peaks' }) }, 1, 1);
+  assert.ok(calls.every((c) => !c.startsWith('fillRect:')), 'natural stone keeps the baked shore');
 });
 
 test('the bake runs headless against a stand-in canvas and is deterministic', () => {

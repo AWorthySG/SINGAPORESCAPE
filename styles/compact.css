@@ -279,22 +279,6 @@ body.boss-on #rep-pill { display: none; }
 #quickbar .qb-key { right: -6px; min-width: 18px; white-space: nowrap; }
 @media (pointer: coarse), (hover: none) { #quickbar .qb-key { display: none; } }
 
-/* Touch: the folded panel launcher always says "Menu" under a fixed icon
-   (it showed the last tab used: "Settings" read as a settings button). */
-@media (pointer: coarse) {
-  #sidepanel.collapsed .tab-btn.active > :not(.tab-label) { display: none !important; }   /* (the icon <img> sets display inline) */
-  #sidepanel.collapsed .tab-btn.active::before {
-    content: ""; display: block; width: 24px; height: 18px; margin: 3px 0 2px;
-    background:
-      linear-gradient(var(--aw-white), var(--aw-white)) top / 100% 4px no-repeat,
-      linear-gradient(var(--aw-white), var(--aw-white)) center / 100% 4px no-repeat,
-      linear-gradient(var(--aw-white), var(--aw-white)) bottom / 100% 4px no-repeat;
-    border-radius: 2px; filter: drop-shadow(0 1px 0 rgba(34,48,74,0.6));
-  }
-  #sidepanel.collapsed .tab-btn.active .tab-label { font-size: 0; }
-  #sidepanel.collapsed .tab-btn.active .tab-label::after { content: "Menu"; font-size: 10.5px; }
-}
-
 /* ---------- Your life bar (src/ui/hpbar.js) ----------
    A clear bar with the number: bottom centre over the quick bar on a desktop
    or tablet; top-left on a phone, above the info strip (which moves down a

@@ -62,7 +62,7 @@ export const SKILLS = [
 export const SKILL_GROUPS = [
   { id: 'combat', name: 'Combat' },
   { id: 'gathering', name: 'Gathering' },
-  { id: 'making', name: 'Making' },
+  { id: 'making', name: 'Production' },
   { id: 'other', name: 'Other' },
 ];
 

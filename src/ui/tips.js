@@ -18,7 +18,7 @@ export const TIPS_KEY = 'singaporescape:tips';
 
 export const TIPS = {
   // (Kept short: each shows as a slim strip in the notification lane.)
-  move: 'Move with the <b>joystick</b> (W A S D). Walk up to things and press <b>Interact</b> (E) to chop, mine, talk or fight.',
+  move: 'Move with <b>WASD</b>. Press <b>E</b> to interact nearby.',
   auto: '<b>Auto battle</b> hunts monsters for you; its &#9881; sets when to eat and what to fight.',
   gear: 'A green <b>&#9650;</b> on an item beats what you wear. <b>Hold</b> (or hover) it for details.',
   dodge: 'A boss marked the ground in <b>red</b>! Walk out before it fills up.',
@@ -26,6 +26,11 @@ export const TIPS = {
   bounty: '<b>Daily bounties</b> in the Quest Journal pay coins. The Objectives point the way.',
   upgrade: 'Kills give your gear <b>mastery</b>. Spend upgrade stones to <b>enchant</b> it in Worn Equipment.',
 };
+
+export function tipText(id, touch) {
+  if (touch && id === 'move') return 'Drag the <b>joystick</b> to move. Tap <b>Talk</b> when you’re near someone.';
+  return TIPS[id];
+}
 
 /** The seen-tip ids for this save (created on first use). */
 export function tipsSeen(game) {

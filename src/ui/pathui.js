@@ -1,10 +1,10 @@
 // Your path between good and evil, in the Quest Journal (numbers from
-// src/game/questchoices.js): the "Your path" card at the top (a meter from
+// src/game/questchoices.js): the "Your path" card (a meter from
 // Villain to Paragon, your title, what it gives you in a fight now, how far the
 // next tier is, choices waiting, and the Redemption / Corruption arcs), the
 // Crossroads list of the island's moral encounters with a Go for each one not
 // yet met, and the sun / moon marks on every quest and chapter that holds a
-// choice. ui.js calls installPathUI and puts pathJournalHTML at the top of the
+// choice. ui.js calls installPathUI and puts pathJournalHTML in the
 // journal; the builders return plain strings so the tests can render them.
 import { questChoice } from '../data/questChoices.js';
 import { MORAL_EVENTS } from '../data/moralEvents.js';
@@ -40,7 +40,7 @@ export function choiceLineHTML(game, key) {
 }
 
 /** The "Your path" card. */
-export function pathCardHTML(game) {
+export function pathCardHTML(game, open = false) {
   const p = QC.pathInfo(game);
   const segs = QC.METER_TIERS.map((id) => `<i class="pathm-${id}${id === p.tier ? ' on' : ''}"></i>`).join('');
   const next = [];
@@ -48,16 +48,17 @@ export function pathCardHTML(game) {
   if (p.cls !== 'good') next.push(p.nextEvil ? `${MOON} ${p.nextEvil.need} more Evil to become <b>${esc(p.nextEvil.title)}</b>` : `${MOON} Villain is the lowest Evil tier`);
   const met = QC.crossroads(game).filter((x) => x.side).length;
   const made = QC.CHOICE_KEYS.filter((k) => QC.choicePick(game, k)).length;
-  let html = `<div class="path-card path-${p.cls}" data-tier="${p.tier}">`
-    + `<div class="path-head"><span class="path-icon" aria-hidden="true">${iconFor(p.cls)}</span><b>Your path: <span class="path-title">${esc(p.title)}</span></b>`
-    + `<span class="path-net" title="Good minus Evil">${signed(p.a)}</span></div>`
+  const waiting = QC.pendingChoices(game);
+  let html = `<details class="path-card path-${p.cls}" data-tier="${p.tier}"${open ? ' open' : ''}>`
+    + `<summary class="path-head"><span class="path-icon" aria-hidden="true">${iconFor(p.cls)}</span><b>Your path: <span class="path-title">${esc(p.title)}</span></b>`
+    + (waiting.length ? `<span class="path-wait-count">${waiting.length} choice${waiting.length === 1 ? '' : 's'} waiting</span>` : '')
+    + `<span class="path-net" title="Good minus Evil">${signed(p.a)}</span></summary>`
     + `<div class="path-meter" role="img" aria-label="${esc(`${p.title}, ${signed(p.a)}, on a scale from Villain to Paragon`)}">`
     + `<div class="pathm-bar">${segs}</div><span class="pathm-pin" style="left:${p.pin}%"></span></div>`
     + `<div class="pathm-ends"><span>${MOON} Villain</span><span>Paragon ${SUN}</span></div>`
     + `<div class="path-fight">${esc(p.fight)}</div>`
     + `<div class="path-next">${next.join('<br>')}</div>`
     + `<div class="path-tally">Good ${p.good} · Evil ${p.evil} · Crossroads ${met}/${MORAL_EVENTS.length} · Quest choices ${made}/${QC.CHOICE_KEYS.length}</div>`;
-  const waiting = QC.pendingChoices(game);
   for (const k of waiting) {
     const c = questChoice(k);
     html += `<div class="qc-line wait"><span>${SCALES} ${esc(QC.choicePlace(k))}: ${esc(c.title)}</span>`
@@ -69,7 +70,7 @@ export function pathCardHTML(game) {
       + `<small>${esc(arc.text)}</small></span>`
       + (arc.go ? `<button class="path-go" type="button" data-arc="${arc.id}" title="Walk there">Go</button>` : '') + '</div>';
   }
-  return `${html}</div></div>`;
+  return `${html}</div></details>`;
 }
 
 /** The Crossroads: every moral encounter, what you chose, or where to find it. */
@@ -87,8 +88,8 @@ export function crossroadsHTML(game, open = false) {
   return `${html}</details>`;
 }
 
-/** The top of the journal: the path card, then the Crossroads (kept open if you opened it). */
-export const pathJournalHTML = (ui) => pathCardHTML(ui.game) + crossroadsHTML(ui.game, !!ui._crossOpen);
+/** The path and Crossroads keep their open state when the journal redraws. */
+export const pathJournalHTML = (ui) => pathCardHTML(ui.game, !!ui._pathOpen) + crossroadsHTML(ui.game, !!ui._crossOpen);
 
 /** Wire the buttons, the quest choice dialogue and the redraws. */
 export function installPathUI(ui) {
@@ -114,6 +115,7 @@ export function installPathUI(ui) {
   };
   for (const id of ['quest-panel', 'story-panel']) document.getElementById(id)?.addEventListener('click', click, true);
   document.getElementById('quest-panel')?.addEventListener('toggle', (e) => {
+    if (e.target.classList?.contains('path-card')) ui._pathOpen = e.target.open;
     if (e.target.classList?.contains('cross-card')) ui._crossOpen = e.target.open;
   }, true);
   const soon = () => (ui._soon ? ui._soon('path', () => ui.renderQuestPanel(), 300) : ui.renderQuestPanel());

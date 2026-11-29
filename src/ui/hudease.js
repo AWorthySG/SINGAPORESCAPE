@@ -57,8 +57,9 @@ export const TRACKER_ROWS_PHONE = 2;
  *  ("★ 2 objectives" on one line). `rows` are the row HTML strings; the XP
  *  multiplier row (.trk-xp) is not counted as an objective. Past `max` rows
  *  the rest wait behind a "+N more" button, unless `open`. */
-export function trackerHTML(rows, folded, { max = TRACKER_ROWS, open = false } = {}) {
+export function trackerHTML(rows, folded, { max = TRACKER_ROWS, open = false, starter = false } = {}) {
   if (!rows.length) return '';
+  if (starter && !folded) return `<div class="trk-rows">${rows[0]}</div>`;
   const n = rows.filter((r) => !r.includes('trk-xp')).length;
   const head = `<button type="button" class="trk-title trk-fold" aria-expanded="${folded ? 'false' : 'true'}" title="${folded ? 'Show' : 'Hide'} objectives">`
     + (folded ? `&#9733; ${n || rows.length} objective${(n || rows.length) === 1 ? '' : 's'}` : 'Objective')

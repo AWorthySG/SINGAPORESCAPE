@@ -12,7 +12,7 @@ import { saveGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
 import { startMechanic } from '../src/game/bossmech.js';
-import { lifeText, bossBarModel, foeThreat, mechBadge } from '../src/ui/bossbar.js';
+import { lifeText, bossBarModel, bossBarOpponent, foeThreat, mechBadge } from '../src/ui/bossbar.js';
 import {
   XpTracker, XP_IDLE_MS, XP_RATE_WINDOW_MS, XP_RATE_MIN_SPAN_MS, XP_RUN_SKILLS,
   crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_MODES,
@@ -97,10 +97,19 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   assert.equal(ad.kind, 'adds');
   assert.match(ad.text, /^Healers ×\d+$/);
 
+  g2.bossHazard(chief);
+  const healer = chief.mech.adds[0];
+  g2.player.setAction({ type: 'attack', npc: healer });
+  const busy = bossBarModel(g2, chief);
+  assert.equal(busy.mech.kind, 'adds');
+  assert.equal(busy.hazard, true, 'Move warning stays visible alongside the healer count');
+  assert.equal(busy.target, healer.name, 'the pinned boss bar identifies the current target');
+
   const g3 = freshGame();
   const boar = bossBeside(g3, 'boar_king');
   startMechanic(g3, boar);
   assert.equal(mechBadge(g3, boar).kind, 'circle');
+  assert.equal(bossBarModel(g3, boar).hazard, false, 'safe spot already gives its own instruction');
 
   const g4 = freshGame();
   const snake = bossBeside(g4, 'reservoir_serpent');
@@ -110,6 +119,19 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   assert.ok(c.cast.dur > 0, 'the cast bar knows how long the cast takes');
   assert.match(c.text, /^Interrupt! \d+s$/);
   assert.equal(bossBarModel(g4, snake).mech.kind, 'cast');
+});
+
+test('the engaged boss keeps the bar when a nearby champion joins or a healer is selected', () => {
+  const player = { x: 0, y: 0 };
+  const chief = { x: 2, y: 0, def: { boss: true }, alive: true, target: player };
+  const champion = { x: 1, y: 0, def: {}, champion: true, alive: true, target: player };
+  const healer = { x: 3, y: 0, def: {}, alive: true, attackable: true, mechHealer: chief };
+  const game = { player, npcs: [champion, chief, healer] };
+  assert.equal(bossBarOpponent(game), chief);
+  player.target = healer;
+  assert.equal(bossBarOpponent(game), chief);
+  chief.alive = false;
+  assert.equal(bossBarOpponent(game), champion);
 });
 
 test('threat: green well below you, gold near you, red for a boss you could not beat', () => {

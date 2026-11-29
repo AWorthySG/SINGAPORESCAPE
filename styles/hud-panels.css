@@ -94,6 +94,27 @@
 
 #game-root #sidepanel #panel-subtabs[data-tab="inventory"] .subtab-btn { flex: 1; min-width: 0; }
 
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  padding-inline: 3px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .panel-key { margin-inline: 0; }
+
+#quest-panel :is(.wn-journey, .wn-resume) .q-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  row-gap: 6px;
+}
+#quest-panel :is(.wn-journey, .wn-resume) .wn-text { grid-column: 2 / -1; }
+#quest-panel :is(.wn-journey, .wn-resume) .wn-go { grid-column: 3; }
+
 #game-root #sidepanel #panel-subtabs .subtab-btn {
   background: #fff8e9;
   border-color: var(--menu-line);
@@ -106,6 +127,88 @@
   border-color: var(--menu-action);
   box-shadow: inset 0 -1px #d3b480;
   color: #fffdf5;
+}
+
+#skills-jump {
+  position: sticky;
+  top: -9px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -9px -9px 8px;
+  padding: 6px 9px;
+  background: var(--menu-paper);
+  border-bottom: 1px solid var(--menu-line);
+}
+
+#skills-jump button {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 3px 7px;
+  color: var(--menu-ink);
+  background: var(--menu-well);
+  border: 1px solid var(--menu-line);
+  border-radius: 6px;
+  font: 800 var(--fs-sm) / 1.15 var(--font);
+  cursor: var(--cur-pointer);
+}
+
+#skills-grid .skill-cell { text-align: left; }
+#skills-grid .skill-name { font-size: var(--fs-md); }
+#skills-grid .skill-desc { font-size: var(--fs-sm); }
+#skills-grid .skill-perks:not(.life, .golden) { color: var(--aw-text-sec); }
+#skills-grid .skill-lvl { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; }
+#skills-grid .skill-level-label { color: var(--aw-text-sec); font-size: var(--fs-cap); font-weight: 800; }
+#skills-grid .skill-group:focus-visible { outline: 2px solid var(--menu-accent); outline-offset: 2px; }
+
+#equipment-layout {
+  width: min(100%, 224px);
+  grid-template-columns: repeat(4, minmax(40px, 1fr));
+  gap: 6px;
+  margin: 6px auto 8px;
+}
+
+#equipment-layout .equip-slot { width: 100%; height: 44px; padding: 0; }
+#equipment-layout .equip-slot.empty { cursor: default; }
+#equipment-bonuses .eq-row summary { align-items: center; gap: 8px; }
+#equipment-bonuses .eq-row summary::after {
+  content: '›';
+  margin-inline-start: auto;
+  font: 900 var(--fs-lg) / 1 var(--font);
+  color: var(--menu-ink);
+}
+#equipment-bonuses .eq-row[open] summary::after { transform: rotate(90deg); }
+
+#game-root #modal-body .bank-deposit-loot { color: var(--paper); }
+#game-root #modal-body .bank-item { padding: 0; }
+.bank-search-wrap { flex: 1; max-width: 180px; min-width: 0; position: relative; }
+.bank-search-wrap .bank-search { width: 100%; max-width: none; padding-inline-end: 32px; }
+.bank-search-clear {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 28px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--menu-well);
+  color: var(--menu-ink);
+  font: 900 var(--fs-lg) / 1 var(--font);
+  cursor: var(--cur-pointer);
+}
+
+@media (pointer: coarse) {
+  #skills-jump button, .bank-search-wrap .bank-search { min-height: 44px; }
+  .bank-search-wrap .bank-search { padding-inline-end: 44px; font-size: 16px; }
+  .bank-search-clear { inset: 0 0 0 auto; width: 44px; }
+}
+
+@media (pointer: coarse) and (max-width: 540px) and (min-height: 501px) {
+  #sidepanel:not(.collapsed) .panel-view[data-view="equipment"]:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+  .panel-view[data-view="equipment"] #equipment-layout {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    margin-inline: auto;
+  }
+  .panel-view[data-view="equipment"] .equip-slot { width: 100%; height: 44px; }
 }
 
 /* The Bag controls fit together without pushing categories past the edge. */

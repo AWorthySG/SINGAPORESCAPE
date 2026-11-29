@@ -250,97 +250,96 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 #splash.title-still .title-particles { display: none; }
 
 /* ======================================================================
-   Class picker: hero stages and the spotlight (ui.js openStyleChoice)
+   Class picker (ui.js openStyleChoice)
    ====================================================================== */
-.class-picker { display: flex; flex-direction: column; }
-/* The spotlight comes after the cards in the page (so "Rogue" first finds the
-   card) but is shown above them, and stays in view while the list scrolls. */
+.class-picker { --class-paper: #fcf4e4; }
+.class-picker-shelf {
+  position: sticky; top: -14px; z-index: 2; padding: 3px 0 8px;
+  background: var(--class-paper);
+}
+.class-role-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.class-role-nav a {
+  min-height: 44px; display: grid; place-items: center; border-radius: 10px;
+  background: #fffaf0; color: #253e40; border: 1px solid #cdbb9c;
+  text-decoration: none; font-size: var(--fs-md); font-weight: 900;
+}
+.class-role-nav a:hover { background: var(--aw-accent-bg); }
+.class-role-nav a[aria-current] { background: var(--aw-accent); border-color: var(--aw-accent-dk); color: #fff; }
 .class-spot {
-  order: -1; position: sticky; top: -14px; z-index: 2;   /* -14px: flush with the top of #modal-body, past its padding */
-  display: flex; align-items: center; gap: 14px; margin: 10px 0 2px; padding: 10px 14px 10px 8px;
-  background: var(--aw-card); border: 2px solid var(--aw-ink); border-radius: var(--r3); box-shadow: var(--shadow-sticker);
+  --class-accent-rgb: 76, 126, 108;
+  display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 8px;
+  background: var(--aw-card); border: 2px solid var(--aw-ink-faint); border-radius: var(--r3);
 }
-.class-spot-stage {
-  flex: none; width: 150px; height: 128px; border-radius: 16px;
-  background: radial-gradient(65% 26% at 36% 73%, rgba(61,170,92,0.22), transparent 70%), var(--aw-muted);
-}
+.class-spot-stage { flex: none; width: 138px; height: 108px; border-radius: 12px; }
 .class-spot-info { min-width: 0; flex: 1; }
-.class-spot-name { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.class-spot-name { display: flex; align-items: baseline; column-gap: 8px; flex-wrap: wrap; }
 .class-spot-name b { font-size: var(--fs-title); font-weight: 900; color: var(--aw-text); }
 .class-spot-name span { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--aw-accent); }
-.class-spot-sig { margin: 3px 0 6px; font-size: var(--fs-sm); color: var(--aw-text); line-height: 1.35; }
-.class-spot-perks { flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.class-spot-sig {
+  margin: 3px 0 4px; font-size: var(--fs-sm); color: var(--aw-text); line-height: 1.35; min-height: 2.7em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.class-spot-perks { display: inline-flex; flex-wrap: wrap; vertical-align: middle; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .class-spot-perks li {
   font-size: var(--fs-xs); font-weight: 700; color: var(--aw-text-sec); line-height: 1.25;
-  padding: 3px 8px; border-radius: 999px; background: var(--aw-muted); border: 1.5px solid var(--aw-ink-faint);
+  padding: 2px 7px; border-radius: 999px; background: var(--aw-muted); border: 1px solid var(--aw-ink-faint);
 }
 .class-spot-perks li b { color: var(--aw-text); font-weight: 900; }
-/* Three chips, then "+N more", which opens every perk in full below them. */
-.class-spot-perks { display: inline-flex; vertical-align: middle; }
-.class-spot-perks li { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #modal-body .class-spot-more {
-  vertical-align: middle; min-width: 0; min-height: 0; margin: 0 0 0 5px; padding: 3px 10px; border-radius: 999px; cursor: var(--cur-pointer);
-  font: inherit; font-size: var(--fs-xs); font-weight: 900; line-height: 1.25; color: var(--aw-accent);
-  background: var(--aw-card); border: 1.5px dashed var(--aw-accent); box-shadow: none;
+  vertical-align: middle; min-width: 0; min-height: 44px; margin: 0 0 0 5px; padding: 3px 7px;
+  border: 0; box-shadow: none; background: transparent; cursor: var(--cur-pointer);
+  font: inherit; font-size: var(--fs-xs); font-weight: 900; text-decoration: underline; color: var(--aw-accent);
 }
-#modal-body .class-spot-more:hover, #modal-body .class-spot-more:focus-visible { background: var(--aw-accent-bg); }
-.class-spot-all { display: none; margin: 8px 0 0; padding: 0; list-style: none; max-height: 34vh; overflow-y: auto; }
+.class-spot-all { display: none; margin: 6px 0 0; padding: 0; list-style: none; max-height: 24dvh; overflow-y: auto; }
 .class-spot.open .class-spot-all { display: block; }
 .class-spot-all li { font-size: var(--fs-sm); line-height: 1.35; color: var(--aw-text-sec); padding: 4px 0; border-top: 1px dashed var(--aw-ink-faint); }
 .class-spot-all li b { color: var(--aw-text); font-weight: 900; }
-.class-spot-all li.sig { display: none; }
 .class-spot-go {
-  flex: none; align-self: center; font-size: var(--fs-md); font-weight: 800; color: var(--aw-white); cursor: var(--cur-pointer);
-  padding: 10px 16px; border-radius: 999px; background: var(--aw-accent); border: 2px solid var(--aw-ink); box-shadow: var(--shadow-primary);
+  flex: none; align-self: center; font-size: var(--fs-md); font-weight: 900; color: var(--aw-white); cursor: var(--cur-pointer);
+  min-height: 44px; padding: 8px 14px; border-radius: 12px;
+  background: var(--aw-accent); border: 2px solid var(--aw-ink); box-shadow: var(--shadow-primary);
 }
 .class-spot-go:hover { background: var(--aw-accent-dk); }
-.class-spot.chosen { border-color: var(--aw-accent); box-shadow: 0 0 0 3px var(--aw-accent-bg), var(--shadow-sticker); }
-.class-spot.chosen .class-spot-go { display: none; }
-.class-spot.chosen .class-spot-sig { font-weight: 800; }
-.class-spot.swap .class-spot-info { animation: spotIn .28s ease both; }
-@keyframes spotIn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+.class-spot.swap .class-spot-info { animation: spotIn .22s ease both; }
+@keyframes spotIn { from { opacity: 0; transform: translateX(4px); } to { opacity: 1; transform: none; } }
 
-/* Each card's hero stands on a little stage in place of the round portrait. */
-.class-card .class-pic.has-stage {
-  width: 58px; height: 64px; border-radius: 14px; overflow: visible; border: none;
-  background: radial-gradient(60% 22% at 50% 88%, rgba(34,48,74,0.12), transparent 70%);
-}
-.class-card .class-pic canvas.class-stage { width: 58px; height: 64px; display: block; }
+.class-card .class-pic.has-stage { width: 57px; height: 60px; border-radius: 11px; overflow: hidden; }
+.class-card .class-pic canvas.class-stage { width: 100%; height: 100%; display: block; }
 .class-card { position: relative; }
-/* Scrolled to (keyboard focus), a card stops below the sticky spotlight, not under it. */
 .class-picker .class-card { scroll-margin-top: 190px; }
-.class-card.previewing { border-color: var(--aw-accent); }
-.class-card.chosen { background: var(--aw-accent-bg); border-color: var(--aw-accent); }
-#modal-body .class-peek {
-  position: absolute; top: 5px; right: 5px; width: 34px; height: 34px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center; font-size: var(--fs-md); line-height: 1; cursor: var(--cur-pointer);
-  background: var(--aw-card); border: 1.5px solid var(--aw-ink-faint); color: var(--aw-text-sec);
+.class-picker .class-card::after { content: none; }
+.class-text { flex: 1; }
+.class-facts { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, .62fr); gap: 5px; margin-top: 3px; }
+.class-fact { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); color: var(--aw-text-sec); }
+.class-fact strong { font-weight: 900; color: var(--aw-text); overflow-wrap: anywhere; }
+.class-preview-mark {
+  position: absolute; top: 6px; right: 7px; width: 16px; height: 16px; display: none; place-items: center;
+  border-radius: 50%; background: var(--aw-accent); color: #fff; font-size: 11px; line-height: 1;
 }
-.class-peek:hover, .class-peek:focus-visible { border-color: var(--aw-ink); color: var(--aw-text); }
-/* With a mouse, hovering previews: the button is only needed on touch. */
-@media (hover: hover) and (pointer: fine) { #modal-body .class-peek { display: none; } }
+.class-card[aria-pressed="true"] .class-preview-mark { display: grid; }
+.class-role-nav a:focus-visible, .class-card:focus-visible, .class-spot button:focus-visible { outline: 2px solid #1c5e53; outline-offset: 2px; }
 
-@media (max-width: 540px), (max-height: 560px) {
-  .class-spot { gap: 9px; padding: 6px 8px 6px 4px; margin-top: 6px; }
-  .class-spot-stage { width: 92px; height: 88px; }
-  .class-spot-name b { font-size: var(--fs-lg); }
-  .class-spot-sig { font-size: var(--fs-xs); margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .class-spot-all li.sig { display: block; }
-  /* The icons say Speed and Reach well enough here, which keeps the chips on one line. */
-  .class-spot-perks li { font-size: var(--fs-xs); padding: 2px 7px; }
-  .class-spot-perks li.terse b span { display: none; }
-  .class-spot-all { max-height: 30vh; }
-  .class-spot-go { padding: 8px 12px; font-size: var(--fs-sm); }
-  /* The hero beside its name and signature; the chips, the opened perks and
-     the button each take the card's full width below, so the chips fit on one line. */
-  .class-spot { display: grid; grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 9px; row-gap: 0; align-items: start; }
+@media (max-width: 590px), (max-height: 560px) {
+  .class-spot { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 6px; }
+  .class-spot-stage { width: 78px; height: 70px; grid-row: 1 / span 2; }
   .class-spot-info { display: contents; }
-  .class-spot.swap .class-spot-info > * { animation: spotIn .28s ease both; }
-  .class-spot-stage { grid-row: 1 / span 3; }
-  #modal-body .class-spot-more { grid-area: 3 / 2; align-self: end; justify-self: start; margin: 2px 0 0; }
-  .class-spot-name { grid-area: 1 / 2; margin-top: 4px; }
-  .class-spot-sig { grid-area: 2 / 2; }
-  .class-spot-perks, .class-spot-all, .class-spot-go { grid-column: 1 / -1; }
-  .class-spot-perks { display: flex; margin: 6px 0 0 4px; }
-  .class-spot-go { width: 100%; margin-top: 6px; }
+  .class-spot-name { grid-area: 1 / 2; }
+  .class-spot-name b { font-size: var(--fs-lg); }
+  .class-spot-sig { grid-area: 2 / 2; font-size: var(--fs-xs); margin: 0; }
+  .class-spot-perks { grid-area: 3 / 1 / auto / -1; align-self: center; padding-right: 66px; flex-wrap: nowrap; min-width: 0; }
+  .class-spot-perks li { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .class-spot-perks li.terse { flex-shrink: 0; }
+  .class-spot-perks li.terse b span { display: none; }
+  #modal-body .class-spot-more { grid-area: 3 / 1 / auto / -1; justify-self: end; margin: 0; }
+  .class-spot-all, .class-spot-go { grid-column: 1 / -1; }
+  .class-spot-all { max-height: 17dvh; }
+  .class-spot-go { width: 100%; }
+  .class-picker .class-card { scroll-margin-top: 217px; }
+}
+@media (max-width: 420px) {
+  .class-spot-perks li:nth-child(3) { display: none; }
+}
+@media (max-width: 360px) {
+  .class-role-nav { gap: 4px; }
+  .class-role-nav a { font-size: var(--fs-sm); }
 }

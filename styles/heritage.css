@@ -326,17 +326,40 @@
 @keyframes titleGuideIdle { 50% { transform: translateY(-3px); } }
 
 @media (orientation: portrait) {
-  .title-keyart-on .title-keyart-frame { bottom: 24%; }
-  .title-keyart-on .title-keyart { object-position: 90% center; }
   #splash.title-keyart-on {
-    align-items: flex-end;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 470px);
+    align-items: end;
     justify-content: center;
     padding: 20px max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   }
-  #splash.title-keyart-on::after {
-    background: linear-gradient(180deg, transparent 38%, #101d2840 49%, #101d28d9 63%, var(--title-night) 76%);
+  .title-keyart-on .title-keyart-frame {
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset: -20px auto auto 50%;
+    margin-left: -50vw;
+    width: 100vw;
+    height: calc(145% + 20px);
+    container-type: size;
   }
-  #splash.title-keyart-on .splash-inner { margin: auto 0 0; max-width: 470px; }
+  .title-keyart-on .title-keyart { object-position: 90% center; }
+  #splash.title-keyart-on::after { content: none; }
+  .title-keyart-on .title-keyart-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 53%, #101d2840 68%, #101d28d9 87%, var(--title-night));
+  }
+  #splash.title-keyart-on .splash-inner { grid-area: 2 / 1; margin: 0; max-width: 470px; }
+  .title-keyart-on.ready .title-guide {
+    position: absolute;
+    /* The sidewalk lies at 66% of the source width. Follow that point as
+       the portrait crop takes more or less off the sides of the 1.78:1 art. */
+    left: clamp(34px, calc(90% - 42.6cqh), calc(100% - 34px));
+    bottom: 31%;
+    width: clamp(54px, 17vw, 102px);
+  }
+  .title-keyart-on .title-guide::before { inset: auto 17% 0 6%; height: 13%; }
   #splash.title-keyart-on .splash-title { font-size: clamp(38px, 12vw, 68px); }
   #splash.title-keyart-on .splash-sub {
     margin: 12px 0 18px;
@@ -357,7 +380,7 @@
   #splash.title-keyart-on .splash-title { font-size: clamp(34px, 11vh, 52px); }
   #splash.title-keyart-on .splash-sub { margin: 8px 0 10px; font-size: 16px; }
 }
-@media (orientation: portrait), (max-height: 560px) {
+@media (max-height: 560px) {
   .title-keyart-on.ready .title-guide { display: none; }
 }
 #splash.title-keyart-on.ready .splash-inner,
@@ -462,13 +485,13 @@
   background: #fcf4e4;
 }
 #modal-window:has(.class-picker) .class-spot {
-  background: #e7eee1;
-  border-color: #759682;
-  box-shadow: 0 3px 9px #2b4f3a27;
+  background: #fbf8ec;
+  border-color: rgba(var(--class-accent-rgb), .75);
+  box-shadow: 0 2px 5px #2b4f3a20;
 }
 .class-spot .class-spot-stage {
   background:
-    radial-gradient(ellipse at 50% 83%, #e8ba7790, transparent 29%),
+    radial-gradient(ellipse at 50% 79%, rgba(var(--class-accent-rgb), .72), transparent 61%),
     radial-gradient(circle at 50% 38%, #537464, #193841 74%);
   box-shadow: inset 0 0 0 1px #e7c88f88;
 }
@@ -477,9 +500,17 @@
   border: 1px solid #cdbb9c;
   box-shadow: 0 2px 1px #53452618;
 }
-#modal-body .class-section .class-card:is(:hover, :focus-visible, .previewing, .chosen) {
+#modal-body .class-section .class-card:focus-visible {
   background: #ecf4e9;
   border-color: #54877b;
+}
+@media (hover: hover) {
+  #modal-body .class-section .class-card:hover { background: #ecf4e9; border-color: #54877b; }
+}
+#modal-body .class-section .class-card[aria-pressed="true"] {
+  background: #f3f5eb;
+  border-color: rgba(var(--class-accent-rgb), .92);
+  box-shadow: inset 0 0 0 1px rgba(var(--class-accent-rgb), .46);
 }
 #modal-body .class-section .class-card .class-pic.has-stage {
   background: radial-gradient(ellipse at 50% 78%, #bcceb0, #eceddb 75%);

@@ -39,7 +39,7 @@
 
 /* ---- Bank: Deposit loot and the kept-item pin ---- */
 .bank-head .bank-deposit-loot { margin-left: auto; margin-right: 4px; background: linear-gradient(#3f7a3a, #2c5a28); }
-.bank-head .bank-deposit-loot:hover { background: linear-gradient(#4a8c44, #336a2e); }
+.bank-head .bank-deposit-loot:hover { background: linear-gradient(#3d823d, #336a2e); }
 .item-cell.bank-kept { position: relative; }
 .item-cell.bank-kept::after {
   position: absolute; line-height: 1;

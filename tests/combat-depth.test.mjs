@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CombatFx, FX_KIND } from '../src/render/combatfx.js';
-import { drawBossMech, drawBossShockwave, drawBossTelegraph } from '../src/render/bossmechfx.js';
+import { drawBossShockwave, drawBossTelegraph, drawHealerMark, drawHealingBeam } from '../src/render/bossmechfx.js';
 import { spellPose } from '../src/render/fxdepth.js';
 import { LightPass } from '../src/render/lighting.js';
 import { makeProjection, projectFlat } from '../src/render/projection.js';
@@ -74,8 +74,16 @@ test('healing beams remain attached to both figures at different depths', () => 
   const healer = { renderCenter: () => ({ x: 140, y: 260 }) };
   healer.mechHealer = { alive: true, renderCenter: () => ({ x: 190, y: 90 }) };
   const pj = makeProjection(1, 330, 470);
-  drawBossMech(ctx, healer, 140, 260, 1, 2000, 0, 0, pj, true, true);
+  drawHealingBeam(ctx, healer, 140, 260, 0, 0, 2000, pj, true, true);
   const p = projectFlat(pj, 140, 272), q = projectFlat(pj, 190, 102);
   assert.deepEqual(calls.find(c => c[0] === 'moveTo'), ['moveTo', p.x, p.y - 18 * p.s]);
   assert.deepEqual(calls.find(c => c[0] === 'quadraticCurveTo').slice(3), [q.x, q.y - 18 * q.s]);
+});
+
+test('a healer mark is independent of its tether and visible in steady graphics', () => {
+  const { ctx, calls } = recorder();
+  drawHealerMark(ctx, 140, 260, true);
+  assert.ok(calls.some(c => c[0] === 'arc' && c[1] === 140 && c[2] === 260));
+  assert.ok(calls.some(c => c[0] === 'lineTo' && c[1] === 143.5 && c[2] === 260));
+  assert.ok(calls.some(c => c[0] === 'lineTo' && c[1] === 140 && c[2] === 263.5));
 });

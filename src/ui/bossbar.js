@@ -1,13 +1,12 @@
 // The compact battle bar at the top of the screen (index.html #boss-bar):
 // a small portrait inset at its left end, name and level, life as short
-// numbers ("999.9M · 99.9%"), the boss mechanic under way as a badge on the
-// bar (healers, the safe circle, a cast with its own thin
-// bar), and a frame coloured by how dangerous the foe is for you.
+// numbers ("999.9M · 99.9%"), separate badges for the boss mechanic and
+// ground warning, and a frame coloured by how dangerous the foe is for you.
 //
 // bossBarModel() is pure (tested headlessly); renderBossBar() writes it into
 // the DOM and is called by ui.js updateBossBar once a tick while a foe is up.
 import { mechLabel } from '../game/bossmech.js';
-import { hudNumber } from '../core/utils.js';
+import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
 import { portraitFor } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
@@ -46,10 +45,7 @@ export function foeThreat(game, n) {
  *  { kind, icon, art, text, color, title, cast?: { start, dur } } (`art`: its painted icon, if any) */
 export function mechBadge(game, boss) {
   const m = boss?.mech;
-  if (!m) {
-    if (game.hazards?.some((h) => h.npc === boss)) return { kind: 'hazard', icon: '⚠', text: 'Move!', color: null, title: 'Get out of the red!' };
-    return null;
-  }
+  if (!m) return null;
   const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
   const title = mechLabel(game, boss);
   switch (m.type) {
@@ -63,9 +59,25 @@ export function mechBadge(game, boss) {
   }
 }
 
+/** Keep an encounter bar while the player switches to its healers. */
+export function bossBarOpponent(game) {
+  const p = game.player, target = p.target;
+  const near = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
+  const engaged = (n) => n?.alive && chebyshev(n.x, n.y, p.x, p.y) <= 16 &&
+    (n.target === p || target === n || target?.mechHealer === n || n.combatLatch > 0);
+  const targetBoss = target?.mechHealer || (target?.def.boss ? target : null);
+  return (engaged(targetBoss) ? targetBoss : null)
+    || near.find(n => engaged(n) && n.def.boss)
+    || (target?.champion && engaged(target) ? target : null)
+    || near.find(n => n.champion && engaged(n))
+    || (target?.attackable && engaged(target) ? target : null)
+    || near.find(n => n.target === p && engaged(n) && n.attackable);
+}
+
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss) {
   const def = boss.def || {};
+  const target = game.player?.target;
   return {
     kind: boss.champion ? 'champion' : def.boss ? 'boss' : 'normal',
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
@@ -74,6 +86,8 @@ export function bossBarModel(game, boss) {
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
     threat: foeThreat(game, boss),
     mech: mechBadge(game, boss),
+    hazard: !!game.hazards?.some((h) => h.npc === boss && !h.safe),
+    target: target !== boss && target?.attackable ? target.name : null,
     enraged: !!boss.enraged,
     // Its armour type and the one-line hint on how to beat it (bossTypes.js).
     armourType: bossTypeOf(def) ? { name: bossTypeOf(def).name, icon: bossTypeOf(def).icon, hint: bossTypeOf(def).hint } : null,
@@ -83,7 +97,7 @@ export function bossBarModel(game, boss) {
 // ---- DOM ----
 
 const THREATS = ['easy', 'even', 'danger'];
-const KINDS = ['circle', 'adds', 'cast', 'hazard'];
+const KINDS = ['circle', 'adds', 'cast'];
 
 /** Build the bar's inner parts once (index.html holds the shell). */
 function parts(ui) {
@@ -97,6 +111,8 @@ function parts(ui) {
     name: nameEl.querySelector('.bb-name'),
     lvl: nameEl.querySelector('.bb-lvl'),
     mech: q('#boss-bar-mech'),
+    hazard: q('#boss-bar-hazard'),
+    target: q('#boss-bar-target'),
     life: q('#boss-bar-life'),
     cast: q('#boss-bar-cast'),
     info: q('#boss-bar-info'),
@@ -122,10 +138,14 @@ export function renderBossBar(ui, boss) {
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);
-  bar.classList.toggle('warn', !!m.mech);
+  bar.classList.toggle('warn', !!m.mech || m.hazard);
+  bar.classList.toggle('dual-warn', !!m.mech && m.hazard);
   if (b.name.textContent !== m.name) b.name.textContent = m.name;
   if (b.lvl.textContent !== m.level) b.lvl.textContent = m.level;
   if (b.life && b.life.textContent !== m.life) b.life.textContent = m.life;
+  b.hazard.classList.toggle('hidden', !m.hazard);
+  const targetText = m.target ? `Target: ${m.target}` : '';
+  if (b.target.textContent !== targetText) b.target.textContent = targetText;
   ui.el.bossBarFill.style.width = `${m.pct}%`;
   // Race, weakness, armour and wounds: a slim line (hidden on phones).
   if (b.info) {

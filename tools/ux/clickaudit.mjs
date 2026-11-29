@@ -328,7 +328,8 @@ async function boot(browser, mode) {
   page.on('pageerror', (e) => console.error(`[${mode}] page error:`, e.message));
   await page.goto(`http://localhost:${PORT}/`);
   await page.click('#splash-enter', { timeout: 60000 });
-  await page.click('text=Rogue');
+  await page.click('.class-card[data-cls="rogue"]');
+  await page.click('.class-spot-go');
   await page.waitForTimeout(1200);
   await page.click('text=Skip', { timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(600);
