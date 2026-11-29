@@ -379,13 +379,14 @@ export class MinimapChunks {
 export const BADGE = {
   bank: { fill: '#F5B82E' }, mrt: { fill: '#FFFFFF' }, shop: { fill: '#F28CB1' },
   smith: { fill: '#F39A4A' }, fish: { fill: '#5AB4E8' }, shrine: { fill: '#A98BE6' },
-  boss: { fill: '#E5484D' }, gate: { fill: '#7E5BD6' },
+  boss: { fill: '#E5484D' }, gate: { fill: '#7E5BD6' }, ferry: { fill: '#91DCDC' },
 };
 /** Which badge (if any) a world object wears on the minimap. */
 export function minimapObjectBadge(o) {
   const t = o.def.type;
   if (t === 'bank') return 'bank';
   if (t === 'transport') return 'mrt';
+  if (t === 'ferry') return 'ferry';
   if (t === 'anvil' || t === 'furnace' || t === 'range' || t === 'craft' || t === 'fletch' || t === 'herblore'
     || t === 'saw' || t === 'kiln' || t === 'build' || t === 'homebench') return 'smith';   // (Construction's stations too)
   if (t === 'shrine' || t === 'offering' || t === 'gate_shrine') return 'shrine';
@@ -401,7 +402,14 @@ export function minimapNpcBadge(n) {
   return null;
 }
 // Badges a small (phone) minimap keeps; the rest would crowd it.
-export const BADGE_ESSENTIAL = new Set(['bank', 'mrt', 'boss', 'shop']);
+export const BADGE_ESSENTIAL = new Set(['mrt', 'ferry', 'bank', 'boss', 'shop']);
+export const MINIMAP_ZOOMS = [0.75, 1, 1.5];
+const MINIMAP_ZOOM_MS = 190;
+
+export function minimapZoomAt({ from, to, start }, now, still = false) {
+  const t = still ? 1 : Math.max(0, Math.min(1, (now - start) / MINIMAP_ZOOM_MS));
+  return t === 1 ? to : from + (to - from) * (1 - (1 - t) ** 3);
+}
 
 function glyph(c, kind, r) {
   c.fillStyle = '#fff'; c.strokeStyle = '#22304A';
@@ -415,6 +423,11 @@ function glyph(c, kind, r) {
     case 'bank':   // a stack of coin
       c.beginPath(); c.ellipse(0, 1.2 * s, 3.2 * s, 1.5 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
       c.beginPath(); c.ellipse(0, -1 * s, 3.2 * s, 1.5 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      break;
+    case 'ferry':
+      c.beginPath(); c.moveTo(-3.7 * s, -0.5 * s); c.lineTo(3.7 * s, -0.5 * s);
+      c.lineTo(2.1 * s, 2.3 * s); c.lineTo(-2.2 * s, 2.3 * s); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.rect(-1.7 * s, -2.7 * s, 3.2 * s, 2.2 * s); c.fill(); c.stroke();
       break;
     case 'shop': {   // a shopping bag
       c.beginPath(); c.rect(-2.8 * s, -1 * s, 5.6 * s, 4.2 * s); c.fill(); c.stroke();

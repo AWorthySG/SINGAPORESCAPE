@@ -47,6 +47,7 @@ import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
 import { MRT_FARE } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
+import { renderTerrainMap } from './terrainmap.js';
 import { EQUIP_SLOTS, canDualPair, isTwoHanded, offhandBlocked, takesQuiver } from '../game/equipment.js';
 import { streakMult } from '../game/bounty.js';
 import { itemCategory } from '../game/inventory.js';
@@ -65,8 +66,7 @@ import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, tierOf, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
-import { zoneLevel } from '../data/world.js';
-import { paintMinimapTerrain, minimapNpcKind, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint } from '../render/minimapart.js';
+import { paintMinimapTerrain, minimapNpcKind, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
@@ -94,18 +94,10 @@ import { improveCount } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
+const MINIMAP_PRIORITY = ['mrt', 'ferry', 'bank', 'boss', 'shop', 'gate', 'shrine', 'smith'];
 export const TIP_LINGER_MS = 1000;   // an item's hover description stays this long after the pointer leaves
 export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many lines
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
-/** The world map's lettering, in canvas pixels: `screenPx` on screen once the
- *  canvas (drawn at 2+ pixels a tile) is shrunk `k` times to fit its window, and
- *  never under `base`. Sized in canvas pixels alone, the names came out 3-5px
- *  tall on screen, too small to read on a phone or a desktop. */
-export const mapLabelPx = (screenPx, k, base) => Math.round(Math.max(base, screenPx * k));
-/** At this many canvas pixels to a screen pixel or more (a phone), the map
- *  leaves out the resource zones', groves' and quarries' names: too many to fit
- *  beside the regions' own, so only their dots stay (a tap still names them). */
-export const MAP_GROVE_NAMES_K = 2.5;
 import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, sellSideSmall, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
 import { QuickBar, typing } from './quickbar.js';
@@ -120,7 +112,7 @@ import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { applyAccessibility, countUp, playCloseGhost, inlineIcon } from './uifx.js';
-import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel } from './motion.js';
+import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
 import { whatNextHTML, wireWhatNext, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
@@ -147,23 +139,6 @@ export function farewellSplit(options = []) {
   const bye = options.length > 1 && last && !last.action && (!last.next || last.next === 'end') ? last : null;
   return { main: bye ? options.slice(0, -1) : options, bye };
 }
-
-// A region recommends a level "well above" yours once it's past a quarter more
-// (plus a little, so the low levels aren't all flagged). Warns only; never blocks.
-const tooHigh = (rec, you) => rec > 0 && rec > you * 1.25 + 5;
-// World map marker filters: id, chip label, marker colour.
-const MAP_FILTERS = [
-  { id: 'mrt', name: 'MRT', col: '#ffffff' },
-  { id: 'ferry', name: 'Ferries', col: '#8ee4e5' },
-  { id: 'boss', name: 'Bosses', col: '#ff4a5a' },
-  { id: 'bank', name: 'Banks', col: '#ffd24a' },
-  { id: 'tree', name: 'Trees', col: '#b6f55a' },
-  { id: 'rock', name: 'Rocks', col: '#e2e2e2' },
-  { id: 'fishing', name: 'Fishing', col: '#7fd8ff' },
-  { id: 'hunt', name: 'Traps', col: '#e0a060' },
-  { id: 'farm', name: 'Farms', col: '#c9e26a' },
-  { id: 'station', name: 'Crafting', col: '#f5a623' },
-];
 
 // Everything a finger means to press rather than drag. A phone sheet's drag
 // (see _initSheets) never starts on one of these, so it never captures the
@@ -244,6 +219,7 @@ export class UI {
       specOrbVal: id('spec-orb-value'),
       minimap: id('minimap-canvas'),
       minimapRegion: id('minimap-region'),
+      minimapZoom: id('minimap-zoom'),
       mapBtn: id('map-btn'),
     };
     // The minimap draws in its own 160-unit square, backed by the screen's
@@ -329,6 +305,15 @@ export class UI {
     this.el.runOrb?.remove();   // no run energy any more: everyone always runs
     this.el.specOrb.addEventListener('click', () => this.game.toggleSpec());
     if (this.el.minimap) { this.el.minimap.style.cursor = 'var(--cur-pointer)'; this.el.minimap.title = 'Open world map (M)'; this.el.minimap.addEventListener('click', () => this.openWorldMap()); }
+    this.el.minimapZoom?.addEventListener('click', () => this._setMinimapZoom(((this._mmZoomIndex ?? 1) + 1) % MINIMAP_ZOOMS.length));
+    this.el.minimap?.addEventListener('wheel', (e) => {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      if (performance.now() - (this._mmLastWheel ?? -Infinity) < 175) return;
+      this._mmLastWheel = performance.now();
+      const i = (this._mmZoomIndex ?? 1) - Math.sign(e.deltaY);
+      this._setMinimapZoom(Math.max(0, Math.min(MINIMAP_ZOOMS.length - 1, i)));
+    }, { passive: false });
     if (this.el.mapBtn) this.el.mapBtn.addEventListener('click', () => this.openWorldMap());
     // Tap the foe's portrait on the battle bar to look it up in the Monster Codex
     // (the phone-friendly way to examine a monster; right-click works on desktop).
@@ -4207,6 +4192,8 @@ export class UI {
   openModal(title, render, { locked = false } = {}) {
     this._dropTips();
     this.winMem?.leave();   // a window opened from another: remember where that one was
+    this._mapViewport?.destroy();
+    this._mapViewport = null;
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
     if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
@@ -4408,6 +4395,8 @@ export class UI {
     this._dropTips();
     if (this.modal && typeof document !== 'undefined') playCloseGhost(this.el.modalOverlay);
     this.winMem?.leave();
+    this._mapViewport?.destroy();
+    this._mapViewport = null;
     this.modal = null;
     this.winMem?.closed();
     this.el.modalOverlay.classList.add('hidden');
@@ -5047,73 +5036,27 @@ export class UI {
     return cell;
   }
 
-  // ---------------- World map (full overview) ----------------
+  // ---------------- World map ----------------
   openWorldMap(focus = null) {
-    const game = this.game;
-    const W = game.world.width, H = game.world.mapHeight || game.world.height;   // not the Endless Gate's sea
-    // Which markers show; remembered between openings.
-    const on = this._mapFilters || (this._mapFilters = new Set(['mrt', 'ferry', 'boss', 'bank']));
-    const ferries = game.world.ferryLinks || [];
-    const ferryMarker = (point, crossing) => ({
-      f: 'ferry', x: point.x, y: point.y, big: true, label: point.name, crossing,
-    });
-    // `focus` ({ x, y, label }) opens with that spot picked (the Monster Codex's Show on map).
-    let sel = focus && Number.isFinite(focus.x) ? focus : null;
-    let mode = sel ? 'terrain' : this._mapMode || 'atlas';
-    // The terrain never changes, so paint it once (one pixel per tile) and scale it up.
-    // It is the minimap's sticker map, at the two pixels per tile the map is
-    // drawn at (minimapart.js), painted on first open.
-    // (Usually baked already, in spare moments: _warmWorldMap.)
-    const terrainBase = () => {
-      if (!this._mapBase) this._mapBase = this._mapBake ? this._mapBake.finish() : bakeMinimapPatch(game.world, 0, 0, W, H, 2);
-      if (!this._mapBase) {
-        const b = document.createElement('canvas');
-        b.width = W; b.height = H;
-        const bc = b.getContext('2d');
-        // The minimap uses the same colours at one pixel per tile.
-        const mini = this._minimapTerrain();
-        if (mini && bc) bc.drawImage(mini, 0, 0, W, H, 0, 0, W, H);
-        this._mapBase = b;
-      }
-      return this._mapBase;
-    };
-    const skillName = (id) => SKILLS.find((x) => x.id === id)?.name || id;
-    const objTypes = { tree: ['tree'], rock: ['rock'], fishing: ['fishing'], hunt: ['hunt'], farm: ['farm'], bank: ['bank'],
-      station: ['furnace', 'anvil', 'range', 'craft', 'fletch', 'herblore'] };
-    const filterOf = Object.create(null);   // object type -> its filter, looked up once per object below
-    for (const k of Object.keys(objTypes)) for (const t of objTypes[k]) filterOf[t] ??= k;
-    const markers = () => {
-      const out = [];
-      if (on.has('mrt')) for (const st of game.world.stations) {
-        out.push({ f: 'mrt', x: st.x, y: st.y, big: true, station: st, label: `${st.name} MRT` });
-      }
-      if (on.has('ferry')) for (const { from, to } of ferries) {
-        out.push(ferryMarker(from, to), ferryMarker(to, from));
-      }
-      if (on.has('boss')) for (const n of game.npcs) {
-        if (!n.alive || !n.def.boss || n.temporary) continue;
-        out.push({ f: 'boss', x: n.x, y: n.y, big: true, npc: n, label: `${n.name} (level ${n.def.level})` });
-      }
-      for (const o of game.world.objects) {
-        const f = filterOf[o.def.type];
-        if (!f || !on.has(f)) continue;
-        const d = o.def;
-        const locked = !!(d.skill && d.level && game.skills.level(d.skill) < d.level);
-        out.push({ f, x: o.x, y: o.y, obj: o, locked, big: f === 'bank' || f === 'station' || f === 'farm',
-          label: d.skill && d.level ? `${d.name} (${skillName(d.skill)} ${d.level})` : d.name });
-      }
-      return out;
+    const game = this.game, world = game.world;
+    const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank']);
+    let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
+    let mode = selected ? 'terrain' : this._mapMode || 'atlas';
+    const terrain = () => {
+      this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
+      return this._mapBase || this._minimapTerrain();
     };
     const render = (body) => {
-      body.innerHTML = '';
-      const views = document.createElement('div');
-      views.className = 'wm-view-switch';
-      views.setAttribute('role', 'group');
-      views.setAttribute('aria-label', 'Map view');
-      for (const [id, title] of [['atlas', 'Singapore atlas'], ['terrain', 'Playable terrain']]) {
+      this._mapViewport?.destroy();
+      body.replaceChildren();
+      const switcher = document.createElement('div');
+      switcher.className = 'wm-view-switch';
+      switcher.setAttribute('role', 'group');
+      switcher.setAttribute('aria-label', 'Map view');
+      for (const [id, name] of [['atlas', 'Singapore atlas'], ['terrain', 'Playable terrain']]) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = title;
+        b.textContent = name;
         b.dataset.mapView = id;
         b.setAttribute('aria-pressed', String(id === mode));
         b.addEventListener('click', () => {
@@ -5122,175 +5065,23 @@ export class UI {
           render(body);
           body.querySelector(`[data-map-view="${id}"]`)?.focus({ preventScroll: true });
         });
-        views.appendChild(b);
+        switcher.appendChild(b);
       }
-      body.appendChild(views);
+      body.appendChild(switcher);
       if (mode === 'atlas') {
-        renderSingaporeAtlas(body, game.currentZoneName, (target) => {
-          sel = target;
+        this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, (target) => {
+          selected = target;
           mode = 'terrain';
           render(body);
           body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
-        }, (place) => atlasDestination(place, game.world));
-        return;
-      }
-      const chips = document.createElement('div');
-      chips.className = 'wm-chips';
-      for (const f of MAP_FILTERS) {
-        const b = document.createElement('button');
-        b.className = 'wm-chip' + (on.has(f.id) ? ' on' : '');
-        b.innerHTML = `<i style="background:${f.col}"></i>${f.name}`;
-        b.addEventListener('click', () => { on.has(f.id) ? on.delete(f.id) : on.add(f.id); sel = null; render(body); });
-        chips.appendChild(b);
-      }
-      body.appendChild(chips);
-      const scale = Math.max(2, Math.floor(Math.min((Math.min(window.innerWidth * 0.9, 620)) / W, (window.innerHeight * 0.6) / H)));
-      const cnv = document.createElement('canvas');
-      cnv.width = W * scale; cnv.height = H * scale;
-      cnv.className = 'worldmap-canvas';
-      const c = cnv.getContext('2d');
-      c.imageSmoothingEnabled = false;
-      c.drawImage(terrainBase(), 0, 0, W * scale, H * scale);
-      const list = markers();
-      // The canvas is shrunk to fit the panel, so size markers in on-screen pixels.
-      const k = cnv.width / Math.min(cnv.width, window.innerWidth * 0.9, 620);
-      if (on.has('ferry') && ferries.length) {
-        c.save();
-        c.setLineDash([4 * k, 3 * k]);
-        c.strokeStyle = '#e9fbec';
-        c.lineWidth = 1.5 * k;
-        c.beginPath();
-        for (const { from, to } of ferries) {
-          c.moveTo((from.x + 0.5) * scale, (from.y + 0.5) * scale);
-          c.lineTo((to.x + 0.5) * scale, (to.y + 0.5) * scale);
-        }
-        c.stroke();
-        c.restore();
-      }
-      for (const m of list) {
-        const col = MAP_FILTERS.find((f) => f.id === m.f).col;
-        const cx = m.x * scale + scale / 2, cy = m.y * scale + scale / 2;
-        if (m.big) {
-          // Big markers are sticker dots: navy ink ring, colour fill (hollow when locked).
-          const symbol = m.station ? 'M' : m.crossing ? 'F' : '';
-          const r = (symbol ? 5 : 3.5) * k;
-          c.fillStyle = '#22304A'; c.beginPath(); c.arc(cx, cy, r + 1.2 * k, 0, Math.PI * 2); c.fill();
-          c.fillStyle = m.locked ? '#6b7383' : col; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-          if (symbol) {
-            c.fillStyle = '#22304A'; c.font = `900 ${Math.round(r * 1.3)}px Nunito,sans-serif`;
-            c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(symbol, cx, cy + 0.5);
-          }
-        } else {
-          c.globalAlpha = m.locked ? 0.35 : 1;
-          const sz = Math.max(scale, 2 * k);
-          c.fillStyle = '#22304A'; c.fillRect(cx - sz / 2 - k * 0.6, cy - sz / 2 - k * 0.6, sz + k * 1.2, sz + k * 1.2);
-          c.fillStyle = col; c.fillRect(cx - sz / 2, cy - sz / 2, sz, sz);
-          c.globalAlpha = 1;
-        }
-      }
-      // Map lettering: navy-outlined sticker letters, so names read on grass and sea alike.
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-      const label = (text, x, y, fill) => { c.strokeStyle = 'rgba(34,48,74,0.85)'; c.lineWidth = 2.6 * k; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); };
-      // Resource zones (world.js): a green dot and the zone's name at its signpost.
-      c.font = `800 ${mapLabelPx(8.5, k, Math.max(8, scale * 2.4))}px Nunito,"Trebuchet MS",sans-serif`;
-      for (const rz of game.world.resourceZones || []) {
-        const zx = rz.cx * scale + scale / 2, zy = rz.cy * scale + scale / 2;
-        c.fillStyle = '#22304A'; c.beginPath(); c.arc(zx, zy, 4.5 * k, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#9be37a'; c.beginPath(); c.arc(zx, zy, 3.2 * k, 0, Math.PI * 2); c.fill();
-        if (k < MAP_GROVE_NAMES_K) label(rz.name, zx, zy - 10 * k, '#c8f5b0');
-      }
-      // Groves and quarries (groves.js): a smaller dot and name, a darker green (grey for a quarry).
-      c.font = `800 ${mapLabelPx(7.5, k, Math.max(7, scale * 2))}px Nunito,"Trebuchet MS",sans-serif`;
-      for (const g of game.world.groves || []) {
-        const gx = g.cx * scale + scale / 2, gy = g.cy * scale + scale / 2;
-        const q = g.kind === 'quarry';   // quarries in stone grey
-        c.fillStyle = '#22304A'; c.beginPath(); c.arc(gx, gy, 3.6 * k, 0, Math.PI * 2); c.fill();
-        c.fillStyle = q ? '#a9b4c2' : '#4fae5a'; c.beginPath(); c.arc(gx, gy, 2.4 * k, 0, Math.PI * 2); c.fill();
-        if (k < MAP_GROVE_NAMES_K) label(g.name, gx, gy - 9 * k, q ? '#e2e8f0' : '#b6e8a4');
-      }
-      // Zone labels last, over every dot.
-      const zonePx = mapLabelPx(8.5, k, Math.max(9, scale * 3));
-      c.font = `800 ${zonePx}px Nunito,"Trebuchet MS",sans-serif`;
-      // Nudge labels apart where neighbouring regions' names would overlap.
-      const placed = [];
-      // Regions with a level band carry it, on the scale monsters show, and turn
-      // amber where it's well above you.
-      const you = game.fightLevel();
-      for (const z of game.world.zones) {
-        const rec = zoneLevel(z);
-        const text = rec ? `${z.name} ${rec}+` : z.name;
-        const w2 = c.measureText(text).width / 2 + 3, h = zonePx + 2;
-        const cx = Math.min(cnv.width - w2, Math.max(w2, ((z.x0 + z.x1) / 2) * scale));   // kept inside the map's edges
-        let cy = ((z.y0 + z.y1) / 2) * scale;
-        while (placed.some((b) => Math.abs(b.cx - cx) < b.w2 + w2 && Math.abs(b.cy - cy) < h)) cy += h;
-        placed.push({ cx, cy, w2 });
-        label(text, cx, cy, z.wilderness ? '#ff8a7a' : tooHigh(rec, you) ? '#ffb347' : '#fff3c8');
-      }
-      c.textAlign = 'start'; c.textBaseline = 'alphabetic';
-      // The picked spot gets a gold ring.
-      if (sel) {
-        c.strokeStyle = '#F5B82E'; c.lineWidth = 3;
-        c.lineWidth = 2 * k;
-        c.beginPath(); c.arc(sel.x * scale + scale / 2, sel.y * scale + scale / 2, 9 * k, 0, Math.PI * 2); c.stroke();
-      }
-      // player marker
-      const px = game.player.x * scale + scale / 2, py = game.player.y * scale + scale / 2;
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, 5 * k, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#d8324a'; c.beginPath(); c.arc(px, py, 3.6 * k, 0, Math.PI * 2); c.fill();
-      // Tap to pick a spot (snapping to the nearest marker), then Go / Ride below.
-      cnv.addEventListener('click', (e) => {
-        const r = cnv.getBoundingClientRect();
-        const tpp = W / r.width;     // tiles per on-screen pixel
-        const fx = (e.clientX - r.left) * tpp, fy = (e.clientY - r.top) * tpp;
-        const tx = Math.floor(fx), ty = Math.floor(fy);
-        if (!game.world.inBounds(tx, ty)) return;
-        const reach = Math.max(2, 12 * tpp);
-        let best = null, bd = Infinity;
-        for (const m of list) {
-          const d = Math.hypot(m.x + 0.5 - fx, m.y + 0.5 - fy) - (m.big ? 1.5 : 0);
-          if (d < reach && d < bd) { bd = d; best = m; }
-        }
-        sel = best || { x: tx, y: ty, label: game.world.zoneAt(tx, ty)?.name || 'Open ground' };
-        render(body);
-      });
-      body.appendChild(cnv);
-      const info = document.createElement('div');
-      info.className = 'wm-info';
-      if (!sel) {
-        info.innerHTML = `<span>Tap the map to choose a destination. <b>M</b> marks an MRT station${ferries.length ? ' and <b>F</b> marks a ferry landing' : ''}.</span>`;
+        }, (place) => atlasDestination(place, world), () => motionOff(game, true));
       } else {
-        const dist = Math.max(Math.abs(sel.x - game.player.x), Math.abs(sel.y - game.player.y));
-        info.innerHTML = `<span><b>${escapeHtml(sel.label)}</b> · ${dist} tiles away</span>`;
-        const btn = (text, fn, cls = '') => {
-          const b = document.createElement('button'); b.className = 'wm-go ' + cls; b.textContent = text;
-          b.addEventListener('click', fn); info.appendChild(b);
-        };
-        if (sel.station) {
-          // Still rideable, but warn when the station's region is well above you.
-          const rec = zoneLevel(game.world.zoneAt(sel.station.x, sel.station.y)), you = game.fightLevel();
-          if (tooHigh(rec, you)) {
-            // Quote the Combat level the character panel shows (the threshold uses
-            // your best fighting level, so it only warns when even that falls short).
-            info.insertAdjacentHTML('beforeend', `<span class="wm-warn">Monsters ${rec}+ · you: combat ${game.skills.combatLevel()}</span>`);
-            btn(`Ride MRT anyway (${MRT_FARE} coins)`, () => game.mrtFromMap(sel.station.id), 'ride danger');
-          } else btn(`Ride MRT (${MRT_FARE} coins)`, () => game.mrtFromMap(sel.station.id), 'ride');
-        }
-        if (sel.ferry) {
-          btn(`Show ${sel.ferry.from.name}`, () => {
-            sel = ferryMarker(sel.ferry.from, sel.ferry.to);
-            render(body);
-            body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
-          });
-        }
-        if (sel.crossing) {
-          info.insertAdjacentHTML('beforeend', `<span>Boards for ${escapeHtml(sel.crossing.name)}</span>`);
-        }
-        if (sel.obj) btn('Go', () => game.goToObject(sel.obj));
-        else btn(sel.crossing ? 'Go to landing' : 'Travel here', () => { game.travelToTile({ x: sel.x, y: sel.y }); this.closeModal(); });
+        this._mapViewport = renderTerrainMap(body, {
+          game, filters, terrain: terrain(), selected,
+          onSelect: (target) => { selected = target; },
+          onTravel: (target) => { game.travelToTile({ x: target.x, y: target.y }); this.closeModal(); },
+        });
       }
-      body.appendChild(info);
-      // On a short laptop screen the buttons can sit below the fold: bring them up.
-      if (sel && info.scrollIntoView) requestAnimationFrame(() => info.scrollIntoView({ block: 'nearest' }));
     };
     this.openModal('World Map — Singapore', render);
     this.modal.kind = 'worldmap';
@@ -5299,10 +5090,9 @@ export class UI {
   // ---------------- Minimap ----------------
   refreshCanvasFonts() {
     this._mmRing = undefined;
-    this._refreshModalIfOpen(['worldmap']);
+    this._mapViewport?.refresh();
   }
 
-  /** The whole map's terrain at one pixel per tile, built once (terrain never changes). */
   /** Once you're playing (the title gone, a few ticks in), bake the world
    *  map's picture in spare moments, so its first opening is quick (minimapart.js). */
   _warmWorldMap() {
@@ -5329,25 +5119,44 @@ export class UI {
     return (this._miniTerr = cv);
   }
 
+  _setMinimapZoom(index) {
+    const current = this._mmZoomIndex ?? 1;
+    if (index === current) return;
+    const now = performance.now();
+    const from = this._mmZoomChange ? minimapZoomAt(this._mmZoomChange, now) : MINIMAP_ZOOMS[current];
+    const to = MINIMAP_ZOOMS[index];
+    this._mmZoomIndex = index;
+    this._mmZoomChange = { from, to, start: now };
+    this._mmWhole = false;   // zooming out can expose unpainted chunks
+    const button = this.el.minimapZoom;
+    if (button) {
+      button.textContent = `${to}×`;
+      button.setAttribute('aria-label', `Change minimap zoom, currently ${Math.round(to * 100)}%`);
+    }
+  }
+
   renderMinimap() {
     // Skip the per-tile scan entirely while the minimap is folded away.
     if (this._collapse && this._collapse.minimap) return;
-    // The minimap is called every frame from the main loop; ~7 fps is plenty
-    // and keeps the per-tile scan off the hot path.
+    // Run at ~7 fps normally. Briefly paint sooner during a zoom.
     const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (this._lastMinimap && now - this._lastMinimap < 140) return;
+    const change = this._mmZoomChange;
+    if (this._lastMinimap && now - this._lastMinimap < (change ? 32 : 140)) return;
     this._lastMinimap = now;
     const ctx = this.minimapCtx;
     const game = this.game;
     const dpr = this._mmDpr || 1;
     const W = this._mmSize || this.el.minimap.width, H = W;
-    const scale = 4;                 // px per tile
+    const still = motionOff(game);
+    const zoom = change ? minimapZoomAt(change, now, still || game.lowFx) : MINIMAP_ZOOMS[this._mmZoomIndex ?? 1];
+    if (change && zoom === change.to) this._mmZoomChange = null;
+    const scale = 4 * zoom;         // px per tile
     const MR = W / 2 - 8;            // the map's radius inside the sticker ring
     const radius = Math.ceil(MR / scale);
     const px = game.player.x, py = game.player.y;
     // A small minimap (phones) keeps only the badges you look for most.
     const small = (this.el.minimap.clientWidth || W) < 130;
-    const pulse = game.reduceMotion ? 0.5 : (Math.sin(now / 260) + 1) / 2;
+    const pulse = still ? 0.5 : (Math.sin(now / 260) + 1) / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.save();
@@ -5357,7 +5166,7 @@ export class UI {
     // just copied (minimapart.js). Until a chunk is ready the flat
     // one-pixel-per-tile picture shows underneath, scaled up.
     const chunks = this._mmChunks || (this._mmChunks = new MinimapChunks(game.world));
-    const terr = this._mmWhole ? null : this._minimapTerrain();
+    const terr = this._mmWhole && !change ? null : this._minimapTerrain();
     if (terr) {
       const prev = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
@@ -5367,28 +5176,30 @@ export class UI {
       ctx.imageSmoothingEnabled = prev;
     }
     this._mmWhole = chunks.draw(ctx, px, py, W, H, scale);
+    // Night colours are confined to the ground so that travel and quest pins stay crisp.
+    const night = 1 - game.daylightFactor();
+    if (night > 0.05) {
+      ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
     const inView = (dx, dy) => dx * dx + dy * dy <= (radius + 0.5) * (radius + 0.5);
     // Landmarks: sticker badges for the places you look for (bank, MRT,
     // anvils and furnaces, shrines, stalls); trees, rocks and buildings are
     // in the baked ground. Just those in the minimap's square (spatial index).
     const mmObjs = game.world.objectsIn ? game.world.objectsIn(Math.floor(px - radius), Math.floor(py - radius), Math.ceil(px + radius), Math.ceil(py + radius), this._mmObjs || (this._mmObjs = [])) : game.world.objects;
-    const BR = 5.5;   // badge radius
-    // One badge stands for a cluster of the same kind within five tiles (a
-    // town's anvils and furnaces show once), so the map never fills up with stickers.
-    const placed = this._mmPlaced || (this._mmPlaced = []);
-    placed.length = 0;
-    const badge = (kind, x, y) => {
+    const landmarks = this._mmLandmarks || (this._mmLandmarks = []);
+    landmarks.length = 0;
+    const landmark = (kind, x, y) => {
       if (small && !BADGE_ESSENTIAL.has(kind)) return;
-      for (let i = 0; i < placed.length; i += 3) if (placed[i] === kind && (placed[i + 1] - x) ** 2 + (placed[i + 2] - y) ** 2 < 400) return;
-      placed.push(kind, x, y);
-      const sp = badgeSprite(kind, BR, dpr);
-      if (sp) ctx.drawImage(sp, x - sp.width / dpr / 2, y - sp.height / dpr / 2, sp.width / dpr, sp.height / dpr);
+      const dist = (x - W / 2) ** 2 + (y - H / 2) ** 2;
+      if (dist < 11 ** 2 || dist > (MR - 6) ** 2) return;
+      landmarks.push({ kind, x, y, dist });
     };
     for (const o of mmObjs) {
       const kind = minimapObjectBadge(o);
       if (!kind) continue;
       const dx = o.x - px, dy = o.y - py;
-      if (inView(dx, dy)) badge(kind, W / 2 + dx * scale, H / 2 + dy * scale);
+      if (inView(dx, dy)) landmark(kind, W / 2 + dx * scale, H / 2 + dy * scale);
     }
     // Ground items use a smaller pink marker than the red enemy dots.
     for (const g of game.world.groundItems) {
@@ -5418,9 +5229,9 @@ export class UI {
       if (kind === 'quest') { quest.push(n); continue; }
       const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
       const nb = minimapNpcBadge(n);
-      if (nb) { dots.push(x, y, 2 + (nb === 'boss' ? 0 : nb === 'shop' ? 1 : 2)); continue; }
+      if (nb) { landmark(nb, x, y); continue; }
       dots.push(x, y, kind === 'foe' ? 1 : 0);
-      ctx.beginPath(); ctx.arc(x, y, cb && kind === 'foe' ? 3.6 : 3, 0, Math.PI * 2); ctx.fill();   // the ink edges first, in one colour
+      ctx.beginPath(); ctx.arc(x, y, cb && kind === 'foe' ? 3.3 : 2.5, 0, Math.PI * 2); ctx.fill();
     }
     if (cb) {
       ctx.fillStyle = '#fff';
@@ -5430,10 +5241,19 @@ export class UI {
       ctx.fillStyle = kind ? (cb ? '#D6336C' : MINIMAP_DOT.foe) : MINIMAP_DOT.friend;
       for (let i = 0; i < dots.length; i += 3) {
         if (dots[i + 2] !== kind) continue;
-        ctx.beginPath(); ctx.arc(dots[i], dots[i + 1], kind && cb ? 1.7 : 2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dots[i], dots[i + 1], 1.6, 0, Math.PI * 2); ctx.fill();
       }
     }
-    for (let i = 0; i < dots.length; i += 3) if (dots[i + 2] >= 2) badge(['boss', 'shop', 'bank'][dots[i + 2] - 2], dots[i], dots[i + 1]);
+    // Travel and service badges take precedence where landmarks cluster.
+    const placed = this._mmPlaced || (this._mmPlaced = []);
+    placed.length = 0;
+    landmarks.sort((a, b) => MINIMAP_PRIORITY.indexOf(a.kind) - MINIMAP_PRIORITY.indexOf(b.kind) || a.dist - b.dist);
+    for (const m of landmarks) {
+      if (placed.some((p) => (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < (p.kind === m.kind ? 21 : 14) ** 2)) continue;
+      placed.push(m);
+      const sp = badgeSprite(m.kind, 7, dpr);
+      if (sp) ctx.drawImage(sp, m.x - sp.width / dpr / 2, m.y - sp.height / dpr / 2, sp.width / dpr, sp.height / dpr);
+    }
     // Your pet, if one follows you: a small lilac dot.
     const pet = game.pets?.follower;
     if (pet && inView(pet.x - px, pet.y - py)) {
@@ -5468,7 +5288,7 @@ export class UI {
     if (f && (f.dx || f.dy)) this._mmFace = Math.atan2(f.dy, f.dx);
     const want = this._mmFace ?? Math.PI / 2;
     let ang = this._mmAng ?? want;
-    ang += Math.atan2(Math.sin(want - ang), Math.cos(want - ang)) * (game.reduceMotion ? 1 : 0.6);   // turn the short way, smoothly
+    ang += Math.atan2(Math.sin(want - ang), Math.cos(want - ang)) * (still ? 1 : 0.6);   // turn the short way, smoothly
     this._mmAng = ang;
     ctx.fillStyle = 'rgba(34,48,74,0.16)';   // a halo that shows on pale paving and on grass
     ctx.beginPath(); ctx.arc(W / 2, H / 2, 9.5, 0, Math.PI * 2); ctx.fill();
@@ -5481,12 +5301,6 @@ export class UI {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = MINIMAP_DOT.ink; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(0, -5.5); ctx.lineTo(4.6, 5.2); ctx.lineTo(0, 2.6); ctx.lineTo(-4.6, 5.2); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
-    // After dark only a light navy veil: the map stays readable at night.
-    const night = 1 - game.daylightFactor();
-    if (night > 0.05) {
-      ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
     ctx.restore();
     // The sticker ring and its compass, painted once.
     if (this._mmRing === undefined) this._mmRing = minimapRing(W, MR, dpr);

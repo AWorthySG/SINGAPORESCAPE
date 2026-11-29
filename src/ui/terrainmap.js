@@ -1,0 +1,284 @@
+import { MRT_FARE } from '../data/transport.js';
+import { zoneLevel } from '../data/world.js';
+import { SKILLS } from '../data/skills.js';
+import { badgeSprite } from '../render/minimapart.js';
+import { MapViewport, placeMapLabel } from './mapviewport.js';
+import { motionOff } from './motion.js';
+
+const FILTERS = [
+  { id: 'mrt', name: 'MRT', badge: 'mrt' },
+  { id: 'ferry', name: 'Ferries', badge: 'ferry' },
+  { id: 'bank', name: 'Banks', badge: 'bank', types: ['bank'] },
+  { id: 'boss', name: 'Bosses', badge: 'boss' },
+  { id: 'tree', name: 'Trees', colour: '#95cd72', types: ['tree'] },
+  { id: 'rock', name: 'Rocks', colour: '#c6ccd2', types: ['rock'] },
+  { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
+  { id: 'hunt', name: 'Traps', colour: '#dcac79', types: ['hunt'] },
+  { id: 'farm', name: 'Farms', colour: '#c5db80', types: ['farm'] },
+  { id: 'station', name: 'Crafting', colour: '#eab77a', types: ['furnace', 'anvil', 'range', 'craft', 'fletch', 'herblore', 'restore', 'saw', 'kiln', 'build', 'homebench'] },
+];
+const filterByType = new Map(FILTERS.flatMap((f) => (f.types || []).map((type) => [type, f.id])));
+const markerStyle = Object.fromEntries(FILTERS.map((f) => [f.id, f]));
+const skillNames = Object.fromEntries(SKILLS.map((s) => [s.id, s.name]));
+const INK = '#22304a';
+const OVERVIEW_ZONES = new Set(['Kampong Glam', 'Bukit Timah', 'MacRitchie Reservoir', 'Marina Bay',
+  'Chinatown', 'Jurong East', 'Changi Coast', 'Sentosa Beach', 'Pulau Ubin', 'Sungei Buloh Wetlands']);
+
+const ferryMarker = (point, crossing) => ({ f: 'ferry', x: point.x, y: point.y, label: point.name, crossing });
+const tooHigh = (rec, you) => rec > 0 && rec > you * 1.25 + 5;
+
+function terrainMarkers(game) {
+  const buckets = Object.fromEntries(FILTERS.map((f) => [f.id, []]));
+  for (const station of game.world.stations) {
+    buckets.mrt.push({ f: 'mrt', x: station.x, y: station.y, station, label: `${station.name} MRT` });
+  }
+  for (const { from, to } of game.world.ferryLinks || []) {
+    buckets.ferry.push(ferryMarker(from, to), ferryMarker(to, from));
+  }
+  for (const n of game.npcs) if (n.def.boss && !n.temporary && n.alive) {
+    buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: `${n.name} (level ${n.def.level})` });
+  }
+  for (const obj of game.world.objects) {
+    const d = obj.def, f = filterByType.get(d.type);
+    if (!f) continue;
+    const rated = d.skill && d.level;
+    buckets[f].push({ f, x: obj.x, y: obj.y, obj, locked: rated && game.skills.level(d.skill) < d.level,
+      label: rated ? `${d.name} (${skillNames[d.skill] || d.skill} ${d.level})` : d.name });
+  }
+  return buckets;
+}
+
+export function renderTerrainMap(parent, { game, filters, terrain, selected, onSelect, onTravel }) {
+  const { world, player } = game;
+  const width = world.width, height = world.mapHeight || world.height;
+  const map = document.createElement('section');
+  map.className = 'wm-terrain';
+  map.innerHTML = `
+    <div class="wm-map-stage">
+      <div class="map-viewport wm-viewport" tabindex="0" role="region" aria-label="Playable terrain. Use arrow keys to pan, plus or minus to zoom.">
+        <canvas class="worldmap-canvas" aria-hidden="true"></canvas>
+        <span class="map-north" aria-hidden="true">N</span>
+      </div>
+    </div>
+    <div class="wm-map-side">
+      <div class="wm-chips" role="group" aria-label="Map landmarks"></div>
+      <label class="wm-find">Find a landmark <select></select></label>
+      <details class="wm-filters"><summary>Gathering &amp; crafting</summary><div class="wm-chips"></div></details>
+      <div class="wm-info"></div>
+    </div>`;
+  parent.appendChild(map);
+  const stage = map.querySelector('.wm-viewport');
+  stage.style.setProperty('--map-aspect', width / height);
+  const canvas = map.querySelector('canvas'), c = canvas.getContext('2d');
+  const primary = map.querySelector('.wm-chips'), secondary = map.querySelector('.wm-filters .wm-chips');
+  const choose = map.querySelector('select'), info = map.querySelector('.wm-info');
+  const markers = terrainMarkers(game);
+  const priority = (z) => z.name === game.currentZoneName ? 2 : Number(OVERVIEW_ZONES.has(z.name));
+  const zones = [...world.zones].sort((a, b) => priority(b) - priority(a));
+  const localAreas = [...(world.resourceZones || []), ...(world.groves || [])];
+  let sel = selected, visible, choices, view;
+  const hits = [], labels = [];
+
+  function showSelection() {
+    info.replaceChildren();
+    if (!sel) {
+      info.textContent = 'Choose a landmark or tap the map to plan a route.';
+      return;
+    }
+    const heading = document.createElement('strong');
+    heading.textContent = sel.label || world.zoneAt(sel.x, sel.y)?.name || 'Selected location';
+    info.appendChild(heading);
+    const detail = document.createElement('p');
+    const dist = Math.round(Math.max(Math.abs(sel.x - player.x), Math.abs(sel.y - player.y)));
+    const region = world.zoneAt(sel.x, sel.y);
+    const rec = zoneLevel(region), danger = tooHigh(rec, game.fightLevel());
+    detail.textContent = [`${dist} tiles away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
+    info.appendChild(detail);
+    if (danger || region?.wilderness) {
+      const warning = document.createElement('p');
+      warning.className = 'wm-warn';
+      warning.textContent = region.wilderness ? 'Wilderness' : `Monsters ${rec}+ · you: combat ${game.skills.combatLevel()}`;
+      info.appendChild(warning);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'wm-route-actions';
+    const button = (text, action, extra = '') => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = `wm-go ${extra}`;
+      b.textContent = text; b.addEventListener('click', action); actions.appendChild(b);
+    };
+    if (sel.station) button(`Ride MRT${danger ? ' anyway' : ''} (${MRT_FARE} coins)`,
+      () => game.mrtFromMap(sel.station.id), danger ? 'ride danger' : 'ride');
+    if (sel.ferry) button(`Show ${sel.ferry.from.name}`, () => {
+      select(ferryMarker(sel.ferry.from, sel.ferry.to), true);
+      info.querySelector('button')?.focus({ preventScroll: true });
+    });
+    if (sel.obj) button('Go', () => game.goToObject(sel.obj));
+    else button(sel.crossing ? 'Go to landing' : 'Travel here', () => onTravel(sel));
+    info.appendChild(actions);
+  }
+
+  function select(marker, centre = false) {
+    sel = marker;
+    onSelect(marker);
+    const i = choices.findIndex((m) => m === marker || m.f === marker?.f && m.x === marker.x && m.y === marker.y
+      && m.crossing?.name === marker.crossing?.name);
+    choose.value = i < 0 ? '' : String(i);
+    showSelection();
+    if (centre) view.centre({ x: marker.x + 0.5, y: marker.y + 0.5 }, Math.max(2.25, view.target.zoom));
+    else view.refresh();
+  }
+
+  function updateFilters() {
+    visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id] : []);
+    choices = [];
+    choose.replaceChildren(new Option('Choose a landmark', ''));
+    for (const f of FILTERS) {
+      if (!f.badge || !filters.has(f.id) || !markers[f.id].length) continue;
+      const group = document.createElement('optgroup');
+      group.label = f.name;
+      for (const m of [...markers[f.id]].sort((a, b) => a.label.localeCompare(b.label))) {
+        const label = m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
+        group.appendChild(new Option(label, String(choices.length)));
+        choices.push(m);
+      }
+      choose.appendChild(group);
+    }
+  }
+
+  for (const f of FILTERS) {
+    const b = document.createElement('button');
+    b.className = 'wm-chip';
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(filters.has(f.id)));
+    if (f.badge) {
+      const icon = badgeSprite(f.badge, 8, 2);
+      if (icon) {
+        const image = document.createElement('img');
+        image.src = icon.toDataURL(); image.alt = ''; image.width = image.height = 20;
+        b.appendChild(image);
+      }
+    } else {
+      const dot = document.createElement('i');
+      dot.style.background = f.colour; b.appendChild(dot);
+    }
+    b.append(f.name);
+    b.addEventListener('click', () => {
+      if (filters.has(f.id)) filters.delete(f.id); else filters.add(f.id);
+      b.setAttribute('aria-pressed', String(filters.has(f.id)));
+      updateFilters();
+      select(sel?.f && !filters.has(sel.f) ? null : sel);
+    });
+    (f.badge ? primary : secondary).appendChild(b);
+  }
+  choose.addEventListener('change', () => { if (choose.value !== '') select(choices[Number(choose.value)], true); });
+  updateFilters();
+
+  view = new MapViewport(stage, width, height, {
+    draw, still: () => motionOff(game, true),
+    focusLabel: 'My position', focus: () => ({ x: player.x + 0.5, y: player.y + 0.5 }),
+    select: (p, f) => {
+      if (!f) return;
+      const x = Math.floor((p.x - f.left) / f.scale), y = Math.floor((p.y - f.top) / f.scale);
+      if (x < 0 || y < 0 || x >= width || y >= height) return;
+      const title = labels.find((l) => p.x >= l.left && p.x <= l.right && p.y >= l.top && p.y <= l.bottom);
+      if (title) { select(title.marker); return; }
+      let best = null, reach = 15;
+      for (const hit of hits) {
+        const d = Math.hypot(hit.x - p.x, hit.y - p.y);
+        if (d < reach) { best = hit.marker; reach = d; }
+      }
+      select(best || { x, y, label: world.zoneAt(x, y)?.name || 'Open ground' });
+    },
+  });
+  select(sel);
+  if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
+  return view;
+
+  function draw(f) {
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const pw = Math.round(f.width * dpr), ph = Math.round(f.height * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#76b4c4'; c.fillRect(0, 0, f.width, f.height);
+    c.drawImage(terrain, f.left, f.top, width * f.scale, height * f.scale);
+    c.fillStyle = '#fff2d41f'; c.fillRect(0, 0, f.width, f.height);
+    const X = (x) => f.left + (x + 0.5) * f.scale, Y = (y) => f.top + (y + 0.5) * f.scale;
+    const inside = (x, y, pad = 0) => x >= pad && y >= pad && x < f.width - pad && y < f.height - pad;
+
+    if (filters.has('ferry')) {
+      c.save();
+      c.setLineDash([4, 4]); c.lineWidth = 1.5; c.strokeStyle = '#fff6d8dc'; c.beginPath();
+      for (const { from, to } of world.ferryLinks || []) { c.moveTo(X(from.x), Y(from.y)); c.lineTo(X(to.x), Y(to.y)); }
+      c.stroke(); c.restore();
+    }
+
+    hits.length = labels.length = 0;
+    const used = [{ left: 4, top: 4, right: 34, bottom: 42 }];
+    const blocked = new Set();
+    const px = X(player.x), py = Y(player.y);
+    // Keep the player and the selection above the surrounding landmark pins.
+    if (inside(px, py)) used.push({ left: px - 9, top: py - 9, right: px + 9, bottom: py + 9 });
+    function label(marker, colour, paper, size, gap) {
+      const x = X(marker.x), y = Y(marker.y);
+      if (!inside(x, y)) return;
+      const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
+      c.font = font;
+      const w = Math.ceil(c.measureText(marker.label).width) + 10;
+      const h = size + 6, p = placeMapLabel(used, f, x, y, w, h, gap);
+      if (p) labels.push({ ...p, marker, font, colour, paper });
+    }
+    if (sel?.label) label(sel, '#fff6df', '#244943', 12, 14);
+    const labelBudget = f.zoom < 1.35 ? Math.max(6, Math.floor(f.width * f.height / 11500)) : Infinity;
+    for (const z of zones) {
+      if (labels.length >= labelBudget) break;
+      label({ x: Math.floor((z.x0 + z.x1) / 2), y: Math.floor((z.y0 + z.y1) / 2), label: z.name },
+        z.wilderness ? '#702d33' : '#173e3a', '#fff5d9f5', 12, 9);
+    }
+    if (f.zoom >= 1.6) {
+      for (const a of localAreas) label({ x: a.cx, y: a.cy, label: a.name }, '#204b3d', '#eef3dbe8', 11, 7);
+    }
+
+    for (const m of visible) {
+      const x = X(m.x), y = Y(m.y), style = markerStyle[m.f];
+      if (!inside(x, y, 5)) continue;
+      const pad = style.badge ? 8 : 3;
+      if (used.some((p) => x + pad > p.left && x - pad < p.right && y + pad > p.top && y - pad < p.bottom)) continue;
+      if (style.badge) {
+        const gap = f.zoom < 1.35 && m.f === 'boss' ? 22 : 16;
+        if (hits.some((hit) => Math.hypot(hit.x - x, hit.y - y) < gap)) continue;
+        const b = badgeSprite(style.badge, 7.5, dpr), size = b.width / dpr;
+        c.drawImage(b, x - size / 2, y - size / 2, size, size);
+        blocked.add(Math.floor(x / 8) + (Math.floor(y / 8) << 12));
+      } else {
+        const key = Math.floor(x / 8) + (Math.floor(y / 8) << 12);
+        if (blocked.has(key)) continue;
+        blocked.add(key);
+        c.globalAlpha = m.locked ? 0.46 : 0.95;
+        c.fillStyle = INK; c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.fillStyle = style.colour; c.fillRect(x - 1.5, y - 1.5, 3, 3);
+        c.globalAlpha = 1;
+      }
+      hits.push({ x, y, marker: m });
+    }
+
+    if (sel && inside(X(sel.x), Y(sel.y))) {
+      const x = X(sel.x), y = Y(sel.y);
+      c.lineWidth = 3; c.strokeStyle = INK; c.beginPath(); c.arc(x, y, 11, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 2; c.strokeStyle = '#ffe09a'; c.stroke();
+    }
+    if (inside(px, py)) {
+      c.beginPath(); c.arc(px, py, 6, 0, Math.PI * 2);
+      c.fillStyle = '#245f57'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fffaf0'; c.stroke();
+    }
+    c.textBaseline = 'middle'; c.textAlign = 'center';
+    for (const l of labels) {
+      const w = l.right - l.left, h = l.bottom - l.top;
+      c.fillStyle = l.paper;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(l.left, l.top, w, h, 5); else c.rect(l.left, l.top, w, h);
+      c.fill();
+      c.font = l.font; c.fillStyle = l.colour;
+      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5);
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { TERRAIN as T } from '../src/data/world.js';
 import {
   ART_RGB, ART_INK, paintMinimapArt, minimapObjectBadge, minimapNpcBadge, BADGE, BADGE_ESSENTIAL,
   rimPoint, MinimapChunks, MM_CHUNK_CAP, MM_BAKES_PER_DRAW, bakeMinimapPatch, badgeSprite, minimapRing,
+  MINIMAP_ZOOMS, minimapZoomAt,
   startMapBake, MAP_BAND_ROWS,
 } from '../src/render/minimapart.js';
 
@@ -149,6 +150,7 @@ test('landmarks wear badges; bosses and shopkeepers swap their dot for one', () 
   const o = (type) => ({ def: { type } });
   assert.equal(minimapObjectBadge(o('bank')), 'bank');
   assert.equal(minimapObjectBadge(o('transport')), 'mrt');
+  assert.equal(minimapObjectBadge(o('ferry')), 'ferry');
   for (const t of ['anvil', 'furnace', 'range', 'craft', 'fletch', 'herblore']) assert.equal(minimapObjectBadge(o(t)), 'smith', t);
   assert.equal(minimapObjectBadge(o('shrine')), 'shrine');
   assert.equal(minimapObjectBadge(o('stall')), 'shop');
@@ -158,6 +160,15 @@ test('landmarks wear badges; bosses and shopkeepers swap their dot for one', () 
   assert.equal(minimapNpcBadge({ def: { role: 'shop', shop: 'general' }, attackable: false }), 'shop');
   assert.equal(minimapNpcBadge({ def: {}, attackable: true }), null);
   for (const k of BADGE_ESSENTIAL) assert.ok(BADGE[k], `${k} has a colour`);
+});
+
+test('minimap zoom eases between its three ranges and snaps with reduced motion', () => {
+  assert.deepEqual(MINIMAP_ZOOMS, [0.75, 1, 1.5]);
+  const change = { from: 1, to: 1.5, start: 0 };
+  assert.equal(minimapZoomAt(change, 0), 1);
+  assert.ok(minimapZoomAt(change, 70) > 1 && minimapZoomAt(change, 70) < 1.5);
+  assert.equal(minimapZoomAt(change, 200), 1.5);
+  assert.equal(minimapZoomAt(change, 0, true), 1.5);
 });
 
 test('a rim arrow sits on the ring, pointing the way', () => {
