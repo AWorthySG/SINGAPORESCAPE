@@ -26,8 +26,8 @@ function pillOverHero(pill, dx, dy) {
 
 function engagedBoss(player, npcs) {
   const target = player.target?.mechHealer || player.target;
-  if (target?.alive && target.def.boss && nearBoss(player, target, 10)) return target;
-  return npcs.find(n => n.alive && n.def.boss && n.target === player && nearBoss(player, n, 10));
+  if (target?.alive && nearBoss(player, target, 10) && target.def.boss) return target;
+  return npcs.find(n => n.target === player && n.alive && nearBoss(player, n, 10) && n.def.boss);
 }
 
 function nearBoss(n, boss, radius = 7) {
@@ -2135,7 +2135,8 @@ export class Renderer {
     const smart = mode === 'smart';
     const target = game.player.target;
     const npcs = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
-    const fight = smart && pc && !game.photoMode ? engagedBoss(game.player, npcs) : null;
+    const visible = this._npcsInView || npcs;
+    const fight = smart && pc && !game.photoMode ? engagedBoss(game.player, visible) : null;
     const showPlayerBar = pc && playerBarVisible(game);
     let ambientBubbles = 0;
     if (pc) {
@@ -2146,7 +2147,7 @@ export class Renderer {
         this._place(pc.x - ox, pc.y - oy - 71, ctx.measureText(status[0]).width / 2 + 5);
       }
     }
-    this._drawCombatCues(this._npcsInView || npcs, target, ox, oy, vw, vh, calm);
+    this._drawCombatCues(visible, target, ox, oy, vw, vh, calm);
     for (const n of npcs) {
       if (!n.alive) continue;
       // Most of the crowd near you (sixty tiles each way) is off screen: skip
@@ -2292,8 +2293,9 @@ export class Renderer {
       if (!n.alive) continue;
       const selected = n === target, healer = n.mechHealer?.alive, cast = n.mech?.type === 'cast';
       if (!selected && !healer && !cast) continue;
-      const c = n.renderCenter(), x = c.x - ox, y = c.y - oy, sc = n.def.scale || 1;
+      const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
+      const sc = n.def.scale || 1;
       if (pj) applyRow(ctx, pj, y + 12);
       if (selected) this._lockOn(x, y + 12 * sc, sc, time, calm);
       if (cast) {

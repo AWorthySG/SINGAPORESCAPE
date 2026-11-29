@@ -67,11 +67,11 @@ export function bossBarOpponent(game) {
     (n.target === p || target === n || target?.mechHealer === n || n.combatLatch > 0);
   const targetBoss = target?.mechHealer || (target?.def.boss ? target : null);
   return (engaged(targetBoss) ? targetBoss : null)
-    || near.find(n => n.def.boss && engaged(n))
+    || near.find(n => engaged(n) && n.def.boss)
     || (target?.champion && engaged(target) ? target : null)
     || near.find(n => n.champion && engaged(n))
     || (target?.attackable && engaged(target) ? target : null)
-    || near.find(n => n.attackable && n.target === p && engaged(n));
+    || near.find(n => n.target === p && engaged(n) && n.attackable);
 }
 
 /** Everything the bar shows for `boss`, as plain data. */
