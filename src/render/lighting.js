@@ -48,6 +48,7 @@ export const LIGHTS = {
   shophouse_row_mint: SHOP_LIGHT, shophouse_row_peach: SHOP_LIGHT,
   shophouse_row_butter: SHOP_LIGHT, shophouse_row_lilac: SHOP_LIGHT,
   hawker_centre: { r: 72, rgb: [255, 200, 120], y: 8, win: true },
+  hawker_counter: { r: 66, rgb: [255, 205, 128], y: -17, win: true },
   wet_market: { r: 68, rgb: [255, 222, 160], y: 8, win: true },
   chinese_temple: { r: 62, rgb: [255, 206, 140], y: 12, win: true },
   hdb_block: { r: 64, rgb: [255, 222, 160], y: 10, win: true },

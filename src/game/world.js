@@ -85,7 +85,8 @@ export class World {
 
   addFerryLanding(from, to) {
     const def = { ...getObject('ferry_landing'), name: `Ferry to ${to.name}` };
-    this.addObject('ferry_landing', from.x, from.y, { def, art: 'obj-sampan', destination: to });
+    const ubinFerry = from.placeId === 'pulau_ubin' || to.placeId === 'pulau_ubin';
+    this.addObject('ferry_landing', from.x, from.y, { def, art: ubinFerry ? 'obj-ferry_landing' : 'obj-sampan', destination: to });
   }
 
   /** First crossing for a trip between land areas. Cache connected walkable
