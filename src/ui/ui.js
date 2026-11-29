@@ -10,6 +10,8 @@ import { installHawkerUI } from './hawkerui.js';
 import { installStoryUI } from './storyui.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
+import { openBank, openShop } from './tradeui.js';
+import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
@@ -18,13 +20,7 @@ import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../d
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
-import { SHOPS, getShop } from '../data/shops.js';
-import { SMELT, SMITH, smithToolRows } from '../data/smithing.js';
-import { CRAFT } from '../data/crafting.js';
 import { CROP_BY_SEED } from '../data/trades.js';
-import { conRecipes } from '../data/construction.js';
-import { COOKING, makeXp } from '../game/skilling.js';
-import { DISHES } from '../data/cooking.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { openSkillGuide as openGuide, gatherPicksHTML } from './skillguideui.js';
@@ -77,9 +73,7 @@ import { setLinkedText } from './links.js';   // names that open their encyclope
 import { openEntry } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { openMuseum } from './museumui.js';
-import { tradeRecipes } from '../game/autoprocess.js';
 import { eventTrackerRows, drawEventMarker } from './worldeventsui.js';
-import { keyedSlots, placeSlots } from './slotgrid.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML } from '../render/icons.js';
 import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
@@ -100,24 +94,22 @@ export const TIP_LINGER_MS = 1000;   // an item's hover description stays this l
 export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many lines
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
-import { QuickSlot, interactCaption, trackerHTML, sellSideSmall, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
+import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls } from './keyboard.js';
 import { districtVisual } from '../data/districtVisuals.js';
 import { EQUIP_BEST_SHORTCUT, PANEL_SHORTCUTS } from '../data/keyboard.js';
-import { makeQtyRow, makePill, maxMakes, makeQtyOf } from './makeqty.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
-import { applyAccessibility, countUp, playCloseGhost, inlineIcon } from './uifx.js';
+import { applyAccessibility, playCloseGhost, inlineIcon } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
-import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
@@ -4350,377 +4342,13 @@ export class UI {
     if (this.modal && types.includes(this.modal.kind)) this.modal.render(this.el.modalBody);
   }
 
-  // Bank ---------------------------------------------------------------
-  openBank() {
-    // The bank's slots outlive a redraw, and a closing (slotgrid.js): a withdraw
-    // or deposit swaps in only the slots that changed, and opening the bank again
-    // reuses them, rather than rebuilding and laying out hundreds of slots.
-    const slots = this._bankSlots || (this._bankSlots = keyedSlots());
-    let view = null;   // the window's parts, made on its first draw
-    const build = (body) => {
-      body.innerHTML = '';
-      // Totals at the top: coins in the bank and what everything in it is worth.
-      const stats = document.createElement('div');
-      stats.className = 'ui-stats';
-      body.appendChild(stats);
-      const cols = document.createElement('div');
-      cols.className = 'modal-cols';
-      // Bank side
-      const bankSide = document.createElement('div');
-      const bankHead = document.createElement('div');
-      bankHead.className = 'modal-section-title bank-head';
-      bankHead.innerHTML = '<span>Bank</span>';
-      const search = document.createElement('input');
-      search.type = 'text';
-      search.className = 'bank-search';
-      search.placeholder = 'Search…';
-      search.setAttribute('aria-label', 'Search the bank');
-      search.value = this._bankSearch || '';
-      // Filtering redraws the slots only, so the box keeps its focus and caret.
-      const filter = () => { this._bankSearch = search.value; fill(); };
-      search.addEventListener('input', filter);
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'bank-search-clear';
-      clear.textContent = '×';
-      clear.title = 'Clear bank search';
-      clear.setAttribute('aria-label', clear.title);
-      clear.addEventListener('click', () => { search.value = ''; search.focus(); filter(); });
-      const searchBox = document.createElement('div');
-      searchBox.className = 'bank-search-wrap';
-      searchBox.append(search, clear);
-      bankHead.appendChild(searchBox);
-      bankSide.appendChild(bankHead);
-      const bankGrid = document.createElement('div');
-      bankGrid.className = 'item-grid';
-      bankSide.appendChild(bankGrid);
-      const empty = document.createElement('div');
-      empty.className = 'modal-hint';
-      empty.setAttribute('role', 'status');
-      bankSide.appendChild(empty);
-      // Inventory side
-      const invSide = document.createElement('div');
-      const invHead = document.createElement('div');
-      invHead.className = 'modal-section-title bank-head';
-      invHead.innerHTML = '<span>Inventory</span>';
-      const depAll = document.createElement('button');
-      depAll.className = 'bank-deposit-all';
-      depAll.textContent = 'Deposit all';
-      depAll.addEventListener('click', () => this.game.depositAll());
-      invHead.appendChild(depositLootButton(this));   // keeps tools, coins and kept items (bankkeepui.js)
-      invHead.appendChild(depAll);
-      invSide.appendChild(invHead);
-      const invGrid = document.createElement('div');
-      invGrid.className = 'item-grid';
-      invSide.appendChild(invGrid);
-      cols.appendChild(bankSide);
-      cols.appendChild(invSide);
-      body.appendChild(cols);
-      const hint = document.createElement('div');
-      hint.className = 'modal-hint';
-      // The first tap that opens the bank lands on the canvas, so ask the browser too.
-      const touch = this._touchUsed || !!window.matchMedia?.('(pointer: coarse)').matches;
-      hint.textContent = touch
-        ? 'Tap to withdraw one or deposit a stack. Press and hold for amounts.'
-        : 'Select an item to withdraw one or deposit its stack. Right-click or Shift+F10 for amounts.';
-      body.appendChild(hint);
-      return { body, stats, bankGrid, empty, invGrid, search, clear, depAll };
-    };
-    const fill = () => {
-      const { stats, bankGrid, empty, invGrid, search, clear, depAll } = view;
-      const focused = document.activeElement;
-      const focusGrid = [bankGrid, invGrid].find((grid) => focused?.parentElement === grid);
-      const focusIndex = focusGrid ? [...focusGrid.children].indexOf(focused) : -1;
-      const coinsIn = this.game.bank.items.find((e) => e.id === 'coins')?.qty || 0;
-      const worth = this.game.bank.items.reduce((t, e) => t + (getItem(e.id)?.value || 0) * e.qty, 0);
-      stats.innerHTML = `<div class="ui-stat">${inlineIcon(itemIconSVG('coins', 22))}<span class="ui-stat-label">Coins banked</span><b class="ui-stat-num bank-coins"></b></div>`
-        + `<div class="ui-stat"><span class="ui-stat-label">Bank value</span><b class="ui-stat-num bank-total"></b></div>`;
-      countUp(stats.querySelector('.bank-coins'), 'bank-coins', coinsIn, shortNumber);
-      countUp(stats.querySelector('.bank-total'), 'bank-total', worth, shortNumber);
-      const term = (this._bankSearch || '').trim().toLowerCase();
-      clear.classList.toggle('hidden', !search.value);
-      const shown = term
-        ? this.game.bank.items.filter((e) => getItem(e.id).name.toLowerCase().includes(term))
-        : this.game.bank.items;
-      // A slot's key changes whenever its look would: item, quality or amount.
-      placeSlots(bankGrid, shown.map((e) => {
-        const q = e.q || null;   // each quality of an item is its own entry
-        return slots.get(`${e.id}|${q || ''}|${e.qty}`, () => this._cell(e.id, e.qty, {
-          action: 'Withdraw one',
-          onClick: () => this.game.withdraw(e.id, 1, q),
-          menu: () => [
-            { label: 'Withdraw 1', fn: () => this.game.withdraw(e.id, 1, q) },
-            { label: 'Withdraw 5', fn: () => this.game.withdraw(e.id, 5, q) },
-            { label: 'Withdraw 10', fn: () => this.game.withdraw(e.id, 10, q) },
-            { label: 'Withdraw All', fn: () => this.game.withdraw(e.id, e.qty, q) },
-            keepMenuItem(this, e.id),
-            { label: 'Info', fn: () => openEntry(this, 'item', e.id) },
-          ],
-          q,
-        }));
-      }));
-      // Only a search shows part of the bank: keep the rest of it for when the search is cleared.
-      if (!term) slots.prune();
-      empty.classList.toggle('hidden', shown.length > 0);
-      empty.textContent = term ? 'No matching items.' : 'Your bank is empty.';
-      invGrid.innerHTML = '';
-      this.game.inventory.slots.forEach((s) => {
-        if (!s) return;
-        const q = s.q || null;
-        invGrid.appendChild(markKept(this, this._cell(s.id, s.qty, {
-          action: 'Deposit',
-          onClick: () => this.game.deposit(s.id, s.qty, q),
-          menu: () => [
-            { label: 'Deposit 1', fn: () => this.game.deposit(s.id, 1, q) },
-            { label: 'Deposit 5', fn: () => this.game.deposit(s.id, 5, q) },
-            { label: 'Deposit All', fn: () => this.game.deposit(s.id, this.game.inventory.count(s.id)) },
-            keepMenuItem(this, s.id),
-          ],
-          q,
-        }), s.id));
-      });
-      if (focusGrid && document.activeElement !== focused) {
-        const sameItem = [...focusGrid.children].find((cell) => cell.dataset.bankItem === focused.dataset.bankItem);
-        const next = sameItem || focusGrid.children[Math.min(focusIndex, focusGrid.children.length - 1)]
-          || (focusGrid === bankGrid ? search : depAll);
-        next.focus({ preventScroll: true });
-      }
-    };
-    const render = (body) => {
-      if (!view || view.body !== body || !body.contains(view.bankGrid)) view = build(body);
-      fill();
-    };
-    this.openModal('Bank of Singapore', render);
-    this.modal.kind = 'bank';
-  }
+  openBank() { openBank(this); }
+  openShop(shopId) { openShop(this, shopId); }
 
-  // Shop ---------------------------------------------------------------
-  openShop(shopId) {
-    const shop = getShop(shopId);
-    const render = (body) => {
-      body.innerHTML = `<div class="ui-stats"><div class="ui-stat">${inlineIcon(itemIconSVG('coins', 22))}<span class="ui-stat-label">Coins</span><b class="ui-stat-num shop-coins"></b></div></div>`;
-      countUp(body.querySelector('.shop-coins'), 'coins', this.game.inventory.count('coins'), shortNumber);
-      const cols = document.createElement('div');
-      cols.className = 'modal-cols';
-      // Shop stock
-      const shopSide = document.createElement('div');
-      shopSide.innerHTML = '<div class="modal-section-title">For sale</div>';
-      const shopGrid = document.createElement('div');
-      shopGrid.className = 'item-grid shop';
-      for (const entry of shop.stock) {
-        const price = Math.max(1, Math.round(getItem(entry.id).value * shop.buyMul * this.game.priceFactor(shopId).buy));
-        const buyCell = this._cell(entry.id, entry.qty, {
-          tooltip: `<b>${getItem(entry.id).name}</b><br>Buy: ${price} coins`,
-          onClick: (e) => this.game.buyItem(shopId, entry.id, e?.shiftKey ? 10 : 1),
-          menu: () => [
-            { label: `Buy 1 (${price})`, fn: () => this.game.buyItem(shopId, entry.id, 1) },
-            { label: 'Buy 5', fn: () => this.game.buyItem(shopId, entry.id, 5) },
-            { label: 'Buy 10', fn: () => this.game.buyItem(shopId, entry.id, 10) },
-            // Runes and arrows are used up by the hundred: buy them by the thousand too.
-            ...(/(^|,)(rune|ammo)(,|$)/.test((getItem(entry.id).tags || []).join(',')) ? [
-              { label: 'Buy 100', fn: () => this.game.buyItem(shopId, entry.id, 100) },
-              { label: `Buy 1000 (${(price * 1000).toLocaleString()})`, fn: () => this.game.buyItem(shopId, entry.id, 1000) },
-            ] : []),
-            { label: 'Value', fn: () => this.game.msg(`${getItem(entry.id).name}: ${price} coins.`, 'system') },
-          ],
-        });
-        buyCell.classList.add('hot');
-        buyCell._hot = (n) => this.game.buyItem(shopId, entry.id, n === Infinity ? 100 : n);
-        // The price under each cell, so you needn't point at every item (or,
-        // on a phone, long-press it) to see what it costs.
-        buyCell.appendChild(shopPriceEl(price));
-        shopGrid.appendChild(buyCell);
-      }
-      shopSide.appendChild(shopGrid);
-      // Player inventory (sell)
-      const invSide = document.createElement('div');
-      invSide.innerHTML = '<div class="modal-section-title">Sell from inventory</div>';
-      // One click sells every weapon, armour piece, accessory and arrow made for another class.
-      const cls = this.game.jobClass && CLASS_BY_ID[this.game.jobClass];
-      if (cls) {
-        const n = this.game.inventory.slots.filter((s) => s && this.game.unrelatedToClass(s.id)).length;
-        const btn = document.createElement('button');
-        btn.className = 'bestiary-open gear-guide-open sell-unrelated'; btn.type = 'button';
-        btn.innerHTML = `${inlineIcon(itemIconSVG('coins', 18))} Sell gear not for ${cls.name}s (${n})`;
-        btn.title = 'Sells weapons, armour, accessories and arrows your class can\'t use';
-        btn.disabled = !n;
-        btn.onclick = () => this.game.sellUnrelated(shopId);
-        invSide.appendChild(btn);
-      }
-      const invGrid = document.createElement('div');
-      invGrid.className = 'item-grid shop';
-      this.game.inventory.slots.forEach((s) => {
-        if (!s || s.id === 'coins') return;
-        const sell = Math.max(1, Math.round(getItem(s.id).value * shop.sellMul * this.game.priceFactor().sell));
-        const sellCell = this._cell(s.id, s.qty, {
-          tooltip: `<b>${getItem(s.id).name}</b><br>Sell: ${sell} coins`,
-          onClick: (e) => this.game.sellItem(shopId, s.id, e?.shiftKey ? 10 : 1),
-          menu: () => [
-            { label: `Sell 1 (${sell})`, fn: () => this.game.sellItem(shopId, s.id, 1) },
-            { label: 'Sell 5', fn: () => this.game.sellItem(shopId, s.id, 5) },
-            { label: 'Sell All', fn: () => this.game.sellItem(shopId, s.id, this.game.inventory.count(s.id)) },
-          ],
-        });
-        sellCell.classList.add('hot');
-        sellCell._hot = (n) => this.game.sellItem(shopId, s.id, n === Infinity ? this.game.inventory.count(s.id) : n);
-        sellCell.appendChild(shopPriceEl(sell));
-        invGrid.appendChild(sellCell);
-      });
-      invSide.appendChild(invGrid);
-      // A short pack leaves the sell side mostly empty: give the stock the room.
-      cols.classList.add('shop-cols');
-      cols.classList.toggle('sell-small', sellSideSmall(invGrid.childElementCount, shop.stock.length));
-      cols.appendChild(shopSide);
-      cols.appendChild(invSide);
-      body.insertAdjacentHTML('beforeend', '<div class="modal-hint hotkey-hint">Click: 1 · Shift-click: 10 · Point at an item and press <kbd>1</kbd> <kbd>5</kbd> <kbd>X</kbd> (10) or <kbd>A</kbd> (sell all / buy 100)</div>');
-      body.appendChild(cols);
-    };
-    this.openModal(shop.name, render);
-    this.modal.kind = 'shop';
-    this.modal.shopId = shopId;
-  }
-
-  // Cooking ------------------------------------------------------------
-  openCookMenu(obj) {
-    const raws = [...new Set(this.game.inventory.slots.filter((s) => s && COOKING[s.id]).map((s) => s.id))];
-    const dishes = DISHES.filter((d) => d.inputs.every((inp) => this.game.inventory.has(inp.id, inp.qty)));
-    if (!raws.length && !dishes.length) { this.game.msg('You have nothing to cook.'); return; }
-    const render = (body) => {
-      const q = makeQtyOf(this.game);
-      body.innerHTML = `<div class="modal-hint">Choose what to cook. ${q === Infinity ? 'You\'ll cook until you run out.' : `You'll cook ${formatNumber(q)} (or all you have, if fewer).`}</div>`;
-      body.appendChild(this._doAllRow('cook', obj, 'Cook all'));
-      body.appendChild(this._makeQtyRow());
-      if (raws.length) {
-        const grid = document.createElement('div');
-        grid.className = 'item-grid';
-        for (const rawId of raws) {
-          const cook = COOKING[rawId];
-          grid.appendChild(this._cell(rawId, this.game.inventory.count(rawId), {
-            tooltip: `<b>${getItem(cook.result).name}</b><br>Cooking lvl ${cook.level}, ${formatNumber(Math.round(this.game.skills.xpAtLevel('cooking', makeXp(this.game, 'cooking', cook.xp))))} xp<br>${makePill(this.game, maxMakes(this.game, 'cook', rawId))}`,
-            onClick: () => { this.game.startCooking(obj, rawId); this.closeModal(); },
-          }));
-        }
-        body.appendChild(grid);
-      }
-      // Combination dishes (use crafted pottery + cooked ingredients).
-      if (dishes.length) {
-        body.appendChild(Object.assign(document.createElement('div'), { className: 'modal-section-title', textContent: 'Dishes' }));
-        const list = document.createElement('div');
-        for (const d of dishes) {
-          const can = this.game.skills.level('cooking') >= d.level;
-          const row = document.createElement('div');
-          row.className = 'dialogue-option';
-          row.style.opacity = can ? '1' : '0.5';
-          const needs = d.inputs.map((inp) => `${inp.qty} ${getItem(inp.id).name}`).join(' + ');
-          row.innerHTML = `<span class="row-ic">${itemIconSVG(d.result, 22)}</span> <b>${getItem(d.result).name}</b> <span style="opacity:.75">(lvl ${d.level} &mdash; ${needs})</span>${makePill(this.game, maxMakes(this.game, 'dish', d))}`;
-          row.addEventListener('click', () => { this.game.startDish(obj, d); this.closeModal(); });
-          list.appendChild(row);
-        }
-        body.appendChild(list);
-      }
-    };
-    this.openModal('Cooking', render);
-    this.modal.kind = 'cook';
-  }
-
-  /** A "Do all" row at the top of a station menu: make everything you can here. */
-  _doAllRow(kind, obj, label) {
-    const row = document.createElement('div');
-    row.className = 'dialogue-option do-all';
-    row.innerHTML = `<b>⚡ ${label}</b> <span style="opacity:.75">(everything you can make here, best first)</span>`;
-    row.addEventListener('click', () => { this.game.startAll(kind, obj); this.closeModal(); });
-    return row;
-  }
-
-  /** The "1 · 5 · 10 · X · All" amount chips under "Do all" (makeqty.js). */
-  _makeQtyRow() {
-    return makeQtyRow(this.game, () => this.modal?.render(this.el.modalBody));
-  }
-
-  // Smelting -----------------------------------------------------------
-  openSmeltMenu(obj) {
-    const render = (body) => {
-      body.innerHTML = '<div class="modal-hint">Smelt ore into bars.</div>';
-      const list = document.createElement('div');
-      list.appendChild(this._doAllRow('smelt', obj, 'Smelt all'));
-      list.appendChild(this._makeQtyRow());
-      for (const r of SMELT) {
-        const can = r.inputs.every((inp) => this.game.inventory.has(inp.id, inp.qty)) && this.game.skills.level('smithing') >= r.level;
-        const row = document.createElement('div');
-        row.className = 'dialogue-option';
-        row.style.opacity = can ? '1' : '0.5';
-        const needs = r.inputs.map((inp) => `${inp.qty} ${getItem(inp.id).name}`).join(' + ');
-        row.innerHTML = `<span class="row-ic">${itemIconSVG(r.result, 22)}</span> <b>${getItem(r.result).name}</b> <span style="opacity:.75">(lvl ${r.level} &mdash; ${needs})</span>${makePill(this.game, maxMakes(this.game, 'smelt', r))}`;
-        row.addEventListener('click', () => { this.game.startSmelt(r, obj); this.closeModal(); });
-        list.appendChild(row);
-      }
-      body.appendChild(list);
-    };
-    this.openModal('Smelting', render);
-    this.modal.kind = 'smelt';
-  }
-
-  // Crafting -----------------------------------------------------------
-  openCraftMenu(obj) {
-    const render = (body) => {
-      body.innerHTML = '<div class="modal-hint">Craft pottery and jewellery from gathered materials, and refine scrolls and upgrade wards from gems and bars.</div>';
-      const list = document.createElement('div');
-      list.appendChild(this._doAllRow('craft', obj, 'Craft all'));
-      list.appendChild(this._makeQtyRow());
-      for (const r of CRAFT) {
-        const hasTool = !r.tool || this.game.hasTool(r.tool);
-        const can = hasTool && r.inputs.every((inp) => this.game.inventory.has(inp.id, inp.qty)) && this.game.skills.level('crafting') >= r.level;
-        const row = document.createElement('div');
-        row.className = 'dialogue-option';
-        row.style.opacity = can ? '1' : '0.5';
-        const needs = r.inputs.map((inp) => `${inp.qty} ${getItem(inp.id).name}`).join(' + ');
-        row.innerHTML = `<span class="row-ic">${itemIconSVG(r.result, 22)}</span> <b>${r.qty > 1 ? r.qty + ' ' : ''}${getItem(r.result).name}</b> <span style="opacity:.75">(lvl ${r.level} &mdash; ${needs}${r.tool ? ', chisel' : ''})</span>${makePill(this.game, maxMakes(this.game, 'craft', r))}`;
-        row.addEventListener('click', () => { this.game.startCraft(r, obj); this.closeModal(); });
-        list.appendChild(row);
-      }
-      body.appendChild(list);
-    };
-    this.openModal('Crafting', render);
-    this.modal.kind = 'craft';
-  }
-
-  // Fletching, Herblore and Construction ---------------------------------
-  openRecipeMenu(skill, obj) {
-    const g = this.game;
-    // Construction: what this station works (a sawmill, kiln, workbench or the home workbench).
-    const con = skill === 'construction' ? obj?.def?.type : null;
-    const wok = skill === 'hawkering';   // your hawker stall's wok: its signature dishes (hawkering.js)
-    const recipes = con ? conRecipes(con) : tradeRecipes(skill);   // (the wok: Hawkering's; restoring: Archaeology's, archaeology.js)
-    const restore = skill === 'archaeology';
-    const CON_HINT = { saw: 'Saw logs into planks for building.', kiln: 'Fire clay into bricks for building.',
-      build: 'Build furniture from planks, nails and bricks (you need a hammer). Sell it, or use it in your home builds.',
-      homebench: 'Saw logs into planks, and build furniture from planks, nails and bricks (you need a hammer).' };
-    const render = (body) => {
-      body.innerHTML = `<div class="modal-hint">${con ? CON_HINT[con] || CON_HINT.build : wok ? 'Cook signature dishes at your stall\'s wok, to serve. The Hawker Auntie sells the dry goods.' : skill === 'herblore'
-        ? 'Brew farmed herbs into potions. Drink one from your pack for a boost in battle.'
-        : restore ? 'Use a soft brush to clean relics or restore jewellery. Give museum artefacts to Curator Siti, beside the bench.'
-          : 'Carve logs with a knife, and tip arrow shafts with feathers and a metal bar.'}</div>`;
-      const list = document.createElement('div');
-      list.appendChild(this._doAllRow(con || skill, obj, con ? { saw: 'Saw all', kiln: 'Fire all' }[con] || 'Build all' : wok ? 'Cook all' : skill === 'herblore' ? 'Brew all' : restore ? 'Restore all' : 'Fletch all'));
-      list.appendChild(this._makeQtyRow());
-      // Show only restoration recipes whose main material is in the pack.
-      for (const r of restore ? recipes.filter((x) => g.inventory.has(x.inputs[0][0], 1)) : recipes) {
-        const hasTool = !r.tool || g.hasTool(r.tool);
-        const can = hasTool && g.skills.level(skill) >= r.level && r.inputs.every(([id, n]) => g.inventory.has(id, n));
-        const row = document.createElement('div');
-        row.className = 'dialogue-option';
-        row.style.opacity = can ? '1' : '0.5';
-        const needs = r.inputs.map(([id, n]) => `${n} ${getItem(id).name}`).join(' + ');
-        row.innerHTML = `<span class="row-ic">${itemIconSVG(r.result, 22)}</span> <b>${r.qty > 1 ? r.qty + ' ' : ''}${getItem(r.result).name}</b> <span style="opacity:.75">(lvl ${r.level} &mdash; ${needs}${r.tool ? `, ${r.tool}` : ''})</span>${makePill(g, maxMakes(g, 'recipe', r))}`;
-        row.addEventListener('click', () => { g.startRecipe(skill, r, obj); this.closeModal(); });
-        list.appendChild(row);
-      }
-      if (restore && list.children.length <= 2) list.insertAdjacentHTML('beforeend', '<div class="modal-hint">Bring an encrusted relic or porcelain from a heritage dig to see its recipes.</div>');
-      body.appendChild(list);
-    };
-    this.openModal(con ? obj.def.name : wok ? 'Stall wok' : skill === 'herblore' ? 'Herblore' : restore ? 'Restoration bench' : 'Fletching', render);
-    this.modal.kind = skill;
-  }
+  openCookMenu(obj) { openCooking(this, obj); }
+  openSmeltMenu(obj) { openSmelting(this, obj); }
+  openCraftMenu(obj) { openCrafting(this, obj); }
+  openRecipeMenu(skill, obj) { openTradeStation(this, skill, obj); }
 
   // Farming: choose which seed to plant ------------------------------------
   openSeedMenu(obj, seeds) {
@@ -4741,41 +4369,8 @@ export class UI {
     this.modal.kind = 'farm';
   }
 
-  // Smithing -----------------------------------------------------------
-  openSmithMenu(obj) {
-    const render = (body) => {
-      body.innerHTML = '<div class="modal-hint">Hammer bars into equipment, or into upgrade stones for enchanting.</div>';
-      const list = document.createElement('div');
-      list.appendChild(this._doAllRow('smith', obj, 'Smith all'));
-      list.appendChild(this._makeQtyRow());
-      const lvl = this.game.skills.level('smithing');
-      const row = (r) => {
-        const can = this.game.inventory.has(r.bar, r.barCount) && lvl >= r.level && this.game.hasTool('hammer');
-        const el = document.createElement('div');
-        el.className = 'dialogue-option';
-        el.style.opacity = can ? '1' : '0.5';
-        el.innerHTML = `<span class="row-ic">${itemIconSVG(r.result, 22)}</span> <b>${r.qty > 1 ? r.qty + ' ' : ''}${getItem(r.result).name}</b> <span style="opacity:.75">(lvl ${r.level} &mdash; ${r.barCount} ${getItem(r.bar).name})</span>${makePill(this.game, maxMakes(this.game, 'smith', r))}`;
-        el.addEventListener('click', () => { this.game.startSmith(r, obj); this.closeModal(); });
-        return el;
-      };
-      const head = (text) => { const h = document.createElement('div'); h.className = 'set-section'; h.textContent = text; return h; };
-      // Gathering tools first (they were at the bottom of 300-odd recipes): each
-      // kind's tiers up to the next one past your level, best first.
-      const tools = smithToolRows(lvl);
-      if (tools.length) {
-        list.appendChild(head('Gathering tools'));
-        for (const r of tools) list.appendChild(row(r));
-        list.appendChild(head('Weapons, armour and more'));
-      }
-      const shown = new Set(tools);
-      for (const r of SMITH) if (!shown.has(r) && !r.toolTag) list.appendChild(row(r));
-      body.appendChild(list);
-    };
-    this.openModal('Smithing', render);
-    this.modal.kind = 'smith';
-  }
+  openSmithMenu(obj) { openSmithing(this, obj); }
 
-  // Slayer Master ------------------------------------------------------
   openSlayerMaster(npc) {
     const render = (body) => {
       const g = this.game;
@@ -5224,12 +4819,4 @@ export class UI {
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-/** A shop cell's price tag ("1.2K"), drawn under the cell (compact.css .shop-price). */
-function shopPriceEl(coins) {
-  const el = document.createElement('span');
-  el.className = 'shop-price';
-  el.textContent = shortNumber(coins);
-  return el;
 }

@@ -263,18 +263,6 @@ body.boss-on #rep-pill { display: none; }
   #rep-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* Shops: each item's price under its cell, and the stock takes the wider
-   column while your pack (the sell side) is small. */
-#modal-body .item-grid.shop { row-gap: 18px; padding-bottom: 14px; }
-.item-cell .shop-price {
-  position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); pointer-events: none;
-  font-size: var(--fs-xs); font-weight: 900; line-height: 1.2; white-space: nowrap; color: var(--aw-sun-deep);
-}
-@media (min-width: 541px) {
-  #modal-body .modal-cols.shop-cols.sell-small { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-}
-@media (pointer: coarse), (hover: none) { .hotkey-hint { display: none; } }
-
 /* Quick bar: the key badges read "⇧1" (Shift and the digit); none on touch. */
 #quickbar .qb-key { right: -6px; min-width: 18px; white-space: nowrap; }
 @media (pointer: coarse), (hover: none) { #quickbar .qb-key { display: none; } }

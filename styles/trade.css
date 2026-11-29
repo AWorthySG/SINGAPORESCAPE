@@ -1,0 +1,316 @@
+/* Transaction windows use the HUD's ivory paper, jade and brass. */
+#game-root #modal-window:has(:is(.trade-view, .recipe-view)) {
+  width: min(880px, 94vw);
+}
+
+.trade-view, .recipe-view {
+  --trade-muted: #465853;
+  --trade-card: linear-gradient(155deg, #fffdf6, #fcf3e2);
+  --trade-short: #862f24;
+  font-variant-numeric: tabular-nums;
+}
+
+.trade-view [hidden], .recipe-view [hidden] { display: none !important; }
+
+.trade-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.trade-stats > div {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--menu-line);
+  border-radius: 13px;
+  background: var(--menu-well);
+}
+.trade-stats dt {
+  color: var(--trade-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+.trade-stats dd {
+  margin: 0;
+  color: var(--menu-ink);
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.trade-view .trade-tabs { display: none; }
+.trade-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.trade-pane {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  background: #fcf4e5;
+  border: 1px solid var(--menu-line);
+  border-radius: 15px;
+}
+.trade-pane h3, .recipe-group h3 {
+  margin: 0;
+  color: var(--menu-ink);
+  font: 900 var(--fs-lg) / 1.2 var(--font-display);
+}
+
+.trade-amounts {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.trade-amounts > b { color: var(--trade-muted); font-size: var(--fs-md); }
+.trade-chips, .trade-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+#modal-body :is(.trade-chips button, .trade-other-gear, .trade-bulk button, .recipe-quantity-form button, .recipe-make) {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #aa9270;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: var(--menu-ink);
+  font: 800 var(--fs-md) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+  overflow-wrap: anywhere;
+}
+#modal-body .trade-chips button { min-width: 36px; }
+#modal-body :is(.trade-chips button[aria-pressed="true"], .recipe-make, .recipe-quantity-form button, .trade-bulk .bank-deposit-loot) {
+  color: #fffaf0;
+  background: var(--menu-action);
+  border-color: #254b45;
+  box-shadow: inset 0 -2px #d6ab6980;
+}
+#modal-body :is(.trade-chips button, .trade-other-gear, .trade-bulk button, .recipe-make, .recipe-quantity-form button):disabled {
+  color: var(--trade-muted);
+  background: #eee5d6;
+  border-color: #c6b99f;
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
+
+.trade-view .bank-search-wrap { max-width: none; }
+.trade-view .bank-search {
+  min-height: 38px;
+  padding: 5px 38px 5px 10px;
+  border: 1px solid #aa9270;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: var(--menu-ink);
+  font-size: max(16px, var(--fs-lg));
+}
+.trade-view .bank-search::placeholder { color: var(--trade-muted); opacity: 1; }
+.trade-view .bank-search-clear { border-radius: 8px; }
+.trade-bulk button { flex: 1 1 auto; margin: 0; }
+
+.trade-list, .recipe-groups, .recipe-group, .recipe-list {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+#game-root #modal-body .trade-item {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) fit-content(40%);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  aspect-ratio: auto;
+  padding: 6px;
+  border: 1px solid var(--menu-line);
+  border-radius: 11px;
+  background: var(--trade-card);
+  color: var(--menu-ink);
+  font: 700 var(--fs-md) / 1.23 var(--font);
+  text-align: start;
+  transform: none;
+}
+.trade-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid #d7c3a2;
+  background: #f4e9d4;
+}
+.trade-icon :is(img, svg) { display: block; max-width: 32px; max-height: 32px; }
+#game-root #modal-body .trade-item > .trade-icon { display: grid; }
+.trade-item .q-pip { top: auto; right: auto; bottom: 6px; left: 6px; }
+.trade-item.bank-kept::after { right: auto; left: 31px; }
+.trade-name, .trade-action {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.trade-name b, .recipe-head h4 { color: var(--menu-ink); font-size: var(--fs-lg); }
+.trade-item small { font-size: var(--fs-md); }
+.trade-name small, .recipe-yield, .recipe-materials dd, .recipe-footer span { color: var(--trade-muted); }
+.trade-action {
+  padding: 5px 7px;
+  background: #e8efe3;
+  border-radius: 7px;
+  color: #234e47;
+  text-align: end;
+}
+.trade-action b { font-weight: 900; }
+#game-root #modal-body .trade-item:disabled { opacity: 1; cursor: default; }
+.trade-item:disabled .trade-action { background: #f4e3d7; color: var(--trade-short); }
+.trade-empty, .trade-hotkeys { margin: 0; color: var(--trade-muted); font-size: var(--fs-md); }
+.trade-hotkeys { margin: 0 0 8px; }
+#modal-body :is(.trade-view, .recipe-view) :is(button, input):focus-visible {
+  outline: 2px solid #327468;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  #game-root #modal-body .trade-item:enabled:hover { background: #f7ebd2; border-color: #8f713f; }
+  #modal-body :is(.trade-chips button, .trade-bulk button, .trade-other-gear, .recipe-make, .recipe-quantity-form button):enabled:hover { border-color: #476f61; }
+}
+
+.recipe-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: 13px;
+  background: var(--menu-well);
+}
+.recipe-quantity-form { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.recipe-quantity-form label {
+  display: grid;
+  gap: 3px;
+  color: var(--menu-ink);
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+.recipe-quantity-form input {
+  width: 130px;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: var(--menu-ink);
+  background: #fffdf7;
+  border: 1px solid #aa9270;
+  border-radius: 8px;
+  font: 800 max(16px, var(--fs-lg)) / 1.2 var(--font);
+}
+.recipe-groups { gap: 12px; }
+.recipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recipe-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--menu-line);
+  border-radius: 13px;
+  background: var(--trade-card);
+  box-shadow: inset 0 1px #fff;
+  overflow-wrap: anywhere;
+}
+.recipe-head { display: flex; align-items: center; gap: 8px; }
+.recipe-head .trade-icon { flex: none; }
+.recipe-head h4 { margin: 0; line-height: 1.15; font-weight: 900; }
+.recipe-yield, .recipe-requirements, .recipe-footer { font-size: var(--fs-md); line-height: 1.25; }
+.recipe-yield { margin-top: 2px; }
+.recipe-requirements {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.recipe-requirements li {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #e8efe3;
+  color: #234e47;
+  font-weight: 800;
+}
+.recipe-materials {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding: 5px 6px;
+  margin: 0;
+  background: #f4ecdc;
+  border-radius: 7px;
+}
+.recipe-materials > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  font-size: var(--fs-md);
+}
+.recipe-materials dt { font-weight: 800; }
+.recipe-materials dd { margin: 0; }
+.recipe-requirements .recipe-missing, .recipe-materials .recipe-missing {
+  background: #f3dfd2;
+  color: var(--trade-short);
+}
+.recipe-materials .recipe-missing dd { color: inherit; font-weight: 800; }
+.recipe-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+#modal-body .recipe-make { margin-inline-start: auto; }
+
+@media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
+  .trade-view .trade-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding-block: 2px 4px;
+    margin-bottom: 4px;
+    background: var(--menu-paper);
+  }
+  .trade-columns { grid-template-columns: minmax(0, 1fr); }
+  .trade-view[data-pane="0"] #trade-pane-1, .trade-view[data-pane="1"] #trade-pane-0,
+  .trade-pane h3, .trade-hotkeys { display: none; }
+  .trade-pane { padding: 8px; }
+}
+
+@media (max-width: 540px) {
+  .recipe-list { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse), (max-width: 620px) {
+  #game-root #modal-window:has(:is(.trade-view, .recipe-view)) #modal-body { padding: 8px 10px 12px; }
+  #modal-body :is(.trade-chips button, .trade-other-gear, .trade-bulk button, .recipe-quantity-form button, .recipe-make) { min-height: 44px; }
+  #modal-body .trade-chips button { min-width: 44px; }
+  .trade-view .bank-search, .recipe-quantity-form input { min-height: 44px; }
+}
+
+@media (max-width: 360px) {
+  #game-root #modal-body .trade-item { gap: 6px; }
+  .trade-action { padding-inline: 5px; }
+}
+
+@media (min-height: 650px) {
+  .recipe-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+}

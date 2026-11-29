@@ -7895,9 +7895,14 @@ export class Game {
   }
 
   // ---------------- Shop trading ----------------
-  buyItem(shopId, itemId, qty = 1) {
+  shopUnitPrice(shopId, itemId, side) {
     const shop = getShop(shopId);
-    const price = Math.max(1, Math.round(getItem(itemId).value * shop.buyMul * this.priceFactor(shopId).buy));
+    const adjustment = this.priceFactor(side === 'buy' ? shopId : null)[side];
+    return Math.max(1, Math.round(getItem(itemId).value * shop[`${side}Mul`] * adjustment));
+  }
+
+  buyItem(shopId, itemId, qty = 1) {
+    const price = this.shopUnitPrice(shopId, itemId, 'buy');
     let bought = 0;
     // Stackables (runes, arrows...) are bought in one go: as many as your coins
     // cover, up to the amount asked for (a thousand at a time is common).
@@ -7925,9 +7930,8 @@ export class Game {
   }
 
   sellItem(shopId, itemId, qty = 1, quiet = false) {
-    const shop = getShop(shopId);
     if (itemId === 'coins') return;
-    const price = Math.max(1, Math.round(getItem(itemId).value * shop.sellMul * this.priceFactor().sell));
+    const price = this.shopUnitPrice(shopId, itemId, 'sell');
     const have = this.inventory.count(itemId);
     const sell = Math.min(qty, have);
     if (sell <= 0) return;
