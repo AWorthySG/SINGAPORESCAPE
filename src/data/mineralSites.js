@@ -1,4 +1,5 @@
 import { getObject } from './objects.js';
+import { keepsLane } from './gatheringLayout.js';
 import { TERRAIN } from './world.js';
 import { geographicTile } from './worldlayout.js';
 
@@ -32,12 +33,12 @@ export function placeNewMinerals(data) {
     occupied.add(tile(to.x, to.y));
   }
   const quarry = resourceZones.find((o) => o.id === 'ubin_quarry');
-  const walkable = (x, y) => terrain[tile(x, y)] !== TERRAIN.WATER && !blocked.has(tile(x, y));
+  const walkable = (at) => terrain[at] !== TERRAIN.WATER && !blocked.has(at);
   for (const [objId, points] of SITES) for (const [ax, ay] of points) {
     const { x, y } = data.layout === 'singapore' ? geographicTile(ax, ay) : { x: ax, y: ay };
     const at = tile(x, y), ground = terrain[at];
     if (occupied.has(at) || ground === TERRAIN.WATER || ground === TERRAIN.PATH || ground === TERRAIN.WOOD) continue;
-    if (SIDES.filter(([dx, dy]) => walkable(x + dx, y + dy)).length < 2) continue;
+    if (SIDES.filter(([dx, dy]) => walkable(tile(x + dx, y + dy))).length < 2 || !keepsLane(x, y, width, walkable)) continue;
     occupied.add(at);
     blocked.add(at);
     objects.push({ objId, x, y, wasWalkable: true });

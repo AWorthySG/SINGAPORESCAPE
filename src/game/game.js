@@ -8,6 +8,7 @@ import { goldenMult, goldenSkills, GOLDEN_HOUR_XP, SKILL_HOURS } from '../data/s
 import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { arrangeMining } from '../data/miningLayout.js';
+import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { compareGear, deltaText, gearRating, effectiveRating, offenceFirstScore, weaponStyle, reqLevel, swingBeats } from './gear.js';
@@ -479,6 +480,7 @@ export class Game {
     const data = isGeographic ? addArena(geographicWorld(authored), geographicTile) : addArena(authored);
     if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
     placeNewGroves(data);
+    placeNewMinerals(data);
     placeNewFishingSites(data, TERRAIN.WATER);
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
