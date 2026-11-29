@@ -158,6 +158,8 @@ const RAW = {
   silver_ore: { name: 'Silver ore', icon: '⚪', value: 60, examine: 'Refines into shining silver.' },
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
   granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite.' },
+  laterite: { name: 'Laterite', icon: '🟤', value: 18, examine: 'Rust-red earth hardened into stone. A kiln can fire it into bricks.' },
+  quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
   // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----
   obsidian_shard: { name: 'Obsidian shard', icon: '⬛', value: 2400, examine: 'Glassy black rock from the Tekong Badlands. It smelts into obsidian.' },
   orichalcum_ore: { name: 'Orichalcum ore', icon: '🟠', value: 3600, examine: 'Coppery-gold ore hauled out of the Tuas quarries.' },
@@ -205,7 +207,7 @@ const RAW = {
   granite_maul: { name: 'Granite maul', icon: '⚔️', value: 32000, examine: 'A colossal two-handed maul hewn from a single block of granite.',
     equip: { slot: 'weapon', req: { attack: 50, strength: 50 }, bonuses: { attack: 58, strength: 82, speed: 7 } } },
   // glassblowing
-  molten_glass: { name: 'Molten glass', icon: '🫧', value: 20, examine: 'Glass made from sandstone, ready to blow.' },
+  molten_glass: { name: 'Molten glass', icon: '🫧', value: 20, examine: 'Glowing glass, ready to blow.' },
   vial: { name: 'Vial', icon: '🧪', value: 25, examine: 'A small glass vial.' },
   glass_orb: { name: 'Glass orb', icon: '🔮', value: 90, examine: 'A delicate blown-glass orb.' },
   lantern: { name: 'Lantern', icon: '🏮', value: 220, examine: 'A glass lantern that lights the dark.' },

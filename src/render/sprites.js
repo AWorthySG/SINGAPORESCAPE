@@ -2798,7 +2798,7 @@ const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agili
 // without art (fires, farm patches) keeps its drawn sprite.
 const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree', 'bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu',
   'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree'];
-const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite'].map((o) => `${o}_rock`);
+const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz'].map((o) => `${o}_rock`);
 const ROCK_IDS = [...ORDINARY_ROCK_IDS,
   'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode'];
 const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garden', 'cowrie_reef', 'pearl_oyster_reef', 'sunken_junk',

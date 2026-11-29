@@ -236,6 +236,18 @@ export const OBJECTS = {
     lowChance: 0.18, highChance: 0.64, depleteChance: 1, respawn: 12, ore: '#9a948a',
     examine: 'A heavy slab of speckled granite. (Mining 45)',
   },
+  laterite_rock: {
+    name: 'Laterite outcrop', label: 'Laterite', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 24, tool: 'pickaxe', gives: 'laterite', xp: 38,
+    lowChance: 0.32, highChance: 0.82, depleteChance: 1, respawn: 8, ore: '#b35f3b',
+    examine: 'Rust-red nodules embedded in hard, weathered earth. (Mining 24)',
+  },
+  quartz_rock: {
+    name: 'Quartz vein', label: 'Quartz', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 36, tool: 'pickaxe', gives: 'quartz', xp: 51,
+    lowChance: 0.25, highChance: 0.76, depleteChance: 1, respawn: 9, ore: '#dddfe0',
+    examine: 'A seam of milky quartz breaking through grey granite. (Mining 36)',
+  },
   // ---- Endgame rocks (Mining 100-300) ----
   // Each tier's ore smelts into the bar for that tier's gear (smithing.js).
   // Every swing succeeds, so XP an hour is set by xp, how many rocks share a

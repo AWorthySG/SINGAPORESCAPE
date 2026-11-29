@@ -3,7 +3,7 @@
 //   Planks  logs sawn at a sawmill (the lumber yards in Kampong Glam and by
 //           Kranji, src/game/construction.js) or your home workbench; each
 //           plank follows its log's tier.
-//   Bricks  clay fired at a kiln (each lumber yard has one).
+//   Bricks  clay or laterite fired at a kiln (each lumber yard has one).
 //   Nails   hammered from bars at an anvil, with Smithing (smithing.js):
 //           fifteen to a bar, each nail following its bar's tier.
 //   Furniture
@@ -94,6 +94,7 @@ export function conItems(value) {
 export const CONSTRUCT = [
   ...TIERS.map((t) => ({ result: t.k, qty: 1, inputs: [[t.log, 1]], level: t.lvl, xp: t.xp, at: ['saw'] })),
   { result: BRICK, qty: 1, inputs: [['clay', 1]], level: 1, xp: 4, at: ['kiln'] },
+  { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: 24, xp: 8, at: ['kiln'] },
   ...TIERS.map((t) => ({ result: t.item[0], qty: 1, level: t.flvl, xp: t.fxp, at: ['build'], tool: 'hammer',
     inputs: [[t.k, t.planks], [`${t.nail}_nails`, t.nails], ...(t.bricks ? [[BRICK, t.bricks]] : [])] })),
 ];

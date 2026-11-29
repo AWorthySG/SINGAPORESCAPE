@@ -309,6 +309,8 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   I.silver_ore = oreIcon('#d8dde6');
   I.sandstone = oreIcon('#d8c890');
   I.granite = oreIcon('#9a948a');
+  I.laterite = oreIcon('#b35f3b');
+  I.quartz = oreIcon('#dddfe0');
   I.raw_salmon = rawFish('#e0896a', '#f0b89a'); I.salmon = cookedFish('#e8956a');
   I.raw_tuna = rawFish('#5a7a8a', '#8aa6b6'); I.tuna = cookedFish('#9aa6b0');
   I.raw_shark = rawFish('#6a7a8a', '#9aaab6'); I.shark = cookedFish('#8a9aa6');
@@ -781,13 +783,13 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'iron_full_helm', 'iron_gauntlets', 'iron_kiteshield', 'iron_longsword', 'iron_mace',
     'iron_med_helm', 'iron_platebody', 'iron_platelegs', 'iron_scimitar', 'iron_sq_shield',
     'iron_sword', 'iron_warhammer', 'island_aegis', 'jug', 'kampong_gauntlets', 'kaya_toast',
-    'laksa', 'lantern', 'leather_body', 'lemongrass', 'leviathan_trident', 'limestone', 'lobster',
+    'laksa', 'lantern', 'laterite', 'leather_body', 'lemongrass', 'leviathan_trident', 'limestone', 'lobster',
     'longfin_trevally', 'mackerel', 'magic_logs', 'mahogany_logs', 'mangrove_jack', 'mangrove_logs',
     'manta_ray', 'maple_logs', 'maple_shortbow', 'marble_goby', 'meat_pie', 'megalodon_jaw',
     'merdeka_medallion', 'merlion_blade', 'mithril_arrow', 'mithril_bar', 'mithril_dagger',
     'mithril_full_helm', 'mithril_ore', 'mithril_platebody', 'mithril_scimitar', 'mithril_sword',
     'molten_glass', 'mystic_bottom', 'mystic_hat', 'mystic_top', 'oak_shortbow', 'pandan_leaves',
-    'peacock_bass', 'phantom_robe', 'pie_dish', 'pike', 'pot', 'raw_barramundi', 'raw_chicken',
+    'peacock_bass', 'phantom_robe', 'pie_dish', 'pike', 'pot', 'quartz', 'raw_barramundi', 'raw_chicken',
     'raw_eel', 'raw_giant_snakehead', 'raw_golden_snapper', 'raw_grouper', 'raw_lobster',
     'raw_longfin_trevally', 'raw_mackerel', 'raw_mangrove_jack', 'raw_manta_ray', 'raw_marble_goby',
     'raw_peacock_bass', 'raw_pike', 'raw_red_drum', 'raw_red_snapper', 'raw_salmon', 'raw_shark',
