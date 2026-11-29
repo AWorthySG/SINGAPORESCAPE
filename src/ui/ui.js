@@ -3925,7 +3925,8 @@ export class UI {
     }
     this.xpHud?.levelUp(last.sk.id);
     const more = q.size > 1 ? ` (and ${q.size - 1} more skill${q.size > 2 ? 's' : ''})` : '';
-    (this.lane ||= new NoticeLane(this)).push({ kind: big ? 'milestone' : 'level', ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
+    const kind = big ? 'milestone' : 'level';
+    (this.lane ||= new NoticeLane(this)).push({ kind, key: `${kind}:${last.sk.id}`, ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
       html: `<span class="nl-level-icon">${hudSkillIcon(last.sk.id, 18)}</span><span class="big">${last.sk.name} ${last.to}</span>`
         + `${last.n > 1 ? `+${last.n} levels` : 'Level up!'}${more}${last.news && big ? ` <span class="lvl-news">${escapeHtml(last.news)}</span>` : ''}`,
     });

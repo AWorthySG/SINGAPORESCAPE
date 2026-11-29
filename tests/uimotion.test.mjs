@@ -150,7 +150,7 @@ test('ui.js hooks the motion in without changing when state changes', () => {
   assert.match(src, /sheetCloseGhost\(panel, this\.game\);\n\s*panel\.classList\.toggle\('collapsed', collapsed\);/);
   // A window opened from another fades in; a fresh one staggers its sections.
   assert.match(src, /if \(swap\) swapIn\(this\.el\.modalBody, this\.game\);\n\s*else staggerIn\(this\.el\.modalBody, this\.game\);/);
-  assert.match(src, /new NoticeLane\(this\)\)\.push\(\{ kind: big \? 'milestone' : 'level'/);
+  assert.match(src, /const kind = big \? 'milestone' : 'level'/);
   const hud = read('styles/hud-information.css');
   assert.match(hud, /@media \(prefers-reduced-motion: no-preference\) \{\s*body:not\(\.reduce-motion\) \.nl-milestone/);
 });

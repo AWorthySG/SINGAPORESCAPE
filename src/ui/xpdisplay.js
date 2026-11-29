@@ -5,7 +5,7 @@
 //    after XP_IDLE_MS without a gain.
 //  - Per skill: one compact pill per skill, merging quick gains (the old
 //    behaviour, smaller and out of the way).
-//  - Off: nothing, bar the level-up toasts.
+//  - Off: level-up notices still appear in the shared lane.
 // Beside it, a progress ring round the icon of the skill trained last; hover
 // it (desktop) or tap it (touch) for level, XP to next and a rolling XP/hour.
 // Level-ups pulse that ring gold. Text notices share the HUD notice lane.

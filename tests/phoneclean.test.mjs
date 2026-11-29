@@ -1,11 +1,11 @@
 // A tidier phone screen: tips stop short of the orbs, the quick bar folds
 // behind a "more" button, the Bag clears the orbs' labels, and a skill's
-// level-ups share one toast.
+// level-ups share one notice in the HUD lane.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { placeLane } from '../src/ui/noticelane.js';
+import { NoticeLane, placeLane } from '../src/ui/noticelane.js';
 
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 
@@ -27,6 +27,11 @@ test('the quick bar folds on phones, the Bag clears the orb labels, level-ups me
   assert.match(qb, /qb-more/);
   const compact = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
   assert.match(compact, /#sidepanel\.collapsed \{ top: calc\(202px \+ var\(--sa-t\)\); \}/);
-  const xp = readFileSync(new URL('../src/ui/xpdisplay.js', import.meta.url), 'utf8');
-  assert.match(xp, /this\._lvlToasts\[skill\] = \{ el: t, from: first, timer \}/);
+  const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /key: `\$\{kind\}:\$\{last\.sk\.id\}`/);
+  const { queue } = new NoticeLane({});
+  queue.push({ kind: 'level', key: 'level:cooking', html: 'Cooking 5' }, 100);
+  queue.push({ kind: 'level', key: 'level:cooking', html: 'Cooking 6' }, 200);
+  assert.equal(queue.items.length, 1);
+  assert.equal(queue.visible()[0].html, 'Cooking 6');
 });
