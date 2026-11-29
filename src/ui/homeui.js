@@ -1,3 +1,5 @@
+import { recordsHTML } from './fieldui.js';
+import { toggleRecordDisplay } from '../game/fieldrecords.js';
 // The kampong home's window (home.js): buy the plot, build it up room by room
 // with Construction (the Build tab), the storage chest, the portal arch and the
 // trophy wall; plus a small HOME button by the map that teleports you home once
@@ -98,7 +100,7 @@ function portalsHTML(game) {
 
 function trophyHTML(game) {
   const t = game.home.trophies(), boss = game.home.trophyBoss();
-  return (boss ? `<div class="home-sub">Your trophies spur you on: +${boss}% damage to bosses</div>` : '')
+  return '<div class="home-sub">Personal records</div>' + recordsHTML(game, true) + (boss ? `<div class="home-sub">Your trophies spur you on: +${boss}% damage to bosses</div>` : '')
     + '<div class="home-sub">Boss kills</div>'
     + (t.bosses.length ? t.bosses.map((b) => `<div class="home-row"><span><b>${esc(b.name)}</b></span><span>${formatNumber(b.kills)}</span></div>`).join('') : '<div class="modal-hint">No bosses beaten yet.</div>')
     + '<div class="home-sub">Rare finds (boss signature weapons you own)</div>'
@@ -149,6 +151,7 @@ export function openHome(ui, tab = 'build') {
         cancelSong = previewIslandNotes(game, musicChartNotes(chart), { gap: musicBeatMs(chart), isActive: () => sheet.isConnected && ui.modal?.kind === 'home' });
         return;
       }
+      else if (d.fieldRecord) toggleRecordDisplay(game, d.fieldRecord);
       else if (d.island?.startsWith('display:')) displayIslandPrint(game, d.island.slice(8));
       else if (d.room) room = d.room;
       else if (d.buy) h.buy();

@@ -1,0 +1,67 @@
+import { MRT_FARE } from '../data/transport.js';
+import { changeTrip, goTripStop, previewTrip } from '../game/tripplanner.js';
+
+const describe = (legs) => !legs ? 'Route unavailable' : legs.map((l) => l.kind === 'walk'
+  ? `Walk ${l.tiles} ${l.tiles === 1 ? 'tile' : 'tiles'}`
+  : l.kind === 'mrt' ? `MRT to ${l.name} (${MRT_FARE} coins)` : `Ferry to ${l.name}`).join(' → ') || 'Already here';
+
+function button(label, action, name = label) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.textContent = label;
+  el.setAttribute('aria-label', name);
+  el.onclick = action;
+  return el;
+}
+
+export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
+  const game = ui.game;
+  let planned = false;
+  ui.openModal('Trip planner', (body) => {
+    const draw = () => {
+      const stops = game.tripStops || [];
+      const root = document.createElement('div');
+      root.className = 'field-panel trip-panel';
+      const top = document.createElement('div');
+      top.className = 'field-actions';
+      top.append(button('Back to map', back));
+      if (stops.some((s) => !s.done)) top.append(button('Show routes', () => { planned = true; draw(); }));
+      root.append(top);
+      if (!stops.length) {
+        const hint = document.createElement('p');
+        hint.textContent = 'Select a landmark or tile on the playable map and choose Add stop.';
+        root.append(hint);
+      }
+      const routes = planned ? previewTrip(game) : null;
+      const list = document.createElement('ol');
+      list.className = 'field-list';
+      const edit = (fn) => { const copy = [...stops]; fn(copy); changeTrip(game, copy); draw(); };
+      for (const [i, stop] of stops.entries()) {
+        const row = document.createElement('li');
+        row.className = 'field-card';
+        const caption = document.createElement('strong');
+        caption.textContent = `${i + 1}. ${stop.label}`;
+        const info = document.createElement('p');
+        info.className = 'trip-leg';
+        info.textContent = stop.done ? 'Arrived' : routes ? describe(routes[i]) : 'Queued';
+        const actions = document.createElement('div');
+        actions.className = 'field-actions';
+        if (!stop.done) actions.append(button(game.tripTarget?.index === i ? 'Resume' : 'Go to stop', () => {
+          if (goTripStop(game, i)) ui.closeModal();
+        }, `Go to ${stop.label}`));
+        actions.append(button('Show on map', () => ui.openWorldMap(stop), `Show ${stop.label} on map`));
+        if (i) actions.append(button('Move up', () => edit((copy) => { [copy[i - 1], copy[i]] = [copy[i], copy[i - 1]]; }), `Move ${stop.label} up`));
+        actions.append(button('Remove', () => edit((copy) => copy.splice(i, 1)), `Remove ${stop.label}`));
+        row.append(caption, info, actions);
+        list.append(row);
+      }
+      root.append(list);
+      if (stops.some((s) => s.done)) root.append(button('Clear visited stops', () => edit((copy) => {
+        copy.splice(0, copy.length, ...copy.filter((s) => !s.done));
+      })));
+      body.replaceChildren(root);
+    };
+    draw();
+  });
+  ui.modal.kind = 'trip-planner';
+}

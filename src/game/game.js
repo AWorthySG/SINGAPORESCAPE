@@ -44,6 +44,9 @@ import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, deathFx, abilit
 import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
+import { updateTripArrival } from './tripplanner.js';
+import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
+import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
@@ -734,6 +737,7 @@ export class Game {
     this.saveSoon = false;        // set by key moments: save on the next tick
     this._savedTick = -Infinity;  // the tick doTick last saved on
     this.starterGiven = false;
+    installFieldSites(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -1396,6 +1400,8 @@ export class Game {
     }
     // Catch wealth / collection milestones that don't fire a dedicated event.
     if (this.tickCount % 10 === 0) this.checkAchievements();
+    syncFieldSites(this);
+    updateTripArrival(this);
     this.bus.emit('tick', this.tickCount);
   }
 
@@ -1535,6 +1541,7 @@ export class Game {
       // Continuous gathering / processing (need adjacency).
       case 'woodcut': return this._tickContinuous(a, a.obj, () => resolveWoodcut(this, a));
       case 'mine': return this._tickContinuous(a, a.obj, () => resolveMine(this, a));
+      case 'raincap': return this._tickArrival(a, a.obj, true, () => gatherRaincaps(this), 'gather:forage');
       case 'fish': return this._tickContinuous(a, a.obj, () => resolveFish(this, a));
       // Making is instant too, like smelting: the whole batch (and with "Do all"
       // every recipe after it) at once, each item still its own roll (autoprocess.js).
@@ -1654,6 +1661,9 @@ export class Game {
     if (gather) {
       levelHaul(this, a, obj, before);   // a bonus one now and then, likelier as your level rises (levelhaul.js)
       const after = this._bagCounts();
+      if (a.type === 'fish') {
+        for (const { id } of obj.def.catches) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
+      }
       let gathered = false;
       for (const [id, n] of after) {
         const got = n - (before.get(id) || 0);
@@ -4673,10 +4683,12 @@ export class Game {
     this.bus.emit('run');
     this.spawnPoof(obj.x * TILE + TILE / 2, obj.y * TILE + TILE / 2 - 6, '#8fd6ff');
     this.bus.emit('skillpose', { id: agilityClipId(obj), target: obj, agility: true });
-    if (!course) return true;   // a lone obstacle is a lap of its own: keep training
+    if (!course?.length) return true;   // a lone obstacle is a lap of its own: keep training
 
     // Course lap tracking: a lap is every obstacle of the course you have the
     // level for, once each, in any order.
+    const lap = agilityLapKey(course);
+    if (!course.some((o) => this._agilityLap.has(o.uid))) this._fieldLap = { lap, began: this.tickCount };
     this._agilityLap.add(obj.uid);
     let mark = Math.random() < d.markChance;
     const usable = course.filter((o) => !o.def.level || lvl >= o.def.level);
@@ -4689,6 +4701,7 @@ export class Game {
         this.skills.addXp('agility', Math.round((d.xp || 30) * 0.6 * xpScale));
         mark = true;
         this.msg('You complete a lap of the course!', 'system');
+        if (this._fieldLap?.lap === lap) recordAgilityLap(this, lap, this._fieldLap.began, obj);
       }
     }
     if (mark) {
@@ -6431,6 +6444,7 @@ export class Game {
       case 'tree': return this.beginAction({ type: 'woodcut', obj }, tgt, true);
       case 'rock': return this.beginAction({ type: 'mine', obj }, tgt, true);
       case 'fishing': return this.beginAction({ type: 'fish', obj }, tgt, true);
+      case 'raincap': return this.beginAction({ type: 'raincap', obj }, tgt, true);
       case 'fire': case 'range': return this.beginAction({ type: 'cookmenu', obj, target: tgt }, tgt, true);
       case 'furnace': return this.beginAction({ type: 'smeltmenu', obj, target: tgt }, tgt, true);
       case 'anvil': return this.beginAction({ type: 'smithmenu', obj, target: tgt }, tgt, true);

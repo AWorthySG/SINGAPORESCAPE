@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { actorLight, beginHeroLight, finishHeroLight, heroCanvasPoint, litActor } from '../src/render/actorlight.js';
 import { bakeBudget } from '../src/render/governor.js';
+import { attachFishing, drawPictureTool, sampleHeroClip } from '../src/render/heroanim.js';
 
 test('character light follows the hour and softens under clouds', () => {
   assert.deepEqual([0.05, 0.32, 0.5, 0.69, 0.94].map(phase => actorLight(phase, 1)),
@@ -29,6 +30,7 @@ test('character lighting preserves the sprite footprint and reuses bakes', () =>
           return { addColorStop() {} };
         },
         fillRect(...args) { this.calls.push([this.globalCompositeOperation, args]); },
+        beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, fill() {}, stroke() {},
       };
       const cv = { getContext: () => g };
       created.push(cv);
@@ -67,6 +69,17 @@ test('character lighting preserves the sprite footprint and reuses bakes', () =>
     assert.equal(layer.globalCompositeOperation, 'source-over');
     assert.equal(beginHeroLight('day', screen), layer, 'the player layer is reused every frame');
     finishHeroLight(screen, 'day', 1);
+
+    const fishing = () => attachFishing(sampleHeroClip('fish_rod_reel', 0.26), { tool: 'rod', phase: 'haul', k: 0.26, tx: 22, ty: 12 });
+    const direct = fishing(), lit = fishing();
+    drawPictureTool({
+      ...layer, globalAlpha: 1, getTransform: () => screenMatrix,
+    }, direct);
+    drawPictureTool(beginHeroLight('night', screen), lit);
+    for (const point of ['hand', 'tip']) {
+      assert.ok(lit.fish[point].every((value, i) => Math.abs(value - direct.fish[point][i]) < 1e-9));
+    }
+    finishHeroLight(screen, 'night', -1);
   } finally {
     bakeBudget.clock = clock;
     bakeBudget.frame();

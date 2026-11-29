@@ -57,6 +57,7 @@
   <link rel="stylesheet" href="styles/journal.css" />
   <link rel="stylesheet" href="styles/trade.css" />
   <link rel="stylesheet" href="styles/gearcompare.css" />
+  <link rel="stylesheet" href="styles/field.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -124,6 +125,9 @@
     'src/render/juice.js',
     'src/engine/pathfinding.js',
     'src/game/travel.js',
+    'src/game/tripplanner.js',
+    'src/game/fieldrecords.js',
+    'src/game/fieldweather.js',
     'src/game/combat.js',
     'src/data/abilities.js',
     'src/data/classPassives.js',
@@ -214,6 +218,10 @@
     'src/ui/blessingsui.js',
     'src/ui/atlas.js',
     'src/ui/terrainmap.js',
+    'src/ui/tripui.js',
+    'src/ui/fieldui.js',
+    'src/ui/wardrobeui.js',
+    'src/ui/touchlayout.js',
     'src/game/salvage.js',
     'src/ui/ranksui.js',
     'src/ui/salvageui.js',
@@ -266,6 +274,8 @@
     'src/game/character.js',
     'src/render/miningRock.js',
     'src/render/heroanim.js',
+    'src/game/appearance.js',
+    'src/render/fieldart.js',
     'src/render/petsprite.js',
     'src/render/ambience.js',
     'src/render/critters.js',
@@ -296,6 +306,7 @@
     'src/audio/regionMusic.js',
     'src/audio/musicThemes.js',
     'src/audio/piano.js',
+    'src/game/bossexchange.js',
     'src/game/quality.js',
     'src/game/onboarding.js',
     'src/game/living.js',
@@ -356,6 +367,7 @@
     'src/ui/makeqty.js',
     'src/render/foliage.js',
     'src/render/herolight.js',
+    'src/render/appearanceart.js',
     'src/render/poseBlend.js',
     'src/render/creatureRigs.js',
     'src/render/rigink.js',
@@ -372,6 +384,7 @@
     'src/ui/notices.js',
     'src/game/cmdindex.js',
     'src/game/regioninfo.js',
+    'src/ui/bossexchangeui.js',
     'src/render/wind.js',
     'src/data/postcards.js',
     'src/render/groundtouch.js',
@@ -478,6 +491,7 @@
         </section>
         <section class="panel-view hidden" data-view="equipment">
           <div id="equipment-layout"></div>
+          <button id="open-wardrobe" class="bestiary-open gear-guide-open" type="button">Wardrobe</button>
           <div id="equipment-bonuses"></div>
         </section>
         <section class="panel-view hidden" data-view="skills">

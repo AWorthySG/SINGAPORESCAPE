@@ -100,6 +100,9 @@ export function gatherSources() {
       add({ key: id, skill: 'woodcutting', name: d.name, level: d.level, xp: d.xp, tool: 'axe', respawn: d.respawn, lasts: d.depleteChance ? (TREE_LOGS_MIN + TREE_LOGS_MAX) / 2 : 0, objIds: [id],
         gives: [{ id: d.gives, chance: 1 }, { id: 'birds_nest', chance: 0.008, rare: true }, ...HERB_FORAGE.map((h) => ({ id: h, chance: 0.03 / HERB_FORAGE.length, rare: true }))],
         note: d.night ? '+25% XP at night' : '' });
+    } else if (d.type === 'raincap') {
+      add({ key: id, skill: 'herblore', name: d.name, xp: 18, objIds: [id],
+        gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
     } else if (d.type === 'rock') {
       const gives = d.gemRock ? GEM_TABLE.map((g) => ({ id: g.id, chance: share(GEM_TABLE, g) }))
         : [{ id: d.gives, chance: 1 }, ...GEM_TABLE.map((g) => ({ id: g.id, chance: 0.012 * share(GEM_TABLE, g), rare: true }))];

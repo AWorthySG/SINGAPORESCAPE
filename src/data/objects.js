@@ -789,6 +789,7 @@ export const OBJECTS = {
   // Each has its own picture (assets/world/); `homeTab` is the panel each opens.
   home_plot: { name: 'Kampong plot', label: 'Home', type: 'home', homeTab: 'plot', verb: 'Visit', emoji: '🏡', blocking: false, examine: 'A plot of land in Kranji. Buy it and make it your kampong home.' },
   home_chest: { name: 'Storage chest', label: 'Chest', type: 'home', homeTab: 'chest', verb: 'Open', emoji: '🧰', blocking: true, examine: 'Your own storage chest. Only you have the key.' },
+  raincap_patch: { name: 'Raincap trail', label: 'Raincaps', type: 'raincap', verb: 'Forage', emoji: '🍄', blocking: false, examine: 'Raincap mushrooms sprout here after rain.' },
   home_trophy: { name: 'Trophy wall', label: 'Trophies', type: 'home', homeTab: 'trophy', verb: 'Admire', emoji: '🏆', blocking: true, examine: 'Your boss kills and rare finds, on show.' },
   // Built with Construction (home.js HOME_UPGRADES), each with its own picture;
   // `room` is the Build window's room card each opens.

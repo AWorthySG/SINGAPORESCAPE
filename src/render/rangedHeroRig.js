@@ -4,6 +4,7 @@ import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase } fro
 import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
 import { heroWalk } from './motionkit.js';
+import { drawCosmeticArm } from './appearanceart.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
 // be reviewed independently. All parts must load before replacing a portrait.
@@ -132,7 +133,9 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const painted = anim?.kind === 'combat' && hasSwingArt(classId);
   const frame = painted ? swingPhase(anim.ch, 'main', kind) : null;
   const sh = SHOULDER[classId];
-  if (censer && drawCenserSwing(ctx, image('weapon'), anim, placed.weapon[0], placed.weapon[1] + pose.breathe, placed.weapon[2], opts)) { /* drawn */ }
+  if (opts.appearance?.weapon) drawCosmeticArm(ctx, classId, opts.appearance.weapon, sh[0], sh[1] + pose.breathe,
+    0.44 + pose.step * 0.15 + pose.draw * 0.45 + pose.cast * 0.7);
+  else if (censer && drawCenserSwing(ctx, image('weapon'), anim, placed.weapon[0], placed.weapon[1] + pose.breathe, placed.weapon[2], opts)) { /* drawn */ }
   else if (frame && !guns) drawSwingArm(ctx, classId, anim, 'main', kind, sh[0], sh[1] + pose.breathe);
   // With no weapon equipped the hand is empty: the painted bare arm.
   else if (opts.hasWeapon === false && drawEmptyArm(ctx, classId, 8, -12 + pose.breathe, 0.25 + pose.step * 0.3, 12)) { /* drawn */ }

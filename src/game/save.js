@@ -1,6 +1,11 @@
 import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject } from './craftingtracker.js';
+import { readTrip } from './tripplanner.js';
+import { readAppearance } from './appearance.js';
+import { readTrophyExchange } from './bossexchange.js';
+import { readFieldRecords } from './fieldrecords.js';
+import { syncFieldSites } from './fieldweather.js';
 import { captureResumeTask, readResumeTask } from './resumetask.js';
 import { POTIONS, CROP_BY_ID } from '../data/trades.js';
 import { SAVE_KEY } from '../config.js';
@@ -58,6 +63,11 @@ export function snapshot(game) {
     savedAt: Date.now(),
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
+    tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
+    appearance: game.appearance,
+    trophyExchange: game.trophyExchange,
+    fieldRecords: game.fieldRecords,
+    lastRaincapSlot: game.lastRaincapSlot,
     islandLife: game.islandLife || undefined,
     resumeTask: captureResumeTask(game) || undefined,
     player: {
@@ -309,6 +319,7 @@ export function loadGame(game) {
       migrateMapCoordinates(game, data);
     }
     exchangeRetiredLoot(data);
+    syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
     loadFields(game, data);
     loadFirstJourney(game, data.firstJourney);
     game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
@@ -582,4 +593,10 @@ function loadFields(game, data) {
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
   game.craftingProject = readCraftingProject(data.craftingProject);
+  game.tripStops = readTrip(game.world, data.tripStops);
+  game.tripTarget = null;
+  game.appearance = readAppearance(data.appearance);
+  game.trophyExchange = readTrophyExchange(data.trophyExchange);
+  game.fieldRecords = readFieldRecords(data.fieldRecords);
+  game.lastRaincapSlot = Number.isSafeInteger(data.lastRaincapSlot) ? data.lastRaincapSlot : undefined;
 }

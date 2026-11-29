@@ -222,7 +222,7 @@ function reconstruct(cameX, cameY, width, start, end) {
  *  Boarding costs one tile's worth of travel and MRT travel is instant.
  *  Equal lengths favour saving the fare, then taking fewer ferries.
  *  Return the first walking leg after any MRT ride. */
-export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt } = {}) {
+export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false } = {}) {
   const { width: w, height: h, grid } = cfg;
   if (!isTile(start, w, h) || !goals.length) return null;
   const blocked = grid?.length === w * h ? (x, y, i) => grid[i] === 1 : cfg.isBlocked;
@@ -234,7 +234,7 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
     for (let y = goal.y - range; y <= goal.y + range; y++) for (let x = goal.x - range; x <= goal.x + range; x++) {
       if (!inside(x, y)) continue;
       const i = index(x, y);
-      if (i === source) return { goal, distance: 0, path: [] };
+      if (i === source) return { goal, distance: 0, path: [], ...(details ? { legs: [] } : {}) };
       if (!ends.has(i) && !blocked(x, y, i)) ends.set(i, goal);
     }
   }
@@ -280,8 +280,17 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
     if (goal) {
       const distance = Math.floor(g[i] / tieScale) / unit;
       let st, ferry, boarding, path = [];
+      const legs = details ? [] : null;
       for (let at = i; at >= 0; at = parent[at]) {
         const link = transit.get(at);
+        if (legs) {
+          if (link?.landing) legs.push({ kind: 'ferry', name: link.landing.destination.name });
+          else if (link?.st) legs.push({ kind: 'mrt', name: link.st.name });
+          else if (parent[at] >= 0) {
+            if (legs.at(-1)?.kind === 'walk') legs.at(-1).tiles++;
+            else legs.push({ kind: 'walk', tiles: 1 });
+          }
+        }
         if (link?.landing) {
           ferry = link.landing; boarding = undefined; st = undefined; path = [];
         } else if (link?.st) {
@@ -293,7 +302,7 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
           }
         } else if (parent[at] >= 0) path.push({ x: at % w, y: Math.floor(at / w) });
       }
-      return { goal, distance, st, ferry, boarding, path: path.reverse() };
+      return { goal, distance, st, ferry, boarding, path: path.reverse(), ...(legs ? { legs: legs.reverse() } : {}) };
     }
     // Any stop is available from the first legal boarding tile. A later
     // departure cannot offer the same destinations with less travel.

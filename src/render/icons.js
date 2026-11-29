@@ -351,6 +351,8 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   I.raw_coral_trout = rawFish('#d8563a', '#ff9a6a'); I.coral_trout = cookedFish('#e06a4a');
   I.raw_cobia = rawFish('#5a6a72', '#8a9aa2'); I.cobia = cookedFish('#6a7a82');
   // Bait, junk & treasure
+  I.raincap_mushroom = `<path d="M10 13h4l1 7q-3 2-6 0z" fill="#f3d8aa" stroke="${OL}"/><path d="M3 13Q4 4 12 4t9 9q-7 4-18 0z" fill="#bb614c" stroke="${OL}" stroke-width="1.4"/><path d="M8 8h2m4 1h2" stroke="#ffe0a2" stroke-linecap="round"/>`;
+  I.raincap_soup = `<ellipse cx="12" cy="9" rx="9" ry="4" fill="#c79d62" stroke="${OL}"/><path d="M3 10q1 10 9 10t9-10q-7 6-18 0z" fill="#f6e2be" stroke="${OL}" stroke-width="1.4"/><path d="M8 9q1-4 4-2l1 2m1-2 3 2" fill="none" stroke="#ac5a47" stroke-linecap="round"/>`;
   I.fishing_bait = `<path d="M6 8 q3 -3 6 0 q3 3 6 0" fill="none" stroke="#c06a5a" stroke-width="2.4" stroke-linecap="round"/><path d="M6 13 q3 -3 6 0 q3 3 6 0" fill="none" stroke="#d8806a" stroke-width="2.4" stroke-linecap="round"/><circle cx="18.5" cy="7" r="1.1" fill="${OL}"/>`;
   I.pearl = `<circle cx="12" cy="13" r="6" fill="#f0f2f5" stroke="${OL}" stroke-width="1.1"/><circle cx="10" cy="11" r="2.2" fill="#ffffff" opacity=".9"/><path d="M5 16 Q12 21 19 16" fill="none" stroke="#b6c0c8" stroke-width="1"/>`;
   I.birds_nest = `<path d="M4 13 Q12 22 20 13 Q20 18 12 19 Q4 18 4 13 Z" fill="${C.wood}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M5 13 Q12 17 19 13" fill="none" stroke="${C.woodDk}" stroke-width="1"/><ellipse cx="9.5" cy="12" rx="2.2" ry="1.7" fill="#f0e7d4" stroke="${OL}" stroke-width="0.8"/><ellipse cx="14" cy="12.5" rx="2.2" ry="1.7" fill="#dfe8c0" stroke="${OL}" stroke-width="0.8"/>`;

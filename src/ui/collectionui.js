@@ -1,3 +1,4 @@
+import { renderTrophyExchange } from './bossexchangeui.js';
 // The Collection log window (see game/collection.js and game/pets.js): pick a
 // page (a boss, champions, Slayer, a clue tier, the Endless Gate, rare finds,
 // pets) and see every unique it can give, unseen ones as dark silhouettes and
@@ -76,6 +77,8 @@ export function openCollection(ui, pageId = null) {
       + `<div class="cl-page">${collectionPageHTML(g, page)}</div>`
       + (titles.length ? `<label class="cl-pick">Title <select class="cl-title-sel"><option value="">None</option>${titles.map((x) => `<option value="${esc(x.id)}"${c.title === x.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : '')
       + `<div class="skill-group">${playIconHTML('ui-pets', 18)} Pets <small>${Object.keys(g.pets.owned).length} found</small></div><div class="cl-pets">${petsHTML(g)}</div>`;
+    const boss = PAGE_BY_ID[page]?.npcId;
+    if (boss) renderTrophyExchange(ui, body.querySelector('.cl-page'), boss, () => openCollection(ui));
     loadCutoutPortraits(body);
     body.querySelector('.cl-page-sel').addEventListener('change', (e) => { ui._clPage = e.target.value; openCollection(ui); });
     body.querySelector('.cl-title-sel')?.addEventListener('change', (e) => { c.setTitle(e.target.value || null); });

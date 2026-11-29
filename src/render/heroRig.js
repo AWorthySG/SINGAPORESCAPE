@@ -3,6 +3,7 @@ import { drawHeroArm, drawGripHand, armInFront } from './heroanim.js';
 import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { heroWalk } from './motionkit.js';
+import { drawCosmeticArm } from './appearanceart.js';
 
 // Painted hero rigs use separate limbs. Keep loading and animation
 // here so the shared sprite library only needs one optional drawing hook.
@@ -187,6 +188,7 @@ export function drawHeroRig(ctx, opts = {}) {
   // An animation clip (heroanim.js) acts on top of the class's rest pose;
   // without one, the class's own attack pose plays as before.
   const anim = opts.anim;
+  const lookWeapon = opts.appearance?.weapon;
   const pose = anim ? rigAnimPose(classId, opts, anim.ch)
     : blendRig(opts.entity, heroRigPose(classId, opts.gait, opts.time || 0, opts.swingK ?? -1, opts.dualWield, opts.calm), opts.time || 0, opts.swingK ?? -1, RIG_BLEND);
   let shown = swapOpacity(pose.strike);
@@ -219,7 +221,7 @@ export function drawHeroRig(ctx, opts = {}) {
   // (and a Ninja with a shuriken in each hand, its second star).
   const pairedWeapon = (corsair || classId === 'ninja') && !!opts.dualWield && opts.hasWeapon !== false;
   // A two-handed weapon the class is painted with: the back hand grips it too.
-  const grip = anim && GRIP[classId] && anim.weapon === GRIP[classId].weapon ? GRIP[classId] : null;
+  const grip = !lookWeapon && anim && GRIP[classId] && anim.weapon === GRIP[classId].weapon ? GRIP[classId] : null;
   // The Merchant's little shoes have more transparent padding above their
   // heels. Tuck the pegs inside the vest and keep the same floor line.
   const bootY = classId === 'merchant' ? -3 : rogue || swordsman ? -1 : 2;
@@ -346,7 +348,8 @@ export function drawHeroRig(ctx, opts = {}) {
   if (arms <= 0.001) return true;
   // Rotate around the shoulder, rather than rotating the whole portrait.
   // Short daggers sit outside the hood; the katana keeps its longer reach.
-  if (frame) drawSwingArm(ctx, classId, anim, 'main', mk, brawler || knight || swordsman ? x : x + reach * 0.4, y,
+  if (lookWeapon) drawCosmeticArm(ctx, classId, lookWeapon, x, y, 0.44 + pose.step * 0.2 + pose.strike * 1.02, arms);
+  else if (frame) drawSwingArm(ctx, classId, anim, 'main', mk, brawler || knight || swordsman ? x : x + reach * 0.4, y,
     arms, guardDirection == null ? undefined : guardDirection + pose.sword);
   else if (brawler) {
     if (opts.hasWeapon === false) {
