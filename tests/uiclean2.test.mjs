@@ -264,6 +264,7 @@ test('the Monster Codex opens on what you have met, with a friendly word while t
   assert.equal(activeFilterCount(st), 0);
   const empty = codexListHTML(g, st);
   assert.match(empty, /class="cx-empty"/);
+  assert.match(empty, /ui-monster-journal\.webp"[^>]*alt=""/);
   assert.match(empty, /cx-show-unseen/);
   assert.doesNotMatch(empty, /cx-row/, 'no wall of silhouettes');
   // A search or a filter that finds nothing says so plainly instead.

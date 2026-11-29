@@ -1,11 +1,31 @@
 import { TICK_MS } from '../config.js';
 import { getNpc } from '../data/npcs.js';
 import { bossPracticeTip, knownBossMove, makePracticeDrill, practiceHit, practiceResponse, PRACTICE_BOSS, PRACTICE_RESPONSES, PRACTICE_SIZE, PRACTICE_START } from '../game/bosspractice.js';
+import { heroArtSrc, portraitFor } from '../render/sprites.js';
+import { cutoutPortrait } from '../render/worldcutout.js';
+
+function drillMarker(src, glyph, tint) {
+  const marker = document.createElement('span');
+  marker.className = 'drill-marker';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.textContent = glyph;
+  if (src) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    if (tint) img.style.filter = tint;
+    // Keep the mark visible while the portrait decodes or if it cannot load.
+    img.addEventListener('load', () => marker.replaceChildren(img), { once: true });
+    cutoutPortrait(src, (url) => { img.src = url; });
+  }
+  return marker;
+}
 
 export function openBossPractice(ui, id) {
   const move = knownBossMove(id);
   if (!move?.hazards?.length) return;
-  ui.openModal(`Practice · ${getNpc(id).name}`, (body) => {
+  const boss = getNpc(id);
+  ui.openModal(`Practice · ${boss.name}`, (body) => {
     body.innerHTML = '<div class="boss-practice"><p class="modal-hint"></p>'
       + '<details class="drill-signature"><summary>Rehearse the signature response</summary><p></p><div class="drill-answers"></div><p class="drill-feedback" role="status"></p></details>'
       + '<label>Ground attack pattern <select></select></label>'
@@ -39,19 +59,30 @@ export function openBossPractice(ui, id) {
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.tabIndex = -1;
-      cell.setAttribute('aria-label', `Tile ${x + 1}, ${y + 1}`);
       cell.addEventListener('click', () => steer(x, y));
       cells.push({ cell, x, y });
       board.appendChild(cell);
     }
+    const portrait = portraitFor(id, boss);
+    const bossMarker = drillMarker(portrait?.src, '◆', portrait?.tint);
+    const playerMarker = drillMarker(heroArtSrc(ui.game.jobClass), '●');
+    const bossCell = cells[PRACTICE_BOSS.y * PRACTICE_SIZE + PRACTICE_BOSS.x].cell;
+    bossCell.appendChild(bossMarker);
     let position = PRACTICE_START, squares = [], running = false, caught = false, movedAt = -Infinity;
     const draw = () => {
+      const playerCell = cells[position.y * PRACTICE_SIZE + position.x].cell;
+      if (playerMarker.parentElement !== playerCell) playerCell.appendChild(playerMarker);
+      bossMarker.hidden = playerCell === bossCell;
       for (const { cell, x, y } of cells) {
-        const here = position.x === x && position.y === y;
+        const here = cell === playerCell;
+        const danger = practiceHit(squares, { x, y });
         cell.classList.toggle('current', here);
-        cell.classList.toggle('danger', practiceHit(squares, { x, y }));
-        const boss = x === PRACTICE_BOSS.x && y === PRACTICE_BOSS.y;
-        cell.textContent = here ? '●' : boss ? '◆' : '';
+        cell.classList.toggle('danger', danger);
+        let label = `Tile ${x + 1}, ${y + 1}`;
+        if (here) label += ', your tile';
+        else if (cell === bossCell) label += `, ${boss.name}`;
+        if (danger) label += ', danger';
+        if (cell.getAttribute('aria-label') !== label) cell.setAttribute('aria-label', label);
       }
     };
     function steer(x, y) {
