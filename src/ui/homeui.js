@@ -32,7 +32,8 @@ const roomCanBuild = (game, room) => room.lines.some((k) => canBuild(game, k));
 
 function buyHTML(game) {
   const h = game.home;
-  return `<div class="home-intro">A plot of Kranji farmland with room for a kampong house: your own storage chest, a cooking range, a hearth that never goes out, farm patches, a trophy wall and a teleport home. Then build it up with Construction: a parlour, a workshop, an altar, a bedroom, a portal room and more.</div>`
+  return `<div class="feature-intro">${playIconHTML('ui-kampong-home', 86, 'feature-intro-art')}`
+    + '<div class="feature-intro-copy">A plot of Kranji farmland with room for a kampong house: your own storage chest, a cooking range, a hearth that never goes out, farm patches, a trophy wall and a teleport home. Then build it up with Construction: a parlour, a workshop, an altar, a bedroom, a portal room and more.</div></div>'
     + `<button type="button" class="wm-go home-buy" data-buy="1"${h.canPay({ coins: HOME_PRICE }) ? '' : ' disabled'}>Buy the plot: ${formatNumber(HOME_PRICE)} coins</button>`;
 }
 

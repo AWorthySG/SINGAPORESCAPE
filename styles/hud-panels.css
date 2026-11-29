@@ -49,6 +49,26 @@
   overscroll-behavior: contain;
 }
 
+#modal-body .feature-intro {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 13px);
+  margin-bottom: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: 9px;
+  background: var(--menu-well);
+}
+#modal-body .feature-intro-art {
+  display: block;
+  flex: none;
+  max-width: 24%;
+  height: auto;
+  object-fit: contain;
+}
+#modal-body .feature-intro-copy { min-width: 0; line-height: 1.4; }
+#modal-body .cx-empty { border: 1px solid var(--menu-line); background: var(--menu-well); }
+
 #game-root #sidepanel #panel-tabs {
   background: #233d45;
   border-color: var(--hud-line);

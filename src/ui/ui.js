@@ -4448,7 +4448,8 @@ export class UI {
   openTransport(obj) {
     const render = (body) => {
       const here = this._nearestStation(obj);
-      body.innerHTML = `<div class="modal-hint">Tap your EZ-link card. Fare: ${MRT_FARE} coins &middot; Coins: ${formatNumber(this.game.inventory.count('coins'))}</div>`;
+      body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-mrt', 64, 'feature-intro-art')}`
+        + `<div class="feature-intro-copy"><b>Tap your EZ-link card.</b><div>Fare: ${MRT_FARE} coins &middot; Coins: ${formatNumber(this.game.inventory.count('coins'))}</div></div></div>`;
       const list = document.createElement('div');
       list.className = 'mrt-list';
       for (const st of this.game.world.stations) {

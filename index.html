@@ -298,6 +298,7 @@
     'src/game/encyclopedia.js',
     'src/game/quickuse.js',
     'src/game/quickbar.js',
+    'src/render/worldcutout.js',
     'src/data/diving.js',
     'src/data/archaeology.js',
     'src/data/islandlife.js',
@@ -341,7 +342,6 @@
     'src/ui/islandlifeui.js',
     'src/ui/islandmusicui.js',
     'src/ui/islandprogressui.js',
-    'src/render/worldcutout.js',
     'src/ui/slotgrid.js',
     'src/ui/bankkeepui.js',
     'src/ui/makeqty.js',
@@ -556,7 +556,10 @@
     </div>
 
     <!-- Attack (touch screens): lock onto the nearest enemy; hold to keep fighting (G on a keyboard) -->
-    <button id="attack-btn" title="Attack the nearest enemy (G). Hold to keep fighting."><span class="atk-icon" aria-hidden="true">&#9876;</span><span class="atk-label">Attack</span></button>
+    <button id="attack-btn" title="Attack the nearest enemy (G). Hold to keep fighting.">
+      <img class="hud-control-art atk-art" src="assets/icons/ui-attack.webp" width="36" height="36" alt="" draggable="false" onerror="this.remove()" />
+      <span class="atk-icon" aria-hidden="true">&#9876;</span><span class="atk-label">Attack</span>
+    </button>
 
     <!-- Next target (touch screens): switch to the next closest enemy (Tab on a keyboard) -->
     <button id="target-btn" title="Next target (Tab): switch to the next closest enemy" aria-label="Next target"><img class="ui-ic gl-art" src="assets/icons/ui-target.webp" width="28" height="28" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">&#8635;</span></button>
