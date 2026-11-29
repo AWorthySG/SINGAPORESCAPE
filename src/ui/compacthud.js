@@ -82,11 +82,13 @@ export class CompactHud {
       const label = autoLabel({ battle, gather, quest, grave });
       if (label !== this._label) {
         this._label = label;
-        btn.innerHTML = `<span class="am-dot" aria-hidden="true"></span><span class="am-text">${label}</span>`;
+        const caption = btn.querySelector('.am-text');
+        if (caption) caption.textContent = label;
         btn.title = `Auto modes · Battle ${battle ? 'on' : 'off'} · Gather ${gather ? 'on' : 'off'} · Quest ${quest ? 'on' : 'off'}${grave ? ' · Gravestone waiting' : ''}`;
         btn.setAttribute('aria-label', `${label} — automation controls`);
         btn.classList.toggle('running', !!(battle || gather || quest));
         btn.classList.toggle('grave', grave);
+        btn.classList.toggle('gathering', !!gather && !battle && !quest);
       }
     }
 

@@ -504,7 +504,10 @@
     <div id="centre-hud">
       <!-- Active-combat ability bar (bottom-centre) -->
       <div id="ability-bar">
-        <button type="button" id="auto-menu-btn" aria-expanded="false" aria-controls="auto-row" title="Auto battle, gather and quest"><span class="am-dot" aria-hidden="true"></span>Auto</button>
+        <button type="button" id="auto-menu-btn" aria-expanded="false" aria-controls="auto-row" title="Auto battle, gather and quest">
+          <span class="am-mark" aria-hidden="true"><img class="hud-control-art" src="assets/icons/ui-auto-gather.webp" width="20" height="20" alt="" draggable="false" onerror="this.remove()" /><span class="am-dot"></span></span>
+          <span class="am-text">Auto</span>
+        </button>
         <div class="auto-row" id="auto-row">
           <button id="auto-battle-btn" aria-keyshortcuts="T" class="ab-btn" aria-pressed="false" title="Auto battle (T): hunt monsters, eat when hurt and use your skills">
             <span class="ab-switch" aria-hidden="true"><i></i></span>
@@ -512,6 +515,7 @@
           </button>
           <button id="auto-gather-btn" aria-keyshortcuts="Y" class="ab-btn" aria-pressed="false" title="Auto gather (Y): when a tree, rock or fishing spot runs dry, move on to the next one">
             <span class="ab-switch" aria-hidden="true"><i></i></span>
+            <img class="hud-control-art" src="assets/icons/ui-auto-gather.webp" width="20" height="20" alt="" draggable="false" onerror="this.remove()" />
             <span class="ab-text"><b class="ab-label">Gather <kbd>Y</kbd></b><span class="ab-status">Off</span></span>
           </button>
           <button id="auto-quest-btn" aria-keyshortcuts="U" class="ab-btn" aria-pressed="false" title="Auto quest (U): start, work through and hand in quests by yourself">
@@ -525,7 +529,10 @@
           <span id="adrenaline-label">ADRENALINE <b id="adrenaline-val">0%</b></span>
         </div>
         <div id="combat-resources">
-          <button type="button" id="prayer-orb" class="orb" title="Faith: full, it powers a Faith Burst (L)" aria-keyshortcuts="L"><span class="orb-cap">Faith</span><span id="prayer-orb-value">0</span></button>
+          <button type="button" id="prayer-orb" class="orb" title="Faith: full, it powers a Faith Burst (L)" aria-keyshortcuts="L">
+            <img class="hud-control-art" src="assets/icons/ui-faith.webp" width="22" height="22" alt="" draggable="false" onerror="this.remove()" />
+            <span class="orb-cap">Faith</span><span id="prayer-orb-value">0</span>
+          </button>
           <button type="button" id="spec-orb" class="orb disabled" title="Special attack — click to arm" aria-keyshortcuts="Q" aria-pressed="false"><span class="orb-cap">Special</span><span id="spec-orb-value">100</span></button>
         </div>
         <div id="ability-buttons"></div>
