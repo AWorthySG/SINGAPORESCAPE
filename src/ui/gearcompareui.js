@@ -1,0 +1,129 @@
+import { getItem } from '../data/items.js';
+import { carrySummary } from '../game/carry.js';
+import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
+import { qualityName } from '../game/loot.js';
+import { itemIconSVG, lazyIcon } from '../render/icons.js';
+
+const SLOT_NAMES = {
+  head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
+  shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
+};
+const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
+const statValue = (n, unit) => n == null ? '—' : `${number.format(n)}${unit}`;
+const esc = (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function gearCompareButtonHTML(id) {
+  if (!canCompareGear(id)) return '';
+  return `<button type="button" class="gc-trigger" data-gear-compare="${esc(id)}" aria-label="Compare ${esc(getItem(id).name)}">Compare</button>`;
+}
+
+export function gearCompareButton(ui, id, source) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'gc-trigger';
+  button.dataset.gearCompare = id;
+  button.textContent = 'Compare';
+  button.setAttribute('aria-label', `Compare ${getItem(id).name}`);
+  button.onclick = () => openGearComparison(ui, id, { source, trigger: button });
+  return button;
+}
+
+function gearCard(label, id, q, suffix = '') {
+  const art = id ? `<span class="trade-icon">${lazyIcon(itemIconSVG(id, 40))}</span>` : '';
+  return `<div class="gc-piece">${art}<div><span class="gc-piece-label">${label}</span>
+    <strong>${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
+}
+
+function detailsHTML(data, source) {
+  const { slot, quality, worn, wornQuality, checks, carry, stowed, ready, stats } = data;
+  const suffix = source === 'boss' ? 'Plain drop preview' : data.twoHanded ? 'Two-handed' : '';
+  const items = `<div class="gc-items">${gearCard('Equipped', worn, wornQuality)}${gearCard('Compared item', data.id, quality, suffix)}</div>`;
+  const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`;
+  const notes = [
+    data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
+    data.style ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory${data.styleFits ? '' : ' · offensive bonuses need that fighting style'}` : '',
+    carry ? `Carries over ${carrySummary(carry)}` : '',
+    stowed ? `Equipping stows ${getItem(stowed).name} from your off-hand` : '',
+    ...data.gainedSets.map((name) => `Completes ${name} set`),
+    ...data.lostSets.map((name) => `Removes ${name} set bonus`),
+  ].filter(Boolean);
+  const requirements = checks.length ? `<section class="gc-req"><h3>Equip requirements</h3><ul>${checks.map(({ label, detail, met }) =>
+    `<li><span><b>${esc(label)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span><b class="${met ? 'gc-met' : 'gc-locked'}">${met ? 'Met' : 'Unmet'}</b></li>`).join('')}</ul></section>` : '';
+  const rows = stats.map(({ label, unit, from, to, delta, lowerIsBetter }) => {
+    const tone = delta ? ((lowerIsBetter ? delta < 0 : delta > 0) ? 'gc-gain' : 'gc-loss') : '';
+    const change = delta == null ? '—' : delta === 0 ? '0' : `${delta > 0 ? '+' : '−'}${statValue(Math.abs(delta), unit)}`;
+    return `<tr><th scope="row">${esc(label)}</th><td>${statValue(from, unit)}</td><td>${statValue(to, unit)}</td><td class="${tone}">${change}</td></tr>`;
+  }).join('');
+  const table = rows ? `<table class="gc-stats"><caption class="gc-caption">${SLOT_NAMES[slot]} gear bonuses</caption>
+    <thead><tr><th scope="col">Stat</th><th scope="col">Worn</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="gc-empty">This slot has no stat bonuses to compare.</p>';
+  return items + status + (ready ? table + requirements : requirements + table) + (notes.length ? `<ul class="gc-notes">${notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '');
+}
+
+export function openGearComparison(ui, id, { quality = null, source = '', trigger = null } = {}) {
+  if (!canCompareGear(id)) return false;
+  // Keep the page and selection when returning from a shop, recipe or loot list.
+  const origin = trigger && ui.modal;
+  const body = ui.el.modalBody;
+  const scroll = origin ? body.scrollTop : 0;
+  const controls = () => [...body.querySelectorAll('[data-gear-compare]')];
+  const originalIndex = origin ? controls().indexOf(trigger) : -1;
+  const returnToOrigin = () => {
+    ui.openModal(origin.title, origin.render, { locked: origin.locked });
+    Object.assign(ui.modal, origin);
+    body.scrollTop = scroll;
+    const buttons = controls();
+    const next = buttons[originalIndex]?.dataset.gearCompare === id ? buttons[originalIndex]
+      : buttons.find((b) => b.dataset.gearCompare === id);
+    next?.focus({ preventScroll: true });
+  };
+
+  let wantedSlot = null;
+  ui.openModal('Compare gear', (body) => {
+    const root = document.createElement('div');
+    root.className = 'gc-view';
+    if (origin) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'gc-back';
+      back.textContent = source === 'shop' ? 'Back to shop' : source === 'recipe' ? 'Back to recipes' : 'Back to drops';
+      back.onclick = returnToOrigin;
+      root.append(back);
+    }
+    const picker = document.createElement('div');
+    picker.className = 'gc-slots';
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', 'Compare in slot');
+    const details = document.createElement('div');
+    details.className = 'gc-details';
+    root.append(picker, details);
+    body.replaceChildren(root);
+    function draw() {
+      const data = gearComparison(ui.game, id, quality, wantedSlot);
+      wantedSlot = data.slot;
+      picker.replaceChildren();
+      for (const slot of data.slots) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = SLOT_NAMES[slot];
+        button.setAttribute('aria-pressed', String(slot === wantedSlot));
+        button.onclick = () => {
+          if (wantedSlot === slot) return;
+          wantedSlot = slot;
+          draw();
+          picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        };
+        picker.append(button);
+      }
+      if (data.slots.length === 1) {
+        picker.removeAttribute('role');
+        picker.removeAttribute('aria-label');
+        picker.textContent = SLOT_NAMES[data.slot];
+      }
+      details.innerHTML = detailsHTML(data, source);
+    }
+    draw();
+  });
+  ui.modal.kind = 'gear-compare';
+  return true;
+}

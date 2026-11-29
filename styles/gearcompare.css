@@ -1,0 +1,128 @@
+/* Gear comparisons use the same enamel, paper and illustrated item icons as the shops. */
+#game-root #modal-window:has(.gc-view) { width: min(680px, 94vw); }
+
+#modal-body :is(.gc-trigger, .gc-back, .gc-slots button) {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #aa9270;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: var(--menu-ink);
+  font: 800 var(--fs-md) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+}
+
+#modal-body :is(.gc-trigger:hover, .gc-back:hover, .gc-slots button[aria-pressed="true"]) {
+  border-color: #254b45;
+  background: var(--menu-action);
+  color: #fffaf0;
+}
+
+#modal-body :is(.gc-trigger, .gc-back, .gc-slots button):focus-visible {
+  outline: 2px solid #327468;
+  outline-offset: 2px;
+}
+
+.trade-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+}
+.recipe-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.cx-reward-compare { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+.cx-reward-compare .cx-drop { flex: 1; min-width: 0; }
+.cx-reward-compare .cx-drop-name { white-space: normal; overflow-wrap: anywhere; }
+.cx-sig .gc-trigger { margin-inline-start: auto; }
+
+.gc-view, .gc-details { display: grid; gap: 8px; min-width: 0; }
+.gc-view {
+  color: var(--menu-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gc-back { justify-self: start; }
+.gc-slots { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 900; }
+.gc-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.gc-piece {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--menu-line);
+  border-radius: 11px;
+  background: linear-gradient(155deg, #fffdf6, #fcf3e2);
+}
+.gc-piece:nth-child(2) { border-color: #9daf9e; background: linear-gradient(155deg, #fbfaf0, #e8efe3); }
+.gc-piece > div { min-width: 0; }
+.gc-piece .trade-icon { flex: none; }
+.gc-piece-label, .gc-piece strong, .gc-piece small { display: block; }
+.gc-piece-label, .gc-piece small, .gc-notes { color: #465853; }
+.gc-piece-label { font-size: var(--fs-sm); font-weight: 800; }
+.gc-piece strong { line-height: 1.18; font-size: var(--fs-lg); }
+.gc-piece small { margin-top: 2px; font-size: var(--fs-sm); }
+.gc-status {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  font-size: var(--fs-md);
+  font-weight: 900;
+}
+.gc-status.gc-met { background: #e8efe3; }
+.gc-status.gc-locked { background: #f3dfd2; }
+.gc-met, .gc-gain { color: #234e47; }
+.gc-locked, .gc-loss { color: #862f24; }
+
+.gc-stats {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+}
+.gc-caption, .gc-req h3 { margin: 0; text-align: start; font-size: var(--fs-md); font-weight: 900; }
+.gc-caption { padding-bottom: 4px; }
+.gc-stats th, .gc-stats td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #d8c7ab;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.gc-stats thead { background: var(--menu-well); }
+.gc-stats tr > :first-child { width: 38%; text-align: start; }
+.gc-stats tbody tr:nth-child(even) { background: #fcf4e5; }
+.gc-stats td:last-child { font-weight: 900; }
+
+.gc-req ul, .gc-notes { padding: 0; margin: 4px 0 0; list-style: none; }
+.gc-req li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 5px 8px;
+  margin-bottom: 3px;
+  border-radius: 6px;
+  background: var(--menu-well);
+  font-size: var(--fs-md);
+}
+.gc-req li small { display: block; color: #465853; font-size: var(--fs-sm); }
+.gc-req li > b { align-self: start; }
+.gc-notes li { margin-bottom: 4px; font-size: var(--fs-md); }
+.gc-empty { margin: 0; }
+
+@media (max-width: 415px) {
+  .trade-offer { grid-template-columns: minmax(0, 1fr); }
+  .trade-offer .gc-trigger { justify-self: end; }
+  .gc-piece { flex-direction: column; }
+  .gc-stats :is(th, td) { padding-inline: 3px; }
+}
+@media (pointer: coarse), (max-width: 620px) {
+  #modal-body :is(.gc-trigger, .gc-back, .gc-slots button) { min-height: 44px; }
+  #game-root #modal-window:has(.gc-view) #modal-body { padding: 8px 10px 12px; }
+}

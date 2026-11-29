@@ -10,6 +10,7 @@
 // strings, so the tests can render them without a DOM.
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
+import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
@@ -177,13 +178,13 @@ export function codexEntryHTML(game, id) {
   if (e.signature) {
     const mine = e.signature.classId === game?.jobClass;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>Signature weapon</h4>${itemIconSVG(e.signature.item, 28)}` +
-      `<span><b>${esc(getItem(e.signature.item).name)}</b> for ${esc(e.signature.className)}${mine ? ' (your class!)' : ''} · drops 1 kill in ${Math.round(1 / e.signature.chance)}</span></div>`;
+      `<span><b>${esc(getItem(e.signature.item).name)}</b> for ${esc(e.signature.className)}${mine ? ' (your class!)' : ''} · drops 1 kill in ${Math.round(1 / e.signature.chance)}</span>${gearCompareButtonHTML(e.signature.item)}</div>`;
   }
   for (const a of e.ascended || []) {
     // Its extra weapons: ascended ones (stronger than eternal), and the late classes' plain ones (bossWeapons.js LATE_SIGS).
     const mine = a.classId === game?.jobClass, asc = getItem(a.item).signature?.ascended;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(a.item, 28)}` +
-      `<span><b>${esc(getItem(a.item).name)}</b> for ${esc(a.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · drops 1 kill in ${Math.round(1 / a.chance)}</span></div>`;
+      `<span><b>${esc(getItem(a.item).name)}</b> for ${esc(a.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · drops 1 kill in ${Math.round(1 / a.chance)}</span>${gearCompareButtonHTML(a.item)}</div>`;
   }
   if (e.ability) {
     boss += `<div class="cx-sec"><h4>Signature move</h4><div class="cx-ability"><b>${esc(e.ability.name)}:</b> ${esc(e.ability.desc)}</div>` +
@@ -194,7 +195,9 @@ export function codexEntryHTML(game, id) {
   const drops = e.drops.map((dr) => {
     const it = getItem(dr.id);
     const qty = dr.max > 1 ? (dr.min === dr.max ? `${formatNumber(dr.min)} × ` : `${formatNumber(dr.min)}–${formatNumber(dr.max)} × `) : '';
-    return `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${chanceText(dr.chance)}</span></div>`;
+    const row = `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${chanceText(dr.chance)}</span></div>`;
+    const compare = e.boss && gearCompareButtonHTML(dr.id);
+    return compare ? `<div class="cx-reward-compare">${row}${compare}</div>` : row;
   }).join('');
   const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? '; bosses roll ten times' : ''})</small></h4><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>`;
   return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + dropsHTML;
@@ -319,6 +322,10 @@ export function openCodex(ui, id = null, { view, article } = {}) {
     body.appendChild(back);
     const page = control('div', 'cx-entry');
     page.innerHTML = codexEntryHTML(game, id);
+    page.addEventListener('click', (event) => {
+      const trigger = event.target.closest?.('[data-gear-compare]');
+      if (trigger) openGearComparison(ui, trigger.dataset.gearCompare, { source: 'boss', trigger });
+    });
     body.appendChild(page);
     loadCutoutPortraits(page);
     if (isDiscovered(game, id) && knownBossMove(id)?.hazards?.length) {
