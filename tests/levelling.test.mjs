@@ -148,10 +148,10 @@ test('thieving: a stall keeps you stealing as it restocks', () => {
 });
 
 // XP an hour at a fishing spot, as a share: its one fish's XP a cast, times the
-// casts the best rod or harpoon for the level adds (the net and pot have no tiers).
+// casts the best tool for the level adds.
 function spotRate(spot, lvl) {
-  const d = OBJECTS[spot], speed = ['rod', 'harpoon'].includes(d.tool) ? TOOL_TIERS.filter((t) => t.level <= lvl).pop().speed : 0;
-  return d.catches[0].xp * (1 + speed / 100);
+  const speed = TOOL_TIERS.findLast((t) => t.level <= lvl).speed;
+  return OBJECTS[spot].catches[0].xp * (1 + speed / 100);
 }
 
 test('fishing: the lobster bed beats the coastal rod spots when it opens, and sharks and manta rays pay', () => {

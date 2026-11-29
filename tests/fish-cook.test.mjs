@@ -242,16 +242,12 @@ test('endgame Fishing XP an hour: each spot well ahead of the best before it, at
   // same level, so the past-99 XP bonus (and the bigger catches of a high
   // level) count the same for both. Measured at noon: the moonfish's night
   // bonus is on top. (Each step is ~1.3x; the bar leaves room for the dice.)
-  // With the best rod and harpoon for the level, as a player would fish: the
-  // net and lobster pot have no better tiers, so their spots' XP is set to
-  // keep pace with tiered rods and harpoons (NODE_XP_TUNE in objects.js), and
-  // with plain tools all round the arowana pool would trail the rift eel.
+  // Use the best tier for the spot's tool at the tested level.
   const TICKS = 400;
   const rate = (spotId, lvl) => {
     const g = newGame();
-    giveTools(g);
     const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
-    for (const tag of ['rod', 'harpoon']) g.inventory.add(toolId(tag, tier), 1);
+    g.inventory.add(toolId(OBJECTS[spotId].tool, tier), 1);
     setLevel(g, 'fishing', lvl);
     noon(g);
     const spot = g.world.objects.find((o) => o.objId === spotId);

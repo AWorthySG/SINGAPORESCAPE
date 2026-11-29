@@ -38,7 +38,9 @@ export function wayfindingInfo(world, obj) {
     info = { kind: main.kind, label: name, title: rows.length === 1 && !main.bearing ? 'Signpost' : 'Directions', rows, warning: !!warning };
   }
   if (info) {
-    info.label = clipLabel(info.label);
+    // Trail signs carry their bearings directly on the map. Compact the
+    // transit labels, where the sign sheet can spell out the destination.
+    info.label = info.kind && !info.warning ? clipLabel(info.label) : obj.sign;
     signs.set(obj, info);
   }
   return info || null;

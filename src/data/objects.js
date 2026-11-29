@@ -1068,7 +1068,7 @@ export const NODE_XP_TUNE = {
   swordfish_spot: 1.283, coral_trout_spot: 1.432, snakehead_spot: 1.493, grouper_spot: 1.438, diamond_trevally_spot: 1.299,
   cobia_spot: 1.261, hybrid_grouper_spot: 1.227, giant_trevally_spot: 1.195, stingray_spot: 0.683, arapaima_spot: 1.075,
   shark_spot: 0.685, asian_arowana_spot: 0.86, manta_spot: 0.679,
-  dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.22,
+  dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.35,
 };
 // (Mithril, adamantite and obsidian dip below the rock before them only at their own
 // unlock level, where the success chance is low; at the same level they rank in
