@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="styles/hud-panels.css" />
   <link rel="stylesheet" href="styles/combat-panel.css" />
   <link rel="stylesheet" href="styles/combat-stats.css" />
+  <link rel="stylesheet" href="styles/maps.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -203,6 +204,7 @@
     'src/data/dialogue.js',
     'src/ui/blessingsui.js',
     'src/ui/atlas.js',
+    'src/ui/terrainmap.js',
     'src/game/salvage.js',
     'src/ui/ranksui.js',
     'src/ui/salvageui.js',
@@ -347,6 +349,7 @@
     'src/render/fishingwater.js',
     'src/data/photowalks.js',
     'src/game/xprate.js',
+    'src/ui/mapviewport.js',
     'src/ui/compendiumui.js',
     'src/data/flavour.js',
     'src/ui/regionui.js',
@@ -408,6 +411,7 @@
     <div id="minimap-panel">
       <button id="minimap-collapse" class="close-x" title="Collapse minimap" aria-label="Collapse minimap">&#9662;</button>
       <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <button type="button" id="minimap-zoom" title="Change minimap zoom" aria-label="Change minimap zoom, currently 100%">1×</button>
       <div id="minimap-compass">N</div>
       <div id="daynight-badge" title="">
         <span id="daynight-sun" class="dn-icon"></span>

@@ -1,9 +1,12 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { STATION_BY_ID } from '../data/transport.js';
+import { MapViewport, placeMapLabel } from './mapviewport.js';
 
 export const ATLAS_PLACES = GEOGRAPHIC_PLACES.filter((place) => place.kind !== 'fictional');
 const fantasyPlaces = GEOGRAPHIC_PLACES.filter((place) => place.kind === 'fictional');
 const accessOf = (place) => place.access || (place.stationId ? 'mrt' : 'walk');
+const ATLAS_WIDTH = 1200, ATLAS_HEIGHT = 800;
+const labelledFirst = new Set(['kampong_glam', 'marina_bay', 'chinatown', 'macritchie', 'sungei_buloh', 'pulau_ubin', 'sentosa', 'changi']);
 
 // A closer look at a landmark in the game, drawn from the existing place and world art.
 export const ATLAS_INSETS = {
@@ -43,24 +46,28 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
-export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDestination = atlasDestination) {
+export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDestination = atlasDestination, still = () => false) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
-    <div class="atlas-map" role="group" aria-label="Geographic map of Singapore">
-      <img src="assets/maps/singapore-atlas.webp" alt="Singapore's coastline, Pulau Ubin, Pulau Tekong and the Southern Islands" width="1200" height="800" />
-      <img class="atlas-relief" src="assets/maps/singapore-atlas-relief.webp" alt="" width="1200" height="800" />
-      <span class="atlas-north" aria-hidden="true">N</span>
-      <span class="atlas-strait" aria-hidden="true">Singapore Strait</span>
-      <figure class="atlas-inset" hidden>
-        <img alt="" width="144" height="72" />
-        <figcaption></figcaption>
-      </figure>
+    <div class="atlas-stage">
+      <div class="atlas-map map-viewport" tabindex="0" role="region" aria-label="Geographic map of Singapore. Use arrow keys to pan, plus or minus to zoom.">
+        <div class="atlas-paint">
+          <img src="assets/maps/singapore-atlas.webp" alt="" width="1200" height="800" draggable="false" />
+          <img class="atlas-relief" src="assets/maps/singapore-atlas-relief.webp" alt="" width="1200" height="800" draggable="false" />
+          <span class="atlas-strait" aria-hidden="true">Singapore Strait</span>
+        </div>
+        <span class="map-north" aria-hidden="true">N</span>
+      </div>
     </div>
     <div class="atlas-destination">
       <label>Destination <select></select></label>
       <button class="wm-go" type="button">Show on terrain</button>
       <p class="atlas-access" aria-live="polite"></p>
+      <figure class="atlas-inset" hidden>
+        <img alt="" width="144" height="72" />
+        <figcaption></figcaption>
+      </figure>
     </div>
     <p class="atlas-credit">Coastline adapted from URA’s
       <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" target="_blank" rel="noopener">Master Plan 2019 Planning Area Boundary (No Sea)</a>,
@@ -68,6 +75,7 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
       <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>.
     </p>`;
   const map = atlas.querySelector('.atlas-map');
+  const paint = atlas.querySelector('.atlas-paint');
   const select = atlas.querySelector('select');
   const access = atlas.querySelector('.atlas-access');
   const showTerrain = atlas.querySelector('.wm-go');
@@ -76,23 +84,20 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
   const insetCaption = inset.querySelector('figcaption');
   const pins = new Map();
   let place = GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
-  let destination;
+  let destination, view;
   for (const p of ATLAS_PLACES) {
     const pin = document.createElement('button');
     pin.type = 'button';
     pin.className = 'atlas-pin';
-    pin.dataset.side = p.side;
     pin.dataset.place = p.id;
     pin.setAttribute('aria-label', p.label);
     const { left, top } = atlasPoint(p);
-    pin.style.left = `${left}%`;
-    pin.style.top = `${top}%`;
     const label = document.createElement('span');
     label.textContent = p.label;
     pin.appendChild(label);
     pin.addEventListener('click', () => choose(p));
     map.appendChild(pin);
-    pins.set(p.id, pin);
+    pins.set(p.id, { p, pin, label, x: left * ATLAS_WIDTH / 100, y: top * ATLAS_HEIGHT / 100 });
   }
   for (const [label, places] of [['Singapore locations', ATLAS_PLACES], ['Fantasy locations', fantasyPlaces]]) {
     const group = document.createElement('optgroup');
@@ -103,9 +108,9 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
     select.appendChild(group);
   }
   function choose(next) {
-    pins.get(place.id)?.setAttribute('aria-pressed', 'false');
+    pins.get(place.id)?.pin.setAttribute('aria-pressed', 'false');
     place = next;
-    pins.get(place.id)?.setAttribute('aria-pressed', 'true');
+    pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
     destination = resolveDestination(place);
     showTerrain.disabled = !destination;
@@ -121,10 +126,47 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
       insetCaption.textContent = detail.caption;
       inset.classList.toggle('atlas-inset--scene', Boolean(detail.scene));
     }
+    const point = pins.get(place.id), frame = view?.frame();
+    if (point && frame && !pinInView(frame, point)) view.centre(point, frame.zoom);
+    else view?.refresh();
   }
-  for (const pin of pins.values()) pin.setAttribute('aria-pressed', 'false');
+  const byImportance = [...pins.values()].sort((a, b) => Number(labelledFirst.has(b.p.id)) - Number(labelledFirst.has(a.p.id)));
+  const pinInView = (f, p) => {
+    const x = f.left + p.x * f.scale, y = f.top + p.y * f.scale;
+    return x >= 8 && x <= f.width - 8 && y >= 8 && y <= f.height - 8;
+  };
+  for (const { pin } of pins.values()) pin.setAttribute('aria-pressed', 'false');
   choose(place);
   select.addEventListener('change', () => choose(GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
   parent.appendChild(atlas);
+  view = new MapViewport(map, ATLAS_WIDTH, ATLAS_HEIGHT, {
+    still, focusLabel: 'Centre destination', focus: () => pins.get(place.id),
+    draw: (f) => {
+      const chosen = pins.get(place.id);
+      const order = chosen ? [chosen, ...byImportance.filter((p) => p !== chosen)] : byImportance;
+      const onMap = order.filter((p) => pinInView(f, p));
+      const used = [{ left: 0, top: 0, right: 36, bottom: 40 }];
+      // Read label sizes before positioning the pins in this frame.
+      for (const p of order) p.pin.hidden = !onMap.includes(p);
+      const points = onMap.map((p) => ({ ...p, sx: f.left + p.x * f.scale, sy: f.top + p.y * f.scale,
+        w: p.label.offsetWidth, h: p.label.offsetHeight }));
+      // A neighbouring pin is just as distracting as a neighbouring label.
+      for (const { sx, sy } of points) used.push({ left: sx - 6, top: sy - 6, right: sx + 6, bottom: sy + 6 });
+      paint.style.transform = `translate3d(${f.left}px, ${f.top}px, 0) scale(${f.scale})`;
+      for (const p of points) {
+        const { sx, sy, w, h } = p;
+        const box = placeMapLabel(used, f, sx, sy, w, h, 9, p.p.side);
+        const position = box || placeMapLabel([], f, sx, sy, w, h, 9, p.p.side);
+        p.pin.style.left = `${sx}px`;
+        p.pin.style.top = `${sy}px`;
+        if (position) {
+          p.label.style.left = `calc(50% + ${position.left - sx}px)`;
+          p.label.style.top = `calc(50% + ${position.top - sy}px)`;
+        }
+        p.pin.classList.toggle('atlas-pin-named', !!box);
+      }
+    },
+  });
+  return view;
 }

@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { titleRoom, arrivalSize, PHONE_HUD_COLUMN } from '../src/render/postcard.js';
-import { UI, mapLabelPx, MAP_GROVE_NAMES_K, MINIMAP_LONG_NAME } from '../src/ui/ui.js';
+import { UI, MINIMAP_LONG_NAME } from '../src/ui/ui.js';
+import { mapFrame, placeMapLabel, zoomMapAt } from '../src/ui/mapviewport.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -37,17 +38,30 @@ test('the renderer draws its title cards and the boss banner in that room', () =
   assert.match(src, /this\.postcards\.draw\(ctx, tc, vw, vh, a, room\) \|\| this\._titlePlaque\(tc, room, y, size\)/);
 });
 
-test('world map lettering is sized for the screen, never under its old size', () => {
-  // Desktop: the 1080px canvas shown at 620px (k = 1.74); a phone at about 3.1.
-  assert.equal(mapLabelPx(8.5, 1.74, 9), 15);
-  assert.equal(mapLabelPx(8.5, 3.1, 9), 26);
-  assert.equal(mapLabelPx(8.5, 0.5, 9), 9, 'the old size is the floor');
-  assert.ok(MAP_GROVE_NAMES_K > 1.74 && MAP_GROVE_NAMES_K < 3.1, 'a desktop names its groves, a phone keeps only their dots');
-  const src = read('src/ui/ui.js');
-  // Zone names go on last, over every dot, and stay inside the map's edges.
-  const map = src.slice(src.indexOf('openWorldMap(focus = null) {'));
-  assert.ok(map.indexOf('// Zone labels last') > map.indexOf('for (const g of game.world.groves'));
-  assert.match(map, /Math\.min\(cnv\.width - w2, Math\.max\(w2,/);
+test('map labels keep their screen size and fit around nearby labels and the edges', () => {
+  const frame = { width: 310, height: 200 }, used = [];
+  const top = placeMapLabel(used, frame, 13, 80, 100, 18, 8);
+  const next = placeMapLabel(used, frame, 19, 82, 110, 18, 8);
+  assert.ok(top.left >= 4 && next.left >= 4, 'both labels stay inside the edge');
+  assert.equal(top.right - top.left, 100);
+  assert.equal(next.right - next.left, 110);
+  assert.ok(top.bottom < next.top);
+  assert.equal(placeMapLabel(used, frame, 13, 80, 305, 18, 8), null, 'leave off a label too wide for the frame');
+});
+
+test('map zoom preserves the point under the pointer and clamps at the coast of the map', () => {
+  const fr = mapFrame(500, 300, 1000, 600, { x: 500, y: 300, zoom: 1 });
+  assert.equal(fr.left, 0);
+  assert.equal(fr.top, 0);
+  const z = zoomMapAt(fr, 180, 122, 2);
+  const result = mapFrame(500, 300, 1000, 600, z);
+  assert.equal((180 - fr.left) / fr.scale, (180 - result.left) / result.scale);
+  assert.equal((122 - fr.top) / fr.scale, (122 - result.top) / result.scale);
+  const pinched = mapFrame(500, 300, 1000, 600, zoomMapAt(fr, 213, 129, 2.5, 180, 122));
+  assert.equal((213 - pinched.left) / pinched.scale, (180 - fr.left) / fr.scale);
+  const edge = mapFrame(500, 300, 1000, 600, { x: -200, y: 900, zoom: 2 });
+  assert.equal(edge.left, 0);
+  assert.equal(edge.top + 600 * edge.scale, 300);
 });
 
 test('a long area name under the minimap is marked to be set smaller', () => {
