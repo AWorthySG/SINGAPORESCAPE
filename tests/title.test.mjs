@@ -230,7 +230,7 @@ test('the painted title fades before resuming the renderer and opening the picke
   assert.ok(classes.has('hidden') && !title.active && !title.worldHidden);
 });
 
-test('the splash keeps #splash-enter and the loading bar, and the picker keeps class names clickable', () => {
+test('the splash keeps #splash-enter and the loading bar, and class cards preview before a separate choice', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const splash = html.slice(html.indexOf('<div id="splash"'), html.indexOf('<script type="module"'));
   assert.match(splash, /<button id="splash-enter">/);
@@ -245,14 +245,17 @@ test('the splash keeps #splash-enter and the loading bar, and the picker keeps c
   assert.match(html, /<link rel="stylesheet" href="styles\/title.css" \/>/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const pick = ui.slice(ui.indexOf('  openStyleChoice() {'), ui.indexOf('  closeModal() {'));
-  // The card shows the class's name in a <b> and choosing happens on clicking the card.
+  // Cards are native buttons that select a preview. The spotlight commits it.
   assert.match(pick, /<b>\$\{c\.name\}<\/b>/);
-  assert.match(pick, /div\.addEventListener\('click', \(\) => choose\(c, div\)\)/);
-  // The spotlight (which also names a class) is added after the cards, so a
-  // search for the name finds the card first.
-  assert.ok(pick.indexOf('picker.appendChild(sec)') < pick.indexOf('this._classSpotlight(picker'), 'spotlight after the cards');
+  assert.match(pick, /const card = document\.createElement\('button'\)/);
+  assert.match(pick, /card\.addEventListener\('click', \(event\) => \{\s*if \(chosen\) return;\s*preview\(c\)/);
+  assert.match(pick, /go\.addEventListener\('click', \(\) => onChoose\(actor\.classId\)\)/);
+  assert.equal(pick.match(/g\.chooseClass\(/g).length, 1);
+  assert.match(pick, /const roles = document\.createElement\('nav'\)/);
+  assert.match(pick, /link\.href = `#\$\{sectionId\}`/);
+  assert.match(pick, /\[\['Weapon', .*\], \['Reach', .*\], \['Pace', .*\]\]/);
   const css = readFileSync(new URL('../styles/title.css', import.meta.url), 'utf8');
-  assert.match(css, /\.class-spot \{\s*order: -1;/, 'but shown above them');
+  assert.match(css, /\.class-picker-shelf \{\s*position: sticky/);
   assert.match(css, /#splash\.loading #splash-enter \{ display: none; \}/);
 });
 
@@ -273,7 +276,7 @@ test('the splash shows the title once alongside the mascot', () => {
   assert.match(css, /@media \(max-width: 480px\) \{[^@]*\.splash-crest::after \{ content: ""; \}[^@]*\.splash-mascot \{ display: none; \}/);
 });
 
-test('the class spotlight shows three chips for every class, the rest behind "+N more"', async () => {
+test('the class spotlight shows three chips and discloses the full perk list', async () => {
   const { classPerks, classKeyPerks } = await import('../src/game/classperks.js');
   assert.equal(CLASSES.length, 24);
   for (const id of ['monk', 'priest', 'zealot']) assert.ok(CLASSES.some((c) => c.id === id), id);
@@ -293,5 +296,6 @@ test('the class spotlight shows three chips for every class, the rest behind "+N
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const spot = ui.slice(ui.indexOf('  _classSpotlight(parent'), ui.indexOf('  closeModal() {'));
   assert.match(spot, /classKeyPerks\(id\)/);
-  assert.match(spot, /class="class-spot-more" type="button" aria-expanded="false"/);
+  assert.match(spot, /class="class-spot-more" type="button" aria-controls="class-picker-perks" aria-expanded="false"/);
+  assert.match(spot, /more\.textContent = open \? 'Hide perks' : 'All perks'/);
 });

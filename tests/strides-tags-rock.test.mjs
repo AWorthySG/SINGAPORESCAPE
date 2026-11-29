@@ -194,6 +194,37 @@ test("a boss's tag goes over its name, and a charging blow's \"!\" stays in view
   assert.ok(y + TAG_H / 2 <= bang.y - 16 || y - TAG_H / 2 >= bang.y, `tag ${y} vs "!" ${bang.y}`);
 });
 
+test('boss combat keeps the selected healer and danger cues while Smart hides incidental labels', () => {
+  const { g, foe: boss, r, ctx, ox, oy } = fightScene('goblin_warchief');
+  const p = g.player;
+  boss.target = p;
+  const healer = new NPC('goblin', p.x + 2, p.y, 0, {});
+  healer.def = { ...healer.def, name: 'Goblin healer' };
+  healer.mechHealer = boss;
+  const nearby = new NPC('goblin', p.x + 3, p.y, 0, {});
+  nearby.def = { ...nearby.def, name: 'Incidental foe' };
+  nearby.champion = true;
+  nearby.target = p;
+  nearby.telegraph = 2;
+  g.npcs = [boss, healer, nearby];
+  p.setAction({ type: 'attack', npc: healer });
+  let lock = 0, marks = 0;
+  r._lockOn = (...args) => { lock++; assert.equal(args.at(-1), true); };
+  ctx.arc = () => { marks++; };
+  r._drawOverheads(ox, oy, [], true);
+  const names = ctx.texts.map(t => t.s);
+  assert.ok(names.includes('Goblin healer') && names.includes(boss.name));
+  assert.ok(names.includes('!'), 'nearby heavy attacks still warn');
+  assert.ok(!names.some(name => name.includes('Incidental foe')));
+  assert.equal(lock, 1, 'only the selected healer receives a static lock');
+  assert.ok(marks > 0, 'the selected healer gets a marker');
+
+  ctx.texts.length = 0;
+  g.worldLabels = 'all';
+  r._drawOverheads(ox, oy, [], true);
+  assert.ok(ctx.texts.some(t => t.s.includes('Incidental foe')), 'All still keeps every name');
+});
+
 test('near the top of the view the tag goes under the feet, still clear of the monster', () => {
   const boar = Object.keys(NPCS).find((k) => NPCS[k].family === 'wild_boar' && !NPCS[k].boss);
   const { g, foe, r, ctx, ox } = fightScene(boar);

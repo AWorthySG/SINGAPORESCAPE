@@ -115,6 +115,48 @@ export function naturalStone(world, x, y) {
   return world.zoneAt?.(x, y)?.name === 'The Celestial Peaks';
 }
 
+const FROST_EDGES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const frostWalk = (t) => t === T.PATH || t === T.STONE;
+
+/** Windblown frost catches unevenly where walking surfaces meet rough ground. */
+export function celestialFrostPlan(world, x, y) {
+  if (!frostWalk(world.terrainAt(x, y)) || !naturalStone(world, x, y)) return null;
+  const patch = tileHash(x, y, 922);
+  if (patch > 0.66) return null;
+  const start = Math.floor(tileHash(x, y, 923) * 4);
+  for (let i = 0; i < FROST_EDGES.length; i++) {
+    const edge = (start + i) % FROST_EDGES.length;
+    const [dx, dy] = FROST_EDGES[edge];
+    const ground = world.terrainAt(x + dx, y + dy);
+    if (ground === T.GRASS || ground === T.DARKGRASS || ground === T.SAND) {
+      const width = 6 + patch * 8;
+      return { edge, along: width + 1 + tileHash(x, y, 924) * (TILE - 2 * width - 2), width, depth: 3.5 + patch * 11 };
+    }
+  }
+  return null;
+}
+
+function paintCelestialFrost(g, world, x, y, sx, sy) {
+  const p = celestialFrostPlan(world, x, y);
+  if (!p) return;
+  const horizontal = p.edge % 2 === 0, far = p.edge === 1 || p.edge === 2;
+  const frost = (span, depth, inset, colour) => {
+    g.fillStyle = colour;
+    g.beginPath();
+    const point = (u, v, move = false) => {
+      const a = p.along + u * span, r = 0.7 + inset + v * depth, b = far ? TILE - r : r;
+      g[move ? 'moveTo' : 'lineTo'](sx + (horizontal ? a : b), sy + (horizontal ? b : a));
+    };
+    point(-1, 0.34, true); point(-0.63, 0.07); point(-0.19, 0.16);
+    point(0.12, 0); point(0.63, 0.21); point(1, 0.57);
+    point(0.47, 0.75); point(0.26, 1); point(-0.21, 0.73); point(-0.77, 0.81);
+    g.closePath();
+    g.fill();
+  };
+  frost(p.width, p.depth + 1, 0, 'rgba(165,197,213,0.45)');
+  frost(p.width * 0.77, p.depth * 0.72, 0.7, 'rgba(224,239,244,0.59)');
+}
+
 // Motifs sit inside the material, underneath the scenery and particles. The
 // palettes and brush shapes stay distinguishable in daylight and at dusk.
 const PAVING = {
@@ -1230,6 +1272,9 @@ export class TerrainFx {
     // 1b. Kerbs round the town paving, over the soft edges.
     this._kerbs(g, world, tx0, ty0, tx1, ty1, fill);
     paintHeritageTiles(g, world, tx0, ty0, tx1, ty1);
+    for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) {
+      paintCelestialFrost(g, world, x, y, x * TILE - ox, y * TILE - oy);
+    }
     // 1c. Where surfaces meet (seams, the foot of walls, worn earth by doors,
     //     verges) and each region's small touches (groundtouch.js).
     (this._touch || (this._touch = new GroundTouch(this.factory))).bake(g, world, tx0, ty0, tx1, ty1, opts);

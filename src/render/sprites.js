@@ -29,6 +29,7 @@ import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
+import { fishingWaterArt } from './fishingwater.js';
 
 const CROP_COLORS = Object.fromEntries(CROPS.map((c) => [c[0], c[9]]));
 
@@ -2999,9 +3000,9 @@ export function drawWorldPicture(ctx, key, cx, footY) {
 // per picture and tint. A canvas filter set at draw time costs a layer and a
 // filter pass on every draw: a bay of tinted fishing spots did that each frame.
 const _tinted = new Map();
-export function tintedArt(img, tint) {
+export function tintedArt(img, tint, fishing = false) {
   if (!img || !img.naturalWidth) return null;   // not loaded yet: nothing to bake
-  const key = `${img.src}|${tint}`;
+  const key = `${img.src}|${tint}|${fishing}`;
   let c = _tinted.get(key);
   if (c !== undefined) return c;
   c = null;
@@ -3009,7 +3010,12 @@ export function tintedArt(img, tint) {
     try {
       const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
       const g = cv.getContext('2d');
-      if (g && 'filter' in g) { g.filter = tint; g.drawImage(worldCutout(img), 0, 0); c = cv; }
+      if (g && 'filter' in g) {
+        g.filter = tint;
+        const art = worldCutout(img);
+        g.drawImage(fishing ? fishingWaterArt(art) : art, 0, 0);
+        c = cv;
+      }
     } catch { c = null; }
   }
   _tinted.set(key, c);
@@ -3048,7 +3054,9 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend)
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
   if (obj.depleted && t !== 'tree' && t !== 'rock') ctx.globalAlpha = 0.5;
   const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint;
-  img = (tint && 'filter' in ctx && tintedArt(img, tint)) || worldCutout(img);
+  const fishing = t === 'fishing';
+  const cutout = worldCutout(img);
+  img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
   if (plant) {
     img = foliageArt(img);
     ctx.translate(cx, cy + foot);
@@ -3235,7 +3243,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   if (low) {   // a still badge beside the spot
     const bob = Math.sin(time * 0.003 + obj.x * 1.3 + obj.y) * 1.5;
     const s = CATCH_BADGE, x = cx + 9, y = cy - 6 + bob;
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = 'rgba(213,237,232,0.85)'; ctx.strokeStyle = '#223b4a'; ctx.lineWidth = 1.25;
     ctx.beginPath(); ctx.arc(x, y, s * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (img.tint) ctx.filter = img.tint;
     ctx.drawImage(fish, x - s / 2, y - s / 2, s, s);
@@ -3247,10 +3255,10 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   const at = FISH_AT_OWN[obj.objId] || FISH_AT;
   const x = cx + at[0], w = cy + at[1] + Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * 1.2;   // w: the water line
   const fx = x + f.dx, fy = w - f.lift, a = ctx.globalAlpha;
-  ctx.strokeStyle = '#eaf7ff'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#c6e5e6'; ctx.lineWidth = 1;
   if (f.ring >= 0) {   // a splash: two rings spreading
     const r = 2 + 7 * f.ring, sx = x + f.rx;
-    ctx.globalAlpha = a * 0.9 * (1 - f.ring);
+    ctx.globalAlpha = a * 0.67 * (1 - f.ring);
     ctx.beginPath(); ctx.ellipse(sx, w, r, r * 0.38, 0, 0, Math.PI * 2);
     ctx.moveTo(sx + r * 0.55, w); ctx.ellipse(sx, w, r * 0.55, r * 0.21, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -3270,7 +3278,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
     const shown = Math.min(1, 0.5 + f.lift / s);   // the share of it above the water line
     if (shown > 0) {
       if (f.ring < 0) {   // a ripple round it where it sits
-        ctx.globalAlpha = a * 0.4;
+        ctx.globalAlpha = a * 0.32;
         ellipse(ctx, fx, w, s * 0.36, 1.6); ctx.stroke();
         ctx.globalAlpha = a;
       }
@@ -3426,7 +3434,7 @@ function tree(ctx, variant, depleted, cx, cy, time) {
 
 function fishing(ctx, cx, cy, time) {
   const phase = time * 0.004;
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(199,237,237,0.5)'; ctx.lineWidth = 1.5;
   for (let i = 0; i < 3; i++) {
     const k = (phase + i * 0.9) % 2.4;
     ctx.globalAlpha = Math.max(0, 0.55 - k / 4);

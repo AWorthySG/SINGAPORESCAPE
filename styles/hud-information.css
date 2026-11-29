@@ -108,6 +108,13 @@
   white-space: nowrap;
 }
 
+#game-root #quest-tracker.starter-objective {
+  grid-template: "rows" auto / minmax(0, 1fr);
+  padding: 0; border: 0; background: none; box-shadow: none;
+}
+#game-root #quest-tracker.starter-objective .trk-next { min-height: 44px; padding-inline: 8px; }
+#game-root.hud-min.starter-hud #quest-tracker { opacity: 1; pointer-events: auto; }
+
 #game-root #quest-tracker :is(button, .trk-rows):focus-visible,
 #game-root #chatbox :is(button, #chat-log):focus-visible {
   outline: 2px solid #236854;
@@ -261,23 +268,22 @@
 
 @media (pointer: coarse) {
   body #game-root #quest-tracker { max-height: none; overflow: visible; }
-  #game-root #quest-tracker .trk-fold { min-height: 32px; }
-  #game-root #quest-tracker :is(.trk-next, .trk-more) { min-height: 34px; }
+  #game-root #quest-tracker :is(.trk-fold, .trk-next, .trk-more) { min-height: 44px; }
+  #game-root #quest-tracker .trk-more { min-width: 44px; }
   #game-root #quest-tracker.show-details .trk-rows {
     max-height: min(28dvh, 150px);
   }
-  #game-root #chatbox.collapsed #chat-head { min-height: 42px; gap: 2px; }
-  #game-root #chatbox #chat-collapse { min-height: 42px; }
+  #game-root #chatbox.collapsed #chat-head { min-height: 44px; gap: 2px; }
+  #game-root #chatbox #chat-collapse { min-width: 44px; min-height: 44px; }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-head {
     display: grid;
-    grid-template: "label control" 19px "preview preview" 15px / minmax(0, 1fr) auto;
+    grid-template: "label control" 22px "preview control" 22px / minmax(0, 1fr) auto;
     align-content: center;
     padding-inline: 6px;
   }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-title { grid-area: label; }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-collapse {
     grid-area: control;
-    min-height: 19px;
   }
   #game-root #chatbox.collapsed #chat-peek { grid-area: preview; }
   #game-root #chatbox .chat-tab { min-height: 30px; }

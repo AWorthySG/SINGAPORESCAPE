@@ -288,14 +288,17 @@ test('only one mechanic at a time per boss, none for ordinary monsters, and no s
 });
 
 test('the mechanic drawings run on a canvas without errors (cast bar, healer beam, safe circle)', async () => {
-  const { drawBossMech, drawSafeZone } = await import('../src/render/bossmechfx.js');
+  const { drawBossCast, drawHealingBeam, drawHealerMark, drawSafeZone } = await import('../src/render/bossmechfx.js');
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   for (const id of ['jade_dragon', 'kusu_tortoise', 'durian_behemoth', 'demon_lord', 'tualang_treant', 'the_garuda']) {
     const { game, boss } = setup(id, { gap: 3 });
     for (let i = 0; i < 3; i++) {
       const m = startMechanic(game, boss);
-      assert.doesNotThrow(() => drawBossMech(ctx, boss, 100, 100, 1.4, 1234, 0, 0), id);
-      for (const a of m.adds || []) assert.doesNotThrow(() => drawBossMech(ctx, a, 80, 120, 1, 1234, 0, 0));
+      if (m.type === 'cast') assert.doesNotThrow(() => drawBossCast(ctx, m, 100, 40, 1234, true), id);
+      for (const a of m.adds || []) {
+        assert.doesNotThrow(() => drawHealingBeam(ctx, a, 80, 120, 0, 0, 1234));
+        assert.doesNotThrow(() => drawHealerMark(ctx, 80, 80));
+      }
       if (m.hz) assert.doesNotThrow(() => drawSafeZone(ctx, m.hz, 0, 0, 1234, 32));
       boss._mechN = i + 1;
       clearMechanic(game, boss);

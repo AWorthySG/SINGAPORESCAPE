@@ -5,6 +5,7 @@ import { blendMood } from './ambience.js';
 import { fxImage, drawFx } from './fxart.js';
 import { motionOK } from './juice.js';
 import { easeOut, smooth } from './motionkit.js';
+import { LIGHTS } from './lighting.js';
 
 // Weather and region moods, purely for looks (nothing here touches the game's
 // rules). The forecast is worked out from the game clock alone, so the same
@@ -138,6 +139,8 @@ export class Weather {
     this._drops = []; this._flakes = []; this._embers = []; this._ripples = [];
     this._splashes = [];   // rain bouncing off the ground (world coordinates)
     this._puddles = [];
+    this._wetObjects = [];
+    this._wetLights = [];
     this._rippleCarry = 0;
     this._visualRand = mulberry32(0xae5742d);   // weather never rolls the game's random stream
     this.clouds = 0;       // cloud shadow strength (cloudShadeAt)
@@ -215,8 +218,9 @@ export class Weather {
       const pts = this._puddles;
       pts.length = 0;
       ctx.save();
-      ctx.globalAlpha = this.wet * 0.32;
-      ctx.fillStyle = '#bed5e6';
+      const townPaving = this.zone === 'Kampong Glam';
+      ctx.globalAlpha = this.wet * (townPaving ? 0.30 : 0.32);
+      ctx.fillStyle = townPaving ? '#7f97ad' : '#bed5e6';
       ctx.beginPath();
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         if (!paving(world.terrainAt(x, y))) continue;
@@ -236,6 +240,7 @@ export class Weather {
         ctx.ellipse(x, y, r, r * 0.4, 0, 3.55, 5.28);
       }
       ctx.stroke();
+      if (townPaving && s.rain > 0.05) this._drawPavingReflections(ctx, world, ox, oy, x0, y0, x1, y1);
       ctx.restore();
     }
     this._drawGroundMist(ctx, ox, oy, vw, vh, t);
@@ -301,6 +306,39 @@ export class Weather {
         ctx.stroke();
       }
       ctx.restore();
+    }
+  }
+
+  _drawPavingReflections(ctx, world, ox, oy, x0, y0, x1, y1) {
+    const lights = this._wetLights, pts = this._puddles;
+    lights.length = 0;
+    for (const o of world.objectsIn?.(x0 - 3, y0 - 3, x1 + 3, y1 + 3, this._wetObjects) || []) {
+      const light = LIGHTS[o.objId];
+      if (!light || light.rgb[0] < light.rgb[2] + 40) continue;
+      const w = o.def.footprint?.[0] || 1, h = o.def.footprint?.[1] || 1;
+      lights.push((o.x + w / 2) * TILE - ox, (o.y + h / 2) * TILE - oy + 4, Math.min(96, light.r));
+    }
+    if (!lights.length) return;
+    const dim = 0.52 + (1 - this.state.day) * 0.48;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < pts.length; i += 3) {
+      const x = pts[i], y = pts[i + 1], r = pts[i + 2];
+      let closest = 1, from = x;
+      for (let j = 0; j < lights.length; j += 3) {
+        const dx = x - lights[j], dy = y - lights[j + 1], reach = lights[j + 2];
+        const distance = (dx * dx * 1.35 + dy * dy) / (reach * reach);
+        if (distance < closest) { closest = distance; from = lights[j]; }
+      }
+      if (closest >= 0.88) continue;
+      const reflect = Math.max(-0.24, Math.min(0.24, (from - x) / 90)) * r;
+      ctx.globalAlpha = this.wet * dim * (1 - closest) * 0.72;
+      ctx.strokeStyle = '#f9c08d'; ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.moveTo(x + reflect - r * 0.48, y - 0.8);
+      ctx.lineTo(x + reflect + r * 0.18, y - 0.8);
+      ctx.moveTo(x + reflect - r * 0.12, y + 1.35);
+      ctx.lineTo(x + reflect + r * 0.42, y + 1.35);
+      ctx.stroke();
     }
   }
 

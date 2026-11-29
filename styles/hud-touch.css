@@ -1,4 +1,6 @@
 /* Touch keeps the playfield between its status strip and the two thumb zones. */
+#game-root #panel-menu { display: none; }
+
 @media (pointer: coarse) {
   #game-root {
     --hud-left: calc(10px + var(--sa-l));
@@ -77,7 +79,18 @@
   #game-root #sidepanel.collapsed {
     top: var(--hud-nav-top); right: var(--hud-right); bottom: auto; left: auto; width: 52px;
   }
-  #game-root #sidepanel.collapsed .tab-btn { min-width: 44px; min-height: 46px; }
+  #game-root #sidepanel.collapsed #panel-tabs { display: none; }
+  #game-root #sidepanel.collapsed #panel-menu {
+    display: grid; grid-area: tabs; place-content: center; justify-items: center; gap: 3px;
+    min-width: 44px; min-height: 50px; padding: 3px;
+    color: var(--hud-ivory); background: var(--hud-teal); border: 1px solid var(--hud-line);
+    border-radius: 9px; font: 850 var(--fs-xs) / 1 var(--font);
+  }
+  #game-root #panel-menu::before {
+    content: ""; width: 22px; height: 16px; border-radius: 1px;
+    background: repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 6px);
+  }
+  #game-root #panel-menu:focus-visible { outline: 2px solid var(--hud-gold); outline-offset: -3px; }
   #game-root #quickbar {
     top: var(--hud-nav-top); right: calc(var(--hud-right) + 58px); bottom: auto; left: auto;
     display: flex; flex-flow: row nowrap; gap: 5px; max-height: none; transform: none; margin: 0; padding: 0;
@@ -134,6 +147,7 @@
     right: calc(var(--pad-r) + 3px); bottom: calc(var(--pad-b) + var(--atk) + 9px);
   }
   #game-root #ability-buttons .ability-btn :is(.ab-icon img, .ab-icon svg) { width: 26px; height: 26px; }
+  #game-root #ability-buttons .ability-btn .ab-key { display: none; }
   #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -62px; --ay: 0px; }
   #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -118px; --ay: -8px; }
   #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -73px; --ay: -49px; }

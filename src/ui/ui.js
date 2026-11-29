@@ -1,7 +1,8 @@
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
-import { classPerks, classPerkSummary, classKeyPerks } from '../game/classperks.js';
+import { classPerks, classKeyPerks } from '../game/classperks.js';
+import { classAccent } from '../data/classColours.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL, LIFE_PERK_TOP_LEVEL, lifePerkText, lifePerkNext } from '../game/lifeperks.js';
 import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
@@ -116,12 +117,12 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
-import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen } from './tips.js';
+import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { applyAccessibility, countUp, playCloseGhost, inlineIcon } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
-import { renderBossBar } from './bossbar.js';
+import { bossBarOpponent, renderBossBar } from './bossbar.js';
 import { whatNextHTML, wireWhatNext, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
@@ -133,11 +134,9 @@ import { installLifeSkillUI, lifeTrackerRows } from './lifeskillui.js';
 import { isRound, isGunId } from '../game/rounds.js';
 
 const EQUIP_LAYOUT = [
-  null, 'head', null,
-  'cape', 'amulet', 'ammo',   // ammo: gun rounds (rounds.js), not one of the gear slots
-  'weapon', 'body', 'shield',
-  null, 'legs', null,
-  'hands', 'feet', 'ring',
+  'weapon', 'shield', 'head', 'body',
+  'legs', 'hands', 'feet', 'cape',
+  'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
 ];
 
 /** A dialogue's choices, with its farewell apart: the last option when it
@@ -215,6 +214,7 @@ export class UI {
       inventory: id('inventory-grid'),
       equipLayout: id('equipment-layout'),
       equipBonuses: id('equipment-bonuses'),
+      skillsJump: id('skills-jump'),
       skillsGrid: id('skills-grid'),
       skillsTotal: id('skills-total'),
       combat: id('combat-panel'),
@@ -268,12 +268,14 @@ export class UI {
     this.el.panelHead = document.getElementById('panel-head');
     this.el.panelTitle = document.getElementById('panel-title');
     this.el.panelCollapse = document.getElementById('panel-collapse');
+    this.el.panelMenu = document.getElementById('panel-menu');
     this.el.sidepanel = document.getElementById('sidepanel');
     // Its window size: Normal / Large / Extra large / Full height, the − / + buttons and the grips (panelsize.js).
     this.panelSize = new PanelSizer(this.el.sidepanel, this.el.panelHead);
     this._setPanelTitle('inventory');
     // Touch and small windows let the active tab fold the menu on a second tap.
     if (typeof matchMedia === 'function') {
+      this._touchLayout = matchMedia('(pointer: coarse)');
       const mq = matchMedia(COMPACT_MENU);
       const set = () => this.el.sidepanel?.classList.toggle('compact-ui', mq.matches);
       set(); mq.addEventListener?.('change', set);
@@ -383,7 +385,7 @@ export class UI {
     this.bus.on('skills', () => { this._soon('skills', () => this.renderSkills()); this._soon('combat', () => this.renderCombatPanel()); });
     this.bus.on('xp', (p) => { this._soon('skills', () => this.renderSkills(), 350); this.showXpDrop(p); });
     this.bus.on('learning', () => this._soon('skills', () => this.renderSkills()));   // Codex button shows Wisdom and cards
-    this.bus.on('firstjourney', () => { this._wnTrack = null; this._trackerSoon(); });
+    this.bus.on('firstjourney', () => { this._finishStarterHud(); this._wnTrack = null; this._trackerSoon(); });
     this.bus.on('levelup', (p) => this.onLevelUp(p));
     // New stat points can come with a level, and spending them changes the Stats box.
     // A stat spend only changes the stats box (and max life, via 'hp'): update
@@ -681,6 +683,7 @@ export class UI {
     if (!el) return;
     this._trkDirty = false;   // drawn now: a redraw queued by _trackerSoon has nothing left to do
     const g = this.game;
+    if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
     const rows = [];
     const activeQuest = (q) => g.quests[q.id]?.state === 'active';
     const quest = QUESTS.find((q) => q.id === g.autoQuestId && activeQuest(q)) || QUESTS.find(activeQuest);
@@ -725,7 +728,8 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const html = trackerHTML(rows, this._trkFolded, { max: 1, open: !!this._trkOpen });
+    const starter = !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
+    const html = trackerHTML(rows, this._trkFolded, { max: 1, open: !!this._trkOpen, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
       const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-rows'].find((cls) => active.classList.contains(cls));
@@ -738,7 +742,8 @@ export class UI {
     }
     el.classList.toggle('hidden', rows.length === 0);
     el.classList.toggle('folded', !!this._trkFolded);
-    el.classList.toggle('show-details', !this._trkFolded && !!this._trkOpen && rows.length > 1);
+    el.classList.toggle('starter-objective', starter && !this._trkFolded);
+    el.classList.toggle('show-details', !starter && !this._trkFolded && !!this._trkOpen && rows.length > 1);
   }
 
   /** Arrow + distance from the player to the nearest living monster matching `pred`.
@@ -800,12 +805,18 @@ export class UI {
     this._wireCollapse('panel', this.el.sidepanel, this.el.panelCollapse, 'panel');
     this._wireCollapse('chat', id('chatbox'), id('chat-collapse'), 'log');
     this._wireCollapse('minimap', id('minimap-panel'), id('minimap-collapse'), 'minimap');
+    this.el.panelMenu?.addEventListener('click', () => {
+      this._collapseApply.panel(false);
+      this.el.sidepanel.querySelector('.tab-btn.active')?.focus({ preventScroll: true });
+    });
   }
 
   _wireCollapse(key, panel, btn, label) {
     if (!panel || !btn) return;
     let wired = false;
     const apply = (collapsed) => {
+      const focusMenu = key === 'panel' && collapsed && this._touchLayout?.matches
+        && panel.contains(panel.ownerDocument?.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
       if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game);
       panel.classList.toggle('collapsed', collapsed);
@@ -819,6 +830,7 @@ export class UI {
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
+      if (focusMenu) this.el.panelMenu?.focus({ preventScroll: true });
       this.lane?.placeSoon?.();
     };
     // Start with the activity log closed. Small windows fold the side panel too.
@@ -1108,8 +1120,11 @@ export class UI {
       row.innerHTML = views.length < 2 ? '' : views.map((v) => {
         const icon = combat ? `<span class="combat-tab-icon" aria-hidden="true">${tabIconSVG(v, 18)}</span>` : '';
         const target = combat ? ` id="combat-tab-${v}" aria-controls="panel-view-${v}"` : '';
-        return `<button type="button" class="subtab-btn" role="tab" data-view="${v}" aria-keyshortcuts="${PANEL_SHORTCUTS[v]}"${target}>`
-          + icon + `${SUBTAB_LABELS[v] || v}<kbd class="panel-key" aria-hidden="true">${PANEL_SHORTCUTS[v]}</kbd></button>`;
+        const key = PANEL_SHORTCUTS[v];
+        const shortcut = key ? ` aria-keyshortcuts="${key}"` : '';
+        const badge = key ? `<kbd class="panel-key" aria-hidden="true">${key}</kbd>` : '';
+        return `<button type="button" class="subtab-btn" role="tab" data-view="${v}"${shortcut}${target}>`
+          + icon + (SUBTAB_LABELS[v] || v) + badge + '</button>';
       }).join('');
       const select = (next) => {
         this._dropTips();
@@ -1569,13 +1584,14 @@ export class UI {
     this._equipBestBar(layout);
     layout.innerHTML = '';
     for (const slot of EQUIP_LAYOUT) {
-      const cell = document.createElement('div');
-      if (!slot) { cell.className = 'equip-slot empty'; cell.style.visibility = 'hidden'; layout.appendChild(cell); continue; }
-      if (slot === 'ammo') { this._ammoCell(cell); layout.appendChild(cell); continue; }
       const id = this.game.equipment.get(slot);
+      const cell = document.createElement(id && slot !== 'ammo' ? 'button' : 'div');
+      if (slot === 'ammo') { this._ammoCell(cell); layout.appendChild(cell); continue; }
       if (id) {
         const item = getItem(id);
+        cell.type = 'button';
         cell.className = 'equip-slot filled';
+        cell.setAttribute('aria-label', `Remove ${item.name} from ${slot === 'shield' ? 'off-hand' : slot}`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
         const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
@@ -1598,6 +1614,7 @@ export class UI {
     const speed = this.game.attackInterval();   // what you really get, spells and attack speed % included
     const sets = this.game.equipment.activeSets();
     const wid = this.game.equipment.get('weapon');
+    const openDetails = new Set([...this.el.equipBonuses.querySelectorAll('details.eq-row[open]')].map((row) => row.dataset.slot));
     let specLine = '';
     try { const sp = wid && getItem(wid).spec; if (sp) specLine = `<div class="row"><span>Special</span><span>${sp.name} (${sp.cost}%)</span></div>`; } catch {}
     this.el.equipBonuses.innerHTML =
@@ -1636,6 +1653,8 @@ export class UI {
       const fam = eq.family ? `<span class="eq-fam">${ARMOUR_FAMILIES[eq.family].name}</span>` : '';
       const row = document.createElement('details');
       row.className = 'eq-row';
+      row.dataset.slot = slot;
+      row.open = openDetails.has(slot);
       row.innerHTML = `<summary><span class="eq-ic">${itemIconSVG(id, 26)}</span>`
         + `<span class="eq-txt"><span class="eq-slot">${slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot)}</span>`
         + `<b class="eq-name">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
@@ -2365,8 +2384,9 @@ export class UI {
     if (grid?.closest?.('.panel-view')?.classList.contains('hidden')) { this._skillsStale = true; return; }
     this._skillsStale = false;
     grid.innerHTML = '';
+    this._initSkillJumps(grid);
     // One labelled row per skill (icon, name, what it's for, level), grouped
-    // into Combat / Gathering / Making / Other. The skills come first; the
+    // into Combat / Gathering / Production / Other. The skills come first; the
     // perk and Resources links follow as one row of small chips under them
     // (as big cards on top they pushed the skills below the fold).
     const links = document.createElement('div');
@@ -2403,16 +2423,19 @@ export class UI {
       codexBtn.addEventListener('click', () => this.openCodex());
       links.appendChild(codexBtn);
     }
+    const golden = new Set(this.game.goldenSkills?.() || []);
     for (const grp of SKILL_GROUPS) {
-      const head = document.createElement('div');
+      const head = document.createElement('h3');
       head.className = 'skill-group';
+      head.id = `skills-group-${grp.id}`;
+      head.tabIndex = -1;
       head.textContent = grp.name;
       grid.appendChild(head);
-      const golden = new Set(this.game.goldenSkills?.() || []);
       for (const sk of SKILLS.filter((x) => x.group === grp.id && !x.hidden)) {
         const lvl = this.game.skills.level(sk.id);
         const xp = this.game.skills.xp[sk.id];
-        const cell = document.createElement('div');
+        const hasGuide = !!SKILL_GUIDES[sk.id];
+        const cell = document.createElement(hasGuide ? 'button' : 'div');
         cell.className = 'skill-cell';
         cell.innerHTML =
           `<span class="skill-icon">${skillIconSVG(sk.id, 36)}</span>` +
@@ -2422,13 +2445,14 @@ export class UI {
           (sk.id === 'slayer' ? `<span class="skill-perks life">On task: +${slayerBuffs(lvl).dmg}% damage, ${slayerBuffs(lvl).loot}% extra loot</span>` : '') +
           // Golden hours (skillhours.js): lit up while this skill's time of day is on.
           (SKILL_HOURS[sk.id] ? `<span class="skill-perks golden${golden.has(sk.id) ? ' on' : ''}">${golden.has(sk.id) ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(sk.id)}`}</span>` : '') + `</span>` +
-          `<span class="skill-lvl"><span class="cur">${lvl}</span></span>` +
-          `<div class="xp-bar" style="width:${Math.round(levelProgress(xp, maxLevelFor(sk.id)) * 100)}%"></div>`;
+          `<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur">${lvl}</span></span>` +
+          `<span class="xp-bar" aria-hidden="true" style="width:${Math.round(levelProgress(xp, maxLevelFor(sk.id)) * 100)}%"></span>`;
         const toNext = xpToNext(xp, maxLevelFor(sk.id));
         this._tip(cell, `<b>${sk.name}</b> &mdash; level ${lvl}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
           (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl));
         // Every skill opens a guide: what you can gather, make or unlock, and where.
-        if (SKILL_GUIDES[sk.id]) {
+        if (hasGuide) {
+          cell.type = 'button';
           cell.classList.add('has-guide');
           cell.addEventListener('click', () => this.openSkillGuide(sk.id));
         }
@@ -2438,6 +2462,24 @@ export class UI {
     grid.appendChild(links);
     this.el.skillsTotal.textContent = `Total level: ${this.game.skills.totalLevel()}`;
     this.renderAlignment();
+  }
+
+  _initSkillJumps(grid) {
+    const nav = this.el.skillsJump;
+    if (!nav || nav.childElementCount) return;
+    const panel = grid.closest('#panel-body');
+    for (const { id, name } of SKILL_GROUPS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.addEventListener('click', () => {
+        const heading = grid.querySelector(`#skills-group-${id}`);
+        if (!heading || !panel) return;
+        panel.scrollTop += heading.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 6;
+        heading.focus({ preventScroll: true });
+      });
+      nav.appendChild(button);
+    }
   }
 
   /** A skill's guide (skillguideui.js): every node or recipe with its level,
@@ -3313,7 +3355,7 @@ export class UI {
   _tipsTick() {
     const g = this.game;
     if (this.lane?.has('tip')) return;
-    if (this.modal || g.pendingStyleChoice || g.pendingClassChoice || !g.player.alive) return;
+    if (this.modal || g.story?.scene || g.pendingStyleChoice || g.pendingClassChoice || !g.player.alive) return;
     if (g.tipsFromDevice) {
       // A save from before tips were saved: carry over what this device had
       // already dismissed, once, so a returning player isn't shown them again.
@@ -3330,7 +3372,7 @@ export class UI {
     lane.dismissKind('tip');
     // The boss marker tip is urgent; the others wait their turn. Each puts
     // itself away after TIP_MS (tips.js), so none sits over the play area.
-    lane.push({ kind: 'tip', key: `tip:${id}`, html: TIPS[id], ttl: TIP_MS, priority: id === 'dodge' ? 2 : 0 });
+    lane.push({ kind: 'tip', key: `tip:${id}`, html: tipText(id, this._touchLayout?.matches), ttl: TIP_MS, priority: id === 'dodge' ? 2 : 0 });
   }
 
   /** "Don't show tips" on a tip card: the Settings switch, turned off. */
@@ -3343,6 +3385,28 @@ export class UI {
   }
 
   // ---------------- Minimal HUD ----------------
+  /** After loading saves, only a fresh character gets the focused first quest. */
+  startStarterHud() {
+    if (!this.game.pendingStyleChoice) return;
+    this._starterHud = true;
+    this._hudRoot = document.getElementById('game-root');
+    this._hudRoot?.classList.add('starter-hud');
+    const useBag = () => { this._starterBagTouched = true; };
+    this.el.sidepanel?.addEventListener('pointerdown', useBag, { once: true, capture: true });
+    this.el.sidepanel?.addEventListener('click', useBag, { once: true, capture: true });
+  }
+
+  _finishStarterHud() {
+    if (!this._starterHud || this.game.firstJourney?.phase === 'offer') return;
+    this._starterHud = false;
+    this._hudRoot?.classList.remove('starter-hud');
+    // Clear the default desktop Bag when the player has chosen what to do.
+    // An explicitly used or remembered panel keeps the player's layout.
+    if (!this._starterBagTouched && this._collapse.panel === undefined && this._panelView === 'inventory'
+      && !this.el.sidepanel?.classList.contains('compact-ui')) this._collapseApply.panel(true);
+    this._minimalHudTick();
+  }
+
   // With the setting on, the side panel, chat log, objectives and labels tuck
   // away while you're exploring (out of combat, nothing open), leaving the
   // orbs, minimap, adrenaline and action buttons. Hovering or tapping where a
@@ -3363,7 +3427,8 @@ export class UI {
     const root = this._hudRoot || (this._hudRoot = document.getElementById('game-root'));
     if (!root) return;
     const g = this.game;
-    const on = !!g.minimalHud && g.player.alive && !g.cine?.inFight && !this.modal && this._now() > (this._hudPeekUntil || 0);
+    const starter = this._starterHud && this._touchLayout?.matches && !g.story?.scene;
+    const on = !!(g.minimalHud || starter) && g.player.alive && !g.cine?.inFight && !this.modal && this._now() > (this._hudPeekUntil || 0);
     root.classList.toggle('hud-min', on);
   }
 
@@ -3695,20 +3760,8 @@ export class UI {
   updateBossBar() {
     const g = this.game;
     if (!this.el.bossBar) return;
-    const p = g.player;
-    // The boss we're engaged with: fighting us, being fought, or freshly hurt.
-    // Champions get the bar too, in gold.
-    const engaged = (n) => n.alive && Math.abs(n.x - p.x) <= 16 && Math.abs(n.y - p.y) <= 16 &&
-      (n.target === p || p.target === n || n.combatLatch > 0);
-    // A boss or champion takes the bar; otherwise the ordinary monster you're
-    // fighting gets a smaller, plainer one. Engaged means within 16 tiles, so
-    // the NPCs near you (in list order, as the whole list) hold every one: no
-    // need to search the whole world's ten thousand every tick.
-    const near = g.nearbyNpcs ? g.nearbyNpcs() : g.npcs;
-    const boss = near.find((n) => (n.def.boss || n.champion) && engaged(n))
-      || (p.target && p.target.attackable && engaged(p.target) ? p.target : null)
-      || near.find((n) => n.attackable && n.target === p && engaged(n));
-    const on = !!boss && p.alive;
+    const boss = g.player.alive ? bossBarOpponent(g) : null;
+    const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); return; }
     this.el.bossBar.classList.remove('hidden');
@@ -3782,8 +3835,10 @@ export class UI {
         : '<span class="q-chip todo">Not started</span>';
     const done = QUESTS.filter((d) => game.quests[d.id]?.state === 'done').length;
     // "What next?": two or three goals with a Go each (whatnextui.js).
-    const goals = this._wnGoals = whatNext(game);
-    let html = pathJournalHTML(this) + whatNextHTML(game, goals);   // "Your path" and Crossroads first (pathui.js)
+    const nextGoals = this._wnGoals = whatNext(game);
+    // Active quest cards already provide the same next step and Go action.
+    const goals = nextGoals.filter((goal) => goal.kind !== 'quest' || game.quests[goal.quest]?.state !== 'active');
+    let html = whatNextHTML(game, goals) + pathJournalHTML(this);
     const b = game.bounties;
     if (b && b.list.length) {
       const mult = Math.round((streakMult(b.streak) - 1) * 100);
@@ -3806,6 +3861,7 @@ export class UI {
     html += `<button class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" title="Start, work through and hand in quests by yourself">`
       + '<span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>'
       + `<span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` &middot; ${escapeHtml(aqName)}` : ''}</span></span></button>`;
+    const active = [], remaining = [];
     for (const d of QUESTS) {
       const st = game.quests[d.id]?.state || 'notStarted';
       let prog = '';
@@ -3814,14 +3870,16 @@ export class UI {
       const canGo = guide.kind !== 'none';
       const tp = canRegionTeleport(game, d.id);   // a finished region quest's teleport
       const next = st !== 'done' && guide.text ? `<span class="q-next">${canGo ? '&#10148; ' : ''}${linkHTML(game, guide.text)}</span>` : '';
-      html += `<div class="quest-row${canGo ? ' can-go' : ''}" data-quest="${d.id}"><div class="q-top"><b>${escapeHtml(d.name)}${choiceBadgeHTML(game, d.id)}</b>${status(st)}</div>` +
+      const card = `<div class="quest-row${canGo ? ' can-go' : ''}" data-quest="${d.id}"><div class="q-top"><b>${escapeHtml(d.name)}${choiceBadgeHTML(game, d.id)}</b>${status(st)}</div>` +
         `<span class="q-desc">${linkHTML(game, d.desc)}${prog ? ` <span class="q-prog">(${escapeHtml(prog)})</span>` : ''}</span>` + choiceLineHTML(game, d.id) +
         // The next step and its Go button share the card's foot, so Go never squeezes the text.
         (next || canGo || tp ? `<div class="q-foot">${next}` +
           (canGo ? `<button class="q-go" data-quest="${d.id}" title="Walk there and start on it">Go</button>` : '')
-          + (tp ? `<button class="q-go q-tp" data-tp="${d.id}" title="Teleport there">Teleport</button>` : '') + '</div>' : '') + `</div>`;
+          + (tp ? `<button class="q-go q-tp" data-tp="${d.id}" title="Teleport there">Teleport</button>` : '') + '</div>' : '') + '</div>';
+      (st === 'active' ? active : remaining).push(card);
     }
-    this.el.questPanel.innerHTML = html;
+    const underway = active.length ? '<h3 class="quest-head">Active quests</h3>' + active.join('') : '';
+    this.el.questPanel.innerHTML = underway + html + remaining.join('');
     // Tap a quest (or its Go button) to travel to wherever it needs you next.
     for (const row of this.el.questPanel.querySelectorAll('.quest-row.can-go')) {
       row.addEventListener('click', () => { game.questTravel(row.dataset.quest); this.renderQuestPanel(); });
@@ -3952,7 +4010,8 @@ export class UI {
     if (typeof document === 'undefined') return;
     const tabs = document.querySelectorAll('#panel-tabs .tab-btn');
     const bag = [...tabs].find((b) => b.dataset.view === 'inventory' && b.offsetParent !== null);
-    const btn = bag || [...tabs].find((b) => b.offsetParent !== null && b.classList.contains('active'));
+    const btn = bag || [...tabs].find((b) => b.offsetParent !== null && b.classList.contains('active'))
+      || (this.el.panelMenu?.offsetParent ? this.el.panelMenu : null);
     if (btn) bump(btn, 'ui-bump', this.game);
   }
 
@@ -4175,19 +4234,19 @@ export class UI {
   openStyleChoice() {
     const g = this.game;
     const STYLES = [
-      { id: 'melee', name: 'Melee', art: heroArtSrc('knight'), blurb: 'Fight up close (most weapons reach 2 tiles).' },
-      { id: 'ranged', name: 'Ranged', art: heroArtSrc('archer'), blurb: 'Shoot from far away. Starts with 999 arrows.' },
-      { id: 'magic', name: 'Magic', art: heroArtSrc('wizard'), blurb: 'Cast spells from a distance. Starts with runes.' },
-      { id: 'dance', name: 'Dance', art: heroArtSrc('dancer'), blurb: 'Lash from 3 tiles, build Rhythm and dodge blows.' },
+      { id: 'melee', name: 'Melee', blurb: 'Fight up close.' },
+      { id: 'ranged', name: 'Ranged', blurb: 'Attack from a distance.' },
+      { id: 'magic', name: 'Magic', blurb: 'Cast spells from a distance.' },
+      { id: 'dance', name: 'Dance', blurb: 'Build Rhythm with each lash.' },
     ];
     const render = (body) => {
-      body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Choose your job class. You keep your gear, but from now on you can only wield your class\'s weapon type.' : 'Choose your job class. Each class masters one weapon type.'} <b>This choice is permanent.</b></div>`;
+      body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Card previews show your new class. You keep your gear and can only wield your class weapons.' : 'Preview any class before choosing.'} <b>Your choice is permanent.</b></div>`;
       // A returning player on a new web address or device: bring the old
       // character in straight away, instead of first starting a throwaway one.
       if (g.pendingStyleChoice) {
         const imp = document.createElement('div');
         imp.className = 'save-xfer-intro';
-        imp.innerHTML = '<span>Played before? Bring your character over with a save code.</span>';
+        imp.innerHTML = '<span>Already have a character?</span>';
         const b = document.createElement('button');
         b.className = 'wm-go';
         b.textContent = 'Import save';
@@ -4195,60 +4254,95 @@ export class UI {
         imp.appendChild(b);
         body.appendChild(imp);
       }
-      // The cards, and above them a spotlight playing the class's attack beside
-      // its perks (title.js draws the heroes). Pointing at a card, or its
-      // Preview button on a touch screen, puts that class in the spotlight;
-      // clicking the card picks it.
       const picker = document.createElement('div');
       picker.className = 'class-picker';
       body.appendChild(picker);
-      const still = prefersReducedMotion();
+      const shelf = document.createElement('div');
+      shelf.className = 'class-picker-shelf';
+      const roles = document.createElement('nav');
+      roles.className = 'class-role-nav';
+      roles.setAttribute('aria-label', 'Combat styles');
+      shelf.appendChild(roles);
+      picker.appendChild(shelf);
+      const cards = new Map(), links = new Map();
+      const still = g.reduceMotion || prefersReducedMotion();
       let chosen = false;
-      const choose = (c, card) => {
-        if (chosen) return;
+      let current;
+      const choose = (id) => {
+        if (chosen || !CLASS_BY_ID[id]) return;
         chosen = true;
-        g.chooseClass(c.id);
+        g.chooseClass(id);
         if (this.modal) this.modal.locked = false; // a choice has been made — safe to close now
         this.renderCombatPanel();
-        // A moment to see the new hero swing before the picker closes.
-        card?.classList.add('chosen');
-        spot.show(c.id, true, true);
+        spot.show(id, true, true);
         const close = () => { if (this.modal?.kind === 'classpick') this.closeModal(); };
         if (still) close(); else setTimeout(close, 900);
       };
+      const spot = this._classSpotlight(shelf, still, choose);
+      const preview = (c, swing = true) => {
+        if (chosen) return;
+        if (current) {
+          cards.get(current.id).setAttribute('aria-pressed', 'false');
+          links.get(current.style).removeAttribute('aria-current');
+        }
+        current = c;
+        cards.get(c.id).setAttribute('aria-pressed', 'true');
+        links.get(c.style).setAttribute('aria-current', 'true');
+        spot.show(c.id, swing);
+      };
       let n = 0;
       for (const st of STYLES) {
-        const sec = document.createElement('div');
+        const group = CLASSES.filter((c) => c.style === st.id);
+        const sec = document.createElement('section');
         sec.className = 'class-section';
-        const pic = `<img src="${st.art}" alt="" width="40" height="40">`;
-        sec.innerHTML = `<div class="class-head">${pic}<b>${st.name}</b><span>${st.blurb}</span></div>`;
+        const sectionId = `class-style-${st.id}`;
+        sec.id = sectionId;
+        sec.setAttribute('aria-labelledby', `${sectionId}-heading`);
+        sec.innerHTML = `<div class="class-head"><h3 id="${sectionId}-heading" tabindex="-1">${st.name}</h3><span>${st.blurb}</span></div>`;
+        const link = document.createElement('a');
+        link.href = `#${sectionId}`;
+        link.textContent = st.name;
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          if (chosen) return;
+          preview(group[0]);
+          body.scrollTop += sec.getBoundingClientRect().top - body.getBoundingClientRect().top - shelf.offsetHeight - 9;
+          sec.querySelector('h3').focus({ preventScroll: true });
+        });
+        links.set(st.id, link);
+        roles.appendChild(link);
         const grid = document.createElement('div');
         grid.className = 'dialogue-options class-grid';
-        for (const c of CLASSES.filter((x) => x.style === st.id)) {
-          const div = document.createElement('div');
-          div.className = 'dialogue-option class-card';
-          div.tabIndex = 0;
-          div.dataset.cls = c.id;
-          div.innerHTML = `<span class="class-pic has-stage"><canvas class="class-stage"></canvas></span><span class="class-text"><b>${c.name}</b>`
-            + `<span class="class-weapon">${WEAPON_TYPE_NAMES[c.weapon]}</span><span class="class-desc">${c.desc}</span>`
-            + `<span class="class-perks">${classPerkSummary(c.id)}</span></span>`
-            + `<button class="class-peek" type="button" title="Preview" aria-label="Preview ${c.name}">&#128065;</button>`;
+        for (const c of group) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'dialogue-option class-card';
+          card.dataset.cls = c.id;
+          card.setAttribute('aria-pressed', 'false');
+          const accent = classAccent(c.id);
+          if (accent) card.style.setProperty('--class-accent-rgb', accent.rgb);
+          const { key: [pace, reach] } = classKeyPerks(c.id);
+          const facts = [['Weapon', WEAPON_TYPE_NAMES[c.weapon]], ['Reach', reach.chip], ['Pace', pace.chip.replace('every ', '')]];
+          card.innerHTML = `<span class="class-pic has-stage" aria-hidden="true"><canvas class="class-stage"></canvas></span><span class="class-text"><b>${c.name}</b>`
+            + `<span class="class-facts">${facts.map(([name, value]) => `<span class="class-fact"><span>${name}</span> <strong>${value}</strong></span>`).join('')}</span></span>`
+            + '<span class="class-preview-mark" aria-hidden="true">✓</span>';
           // The card's hero idles on its little stage (each a step out of time with the next).
           const actor = { classId: c.id, phase: (n++) * 431 };
-          new HeroStage(div.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 7, scale: Math.min(w / 64, h / 62) }], { fps: 24, still });
-          div.addEventListener('keydown', (e) => {
-            if (e.target === div && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); div.click(); }
+          new HeroStage(card.querySelector('canvas'), (w, h) => [{ actor, x: w / 2, y: h - 6, scale: Math.min(w / 68, h / 68) }], { fps: 24, still });
+          card.addEventListener('click', (event) => {
+            if (chosen) return;
+            preview(c);
+            // Keyboard and assistive activation can move directly to the
+            // explicit chooser. Touch and mouse keep their place in the list.
+            if (event.detail === 0) spot.go.focus({ preventScroll: true });
           });
-          div.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') spot.show(c.id, true); });
-          div.addEventListener('focus', () => spot.show(c.id, true));
-          div.querySelector('.class-peek').addEventListener('click', (e) => { e.stopPropagation(); spot.show(c.id, true); });
-          div.addEventListener('click', () => choose(c, div));
-          grid.appendChild(div);
+          cards.set(c.id, card);
+          grid.appendChild(card);
         }
         sec.appendChild(grid);
         picker.appendChild(sec);
       }
-      const spot = this._classSpotlight(picker, still, (id) => choose(CLASS_BY_ID[id], picker.querySelector(`.class-card[data-cls="${id}"]`)));
+      preview(CLASSES[0], false);
     };
     this.openModal('Choose Your Class', render, { locked: true });
     this.modal.kind = 'classpick';
@@ -4256,58 +4350,57 @@ export class UI {
 
 
   /** The class picker's spotlight: a bigger stage where the class shown swings
-   *  its weapon every couple of seconds, with its signature and perks and a
-   *  button to choose it. Placed after the cards (so a search for a class's
-   *  name finds its card first) and shown above them by CSS. */
+   *  its weapon every couple of seconds, with its signature, perks, and the
+   *  one button that confirms the choice. */
   _classSpotlight(parent, still, onChoose) {
     const el = document.createElement('div');
     el.className = 'class-spot';
-    el.innerHTML = '<canvas class="class-spot-stage"></canvas><div class="class-spot-info"><div class="class-spot-name"><b></b><span></span></div>'
-      + '<p class="class-spot-sig"></p><ul class="class-spot-perks"></ul><button class="class-spot-more" type="button" aria-expanded="false"></button><ul class="class-spot-all"></ul></div><button class="class-spot-go" type="button"></button>';
+    el.innerHTML = '<canvas class="class-spot-stage" aria-hidden="true"></canvas><div class="class-spot-info"><div class="class-spot-name" aria-live="polite"><b></b><span></span></div>'
+      + '<p class="class-spot-sig"></p><ul class="class-spot-perks"></ul><button class="class-spot-more" type="button" aria-controls="class-picker-perks" aria-expanded="false"></button><ul class="class-spot-all" id="class-picker-perks"></ul></div><button class="class-spot-go" type="button"></button>';
     parent.appendChild(el);
-    // Three chips show; "+N more" opens every perk in full, and stays open while
-    // other classes are previewed, so they can be compared.
+    // Keep the full list open while previewing other classes for comparison.
     const more = el.querySelector('.class-spot-more');
     more.addEventListener('click', () => {
       const open = el.classList.toggle('open');
       more.setAttribute('aria-expanded', String(open));
-      more.textContent = open ? 'Less' : more.dataset.more;
+      more.textContent = open ? 'Hide perks' : 'All perks';
     });
     const actor = { classId: null };
     let next = 0;
     const stage = new HeroStage(el.querySelector('canvas'), (w, h, now) => {
       if (!still && now > next) { swingActor(actor, now); next = now + 2300; }
       // Fit the tallest wind-up and the longest follow-through on the stage.
-      return [{ actor, x: w * 0.36, y: h * 0.73, scale: Math.min(w / 140, h / 117) }];
+      return [{ actor, x: w * 0.4, y: h * 0.81, scale: Math.min(w / 122, h / 92) }];
     }, { fps: 40, still });
     const show = (id, swing = false, picked = false) => {
       const c = CLASS_BY_ID[id];
       if (!c) return;
       if (actor.classId !== id) {
         actor.classId = id; actor.blend = null;
+        const accent = classAccent(id);
+        if (accent) el.style.setProperty('--class-accent-rgb', accent.rgb);
         el.querySelector('.class-spot-name b').textContent = c.name;
         el.querySelector('.class-spot-name span').textContent = WEAPON_TYPE_NAMES[c.weapon];
         const perks = classPerks(id);
         el.querySelector('.class-spot-sig').textContent = perks[0]?.text || c.desc;
-        const { key, rest } = classKeyPerks(id);
+        const { key } = classKeyPerks(id);
         el.querySelector('.class-spot-perks').innerHTML = key.map((p) => `<li title="${escapeHtml(p.text)}"${p.label === 'Speed' || p.label === 'Reach' ? ' class="terse"' : ''}><b>${p.icon} <span>${p.label}</span></b> ${p.chip}</li>`).join('');
-        more.dataset.more = `+${rest.length} more`;
-        if (!el.classList.contains('open')) more.textContent = more.dataset.more;
-        // Opened, every perk shows in full (the chips' short forms included), and
-        // on a phone, where the signature above is cut to two lines, that too.
+        if (!el.classList.contains('open')) more.textContent = 'All perks';
+        // The full list also gives readers the complete signature description.
         el.querySelector('.class-spot-all').innerHTML = perks.map((p, i) => `<li${i ? '' : ' class="sig"'}><b>${p.icon} ${p.label}</b> ${p.text}</li>`).join('');
-        el.querySelector('.class-spot-go').textContent = `Choose ${c.name} \u25B6`;
-        parent.querySelectorAll('.class-card.previewing').forEach((d) => d.classList.remove('previewing'));
-        parent.querySelector(`.class-card[data-cls="${id}"]`)?.classList.add('previewing');
-        el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+        go.textContent = `Choose ${c.name}`;
+        if (!still) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
         if (still) stage.draw(0);
       }
-      if (picked) { el.classList.add('chosen'); el.querySelector('.class-spot-sig').textContent = `You are ${aOrAn(c.name)}! ${el.querySelector('.class-spot-sig').textContent}`; }
+      if (picked) { go.disabled = true; go.textContent = `${c.name} chosen`; }
       if (swing && !still) { swingActor(actor, performance.now()); next = performance.now() + 2300; }
     };
-    el.querySelector('.class-spot-go').addEventListener('click', () => onChoose(actor.classId));
-    show(CLASSES[0].id);
-    return { el, show };
+    const go = el.querySelector('.class-spot-go');
+    go.addEventListener('keydown', (event) => {
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+    });
+    go.addEventListener('click', () => onChoose(actor.classId));
+    return { go, show };
   }
 
   closeModal() {
@@ -4356,16 +4449,29 @@ export class UI {
       search.type = 'text';
       search.className = 'bank-search';
       search.placeholder = 'Search…';
+      search.setAttribute('aria-label', 'Search the bank');
       search.value = this._bankSearch || '';
       // Filtering redraws the slots only, so the box keeps its focus and caret.
-      search.addEventListener('input', () => { this._bankSearch = search.value; fill(); });
-      bankHead.appendChild(search);
+      const filter = () => { this._bankSearch = search.value; fill(); };
+      search.addEventListener('input', filter);
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'bank-search-clear';
+      clear.textContent = '×';
+      clear.title = 'Clear bank search';
+      clear.setAttribute('aria-label', clear.title);
+      clear.addEventListener('click', () => { search.value = ''; search.focus(); filter(); });
+      const searchBox = document.createElement('div');
+      searchBox.className = 'bank-search-wrap';
+      searchBox.append(search, clear);
+      bankHead.appendChild(searchBox);
       bankSide.appendChild(bankHead);
       const bankGrid = document.createElement('div');
       bankGrid.className = 'item-grid';
       bankSide.appendChild(bankGrid);
       const empty = document.createElement('div');
       empty.className = 'modal-hint';
+      empty.setAttribute('role', 'status');
       bankSide.appendChild(empty);
       // Inventory side
       const invSide = document.createElement('div');
@@ -4390,13 +4496,16 @@ export class UI {
       // The first tap that opens the bank lands on the canvas, so ask the browser too.
       const touch = this._touchUsed || !!window.matchMedia?.('(pointer: coarse)').matches;
       hint.textContent = touch
-        ? 'Tap to withdraw/deposit one. Press and hold for amounts.'
-        : 'Left-click to withdraw/deposit one. Right-click for amounts.';
+        ? 'Tap to withdraw one or deposit a stack. Press and hold for amounts.'
+        : 'Select an item to withdraw one or deposit its stack. Right-click or Shift+F10 for amounts.';
       body.appendChild(hint);
-      return { body, stats, bankGrid, empty, invGrid };
+      return { body, stats, bankGrid, empty, invGrid, search, clear, depAll };
     };
     const fill = () => {
-      const { stats, bankGrid, empty, invGrid } = view;
+      const { stats, bankGrid, empty, invGrid, search, clear, depAll } = view;
+      const focused = document.activeElement;
+      const focusGrid = [bankGrid, invGrid].find((grid) => focused?.parentElement === grid);
+      const focusIndex = focusGrid ? [...focusGrid.children].indexOf(focused) : -1;
       const coinsIn = this.game.bank.items.find((e) => e.id === 'coins')?.qty || 0;
       const worth = this.game.bank.items.reduce((t, e) => t + (getItem(e.id)?.value || 0) * e.qty, 0);
       stats.innerHTML = `<div class="ui-stat">${inlineIcon(itemIconSVG('coins', 22))}<span class="ui-stat-label">Coins banked</span><b class="ui-stat-num bank-coins"></b></div>`
@@ -4404,6 +4513,7 @@ export class UI {
       countUp(stats.querySelector('.bank-coins'), 'bank-coins', coinsIn, shortNumber);
       countUp(stats.querySelector('.bank-total'), 'bank-total', worth, shortNumber);
       const term = (this._bankSearch || '').trim().toLowerCase();
+      clear.classList.toggle('hidden', !search.value);
       const shown = term
         ? this.game.bank.items.filter((e) => getItem(e.id).name.toLowerCase().includes(term))
         : this.game.bank.items;
@@ -4411,6 +4521,7 @@ export class UI {
       placeSlots(bankGrid, shown.map((e) => {
         const q = e.q || null;   // each quality of an item is its own entry
         return slots.get(`${e.id}|${q || ''}|${e.qty}`, () => this._cell(e.id, e.qty, {
+          action: 'Withdraw one',
           onClick: () => this.game.withdraw(e.id, 1, q),
           menu: () => [
             { label: 'Withdraw 1', fn: () => this.game.withdraw(e.id, 1, q) },
@@ -4428,10 +4539,11 @@ export class UI {
       empty.classList.toggle('hidden', shown.length > 0);
       empty.textContent = term ? 'No matching items.' : 'Your bank is empty.';
       invGrid.innerHTML = '';
-      this.game.inventory.slots.forEach((s, i) => {
+      this.game.inventory.slots.forEach((s) => {
         if (!s) return;
         const q = s.q || null;
         invGrid.appendChild(markKept(this, this._cell(s.id, s.qty, {
+          action: 'Deposit',
           onClick: () => this.game.deposit(s.id, s.qty, q),
           menu: () => [
             { label: 'Deposit 1', fn: () => this.game.deposit(s.id, 1, q) },
@@ -4442,6 +4554,12 @@ export class UI {
           q,
         }), s.id));
       });
+      if (focusGrid && document.activeElement !== focused) {
+        const sameItem = [...focusGrid.children].find((cell) => cell.dataset.bankItem === focused.dataset.bankItem);
+        const next = sameItem || focusGrid.children[Math.min(focusIndex, focusGrid.children.length - 1)]
+          || (focusGrid === bankGrid ? search : depAll);
+        next.focus({ preventScroll: true });
+      }
     };
     const render = (body) => {
       if (!view || view.body !== body || !body.contains(view.bankGrid)) view = build(body);
@@ -4898,10 +5016,24 @@ export class UI {
   // Shared item cell ---------------------------------------------------
   // `menu` lists the amount choices (Buy 5, Withdraw all ...): a right-click menu on
   // desktop, and buttons on the press-and-hold card on phones, which have no right-click.
-  _cell(id, qty, { onClick, menu, tooltip, q = null } = {}) {
+  _cell(id, qty, { onClick, menu, tooltip, q = null, action = null } = {}) {
     const item = getItem(id);
-    const cell = document.createElement('div');
+    const cell = document.createElement(action ? 'button' : 'div');
     cell.className = 'item-cell';
+    if (action) {
+      cell.type = 'button';
+      cell.classList.add('bank-item');
+      cell.dataset.bankItem = `${id}|${q || ''}`;
+      const quality = q && QUALITY[q] ? `${QUALITY[q].name} ` : '';
+      cell.setAttribute('aria-label', `${action} ${quality}${item.name}${qty > 1 ? `, ${formatNumber(qty)} available` : ''}`);
+      if (menu) cell.addEventListener('keydown', (e) => {
+        if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const at = cell.getBoundingClientRect();
+        this.showContextMenu(at.left, at.bottom, menu(), 'Amounts', cell);
+      });
+    }
     cell.innerHTML = `<span>${lazyIcon(itemIconSVG(id, 30))}</span>${q ? this._qualityPip(q) : ''}`;
     if (item.stackable || qty > 1) {
       const lbl = stackLabel(qty);

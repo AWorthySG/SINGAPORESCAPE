@@ -104,6 +104,7 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   }).catch(() => {});
 }
 game.start();
+ui.startStarterHud();
 title.attach(game);
 // The painted critters, particles, banners and plaques (fxart.js): the ones in
 // view load as they're drawn; the rest once the title has finished loading.

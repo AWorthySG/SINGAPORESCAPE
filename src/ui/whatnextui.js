@@ -4,6 +4,7 @@
 // here. The HTML builders return plain strings so the tests can render them
 // headlessly.
 import { finishResumeTask } from '../game/resumetask.js';
+import { firstJourneyGoal } from '../game/firstjourney.js';
 import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
 import { getItem } from '../data/items.js';
@@ -49,8 +50,9 @@ export function wireWhatNext(ui, root, goals) {
 export function whatNextTrackerRows(ui) {
   const g = ui.game;
   const c = ui._wnTrack;
-  if (!c || g.tickCount - c.at >= TRACKER_EVERY_TICKS || g.tickCount < c.at) {
-    ui._wnTrack = { at: g.tickCount, goal: whatNext(g)[0] || null };
+  if (!c || c.jobClass !== g.jobClass || g.tickCount - c.at >= TRACKER_EVERY_TICKS || g.tickCount < c.at) {
+    const goal = ui._starterHud ? firstJourneyGoal(g) : whatNext(g)[0];
+    ui._wnTrack = { at: g.tickCount, jobClass: g.jobClass, goal: goal || null };
   }
   const goal = ui._wnTrack.goal;
   const el = ui.el?.tracker;
@@ -64,8 +66,10 @@ export function whatNextTrackerRows(ui) {
     });
   }
   if (!goal) return [];
+  const label = goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
+    : goal.kind === 'journey' && ui._starterHud ? 'Your first quest' : goal.title;
   return [`<button type="button" class="trk-row trk-next" title="${esc(goal.title)}: ${esc(goal.text)}">`
-    + `<span class="trk-ic">&#10148;</span><span class="trk-next-text">${esc(goal.kind === 'quest' ? `${goal.title}: ${goal.text}` : goal.title)}</span>`
+    + `<span class="trk-ic" aria-hidden="true">&#10148;</span><span class="trk-next-text">${esc(label)}</span>`
     + `<span class="trk-go">${esc(goal.go)}</span></button>`];
 }
 

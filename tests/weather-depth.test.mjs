@@ -39,6 +39,29 @@ test('rain splash marks stay on the ground as the camera pans', () => {
   assert.deepEqual([splash.x, splash.y], [94, 125]);
 });
 
+test('Kampong Glam rain reflects nearby warm lights on paving and respects low graphics', () => {
+  const weather = new Weather();
+  weather.wet = 1;
+  weather.state.calm = true;
+  const mark = { objId: 'lantern_post', x: 5, y: 5, def: {} };
+  const game = { world: { ...pathWorld.world, objectsIn: () => [mark] } };
+  const traces = [];
+  const ctx = new Proxy({}, {
+    get: (o, k) => k in o ? o[k] : k === 'stroke' ? () => traces.push([o.strokeStyle, o.globalAlpha]) : () => {},
+  });
+  const reflect = (zone, rain, low) => {
+    weather.zone = zone;
+    weather.state.rain = rain;
+    traces.length = 0;
+    weather.drawGround(ctx, game, 0, 0, 320, 320, 0, 0, low);
+    return traces.filter(([colour]) => colour === '#f9c08d');
+  };
+  assert.ok(reflect('Kampong Glam', 1, false).some(([, alpha]) => alpha > 0));
+  assert.deepEqual(reflect('Kampong Glam', 1, true), []);
+  assert.deepEqual(reflect('Kampong Glam', 0, false), []);
+  assert.deepEqual(reflect('Chinatown', 1, false), []);
+});
+
 test('Reduce Motion holds the rain and fog in place, and roofed rooms clear both', () => {
   const w = new Weather(), { ctx, calls } = recorder();
   const g = { currentZoneName: 'Kampong Glam', playMs: 2652060, reduceMotion: true };

@@ -1503,26 +1503,21 @@ body.boss-on #tip-toast { top: 132px; }
 
 /* ---------- Choose Your Class ---------- */
 #modal-window:has(.class-section) { width: min(880px, 96vw); }
-.class-section { margin-top: 12px; }
-.class-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.class-head img { width: 36px; height: 36px; object-fit: contain; }
-.class-head b { font-size: var(--fs-lg); font-weight: 900; color: var(--aw-text); }
+.class-section { margin-top: 8px; }
+.class-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.class-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: 900; color: var(--aw-text); }
 .class-head span { font-size: var(--fs-sm); color: var(--aw-text-sec); }
 .class-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
-.dialogue-option.class-card { display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 10px; text-align: left; border-radius: var(--r2); min-height: 66px; }
+.dialogue-option.class-card { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; text-align: left; border-radius: var(--r2); min-height: 72px; }
 .class-card .class-pic { flex: none; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
   background: var(--aw-sidebar); box-shadow: inset 0 0 0 1.5px var(--aw-ink-faint); }
-.class-card .class-pic svg, .class-card .class-pic img { width: 34px; height: 34px; }
 .class-card .class-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .class-card b { font-size: var(--fs-md); font-weight: 900; }
-.class-card .class-weapon { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--aw-accent); }
-.class-card .class-desc { font-size: var(--fs-xs); color: var(--aw-text-sec); }
 .cb-class { font-size: var(--fs-sm); margin-bottom: 2px; }
 @media (max-width: 760px) { .class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) {
   .class-grid { grid-template-columns: 1fr; gap: 6px; }
-  .dialogue-option.class-card { min-height: 0; padding: 6px 8px; }
-  .class-card .class-desc { display: none; }
+  .dialogue-option.class-card { min-height: 68px; }
 }
 
 /* ======================================================================
@@ -1855,7 +1850,6 @@ body.boss-on #tip-toast { top: 132px; }
 .rc-verify textarea { width: 100%; margin-top: 6px; font: var(--fs-sm) var(--font); border-radius: 8px; border: 1.5px solid var(--aw-ink); padding: 6px; box-sizing: border-box; }
 .rc-result.ok { color: var(--aw-plus); font-weight: 800; } .rc-result.no { color: var(--aw-minus); font-weight: 800; }
 /* Class perks: picker summary, Combat tab line and the full list */
-.class-perks { display: block; margin-top: 3px; font-size: var(--fs-xs); font-weight: 800; color: var(--aw-gold-text); }
 .cb-perks { margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--aw-sun-wash); font: inherit; font-size: var(--fs-xs); cursor: var(--cur-pointer); }
 .cb-perkline { font-size: var(--fs-xs); color: var(--aw-text-sec); margin: 1px 0 4px; }
 .cp-list { margin: 6px 0 8px; }
@@ -3410,17 +3404,22 @@ body #boss-bar #boss-bar-name {
 }
 #boss-bar-name .bb-lvl { margin-left: 5px; font-size: var(--fs-xs); font-weight: 800; color: var(--aw-text-sec); }
 body #boss-bar.normal #boss-bar-name { font-size: var(--fs-xs); }
-#boss-bar-mech {
+#boss-bar-mech, #boss-bar-hazard {
   flex: none; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
   font-size: var(--fs-xs); font-weight: 900; line-height: 1.35; color: var(--aw-white); background: var(--aw-ink);
   border: 1.5px solid var(--aw-ink); border-radius: 999px; padding: 0 7px 0 5px;
 }
-#boss-bar-mech.hidden { display: none; }
-#boss-bar-mech i { font-style: normal; font-size: var(--fs-xs); }
+#boss-bar-mech.hidden, #boss-bar-hazard.hidden { display: none; }
+#boss-bar-mech i, #boss-bar-hazard i { font-style: normal; font-size: var(--fs-xs); }
 #boss-bar-mech.mk-circle { background: var(--aw-grass-deep); }
 #boss-bar-mech.mk-adds { background: var(--aw-bloom-deep); }
 #boss-bar-mech.mk-cast { background: var(--aw-sky-deep); }
-#boss-bar-mech.mk-hazard { background: var(--aw-accent); }
+#boss-bar-hazard { background: #a43239; }
+#boss-bar-target {
+  margin-top: 3px; color: #fff4df; font-size: var(--fs-cap); font-weight: 900;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
+}
+#boss-bar-target:empty, #boss-bar-target:not(:empty) + #boss-bar-info { display: none; }
 body #boss-bar #boss-bar-track { height: 14px; border-radius: 7px; }
 body #boss-bar.normal #boss-bar-track { height: 12px; }
 #boss-bar-life {
@@ -3441,14 +3440,23 @@ body.reduce-motion #boss-bar.warn { animation: none; }
   body #boss-bar #boss-bar-portrait { width: 34px; height: 34px; }
   body #boss-bar.normal #boss-bar-portrait { width: 28px; height: 28px; }
   body #boss-bar #boss-bar-name { font-size: var(--fs-xs); }
-  #boss-bar-mech { font-size: var(--fs-cap); padding: 0 5px 0 4px; }
+  #boss-bar-mech, #boss-bar-hazard { font-size: var(--fs-cap); padding: 0 5px 0 4px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
+  #game-root:has(#boss-bar.dual-warn:not(.hidden)) { --hud-boss-row: 72px; }
+  body #game-root #boss-bar.dual-warn { height: 64px; }
+  #boss-bar.dual-warn #boss-bar-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; }
+  #boss-bar.dual-warn #boss-bar-name { grid-column: 1 / -1; }
+  #boss-bar.dual-warn #boss-bar-mech { justify-self: start; }
+  #boss-bar.dual-warn #boss-bar-hazard { justify-self: end; }
   body.boss-on #quest-tracker { font-size: var(--fs-cap); max-height: 92px; overflow: hidden; }
   body.boss-on #quest-tracker .trk-title { display: none; }
   /* Under the minimap sit its caption and the row of orbs, then the panel
      launcher at the edge: the XP counter goes below the orbs, left of it. */
   body #xp-hud { top: calc(100% + 100px); right: 64px; }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  #boss-bar.dual-warn #boss-bar-mech i { display: none; }
 }
 
 /* XP display: the running counter and progress ring under the minimap. */

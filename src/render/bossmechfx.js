@@ -27,15 +27,7 @@ export function drawDangerMark(ctx, x, y, size = 10) {
   ctx.restore();
 }
 
-/** Over a boss (or one of its healers), after the creature is drawn. */
-export function drawBossMech(ctx, n, cx, cy, sc, timeMs, ox, oy, pj = null, detail = true, calm = false) {
-  const m = n.mech;
-  if (n.mechHealer && n.mechHealer.alive) drawBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm);
-  if (!m) return;
-  if (m.type === 'cast') drawCastBar(ctx, m, cx, cy - 34 * sc - 10, timeMs, detail);
-}
-
-function drawCastBar(ctx, m, cx, y, timeMs, detail) {
+export function drawBossCast(ctx, m, cx, y, timeMs, detail) {
   const k = clamp01((timeMs - m.start) / m.dur);
   const w = 54, h = 8, x = cx - w / 2;
   ctx.save();
@@ -55,11 +47,10 @@ function drawCastBar(ctx, m, cx, y, timeMs, detail) {
 }
 
 const _from = {}, _to = {};
-function drawBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm) {
+export function drawHealingBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm) {
   const boss = n.mechHealer, b = boss.renderCenter();
   const bOff = boss.renderOffset?.();
   let x = cx, y = cy - 6, bx = b.x - ox + (bOff?.x ?? 0), by = b.y - oy - 6 + (bOff?.y ?? 0);
-  const labelY = cy - 26;
   ctx.save();
   if (pj) {
     // Project both ends independently so the tether reaches each character
@@ -83,12 +74,19 @@ function drawBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm) {
     ctx.strokeStyle = '#e6fff0'; ctx.lineWidth = 1.35; ctx.stroke();
   }
   ctx.restore();
-  // A little green cross over the healer.
+}
+
+/** Keep a healer identifiable when the tether crosses another creature. */
+export function drawHealerMark(ctx, x, y, selected = false) {
   ctx.save();
-  ctx.globalAlpha = 1; ctx.fillStyle = '#5fe08a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.rect(cx - 2.5, labelY - 7, 5, 14); ctx.rect(cx - 7, labelY - 2.5, 14, 5);
-  ctx.fill(); ctx.stroke();
+  ctx.arc(x, y, 7, 0, TAU);
+  ctx.fillStyle = '#245a43'; ctx.fill();
+  ctx.strokeStyle = selected ? '#ffbd75' : '#f5ffe5'; ctx.lineWidth = selected ? 2.3 : 1.6; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 3.5, y); ctx.lineTo(x + 3.5, y);
+  ctx.moveTo(x, y - 3.5); ctx.lineTo(x, y + 3.5);
+  ctx.strokeStyle = '#f5ffe5'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.stroke();
   ctx.restore();
 }
 
@@ -119,11 +117,11 @@ export function drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm) {
   const pulse = calm ? 0.5 : hazardPulse(age, h.dur);
   const cx = x + w / 2, cy = y + w / 2;
   ctx.save();
-  ctx.globalAlpha = hazardIn(age);
-  ctx.fillStyle = `rgba(226,55,81,${0.2 + pulse * 0.08})`;
+  ctx.globalAlpha = calm ? 1 : hazardIn(age);
+  ctx.fillStyle = `rgba(213,35,65,${0.29 + pulse * 0.08})`;
   ctx.fillRect(x, y, w, w);
   const iw = w * k;
-  ctx.fillStyle = `rgba(180,47,49,${0.22 + k * 0.28})`;
+  ctx.fillStyle = `rgba(176,28,47,${0.24 + k * 0.24})`;
   ctx.fillRect(cx - iw / 2, cy - iw / 2, iw, iw);
   if (detail) {
     const edge = Math.min(8, w * 0.12);
