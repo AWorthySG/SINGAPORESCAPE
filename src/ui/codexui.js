@@ -118,7 +118,8 @@ export function codexListHTML(game, st) {
   // Seen only (how it opens) and nothing met yet: a friendly word and a way
   // to the silhouettes, not "0 of 814" over an empty page.
   if (!ids.length && st.disc === 'seen' && !st.search && activeFilterCount(st) === 0) {
-    return '<div class="cx-empty"><b>No creatures met yet.</b><span>Defeat a monster and it joins your Codex, with its picture, stats and drops.</span>'
+    return `<div class="cx-empty">${playIconHTML('ui-monster-journal', 64)}<b>No creatures met yet.</b>`
+      + '<span>Defeat a monster and it joins your Codex, with its picture, stats and drops.</span>'
       + '<button type="button" class="cx-reset cx-show-unseen">Show the ones still to find</button></div>';
   }
   let html = `<div class="cx-count">${ids.length === CODEX_IDS.length ? `All ${formatNumber(ids.length)} creatures` : `${formatNumber(ids.length)} of ${formatNumber(CODEX_IDS.length)} creatures`}</div>`;

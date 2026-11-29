@@ -7,6 +7,7 @@
 import { GATE_NAME, BOSS_EVERY, GATE_MODS, GATE_MOD_IDS, waveLevel } from '../game/waves.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
+import { playIconHTML } from '../render/icons.js';
 
 export class WaveHud {
   constructor(ui) {
@@ -60,14 +61,15 @@ export class WaveHud {
     const g = this.game, w = g.waves;
     const lvl = g.fightLevel();
     this.ui.openModal(GATE_NAME, (body) => {
-      body.innerHTML = `<div class="dialogue"><div class="speaker">${GATE_NAME}</div>`
+      body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-endless-gate', 70, 'feature-intro-art')}`
+        + `<div class="feature-intro-copy">Your best: <b>${w.best ? `wave ${w.best}` : 'not yet tried'}</b>`
+        + ` &middot; as ${CLASS_BY_ID[g.jobClass]?.name || 'your class'}: <b>${w.classBest() ? `wave ${w.classBest()}` : 'not yet tried'}</b>`
+        + `<div>Wave 1 for you: level ${waveLevel(1, lvl)} monsters</div></div></div>`
+        + '<div class="dialogue">'
         + 'Beyond the arch lies a sealed hall where monsters come in endless waves, each stronger than the last. '
         + `Its monsters are tougher than those outside. A champion leads every wave, and a boss every ${BOSS_EVERY}th. Clearing a wave pays a bonus that grows the deeper you go. `
         + 'They come for the A-Worthy Shrine in the middle of the hall: guard it, for the run ends when it falls. '
         + 'If you fall yourself, you rise beside the shrine a few seconds later. You keep everything you earned.</div>'
-        + `<div class="modal-hint">Your best: <b>${w.best ? `wave ${w.best}` : 'not yet tried'}</b>`
-        + ` &middot; as ${CLASS_BY_ID[g.jobClass]?.name || 'your class'}: <b>${w.classBest() ? `wave ${w.classBest()}` : 'not yet tried'}</b>`
-        + ` &middot; Wave 1 for you: level ${waveLevel(1, lvl)} monsters</div>`
         + this._modsHTML(w);
       for (const b of body.querySelectorAll('.wv-mod')) b.addEventListener('click', () => { w.toggleMod(b.dataset.mod); this.openGate(); });
       const opts = document.createElement('div');

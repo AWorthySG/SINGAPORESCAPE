@@ -9,7 +9,7 @@
 // Redraws on the game's 'hawker' event. Does nothing without a DOM.
 import { getItem } from '../data/items.js';
 import { formatNumber } from '../core/utils.js';
-import { itemIconSVG, skillIconSVG } from '../render/icons.js';
+import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { townArtSrc } from '../render/sprites.js';
 import { ORDERS, STALL_RENT, VIP_LEVEL, SERVICE } from '../data/hawkering.js';
 import { TICK_MS } from '../config.js';
@@ -32,7 +32,8 @@ function xpFigures(game, id) {
 function stallHTML(game) {
   const h = game.hawker;
   if (!h.rented) {
-    return '<div class="home-intro">Rent your own stall at the Marina Bay hawker centre. Townsfolk queue with orders: serve them dishes you have cooked (from your pack, or your bank: a runner fetches them) for coins, tips and Hawkering XP.</div>'
+    return `<div class="feature-intro">${playIconHTML('ui-hawker-stall', 86, 'feature-intro-art')}`
+      + '<div class="feature-intro-copy">Rent your own stall at the Marina Bay hawker centre. Townsfolk queue with orders: serve them dishes you have cooked (from your pack, or your bank: a runner fetches them) for coins, tips and Hawkering XP.</div></div>'
       + `<button type="button" class="wm-go home-buy" data-rent="1"${game.inventory.count('coins') >= STALL_RENT ? '' : ' disabled'}>Rent the stall: ${formatNumber(STALL_RENT)} coins</button>`;
   }
   const open = h.isOpen(), svc = h.service();

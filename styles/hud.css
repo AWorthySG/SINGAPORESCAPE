@@ -131,6 +131,8 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
   object-fit: contain;
   pointer-events: none;
 }
+#attack-btn .atk-art { width: min(36px, 48%); height: auto; }
+#attack-btn .atk-art + .atk-icon { display: none; }
 #game-root #ability-bar #auto-menu-btn {
   padding-inline: 8px;
   color: var(--hud-ivory);

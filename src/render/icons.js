@@ -699,6 +699,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     // The small controls, one family (UI-5): close, more, edit, settings, postcard, compass, day, night, fold, sort, next target.
     'ui-close', 'ui-more', 'ui-edit', 'ui-settings', 'ui-photo', 'ui-compass', 'ui-day', 'ui-night', 'ui-collapse', 'ui-sort', 'ui-target',
     'ui-faith-cross', 'ui-auto-gather', 'ui-auto-battle', 'ui-auto-quest',
+    'ui-attack', 'ui-mrt', 'ui-kampong-home', 'ui-hawker-stall', 'ui-endless-gate', 'ui-monster-journal',
     ...['fine', 'superior', 'epic', 'legendary', 'mythic'].map((q) => `quality-${q}`),
   ];
   export const playIconHTML = (name, size, cls = '') => `<img class="ui-ic ${cls}" src="assets/icons/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" onerror="this.remove()" />`;
