@@ -7,6 +7,8 @@ import { geographicTile, legacyTile } from '../src/data/worldlayout.js';
 import { Game } from '../src/game/game.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { gatheringFits, gatheringSource } from '../src/data/gatheringLayout.js';
+import { findPath } from '../src/engine/pathfinding.js';
+import { readResumeTask } from '../src/game/resumetask.js';
 import { bestGatherPick, gatheringTrip, safeRouteCfg } from '../src/game/whatnext.js';
 import { atlasDestination } from '../src/ui/atlas.js';
 
@@ -93,6 +95,43 @@ test('willows and mangroves grow in shallow water beside a walkable bank', () =>
     const bank = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
     assert.ok(bank.some(([a, b]) => !world.isBlocked(a, b) && world._walkComponent({ x: a, y: b }) === mainland),
       `${tree.objId} at ${x}, ${y} has a dry approach connected to the mainland`);
+  }
+});
+
+test('the named Buloh and Punggol groves keep every tree and old work bookmark on a reachable shore', () => {
+  const game = boot(), { world } = game;
+  const authored = buildWorld();
+  const inside = (p, area) => p.x >= area.x0 && p.x <= area.x1 && p.y >= area.y0 && p.y <= area.y1;
+  for (const [id, stationId, count] of [['buloh_mangrove_thicket', 'sungei_buloh', 16], ['punggol_willow_bank', 'punggol', 25]]) {
+    const grove = world.groves.find((site) => site.id === id);
+    const original = authored.groves.find((site) => site.id === id);
+    const trees = world.objects.filter((o) => o.objId === grove.objId && inside(o, grove));
+    assert.equal(grove.count, count, id);
+    assert.equal(trees.length, count, id);
+    const oldTrees = authored.objects.filter((o) => o.objId === original.objId && inside(o, original));
+    const origins = trees.map((o) => world.idx(o.gatheringOrigin.x, o.gatheringOrigin.y)).sort();
+    assert.deepEqual(origins, oldTrees.map((o) => {
+      const at = geographicTile(o.x, o.y);
+      return world.idx(at.x, at.y);
+    }).sort());
+    const station = world.station(stationId), center = { x: grove.cx, y: grove.cy };
+    game._placePlayer(station.x, station.y);
+    const route = safeRouteCfg(game);
+    assert.ok(findPath(route, station, center, { maxNodes: 4800 }).length > 0, 'the atlas pin is a reachable dry tile');
+    assert.deepEqual([grove.x0, grove.y0, grove.x1, grove.y1], [
+      Math.min(...trees.map((o) => o.x)), Math.min(...trees.map((o) => o.y)),
+      Math.max(...trees.map((o) => o.x)), Math.max(...trees.map((o) => o.y)),
+    ]);
+    for (const tree of trees) {
+      assert.equal(world.zoneAt(tree.x, tree.y)?.name, grove.region);
+      assert.ok(tree.waterRoots && world.terrainAt(tree.x, tree.y) === TERRAIN.WATER);
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ x: tree.x + a, y: tree.y + b }));
+      assert.ok(sides.filter((p) => world.terrainAt(p.x, p.y) === TERRAIN.WATER).length >= 2);
+      assert.ok(sides.some((p) => !route.isBlocked(p.x, p.y)
+        && findPath(route, station, p, { maxNodes: 4800 }).length > 0), 'dry work tile on the safe station route');
+      assert.deepEqual(readResumeTask(game, { kind: 'work', ...tree.gatheringOrigin, id: tree.objId }),
+        { kind: 'work', x: tree.x, y: tree.y, id: tree.objId });
+    }
   }
 });
 
