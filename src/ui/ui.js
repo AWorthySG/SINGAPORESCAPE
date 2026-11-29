@@ -12,6 +12,8 @@ import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
+import { openCraftingTracker } from './craftingtrackerui.js';
+import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
@@ -396,7 +398,8 @@ export class UI {
       this.bus.on(ev, () => this._soon('statsTab', () => this.renderStatsPanel(), 300));
     }
     this.bus.on('slayer', () => { this._refreshModalIfOpen(['slayer', 'slayerRewards']); this._trackerSoon(); });
-    this.bus.on('bank', () => this._refreshModalIfOpen(['bank']));
+    this.bus.on('bank', () => this._refreshModalIfOpen(['bank', 'crafting-tracker']));
+    this.bus.on('skills', () => this._soon('craftingTracker', () => this._refreshModalIfOpen(['crafting-tracker'])));
     // Culling (culling.js): contracts, Stewardship and the token shop, a few times a second at most.
     this.bus.on('culling', () => this._soon('culling', () => { this._refreshModalIfOpen(['pest', 'pestShop']); this.renderTracker(); this.renderAlignment(); }, 250));
 
@@ -690,10 +693,16 @@ export class UI {
       if (xb.blessed > 1) parts.push('blessed');
       rows.push(`<div class="trk-row trk-xp"><span class="trk-ic">&#10022;</span><b>XP &times;${xb.total.toFixed(2)}</b> <span class="trk-prog">${parts.join(' · ')}</span></div>`);
     }
+    const plan = craftingChecklist(g);
+    if (plan) {
+      const name = escapeHtml(getItem(plan.recipe.output.id).name);
+      rows.unshift(`<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${name}"><span class="trk-ic" aria-hidden="true">&#9733;</span><b>${name}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
+    }
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
       el.addEventListener?.('click', (e) => {
+        if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
         // "+N more" shows every row (and "Show less" puts them away again).
         if (e.target.closest?.('.trk-more')) { this._trkOpen = !this._trkOpen; this.renderTracker(); return; }
         if (!e.target.closest?.('.trk-fold')) return;
@@ -704,11 +713,11 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const starter = !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
+    const starter = !plan && !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
     const html = trackerHTML(rows, this._trkFolded, { max: 1, open: !!this._trkOpen, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
-      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-rows'].find((cls) => active.classList.contains(cls));
+      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-rows'].find((cls) => active.classList.contains(cls));
       const scrollTop = el.querySelector?.('.trk-rows')?.scrollTop || 0;
       this._trkHTML = html;
       el.innerHTML = html;
@@ -1318,7 +1327,7 @@ export class UI {
   scheduleInventory() {
     if (this._invQueued) return;
     this._invQueued = true;
-    const run = () => { this._invQueued = false; this.renderInventory(); this._refreshModalIfOpen(['bank', 'shop']); };
+    const run = () => { this._invQueued = false; this.renderInventory(); this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']); };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
   }
 
@@ -4529,7 +4538,7 @@ export class UI {
   }
 
   // ---------------- World map ----------------
-  openWorldMap(focus = null) {
+  openWorldMap(focus = null, { back } = {}) {
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
@@ -4541,6 +4550,14 @@ export class UI {
     const render = (body) => {
       this._mapViewport?.destroy();
       body.replaceChildren();
+      if (back) {
+        const returnButton = document.createElement('button');
+        returnButton.type = 'button';
+        returnButton.className = 'wm-go wm-back-to-plan';
+        returnButton.textContent = 'Back to crafting tracker';
+        returnButton.addEventListener('click', back);
+        body.append(returnButton);
+      }
       const switcher = document.createElement('div');
       switcher.className = 'wm-view-switch';
       switcher.setAttribute('role', 'group');

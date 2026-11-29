@@ -5,6 +5,7 @@ import { getShop } from '../data/shops.js';
 import { openEntry } from './encyclopediaui.js';
 import { keyedSlots, placeSlots } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
+import { openCraftingTracker } from './craftingtrackerui.js';
 
 const number = new Intl.NumberFormat('en-GB');
 const coins = (n) => `${number.format(n)} coins`;
@@ -147,6 +148,9 @@ export function openBank(ui) {
   let depositQty = Infinity;
   function build(body) {
     const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value']);
+    const tracker = button('Crafting tracker', () => openCraftingTracker(ui));
+    tracker.className = 'craft-plan-launch';
+    frame.root.querySelector('.trade-stats').after(tracker);
     const [stored, pack] = frame.sides;
     const search = document.createElement('input');
     search.type = 'text';
@@ -172,11 +176,12 @@ export function openBank(ui) {
     bulk.append(depositLootButton(ui), depAll);
     const deposit = amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); });
     pack.list.before(bulk, deposit);
-    return { ...frame, search, clear, depAll };
+    return { ...frame, search, clear, depAll, tracker };
   }
 
   function fill() {
-    const { values, sides: [stored, pack], search, clear, depAll } = view;
+    const { values, sides: [stored, pack], search, clear, depAll, tracker } = view;
+    tracker.hidden = !game.craftingProject;
     const worth = game.bank.items.reduce((total, e) => total + (getItem(e.id)?.value || 0) * e.qty, 0);
     values[0].textContent = number.format(game.bank.count('coins'));
     values[1].textContent = coins(worth);

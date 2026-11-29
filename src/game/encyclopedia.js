@@ -84,7 +84,7 @@ function nearestNpcOf(game, pred) {
  *  A node needs your skill level; a monster drop counts if it comes at least
  *  1 kill in 100 from a monster no more than 20 levels above your fight
  *  level (so Go never sends a beginner to a boss for its rare). */
-export function nearestSource(game, id) {
+export function nearestSource(game, id, { includeLocked = false } = {}) {
   const p = game?.player;
   if (!p) return null;
   const level = (s) => game.skills?.level?.(s) || 1;
@@ -92,7 +92,7 @@ export function nearestSource(game, id) {
   const cands = [];
   const srcs = itemSources(id);
   const nodeObjs = new Set();
-  for (const s of srcs) if (s.kind === 'node' && s.source.objIds && level(s.source.skill) >= s.source.level) for (const o of s.source.objIds) nodeObjs.add(o);
+  for (const s of srcs) if (s.kind === 'node' && s.source.objIds && (includeLocked || level(s.source.skill) >= s.source.level)) for (const o of s.source.objIds) nodeObjs.add(o);
   if (nodeObjs.size) {
     let best = null;
     for (const o of game.world?.objects || []) {
@@ -107,7 +107,7 @@ export function nearestSource(game, id) {
     const s = nearestNpcOf(game, (n) => shopIds.has(n.def?.shop));
     if (s) cands.push({ kind: 'shop', label: getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
   }
-  const drops = new Set(srcs.filter((s) => s.kind === 'drop' && s.chance >= 0.01 && s.level <= fight + 20).map((s) => s.npcId));
+  const drops = new Set(srcs.filter((s) => s.kind === 'drop' && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => s.npcId));
   if (drops.size) {
     const s = nearestNpcOf(game, (n) => drops.has(n.npcId));
     if (s) cands.push({ kind: 'drop', label: getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist, npcId: s.npcId });
