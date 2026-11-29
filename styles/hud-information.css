@@ -156,6 +156,22 @@
 .hud-icon-plate.paint-ready > .hud-icon-paint { visibility: visible; }
 
 .nl-level-icon { display: inline-flex; vertical-align: middle; margin-inline-end: 5px; }
+#game-root #notice-lane .nl-milestone {
+  border-inline-start-color: #b57b30;
+  background: linear-gradient(110deg, #f6dfab, #fff6df 50%, #f7eedb);
+}
+.nl-milestone .nl-level-icon {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff2b9 28%, #edc978);
+  padding: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .nl-milestone:not(.nl-kept) .nl-level-icon { animation: milestoneGlint .4s var(--ease-out) both; }
+}
+@keyframes milestoneGlint {
+  from { opacity: .55; transform: scale(.8); }
+  to { opacity: 1; transform: none; }
+}
 #game-root #notice-lane .nl-celebration {
   padding: 6px 8px;
   border-color: #ad8753;

@@ -731,65 +731,16 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
 #notice-lane .nl-card.nl-leaving { position: absolute; top: 0; left: 0; max-width: 100%; animation: uiNoticeOut var(--dur-2) var(--ease-exit) forwards; }
 @keyframes uiNoticeOut { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
 
-/* A milestone level (motion.js celebrateLevel): a gold badge with a burst of
-   rays and confetti near the top of the screen, then it floats off. It sits
-   over the world and sheets, under windows, takes no taps and moves nothing. */
-#lvl-burst { position: absolute; left: 50%; top: 24%; z-index: 76; width: 0; height: 0; pointer-events: none; display: none; }
-#lvl-burst.show { display: block; }
-#lvl-burst .lb-card {
-  position: absolute; left: 0; top: 0; translate: -50% -50%;
-  display: flex; align-items: center; gap: 10px; padding: 6px 20px 6px 6px; white-space: nowrap;
-  background-color: var(--paper); background-image: var(--paper-grain); color: var(--aw-text);
-  border: var(--stroke-bold) solid var(--aw-ink); border-radius: var(--r-pill); box-shadow: var(--shadow-float);
-  animation: lbIn var(--dur-3) var(--ease-pop) both;
-}
-#lvl-burst .lb-ic {
-  display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%;
-  background: var(--aw-sun) var(--gloss); border: var(--stroke) solid var(--aw-ink);
-}
-#lvl-burst .lb-ic img, #lvl-burst .lb-ic svg { width: 34px; height: 34px; display: block; }
-#lvl-burst .lb-words { display: flex; flex-direction: column; line-height: 1.1; }
-#lvl-burst .lb-lvl { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xl); color: var(--aw-gold-text); text-shadow: 0 2px 0 var(--rim); }
-#lvl-burst .lb-name { font-size: var(--fs-sm); font-weight: var(--fw-label); color: var(--aw-text-sec); }
-#lvl-burst .lb-name i { font-style: normal; color: var(--aw-sun-deep); }
-#lvl-burst .lb-rays {
-  position: absolute; left: 0; top: 0; width: 240px; height: 240px; translate: -50% -50%; border-radius: 50%;
-  background: repeating-conic-gradient(rgba(245,184,46,.65) 0 9deg, transparent 9deg 30deg);
-  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
-  animation: lbRays 1.6s var(--ease-std) both;
-}
-#lvl-burst .lb-bits i {
-  position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 2px; background: var(--aw-sun);
-  border: 1.5px solid var(--aw-ink); opacity: 0; animation: lbBit 700ms var(--ease-std) 60ms both;
-}
-#lvl-burst .lb-bits i:nth-child(3n+1) { background: var(--aw-bloom); border-radius: 50%; }
-#lvl-burst .lb-bits i:nth-child(3n+2) { background: var(--aw-sky); }
-#lvl-burst.out .lb-card { animation: lbOut var(--dur-3) var(--ease-exit) forwards; }
-#lvl-burst.out .lb-rays { animation: uiFadeOut var(--dur-2) ease-in forwards; }
-@keyframes lbIn { from { opacity: 0; transform: translateY(10px) scale(.6); } to { opacity: 1; transform: none; } }
-@keyframes lbOut { to { opacity: 0; transform: translateY(-14px) scale(.96); } }
-@keyframes lbRays { 0% { opacity: 0; transform: scale(.4) rotate(0deg); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1) rotate(40deg); } }
-@keyframes lbBit {
-  0% { opacity: 1; transform: rotate(var(--a)) translateY(-26px) scale(1); }
-  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d) - 34px)) rotate(120deg) scale(.5); }
-}
-/* Phones: in the clear band between the XP counter and the player's head,
-   right of the level-up toasts and left of the menu button. */
-@media (max-width: 540px) {
-  #lvl-burst { top: 269px; left: calc(50% + 34px); }
-  #lvl-burst .lb-rays { width: 200px; height: 200px; }
-}
-
 /* Stillness: the system's reduced motion and Settings > Reduce motion (the
    blanket rules in main.css cut durations; these drop the extras outright). */
 @media (prefers-reduced-motion: reduce) {
   :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .dialogue-option, #modal-body .dlg-foot,
     #cmd-search, #cmd-search .cs-box, .ui-bump, .ui-bump-big) { animation: none; }
-  #lvl-burst, .ui-ghost { display: none !important; }
+  .ui-ghost { display: none !important; }
 }
 body.reduce-motion :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .dialogue-option, #modal-body .dlg-foot,
   #cmd-search, #cmd-search .cs-box, .ui-bump, .ui-bump-big) { animation: none; }
-body.reduce-motion :is(#lvl-burst, .ui-ghost) { display: none !important; }
+body.reduce-motion .ui-ghost { display: none !important; }
 
 /* ---------- Pop and fade: windows and the side panel ----------
    Windows and the side panel pop open (a short rise, a touch of scale that

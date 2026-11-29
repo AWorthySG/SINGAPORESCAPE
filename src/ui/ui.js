@@ -108,7 +108,7 @@ import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { applyAccessibility, playCloseGhost, inlineIcon } from './uifx.js';
-import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel, motionOff } from './motion.js';
+import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
@@ -3925,11 +3925,10 @@ export class UI {
     }
     this.xpHud?.levelUp(last.sk.id);
     const more = q.size > 1 ? ` (and ${q.size - 1} more skill${q.size > 2 ? 's' : ''})` : '';
-    (this.lane ||= new NoticeLane(this)).push({ kind: 'level', ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
+    (this.lane ||= new NoticeLane(this)).push({ kind: big ? 'milestone' : 'level', ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
       html: `<span class="nl-level-icon">${hudSkillIcon(last.sk.id, 18)}</span><span class="big">${last.sk.name} ${last.to}</span>`
         + `${last.n > 1 ? `+${last.n} levels` : 'Level up!'}${more}${last.news && big ? ` <span class="lvl-news">${escapeHtml(last.news)}</span>` : ''}`,
     });
-    if (big) celebrateLevel({ skill: last.sk.id, name: last.sk.name, level: last.to, more: q.size - 1 }, this.game);
     q.clear();
   }
 
