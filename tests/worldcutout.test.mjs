@@ -104,10 +104,14 @@ test('sitting and sleeping cats use navy strokes while their art loads', () => {
 
 test('shoreline trees and stumps paint their submerged roots through the water', () => {
   globalThis.Image = class { complete = true; naturalWidth = 100; naturalHeight = 100; };
-  const draws = [], savedAlphas = [];
+  const draws = [], savedAlphas = [], events = [];
   const ctx = new Proxy({ globalAlpha: 1 }, {
     get(target, key) {
-      if (key === 'drawImage') return (img, ...args) => draws.push({ src: img.src, alpha: target.globalAlpha, height: args[3] });
+      if (key === 'drawImage') return (img, ...args) => {
+        draws.push({ src: img.src, alpha: target.globalAlpha, height: args[3] });
+        events.push('art');
+      };
+      if (key === 'stroke') return () => events.push('wake');
       if (key === 'save') return () => savedAlphas.push(target.globalAlpha);
       if (key === 'restore') return () => { target.globalAlpha = savedAlphas.pop(); };
       return target[key] ?? (() => {});
@@ -116,11 +120,21 @@ test('shoreline trees and stumps paint their submerged roots through the water',
   const o = { objId: 'mangrove', def: OBJECTS.mangrove, x: 1, y: 1, waterRoots: true };
   try {
     drawObjectSprite(ctx, o, 50, 50, 100, false, false, 0.4);
-    assert.deepEqual(draws.map(({ alpha, height }) => [alpha, height]), [[0.4, 77], [1, 10], [0.48, 13]]);
+    assert.deepEqual(draws.map(({ alpha, height }) => [alpha, height]), [[0.4, 77], [1, 6], [0.48, 17]]);
+    assert.deepEqual(events, ['art', 'art', 'art', 'wake', 'wake']);
     draws.length = 0;
     drawObjectSprite(ctx, { ...o, depleted: true }, 50, 50, 100);
     assert.ok(draws.every(({ src }) => src.endsWith('stump-mangrove.webp')));
     assert.deepEqual(draws.map(({ alpha, height }) => [alpha, height]), [[1, 78], [0.48, 22]]);
+    const willow = { ...o, objId: 'willow', def: OBJECTS.willow };
+    draws.length = 0;
+    drawObjectSprite(ctx, willow, 50, 50, 100);
+    assert.deepEqual(draws.map(({ alpha, height }) => [alpha, height]), [[1, 86], [0.48, 14]]);
+    draws.length = events.length = 0;
+    drawObjectSprite(ctx, { ...willow, waterRoots: false }, 50, 50, 100);
+    assert.equal(draws.length, 1);
+    assert.equal(draws[0].alpha, 1);
+    assert.deepEqual(events, ['art']);
     assert.equal(ctx.globalAlpha, 1);
   } finally { delete globalThis.Image; }
 });

@@ -125,16 +125,19 @@ export class WaterDepth {
   drawMirror(ctx, art, cx, fy, time, seed) {
     const img = this.mirror(art.img);
     if (!img) return;
-    const w = art.w, h = art.h * 0.88;
+    // The upper edge of the reflected picture meets the real waterline.
+    // The image is already upside down, so discard the submerged rows first.
+    const submerged = art.submerged || 0, cut = Math.round(submerged * img.height);
+    const rows = img.height - cut, w = art.w, h = art.h * (1 - submerged) * 0.88;
     ctx.save();
-    ctx.translate(cx, fy);
+    ctx.translate(cx, fy - art.h * submerged);
     if (art.flip) ctx.scale(-1, 1);
-    if (!time) ctx.drawImage(img, -w / 2, 0, w, h);
-    else for (let i = 0, top = 0; i < 3; i++) {
-      const end = Math.round((i + 1) * img.height / 3);
+    if (!time) ctx.drawImage(img, 0, cut, img.width, rows, -w / 2, 0, w, h);
+    else for (let i = 0, top = cut; i < 3; i++) {
+      const end = cut + Math.round((i + 1) * rows / 3);
       if (end === top) continue;
       const ripple = Math.sin(time * 0.0021 + i * 1.85 + seed) * (0.28 + i * 0.88);
-      ctx.drawImage(img, 0, top, img.width, end - top, -w / 2 + ripple, h * top / img.height, w, h * (end - top) / img.height);
+      ctx.drawImage(img, 0, top, img.width, end - top, -w / 2 + ripple, h * (top - cut) / rows, w, h * (end - top) / rows);
       top = end;
     }
     ctx.restore();

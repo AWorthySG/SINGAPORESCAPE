@@ -42,7 +42,7 @@ test('a landmark’s reflection spans its full frontage and belongs to the chunk
 });
 
 test('a cached reflection is flipped, fades out and draws as one still or three rippling bands', () => {
-  const stops = [], transforms = [], draws = [];
+  const stops = [], transforms = [], draws = [], pivots = [];
   let baked = 0;
   const water = new WaterDepth((width, height) => {
     baked++;
@@ -52,7 +52,7 @@ test('a cached reflection is flipped, fades out and draws as one still or three 
       createLinearGradient() { return { addColorStop: (...args) => stops.push(args) }; },
     } };
   });
-  const ctx = { save() {}, restore() {}, translate() {}, scale() {}, drawImage: (...args) => draws.push(args) };
+  const ctx = { save() {}, restore() {}, translate: (...args) => pivots.push(args), scale() {}, drawImage: (...args) => draws.push(args) };
   const art = { img: { naturalWidth: 100, naturalHeight: 120 }, w: 45, h: 64 };
   water.drawMirror(ctx, art, 50, 90, 0, 1);
   assert.deepEqual(transforms[0], [1, 0, 0, -1, 0, 120]);
@@ -63,4 +63,13 @@ test('a cached reflection is flipped, fades out and draws as one still or three 
   assert.equal(baked, 1);
   assert.equal(draws.length, 4);
   assert.equal(draws.slice(1).reduce((rows, d) => rows + d[4], 0), 120);
+
+  const rooted = { ...art, submerged: 0.17 };
+  water.drawMirror(ctx, rooted, 50, 90, 0, 1);
+  water.drawMirror(ctx, rooted, 50, 90, 1000, 1);
+  assert.equal(baked, 1, 'the wet tree can use the same flipped image');
+  assert.deepEqual(pivots.slice(-2), [[50, 90 - 64 * 0.17], [50, 90 - 64 * 0.17]]);
+  assert.deepEqual(draws[4].slice(1, 5), [0, 20, 100, 100]);
+  assert.equal(draws[5][2], 20);
+  assert.equal(draws.slice(5).reduce((rows, d) => rows + d[4], 0), 100);
 });

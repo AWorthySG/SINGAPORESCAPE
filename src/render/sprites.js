@@ -2977,6 +2977,7 @@ export function worldArtBox(obj, time = 0, out = {}) {
   const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look?.s ?? 1);
   out.img = img; out.w = img.naturalWidth * s; out.h = img.naturalHeight * s; out.foot = foot;
   out.flip = !!look?.flip;
+  out.submerged = rootWaterDepth(obj);
   return out;
 }
 /** The box a world object's picture is fitted to ([w, h, foot], world px),
@@ -3021,18 +3022,31 @@ export function tintedArt(img, tint, fishing = false) {
   _tinted.set(key, c);
   return c;
 }
+function rootWaterDepth(obj) {
+  if (!obj.waterRoots) return 0;
+  if (obj.depleted) return 0.22;
+  return obj.objId === 'mangrove' ? 0.17 : 0.14;
+}
+
 function drawRootWater(ctx, x, y, w) {
-  const r = Math.min(w * 0.28, 14);
   ctx.save();
-  ctx.fillStyle = 'rgba(24,91,99,0.27)';
-  ellipse(ctx, x, y + 3, r, 3.8); ctx.fill();
-  ctx.strokeStyle = 'rgba(153,221,198,0.46)'; ctx.lineWidth = 0.8;
+  ctx.fillStyle = 'rgba(24,91,99,0.28)';
+  ellipse(ctx, x, y + 3, Math.min(w * 0.28, 14), 3.8); ctx.fill();
+  ctx.restore();
+}
+
+// Draw the broken highlights over the lower roots, at their actual waterline.
+// Keeping them within the water tile separates the surface from the dry bank.
+function drawRootWake(ctx, x, y, w) {
+  const r = Math.min(w * 0.29, 13);
+  ctx.save();
+  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = 'rgba(179,229,213,0.54)';
   ctx.beginPath();
-  ctx.ellipse(x, y + 1, r, 2.8, 0, Math.PI * 1.08, Math.PI * 1.74);
+  ctx.ellipse(x, y, r * 0.78, 2.15, 0, Math.PI * 0.06, Math.PI * 0.76);
   ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(x + 2, y + 4, r * 0.83, 2.5, 0, Math.PI * 0.11, Math.PI * 0.73);
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(149,210,201,0.35)';
+  ctx.beginPath(); ctx.ellipse(x, y + 1.8, r, 2.9, 0, Math.PI * 0.23, Math.PI * 0.61); ctx.stroke();
   ctx.restore();
 }
 
@@ -3044,8 +3058,9 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend)
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
   const shopDepth = isDepthShop(obj);
   const plant = foliageKind(obj);
-  const depth = obj.waterRoots ? (obj.depleted ? 0.22 : 0.13) : 0;
-  if (depth) drawRootWater(ctx, cx, cy + foot - h * depth, w);
+  const depth = rootWaterDepth(obj);
+  const waterY = cy + foot - h * depth;
+  if (depth) drawRootWater(ctx, cx, waterY, w);
   else if (!obj.def.footprint && !plant && t !== 'fishing' && t !== 'dive' && foot > 0) {   // plants and landmarks have soft shadows in the ground layer
     ctx.fillStyle = 'rgba(34,48,74,0.16)';
     ellipse(ctx, cx, cy + foot - 1, Math.min(w * 0.42, 22), Math.min(h * 0.12, 5)); ctx.fill();
@@ -3077,6 +3092,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend)
     }
   }
   ctx.restore();
+  if (depth) drawRootWake(ctx, cx, waterY, w);
 }
 
 export function drawMiningRockSprite(ctx, obj, cx, cy, reduced, layout) {
@@ -3114,12 +3130,13 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   }
   if (obj.def.footprint) return;   // a landmark has no drawn stand-in: it appears once its picture loads
   if (obj.waterRoots) {
-    const level = obj.depleted ? 6 : 8;
-    drawRootWater(ctx, cx, cy + level, obj.depleted ? 30 : 46);
+    const level = obj.depleted ? 6 : 8, w = obj.depleted ? 30 : 46;
+    drawRootWater(ctx, cx, cy + level, w);
     ctx.save();
     ctx.beginPath(); ctx.rect(cx - 34, cy - 48, 68, 48 + level); ctx.clip();
     drawObjectRaw(ctx, obj, cx, cy, time);
     ctx.restore();
+    drawRootWake(ctx, cx, cy + level, w);
     return;
   }
   if (CACHED_OBJECTS.has(t)) {
