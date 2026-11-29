@@ -586,7 +586,8 @@ export class TitleScreen {
     this._shot = -1;
     if (!splash) return;
     this.el = {
-      fill: splash.querySelector('.sl-fill'), bar: splash.querySelector('#splash-loader'),
+      fill: splash.querySelector('.sl-fill'), bar: splash.querySelector('.sl-track'),
+      percent: splash.querySelector('.sl-percent'), inner: splash.querySelector('.splash-inner'),
       tip: splash.querySelector('.sl-tip'), status: splash.querySelector('.sl-status'),
       enterLabel: splash.querySelector('.splash-enter-label'),
       fade: splash.querySelector('.title-fade'), place: splash.querySelector('.title-place'),
@@ -595,6 +596,7 @@ export class TitleScreen {
     };
     document.body.classList.add('title-on');
     if (this.still) splash.classList.add('title-still');
+    if (this.lowFx) splash.classList.add('title-low');
     if (!this.keyArtActive) this._showTip();
   }
 
@@ -624,14 +626,20 @@ export class TitleScreen {
     if (keyArt) {
       this._titleArt = [this.tracker.add(keyArt)];
       this._sky = keyArt;
-      if (keyArt.complete && !keyArt.naturalWidth) this._useSkyline();
-      else keyArt.addEventListener('error', () => { if (this.active) this._useSkyline(); }, { once: true });
+      const showArt = () => this.splash.classList.add('title-art-ready');
+      if (keyArt.complete) {
+        if (keyArt.naturalWidth) showArt(); else this._useSkyline();
+      } else {
+        keyArt.addEventListener('load', showArt, { once: true });
+        keyArt.addEventListener('error', () => { if (this.active && !this.leaving) this._useSkyline(); }, { once: true });
+      }
     } else this._useSkyline();
   }
 
   /** Set up the layered skyline if the key art is unavailable. */
   _useSkyline() {
     this.splash.classList.remove('title-keyart-on');
+    if (this.el.status) this.el.status.textContent = 'Painting the island…';
     this._showTip();
     for (const id of this._cast()) warmHero(id);
     if (!this.still && !this.lowFx) for (const k of PETALS) fxImage(`particle-${k}`);
@@ -794,16 +802,22 @@ export class TitleScreen {
     const keyArt = this.keyArtActive;
     // Only the skyline reveal waits for the animated bar. The painted title
     // shows Enter as soon as the actual loading work is complete.
-    const target = keyArt ? st.ratio : Math.min(0.1 + 0.9 * st.ratio, this.shown + Math.min(dt, 500) / 600);
+    const progress = st.idle ? 1 : st.ratio;
+    const target = keyArt || this.still ? progress : Math.min(progress, this.shown + dt / 600);
     this.shown = Math.max(this.shown, target);
-    if (this.el.fill) this.el.fill.style.transform = `scaleX(${this.shown.toFixed(3)})`;
-    this.el.bar?.setAttribute('aria-valuenow', String(Math.round(this.shown * 100)));
-    if (!keyArt) {
-      if (this.el.status) this.el.status.textContent = st.total ? `Painting the island… ${st.loaded} / ${st.total}` : 'Painting the island…';
-      if (Math.floor(this.loadMs / TIP_MS) !== this._tipN) this._showTip();
-    }
-    const filled = keyArt || (this.loadMs >= SKYLINE_MIN_LOAD_MS && this.shown >= 0.99);
+    this._showProgress();
+    if (!keyArt && Math.floor(this.loadMs / TIP_MS) !== this._tipN) this._showTip();
+    const filled = keyArt || this.still || (this.loadMs >= SKYLINE_MIN_LOAD_MS && this.shown >= 0.99);
     if ((st.idle && filled) || this.loadMs >= LOAD_MAX_MS) { this._untrack(); this._rest = 0; }
+  }
+
+  _showProgress() {
+    const percent = Math.min(this.ready ? 100 : 99, Math.floor(this.shown * 100));
+    const value = String(percent);
+    if (this.el.bar?.getAttribute('aria-valuenow') === value) return;
+    if (this.el.fill) this.el.fill.style.transform = `scaleX(${percent / 100})`;
+    this.el.bar?.setAttribute('aria-valuenow', value);
+    if (this.el.percent) this.el.percent.textContent = `${value}%`;
   }
 
   _showTip() {
@@ -814,8 +828,8 @@ export class TitleScreen {
   _becomeReady() {
     this.ready = true;
     this._untrack();
-    if (this.el.fill) this.el.fill.style.transform = 'scaleX(1)';
-    this.el.bar?.setAttribute('aria-valuenow', '100');
+    this.shown = 1;
+    this._showProgress();
     this.splash.classList.add('ready');
     this.splash.classList.remove('loading');
     if (!this.keyArtActive) this._startSkylineActors();
@@ -868,7 +882,8 @@ export class TitleScreen {
     if (!this.active || this.leaving) return;
     this.leaving = true;
     const s = this.splash;
-    s.style.pointerEvents = 'none';
+    // Keep the splash intercepting taps over the canvas during the fade.
+    if (this.el.inner) this.el.inner.inert = true;
     const handBack = () => {
       this._handedBack = true;
       if (this.game) { this.game.camera.snapped = false; this.game.camera.setZoomMul?.(1); }
@@ -881,7 +896,7 @@ export class TitleScreen {
       s.classList.add('hidden'); this.stage?.stop(); this.active = false; if (this.el.petals) this.el.petals.innerHTML = '';
       if (this._onPointer) removeEventListener('pointermove', this._onPointer);
     };
-    if (this.still) {
+    if (this.still || prefersReducedMotion()) {
       handBack();
       hide();
       enter();

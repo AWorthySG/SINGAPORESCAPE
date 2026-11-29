@@ -154,10 +154,15 @@ test('the painted title waits for the opening view and skips the hero stage', (t
     const classes = new Set(['loading', 'title-keyart-on']);
     const keyArt = { complete: true, naturalWidth: 1920, addEventListener() {} };
     const label = { textContent: 'Begin adventure' };
+    const fill = { style: {} }, progress = { textContent: '0%' };
+    const attrs = new Map([['aria-valuenow', '0']]);
+    const track = { getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     const splash = {
       style: {},
       classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
-      querySelector: (s) => ({ '.title-keyart': keyArt, '.splash-enter-label': label }[s]),
+      querySelector: (s) => ({
+        '.title-keyart': keyArt, '.splash-enter-label': label, '.sl-fill': fill, '.sl-track': track, '.sl-percent': progress,
+      }[s]),
     };
     const title = new TitleScreen(splash, { still: true });
     const camera = { cx: 2750, cy: 1200, snapped: true };
@@ -168,11 +173,21 @@ test('the painted title waits for the opening view and skips the hero stage', (t
     assert.equal(label.textContent, pendingStyleChoice ? 'Begin adventure' : 'Continue adventure');
     for (let i = 0; i < 3; i++) title.frame(16);
     assert.equal(title.ready, false, 'a pending opening image keeps the title loading');
+    assert.ok(classes.has('title-art-ready'), 'the scene can animate while the world still loads');
+    assert.equal(progress.textContent, '50%');
+    assert.equal(attrs.get('aria-valuenow'), '50');
+    assert.equal(fill.style.transform, 'scaleX(0.5)');
     assert.deepEqual([camera.cx, camera.cy], [2750, 1200], 'preload the player view instead of panning the title tour');
 
+    const latePicture = title.tracker.add({ complete: false });
+    title.frame(16);
+    assert.equal(progress.textContent, '50%', 'more discovered assets do not move the bar backwards');
     openingPicture.complete = true;
+    latePicture.complete = true;
     title.frame(16);
     assert.equal(title.ready, true, 'settled images take the player straight to the ready title');
+    assert.equal(progress.textContent, '100%');
+    assert.equal(attrs.get('aria-valuenow'), '100');
     assert.equal(title._startSkylineActors.mock.callCount(), 0, 'the painted scene has no hero or petal stages');
     assert.ok(title.worldHidden, 'pause world rendering under the finished key art');
 
@@ -193,10 +208,11 @@ test('the painted title fades before resuming the renderer and opening the picke
 
   const classes = new Set(['ready', 'title-keyart-on']);
   const keyArt = { complete: true, naturalWidth: 1920, addEventListener() {} };
+  const inner = { inert: false };
   const splash = Object.assign(new EventTarget(), {
     style: {},
     classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c) },
-    querySelector: (s) => s === '.title-keyart' ? keyArt : null,
+    querySelector: (s) => ({ '.title-keyart': keyArt, '.splash-inner': inner }[s]),
   });
   const title = new TitleScreen(splash, { still: false });
   title.warm();
@@ -204,6 +220,7 @@ test('the painted title fades before resuming the renderer and opening the picke
   const enter = t.mock.fn();
   title.exit(enter);
   assert.ok(classes.has('leaving') && !classes.has('hidden') && title.worldHidden);
+  assert.ok(inner.inert, 'the title buttons cannot be activated a second time during the fade');
   assert.equal(enter.mock.callCount(), 0);
 
   for (const propertyName of ['transform', 'opacity', 'opacity']) {
@@ -222,7 +239,8 @@ test('the splash keeps #splash-enter and the loading bar, and the picker keeps c
   assert.match(splash, /class="splash-enter-label">Begin adventure</);
   assert.match(splash, /class="splash-scene">Transit Road, Nee Soon Camp</);
   assert.match(splash, /class="sl-status">Unfolding the map&hellip;</);
-  assert.match(splash, /id="splash-loader" role="progressbar"[^>]*aria-valuenow="0"/);
+  assert.match(splash, /class="sl-track" role="progressbar" aria-label="Loading the world" aria-valuenow="0"/);
+  assert.match(splash, /class="sl-percent" aria-hidden="true">0%/);
   for (const cls of ['title-skyline', 'title-heroes', 'title-particles', 'title-fade', 'sl-fill', 'sl-tip']) assert.ok(splash.includes(`class="${cls}"`), cls);
   assert.match(html, /<link rel="stylesheet" href="styles\/title.css" \/>/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');

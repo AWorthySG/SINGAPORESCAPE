@@ -1,8 +1,8 @@
 /* ======================================================================
    Title screen, loading bar and class picker stages (src/ui/title.js)
    ----------------------------------------------------------------------
-   Loaded after main.css and kept apart from it. The splash starts as cream
-   paper with a loading bar under the title; once everything has loaded
+   The Transit Road title is styled in heritage.css. The fallback starts as
+   cream paper with a loading bar under the title; once everything has loaded
    (#splash.ready) the paper fades away to show the live world touring behind
    it, with a painted skyline, a row of heroes and drifting petals in front.
    Layers, back to front: the paper (::before), the cream dip that covers each
@@ -220,12 +220,16 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 
 /* ---- Loading bar and tips (shown in place of the Enter button) ---- */
 #splash-loader { width: min(300px, 100%); margin: 2px auto 0; }
+.sl-caption { display: flex; justify-content: space-between; align-items: baseline; gap: 1ch; }
+.sl-status, .sl-percent { font-size: var(--fs-sm); font-weight: 800; color: var(--aw-text-sec); }
+.sl-status { margin: 0; }
+.sl-percent { font-variant-numeric: tabular-nums; }
 .sl-track {
-  position: relative; height: 14px; border-radius: 999px; overflow: hidden;
+  position: relative; height: 14px; margin: 6px 0; border-radius: 999px; overflow: hidden;
   background: var(--aw-muted); border: 2px solid var(--aw-ink); box-shadow: var(--shadow-sticker-sm);
 }
 .sl-fill {
-  position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0.04); transition: transform .3s ease;
+  position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); transition: transform .25s ease-out;
   background: linear-gradient(90deg, var(--aw-sun), var(--aw-accent));
 }
 /* Soft moving stripes, so the bar looks alive even while one big file loads. */
@@ -235,7 +239,6 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   animation: slStripes 1s linear infinite;
 }
 @keyframes slStripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
-.sl-status { margin: 7px 0 2px; font-size: var(--fs-sm); font-weight: 800; color: var(--aw-text-sec); font-variant-numeric: tabular-nums; }
 .sl-tip { margin: 0 auto; max-width: 320px; min-height: 3.2em; font-size: var(--fs-sm); line-height: 1.35; color: var(--aw-text-sec); }
 .sl-tip b { color: var(--aw-text); }
 #splash.loading #splash-enter { display: none; }
