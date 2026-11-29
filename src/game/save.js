@@ -1,5 +1,6 @@
 import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
+import { readCraftingProject } from './craftingtracker.js';
 import { captureResumeTask, readResumeTask } from './resumetask.js';
 import { POTIONS, CROP_BY_ID } from '../data/trades.js';
 import { SAVE_KEY } from '../config.js';
@@ -56,6 +57,7 @@ export function snapshot(game) {
     worldLayout: game.world.layout === GEOGRAPHIC_LAYOUT ? GEOGRAPHIC_LAYOUT : undefined,
     savedAt: Date.now(),
     firstJourney: game.firstJourney || undefined,
+    craftingProject: readCraftingProject(game.craftingProject) || undefined,
     islandLife: game.islandLife || undefined,
     resumeTask: captureResumeTask(game) || undefined,
     player: {
@@ -579,4 +581,5 @@ function loadFields(game, data) {
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
+  game.craftingProject = readCraftingProject(data.craftingProject);
 }

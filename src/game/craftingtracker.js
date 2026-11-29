@@ -1,0 +1,74 @@
+import { OBJECTS } from '../data/objects.js';
+import { makeCap } from './autoprocess.js';
+import { nearestSource } from './encyclopedia.js';
+import { allRecipes, itemSources, nearestObject } from './skillguide.js';
+
+const STATION_KINDS = new Set(['cook', 'dish', 'smelt', 'smith', 'craft', 'fletch', 'brew', 'saw', 'kiln', 'build', 'wok', 'restore']);
+
+// Keep pins stable when new recipes are inserted or ingredient quantities
+// change. The inputs distinguish recipes such as shafts from different logs.
+export function craftingRecipeKey(skill, result, inputs) {
+  return `${skill}:${result}:${[...new Set(inputs.map(({ id }) => id))].sort().join(',')}`;
+}
+
+let recipes;
+function recipeIndex() {
+  if (!recipes) recipes = new Map(allRecipes().filter((r) => STATION_KINDS.has(r.kind)).map((r) => [
+    craftingRecipeKey(r.skill, r.output.id, r.inputs), r,
+  ]));
+  return recipes;
+}
+
+export function readCraftingProject(value) {
+  if (!value || typeof value.key !== 'string' || !Number.isSafeInteger(value.batches) || value.batches < 1
+    || value.batches > makeCap({}) || !recipeIndex().has(value.key)) return null;
+  return { key: value.key, batches: value.batches };
+}
+
+export function setCraftingProject(game, value) {
+  const pin = readCraftingProject(value);
+  if (!pin && value !== null) return null;
+  game.craftingProject = pin;
+  game.saveSoon = true;
+  return pin;
+}
+
+export function craftingChecklist(game) {
+  const pin = readCraftingProject(game.craftingProject);
+  if (!pin) return null;
+  const recipe = recipeIndex().get(pin.key);
+  const amounts = new Map();
+  for (const { id, qty } of recipe.inputs) amounts.set(id, (amounts.get(id) || 0) + qty * pin.batches);
+  const materials = [...amounts].map(([id, needed]) => {
+    const backpack = game.inventory.count(id);
+    const bank = game.bank.count(id);
+    const toWithdraw = Math.min(bank, Math.max(0, needed - backpack));
+    const missing = Math.max(0, needed - backpack - bank);
+    return { id, needed, backpack, bank, toWithdraw, missing };
+  });
+  return {
+    pin, recipe, materials,
+    covered: materials.filter(({ missing }) => missing === 0).length,
+    level: game.skills.level(recipe.skill),
+    toolReady: !recipe.tool || game.hasTool(recipe.tool),
+  };
+}
+
+/** Use the same map sources as the item guide. For manufactured ingredients,
+ *  fall back to a station where the player can make them. */
+export function craftingIngredientSource(game, id) {
+  const nearby = nearestSource(game, id);
+  if (nearby) return nearby;
+  let best = null;
+  for (const source of itemSources(id)) {
+    if (source.kind !== 'recipe') continue;
+    const spot = nearestObject(game, source.recipe.stations);
+    if (!spot) continue;
+    const ready = game.skills.level(source.recipe.skill) >= source.recipe.level
+      && (!source.recipe.tool || game.hasTool(source.recipe.tool));
+    if (!best || (ready && !best.ready) || (ready === best.ready && spot.dist < best.dist)) {
+      best = { ...spot, ready, kind: 'recipe', label: OBJECTS[spot.objId].name };
+    }
+  }
+  return best || nearestSource(game, id, { includeLocked: true });
+}

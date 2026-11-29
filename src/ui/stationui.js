@@ -8,6 +8,8 @@ import { COOKING, makeXp } from '../game/skilling.js';
 import { makeCap, nextJob, tradeRecipes } from '../game/autoprocess.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
+import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
+import { openCraftingTracker } from './craftingtrackerui.js';
 
 const number = new Intl.NumberFormat('en-GB');
 const format = (n) => number.format(n);
@@ -36,7 +38,7 @@ function action(label, fn) {
   return button;
 }
 
-function renderCard(details, skill, verb, onMake) {
+function renderCard(ui, details, skill, verb, onMake) {
   const card = document.createElement('article');
   card.className = 'recipe-card';
   const head = document.createElement('div');
@@ -44,6 +46,18 @@ function renderCard(details, skill, verb, onMake) {
   head.innerHTML = `<span class="trade-icon">${lazyIcon(itemIconSVG(details.result, 32))}</span>
     <div><h4></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
   head.querySelector('h4').textContent = getItem(details.result).name;
+  const key = craftingRecipeKey(skill, details.result, details.inputs);
+  const pin = action('', () => {
+    const game = ui.game;
+    if (game.craftingProject?.key !== key) {
+      const amount = makeQtyOf(game);
+      if (!setCraftingProject(game, { key, batches: Number.isFinite(amount) ? makeCap({ limit: amount }) : 1 })) return;
+      ui.renderTracker();
+    }
+    openCraftingTracker(ui);
+  });
+  pin.className = 'recipe-pin';
+  head.append(pin);
 
   const req = document.createElement('ul');
   req.className = 'recipe-requirements';
@@ -85,6 +99,10 @@ function renderCard(details, skill, verb, onMake) {
     card,
     ready: details.ready,
     update(game) {
+      const tracked = game.craftingProject?.key === key;
+      pin.textContent = tracked ? 'View tracker' : 'Pin recipe';
+      pin.setAttribute('aria-label', tracked ? `View tracker for ${getItem(details.result).name}` : `Pin recipe for ${getItem(details.result).name}`);
+      pin.classList.toggle('recipe-pinned', tracked);
       const n = Math.min(makeCap({ limit: makeQtyOf(game) }), details.batches);
       count.textContent = details.ready
         ? `${format(n)} ${n === 1 ? 'batch' : 'batches'} with your materials`
@@ -117,7 +135,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
         section.append(title);
       }
       const cards = group.recipes.map((recipe) => {
-        return renderCard(recipeDetails(game, skill, group.kind || mode, recipe), skill, verb, () => {
+        return renderCard(ui, recipeDetails(game, skill, group.kind || mode, recipe), skill, verb, () => {
           group.make(recipe);
           ui.closeModal();
         });

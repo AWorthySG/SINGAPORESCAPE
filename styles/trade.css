@@ -314,3 +314,133 @@
     z-index: 3;
   }
 }
+
+/* The pinned recipe shares the station and bank panels' paper and jade. */
+#game-root #modal-window:has(.craft-plan) { width: min(700px, 94vw); }
+#modal-body :is(.recipe-pin, .craft-plan button, .craft-plan-launch, .wm-back-to-plan) {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #aa9270;
+  border-radius: 10px;
+  background: #fffdf7;
+  box-shadow: none;
+  color: var(--menu-ink);
+  font: 800 var(--fs-md) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+}
+#modal-body .recipe-pin { flex: none; margin-inline-start: auto; }
+.recipe-head > div { min-width: 0; }
+#modal-body :is(.recipe-pinned, .craft-plan-material button, .craft-plan-amount button) {
+  background: var(--menu-action);
+  color: #fffaf0;
+  border-color: #254b45;
+}
+.craft-plan-launch, .wm-back-to-plan { margin: 0 0 8px; }
+#modal-body :is(.craft-plan, .craft-plan-launch, .wm-back-to-plan) :focus-visible,
+#modal-body :is(.craft-plan-launch, .wm-back-to-plan):focus-visible {
+  outline: 2px solid #327468;
+  outline-offset: 2px;
+}
+#game-root #quest-tracker .trk-craft-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 1px solid #a9baaa;
+  border-radius: 7px;
+  background: #e8efe3;
+  color: #234e47;
+  font: 800 var(--fs-sm) / 1.15 var(--font);
+  cursor: var(--cur-pointer);
+  text-align: start;
+}
+.trk-craft-plan b { min-width: 0; overflow-wrap: anywhere; }
+.trk-craft-plan .trk-ic { color: #83591c; }
+.trk-craft-plan .trk-prog { margin-inline-start: auto; }
+
+.craft-plan {
+  display: grid;
+  gap: 8px;
+  color: var(--menu-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.craft-plan [hidden] { display: none !important; }
+.craft-plan-header, .craft-plan-amount, .craft-plan-actions, .craft-plan-material-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.craft-plan-header { justify-content: space-between; }
+.craft-plan-item { display: flex; align-items: center; gap: 8px; }
+.craft-plan-item .trade-icon { flex: none; }
+.craft-plan-item :is(h3, h4) { margin: 0; font: 900 var(--fs-lg) / 1.15 var(--font-display); }
+.craft-plan :is(.craft-plan-yield, .craft-plan-source, .craft-plan-requirements) {
+  margin: 0;
+  color: #465853;
+  font-size: var(--fs-md);
+}
+.craft-plan-amount label { display: grid; gap: 3px; font-weight: 800; }
+.craft-plan-amount input {
+  box-sizing: border-box;
+  width: 94px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #aa9270;
+  border-radius: 8px;
+  background: #fffdf7;
+  color: var(--menu-ink);
+  font: 800 max(16px, var(--fs-lg)) / 1.2 var(--font);
+}
+.craft-plan-progress {
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  background: var(--menu-well);
+  font-weight: 800;
+}
+.craft-plan-progress.craft-plan-ready { background: #e8efe3; color: #234e47; }
+.craft-plan-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.craft-plan-material {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid var(--menu-line);
+  border-radius: 12px;
+  background: linear-gradient(155deg, #fffdf6, #fcf3e2);
+}
+.craft-plan-stock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+}
+.craft-plan-stock > div { padding: 4px 6px; border-radius: 6px; background: var(--menu-well); }
+.craft-plan-stock dt { font-size: var(--fs-sm); color: #465853; font-weight: 800; }
+.craft-plan-stock dd { margin: 0; font-size: var(--fs-lg); font-weight: 900; line-height: 1.2; }
+.craft-plan-material-foot { justify-content: space-between; align-items: center; }
+.craft-plan-material-state { color: #234e47; font-weight: 800; }
+.craft-plan-short .craft-plan-material-state { color: #862f24; }
+
+@media (max-width: 540px) {
+  .craft-plan-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse), (max-width: 620px) {
+  #modal-body :is(.recipe-pin, .craft-plan button, .craft-plan input, .craft-plan-launch, .wm-back-to-plan),
+  #game-root #quest-tracker .trk-craft-plan { min-height: 44px; }
+}
