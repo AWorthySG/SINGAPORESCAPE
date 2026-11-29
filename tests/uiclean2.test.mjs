@@ -287,9 +287,10 @@ test('a dialogue keeps its farewell apart, as a small button', () => {
   const act = { label: 'Any skilling contracts today?', next: 'end', action: 'skillContracts' };
   assert.equal(farewellSplit([ask, act]).bye, null, 'a choice that does something is not a farewell');
   assert.equal(farewellSplit([bye, ask]).bye, null, 'only the last one');
-  const src = read('src/ui/ui.js');
+  const src = read('src/ui/dialogueui.js');
   assert.match(src, /const art = speakerArt\(npc\.npcId\);/, 'the speaker\'s portrait');
-  assert.match(src, /b\.className = 'dlg-bye';/);
+  assert.match(src, /createElement\('button'\)/);
+  assert.match(src, /isBye \? 'dlg-bye' : 'dialogue-option'/);
 });
 
 // ---------------- Bank pins ----------------

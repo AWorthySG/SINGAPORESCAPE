@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { PANEL_TABS, UI } from '../src/ui/ui.js';
 import { pathJournalHTML } from '../src/ui/pathui.js';
+import { questObjectiveAmount } from '../src/ui/questjournal.js';
 
 function withDocument(doc, check) {
   const original = globalThis.document;
@@ -44,16 +45,33 @@ test('active quest cards are rendered once above the optional Journal details', 
   const target = 'rq_kampong_glam';
   game.quests[target] = { state: 'active', step: 1, n: 0 };
   const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
-  UI.prototype.renderQuestPanel.call({ game, el: { questPanel } });
+  const ui = { game, el: { questPanel }, _panelHidden: () => false };
+  UI.prototype.renderQuestPanel.call(ui);
   const html = questPanel.innerHTML;
   assert.ok(html.indexOf('Active quests') >= 0);
   assert.ok(html.indexOf(`data-quest="${target}"`) < html.indexOf('class="path-card'));
   assert.equal(html.match(/class="quest-row[^"]*" data-quest="rq_kampong_glam"/g).length, 1);
   assert.match(html, /<details class="path-card [^"]+" data-tier="neutral"><summary/);
   assert.match(html, /<details class="quest-row cross-card"><summary/);
+  assert.match(html, /data-journal-view="active"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(html, /class="quest-row journal-card" data-quest="life_skills"/);
+  ui._journalView = 'notStarted';
+  UI.prototype.renderQuestPanel.call(ui);
+  assert.match(questPanel.innerHTML, /data-journal-view="notStarted"[^>]*aria-pressed="true"/);
+  assert.match(questPanel.innerHTML, /class="quest-row journal-card" data-quest="life_skills"/);
+  assert.doesNotMatch(questPanel.innerHTML, /class="quest-row journal-card" data-quest="rq_kampong_glam"/);
   const open = pathJournalHTML({ game, _pathOpen: true, _crossOpen: true });
   assert.match(open, /data-tier="neutral" open><summary/);
   assert.match(open, /class="quest-row cross-card" open><summary/);
+});
+
+test('journal meters report counts for an objective without treating a step number as progress', () => {
+  assert.deepEqual(questObjectiveAmount('3/8 rats'), { have: 3, need: 8 });
+  assert.equal(questObjectiveAmount('Step 2/5'), null);
+  assert.deepEqual(questObjectiveAmount('Step 2/5 4/12'), { have: 4, need: 12 });
+  assert.deepEqual(questObjectiveAmount('Lesson 2/12: Fishing — 1,200/4,500 xp'), { have: 1200, need: 4500 });
+  assert.deepEqual(questObjectiveAmount('10/8'), { have: 8, need: 8 });
+  assert.equal(questObjectiveAmount('0/0'), null);
 });
 
 test('skill group links jump within the Skills scroller and focus the heading', () => {

@@ -25,7 +25,9 @@ export class Cutscene {
     this.id = opts.id || null;
     this.phase = this.lines.length ? 'in' : 'done';
     this.t = 0;
+    this.lineElapsed = 0;
     this.i = 0;
+    this.paused = false;
     this.skipped = false;
     if (this.reduce && this.phase === 'in') this.phase = 'line';
   }
@@ -49,7 +51,10 @@ export class Cutscene {
     if (this.phase === 'done') return false;
     this.t += dt;
     if (this.phase === 'in' && this.t >= SCENE_IN_MS) { this.phase = 'line'; this.t = 0; return true; }
-    if (this.phase === 'line' && this.t >= lineMs(this.lines[this.i].text)) return this._advance();
+    if (this.phase === 'line' && !this.paused) {
+      this.lineElapsed += dt;
+      if (this.lineElapsed >= lineMs(this.lines[this.i].text)) return this._advance();
+    }
     if (this.phase === 'out' && this.t >= SCENE_OUT_MS) { this.phase = 'done'; return true; }
     return false;
   }
@@ -61,6 +66,20 @@ export class Cutscene {
     return this._advance();
   }
 
+  /** Revisit the previous caption, keeping the player's playback setting. */
+  back() {
+    if (this.phase !== 'line' || this.i === 0) return false;
+    this.i--;
+    this.t = this.lineElapsed = 0;
+    return true;
+  }
+
+  togglePause() {
+    if (this.phase !== 'line') return false;
+    this.paused = !this.paused;
+    return true;
+  }
+
   /** Skip the rest: the bars slide away (at once with reduce motion). */
   skip() {
     if (this.phase === 'done' || this.phase === 'out') return false;
@@ -70,7 +89,7 @@ export class Cutscene {
   }
 
   _advance() {
-    this.t = 0;
+    this.t = this.lineElapsed = 0;
     if (++this.i < this.lines.length) return true;
     this.i = this.lines.length - 1;
     this._end();

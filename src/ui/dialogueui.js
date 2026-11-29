@@ -1,0 +1,91 @@
+import { speakerArt } from './storyui.js';
+import { easeHeight } from './motion.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** Keep the farewell separate when it follows other replies. */
+export function farewellSplit(options = []) {
+  const last = options.at(-1);
+  const bye = options.length > 1 && last && !last.action && (!last.next || last.next === 'end') ? last : null;
+  return { main: bye ? options.slice(0, -1) : options, bye };
+}
+
+/** Present the NPC's existing dialogue tree through native reply buttons. */
+export function openConversation(ui, npc, tree) {
+  const art = speakerArt(npc.npcId);
+  const show = (id, reply) => {
+    const node = tree[id];
+    if (!node || id === 'end') { ui.closeModal(); return; }
+    const render = (body) => {
+      const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" src="${esc(art.src)}"></span>` : '';
+      body.innerHTML = `<section class="talk">
+        ${reply ? `<p class="talk-echo"><b>You</b> ${esc(reply)}</p>` : ''}
+        <div class="dialogue talk-line${art ? ' has-portrait' : ''}">
+          ${pic}<div class="dlg-words" tabindex="-1"><div class="speaker">${esc(node.speaker || npc.name)}</div><p>${esc(node.text)}</p></div>
+        </div>
+        <div class="dialogue-options talk-options" role="group" aria-label="Replies"></div>
+      </section>`;
+      const talk = body.querySelector('.talk'), options = talk.querySelector('.talk-options');
+      if (art) {
+        const img = talk.querySelector('img');
+        img.style.filter = art.filter || '';
+        img.style.objectPosition = art.pos || '';
+      }
+      const { main, bye } = farewellSplit(node.options);
+      let picked = false;
+      const button = (option, isBye = false) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = isBye ? 'dlg-bye' : 'dialogue-option';
+        b.textContent = option.label;
+        if (option.action) b.classList.add('talk-action');
+        b.addEventListener('click', () => {
+          const current = ui.modal;
+          if (picked || current?.kind !== 'dialogue') return;
+          picked = true;
+          if (option.action) ui.game.handleDialogueAction(option.action);
+          // A reply can open another window, such as the skilling contracts.
+          if (ui.modal === current) show(option.next || 'end', option.label);
+        });
+        return b;
+      };
+      const choices = (main.length ? main : [{ label: 'Close' }]).map((o) => button(o));
+      options.append(...choices);
+      if (main.length >= 8) {
+        const search = document.createElement('label');
+        search.className = 'talk-search';
+        search.innerHTML = '<span>Find a reply</span><input type="search" autocomplete="off" enterkeyhint="search">';
+        const input = search.querySelector('input'), empty = document.createElement('p');
+        empty.className = 'talk-no-replies';
+        empty.textContent = 'No matching replies.';
+        empty.hidden = true;
+        input.addEventListener('input', () => {
+          const query = input.value.trim().toLocaleLowerCase();
+          for (const b of choices) b.hidden = !b.textContent.toLocaleLowerCase().includes(query);
+          empty.hidden = choices.some((b) => !b.hidden);
+        });
+        options.before(search);
+        options.after(empty);
+      }
+      if (bye) {
+        const foot = document.createElement('div');
+        foot.className = 'dlg-foot';
+        foot.appendChild(button(bye, true));
+        talk.appendChild(foot);
+      }
+    };
+    if (reply === undefined) {
+      ui.openModal(npc.name, render);
+      ui.modal.kind = 'dialogue';
+    } else {
+      ui.modal.render = render;
+      const body = ui.el.modalBody;
+      easeHeight(ui.el.modalWindow, () => {
+        render(body);
+        body.scrollTop = 0;
+        body.querySelector('.dlg-words')?.focus({ preventScroll: true });
+      }, ui.game);
+    }
+  };
+  show('start');
+}
