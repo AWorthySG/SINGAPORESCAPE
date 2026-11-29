@@ -7,6 +7,7 @@
 // are measured from the sheets; the motions are shared by body plan.
 import { TICK_MS } from '../config.js';
 import { HOLD_END, STRIKE_AT, WIND_END, swingBeats, travelPhase } from './motionkit.js';
+import { lionTell } from './creatureanim.js';
 
 const ease = (x) => 1 - (1 - x) * (1 - x);
 // Wind-up, strike, hold and recovery of an attack swing (attackK runs 0..1),
@@ -348,6 +349,10 @@ const RIG_DATA = {
   // The painted guardian's paws stay planted while its head, tail and halo move.
   lion_of_light: { plan: 'boss', fit: 1, amp: { tail: 0.5 },
     order: ['tail', 'base', 'head', 'gem'],
+    acting: {
+      head: { ...PLANS.boss.head, shift: (t, o) => o.calm ? 0 : 3.4 * lionTell(o.windAge, o.castK).bow },
+      gem: { grow: (t, o) => 1 + .15 * lionTell(o.windAge, o.castK).glow },
+    },
     piv: { base: [0.5162, 0.8359], head: [0.5576, 0.7711], tail: [0.23, 0.8661], gem: [0.5313, 0.2463], head_roar: [0.5576, 0.7711] } },
   hantu_tinggi: { plan: 'boss', fit: 0.861,
     order: ['tail', 'base', 'head', 'limb2', 'limb'],
@@ -433,6 +438,8 @@ const RIG_DATA = {
   // height), so `fit` matches the still's area rather than its height.
   mud_crab: { plan: 'crawl', kind: 'species', fit: 0.780,
     order: ['legs_far', 'legs_near', 'body', 'claw_far', 'claw'],
+    acting: { claw: { ...PLANS.crawl.claw, swing: strike(.60, .29, .05),
+      shift: (t, o) => -1.45 * (atkPhase(o.attackK ?? -1)?.wind || 0) } },
     piv: { legs_far: [0.2198, 0.6976], claw_far: [0.3539, 0.7354], legs_near: [0.6483, 0.7362], body: [0.4522, 0.5623], claw: [0.7258, 0.5239], claw_open: [0.7258, 0.5239] } },
   kelong_crab: { plan: 'crawl', kind: 'species', fit: 0.703,
     order: ['legs_far', 'claw_far', 'legs_near', 'body', 'claw'],
@@ -467,7 +474,7 @@ function build(id, d) {
   const parts = {};
   const flap = FLAP[id];
   for (const n of d.order) {
-    const p = plan[n] || {};
+    const p = d.acting?.[n] || plan[n] || {};
     const amp = d.amp?.[n] ?? 1;   // adapt a part's swing to its weight or orientation
     const motion = flap || (n === 'limb' ? d.strikeJoin : undefined);
     const sw = p.swing ? (motion ? (t, o) => p.swing(t, o, motion) : p.swing) : null;
@@ -475,6 +482,7 @@ function build(id, d) {
       piv: d.piv[n],
       swing: sw && amp !== 1 ? (t, o) => sw(t, o) * amp : sw,
       grow: p.grow || null,
+      shift: p.shift || null,
       // An alternate picture (open mouth, folded wing, striking arm) shown while the test holds.
       alt: p.swap && files.includes(p.swap[0]) ? p.swap[0] : null,
       swap: p.swap ? (motion ? (o, t) => p.swap[1](o, t, motion) : p.swap[1]) : null,

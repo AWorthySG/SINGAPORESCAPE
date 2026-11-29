@@ -61,6 +61,10 @@ guardPageShift();   // taps landing off-target after the iPhone keyboard (see in
 clickSecondFingerTaps();
 
 game.ui = ui;
+ui.readWayfindingAt = (x, y) => {
+  const sign = renderer.wayfindingAt(x, y);
+  if (sign) ui.openWayfinding(sign);
+};
 game.input = input;
 game.audio = new Sfx(game.bus);
 // The ambience beds follow the region you're in and the hour.

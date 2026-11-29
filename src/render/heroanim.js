@@ -38,7 +38,7 @@ import { TICK_MS, TILE, COMBAT_BEAT_MS } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { agilityClipId } from '../data/objects.js';
-import { itemIconImage } from './icons.js';
+import { itemIconImage, METAL_PAL } from './icons.js';
 import { bestTool } from '../game/tools.js';
 import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { rockImpactPoint, rockLayout } from './miningRock.js';
@@ -880,6 +880,7 @@ Object.assign(CLIPS, {
 });
 for (const c of Object.values(CLIPS)) { c.dur ??= 0; c.loop ??= false; c.beat ??= 0; }
 export const HERO_CLIPS = CLIPS;
+export const SERVE_RELEASE_MS = CLIPS.serve.dur * CLIPS.serve.releaseProp;
 
 // Weapon type -> clip. Every weapon type in items.js (main and secondary) is
 // covered; a missing or unknown type throws a punch.
@@ -1858,11 +1859,11 @@ function bobber(c, x, y, dip = 0) {
   c.beginPath(); c.arc(x, y, r, dip < 0.5 ? 0 : Math.PI, Math.PI * 2); c.stroke();
 }
 /** A spread (or flying, opening) cast net seen from above at an angle. */
-function drawNet(c, x, y, rx, ry, alpha, low) {
+function drawNet(c, x, y, rx, ry, alpha, low, thread) {
   c.save(); c.globalAlpha *= alpha;
   c.fillStyle = 'rgba(235,242,236,0.25)'; c.strokeStyle = INK; c.lineWidth = 1.1;
   c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.strokeStyle = 'rgba(250,250,240,0.9)'; c.lineWidth = 0.6;
+  c.strokeStyle = thread; c.lineWidth = 0.7;
   c.beginPath();
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * rx, y + Math.sin(a) * ry); }
   c.moveTo(x + rx * 0.55, y); c.ellipse(x, y, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2);
@@ -1989,19 +1990,20 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
     }
   } else if (f.tool === 'net') {
     const rim = (p, radius) => [p[0] - face * radius * (11 / 13), p[1]], out = lerp2(W, tip, 0.25);
+    const tool = ITEMS[anim.tool], thread = tool?.toolTier ? METAL_PAL[tool.toolMetal]?.[1] || '#c8dcea' : '#e9f1ee';
     if (f.phase === 'cast') {
       if (k >= 0.5 && k < 0.8) {
         // Flung out, the net spins open in the air and flattens as it lands.
         const s = (k - 0.5) / 0.3, C = arc2(tip, W, s, 16), r = 3 + 10 * EASE.out(s);
-        line(c, hand, rim(C, r), 2 * Math.sin(Math.PI * s), true); drawNet(c, C[0], C[1], r, r * (0.85 - 0.45 * s), 1, low);
+        line(c, hand, rim(C, r), 2 * Math.sin(Math.PI * s), true); drawNet(c, C[0], C[1], r, r * (0.85 - 0.45 * s), 1, low, thread);
       } else if (k >= 0.8) {
         const s = (k - 0.8) / 0.2;
         if (fx) { ripple(c, W[0], W[1], s, 1.4); splash(c, W[0], W[1], s, 7); }
-        line(c, hand, rim(W, 13), 5 * s, true); drawNet(c, W[0], W[1], 13, 5, 1 - 0.35 * s, low);
+        line(c, hand, rim(W, 13), 5 * s, true); drawNet(c, W[0], W[1], 13, 5, 1 - 0.35 * s, low, thread);
       }
     } else if (f.phase === 'wait') {
       const r = 13 + Math.sin(t * 0.004) * 0.6;
-      drawNet(c, W[0], W[1], r, 5, 0.65, low);
+      drawNet(c, W[0], W[1], r, 5, 0.65, low, thread);
       if (fx) bubbles(c, W[0], W[1], t);
       line(c, hand, rim(W, r), 5 + Math.sin(t * 0.002) * 1.5, true);
     } else {
@@ -2011,7 +2013,7 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
         if (fx) splash(c, W[0], W[1], s * 2);
         const r = 13 - 8 * s;
         const knot = lerp2(rim(C, r), [C[0], C[1] - 6], s * s);
-        drawNet(c, C[0], C[1], r, 5 - s, 0.65 + 0.35 * s, low); line(c, hand, knot, 5 * (1 - s), true);
+        drawNet(c, C[0], C[1], r, 5 - s, 0.65 + 0.35 * s, low, thread); line(c, hand, knot, 5 * (1 - s), true);
       } else if (k < 0.78) {
         const s = (k - 0.45) / 0.33, C = arc2(out, tip, s, 14);
         line(c, hand, [C[0], C[1] - 6], 0, true); drawBag(c, C[0], C[1]);

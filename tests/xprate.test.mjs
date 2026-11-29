@@ -232,16 +232,14 @@ test('a stall and a lone obstacle match a run; a course obstacle, farming and wh
   assert.ok(!gatherSources().some((s) => s.skill === 'farming'), 'farming has no gathering rows (its crops grow on their own clock)');
 });
 
-/** The player at level 819 in Fishing with the best rod and harpoon, a net and a lobster pot. */
+/** The player at level 819 in Fishing with the best tool of each kind. */
 function topFisher() {
   const g = game();
-  setUp(g, 'arowana_pool', 819, [best('rod', 819), best('harpoon', 819), 'small_net', 'lobster_pot']);
+  setUp(g, 'arowana_pool', 819, ['rod', 'harpoon', 'net', 'lobster_pot'].map(tag => best(tag, 819)));
   return g;
 }
 
-test('the endgame Fishing ladder climbs an hour at level 819 with the best rod and harpoon', () => {
-  // A rift eel pays more a fish than a dragon arowana, but the eternal rod
-  // casts twice as often as a lobster pot: an hour, the arowana is ahead.
+test('the endgame Fishing ladder climbs an hour at level 819 with the best tools', () => {
   const g = topFisher();
   const ladder = ['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot', 'arowana_pool'];
   const rates = ladder.map((id) => perHour(g, source(id)));

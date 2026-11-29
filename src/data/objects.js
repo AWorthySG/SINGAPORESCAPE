@@ -1058,18 +1058,17 @@ export const NODE_XP_TUNE = {
   // Fishing: about 1.25x the others (the owner's call: it levelled too slowly). A
   // spot's factor lifts its catch. Since each spot holds one fish (Nov 2026) the
   // factors are set so each spot pays a little more an hour than every spot below
-  // it, at its own unlock level and with the best rod or harpoon for that level
-  // (the net and lobster pot have no better tiers), while the best spot at each
-  // level pays what the old mixed spots did (tests/fish-spots.test.mjs).
-  fishing_spot: 3.55, sardine_spot: 2.5, tilapia_spot: 1.545, perch_spot: 1.366, mackerel_spot: 1.581, keli_spot: 1.339,
-  rod_spot: 1.455, goby_spot: 1.063, pike_spot: 1.28, sea_rod_spot: 1, salmon_spot: 1.394, milkfish_spot: 0.978,
+  // it at its own unlock level, with a tool of the corresponding tier. The
+  // net and pot factors account for the extra catches earned with upgrades.
+  fishing_spot: 3.55, sardine_spot: 2.5, tilapia_spot: 1.545, perch_spot: 1.366, mackerel_spot: 1.464, keli_spot: 1.339,
+  rod_spot: 1.455, goby_spot: 1.063, pike_spot: 1.28, sea_rod_spot: 1, salmon_spot: 1.196, milkfish_spot: 0.978,
   barramundi_spot: 0.956, peacock_bass_spot: 1.053, mangrove_jack_spot: 0.932, belida_spot: 1.392, harpoon_spot: 1.15,
-  queenfish_spot: 1.381, eel_spot: 1.565, red_drum_spot: 1.331, fishing_cage: 2.1, golden_snapper_spot: 1.81,
+  queenfish_spot: 1.381, eel_spot: 1.565, red_drum_spot: 1.331, fishing_cage: 1.81, golden_snapper_spot: 1.81,
   threadfin_spot: 1.702, temensis_spot: 1.737, pomfret_spot: 1.596, tenggiri_spot: 1.599, longfin_spot: 1.539,
-  swordfish_spot: 1.283, coral_trout_spot: 1.432, snakehead_spot: 1.493, grouper_spot: 1.783, diamond_trevally_spot: 1.299,
+  swordfish_spot: 1.283, coral_trout_spot: 1.432, snakehead_spot: 1.493, grouper_spot: 1.438, diamond_trevally_spot: 1.299,
   cobia_spot: 1.261, hybrid_grouper_spot: 1.227, giant_trevally_spot: 1.195, stingray_spot: 0.683, arapaima_spot: 1.075,
   shark_spot: 0.685, asian_arowana_spot: 0.86, manta_spot: 0.679,
-  dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 2.65, rift_eel_spot: 2.7, arowana_pool: 1.22,
+  dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.35,
 };
 // (Mithril, adamantite and obsidian dip below the rock before them only at their own
 // unlock level, where the success chance is low; at the same level they rank in

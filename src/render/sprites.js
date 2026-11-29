@@ -16,7 +16,7 @@ import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
-import { animSeed, animTempo, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand } from './creatureanim.js';
+import { animSeed, animTempo, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, bossRig, stride, gaitPhase } from './creatureRigs.js';
 import { RIG_INK, rigSize, inkPart, inkRig, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
@@ -618,11 +618,11 @@ const RIG_RES = 6;   // one showpiece boss at a time, so it can afford a sharper
 const SPECIES_RIG_RES = 3;   // a pack of monsters can be on screen at once, so theirs is lighter
 // Grow `box` (local units) by a layer's rectangle turned by `a` and scaled by
 // `s` about (px, py): the scratch canvas only copies and tints that much.
-function growRigBox(box, x0, y0, w, h, px, py, a, s) {
+function growRigBox(box, x0, y0, w, h, px, py, a, s, shift = 0) {
   const co = Math.cos(a) * s, si = Math.sin(a) * s;
   for (let i = 0; i < 4; i++) {
     const dx = (i & 1 ? x0 + w : x0) - px, dy = (i & 2 ? y0 + h : y0) - py;
-    const x = px + co * dx - si * dy, y = py + si * dx + co * dy;
+    const x = px + co * dx - si * dy, y = py + si * dx + co * dy + shift;
     if (x < box.x0) box.x0 = x;
     if (x > box.x1) box.x1 = x;
     if (y < box.y0) box.y0 = y;
@@ -638,10 +638,10 @@ function growRigBox(box, x0, y0, w, h, px, py, a, s) {
 // than a save, three or four transform steps and a restore round each
 // drawImage: a pack of rigged monsters on screen made thousands of those calls
 // a frame. The matrix is the one the steps built, so the picture is the same.
-const _rigPose = { img: [], k: [], m: new Float64Array(6 * 12), gr: new Float64Array(12), a: new Float64Array(12) };
+const _rigPose = { img: [], k: [], m: new Float64Array(6 * 12), gr: new Float64Array(12), a: new Float64Array(12), shift: new Float64Array(12) };
 export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1) {
   const order = rig.order, n = order.length, P = _rigPose;
-  if (n > P.a.length) { P.m = new Float64Array(n * 6); P.gr = new Float64Array(n); P.a = new Float64Array(n); }
+  if (n > P.a.length) { P.m = new Float64Array(n * 6); P.gr = new Float64Array(n); P.a = new Float64Array(n); P.shift = new Float64Array(n); }
   const M = P.m;
   // The matrix the monster stands in. (A context that can't say, as some
   // tools' stand-ins can't, gets each part's own matrix applied over it.)
@@ -654,16 +654,17 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
     P.img[i] = img; P.k[i] = res > 0 ? inkPart(img, w, h, res) : null;
     // The part turned by `a` and grown by `gr` about its joint (px, py):
     // translate(px, py) rotate(a) scale(gr) translate(-px, -py), after B.
-    let la = 1, lb = 0, lc = 0, ld = 1, le = 0, lf = 0, a = 0, gr = 1;
+    let la = 1, lb = 0, lc = 0, ld = 1, le = 0, lf = 0, a = 0, gr = 1, shift = 0;
     if (part) {
       const px = x0 + part.piv[0] * w, py = y0 + part.piv[1] * h;
       gr = part.grow ? part.grow(t, opts) : 1;   // a crown or gem pulsing
       a = part.swing ? part.swing(t, opts) : 0;
+      shift = part.shift ? part.shift(t, opts) : 0;
       const co = part.swing ? Math.cos(a) : 1, si = part.swing ? Math.sin(a) : 0;
       la = co * gr; lb = si * gr; lc = -si * gr; ld = co * gr;
-      le = px - la * px - lc * py; lf = py - lb * px - ld * py;
+      le = px - la * px - lc * py; lf = py - lb * px - ld * py + shift;
     }
-    P.a[i] = a; P.gr[i] = gr;
+    P.a[i] = a; P.gr[i] = gr; P.shift[i] = shift;
     const o = i * 6;
     M[o] = ba * la + bc * lb; M[o + 1] = bb * la + bd * lb;
     M[o + 2] = ba * lc + bc * ld; M[o + 3] = bb * lc + bd * ld;
@@ -677,7 +678,7 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
     const dw = pass ? (k && k.sw > 0 ? k.aw : w) : k.w, dh = pass ? (k && k.sw > 0 ? k.ah : h) : k.h;
     if (box) {
       const part = rig.parts[order[i]];
-      if (part) growRigBox(box, dx, dy, dw, dh, x0 + part.piv[0] * w, y0 + part.piv[1] * h, P.a[i], P.gr[i]);
+      if (part) growRigBox(box, dx, dy, dw, dh, x0 + part.piv[0] * w, y0 + part.piv[1] * h, P.a[i], P.gr[i], P.shift[i]);
       else growRigBox(box, dx, dy, dw, dh, 0, 0, 0, 1);
     }
     const o = i * 6;
@@ -1315,21 +1316,22 @@ function drawTownIdle(c, id, imgs, h, seed, opts, face) {
   const t = opts.time || 0, move = opts.move ?? (opts.moving ? 1 : 0);
   const step = stepRock(opts.walk || 0) * move;
   const ph = Math.abs(seed * 37) % 10000;   // each townsperson on their own rhythm
+  const acting = opts.entity && !opts.calm ? townGesture(id, t, ph, opts.walk || 0, move) : null;
   const blink = !!d.piv.body_blink && (t + ph) % 4300 < 150;
   // Every so often a friendly wave (or, without a loose arm, a little nod of
   // the whole body); otherwise the arm hangs, stirring a little.
   const w = ((t + ph * 1.3) % 12000) / 1800;
   const greet = !opts.calm && w < 1 ? stepLift(w) * (1 - move) : 0;
-  const waving = greet > 0.02 && move < 0.06 && d.piv.arm_wave;
-  const sway = opts.calm ? 0 : Math.sin(t * 0.0021 + ph) * 0.05 * (1 - move) + step * 0.15;
+  const waving = !acting?.work && greet > 0.02 && move < 0.06 && d.piv.arm_wave;
+  const sway = opts.calm ? 0 : Math.sin(t * 0.0021 + ph) * 0.05 * (1 - move) + step * 0.15 + (acting?.arm || 0);
   const ang = waving ? Math.round(Math.sin(w * Math.PI * 4) * greet * 0.24 / 0.04) * 0.04
     : Math.round(sway / 0.025) * 0.025;
   const arm = waving ? 'arm_wave' : d.piv.arm ? 'arm' : null;
   const f = townFrame(id, d, imgs, Math.round(h * 4) / 4, blink, arm, arm ? ang : 0);
   if (!f) return false;
   const b = opts.calm ? 0 : Math.sin(t * 0.0026 + ph) * 0.012 * (1 - move);
-  const nod = opts.calm ? 0 : step * 0.025 + (d.piv.arm_wave ? 0 : Math.sin(w * Math.PI * 2) * greet * 0.05);
-  c.save(); c.translate(0, TOWN_ART_FEET); c.rotate(nod); c.scale(1 - b * 0.5, 1 + b); c.translate(0, -TOWN_ART_FEET);
+  const nod = opts.calm ? 0 : step * 0.025 + (acting?.rock || 0) + (d.piv.arm_wave ? 0 : Math.sin(w * Math.PI * 2) * greet * 0.05);
+  c.save(); c.translate(0, TOWN_ART_FEET - (acting?.lift || 0)); c.rotate(nod); c.scale(1 - b * 0.5, 1 + b); c.translate(0, -TOWN_ART_FEET);
   c.drawImage(litActor(f.img, opts.light, face), f.x, f.y, f.w, f.h);
   c.restore();
   return true;

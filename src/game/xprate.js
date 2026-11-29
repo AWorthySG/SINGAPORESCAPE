@@ -87,7 +87,7 @@ const rateOf = (game, skill) => XP_RATE * (game?.skills?.lifeXpMult ? game.skill
  *  wield, its extra share of a roll a tick and its tier's bonuses. */
 function toolFor(game, tag) {
   const id = bestTool(game, tag);
-  const tb = toolBonus(game, tag);   // untiered tools (net, lobster pot) and none at all: no bonus
+  const tb = toolBonus(game, tag);
   const name = id ? `your ${ITEMS[id].name.toLowerCase()}` : `${TOOL_NAMES[tag] || tag} (you don't carry one)`;
   return { id, speed: tb.speed, yield: tb.yield, find: tb.find, extra: (GATHER_SPEED - 1) + GATHER_SPEED * tb.speed / 100,
     text: `with ${name}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };

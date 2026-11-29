@@ -144,6 +144,15 @@
 #game-root #notice-lane .nl-leaving { pointer-events: none; }
 #game-root #notice-lane.covered { visibility: hidden; }
 
+.wayfinding-list { display: grid; gap: 7px; list-style: none; margin: 0; padding: 0; }
+.wayfinding-row {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 10px;
+  color: #25434a; background: #f8ecd4; border: 1px solid #b7986a; border-radius: 8px;
+}
+.wayfinding-row img { object-fit: contain; flex: none; }
+.wayfinding-row small { display: block; color: #5a604c; margin-top: 2px; }
+.wayfinding-go { margin-top: 12px; min-height: 44px; }
+
 .hud-icon-plate {
   display: inline-grid;
   place-items: center;

@@ -1,5 +1,5 @@
 // The tool in the hero's hand while skilling is the one the game works with:
-// the best usable axe, pickaxe, rod, harpoon or snare in the pack or wielded
+// the best usable tool carried in the pack or wielded
 // (src/game/tools.js), so an eternal pickaxe swings an eternal pickaxe. It is
 // looked up again when the pack, the gear or a level changes mid-action, and
 // a fishing rod is drawn from its own sticker (cut free of its painted float
@@ -34,38 +34,37 @@ function only(g, ...ids) {
   g.equipment.slots.weapon = null;
   for (const id of ids) g.inventory.add(id, 1);
 }
-// The action that works each kind of tool (a fishing spot's tool picks rod or harpoon).
+// The non-fishing gathering actions. A fishing spot supplies its tool kind.
 const ACTION = {
   axe: { type: 'woodcut', obj: {} }, pickaxe: { type: 'mine', obj: {} }, snare: { type: 'hunt' },
-  rod: { type: 'fish', obj: { def: { tool: 'rod' } } }, harpoon: { type: 'fish', obj: { def: { tool: 'harpoon' } } },
 };
 
 test('every tiered tool kind: the hero holds the best one their level allows, bronze to eternal', () => {
   const g = newGame();
   for (const K of TOOL_KINDS) {
     const [first, , , , , , , , , , , top] = toolIds(K.tag);
+    const action = K.skill === 'fishing' ? { type: 'fish', obj: { def: { tool: K.tag } } } : ACTION[K.tag];
     only(g, first, top);
     setLevel(g, K.skill, 1);
-    assert.equal(actionPropId(g, ACTION[K.tag]), first, `${K.tag}: the eternal one needs level 300`);
+    assert.equal(actionPropId(g, action), first, `${K.tag}: the eternal one needs level 300`);
     setLevel(g, K.skill, 300);
-    assert.equal(actionPropId(g, ACTION[K.tag]), top, `${K.tag}: the eternal one at 300`);
+    assert.equal(actionPropId(g, action), top, `${K.tag}: the eternal one at 300`);
     // Whichever slot it is in: the pack, or wielded.
     only(g, first);
     g.equipment.slots.weapon = top;
-    assert.equal(actionPropId(g, ACTION[K.tag]), top, `${K.tag}: wielded`);
+    assert.equal(actionPropId(g, action), top, `${K.tag}: wielded`);
   }
   // A mid tier beats a lower one, and a tool the level can't use yet is passed over.
   only(g, 'bronze_pickaxe', 'iron_pickaxe', 'rune_pickaxe');
   setLevel(g, 'mining', 50);
   assert.equal(actionPropId(g, ACTION.pickaxe), 'iron_pickaxe');
   // The one-of-a-kind tools are held too.
-  only(g, 'hammer', 'knife', 'tinderbox', 'chisel', 'lobster_pot');
+  only(g, 'hammer', 'knife', 'tinderbox', 'chisel');
   assert.equal(actionPropId(g, { type: 'smith' }), 'hammer');
   const shaft = FLETCH.find((recipe) => recipe.result === 'arrow_shaft');
   assert.equal(actionPropId(g, { type: 'recipe', skill: 'fletching', recipe: shaft }), 'knife');
   assert.equal(actionPropId(g, { type: 'firemake' }), 'tinderbox');
   assert.equal(actionPropId(g, { type: 'craft', recipe: { tool: 'chisel' } }), 'chisel');
-  assert.equal(actionPropId(g, { type: 'fish', obj: { def: { tool: 'lobster_pot' } } }), 'lobster_pot');
 });
 
 test('mid-action, a better tool picked up or unlocked by a level-up goes into the hand', () => {

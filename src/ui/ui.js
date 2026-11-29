@@ -21,6 +21,7 @@ import { personalise } from '../game/memory.js';
 import * as Mercs from '../game/mercenary.js';
 import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../data/perks.js';
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
+import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
 import { CROP_BY_SEED } from '../data/trades.js';
@@ -4477,6 +4478,21 @@ export class UI {
   openWaveGate() { (this.waveHud ||= new WaveHud(this)).openGate(); }
 
   // MRT fast travel ----------------------------------------------------
+  openWayfinding(obj) {
+    const sign = wayfindingInfo(this.game.world, obj);
+    if (!sign) return;
+    this.openModal(sign.title, (body) => {
+      const rows = sign.rows.map(({ name, bearing, kind }) => '<li class="wayfinding-row">'
+        + (kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '')
+        + `<span><b>${escapeHtml(name)}</b>${bearing ? `<small>${bearing}</small>` : ''}</span></li>`).join('');
+      const type = obj.def.type;
+      const action = type === 'ferry' ? 'Board ferry' : type === 'transport' ? 'MRT destinations' : '';
+      body.innerHTML = `<ul class="wayfinding-list">${rows}</ul>`
+        + (action ? `<button class="wm-go wayfinding-go" type="button">${action}</button>` : '');
+      body.querySelector('.wayfinding-go')?.addEventListener('click', () => this.game.goToObject(obj));
+    });
+  }
+
   openTransport(obj) {
     const render = (body) => {
       const here = this._nearestStation(obj);

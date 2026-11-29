@@ -130,9 +130,9 @@ test('the species are spread out: each keeps to a region or two, and no region h
 });
 
 // XP an hour at a spot, as a share: its fish's XP a cast, times the casts the
-// best rod or harpoon for the level adds (the net and lobster pot have no tiers).
+// best tool for the level adds.
 function spotRate(id, lvl) {
-  const d = OBJECTS[id], speed = ['rod', 'harpoon'].includes(d.tool) ? TOOL_TIERS.filter((t) => t.level <= lvl).pop().speed : 0;
+  const d = OBJECTS[id], speed = TOOL_TIERS.findLast((t) => t.level <= lvl).speed;
   return d.catches[0].xp * (1 + speed / 100);
 }
 

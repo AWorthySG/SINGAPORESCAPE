@@ -15,7 +15,7 @@ import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { TOOL_TIERS, TOOL_KINDS, SHOP_TOOL_TIER, toolId, toolIds } from '../src/data/tooltiers.js';
 import { bestTool, canUseTool, toolBonus, toolLadder } from '../src/game/tools.js';
-import { resolveMine, resolveWoodcut } from '../src/game/skilling.js';
+import { resolveFish, resolveMine, resolveWoodcut } from '../src/game/skilling.js';
 import { nextJob } from '../src/game/autoprocess.js';
 
 function newGame() {
@@ -45,6 +45,10 @@ test('every kind has twelve tiers on the smelting ladder, with the agreed ids an
   assert.equal(ITEMS.iron_rod.name, 'Iron fishing rod');
   assert.equal(ITEMS.iron_harpoon.name, 'Iron harpoon');
   assert.equal(ITEMS.iron_snare.name, 'Iron hunting snare');
+  assert.equal(toolId('net', 0), 'small_net');
+  assert.equal(toolId('lobster_pot', 0), 'lobster_pot');
+  assert.equal(ITEMS.eternal_net.name, 'Eternal fishing net');
+  assert.equal(ITEMS.eternal_lobster_pot.name, 'Eternal lobster pot');
   for (const K of TOOL_KINDS) {
     toolIds(K.tag).forEach((id, i) => {
       const it = ITEMS[id];
@@ -140,7 +144,7 @@ function rollsWith(id, type, tag, skill, ticks = 600) {
 
 test('each tier gathers faster than the one below it, and the speed is what it says', () => {
   for (const [tag, type, skill] of [['axe', 'woodcut', 'woodcutting'], ['pickaxe', 'mine', 'mining'], ['rod', 'fish', 'fishing'],
-    ['harpoon', 'fish', 'fishing'], ['snare', 'hunt', 'hunter']]) {
+    ['harpoon', 'fish', 'fishing'], ['net', 'fish', 'fishing'], ['lobster_pot', 'fish', 'fishing'], ['snare', 'hunt', 'hunter']]) {
     let prev = 0;
     const base = rollsWith(toolId(tag, 0), type, tag, skill);
     toolIds(tag).forEach((id, i) => {
@@ -154,14 +158,14 @@ test('each tier gathers faster than the one below it, and the speed is what it s
   }
 });
 
-test('metal axes, pickaxes and harpoons are smithed; rods and snares fletched; shops sell iron to adamant', () => {
+test('metal tools are smithed or fletched, and shops sell iron to adamant', () => {
   const smith = new Map(SMITH.map((r) => [r.result, r]));
   const fletch = new Map(FLETCH.map((r) => [r.result, r]));
   for (const K of TOOL_KINDS) {
     TOOL_TIERS.forEach((T, i) => {
       const id = toolId(K.tag, i);
       if (!i && !['axe', 'pickaxe'].includes(K.tag)) return;   // the tier-1 rod, harpoon and snare are bought
-      if (['axe', 'pickaxe', 'harpoon'].includes(K.tag)) {
+      if (['axe', 'pickaxe', 'harpoon', 'lobster_pot'].includes(K.tag)) {
         const r = smith.get(id);
         assert.ok(r, `${id} has a smithing recipe`);
         assert.equal(r.bar, `${T.metal}_bar`);
@@ -203,13 +207,29 @@ test('the skill guide lists each skill\'s tools, ticking the one in use', async 
   const rows = toolLadder(g, 'woodcutting');
   assert.equal(rows.length, 12);
   assert.deepEqual(rows.filter((r) => r.inUse).map((r) => r.id), ['steel_axe']);
-  assert.equal(toolLadder(g, 'fishing').length, 24, 'rods and harpoons');
+  assert.equal(toolLadder(g, 'fishing').length, 48, 'rods, harpoons, nets and lobster pots');
   assert.equal(toolLadder(g, 'cooking').length, 0);
   const { toolLadderHTML } = await import('../src/ui/skillguideui.js');
   const html = toolLadderHTML(g, 'woodcutting');
   assert.match(html, /data-item="steel_axe"[^]*?&#10003; [^]*?\(in use\)/);
   assert.match(html, /\+100% speed, \+10% double yield, \+60% rare finds/);
   assert.equal(toolLadderHTML(g, 'cooking'), '');
+});
+
+test('upgraded nets and lobster pots are picked independently and catch their fish', () => {
+  const g = newGame();
+  only(g, 'rune_net', 'steel_net', 'mithril_lobster_pot', 'iron_lobster_pot');
+  const netSpot = g.world.objects.find(o => o.objId === 'salmon_spot');
+  const cageSpot = g.world.objects.find(o => o.objId === 'fishing_cage');
+  setLevel(g, 'fishing', 40);
+  assert.equal(bestTool(g, 'net'), 'steel_net');
+  assert.equal(bestTool(g, 'lobster_pot'), 'iron_lobster_pot');
+  assert.equal(resolveFish(g, { obj: netSpot }), true);
+  assert.equal(resolveFish(g, { obj: cageSpot }), true);
+  assert.ok(g.inventory.count('raw_salmon') && g.inventory.count('raw_lobster'));
+  setLevel(g, 'fishing', 85);
+  assert.equal(bestTool(g, 'net'), 'rune_net');
+  assert.equal(bestTool(g, 'lobster_pot'), 'mithril_lobster_pot');
 });
 
 test('the tiered tools have their own stickers (Part F), held like the tier-1 tool', async () => {

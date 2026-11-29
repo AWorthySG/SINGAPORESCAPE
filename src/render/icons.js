@@ -393,7 +393,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   const capeIcon = (col, hi) => `<path d="M8 4 L16 4 L19 20 L12 17 L5 20 Z" fill="${col}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 4 C10 7 14 7 16 4" fill="none" stroke="${hi}" stroke-width="1.4"/>`;
 
   const dragon = '#c0392b', dragonHi = '#e8543f';
-  const METAL_PAL = { bronze: [C.bronze, C.bronzeHi], iron: [C.iron, C.ironHi], steel: [C.steel, C.steelHi], mithril: [mith, mithHi], adamant: [adam, adamHi], rune: [rune, runeHi], dragon: [dragon, dragonHi],
+  export const METAL_PAL = { bronze: [C.bronze, C.bronzeHi], iron: [C.iron, C.ironHi], steel: [C.steel, C.steelHi], mithril: [mith, mithHi], adamant: [adam, adamHi], rune: [rune, runeHi], dragon: [dragon, dragonHi],
     // Endgame metals
     obsidian: ['#2e2a3a', '#6a5a8a'], orichalcum: ['#d08a3a', '#f5c27a'], jade: ['#2f9a6a', '#8fe0b8'],
     starmetal: ['#3a4a8a', '#9ab0ff'], celestial: ['#e8e2ff', '#ffffff'], eternal: ['#f5b82e', '#fff1b8'] };
@@ -902,7 +902,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   const ROUNDS = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal',
     'incendiary', 'frost', 'shock'];
   for (const r of ROUNDS) ITEM_ART.add(`${r}_rounds`);
-  // Part F: every tiered gathering tool (iron to eternal axes, pickaxes, rods, harpoons and snares).
+  // Every gathering tool from iron to eternal has its own painted icon.
   for (const [id, it] of Object.entries(ITEMS)) if (it.toolTier > 0) ITEM_ART.add(id);
   // New-skills art pack (IC-6 to IC-20): every Diving, Construction, Hawkering and
   // Archaeology item, encrusted relics included. Each wins over the sticker it borrowed (`artFrom`).
