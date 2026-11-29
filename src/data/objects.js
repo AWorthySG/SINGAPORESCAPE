@@ -89,6 +89,18 @@ export const OBJECTS = {
     lowChance: 0.09, highChance: 0.44, depleteChance: 0.07, respawn: 55,
     examine: 'A majestic heritage tembusu. (Woodcutting 68)',
   },
+  gelam_tree: {
+    name: 'Gelam tree', label: 'Gelam', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 12, tool: 'axe', gives: 'gelam_logs', xp: 34,
+    lowChance: 0.32, highChance: 0.85, depleteChance: 0.11, respawn: 12,
+    examine: 'The peeling paperbark tree thought to have given Kampong Glam its name. (Woodcutting 12)',
+  },
+  sea_apple_tree: {
+    name: 'Sea apple tree', label: 'Sea apple', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 55, tool: 'axe', gives: 'sea_apple_logs', xp: 148,
+    lowChance: 0.13, highChance: 0.52, depleteChance: 0.08, respawn: 30,
+    examine: 'An evergreen coastal tree with glossy leaves and small dark fruit. (Woodcutting 55)',
+  },
   // ---- Endgame trees (Woodcutting 100-300) ----
   // Each tier's logs fletch that tier's bows, staves and wands (trades.js).
   // Every swing gives logs, so XP an hour is set by xp, how many trees share a
@@ -1051,7 +1063,7 @@ export const NODE_XP_TUNE = {
   // (Measured with each tree holding 10-20 logs, skilling.js TREE_LOGS, at the
   // densest stand of each tree: its grove, groves.js, where it has one.)
   tree: 1.34, bamboo: 1.72, oak: 1.76, angsana: 1.34, willow: 1.2, teak: 1.18, mangrove: 1.96, rain_tree: 2.03,
-  mahogany: 1.79, yew_tree: 1.32, tembusu: 1.16, magic_tree: 1.16,
+  mahogany: 1.79, yew_tree: 1.32, tembusu: 1.16, magic_tree: 1.16, gelam_tree: 1.7, sea_apple_tree: 1.54,
   seraya_tree: 1.05, meranti_tree: 1.03, chengal_tree: 1.09, starfall_banyan: 1.1, moonlit_kapok: 1.16, keramat_tree: 1.16,
   // Hunter: the far-apart older traps are mostly walking, the endgame grounds are
   // capped by their slow resets, so each needs its own lift.

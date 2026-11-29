@@ -302,6 +302,8 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   I.mangrove_logs = logIcon('#5a6a4a', '#7a8a5a');
   I.mahogany_logs = logIcon('#7a3320', '#a85540');
   I.tembusu_logs = logIcon('#6a5a3a', '#8a7a55');
+  I.gelam_logs = logIcon('#bf986a', '#e6cca1');
+  I.sea_apple_logs = logIcon('#675045', '#b77a64');
   I.clay = oreIcon('#b07a52');
   I.limestone = oreIcon('#d8d2c0');
   I.silver_ore = oreIcon('#d8dde6');
@@ -869,6 +871,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   for (const id of ['obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore',
     ...['obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'].map((m) => `${m}_bar`),
     'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs', 'moonwood_logs', 'eternal_heartwood',
+    'gelam_logs', 'sea_apple_logs',
     'fine_ash', 'ember_ash', 'star_ash', 'ghost_ash', 'eternal_ash',
     'big_bones', 'heavy_bones', 'ancient_bones', 'spirit_bones', 'champion_bones', 'titan_bones', 'dragon_bones', 'fiend_bones', 'legend_bones',
     'refine_scroll', 'pearl_ring', 'pearl_amulet', 'holy_beads', 'ring_of_devotion', 'pilgrim_cape', 'temple_pendant', 'ring_of_serenity',

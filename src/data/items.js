@@ -128,6 +128,8 @@ const RAW = {
   mangrove_logs: { name: 'Mangrove logs', icon: '🪵', value: 40, tags: ['log'], firemaking: 40, fmXp: 125, examine: 'Salt-hardened mangrove wood.' },
   mahogany_logs: { name: 'Mahogany logs', icon: '🪵', value: 60, tags: ['log'], firemaking: 50, fmXp: 160, examine: 'Rich red mahogany.' },
   tembusu_logs: { name: 'Tembusu logs', icon: '🪵', value: 120, tags: ['log'], firemaking: 68, fmXp: 220, examine: 'Dense wood from a heritage tembusu.' },
+  gelam_logs: { name: 'Gelam logs', icon: '🪵', value: 9, tags: ['log'], firemaking: 12, fmXp: 52, examine: 'Pale timber wrapped in layers of thin paperbark.' },
+  sea_apple_logs: { name: 'Sea apple logs', icon: '🪵', value: 85, tags: ['log'], firemaking: 55, fmXp: 185, examine: 'Warm brown timber from a coastal sea apple.' },
   // ---- Endgame logs (Woodcutting 100-300) ----
   // They fletch the obsidian to eternal bows, staves, wands, rifles and
   // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
