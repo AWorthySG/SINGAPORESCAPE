@@ -129,6 +129,23 @@ const inArea = (o, a) => o.x >= a.x0 && o.x <= a.x1 && o.y >= a.y0 && o.y <= a.y
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const CELL = 16;
 
+// Named groves on the existing channels in the north-up map. The centre is
+// a walkable bank for the atlas pin. Trees stagger along the water's edge.
+const SHORE_GROVES = [
+  { id: 'buloh_mangrove_thicket', center: [267, 89], roots: [
+    [269, 82], [268, 83], [270, 83], [268, 85], [270, 85], [268, 87], [270, 87], [268, 89],
+    [270, 89], [268, 91], [270, 91], [267, 92], [269, 92], [267, 94], [266, 95], [268, 95],
+  ] },
+  { id: 'punggol_willow_bank', center: [660, 151], roots: [
+    [664, 147], [666, 147], [668, 147], [670, 147], [660, 148], [662, 148], [671, 148],
+    [659, 149], [664, 149], [666, 149], [668, 149], [670, 149], [657, 150], [660, 150],
+    [662, 150], [671, 150], [655, 151], [659, 151], [654, 152], [657, 152], [652, 153],
+    [655, 153], [651, 154], [654, 154], [652, 155],
+  ] },
+];
+const SHORE_REGIONS = new Set(['Sungei Buloh Wetlands', 'Punggol Waterway', 'MacRitchie Reservoir']);
+const LOCAL_SHORE_REACH = 12;
+
 function worksiteGroups(objects, workAreas, zoneAt, terrain, idx, water) {
   const groups = new Map();
   for (const o of objects) {
@@ -314,4 +331,58 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
     Object.assign(o, dest);
   }
   objects.push(...scenery);
+
+  const shoreBank = (x, y, region) => {
+    const i = idx(x, y);
+    if (!inBounds(x, y) || terrain[i] !== T.WATER || reserved[i] || occupied.has(i) || menace[i] || zoneAt(x, y)?.name !== region) return false;
+    if (SIDES.filter(([dx, dy]) => terrain[idx(x + dx, y + dy)] === T.WATER).length < 2) return false;
+    return SIDES.some(([dx, dy]) => {
+      const bank = idx(x + dx, y + dy);
+      return reach[bank] && walk(bank) && terrain[bank] !== T.WOOD && terrain[bank] !== T.PATH
+        && zoneAt(x + dx, y + dy)?.name === region;
+    });
+  };
+  const wade = (tree, x, y) => {
+    blocked[idx(tree.x, tree.y)] = 0;  // its former spot is still dry
+    tree.gatheringOrigin = { x: tree.x, y: tree.y };
+    tree.x = x; tree.y = y;
+    const i = idx(x, y);
+    reserved[i] = blocked[i] = 1;
+  };
+  // Do this after protecting the existing worksites. Wet roots occupy water
+  // which was already blocked, so the move cannot close a dry route.
+  for (const { id, center: [cx, cy], roots } of SHORE_GROVES) {
+    const grove = groves.find((g) => g.id === id);
+    if (!grove || !reach[idx(cx, cy)] || !walk(idx(cx, cy))) continue;
+    const trees = objects.filter((o) => o.objId === grove.objId && inArea(o, grove));
+    if (trees.length !== roots.length || trees.some((o) => o.gatheringOrigin)
+      || !roots.every(([x, y]) => shoreBank(x, y, grove.region))) continue;
+    for (const [i, tree] of trees.entries()) wade(tree, ...roots[i]);
+    const xs = roots.map(([x]) => x), ys = roots.map(([, y]) => y);
+    Object.assign(grove, { cx, cy, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
+
+  const worksites = [...groves, ...resourceZones];
+  const roots = new Set(objects.filter((o) => getObject(o.objId).waterRoots && terrain[idx(o.x, o.y)] === T.WATER)
+    .map((o) => idx(o.x, o.y)));
+  for (const tree of objects) {
+    // Keep mixed worksites and any tree with a save alias on its current tile.
+    if (!getObject(tree.objId).waterRoots || tree.gatheringOrigin || terrain[idx(tree.x, tree.y)] === T.WATER
+      || worksites.some((area) => inArea(tree, area))) continue;
+    const region = zoneAt(tree.x, tree.y)?.name;
+    if (!SHORE_REGIONS.has(region) || (region === 'MacRitchie Reservoir' && tree.objId !== 'willow')) continue;
+    let dest = null, near = LOCAL_SHORE_REACH + 1;
+    for (let dy = -LOCAL_SHORE_REACH; dy <= LOCAL_SHORE_REACH; dy++) for (let dx = -LOCAL_SHORE_REACH; dx <= LOCAL_SHORE_REACH; dx++) {
+      const steps = Math.abs(dx) + Math.abs(dy);
+      const x = tree.x + dx, y = tree.y + dy;
+      if (steps >= near || !shoreBank(x, y, region) || SIDES.some(([a, b]) => roots.has(idx(x + a, y + b)))) continue;
+      const point = { x, y };
+      if (worksites.some((area) => inArea(point, area))) continue;
+      dest = point;
+      near = steps;
+    }
+    if (!dest) continue;
+    wade(tree, dest.x, dest.y);
+    roots.add(idx(dest.x, dest.y));
+  }
 }
