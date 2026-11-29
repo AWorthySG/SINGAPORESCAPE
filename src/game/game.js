@@ -1662,7 +1662,7 @@ export class Game {
       levelHaul(this, a, obj, before);   // a bonus one now and then, likelier as your level rises (levelhaul.js)
       const after = this._bagCounts();
       if (a.type === 'fish') {
-        for (const { id } of obj.def.catches) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
+        for (const { id } of obj.def.catches || []) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
       }
       let gathered = false;
       for (const [id, n] of after) {

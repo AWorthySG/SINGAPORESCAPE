@@ -745,6 +745,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    'raincap_mushroom', 'raincap_soup',
     ...rewardGear.map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',
     'logs', 'oak_logs', 'willow_logs',

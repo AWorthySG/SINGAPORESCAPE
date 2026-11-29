@@ -595,8 +595,8 @@ function loadFields(game, data) {
   game.craftingProject = readCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
   game.tripTarget = null;
-  game.appearance = readAppearance(data.appearance);
-  game.trophyExchange = readTrophyExchange(data.trophyExchange);
-  game.fieldRecords = readFieldRecords(data.fieldRecords);
+  game.appearance = data.appearance == null ? undefined : readAppearance(data.appearance);
+  game.trophyExchange = data.trophyExchange == null ? undefined : readTrophyExchange(data.trophyExchange);
+  game.fieldRecords = data.fieldRecords == null ? undefined : readFieldRecords(data.fieldRecords);
   game.lastRaincapSlot = Number.isSafeInteger(data.lastRaincapSlot) ? data.lastRaincapSlot : undefined;
 }
