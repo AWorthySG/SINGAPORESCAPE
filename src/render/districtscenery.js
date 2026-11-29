@@ -57,7 +57,7 @@ export function drawTravelPost(ctx, kind, cx, foot, size) {
   let img = signPaint[kind];
   if (!img) {
     img = signPaint[kind] = new Image();
-    img.src = `assets/ui/wayfinding-${kind}.webp`;
+    img.src = `assets/places/wayfinding-${kind}.webp`;
   }
   if (!img.complete || !img.naturalWidth) return false;
   const scale = size / Math.max(img.naturalWidth, img.naturalHeight);

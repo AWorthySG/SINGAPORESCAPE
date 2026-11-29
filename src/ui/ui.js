@@ -4483,7 +4483,7 @@ export class UI {
     if (!sign) return;
     this.openModal(sign.title, (body) => {
       const rows = sign.rows.map(({ name, bearing, kind }) => '<li class="wayfinding-row">'
-        + (kind ? `<img src="assets/ui/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '')
+        + (kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '')
         + `<span><b>${escapeHtml(name)}</b>${bearing ? `<small>${bearing}</small>` : ''}</span></li>`).join('');
       const type = obj.def.type;
       const action = type === 'ferry' ? 'Board ferry' : type === 'transport' ? 'MRT destinations' : '';

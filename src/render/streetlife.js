@@ -21,7 +21,7 @@ export function drawTicketAttendant(ctx, landing, x, y, player, clock, still) {
   if (state.presence <= 0) return;
   if (!portrait) {
     portrait = new Image();
-    portrait.src = 'assets/ui/ferry-attendant.webp';
+    portrait.src = 'assets/places/ferry-attendant.webp';
   }
   if (!portrait.complete || !portrait.naturalWidth) return;
   const k = 1 - (1 - state.presence) ** 2;
