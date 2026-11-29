@@ -89,6 +89,18 @@ export const OBJECTS = {
     lowChance: 0.09, highChance: 0.44, depleteChance: 0.07, respawn: 55,
     examine: 'A majestic heritage tembusu. (Woodcutting 68)',
   },
+  gelam_tree: {
+    name: 'Gelam tree', label: 'Gelam', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 12, tool: 'axe', gives: 'gelam_logs', xp: 34,
+    lowChance: 0.32, highChance: 0.85, depleteChance: 0.11, respawn: 12,
+    examine: 'The peeling paperbark tree thought to have given Kampong Glam its name. (Woodcutting 12)',
+  },
+  sea_apple_tree: {
+    name: 'Sea apple tree', label: 'Sea apple', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 55, tool: 'axe', gives: 'sea_apple_logs', xp: 148,
+    lowChance: 0.13, highChance: 0.52, depleteChance: 0.08, respawn: 30,
+    examine: 'An evergreen coastal tree with glossy leaves and small dark fruit. (Woodcutting 55)',
+  },
   // ---- Endgame trees (Woodcutting 100-300) ----
   // Each tier's logs fletch that tier's bows, staves and wands (trades.js).
   // Every swing gives logs, so XP an hour is set by xp, how many trees share a
@@ -223,6 +235,18 @@ export const OBJECTS = {
     skill: 'mining', level: 45, tool: 'pickaxe', gives: 'granite', xp: 75,
     lowChance: 0.18, highChance: 0.64, depleteChance: 1, respawn: 12, ore: '#9a948a',
     examine: 'A heavy slab of speckled granite. (Mining 45)',
+  },
+  laterite_rock: {
+    name: 'Laterite outcrop', label: 'Laterite', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 24, tool: 'pickaxe', gives: 'laterite', xp: 38,
+    lowChance: 0.32, highChance: 0.82, depleteChance: 1, respawn: 8, ore: '#b35f3b',
+    examine: 'Rust-red nodules embedded in hard, weathered earth. (Mining 24)',
+  },
+  quartz_rock: {
+    name: 'Quartz vein', label: 'Quartz', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 36, tool: 'pickaxe', gives: 'quartz', xp: 51,
+    lowChance: 0.25, highChance: 0.76, depleteChance: 1, respawn: 9, ore: '#dddfe0',
+    examine: 'A seam of milky quartz breaking through grey granite. (Mining 36)',
   },
   // ---- Endgame rocks (Mining 100-300) ----
   // Each tier's ore smelts into the bar for that tier's gear (smithing.js).
@@ -944,6 +968,7 @@ const FISH_SPOT_KINDS = {
 export const FISH_SPOTS = {
   net: [
     ['sardine_spot', 'Sardine shoal', 'Sardine', 'raw_sardine', 5, 20, 'A glittering ball of sardines turns in the shallows.'],
+    ['gourami_spot', 'Three-spot gourami pool', 'Gourami', 'raw_gourami', 8, 54, 'Blue-green gourami come up for air among the lily pads.'],
     ['mackerel_spot', 'Mackerel shoal', 'Mackerel', 'raw_mackerel', 16, 45, 'Striped mackerel dart after the bait fish.'],
     ['salmon_spot', 'Salmon run', 'Salmon', 'raw_salmon', 30, 70, 'Pink-flanked salmon shoulder up the current.'],
   ],
@@ -962,6 +987,7 @@ export const FISH_SPOTS = {
     ['asian_arowana_spot', 'Asian arowana pool', 'Arowana', 'raw_arowana', 80, 240, 'A prized Asian arowana patrols the clear, cold water.'],
   ],
   coast: [
+    ['striped_mullet_spot', 'Striped mullet run', 'Mullet', 'raw_striped_mullet', 27, 79, 'Striped mullet graze the sheltered edge of the channel.'],
     ['milkfish_spot', 'Milkfish run', 'Milkfish', 'raw_milkfish', 30, 86, 'Silver milkfish graze along the brackish edge.'],
     ['barramundi_spot', 'Barramundi run', 'Barramundi', 'raw_barramundi', 30, 88, 'Barramundi lurk where the mangrove roots meet the tide.'],
     ['mangrove_jack_spot', 'Mangrove jack run', 'Jack', 'raw_mangrove_jack', 34, 92, 'Mangrove jacks strike from the shade of the roots.'],
@@ -973,6 +999,7 @@ export const FISH_SPOTS = {
     ['tenggiri_spot', 'Tenggiri run', 'Tenggiri', 'raw_tenggiri', 48, 120, 'Fast tenggiri slice through the open water.'],
     ['longfin_spot', 'Longfin trevally run', 'Longfin', 'raw_longfin_trevally', 50, 125, 'Longfin trevally chase each other round the reef.'],
     ['coral_trout_spot', 'Coral trout run', 'Coral', 'raw_coral_trout', 52, 135, 'Spotted coral trout hide in the reef.'],
+    ['rabbitfish_spot', 'Orange-spotted rabbitfish reef', 'Rabbitfish', 'raw_rabbitfish', 56, 194.4, 'Orange-spotted rabbitfish graze around the shallow reef.'],
     ['diamond_trevally_spot', 'Diamond trevally run', 'Diamond', 'raw_diamond_trevally', 58, 150, 'Diamond trevally glint like cut glass.'],
     ['cobia_spot', 'Cobia run', 'Cobia', 'raw_cobia', 60, 155, 'A dark cobia shadows the drifting weed.'],
     ['hybrid_grouper_spot', 'Hybrid grouper run', 'Hybrid', 'raw_hybrid_grouper', 62, 160, 'Fat hybrid groupers sulk under the wharf.'],
@@ -1048,7 +1075,7 @@ export const NODE_XP_TUNE = {
   // (Measured with each tree holding 10-20 logs, skilling.js TREE_LOGS, at the
   // densest stand of each tree: its grove, groves.js, where it has one.)
   tree: 1.34, bamboo: 1.72, oak: 1.76, angsana: 1.34, willow: 1.2, teak: 1.18, mangrove: 1.96, rain_tree: 2.03,
-  mahogany: 1.79, yew_tree: 1.32, tembusu: 1.16, magic_tree: 1.16,
+  mahogany: 1.79, yew_tree: 1.32, tembusu: 1.16, magic_tree: 1.16, gelam_tree: 1.7, sea_apple_tree: 1.54,
   seraya_tree: 1.05, meranti_tree: 1.03, chengal_tree: 1.09, starfall_banyan: 1.1, moonlit_kapok: 1.16, keramat_tree: 1.16,
   // Hunter: the far-apart older traps are mostly walking, the endgame grounds are
   // capped by their slow resets, so each needs its own lift.

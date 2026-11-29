@@ -63,6 +63,9 @@ export const COOKING = {
   raw_white_pomfret: { result: 'white_pomfret', level: 42, xp: 120, burnStop: 72 },
   raw_coral_trout: { result: 'coral_trout', level: 46, xp: 135, burnStop: 76 },
   raw_cobia: { result: 'cobia', level: 54, xp: 155, burnStop: 82 },
+  raw_gourami: { result: 'steamed_gourami', level: 6, xp: 45, burnStop: 40 },
+  raw_striped_mullet: { result: 'grilled_striped_mullet', level: 23, xp: 83, burnStop: 55 },
+  raw_rabbitfish: { result: 'sambal_rabbitfish', level: 52, xp: 148, burnStop: 79 },
   // Hunter game
   raw_venison: { result: 'venison', level: 35, xp: 105, burnStop: 66 },
   raw_boar_meat: { result: 'boar_steak', level: 50, xp: 145, burnStop: 78 },

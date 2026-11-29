@@ -13,6 +13,8 @@
 // (The endgame spots, levels 100-300, have their own fisheries in world.js and
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
+import { getObject } from './objects.js';
+
 // The old mixed spots, which world.js places and this file shares out.
 export const MIXED_FISH_SPOTS = ['fishing_spot', 'rod_spot', 'sea_rod_spot', 'fishing_cage', 'harpoon_spot'];
 
@@ -35,6 +37,43 @@ export const FISH_SPOT_PLAN = [
   { regions: ['Mandai Rainforest'], spots: ['arapaima_spot'] },
   { regions: ['The Celestial Peaks'], spots: ['asian_arowana_spot'] },
 ];
+
+// Additional fisheries occupy unused shallows in each map. Adding them after
+// the original species are assigned keeps every existing fishing spot in place.
+const SHORE_FISHERIES = [
+  { id: 'gourami_spot', region: 'MacRitchie Reservoir',
+    legacy: [[35, 48], [34, 50], [34, 52], [34, 54], [34, 56]],
+    singapore: [[481, 252], [482, 261], [482, 265], [481, 268], [481, 270]] },
+  { id: 'striped_mullet_spot', region: 'Sungei Buloh Wetlands',
+    legacy: [[43, 124], [45, 127], [46, 130], [47, 132], [35, 136], [37, 137]],
+    singapore: [[257, 64], [243, 65], [246, 67], [236, 69], [238, 71], [243, 72]] },
+  { id: 'rabbitfish_spot', region: 'Southern Islands',
+    legacy: [[120, 241], [118, 242], [119, 244], [117, 245], [118, 246]],
+    singapore: [[571, 564], [572, 565], [573, 566], [576, 566], [578, 566]] },
+];
+
+export function placeNewFishingSites({ layout, width, height, terrain, zones, objects, npcSpawns }, water) {
+  const occupied = new Set(npcSpawns.map(({ x, y }) => y * width + x)), blocked = new Set();
+  for (const { objId, x, y } of objects) {
+    const def = getObject(objId), [wide, deep] = def.footprint || [1, 1];
+    for (let dy = 0; dy < deep; dy++) for (let dx = 0; dx < wide; dx++) {
+      const i = (y - dy) * width + x + dx;
+      occupied.add(i);
+      if (def.blocking || def.footprint) blocked.add(i);
+    }
+  }
+  const regionAt = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)?.name;
+  for (const site of SHORE_FISHERIES) {
+    for (const [x, y] of layout === 'singapore' ? site.singapore : site.legacy) {
+      const i = y * width + x;
+      if (x < 1 || x >= width - 1 || y < 1 || y >= height - 1 || terrain[i] !== water
+        || occupied.has(i) || regionAt(x, y) !== site.region) continue;
+      if (![i - 1, i + 1, i - width, i + width].some((n) => terrain[n] !== water && !blocked.has(n))) continue;
+      objects.push({ objId: site.id, x, y });
+      occupied.add(i);
+    }
+  }
+}
 
 /**
  * Rename the old mixed fishing spots in `objects` ({ objId, x, y }) to the

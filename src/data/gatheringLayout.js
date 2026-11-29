@@ -250,7 +250,7 @@ function findGround(o, def, desired, pools, zones, canUse, fromZone) {
 
 // Blocking one tile must leave its banks and tracks joined. Its four exits
 // must be linked by the eight tiles around it so earlier trips stay usable.
-function keepsLane(x, y, w, walk) {
+export function keepsLane(x, y, w, walk) {
   const i = y * w + x;
   const ring = [i - w, i - w + 1, i + 1, i + w + 1, i + w, i + w - 1, i - 1, i - w - 1];
   const gap = ring.findIndex((p) => !walk(p));

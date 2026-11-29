@@ -21,7 +21,15 @@ const CON_KINDS = new Set(CON_STATIONS);
 
 const has = (game, id, n) => game.inventory.has(id, n);
 const best = (list) => list.sort((a, b) => b.level - a.level)[0] || null;
-const key = (job) => `${job.type}:${job.rawId || job.recipe?.result || ''}`;
+const key = ({ type, rawId, recipe, skill }) => {
+  const output = `${type}:${rawId || recipe?.result || ''}`;
+  // A station can make the same item from different materials. Finishing
+  // one of those batches must leave the other recipe available in Do all.
+  if (recipe && (type === 'craft' || (type === 'recipe' && skill === 'construction'))) {
+    return `${output}:${recipe.inputs.map((i) => i.id ?? i[0]).join(',')}`;
+  }
+  return output;
+};
 
 /** Fletching, Herblore, Construction, Hawkering (the stall's wok) or Archaeology's restoring recipes in one shape ({ result, qty, inputs: [[id, n]], level, xp, tool }). */
 const RESTORE = restoreRecipes();
@@ -54,7 +62,7 @@ export function nextJob(game, kind, skip = new Set()) {
     const r = best(SMITH.filter((x) => !x.upgrade && lvl('smithing') >= x.level && has(game, x.bar, x.barCount) && !skip.has(`smith:${x.result}`)));
     job = r && { type: 'smith', recipe: r };
   } else if (kind === 'craft') {
-    const r = best(CRAFT.filter((x) => !x.upgrade && (!x.tool || game.hasTool(x.tool)) && lvl('crafting') >= x.level && x.inputs.every((i) => has(game, i.id, i.qty)) && !skip.has(`craft:${x.result}`)));
+    const r = best(CRAFT.filter((x) => !x.upgrade && (!x.tool || game.hasTool(x.tool)) && lvl('crafting') >= x.level && x.inputs.every((i) => has(game, i.id, i.qty)) && !skip.has(key({ type: 'craft', recipe: x }))));
     job = r && { type: 'craft', recipe: r };
   } else if (kind === 'fletching' || kind === 'herblore' || kind === 'hawkering' || kind === 'archaeology') {
     const r = best(tradeRecipes(kind).filter((x) => !x.upgrade && (!x.tool || game.hasTool(x.tool)) && lvl(kind) >= x.level
@@ -64,7 +72,7 @@ export function nextJob(game, kind, skip = new Set()) {
     // A workbench builds furniture; the home workbench saws planks too:
     // furniture first, as the best (highest level) make, then planks.
     const r = best(conRecipes(kind).filter((x) => (!x.tool || game.hasTool(x.tool)) && lvl('construction') >= x.level
-      && x.inputs.every(([id, n]) => has(game, id, n)) && !skip.has(`recipe:${x.result}`)));
+      && x.inputs.every(([id, n]) => has(game, id, n)) && !skip.has(key({ type: 'recipe', skill: 'construction', recipe: x }))));
     job = r && { type: 'recipe', skill: 'construction', recipe: r };
   }
   return ok(job) ? job : null;

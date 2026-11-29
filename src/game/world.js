@@ -59,6 +59,7 @@ export class World {
       else {
         if (o.miningOrigin) extra.miningOrigin = o.miningOrigin;
         if (o.gatheringOrigin) extra.gatheringOrigin = o.gatheringOrigin;
+        if (o.wasWalkable) extra.wasWalkable = true;
         const obj = this.addObject(o.objId, o.x, o.y, extra);
         for (const p of [o.miningOrigin, o.gatheringOrigin]) {
           if (p) this._gatheringOrigins.set(this.idx(p.x, p.y), obj);

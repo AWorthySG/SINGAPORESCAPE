@@ -14,7 +14,10 @@ import { COOKING } from '../src/game/skilling.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { FISH_SPOT_PLAN, MIXED_FISH_SPOTS } from '../src/data/fishspots.js';
+import { buildWorld, TERRAIN } from '../src/data/world.js';
+import { geographicWorld } from '../src/data/worldlayout.js';
 import { fishSpotList, guideEntries } from '../src/game/skillguide.js';
+import { gatheringTrip } from '../src/game/whatnext.js';
 import { worldArt, drawObjectSprite, fishLeap, fishCalm, CATCH_BADGE, CATCH_FISH, FISH_LEAP, FISH_LEAP_EVERY, FISH_FACING } from '../src/render/sprites.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
@@ -35,14 +38,14 @@ function game() {
 }
 
 const SPOTS = Object.keys(OBJECTS).filter((id) => OBJECTS[id].type === 'fishing');
-// Every fish the game has ever had a fishing spot for: the 40 the five old mixed
-// spots caught between them (trout came from two) and the six endgame fish.
+// Every species with a dedicated fishing spot, including the endgame fisheries.
 const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_salmon', 'raw_tilapia', 'raw_climbing_perch', 'raw_ikan_keli',
   'raw_marble_goby', 'raw_pike', 'raw_peacock_bass', 'raw_belida', 'raw_eel', 'raw_speckled_temensis', 'raw_giant_snakehead', 'raw_arapaima',
   'raw_arowana', 'raw_red_snapper', 'raw_milkfish', 'raw_barramundi', 'raw_mangrove_jack', 'raw_queenfish', 'raw_red_drum', 'raw_golden_snapper',
   'raw_threadfin', 'raw_white_pomfret', 'raw_tenggiri', 'raw_longfin_trevally', 'raw_coral_trout', 'raw_diamond_trevally', 'raw_cobia',
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
-  'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana'];
+  'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
+  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish'];
 const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
 
 test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {
@@ -125,6 +128,30 @@ test('the species are spread out: each keeps to a region or two, and no region h
     const centres = plan.spots.map((id) => mid(pts(id)));
     for (let i = 1; i < centres.length; i++) {
       assert.ok(Math.hypot(centres[i].x - centres[i - 1].x, centres[i].y - centres[i - 1].y) > 3, `${plan.spots[i]} has its own stretch, apart from ${plan.spots[i - 1]}`);
+    }
+  }
+});
+
+test('the three new fisheries add safe shore spots while every old spot stays in place', () => {
+  const sites = new Map([
+    ['gourami_spot', ['MacRitchie Reservoir', 5]],
+    ['striped_mullet_spot', ['Sungei Buloh Wetlands', 6]],
+    ['rabbitfish_spot', ['Southern Islands', 5]],
+  ]);
+  const g = new Game({ layout: 'singapore' });
+  g.start();
+  g.chooseStartingStyle('melee');
+  const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
+  const current = g.world.objects.filter((o) => o.def.type === 'fishing');
+  const location = ({ objId, x, y }) => [objId, x, y];
+  assert.deepEqual(current.filter((o) => !sites.has(o.objId)).map(location), old.map(location));
+  for (const [id, [region, count]] of sites) {
+    const nodes = current.filter((o) => o.objId === id);
+    assert.equal(nodes.length, count, id);
+    for (const o of nodes) {
+      assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
+      assert.equal(g.world.zoneAt(o.x, o.y)?.name, region);
+      assert.ok(gatheringTrip(g, o), `${id} at ${o.x},${o.y} has a protected route`);
     }
   }
 });

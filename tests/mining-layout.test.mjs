@@ -10,6 +10,7 @@ import { loadGame, snapshot } from '../src/game/save.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock']);
 const NO_ROCK = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const point = ({ x, y }) => ({ x, y });
 const key = ({ x, y }) => `${x},${y}`;
@@ -22,7 +23,8 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
   const original = new Map(baseline.objects.filter((o) => getObject(o.objId).type === 'rock').map((o) => [key(o), o.objId]));
   let authored;
   for (const { world: w } of pair()) {
-    const rocks = miningNodes(w);
+    const allRocks = miningNodes(w);
+    const rocks = allRocks.filter((o) => !NEW_ROCKS.has(o.objId));
     const outcrop = w.resourceZones.find((s) => s.id === 'kampong_outcrop');
     assert.equal(rocks.length, original.size + (w.layout === 'singapore' ? 5 : 0));
     const starts = new Set([
@@ -61,8 +63,8 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
     const hubs = w.resourceZones.filter((z) => z.skill === 'mining');
     for (const site of [...quarries, ...hubs]) {
       const nodes = rocks.filter((r) => within(r, site));
-      assert.equal(nodes.length, site.count, site.id);
-      if (site !== outcrop) assert.ok(nodes.filter((r) => r.miningOrigin).length >= site.count / 2, site.id);
+      assert.equal(allRocks.filter((r) => within(r, site)).length, site.count, site.id);
+      if (site !== outcrop) assert.ok(nodes.filter((r) => r.miningOrigin).length >= nodes.length / 2, site.id);
     }
     for (const site of hubs) assert.equal(w.objectAt(site.cx, site.cy)?.sign, site.name);
     const graniteTile = w.authoredTile({ x: 80, y: 17 });

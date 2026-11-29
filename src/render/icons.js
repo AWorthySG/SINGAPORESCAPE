@@ -302,11 +302,15 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   I.mangrove_logs = logIcon('#5a6a4a', '#7a8a5a');
   I.mahogany_logs = logIcon('#7a3320', '#a85540');
   I.tembusu_logs = logIcon('#6a5a3a', '#8a7a55');
+  I.gelam_logs = logIcon('#bf986a', '#e6cca1');
+  I.sea_apple_logs = logIcon('#675045', '#b77a64');
   I.clay = oreIcon('#b07a52');
   I.limestone = oreIcon('#d8d2c0');
   I.silver_ore = oreIcon('#d8dde6');
   I.sandstone = oreIcon('#d8c890');
   I.granite = oreIcon('#9a948a');
+  I.laterite = oreIcon('#b35f3b');
+  I.quartz = oreIcon('#dddfe0');
   I.raw_salmon = rawFish('#e0896a', '#f0b89a'); I.salmon = cookedFish('#e8956a');
   I.raw_tuna = rawFish('#5a7a8a', '#8aa6b6'); I.tuna = cookedFish('#9aa6b0');
   I.raw_shark = rawFish('#6a7a8a', '#9aaab6'); I.shark = cookedFish('#8a9aa6');
@@ -779,17 +783,18 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'iron_full_helm', 'iron_gauntlets', 'iron_kiteshield', 'iron_longsword', 'iron_mace',
     'iron_med_helm', 'iron_platebody', 'iron_platelegs', 'iron_scimitar', 'iron_sq_shield',
     'iron_sword', 'iron_warhammer', 'island_aegis', 'jug', 'kampong_gauntlets', 'kaya_toast',
-    'laksa', 'lantern', 'leather_body', 'lemongrass', 'leviathan_trident', 'limestone', 'lobster',
+    'laksa', 'lantern', 'laterite', 'leather_body', 'lemongrass', 'leviathan_trident', 'limestone', 'lobster',
     'longfin_trevally', 'mackerel', 'magic_logs', 'mahogany_logs', 'mangrove_jack', 'mangrove_logs',
     'manta_ray', 'maple_logs', 'maple_shortbow', 'marble_goby', 'meat_pie', 'megalodon_jaw',
     'merdeka_medallion', 'merlion_blade', 'mithril_arrow', 'mithril_bar', 'mithril_dagger',
     'mithril_full_helm', 'mithril_ore', 'mithril_platebody', 'mithril_scimitar', 'mithril_sword',
     'molten_glass', 'mystic_bottom', 'mystic_hat', 'mystic_top', 'oak_shortbow', 'pandan_leaves',
-    'peacock_bass', 'phantom_robe', 'pie_dish', 'pike', 'pot', 'raw_barramundi', 'raw_chicken',
+    'peacock_bass', 'phantom_robe', 'pie_dish', 'pike', 'pot', 'quartz', 'raw_barramundi', 'raw_chicken',
     'raw_eel', 'raw_giant_snakehead', 'raw_golden_snapper', 'raw_grouper', 'raw_lobster',
     'raw_longfin_trevally', 'raw_mackerel', 'raw_mangrove_jack', 'raw_manta_ray', 'raw_marble_goby',
     'raw_peacock_bass', 'raw_pike', 'raw_red_drum', 'raw_red_snapper', 'raw_salmon', 'raw_shark',
     'raw_speckled_temensis', 'raw_stingray', 'raw_swordfish', 'raw_tenggiri', 'raw_tilapia',
+    'raw_gourami', 'steamed_gourami', 'raw_striped_mullet', 'grilled_striped_mullet', 'raw_rabbitfish', 'sambal_rabbitfish',
     'raw_tuna', 'red_drum', 'red_snapper', 'revenant_cape', 'reward_casket_easy',
     'reward_casket_hard', 'reward_casket_medium', 'ring_of_kampong', 'ring_of_might', 'ruby',
     'ruby_amulet', 'ruby_ring', 'rune_2h_sword', 'rune_arrow', 'rune_bar', 'rune_battleaxe',
@@ -868,6 +873,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   for (const id of ['obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore',
     ...['obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'].map((m) => `${m}_bar`),
     'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs', 'moonwood_logs', 'eternal_heartwood',
+    'gelam_logs', 'sea_apple_logs',
     'fine_ash', 'ember_ash', 'star_ash', 'ghost_ash', 'eternal_ash',
     'big_bones', 'heavy_bones', 'ancient_bones', 'spirit_bones', 'champion_bones', 'titan_bones', 'dragon_bones', 'fiend_bones', 'legend_bones',
     'refine_scroll', 'pearl_ring', 'pearl_amulet', 'holy_beads', 'ring_of_devotion', 'pilgrim_cape', 'temple_pendant', 'ring_of_serenity',

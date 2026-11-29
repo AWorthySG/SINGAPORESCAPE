@@ -11,6 +11,7 @@ const PROFILES = {
   clay_rock: [30, 19, 10, '#9b745d'], limestone_rock: [31, 22, 10, '#99907b'],
   silver_rock: [30, 25, 11, '#767a78'], sandstone_rock: [32, 22, 10, '#a58765'],
   gem_rock: [33, 28, 11, '#77706f'], granite_rock: [34, 27, 11, '#80716d'],
+  laterite_rock: [31, 22, 10, '#8d6349'], quartz_rock: [32, 24, 11, '#797873'],
   obsidian_vein: [32, 31, 11, '#504e61'], orichalcum_rock: [34, 32, 11, '#766156'],
   jade_seam: [35, 32, 11, '#627563'], fallen_star: [34, 34, 11, '#6c6759'],
   skyglass_crystal: [33, 37, 11, '#617483'], eternal_lode: [36, 37, 11, '#726082'],

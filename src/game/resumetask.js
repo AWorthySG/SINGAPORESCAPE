@@ -28,7 +28,7 @@ export function readResumeTask(game, raw) {
   }
   if (world.isBlocked(raw.x, raw.y)) {
     const o = world.objectAt(raw.x, raw.y);
-    if (!o?.miningOrigin && !o?.gatheringOrigin) return null;
+    if (!o?.miningOrigin && !o?.gatheringOrigin && !o?.wasWalkable) return null;
     const beside = game._nearestFree(raw.x, raw.y);
     return beside ? { kind: 'walk', ...beside, id: raw.id } : null;
   }

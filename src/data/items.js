@@ -128,6 +128,8 @@ const RAW = {
   mangrove_logs: { name: 'Mangrove logs', icon: '🪵', value: 40, tags: ['log'], firemaking: 40, fmXp: 125, examine: 'Salt-hardened mangrove wood.' },
   mahogany_logs: { name: 'Mahogany logs', icon: '🪵', value: 60, tags: ['log'], firemaking: 50, fmXp: 160, examine: 'Rich red mahogany.' },
   tembusu_logs: { name: 'Tembusu logs', icon: '🪵', value: 120, tags: ['log'], firemaking: 68, fmXp: 220, examine: 'Dense wood from a heritage tembusu.' },
+  gelam_logs: { name: 'Gelam logs', icon: '🪵', value: 9, tags: ['log'], firemaking: 12, fmXp: 52, examine: 'Pale timber wrapped in layers of thin paperbark.' },
+  sea_apple_logs: { name: 'Sea apple logs', icon: '🪵', value: 85, tags: ['log'], firemaking: 55, fmXp: 185, examine: 'Warm brown timber from a coastal sea apple.' },
   // ---- Endgame logs (Woodcutting 100-300) ----
   // They fletch the obsidian to eternal bows, staves, wands, rifles and
   // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
@@ -156,6 +158,8 @@ const RAW = {
   silver_ore: { name: 'Silver ore', icon: '⚪', value: 60, examine: 'Refines into shining silver.' },
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
   granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite.' },
+  laterite: { name: 'Laterite', icon: '🟤', value: 18, examine: 'Rust-red earth hardened into stone. A kiln can fire it into bricks.' },
+  quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
   // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----
   obsidian_shard: { name: 'Obsidian shard', icon: '⬛', value: 2400, examine: 'Glassy black rock from the Tekong Badlands. It smelts into obsidian.' },
   orichalcum_ore: { name: 'Orichalcum ore', icon: '🟠', value: 3600, examine: 'Coppery-gold ore hauled out of the Tuas quarries.' },
@@ -203,7 +207,7 @@ const RAW = {
   granite_maul: { name: 'Granite maul', icon: '⚔️', value: 32000, examine: 'A colossal two-handed maul hewn from a single block of granite.',
     equip: { slot: 'weapon', req: { attack: 50, strength: 50 }, bonuses: { attack: 58, strength: 82, speed: 7 } } },
   // glassblowing
-  molten_glass: { name: 'Molten glass', icon: '🫧', value: 20, examine: 'Glass made from sandstone, ready to blow.' },
+  molten_glass: { name: 'Molten glass', icon: '🫧', value: 20, examine: 'Glowing glass, ready to blow.' },
   vial: { name: 'Vial', icon: '🧪', value: 25, examine: 'A small glass vial.' },
   glass_orb: { name: 'Glass orb', icon: '🔮', value: 90, examine: 'A delicate blown-glass orb.' },
   lantern: { name: 'Lantern', icon: '🏮', value: 220, examine: 'A glass lantern that lights the dark.' },
@@ -326,6 +330,12 @@ const RAW = {
   coral_trout: { name: 'Coral trout', icon: '🐟', value: 250, heal: 16, examine: 'Steamed coral trout.' },
   raw_cobia: { name: 'Raw cobia', icon: '🐟', value: 120, tags: ['raw'], examine: 'A muscular cobia. Cook it first.' },
   cobia: { name: 'Cobia', icon: '🐟', value: 215, heal: 17, examine: 'Grilled cobia steak.' },
+  raw_gourami: { name: 'Raw three-spot gourami', icon: '🐟', value: 22, tags: ['raw'], examine: 'A blue-green gourami with two dark spots and a dark eye.' },
+  steamed_gourami: { name: 'Steamed gourami', icon: '🐟', value: 39, heal: 6, examine: 'A small gourami steamed with spring onions.' },
+  raw_striped_mullet: { name: 'Raw striped mullet', icon: '🐟', value: 52, tags: ['raw'], examine: 'Silvery mullet with fine dark stripes running along its flank.' },
+  grilled_striped_mullet: { name: 'Grilled striped mullet', icon: '🐟', value: 92, heal: 10, examine: 'Charred mullet served with a wedge of lime.' },
+  raw_rabbitfish: { name: 'Raw orange-spotted rabbitfish', icon: '🐟', value: 115, tags: ['raw'], examine: 'A reef fish with orange spots and a row of sharp dorsal spines.' },
+  sambal_rabbitfish: { name: 'Sambal rabbitfish', icon: '🌶️', value: 206, heal: 16, examine: 'Orange-spotted rabbitfish grilled with a sweet, hot sambal.' },
 
   // ---- Endgame fish (Fishing 100-300) and their dishes (Cooking 100-300) ----
   // Life at these levels runs to hundreds, so these dishes heal a share of your

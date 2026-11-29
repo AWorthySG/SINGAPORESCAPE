@@ -22,8 +22,9 @@ export const CRAFT = [
   { result: 'jug', inputs: [{ id: 'clay', qty: 1 }], level: 8, xp: 12 },
   { result: 'pie_dish', inputs: [{ id: 'clay', qty: 1 }], level: 10, xp: 14 },
 
-  // ---- Glassblowing (sandstone -> glass) ----
+  // ---- Glassblowing (sandstone or quartz -> glass) ----
   { result: 'molten_glass', inputs: [{ id: 'sandstone', qty: 1 }], level: 20, xp: 35 },
+  { result: 'molten_glass', inputs: [{ id: 'quartz', qty: 1 }], level: 28, xp: 35 },
   { result: 'vial', inputs: [{ id: 'molten_glass', qty: 1 }], level: 22, xp: 18 },
   { result: 'glass_orb', inputs: [{ id: 'molten_glass', qty: 1 }], level: 28, xp: 30 },
   { result: 'lantern', inputs: [{ id: 'molten_glass', qty: 1 }, { id: 'bronze_bar', qty: 1 }], level: 33, xp: 45 },
