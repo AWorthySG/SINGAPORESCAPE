@@ -19,7 +19,8 @@ export const LANE_LIST_MS = 8000;
 /** How long a showing card stays up: its own time, but no more than the cycle
  *  while others wait (tips, which need reading, keep theirs). Pure, for the tests. */
 export function laneTtl(item, waiting) {
-  return waiting > 0 && item.kind !== 'tip' ? Math.min(item.ttl, LANE_CYCLE_MS) : item.ttl;
+  if (!waiting || item.kind === 'tip') return item.ttl;
+  return Math.min(item.ttl, item.kind === 'celebration' ? 4300 : LANE_CYCLE_MS);
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -68,11 +69,12 @@ export class NoticeLane {
     this.el = null;
     this._timer = 0;
     this._sig = '';
+    this._pausedAt = null;
   }
 
   /** Show a note. `n`: { html, kind ('banner' | 'tip' | 'note'), tag, key, ttl, priority }. */
   push(n) {
-    const item = this.queue.push(n, now());
+    const item = this.queue.push(n, this.clock());
     this.renderSoon();
     return item;
   }
@@ -88,9 +90,10 @@ export class NoticeLane {
   }
 
   has(kind) { return this.queue.has(kind); }
-  dismiss(id) { if (this.queue.dismiss(id, now())) this.render(); }
-  dismissTag(tag) { if (this.queue.dismissTag(tag, now())) this.render(); }
-  dismissKind(kind) { if (this.queue.dismissKind(kind, now())) this.render(); }
+  clock() { return this._pausedAt ?? now(); }
+  dismiss(id) { if (this.queue.dismiss(id, this.clock())) this.render(); }
+  dismissTag(tag) { if (this.queue.dismissTag(tag, this.clock())) this.render(); }
+  dismissKind(kind) { if (this.queue.dismissKind(kind, this.clock())) this.render(); }
 
   _root() {
     if (this.el || typeof document === 'undefined' || !document.body) return this.el;
@@ -119,14 +122,17 @@ export class NoticeLane {
   render() {
     clearTimeout(this._timer);
     this._timer = 0;
-    const t = now();
+    const t = this.clock();
     this.queue.tick(t);
     const el = this._root();
     if (!el) return;
     const shown = this.queue.visible();
     const queued = this.queue.queued();
     const waiting = queued.length;
-    for (const x of shown) x.ttl = laneTtl(x, waiting);   // take turns while others wait
+    for (const x of shown) {
+      x.readTime ??= x.ttl;
+      x.ttl = laneTtl({ kind: x.kind, ttl: x.readTime }, waiting);
+    }
     if (!waiting || t - this._listAt > LANE_LIST_MS) this.listOpen = false;
     const sig = shown.map((x) => `${x.id}:${x.count}:${x.html.length}`).join('|') + `#${queued.map((x) => x.id).join(',')}${this.listOpen ? '+' : ''}`;
     if (sig !== this._sig) {
@@ -142,7 +148,9 @@ export class NoticeLane {
     let next = this.queue.nextExpiry();
     if (this.listOpen) next = Math.min(next ?? Infinity, this._listAt + LANE_LIST_MS + 10);
     if (next === Infinity) next = null;
-    if (next != null && typeof setTimeout === 'function') this._timer = setTimeout(() => this.render(), Math.max(50, next - t + 20));
+    if (this._pausedAt == null && next != null && typeof setTimeout === 'function') {
+      this._timer = setTimeout(() => this.render(), Math.max(50, next - t + 20));
+    }
   }
 
   /** After a redraw: a card that was already up stays still (only a new
@@ -185,8 +193,25 @@ export class NoticeLane {
   /** Keep the lane in its spot as the strip above it changes. */
   place() {
     const el = this.el;
-    if (!el || !this.queue.items.length || typeof window === 'undefined') return;
-    const at = placeLane(liveBoxes(), window.innerWidth, laneMode());
+    if (!el || typeof window === 'undefined') return;
+    if (!this.queue.items.length) { this._pausedAt = null; el.classList.remove('covered'); return; }
+    const b = liveBoxes(), { innerWidth: vw, innerHeight: vh } = window;
+    const preferred = placeLane(b, vw, laneMode());
+    const at = fitLane(b, vw, vh, preferred, Math.max(42, el.offsetHeight));
+    if (!at) {
+      if (this.listOpen) { this.listOpen = false; this.render(); }
+      if (this._pausedAt == null) this._pausedAt = now();
+      clearTimeout(this._timer);
+      el.classList.add('covered');
+      return;
+    }
+    if (this._pausedAt != null) {
+      const elapsed = now() - this._pausedAt;
+      for (const item of this.queue.visible()) item.shownAt += elapsed;
+      this._pausedAt = null;
+      el.classList.remove('covered');
+      this.renderSoon();
+    }
     const key = `${at.top}|${at.left}|${at.width}`;
     if (el._at === key) return;
     el._at = key;
@@ -209,6 +234,9 @@ export function cardHTML(x, waiting = 0, mini = false) {
       + '<button type="button" class="nl-notips" data-act="notips">Don\'t show tips</button>'
       + `${more}<button type="button" class="nl-x close-x" aria-label="Dismiss">${glyphArtHTML('ui-close', '&#10005;', 26, 'x-art')}</button></div>`;
   }
+  if (x.kind === 'celebration') {
+    return `<div class="nl-card nl-celebration" data-id="${x.id}" role="status">${x.html}${n}${more}</div>`;
+  }
   // A note's own button ("Wear it") sits outside the words, so it stays in
   // view when the words are cut to one line.
   const acts = [];
@@ -227,7 +255,8 @@ export function laneMode() {
 }
 
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
-  'hp-bar', 'sidepanel', 'quickbar', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar'];
+  'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
+  'attack-btn', 'interact-btn', 'auto-menu-btn', 'auto-row', 'chatbox'];
 
 /** The on-screen boxes the lane steers round, by id (missing when hidden). */
 function liveBoxes() {
@@ -238,7 +267,40 @@ function liveBoxes() {
     const r = e.getBoundingClientRect();
     if (r.width && r.height) out[id] = r;
   }
+  if (document.querySelector('#modal-overlay:not(.hidden)')) out.modal = true;
   return out;
+}
+
+/** Keep the usual anchor when it fits. If a live HUD panel grows into it,
+ *  look for a clear band below or beside it before showing the notice. */
+export function fitLane(boxes, vw, vh, preferred, height) {
+  if (boxes.modal) return null;
+  const gap = 6, minWidth = Math.min(164, vw - gap * 2);
+  const blockers = Object.values(boxes).filter(r => r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh);
+  const top = Math.max(gap, preferred.top);
+  const right = preferred.left + preferred.width;
+  if (top + height + gap <= vh && preferred.left >= gap && right <= vw - gap && preferred.width >= minWidth
+    && !blockers.some(r => r.top - gap < top + height && r.bottom + gap > top && r.left - gap < right && r.right + gap > preferred.left)) {
+    return { ...preferred, top };
+  }
+  const candidates = [top, ...blockers.map(r => Math.ceil(r.bottom + gap)).filter(y => y > top)].sort((a, b) => a - b);
+  for (const y of candidates) {
+    if (y + height + gap > vh) continue;
+    const row = blockers.filter(r => r.top - gap < y + height && r.bottom + gap > y).sort((a, b) => a.left - b.left);
+    let start = gap, best = null, cost = Infinity;
+    for (const r of [...row, { left: vw, right: vw }]) {
+      const end = Math.floor(r.left - gap), available = end - start;
+      if (available >= minWidth) {
+        const width = Math.min(Math.max(minWidth, preferred.width), available);
+        const left = Math.max(start, Math.min(end - width, preferred.left));
+        const offset = Math.abs(left - preferred.left) + Math.max(0, preferred.width - width);
+        if (offset < cost) { cost = offset; best = { top: y, left, width }; }
+      }
+      start = Math.max(start, Math.ceil(r.right + gap));
+    }
+    if (best) return best;
+  }
+  return null;
 }
 
 /** Where the lane goes: { top, left, width } in px. Pure, for the tests.

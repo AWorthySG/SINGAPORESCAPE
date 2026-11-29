@@ -2854,7 +2854,7 @@ const WORLD_ART = {
   'obj-sawmill': [52, 44, 16], 'obj-kiln': [50, 50, 16], 'obj-workbench': [52, 42, 16], 'obj-home_workbench': [52, 44, 16],
   'obj-batik_loom': [44, 49, 16], 'obj-busker_stage': [52, 50, 16], 'obj-sailing_landing': [49, 48, 16],
   'obj-home_parlour': [56, 46, 16], 'obj-home_bed': [56, 44, 16], 'obj-home_altar': [46, 50, 16], 'obj-home_bank': [46, 40, 15],
-  'obj-home_portal': [52, 54, 16], 'obj-hawker_counter': [64, 56, 16], 'obj-ferry_landing': [63, 65, 16],
+  'obj-home_portal': [52, 54, 16], 'obj-hawker_counter': [64, 56, 16], 'obj-ferry_landing': [63, 65, 2],
   // A world event's node (worldevents.js): the rare shoal, the meteorite and the ancient tree.
   'obj-event_shoal': [48, 36, 12], 'rock-meteorite': [42, 36, 14], 'tree-ancient': [72, 78, 15],
   // Animated: a campfire's four flicker frames, and a farm patch's five growth stages.

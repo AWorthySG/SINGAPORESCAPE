@@ -49,6 +49,7 @@ export const LIGHTS = {
   shophouse_row_butter: SHOP_LIGHT, shophouse_row_lilac: SHOP_LIGHT,
   hawker_centre: { r: 72, rgb: [255, 200, 120], y: 8, win: true },
   hawker_counter: { r: 66, rgb: [255, 205, 128], y: -17, win: true },
+  ferry_landing: { r: 58, rgb: [255, 211, 140], y: -15, win: true },
   wet_market: { r: 68, rgb: [255, 222, 160], y: 8, win: true },
   chinese_temple: { r: 62, rgb: [255, 206, 140], y: 12, win: true },
   hdb_block: { r: 64, rgb: [255, 222, 160], y: 10, win: true },
@@ -149,6 +150,7 @@ export function twilightWash(gr, dark, u, out = [0, 0, 0, 0]) {
 export function lightFor(o) {
   const L = LIGHTS[o.objId];
   if (!L) return null;
+  if (o.objId === 'ferry_landing' && o.art !== 'obj-ferry_landing') return null;
   if (o.depleted && o.def && (o.def.type === 'tree' || o.def.type === 'rock')) return null;
   return L;
 }

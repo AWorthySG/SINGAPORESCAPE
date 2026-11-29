@@ -422,6 +422,7 @@ export function resolveCook(game, action) {
     else game.msg(`Oops! You accidentally burn the ${getItem(action.rawId).name.replace(/^Raw /, '').toLowerCase()}.`);
   } else {
     game.inventory.add(cook.result, 1);
+    if (!t && action.obj) game.bus.emit('mealready', { id: cook.result, station: action.obj });
     // Perfectly cooked: an occasional flawless dish grants bonus XP.
     if (Math.random() < 0.08) {
       game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5)));
@@ -510,8 +511,7 @@ export function resolveDish(game, action) {
   game.inventory.add(r.result, 1);
   game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp));
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
-  const fc = { x: action.obj.x * 32 + 16, y: action.obj.y * 32 + 10 };
-  game.spawnPoof(fc.x, fc.y, '#ffd9a0');
+  if (action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.msg(`You prepare ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
   return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));
 }
@@ -660,6 +660,7 @@ export function resolveRecipe(game, action) {
   game.inventory.add(r.result, r.qty || 1);
   game.skills.addXp(skill, makeXp(game, skill, r.xp));   // (Herblore: as listed)
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
+  if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.spawnSparkle(game.player, skill === 'herblore' ? '#7ad08a' : '#caa15a', 6);
   const name = getItem(r.result).name.toLowerCase();
   game.msg(skill === 'herblore' ? `You brew ${aOrAn(name)}.` : skill === 'hawkering' ? `You cook ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : name} at your stall.` : skill === 'construction' ? `You make ${aOrAn(name)}.` : skill === 'archaeology' ? `You clean and restore ${aOrAn(name)}.`
