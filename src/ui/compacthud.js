@@ -82,13 +82,17 @@ export class CompactHud {
       const label = autoLabel({ battle, gather, quest, grave });
       if (label !== this._label) {
         this._label = label;
+        const enabled = [battle && 'battle', gather && 'gather', quest && 'quest'].filter(Boolean);
+        const iconMode = enabled.length === 1 ? enabled[0] : null;
         const caption = btn.querySelector('.am-text');
         if (caption) caption.textContent = label;
+        for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) {
+          icon.hidden = icon.dataset.autoMode !== iconMode;
+        }
         btn.title = `Auto modes · Battle ${battle ? 'on' : 'off'} · Gather ${gather ? 'on' : 'off'} · Quest ${quest ? 'on' : 'off'}${grave ? ' · Gravestone waiting' : ''}`;
         btn.setAttribute('aria-label', `${label} — automation controls`);
-        btn.classList.toggle('running', !!(battle || gather || quest));
+        btn.classList.toggle('running', enabled.length > 0);
         btn.classList.toggle('grave', grave);
-        btn.classList.toggle('gathering', !!gather && !battle && !quest);
       }
     }
 

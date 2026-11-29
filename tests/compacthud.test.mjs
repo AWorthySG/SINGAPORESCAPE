@@ -20,11 +20,14 @@ test('the Auto button names what is switched on, and a waiting grave', () => {
   assert.equal(autoLabel({ grave: true }), 'Auto · Grave');
 });
 
-test('the folded Auto button shows the basket when Gather is its only mode', () => {
+test('the folded Auto button shows the artwork of its sole active mode', () => {
   const caption = { textContent: 'Auto' };
+  const icons = ['battle', 'gather', 'quest'].map((autoMode) => ({ dataset: { autoMode }, hidden: true }));
+  const visible = () => icons.filter((icon) => !icon.hidden).map((icon) => icon.dataset.autoMode);
   const classes = new Set();
   const button = {
     querySelector: (selector) => selector === '.am-text' ? caption : null,
+    querySelectorAll: (selector) => selector === '.am-mark [data-auto-mode]' ? icons : [],
     setAttribute() {},
     classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
   };
@@ -33,22 +36,39 @@ test('the folded Auto button shows the basket when Gather is its only mode', () 
   const hud = new CompactHud({ game });
   globalThis.document = { getElementById: (id) => elements[id] };
   try {
+    for (const [flag, label, mode] of [
+      ['autoBattle', 'Auto Battle', 'battle'],
+      ['autoGather', 'Auto Gather', 'gather'],
+      ['autoQuest', 'Auto Quest', 'quest'],
+    ]) {
+      game[flag] = true;
+      hud.tick();
+      assert.equal(caption.textContent, label);
+      assert.deepEqual(visible(), [mode]);
+      assert.ok(classes.has('running'));
+      game[flag] = false;
+    }
+
     game.autoGather = true;
-    hud.tick();
-    assert.equal(caption.textContent, 'Auto Gather');
-    assert.ok(classes.has('gathering'));
     game.play = { grave: {} };
     hud.tick();
     assert.equal(caption.textContent, 'Auto Gather · Grave');
-    assert.ok(classes.has('gathering') && classes.has('grave'));
+    assert.deepEqual(visible(), ['gather']);
+    assert.ok(classes.has('grave'));
     game.autoBattle = true;
     game.play.grave = null;
     hud.tick();
     assert.equal(caption.textContent, 'Battle + Gather');
-    assert.ok(classes.has('running') && !classes.has('gathering'));
-    game.autoBattle = game.autoGather = false;
+    assert.deepEqual(visible(), []);
+    assert.ok(classes.has('running'));
+    game.autoQuest = true;
+    hud.tick();
+    assert.equal(caption.textContent, 'Auto: all');
+    assert.deepEqual(visible(), []);
+    game.autoBattle = game.autoGather = game.autoQuest = false;
     hud.tick();
     assert.equal(caption.textContent, 'Auto');
+    assert.deepEqual(visible(), []);
     assert.equal(classes.size, 0);
   } finally {
     delete globalThis.document;

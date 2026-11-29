@@ -154,8 +154,8 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #game-root #ability-bar #auto-menu-btn.running .am-dot { background: #a6e1ad; }
 #game-root #ability-bar #auto-menu-btn.grave .am-dot { background: #ffd68d; }
 #auto-menu-btn .am-mark { position: relative; display: grid; place-items: center; flex: none; }
-#auto-menu-btn:not(.gathering) .am-mark .hud-control-art { display: none; }
-#auto-menu-btn.gathering .am-mark:has(.hud-control-art) .am-dot {
+#auto-menu-btn .am-mark .hud-control-art[hidden] { display: none; }
+#auto-menu-btn .am-mark:has(.hud-control-art:not([hidden])) .am-dot {
   position: absolute;
   bottom: 0;
   right: 0;
@@ -275,7 +275,7 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #boss-bar #boss-bar-life { color: #fff6e6; text-shadow: 0 1px 2px #27171a, 0 0 2px #27171a; }
 
 @media (pointer: coarse) {
-  #game-root #ability-bar #auto-menu-btn.gathering { max-width: 128px; }
+  #game-root #ability-bar #auto-menu-btn:has(.am-mark .hud-control-art:not([hidden])) { max-width: 128px; }
   #joystick {
     border-color: var(--hud-gold);
     background: radial-gradient(circle at 50% 35%, #416362, #1e3539);
