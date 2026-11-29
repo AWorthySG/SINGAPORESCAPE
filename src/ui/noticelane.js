@@ -258,13 +258,26 @@ const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-p
   'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
   'attack-btn', 'interact-btn', 'auto-menu-btn', 'auto-row', 'chatbox'];
 
+/** Reserve the sheet's destination as soon as it starts opening. Its painted
+ *  bounds slide and briefly overshoot, independently of layout. */
+export function sheetBounds(panel) {
+  const live = panel.getBoundingClientRect();
+  if (panel.classList.contains('collapsed')) return live;
+  const parent = panel.offsetParent?.getBoundingClientRect();
+  const x = (parent?.left ?? 0) + panel.offsetLeft, y = (parent?.top ?? 0) + panel.offsetTop;
+  const width = panel.offsetWidth, height = panel.offsetHeight;
+  const left = Math.min(live.left, x - width * .02), top = Math.min(live.top, y - height * .02);
+  const right = Math.max(live.right, x + width), bottom = Math.max(live.bottom, y + height);
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
 /** The on-screen boxes the lane steers round, by id (missing when hidden). */
 function liveBoxes() {
   const out = {};
   for (const id of IDS) {
     const e = document.getElementById(id);
     if (!e || e.classList.contains('hidden') || e.classList.contains('idle')) continue;
-    const r = e.getBoundingClientRect();
+    const r = id === 'sidepanel' ? sheetBounds(e) : e.getBoundingClientRect();
     if (r.width && r.height) out[id] = r;
   }
   if (document.querySelector('#modal-overlay:not(.hidden)')) out.modal = true;

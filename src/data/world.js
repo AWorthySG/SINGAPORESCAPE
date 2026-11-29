@@ -560,7 +560,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeObj('mrt_station', 110, 148);
 
   // ================= Pulau Ubin (rustic island kampong) =================
-  placeObj('sign', 188, 52, { sign: 'Pulau Ubin' });
+  placeObj('sign', 188, 52, { sign: 'Pulau Ubin Jetty' });
   placeObj('bank_booth', 184, 41); placeObj('bank_booth', 185, 41); placeNpc('banker', 184, 40);
   placeNpc('shopkeeper', 194, 42); placeNpc('hawker', 196, 46);
   placeObj('range', 186, 47); placeObj('furnace', 193, 47); placeObj('anvil', 195, 48);

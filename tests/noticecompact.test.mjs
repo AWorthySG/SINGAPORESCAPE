@@ -45,3 +45,13 @@ test('an illustrated notice fits beside a landscape sheet or waits for a full sc
   assert.equal(fitLane({ ...boxes, modal: true }, 667, 375, anchor, 60), null);
   assert.equal(fitLane({ sidepanel: { left: 0, top: 0, right: 390, bottom: 844 } }, 390, 844, anchor, 60), null);
 });
+
+test('an exceptional award takes the lane immediately and the interrupted hint returns', () => {
+  const { queue } = new NoticeLane({});
+  const hint = queue.push({ kind: 'tip', html: 'Try a ferry' }, 100);
+  const victory = queue.push({ kind: 'celebration', html: 'First victory', priority: 4 }, 200);
+  assert.deepEqual(queue.visible(), [victory]);
+  assert.deepEqual(queue.queued(), [hint]);
+  queue.dismiss(victory.id, 400);
+  assert.deepEqual(queue.visible(), [hint]);
+});

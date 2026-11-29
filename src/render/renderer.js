@@ -1564,7 +1564,7 @@ export class Renderer {
         const s = p.size;
         ctx.beginPath(); ctx.moveTo(-s, .4 * s); ctx.lineTo(-.36 * s, -.86 * s);
         ctx.lineTo(.86 * s, -.52 * s); ctx.lineTo(.55 * s, .82 * s); ctx.closePath();
-        ctx.fill(); ctx.strokeStyle = '#383940'; ctx.lineWidth = .65; ctx.stroke();
+        ctx.fill(); ctx.strokeStyle = '#22304a'; ctx.lineWidth = .65; ctx.stroke();
         ctx.strokeStyle = '#d2b992';
         ctx.beginPath(); ctx.moveTo(-.37 * s, -.58 * s); ctx.lineTo(.55 * s, -.36 * s); ctx.stroke();
         ctx.restore();

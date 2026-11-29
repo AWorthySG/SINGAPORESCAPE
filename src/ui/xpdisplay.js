@@ -20,6 +20,7 @@ import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
 import { countUp } from './uifx.js';
 import { bump } from './motion.js';
+import { sheetBounds } from './noticelane.js';
 
 const RING_C = 2 * Math.PI * 15;       // the ring's circumference (r = 15 in a 36 box)
 const RING_LINGER_MS = 60 * 1000;      // the ring stays (dimmed) this long after the last gain
@@ -72,6 +73,7 @@ export class XpDisplay {
       if (this._tipOpen && e.detail) this._tipTimer = setTimeout(() => this.closeTip(), 5000);
     });
     document.addEventListener('pointerdown', (e) => { if (!el.contains(e.target)) this.closeTip(); }, true);
+    window.addEventListener('resize', () => this.closeTip());
     this.parts = {
       amt: el.querySelector('.xph-amt'), skills: el.querySelector('.xph-skills'),
       ring, fg: el.querySelector('.xph-ring .fg'), ic: el.querySelector('.xph-ic'), tip,
@@ -94,7 +96,7 @@ export class XpDisplay {
     this._renderTip();
     const panel = this.ui.el?.sidepanel;
     if (panel && !panel.classList.contains('collapsed')) {
-      const card = this.parts.tip.getBoundingClientRect(), sheet = panel.getBoundingClientRect();
+      const card = this.parts.tip.getBoundingClientRect(), sheet = sheetBounds(panel);
       if (card.left < sheet.right && card.right > sheet.left && card.top < sheet.bottom && card.bottom > sheet.top) this.closeTip();
     }
   }
