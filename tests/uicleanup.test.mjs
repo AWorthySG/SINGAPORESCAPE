@@ -14,7 +14,7 @@ import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { TIP_MS } from '../src/ui/tips.js';
-import { trackerHTML, TRACKER_ROWS, TRACKER_ROWS_PHONE, sellSideSmall } from '../src/ui/hudease.js';
+import { trackerHTML, TRACKER_ROWS, TRACKER_ROWS_PHONE } from '../src/ui/hudease.js';
 import { slotKeyLabel } from '../src/ui/quickbar.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -104,13 +104,12 @@ test('the leading objective stays visible while details expand on demand', () =>
 });
 
 // ---------------- Shop, quick bar ----------------
-test('the shop stock widens while the sell side is small; quick-bar badges say Shift', () => {
-  assert.equal(sellSideSmall(4, 40), true);
-  assert.equal(sellSideSmall(30, 40), false);
+test('shops show unit prices and transaction totals; quick-bar badges say Shift', () => {
   assert.equal(slotKeyLabel(0), '⇧1');
   assert.equal(slotKeyLabel(5), '⇧6');
-  const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
-  assert.match(src, /buyCell\.appendChild\(shopPriceEl\(price\)\)/, 'each item for sale shows its price');
+  const shop = readFileSync(new URL('../src/ui/tradeui.js', import.meta.url), 'utf8');
+  assert.match(shop, /detail: .*coins\(price\).* each/, 'each row shows the unit price');
+  assert.match(shop, /total: amount > 0 \? coins\(amount \* price\)/, 'each row shows the chosen quantity’s total');
 });
 
 // ---------------- Skills tab ----------------

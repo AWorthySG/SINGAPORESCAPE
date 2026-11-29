@@ -1,5 +1,5 @@
 // How many to make at a station (the owner's ask: a recipe always used every
-// material in the pack). The station windows' "1 · 5 · 10 · X · All" sets
+// material in the pack). The station windows' "1 · 5 · 10 · All · Custom" sets
 // game.makeQty for the session; a make stops after that many, "All" and
 // "Do all" still make everything, and an amount past what the pack holds
 // makes what it can.
@@ -15,7 +15,8 @@ import { DISHES } from '../src/data/cooking.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { tradeRecipes, makeCap } from '../src/game/autoprocess.js';
-import { maxMakes, makeLabel, makeQtyOf } from '../src/ui/makeqty.js';
+import { makeLabel, makeQtyOf } from '../src/ui/makeqty.js';
+import { recipeDetails } from '../src/ui/stationui.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -182,19 +183,39 @@ test('the window helpers: how many you can make, and the button label', () => {
   const g = newGame();
   const smith = SMITH.find((x) => x.result === 'bronze_dagger');
   g.inventory.add(smith.bar, smith.barCount * 37);
-  const max = maxMakes(g, 'smith', smith);
+  const max = recipeDetails(g, 'smithing', 'smith', smith).batches;
   assert.equal(max, 37);
   assert.equal(makeQtyOf(g), Infinity, 'All until you choose');
-  assert.equal(makeLabel(g, max), 'Make all (37)');
+  assert.equal(makeLabel(g, max), 'Make all');
   g.makeQty = 5;
   assert.equal(makeLabel(g, max), 'Make 5');
-  assert.equal(makeLabel(g, 3), 'Make all (3)', 'fewer than the amount: all of them');
-  assert.equal(makeLabel(g, 0), 'None');
+  assert.equal(makeLabel(g, 3), 'Make up to 5', 'a short pack may limit the selected amount');
+  assert.equal(makeLabel(g, 0), 'Unavailable');
   g.inventory.add('raw_sardine', 4);
-  assert.equal(maxMakes(g, 'cook', 'raw_sardine'), 4);
+  assert.equal(recipeDetails(g, 'cooking', 'cook', 'raw_sardine').batches, 4);
   const fl = tradeRecipes('fletching').find((x) => !x.upgrade && x.level <= 5);
   for (const [id, n] of fl.inputs) g.inventory.add(id, n * 3);
-  assert.equal(maxMakes(g, 'recipe', fl), 3);
+  assert.equal(recipeDetails(g, 'fletching', 'recipe', fl).batches, 3);
   assert.equal(makeCap({}), 100000, 'no limit: all (with the runaway guard)');
   assert.equal(makeCap({ limit: 5 }), 5);
+});
+
+test('station requirements report yield, missing materials, tool and skill independently', () => {
+  const g = newGame();
+  const recipe = tradeRecipes('fletching').find((r) => r.result === 'arrow_shaft');
+  const pack = { counts: new Map(), count(id) { return this.counts.get(id) || 0; } };
+  g.inventory = pack;
+  g.hasTool = () => false;
+  let details = recipeDetails(g, 'fletching', 'recipe', recipe);
+  assert.equal(details.yield, recipe.qty);
+  assert.equal(details.batches, 0);
+  assert.equal(details.ready, false);
+  assert.equal(details.tool.ready, false);
+  assert.deepEqual(details.inputs, recipe.inputs.map(([id, qty]) => ({ id, qty, available: 0 })));
+  g.hasTool = () => true;
+  for (const [id, qty] of recipe.inputs) pack.counts.set(id, qty * 3);
+  setLevel(g, 'fletching', recipe.level);
+  details = recipeDetails(g, 'fletching', 'recipe', recipe);
+  assert.equal(details.ready, true);
+  assert.equal(details.batches, 3);
 });

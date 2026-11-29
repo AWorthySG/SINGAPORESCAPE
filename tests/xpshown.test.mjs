@@ -12,9 +12,9 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { NPC } from '../src/game/npc.js';
-import { UI } from '../src/ui/ui.js';
+import { recipeDetails } from '../src/ui/stationui.js';
 import { GATHER_FUN, Gathering, nodeXp } from '../src/game/gathering.js';
-import { resolveCook, COOKING } from '../src/game/skilling.js';
+import { resolveCook } from '../src/game/skilling.js';
 import { itemOtherUses, allRecipes } from '../src/game/skillguide.js';
 import { cullingInvOptions } from '../src/ui/cullingui.js';
 import { openSkillContracts } from '../src/ui/lifeskillui.js';
@@ -22,7 +22,7 @@ import { itemPageHTML } from '../src/ui/skillguideui.js';
 import { xpForLevel, maxXpFor } from '../src/data/xp.js';
 import { LIFE_STAGES, LIFE_GRAD } from '../src/data/lifeskills.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
-import { ITEMS, getItem } from '../src/data/items.js';
+import { ITEMS } from '../src/data/items.js';
 import { boneXp, ALTAR_XP_MULT } from '../src/data/bones.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { formatNumber } from '../src/core/utils.js';
@@ -240,21 +240,12 @@ test('the forager\'s lamp menu and the cooking menu show what the XP is worth at
   opt.fn();
   assert.equal(shown, Math.round(g.skills.xp.hunter - h0), 'the lamp gave what its option said');
 
-  // The cooking menu, drawn without a page: each raw food's tooltip.
-  const tips = [];
-  const el = () => ({ appendChild() {}, addEventListener() {}, insertAdjacentHTML() {}, style: {} });
-  globalThis.document = { createElement: el };
-  try {
-    g.inventory.add('raw_anchovy', 2);
-    const ui = { game: g, modal: {}, openModal: (t, render) => render(el()), closeModal() {}, _doAllRow: el, _makeQtyRow: el, _cell: (id, qty, o) => { tips.push(o.tooltip); return el(); } };
-    UI.prototype.openCookMenu.call(ui, null);
-  } finally { delete globalThis.document; }
-  const tip = tips.find((t) => t.includes(getItem(COOKING.raw_anchovy.result).name));
-  const n = num(tip.match(/Cooking lvl \d+, ([\d,]+) xp/)[1]);
+  g.inventory.add('raw_anchovy', 2);
+  const { xp: n } = recipeDetails(g, 'cooking', 'cook', 'raw_anchovy');
   const c0 = g.skills.xp.cooking, r = Math.random;
   Math.random = () => 0.99;   // not "perfectly cooked" (that pays half again)
   try { resolveCook(g, { rawId: 'raw_anchovy' }); } finally { Math.random = r; }
-  assert.equal(n, Math.round(g.skills.xp.cooking - c0), 'a cooked anchovy pays what its tooltip says');
+  assert.equal(n, Math.round(g.skills.xp.cooking - c0), 'a cooked anchovy pays what its recipe card says');
 });
 
 test('bones and the Mark of grace: no listed-XP number where the real one belongs', () => {

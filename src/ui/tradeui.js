@@ -1,0 +1,313 @@
+import { CLASS_BY_ID } from '../data/classes.js';
+import { getItem } from '../data/items.js';
+import { qualityName } from '../game/loot.js';
+import { getShop } from '../data/shops.js';
+import { openEntry } from './encyclopediaui.js';
+import { keyedSlots, placeSlots } from './slotgrid.js';
+import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
+
+const number = new Intl.NumberFormat('en-GB');
+const coins = (n) => `${number.format(n)} coins`;
+
+function button(label, select) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.textContent = label;
+  el.onclick = select;
+  return el;
+}
+
+function amounts(label, choices, initial, select) {
+  const wrap = document.createElement('div');
+  wrap.className = 'trade-amounts';
+  const caption = document.createElement('b');
+  caption.textContent = label;
+  const group = document.createElement('div');
+  group.className = 'trade-chips';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', label);
+  let choice = initial;
+  const buttons = choices.map(([value, text]) => {
+    const el = button(text, () => {
+      if (choice === value) return;
+      choice = value;
+      for (const [amount, control] of buttons) control.setAttribute('aria-pressed', String(amount === value));
+      select(value);
+    });
+    el.setAttribute('aria-pressed', String(choice === value));
+    group.append(el);
+    return [value, el];
+  });
+  wrap.append(caption, group);
+  return wrap;
+}
+
+function tradeView(body, labels, totals) {
+  const root = document.createElement('div');
+  root.className = 'trade-view';
+  const stats = document.createElement('dl');
+  stats.className = 'trade-stats';
+  const values = totals.map((label) => {
+    const stat = document.createElement('div');
+    const caption = document.createElement('dt');
+    caption.textContent = label;
+    const value = document.createElement('dd');
+    stat.append(caption, value);
+    stats.append(stat);
+    return value;
+  });
+  const tabs = document.createElement('div');
+  tabs.className = 'trade-tabs trade-chips';
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', labels.join(' or '));
+  const columns = document.createElement('div');
+  columns.className = 'trade-columns';
+  const sides = labels.map((label, i) => {
+    const pane = document.createElement('section');
+    pane.className = 'trade-pane';
+    pane.id = `trade-pane-${i}`;
+    pane.setAttribute('aria-label', label);
+    const title = document.createElement('h3');
+    title.textContent = label;
+    const list = document.createElement('div');
+    list.className = 'trade-list';
+    const empty = document.createElement('p');
+    empty.className = 'trade-empty';
+    empty.setAttribute('role', 'status');
+    pane.append(title, list, empty);
+    columns.append(pane);
+    const tab = button(label, () => {
+      if (root.dataset.pane === String(i)) return;
+      root.dataset.pane = String(i);
+      for (const [index, control] of [...tabs.children].entries()) {
+        control.setAttribute('aria-pressed', String(index === i));
+      }
+      body.scrollTop = 0;
+    });
+    tab.setAttribute('aria-pressed', String(i === 0));
+    tab.setAttribute('aria-controls', pane.id);
+    tabs.append(tab);
+    return { list, empty };
+  });
+  root.dataset.pane = '0';
+  root.append(stats, tabs, columns);
+  body.replaceChildren(root);
+  return { root, values, sides };
+}
+
+// Keep the item's existing artwork, quality and context actions on the row.
+function itemRow(ui, id, quantity, { detail, label, total, ...options }) {
+  const el = ui._cell(id, quantity, { ...options, action: label });
+  el.classList.add('trade-item');
+  el.firstElementChild.classList.add('trade-icon');
+  el.querySelector('.qty')?.remove();
+  const name = qualityName(id, options.q);
+  el.setAttribute('aria-label', `${name}. ${detail}. ${label}${total ? `, ${total}` : ''}.`);
+  const item = document.createElement('span');
+  item.className = 'trade-name';
+  const labelEl = document.createElement('b');
+  labelEl.textContent = name;
+  const meta = document.createElement('small');
+  meta.textContent = detail;
+  item.append(labelEl, meta);
+  const action = document.createElement('span');
+  action.className = 'trade-action';
+  const caption = document.createElement('b');
+  caption.textContent = label;
+  action.append(caption);
+  if (total) {
+    const value = document.createElement('small');
+    value.textContent = total;
+    action.append(value);
+  }
+  el.append(item, action);
+  return el;
+}
+
+// Transactions can remove the focused item. Retain it, or move focus to a
+// nearby item without scrolling the player away from the current list.
+function updateList(list, rows, fallback) {
+  const active = document.activeElement;
+  const index = active?.parentElement === list ? [...list.children].indexOf(active) : -1;
+  placeSlots(list, rows);
+  if (index >= 0 && document.activeElement !== active) {
+    const same = rows.find((row) => row.dataset.bankItem === active.dataset.bankItem && !row.disabled);
+    (same || rows.slice(index).find((row) => !row.disabled) || rows.findLast((row) => !row.disabled)
+      || fallback).focus({ preventScroll: true });
+  }
+}
+
+const presets = [[1, '1'], [5, '5'], [10, '10']];
+
+export function openBank(ui) {
+  const game = ui.game;
+  const slots = ui._bankSlots ??= keyedSlots();
+  let view;
+  let withdrawQty = 1;
+  let depositQty = Infinity;
+  function build(body) {
+    const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value']);
+    const [stored, pack] = frame.sides;
+    const search = document.createElement('input');
+    search.type = 'text';
+    search.className = 'bank-search';
+    search.placeholder = 'Search bank…';
+    search.setAttribute('aria-label', 'Search the bank');
+    search.value = ui._bankSearch || '';
+    const filter = () => { ui._bankSearch = search.value; fill(); };
+    search.addEventListener('input', filter);
+    const clear = button('×', () => { search.value = ''; search.focus(); filter(); });
+    clear.className = 'bank-search-clear';
+    clear.setAttribute('aria-label', 'Clear bank search');
+    const searchBox = document.createElement('div');
+    searchBox.className = 'bank-search-wrap';
+    searchBox.append(search, clear);
+    const withdraw = amounts('Withdraw quantity', [...presets, [Infinity, 'All']], withdrawQty, (n) => { withdrawQty = n; fill(); });
+    stored.list.before(searchBox, withdraw);
+
+    const bulk = document.createElement('div');
+    bulk.className = 'trade-bulk';
+    const depAll = button('Deposit all', () => game.depositAll());
+    depAll.className = 'bank-deposit-all';
+    bulk.append(depositLootButton(ui), depAll);
+    const deposit = amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); });
+    pack.list.before(bulk, deposit);
+    return { ...frame, search, clear, depAll };
+  }
+
+  function fill() {
+    const { values, sides: [stored, pack], search, clear, depAll } = view;
+    const worth = game.bank.items.reduce((total, e) => total + (getItem(e.id)?.value || 0) * e.qty, 0);
+    values[0].textContent = number.format(game.bank.count('coins'));
+    values[1].textContent = coins(worth);
+    const term = search.value.trim().toLowerCase();
+    clear.hidden = !search.value;
+    const shown = game.bank.items.filter(({ id }) => !term || getItem(id).name.toLowerCase().includes(term));
+    const bankRows = shown.map(({ id, qty, q = null }) => {
+      const amount = Math.min(withdrawQty, qty);
+      return slots.get(`${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
+        q,
+        detail: `${number.format(qty)} banked`,
+        label: `Withdraw ${number.format(amount)}`,
+        onClick: () => game.withdraw(id, amount, q),
+        menu: () => [
+          ...[1, 5, 10].map((n) => ({ label: `Withdraw ${n}`, fn: () => game.withdraw(id, n, q) })),
+          { label: `Withdraw all ${number.format(qty)}`, fn: () => game.withdraw(id, qty, q) },
+          keepMenuItem(ui, id),
+          { label: 'Info', fn: () => openEntry(ui, 'item', id) },
+        ],
+      }));
+    });
+    updateList(stored.list, bankRows, search);
+    // When filtering, keep rows cached for when the player clears the search.
+    if (!term) slots.prune();
+    stored.empty.hidden = bankRows.length > 0;
+    stored.empty.textContent = term ? 'No matching items.' : 'Your bank is empty.';
+
+    const packRows = game.inventory.slots.filter(Boolean).map(({ id, qty, q = null }) => {
+      const amount = Math.min(depositQty, qty);
+      return markKept(ui, itemRow(ui, id, qty, {
+        q,
+        detail: `${number.format(qty)} in this stack`,
+        label: `Deposit ${number.format(amount)}`,
+        onClick: () => game.deposit(id, amount, q),
+        menu: () => [
+          ...[1, 5, 10].map((n) => ({ label: `Deposit ${n}`, fn: () => game.deposit(id, n, q) })),
+          { label: 'Deposit all copies', fn: () => game.deposit(id, game.inventory.count(id)) },
+          keepMenuItem(ui, id),
+        ],
+      }), id);
+    });
+    updateList(pack.list, packRows, depAll);
+    pack.empty.hidden = packRows.length > 0;
+    pack.empty.textContent = 'Your backpack is empty.';
+  }
+
+  ui.openModal('Bank of Singapore', (body) => {
+    if (!view || !body.contains(view.root)) view = build(body);
+    fill();
+  });
+  ui.modal.kind = 'bank';
+}
+
+export function openShop(ui, shopId) {
+  const game = ui.game;
+  const shop = getShop(shopId);
+  const cls = CLASS_BY_ID[game.jobClass];
+  let view;
+  let buyQty = 1;
+  let sellQty = 1;
+
+  function build(body) {
+    const frame = tradeView(body, ['Buy', 'Sell'], ['Coins in backpack']);
+    const [buy, sell] = frame.sides;
+    const buyAmounts = amounts('Buy quantity', [...presets, [100, '100']], buyQty, (n) => { buyQty = n; fill(); });
+    buy.list.before(buyAmounts);
+    const sellAmounts = amounts('Sell quantity', [...presets, [Infinity, 'All']], sellQty, (n) => { sellQty = n; fill(); });
+    sell.list.before(sellAmounts);
+    const sellGear = cls && button('', () => game.sellUnrelated(shopId));
+    if (sellGear) {
+      sellGear.className = 'trade-other-gear';
+      sellGear.title = "Sells the weapons, armour, accessories and arrows your class can't use";
+      sell.list.before(sellGear);
+    }
+    const hint = document.createElement('p');
+    hint.className = 'trade-hotkeys';
+    hint.innerHTML = 'Point at an item and press <kbd>1</kbd>, <kbd>5</kbd>, <kbd>X</kbd> (10) or <kbd>A</kbd> (buy 100 or sell all).';
+    frame.root.querySelector('.trade-columns').before(hint);
+    return { ...frame, sellGear, buyAmounts, sellAmounts };
+  }
+
+  function row(id, qty, price, requested, trade) {
+    const buying = trade === 'Buy';
+    const available = buying ? game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price)) : qty;
+    const amount = Math.min(requested, available);
+    const execute = (n) => buying ? game.buyItem(shopId, id, n) : game.sellItem(shopId, id, n);
+    const choices = [1, 5, 10];
+    if (buying && getItem(id).tags?.some((t) => t === 'rune' || t === 'ammo')) choices.push(100, 1000);
+    if (!buying && !choices.includes(qty)) choices.push(qty);
+    const cell = itemRow(ui, id, qty, {
+      detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`,
+      label: amount > 0 ? `${trade} ${number.format(amount)}` : 'Need coins',
+      total: amount > 0 ? coins(amount * price) : '',
+      onClick: (event) => execute(event.shiftKey ? 10 : requested === Infinity ? qty : requested),
+      menu: () => [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
+        label: `${trade} ${number.format(n)} · ${coins(n * price)}`, fn: () => execute(n),
+      })),
+    });
+    cell.classList.add('hot');
+    cell._hot = (n) => execute(n === Infinity ? (buying ? 100 : qty) : n);
+    cell.disabled = amount < 1;
+    return cell;
+  }
+
+  function fill() {
+    const { values, sides: [buy, sell], sellGear, buyAmounts, sellAmounts } = view;
+    values[0].textContent = number.format(game.inventory.count('coins'));
+    const inventory = new Map();
+    for (const slot of game.inventory.slots) {
+      if (!slot || slot.id === 'coins') continue;
+      inventory.set(slot.id, (inventory.get(slot.id) || 0) + slot.qty);
+    }
+    const stock = shop.stock.map(({ id }) => row(id, 0, game.shopUnitPrice(shopId, id, 'buy'), buyQty, 'Buy'));
+    const offers = [...inventory].map(([id, qty]) => row(id, qty, game.shopUnitPrice(shopId, id, 'sell'), sellQty, 'Sell'));
+    updateList(buy.list, stock, buyAmounts.querySelector('[aria-pressed="true"]'));
+    updateList(sell.list, offers, sellAmounts.querySelector('[aria-pressed="true"]'));
+    buy.empty.hidden = stock.length > 0;
+    buy.empty.textContent = 'Nothing is for sale here.';
+    sell.empty.hidden = offers.length > 0;
+    sell.empty.textContent = 'Your backpack has nothing to sell.';
+    if (sellGear) {
+      const n = [...inventory.keys()].filter((id) => game.unrelatedToClass(id)).length;
+      sellGear.textContent = `Sell gear for other classes (${number.format(n)} types)`;
+      sellGear.disabled = n === 0;
+    }
+  }
+
+  ui.openModal(shop.name, (body) => {
+    if (!view || !body.contains(view.root)) view = build(body);
+    fill();
+  });
+  ui.modal.kind = 'shop';
+  ui.modal.shopId = shopId;
+}

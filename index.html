@@ -42,7 +42,6 @@
   <link rel="stylesheet" href="styles/gearease.css" />
   <link rel="stylesheet" href="styles/blessings.css" />
   <link rel="stylesheet" href="styles/encyclopedia.css" />
-  <link rel="stylesheet" href="styles/makeqty.css" />
   <link rel="stylesheet" href="styles/minimap.css" />
   <link rel="stylesheet" href="styles/heritage.css" />
   <!-- Compact HUD overrides: keep last (src/ui/compacthud.js) -->
@@ -56,6 +55,7 @@
   <link rel="stylesheet" href="styles/combat-stats.css" />
   <link rel="stylesheet" href="styles/maps.css" />
   <link rel="stylesheet" href="styles/journal.css" />
+  <link rel="stylesheet" href="styles/trade.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -192,14 +192,12 @@
     'src/ui/storyui.js',
     'src/ui/dialogueui.js',
     'src/ui/questjournal.js',
+    'src/ui/tradeui.js',
+    'src/ui/stationui.js',
     'src/ui/pathui.js',
     'src/ui/reputationui.js',
     'src/game/memory.js',
     'src/render/sprites.js',
-    'src/data/smithing.js',
-    'src/data/crafting.js',
-    'src/data/construction.js',
-    'src/data/cooking.js',
     'src/game/skillguide.js',
     'src/ui/skillguideui.js',
     'src/game/hawker.js',
@@ -223,7 +221,6 @@
     'src/ui/cullingui.js',
     'src/ui/museumui.js',
     'src/ui/worldeventsui.js',
-    'src/ui/slotgrid.js',
     'src/ui/windowease.js',
     'src/render/icons.js',
     'src/ui/wavehud.js',
@@ -237,7 +234,6 @@
     'src/ui/quickbar.js',
     'src/data/districtVisuals.js',
     'src/data/keyboard.js',
-    'src/ui/makeqty.js',
     'src/ui/cmdsearch.js',
     'src/ui/collectionui.js',
     'src/ui/hpbar.js',
@@ -248,7 +244,6 @@
     'src/ui/motion.js',
     'src/ui/bossbar.js',
     'src/ui/whatnextui.js',
-    'src/ui/bankkeepui.js',
     'src/game/levelnews.js',
     'src/ui/xpdisplay.js',
     'src/game/xptrack.js',
@@ -313,6 +308,7 @@
     'src/data/digsites.js',
     'src/data/bestiaryPlace.js',
     'src/data/geography.js',
+    'src/data/construction.js',
     'src/data/hawkering.js',
     'src/data/tooltiers.js',
     'src/data/accessories.js',
@@ -330,6 +326,9 @@
     'src/data/regionQuests.js',
     'src/data/bestiary.js',
     'src/data/bossMechanics.js',
+    'src/data/cooking.js',
+    'src/data/smithing.js',
+    'src/data/crafting.js',
     'src/data/worldevents.js',
     'src/game/codex.js',
     'src/data/story.js',
@@ -343,6 +342,9 @@
     'src/ui/islandmusicui.js',
     'src/ui/islandprogressui.js',
     'src/render/worldcutout.js',
+    'src/ui/slotgrid.js',
+    'src/ui/bankkeepui.js',
+    'src/ui/makeqty.js',
     'src/render/foliage.js',
     'src/render/herolight.js',
     'src/render/poseBlend.js',

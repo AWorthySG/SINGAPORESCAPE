@@ -1,0 +1,238 @@
+import { getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
+import { SMELT, SMITH, smithToolRows } from '../data/smithing.js';
+import { CRAFT } from '../data/crafting.js';
+import { conRecipes } from '../data/construction.js';
+import { DISHES } from '../data/cooking.js';
+import { COOKING, makeXp } from '../game/skilling.js';
+import { makeCap, nextJob, tradeRecipes } from '../game/autoprocess.js';
+import { itemIconSVG, lazyIcon } from '../render/icons.js';
+import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
+
+const number = new Intl.NumberFormat('en-GB');
+const format = (n) => number.format(n);
+
+export function recipeDetails(game, skill, kind, recipe) {
+  const r = kind === 'cook' ? COOKING[recipe] : recipe;
+  const toolId = kind === 'smith' ? 'hammer' : r.tool;
+  const inputs = makeInputs(kind, recipe).map(({ id, qty }) => ({
+    id, qty, available: game.inventory.count(id),
+  }));
+  const level = game.skills.level(skill);
+  const tool = toolId ? { name: getItem(toolId === 'brush' ? 'soft_brush' : toolId).name, ready: game.hasTool(toolId) } : null;
+  const batches = Math.min(...inputs.map(({ qty, available }) => Math.floor(available / qty)));
+  return {
+    result: r.result, yield: r.qty || 1, level, requiredLevel: r.level, tool, inputs, batches,
+    xp: Math.round(game.skills.xpAtLevel(skill, makeXp(game, skill, r.xp))),
+    ready: level >= r.level && (!tool || tool.ready) && batches > 0,
+  };
+}
+
+function action(label, fn) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.addEventListener('click', fn);
+  return button;
+}
+
+function renderCard(details, skill, verb, onMake) {
+  const card = document.createElement('article');
+  card.className = 'recipe-card';
+  const head = document.createElement('div');
+  head.className = 'recipe-head';
+  head.innerHTML = `<span class="trade-icon">${lazyIcon(itemIconSVG(details.result, 32))}</span>
+    <div><h4></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
+  head.querySelector('h4').textContent = getItem(details.result).name;
+
+  const req = document.createElement('ul');
+  req.className = 'recipe-requirements';
+  const level = document.createElement('li');
+  const unlocked = details.level >= details.requiredLevel;
+  level.textContent = `${SKILL_BY_ID[skill].name} level ${format(details.requiredLevel)}${unlocked ? '' : ` · Yours ${format(details.level)}`}`;
+  level.classList.toggle('recipe-missing', !unlocked);
+  req.append(level);
+  if (details.tool) {
+    const tool = document.createElement('li');
+    tool.textContent = `${details.tool.name} · ${details.tool.ready ? 'ready' : 'required'}`;
+    tool.classList.toggle('recipe-missing', !details.tool.ready);
+    req.append(tool);
+  }
+
+  const materials = document.createElement('dl');
+  materials.className = 'recipe-materials';
+  for (const { id, qty, available } of details.inputs) {
+    const part = document.createElement('div');
+    part.classList.toggle('recipe-missing', available < qty);
+    const name = document.createElement('dt');
+    name.textContent = getItem(id).name;
+    const amount = document.createElement('dd');
+    amount.textContent = `Need ${format(qty)} · ${format(available)} in pack`;
+    part.append(name, amount);
+    materials.append(part);
+  }
+
+  const footer = document.createElement('div');
+  footer.className = 'recipe-footer';
+  const count = document.createElement('span');
+  const make = action('', onMake);
+  make.className = 'recipe-make';
+  make.disabled = !details.ready;
+  footer.append(count, make);
+  card.append(head, req, materials, footer);
+
+  return {
+    card,
+    ready: details.ready,
+    update(game) {
+      const n = Math.min(makeCap({ limit: makeQtyOf(game) }), details.batches);
+      count.textContent = details.ready
+        ? `${format(n)} ${n === 1 ? 'batch' : 'batches'} with your materials`
+        : details.batches === 0 ? 'Missing materials' : 'Requirements unmet';
+      make.textContent = makeLabel(game, details.ready ? details.batches : 0, verb);
+      make.setAttribute('aria-label', `${make.textContent} · ${getItem(details.result).name}`);
+    },
+  };
+}
+
+function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No recipes here.' }) {
+  const game = ui.game;
+  ui.openModal(title, (body) => {
+    const root = document.createElement('div');
+    root.className = 'recipe-view';
+    const toolbar = document.createElement('div');
+    toolbar.className = 'recipe-toolbar';
+    const list = document.createElement('div');
+    list.className = 'recipe-groups';
+    const message = document.createElement('p');
+    message.className = 'trade-empty';
+    message.setAttribute('role', 'status');
+
+    const sections = groups.filter((group) => group.recipes.length).map((group) => {
+      const section = document.createElement('section');
+      section.className = 'recipe-group';
+      if (group.name) {
+        const title = document.createElement('h3');
+        title.textContent = group.name;
+        section.append(title);
+      }
+      const cards = group.recipes.map((recipe) => {
+        return renderCard(recipeDetails(game, skill, group.kind || mode, recipe), skill, verb, () => {
+          group.make(recipe);
+          ui.closeModal();
+        });
+      });
+      const grid = document.createElement('div');
+      grid.className = 'recipe-list';
+      grid.append(...cards.map(({ card }) => card));
+      section.append(grid);
+      list.append(section);
+      return { section, cards };
+    });
+
+    const all = action(`${verb} all here`, () => {
+      if (game.startAll(mode, object) !== false) ui.closeModal();
+    });
+    all.title = 'Uses available materials for eligible recipes, highest level first';
+    all.disabled = !nextJob(game, mode);
+    let readyOnly = false;
+    const filter = action('Ready only', () => {
+      readyOnly = !readyOnly;
+      filter.setAttribute('aria-pressed', String(readyOnly));
+      redraw();
+    });
+    filter.setAttribute('aria-pressed', 'false');
+
+    function redraw() {
+      let shown = 0;
+      for (const { section, cards } of sections) {
+        let visible = 0;
+        for (const item of cards) {
+          item.update(game);
+          item.card.hidden = readyOnly && !item.ready;
+          if (!item.card.hidden) visible++;
+        }
+        section.hidden = visible === 0;
+        shown += visible;
+      }
+      message.hidden = shown > 0;
+      message.textContent = readyOnly ? 'No recipes ready. Clear the filter to see requirements.' : empty;
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'recipe-options trade-chips';
+    actions.append(filter, all);
+    toolbar.append(makeQtyRow(game, redraw), actions);
+    root.append(toolbar, list, message);
+    body.replaceChildren(root);
+    redraw();
+  });
+  ui.modal.kind = mode;
+}
+
+export function openCooking(ui, object) {
+  const game = ui.game;
+  const raws = [...new Set(game.inventory.slots.filter((s) => s && COOKING[s.id]).map((s) => s.id))];
+  openStation(ui, object, {
+    title: 'Cooking', skill: 'cooking', mode: 'cook', verb: 'Cook',
+    groups: [
+      { name: 'Raw food', recipes: raws, make: (raw) => game.startCooking(object, raw) },
+      { name: 'Dishes', kind: 'dish', recipes: DISHES, make: (dish) => game.startDish(object, dish) },
+    ],
+  });
+}
+
+export function openSmelting(ui, object) {
+  openStation(ui, object, {
+    title: 'Smelting', skill: 'smithing', mode: 'smelt', verb: 'Smelt',
+    groups: [{ recipes: SMELT, make: (r) => ui.game.startSmelt(r, object) }],
+  });
+}
+
+export function openCrafting(ui, object) {
+  openStation(ui, object, {
+    title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
+    groups: [{ recipes: CRAFT, make: (r) => ui.game.startCraft(r, object) }],
+  });
+}
+
+export function openSmithing(ui, object) {
+  const game = ui.game;
+  const make = (r) => game.startSmith(r, object);
+  openStation(ui, object, {
+    title: 'Smithing', skill: 'smithing', mode: 'smith', verb: 'Smith',
+    groups: [
+      { name: 'Gathering tools', recipes: smithToolRows(game.skills.level('smithing')), make },
+      { name: 'Weapons, armour and more', recipes: SMITH.filter((r) => !r.toolTag), make },
+    ],
+  });
+}
+
+const stationActions = {
+  saw: ['Sawmill', 'Saw'],
+  kiln: ['Kiln', 'Fire'],
+  build: ['Workbench', 'Build'],
+  homebench: ['Home workbench', 'Build'],
+  hawkering: ['Stall wok', 'Cook'],
+  herblore: ['Herblore', 'Brew'],
+  archaeology: ['Restoration bench', 'Restore'],
+  fletching: ['Fletching', 'Fletch'],
+};
+
+export function openTradeStation(ui, skill, object) {
+  const game = ui.game;
+  const construction = skill === 'construction';
+  const mode = construction ? object?.def?.type || 'build' : skill;
+  const [title, verb] = stationActions[mode];
+  const recipes = construction ? conRecipes(mode) : tradeRecipes(skill);
+  const restore = skill === 'archaeology';
+  openStation(ui, object, {
+    title: construction ? object?.def?.name || title : title, skill, mode, verb,
+    groups: [{
+      kind: 'recipe',
+      recipes: restore ? recipes.filter((r) => game.inventory.has(r.inputs[0][0])) : recipes,
+      make: (r) => game.startRecipe(skill, r, object),
+    }],
+    empty: restore ? 'Bring an encrusted relic or porcelain from a heritage dig to see its recipes.' : undefined,
+  });
+}
