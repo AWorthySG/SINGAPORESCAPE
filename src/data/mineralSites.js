@@ -5,7 +5,7 @@ import { geographicTile } from './worldlayout.js';
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const SITES = [
-  ['laterite_rock', [[69, 18], [72, 18], [70, 23], [72, 24], [75, 23], [74, 24]]],  // Bukit Timah mine hill
+  ['laterite_rock', [[66, 18], [68, 19], [71, 19], [69, 22], [73, 22], [71, 23]]],  // Bukit Timah mine hill
   ['quartz_rock', [[213, 59], [216, 60], [214, 62], [217, 64], [215, 66], [219, 67]]],  // Ubin Granite Quarry
 ];
 
