@@ -880,6 +880,7 @@ Object.assign(CLIPS, {
 });
 for (const c of Object.values(CLIPS)) { c.dur ??= 0; c.loop ??= false; c.beat ??= 0; }
 export const HERO_CLIPS = CLIPS;
+export const SERVE_RELEASE_MS = CLIPS.serve.dur * CLIPS.serve.releaseProp;
 
 // Weapon type -> clip. Every weapon type in items.js (main and secondary) is
 // covered; a missing or unknown type throws a punch.

@@ -8091,8 +8091,8 @@ export class Game {
 
   // ---------------- Hover (per frame) ----------------
   // ---------------- Interact (no clicking the world) ----------------
-  // The world isn't clicked: the Interact button / E / Space acts on the nearest
-  // thing around you. Each frame we pick that thing, ring it, and label it.
+  // The Interact button / E / Space acts on the nearest thing around you.
+  // Each frame we pick that thing, ring it, and label it.
   _findInteract() {
     const p = this.player;
     if (!p.alive) return null;
@@ -8104,7 +8104,7 @@ export class Game {
       if (d > reach) return;
       // Nearest wins; ties go to what you're facing, then to items > people > objects.
       const ahead = (Math.sign(x - at.x) === fx && Math.sign(y - at.y) === fy) ? -0.4 : 0;
-      const pref = kind === 'item' ? 0 : kind === 'npc' ? 0.1 : 0.2;
+      const pref = kind === 'item' ? 0 : kind === 'npc' ? 0.1 : kind === 'sign' ? 0.65 : 0.2;
       const score = d + ahead + pref;
       if (score < bestScore) { bestScore = score; best = { kind, ref }; }
     };
@@ -8120,6 +8120,7 @@ export class Game {
     }
     // Only the objects within two tiles (the world's spatial index, in list order).
     for (const o of this.world.objectsIn(at.x - 2, at.y - 2, at.x + 2, at.y + 2, this._interactObjs || (this._interactObjs = []))) {
+      if (o.sign) consider('sign', o, o.x, o.y, 1);
       if (!o.def.verb || (o.depleted && (o.def.type === 'tree' || o.def.type === 'rock'))) continue;
       consider('obj', o, o.x, o.y, 2);
     }
@@ -8129,6 +8130,7 @@ export class Game {
   _interactLabel(t) {
     if (!t) return null;
     if (t.kind === 'item') return ['Take', getItem(t.ref.id).name];
+    if (t.kind === 'sign') return ['Read', 'Signpost'];
     if (t.kind === 'npc') {
       const n = t.ref;
       if (n.attackable) {
@@ -8267,6 +8269,7 @@ export class Game {
     if (!t) { this.msg('There is nothing to interact with here.', 'system'); return; }
     if (t.kind === 'item') this.pickup(t.ref);
     else if (t.kind === 'npc') this.defaultNpcAction(t.ref);
+    else if (t.kind === 'sign') this.ui?.openWayfinding?.(t.ref);
     else this.defaultObjectAction(t.ref);
   }
 
@@ -8274,7 +8277,7 @@ export class Game {
     if (!this.ui) return;
     const t = this._findInteract();
     this.interactTarget = t;
-    this.hover = t && t.kind === 'npc' ? { npc: t.ref } : t && t.kind === 'obj' ? { obj: t.ref } : null;
+    this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' ? { obj: t.ref } : null;
     const label = this._interactLabel(t);
     if (label) this.ui.setHoverText(label[0], label[1]);
     else this.ui.setHoverText('');
@@ -8282,9 +8285,12 @@ export class Game {
   }
 
   // ---------------- Input entrypoints ----------------
-  // Clicking or tapping the world does nothing: you move with the joystick /
-  // WASD and act with Interact. (The HUD panels are still clickable.)
-  onLeftClick() { this.ui?.hideContextMenu(); }
+  // A painted street label can be read by tapping it. World movement and
+  // actions still go through the joystick, WASD and Interact.
+  onLeftClick(x, y) {
+    this.ui?.hideContextMenu();
+    if (Number.isFinite(x) && Number.isFinite(y) && !this.ui?.modal) this.ui?.readWayfindingAt?.(x, y);
+  }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }
 }

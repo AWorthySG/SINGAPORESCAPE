@@ -37,14 +37,34 @@ const FLOOR_DETAILS = [
   { x: 53, y: 74, width: 4, trim: '#4d8a77' },
   { x: 58, y: 76, width: 5, trim: '#be785f' },
   { x: 58, y: 82, width: 6, trim: '#b69048' },
+  // The strip of worn paving between the hawker centre and the food counters.
+  { x: 191, y: 142, width: 9, plaza: true },
+  { x: 191, y: 143, width: 9, plaza: true },
+  { x: 192, y: 144, width: 7, plaza: true },
   // Open rows of timber at the ferry's threshold, narrowing toward the island path.
   { x: 189, y: 51, width: 4, deck: true },
   { x: 189, y: 52, width: 4, deck: true },
   { x: 190, y: 53, width: 3, deck: true },
-  { x: 191, y: 54, width: 2, deck: true },
+  { x: 191, y: 54, width: 2, deck: true, threshold: true },
 ];
 
 let skylineImage;
+const signPaint = {};
+
+/** A transport board shared by the street and its directions sheet. */
+export function drawTravelPost(ctx, kind, cx, foot, size) {
+  if (!kind || typeof Image === 'undefined') return false;
+  let img = signPaint[kind];
+  if (!img) {
+    img = signPaint[kind] = new Image();
+    img.src = `assets/ui/wayfinding-${kind}.webp`;
+  }
+  if (!img.complete || !img.naturalWidth) return false;
+  const scale = size / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+  ctx.drawImage(img, cx - w / 2, foot - h, w, h);
+  return true;
+}
 
 function sceneryFor(world) {
   const cached = byWorld.get(world);
@@ -77,7 +97,7 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = []) {
 }
 
 export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage) {
-  for (const { x, y, width, trim, deck } of sceneryFor(world).floors) {
+  for (const { x, y, width, trim, deck, plaza, threshold } of sceneryFor(world).floors) {
     const sx = x * TILE - ox, sy = y * TILE - oy;
     if (sx > vw || sx + TILE * width < 0 || sy > vh || sy + TILE < 0) continue;
     for (let col = 0; col < width; col++) {
@@ -96,18 +116,63 @@ export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage) {
         if (!col || col === width - 1) {
           ctx.fillRect(left + (col ? TILE - 3 : 0), sy, 3, TILE);
         }
-      } else if (trim && (ground === TERRAIN.GRASS || ground === TERRAIN.DARKGRASS)) {
-        const py = sy + 5, depth = 23;
-        ctx.fillStyle = col % 2 ? '#dcc4a7' : '#e6cfad';
-        ctx.fillRect(left, py, TILE, depth);
-        ctx.fillStyle = trim;
-        ctx.fillRect(left, py + 1, TILE, 2);
-        ctx.fillRect(left, py + depth - 3, TILE, 2);
-        ctx.fillStyle = 'rgba(85,57,45,.25)';
-        ctx.fillRect(left + TILE - 1, py + 3, 1, depth - 6);
-        ctx.fillRect(left, py + depth, TILE, 2);
+        if (threshold) {
+          ctx.fillStyle = 'rgba(34,48,74,.15)';
+          ctx.fillRect(left, sy + TILE, TILE, 4);
+          ctx.fillStyle = '#967555';
+          ctx.fillRect(left, sy + TILE - 6, TILE, 6);
+          ctx.fillStyle = '#c4a382';
+          ctx.fillRect(left, sy + TILE - 6, TILE, 1);
+          ctx.fillStyle = '#6d6556';
+          ctx.fillRect(left + 6, sy + TILE - 4, 1.5, 1.5);
+          ctx.fillRect(left + 24, sy + TILE - 4, 1.5, 1.5);
+        }
+      } else if (plaza && ground === TERRAIN.STONE) {
+        drawPlazaPavers(ctx, left, sy, x + col, y);
+      } else if (trim && (ground === TERRAIN.GRASS || ground === TERRAIN.DARKGRASS || ground === TERRAIN.PATH)) {
+        drawFiveFootTiles(ctx, left, sy, trim, col, ground === TERRAIN.PATH);
       }
     }
+  }
+}
+
+// Painted edges above the existing ground. Two half-tiles carry the doorstep
+// pattern into the path, where its earth still reads through the grout.
+function drawFiveFootTiles(ctx, x, y, trim, col, onPath) {
+  const top = y + 5, depth = 23;
+  ctx.save();
+  if (onPath) ctx.globalAlpha *= .58;
+  ctx.fillStyle = 'rgba(34,48,74,.19)';
+  ctx.fillRect(x, top + depth - 1, TILE, 4);
+  ctx.fillStyle = '#d6bea0'; ctx.fillRect(x, top, TILE, depth);
+  ctx.fillStyle = trim;
+  ctx.fillRect(x, top + 1, TILE, 2);
+  ctx.fillRect(x, top + depth - 3, TILE, 2);
+  for (let i = 0; i < 2; i++) {
+    const left = x + i * 16, mid = left + 8, cy = top + 11.5;
+    ctx.fillStyle = (col + i) % 2 ? '#ebd8b8' : '#e2c8aa';
+    ctx.fillRect(left + 1, top + 4, 14.5, depth - 8);
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.moveTo(mid, cy - 5); ctx.lineTo(mid + 4.5, cy); ctx.lineTo(mid, cy + 5); ctx.lineTo(mid - 4.5, cy);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f2deb6'; ctx.fillRect(mid - 1, cy - 1, 2, 2);
+  }
+  ctx.restore();
+}
+
+const PLAZA_STONE = ['rgba(170,143,115,.23)', 'rgba(207,184,143,.25)', 'rgba(124,119,103,.18)'];
+function drawPlazaPavers(ctx, x, y, tx, ty) {
+  // The tile seams run with the shop fronts. Only a few stones are darker
+  // from foot traffic, letting the larger square keep its original colour.
+  for (let row = 0; row < 2; row++) {
+    const top = y + row * 16, seam = ((ty + row) % 2) ? 10 : 22;
+    ctx.fillStyle = PLAZA_STONE[(tx * 7 + ty + row) % PLAZA_STONE.length];
+    ctx.fillRect(x + 1, top + 1, seam - 2, 14);
+    ctx.fillRect(x + seam + 1, top + 1, TILE - seam - 2, 14);
+    ctx.fillStyle = 'rgba(34,48,74,.12)';
+    ctx.fillRect(x, top + 15, TILE, 1);
+    ctx.fillRect(x + seam, top + 2, 1, 13);
   }
 }
 

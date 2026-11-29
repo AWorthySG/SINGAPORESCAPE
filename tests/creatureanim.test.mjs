@@ -10,9 +10,10 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
 import { drawCreature } from '../src/render/sprites.js';
+import { CREATURE_RIGS } from '../src/render/creatureRigs.js';
 import {
   animSeed, animTempo, stepLift, stepRock, fidget, FIDGET_MS, hitFlash, flinch, HURT_MS,
-  windupAge, telegraphGlow, telegraphShake, spawnPose, deathPose, hazardPulse, hazardIn,
+  windupAge, telegraphGlow, telegraphShake, spawnPose, deathPose, hazardPulse, hazardIn, lionTell, townGesture,
 } from '../src/render/creatureanim.js';
 
 function fakeStorage() {
@@ -36,6 +37,27 @@ function stubCtx() {
     'clearRect', 'fillText', 'strokeText', 'drawImage']) ctx[k] = noop;
   return ctx;
 }
+
+test('the crab raises its claw before contact and the Lion bows before its mane lights', () => {
+  const claw = CREATURE_RIGS.mud_crab.parts.claw;
+  assert.ok(claw.shift(0, { attackK: .27 }) < 0);
+  assert.ok(claw.swap({ attackK: .27 }));
+  assert.ok(claw.shift(0, { attackK: .8 }) === 0);
+  assert.ok(lionTell(150).bow > .5);
+  assert.equal(lionTell(150).glow, 0);
+  assert.ok(lionTell(430).glow > .8);
+  const head = CREATURE_RIGS.lion_of_light.parts.head;
+  assert.ok(head.shift(0, { windAge: 150 }) > 2);
+  assert.equal(head.shift(0, { windAge: 150, calm: true }), 0);
+});
+
+test('working mascots have their own gestures and walking weight', () => {
+  const hawker = townGesture('hawker', 230, 0, .5, 0);
+  const banker = townGesture('banker', 230, 0, .5, 0);
+  assert.ok(hawker.work && banker.work && hawker.arm > banker.arm);
+  assert.ok(townGesture('hawker', 230, 0, .5, 1).lift > townGesture('banker', 230, 0, .5, 1).lift);
+  assert.equal(townGesture('hawker', 230, 0, .5, 1).arm, 0, 'work stops as the mascot walks');
+});
 
 // ---------------- Its own rhythm ----------------
 test('each creature keeps one animation seed of its own, wherever it is drawn', () => {

@@ -1,6 +1,8 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService } from './heritagewalk.js';
-import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, visibleDistrictScenery } from './districtscenery.js';
+import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
+import { wayfindingInfo } from '../game/wayfinding.js';
+import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { buildingSun, isDepthShop } from './streetdepth.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
@@ -49,7 +51,7 @@ const ARROW_LOOK = {
 import { labelMode, objectLabelAlpha, npcNameVisible, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
-import { heroAnimFrame, drawFishingGear, strikeClock } from './heroanim.js';
+import { heroAnimFrame, drawFishingGear, strikeClock, SERVE_RELEASE_MS } from './heroanim.js';
 import { petDrawable } from './petsprite.js';
 import { RARITY } from '../game/loot.js';
 // The effects a melee blow spawns that wait for its strike (see _holdForStrike).
@@ -72,7 +74,7 @@ import { sunShadow, drawSunShadow, drawCreatureContact, footfall } from './shado
 import { actorLight } from './actorlight.js';
 import { dropArc, dropFx, spawnFx, pickupFx } from './combatfx.js';
 import { applySquash, splatMotion, drawCritBurst, drawMissPuff, drawLootGlow, drawCoinGlint, motionOK } from './juice.js';
-import { spawnPose, deathPose, windupAge } from './creatureanim.js';
+import { spawnPose, deathPose, windupAge, lionTell } from './creatureanim.js';
 import { smooth, seg, arc as arcUp, turnFacing } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
@@ -210,6 +212,10 @@ export class Renderer {
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
     game.bus?.on('mealready', ({ id, station }) => {
       this._meal = { img: itemIconImage(id), station, born: performance.now() };
+    });
+    game.bus?.on('skillpose', (worked) => {
+      if (worked?.id !== 'serve' || !worked.target) return;
+      this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: performance.now() + SERVE_RELEASE_MS };
     });
   }
 
@@ -442,6 +448,8 @@ export class Renderer {
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
       drawables.push({ sortY: o.y + (o.def.overhead ? 0.9 : 0.4), z: 1, rise: tree ? riseTree : 0, draw: () => {   // (a hanging lantern goes over your head)
+        const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
+        if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
         if (lit) {
           // A warm light pool blooms outward after dark — fires, furnaces,
           // ranges and street lamps become the island's night-time glow.
@@ -456,6 +464,14 @@ export class Renderer {
           drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean);
           ctx.restore();
         } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean);
+        if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
+        if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);
+        if (type === 'hawkstall') {
+          const now = performance.now();
+          if (this._nextServe?.at <= now) { this._servedDish = this._nextServe; this._nextServe = null; }
+          const tray = this._servedDish;
+          if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, now - tray.at, calm)) this._servedDish = null;
+        }
         if (o.objId === 'bank_booth' && o.x === bank.x && o.y === bank.y) drawHeritageBank(ctx, cx, cy);
         if (o.objId === 'stall_food' && o.x === market.x && o.y === market.y) drawMarketValance(ctx, cx, cy, timeMs, trim || calm);
       } });
@@ -631,6 +647,11 @@ export class Renderer {
           ctx.restore();
         }
         const hurt = this._heldHurt(n, timeMs);
+        const castK = n.castT > 0 ? 1 - n.castT / 700 : 0;
+        if (!trim && n.npcId === 'lion_of_light' && (windAge >= 0 || castK > 0)) {
+          const glow = lionTell(windAge, castK).glow;
+          if (glow > 0) this.atmos.pool(ctx, cx + off.x, cy + off.y - 14 * sc, 21 * sc, [255, 193, 72], glow * .42);
+        }
         // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
         const sq = applySquash(ctx, n, hurt, cx + off.x, cy + 12 * sc + off.y);
         drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
@@ -638,7 +659,7 @@ export class Renderer {
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove,
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family,
           attackK: n.swingProgress ? n.swingProgress() : -1,
-          hurt, windup: n.windup > 0, windAge, castK: n.castT > 0 ? 1 - n.castT / 700 : 0, castCol: n.castCol,
+          hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
           low: game.lowFx,   // low graphics: monsters and townsfolk skip their moving parts
           trim: game.fxTrim,   // frames running slow: monster packs skip theirs too (governor.js)
@@ -2088,16 +2109,41 @@ export class Renderer {
       ctx.fillText(label, cx, yy);
       ctx.globalAlpha = 1;
     }
-    // Share the cached cream nameplate treatment with world labels. The
-    // Wilderness keeps a distinct colour to signal the danger ahead.
+    // Keep street names compact. Touch targets use the same projected bounds
+    // as the paint, so they stay aligned when the camera tilts or zooms.
+    const hits = this._travelHits || (this._travelHits = []);
+    this._travelHitCount = 0;
     for (const o of objs) {
-      if (!o.sign) continue;
+      const info = wayfindingInfo(game.world, o);
+      if (!info) continue;
       const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
       if (cx < -40 || cx > vw + 40 || cy < -20 || cy > vh + 20) continue;
       if (pj) applyRow(ctx, pj, cy + 13);
-      const style = o.sign.includes('Wilderness') ? 'warningSign' : 'sign';
-      drawPill(ctx, namePill(ctx, o.sign, style, this._pillRes), cx, cy - 20);
+      const station = !o.sign, left = station ? cx + 16 : cx;
+      const top = cy - (info.kind ? 23 : 20);
+      const pill = namePill(ctx, info.label, info.warning ? 'warningSign' : info.kind || 'sign', this._pillRes);
+      drawPill(ctx, pill, left, top);
+      const m = ctx.getTransform?.(), dpr = game.camera.dpr || 1;
+      if (!m) continue;
+      const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
+      this._travelHitCount++;
+      hit.x = (left * m.a + top * m.c + m.e) / dpr;
+      hit.y = (left * m.b + top * m.d + m.f) / dpr;
+      hit.half = Math.max(22, pill.w * m.a / dpr / 2 + 3);
+      hit.depth = Math.max(22, 30 * m.d / dpr);
+      hit.obj = o;
     }
+  }
+
+  wayfindingAt(x, y) {
+    let best = null, distance = Infinity;
+    for (let i = 0; i < this._travelHitCount; i++) {
+      const hit = this._travelHits[i], dx = x - hit.x, dy = y - hit.y;
+      if (Math.abs(dx) > hit.half || dy < -16 || dy > hit.depth) continue;
+      const d = dx * dx + dy * dy;
+      if (d < distance) { best = hit.obj; distance = d; }
+    }
+    return best;
   }
 
   /** Note a label's spot (centre x, baseline y, half width) for this frame.

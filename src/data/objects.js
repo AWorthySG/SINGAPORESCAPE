@@ -1061,7 +1061,7 @@ export const NODE_XP_TUNE = {
   // it at its own unlock level, with a tool of the corresponding tier. The
   // net and pot factors account for the extra catches earned with upgrades.
   fishing_spot: 3.55, sardine_spot: 2.5, tilapia_spot: 1.545, perch_spot: 1.366, mackerel_spot: 1.464, keli_spot: 1.339,
-  rod_spot: 1.455, goby_spot: 1.063, pike_spot: 1.28, sea_rod_spot: 1, salmon_spot: 1.202, milkfish_spot: 0.978,
+  rod_spot: 1.455, goby_spot: 1.063, pike_spot: 1.28, sea_rod_spot: 1, salmon_spot: 1.196, milkfish_spot: 0.978,
   barramundi_spot: 0.956, peacock_bass_spot: 1.053, mangrove_jack_spot: 0.932, belida_spot: 1.392, harpoon_spot: 1.15,
   queenfish_spot: 1.381, eel_spot: 1.565, red_drum_spot: 1.331, fishing_cage: 1.81, golden_snapper_spot: 1.81,
   threadfin_spot: 1.702, temensis_spot: 1.737, pomfret_spot: 1.596, tenggiri_spot: 1.599, longfin_spot: 1.539,

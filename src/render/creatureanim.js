@@ -89,6 +89,36 @@ export function telegraphGlow(age) {
 }
 /** How much it trembles while charging (0..1): it starts still and shakes harder as the blow nears. */
 export const telegraphShake = (age) => (age >= 0 ? Math.min(1, age / 700) : 0);
+
+/** The guardian bows first. Its mane lights as the head comes back up. */
+export function lionTell(windAge = -1, castK = 0) {
+  const charging = windAge >= 0;
+  const phase = charging ? Math.min(1, windAge / 530) : Math.min(1, Math.max(0, castK));
+  return {
+    bow: Math.sin(Math.min(1, phase / .76) * Math.PI),
+    glow: Math.min(1, Math.max(0, (phase - .38) / .40)) * (charging ? 1 : Math.min(1, (1 - phase) * 4)),
+  };
+}
+
+// The arm already carries each resident's painted work prop. Give each job
+// its own stroke and stride, with the idle strokes spaced apart by resident.
+const TOWN_GESTURES = {
+  hawker: { period: 5100, workMs: 1020, strokes: 2, arm: .29, nod: .045, rock: .052, lift: .9 },
+  fletcher: { period: 6700, workMs: 830, strokes: 2, arm: -.34, nod: .066, rock: .068, lift: .45 },
+  banker: { period: 7200, workMs: 660, strokes: 3, arm: .16, nod: .028, rock: .021, lift: .32 },
+  farmer: { period: 6300, workMs: 1180, strokes: 1, arm: -.3, nod: .07, rock: .084, lift: 1.15 },
+  shopkeeper: { period: 7700, workMs: 930, strokes: 1, arm: .21, nod: .038, rock: .033, lift: .62 },
+};
+
+export function townGesture(id, t, offset, walk, move) {
+  const g = TOWN_GESTURES[id];
+  if (!g) return null;
+  const time = ((t + offset) % g.period) / g.workMs;
+  const work = move < .06 && time < 1;
+  const sweep = work ? Math.sin(time * Math.PI * g.strokes) ** 2 : 0;
+  return { work, arm: g.arm * sweep, rock: g.rock * stepRock(walk) * move + g.nod * sweep,
+    lift: g.lift * stepLift(walk) * move };
+}
 /** How far a charging creature has gathered itself (0..1): it sinks back
  *  into a crouch over the first 600ms of the charge, and when the blow is
  *  let go the crouch eases out over about 70ms (into the swing's own
