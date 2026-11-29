@@ -558,7 +558,10 @@
 
   <!-- Title screen and the loading progress driven by src/ui/title.js. -->
   <div id="splash" class="loading title-keyart-on">
-    <img class="title-keyart" src="assets/title/transit-road-evening.webp" alt="" fetchpriority="high" />
+    <div class="title-keyart-frame" aria-hidden="true">
+      <img class="title-keyart" src="assets/title/transit-road-evening.webp" alt="" fetchpriority="high" />
+      <div class="title-motes"><i></i><i></i><i></i></div>
+    </div>
     <div class="splash-brand">
       <span class="splash-brand-primary">
         <span class="splash-brand-mark">
@@ -586,10 +589,15 @@
         Explore the A-Worthy World, any way you like.
       </p>
       <div class="splash-action">
-        <div id="splash-loader" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div class="sl-track"><div class="sl-fill"></div></div>
-          <p class="sl-status">Unfolding the map&hellip;</p>
-          <p class="sl-tip" aria-live="polite"></p>
+        <div id="splash-loader">
+          <div class="sl-caption">
+            <p class="sl-status">Unfolding the map&hellip;</p>
+            <span class="sl-percent" aria-hidden="true">0%</span>
+          </div>
+          <div class="sl-track" role="progressbar" aria-label="Loading the world" aria-valuenow="0">
+            <div class="sl-fill"></div>
+          </div>
+          <p class="sl-tip"></p>
         </div>
         <button id="splash-enter"><span class="splash-enter-label">Begin adventure</span> <span aria-hidden="true">&rarr;</span></button>
       </div>

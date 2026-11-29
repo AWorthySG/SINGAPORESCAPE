@@ -116,11 +116,18 @@ import('./ui/photomode.js').then((m) => m.initPhotoMode(game, canvas)).catch(() 
 
 // Input wiring.
 // Clicks and the action keys count as hands-on play, which refills Focus (playbalance.js).
-input.onLeftClick((x, y) => { handsOn(game); game.onLeftClick(x, y); });
-input.onRightClick((x, y) => { handsOn(game); game.onRightClick(x, y); });
+input.onLeftClick((x, y) => {
+  if (title.active) return;
+  handsOn(game); game.onLeftClick(x, y);
+});
+input.onRightClick((x, y) => {
+  if (title.active) return;
+  handsOn(game); game.onRightClick(x, y);
+});
 // A tap on the game around an open window closes it and still reaches the game
 // as a tap (windowease.js; a press on the joystick there starts walking).
 ui.onWorldTap = (cx, cy) => {
+  if (title.active) return;
   const r = canvas.getBoundingClientRect();
   handsOn(game); game.onLeftClick(cx - r.left, cy - r.top);
 };
@@ -233,7 +240,7 @@ watchForImports(() => ui.showSaveReplacedElsewhere());
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
 function hideSplash() {
-  if (!title.ready) return;   // still loading (the button only shows once it's done)
+  if (!title.ready || title.leaving) return;
   game.audio.unlock();
   // Hand the camera back and open the class picker when needed.
   title.exit(() => {
