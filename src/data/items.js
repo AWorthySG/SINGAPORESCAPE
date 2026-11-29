@@ -326,6 +326,12 @@ const RAW = {
   coral_trout: { name: 'Coral trout', icon: '🐟', value: 250, heal: 16, examine: 'Steamed coral trout.' },
   raw_cobia: { name: 'Raw cobia', icon: '🐟', value: 120, tags: ['raw'], examine: 'A muscular cobia. Cook it first.' },
   cobia: { name: 'Cobia', icon: '🐟', value: 215, heal: 17, examine: 'Grilled cobia steak.' },
+  raw_gourami: { name: 'Raw three-spot gourami', icon: '🐟', value: 22, tags: ['raw'], examine: 'A blue-green gourami with two dark spots and a dark eye.' },
+  steamed_gourami: { name: 'Steamed gourami', icon: '🐟', value: 39, heal: 6, examine: 'A small gourami steamed with spring onions.' },
+  raw_striped_mullet: { name: 'Raw striped mullet', icon: '🐟', value: 52, tags: ['raw'], examine: 'Silvery mullet with fine dark stripes running along its flank.' },
+  grilled_striped_mullet: { name: 'Grilled striped mullet', icon: '🐟', value: 92, heal: 10, examine: 'Charred mullet served with a wedge of lime.' },
+  raw_rabbitfish: { name: 'Raw orange-spotted rabbitfish', icon: '🐟', value: 115, tags: ['raw'], examine: 'A reef fish with orange spots and a row of sharp dorsal spines.' },
+  sambal_rabbitfish: { name: 'Sambal rabbitfish', icon: '🌶️', value: 206, heal: 16, examine: 'Orange-spotted rabbitfish grilled with a sweet, hot sambal.' },
 
   // ---- Endgame fish (Fishing 100-300) and their dishes (Cooking 100-300) ----
   // Life at these levels runs to hundreds, so these dishes heal a share of your
