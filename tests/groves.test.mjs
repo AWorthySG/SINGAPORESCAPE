@@ -141,7 +141,8 @@ test('nothing placed before the groves moved: the world without them is the same
 test('the Woodcutting guide lists the groves; walking into one says what grows there; a grove tree can be walked to from town', () => {
   const g = boot();
   const list = groveList(g);
-  assert.equal(list.length, treeGroves.length);
+  assert.deepEqual(list.map((row) => row.name).sort(),
+    [...treeGroves.map((grove) => grove.name), 'Kampong Gelam Grove', 'Buloh Sea Apple Grove'].sort());
   for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest tree first');
   const yew = list.find((r) => r.objId === 'yew_tree');
   assert.match(yew.text, /^Tekong Yew Grove: \d+ yew trees \(level 60\), Tekong Badlands$/);
