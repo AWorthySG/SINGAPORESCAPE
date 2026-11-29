@@ -62,6 +62,7 @@ export function placeNewGroves(data) {
     if (trees.some(({ x, y }) => !keepsLane(x, y, width, open)
       || !SIDES.some(([dx, dy]) => open(idx(x + dx, y + dy))))) continue;
 
+    for (const at of treeTiles) { reserved.add(at); blocked.add(at); }
     objects.push(...trees);
     groves.push({ id, name, objId, kind: 'grove', region, cx, cy, x0, y0, x1, y1, count: trees.length });
   }

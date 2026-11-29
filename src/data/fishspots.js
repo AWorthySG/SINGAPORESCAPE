@@ -13,6 +13,8 @@
 // (The endgame spots, levels 100-300, have their own fisheries in world.js and
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
+import { getObject } from './objects.js';
+
 // The old mixed spots, which world.js places and this file shares out.
 export const MIXED_FISH_SPOTS = ['fishing_spot', 'rod_spot', 'sea_rod_spot', 'fishing_cage', 'harpoon_spot'];
 
@@ -51,14 +53,22 @@ const SHORE_FISHERIES = [
 ];
 
 export function placeNewFishingSites({ layout, width, height, terrain, zones, objects, npcSpawns }, water) {
-  const occupied = new Set([...objects, ...npcSpawns].map(({ x, y }) => y * width + x));
+  const occupied = new Set(npcSpawns.map(({ x, y }) => y * width + x)), blocked = new Set();
+  for (const { objId, x, y } of objects) {
+    const def = getObject(objId), [wide, deep] = def.footprint || [1, 1];
+    for (let dy = 0; dy < deep; dy++) for (let dx = 0; dx < wide; dx++) {
+      const i = (y - dy) * width + x + dx;
+      occupied.add(i);
+      if (def.blocking || def.footprint) blocked.add(i);
+    }
+  }
   const regionAt = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)?.name;
   for (const site of SHORE_FISHERIES) {
     for (const [x, y] of layout === 'singapore' ? site.singapore : site.legacy) {
       const i = y * width + x;
       if (x < 1 || x >= width - 1 || y < 1 || y >= height - 1 || terrain[i] !== water
         || occupied.has(i) || regionAt(x, y) !== site.region) continue;
-      if (![i - 1, i + 1, i - width, i + width].some((n) => terrain[n] !== water && !occupied.has(n))) continue;
+      if (![i - 1, i + 1, i - width, i + width].some((n) => terrain[n] !== water && !blocked.has(n))) continue;
       objects.push({ objId: site.id, x, y });
       occupied.add(i);
     }

@@ -92,6 +92,26 @@ test('legacy resume walks move with the destination and quest checkpoints keep t
   assert.deepEqual(loadGeographic().resumeTask, { kind: 'quest', id: 'rq_chinatown' });
 });
 
+test('saves from before a new resource resume next to the former standing and walking tiles', () => {
+  const old = startLegacy();
+  assert.equal(saveGame(old), true);
+  const worldBeforeReload = loadGeographic();
+  const tree = worldBeforeReload.world.objects.find((o) => o.objId === 'gelam_tree');
+  const rock = worldBeforeReload.world.objects.find((o) => o.objId === 'laterite_rock');
+  assert.ok(tree?.wasWalkable && rock?.wasWalkable);
+  const raw = snapshot(worldBeforeReload);
+  Object.assign(raw.player, point(tree));
+  raw.resumeTask = { kind: 'walk', ...point(rock) };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+
+  const loaded = loadGeographic();
+  for (const [at, node] of [[loaded.player, tree], [loaded.resumeTask, rock]]) {
+    assert.ok(at && Math.max(Math.abs(at.x - node.x), Math.abs(at.y - node.y)) <= 1);
+    assert.equal(loaded.world.isBlocked(at.x, at.y), false);
+  }
+  assert.equal(loaded.resumeTask.kind, 'walk');
+});
+
 test('unmapped old arena coordinates fall back safely without losing grave contents', () => {
   const old = startLegacy();
   old._placePlayer(START.x, START.y);

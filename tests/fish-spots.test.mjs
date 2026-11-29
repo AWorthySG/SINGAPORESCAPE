@@ -14,7 +14,10 @@ import { COOKING } from '../src/game/skilling.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { FISH_SPOT_PLAN, MIXED_FISH_SPOTS } from '../src/data/fishspots.js';
+import { buildWorld, TERRAIN } from '../src/data/world.js';
+import { geographicWorld } from '../src/data/worldlayout.js';
 import { fishSpotList, guideEntries } from '../src/game/skillguide.js';
+import { gatheringTrip } from '../src/game/whatnext.js';
 import { worldArt, drawObjectSprite, fishLeap, fishCalm, CATCH_BADGE, CATCH_FISH, FISH_LEAP, FISH_LEAP_EVERY, FISH_FACING } from '../src/render/sprites.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
@@ -125,6 +128,30 @@ test('the species are spread out: each keeps to a region or two, and no region h
     const centres = plan.spots.map((id) => mid(pts(id)));
     for (let i = 1; i < centres.length; i++) {
       assert.ok(Math.hypot(centres[i].x - centres[i - 1].x, centres[i].y - centres[i - 1].y) > 3, `${plan.spots[i]} has its own stretch, apart from ${plan.spots[i - 1]}`);
+    }
+  }
+});
+
+test('the three new fisheries add safe shore spots while every old spot stays in place', () => {
+  const sites = new Map([
+    ['gourami_spot', ['MacRitchie Reservoir', 5]],
+    ['striped_mullet_spot', ['Sungei Buloh Wetlands', 6]],
+    ['rabbitfish_spot', ['Southern Islands', 5]],
+  ]);
+  const g = new Game({ layout: 'singapore' });
+  g.start();
+  g.chooseStartingStyle('melee');
+  const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
+  const current = g.world.objects.filter((o) => o.def.type === 'fishing');
+  const location = ({ objId, x, y }) => [objId, x, y];
+  assert.deepEqual(current.filter((o) => !sites.has(o.objId)).map(location), old.map(location));
+  for (const [id, [region, count]] of sites) {
+    const nodes = current.filter((o) => o.objId === id);
+    assert.equal(nodes.length, count, id);
+    for (const o of nodes) {
+      assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
+      assert.equal(g.world.zoneAt(o.x, o.y)?.name, region);
+      assert.ok(gatheringTrip(g, o), `${id} at ${o.x},${o.y} has a protected route`);
     }
   }
 });

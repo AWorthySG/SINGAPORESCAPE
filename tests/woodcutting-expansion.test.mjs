@@ -59,10 +59,6 @@ test('both completed layouts keep their existing world state and add safely reac
 
 test('the usual axe, fletching knife and tinderbox work with both new log tiers', () => {
   const g = new Game();
-  const map = addArena(buildWorld());
-  arrangeMining(map, { portSites: PORT_SITES });
-  placeNewGroves(map);
-  g.world.build(map);
   g.start();
   g.chooseStartingStyle('melee');
   g.npcs = [];
