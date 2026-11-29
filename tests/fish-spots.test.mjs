@@ -35,14 +35,14 @@ function game() {
 }
 
 const SPOTS = Object.keys(OBJECTS).filter((id) => OBJECTS[id].type === 'fishing');
-// Every fish the game has ever had a fishing spot for: the 40 the five old mixed
-// spots caught between them (trout came from two) and the six endgame fish.
+// Every species with a dedicated fishing spot, including the endgame fisheries.
 const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_salmon', 'raw_tilapia', 'raw_climbing_perch', 'raw_ikan_keli',
   'raw_marble_goby', 'raw_pike', 'raw_peacock_bass', 'raw_belida', 'raw_eel', 'raw_speckled_temensis', 'raw_giant_snakehead', 'raw_arapaima',
   'raw_arowana', 'raw_red_snapper', 'raw_milkfish', 'raw_barramundi', 'raw_mangrove_jack', 'raw_queenfish', 'raw_red_drum', 'raw_golden_snapper',
   'raw_threadfin', 'raw_white_pomfret', 'raw_tenggiri', 'raw_longfin_trevally', 'raw_coral_trout', 'raw_diamond_trevally', 'raw_cobia',
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
-  'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana'];
+  'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
+  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish'];
 const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
 
 test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {

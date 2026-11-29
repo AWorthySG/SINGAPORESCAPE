@@ -944,6 +944,7 @@ const FISH_SPOT_KINDS = {
 export const FISH_SPOTS = {
   net: [
     ['sardine_spot', 'Sardine shoal', 'Sardine', 'raw_sardine', 5, 20, 'A glittering ball of sardines turns in the shallows.'],
+    ['gourami_spot', 'Three-spot gourami pool', 'Gourami', 'raw_gourami', 8, 54, 'Blue-green gourami come up for air among the lily pads.'],
     ['mackerel_spot', 'Mackerel shoal', 'Mackerel', 'raw_mackerel', 16, 45, 'Striped mackerel dart after the bait fish.'],
     ['salmon_spot', 'Salmon run', 'Salmon', 'raw_salmon', 30, 70, 'Pink-flanked salmon shoulder up the current.'],
   ],
@@ -962,6 +963,7 @@ export const FISH_SPOTS = {
     ['asian_arowana_spot', 'Asian arowana pool', 'Arowana', 'raw_arowana', 80, 240, 'A prized Asian arowana patrols the clear, cold water.'],
   ],
   coast: [
+    ['striped_mullet_spot', 'Striped mullet run', 'Mullet', 'raw_striped_mullet', 27, 79, 'Striped mullet graze the sheltered edge of the channel.'],
     ['milkfish_spot', 'Milkfish run', 'Milkfish', 'raw_milkfish', 30, 86, 'Silver milkfish graze along the brackish edge.'],
     ['barramundi_spot', 'Barramundi run', 'Barramundi', 'raw_barramundi', 30, 88, 'Barramundi lurk where the mangrove roots meet the tide.'],
     ['mangrove_jack_spot', 'Mangrove jack run', 'Jack', 'raw_mangrove_jack', 34, 92, 'Mangrove jacks strike from the shade of the roots.'],
@@ -973,6 +975,7 @@ export const FISH_SPOTS = {
     ['tenggiri_spot', 'Tenggiri run', 'Tenggiri', 'raw_tenggiri', 48, 120, 'Fast tenggiri slice through the open water.'],
     ['longfin_spot', 'Longfin trevally run', 'Longfin', 'raw_longfin_trevally', 50, 125, 'Longfin trevally chase each other round the reef.'],
     ['coral_trout_spot', 'Coral trout run', 'Coral', 'raw_coral_trout', 52, 135, 'Spotted coral trout hide in the reef.'],
+    ['rabbitfish_spot', 'Orange-spotted rabbitfish reef', 'Rabbitfish', 'raw_rabbitfish', 56, 194.4, 'Orange-spotted rabbitfish graze around the shallow reef.'],
     ['diamond_trevally_spot', 'Diamond trevally run', 'Diamond', 'raw_diamond_trevally', 58, 150, 'Diamond trevally glint like cut glass.'],
     ['cobia_spot', 'Cobia run', 'Cobia', 'raw_cobia', 60, 155, 'A dark cobia shadows the drifting weed.'],
     ['hybrid_grouper_spot', 'Hybrid grouper run', 'Hybrid', 'raw_hybrid_grouper', 62, 160, 'Fat hybrid groupers sulk under the wharf.'],

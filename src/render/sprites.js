@@ -2827,6 +2827,7 @@ const WORLD_ART = {
     'temensis', 'snakehead', 'arapaima', 'milkfish', 'barramundi', 'mangrove_jack', 'queenfish', 'red_drum',
     'golden_snapper', 'threadfin', 'pomfret', 'tenggiri', 'longfin', 'coral_trout', 'diamond_trevally', 'cobia', 'hybrid_grouper',
     'giant_trevally', 'swordfish', 'stingray', 'shark', 'manta', 'asian_arowana'].map((k) => [`obj-${k}_spot`, [42, 34, 12]])),
+  'obj-gourami_spot': [42, 34, 12], 'obj-striped_mullet_spot': [42, 34, 12], 'obj-rabbitfish_spot': [42, 34, 12],
   'obj-bird_snare': [40, 34, 14], 'obj-squirrel_trap': [40, 34, 14], 'obj-lizard_snare': [40, 34, 14],
   'obj-mousedeer_trail': [40, 34, 14], 'obj-boar_pit': [42, 34, 14], 'obj-python_trap': [44, 34, 14],
   'obj-crocodile_trap': [44, 32, 14], 'obj-hornbill_nest': [40, 40, 14], 'obj-qilin_trail': [40, 34, 14],
@@ -3188,6 +3189,7 @@ export const FISH_FACING = {
     'mackerel', 'marble_goby', 'milkfish', 'moonfish', 'peacock_bass', 'pike', 'queenfish', 'rift_eel', 'sailfish', 'salmon', 'sardine',
     'shark', 'speckled_temensis', 'stingray', 'swordfish', 'tenggiri', 'threadfin', 'tilapia', 'trout', 'tuna'].map((f) => [`raw_${f}`, 'left'])),
   raw_red_snapper: 'up', raw_manta_ray: 'up',
+  raw_gourami: 'left', raw_striped_mullet: 'left', raw_rabbitfish: 'left',
 };
 // A steady 0..1 for a tile and a salt: each spot's own beat.
 function tileHash(x, y, salt) {

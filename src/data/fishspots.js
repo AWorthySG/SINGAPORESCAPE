@@ -36,6 +36,35 @@ export const FISH_SPOT_PLAN = [
   { regions: ['The Celestial Peaks'], spots: ['asian_arowana_spot'] },
 ];
 
+// Additional fisheries occupy unused shallows in each map. Adding them after
+// the original species are assigned keeps every existing fishing spot in place.
+const SHORE_FISHERIES = [
+  { id: 'gourami_spot', region: 'MacRitchie Reservoir',
+    legacy: [[35, 48], [34, 50], [34, 52], [34, 54], [34, 56]],
+    singapore: [[481, 252], [482, 261], [482, 265], [481, 268], [481, 270]] },
+  { id: 'striped_mullet_spot', region: 'Sungei Buloh Wetlands',
+    legacy: [[43, 124], [45, 127], [46, 130], [47, 132], [35, 136], [37, 137]],
+    singapore: [[257, 64], [243, 65], [246, 67], [236, 69], [238, 71], [243, 72]] },
+  { id: 'rabbitfish_spot', region: 'Southern Islands',
+    legacy: [[120, 241], [118, 242], [119, 244], [117, 245], [118, 246]],
+    singapore: [[571, 564], [572, 565], [573, 566], [576, 566], [578, 566]] },
+];
+
+export function placeNewFishingSites({ layout, width, height, terrain, zones, objects, npcSpawns }, water) {
+  const occupied = new Set([...objects, ...npcSpawns].map(({ x, y }) => y * width + x));
+  const regionAt = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)?.name;
+  for (const site of SHORE_FISHERIES) {
+    for (const [x, y] of layout === 'singapore' ? site.singapore : site.legacy) {
+      const i = y * width + x;
+      if (x < 1 || x >= width - 1 || y < 1 || y >= height - 1 || terrain[i] !== water
+        || occupied.has(i) || regionAt(x, y) !== site.region) continue;
+      if (![i - 1, i + 1, i - width, i + width].some((n) => terrain[n] !== water && !occupied.has(n))) continue;
+      objects.push({ objId: site.id, x, y });
+      occupied.add(i);
+    }
+  }
+}
+
 /**
  * Rename the old mixed fishing spots in `objects` ({ objId, x, y }) to the
  * one-species spots FISH_SPOT_PLAN gives their region. `zones` is world.js's
