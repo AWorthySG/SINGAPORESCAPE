@@ -7,8 +7,10 @@ import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL
 import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
-import { installStoryUI, speakerArt } from './storyui.js';
-import { installPathUI, pathJournalHTML, choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // your path, Crossroads, quest choices
+import { installStoryUI } from './storyui.js';
+import { openConversation } from './dialogueui.js';
+import { renderQuestJournal } from './questjournal.js';
+import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
 import * as Mercs from '../game/mercenary.js';
@@ -49,7 +51,6 @@ import { MRT_FARE } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { renderTerrainMap } from './terrainmap.js';
 import { EQUIP_SLOTS, canDualPair, isTwoHanded, offhandBlocked, takesQuiver } from '../game/equipment.js';
-import { streakMult } from '../game/bounty.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
@@ -72,12 +73,12 @@ import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
-import { setLinkedText, linkHTML } from './links.js';   // names that open their encyclopedia entry
+import { setLinkedText } from './links.js';   // names that open their encyclopedia entry
 import { openEntry } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { openMuseum } from './museumui.js';
 import { tradeRecipes } from '../game/autoprocess.js';
-import { eventsPanelHTML, wireEventsPanel, eventTrackerRows, drawEventMarker } from './worldeventsui.js';
+import { eventTrackerRows, drawEventMarker } from './worldeventsui.js';
 import { keyedSlots, placeSlots } from './slotgrid.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML } from '../render/icons.js';
@@ -115,13 +116,12 @@ import { applyAccessibility, countUp, playCloseGhost, inlineIcon } from './uifx.
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, celebrateLevel, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
-import { whatNextHTML, wireWhatNext, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
+import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
-import { whatNext } from '../game/whatnext.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
-import { regionDialogue, canRegionTeleport, regionTeleport } from '../game/regionquests.js';
+import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackerRows } from './lifeskillui.js';
 import { isRound, isGunId } from '../game/rounds.js';
 
@@ -131,14 +131,7 @@ const EQUIP_LAYOUT = [
   'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
 ];
 
-/** A dialogue's choices, with its farewell apart: the last option when it
- *  only ends the talk (no action, nowhere to go) and there are others to
- *  pick. It shows as a small "Goodbye" button rather than a full-width choice. */
-export function farewellSplit(options = []) {
-  const last = options[options.length - 1];
-  const bye = options.length > 1 && last && !last.action && (!last.next || last.next === 'end') ? last : null;
-  return { main: bye ? options.slice(0, -1) : options, bye };
-}
+export { farewellSplit } from './dialogueui.js';
 
 // Everything a finger means to press rather than drag. A phone sheet's drag
 // (see _initSheets) never starts on one of these, so it never captures the
@@ -392,6 +385,10 @@ export class UI {
     this.bus.on('prayer', () => this._coalesce('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }));
     this.bus.on('skills', () => this.renderPrayerPanel());
     this.bus.on('quest', () => { this.renderQuestPanel(); this._trackerSoon(); });
+    // Item totals and skill lessons can change without a quest hand-in.
+    for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
+      this._soon('journalProgress', () => this.renderQuestPanel(), 700);
+    });
     this.bus.on('bounties', () => { this.renderQuestPanel(); this._trackerSoon(); });
     this.bus.on('worldevents', () => this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000));   // world events (worldeventsui.js)
     this.bus.on('xpbonus', () => this._trackerSoon());
@@ -3808,71 +3805,10 @@ export class UI {
 
   // ---------------- Quest journal ----------------
   renderQuestPanel() {
-    const game = this.game;
-    // Out of sight it waits, like the Gear view: working out "What next?" and
-    // every quest's next step is the dearest redraw in the panel.
     if (this._questDrawn && this._panelHidden(this.el.questPanel)) { this._questStale = true; return; }
     this._questDrawn = true;
     this._questStale = false;
-    // Status is a small chip in the card's top row, beside (never over) the title.
-    const status = (s) => s === 'done' ? '<span class="q-chip done">Done</span>'
-      : s === 'active' ? '<span class="q-chip active">Active</span>'
-        : '<span class="q-chip todo">Not started</span>';
-    const done = QUESTS.filter((d) => game.quests[d.id]?.state === 'done').length;
-    // "What next?": two or three goals with a Go each (whatnextui.js).
-    const nextGoals = this._wnGoals = whatNext(game);
-    // Active quest cards already provide the same next step and Go action.
-    const goals = nextGoals.filter((goal) => goal.kind !== 'quest' || game.quests[goal.quest]?.state !== 'active');
-    let html = whatNextHTML(game, goals) + pathJournalHTML(this);
-    const b = game.bounties;
-    if (b && b.list.length) {
-      const mult = Math.round((streakMult(b.streak) - 1) * 100);
-      html += `<div class="quest-head">Daily bounties &middot; streak ${b.streak} day${b.streak === 1 ? '' : 's'}${mult ? ` (+${mult}% pay)` : ''}</div>`;
-      for (const t of b.list) {
-        const pct = Math.min(100, Math.round((t.have / t.need) * 100));
-        html += `<div class="quest-row bounty-row${t.done ? ' done' : ''}"><div class="q-top"><b>${escapeHtml(t.name)}</b>`
-          + (t.done ? '<span class="q-chip done">Paid</span>' : `<span class="q-chip ${t.have > 0 ? 'active' : 'todo'}">${t.have}/${t.need}</span>`) + '</div>'
-          + `<span class="q-desc">Defeat ${t.need}${t.zone ? ` in ${escapeHtml(t.zone)}` : ''} &middot; ${shortNumber(Math.round(t.reward * streakMult(b.streak)))} coins</span>`
-          + `<div class="bounty-bar"><i style="width:${pct}%"></i></div></div>`;
-      }
-      html += '<div class="modal-hint">New bounties every day. Finish all three for a bonus, and on back-to-back days to grow your streak.</div>';
-    }
-    html += eventsPanelHTML(game);   // the running world event and the weekly region challenge
-    html += `<div class="quest-head">Quests complete: ${done} / ${QUESTS.length} &middot; Quest points: ${game.questPoints()}</div>`;
-    // Auto quest: works on the quest you last pressed Go on, else the next one.
-    const aq = game.autoQuestPick();
-    const aqName = aq ? QUESTS.find((d) => d.id === aq)?.name : '';
-    // Drawn as the same switch as Auto battle, so both automations read On and Off alike.
-    html += `<button class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" title="Start, work through and hand in quests by yourself">`
-      + '<span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>'
-      + `<span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` &middot; ${escapeHtml(aqName)}` : ''}</span></span></button>`;
-    const active = [], remaining = [];
-    for (const d of QUESTS) {
-      const st = game.quests[d.id]?.state || 'notStarted';
-      let prog = '';
-      if (d.progress) { try { prog = d.progress(game); } catch { prog = ''; } }
-      const guide = game.questGuide(d.id);
-      const canGo = guide.kind !== 'none';
-      const tp = canRegionTeleport(game, d.id);   // a finished region quest's teleport
-      const next = st !== 'done' && guide.text ? `<span class="q-next">${canGo ? '&#10148; ' : ''}${linkHTML(game, guide.text)}</span>` : '';
-      const card = `<div class="quest-row${canGo ? ' can-go' : ''}" data-quest="${d.id}"><div class="q-top"><b>${escapeHtml(d.name)}${choiceBadgeHTML(game, d.id)}</b>${status(st)}</div>` +
-        `<span class="q-desc">${linkHTML(game, d.desc)}${prog ? ` <span class="q-prog">(${escapeHtml(prog)})</span>` : ''}</span>` + choiceLineHTML(game, d.id) +
-        // The next step and its Go button share the card's foot, so Go never squeezes the text.
-        (next || canGo || tp ? `<div class="q-foot">${next}` +
-          (canGo ? `<button class="q-go" data-quest="${d.id}" title="Walk there and start on it">Go</button>` : '')
-          + (tp ? `<button class="q-go q-tp" data-tp="${d.id}" title="Teleport there">Teleport</button>` : '') + '</div>' : '') + '</div>';
-      (st === 'active' ? active : remaining).push(card);
-    }
-    const underway = active.length ? '<h3 class="quest-head">Active quests</h3>' + active.join('') : '';
-    this.el.questPanel.innerHTML = underway + html + remaining.join('');
-    // Tap a quest (or its Go button) to travel to wherever it needs you next.
-    for (const row of this.el.questPanel.querySelectorAll('.quest-row.can-go')) {
-      row.addEventListener('click', () => { game.questTravel(row.dataset.quest); this.renderQuestPanel(); });
-    }
-    for (const b of this.el.questPanel.querySelectorAll('.q-tp')) b.addEventListener('click', (e) => { e.stopPropagation(); regionTeleport(game, b.dataset.tp); });
-    this.el.questPanel.querySelector('.q-auto')?.addEventListener('click', () => { game.toggleAutoQuest(); });
-    wireEventsPanel(this, this.el.questPanel);
-    wireWhatNext(this, this.el.questPanel, goals);
+    renderQuestJournal(this, this.el.questPanel);
   }
 
   // ---------------- Achievements / collection log ----------------
@@ -4950,49 +4886,7 @@ export class UI {
     if (npc.def.dialogue === 'story') return this.game.story?.talkTo(npc);   // a story messenger (story.js)
     const tree = given || personalise(this.game, npc, npc.def.moral ? this._moralTree(npc.def.moral) : npc.def.dialogue === 'region' ? regionDialogue(this.game, npc) : getDialogue(npc.def.dialogue));   // memory.js
     if (!tree) { this.game.msg(`${npc.name} has nothing to say.`); return false; }
-    const show = (nodeId) => {
-      const node = tree[nodeId];
-      if (!node || nodeId === 'end') { this.closeModal(); return; }
-      const render = (body) => {
-        // The speaker's picture beside their words (the story scenes' portrait).
-        const art = speakerArt(npc.npcId);
-        const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" src="${escapeHtml(art.src)}"${art.filter ? ` style="filter:${escapeHtml(art.filter)}"` : ''}></span>` : '';
-        body.innerHTML = `<div class="dialogue${art ? ' has-portrait' : ''}">${pic}<div class="dlg-words"><div class="speaker">${escapeHtml(node.speaker)}</div>${escapeHtml(node.text)}</div></div>`;
-        const opts = document.createElement('div');
-        opts.className = 'dialogue-options';
-        const { main, bye } = farewellSplit(node.options);
-        const pick = (o) => () => {
-          if (o.action) this.game.handleDialogueAction(o.action);
-          show(o.next || 'end');
-        };
-        for (const o of main) {
-          const div = document.createElement('div');
-          div.className = 'dialogue-option';
-          div.textContent = o.label;
-          div.addEventListener('click', pick(o));
-          opts.appendChild(div);
-        }
-        body.appendChild(opts);
-        // "Goodbye." is a small button under the choices, not one of them.
-        if (bye) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'dlg-bye';
-          b.textContent = bye.label;
-          b.addEventListener('click', pick(bye));
-          const foot = document.createElement('div');
-          foot.className = 'dlg-foot';
-          foot.appendChild(b);
-          body.appendChild(foot);
-        }
-      };
-      if (!this.modal) this.openModal(npc.name, render);
-      // The next line of talk: the sheet's height glides to fit (motion.js).
-      else { this.modal.render = render; easeHeight(this.el.modalOverlay.querySelector?.('#modal-window'), () => render(this.el.modalBody), this.game); }
-    };
-    this.openModal(npc.name, () => {});
-    this.modal.kind = 'dialogue';
-    show('start');
+    openConversation(this, npc, tree);
   }
 
   /** A moral encounter's dialogue: its two choices, or a parting line once answered. */

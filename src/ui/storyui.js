@@ -11,6 +11,8 @@ import { pageCount, spotTile, guardianKind } from '../game/lore.js';
 import { townPortrait, portraitFor } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // each chapter's Good / Evil choice
+import { keepTabInDialog } from './windowease.js';
+import { motionOff, swapIn } from './motion.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const chip = (state, text) => `<span class="q-chip ${state === 'done' ? 'done' : state === 'active' ? 'active' : 'todo'}">${esc(text)}</span>`;
@@ -33,7 +35,8 @@ export function storyPanelHTML(game) {
   if (!s) return '';
   const done = s.done.size, total = CHAPTERS.length;
   const pc = pageCount(s);
-  let html = `<div class="story-head"><b>${esc(STORY_NAME)}</b><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span></div>`;
+  let html = `<div class="story-head"><b>${esc(STORY_NAME)}</b><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span>
+    <progress class="journal-meter" aria-label="Chapters completed" value="${done}" max="${total}"></progress></div>`;
   const badges = CHAPTERS.map((c) => `<span class="story-badge${s.done.has(c.id) ? ' got' : ''}" title="${esc(c.reward.title)}">${s.done.has(c.id) ? c.reward.badge : '·'}</span>`).join('');
   html += `<div class="story-badges" aria-label="Chapter badges">${badges}</div>`;
   const titles = s.titles();
@@ -125,55 +128,112 @@ export function installStoryUI(ui) {
   const el = document.createElement('div');
   el.id = 'story-scene';
   el.className = 'story-scene hidden';
-  el.innerHTML = '<div class="ss-bar ss-top"><span class="ss-title"></span></div><div class="ss-bar ss-bottom"></div>'
-    + '<div class="ss-bubble" role="dialog" aria-live="polite"><span class="ss-portrait" aria-hidden="true"><img alt=""></span>'
-    + '<div class="ss-text"><b class="ss-name"></b><p class="ss-line"></p><span class="ss-hint">Tap to continue</span></div></div>'
-    + '<button class="ss-skip" type="button" title="Skip (Esc)">Skip ▸▸</button>';
+  el.tabIndex = -1;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'scene-title');
+  el.innerHTML = `
+    <header class="ss-bar ss-top">
+      <span class="ss-title" id="scene-title"></span>
+      <button class="ss-skip" type="button" data-scene-action="skip" title="Skip (Esc)">Skip</button>
+    </header>
+    <div class="ss-bar ss-bottom" aria-hidden="true"></div>
+    <div class="ss-bubble" inert>
+      <div class="ss-copy" tabindex="0">
+        <span class="ss-portrait none" aria-hidden="true"><img alt=""></span>
+        <div class="ss-text" aria-live="polite" aria-atomic="true"><b class="ss-name"></b><p class="ss-line"></p></div>
+      </div>
+      <div class="ss-controls">
+        <span class="ss-count"></span>
+        <button type="button" data-scene-action="back" title="Previous line (←)">Back</button>
+        <button type="button" data-scene-action="pause">Pause</button>
+        <button type="button" data-scene-action="next" title="Next line (→)">Next</button>
+      </div>
+    </div>`;
   root.appendChild(el);
   const $ = (sel) => el.querySelector(sel);
-  let hideTimer = 0, shownLine = null;
+  const bubble = $('.ss-bubble'), copy = $('.ss-copy'), text = $('.ss-text'), name = $('.ss-name'), caption = $('.ss-line');
+  const title = $('.ss-title'), count = $('.ss-count'), portrait = $('.ss-portrait'), img = portrait.querySelector('img');
+  const skip = $('.ss-skip'), back = $('[data-scene-action="back"]'), pause = $('[data-scene-action="pause"]'), next = $('[data-scene-action="next"]');
+  let shownScene, shownLine, opener, artKey;
   const update = () => {
     const s = game.story?.scene;
     if (!s || s.done) {
+      if (!shownScene) return;
+      const restore = el.contains(document.activeElement);
       el.classList.remove('on');
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => { if (!game.story?.scene) el.classList.add('hidden'); }, 400);
-      shownLine = null;
+      el.classList.add('hidden');
+      bubble.classList.remove('shown');
+      bubble.inert = true;
+      if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+      shownScene = shownLine = opener = artKey = null;
       return;
     }
-    clearTimeout(hideTimer);
-    const still = !!game.reduceMotion;
+    const still = s.reduce || motionOff(game);
     el.classList.toggle('still', still);
-    if (el.classList.contains('hidden')) { el.classList.remove('hidden'); void el.offsetWidth; }
+    if (s !== shownScene) {
+      if (!shownScene) opener = document.activeElement;
+      shownScene = s;
+      shownLine = null;
+      title.textContent = s.letter ? `A letter · ${s.title}` : s.title;
+      el.classList.remove('hidden');
+      if (!still) void el.offsetWidth;
+      el.focus({ preventScroll: true });
+    }
     el.classList.toggle('on', s.phase !== 'out');
     el.classList.toggle('letter', !!s.letter);
-    $('.ss-title').textContent = s.letter ? `A letter · ${s.title}` : s.title;
+    skip.disabled = s.phase === 'out';
     const line = s.line;
-    $('.ss-bubble').classList.toggle('shown', !!line);
-    if (line && line !== shownLine) {
+    bubble.classList.toggle('shown', !!line);
+    if (!line && el.contains(document.activeElement) && document.activeElement !== el) el.focus({ preventScroll: true });
+    bubble.inert = !line;
+    if (!line) return;
+    back.disabled = s.i === 0;
+    if (back.disabled && document.activeElement === back) next.focus({ preventScroll: true });
+    pause.textContent = s.paused ? 'Resume' : 'Pause';
+    pause.setAttribute('aria-label', s.paused ? 'Resume automatic advance' : 'Pause automatic advance');
+    next.textContent = s.i < s.lines.length - 1 ? 'Next' : 'Finish';
+    count.textContent = `${s.i + 1} / ${s.lines.length}`;
+    if (line !== shownLine) {
       shownLine = line;
-      $('.ss-name').textContent = line.name;
-      $('.ss-line').textContent = line.text;
-      $('.ss-hint').textContent = s.i < s.lines.length - 1 ? 'Tap to continue' : 'Tap to close';
-      const art = speakerArt(line.who), img = $('.ss-portrait img');
-      $('.ss-portrait').classList.toggle('none', !art);
-      if (art) {
-        img.removeAttribute('src');
-        cutoutPortrait(art.src, (src) => { if (shownLine === line) img.src = src; });
-        img.style.filter = art.filter || ''; img.style.objectPosition = art.pos || '50% 20%';
+      name.textContent = line.name;
+      caption.textContent = line.text;
+      copy.scrollTop = 0;
+      const art = speakerArt(line.who);
+      const key = art ? `${art.src}|${art.filter}|${art.pos}` : '';
+      portrait.classList.toggle('none', !art);
+      if (art && key !== artKey) {
+        artKey = key;
+        img.src = art.src;
+        img.style.filter = art.filter || '';
+        img.style.objectPosition = art.pos || '50% 20%';
+        cutoutPortrait(art.src, (src) => { if (artKey === key && img.getAttribute('src') !== src) img.src = src; });
+        if (!still) swapIn(portrait, game);
       }
-      if (!still) { const b = $('.ss-bubble'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+      if (!art) artKey = '';
+      if (!still) swapIn(text, game);
     }
   };
   game.bus.on('storyscene', update);
   el.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (e.target.closest('.ss-skip')) game.story.sceneSkip();
-    else game.story.sceneNext();
+    const action = e.target.closest('button[data-scene-action]')?.dataset.sceneAction;
+    if (action === 'skip') game.story.sceneSkip();
+    else if (action === 'back') game.story.sceneBack();
+    else if (action === 'pause') game.story.scenePause();
+    else if (action === 'next' || e.target === el) game.story.sceneNext();
   });
   document.addEventListener('keydown', (e) => {
-    if (!game.story?.scene) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); game.story.sceneSkip(); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); game.story.sceneNext(); }
+    if (!game.story?.scene || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.key === 'Tab') { keepTabInDialog(e, el); return; }
+    const advance = e.key === 'Enter' || e.key === ' ';
+    if (advance && !e.repeat && el.contains(e.target) && e.target.closest?.('button')) return;
+    if (!advance && !['Escape', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.key === 'Escape') game.story.sceneSkip();
+    else if (e.key === 'ArrowLeft') game.story.sceneBack();
+    else game.story.sceneNext();
   }, true);
 }

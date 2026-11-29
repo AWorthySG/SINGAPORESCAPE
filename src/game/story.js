@@ -296,7 +296,8 @@ export class Story {
   playScene(item) {
     const g = this.game;
     if (item.ch) item.lines = this.sceneLines(CHAPTER_BY_ID[item.ch], item.kind);   // a choice made while it waited
-    this.scene = new Cutscene(item.lines, { reduce: !!g.reduceMotion, kind: item.kind, title: item.title, id: item.id });
+    const reduce = g.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    this.scene = new Cutscene(item.lines, { reduce, kind: item.kind, title: item.title, id: item.id });
     this.scene.letter = item.letter;
     this._focusNpc = null; this._focusFor = -1;
     this.seen.add(item.id);
@@ -314,6 +315,8 @@ export class Story {
   }
 
   sceneNext() { if (this.scene?.next()) this.game.bus.emit('storyscene'); }
+  sceneBack() { if (this.scene?.back()) this.game.bus.emit('storyscene'); }
+  scenePause() { if (this.scene?.togglePause()) this.game.bus.emit('storyscene'); }
   sceneSkip() { if (this.scene?.skip()) this.game.bus.emit('storyscene'); }
 
   /** Per frame (game.update): run the scene's clock and lean the camera toward

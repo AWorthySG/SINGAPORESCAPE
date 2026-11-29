@@ -365,6 +365,26 @@ test('the scene machine: bars in, lines, a tap guard, skip, auto-advance, bars o
   assert.ok(new Cutscene([]).done, 'an empty scene is already over');
 });
 
+test('pause holds caption time and readers can go back or finish without auto advance', () => {
+  const lines = [{ text: 'Lanterns along the river.' }, { text: 'Back to the kampung.' }];
+  const scene = new Cutscene(lines, { reduce: true });
+  scene.update(600);
+  assert.equal(scene.back(), false);
+  assert.ok(scene.togglePause());
+  scene.update(20_000);
+  assert.equal(scene.line, lines[0]);
+  assert.equal(scene.lineElapsed, 600);
+  assert.ok(scene.next(), 'manual advance is available while paused');
+  assert.equal(scene.line, lines[1]);
+  assert.ok(scene.back());
+  assert.equal(scene.line, lines[0]);
+  assert.equal(scene.lineElapsed, 0);
+  assert.ok(scene.paused);
+  assert.ok(scene.togglePause());
+  scene.update(lineMs(lines[0].text));
+  assert.equal(scene.line, lines[1]);
+});
+
 test('scenes: play when calm, lean the camera, end if attacked, and step aside for auto quest', () => {
   const g = newGame();
   g.story.scenesOn = true;
