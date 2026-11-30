@@ -4,6 +4,7 @@ import { findPath } from '../engine/pathfinding.js';
 import { chebyshev, randInt, uid } from '../core/utils.js';
 import { AGGRO_FORGET_TILES, MAX_AGGRO_ATTACKERS } from '../config.js';
 import { mercTick } from './mercenary.js';
+import { creatureTick } from './creaturelife.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -196,7 +197,8 @@ export class NPC extends Character {
     }
 
     if (this.def.attackable) {
-      this._combatAI(game);
+      // Sleeping at night, or bolting when nearly beaten (creaturelife.js).
+      if (!creatureTick(game, this)) this._combatAI(game);
     } else {
       this._wanderAI(game);
     }
