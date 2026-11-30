@@ -146,6 +146,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Well oiled', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
     { level: 99, name: 'Master tinker', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
   ],
+  enchanting: [
+    { level: 10, name: 'Steady hand', desc: '5% chance an enchant keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick sigils', desc: '5% chance to enchant twice in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Circle teleport', desc: 'Teleport to Kampong Glam, by the enchanting circle', teleport: 'kampong_glam' },
+    { level: 75, name: 'Deep focus', desc: '+5% materials kept and 5% more double enchants', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Master enchanter', desc: '+5% materials kept and 5% more double enchants', fx: { save: 0.05, quick: 0.05 } },
+  ],
   herblore: [
     { level: 10, name: 'Steady pour', desc: '5% chance a brew keeps its herbs', fx: { save: 0.05 } },
     { level: 25, name: "New recipe: Angler's brew", desc: 'A brew for Fishing: more double catches', recipe: 'anglers_brew' },

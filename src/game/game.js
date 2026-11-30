@@ -76,6 +76,7 @@ import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './ski
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
+import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
@@ -592,6 +593,7 @@ export class Game {
     this.home = new Home(this);       // the kampong home plot in Kranji (home.js)
     this.lumberYards = placeLumberYards(this);   // Construction's sawmills, kilns and workbenches (construction.js)
     this.tinkering = new Tinkering(this);   // Tinkering's benches and gadget wear (tinkering.js)
+    this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
@@ -1575,6 +1577,7 @@ export class Game {
       case 'excavate': return this._tickContinuous(a, a.obj, () => resolveExcavate(this, a));   // (archaeology.js)
       case 'restoremenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('archaeology', a.obj), 'interact:workbench');
       case 'tinkermenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('tinkering', a.obj), 'interact:workbench');
+      case 'enchantmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('enchanting', a.obj), 'interact:workbench');
       case 'fletchmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('fletching', a.obj), 'interact:workbench');
       case 'herbmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('herblore', a.obj), 'interact:workbench');
       case 'conmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('construction', a.obj), 'interact:workbench');
@@ -2810,6 +2813,7 @@ export class Game {
       this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.max(1, Math.round(realDmg * ls / 100)));
       this.bus.emit('hp');
     }
+    if (dmg > 0 && !opts.aoe) Ench.onPlayerHit(this, npc, dmg);   // a glyph's burn, chill or spark (enchanting.js)
     const perk = this._perkCtx;
     if (perk && dmg > 0) {
       this._lastHitDmg = dmg;
@@ -3774,6 +3778,7 @@ export class Game {
     if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5); // the Brace ability soaks the blow
     if (this.buffMod('reduce')) dmg = Math.floor(dmg * (1 - Math.min(0.9, this.buffMod('reduce'))));   // a defensive class buff
     dmg = this._perkReduce(dmg, npc);
+    dmg = Ench.onPlayerHurt(this, npc, dmg, blow);   // Ward and Thorns glyphs (enchanting.js)
     if ((dmg > 0 && perk.thorns || blow > 0 && skillThorns) && npc.alive) {           // Spiked Armour perk, thorny skills
       const back = Math.max(1, Math.round((dmg * (perk.thorns || 0) + blow * skillThorns) / (npc.def?.hpScale || 1)));
       npc.takeDamage(back); this.addHitsplat(npc, back, { tint: '#9aa6b2' });
@@ -4430,6 +4435,7 @@ export class Game {
     // Refine scrolls: rare from monsters, likelier from champions, a few from every boss (see refine.js).
     const scrolls = refineScrollDrop(def.tierLevel || def.level || 1, def.boss ? 'boss' : npc.champion ? 'champion' : 'normal');
     if (scrolls) loot.push([REFINE_SCROLL, Math.max(1, Math.round(scrolls * siege)), def.boss ? 'epic' : 'rare']);
+    loot.push(...Ench.shardLoot(this, def, npc, siege));   // arcane shards for Enchanting (enchanting.js)
     // Treasure trails: a rare clue scroll, if you aren't already carrying one.
     if (!this.clue && !this._holdsClue()) {
       const clueChance = Math.min(0.05, (def.tierLevel || def.level || 1) / 3000 + (def.boss ? 0.04 : 0.006));
@@ -6467,6 +6473,7 @@ export class Game {
       case 'dig': return this.beginAction({ type: 'excavate', obj }, tgt, true);
       case 'restore': return this.beginAction({ type: 'restoremenu', obj, target: tgt }, tgt, true);
       case 'tinker': return this.beginAction({ type: 'tinkermenu', obj, target: tgt }, tgt, true);
+      case 'enchant': return this.beginAction({ type: 'enchantmenu', obj, target: tgt }, tgt, true);
       case 'fletch': return this.beginAction({ type: 'fletchmenu', obj, target: tgt }, tgt, true);
       case 'herblore': return this.beginAction({ type: 'herbmenu', obj, target: tgt }, tgt, true);
       case 'saw': case 'kiln': case 'build': case 'homebench': return this.beginAction({ type: 'conmenu', obj, target: tgt }, tgt, true);

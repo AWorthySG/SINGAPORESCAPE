@@ -132,6 +132,7 @@ export function snapshot(game) {
       .map((o) => ({ x: o.x, y: o.y, crop: o.crop, left: o.growLeft, total: o.growTotal })),
     home: game.home?.serialize(),   // the kampong home (home.js)
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
+    enchanting: game.enchanting?.serialize(),   // glyphs bound onto gear and the charm snapped (enchanting.js)
     bees: game.bees?.serialize(),   // Beekeeping's stocked hives, by hive (beekeeping.js)
     tinkering: game.tinkering?.serialize(),   // how worn each gadget is (tinkering.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
@@ -511,6 +512,7 @@ function loadFields(game, data) {
   // The kampong home goes up before the crops are put back: some of them grow in its patches.
   game.home?.load(data.home);
   game.hawker?.load(data.hawker);   // older saves have none: no stall yet
+  game.enchanting?.load(data.enchanting);   // older saves have none: no glyphs yet
   game.bees?.load(data.bees);   // older saves have none: every hive empty (after the home: its hives go up with it)
   game.tinkering?.load(data.tinkering);   // older saves have none: every gadget as good as new
   if (Array.isArray(data.farms)) {

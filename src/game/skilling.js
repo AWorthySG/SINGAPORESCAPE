@@ -271,6 +271,7 @@ export function resolveMine(game, action) {
     // Now and then the whole seam breaks free at once, ten times over (jackpot.js).
     if (obj.oresLeft > 1 && nodeJackpot(game, obj, { kind: 'mining', left: obj.oresLeft - 1, xpEach: def.xp, pick: rockPick(def, GEM_TABLE), find: tb.find, mult: SEAM_MULT })) obj.oresLeft = 1;
     if (--obj.oresLeft > 0) return true;   // ore left in the seam: keep swinging
+    if (def.endless) { obj.oresLeft = undefined; return true; }   // an essence crystal (Enchanting) never runs dry: a fresh seam at once
     obj.oresLeft = undefined;              // a fresh amount is rolled once it regrows
     obj.depleted = true;
     obj.respawnTimer = def.respawn;
@@ -384,6 +385,8 @@ export const PRODUCTION_XP_MULT = {
   construction: [[1, 9], [10, 12], [30, 11], [60, 21], [99, 17], [150, 14], [200, 14], [300, 15]],
   // Tinkering (tinkering.js): cogs from bars, fitted the same way (like Smithing, the bars make an hour dear).
   tinkering: [[1, 6.7], [10, 9.4], [30, 4.4], [60, 12], [99, 12], [150, 20], [200, 28], [300, 37]],
+  // Enchanting (enchanting.js): runes and glyphs from essence and Mining's crystals, fitted the same way.
+  enchanting: [[1, 5.4], [10, 4.1], [30, 7.1], [60, 13], [99, 13], [150, 12], [200, 17], [300, 26]],
 };
 /** The making multiple for `skill` at level `lvl` (1 for any other skill). */
 export function makeXpMult(skill, lvl) {
@@ -670,6 +673,7 @@ export function resolveRecipe(game, action) {
   const name = getItem(r.result).name.toLowerCase();
   game.msg(skill === 'herblore' ? `You brew ${aOrAn(name)}.` : skill === 'hawkering' ? `You cook ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : name} at your stall.` : skill === 'construction' ? `You make ${aOrAn(name)}.` : skill === 'archaeology' ? `You clean and restore ${aOrAn(name)}.`
     : skill === 'tinkering' ? `You make ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : aOrAn(name)}.`
+    : skill === 'enchanting' ? `You enchant ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : aOrAn(name)}.`
     : `You fletch ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : `${aOrAn(name)}`}.`);
   return r.inputs.every(([id, n]) => game.inventory.has(id, n));
 }

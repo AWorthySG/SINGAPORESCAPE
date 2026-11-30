@@ -61,6 +61,7 @@ const SKILL_PET_LOOK = {
   fletching: ['Myna', 'javan_myna'], diving: ['Penyu', 'hawksbill_turtle'], construction: ['Bata', 'concrete_golem'], hawkering: ['Gagak', 'house_crow'],
   archaeology: ['Tenggiling', 'pangolin'], beekeeping: ['Lebah', 'wild_hornet'],
   tinkering: ['Sprocket', 'rust_golem'],
+  enchanting: ['Kelip Bintang', 'lantern_moth'],
   sailing: ['Skipper', 'hawksbill_turtle'], photography: ['Shutter', 'kingfisher'],
   textile_arts: ['Bobbin', 'weaver_ant'], music: ['Kicau', 'javan_myna'],
 };

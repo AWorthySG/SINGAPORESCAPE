@@ -89,6 +89,11 @@ export const ACTION_SOUNDS = Object.freeze({
     noise(0.02, 2600, 0.12), noise(0.02, 2600, 0.11, 0.05), noise(0.02, 2600, 0.1, 0.1),
     tone(520, 0.12, 0.14, { delay: 0.14, bend: 780, wave: 'triangle' }),
   ),
+  'make:enchanting': cue(                              // a soft chime as the glyph takes, and a shimmer
+    tone(988, 0.12, 0.16, { attack: 0.006 }),
+    tone(1480, 0.14, 0.12, { delay: 0.06, attack: 0.008 }),
+    noise(0.05, 3200, 0.08, 0.09),
+  ),
   'make:archaeology': cue(                             // a sweep and the restored piece's click
     noise(0.097, 2510, 0.18),
     tone(411, 0.045, 0.19, { delay: 0.072, bend: 272, wave: 'triangle' }),

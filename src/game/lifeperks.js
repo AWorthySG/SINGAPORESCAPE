@@ -57,6 +57,8 @@ export const LIFE_PERKS = {
   hawkering: { stat: 'haste', max: 12, label: 'attack speed', unit: '%' },
   // Archaeology: the patience of a dig, as a little more crit damage (Mining's stat: the two add up).
   archaeology: { stat: 'critDmg', max: 30, label: 'crit damage', unit: '%' },
+  // Enchanting: an eye for where a great foe's power runs thin (Hunter's stat: the two add up).
+  enchanting: { stat: 'bossDmg', max: 10, label: 'boss and champion damage', unit: '%' },
   // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
   beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   // Tinkering: a tinker's eye for the weak joint in armour (Smithing's stat: the two add up).

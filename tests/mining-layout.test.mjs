@@ -24,7 +24,8 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
   let authored;
   for (const { world: w } of pair()) {
     const allRocks = miningNodes(w);
-    const rocks = allRocks.filter((o) => !NEW_ROCKS.has(o.objId));
+    // (The enchanting circles' essence crystals are placed at run time: tests/enchanting.test.mjs checks them.)
+    const rocks = allRocks.filter((o) => !NEW_ROCKS.has(o.objId) && o.objId !== 'essence_crystal');
     const outcrop = w.resourceZones.find((s) => s.id === 'kampong_outcrop');
     assert.equal(rocks.length, original.size + (w.layout === 'singapore' ? 5 : 0));
     const starts = new Set([
