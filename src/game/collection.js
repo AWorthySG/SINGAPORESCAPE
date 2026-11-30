@@ -16,6 +16,7 @@ import { SLAYER_REWARDS } from '../data/slayer.js';
 import { HUNT } from '../data/trades.js';
 import { PEARL_GRADES } from '../data/diving.js';
 import { MUSEUM_SETS, museumPage } from '../data/archaeology.js';
+import { APIARIES } from '../data/beekeeping.js';
 import { OBJECTS } from '../data/objects.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
 import { sigDropsFor } from '../data/bossWeapons.js';
@@ -105,6 +106,10 @@ PAGES.push(
 // Archaeology's museum sets (archaeology.js): a page each, filled by giving the
 // curator its restored pieces (game/archaeology.js donateAll), with its own title.
 PAGES.push(...MUSEUM_SETS.map((m) => ({ id: museumPage(m.id), name: m.name, group: 'Museum', title: m.title, entries: m.items.map(item) })));
+// Beekeeping's honeys (beekeeping.js): one from every apiary, and the hive's two
+// rare gifts, filled as you harvest them (game/beekeeping.js harvest).
+PAGES.push({ id: 'apiaries', name: 'Honeys of the island', group: 'Life skills', title: 'Keeper of the Bees',
+  entries: uniq([...APIARIES.map((a) => a.honey), 'propolis', 'royal_jelly']).map(item) });
 export const PAGE_BY_ID = Object.fromEntries(PAGES.map((p) => [p.id, p]));
 // Quick "is this item on that page?" lookups.
 const PAGE_ITEMS = new Map(PAGES.map((p) => [p.id, new Set(p.entries.filter((e) => e.kind === 'item').map((e) => e.id))]));

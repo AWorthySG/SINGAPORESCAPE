@@ -10,6 +10,7 @@
 import { PRAYERS, PRAYER_BY_ID, BLESSING_SLOT_LADDER, blessingCost, burstPower, STACK_SHARE } from '../data/prayers.js';
 import { prayerIconHTML, uiIconHTML } from '../render/icons.js';
 import { faithFull, blessingAction, blessingBonus, slotsUsed } from '../game/blessings.js';
+import { setText } from './uifx.js';
 
 /** The Burst's hotkey (main.js); shown on the button and the orb. */
 export const BURST_KEY = 'L';
@@ -188,7 +189,6 @@ function restoreFocus(parts, previous) {
   }
 }
 
-function setText(node, text) { if (node && node.textContent !== text) node.textContent = text; }
 function setAttr(node, name, value) { if (node?.getAttribute?.(name) !== value) node?.setAttribute?.(name, value); }
 
 /** Faith events only patch the meter. Loadout and level events refresh their own regions. */
@@ -228,7 +228,7 @@ export function renderBlessingsPanel(ui) {
 export function renderFaithOrb(ui) {
   const game = ui.game, orb = ui.el.prayerOrb;
   const frac = faithFrac(game), full = faithFull(game);
-  if (ui.el.prayerOrbVal) ui.el.prayerOrbVal.textContent = Math.floor(frac * 100);
+  setText(ui.el.prayerOrbVal, Math.floor(frac * 100));
   if (!orb) return;
   orb.style.setProperty('--fill', frac.toFixed(3));
   orb.classList.toggle('ready', full);

@@ -29,6 +29,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
+import { drawHive } from './hiveart.js';
 import { drawBirdHook, drawBirdCorner } from './birdart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
@@ -3342,7 +3343,10 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'anvil': return anvil(ctx, cx, cy);
     case 'craft': return craftTable(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
+    case 'hive': return drawHive(ctx, obj, cx, cy, time, !obj.frame ? 'empty' : obj.fillLeft > 0 ? 'filling' : 'full');   // Beekeeping (hiveart.js)
     case 'herblore': return apothecaryTable(ctx, cx, cy, time);
+    case 'tinker': return tinkerBench(ctx, cx, cy, time);
+    case 'enchant': return enchantTable(ctx, cx, cy, time);
     case 'fletch': return fletchingBench(ctx, cx, cy);
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
     case 'restore': return drawRestoreBench(ctx, cx, cy);
@@ -3574,6 +3578,47 @@ function apothecaryTable(ctx, cx, cy, time) {
   ctx.fillStyle = '#5fd08a'; circle(ctx, cx + 3, cy - 4.4, 2.4); ctx.fill();
   ctx.fillStyle = 'rgba(160,255,190,0.7)'; circle(ctx, cx + 3 + Math.sin(time * 0.005), cy - 10 - ((time * 0.01) % 4), 1); ctx.fill();
   ctx.fillStyle = '#3f8a3a'; ellipse(ctx, cx + 9, cy - 3.5, 2.6, 1.2); ctx.fill();                 // herbs
+}
+
+// Enchanting table (enchanting.js): a round teak table with a ring of little
+// stars inlaid in its top, a violet essence crystal on a stand, and two
+// sparkles drifting up from it (drawn until its painted picture arrives).
+function enchantTable(ctx, cx, cy, time) {
+  drawShadow(ctx, cx, cy + 12, 15, 4.5);
+  ctx.fillStyle = '#7a5230'; rr(ctx, cx - 2.5, cy + 2, 5, 10, 1.5); ctx.fill(); line(ctx, OUTLINE, 1.2);            // pedestal
+  ctx.fillStyle = '#6a4626'; ellipse(ctx, cx, cy + 12, 8, 2.4); ctx.fill(); line(ctx, OUTLINE, 1.1);
+  ctx.fillStyle = '#c8905a'; ellipse(ctx, cx, cy, 15, 5.5); ctx.fill(); line(ctx, OUTLINE, 1.4);                     // round top
+  ctx.fillStyle = '#e0b07a'; ellipse(ctx, cx, cy - 0.8, 11.5, 3.8); ctx.fill();
+  ctx.fillStyle = '#ffe08a';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; circle(ctx, cx + Math.cos(a) * 9.6, cy - 0.6 + Math.sin(a) * 3.2, 0.9); ctx.fill(); }   // the inlaid stars
+  ctx.fillStyle = '#b8a6ff';                                                                                           // the crystal
+  ctx.beginPath(); ctx.moveTo(cx, cy - 15); ctx.lineTo(cx + 4, cy - 8); ctx.lineTo(cx + 2.5, cy - 1.5); ctx.lineTo(cx - 2.5, cy - 1.5); ctx.lineTo(cx - 4, cy - 8); ctx.closePath();
+  ctx.fill(); line(ctx, OUTLINE, 1.2);
+  ctx.strokeStyle = '#efe8ff'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy - 2); ctx.stroke();
+  for (let i = 0; i < 2; i++) {                                                                                       // drifting sparkles
+    const k = ((time * 0.0007) + i * 0.5) % 1;
+    ctx.fillStyle = `rgba(255,236,160,${(1 - k).toFixed(2)})`;
+    circle(ctx, cx + (i ? 6 : -6) + Math.sin(time * 0.003 + i) * 1.5, cy - 10 - k * 12, 1.3); ctx.fill();
+  }
+}
+
+// Tinker's bench (tinkering.js): a workbench with a vice, two cogs that turn
+// slowly and a little red toolbox (drawn until its painted picture arrives).
+function tinkerBench(ctx, cx, cy, time) {
+  drawShadow(ctx, cx, cy + 12, 15, 4.5);
+  ctx.fillStyle = '#8a6a4a'; rr(ctx, cx - 13, cy - 2, 26, 6, 2); ctx.fill(); line(ctx, OUTLINE, 1.4);
+  ctx.fillStyle = '#5a4430'; rr(ctx, cx - 11, cy + 4, 3, 9, 1); ctx.fill(); rr(ctx, cx + 8, cy + 4, 3, 9, 1); ctx.fill(); line(ctx, OUTLINE, 1.2);
+  ctx.fillStyle = '#8a96a8'; rr(ctx, cx - 11, cy - 7, 6, 5, 1.2); ctx.fill(); line(ctx, OUTLINE, 1);        // the vice
+  ctx.fillStyle = '#e8462e'; rr(ctx, cx + 5, cy - 6, 7, 4, 1); ctx.fill(); line(ctx, OUTLINE, 1);          // the toolbox
+  const turn = time * 0.0015;
+  for (const [x, y, r, col, dir] of [[cx - 1, cy - 7, 4, '#c8d0dc', 1], [cx + 3.6, cy - 10, 2.6, '#f5c84a', -1.5]]) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(turn * dir);
+    ctx.fillStyle = col;
+    for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-0.8, -r - 1.4, 1.6, 2); }
+    circle(ctx, 0, 0, r); ctx.fill(); line(ctx, OUTLINE, 1);
+    ctx.fillStyle = '#5a4430'; circle(ctx, 0, 0, r * 0.35); ctx.fill();
+    ctx.restore();
+  }
 }
 
 // Fletching bench: a bench with a strung bow and a bundle of arrows.

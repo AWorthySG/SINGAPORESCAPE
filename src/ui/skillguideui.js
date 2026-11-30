@@ -33,7 +33,7 @@ import { MAX_LEVEL } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
 import { makeXp } from '../game/skilling.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras,
 } from '../game/skillguide.js';
 
@@ -49,6 +49,7 @@ const AUTO_TEXT = {
   archaeology: 'keep digging the site you start on (a site never runs dry). Tick a site below and Start walks you to the nearest one',
   diving: 'keep diving the reef you start on, coming up for air between dives (a reef never runs dry). Tick a reef below and Start walks you to the nearest one',
   farming: 'harvest ripe patches and replant with your best seed, patch after patch',
+  beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
   thieving: 'keep picking the same pocket after each try',
 };
 
@@ -142,13 +143,13 @@ function recipeRowHTML(game, r, { showSkill = false } = {}) {
     return `<span class="sgx-in ${enough}">${itemBtn(i.id, `${i.qty} × `)}<i title="In your bag · in the bank">${formatNumber(i.bag)}${i.bank ? ` · ${formatNumber(i.bank)} banked` : ''}</i></span>`;
   }).join('');
   const status = !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
-    : c.ok ? `<span class="sgx-st ok">Can make${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
+    : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
   const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
-    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="Experience for planting, then for each crop you pick">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to plant · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each picked</span>` : xpBadge(realXp(game, r.skill, r.xp))}${status}</span><span>${esc(facts)}</span>`
+    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, r.xp))}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span></div>`;
 }
 
@@ -318,7 +319,7 @@ export function skillListHTML(game, skill, st) {
   const t = (st.search || '').trim().toLowerCase();
   const lvl = game.skills.level(skill);
   let rows;
-  if (GATHER_SKILLS.includes(skill) && skill !== 'farming' && st.filter !== 'restore') {
+  if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
     let list = gatherSources().filter((s) => s.skill === skill);
     if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.gives.some((g) => iname(g.id).toLowerCase().includes(t)) || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
     if (st.filter === 'now') list = list.filter((s) => s.level <= lvl);
@@ -426,6 +427,7 @@ export function itemPageHTML(game, id, st = {}) {
   const misc = [];
   for (const s of by('raredrop')) misc.push(`The rare drop table: a small chance on any kill (${chanceText(s.chance)} of its rolls)`);
   for (const s of by('shop')) misc.push(`Bought at ${esc(s.name)} for ${formatNumber(s.price)} coins`);
+  for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
   for (const s of by('casket')) misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} a roll)`);
   for (const s of by('cull')) misc.push(`Now and then from culling harmless ${esc(s.from.join(', ').replace(/_/g, ' '))}`);
@@ -528,14 +530,14 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
       return;
     }
     const chips = [{ id: 'all', name: 'All' }];
-    if (GATHER_SKILLS.includes(sk) && sk !== 'farming') chips.push({ id: 'now', name: 'Can do now' }, { id: 'next', name: 'Coming up' });
+    if (GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk)) chips.push({ id: 'now', name: 'Can do now' }, { id: 'next', name: 'Coming up' });
     if (sk === 'archaeology') chips.push({ id: 'restore', name: 'Restoring' });
     else {
       chips.push({ id: 'now', name: 'Can make now' }, { id: 'level', name: 'Have the level' }, { id: 'next', name: 'Coming up' });
       const kinds = [...new Set(recipesFor(sk).map((r) => r.kind))];
       if (kinds.length > 1) for (const k of kinds) chips.push({ id: `kind:${k}`, name: recipeKindTitle(k) });
     }
-    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, GATHER_SKILLS.includes(sk) && sk !== 'farming' ? 'Search nodes, items…' : 'Search recipes…'));
+    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk) ? 'Search nodes, items…' : 'Search recipes…'));
     listEl = document.createElement('div');
     listEl.className = 'sgx-list';
     body.appendChild(listEl);

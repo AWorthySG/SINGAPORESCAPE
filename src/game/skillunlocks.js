@@ -78,6 +78,7 @@ export function unlockFx(game, skill) {
     const v = POTIONS[id]?.fx?.[key];
     if (v) out.double = (out.double || 0) + v;
   }
+  game.tinkering?.addFx(skill, out);   // a Tinkering gadget in the pack (tinkering.js)
   // A songbird with its full song calls the wild birds close (Songbird Keeping, songbirds.js).
   if (skill === 'hunter') { const c = game.songbirds?.hunterCall?.() || 0; if (c) out.double = (out.double || 0) + c; }
   return out;
@@ -209,6 +210,7 @@ export function runSkillAction(game, a, resolver) {
     game.msg(obj.def.type === 'stall' ? 'Skill unlock: the stall is still stocked.' : 'Skill unlock: it holds for another go.');
     going = true;
   }
+  if (gained.length) game.tinkering?.wearGadget(skill);   // one use of the skill's gadget (tinkering.js)
   if (going && roll(game, fx.quick)) going = resolver();
   return going;
 }
@@ -216,7 +218,7 @@ export function runSkillAction(game, a, resolver) {
 /** Farming unlocks: { double (chance of an extra crop), grow (share faster) }. */
 export const farmFx = (game) => unlockFx(game, 'farming');
 /** Roll a farming unlock's extra crop: 1 or 0. */
-export const extraCrop = (game) => (roll(game, farmFx(game).double) ? 1 : 0);
+export const extraCrop = (game) => { const n = roll(game, farmFx(game).double) ? 1 : 0; game.tinkering?.wearGadget('farming'); return n; };
 /** Grow ticks for a crop after the Farming unlocks. */
 export const growTicks = (game, ticks) => Math.max(1, Math.round(ticks * (1 - Math.min(0.5, farmFx(game).grow || 0))));
 
@@ -224,6 +226,7 @@ export const growTicks = (game, ticks) => Math.max(1, Math.round(ticks * (1 - Ma
 export function afterFireLit(game, fire, logId) {
   const fx = unlockFx(game, 'firemaking');
   if (fire && fx.burn && fire.lifetime) fire.lifetime = Math.round(fire.lifetime * (1 + fx.burn));
+  game.tinkering?.wearGadget('firemaking');
   if (roll(game, fx.save)) { game.inventory.add(logId, 1); game.msg('Skill unlock: the log catches without burning away.'); }
 }
 

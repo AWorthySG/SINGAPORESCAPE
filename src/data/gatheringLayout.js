@@ -98,10 +98,12 @@ function assignEncounters(spawns, canSpawn, protectedTiles, zoneAt, occupied, w)
     let dest = null;
     if (!NPCS[s.npcId].fixed) {
       for (let r = 1; r <= 48 && !dest; r++) {
-        for (let dy = -r; dy <= r && !dest; dy++) for (let dx = -r; dx <= r && !dest; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        // The ring r tiles out, row by row: whole rows at its top and
+        // bottom, its two ends between (the order a scan of the square has).
+        for (let dy = -r; dy <= r && !dest; dy++) for (let dx = -r; dx <= r && !dest; dx += dy === -r || dy === r ? 1 : 2 * r) {
           const x = s.x + dx, y = s.y + dy;
-          if (canSpawn(x, y) && !occupied.has(y * w + x) && zoneAt(x, y) === zone && !protectedTiles(x, y, reach)) dest = { x, y };
+          // (Cheapest and likeliest to fail first; the set lookup last.)
+          if (canSpawn(x, y) && !protectedTiles(x, y, reach) && zoneAt(x, y) === zone && !occupied.has(y * w + x)) dest = { x, y };
         }
       }
     }
@@ -218,7 +220,7 @@ function placementPools(w, h, terrain, T, zoneIds, reach, menace, reserved, guar
     if (menace[i] || reserved[i] || guard[i]) continue;
     const wet = t === T.WATER;
     if (!wet && (t === T.PATH || t === T.WOOD || !reach[i])) continue;
-    if (!SIDES.some(([a, b]) => reach[(y + b) * w + x + a])) continue;
+    if (!reach[i + 1] && !reach[i - 1] && !reach[i + w] && !reach[i - w]) continue;   // (the four SIDES)
     const k = (y / CELL | 0) * cellCount + (x / CELL | 0);
     const col = wet ? (sea[i] ? 3 : 2) : t === T.STONE || t === T.SAND ? 1 : 0, byCell = cells[col];
     // Some cells straddle a district boundary. Keep their tiles by level band.
@@ -230,18 +232,72 @@ function placementPools(w, h, terrain, T, zoneIds, reach, menace, reserved, guar
   return cells.map((m) => [...m.values()]);
 }
 
-function findGround(o, def, desired, pools, zones, canUse, fromZone) {
+// Each layer's cells by their square on the CELL grid, built once per pools.
+const GROUND_INDEX = new WeakMap();
+function groundIndex(pools) {
+  let index = GROUND_INDEX.get(pools);
+  if (index) return index;
+  index = pools.map((cells) => {
+    const at = new Map();
+    let gw = 0, gh = 0;
+    cells.forEach((cell, ci) => {
+      const gx = (cell.x - CELL / 2) / CELL, gy = (cell.y - CELL / 2) / CELL;
+      gw = Math.max(gw, gx + 1); gh = Math.max(gh, gy + 1);
+      const k = gy * 65536 + gx;
+      if (!at.has(k)) at.set(k, []);
+      at.get(k).push(ci);
+    });
+    return { at, gw, gh };
+  });
+  GROUND_INDEX.set(pools, index);
+  return index;
+}
+
+export function findGround(o, def, desired, pools, zones, canUse, fromZone) {
   // Rock outcrops prefer stony ground and trees prefer soil. A different
   // material in the same district is preferable to moving across the island.
-  let dest = null, bestScore = Infinity;
-  for (const layer of [desired, desired < 2 ? 1 - desired : 5 - desired]) {
-    for (const cell of pools[layer]) {
-      if (!cell.tiles.length || !gatheringFits(def, zones[cell.zone])) continue;
-      const surcharge = (layer === desired ? 0 : desired >= 2 ? 55 : 18) + (zones[cell.zone] === fromZone ? 0 : 12);
-      if (Math.max(0, distance(o, cell) - CELL) + surcharge >= bestScore) continue;
-      for (const p of cell.tiles) {
-        const score = distance(o, p) + surcharge;
-        if (score < bestScore && canUse(p)) { bestScore = score; dest = p; }
+  // The choice is the usable tile with the lowest score, the earliest in
+  // layer, cell and tile order on a tie, which is what a scan of every tile
+  // in that order finds. Squares of the grid are searched outward from the
+  // node instead, and the search stops once no square left could hold a
+  // lower score: a few cells' tiles a node instead of the whole island's.
+  const layers = [desired, desired < 2 ? 1 - desired : 5 - desired];
+  const index = groundIndex(pools);
+  const fits = new Map();
+  const ox = Math.floor(o.x / CELL), oy = Math.floor(o.y / CELL);
+  let dest = null, bestScore = Infinity, bestRank = Infinity;
+  const tryCell = (li, ci) => {
+    const cell = pools[layers[li]][ci], zone = zones[cell.zone];
+    if (!cell.tiles.length) return;
+    let ok = fits.get(zone);
+    if (ok === undefined) fits.set(zone, (ok = gatheringFits(def, zone)));
+    if (!ok) return;
+    const surcharge = (li === 0 ? 0 : desired >= 2 ? 55 : 18) + (zone === fromZone ? 0 : 12);
+    if (Math.max(0, distance(o, cell) - CELL) + surcharge > bestScore) return;
+    const base = (li * 2 ** 19 + ci) * 256, tiles = cell.tiles;
+    for (let t = 0; t < tiles.length; t++) {
+      const p = tiles[t], score = distance(o, p) + surcharge;
+      if (score > bestScore || (score === bestScore && base + t > bestRank)) continue;
+      if (canUse(p)) { bestScore = score; bestRank = base + t; dest = p; }
+    }
+  };
+  for (let li = 0; li < 2; li++) {
+    const { at, gw, gh } = index[layers[li]];
+    const least = li === 0 ? 0 : desired >= 2 ? 55 : 18;
+    const far = Math.max(ox, gw - 1 - ox, 0) + Math.max(oy, gh - 1 - oy, 0);
+    // A square `r` steps away on the grid (in x plus y) has its tiles at
+    // least 16r - 30 tiles from the node (15 short of 16 a step, at most in
+    // both x and y), so none of them scores below that plus the surcharge.
+    for (let r = 0; r <= far && CELL * r - 30 + least <= bestScore; r++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const gx = ox + dx;
+        if (gx < 0 || gx >= gw) continue;
+        const dy = r - Math.abs(dx);
+        for (const gy of dy ? [oy - dy, oy + dy] : [oy]) {
+          if (gy < 0 || gy >= gh) continue;
+          const list = at.get(gy * 65536 + gx);
+          if (list) for (const ci of list) tryCell(li, ci);
+        }
       }
     }
   }
@@ -272,8 +328,16 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
   const idx = (x, y) => y * w + x, zoneIds = trainingZones(zones, w, h);
   const zoneAt = (x, y) => zones[zoneIds[idx(x, y)]];
   const inBounds = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1;
-  const canWalk = (i) => !blocked[i] && terrain[i] !== T.WATER && !zones[zoneIds[i]]?.wilderness;
-  const cfg = { width: w, height: h, isBlocked: (x, y) => !canWalk(idx(x, y)) };
+  // Dry ground outside the wilderness, a byte a tile: the terrain and zones
+  // stay put through this pass, only the blocking objects move.
+  const ground = new Uint8Array(w * h);
+  for (let i = 0; i < ground.length; i++) ground[i] = terrain[i] !== T.WATER && !zones[zoneIds[i]]?.wilderness ? 1 : 0;
+  const canWalk = (i) => !blocked[i] && ground[i] === 1;
+  // The route checks below search these walls straight off a grid (the same
+  // paths as isBlocked finds, pathfinding.js); nothing moves until they're done.
+  const walls = new Uint8Array(w * h);
+  for (let i = 0; i < walls.length; i++) walls[i] = canWalk(i) ? 0 : 1;
+  const cfg = { width: w, height: h, isBlocked: (x, y) => !canWalk(idx(x, y)), grid: walls };
   const groups = worksiteGroups(objects, [...groves, ...resourceZones], zoneAt, terrain, idx, T.WATER);
   const open = (p) => canWalk(idx(p.x, p.y));
   const stations = origins.filter(open), docks = landings.filter(open);
@@ -291,6 +355,12 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
   const pools = placementPools(w, h, terrain, T, zoneIds, reach, menace, reserved, guard, sea);
   const stand = new Uint8Array(w * h);
   const standingTiles = (x, y) => SIDES.map(([a, b]) => idx(x + a, y + b)).filter((i) => reach[i] && walk(i));
+  // How many of those there are, without building the list (findGround asks often).
+  const standingRoom = (x, y) => {
+    let n = 0;
+    for (const [a, b] of SIDES) { const i = idx(x + a, y + b); if (reach[i] && walk(i)) n++; }
+    return n;
+  };
   const roomNeeded = (d) => d.type === 'rock' ? 2 : 1;
   const keep = new Set();
   for (const o of objects) {
@@ -311,7 +381,7 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
     const lv = d.catches?.[0]?.level ?? d.level ?? 1;
     const canUse = (p) => {
       const at = idx(p.x, p.y);
-      if (reserved[at] || occupied.has(at) || standingTiles(p.x, p.y).length < roomNeeded(d)) return false;
+      if (reserved[at] || occupied.has(at) || standingRoom(p.x, p.y) < roomNeeded(d)) return false;
       if (lv > 25 && distance(spawn, p) < 30) return false;
       return wet || !d.blocking || (!stand[at] && keepsLane(p.x, p.y, w, walk));
     };

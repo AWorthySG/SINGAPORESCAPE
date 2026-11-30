@@ -2,6 +2,7 @@
 // latest loot, the arrival caption, and whether an empty adrenaline bar can
 // hide. The full log only opens when asked. Background chat is still recorded
 // there, but it never opens the log or replaces the loot preview.
+import { setText } from './uifx.js';
 
 export const LOOT_PEEK_MS = 6000;
 export const REGION_SHOW_MS = 6000;    // the top-centre area name shows this long after you arrive
@@ -100,7 +101,7 @@ export class CompactHud {
     if (chat) {
       const peek = this._peek();
       const loot = t - this._lootAt < LOOT_PEEK_MS ? this._lootText : '';
-      if (peek && peek.textContent !== loot) { peek.textContent = loot; peek.title = loot; }
+      if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
     }
 
     const region = this._regionEl || (this._regionEl = document.getElementById('region-label'));

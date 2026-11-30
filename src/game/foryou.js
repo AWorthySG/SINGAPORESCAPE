@@ -26,10 +26,13 @@ import { gearBySlot, compareGear } from './gear.js';
 import { isObtainable } from './discovery.js';
 import { nearestSource } from './encyclopedia.js';
 import { xpRate } from './xprate.js';
+import { ISLAND_LIFE } from '../data/islandlife.js';
+import { islandMethods } from './islandxp.js';
 
 // The life skills For you suggests training spots for (Farming grows on its
-// own clock, so an hourly rate means little there).
-export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction'];
+// own clock, so an hourly rate means little there), the island skills last.
+const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
+export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'enchanting', 'tinkering', ...ISLAND_SKILLS];
 export const ACTIONS_PER_HOUR = Math.round((3600000 / TICK_MS) * GATHER_SPEED);
 
 /** Rough XP an hour from `xp` an action in `skill` at your level. */
@@ -43,6 +46,11 @@ export function xpPerHour(game, skill, xp) {
  *  (`rough`: xph is the rough "up to", not the skill guide's figure). */
 export function trainingFor(game, skill, n = 2) {
   const lvl = game?.skills?.level?.(skill) || 1;
+  // An island skill's activities: an hour of each at its paced length (islandxp.js), as its panel shows it.
+  if (ISLAND_SKILLS.includes(skill)) {
+    return islandMethods(game, skill).filter((m) => m.level <= lvl).sort((a, b) => b.perHour - a.perHour || b.level - a.level).slice(0, n)
+      .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
+  }
   const out = [];
   const gather = gatherSources().filter((s) => s.skill === skill && s.level <= lvl && s.xp > 0);
   for (const s of gather) {

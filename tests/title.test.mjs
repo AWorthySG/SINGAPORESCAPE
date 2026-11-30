@@ -264,7 +264,12 @@ test('the splash shows the title once alongside the mascot', () => {
   const splash = html.slice(html.indexOf('<div id="splash"'), html.indexOf('<script type="module"'));
   // One mascot, inside the crest with the title (title.css sets it in the sunburst's disc).
   assert.equal((splash.match(/class="splash-mascot"/g) || []).length, 1);
-  assert.match(splash, /<div class="splash-crest">\s*<img src="assets\/title\/mascot-sit\.webp" alt="" class="splash-mascot" \/>\s*<h1 class="splash-title">A-Worthy Adventure<\/h1>\s*<\/div>/);
+  assert.match(splash, /<div class="splash-crest">\s*<img src="assets\/title\/mascot-sit\.webp" alt="" class="splash-mascot" loading="lazy" \/>\s*<h1 class="splash-title">A-Worthy Adventure<\/h1>\s*<\/div>/);
+  // Hidden under the painted title, so it waits until it is shown (the fallback title).
+  // Likewise the fallback's backdrop is only asked for while it can be seen.
+  const titleCss = readFileSync(new URL('../styles/title.css', import.meta.url), 'utf8');
+  assert.match(titleCss, /#splash:not\(\.title-keyart-on\)::before \{ background-image: url\('\.\.\/assets\/title\/backdrop-portrait\.webp'\); \}/);
+  assert.doesNotMatch(titleCss, /#splash::before \{[^}]*url\(/);
   // The brand lockup stays in the corner rather than repeating under the title.
   assert.doesNotMatch(splash.slice(splash.indexOf('class="splash-inner"')), /splash-logo|logo\.svg/, 'no logo under the title');
   assert.ok(!/by <b>A/.test(splash), 'no "by A Worthy" line');

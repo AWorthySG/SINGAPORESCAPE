@@ -61,6 +61,8 @@
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
+  // The links go into the page in one piece: added one by one they cost a slow phone a third of a second.
+  { const preloads = document.createDocumentFragment();
   [
     'src/main.js',
     'src/ui/journeyui.js',
@@ -143,9 +145,12 @@
     'src/game/skilling.js',
     'src/game/diving.js',
     'src/game/archaeology.js',
+    'src/game/beekeeping.js',
     'src/game/skillunlocks.js',
     'src/game/home.js',
     'src/game/construction.js',
+    'src/game/tinkering.js',
+    'src/game/enchanting.js',
     'src/game/islandlife.js',
     'src/game/hawkerstall.js',
     'src/game/songbirds.js',
@@ -224,6 +229,7 @@
     'src/ui/fieldui.js',
     'src/ui/wardrobeui.js',
     'src/ui/touchlayout.js',
+    'src/ui/enchantui.js',
     'src/game/salvage.js',
     'src/ui/ranksui.js',
     'src/ui/salvageui.js',
@@ -323,6 +329,7 @@
     'src/render/worldcutout.js',
     'src/data/diving.js',
     'src/data/archaeology.js',
+    'src/data/beekeeping.js',
     'src/data/islandlife.js',
     'src/data/landmarks.js',
     'src/data/groves.js',
@@ -333,6 +340,8 @@
     'src/data/construction.js',
     'src/data/hawkering.js',
     'src/data/tooltiers.js',
+    'src/data/enchanting.js',
+    'src/data/tinkering.js',
     'src/data/accessories.js',
     'src/data/sets.js',
     'src/render/elementfx.js',
@@ -344,6 +353,7 @@
     'src/data/textiles.js',
     'src/game/photowalk.js',
     'src/game/sailing.js',
+    'src/game/islandxp.js',
     'src/data/consequences.js',
     'src/data/songbirds.js',
     'src/data/regionQuests.js',
@@ -368,6 +378,7 @@
     'src/ui/bankkeepui.js',
     'src/game/gearcomparison.js',
     'src/ui/makeqty.js',
+    'src/ui/tinkerui.js',
     'src/render/foliage.js',
     'src/render/herolight.js',
     'src/render/appearanceart.js',
@@ -375,6 +386,7 @@
     'src/render/creatureRigs.js',
     'src/render/rigink.js',
     'src/data/portraitcrops.js',
+    'src/render/hiveart.js',
     'src/render/birdart.js',
     'src/render/fishingwater.js',
     'src/data/photowalks.js',
@@ -401,7 +413,8 @@
     'src/ui/islandpianoui.js',
     'src/game/foryou.js',
     'src/ui/piano-score.js',
-  ].forEach((href) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); });
+  ].forEach((href) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; preloads.appendChild(l); });
+  document.head.appendChild(preloads); }
   </script>
   <!-- /modulepreload -->
 </head>
@@ -642,7 +655,7 @@
     <div class="splash-inner">
       <p class="splash-scene">Transit Road, Nee Soon Camp</p>
       <div class="splash-crest">
-        <img src="assets/title/mascot-sit.webp" alt="" class="splash-mascot" />
+        <img src="assets/title/mascot-sit.webp" alt="" class="splash-mascot" loading="lazy" />
         <h1 class="splash-title">A-Worthy Adventure</h1>
       </div>
       <p class="splash-sub">
