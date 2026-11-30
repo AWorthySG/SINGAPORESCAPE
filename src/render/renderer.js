@@ -69,6 +69,8 @@ import { LightPass, regionalDark, skyWashes } from './lighting.js';
 import { CosyLight } from './cosylight.js';
 import { Atmosphere, timeGrade } from './atmosphere.js';
 import { AmbientLife, swayLean } from './ambient.js';
+import { AirDepth, heatShimmer, shotLift } from './airdepth.js';
+import { ForegroundLeaves } from './foreground.js';
 import { AirMotes } from './airmotes.js';
 import { RegionPostcards, titleRoom } from './postcard.js';
 import { Weather } from './weather.js';
@@ -207,6 +209,8 @@ export class Renderer {
     this.atmos = new Atmosphere();   // region grade across borders, crisp at midday (atmosphere.js)
     this.amb = new AmbientLife();    // breeze, glints, flocks, town birds, cats, steam, leaves (ambient.js)
     this.motes = new AirMotes();     // motes, glow-flies, sea spray and blown sand on the wind (airmotes.js)
+    this.air = new AirDepth();       // shots' shadows on the ground, heat shimmer (airdepth.js)
+    this.fore = new ForegroundLeaves();   // soft leaves at the screen's edge in the forests (foreground.js)
     this._moodOf = (z) => worldMood(this.game, z);
     this.postcards = new RegionPostcards();   // the arrival postcards (postcard.js)
     this._foeWait = 0;   // ms a foe's blow on you still has to land (see _holdForStrike)
@@ -743,6 +747,7 @@ export class Renderer {
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
     { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.hitTimes[0] - timeMs : this._foeWait); }
     this.amb.drawGround(ctx, visObjs, ox, oy, timeMs);   // glints, flock shadows, cats, town birds (ambient.js)
+    this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
     if (ground) {
       // The flat ground onto the screen, row by row at each row's distance (depthview.js).
       ctx = this.ctx = main;
@@ -765,6 +770,7 @@ export class Renderer {
     if (pj) applyRow(ctx, pj, pj.fcy);
     this.amb.drawAir(ctx, ox, oy, timeMs);   // leaves, petals and birds, under the grade
     this.motes.drawLow(ctx, ox, oy);          // blown sand and sea spray, under it too
+    if (!trim && !calm) this.air.drawShimmer(ctx, game, ox, oy, timeMs, heatShimmer(dayPhase, wx, game.currentZoneName));
     if (pj) applyScreen(ctx, pj);
     // Age the impacts once before sampling their lights and drawing them.
     game.cfx.update(game.hitStop > 0 ? fdt * 0.12 : fdt);
@@ -779,6 +785,7 @@ export class Renderer {
     // the golden hour's soft-light grade and the vignette are the costliest
     // things left to paint on a phone that can't keep up.
     if (!game.fxTrim) this._drawVignette(svw, svh, night);
+    this.fore.draw(ctx, game, svw, svh, cam.cx, cam.cy, timeMs, this.amb.wind, night, trim, calm);   // forest leaves in the foreground
     if (pj) applyRow(ctx, pj, pj.fcy);
     this.critters.drawAir(ctx, ox, oy, timeMs);
     this.motes.drawGlow(ctx, ox, oy, timeMs);   // sunlit motes and glow-flies, over the night
@@ -1508,7 +1515,7 @@ export class Renderer {
       if (e.kind === 'coin') {
         // A Merchant's thrown coin: a gold disc flipping end over end.
         const flip = Math.abs(Math.cos(t * 30));
-        ctx.save(); ctx.translate(x, y);
+        ctx.save(); ctx.translate(x, y - shotLift(e, t));   // lobbed on a shallow arc (airdepth.js)
         ctx.beginPath(); ctx.ellipse(0, 0, 4.5 * Math.max(0.25, flip), 4.5, 0, 0, Math.PI * 2);
         if (accent) strokeAccent(ctx, accent, 3.6, 0.46);
         ctx.globalAlpha = 1;
@@ -1520,7 +1527,7 @@ export class Renderer {
       }
       if (e.kind === 'shuriken') {
         // A four-pointed throwing star, spinning as it flies.
-        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 28); ctx.scale(1.3, 1.3);
+        ctx.save(); ctx.translate(x, y - shotLift(e, t)); ctx.rotate(t * 28); ctx.scale(1.3, 1.3);
         ctx.beginPath();
         for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
         ctx.closePath();

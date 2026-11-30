@@ -155,6 +155,20 @@ const BRUSHY = new Set(['bush', 'flower']);   // what sways as you push through 
 export const SEE_THROUGH_ALPHA = 0.45;
 const FADE_RATE = 0.008;      // per ms: ~0.15s to fade either way
 const BRUSH_MS = 650;         // how long a brushed bush keeps swaying
+const PART = 0.26;            // how far (a shear) a bush bends away from whoever pushes through it
+const BIG_PUSH = 1.25;        // monsters at least this big (their art's scale) part the bushes too
+
+/**
+ * A pushed bush's lean (a shear about its base; negative leans its top east)
+ * with `k` (1 .. 0) of its sway left: bent away from the one pushing
+ * through it (`side` +1 when they are to its west, -1 to its east), held
+ * while they are there, then springing back upright with a small wobble.
+ * `ph` puts neighbours out of step.
+ */
+export function partingLean(side, k, t, ph) {
+  if (!(k > 0)) return 0;
+  return -side * PART * k * Math.sqrt(k) + Math.sin(t * 0.022 + ph) * 0.12 * k * (1 - k);
+}
 
 /** Is a point (the player's centre, world px) hidden behind this object's picture? */
 export function hidesPoint(o, px, py) {
@@ -177,6 +191,7 @@ export class ObjectReactions {
   constructor() {
     this.fade = new Map();    // object -> current alpha (only while below 1)
     this.brush = new Map();   // object -> ms of sway left
+    this.side = new Map();    // object -> which way it was pushed (+1 from the west, -1 from the east)
     this._near = new Set();   // reused each frame
   }
 
@@ -192,8 +207,17 @@ export class ObjectReactions {
         const o = w.objectAt(x, y);
         if (!o) continue;
         if (hidesPoint(o, c.x, c.y)) { near.add(o); if (!this.fade.has(o)) this.fade.set(o, 1); }
-        else if (BRUSHY.has(o.objId) && p.moving && Math.abs(o.x - p.x) <= 1 && Math.abs(o.y - p.y) <= 1 && !(this.brush.get(o) > BRUSH_MS * 0.6)) {
-          this.brush.set(o, BRUSH_MS);
+        else if (BRUSHY.has(o.objId) && p.moving && Math.abs(o.x - p.x) <= 1 && Math.abs(o.y - p.y) <= 1) this._push(o, c.x);
+      }
+      // Big monsters close by part the bushes they push through too.
+      const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
+      for (const n of npcs) {
+        if (!n.alive || !n.isMoving || Math.abs(n.x - p.x) > 5 || Math.abs(n.y - p.y) > 5) continue;
+        if (!n.def?.boss && !((n.def?.scale || 1) >= BIG_PUSH)) continue;
+        const nx = Math.round(n.x), ny = Math.round(n.y);
+        for (let y = ny - 1; y <= ny + 1; y++) for (let x = nx - 1; x <= nx + 1; x++) {
+          const o = w.objectAt(x, y);
+          if (o && BRUSHY.has(o.objId)) this._push(o, n.x * TILE + TILE / 2);
         }
       }
     }
@@ -212,18 +236,25 @@ export class ObjectReactions {
       if (na >= 1) this.fade.delete(o); else this.fade.set(o, na);
     }
     for (const [o, ms] of this.brush) {
-      if (ms - dt <= 0) this.brush.delete(o); else this.brush.set(o, ms - dt);
+      if (ms - dt <= 0) { this.brush.delete(o); this.side.delete(o); } else this.brush.set(o, ms - dt);
     }
+  }
+
+  /** Someone at world px `px` (across) is pushing through bush `o`: it bends away from them, and stays bent while they're there. */
+  _push(o, px) {
+    const cx = o.x * TILE + TILE / 2, d = cx - px;
+    // Straight through the middle: it parts the way the tile's own hash says.
+    this.side.set(o, Math.abs(d) < 4 ? ((o.x + o.y) & 1 ? 1 : -1) : d > 0 ? 1 : -1);
+    this.brush.set(o, BRUSH_MS);
   }
 
   /** The object's opacity this frame (1 unless you're behind it). */
   alpha(o) { return this.fade.get(o) ?? 1; }
 
-  /** The object's sideways lean this frame (0 unless brushed): a damped wobble. */
+  /** The object's sideways lean this frame (0 unless brushed): bent away from whoever pushed through, then a damped wobble back. */
   skew(o, timeMs) {
     const ms = this.brush.get(o);
     if (!ms) return 0;
-    const k = ms / BRUSH_MS;
-    return Math.sin(timeMs * 0.022 + o.x) * 0.28 * k * k;
+    return partingLean(this.side.get(o) || 1, ms / BRUSH_MS, timeMs, o.x);
   }
 }
