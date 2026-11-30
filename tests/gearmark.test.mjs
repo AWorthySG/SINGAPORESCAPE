@@ -11,6 +11,7 @@ import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { wouldWear } from '../src/game/bestpick.js';
+import { packUpgrade, packUpgrades } from '../src/game/whatnext.js';
 import { gearMark, gearMarker, gearMarkOf, offhandGain } from '../src/game/gearmark.js';
 import { gearMarkHTML, gearMarkTag } from '../src/ui/gearmarkui.js';
 
@@ -63,6 +64,12 @@ test('dual wielders: a dagger weaker than the main hand but better than the off-
   assert.ok(offhandGain(g, 'mithril_dagger') > 0, 'mithril beats the bronze off-hand');
   assert.equal(gearMark(g, 'mithril_dagger'), 'up', 'Equip best puts it in the off-hand');
   assert.equal(gearMark(g, 'dragon_dagger'), 'up', 'dragon beats the main hand');
+  // The "Wear it" note and the tracker (whatnext.js) agree with the ▲, off-hand case included.
+  assert.ok(!wouldWear(g, g.inventory.slots[slotOf(g, 'mithril_dagger')]), 'the main-hand test alone misses it');
+  assert.deepEqual(packUpgrades(g).map((s) => s.id).sort(), ['dragon_dagger', 'mithril_dagger']);
+  g.inventory.remove('dragon_dagger', 1);
+  assert.equal(packUpgrade(g)?.id, 'mithril_dagger', 'the note offers the off-hand dagger');
+  g.inventory.add('dragon_dagger', 1);
   // ...and Equip best really does put both on.
   g.equipBest();
   assert.equal(g.equipment.get('weapon'), 'dragon_dagger');
