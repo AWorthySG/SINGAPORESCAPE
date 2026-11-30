@@ -85,6 +85,7 @@ import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
 import { Songbirds } from './songbirds.js';
+import { Festivals } from './festivals.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
 import { saveGame, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
@@ -611,6 +612,7 @@ export class Game {
     this.keeping = new KampongKeeping(this);   // the farms' animal pens and the home's: Kampong Keeping (kampongkeeping.js)
     this.wau = new WauKites(this);   // the kite fields and their benches: Wau Kite-making (wau.js)
     this.songbirds = new Songbirds(this);   // your songbirds and the Kampong Glam bird corner: Songbird Keeping (songbirds.js)
+    this.festivals = new Festivals(this);   // Singapore's festivals on the real calendar: greetings and a treat (festivals.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
@@ -1344,6 +1346,7 @@ export class Game {
     this._tickWorldBoss();
     this.waves.tick();
     this.worldEvents.tick();
+    this.festivals.tick();
     this._tickTownGuards();
     this._tickGreetings();
     Life.tickLife(this);   // routines, chats, remarks, reputation (npclife.js)
