@@ -7,12 +7,12 @@ import { sailingSides } from '../game/sailing.js';
 import { TEXTILE_METHODS, TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../data/textiles.js';
 import {
   atIslandSite, beginSailingPassage, COVE_FIND, directPassageUnlocked, displayHomeTextile, exploreCove, finishTextileProject,
-  islandBook, islandClaimed, islandPayout, islandPractised, islandReady, islandSiteTile, makeIslandPattern, navigateSailingPassage,
+  islandBook, islandClaimed, islandPayout, islandPractised, islandReady, islandSiteTile, makeIslandPattern, navigateSailingPassage, RUSHED,
   sailingPracticeRequirementsMet, takeChartedPassage, textileProjectAvailable, textileWorkshop, voyageRequirementsMet,
 } from '../game/islandlife.js';
 import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks.js';
 import { lifePerkNext, lifePerkText } from '../game/lifeperks.js';
-import { bindIslandMarket, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
+import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { openIslandMusic } from './islandmusicui.js';
 
@@ -95,12 +95,12 @@ export function openIslandSkill(ui, skill) {
         return row(LANDINGS[v.from].name + ' → ' + LANDINGS[v.to].name, `Level ${v.level} · ${hint}${freight}`, actions);
       }).join('')
         + '<h3>Pilotage</h3><p>Read the water and practise from the landing to earn Sailing XP. First clears and clean passages earn extra XP.</p>'
-        + SAILING_PRACTICE.map((entry) => {
+        + [...SAILING_PRACTICE].sort((a, b) => a.level - b.level).map((entry) => {
           const dock = LANDINGS[entry.from], prerequisite = VOYAGES.find((v) => v.id === entry.requires);
           const charter = prerequisite && !book.voyages.includes(prerequisite.id) ? ` · Chart ${LANDINGS[prerequisite.to].name} first` : '';
           const certificate = islandPractised(game, 'sailing', entry.id) ? ' · Certificate earned' : '';
           const action = atIslandSite(game, dock) ? button('Practise pilotage', 'pilot:' + entry.id, !sailingPracticeRequirementsMet(game, entry)) : go(dock);
-          return row(entry.name, `Level ${entry.level} · ${dock.name}${certificate}${charter} · ${entry.detail}`, action);
+          return row(entry.name, `Level ${entry.level}${islandHourText(game, skill, entry.id)} · ${dock.name}${certificate}${charter} · ${entry.detail}`, action);
         }).join('')
         + (book.voyages.includes('cove') && atIslandSite(game, LANDINGS.cove) ? '<h3>Cove finds</h3>' + COVE_FIND.map((f) =>
           row(f.name, book.cove.includes(f.id) ? 'Recorded' : getItem(f.item).name, button('Explore', 'cove:' + f.id, !ready || book.cove.includes(f.id)))).join('') : '');
@@ -113,7 +113,7 @@ export function openIslandSkill(ui, skill) {
         next + button('Cancel walk', 'photo-walk-cancel:')) : '';
       const walks = PHOTO_WALKS.map((walk) => {
         const count = completed[walk.id];
-        return row(walk.name, `Level ${walk.level} · ${walk.stops.length} stops${count ? ` · Completed ${count}×` : ''}`,
+        return row(walk.name, `Level ${walk.level}${islandHourText(game, skill, walk.id)} · ${walk.stops.length} stops${count ? ` · Completed ${count}×` : ''}`,
           button('Start walk', 'photo-walk-start:' + walk.id, !!active || !ready || lvl < walk.level));
       }).join('');
       return '<h3>Photo walks</h3><p>Visit each stop to earn repeatable Photography XP and build your portfolio. Framing and dusk can improve a shot.</p>' + current + walks
@@ -137,7 +137,7 @@ export function openIslandSkill(ui, skill) {
           : go(station);
         const display = completed ? button(hung ? 'Take down' : 'Hang at home', 'textile-display:' + p.id, !game.home?.owned) : '';
         const home = hung ? ' · On display in Kranji' : completed && !game.home?.owned ? ' · Buy your plot in Kranji to hang it' : '';
-        return row(swatch(p, printed === p.id) + p.name, `Level ${p.level} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display);
+        return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${p.free ? '' : islandHourText(game, skill, 'project:' + p.id)} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display);
       });
       return LOOMS.map((site) => row(site.name, site.level === 1 ? 'Try a free sampler or bring a farmed dye and 8 coins for cotton.' : 'Level 8 · Paid scarf orders and larger cloth projects.',
         atIslandSite(game, site) ? '' : go(site))).join('') + projects[0] + '<h3>Scarf patterns</h3>'
@@ -149,7 +149,7 @@ export function openIslandSkill(ui, skill) {
             + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '');
           const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, Math.round(p.xp * 1.5))} coins` : '';
           const reward = p.reward ? ` · Order reward: ${getItem(p.reward).name}` : '';
-          return row(swatch(p, printed === p.id) + p.name, `Level ${p.level} · ${getItem(p.dye).name}${offer}${reward}`, actions);
+          return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${islandHourText(game, skill, 'print:' + p.id)} · ${getItem(p.dye).name}${offer}${reward}`, actions);
         }).join('') + '<h3>Wall hangings</h3><p>Make larger cloths in Chinatown. Practise again whenever you have the materials.</p>'
         + projects.slice(1).join('');
     }
@@ -207,7 +207,7 @@ export function openIslandSkill(ui, skill) {
         if (act === 'sailing-back') sailingAttempt = null;
         if (act === 'helm' && sailingAttempt) {
           const { passage } = sailingAttempt;
-          const { outcome, xp, first } = navigateSailingPassage(game, passage, Number(id));
+          const { outcome, xp, first, share } = navigateSailingPassage(game, passage, Number(id));
           sailingAttempt.advanced = outcome === 'ahead';
           if (outcome === 'landed') return;
           if (outcome === 'recover') message = 'The boat drifts off line. Correct your heading and try this marker again.';
@@ -215,7 +215,7 @@ export function openIslandSkill(ui, skill) {
             sailingAttempt = null;
             if (outcome === 'trained') {
               const experience = xp > 0 ? ` · ${Math.round(xp).toLocaleString('en-SG')} Sailing XP` : '';
-              message = (first ? 'Pilot certificate earned' : 'Pilotage logged') + experience + '.';
+              message = (first ? 'Pilot certificate earned' : 'Pilotage logged') + experience + '.' + (share < 1 ? ' ' + RUSHED : '');
             } else message = 'The passage ended. Return to the dock when you are ready to sail.';
           }
         }

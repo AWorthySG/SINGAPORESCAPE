@@ -59,7 +59,7 @@ const SKILL_PET_LOOK = {
   woodcutting: ['Kubung', 'colugo'], thieving: ['Cheeky', 'macaque'], agility: ['Zippy', 'slow_loris'],
   farming: ['Orang-orang', 'scarecrow'], hunter: ['Sang Kancil', 'kancil'], herblore: ['Periuk', 'pitcher_plant'],
   fletching: ['Myna', 'javan_myna'], diving: ['Penyu', 'hawksbill_turtle'], construction: ['Bata', 'concrete_golem'], hawkering: ['Gagak', 'house_crow'],
-  archaeology: ['Tenggiling', 'pangolin'], orchids: ['Bunga', 'orchid_mantis'],
+  archaeology: ['Tenggiling', 'pangolin'], beekeeping: ['Lebah', 'wild_hornet'], orchids: ['Bunga', 'orchid_mantis'],
   sailing: ['Skipper', 'hawksbill_turtle'], photography: ['Shutter', 'kingfisher'],
   textile_arts: ['Bobbin', 'weaver_ant'], music: ['Kicau', 'javan_myna'],
 };

@@ -18,13 +18,18 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The same suite as npm test, split eight ways so a merge goes live sooner
+    # (the build waits for every shard).
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run tests
-        run: npm test
+      - name: Run tests (shard ${{ matrix.shard }} of 8)
+        run: node --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/8 tests/*.test.mjs
 
   # The site is packed in its own job and deployed in the next (GitHub's own
   # layout for Pages). Packing and deploying back to back in one job failed

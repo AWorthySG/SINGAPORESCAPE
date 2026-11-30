@@ -133,6 +133,7 @@ export function snapshot(game) {
     home: game.home?.serialize(),   // the kampong home (home.js)
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
     orchids: game.orchids?.serialize(),   // Orchid Breeding: the pots, the registry, the shade-house (orchids.js)
+    bees: game.bees?.serialize(),   // Beekeeping's stocked hives, by hive (beekeeping.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
@@ -511,6 +512,7 @@ function loadFields(game, data) {
   game.home?.load(data.home);
   game.hawker?.load(data.hawker);   // older saves have none: no stall yet
   game.orchids?.load(data.orchids);   // older saves have none: empty pots (after the home: the shade-house stands beside it)
+  game.bees?.load(data.bees);   // older saves have none: every hive empty (after the home: its hives go up with it)
   if (Array.isArray(data.farms)) {
     for (const f of data.farms) {
       const o = game.world.objectAt(f.x, f.y);

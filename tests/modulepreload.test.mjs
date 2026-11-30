@@ -26,6 +26,8 @@ test('the preloads wait for the stylesheets, so the title screen paints first', 
   // A plain script (not a module or async one) runs only once the sheets above it are in.
   assert.match(html.slice(block, block + 200), /<script>\n/);
   assert.doesNotMatch(html, /<link rel="modulepreload"/, 'no link tags fetched alongside the styles');
+  // Added to the page in one piece, not a link at a time.
+  assert.match(html.slice(block), /preloads\.appendChild\(l\); \}\);\n\s*document\.head\.appendChild\(preloads\);/);
   // The game itself still starts from its module script, after the page is parsed.
   assert.match(html, /<script type="module" src="src\/main.js"><\/script>\s*<\/body>/);
 });

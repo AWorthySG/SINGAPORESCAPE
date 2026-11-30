@@ -19,6 +19,7 @@ import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
 import { orchidItems } from './orchids.js';
+import { beeItems } from './beekeeping.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
 
@@ -1304,6 +1305,9 @@ for (const [id, name, slot, P, value, , , , art, tint, examine] of PEARL_JEWELLE
 Object.assign(RAW, digItems());
 // ---- Orchid Breeding (orchids.js): each orchid's sprays and seedlings ----
 Object.assign(RAW, orchidItems());
+// ---- Beekeeping (beekeeping.js): honeys, beeswax, propolis, royal jelly, the
+// frame and the smoker, and the candle and dishes made from them ----
+Object.assign(RAW, beeItems());
 
 // ---- Prayer accessories: no fighting stats, but Faith fills faster (bonus `prayer`, see blessings.js gainFaith) ----
 export const PRAYER_GEAR = [

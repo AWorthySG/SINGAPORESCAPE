@@ -71,6 +71,7 @@ import {
 } from './skilling.js';
 import { resolveDive } from './diving.js';
 import { resolveExcavate } from './archaeology.js';
+import { Beekeeping } from './beekeeping.js';
 import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './skillunlocks.js';
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
@@ -246,7 +247,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // many times their own level.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -593,6 +594,7 @@ export class Game {
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
     this.orchids = new OrchidHouse(this);   // the orchid houses and their pots: Orchid Breeding (orchids.js)
+    this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
@@ -1581,6 +1583,7 @@ export class Game {
       // Orchid Breeding: an orchid house's board opens its window; the work at a pot runs there (orchids.js).
       case 'orchidmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('orchidopen', a.obj.house));
       case 'orchid': return this.orchids.tickAction(a);
+      case 'hive': return this.bees.tickAction(a);   // a few ticks' work at a hive (beekeeping.js)
       case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
@@ -1913,6 +1916,12 @@ export class Game {
       else this._autoLife = null;
       return;
     }
+    // Beekeeping: the nearest hive that's full, or empty when you carry a frame (beekeeping.js).
+    if (job.kind === 'hive') {
+      const o = this.bees.nextHive(20, job.objId);
+      if (o) this.bees.tend(o);
+      return;   // nothing ready yet: wait here (the bees keep filling)
+    }
     // Farming: the nearest patch that's ripe, or empty when you have a seed you can plant.
     const lvl = this.skills.level('farming');
     const seed = this.inventory.slots.filter((sl) => sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl)
@@ -1951,6 +1960,7 @@ export class Game {
     if (round.length > 1) return round.map((id) => capitalize(this._gatherKindName(id))).join(' + ');
     if (a && GATHER_ACTIONS.has(a.type) && a.obj?.def) return a.obj.def.name;
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
+    if (a?.type === 'hive' || this._autoLife?.kind === 'hive') return 'Beekeeping';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
     if (a?.type === 'orchid') return a.job === 'wait' ? 'Orchids: waiting for blooms' : 'Orchid house';   // (orchids.js)
@@ -6467,6 +6477,7 @@ export class Game {
       case 'orchidboard': return this.beginAction({ type: 'orchidmenu', obj, target: tgt }, tgt, true);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
+      case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);
       case 'shrine': return this.beginAction({ type: 'pray', obj }, tgt, true);
       case 'offering': return this.beginAction({ type: 'shrinemenu', obj, target: tgt }, tgt, true);
@@ -7166,7 +7177,8 @@ export class Game {
     // Green fingers: higher levels coax a little more from each patch (50% at
     // the crop's level + 50, then on to 75% at level 9999 and 100%: trades.js).
     const rolled = randInt(c.yield[0], c.yield[1]);
-    const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this);
+    // ...and a working hive nearby pollinates it now and then (Beekeeping, beekeeping.js).
+    const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this) + (this.bees?.pollinated(obj) || 0);
     if (this.inventory.canAdd(c.id, n) <= 0) { this.msg('Your inventory is too full to harvest.'); return false; }
     this.inventory.add(c.id, n);
     this.skills.addXp('farming', c.harvestXp * n);

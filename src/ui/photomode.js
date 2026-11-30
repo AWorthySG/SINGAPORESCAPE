@@ -11,7 +11,7 @@
 //
 // Browser only (main.js calls initPhotoMode); the pure helpers below are what
 // the tests drive.
-import { atIslandSite, islandSiteTile, recordIslandPhoto } from '../game/islandlife.js';
+import { atIslandSite, islandSiteTile, recordIslandPhoto, RUSHED } from '../game/islandlife.js';
 import { activePhotoWalk, photoDusk, recordPhotoStop, rememberPhotoThumbnail } from '../game/photowalk.js';
 import { TILE } from '../config.js';
 import { keyboardBlocked } from './keyboard.js';
@@ -200,8 +200,10 @@ export class PhotoMode {
       this.url = URL.createObjectURL(blob);
       this.el.querySelector('.pm-img').src = this.url;
       const result = this.el.querySelector('.pm-assignment');
-      result.textContent = walkShot?.complete ? `${walkShot.walk.name} complete · ${Math.round(walkShot.xp).toLocaleString('en-GB')} XP`
-        : walkShot ? `Stop ${walkShot.step}/${walkShot.total} photographed. Next: ${walkShot.next.name}.`
+      // Each stop pays its part of the walk (photowalk.js recordPhotoStop).
+      const paid = walkShot ? ` · +${Math.round(walkShot.xp).toLocaleString('en-GB')} XP.${walkShot.share < 1 ? ` ${RUSHED}` : ''}` : '';
+      result.textContent = walkShot?.complete ? `${walkShot.walk.name} complete${paid}`
+        : walkShot ? `Stop ${walkShot.step}/${walkShot.total} photographed${paid} Next: ${walkShot.next.name}.`
           : active ? 'The postcard is ready. Take the walk photo at its assigned stop.'
             : subject ? (subject.commission ? `Commission accepted: ${subject.name} · ${subject.coins} coins` : `Album print earned: ${subject.name}`) : '';
       result.classList.toggle('hidden', !result.textContent);

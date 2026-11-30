@@ -119,7 +119,10 @@ let _frameAt = -1, _baked = 0;
 export function bakeRim(src, w, h) {
   try {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const g = cv.getContext('2d');
+    // Read back at once: a canvas kept in main memory (willReadFrequently)
+    // hands its pixels over without waiting on the graphics chip, the larger
+    // part of a bake's cost on a phone. The same pixels either way.
+    const g = cv.getContext('2d', { willReadFrequently: true });
     if (!g) return null;
     g.drawImage(src, 0, 0);
     const data = g.getImageData(0, 0, w, h);

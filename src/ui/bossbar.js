@@ -12,6 +12,7 @@ import { portraitFor } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails } from '../render/worldlabels.js';
+import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
 
 /** Life read-out: "999.9M · 99.9%" (short numbers; percent to one decimal,
@@ -140,17 +141,17 @@ export function renderBossBar(ui, boss) {
   bar.classList.toggle('enraged', m.enraged);
   bar.classList.toggle('warn', !!m.mech || m.hazard);
   bar.classList.toggle('dual-warn', !!m.mech && m.hazard);
-  if (b.name.textContent !== m.name) b.name.textContent = m.name;
-  if (b.lvl.textContent !== m.level) b.lvl.textContent = m.level;
-  if (b.life && b.life.textContent !== m.life) b.life.textContent = m.life;
+  setText(b.name, m.name);
+  setText(b.lvl, m.level);
+  setText(b.life, m.life);
   b.hazard.classList.toggle('hidden', !m.hazard);
   const targetText = m.target ? `Target: ${m.target}` : '';
-  if (b.target.textContent !== targetText) b.target.textContent = targetText;
+  setText(b.target, targetText);
   ui.el.bossBarFill.style.width = `${m.pct}%`;
   // Race, weakness, armour and wounds: a slim line (hidden on phones).
   if (b.info) {
     const info = boss.attackable ? foeDetails(g, boss) : '';
-    if (b.info.textContent !== info) b.info.textContent = info;
+    setText(b.info, info);
     const hint = m.armourType?.hint || '';
     if (b.info.title !== hint) b.info.title = hint;
   }

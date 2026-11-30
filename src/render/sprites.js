@@ -30,6 +30,7 @@ import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawOrchidPot } from './orchidart.js';
+import { drawHive } from './hiveart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3340,6 +3341,7 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'anvil': return anvil(ctx, cx, cy);
     case 'craft': return craftTable(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
+    case 'hive': return drawHive(ctx, obj, cx, cy, time, !obj.frame ? 'empty' : obj.fillLeft > 0 ? 'filling' : 'full');   // Beekeeping (hiveart.js)
     case 'herblore': return apothecaryTable(ctx, cx, cy, time);
     case 'fletch': return fletchingBench(ctx, cx, cy);
     case 'hunt': return huntTrap(ctx, obj, cx, cy);

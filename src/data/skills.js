@@ -57,6 +57,8 @@ export const SKILLS = [
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
   { id: 'orchids', name: 'Orchid Breeding', icon: '🌸', color: '#c0569a',
     group: 'gathering', desc: 'Grow orchids at an orchid house, cut their sprays and cross them to breed new hybrids.' },
+  { id: 'beekeeping', name: 'Beekeeping', icon: '🐝', color: '#e0a020',
+    group: 'gathering', desc: 'Keep bee hives: stock them with frames, then harvest honey and wax. Needs a bee smoker.' },
   ...ISLAND_LIFE,
 ];
 

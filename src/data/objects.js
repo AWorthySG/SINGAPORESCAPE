@@ -11,6 +11,7 @@
 import { HUNT } from './trades.js';
 import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
+import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 
 export const OBJECTS = {
@@ -1051,6 +1052,16 @@ OBJECTS.orchid_pot = { name: 'Orchid pot', label: 'Orchid', type: 'orchid', verb
   skill: 'orchids', examine: 'A clay pot of charcoal chunks on a slatted bench, just right for an orchid.' };
 OBJECTS.orchid_board = { name: 'Orchid house board', label: 'Orchids', type: 'orchidboard', verb: 'Read', emoji: '🌸', blocking: true,
   skill: 'orchids', art: 'obj-signboard', tint: 'hue-rotate(250deg) saturate(1.2)', examine: 'The orchid house\'s board: the Orchid Registry, the nursery and what is in bloom.' };
+// Beekeeping's hives (beekeeping.js): six to an apiary, placed at run time by
+// src/game/beekeeping.js; stock one with a hive frame, harvest it once full.
+// The home's hives are built with Construction (home.js) and make the honey of
+// the flowers growing near them.
+for (const a of APIARIES) {
+  OBJECTS[a.hive] = { name: `${a.name.replace(/ apiary$/, '')} hive`, label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true,
+    skill: 'beekeeping', level: a.level, apiary: a.id, color: a.color, examine: `${a.examine} (Beekeeping ${a.level})` };
+}
+OBJECTS[HOME_HIVE] = { name: 'Home hive', label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true, skill: 'beekeeping', level: 1, home: true,
+  color: '#f0c050', examine: 'Your own kampong hive. Its bees forage the farm patches nearby: grow flowers there for finer honey.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

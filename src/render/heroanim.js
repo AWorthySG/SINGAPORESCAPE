@@ -923,7 +923,7 @@ export const FISHING = {
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
 export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
-  'recipe', 'firemake', 'farm', 'orchid', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+  'recipe', 'firemake', 'farm', 'hive', 'orchid', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 
 function constructionClip(a) {
   const station = a.recipe?.at?.[0] || a.obj?.def?.type;
@@ -954,6 +954,7 @@ export function actionClipId(a) {
     }
     // Orchid Breeding (orchids.js): potting kneels like planting, cutting and crossing like a harvest; waiting is idle.
     case 'orchid': return a.job === 'pot' ? 'farm_plant' : a.job === 'wait' ? null : 'farm_harvest';
+    case 'hive': return a.mode === 'harvest' ? 'farm_harvest' : a.mode === 'stock' ? 'farm_plant' : null;   // Beekeeping: lifting a frame out, or sliding one in
     case 'thieve': return 'pickpocket';
     case 'stall': return 'stall';
     case 'agility': return agilityClipId(a.obj);
@@ -1000,6 +1001,7 @@ export function actionPropId(game, a) {
     case 'firemake': return itemWithTool(game, 'tinderbox');
     case 'farm': return a.seed || null;
     case 'orchid': return a.job === 'pot' ? ORCHID_BY_ID[a.kind]?.seedling || null : null;
+    case 'hive': return a.mode === 'harvest' ? 'bee_smoker' : a.mode === 'stock' ? 'hive_frame' : null;
     case 'bury': case 'offer': return 'bones';
     default: return null;
   }

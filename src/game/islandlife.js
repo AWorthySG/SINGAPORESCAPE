@@ -1,4 +1,4 @@
-import { ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, STAGES, TUNES, VOYAGES } from '../data/islandlife.js';
+import { ISLAND_BY_ID, ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, STAGES, TUNES, VOYAGES } from '../data/islandlife.js';
 import { TICK_MS } from '../config.js';
 import { getItem } from '../data/items.js';
 import { DIRECT_PASSAGE_CERTIFICATE, SAILING_PRACTICE } from '../data/sailing.js';
@@ -9,6 +9,7 @@ import { OBJECTS } from '../data/objects.js';
 import { teleportPlayer, unlockFx } from './skillunlocks.js';
 import { restorePhotography } from './photowalk.js';
 import { sailingPassage, steerPassage } from './sailing.js';
+import { islandPaceShare, islandXpMult, musicPaceMs, pianoScoreXp, sailingPaceMs, scoreBeats, textilePaceMs } from './islandxp.js';
 
 export const nearIslandSite = (p, site, range = 2) => Math.max(Math.abs(p.x - site.x), Math.abs(p.y - site.y)) <= range;
 export const islandSiteTile = (world, site) => world?.authoredTile?.(site) ?? site;
@@ -98,10 +99,18 @@ function pay(game, coins) {
   if (packed < coins) game.bank.deposit('coins', coins - packed);
 }
 
-function finish(game, skill, xp, message) {
-  const earned = game.skills.addXp(skill, xp * (1 + (unlockFx(game, skill).activityXp || 0)));
+// Said when a paced activity finished before its minimum length (islandxp.js).
+export const RUSHED = 'A little rushed, so it paid for the time it took: take it steady for the full XP.';
+
+/** Pay `xp` of `skill` with its island multiple at your level (islandxp.js),
+ *  `share` of it for a rushed activity (islandPaceShare), and a one-off `bonus`
+ *  (a first clear) in full. The cove's finds pay other skills, as listed. */
+function finish(game, skill, xp, message, share = 1, bonus = 0) {
+  const mult = Object.hasOwn(ISLAND_BY_ID, skill) ? islandXpMult(skill, game.skills.level(skill)) : 1;
+  const amount = (xp * share + bonus) * mult * (1 + (unlockFx(game, skill).activityXp || 0));
+  const earned = amount > 0 ? game.skills.addXp(skill, amount) : 0;
   game.saveSoon = true;
-  game.msg(message, 'system');
+  game.msg(share < 1 ? `${message} ${RUSHED}` : message, 'system');
   return earned;
 }
 
@@ -109,17 +118,20 @@ export function islandPractised(game, skill, key) {
   return islandBook(game).practice[skill]?.includes(key) === true;
 }
 
-/** A completed practice brief can always award XP, independent of that day's paid contract. */
-export function earnIslandPractice(game, skill, key, baseXp, { quality = 0, message = 'Practice complete.' } = {}) {
+/** A completed practice brief can always award XP, independent of that day's paid contract.
+ *  `paceMs` is its minimum length (islandxp.js): finished sooner, it pays that share.
+ *  A photo walk's stops each pay their part (`record: false`) and the last one
+ *  records the walk, its first clear bonus half of `firstXp`. */
+export function earnIslandPractice(game, skill, key, baseXp, { quality = 0, message = 'Practice complete.', paceMs = 0, record = true, firstXp = baseXp } = {}) {
   const practice = islandBook(game).practice;
-  if (!Object.hasOwn(practice, skill) || !validPractice(key) || !Number.isFinite(baseXp) || baseXp <= 0) return { xp: 0, first: false };
+  if (!Object.hasOwn(practice, skill) || !validPractice(key) || !Number.isFinite(baseXp) || baseXp <= 0) return { xp: 0, first: false, share: 1 };
   const results = practice[skill];
-  const first = !results.includes(key) && results.length < PRACTICE_LIMIT;
+  const first = record && !results.includes(key) && results.length < PRACTICE_LIMIT;
   if (first) results.push(key);
   const optional = Number.isFinite(quality) ? 0.25 * Math.max(0, Math.min(1, quality)) : 0;
-  const xp = finish(game, skill, baseXp * (1 + (first ? 0.5 : 0) + optional),
-    first ? `${message} First clear bonus earned.` : message);
-  return { xp, first };
+  const share = islandPaceShare(game, paceMs);
+  const xp = finish(game, skill, baseXp * (1 + optional), first ? `${message} First clear bonus earned.` : message, share, first ? 0.5 * firstXp : 0);
+  return { xp, first, share };
 }
 
 /** The market brings the activities together. A player's existing work counts towards the keepsake. */
@@ -181,7 +193,8 @@ export function finishVoyage(game, id, choices, { freight = false } = {}) {
     const coins = islandPayout(game, 'sailing', voyage.freight);
     pay(game, coins);
     finish(game, 'sailing', voyage.xp, `Freight delivered. You earn ${coins} coins.`);
-  } else finish(game, 'sailing', first ? voyage.xp : Math.max(3, Math.round(voyage.xp / 4)), first ? 'New route charted.' : 'Passage logged.');
+  } else if (first) finish(game, 'sailing', voyage.xp, 'New route charted.');
+  else finish(game, 'sailing', Math.max(3, Math.round(voyage.xp / 4)), 'Passage logged.', islandPaceShare(game, sailingPaceMs(voyage.course.length)));
   return true;
 }
 
@@ -234,10 +247,10 @@ export function navigateSailingPassage(game, passage, side) {
   activePassages.delete(game);
   if (passage.practice) {
     const quality = Math.max(0, 1 - passage.corrections * 2 / passage.legs.length);
-    const { xp, first } = earnIslandPractice(game, 'sailing', entry.id, entry.xp, {
-      quality, message: `Pilotage logged at ${LANDINGS[entry.from].name}.`,
+    const { xp, first, share } = earnIslandPractice(game, 'sailing', entry.id, entry.xp, {
+      quality, message: `Pilotage logged at ${LANDINGS[entry.from].name}.`, paceMs: sailingPaceMs(entry.legs.length),
     });
-    return { outcome: 'trained', xp, first };
+    return { outcome: 'trained', xp, first, share };
   }
   return { outcome: finishVoyage(game, entry.id, entry.course, { freight: passage.freight }) ? 'landed' : 'closed' };
 }
@@ -299,7 +312,7 @@ export function finishTextileProject(game, id, choices) {
   for (const [dye, amount] of project.dyes) game.inventory.take(dye, amount);
   if (project.coins) game.inventory.take('coins', project.coins);
   if (!textiles.projects.includes(id)) textiles.projects.push(id);
-  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.` });
+  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length) });
   return true;
 }
 
@@ -333,7 +346,7 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
   }
   if (!book.patterns.includes(id)) book.patterns.push(id);
   book.scarf = id;
-  finish(game, 'textile_arts', pattern.xp, `You print the ${pattern.name} pattern and wear it as a scarf.`);
+  finish(game, 'textile_arts', pattern.xp, `You print the ${pattern.name} pattern and wear it as a scarf.`, islandPaceShare(game, textilePaceMs(1)));
   return true;
 }
 
@@ -374,7 +387,9 @@ export function pianoLessonAvailable(game, scoreOrId) {
 export function finishPianoLesson(game, id, notes) {
   const score = pianoScoreById(id);
   if (!pianoLessonAvailable(game, score) || !matchesScore(notes, score.notes.map(({ midi }) => midi))) return null;
-  return earnIslandPractice(game, 'music', `piano:${score.id}`, score.xp, { message: `You play ${score.name} on the piano.` });
+  return earnIslandPractice(game, 'music', `piano:${score.id}`, pianoScoreXp(game, score), {
+    message: `You play ${score.name} on the piano.`, paceMs: musicPaceMs(scoreBeats(score), score.bpm),
+  });
 }
 
 export function performIslandMusic(game, key, notes, { mode = 'guided', timings, elapsed } = {}) {
@@ -398,7 +413,7 @@ export function performIslandMusic(game, key, notes, { mode = 'guided', timings,
   if (standardTip) game._islandMusicTipReady = tick + Math.ceil(score.length * 180 / TICK_MS);
   if (tip) pay(game, tip);
   const message = tip ? `The crowd tips you ${tip} coins for ${chart.name}.` : `You finish ${chart.name}.`;
-  const result = earnIslandPractice(game, 'music', key, chart.xp, { quality, message });
+  const result = earnIslandPractice(game, 'music', key, chart.xp, { quality, message, paceMs: musicPaceMs(score.length, chart.bpm) });
   return { ...result, quality, tip };
 }
 

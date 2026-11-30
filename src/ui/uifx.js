@@ -23,6 +23,20 @@ export function applyAccessibility(game) {
   return sig;
 }
 
+/** Show `text` in `el`, editing its one text node in place when it has one.
+ *  Setting textContent swaps the node for a new one, a change to the page's
+ *  structure: the stylesheet's :has() rules then make the browser restyle the
+ *  whole HUD (about 5 ms on a mid-range phone, on every counter step or
+ *  cooldown tick). Editing the text itself restyles nothing. Empty text still
+ *  goes through textContent, so :empty rules see the element as before. */
+export function setText(el, text) {
+  if (!el) return;
+  const s = String(text);
+  const t = el.firstChild;
+  if (s && t && t.nodeType === 3 && t === el.lastChild) { if (t.data !== s) t.data = s; return; }
+  if (String(el.textContent) !== s) el.textContent = text;
+}
+
 // The last number each counter showed, so a window that redraws (the shop
 // after a sale) counts from where it was rather than from zero.
 const shown = new Map();
@@ -34,7 +48,7 @@ export function countUp(el, key, to, fmt = (n) => String(n), from) {
   if (!el) return;
   const start = from ?? (shown.has(key) ? shown.get(key) : to);
   shown.set(key, to);
-  if (start === to || motionReduced() || typeof requestAnimationFrame !== 'function') { el.textContent = fmt(to); return; }
+  if (start === to || motionReduced() || typeof requestAnimationFrame !== 'function') { setText(el, fmt(to)); return; }
   const t0 = performance.now();
   const dur = Math.min(700, 250 + Math.abs(to - start) * 4);
   el.classList.add('counting');
@@ -44,11 +58,11 @@ export function countUp(el, key, to, fmt = (n) => String(n), from) {
     // and timeline throttling can hold it back): never ease below the start.
     const k = Math.max(0, Math.min(1, (now - t0) / dur));
     const eased = 1 - (1 - k) ** 3;
-    el.textContent = fmt(Math.round(start + (to - start) * eased));
+    setText(el, fmt(Math.round(start + (to - start) * eased)));
     if (k < 1) requestAnimationFrame(step);
     else el.classList.remove('counting');
   };
-  el.textContent = fmt(start);
+  setText(el, fmt(start));
   requestAnimationFrame(step);
 }
 

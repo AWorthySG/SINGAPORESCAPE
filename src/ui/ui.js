@@ -39,7 +39,7 @@ import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/mo
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc } from '../data/npcs.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } from '../data/bossWeapons.js';
 import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
-import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn } from '../core/utils.js';
+import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn, now } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { classPassives, CLASS_SKILL } from '../data/classPassives.js';
@@ -99,6 +99,8 @@ import { improveCount } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
+// While the stylesheets hide the hover line (touch screens), it is looked at again this often (setHoverText).
+const HOVER_RECHECK_MS = 2000;
 const MINIMAP_PRIORITY = ['mrt', 'ferry', 'bank', 'boss', 'shop', 'gate', 'shrine', 'smith'];
 export const TIP_LINGER_MS = 1000;   // an item's hover description stays this long after the pointer leaves
 export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many lines
@@ -115,7 +117,7 @@ import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
-import { applyAccessibility, playCloseGhost, inlineIcon } from './uifx.js';
+import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { bossBarOpponent, renderBossBar } from './bossbar.js';
@@ -237,6 +239,8 @@ export class UI {
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => openKeyboardControls(this));
+    // A new size or a turned phone may show the hover line again (setHoverText).
+    window.addEventListener('resize', () => { if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); } });
     this.el.panelHead = document.getElementById('panel-head');
     this.el.panelTitle = document.getElementById('panel-title');
     this.el.panelCollapse = document.getElementById('panel-collapse');
@@ -558,11 +562,18 @@ export class UI {
     let ic = btn.querySelector('.ib-icon');
     if (skill) {
       if (!ic) { ic = document.createElement('span'); ic.className = 'ib-icon'; btn.prepend(ic); }
-      ic.innerHTML = skillIconSVG(skill, 26);
+      if (ic._skill !== skill) { ic.innerHTML = skillIconSVG(skill, 26); ic._skill = skill; }
     } else ic?.remove();
     // Always what it will do, short enough to fit: "Chop Oak", "Talk to Aziz" (hudease.js).
+    // Walking past things changes it often: the words are edited in place when
+    // the caption keeps its shape (a new structure restyles the HUD, see setText).
     const [verb, noun] = interactCaption(label, target);
-    btn.querySelector('.ib-verb').innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
+    const words = btn.querySelector('.ib-verb');
+    const a = words.firstChild, b = a?.nextSibling;
+    const nounText = b?.className === 'ib-noun' && !b.nextSibling && b.firstChild?.nodeType === 3 && b.firstChild === b.lastChild ? b.firstChild : null;
+    if (verb && noun && a?.nodeType === 3 && nounText) { setText(a, verb); setText(nounText, noun); }
+    else if (verb && !noun && a?.nodeType === 3 && !b) setText(a, verb);
+    else words.innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
     btn.title = label ? `${label[0]} ${label[1]}` : 'Interact with the nearest thing (E or Space)';
     btn.setAttribute?.('aria-label', btn.title);
   }
@@ -583,7 +594,7 @@ export class UI {
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       const st = btn.querySelector('.ab-status');
       const text = status();
-      if (st && st.textContent !== text) st.textContent = text;
+      setText(st, text);
     }
   }
 
@@ -644,7 +655,7 @@ export class UI {
   renderAbilities() {
     const g = this.game;
     if (this.el.adrenalineFill) this.el.adrenalineFill.style.width = `${Math.round(g.adrenaline)}%`;
-    if (this.el.adrenalineVal) this.el.adrenalineVal.textContent = `${Math.round(g.adrenaline)}%`;
+    setText(this.el.adrenalineVal, `${Math.round(g.adrenaline)}%`);
     if (!this._abilityBtns) return;
     const set = g.currentAbilities();
     if (set.map((a) => a.id).join(',') !== this._abilitySig) { this._buildAbilityBar(); return this.renderAbilities(); }
@@ -663,8 +674,8 @@ export class UI {
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
       const cdEl = btn.querySelector('.ab-cd');
       if (cdEl) {
-        if (!unlocked) { cdEl.style.height = ''; cdEl.textContent = `Lv ${ab.unlock}`; }
-        else { cdEl.style.height = cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'; cdEl.textContent = cd > 0 ? String(cd) : ''; }
+        if (!unlocked) { cdEl.style.height = ''; setText(cdEl, `Lv ${ab.unlock}`); }
+        else { cdEl.style.height = cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'; setText(cdEl, cd > 0 ? String(cd) : ''); }
       }
     }
   }
@@ -817,7 +828,7 @@ export class UI {
       const focusMenu = key === 'panel' && collapsed && this._touchLayout?.matches
         && panel.contains(panel.ownerDocument?.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
-      if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game);
+      if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
       panel.classList.toggle('collapsed', collapsed);
       if (collapsed) panel.classList.remove('sheet-full');   // a phone sheet always reopens at half height
       if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
@@ -1056,7 +1067,7 @@ export class UI {
   _showPanelView(view) {
     this.xpHud?.closeTip();
     const tab = tabOfView(view) || view;
-    const previousScroll = document.getElementById('panel-body')?.scrollTop;
+    const previousScroll = this.winMem ? this.winMem.panelTop() : document.getElementById('panel-body')?.scrollTop;
     this._panelView = view;
     this._fullForBag();
     this._setPanelTitle(view);
@@ -1224,10 +1235,40 @@ export class UI {
     const str = verb ? `${verb}|${target}|${extra}` : '';
     if (str === this._lastHover) return;
     this._lastHover = str;
-    if (!verb) { this.el.hover.innerHTML = ''; return; }
-    this.el.hover.innerHTML =
+    this._hoverArgs = [verb, target, extra];
+    // Phones and other touch screens never show this line (the stylesheets hide
+    // it): writing it anyway, on every step past something, changed the page's
+    // structure, and the stylesheets' :has() rules then made the browser restyle
+    // the HUD each time (tens of ms a step on a phone). While it is hidden the
+    // text is only kept; a check every couple of seconds (and any resize) puts
+    // it back in, so it is right as soon as the line can show.
+    if (this._hoverHidden) {
+      const wait = this._hoverCheckedAt + HOVER_RECHECK_MS - now();
+      if (wait > 0) { this._hoverTimer ||= setTimeout(() => this._hoverRecheck(), wait); return; }
+    }
+    this._hoverRecheck();
+  }
+
+  /** Draw the kept hover line now, and look again at whether it shows. */
+  _hoverRecheck() {
+    clearTimeout(this._hoverTimer);
+    this._hoverTimer = 0;
+    const el = this.el.hover;
+    const [verb, target, extra] = this._hoverArgs || [''];
+    if (!el) return;
+    this._hoverCheckedAt = now();
+    if (!verb) { el.innerHTML = ''; return; }   // (an empty line can't tell: it is hidden either way)
+    el.innerHTML =
       `${escapeHtml(verb)} <span class="target">${escapeHtml(target)}</span>` +
       (extra ? ` <span class="extra">${escapeHtml(extra)}</span>` : '');
+    // Once this frame is painted (its styles are worked out by then, so the
+    // check costs nothing), see whether the stylesheets hide the line.
+    if (this._hoverCheck || typeof requestAnimationFrame !== 'function' || typeof getComputedStyle !== 'function') return;
+    this._hoverCheck = true;
+    requestAnimationFrame(() => setTimeout(() => {
+      this._hoverCheck = false;
+      if (el.firstChild) { this._hoverHidden = getComputedStyle(el).display === 'none'; this._hoverCheckedAt = now(); }
+    }, 0));
   }
 
   // ---------------- Chat ----------------
@@ -2965,12 +3006,14 @@ export class UI {
     const good = g.karma.good, evil = g.karma.evil, total = good + evil || 1;
     const goodPct = Math.round((good / total) * 100);
     el.className = `align-${cls}`;
-    el.innerHTML =
+    const html =
       `<div class="align-head">Alignment: <b>${title}</b> <span class="align-net">(${g.alignment() >= 0 ? '+' : ''}${g.alignment()})</span></div>` +
       `<div class="align-bar"><span class="align-good" style="width:${goodPct}%"></span></div>` +
       `<div class="align-legend"><span class="ag-good">Good ${good}</span><span class="ag-evil">Evil ${evil}</span></div>` +
       `<div class="align-combat">${this._karmaCombatText(g.karmaCombat())}</div>` + stewardLineHTML(g) +
       `<div class="align-hint">Make choices around the island to shape your path (${Object.keys(g.moral?.choices || {}).length}/${MORAL_EVENTS.length} met).</div>`;
+    // (Unchanged, left alone: a rewrite restyles the HUD, see setText.)
+    if (html !== this._alignHTML || el.innerHTML === '') { this._alignHTML = html; el.innerHTML = html; }
   }
 
   /** One line on what your alignment does in a fight. */
@@ -3786,7 +3829,7 @@ export class UI {
     const when = `${night ? 'Night' : 'Day'} · ${g.clockLabel()}`;
     if (this.el.daynightBadge.title !== when) this.el.daynightBadge.title = when;
     const cl = this._clockLine;
-    if (cl && cl._when !== when) { cl._when = when; cl.textContent = `${night ? '🌙' : '☀️'} Time of day: ${when}`; }
+    if (cl && cl._when !== when) { cl._when = when; setText(cl, `${night ? '🌙' : '☀️'} Time of day: ${when}`); }
   }
 
   // ---------------- Health and combat resources ----------------
@@ -3798,14 +3841,14 @@ export class UI {
 
   renderRun() {
     if (!this.el.runOrb?.isConnected) return;
-    (this.el.runOrbVal || this.el.runOrb).textContent = `${Math.round(this.game.runEnergy)}%`;
+    setText(this.el.runOrbVal || this.el.runOrb, `${Math.round(this.game.runEnergy)}%`);
     this.el.runOrb.classList.toggle('active', this.game.running);
   }
 
   renderSpec() {
     if (!this.el.specOrb) return;
     const e = Math.round(this.game.specEnergy);
-    if (this.el.specOrbVal) this.el.specOrbVal.textContent = e;
+    setText(this.el.specOrbVal, e);
     const id = this.game.equipment.get('weapon');
     let hasSpec = false;
     try { hasSpec = !!(id && getItem(id).spec); } catch { hasSpec = false; }
@@ -4367,9 +4410,11 @@ export class UI {
 
   closeModal() {
     if (this.modal?.locked) return; // e.g. the starting-style choice — must pick one
+    // Its scroll is noted first, while the page is still laid out as shown:
+    // read after the closing copy went in, it made the browser lay it all out again.
+    this.winMem?.leave();
     this._dropTips();
     if (this.modal && typeof document !== 'undefined') playCloseGhost(this.el.modalOverlay);
-    this.winMem?.leave();
     this._mapViewport?.destroy();
     this._mapViewport = null;
     this.modal = null;
