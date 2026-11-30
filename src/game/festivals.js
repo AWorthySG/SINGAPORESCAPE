@@ -9,7 +9,7 @@
 // no religious symbols, idols or scripture.
 //
 // The lunar and Islamic festivals move every year, so they come from a small
-// table of dates (2026-2030, see DATES); a year outside the table simply has
+// table of dates (2026-2035, see DATES); a year outside the table simply has
 // none of those. National Day, Christmas and New Year's Eve are fixed dates.
 //
 // Other systems can ask `currentFestival(date)` (or game.festivals.current())
@@ -60,15 +60,29 @@ export const FESTIVALS = {
 };
 export const FESTIVAL_IDS = Object.keys(FESTIVALS);
 
-// Main days that move every year, as [month (1-12), day] by year. Lunar New
-// Year and Mid-Autumn are fixed by the Chinese calendar. Hari Raya Puasa and
-// Deepavali are the Singapore public-holiday dates where gazetted (2026) and
-// the expected dates after that; the real day can shift by one.
+// Main days that move every year, as [month (1-12), day] by year (or a list
+// of them when a festival comes twice in one calendar year). Lunar New Year
+// and Mid-Autumn are fixed by the Chinese calendar.
+// Hari Raya Puasa and Deepavali:
+//   gazetted  2026 and 2027, Singapore's public holidays as published by the
+//             Ministry of Manpower (mom.gov.sg, "Public Holidays for 2027",
+//             18 June 2026). Update the next year when MOM publishes it
+//             (usually mid-year).
+//   expected  2028-2035. Hari Raya Puasa from timeanddate.com's tentative
+//             Singapore dates (the real day hangs on the moon sighting and
+//             can shift by one). Deepavali is Tamil Deepavali (Naraka
+//             Chaturdashi), the day Singapore keeps, from timeanddate.com to
+//             2030 and drikpanchang.com's Tamil Deepavali after that.
+// 2033 has two Hari Raya Puasa (early January and late December).
 export const DATES = {
-  lunar_new_year: { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3] },
-  hari_raya_puasa: { 2026: [3, 21], 2027: [3, 10], 2028: [2, 27], 2029: [2, 15], 2030: [2, 5] },
-  deepavali: { 2026: [11, 8], 2027: [10, 28], 2028: [10, 17], 2029: [11, 5], 2030: [10, 26] },
-  mid_autumn: { 2026: [9, 25], 2027: [9, 15], 2028: [10, 3], 2029: [9, 22], 2030: [9, 12] },
+  lunar_new_year: { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3],
+    2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8] },
+  hari_raya_puasa: { 2026: [3, 21], 2027: [3, 10], 2028: [2, 27], 2029: [2, 15], 2030: [2, 5],
+    2031: [1, 25], 2032: [1, 14], 2033: [[1, 3], [12, 23]], 2034: [12, 12], 2035: [12, 2] },
+  deepavali: { 2026: [11, 8], 2027: [10, 28], 2028: [10, 17], 2029: [11, 5], 2030: [10, 26],
+    2031: [11, 13], 2032: [11, 1], 2033: [10, 21], 2034: [11, 9], 2035: [10, 29] },
+  mid_autumn: { 2026: [9, 25], 2027: [9, 15], 2028: [10, 3], 2029: [9, 22], 2030: [9, 12],
+    2031: [10, 1], 2032: [9, 19], 2033: [9, 8], 2034: [9, 27], 2035: [9, 16] },
   national_day: 'fixed:8-9',
   christmas: 'fixed:12-25',
   new_year: 'fixed:12-31',
@@ -78,15 +92,17 @@ export const DATES = {
 const dayNumber = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d) / DAY);
 const localDay = (date) => dayNumber(date.getFullYear(), date.getMonth() + 1, date.getDate());
 
-/** The main day of festival `id` in `year`, as a day number, or null. */
-function mainDay(id, year) {
+/** The main days of festival `id` in `year`, as day numbers (none, one, or two
+ *  when it comes twice that year). */
+function mainDays(id, year) {
   const t = DATES[id];
   if (typeof t === 'string') {
     const [m, d] = t.slice(6).split('-').map(Number);
-    return dayNumber(year, m, d);
+    return [dayNumber(year, m, d)];
   }
   const md = t?.[year];
-  return md ? dayNumber(year, md[0], md[1]) : null;
+  if (!md) return [];
+  return (Array.isArray(md[0]) ? md : [md]).map(([m, d]) => dayNumber(year, m, d));
 }
 
 /**
@@ -101,12 +117,14 @@ export function festivalsOn(date = new Date()) {
   const on = [];
   FESTIVAL_IDS.forEach((id, order) => {
     const f = FESTIVALS[id];
-    // Last year's too: New Year's Eve runs into 1 January.
-    for (const year of [y - 1, y]) {
-      const main = mainDay(id, year);
-      if (main === null) continue;
-      const day = today - main;
-      if (day >= -f.before && day <= f.after) on.push({ ...f, id, year, day, key: `${id}-${year}`, order });
+    // Last year's too (New Year's Eve runs into 1 January) and next year's
+    // (an early-January Hari Raya is decorated for in late December).
+    for (const year of [y - 1, y, y + 1]) {
+      mainDays(id, year).forEach((main, n) => {
+        const day = today - main;
+        // A second one in the same year gets its own key, so it greets again.
+        if (day >= -f.before && day <= f.after) on.push({ ...f, id, year, day, key: n ? `${id}-${year}-${n + 1}` : `${id}-${year}`, order });
+      });
     }
   });
   // Two at once (Lunar New Year and Hari Raya fall days apart in 2029 and

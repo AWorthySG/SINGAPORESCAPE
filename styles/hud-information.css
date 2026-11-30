@@ -388,17 +388,19 @@
 }
 
 /* Immersive HUD (Settings > Immersive HUD; ui/immersivehud.js puts .hud-calm on
-   #game-root after a few quiet seconds of exploring). The secondary HUD fades
+   #game-root while the hero walks, a few quiet seconds in). The secondary HUD fades
    low; the life bar, joystick, Attack / Talk buttons, minimap and boss bar
    stay. An animation, not a transition, so the parts' own transitions (press
    states, Minimal HUD) are left alone; taking the class off brings them back
    at once. Faded parts still take taps (opacity never blocks them).
    The quest tracker stays while a new player's first quest is up, and isn't
    brought back from Minimal HUD's tucked-away state; an idle XP counter stays
-   hidden. */
+   hidden. With reduced motion it simply hides and shows, with no fade. */
 @keyframes hud-calm-fade { from { opacity: 1; } to { opacity: var(--hud-calm-op, .2); } }
 #game-root.hud-calm :is(#quickbar, #quick-slot, #chatbox, #xp-hud:not(.idle), #minimap-dock, #minimap-zoom, #minimap-collapse,
   #daynight-badge, #sidepanel.collapsed, #ability-bar, #target-btn),
 #game-root.hud-calm:not(.hud-min):not(.starter-hud) #quest-tracker {
-  animation: hud-calm-fade 1.2s ease .1s both;
+  animation: hud-calm-fade var(--hud-calm-dur, 1.2s) ease var(--hud-calm-delay, .1s) both;
 }
+body.reduce-motion #game-root { --hud-calm-dur: 0s; --hud-calm-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { #game-root { --hud-calm-dur: 0s; --hud-calm-delay: 0s; } }

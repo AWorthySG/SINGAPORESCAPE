@@ -58,13 +58,52 @@ test('an ordinary day has no festival', () => {
   assert.deepEqual(festivalsOn(new Date('not a date')), []);
 });
 
-test('the date tables cover 2026 to 2030, and a year outside them has only the fixed festivals', () => {
+test('the date tables cover 2026 to 2035, and a year outside them has only the fixed festivals', () => {
   for (const id of FESTIVAL_IDS) {
     if (typeof DATES[id] === 'string') continue;
-    for (let y = 2026; y <= 2030; y++) assert.ok(DATES[id][y], `${id} ${y}`);
+    for (let y = 2026; y <= 2035; y++) assert.ok(DATES[id][y], `${id} ${y}`);
   }
-  assert.equal(idOn('2031-08-09'), 'national_day');
-  assert.equal(idOn('2031-01-23'), null, 'no table for 2031: no Lunar New Year guessed');
+  assert.equal(idOn('2036-08-09'), 'national_day');
+  assert.equal(idOn('2036-01-28'), null, 'no table for 2036: no Lunar New Year guessed');
+});
+
+test('the dates match the gazetted public holidays (MOM) for 2026 and 2027', () => {
+  assert.deepEqual(DATES.lunar_new_year[2026], [2, 17]);
+  assert.deepEqual(DATES.hari_raya_puasa[2026], [3, 21]);
+  assert.deepEqual(DATES.deepavali[2026], [11, 8]);
+  assert.deepEqual(DATES.lunar_new_year[2027], [2, 6]);
+  assert.deepEqual(DATES.hari_raya_puasa[2027], [3, 10]);
+  assert.deepEqual(DATES.deepavali[2027], [10, 28]);
+});
+
+test('2031 to 2035: the new years are on, and every listed day is a real date', () => {
+  assert.equal(idOn('2031-01-23'), 'lunar_new_year');
+  assert.equal(idOn('2032-01-14'), 'hari_raya_puasa');
+  assert.equal(idOn('2033-09-08'), 'mid_autumn');
+  assert.equal(idOn('2034-11-09'), 'deepavali');
+  assert.equal(idOn('2035-02-08'), 'lunar_new_year');
+  assert.equal(idOn('2035-12-02'), 'hari_raya_puasa');
+  for (const id of FESTIVAL_IDS) {
+    if (typeof DATES[id] === 'string') continue;
+    for (const [y, md] of Object.entries(DATES[id])) {
+      for (const [m, d] of Array.isArray(md[0]) ? md : [md]) {
+        const dt = new Date(Number(y), m - 1, d, 12);
+        assert.equal(dt.getMonth(), m - 1, `${id} ${y}-${m}-${d}`);
+        assert.equal(dt.getDate(), d, `${id} ${y}-${m}-${d}`);
+      }
+    }
+  }
+});
+
+test('Hari Raya comes twice in 2033, each with its own greeting key', () => {
+  assert.equal(currentFestival(on('2033-01-03')).key, 'hari_raya_puasa-2033');
+  assert.equal(currentFestival(on('2033-12-23')).key, 'hari_raya_puasa-2033-2');
+  // Its window starts in late December 2032, the year before its main day.
+  assert.ok(festivalsOn(on('2032-12-28')).some((f) => f.key === 'hari_raya_puasa-2033'));
+  assert.equal(idOn('2032-12-25'), 'christmas', 'Christmas Day itself still leads');
+  // 2034: Hari Raya on 12 December, a week ahead of the Christmas lights.
+  assert.equal(idOn('2034-12-12'), 'hari_raya_puasa');
+  assert.equal(idOn('2034-12-25'), 'christmas');
 });
 
 test('overlapping festivals: the one nearer its main day leads, the other is still listed', () => {
@@ -152,4 +191,38 @@ test('decorations: strings in Kampong Glam during a festival, nothing on an ordi
   assert.ok(lights.length > 0 && lights.length <= 14, 'a capped handful of light pools');
   // Without a canvas the sky draws nothing and doesn't throw.
   fx.drawSky({ save() {}, restore() {}, fillRect() {} }, g, 390, 844, 16, false);
+});
+
+test('the oil lamps, pelita and fairy lights glow at phone scale; low graphics drops the halos and extra pools', () => {
+  const g = newGame();
+  const fx = new FestivalFx(), box = [44, 44, 72, 66];
+  // A stand-in canvas that counts round shapes (bulbs, flames' halos) and their size.
+  const counter = () => {
+    const c = { arcs: 0, maxR: 0 };
+    return new Proxy(c, {
+      get: (o, k) => (k in o ? o[k] : k === 'arc' ? (x, y, r) => { o.arcs++; o.maxR = Math.max(o.maxR, r); } : () => {}),
+      set: (o, k, v) => { o[k] = v; return true; },
+    });
+  };
+  const run = (ymd, low) => {
+    g.festivals.now = () => on(ymd); g.festivals._cacheAt = -Infinity;
+    g.lowFx = low;
+    const ctx = counter(), out = [], lights = [];
+    fx.drawGround(ctx, g, ...box, 0, 0, 0, false);
+    fx.collect(g, () => ctx, ...box, 0, 0, 0, false, out);
+    for (const d of out) d.draw();
+    fx.lights(g, ...box, (...a) => lights.push(a));
+    return { arcs: ctx.arcs, maxR: ctx.maxR, lights };
+  };
+  for (const ymd of ['2026-11-08', '2027-03-10', '2026-12-24']) {
+    const full = run(ymd, false), low = run(ymd, true);
+    assert.ok(full.maxR >= 9, `${ymd}: halos round the lights`);
+    assert.ok(low.arcs < full.arcs, `${ymd}: low graphics draws fewer shapes`);
+    assert.ok(low.lights.length <= full.lights.length, `${ymd}: and no more light pools`);
+    assert.ok(full.lights.length <= 22, `${ymd}: a capped number of pools`);
+    assert.ok(full.lights.every((l) => l[2] >= 40 && l[2] <= 90), 'pools a sensible size');
+  }
+  // Deepavali's clay lamps and Hari Raya's pelita warm the paving round them.
+  assert.ok(run('2026-11-08', false).lights.length > run('2026-11-08', true).lights.length);
+  assert.ok(run('2027-03-10', false).lights.length > run('2027-03-10', true).lights.length);
 });

@@ -1,10 +1,13 @@
-// Immersive HUD (Settings > Immersive HUD, on by default): a few seconds into
-// quiet exploring (no fight, nothing open, no recent touch on the HUD) the
-// secondary HUD fades low so the island fills the screen: the quest tracker,
-// quick bar, log, XP counter, the minimap's buttons, the Auto and ability
-// buttons. The life bar, joystick, Attack / Talk buttons, the minimap itself
-// and the boss bar stay. It comes back at once on a fight, a hit, low life, a
-// window, a level-up, quest or rare drop, a touch on the HUD or a key press.
+// Immersive HUD (Settings > Immersive HUD, on by default): while the hero is
+// out walking (a few quiet seconds in: no fight, nothing open, no recent touch
+// on the HUD) the secondary HUD fades low so the island fills the screen: the
+// quest tracker, quick bar, log, XP counter, the minimap's buttons, the Auto
+// and ability buttons. The life bar, joystick, Attack / Talk buttons, the
+// minimap itself and the boss bar stay. It comes back by itself once the hero
+// has stood still for a moment, and at once on a fight, a hit, low life, a
+// window or dialogue, a notice, a level-up, quest or rare drop, a touch on the
+// HUD or a key press. Short stops and starts don't flicker it: it only fades
+// after a little steady walking, and only comes back after a real stop.
 //
 // All it does is put .hud-calm on #game-root (styles/hud-information.css fades
 // the parts with a CSS transition). The check runs on game ticks, never per
@@ -13,6 +16,8 @@
 
 export const CALM_AFTER_MS = 6000;   // this long quiet before the HUD fades
 export const LOW_HP_SHARE = 0.35;     // below this share of life the HUD stays up
+export const WALK_HOLD_MS = 1000;     // walking this long before it fades (again)
+export const STILL_WAKE_MS = 1500;    // standing still this long brings it back
 
 // Chat lines worth waking the HUD for: a quest started or finished, a
 // level-up and the named rare drops. (Not every 'level'-coloured line: those
@@ -32,9 +37,16 @@ export function hudCanCalm({ on = true, alive = true, fighting = false, windowOp
   return !!on && alive && !fighting && !windowOpen && !lowHp;
 }
 
-/** Whether it should be faded now: allowed, and quiet for CALM_AFTER_MS. Pure. */
-export function shouldCalm(state, now, wokeAt) {
-  return hudCanCalm(state) && now - wokeAt >= CALM_AFTER_MS;
+/**
+ * Whether it should be faded now. Pure. Allowed, quiet for CALM_AFTER_MS, and
+ * the hero walking: a HUD still up fades once they have walked steadily for
+ * WALK_HOLD_MS; a faded one stays faded through short stops, until they have
+ * stood still for STILL_WAKE_MS. (`walkingFor` / `stillFor` are how long the
+ * hero has been walking / standing; left out, it counts as walking.)
+ */
+export function shouldCalm(state, now, wokeAt, { calm = false, walkingFor = Infinity, stillFor = 0 } = {}) {
+  if (!hudCanCalm(state) || now - wokeAt < CALM_AFTER_MS) return false;
+  return calm ? stillFor < STILL_WAKE_MS : walkingFor >= WALK_HOLD_MS;
 }
 
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -48,6 +60,9 @@ export class ImmersiveHud {
     this._root = root || null;
     this.calm = false;
     this.wokeAt = this.now();
+    this.walkFrom = null;    // when the hero started walking (null: standing)
+    this.stillFrom = this.wokeAt;   // when they stopped (null: walking)
+    this._lastTick = null;
     const bus = this.game.bus;
     bus.on('tick', () => this.tick());
     bus.on('hit', (p) => { if (p?.player) this.wake(); });   // taking damage
@@ -83,6 +98,12 @@ export class ImmersiveHud {
     return max > 0 && g.player.hp / max < LOW_HP_SHARE;
   }
 
+  /** Whether the hero is walking: on a step, or with more of a path to go. */
+  _walking() {
+    const p = this.game.player;
+    return !!p && (!!p.moving || p.path?.length > 0);
+  }
+
   /** What decides it, read from the game and the UI. */
   state() {
     const g = this.game, ui = this.ui;
@@ -112,7 +133,17 @@ export class ImmersiveHud {
     const s = this.state(), t = this.now();
     // While something holds the HUD up, the quiet clock starts again.
     if (!hudCanCalm(s)) this.wokeAt = t;
-    const want = shouldCalm(s, t, this.wokeAt);
+    // Ticks are 0.6s apart: a change seen now happened since the last one, so
+    // its clock starts from that tick (on average the holds then come out
+    // about right, and are never late by a whole tick).
+    const since = this._lastTick ?? t;
+    if (this._walking()) { this.walkFrom ??= since; this.stillFrom = null; } else { this.stillFrom ??= since; this.walkFrom = null; }
+    this._lastTick = t;
+    const want = shouldCalm(s, t, this.wokeAt, {
+      calm: this.calm,
+      walkingFor: this.walkFrom === null ? 0 : t - this.walkFrom,
+      stillFor: this.stillFrom === null ? 0 : t - this.stillFrom,
+    });
     if (want !== this.calm) this._set(want);
   }
 

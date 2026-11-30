@@ -10,8 +10,11 @@
 //   sky      fireworks: over the bay on National Day week, island-wide on New
 //            Year's Eve, only after dark and only for the first few minutes of it
 // Nothing is drawn, and nothing is worked out, when no festival is on. Low
-// graphics keeps the decorations but stills them and drops the fireworks to a
-// handful of sparks; reduced motion leaves the fireworks out.
+// graphics keeps the decorations but stills them, drops their soft halos and
+// the lamps' extra pools of light, and cuts the fireworks to a handful of
+// sparks; reduced motion leaves the fireworks out.
+// The oil lamps, pelita and fairy lights are drawn big and bright enough to
+// read at phone scale: each flame and bulb has a soft halo behind it.
 import { TILE } from '../config.js';
 import { fireworksTonight } from '../game/festivals.js';
 import { motionOK } from './juice.js';
@@ -49,11 +52,11 @@ const PLACES = {
 const LOOKS = {
   lanterns: { places: ['kampong', 'chinatown'], hang: 'lantern', colours: ['#e0393e'], light: [255, 120, 90], finial: '#f5c542', ground: null },
   moon: { places: ['kampong', 'chinatown'], hang: 'lantern', colours: ['#f7a541', '#f49ac1', '#ffd55a', '#7fd1c7', '#e0393e'], light: [255, 196, 120], finial: '#ffd55a', ground: null },
-  pelita: { places: ['kampong'], hang: 'bulb', colours: ['#3fae5a', '#f5c542'], ketupat: true, light: [255, 214, 120], finial: '#3fae5a', ground: 'pelita' },
-  diya: { places: ['kampong'], hang: 'bulb', colours: ['#ff9f1c', '#ffd23f', '#f45b69'], light: [255, 176, 90], finial: '#ff9f1c', ground: 'diya' },
+  pelita: { places: ['kampong'], hang: 'bulb', colours: ['#3fae5a', '#f5c542'], ketupat: true, light: [255, 214, 120], finial: '#3fae5a', ground: 'pelita', pool: 1.3 },
+  diya: { places: ['kampong'], hang: 'bulb', colours: ['#ff9f1c', '#ffd23f', '#f45b69'], light: [255, 176, 90], finial: '#ff9f1c', ground: 'diya', pool: 1.3 },
   bunting: { places: ['kampong', 'bay'], hang: 'flag', colours: ['#e0393e', '#ffffff'], light: [255, 236, 220], finial: '#e0393e', ground: null },
-  fairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ff5a5f', '#4cc38a', '#ffd23f', '#5aa9ff'], light: [255, 226, 170], finial: '#ffd23f', ground: null },
-  goldfairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ffe29a', '#ffffff', '#ffd23f'], light: [255, 236, 190], finial: '#ffd23f', ground: null },
+  fairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ff5a5f', '#4cc38a', '#ffd23f', '#5aa9ff'], light: [255, 226, 170], finial: '#ffd23f', ground: null, pool: 1.3 },
+  goldfairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ffe29a', '#ffffff', '#ffd23f'], light: [255, 236, 190], finial: '#ffd23f', ground: null, pool: 1.3 },
 };
 const lookFor = (f) => LOOKS[f.id === 'new_year' ? 'goldfairy' : f.look];
 
@@ -155,9 +158,10 @@ export class FestivalFx {
       drawKolam(ctx, k.x - ox, k.y - oy);
     }
     const flick = !low && motionOK(game);
+    const glow = !game.lowFx && !game.fxTrim;   // halos: graphics, not motion (they don't move)
     this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
       const x = p.x - ox, y = p.y - oy;
-      drawDiya(ctx, x, y, flick ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1);
+      drawDiya(ctx, x, y, flick ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1, glow);
     });
   }
 
@@ -167,7 +171,7 @@ export class FestivalFx {
     this.drawn = 0;
     const f = this.festival(game);
     if (!f) return;
-    const look = lookFor(f), sway = !low && motionOK(game);
+    const look = lookFor(f), sway = !low && motionOK(game), glow = !game.lowFx && !game.fxTrim;
     const lay = festivalLayout(game.world);
     for (const place of look.places) for (const p of lay[place]?.poles || []) {
       if (p.tx < x0 - 1 || p.tx > x1 + 1 || p.ty < y0 - 1 || p.ty > y1 + 2) continue;
@@ -177,16 +181,16 @@ export class FestivalFx {
     if (look.ground === 'pelita') this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
       out.push({ sortY: p.ty + 0.2, z: 1, draw: () => {
         const x = p.x - ox;
-        drawPelita(ctxOf(), x, p.y - oy + 6, sway ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1);
+        drawPelita(ctxOf(), x, p.y - oy + 6, sway ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1, glow);
       } });
     });
     this._spansIn(game, look, x0 - 2, y0 - 2, x1 + 2, y1 + 3, ([a, b]) => {
       this.drawn++;
-      out.push({ sortY: Math.max(a.ty, b.ty) + 0.45, z: 1, draw: () => this._string(ctxOf(), a, b, ox, oy, look, t, sway) });
+      out.push({ sortY: Math.max(a.ty, b.ty) + 0.45, z: 1, draw: () => this._string(ctxOf(), a, b, ox, oy, look, t, sway, glow) });
     });
   }
 
-  _string(ctx, a, b, ox, oy, look, t, sway) {
+  _string(ctx, a, b, ox, oy, look, t, sway, halo) {
     const p = this._pt, len = Math.hypot(b.x - a.x, b.y - a.y);
     // The cord: a white rim under navy ink, like everything else.
     ctx.beginPath();
@@ -194,7 +198,8 @@ export class FestivalFx {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = RIM; ctx.lineWidth = 2.6; ctx.stroke();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
-    const gap = look.hang === 'lantern' ? 26 : look.hang === 'flag' ? 13 : 11;
+    // (Bulbs are big enough to read on a phone, so they hang a little further apart.)
+    const gap = look.hang === 'lantern' ? 26 : look.hang === 'flag' ? 13 : 15;
     const n = Math.max(2, Math.round(len / gap));
     for (let i = 1; i < n; i++) {
       const u = i / n;
@@ -204,7 +209,7 @@ export class FestivalFx {
       if (look.hang === 'lantern') drawLantern(ctx, x + (sway ? Math.sin(t * 0.0021 + seed) * 1.3 : 0), y, col);
       else if (look.hang === 'flag') drawFlag(ctx, x, y, col, (b.x - a.x) / (len || 1));
       else if (look.ketupat && i % 3 === 0) drawKetupat(ctx, x, y + 3);
-      else drawBulb(ctx, x, y + 2, col, look.hang === 'fairy' && sway ? 0.65 + 0.35 * Math.sin(t * 0.005 + seed * 2.3) : 1);
+      else drawBulb(ctx, x, y + 3, col, look.hang === 'fairy' && sway ? 0.65 + 0.35 * Math.sin(t * 0.005 + seed * 2.3) : 1, halo);
     }
   }
 
@@ -213,11 +218,19 @@ export class FestivalFx {
   lights(game, x0, y0, x1, y1, add) {
     const f = this.festival(game);
     if (!f) return;
-    const look = lookFor(f);
+    const look = lookFor(f), pool = look.pool || 1;
     let n = 0;
     this._spansIn(game, look, x0 - 2, y0 - 2, x1 + 2, y1 + 2, ([a, b]) => {
       if (n++ >= 14) return;
-      add((a.x + b.x) / 2, (a.y + b.y) / 2 - 6, 64, look.light, 0.8);
+      add((a.x + b.x) / 2, (a.y + b.y) / 2 - 6, 64 * pool, look.light, Math.min(1, 0.8 * pool));
+    });
+    // The oil lamps and pelita on the ground warm the paving round them too:
+    // every other one, a capped few, and none in low graphics.
+    if (!look.ground || game.lowFx || game.fxTrim) return;
+    let k = 0;
+    this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
+      if (k++ % 2 || k > 16) return;
+      add(p.x, p.y - (look.ground === 'pelita' ? 22 : 4), 40, look.light, 0.85);
     });
   }
 
@@ -315,10 +328,21 @@ function drawLantern(ctx, x, y, col) {
   ctx.beginPath(); ctx.moveTo(x, cy + 6.6); ctx.lineTo(x, cy + 10); ctx.stroke();
 }
 
-/** A small round light bulb on the string. */
-function drawBulb(ctx, x, y, col, k = 1) {
-  ctx.globalAlpha = k;
-  ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); outline(ctx, 0.9);
+/** A soft round glow behind a flame or bulb (left out in low graphics). */
+function halo(ctx, x, y, r, col, k) {
+  ctx.globalAlpha = 0.3 * k;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+  ctx.globalAlpha = 0.45 * k;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/** A round light bulb on the string, with a white shine (and a halo). */
+function drawBulb(ctx, x, y, col, k = 1, glow = true) {
+  if (glow) halo(ctx, x, y, 9, col, k);
+  ctx.globalAlpha = 0.55 + 0.45 * k;
+  ctx.beginPath(); ctx.arc(x, y, 4.6, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); outline(ctx, 1.1);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2.2, y - 2.4, 1.8, 1.8);
   ctx.globalAlpha = 1;
 }
 
@@ -337,26 +361,37 @@ function drawFlag(ctx, x, y, col, dir) {
   ctx.fillStyle = col; ctx.fill(); outline(ctx, 1);
 }
 
-/** A little clay oil lamp (diya) with its flame. */
-function drawDiya(ctx, x, y, k) {
-  ctx.beginPath(); ctx.ellipse(x, y, 6, 3.2, 0, 0, Math.PI); ctx.lineTo(x - 6, y);
-  ctx.fillStyle = '#c8693a'; ctx.fill(); outline(ctx, 1.1);
-  drawFlame(ctx, x + 2, y - 1, k * 1.25);
+/** A clay oil lamp (diya) with its flame: a white sticker rim, then the bowl. */
+function drawDiya(ctx, x, y, k, glow = true) {
+  if (glow) halo(ctx, x + 3, y - 9, 17, '#ffb347', k);
+  ctx.beginPath(); ctx.ellipse(x, y, 12.4, 7, 0, 0, Math.PI); ctx.lineTo(x - 12.4, y - 1.4); ctx.lineTo(x + 12.4, y - 1.4); ctx.closePath();
+  ctx.fillStyle = RIM; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y, 10.6, 5.6, 0, 0, Math.PI); ctx.lineTo(x - 10.6, y);
+  ctx.fillStyle = '#c8693a'; ctx.fill(); outline(ctx, 1.3);
+  ctx.fillStyle = '#e8945e'; ctx.fillRect(x - 7, y + 1.2, 8, 1.6);   // a little shine on the clay
+  drawFlame(ctx, x + 3.5, y - 1.5, k * 3, 2.3);
 }
 
-/** A pelita: a small oil lamp on a bamboo stake. */
-function drawPelita(ctx, x, y, k) {
-  ctx.fillStyle = RIM; ctx.fillRect(x - 2.6, y - 18, 5.2, 19);
-  ctx.beginPath(); ctx.rect(x - 1.3, y - 17, 2.6, 17); ctx.fillStyle = '#c9a45c'; ctx.fill(); outline(ctx, 0.9);
-  ctx.beginPath(); ctx.rect(x - 3.4, y - 21, 6.8, 4.2); ctx.fillStyle = '#3fae5a'; ctx.fill(); outline(ctx, 1);
-  drawFlame(ctx, x, y - 21.5, k * 1.2);
+/** A pelita: an oil lamp on a bamboo stake. */
+function drawPelita(ctx, x, y, k, glow = true) {
+  if (glow) halo(ctx, x, y - 38, 15, '#ffd36a', k);
+  ctx.fillStyle = RIM; ctx.fillRect(x - 3.4, y - 30, 6.8, 31);
+  ctx.beginPath(); ctx.rect(x - 1.8, y - 29, 3.6, 29); ctx.fillStyle = '#c9a45c'; ctx.fill(); outline(ctx, 1);
+  ctx.fillStyle = 'rgba(90,60,20,0.45)'; ctx.fillRect(x - 1.8, y - 18, 3.6, 1); ctx.fillRect(x - 1.8, y - 8, 3.6, 1);
+  ctx.fillStyle = RIM; ctx.fillRect(x - 6.8, y - 37.4, 13.6, 9.6);
+  ctx.beginPath(); ctx.rect(x - 5.4, y - 36, 10.8, 6.8); ctx.fillStyle = '#3fae5a'; ctx.fill(); outline(ctx, 1.2);
+  drawFlame(ctx, x, y - 36.5, k * 2, 1.7);
 }
 
-function drawFlame(ctx, x, y, k) {
-  const h = 4.2 * k;
-  ctx.beginPath(); ctx.moveTo(x, y - h); ctx.quadraticCurveTo(x + 2.2, y - 0.5, x, y); ctx.quadraticCurveTo(x - 2.2, y - 0.5, x, y - h);
+/** A flame `k` times the base height (and `w` times its width). */
+function drawFlame(ctx, x, y, k, w = 1) {
+  const h = 4.2 * k, hw = 2.2 * w;
+  ctx.beginPath(); ctx.moveTo(x, y - h); ctx.quadraticCurveTo(x + hw, y - 0.5, x, y); ctx.quadraticCurveTo(x - hw, y - 0.5, x, y - h);
   ctx.fillStyle = '#ffcf4a'; ctx.fill();
-  ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = w > 1 ? 1.1 : 0.8; ctx.stroke();
+  if (w > 1) {   // a white-hot heart in the big flames
+    ctx.beginPath(); ctx.ellipse(x, y - h * 0.32, hw * 0.35, h * 0.22, 0, 0, Math.PI * 2); ctx.fillStyle = '#fff6d0'; ctx.fill();
+  }
 }
 
 /** A kolam: a ring of petals in rice-flour white and bright colours round a dotted centre. */

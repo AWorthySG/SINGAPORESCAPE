@@ -4067,6 +4067,7 @@ export class UI {
   // Banners go to the one notification lane (noticelane.js): a small card,
   // a couple at a time, the same one twice shown once as "x2".
   showBanner(html, tag = null) {
+    this.immersiveHud?.wake();   // a notice brings a faded HUD back (immersivehud.js)
     (this.lane ||= new NoticeLane(this)).push({ html, tag, kind: 'banner' });
   }
 
@@ -4267,6 +4268,7 @@ export class UI {
   // ---------------- Modals ----------------
   openModal(title, render, { locked = false } = {}) {
     this._dropTips();
+    this.immersiveHud?.wake();   // so does a window or a dialogue, at once
     this.winMem?.leave();   // a window opened from another: remember where that one was
     this._mapViewport?.destroy();
     this._mapViewport = null;
