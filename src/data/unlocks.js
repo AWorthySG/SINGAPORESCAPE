@@ -83,6 +83,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Steady hands', desc: '+10% double finds, and 5% chance a restore keeps its materials', fx: { double: 0.10, save: 0.05 } },
     { level: 99, name: 'Master of the past', desc: '10% more quick digs, +10% materials kept restoring', fx: { quick: 0.10, save: 0.10 } },
   ],
+  beekeeping: [
+    { level: 10, name: 'Gentle hands', desc: '10% chance of an extra jar of honey each harvest', fx: { double: 0.10 } },
+    { level: 25, name: 'Busy bees', desc: 'Hives fill 10% faster', fx: { grow: 0.10 } },
+    { level: 50, name: 'Apiary teleport', desc: 'Teleport to Kranji, by the durian orchard apiary and your home', teleport: 'kranji' },
+    { level: 75, name: 'Golden harvest', desc: '+15% chance of an extra jar of honey', fx: { double: 0.15 } },
+    { level: 99, name: 'Queen of the kampong', desc: 'Hives fill 15% faster still, +10% extra honey', fx: { grow: 0.15, double: 0.10 } },
+  ],
   farming: [
     { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },
     { level: 25, name: 'Rich soil', desc: 'Crops grow 10% faster', fx: { grow: 0.10 } },

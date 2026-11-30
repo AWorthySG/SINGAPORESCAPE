@@ -52,6 +52,7 @@ import {
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
+import { APIARIES } from './beekeeping.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
 import { ZEALOT, HOLY_FIRE } from '../game/zealot.js';
@@ -1235,7 +1236,7 @@ export const CHAPTERS = [
         summary: `A plot in Kranji Farmlands for ${num(HOME_PRICE)} coins.`,
         body: [
           `Buy a home plot just east of Kranji Village for **${num(HOME_PRICE)} coins**. It has a storage chest (separate from the bank), a cooking range, a fire that never goes out, farm patches, a trophy wall, and a teleport home with a cooldown.`,
-          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
+          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping) and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
           () => ({ table: { head: ['Upgrade', 'Tiers'], rows: homeRows() } }),
         ],
         see: ['mrt', 'skill-unlocks'],
@@ -1253,6 +1254,21 @@ export const CHAPTERS = [
           ] },
         ],
         see: ['skill-unlocks', 'home'],
+      },
+      {
+        id: 'beekeeping', title: 'Beekeeping',
+        summary: 'Keep bees at the island\'s apiaries and at home: frames in, honey out.',
+        body: [
+          `There are **${APIARIES.length} apiaries** round the island, from the kampong hives outside Kampong Glam (level 1) to the palace garden in the Temasek Ruins (level 300), each six hives and a honey of its own. Put a **hive frame** in an empty hive and the bees fill it on their own clock; then calm them with a **bee smoker** and lift the frame out for honey and beeswax, and now and then propolis or royal jelly. Farmer Lim sells frames and smokers, and a workbench builds frames from a plank and some beeswax.`,
+          { list: [
+            'Build an **apiary** in your home\'s garden (Construction) for up to six hives of your own. Their bees forage the farm patches nearby: grow a honey\'s flower there (cat\'s whiskers, butterfly pea, durian and on up) and they make that honey.',
+            '**Pollination**: a crop harvested near a working hive is likelier to give one more, more so as your Beekeeping rises.',
+            'About one harvest in 20 is a **honey flow**: the frame gives its honey many times over.',
+            'Honey goes into dishes (honey kaya toast and on up), beeswax into candles and frames, propolis and royal jelly into a salve and a tonic.',
+            'Auto gather tends a whole apiary for you, hive after hive. The bees are calm, kampong bees: nobody is stung and no colony is harmed.',
+          ] },
+        ],
+        see: ['home', 'skill-unlocks'],
       },
       {
         id: 'endless-gate', title: 'The Endless Gate',
