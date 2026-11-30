@@ -11,6 +11,7 @@ import { saveGame } from '../src/game/save.js';
 import { compactPhoto } from '../src/render/photothumb.js';
 import { islandAlbumHTML } from '../src/ui/islandlifeui.js';
 import { photoWalkHint } from '../src/ui/photomode.js';
+import { islandRunXp } from '../src/game/islandxp.js';
 
 const PRINT = 'data:image/webp;base64,UklGRg==';
 const OVERSIZED = 'data:image/webp;base64,' + 'A'.repeat(PHOTO_THUMB_LIMIT);
@@ -31,19 +32,26 @@ function visit(game, site) {
   Object.assign(game.player, { x, y, tx: x, ty: y });
   game.updateRegion();
 }
+// Every stop pays its part of the walk: `xp` is the whole walk's. Each stop's XP
+// is held back until the end, so the walk is paid at the level it started at.
 function finish(game, walk, options) {
-  let result;
+  let result, xp = 0;
+  const x0 = game.skills.xp.photography;
   for (const stop of walk.stops) {
     visit(game, stop);
+    const before = game.skills.xp.photography;
     result = recordPhotoStop(game, options);
+    xp += game.skills.xp.photography - before;
+    game.skills.xp.photography = before;
   }
-  return result;
+  game.skills.xp.photography = x0 + xp;
+  return result && { ...result, xp };
 }
 
 test('photo walks have ordered local stops and a real, unrestricted repeat XP loop', () => {
   const game = openGame();
   const [starter, advanced] = PHOTO_WALKS;
-  assert.deepEqual(PHOTO_WALKS.map((walk) => walk.level), [1, 25, 50, 75, 99]);
+  assert.deepEqual(PHOTO_WALKS.map((walk) => walk.level), [1, 25, 50, 75, 99, 150, 200, 300, 500]);
   assert.equal(startPhotoWalk(game, advanced.id), false);
   assert.equal(startPhotoWalk(game, starter.id), true);
   assert.equal(startPhotoWalk(game, starter.id), false, 'cannot reset active progress by starting again');
@@ -56,9 +64,10 @@ test('photo walks have ordered local stops and a real, unrestricted repeat XP lo
   assert.equal(initial.first, true);
   assert.equal(game.skills.xp.photography - before, initial.xp);
   assert.equal(startPhotoWalk(game, starter.id), true);
+  const want = islandRunXp(game, 'photography', starter.xp);
   const repeat = finish(game, starter);
   assert.equal(repeat.first, false);
-  assert.equal(repeat.xp, starter.xp * 31.25);
+  assert.ok(Math.abs(repeat.xp - want) < 1e-6 * want, `${repeat.xp} vs ${want}`);
   assert.equal(game.inventory.count('coins'), coins, 'walks never create repeat coin payouts');
   assert.deepEqual(islandBook(game).photos, [], 'ordinary album prints remain separate');
   assert.equal(photographyBook(game).completed[starter.id], 2);

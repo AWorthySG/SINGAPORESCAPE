@@ -81,8 +81,16 @@ export function staggerIn(container, game) {
  *  loot, an XP counter that just went up). The class comes off when it ends. */
 export function bump(el, cls = 'ui-bump', game) {
   if (motionOff(game) || !el?.classList) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;   // so the same class starts its animation again
+  // A hop that has ended has already taken its class off (below), so adding it
+  // starts the animation. Reading the layout back to restart one (offsetWidth)
+  // made the browser lay out and restyle the whole HUD mid-script on every XP
+  // gain; only a hop still playing is restarted, in place.
+  if (el.classList.contains(cls)) {
+    const live = el.getAnimations?.().filter((a) => /^uiBump/.test(a.animationName || '')) || [];
+    if (live.length) { for (const a of live) a.currentTime = 0; return; }
+    el.classList.remove(cls);
+    void el.offsetWidth;   // (ended, not yet tidied: start the same class again)
+  }
   el.classList.add(cls);
   if (!el._bumpEnd) {
     el._bumpEnd = (e) => { if (e.target === el && /^uiBump/.test(e.animationName || '')) el.classList.remove('ui-bump', 'ui-bump-big'); };
@@ -111,8 +119,9 @@ export function exitGhost(el, cls, { game, costly = false, prune } = {}) {
 /** Phones: the side panel's sheet slides back down (or out to the right on
  *  a phone on its side) when folded, as the windows' sheets do, instead of
  *  vanishing. The panel is already folded; a copy of the open sheet (just the
- *  showing view, not the hidden ones) plays the exit. */
-export function sheetCloseGhost(panel, game) {
+ *  showing view, not the hidden ones) plays the exit. `top`: where the body
+ *  is scrolled, when the caller knows (WindowMemory.panelTop). */
+export function sheetCloseGhost(panel, game, top = null) {
   if (!panel || typeof matchMedia !== 'function') return null;
   const side = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)').matches;
   if (!side && !matchMedia('(pointer: coarse) and (orientation: portrait)').matches) return null;
@@ -127,7 +136,12 @@ export function sheetCloseGhost(panel, game) {
     // The body sits in its grid row; keep it in order among the copy's children.
     const at = [...panel.children].indexOf(body);
     ghost.insertBefore(copy, ghost.children[at] || null);
-    copy.scrollTop = body.scrollTop;
+    // Scrolled to where the sheet was, just before the frame is drawn: reading
+    // and setting scrollTop here made the browser lay out the page with the
+    // copy in it, then again once the panel had folded.
+    const st = top ?? body.scrollTop;
+    if (st && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { copy.scrollTop = st; });
+    else if (st) copy.scrollTop = st;
   }
   // Let go part-way down a drag: it carries on from there (the slide's start
   // is the copy's own position).

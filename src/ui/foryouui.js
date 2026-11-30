@@ -17,7 +17,7 @@ const where = (zs, n = 2) => (zs.length ? esc(zs.slice(0, n).join(', ')) + (zs.l
 export function forYouHTML(game) {
   if (!game?.skills) return '<div class="modal-hint">Nothing to suggest yet.</div>';
   let html = '<div class="cp-intro">What suits you right now, from your levels and what you wear. XP an hour at a tree, rock, spot or trap is an hour of auto gather there, as its skill guide counts it; '
-    + 'for making it is a rough "up to" (fetching and banking are not counted).</div>';
+    + 'for making it is a rough "up to" (fetching and banking are not counted); for Sailing, Photography, Textile Arts and Music it is their best activity played at a steady pace.</div>';
   // ---- Training ----
   html += '<section class="cx-sec"><h3 class="ency-h3">Train your skills</h3>';
   for (const skill of TRAIN_SKILLS) {

@@ -1,6 +1,7 @@
 import { PHOTO_ASSIGNMENTS } from '../data/islandlife.js';
 import { PHOTO_WALKS, photoWalkById } from '../data/photowalks.js';
 import { atIslandSite, earnIslandPractice, islandBook, islandReady } from './islandlife.js';
+import { PHOTO_STOP_MS } from './islandxp.js';
 
 // Thirteen fixed album/portfolio slots at most. A photo never needs to bloat a save.
 export const PHOTO_THUMB_LIMIT = 8192;
@@ -76,21 +77,27 @@ export function photoThumbnail(game, id) {
   return game.islandLife?.photography?.thumbnails?.[id] || null;
 }
 
-/** A walk awards training XP on its last stop. The original album commissions
- *  remain separate, so retraining never repeats a commission's coin payout. */
+/** Each stop of a walk pays its share of the walk's training XP (framing and
+ *  the light improve it), paced like the other island activities (islandxp.js),
+ *  and the last one completes the walk. The original album commissions remain
+ *  separate, so retraining never repeats a commission's coin payout. */
 export function recordPhotoStop(game, { framed = false } = {}) {
   const active = activePhotoWalk(game);
   if (!active || !islandReady(game) || game.skills.level('photography') < active.walk.level) return null;
   const { walk, stop, progress } = active;
   if (!atIslandSite(game, stop, stop.range)) return null;
-  progress.quality += (framed ? (stop.dusk ? .7 : 1) : 0) + (stop.dusk && photoDusk(game) ? .3 : 0);
+  const quality = (framed ? (stop.dusk ? .7 : 1) : 0) + (stop.dusk && photoDusk(game) ? .3 : 0);
+  progress.quality += quality;
   progress.step += 1;
   game.saveSoon = true;
-  const total = walk.stops.length;
-  if (progress.step < total) return { walk, name: stop.name, step: progress.step, total, next: walk.stops[progress.step] };
+  const total = walk.stops.length, last = progress.step >= total;
+  const { xp, first, share } = earnIslandPractice(game, 'photography', walk.id, walk.xp / total, {
+    quality, paceMs: PHOTO_STOP_MS, record: last, firstXp: walk.xp,
+    message: last ? `${walk.name} complete.` : `${stop.name}: shot ${progress.step} of ${total}.`,
+  });
+  if (!last) return { walk, name: stop.name, step: progress.step, total, next: walk.stops[progress.step], xp, share };
   const book = photographyBook(game), count = book.completed[walk.id] || 0;
-  const { xp, first } = earnIslandPractice(game, 'photography', walk.id, walk.xp, { quality: progress.quality / total, message: `${walk.name} complete.` });
   book.completed[walk.id] = Math.min(99999, count + 1);
   book.active = null;
-  return { walk, name: stop.name, step: total, total, xp, first, complete: true };
+  return { walk, name: stop.name, step: total, total, xp, first, share, complete: true };
 }

@@ -248,6 +248,11 @@ export function openShop(ui, shopId) {
   const game = ui.game;
   const shop = getShop(shopId);
   const cls = CLASS_BY_ID[game.jobClass];
+  // Rows kept between redraws (and visits), as the bank keeps its slots: every
+  // purchase or sale redraws the window, and rebuilding a general store's forty
+  // rows each time held the tap up for a tenth of a second on a phone.
+  const shopSlots = ui._shopSlots ??= new Map();
+  const slots = shopSlots.get(shopId) ?? shopSlots.set(shopId, keyedSlots()).get(shopId);
   let view;
   let buyQty = 1;
   let sellQty = 1;
@@ -274,8 +279,14 @@ export function openShop(ui, shopId) {
 
   function row(id, qty, price, requested, trade) {
     const buying = trade === 'Buy';
-    const available = buying ? game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price)) : qty;
-    const amount = Math.min(requested, available);
+    const affordable = () => game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price));
+    const amount = Math.min(requested, buying ? affordable() : qty);
+    // Everything the row shows or does follows from these (its menu works out what you can afford when opened).
+    return slots.get(`${trade}|${id}|${qty}|${price}|${requested}|${amount}`, () => makeRow(id, qty, price, requested, trade, amount, affordable));
+  }
+
+  function makeRow(id, qty, price, requested, trade, amount, affordable) {
+    const buying = trade === 'Buy';
     const execute = (n) => buying ? game.buyItem(shopId, id, n) : game.sellItem(shopId, id, n);
     const choices = [1, 5, 10];
     if (buying && getItem(id).tags?.some((t) => t === 'rune' || t === 'ammo')) choices.push(100, 1000);
@@ -285,9 +296,12 @@ export function openShop(ui, shopId) {
       label: amount > 0 ? `${trade} ${number.format(amount)}` : 'Need coins',
       total: amount > 0 ? coins(amount * price) : '',
       onClick: (event) => execute(event.shiftKey ? 10 : requested === Infinity ? qty : requested),
-      menu: () => [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
-        label: `${trade} ${number.format(n)} · ${coins(n * price)}`, fn: () => execute(n),
-      })),
+      menu: () => {
+        const available = buying ? affordable() : qty;
+        return [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
+          label: `${trade} ${number.format(n)} · ${coins(n * price)}`, fn: () => execute(n),
+        }));
+      },
     });
     cell.classList.add('hot');
     cell._hot = (n) => execute(n === Infinity ? (buying ? 100 : qty) : n);
@@ -310,6 +324,7 @@ export function openShop(ui, shopId) {
     }
     const stock = shop.stock.map(({ id }) => row(id, 0, game.shopUnitPrice(shopId, id, 'buy'), buyQty, 'Buy'));
     const offers = [...inventory].map(([id, qty]) => row(id, qty, game.shopUnitPrice(shopId, id, 'sell'), sellQty, 'Sell'));
+    slots.prune();
     updateList(buy.list, stock, buyAmounts.querySelector('[aria-pressed="true"]'));
     updateList(sell.list, offers, sellAmounts.querySelector('[aria-pressed="true"]'));
     buy.empty.hidden = stock.length > 0;

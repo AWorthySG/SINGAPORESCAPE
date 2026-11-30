@@ -46,8 +46,9 @@ test('the market sampler checks the wax and dye steps, costs nothing and stays o
 
 test('larger hangings require their level, materials and workshop, then give repeat XP and persist on display', () => {
   const game = fresh(), projects = TEXTILE_PROJECTS.filter((p) => !p.free);
-  assert.deepEqual(projects.map((project) => project.level), [25, 50, 75, 99]);
-  game.inventory.add('coins', 400);
+  game.checkAchievements = () => {};   // (a hanging pays enough to level up: the levels' achievements pay coins of their own)
+  assert.deepEqual(projects.map((project) => project.level), [25, 50, 75, 99, 150, 200, 300, 500]);
+  game.inventory.add('coins', 1000);
   for (const project of projects) {
     const steps = stepsFor(project);
     assert.ok(steps.every((id) => TEXTILE_METHODS.some((method) => method.id === id)));
@@ -88,6 +89,7 @@ test('larger hangings require their level, materials and workshop, then give rep
 
 test('guided printing still wears the old scarf and leaves the original Chinatown reward and fee intact', () => {
   const game = fresh(), pattern = PATTERNS.find((p) => p.id === 'butterfly');
+  game.checkAchievements = () => {};   // (as above: the levels' achievement coins aside)
   assert.deepEqual(Object.keys(TEXTILE_SWATCHES), PATTERNS.map((p) => p.id));
   game.todayKey = () => '2026-11-28';
   game.skills.xp.textile_arts = xpForLevel(22);
