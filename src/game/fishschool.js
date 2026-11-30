@@ -21,7 +21,7 @@ import { getItem } from '../data/items.js';
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { recordFishHaul } from './fieldrecords.js';
-import { mulberry32 } from './pets.js';
+import { mulberry32, PET_SEED } from './pets.js';
 import { toolBonus } from './tools.js';
 import { schoolJackpot, SEAM_MULT, tallyWhole } from './jackpot.js';
 import { towardTop, LIFE_MAX_LEVEL } from '../data/xp.js';
@@ -77,7 +77,8 @@ export class FishSchools {
     this.list = [];      // { obj, fishId, size, from, until } (not saved)
     this.nextAt = null;  // tick the next school is due
     this.netted = 0;     // schools netted this session
-    this.rand = mulberry32((Date.now() ^ 0x2c1b3c6d) >>> 0);
+    // Its own dice, seeded from the clock in play (the tests pin the seed, as for pets: tests/seed.mjs).
+    this.rand = mulberry32(((PET_SEED.value ?? Date.now()) ^ 0x2c1b3c6d) >>> 0);
     game.bus.on('tick', () => this.tick());
   }
 

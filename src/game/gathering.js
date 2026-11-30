@@ -23,7 +23,7 @@ import { OBJECTS } from '../data/objects.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GEM_TABLE } from './skilling.js';
-import { mulberry32 } from './pets.js';
+import { mulberry32, PET_SEED } from './pets.js';
 import { seeded, prevDayKey } from './bounty.js';
 import { ZoneWatch } from './resourcezones.js';
 import { xpText } from './skillset.js';
@@ -103,7 +103,8 @@ export class Gathering {
     this.game = game;
     this.streak = null;   // { skill, count, tick } (not saved)
     this.contracts = { day: null, list: [], streak: 0, lastFull: null };   // saved
-    this.rand = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
+    // Its own dice, seeded from the clock in play (the tests pin the seed, as for pets: tests/seed.mjs).
+    this.rand = mulberry32(((PET_SEED.value ?? Date.now()) ^ 0x5bd1e995) >>> 0);
     this.zones = new ZoneWatch(game);   // resource zones' arrival notices (resourcezones.js)
     game.bus.on('tick', () => this.tick());
   }
