@@ -46,7 +46,7 @@ export const DISASSEMBLE = { scrapPerWorth: 1.5, finePerWorth: 0.5, fineLevel: 6
 // ---------------- Gadgets ----------------
 // Each serves one life skill (`toolkit` serves every making skill). `fx` is the
 // unlock key it adds to (skillunlocks.js): double (a second yield), keep (a node
-// or trap that holds), quick (a second action), grow (crops grow faster), burn
+// or trap that holds), quick (a second action), grow (crops grow, hive frames fill faster), burn
 // (fires burn longer), save (a make keeps its materials). `mat` is a little of
 // the skill's own kind of thing that goes into it.
 export const GADGET_KINDS = {
@@ -60,6 +60,8 @@ export const GADGET_KINDS = {
   fire_bellows: { name: 'fire bellows', skills: ['firemaking'], fx: 'burn', mat: ['squirrel_pelt', 2], what: 'keeps a fire roaring longer' },
   toolkit: { name: 'tinker\'s toolkit', skills: ['smithing', 'crafting', 'fletching', 'cooking', 'construction', 'herblore'], fx: 'save', mat: ['bronze_nails', 15],
     what: 'the right tool at hand: now and then a make keeps its materials (Smithing, Crafting, Fletching, Cooking, Construction, Herblore)' },
+  // Beekeeping's frames (beekeeping.js fillTicks reads grow from unlockFx); a use is a harvest.
+  pollinator_drone: { name: 'pollinator drone', skills: ['beekeeping'], fx: 'grow', mat: ['beeswax', 6], what: 'buzzes from flower to flower with the bees: hive frames fill faster' },
   // The island skills pay coins for their daily orders (islandlife.js islandPayout
   // reads contractCoins from unlockFx). Orders are few, so these never wear.
   camera_rig: { name: 'camera rig', skills: ['photography'], fx: 'contractCoins', mat: ['plank', 4], noWear: true, what: 'a steady tripod and a sun shade: photo commissions pay a little more' },
@@ -109,10 +111,10 @@ export const TINKER_RECIPES = tinkerRecipes();
 export const TINKER_ITEM_IDS = [...COGS.map((c) => c.id), ...PARTS,
   ...GRADES.flatMap((G) => GADGET_KIND_IDS.map((k) => gadgetId(k, G.id))), REPAIR_KIT];
 
-/** "+5% double yield" for a gadget's bonus. */
-export function gadgetFxText(fx, v) {
+/** "+5% chance of a double" for a gadget's bonus (`skill`: whose grow it is: crops or hive frames). */
+export function gadgetFxText(fx, v, skill = 'farming') {
   const p = `${Math.round(v * 100)}%`;
-  return { double: `+${p} chance of a double`, keep: `+${p} chance a node or trap holds`, quick: `+${p} chance of a second go`, grow: `crops grow ${p} faster`,
+  return { double: `+${p} chance of a double`, keep: `+${p} chance a node or trap holds`, quick: `+${p} chance of a second go`, grow: skill === 'beekeeping' ? `hive frames fill ${p} faster` : `crops grow ${p} faster`,
     burn: `fires burn ${p} longer`, save: `+${p} chance a make keeps its materials`, contractCoins: `+${p} coins from daily orders` }[fx] || '';
 }
 
@@ -130,7 +132,7 @@ export function tinkerItems(value) {
   for (const G of GRADES) for (const [kind, K] of Object.entries(GADGET_KINDS)) {
     const v = G.fx[K.fx];
     out[gadgetId(kind, G.id)] = { name: `${G.name} ${K.name}`, icon: '⚙️', value: 60 * G.level, gadget: { kind, grade: G.id }, tags: ['gadget'],
-      examine: `Carry it while you ${K.skills.length > 1 ? 'make things' : K.skills[0] === 'firemaking' ? 'light fires' : `train ${cap(K.skills[0])}`}: it ${K.what}, ${gadgetFxText(K.fx, v)}. ${K.noWear ? 'It never wears out.' : `Lasts ${G.uses} uses between repairs.`} (Tinkering ${G.level})` };
+      examine: `Carry it while you ${K.skills.length > 1 ? 'make things' : K.skills[0] === 'firemaking' ? 'light fires' : `train ${cap(K.skills[0])}`}: it ${K.what}, ${gadgetFxText(K.fx, v, K.skills[0])}. ${K.noWear ? 'It never wears out.' : `Lasts ${G.uses} uses between repairs.`} (Tinkering ${G.level})` };
   }
   out[REPAIR_KIT] = { name: 'Repair kit', icon: '🧰', value: 90, stackable: true, tags: ['kit'],
     examine: 'Carry one and a worn-out gadget patches itself up with it, good as new. (Tinkering 20)' };

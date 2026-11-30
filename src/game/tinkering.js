@@ -153,7 +153,7 @@ export class Tinkering {
       if (!g || seen.has(s.id)) continue;
       seen.add(s.id);
       const K = GADGET_KINDS[g.kind];
-      out.push({ id: s.id, ...g, left: this.usesLeft(s.id), wears: !K.noWear, skills: K.skills, text: gadgetFxText(K.fx, g.grade.fx[K.fx]) });
+      out.push({ id: s.id, ...g, left: this.usesLeft(s.id), wears: !K.noWear, skills: K.skills, text: gadgetFxText(K.fx, g.grade.fx[K.fx], K.skills[0]) });
     }
     return out;
   }

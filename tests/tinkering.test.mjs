@@ -35,6 +35,7 @@ import {
 } from '../src/data/tinkering.js';
 import { BENCH_ANCHORS, partsOf, isBossGear } from '../src/game/tinkering.js';
 import { islandPayout } from '../src/game/islandlife.js';
+import { APIARIES, FRAME } from '../src/data/beekeeping.js';
 import { takeApartHTML, gadgetsHTML } from '../src/ui/tinkerui.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 
@@ -187,6 +188,20 @@ test('a carried gadget adds its bonus to its skill\'s unlocks; only the best cou
   g.inventory.add('master_seed_drill', 1);
   assert.ok(growTicks(g, 1000) < 1000);
   assert.deepEqual(gadgetsFor('combat'), []);
+});
+
+test('a pollinator drone fills hive frames faster, and each harvest wears it', () => {
+  const g = newGame(), a = APIARIES[0];
+  const t0 = g.bees.fillTicks(a);
+  g.inventory.add('grand_pollinator_drone', 1);
+  assert.equal(g.bees.fillTicks(a), Math.max(1, Math.round(a.fill * (1 - Math.min(0.5, (unlockFxAt('beekeeping', 1).grow || 0) + GRADES[3].fx.grow)))));
+  assert.ok(g.bees.fillTicks(a) < t0);
+  assert.equal(unlockFx(g, 'farming').grow || 0, unlockFxAt('farming', 1).grow || 0, 'no help for the crops');
+  const h = g.bees.hives.find((o) => !o.home);
+  g.inventory.add('bee_smoker', 1); g.inventory.add(FRAME, 1);
+  g.bees.stock(h); h.fillLeft = 0;
+  assert.ok(g.bees.harvest(h));
+  assert.equal(g.tinkering.usesLeft('grand_pollinator_drone'), GRADES[3].uses - 1);
 });
 
 test('the island gadgets: a camera rig and a tide chart pay a little more on daily orders, and never wear', () => {
