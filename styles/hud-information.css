@@ -353,6 +353,9 @@
   }
   #game-root #chatbox.collapsed #chat-peek { grid-area: preview; }
   #game-root #chatbox .chat-tab { min-height: 30px; }
+  /* Slim to look at, but a finger-sized (44px) tap. */
+  #game-root #chatbox .chat-tab { position: relative; }
+  #game-root #chatbox .chat-tab::before { content: ""; position: absolute; inset: -9px 0 -5px; }   /* the log ends 5px below */
   #game-root #minimap-dock #xp-hud {
     position: fixed;
     top: calc(var(--hud-res-top) + 72px);

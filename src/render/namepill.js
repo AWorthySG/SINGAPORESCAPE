@@ -103,5 +103,18 @@ export function drawPill(ctx, p, cx, cy) {
   else paint(ctx, p.text, p.st, p.w, cx, cy);
 }
 
+/** Where to centre a pill `w` wide (flat units) near `x` so that it lies whole
+ *  on a canvas `canvasW` device pixels across, `pad` in from each side, under
+ *  a transform scaling by `a` and shifting by `e`. It moves at most half its
+ *  width, so its edge still reaches the spot it names; a canvas too narrow for
+ *  it leaves it be. */
+export function pillInView(x, w, a, e, canvasW, pad = 0) {
+  const half = (w / 2 + 1) * a;
+  const lo = (pad + half - e) / a, hi = (canvasW - pad - half - e) / a;
+  if (!(lo < hi)) return x;
+  const want = Math.min(hi, Math.max(lo, x));
+  return x + Math.max(-w / 2, Math.min(w / 2, want - x));
+}
+
 /** How many pills are cached (for the tests). */
 export function pillCacheSize() { return cache.size; }

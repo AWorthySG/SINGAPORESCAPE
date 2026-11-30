@@ -41,6 +41,15 @@
 }
 .story-scene.hidden { display: none; }
 body:has(.story-scene:not(.hidden)) #notice-lane .nl-tip { visibility: hidden; }
+/* The scene takes every tap while it plays, so the playing HUD steps aside
+   rather than peek out half-covered round the title bar and the caption (on a
+   phone the bar sat on the health bar, tracker and map, the caption on the log
+   and the thumb controls). Opacity too: some HUD art sets its own visibility,
+   and #centre-hud has no box of its own, so its children are named. */
+#game-root:has(> .story-scene.on) > :not(#game-canvas, .story-scene, #centre-hud, #modal-overlay, #tooltip, #context-menu, #notice-lane),
+#game-root:has(> .story-scene.on) > #centre-hud > * {
+  visibility: hidden; opacity: 0 !important; pointer-events: none;
+}
 .story-scene::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 39%, transparent 28%, #10222e73 100%);
