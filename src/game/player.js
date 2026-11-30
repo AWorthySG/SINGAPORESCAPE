@@ -1,4 +1,4 @@
-import { Character } from './character.js';
+import { Character, onGround } from './character.js';
 import { uid } from '../core/utils.js';
 import { TILE, TICK_MS } from '../config.js';
 
@@ -73,7 +73,7 @@ export class Player extends Character {
   reverseStep() { this.path = []; }
   stepTile() { return { x: this.x, y: this.y }; }
 
-  renderCenter() { return { x: this.fx * TILE + TILE / 2, y: this.fy * TILE + TILE / 2 }; }
+  renderCenter() { return onGround({ x: this.fx * TILE + TILE / 2, y: this.fy * TILE + TILE / 2 }); }
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */
   _free(cx, cy) {
