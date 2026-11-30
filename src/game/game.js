@@ -82,6 +82,7 @@ import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
+import { Songbirds } from './songbirds.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
 import { saveGame, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
@@ -603,6 +604,7 @@ export class Game {
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
     this.keeping = new KampongKeeping(this);   // the farms' animal pens and the home's: Kampong Keeping (kampongkeeping.js)
     this.wau = new WauKites(this);   // the kite fields and their benches: Wau Kite-making (wau.js)
+    this.songbirds = new Songbirds(this);   // your songbirds and the Kampong Glam bird corner: Songbird Keeping (songbirds.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
@@ -1598,6 +1600,9 @@ export class Game {
       case 'waumenu': return this._tickArrival(a, a.obj, true, () => { this.bus.emit('wauopen', a.obj); if (!this.wau.whyNot(a.obj)) this.wau.fly(a.obj); });
       case 'wau': return this.wau.tickAction(a);
       case 'waumake': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('wau', a.obj), 'interact:workbench');
+      // Songbird Keeping: the bird corner's board opens its window; a session (or a contest round) runs there (songbirds.js).
+      case 'birdmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('songbirdopen'));
+      case 'songbird': return this.songbirds.tickAction(a);
       case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
       case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
       // One-shot arrival actions (open a UI / talk).
@@ -1987,6 +1992,7 @@ export class Game {
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
     if (a?.type === 'orchid') return a.job === 'wait' ? 'Orchids: waiting for blooms' : 'Orchid house';   // (orchids.js)
     if (a?.type === 'wau') return a.t > 0 ? 'Auto fly' : 'Kites: waiting for wind';   // (wau.js)
+    if (a?.type === 'songbird') return 'Auto train';   // (songbirds.js)
     return this._autoLife ? 'Waiting for regrowth' : 'Start gathering';
   }
 
@@ -6505,6 +6511,8 @@ export class Game {
       case 'orchidboard': return this.beginAction({ type: 'orchidmenu', obj, target: tgt }, tgt, true);
       case 'kitefield': return this.beginAction({ type: 'waumenu', obj, target: tgt }, tgt, true);
       case 'waubench': return this.beginAction({ type: 'waumake', obj, target: tgt }, tgt, true);
+      case 'birdcorner': return this.beginAction({ type: 'birdmenu', obj, target: tgt }, tgt, true);
+      case 'birdhook': return this.songbirds.train(obj);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
       case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)

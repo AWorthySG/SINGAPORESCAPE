@@ -91,6 +91,7 @@ import { AOrAn } from '../core/utils.js';
 import { SMITH } from './smithing.js';
 import { HYBRIDS, ORCHIDS, CROSS_SEEDLINGS, KEIKI_CHANCE } from './orchids.js';
 import { WAU_KITES, KITE_FLIGHTS, FESTIVAL_EVERY } from './wau.js';
+import { SONGBIRDS, cagesAt } from './songbirds.js';
 import { ROUND_SPEND, SPECIAL_CHANCE, INCENDIARY_SHARE, SHOCK_SHARE, FROST_SLOW_TICKS } from '../game/rounds.js';
 // One number formatter for them all: toLocaleString makes a new one at every
 // call, and the tables below format a few thousand numbers as the game loads.
@@ -1339,6 +1340,21 @@ export const CHAPTERS = [
           ] },
         ],
         see: ['skill-unlocks', 'home'],
+      },
+      {
+        id: 'bird-corner', title: 'The bird corner',
+        summary: `Songbird Keeping: keep and train ${SONGBIRDS.length} kinds of songbird, and sing them in the Sunday contest.`,
+        body: [
+          'At the **bird corner** in Kampong Glam, the keeper sells **hand-reared fledglings** (no bird here is ever caught). You keep as many as your cages allow: '
+            + `${cagesAt(1)} at first, one more every 20 levels, up to ${cagesAt(9999)}.`,
+          { list: [
+            'Hang a bird on one of the corner\'s **cage hooks** to **train** it: a session lasts a few seconds, however fast you tap, and eats a handful of its favourite food (a **Farming** crop).',
+            'Three times a session it **pauses** for you: **whistle back** in the pause (the big button) and it learns more song, for more XP. **Auto train** (the auto gather switch) answers two of three.',
+            'Every **Sunday** of the island\'s calendar is the **singing contest**: enter each bird once for **prize money**, a **ribbon** and XP. Its song, its kind and a little luck decide the place.',
+            'A bird with its **full song** teaches you the **Merbok\'s Call** for the **Music** stages, and calls the wild birds close when you **hunt**: more second catches at traps.',
+          ] },
+        ],
+        see: ['skill-unlocks'],
       },
       {
         id: 'endless-gate', title: 'The Endless Gate',

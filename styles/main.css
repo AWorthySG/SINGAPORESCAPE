@@ -3911,6 +3911,10 @@ input[type="range"]:focus-visible { outline: 3px solid var(--aw-sun); outline-of
 .wau-tug { width: 100%; min-height: 56px; margin: 8px 0; font-size: var(--fs-md, 1.05rem); }
 .wau-tug.on { background: #e8603a; box-shadow: 0 0 0 3px #f8d84a; }
 .wau-tug:disabled { opacity: .55; filter: grayscale(.4); }
+/* The bird corner window (songbirdui.js, Songbird Keeping): a big Whistle button that lights up in a pause. */
+.bird-sing { width: 100%; min-height: 56px; margin: 8px 0; }
+.bird-sing.on { background: #3a9ab0; box-shadow: 0 0 0 3px #f8d84a; }
+.bird-sing:disabled { opacity: .55; filter: grayscale(.4); }
 /* Curator Siti's museum (museumui.js): a set's pieces, given, carried or still to find. */
 .mu-ic { display: inline-flex; border-radius: 10px; padding: 2px; }
 .mu-ic.got { background: #e4f4dc; }

@@ -30,6 +30,7 @@ const SKILL_WORDS = {
   beekeeping: 'bees hive hives honey beeswax apiary smoker frame pollinate',
   tinkering: 'tinker cogs gadgets parts repair kit take apart disassemble bench',
   wau: 'kite kites wau fly wind festival bench',
+  songbirds: 'birds bird songbird cage sing singing contest corner shama merbok',
   thieving: 'steal pickpocket stalls', agility: 'course marks', prayer: 'blessings bones faith altar', slayer: 'tasks',
   attack: 'melee', magic: 'spells', ranged: 'bow gun', hitpoints: 'hp life',
 };

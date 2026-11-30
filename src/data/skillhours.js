@@ -41,6 +41,7 @@ export const SKILL_HOURS = {
   beekeeping:  { from: 8,  to: 20,  when: 'Sunny hours', why: 'the bees are out foraging while the sun is up' },
   tinkering:   { from: 13, to: 1,  when: 'Afternoon', why: 'the radio plays the oldies and the springs behave' },
   wau:         { from: 14, to: 2,  when: 'Afternoon', why: 'the sea breeze comes up after lunch' },
+  songbirds:   { from: 5,  to: 17,  when: 'Morning',   why: 'the birds sing best in the cool of the morning, as at the old bird corners' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */

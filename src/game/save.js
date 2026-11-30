@@ -138,6 +138,7 @@ export function snapshot(game) {
     keeping: game.keeping?.serialize(),   // Kampong Keeping's fed pens and home pens' animals, by pen (kampongkeeping.js)
     tinkering: game.tinkering?.serialize(),   // how worn each gadget is (tinkering.js)
     wau: game.wau?.serialize(),   // Wau Kite-making: wear on your kites, totals, the kite hung at home (wau.js)
+    songbirds: game.songbirds?.serialize(),   // Songbird Keeping: your birds and their songs, totals (songbirds.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
@@ -520,6 +521,7 @@ function loadFields(game, data) {
   game.bees?.load(data.bees);   // older saves have none: every hive empty (after the home: its hives go up with it)
   game.tinkering?.load(data.tinkering);   // older saves have none: every gadget as good as new
   game.wau?.load(data.wau);   // older saves have none (after the home: the kite pole stands beside it)
+  game.songbirds?.load(data.songbirds);   // older saves have none: no birds yet
   if (Array.isArray(data.farms)) {
     for (const f of data.farms) {
       const o = game.world.objectAt(f.x, f.y);

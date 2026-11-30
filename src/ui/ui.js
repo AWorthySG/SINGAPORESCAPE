@@ -9,6 +9,7 @@ import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
 import { installOrchidUI } from './orchidui.js';
 import { installWauUI } from './wauui.js';
+import { installSongbirdUI } from './songbirdui.js';
 import { installStoryUI } from './storyui.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
@@ -437,6 +438,7 @@ export class UI {
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
     installWauUI(this);   // the kite field window (wauui.js)
+    installSongbirdUI(this);   // the bird corner window (songbirdui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
     installReputationUI(this, PANEL_TABS, SUBTAB_LABELS);   // the Journal's Regions view and the region pill (reputationui.js)
