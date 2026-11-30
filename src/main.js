@@ -15,6 +15,7 @@ import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa } from './pwa.js';
 import { TitleScreen } from './ui/title.js';
+import { installCinematicUI } from './ui/cinematicui.js';
 import { cloud } from './game/cloud.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
@@ -56,6 +57,7 @@ const game = new Game({ layout: 'singapore' });
 game.lowFx = lowGfx;
 const ui = new UI(game);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
+installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
 const renderer = new Renderer(game, canvas, ctx);
 const input = new Input(canvas);
 const movepad = new MovePad(game, undefined, () => !title.active && !keyboardBlocked(ui, game));
@@ -227,6 +229,7 @@ function frame() {
     // Settings > Show performance times the update and the drawing (perfhud.js);
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
+    game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
     game.update(dt);
     const p1 = ph ? now() : 0;
     if (!title.active) game.playMs = (game.playMs || 0) + dt;   // time played (saved; shown when choosing a cloud save)

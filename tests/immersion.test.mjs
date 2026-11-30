@@ -14,7 +14,7 @@ import { Camera, smoothDamp } from '../src/engine/camera.js';
 import { moodFor, blendMood, composeWashes, dayNightWashes, hidesPoint, ObjectReactions, SEE_THROUGH_ALPHA } from '../src/render/ambience.js';
 import { Critters, CRITTER_CAP, CRITTER_CAP_LOW } from '../src/render/critters.js';
 import {
-  Cinematics, BOSS_INTRO_MS, TITLE_GAP_MS, TITLE_REPEAT_MS, LEAD_MAX, FIGHT_ZOOM, FIGHT_ZOOM_HOLD, DEATH_SLOWMO_MS, introCurve, titleAlpha,
+  Cinematics, BOSS_INTRO_MS, TITLE_GAP_MS, LEAD_MAX, FIGHT_ZOOM, FIGHT_ZOOM_HOLD, DEATH_SLOWMO_MS, introCurve, titleAlpha,
 } from '../src/game/cinematics.js';
 import { ambienceMix, BEDS } from '../src/audio/ambience.js';
 
@@ -252,7 +252,7 @@ test('a boss death slows time for a beat, with a flash, capped', () => {
 });
 
 // ---------------- Region title cards ----------------
-test('region title cards show once per entry, with a cooldown', () => {
+test('region title cards show once per session, with a gap between them', () => {
   const cine = new Cinematics();
   const { g } = fakeGame();
   assert.equal(cine.enterRegion('Kampong Glam'), true);
@@ -265,8 +265,8 @@ test('region title cards show once per entry, with a cooldown', () => {
   assert.equal(cine.title.sub, 'Monsters level 5+');
   for (let t = 0; t < TITLE_GAP_MS + 100; t += 100) cine.update(g, 100);
   assert.equal(cine.enterRegion('Kampong Glam'), false, 'the same region again soon: no card');
-  for (let t = 0; t < TITLE_REPEAT_MS; t += 500) cine.update(g, 500);
-  assert.equal(cine.enterRegion('Kampong Glam'), true, 'but after a while, yes');
+  for (let t = 0; t < 120000; t += 500) cine.update(g, 500);
+  assert.equal(cine.enterRegion('Kampong Glam'), false, 'nor much later: once a session');
   assert.equal(cine.enterRegion('The Wilderness', { wild: true }), false, 'the Wilderness keeps its own banner');
   assert.equal(titleAlpha(0), 0); assert.equal(titleAlpha(1200), 1); assert.equal(titleAlpha(1e9), 0);
 });
