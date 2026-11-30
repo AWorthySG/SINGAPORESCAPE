@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 const asked = [];
 globalThis.Image = class { constructor() { this.complete = false; this.naturalWidth = 0; asked.push(this); } };
 const { buildWorld } = await import('../src/data/world.js');
-const { TitleScreen, TITLE_SHOTS, SKY_IN_MS, worldOutOfSight, titleCameraAt } = await import('../src/ui/title.js');
+const { TitleScreen, TITLE_SHOTS, SKY_IN_MS, ENTER_POP_MS, worldOutOfSight, titleCameraAt } = await import('../src/ui/title.js');
 const { depthTarget } = await import('../src/render/depthview.js');
 const { drawCreature, townIdleParts } = await import('../src/render/sprites.js');
 const { TILE } = await import('../src/config.js');
@@ -152,4 +152,34 @@ test('under the painted title the hidden world is drawn while loading only when 
     const open = new TitleScreen({ classList: cls([]), querySelector: () => null, style: { setProperty() {} } }, { still: false, lowFx: true });
     for (let i = 0; i < 4; i++) assert.equal(open.loadingDrawDue(), true);
   });
+});
+
+test('under the painted title the Enter button pops in before the work it frees up', async () => {
+  const cls = (init = []) => { const s = new Set(init); return { add: (...c) => c.forEach((x) => s.add(x)), remove: (...c) => c.forEach((x) => s.delete(x)), contains: (c) => s.has(c), toggle() {} }; };
+  const popped = [];
+  const button = { addEventListener: (type, fn) => { if (type === 'animationend') popped.push(fn); } };
+  const splash = { classList: cls(['title-keyart-on']), querySelector: (q) => (q === '#splash-enter' ? button : null), style: { setProperty() {} } };
+  const t = withPage(() => new TitleScreen(splash, { still: false, lowFx: true }));
+  t.el = {};
+  const ran = [];
+  t.later(() => ran.push('later'));
+  t._becomeReady();
+  assert.equal(t.enterPopping, true, 'the hidden world waits while the button pops in');
+  assert.deepEqual(ran, [], 'and so do the jobs for after loading');
+  popped[0]();   // its animation ends
+  assert.equal(t.enterPopping, false);
+  assert.deepEqual(ran, ['later']);
+  // Should the animation never end (a busy phone, a style that drops it), it waits ENTER_POP_MS at most.
+  const t2 = withPage(() => new TitleScreen(splash, { still: false, lowFx: true }));
+  t2.el = {};
+  t2.later(() => ran.push('later2'));
+  t2._becomeReady();
+  await new Promise((r) => setTimeout(r, ENTER_POP_MS + 30));
+  assert.equal(t2.enterPopping, false);
+  assert.deepEqual(ran, ['later', 'later2']);
+  // Reduced motion: nothing pops in, so nothing waits.
+  const t3 = withPage(() => new TitleScreen(splash, { still: true, lowFx: true }));
+  t3.el = {};
+  t3._becomeReady();
+  assert.equal(t3.enterPopping, false);
 });

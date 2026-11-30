@@ -557,6 +557,10 @@ const LOAD_MAX_MS = 12000;    // a slow asset cannot keep the player waiting for
 // the cream paper fades out (1.1s after 0.1s) as the painted sky fades in
 // (1.1s after 0.15s, title.css). After that the sky covers it, with room to spare.
 export const SKY_IN_MS = 1800;
+// The painted title's Enter button pops in (heritage.css titleEnterIn, about
+// a third of a second). The work its showing frees up waits until it has
+// (or this long at most), so a slow phone animates it in instead of stalling.
+export const ENTER_POP_MS = 1000;
 /** Rest the renderer when opaque art covers a ready title. The skyline takes
  *  a moment to fade in, while the main painting is already visible. */
 export function worldOutOfSight({ ready, skyIn, sinceReady, handedBack, keyArt }) {
@@ -704,6 +708,12 @@ export class TitleScreen {
     return true;
   }
 
+  /** Is the painted title's Enter button still popping in (at most ENTER_POP_MS)?
+   *  The game loop holds the hidden world's next draw till it has. */
+  get enterPopping() {
+    return this.active && !!this._popping;
+  }
+
   /** Is there an opaque painting over the world? */
   _skyIn() {
     const img = this._sky;
@@ -849,8 +859,16 @@ export class TitleScreen {
     this.splash.classList.add('ready');
     this.splash.classList.remove('loading');
     if (!this.keyArtActive) this._startSkylineActors();
-    // Now that the player can come in, fetch what the start didn't need.
-    for (const fn of this._later.splice(0)) { try { fn(); } catch (e) { console.error(e); } }
+    // Now that the player can come in, fetch what the start didn't need
+    // (under the painted title, once its Enter button has popped in).
+    const flush = () => { for (const fn of this._later.splice(0)) { try { fn(); } catch (e) { console.error(e); } } };
+    const btn = this.splash.querySelector?.('#splash-enter');
+    if (this.keyArtActive && !this.still && btn && typeof setTimeout === 'function') {
+      this._popping = true;
+      const done = () => { if (!this._popping) return; this._popping = false; clearTimeout(timer); flush(); };
+      const timer = setTimeout(done, ENTER_POP_MS);
+      btn.addEventListener('animationend', done, { once: true });
+    } else flush();
   }
 
   _startSkylineActors() {
