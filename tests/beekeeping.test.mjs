@@ -109,6 +109,20 @@ test('each apiary stands in its region, six hives with room round them, reachabl
   }
 });
 
+test('on the island map the game is played on (the Singapore layout) every apiary stands in its region too, reachable from its MRT', () => {
+  globalThis.localStorage = fakeStorage();
+  const g = new Game({ layout: 'singapore' });
+  g.start();
+  assert.equal(g.bees.apiaries.length, APIARIES.length);
+  for (const ap of g.bees.apiaries) {
+    const a = APIARY_BY_ID[ap.id];
+    for (const o of ap.hives) assert.equal(g.world.zoneAt(o.x, o.y)?.name, a.region, `${a.id} hive at ${o.x},${o.y}`);
+    const st = g.world.station(a.station);
+    const from = [[0, 1], [1, 0], [-1, 0], [0, -1], [0, 2]].map(([dx, dy]) => ({ x: st.x + dx, y: st.y + dy })).find((p) => !g.world.isBlocked(p.x, p.y));
+    assert.ok(findPath(g.pathCfg(), from, { x: ap.hives[0].x, y: ap.hives[0].y }, { reachAdjacent: true, maxNodes: 200000 }).length > 0, `${a.id} can be walked to`);
+  }
+});
+
 // ---------------- Stocking and harvesting ----------------
 
 test('a hive: stocked with a frame (two ticks), filled on its own clock, harvested with a smoker (three ticks) for honey, wax and XP', () => {
