@@ -4,6 +4,7 @@ import { creatureCastArt, creatureFloats, heroCastArt, worldArtBox, worldArtMax,
 import { clamp01, smooth } from './motionkit.js';
 import { bakeBudget } from './governor.js';
 import { foliageKind, foliageOffset } from './foliage.js';
+import { tileLift } from '../game/relief.js';
 
 // The depth view (Settings > Depth view, on by default): the flat world seen
 // by a camera leaning back a little, using the same 2D sticker art.
@@ -133,6 +134,7 @@ export class DepthView {
     this._wisp = null;
     this.strips = 0;
     this.shadows = 0;
+    this.relief = null;   // the world's raised ground (game/relief.js), set by the renderer
   }
 
   /** The offscreen ground canvas for this frame, sized to the projection's
@@ -317,7 +319,8 @@ export class DepthView {
       if (o.def.footprint || o.def.overhead || o.depleted) continue;
       const t = o.def.type;
       if (t === 'fishing' || t === 'dive' || t === 'dig' || t === 'fire' || t === 'farm') continue;
-      one(o, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy, 2);
+      // On raised ground (relief.js) its foot is lifted, and its shadow falls from there.
+      one(o, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy - tileLift(this.relief, o.x, o.y), 2);
     }
     for (const o of landmarks || []) {
       const fw = o.def.footprint[0];

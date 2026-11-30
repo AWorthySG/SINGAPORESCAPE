@@ -1,6 +1,17 @@
 import { TILE, TICK_MS } from '../config.js';
 import { lerp } from '../core/utils.js';
 import { swingBeats } from '../render/motionkit.js';
+import { activeRelief, liftPx } from './relief.js';
+
+/** A body standing on raised ground (relief.js) is drawn lifted by its
+ *  height: `c.y` (a render centre) moves up the screen and `c.lift` says by
+ *  how many px, so the renderer can still sort it by where it stands. On a
+ *  stair the height climbs smoothly, so walking one rises and dips. */
+export function onGround(c) {
+  const r = activeRelief();
+  if (r) { const l = liftPx(r, c.x, c.y); if (l) { c.y -= l; c.lift = l; } }   // (flat ground: just { x, y }, as ever)
+  return c;
+}
 
 export const TURN_MS = 150;   // how long the turn-around takes on screen
 
@@ -236,9 +247,9 @@ export class Character {
   renderCenter() {
     const fx = this.x * TILE + TILE / 2;
     const fy = this.y * TILE + TILE / 2;
-    if (!this.moving) return { x: fx, y: fy };
+    if (!this.moving) return onGround({ x: fx, y: fy });
     const txp = this.tx * TILE + TILE / 2;
     const typ = this.ty * TILE + TILE / 2;
-    return { x: lerp(fx, txp, this.progress), y: lerp(fy, typ, this.progress) };
+    return onGround({ x: lerp(fx, txp, this.progress), y: lerp(fy, typ, this.progress) });
   }
 }
