@@ -100,13 +100,13 @@ export const POWER_CAP = 16;
 export const GLYPH_FX = {
   // A blow sets a burn `chance` of the time, worth `share` x power of the blow,
   // spread over `secs` seconds (at most `stacks` burns at once).
-  ember: { chance: 0.2, share: 0.06, secs: 3, stacks: 4 },
+  ember: { chance: 0.2, share: 0.05, secs: 3, stacks: 4 },
   // A blow chills `chance` (+ `chancePer` x power) of the time for `ticks`
   // (+ power / 3) ticks; a blow on a chilled foe deals `brittle` x power more.
   frost: { chance: 0.12, chancePer: 0.01, chanceMax: 0.3, ticks: 2, brittle: 0.008 },
   // A blow calls a spark `chance` of the time: `share` x power of the blow on
   // the foe, and the same on one other foe within `tiles`.
-  storm: { chance: 0.12, share: 0.1, tiles: 3 },
+  storm: { chance: 0.12, share: 0.08, tiles: 3 },
   // Every blow you take is cut by `per` x power (so at most 24%).
   ward: { per: 0.015 },
   // An attacker takes back `per` x power of each blow it lands (at most 48%).

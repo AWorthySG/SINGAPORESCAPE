@@ -115,6 +115,8 @@ export class Enchanting {
     this.shardsFound = 0;  // arcane shards found in all (for the skill guide)
     this._fx = null;       // each kind's power, worked out once until gear, glyphs or the charm change
     this._mend = 0;        // Renewal's fraction of a point carried to the next tick
+    this._burning = new Set();   // foes an Ember glyph has set alight (see burn)
+    this._burnAcc = 0;
     this.circles = placeEnchantCircles(game);
     game.bus?.on('equipment', () => { this._fx = null; });
     game.bus?.on('tick', () => this.tick());
@@ -298,6 +300,7 @@ export class Enchanting {
       this.charm = null; this._fx = null;
       g.bus?.emit('potions');
     }
+    if (this._burning.size) this._tickBurns();
     // Renewal: life mends on its own while you fight.
     const P = this.power(), p = g.player;
     if (P.renewal && p?.alive) {
@@ -308,6 +311,46 @@ export class Enchanting {
         if (heal > 0) { this._mend -= heal; p.hp = Math.min(max, p.hp + heal); g.bus?.emit('hp'); }
       } else this._mend = 0;
     }
+  }
+
+  // ---------------- Ember's burns ----------------
+  /** Set `npc` alight: `perSec` a second for GLYPH_FX.ember.secs seconds (at most `stacks` burns, the strongest kept). */
+  burn(npc, perSec) {
+    const F = GLYPH_FX.ember, list = npc._emberBurns || (npc._emberBurns = []);
+    list.push({ perSec, left: F.secs });
+    if (list.length > F.stacks) list.sort((a, b) => b.perSec - a.perSec).length = F.stacks;   // keep the strongest
+    if (list.length === 1) this.game.spawnSparkle?.(npc, GLYPH_KINDS.ember.color, 5);
+    this._burning.add(npc);
+  }
+
+  /** Once a second, every burning foe takes its burns (whole points, the fraction
+   *  carried), with combat XP in the style you fight with, as a dagger's poison
+   *  pays. A burn's tick doesn't set off a Fire spell's Ignite on the same foe
+   *  (that goes off on any damage it takes, and a glyph's burn multiplied it). */
+  _tickBurns() {
+    const g = this.game;
+    this._burnAcc += TICK_MS;
+    if (this._burnAcc < 1000) return;
+    this._burnAcc -= 1000;
+    let xp = 0;
+    for (const n of this._burning) {
+      const list = n._emberBurns;
+      if (!list?.length || !n.alive || n.hp <= 0) { n._emberBurns = null; this._burning.delete(n); continue; }
+      const sum = list.reduce((t, b) => t + b.perSec, 0) + (n._emberRest || 0);
+      const d = Math.min(n.hp, Math.floor(sum));
+      n._emberRest = sum - Math.floor(sum);
+      for (const b of list) b.left--;
+      n._emberBurns = list.filter((b) => b.left > 0);
+      if (!n._emberBurns.length) { n._emberBurns = null; n._emberRest = 0; this._burning.delete(n); }
+      if (d <= 0) continue;
+      quietHit(n, d);
+      g.addHitsplat?.(n, d, { tint: GLYPH_KINDS.ember.color, aoe: true });
+      g.spawnSparkle?.(n, GLYPH_KINDS.ember.color, 2);
+      xp += d;
+      if (!n.target) n.target = g.player;
+      if (n.hp <= 0) { this._burning.delete(n); n._emberBurns = null; g.killNpc?.(n); }
+    }
+    if (xp && g._styleXp) { const m = g.combatXpMult?.() || 1; for (const x of g._styleXp(xp)) g.skills.addXp(x.skill, x.xp * m); }
   }
 
   // ---------------- Saves ----------------
@@ -336,6 +379,12 @@ export class Enchanting {
 function gearSideSafe(id) { try { return gearSide(id); } catch { return null; } }
 
 // ---------------- In a fight ----------------
+/** Damage from a glyph, without setting off a Fire spell's Ignite on the foe
+ *  (its burns go off on any damage taken; glyph damage would multiply them). */
+function quietHit(npc, d) {
+  const ig = npc.ignite;
+  npc.ignite = null; npc.takeDamage(d); npc.ignite = ig;
+}
 const center = (e) => (e?.renderCenter ? e.renderCenter() : { x: (e?.x || 0) * TILE + TILE / 2, y: (e?.y || 0) * TILE + TILE / 2 });
 
 /** A blow of yours (`dmg`, in the foe's own units) has landed on `npc`: Ember,
@@ -343,18 +392,13 @@ const center = (e) => (e?.renderCenter ? e.renderCenter() : { x: (e?.x || 0) * T
 export function onPlayerHit(game, npc, dmg) {
   const P = game.enchanting?.power();
   if (!P?._off || !(dmg > 0) || !npc.alive) return;
-  if (P.ember && roll() < GLYPH_FX.ember.chance) {
-    const F = GLYPH_FX.ember, w = npc.wounds || (npc.wounds = {}), list = w.ember || (w.ember = []);
-    list.push({ perSec: dmg * F.share * P.ember / F.secs, left: F.secs });
-    if (list.length > F.stacks) list.sort((a, b) => b.perSec - a.perSec).length = F.stacks;   // keep the strongest
-    if (list.length === 1) game.spawnSparkle?.(npc, GLYPH_KINDS.ember.color, 5);
-  }
+  if (P.ember && roll() < GLYPH_FX.ember.chance) game.enchanting.burn(npc, dmg * GLYPH_FX.ember.share * P.ember / GLYPH_FX.ember.secs);
   if (P.frost) {
     const F = GLYPH_FX.frost;
     // Brittle: a chilled foe takes a little more from every blow.
     if (npc.slowTicks > 0 && npc.hp > 0) {
       const extra = Math.round(dmg * F.brittle * P.frost);
-      if (extra >= 1) { npc.takeDamage(Math.min(npc.hp, extra)); game.addHitsplat?.(npc, extra, { tint: GLYPH_KINDS.frost.color, aoe: true }); }
+      if (extra >= 1) { quietHit(npc, Math.min(npc.hp, extra)); game.addHitsplat?.(npc, extra, { tint: GLYPH_KINDS.frost.color, aoe: true }); }
     }
     if (roll() < Math.min(F.chanceMax, F.chance + F.chancePer * P.frost) && npc.hp > 0) game._slowFoe?.(npc, F.ticks + Math.round(P.frost / 3));
   }
@@ -365,7 +409,7 @@ export function onPlayerHit(game, npc, dmg) {
  *  nearest other foe within reach, and a flash between them. */
 function storm(game, npc, spark) {
   const col = GLYPH_KINDS.storm.color;
-  npc.takeDamage(Math.min(npc.hp, spark));
+  quietHit(npc, Math.min(npc.hp, spark));
   game.addHitsplat?.(npc, spark, { tint: col, aoe: true });
   const a = center(npc);
   if (game.effects) game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 360, maxLife: 360, r0: 4, r1: 22 });
@@ -379,7 +423,7 @@ function storm(game, npc, spark) {
   }
   if (!other) return;
   const d = Math.min(other.hp, game._aoeShare ? game._aoeShare(spark, npc, other) : spark);
-  other.takeDamage(d);
+  quietHit(other, d);
   game.addHitsplat?.(other, d, { tint: col, aoe: true });
   game.spawnSparkle?.(other, col, 4);
   if (!other.target) other.target = game.player;
@@ -395,7 +439,7 @@ export function onPlayerHurt(game, npc, dmg, blow = dmg) {
   if (P.ward && dmg > 0) dmg = Math.floor(dmg * (1 - GLYPH_FX.ward.per * P.ward));
   if (P.thorns && blow > 0 && npc?.alive && npc.hp > 0) {
     const back = Math.max(1, Math.round(blow * GLYPH_FX.thorns.per * P.thorns / (npc.def?.hpScale || 1)));
-    npc.takeDamage(Math.min(npc.hp, back));
+    quietHit(npc, Math.min(npc.hp, back));
     game.addHitsplat?.(npc, back, { tint: GLYPH_KINDS.thorns.color, aoe: true });
     if (npc.hp <= 0) game.killNpc?.(npc);
   }

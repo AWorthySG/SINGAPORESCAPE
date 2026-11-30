@@ -264,8 +264,6 @@ export const WOUNDS = {
   poison: { chance: 0.35, share: 0.06, secs: 8, stacks: 5, color: '#6cc24a', label: 'Poisoned' },
   bleed: { chance: 0.4, share: 0.1, secs: 4, stacks: 3, color: '#d23a3a', label: 'Bleeding' },
   holyfire: { chance: 1, ...Zealot.HOLY_FIRE, color: '#ffc93a', label: 'Holy fire', magic: true, exact: true },   // (zealot.js)
-  // An Ember glyph's burn (enchanting.js sets it, whatever the weapon): exact, like holy fire, as its share can be small.
-  ember: { chance: 0, share: 0, secs: 3, stacks: 4, color: '#ff8a3d', label: 'Ember burn', exact: true },
 };
 /** One stack's damage a second: `share` of the hit, at least 1 and whole for a
  *  poison or a bleed, exact for holy fire (WOUNDS.exact, carried over in _tickWounds). */

@@ -42,6 +42,9 @@ export function pickGain(game, s, mode = game.combatMode()) {
     return { slot: 'shield', gain, rank: gain > 0 ? gain : 0 };
   }
   const worn = eqp.get(eq.slot);
+  // A piece with glyphs bound to it (Enchanting) stays on: glyphs belong to the
+  // item and don't carry over, so swapping it is your call (lift them out at a table first).
+  if (worn && game.enchanting?.has(worn) && !game.enchanting.has(s.id)) return null;
   // Keep to the weapon style you fight with (a staff won't replace a sword).
   if (eq.slot === 'weapon' && worn && weaponStyle(s.id) !== weaponStyle(worn)) return null;
   // Keep to the weapon type in hand: ratings can't compare a main and a secondary type fairly.
@@ -79,13 +82,13 @@ function upgradeKey(game) {
   let key = `${game.jobClass}|${game.combatMode()}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}|${sk.danceLevel?.() ?? ''}|${eqp.ammo?.id || ''}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);
-    key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)},` : ',';
+    key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)}${game.enchanting?.has(w) ? ':g' : ''},` : ',';
   }
   key += '#';
   for (const s of game.inventory.slots) {
     if (!s) continue;
     const it = getItem(s.id);
-    key += it.equip ? `${s.id}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')},` : it.roundStr != null ? `${s.id}*,` : '';
+    key += it.equip ? `${s.id}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}${game.enchanting?.has(s.id) ? ':g' : ''},` : it.roundStr != null ? `${s.id}*,` : '';
   }
   return key;
 }

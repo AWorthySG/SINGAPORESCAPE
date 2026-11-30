@@ -3339,6 +3339,7 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'craft': return craftTable(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
     case 'herblore': return apothecaryTable(ctx, cx, cy, time);
+    case 'enchant': return enchantTable(ctx, cx, cy, time);
     case 'fletch': return fletchingBench(ctx, cx, cy);
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
     case 'restore': return drawRestoreBench(ctx, cx, cy);
@@ -3570,6 +3571,28 @@ function apothecaryTable(ctx, cx, cy, time) {
   ctx.fillStyle = '#5fd08a'; circle(ctx, cx + 3, cy - 4.4, 2.4); ctx.fill();
   ctx.fillStyle = 'rgba(160,255,190,0.7)'; circle(ctx, cx + 3 + Math.sin(time * 0.005), cy - 10 - ((time * 0.01) % 4), 1); ctx.fill();
   ctx.fillStyle = '#3f8a3a'; ellipse(ctx, cx + 9, cy - 3.5, 2.6, 1.2); ctx.fill();                 // herbs
+}
+
+// Enchanting table (enchanting.js): a round teak table with a ring of little
+// stars inlaid in its top, a violet essence crystal on a stand, and two
+// sparkles drifting up from it (drawn until its painted picture arrives).
+function enchantTable(ctx, cx, cy, time) {
+  drawShadow(ctx, cx, cy + 12, 15, 4.5);
+  ctx.fillStyle = '#7a5230'; rr(ctx, cx - 2.5, cy + 2, 5, 10, 1.5); ctx.fill(); line(ctx, OUTLINE, 1.2);            // pedestal
+  ctx.fillStyle = '#6a4626'; ellipse(ctx, cx, cy + 12, 8, 2.4); ctx.fill(); line(ctx, OUTLINE, 1.1);
+  ctx.fillStyle = '#c8905a'; ellipse(ctx, cx, cy, 15, 5.5); ctx.fill(); line(ctx, OUTLINE, 1.4);                     // round top
+  ctx.fillStyle = '#e0b07a'; ellipse(ctx, cx, cy - 0.8, 11.5, 3.8); ctx.fill();
+  ctx.fillStyle = '#ffe08a';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; circle(ctx, cx + Math.cos(a) * 9.6, cy - 0.6 + Math.sin(a) * 3.2, 0.9); ctx.fill(); }   // the inlaid stars
+  ctx.fillStyle = '#b8a6ff';                                                                                           // the crystal
+  ctx.beginPath(); ctx.moveTo(cx, cy - 15); ctx.lineTo(cx + 4, cy - 8); ctx.lineTo(cx + 2.5, cy - 1.5); ctx.lineTo(cx - 2.5, cy - 1.5); ctx.lineTo(cx - 4, cy - 8); ctx.closePath();
+  ctx.fill(); line(ctx, OUTLINE, 1.2);
+  ctx.strokeStyle = '#efe8ff'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx, cy - 2); ctx.stroke();
+  for (let i = 0; i < 2; i++) {                                                                                       // drifting sparkles
+    const k = ((time * 0.0007) + i * 0.5) % 1;
+    ctx.fillStyle = `rgba(255,236,160,${(1 - k).toFixed(2)})`;
+    circle(ctx, cx + (i ? 6 : -6) + Math.sin(time * 0.003 + i) * 1.5, cy - 10 - k * 12, 1.3); ctx.fill();
+  }
 }
 
 // Fletching bench: a bench with a strung bow and a bundle of arrows.

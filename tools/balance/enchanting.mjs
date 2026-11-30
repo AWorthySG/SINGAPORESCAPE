@@ -10,7 +10,9 @@
 //   kill/s   damage a second into real monsters near the level (a fresh one
 //            the moment one dies), and kills a minute (time to kill): most die
 //            in a blow or two, so a burn or a spark has little time to work
-//   long     damage a second into one huge-life foe (a boss-length fight)
+//   long     damage a second into one huge-life foe (a boss-length fight);
+//            "upgrades" is the same for the typical build over the modest one
+//            (what quality, mastery, refining and enchant lines add), for scale
 //   boss     a real boss fight near the level (its mechanics and specials
 //            live, auto battle fighting it, food in the bag): seconds, eats, deaths
 //   hurt     life lost a minute standing in a pack of three real monsters
@@ -133,19 +135,19 @@ if (process.argv[1]?.endsWith('enchanting.mjs')) {
   const rows = [];
   for (const L of LEVELS) for (const cls of CLS) {
     const modest = killRate(cls, L, { build: 'modest' }, TICKS), plain = killRate(cls, L, {}, TICKS), gly = killRate(cls, L, { glyphs: true }, TICKS);
-    const big0 = bigDps(cls, L, {}, TICKS), big1 = bigDps(cls, L, { glyphs: true }, TICKS);
+    const bigM = bigDps(cls, L, { build: 'modest' }, TICKS), big0 = bigDps(cls, L, {}, TICKS), big1 = bigDps(cls, L, { glyphs: true }, TICKS);
     const hurt0 = hurtRate(cls, L), hurt1 = hurtRate(cls, L, { glyphs: true });
     const b0 = a.boss === false || a.noboss ? null : bossRun(cls, L), b1 = b0 && bossRun(cls, L, { glyphs: true });
     const pc = (x) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
     rows.push({ L, cls, tier: GLYPH_TIERS[tierAt(L) - 1].n,
-      ups: pc(plain.dps / modest.dps - 1), dps: pc(gly.dps / plain.dps - 1), long: pc(big1 / big0 - 1), kpm: `${plain.kpm.toFixed(1)}→${gly.kpm.toFixed(1)}`,
+      ups: pc(big0 / bigM - 1), dps: pc(gly.dps / plain.dps - 1), long: pc(big1 / big0 - 1), kpm: `${plain.kpm.toFixed(1)}→${gly.kpm.toFixed(1)}`,
       hurt: `${Math.round(hurt0 * 100)}%→${Math.round(hurt1 * 100)}%`,
       boss: b0 ? `${b0.bossId} ${b0.killed ? Math.round(b0.secs) + 's' : b0.died ? 'died' : 'time'}→${b1.killed ? Math.round(b1.secs) + 's' : b1.died ? 'died' : 'time'} (eats ${b0.eats}→${b1.eats})` : '-' });
     console.error(`L${L} ${cls} done`);
   }
   printTable(rows, [
     { key: 'L', label: 'lvl', w: 4 }, { key: 'cls', label: 'class', w: 10, left: true }, { key: 'tier', label: 'tier', w: 4 },
-    { key: 'ups', label: 'upgrades', w: 9 }, { key: 'dps', label: 'kill dps', w: 9 }, { key: 'long', label: 'long dps', w: 9 }, { key: 'kpm', label: 'kills/min', w: 12 },
+    { key: 'ups', label: 'upgrades (long)', w: 16 }, { key: 'dps', label: 'kill dps', w: 9 }, { key: 'long', label: 'long dps', w: 9 }, { key: 'kpm', label: 'kills/min', w: 12 },
     { key: 'hurt', label: 'life lost/min', w: 14 }, { key: 'boss', label: 'boss fight', w: 44, left: true },
   ]);
 }

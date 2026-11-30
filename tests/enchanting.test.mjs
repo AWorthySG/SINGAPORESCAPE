@@ -263,8 +263,8 @@ test('Ember burns, Frost chills (and chilled foes take more), Storm sparks and a
   setEnchantRand(always);
   const a = foe(g);
   onPlayerHit(g, a, 100);
-  assert.equal(a.wounds.ember.length, 1, 'a burn is lit');
-  assert.ok(Math.abs(a.wounds.ember[0].perSec * GLYPH_FX.ember.secs - 100 * GLYPH_FX.ember.share * glyphPower(3)) < 1e-9);
+  assert.equal(a._emberBurns.length, 1, 'a burn is lit');
+  assert.ok(Math.abs(a._emberBurns[0].perSec * GLYPH_FX.ember.secs - 100 * GLYPH_FX.ember.share * glyphPower(3)) < 1e-9);
   const hp = a.hp;
   for (let i = 0; i < 6; i++) g.update(TICK_MS);
   assert.ok(a.hp < hp, 'the burn ticks');
@@ -289,7 +289,7 @@ test('Ember burns, Frost chills (and chilled foes take more), Storm sparks and a
   const e = foe(g, 'goblin', 0, 1);
   en.glyphs[sword] = [{ k: 'ember', t: 3, e: 0 }]; en._fx = null;
   onPlayerHit(g, e, 100);
-  assert.ok(!e.wounds?.ember?.length);
+  assert.ok(!e._emberBurns?.length);
 });
 
 test('Ward softens blows, Thorns strikes back, Renewal mends in a fight; a kind stops at its power cap', () => {
@@ -329,7 +329,7 @@ test('a real fight: an Ember glyph on the weapon lights burns that tick for styl
   const n = foe(g);
   g.attackNpc(n);
   let burned = false;
-  for (let i = 0; i < 20; i++) { g.update(TICK_MS); if (n.wounds?.ember?.length) burned = true; }
+  for (let i = 0; i < 20; i++) { g.update(TICK_MS); if (n._emberBurns?.length) burned = true; }
   assert.ok(burned, 'a blow lit a burn');
   assert.ok(n.hp < n.maxHp);
   setEnchantRand(Math.random);
@@ -473,4 +473,18 @@ test('a save from before Enchanting loads at level 1 with no glyphs; a new save 
   assert.deepEqual(g3.enchanting.on('bronze_platebody'), [{ k: 'ward', t: 1, e: 0 }]);
   assert.equal(g3.enchanting.glyphs.no_such_item, undefined);
   assert.equal(g3.enchanting.charm.ms, 123000);
+});
+
+test('Equip best leaves a glyphed piece on rather than swap it for a plain one (glyphs stay on their item)', async () => {
+  const { pickGain } = await import('../src/game/bestpick.js');
+  const g = newGame(), sword = g.equipment.get('weapon');
+  // A stronger sword of the same line that the player can wield.
+  const better = Object.keys(ITEMS).find((id) => ITEMS[id].equip?.weaponType === ITEMS[sword].equip.weaponType && id !== sword && g._canEquipNow(id)
+    && (ITEMS[id].equip.bonuses?.attack || 0) > (ITEMS[sword].equip.bonuses?.attack || 0));
+  assert.ok(better, 'a better sword to test with');
+  g.inventory.add(better, 1);
+  const s = g.inventory.slots.find((x) => x?.id === better);
+  assert.ok((pickGain(g, s)?.rank || 0) > 0, 'plain: Equip best would wear it');
+  g.enchanting.glyphs[sword] = [{ k: 'ember', t: 1, e: 0 }]; g.enchanting._fx = null;
+  assert.equal(pickGain(g, s), null, 'glyphed: Equip best keeps it on');
 });
