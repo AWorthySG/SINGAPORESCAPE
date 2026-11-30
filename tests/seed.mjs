@@ -14,6 +14,13 @@ import { BOSS_TOOLS } from '../src/game/bosstools.js';
 import { LEVEL_HAUL } from '../src/game/levelhaul.js';
 import { PET_SEED } from '../src/game/pets.js';
 import { ISLAND_PACE } from '../src/game/islandxp.js';
+import { mulberry32 } from '../src/game/pets.js';
+import { setJackpotRand } from '../src/game/jackpot.js';
+import { setHaulRand } from '../src/game/levelhaul.js';
+import { setBossToolRand } from '../src/game/bosstools.js';
+import { setDigRand } from '../src/game/archaeology.js';
+import { setDiveRand } from '../src/game/diving.js';
+import { setEnchantRand } from '../src/game/enchanting.js';
 
 export const SEED = Number(process.env.TEST_SEED) || 20261112;
 
@@ -38,4 +45,14 @@ PET_SEED.value = SEED;
 // Gathering streaks, lucky finds and contracts too (lifeskillfun.test.mjs turns them on),
 // schools of fish (fish-school.test.mjs) whole trees and seams at once (jackpot.test.mjs) world bosses' tool drops (bosstools.test.mjs) and the level haul (level-haul.test.mjs).
 // Island activities' pacing too, so a test can finish several in one instant (islandxp.test.mjs turns it on).
-beforeEach(() => { seedRandom(); GOLDEN.on = false; UNLOCKS.on = false; GATHER_FUN.on = false; FISH_SCHOOL.on = false; NODE_JACKPOT.on = false; BOSS_TOOLS.on = false; LEVEL_HAUL.on = false; ISLAND_PACE.on = false; });
+// The systems that roll their own dice (seeded from the clock in play) get a
+// stream of their own from the test seed, reset before every test: their rolls
+// stay apart from Math.random's, and a parity check measured with jackpots,
+// level hauls and digs switched on comes out the same on every run.
+function seedOwnDice(seed = SEED) {
+  setJackpotRand(mulberry32((seed ^ 0x11) >>> 0)); setHaulRand(mulberry32((seed ^ 0x22) >>> 0));
+  setBossToolRand(mulberry32((seed ^ 0x33) >>> 0)); setDigRand(mulberry32((seed ^ 0x44) >>> 0));
+  setDiveRand(mulberry32((seed ^ 0x55) >>> 0)); setEnchantRand(mulberry32((seed ^ 0x66) >>> 0));
+}
+seedOwnDice();
+beforeEach(() => { seedRandom(); seedOwnDice(); GOLDEN.on = false; UNLOCKS.on = false; GATHER_FUN.on = false; FISH_SCHOOL.on = false; NODE_JACKPOT.on = false; BOSS_TOOLS.on = false; LEVEL_HAUL.on = false; ISLAND_PACE.on = false; });
