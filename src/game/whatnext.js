@@ -407,6 +407,9 @@ export function whatNext(game) {
     }
   }
   if (sk) out.push({ key: `skill:${sk.skill}`, kind: 'skill', skill: sk.skill, obj: sk.obj, icon: '&#10022;', title: `Train ${skillName(sk.skill)}`, text: `${doText(sk.src)}. ${sk.why}.`, go: 'Go' });
+  // A landmark you can afford to restore (economy.js): a nudge to spend a stack of coins.
+  const purse = game.economy?.goal?.();
+  if (purse?.ready) out.push({ key: `purse:${purse.id}`, kind: 'purse', icon: '&#129689;', title: 'Restore a landmark', text: purse.text, go: 'Open' });
   const mob = fightTarget(game);
   if (mob) out.push({ key: `fight:${mob.npcId}`, kind: 'fight', npc: mob, icon: '&#9876;', title: 'Train combat', text: `Fight monsters your level, like the ${getNpc(mob.npcId).name} (level ${mob.def.level || 1}). Auto battle takes over.`, go: 'Go' });
   return out.slice(0, MAX_GOALS);
@@ -438,6 +441,7 @@ export function runGoal(game, goal) {
     return n > 0;
   }
   if (goal.kind === 'quest') return game.questTravel(goal.quest) !== false;
+  if (goal.kind === 'purse') { game.ui?.openCoinPurse?.('kampong'); return true; }
   if (goal.kind === 'skill') {
     // The spot may have run dry since the card was drawn: pick again if so.
     const o = goal.obj && !goal.obj.depleted ? goal.obj : bestSource(game, goal.skill)?.obj;

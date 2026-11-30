@@ -137,6 +137,7 @@ export function snapshot(game) {
     tinkering: game.tinkering?.serialize(),   // how worn each gadget is (tinkering.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
+    economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
   };
 }
@@ -525,6 +526,7 @@ function loadFields(game, data) {
       }
     }
   }
+  game.economy?.load(data.economy);   // older saves have none: no landmarks restored yet
   if (data.settings?.autoGather === true) game.autoGather = true;
   // What auto battle learned about bosses (beaten / lost to at a fight level); older saves have none.
   {

@@ -142,6 +142,8 @@ function ownProduct(def) {
  *  double or triple log, a big catch, a handful of feathers), else the biggest
  *  gain, never coins unless that's all there was. A stall's theft: its loot. */
 function doubleOf(a, plain) {
+  // A theft's Light fingers coins (thieving.js payTheft) aren't its loot: never copied.
+  if (a.purse) plain = plain.map(([id, n]) => [id, id === 'coins' ? n - a.purse : n]).filter(([, n]) => n > 0);
   const loot = plain.filter(([id]) => id !== 'coins');
   if (a.type !== 'stall' && loot.length) {
     const mine = ownProduct(a.obj?.def), hit = loot.filter(([id]) => mine.has(id));

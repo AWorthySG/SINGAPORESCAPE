@@ -19,6 +19,8 @@ import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
 import { MASTERY_RANKS, BANNER_RANK, BATTLE_CAP, TOP_XP, MAX_ENCHANTS, killMastery, isWorldBoss, masteryType, masteryTypeName, enchantCost, rollEnchantOffers, enchantLabel, STONE as UP_STONE, WARD as UP_WARD } from './mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, rollRefine, refineTag, refineScrollDrop } from './refine.js';
+import { payTheft } from './thieving.js';
+import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
 import { getItem, ITEMS, MELEE_REACH, accessoriesFor } from '../data/items.js';
@@ -596,6 +598,7 @@ export class Game {
     this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
+    this.economy = new Economy(this);   // the coin purse: Pasar malam, landmarks, fortune teller (economy.js)
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
@@ -3846,7 +3849,8 @@ export class Game {
   priceFactor(shopId = null) {
     const k = this.karmaFactor(), t = this.learning.perks().shop;
     const local = shopId ? repPriceMult(this, this.currentZoneName) * consequencePriceMult(this, shopId) : 1;
-    return { buy: k.buy * (1 - t) * local, sell: k.sell * (1 + t) };
+    const e = this.economy;   // Silver tongue and the restored landmarks (economy.js)
+    return { buy: k.buy * (1 - t) * local * (e ? e.buyMult() : 1), sell: k.sell * (1 + t) * (e ? e.sellMult() : 1) };
   }
 
   // ---------------- Moral choice encounters (moralEvents.js) ----------------
@@ -4658,21 +4662,22 @@ export class Game {
       const qty = pick.min ? randInt(pick.min, pick.max) : 1;
       this.inventory.add(pick.id, qty);
       this.collection.onGather('thieve', pick.id, qty);
-      this.skills.addXp('thieving', t.xp);
+      const purse = payTheft(this, t.xp, lvl);   // XP and Light fingers' coins (thieving.js)
       this.addEvil(1); // theft tips you toward evil
       this.spawnSparkle(this.player, '#ffe24a', 6);
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
-      this.msg(`You pick the ${npc.name}'s pocket and steal ${qty > 1 ? qty + ' x ' : ''}${getItem(pick.id).name}.`, 'system');
+      this.msg(`You pick the ${npc.name}'s pocket and steal ${qty > 1 ? qty + ' x ' : ''}${getItem(pick.id).name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
       this.bus.emit('sfx', 'interact:thieve');
       return;
     }
     // Pickpocketing never fails any more (life skills never fail).
     {
-      const coins = randInt(3, 12) + Math.floor(lvl * 1.5);
+      let coins = randInt(3, 12) + Math.floor(lvl * 1.5);
       this.inventory.add('coins', coins);
       // XP grows with level only up to 99; past that the life-skill rate in
       // addXp takes over (it used to keep growing, on top of the steeper curve).
-      this.skills.addXp('thieving', pickpocketXp(lvl));
+      // Thieving's own multiple and Light fingers' coins: thieving.js.
+      coins += payTheft(this, pickpocketXp(lvl), lvl);
       this.addEvil(1); // theft tips you toward evil
       this.spawnSparkle(this.player, '#ffe24a', 6);
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
@@ -4797,21 +4802,23 @@ export class Game {
       const pick = weightedPick(d.loot);
       const qty = pick.min ? randInt(pick.min, pick.max) : 1;
       this.inventory.add(pick.id, qty);
-      this.skills.addXp('thieving', d.xp || 16);
+      const purse = payTheft(this, d.xp || 16, lvl);   // XP and Light fingers' coins (thieving.js)
+      if (a) a.purse = purse;   // (an unlock's double copies the loot, not these)
       this.addEvil(1); // stealing from stalls is an evil deed
       this.spawnSparkle(this.player, '#ffe24a', 6);
       const name = getItem(pick.id).name;
-      this.msg(`You steal ${qty > 1 ? qty + ' x ' : ''}${name} from the ${d.name}.`, 'system');
+      this.msg(`You steal ${qty > 1 ? qty + ' x ' : ''}${name} from the ${d.name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
       obj.depleted = true; obj.respawnTimer = d.respawn || 5; // the stall is emptied briefly
       this.bus.emit('sfx', 'interact:stall');
       this.bus.emit('skillpose', { action: a || { type: 'stall', obj }, target: obj });
       if (a) { a.stealing = true; return true; }
     } else {
-      const dmg = randInt(1, 3);
-      this.player.takeDamage(dmg); this.addHitsplat(this.player, dmg); this.bus.emit('hp');
+      // A clip round the ear, never a knock-out: a new thief at the food stall
+      // used to be caught to death over and over (it stays at 1 HP at worst).
+      const dmg = Math.min(randInt(1, 3), Math.max(0, this.player.hp - 1));
+      if (dmg > 0) { this.player.takeDamage(dmg); this.addHitsplat(this.player, dmg); this.bus.emit('hp'); }
       this.playerStun = STALL_STUN_TICKS;
       this.msg(`You're caught stealing from the ${d.name} and are stunned!`, 'combat');
-      if (this.player.hp <= 0) this.playerDeath();
     }
     return false; // caught (or a one-off attempt): stop
   }
@@ -7974,7 +7981,9 @@ export class Game {
   shopUnitPrice(shopId, itemId, side) {
     const shop = getShop(shopId);
     const adjustment = this.priceFactor(side === 'buy' ? shopId : null)[side];
-    return Math.max(1, Math.round(getItem(itemId).value * shop[`${side}Mul`] * adjustment));
+    const price = Math.max(1, Math.round(getItem(itemId).value * shop[`${side}Mul`] * adjustment));
+    // A shop never pays more for a thing than it asks for it, so better prices can't make a coin loop.
+    return side === 'sell' ? Math.min(price, this.shopUnitPrice(shopId, itemId, 'buy')) : price;
   }
 
   buyItem(shopId, itemId, qty = 1) {

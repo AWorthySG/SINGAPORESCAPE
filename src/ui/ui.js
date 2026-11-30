@@ -7,6 +7,7 @@ import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL
 import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
+import { installEconomyUI, coinRerollButton } from './economyui.js';
 import { installStoryUI } from './storyui.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
@@ -433,6 +434,7 @@ export class UI {
     installHomeUI(this);
     installTouchLayout(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
+    installEconomyUI(this);   // the Coin purse window (economyui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
     installReputationUI(this, PANEL_TABS, SUBTAB_LABELS);   // the Journal's Regions view and the region pill (reputationui.js)
@@ -2112,6 +2114,8 @@ export class UI {
           + '<div class="ench-head">All three lines are full. Which one should go?</div>');
         lines.forEach((l, i) => box.appendChild(button(`Replace ${enchantLabel(l)}`, () => { replace = i; redraw(body, render); })));
         if (wards > 0) box.appendChild(reroll());
+        const coin = coinRerollButton(this, id, copy, () => redraw(body, render));   // the fortune teller (economy.js)
+        if (coin) box.appendChild(coin);
       } else {
         box.insertAdjacentHTML('beforeend', `<div class="ench-head">${full ? `Replacing ${enchantLabel(lines[replace])}. ` : ''}Choose one:</div>`);
         g.enchantOffers(id, copy).forEach((o, i) => {
@@ -2123,6 +2127,8 @@ export class UI {
           box.appendChild(b);
         });
         if (wards > 0) box.appendChild(reroll());
+        const coin = coinRerollButton(this, id, copy, () => redraw(body, render));   // the fortune teller (economy.js)
+        if (coin) box.appendChild(coin);
       }
       box.appendChild(button('Refine this piece', () => this.openRefine(id, copy), 'ench-switch'));
       box.appendChild(button('Back to all gear', () => this.openMastery(id), 'ench-cancel'));

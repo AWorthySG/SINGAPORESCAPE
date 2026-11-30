@@ -45,6 +45,7 @@ import { XP_RATE, TICK_MS } from '../config.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
 import { GATHER_SPEED, pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
+import { thievingXpMult } from './thieving.js';
 import { bestTool, toolBonus } from './tools.js';
 import { hunterXpMult } from './culling.js';
 import { unlockFx } from './skillunlocks.js';
@@ -84,6 +85,7 @@ function listedXp(game, s) {
   if (s.key === 'pickpocket') xp = pickpocketXp(lvl);   // anyone's pocket pays more up to level 99 (Game.pickpocket)
   if (s.skill === 'agility' && game?.agilityXpScale) xp *= game.agilityXpScale(lvl);   // Game.resolveAgility scales obstacles itself
   if (s.skill === 'hunter') xp *= hunterXpMult(game);   // Stewardship and the mosquito-net cape (culling.js)
+  if (s.skill === 'thieving') xp *= thievingXpMult(lvl);   // Thieving's parity multiple (thieving.js)
   return xp;
 }
 const rateOf = (game, skill) => XP_RATE * (game?.skills?.lifeXpMult ? game.skills.lifeXpMult(skill) : 1);
