@@ -1259,7 +1259,7 @@ export const CHAPTERS = [
         id: 'orchid-house', title: 'The orchid houses',
         summary: `Orchid Breeding: grow ${ORCHIDS.length - HYBRIDS.length} kinds of orchid and breed ${HYBRIDS.length} hybrids for the Orchid Registry.`,
         body: [
-          'Start at the **Botanic orchid house**, just south of Bukit Timah MRT: eight pots on two benches. Buy a **seedling** from Farmer Lim, tap an empty pot to pot it, and it grows on its own clock. When it **blooms**, tap it to cut its **sprays** for **Orchid Breeding** XP (each job takes a few seconds, however fast you tap).',
+          'Start at the **Botanic orchid house**, west of Bukit Timah MRT: eight pots on two benches. Buy a **seedling** from Farmer Lim, tap an empty pot to pot it, and it grows on its own clock. When it **blooms**, tap it to cut its **sprays** for **Orchid Breeding** XP (each job takes a few seconds, however fast you tap).',
           { list: [
             `A cut now and then leaves a **keiki**, a baby plant, to pot again (${Math.round(KEIKI_CHANCE * 100)}% of the time, more with the skill's unlocks).`,
             `When two kinds that make a **hybrid** bloom in the same house, **cross** them from the house's board: the seed pod gives ${CROSS_SEEDLINGS} hybrid seedlings. A hybrid's first cut **registers** it in the Orchid Registry (a Collection log page, with the title "Orchidist"), with coins and XP; the board's **nursery** sells its seedlings from then on.`,

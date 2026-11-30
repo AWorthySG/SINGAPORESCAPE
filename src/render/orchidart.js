@@ -16,22 +16,32 @@ export function orchidStage(obj) {
   return k >= 0.55 ? 2 : 1;
 }
 
+// An ellipse as its own sub-path (ellipse() on its own would join it to the last with a line).
+function ell(ctx, x, y, rx, ry, rot) {
+  ctx.moveTo(x + rx * Math.cos(rot), y + rx * Math.sin(rot));
+  ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+}
+
 function flower(ctx, x, y, r, petal, lip) {
   ctx.fillStyle = petal; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
   ctx.beginPath();
   for (let i = 0; i < 5; i++) {
     const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
-    ctx.ellipse(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, r * 0.62, r * 0.42, a, 0, Math.PI * 2);
+    ell(ctx, x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, r * 0.62, r * 0.42, a);
   }
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = lip;
   ctx.beginPath(); ctx.ellipse(x, y + r * 0.35, r * 0.45, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
+const SCALE = 1.45;   // drawn small and scaled up round its foot: a pot reads at a glance beside the hero
 /** An orchid pot with its front at (cx, cy + foot), at `time` ms (the bloom sways). */
-export function drawOrchidPot(ctx, obj, cx, cy, time = 0) {
+export function drawOrchidPot(ctx, obj, cx0, cy0, time = 0) {
   const foot = ORCHID_POT_BOX[2];
   ctx.save();
+  ctx.translate(cx0, cy0 + foot);
+  ctx.scale(SCALE, SCALE);
+  const cx = 0, cy = -foot;
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
   ctx.beginPath(); ctx.ellipse(cx, cy + foot, 11, 3.4, 0, 0, Math.PI * 2); ctx.fill();
   const stage = orchidStage(obj), o = ORCHID_BY_ID[obj?.kind];
@@ -40,14 +50,14 @@ export function drawOrchidPot(ctx, obj, cx, cy, time = 0) {
     ctx.fillStyle = '#6ab04a'; ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
     const L = stage === 1 ? 7 : 10;
     ctx.beginPath();
-    ctx.ellipse(cx - 5, cy - 1, L, 2.6, -0.45, 0, Math.PI * 2);
-    ctx.ellipse(cx + 5, cy - 1, L, 2.6, 0.45, 0, Math.PI * 2);
-    if (stage > 1) ctx.ellipse(cx, cy - 3, 2.6, L * 0.8, 0, 0, Math.PI * 2);
+    ell(ctx, cx - 5, cy - 1, L, 2.6, -0.45);
+    ell(ctx, cx + 5, cy - 1, L, 2.6, 0.45);
+    if (stage > 1) ell(ctx, cx, cy - 3, 2.6, L * 0.8, 0);
     ctx.fill(); ctx.stroke();
   }
   // The flower spike, arching, and in bloom its flowers along it.
   if (stage >= 2 && o) {
-    const sway = stage === 3 ? Math.sin(time / 900 + (obj.x || 0) * 1.7) * 1.4 : 0;
+    const sway = stage === 3 ? Math.sin(time / 900 + (obj.x || 0) * 1.7) * 1.4 : 0;   // (time 0 in low graphics: still)
     const tip = { x: cx + 7 + sway, y: cy - 20 };
     ctx.strokeStyle = '#4a8a3a'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(cx, cy - 2); ctx.quadraticCurveTo(cx - 1, cy - 18, tip.x, tip.y); ctx.stroke();

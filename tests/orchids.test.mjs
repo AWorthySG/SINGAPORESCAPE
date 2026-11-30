@@ -16,7 +16,8 @@ import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { SHOPS } from '../src/data/shops.js';
 import { STATIONS } from '../src/data/transport.js';
-import { ORCHIDS, ORCHID_BY_ID, HYBRIDS, SPECIES, ORCHID_TICKS, CROSS_SEEDLINGS, SHADE_TIERS, REGISTRY_PAGE, hybridOf, BOTANIC_POTS } from '../src/data/orchids.js';
+import { ORCHIDS, ORCHID_BY_ID, HYBRIDS, SPECIES, ORCHID_TICKS, CROSS_SEEDLINGS, SHADE_TIERS, REGISTRY_PAGE, hybridOf, BOTANIC_POTS, BOTANIC_ANCHOR } from '../src/data/orchids.js';
+import { TERRAIN } from '../src/data/world.js';
 import { ORCHID_XP_MULT, orchidXpMult } from '../src/game/orchids.js';
 import { HOME_W, HOME_H } from '../src/game/home.js';
 import { PATTERNS, PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
@@ -68,14 +69,21 @@ function listen(g) {
 /** Run ticks until `done()` or `max` ticks; returns the ticks taken. */
 const until = (g, done, max = 400) => { let n = 0; while (!done() && n < max) { g.update(600); n++; } return n; };
 
-test('Orchid Breeding is a life skill; the Botanic orchid house stands south of Bukit Timah MRT, the same every boot', () => {
+test('Orchid Breeding is a life skill; the Botanic orchid house stands on grass west of Bukit Timah MRT, the same every boot', () => {
   assert.equal(SKILL_BY_ID.orchids.name, 'Orchid Breeding');
   const g = newGame(), h = g.orchids;
   assert.equal(h.pots.botanic.length, BOTANIC_POTS.length);
   assert.ok(h.board && OBJECTS.orchid_board && OBJECTS.orchid_pot);
   for (const p of h.pots.botanic) assert.equal(g.world.zoneAt(p.x, p.y).name, 'Bukit Timah');
   const mrt = STATIONS.find((s) => s.id === 'bukit_timah');
-  assert.ok(Math.max(Math.abs(h.origin.x - mrt.x), Math.abs(h.origin.y - mrt.y)) <= 14, 'a short walk from the MRT');
+  assert.ok(Math.max(Math.abs(h.origin.x + 4 - mrt.x), Math.abs(h.origin.y + 2 - mrt.y)) <= 15, 'a short walk from the MRT');
+  for (const p of h.pots.botanic) assert.ok([TERRAIN.GRASS, TERRAIN.DARKGRASS].includes(g.world.terrainAt(p.x, p.y)), 'on grass, not a quarry');
+  // In the island's own layout too (the one the browser plays), by its anchor, on grass.
+  const sg = new Game({ layout: 'singapore' });
+  const sp = sg.orchids.pots.botanic, at = sg.world.authoredTile(BOTANIC_ANCHOR);
+  assert.equal(sp.length, BOTANIC_POTS.length);
+  assert.ok(Math.max(Math.abs(sg.orchids.origin.x + 4 - at.x), Math.abs(sg.orchids.origin.y + 2 - at.y)) <= 3, 'near its anchor (where the photo is taken)');
+  for (const p of sp) assert.ok([TERRAIN.GRASS, TERRAIN.DARKGRASS].includes(sg.world.terrainAt(p.x, p.y)) && sg.world.zoneAt(p.x, p.y).name === 'Bukit Timah');
   const from = { x: mrt.x, y: mrt.y + 2 };
   for (const p of h.pots.botanic) assert.ok(findPath(g.pathCfg(), from, { x: p.x, y: p.y }, { reachAdjacent: true, maxNodes: 50000 }).length > 0, 'every pot can be walked to');
   const g2 = newGame();

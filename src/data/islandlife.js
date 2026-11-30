@@ -40,7 +40,7 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'wheel', name: 'Marina Bay blue hour', detail: 'Photograph the observation wheel at dusk (17:00–20:00).', x: 199, y: 162, range: 4, dusk: true, level: 14, xp: 125, art: 'obj-observation_wheel', worldArt: true, subject: 'observation_wheel' },
   { id: 'gardens', name: 'Gardens under glass', detail: 'Take a postcard in front of the Flower Dome.', x: 350, y: 32, range: 4, level: 20, xp: 165, art: 'obj-flower_dome', worldArt: true, subject: 'flower_dome' },
   // Orchid Breeding's Botanic orchid house (src/game/orchids.js): only while an orchid there is in bloom.
-  { id: 'orchids', name: 'Orchids in bloom', detail: 'Photograph the Botanic orchid house, south of Bukit Timah MRT, while an orchid there is in bloom.', x: 66, y: 28, range: 5, bloom: true, level: 5, xp: 60, art: 'obj-orchid_planter', worldArt: true },
+  { id: 'orchids', name: 'Orchids in bloom', detail: 'Photograph the Botanic orchid house, west of Bukit Timah MRT, while an orchid there is in bloom.', x: 49, y: 22, range: 5, bloom: true, level: 5, xp: 60, art: 'obj-orchid_planter', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [

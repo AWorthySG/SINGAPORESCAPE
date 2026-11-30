@@ -84,10 +84,11 @@ export const NURSERY_MARKUP = 3;    // a registered hybrid's seedling at the nur
 export const SHOP_SEEDLING_MARKUP = 1.5;   // a species seedling at the farm shops: this many sprays' value
 
 // ---------------- Places ----------------
-// The Botanic orchid house: a free 9 x 5 patch found near this tile (south of
-// Bukit Timah MRT), pots on two benches and the house's board. The shade-house
-// stands on a free 9 x 3 strip found beside your kampong home.
-export const BOTANIC_ANCHOR = { x: 63, y: 27 };
+// The Botanic orchid house: the first free 9 x 5 patch of grass found from this
+// tile (west of Bukit Timah MRT, on open grass in both world layouts: the house
+// lands a step or two from it), pots on two benches and the house's board. The
+// shade-house stands on a free 9 x 3 strip found beside your kampong home.
+export const BOTANIC_ANCHOR = { x: 49, y: 22 };
 export const BOTANIC_SIZE = [9, 5];
 export const BOTANIC_POTS = [[1, 1], [3, 1], [5, 1], [7, 1], [1, 3], [3, 3], [5, 3], [7, 3]];
 export const BOTANIC_BOARD = [4, 0];
@@ -117,7 +118,7 @@ export const REGISTRY_TITLE = 'Orchidist';
 export function orchidItems() {
   const out = {};
   for (const o of ORCHIDS) {
-    const hue = `hue-rotate(${Math.round(hueOf(o.petal) - 270)}deg) saturate(1.1)`;
+    const hue = tintFor(o.petal);
     out[o.spray] = { name: `${o.name} spray`, icon: '🌸', value: o.value, stackable: true, orchid: o.id,
       examine: `${o.examine} (Orchid Breeding ${o.level}${o.hybrid ? `: ${ORCHID_NAME(o.parents[0])} x ${ORCHID_NAME(o.parents[1])}` : ''})`, artFrom: ['moon_orchid', hue] };
     out[o.seedling] = { name: `${o.name} seedling`, icon: '🌱', value: Math.round(o.value * SHOP_SEEDLING_MARKUP), stackable: true, orchid: o.id,
@@ -126,6 +127,14 @@ export function orchidItems() {
   return out;
 }
 const ORCHID_NAME = (id) => KINDS.find((k) => k[0] === id)?.[1] || id;
+/** A CSS filter that colours the moon orchid's white sticker towards `hex`:
+ *  sepia gives the white petals a colour to turn, then the hue is turned to the
+ *  orchid's (sepia sits near 38 degrees) and saturated as much as its petals are. */
+export function tintFor(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+  return `sepia(0.85) saturate(${(1.4 + sat * 5).toFixed(1)}) hue-rotate(${Math.round(hueOf(hex) - 38)}deg) brightness(${(1.02 - sat * 0.1).toFixed(2)})`;
+}
 /** The hue of a #rrggbb colour, in degrees. */
 export function hueOf(hex) {
   const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;

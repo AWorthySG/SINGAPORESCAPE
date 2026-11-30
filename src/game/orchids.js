@@ -26,6 +26,7 @@ import { HOME_W, HOME_H } from './home.js';
 import { unlockFx } from './skillunlocks.js';
 import { makeXp } from './skilling.js';
 import { TICK_MS } from '../config.js';
+import { TERRAIN } from '../data/world.js';
 
 const SKILL = 'orchids';
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -49,14 +50,17 @@ export function orchidXpMult(lvl) {
   return t[t.length - 1][1];
 }
 
+const GRASSY = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS]);
 /** The first free w x h patch of open ground found spiralling out from `anchor`
- *  (none of `avoid`'s rectangles touched): { x, y } or null. Deterministic. */
-export function findPatch(world, anchor, w, h, avoid = [], reach = 24) {
+ *  (none of `avoid`'s rectangles touched; with `grassy`, all of it grass, not a
+ *  quarry's sand or a road): { x, y } or null. Deterministic. */
+export function findPatch(world, anchor, w, h, avoid = [], reach = 24, grassy = false) {
   const hit = (x, y) => avoid.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
   const zone = world.zoneAt?.(anchor.x, anchor.y)?.name;
   const free = (x0, y0) => {
     for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
       if (!world.inBounds(x, y) || world.isBlocked(x, y) || world.objectAt(x, y) || hit(x, y)) return false;
+      if (grassy && !GRASSY.has(world.terrainAt(x, y))) return false;
       if (zone && world.zoneAt?.(x, y)?.name !== zone) return false;
     }
     return true;
@@ -79,7 +83,7 @@ export class OrchidHouse {
     this.today = { cut: 0, sprays: 0 };   // this session (not saved)
     this.pots = { botanic: [], home: [] };
     const w = game.world;
-    this.origin = w?.addObject ? findPatch(w, w.authoredTile?.(BOTANIC_ANCHOR) ?? BOTANIC_ANCHOR, ...BOTANIC_SIZE) : null;
+    this.origin = w?.addObject ? findPatch(w, w.authoredTile?.(BOTANIC_ANCHOR) ?? BOTANIC_ANCHOR, ...BOTANIC_SIZE, [], 24, true) : null;
     if (this.origin) {
       this.board = w.addObject('orchid_board', this.origin.x + BOTANIC_BOARD[0], this.origin.y + BOTANIC_BOARD[1], { house: 'botanic' });
       this.pots.botanic = BOTANIC_POTS.map(([dx, dy], slot) => w.addObject('orchid_pot', this.origin.x + dx, this.origin.y + dy, { house: 'botanic', slot, kind: null, growLeft: 0 }));
