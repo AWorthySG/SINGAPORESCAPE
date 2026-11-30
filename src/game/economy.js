@@ -14,7 +14,7 @@
 import { getItem } from '../data/items.js';
 import {
   MARKET_GOODS, COLLECTOR_PIECES, MARKET_SLOTS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX,
-  MARKET_OFF_STEP, MARKET_OFF_MAX, LANDMARKS, LANDMARK_BY_ID, REROLL_BASE, REROLL_VALUE, REROLL_STEP,
+  MARKET_OFF_STEP, MARKET_OFF_MAX, LANDMARKS, LANDMARK_BY_ID, REROLL_BASE, REROLL_VALUE, REROLL_STEP, REPAIR_VALUE, REPAIR_MIN,
 } from '../data/economy.js';
 import { rollEnchantOffers } from './mastery.js';
 import { seeded } from './bounty.js';
@@ -177,6 +177,31 @@ export class Economy {
     return g._enchantOffers[key];
   }
 
+  // ---------------- The tinker's service ----------------
+  /** Gadgets in your pack that wear and aren't as good as new: [{ id, left, uses, price }]. */
+  worn() {
+    const t = this.game.tinkering;
+    if (!t?.carried) return [];
+    return t.carried().filter((g) => g.wears && g.left < g.grade.uses).map((g) => ({ id: g.id, left: g.left, uses: g.grade.uses, price: this.repairPrice(g.id) }));
+  }
+  /** What mending gadget `id` costs now: more the more worn it is. */
+  repairPrice(id) {
+    const t = this.game.tinkering, it = getItem(id);
+    const uses = it.gadget ? t.usesLeft(id) : 0, full = t.carried?.().find((g) => g.id === id)?.grade.uses || uses || 1;
+    const share = Math.max(0, 1 - uses / full);
+    return Math.max(REPAIR_MIN, Math.round((it.value || 0) * REPAIR_VALUE * share));
+  }
+  /** Mend gadget `id` to as good as new, for coins. True when done. */
+  repairGadget(id) {
+    const g = this.game, w = this.worn().find((x) => x.id === id);
+    if (!w) { g.msg?.('That gadget needs no mending.', 'system'); return false; }
+    if (!this.pay(w.price)) { g.msg?.(`The tinker wants ${fmt(w.price)} coins to mend that.`, 'system'); return false; }
+    delete g.tinkering.wear[id];
+    g.msg?.(`The tinker mends your ${getItem(id).name.toLowerCase()} for ${fmt(w.price)} coins: good as new.`, 'system');
+    g.bus?.emit('economy');
+    return true;
+  }
+
   // ---------------- For you ----------------
   /** The next thing worth saving for, for the For you list: { text, cost, have } or null. */
   goal() {
@@ -217,7 +242,7 @@ export function thievingPerks(lvl) {
   const nextSlot = MARKET_SLOTS.find(([l]) => l > lvl);
   const per = thiefCoinsPerXp(lvl);
   return [
-    { id: 'light', name: 'Light fingers', text: per > 0 ? `Every theft turns up about ${per >= 0.1 ? per.toFixed(2) : per.toFixed(3)} coins for each XP it pays (as well as its loot), so the best Thieving pays the best coins on the island.` : 'Every theft turns up coins as well as its loot.' },
+    { id: 'light', name: 'Light fingers', text: per > 0 ? `Every theft turns up about ${fmt(per * 1000)} coins for every 1,000 XP it pays (as well as its loot), so the best Thieving pays the best coins on the island.` : 'Every theft turns up coins as well as its loot.' },
     { id: 'silver', name: 'Silver tongue', text: `Shops pay ${silverTongue(lvl)}% more for what you sell.`, next: nextSilver && `${silverTongue(lvl) + 1}% at Thieving ${nextSilver}` },
     { id: 'lane', name: 'Back-lane contacts', text: `${marketDiscount(lvl)}% off at the Pasar malam, ${marketSlotsAt(lvl)} of its goods on show each day${lvl >= BACK_LANE_LEVEL ? ', and the back lane' : ''}${lvl >= COLLECTOR_LEVEL ? ' and its collector\'s piece' : ''}.`,
       next: [lvl < BACK_LANE_LEVEL && `the back lane at Thieving ${BACK_LANE_LEVEL}`, nextOff && `${marketDiscount(lvl) + 1}% off at ${nextOff}`,

@@ -19,6 +19,10 @@
 //    kampong perk (better prices, a bigger market): none of them XP.
 //  - The fortune teller: rerolls an enchant offer for coins instead of a
 //    ward, dearer each time on the same piece the same day.
+//  - The tinker's service: mends a worn Tinkering gadget for coins.
+//  The new life skills' own supplies (kampong feed, hive frames, kite paper,
+//  orchid seedlings) are left at their shops: each is spent for XP, so selling
+//  more of them here would be XP bought with coins.
 //  - Thieving's own perks: Light fingers (thieving.js), Silver tongue (better
 //    prices when you sell) and Back-lane contacts (the market's back lane,
 //    more of its stalls, a discount).
@@ -89,6 +93,13 @@ export const LANDMARKS = [
     story: 'A shelter by the river mouth for the old inscribed stone, so everyone can come and wonder at its writing. The island\'s thanks are yours.' },
 ];
 export const LANDMARK_BY_ID = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
+
+// ---------------- The tinker's service ----------------
+// A gadget (Tinkering) worn part-way or out, mended to as good as new for coins
+// instead of a repair kit: REPAIR_VALUE times its value for a fully worn one
+// (less for one only part worn), never under REPAIR_MIN. A time-saver, not XP:
+// the kit's Tinkering XP is only paid to whoever makes a kit.
+export const REPAIR_VALUE = 250, REPAIR_MIN = 25000;
 
 // ---------------- The fortune teller ----------------
 // Reroll an item's enchant offer for coins: REROLL_BASE or REROLL_VALUE times

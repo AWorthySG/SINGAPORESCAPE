@@ -1,12 +1,14 @@
 // The Coin purse window (src/game/economy.js): what coins are for. Three tabs,
 // every tappable thing a finger-sized <button>, laid out for a phone first:
-//   Pasar malam  the day's goods, each a card with its price, how many are
+//   Market       the Pasar malam: the day's goods, each a card with its price, how many are
 //                left today and Buy buttons; the back lane and the collector's
 //                piece (Thieving) below, locked until your level opens them.
 //   Kampong      the landmark donations go to now (a progress bar and Give
 //                buttons), the ones restored (each with its title to wear) and
 //                the ones still ahead.
-//   Thieving     its coin perks now and next, and where the fortune teller is.
+//   Services     the fortune teller (in the Enchant window) and the tinker,
+//                who mends worn gadgets for coins.
+//   Thieving     its coin perks now and next.
 // Opened from the quick bar or search ("Coin purse"), the For you list, the
 // Thieving skill guide and the Enchant window. Redraws on the 'economy' event.
 // Does nothing without a DOM.
@@ -20,12 +22,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 /** 1.5M, 2.25B, 12.4K: coin sums on a narrow screen. */
 export const shortCoins = (n) => (n >= 1e12 ? `${+(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M`
   : n >= 1e4 ? `${+(n / 1e3).toFixed(1)}K` : formatNumber(Math.round(n)));
-const TABS = [{ id: 'market', name: 'Pasar malam' }, { id: 'kampong', name: 'Kampong' }, { id: 'thief', name: 'Thieving' }];
+const TABS = [{ id: 'market', name: 'Market' }, { id: 'kampong', name: 'Kampong' }, { id: 'services', name: 'Services' }, { id: 'thief', name: 'Thieving' }];
 
 function headHTML(game) {
   const e = game.economy;
   return `<div class="purse-head">${itemIconSVG('coins', 30)}<span><b>${shortCoins(e.coins())} coins</b>`
-    + `<small>${formatNumber(e.coins())} in your pack and bank${e.spent ? ` · ${shortCoins(e.spent)} spent here so far` : ''}</small></span></div>`;
+    + `<small>${Math.round(e.coins()).toLocaleString('en-GB')} in your pack and bank${e.spent ? ` · ${shortCoins(e.spent)} spent here so far` : ''}</small></span></div>`;
 }
 
 function goodHTML(game, s) {
@@ -77,11 +79,20 @@ function kampongHTML(game) {
   return html;
 }
 
+function servicesHTML(game) {
+  const e = game.economy, worn = e.worn();
+  return '<div class="purse-landmark"><b>The fortune teller</b><small>In any Enchant window: reroll the three lines on offer for coins instead of a ward. Each reroll of the same piece costs half as much again that day.</small></div>'
+    + '<div class="purse-sub">The tinker: mend your gadgets</div>'
+    + (worn.length ? worn.map((w) => `<div class="purse-good"><span class="purse-ic">${itemIconSVG(w.id, 34)}</span>`
+      + `<span class="purse-txt"><b>${esc(getItem(w.id).name)}</b><small>${formatNumber(w.left)} of ${formatNumber(w.uses)} uses left</small><small><b class="purse-price">${shortCoins(w.price)}</b> to mend</small></span>`
+      + `<span class="purse-btns"><button type="button" class="wm-go" data-mend="${esc(w.id)}"${e.coins() >= w.price ? '' : ' disabled'}>Mend</button></span></div>`).join('')
+      : '<div class="modal-hint">None of the gadgets in your pack is worn. (Tinkering makes gadgets; a repair kit in your pack mends one for free when it wears out.)</div>');
+}
+
 function thiefHTML(game) {
   const lvl = game.skills.level('thieving');
   return `<div class="purse-head">${skillIconSVG('thieving', 30)}<span><b>Thieving ${lvl}</b><small>The island's coin skill: cheeky kampong rascals do well for themselves.</small></span></div>`
-    + thievingPerks(lvl).map((p) => `<div class="purse-landmark"><b>${esc(p.name)}</b><small>${esc(p.text)}</small>${p.next ? `<small>Next: ${esc(p.next)}</small>` : ''}</div>`).join('')
-    + '<div class="purse-landmark"><b>The fortune teller</b><small>In any Enchant window: reroll the three lines on offer for coins instead of a ward. Each reroll of the same piece costs more that day.</small></div>';
+    + thievingPerks(lvl).map((p) => `<div class="purse-landmark"><b>${esc(p.name)}</b><small>${esc(p.text)}</small>${p.next ? `<small>Next: ${esc(p.next)}</small>` : ''}</div>`).join('');
 }
 
 /** Open the Coin purse at a tab ('market', 'kampong' or 'thief'). */
@@ -91,7 +102,7 @@ export function openCoinPurse(ui, tab = 'market') {
   let cur = TABS.some((t) => t.id === tab) ? tab : 'market';
   const render = (body) => {
     body.innerHTML = `<div class="sgx-chips home-tabs">${TABS.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
-      + `<div class="home-body purse">${headHTML(game)}${cur === 'kampong' ? kampongHTML(game) : cur === 'thief' ? thiefHTML(game) : marketHTML(game)}</div>`;
+      + `<div class="home-body purse">${headHTML(game)}${cur === 'kampong' ? kampongHTML(game) : cur === 'services' ? servicesHTML(game) : cur === 'thief' ? thiefHTML(game) : marketHTML(game)}</div>`;
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'purse') return;
@@ -100,6 +111,7 @@ export function openCoinPurse(ui, tab = 'market') {
       else if (d.buy) e.buy(d.buy, Number(d.n) || 1);
       else if (d.give) e.donate(d.give === 'all' ? Infinity : Number(d.give));
       else if (d.title !== undefined) e.setTitle(d.title || null);
+      else if (d.mend) e.repairGadget(d.mend);
       else return;
       const sc = body.scrollTop; render(body); body.scrollTop = sc;
     };

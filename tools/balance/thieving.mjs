@@ -79,11 +79,15 @@ export function workSource(src, lvl, { ticks = TICKS, seed = 20261112, classId =
   return { xp: gained * k, coins: c * k, value: (c + l) * k, sold: (c + l * (sold ?? 0.4)) * k, deaths };
 }
 
-/** The best source at a level (by XP an hour), with the coins it brings. */
+/** The best source at a level (by XP an hour), with the coins it brings.
+ *  `opts.top`: work only the that many highest-level sources (the best is
+ *  always among the newest few; the tests save time with it). */
 export function bestThieving(lvl, opts = {}) {
   let best = null;
   const all = [];
-  for (const s of thievingSources(lvl)) {
+  let list = thievingSources(lvl);
+  if (opts.top) list = list.sort((a, b) => b.level - a.level).slice(0, opts.top);
+  for (const s of list) {
     const r = workSource(s, lvl, opts);
     if (!r) continue;
     all.push({ ...s, ...r });
