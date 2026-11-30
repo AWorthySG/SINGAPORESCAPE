@@ -4,6 +4,7 @@
 import { drawBuildingSun, drawLayeredObject, isDepthShop } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind } from './foliage.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
+import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
 import { CROPS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
@@ -363,6 +364,9 @@ function creaturePose(c, opts, t, seed) {
   const fg = !floats && ak < 0 && !opts.calm ? fidget(t, seed) * (1 - m) : 0;
   if (fg > 0) { dy -= fg * 1.8; sy += fg * 0.045; sx -= fg * 0.03; }
   else if (!floats && ak < 0 && !opts.calm && m < 0.99) { const ld = fidgetLand(t, seed) * (1 - m); sy -= ld * 0.05; sx += ld * 0.035; }   // and squashes as it lands
+  // Asleep, or a little idle habit of its own (sniffing, grazing, basking: creaturelife.js).
+  const lp = ak < 0 && opts.entity ? lifePose(opts.entity, t) : null;
+  if (lp) { dx += lp.dx; dy += lp.dy; rot += lp.rot; sx *= lp.sx; sy *= lp.sy; }
   const a = _lunge;
   a.dx = 0; a.rot = 0; a.sx = 0; a.sy = 0;
   const b = swingBeats(ak);
