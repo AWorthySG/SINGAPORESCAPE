@@ -65,12 +65,12 @@ function wildSpot(g) {
 }
 
 /** A character of class `cls` kitted out at level L (see the notes above). */
-export function setupClass(cls, L, seed = 20261112) {
+export function setupClass(cls, L, seed = 20261112, layout) {
   const C = CLASS_BY_ID[cls], style = C.style;
   seedRandom(seed);
   globalThis.localStorage = fakeStorage();
   clearSave();
-  const g = new Game(); g.start(); g.chooseClass(cls);
+  const g = new Game(layout ? { layout } : undefined); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.msg = () => {};
   // Class against class: the Prayer Burst (which fires by itself in any fight
