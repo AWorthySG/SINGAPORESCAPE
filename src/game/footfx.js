@@ -101,14 +101,19 @@ function splash(game, who) {
 // sand and mud, and anyone stepping by the water rings it. Only those within a
 // few screens' reach, and only on the frame a step lands, so it stays cheap.
 const MARK_RADIUS = 12;
+// Each walker's last step is kept here, off the monster itself: monsters keep
+// one fixed shape from the moment they are made (tests/crowdlogic.test.mjs).
+const lastStep = new WeakMap();
 function monsterMarks(game, marks, p) {
   const list = game._npcsAround ? game._npcsAround() : game.npcs || [];
   for (const n of list) {
-    if (!n.alive || Math.abs(n.x - p.x) > MARK_RADIUS || Math.abs(n.y - p.y) > MARK_RADIUS) { n._markPhase = undefined; continue; }
-    const was = n._markPhase;
-    n._markPhase = n.walkPhase;
-    if (was === undefined || Math.floor(n.walkPhase + 1e-9) <= Math.floor(was + 1e-9)) { n._markX = n.x; n._markY = n.y; continue; }
-    stepMarks(game.world, marks, n, n._markX ?? n.x, n._markY ?? n.y, game.playMs || 0, { prints: (n.def?.scale || 1) >= 1.25 });
-    n._markX = n.x; n._markY = n.y;
+    if (!n.alive || Math.abs(n.x - p.x) > MARK_RADIUS || Math.abs(n.y - p.y) > MARK_RADIUS) { lastStep.delete(n); continue; }
+    const st = lastStep.get(n);
+    if (!st) { lastStep.set(n, { phase: n.walkPhase, x: n.x, y: n.y }); continue; }
+    const was = st.phase;
+    st.phase = n.walkPhase;
+    if (Math.floor(n.walkPhase + 1e-9) <= Math.floor(was + 1e-9)) { st.x = n.x; st.y = n.y; continue; }
+    stepMarks(game.world, marks, n, st.x, st.y, game.playMs || 0, { prints: (n.def?.scale || 1) >= 1.25 });
+    st.x = n.x; st.y = n.y;
   }
 }
