@@ -129,6 +129,49 @@ logic decoupled.
 
 ---
 
+## Art still drawn in code
+
+Most of the world uses painted A-Worthy sticker art (`assets/`). A few things
+are still drawn in canvas code. Each one imitates the style: chunky rounded
+shapes, two-tone cel shading lit from the top left, warm pastels, a navy ink
+line (`#22304A`, about 2% of the object's size) round the silhouette, and a
+soft navy contact shadow. In the world, painted objects have no white
+die-cut edge. They are matched as closely as code allows, but painted art
+would be better.
+
+| What | Where | Notes |
+|---|---|---|
+| Festival decorations | `src/render/festivalart.js` (pictures), `src/render/festivalfx.js` (placement) | Baked once into bitmaps; flames, twinkle and glow animate on top |
+| Festival fireworks | `src/render/festivalfx.js` (`drawSky`) | Particles; fine as code |
+| Ground details (tufts, pebbles, shells, lily pads, reeds, drains, petals) | `src/render/terrainfx.js` (`drawDetail`) | Baked into the terrain chunks |
+| Kampong cats, and the bird fallbacks while art loads | `src/render/ambient.js` | `drawCat`, `drawBirdShape`, `drawWings` |
+| Combat and spell effects | `src/render/renderer.js`, `src/render/juice.js` | Particles and rings; fine as code |
+
+(Campfires and farm patches used to be procedural; they now have painted
+frames, `assets/world/obj-fire-*` and `obj-farm_patch-*`.)
+
+**The ideal fix for the festival decorations is one painted sticker sheet.**
+Paint these items on white, cut each to `assets/world/fest-<name>.webp` (about
+5x the world size below, like the other world objects) with the white backing
+removed, register them like `WORLD_ART` and
+draw them in `festivalart.js` in place of the code shapes. The anchor is where
+the picture hangs from the string, or where it stands on the ground. Sizes are
+world pixels (1 tile = 32).
+
+| File | Item | Size (w × h) | Anchor |
+|---|---|---|---|
+| `fest-diya` | Clay oil lamp, spout to the right with the wick on it, painted rim | 25 × 15 | foot |
+| `fest-pelita` | Bamboo stake with segment rings, small green tin cup with a gold lip | 16 × 40 | foot of the stake |
+| `fest-pole-<red\|gold\|green\|orange>` | Bamboo pole for the strings, coloured knob on top | 12 × 48 | foot |
+| `fest-lantern-<red\|orange\|pink\|yellow\|teal>` | Round ribbed paper lantern, gold caps, tassel, lit from inside | 17 × 24 | top of its cord |
+| `fest-bulb-<colour>` | Rounded string-light bulb in a grey socket, white glint. Colours: red, green, yellow, blue (Christmas); orange, yellow, pink (Deepavali); green, yellow (Hari Raya); gold, cream (New Year) | 10 × 12 | socket |
+| `fest-ketupat` | Woven ketupat diamond, gold with green weave, two ribbon tails | 12 × 17 | top |
+| `fest-flag-<red\|white>` | Bunting pennant | 10 × 11 | top edge |
+| `fest-kolam` | Kolam seen from above and squashed to 62% height (lies flat) | 56 × 36 | centre |
+| `fest-flame` (optional) | Teardrop flame with a white-hot heart; may stay in code so it can flicker | 8 × 11 | base |
+
+---
+
 ## Tests
 
 The combat math, XP curve, pathfinding, inventory/bank logic, and a full

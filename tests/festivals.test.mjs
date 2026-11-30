@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { FESTIVALS, FESTIVAL_IDS, DATES, festivalsOn, currentFestival, fireworksTonight } from '../src/game/festivals.js';
 import { FestivalFx, festivalLayout } from '../src/render/festivalfx.js';
+import { drawArt, drawGlow } from '../src/render/festivalart.js';
 import { getItem } from '../src/data/items.js';
 
 // Local noon on a date, so no time zone can push it onto the next day.
@@ -225,4 +226,33 @@ test('the oil lamps, pelita and fairy lights glow at phone scale; low graphics d
   // Deepavali's clay lamps and Hari Raya's pelita warm the paving round them.
   assert.ok(run('2026-11-08', false).lights.length > run('2026-11-08', true).lights.length);
   assert.ok(run('2027-03-10', false).lights.length > run('2027-03-10', true).lights.length);
+});
+
+test('festival pictures: drawn straight onto the canvas headless, baked once and blitted with a DOM', () => {
+  const calls = { drawImage: 0, ellipse: 0 };
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : (...a) => { if (k in calls) calls[k]++; }),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+  const kinds = [['lantern', '#e8483f'], ['bulb', '#ff6f73'], ['ketupat'], ['flag', '#ffffff', 3], ['pole', '#f5c542', 32], ['diya'], ['pelita'], ['flame'], ['kolam']];
+  // Headless (no document): every picture draws its shapes directly, no bitmap.
+  for (const [k, a, b] of kinds) assert.doesNotThrow(() => drawArt(ctx, k, 10, 10, a, b), k);
+  assert.equal(calls.drawImage, 0);
+  assert.ok(calls.ellipse > 10);
+  assert.doesNotThrow(() => drawGlow(ctx, 0, 0, 9, '#ffd24d', 0.5));
+  // With a DOM: the first draw bakes (a few canvases), later ones only blit.
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let made = 0;
+  globalThis.document = { createElement: () => { made++; return { width: 0, height: 0, getContext: () => ctx }; } };
+  try {
+    drawArt(ctx, 'bulb', 0, 0, '#123456');
+    const baked = made;
+    assert.ok(baked >= 3, 'art, ink and the finished picture');
+    const blits = calls.drawImage;
+    for (let i = 0; i < 20; i++) drawArt(ctx, 'bulb', i, 0, '#123456');
+    assert.equal(made, baked, 'never baked again');
+    assert.equal(calls.drawImage, blits + 20, 'one blit a draw');
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+  }
 });
