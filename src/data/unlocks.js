@@ -99,6 +99,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Golden harvest', desc: '+15% chance of an extra jar of honey', fx: { double: 0.15 } },
     { level: 99, name: 'Queen of the kampong', desc: 'Hives fill 15% faster still, +10% extra honey', fx: { grow: 0.15, double: 0.10 } },
   ],
+  kampong_keeping: [
+    { level: 10, name: 'Happy hens', desc: '10% chance of one more egg, jug or bundle each collection', fx: { double: 0.10 } },
+    { level: 25, name: 'Well fed', desc: 'Animals are ready 10% sooner', fx: { grow: 0.10 } },
+    { level: 50, name: 'Farm teleport', desc: 'Teleport to Kranji, by the buffalo wallow and your home', teleport: 'kranji' },
+    { level: 75, name: 'Prize stock', desc: '+15% chance of one more of what they give', fx: { double: 0.15 } },
+    { level: 99, name: 'Kampong elder', desc: 'Animals are ready 15% sooner still, +10% more of what they give', fx: { grow: 0.15, double: 0.10 } },
+  ],
   farming: [
     { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },
     { level: 25, name: 'Rich soil', desc: 'Crops grow 10% faster', fx: { grow: 0.10 } },
@@ -147,6 +154,13 @@ export const SKILL_UNLOCKS = {
     { level: 50, name: 'Hawker centre teleport', desc: 'Teleport to Marina Bay, by the hawker centre', teleport: 'marina_bay' },
     { level: 75, name: 'Wok hei', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
     { level: 99, name: 'Hawker legend', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
+  ],
+  tinkering: [
+    { level: 10, name: 'Spare screws', desc: '5% chance a make keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick fingers', desc: '5% chance to make twice in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Workshop teleport', desc: 'Teleport to Kampong Glam, by the tinker\'s bench', teleport: 'kampong_glam' },
+    { level: 75, name: 'Well oiled', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Master tinker', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
   ],
   enchanting: [
     { level: 10, name: 'Steady hand', desc: '5% chance an enchant keeps its materials', fx: { save: 0.05 } },

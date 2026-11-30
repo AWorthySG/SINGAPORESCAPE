@@ -13,6 +13,7 @@ import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
+import { FARMS, HOME_PEN } from './kampongkeeping.js';
 
 export const OBJECTS = {
   // ---------------- Trees ----------------
@@ -822,6 +823,15 @@ export const OBJECTS = {
   hawker_counter: { name: 'Your hawker stall', label: 'Your stall', type: 'hawkstall', verb: 'Run', emoji: '🍜', blocking: true, skill: 'hawkering',
     examine: 'A stall of your own, with a wok, a till and a queue of hungry townsfolk.' },
 };
+// Kampong Keeping's pens (kampongkeeping.js): six to a farm, placed at run time
+// by src/game/kampongkeeping.js; feed the animals, collect what they give. The
+// home's pens are built with Construction (home.js), and keep the animal you choose.
+for (const f of FARMS) {
+  OBJECTS[f.pen] = { name: `${f.animal} pen`, label: 'Pen', type: 'pen', verb: 'Tend', emoji: '🐔', blocking: true,
+    skill: 'kampong_keeping', level: f.level, farm: f.id, color: f.color, examine: `${f.examine} (Kampong Keeping ${f.level})` };
+}
+OBJECTS[HOME_PEN] = { name: 'Home pen', label: 'Pen', type: 'pen', verb: 'Tend', emoji: '🐔', blocking: true, skill: 'kampong_keeping', level: 1, home: true,
+  color: '#c8843a', examine: 'A pen of your own in the kampong yard. Choose which animals live in it.' };
 
 // Preserve the footprints that seeded subsequent placements in the old map.
 export const GENERATION_ONLY_SCENERY = new Set(['ruin', 'temasek_gate']);
@@ -1071,6 +1081,10 @@ for (const a of APIARIES) {
 }
 OBJECTS[HOME_HIVE] = { name: 'Home hive', label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true, skill: 'beekeeping', level: 1, home: true,
   color: '#f0c050', examine: 'Your own kampong hive. Its bees forage the farm patches nearby: grow flowers there for finer honey.' };
+// Tinkering's benches (src/game/tinkering.js places them at run time, beside the
+// towns' lumber yards, so the seeded world is left alone).
+OBJECTS.tinker_bench = { name: 'Tinker\'s bench', type: 'tinker', verb: 'Tinker at', emoji: '⚙️', blocking: true,
+  skill: 'tinkering', examine: 'A cluttered bench with a vice, a tin of springs and a radio that only plays old songs. Cogs, gadgets and repairs are made here.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

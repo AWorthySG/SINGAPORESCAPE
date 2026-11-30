@@ -31,6 +31,9 @@ import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawOrchidPot } from './orchidart.js';
 import { drawHive } from './hiveart.js';
+import { drawPen } from './penart.js';
+import { FARM_BY_ID } from '../data/kampongkeeping.js';
+import { getNpc } from '../data/npcs.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3325,6 +3328,18 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   ctx.restore();
 }
 
+// A Kampong Keeping pen with its animal inside: the creature's painted art,
+// small and calm, where it has one (penart.js draws the rest).
+function drawKeepPen(ctx, obj, cx, cy, time) {
+  const f = FARM_BY_ID[obj.def.farm || obj.animal] || null;
+  const state = !obj.fed ? 'hungry' : obj.readyLeft > 0 ? 'content' : 'ready';
+  let def = null;
+  try { def = f?.npc ? getNpc(f.npc) : null; } catch { def = null; }
+  const animal = def ? (c, x, y) => drawCreature(c, f.npc, x, y, { time, still: true, pet: true, calm: true, low: true, scale: 0.6,
+    sprite: def.sprite, color: def.color, family: def.family }) : null;
+  return drawPen(ctx, obj, cx, cy, time, state, f, animal);
+}
+
 function drawObjectRaw(ctx, obj, cx, cy, time) {
   const t = obj.def.type;
   switch (t) {
@@ -3342,7 +3357,9 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'craft': return craftTable(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
     case 'hive': return drawHive(ctx, obj, cx, cy, time, !obj.frame ? 'empty' : obj.fillLeft > 0 ? 'filling' : 'full');   // Beekeeping (hiveart.js)
+    case 'pen': return drawKeepPen(ctx, obj, cx, cy, time);   // Kampong Keeping (penart.js)
     case 'herblore': return apothecaryTable(ctx, cx, cy, time);
+    case 'tinker': return tinkerBench(ctx, cx, cy, time);
     case 'enchant': return enchantTable(ctx, cx, cy, time);
     case 'fletch': return fletchingBench(ctx, cx, cy);
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
@@ -3596,6 +3613,25 @@ function enchantTable(ctx, cx, cy, time) {
     const k = ((time * 0.0007) + i * 0.5) % 1;
     ctx.fillStyle = `rgba(255,236,160,${(1 - k).toFixed(2)})`;
     circle(ctx, cx + (i ? 6 : -6) + Math.sin(time * 0.003 + i) * 1.5, cy - 10 - k * 12, 1.3); ctx.fill();
+  }
+}
+
+// Tinker's bench (tinkering.js): a workbench with a vice, two cogs that turn
+// slowly and a little red toolbox (drawn until its painted picture arrives).
+function tinkerBench(ctx, cx, cy, time) {
+  drawShadow(ctx, cx, cy + 12, 15, 4.5);
+  ctx.fillStyle = '#8a6a4a'; rr(ctx, cx - 13, cy - 2, 26, 6, 2); ctx.fill(); line(ctx, OUTLINE, 1.4);
+  ctx.fillStyle = '#5a4430'; rr(ctx, cx - 11, cy + 4, 3, 9, 1); ctx.fill(); rr(ctx, cx + 8, cy + 4, 3, 9, 1); ctx.fill(); line(ctx, OUTLINE, 1.2);
+  ctx.fillStyle = '#8a96a8'; rr(ctx, cx - 11, cy - 7, 6, 5, 1.2); ctx.fill(); line(ctx, OUTLINE, 1);        // the vice
+  ctx.fillStyle = '#e8462e'; rr(ctx, cx + 5, cy - 6, 7, 4, 1); ctx.fill(); line(ctx, OUTLINE, 1);          // the toolbox
+  const turn = time * 0.0015;
+  for (const [x, y, r, col, dir] of [[cx - 1, cy - 7, 4, '#c8d0dc', 1], [cx + 3.6, cy - 10, 2.6, '#f5c84a', -1.5]]) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(turn * dir);
+    ctx.fillStyle = col;
+    for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.fillRect(-0.8, -r - 1.4, 1.6, 2); }
+    circle(ctx, 0, 0, r); ctx.fill(); line(ctx, OUTLINE, 1);
+    ctx.fillStyle = '#5a4430'; circle(ctx, 0, 0, r * 0.35); ctx.fill();
+    ctx.restore();
   }
 }
 

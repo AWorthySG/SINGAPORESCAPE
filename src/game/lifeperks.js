@@ -48,6 +48,8 @@ export const LIFE_PERKS = {
   herblore: { stat: 'lifesteal', max: 8, label: 'lifesteal', unit: '%' },
   hunter: { stat: 'bossDmg', max: 20, label: 'boss and champion damage', unit: '%' },
   farming: { stat: 'aoe', max: 30, label: 'area damage', unit: '%' },
+  // Kampong Keeping: a sturdy farmhand, as a little more area damage (Farming's stat: the two add up).
+  kampong_keeping: { stat: 'aoe', max: 15, label: 'area damage', unit: '%' },
   thieving: { stat: 'extra', max: 12, label: 'chance of an extra strike', unit: '%' },
   // Diving shares Fishing's stat (the sea's own perk): the two add up.
   diving: { stat: 'dmgPct', max: 10, label: 'damage (every style)', unit: '%' },
@@ -63,6 +65,8 @@ export const LIFE_PERKS = {
   enchanting: { stat: 'bossDmg', max: 10, label: 'boss and champion damage', unit: '%' },
   // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
   beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
+  // Tinkering: a tinker's eye for the weak joint in armour (Smithing's stat: the two add up).
+  tinkering: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },

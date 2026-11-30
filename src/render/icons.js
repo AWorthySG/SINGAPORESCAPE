@@ -13,6 +13,7 @@ import { CON_TIERS, CON_WOOD } from '../data/construction.js';
 import { ORCHIDS } from '../data/orchids.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
+import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
   // palettes
@@ -680,6 +681,43 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
+  // ---- Tinkering (tinkering.js): stickered vectors until the painted stickers arrive ----
+  const cog = (x, y, r, col, hi) => {
+    const teeth = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<rect x="${(x - 1.1).toFixed(2)}" y="${(y - r - 1.6).toFixed(2)}" width="2.2" height="3" rx="0.6" transform="rotate(${i * 45} ${x} ${y})"/>`; }).join('');
+    return `<g fill="${col}" stroke="${OL}" stroke-width="0.8">${teeth}</g><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${OL}" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="${(r * 0.38).toFixed(2)}" fill="${hi}" stroke="${OL}" stroke-width="0.8"/>`;
+  };
+  S.tinkering = `${cog(9, 13, 5.2, '#c8d0dc', '#ffffff')}${cog(16.5, 8, 3.4, '#f5c84a', '#fff3b0')}<path d="M13 21 L21 13" stroke="${OL}" stroke-width="3" stroke-linecap="round"/><path d="M13 21 L21 13" stroke="#c8905a" stroke-width="1.6" stroke-linecap="round"/>`;
+  // Cogs in each metal's colours (the smithing palette), a big one and a spring.
+  for (const c of COGS) {
+    const [col, hi] = METAL_PAL[c.metal] || [C.iron, C.ironHi];
+    I[c.id] = `${cog(10, 12, 5.6, col, hi)}${cog(17.5, 17, 3.2, col, hi)}<path d="M16 4 q2 1.2 0 2.4 q-2 1.2 0 2.4 q2 1.2 0 2.4" fill="none" stroke="${OL}" stroke-width="1.9"/><path d="M16 4 q2 1.2 0 2.4 q-2 1.2 0 2.4 q2 1.2 0 2.4" fill="none" stroke="${hi}" stroke-width="0.9"/>`;
+  }
+  const partsIcon = (a, b) => `<path d="M4 15 L9 11 L14 14 L10 20 Z" fill="${a}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>${cog(16, 9, 3.6, b, '#ffffff')}<circle cx="17" cy="18" r="2.2" fill="${a}" stroke="${OL}" stroke-width="0.9"/><path d="M5 6 L9 8" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M5 6 L9 8" stroke="${b}" stroke-width="1.2" stroke-linecap="round"/>`;
+  I.scrap_parts = partsIcon('#a8a49a', '#c8d0dc');
+  I.fine_parts = partsIcon('#9adcff', '#e0e8f0');
+  I.boss_parts = partsIcon('#d070ff', '#f5c84a');
+  I.repair_kit = `<rect x="3" y="8" width="18" height="12" rx="2.4" fill="#e8462e" stroke="${OL}" stroke-width="1.2"/><path d="M9 8 L9 5.4 L15 5.4 L15 8" fill="none" stroke="${OL}" stroke-width="1.6"/><rect x="3" y="12" width="18" height="2" fill="#b8341f"/><rect x="10.5" y="11" width="3" height="4" rx="0.6" fill="#f5c84a" stroke="${OL}" stroke-width="0.8"/>`;
+  // A gadget: its own little machine, on a plate in its grade's metal (iron, mithril, orichalcum, celestial).
+  const GADGET_LOOK = {
+    ore_sorter: `<path d="M6 7 L18 7 L15 13 L9 13 Z" fill="#9a948a" stroke="${OL}" stroke-width="1"/><circle cx="10" cy="10" r="1" fill="#46b3c4"/><circle cx="14" cy="9.6" r="1" fill="#e8c84a"/>`,
+    log_winch: `<rect x="6" y="7" width="12" height="5" rx="2.4" fill="#c8905a" stroke="${OL}" stroke-width="1"/><path d="M8 9.5 L16 9.5" stroke="#8a5a30" stroke-width="0.9"/>`,
+    tide_clock: `<circle cx="12" cy="10" r="4.6" fill="#e8f4ff" stroke="${OL}" stroke-width="1"/><path d="M8.6 11 q1.7 -1.6 3.4 0 q1.7 1.6 3.4 0" fill="none" stroke="#3a8aa0" stroke-width="1"/><path d="M12 10 L12 6.6" stroke="${OL}" stroke-width="0.9"/>`,
+    spring_trap: `<path d="M7 12 q1.2 -2 2.4 0 q1.2 2 2.4 0 q1.2 -2 2.4 0 q1.2 2 2.4 0" fill="none" stroke="${OL}" stroke-width="1.8"/><path d="M7 12 q1.2 -2 2.4 0 q1.2 2 2.4 0 q1.2 -2 2.4 0 q1.2 2 2.4 0" fill="none" stroke="#c8d0dc" stroke-width="0.9"/>`,
+    dowsing_compass: `<circle cx="12" cy="10" r="4.6" fill="#fff3d8" stroke="${OL}" stroke-width="1"/><path d="M12 6.4 L13.4 10 L12 13.6 L10.6 10 Z" fill="#e8462e" stroke="${OL}" stroke-width="0.7"/>`,
+    bellows_pump: `<path d="M7 12 L12 6.5 L17 12 Z" fill="#c8905a" stroke="${OL}" stroke-width="1"/><circle cx="18.5" cy="7" r="1.3" fill="#c8f0ff" stroke="${OL}" stroke-width="0.6"/><circle cx="20" cy="4.4" r="0.9" fill="#c8f0ff" stroke="${OL}" stroke-width="0.5"/>`,
+    seed_drill: `<path d="M12 5 L12 13" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M12 5 L12 13" stroke="#c8d0dc" stroke-width="1.2" stroke-linecap="round"/><circle cx="9" cy="12" r="1" fill="#7aa050"/><circle cx="15" cy="12" r="1" fill="#7aa050"/>`,
+    fire_bellows: `<path d="M7 12 L12 6.5 L17 12 Z" fill="#a8743a" stroke="${OL}" stroke-width="1"/><path d="M18 9 C19.6 7.6 19.6 6 18.8 4.8 C18.8 6 18 6.6 17.4 6.6 C17.6 7.6 17.2 8.4 18 9 Z" fill="#ef7a23" stroke="${OL}" stroke-width="0.6"/>`,
+    toolkit: `<rect x="6" y="7.5" width="12" height="5.5" rx="1.2" fill="#e8462e" stroke="${OL}" stroke-width="1"/><path d="M10 7.5 L10 5.6 L14 5.6 L14 7.5" fill="none" stroke="${OL}" stroke-width="1"/>`,
+    pollinator_drone: `<path d="M7 7 L17 7" stroke="${OL}" stroke-width="1.2"/><ellipse cx="7" cy="6" rx="2.6" ry="0.9" fill="#e8f4ff" stroke="${OL}" stroke-width="0.6"/><ellipse cx="17" cy="6" rx="2.6" ry="0.9" fill="#e8f4ff" stroke="${OL}" stroke-width="0.6"/><ellipse cx="12" cy="10" rx="3.6" ry="2.6" fill="#f5c84a" stroke="${OL}" stroke-width="1"/><path d="M11 7.6 L11 12.4 M13 7.6 L13 12.4" stroke="${OL}" stroke-width="0.9"/>`,
+    camera_rig: `<path d="M9 13 L12 9 L15 13" fill="none" stroke="${OL}" stroke-width="1.2"/><rect x="7" y="4.5" width="10" height="6" rx="1.4" fill="#5a6478" stroke="${OL}" stroke-width="1"/><circle cx="12" cy="7.5" r="2" fill="#9adcff" stroke="${OL}" stroke-width="0.8"/>`,
+    tide_chart: `<path d="M6 5 L18 5 L18 12.5 L6 12.5 Z" fill="#fff3d8" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><path d="M7.5 9 q1.5 -1.4 3 0 q1.5 1.4 3 0 q1.5 -1.4 3 0" fill="none" stroke="#3a8aa0" stroke-width="0.9"/><path d="M8 6.8 L11 6.8" stroke="#e8462e" stroke-width="0.8"/>`,
+  };
+  const PLATE = { basic: ['#a8a49a', '#d8d4ca'], fine: ['#5b6bd6', '#9aa8f0'], master: ['#d08a3a', '#f5c84a'], grand: ['#9a5ad8', '#e8c8ff'] };
+  for (const kind of Object.keys(GADGET_KINDS)) for (const G of GRADES) {
+    const [col, hi] = PLATE[G.id];
+    I[gadgetId(kind, G.id)] = `<rect x="3.5" y="14" width="17" height="6.5" rx="2" fill="${col}" stroke="${OL}" stroke-width="1.1"/>${cog(6.5, 17.2, 1.9, hi, '#ffffff')}${cog(17.5, 17.2, 1.9, hi, '#ffffff')}`
+      + `<path d="M12 13 L12 14" stroke="${OL}" stroke-width="1.6"/>${GADGET_LOOK[kind] || ''}`;
+  }
   // ---- Enchanting (enchanting.js): stickered vectors until the painted stickers arrive ----
   // The skill: a star-inlaid table top with a violet crystal and two sparkles over it.
   const sparkle = (x, y, r, col) => `<path d="M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z" fill="${col}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>`;
@@ -904,6 +942,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Weapons of the newer classes (pistols, shurikens, canes) and scout leather: painted stickers.
   ITEM_ART.add('hide_vest');
   ITEM_ART.add('upgrade_stone'); ITEM_ART.add('upgrade_ward');
+  // Tinkering's cogs, parts, gadgets and repair kit: stickers cut from their vectors until the painted ones arrive.
+  for (const id of TINKER_ITEM_IDS) ITEM_ART.add(id);
   for (const t of ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal']) {
     for (const w of ['pistol', 'shuriken', 'cane', 'scout_hood', 'scout_jerkin', 'scout_breeches']) ITEM_ART.add(`${t}_${w}`);
     // Art batch 1: the secondary weapon types, quivers and the scout, hide and mage gloves and boots.
@@ -996,6 +1036,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',
     'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle', 'honey_kaya_toast', 'honey_ginger_tea',
     'honey_glazed_chicken', 'tualang_honey_cake', 'propolis_salve', 'royal_jelly_tonic']) ITEM_ART.add(id);
+  // Kampong Keeping (kampongkeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  for (const id of ['duck_egg', 'goat_milk', 'koi', 'wool', 'fresh_milk', 'buffalo_milk', 'peacock_feather', 'angora_wool', 'argus_plume',
+    'phoenix_down', 'cloud_fleece', 'kampong_feed', 'half_boiled_eggs', 'salted_egg_chicken', 'goat_milk_pudding', 'milk_tea', 'buffalo_curd',
+    'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
   const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
@@ -1095,6 +1139,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <ellipse cx="15.6" cy="4.8" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(-25 15.6 4.8)"/><ellipse cx="19" cy="4.6" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(25 19 4.6)"/>
     <ellipse cx="17.4" cy="8.6" rx="4.2" ry="3" fill="#f5c84a" stroke="${OL}" stroke-width="1.1"/><path d="M16 5.9 L16 11.3 M18.8 5.9 L18.8 11.3" stroke="${OL}" stroke-width="1.3"/>
     <circle cx="21.2" cy="8.2" r="0.8" fill="${OL}"/>`;
+  // Kampong Keeping: a kampong hen by a basket of eggs (a stickered vector until its painted icon arrives).
+  S.kampong_keeping = `<path d="M3 17 C3 14 6 13 10 13 C14 13 16 14 16 17 L15 21 L4 21 Z" fill="#c8945a" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M4 16.6 L15 16.6 M5 19 L14 19" stroke="#a8743a" stroke-width="0.9"/>
+    <ellipse cx="7.4" cy="13" rx="2" ry="2.5" fill="#fbf4e4" stroke="${OL}" stroke-width="0.9"/><ellipse cx="11.4" cy="12.8" rx="2" ry="2.5" fill="#f3e6c8" stroke="${OL}" stroke-width="0.9"/>
+    <path d="M13 9 C13 5.5 15.5 4 18 4.6 C20.6 5.2 21.6 8 20.6 10.6 C19.6 13 16.6 13.6 14.6 12.6 C13.6 12 13 10.6 13 9 Z" fill="#fbf8f0" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M17.4 4.8 C17 3.2 18 2.2 18.8 3 C19.4 2 20.6 2.8 20 4 C20.6 4.6 19.8 5.6 18.8 5.2" fill="#e8402a" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M20.8 7.2 L22.8 7.8 L20.8 8.6 Z" fill="#f5a030" stroke="${OL}" stroke-width="0.7" stroke-linejoin="round"/>
+    <circle cx="19.2" cy="7.2" r="0.7" fill="${OL}"/><path d="M14.6 9.6 C15.8 10.4 17 10.4 18 9.8" stroke="#d8c8a8" stroke-width="0.9" fill="none"/>`;
   S.sailing = `<path d="M3 17h18l-4 4H7zM12 3v12H5zM14 7l5 8h-5z" fill="#81caca" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
   S.photography = `<path d="M3 7h5l1-2h6l1 2h5v12H3z" fill="#d6a8b8" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="#9cd2dc" stroke="${OL}" stroke-width="1.2"/>`;
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;

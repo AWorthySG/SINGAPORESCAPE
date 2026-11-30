@@ -204,3 +204,24 @@ export function recordHarvest(game, obj, crop, rolled) {
   game.bus.emit('sfx', 'dropepic');
   return n;
 }
+
+// Kampong Keeping's bumper day (the same burst for a pen): about one collection
+// in 20 the animals were extra happy, and give what they give ten times a stock
+// of 1-14 over again, with XP for every one, sized on the yield the collection
+// rolled (as a record harvest).
+/** After a collection from farm `f` (kampongkeeping.js) at pen `obj` whose own
+ *  yield roll was `rolled`: maybe a bumper day. Returns how many more it added. */
+export function kampongBounty(game, obj, f, rolled) {
+  if (!NODE_JACKPOT.on || !(rolled > 0) || roll() >= JACKPOT_CHANCE) return 0;
+  const n = rolled * SEAM_MULT * between(RECORD_STOCK);
+  game.inventory.add(f.produce, n);
+  game.skills.addXp('kampong_keeping', f.collectXp * n);
+  const name = getItem(f.produce).name;
+  game.msg(`A bumper day! The ${f.animal.toLowerCase()} are extra happy: ${count(n)} more ${many(name.toLowerCase())}.`, 'level');
+  game.banner?.(`<span class="big">Bumper day!</span>+${count(n)} ${name}`);
+  game.addHitsplat?.(game.player, 0, { text: `Bumper day! +${count(n)}` });
+  game.spawnSparkle?.({ x: obj.x, y: obj.y }, f.color, 18);
+  game.spawnSparkle?.(game.player, '#ffd24a', 14);
+  game.bus.emit('sfx', 'dropepic');
+  return n;
+}

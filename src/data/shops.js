@@ -88,6 +88,8 @@ export const SHOPS = {
       // Orchid Breeding's species seedlings (orchids.js); the hybrids' come from crossing, and the orchid house's nursery.
       ...SPECIES.map((o) => ({ id: o.seedling, qty: 200 })),
       { id: 'vial', qty: 500 },
+      // Kampong Keeping (kampongkeeping.js): feed for the animals.
+      { id: 'kampong_feed', qty: 5000 },
       { id: 'knife', qty: 10 },
       { id: 'hunting_snare', qty: 10 },
       { id: 'feather', qty: 2000 },

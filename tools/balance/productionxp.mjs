@@ -54,11 +54,12 @@ import { LOOMS, PATTERNS } from '../../src/data/islandlife.js';
 import { TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../../src/data/textiles.js';
 import { finishTextileProject, islandBook, islandSiteTile, makeIslandPattern } from '../../src/game/islandlife.js';
 import { textilePaceMs } from '../../src/game/islandxp.js';
+import { TINKER_RECIPES } from '../../src/data/tinkering.js';
 
 const args = parseArgs();
 const levels = String(args.levels || '30,99,200,500').split(',').map(Number);
 const SETS = Number(args.sets) || 40;   // makes measured for each recipe
-export const MAKE = ['smithing', 'cooking', 'crafting', 'fletching', 'construction', 'enchanting'];
+export const MAKE = ['smithing', 'cooking', 'crafting', 'fletching', 'construction', 'enchanting', 'tinkering'];
 export const GATHER = ['mining', 'woodcutting', 'fishing'];
 const SUPPLY = ['mining', 'woodcutting', 'fishing', 'hunter'];
 
@@ -73,6 +74,9 @@ const RECIPES = [
   // Construction at the Kranji lumber yard (src/game/construction.js): planks at the sawmill, bricks at the kiln, furniture at the workbench.
   ...CONSTRUCT.map((r) => ({ skill: 'construction', kind: 'construct', ref: r, result: r.result, qty: r.qty || 1, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     station: { saw: 'sawmill', kiln: 'kiln', build: 'workbench' }[r.at[0]], start: (g, o) => g.startRecipe('construction', r, o) })),
+  // Tinkering at a tinker's bench (src/game/tinkering.js): cogs from bars (gadgets and kits take parts from spare gear, outside this supply).
+  ...TINKER_RECIPES.map((r) => ({ skill: 'tinkering', kind: 'tinker', ref: r, result: r.result, qty: r.qty || 1, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
+    station: 'tinker_bench', start: (g, o) => g.startRecipe('tinkering', r, o) })),
   // Enchanting at an enchanting circle (src/game/enchanting.js): runes from essence, and glyphs (charms take Archaeology's finds, outside this supply).
   ...ENCHANT_RECIPES.map((r) => ({ skill: 'enchanting', kind: 'enchant', ref: r, result: r.result, qty: r.qty || 1, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     station: 'enchanting_table', start: (g, o) => g.startRecipe('enchanting', r, o) })),
