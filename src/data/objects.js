@@ -1043,6 +1043,15 @@ for (const s of DIG_SITES) {
 }
 OBJECTS.restoration_bench = { name: 'Restoration bench', type: 'restore', verb: 'Restore at', emoji: '🖌️', blocking: true,
   skill: 'archaeology', examine: 'A bench with brushes, picks and glue for cleaning old finds.' };
+// Enchanting's circles (src/game/enchanting.js places them at run time, so the
+// seeded world is left alone): an enchanting table, and essence crystals that
+// Mining works for rune essence. A crystal never runs dry, like a dig site.
+OBJECTS.essence_crystal = { name: 'Essence crystal', label: 'Essence', type: 'rock', verb: 'Mine', emoji: '💠', blocking: true,
+  skill: 'mining', level: 1, tool: 'pickaxe', gives: 'rune_essence', xp: 4,
+  lowChance: 0.55, highChance: 0.97, depleteChance: 0, respawn: 0, ore: '#b8a6ff',
+  examine: 'A violet crystal humming beside the enchanting table. It gives rune essence and never runs dry. (Mining 1)' };
+OBJECTS.enchanting_table = { name: 'Enchanting table', type: 'enchant', verb: 'Enchant at', emoji: '✨', blocking: true,
+  skill: 'enchanting', examine: 'A round teak table inlaid with a ring of little stars. Runes, glyphs and charms are made here, and glyphs bound onto gear.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every
