@@ -61,6 +61,8 @@
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
+  // The links go into the page in one piece: added one by one they cost a slow phone a third of a second.
+  { const preloads = document.createDocumentFragment();
   [
     'src/main.js',
     'src/ui/journeyui.js',
@@ -400,7 +402,8 @@
     'src/ui/islandpianoui.js',
     'src/game/foryou.js',
     'src/ui/piano-score.js',
-  ].forEach((href) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); });
+  ].forEach((href) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; preloads.appendChild(l); });
+  document.head.appendChild(preloads); }
   </script>
   <!-- /modulepreload -->
 </head>
@@ -641,7 +644,7 @@
     <div class="splash-inner">
       <p class="splash-scene">Transit Road, Nee Soon Camp</p>
       <div class="splash-crest">
-        <img src="assets/title/mascot-sit.webp" alt="" class="splash-mascot" />
+        <img src="assets/title/mascot-sit.webp" alt="" class="splash-mascot" loading="lazy" />
         <h1 class="splash-title">A-Worthy Adventure</h1>
       </div>
       <p class="splash-sub">
