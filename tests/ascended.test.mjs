@@ -7,10 +7,17 @@ import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
 import { CLASSES } from '../src/data/classes.js';
-import { ASCENDED, ASCENDED_LEVEL, LATE_SIGS, SIG_BOSSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
+import { ASCENDED, ASCENDED_LEVEL, LATE_SIGS, SIG_BOSSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor, MYTHIC_MULT, TOP_SIGNATURE_MULT, isTopSigBoss } from '../src/data/bossWeapons.js';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { codexEntry } from '../src/game/codex.js';
+import { Equipment, EQUIP_SLOTS } from '../src/game/equipment.js';
+import { effectiveParts } from '../src/game/gear.js';
+import { QUALITY, QUALITY_ORDER } from '../src/game/loot.js';
+import { MAX_RANK, MASTERY_RANKS, enchantPool, enchantValue } from '../src/game/mastery.js';
+import { MAX_REFINE } from '../src/game/refine.js';
+import { pickGain } from '../src/game/bestpick.js';
+import { xpForLevel } from '../src/data/xp.js';
 
 const FIGHT = ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance'];
 const power = (it) => FIGHT.reduce((t, k) => t + (it.equip.bonuses[k] || 0), 0);
@@ -67,4 +74,82 @@ test('the Sniper\'s ascended rifle drops from its boss, and the Codex lists it',
   g.kills = { ...(g.kills || {}), [a.boss]: 1 };
   const e = codexEntry(g, a.boss);
   assert.ok(e.ascended?.some((x) => x.item === a.id && x.className === 'Sniper'), 'the Codex shows the ascended weapon');
+});
+
+// The top signature weapons (from bosses of the eternal tier) must beat any eternal
+// weapon a drop or an upgrade can make: quality (up to Mythic), mastery, refine
+// stars and enchant lines apply to signature weapons too, so each comparison is
+// at the same mastery rank, ★ and lines on both. Measured with Equip best's own
+// numbers (effectiveParts: damage per swing beat plus the offensive extras).
+const SIG_LVL = Object.fromEntries(SIG_BOSSES.map((b) => [b[0], b[1]]));
+const topSigsOf = (classId) => Object.values(ITEMS).filter((it) => it.signature?.classId === classId && SIG_LVL[it.signature.boss] >= ASCENDED_LEVEL);
+const reqOf = (it) => Math.max(1, ...Object.values(it.equip.req || {}));
+/** The class's eternal weapon: the plain weapon of its type with the highest requirement. */
+function eternalFor(type) {
+  const plain = Object.values(ITEMS).filter((it) => it.equip?.slot === 'weapon' && it.equip.weaponType === type && !it.signature && !it.tool);
+  const top = Math.max(...plain.map(reqOf));
+  return plain.filter((it) => reqOf(it) === top);
+}
+function offence(id, q, rank, refine, lines) {
+  const e = new Equipment(null);
+  if (rank) e.setMastery(id, MASTERY_RANKS[rank].xp);
+  if (refine) e.refines[id] = refine;
+  e.enchants[id] = lines.map((k) => ({ stat: k, value: enchantValue(id, k) }));
+  return effectiveParts(id, e, ITEMS[id].equip.combatType || 'melee', 'main', q).offence;
+}
+
+test('top signature weapons: their multiplier is built on the Mythic quality step', () => {
+  const best = Math.max(...QUALITY_ORDER.map((q) => QUALITY[q].gain));
+  assert.equal(MYTHIC_MULT, 1 + best, 'MYTHIC_MULT is the top quality\'s multiplier');
+  assert.ok(TOP_SIGNATURE_MULT > MYTHIC_MULT * 1.05, `x${TOP_SIGNATURE_MULT} clears a Mythic copy's x${MYTHIC_MULT}`);
+  assert.ok(isTopSigBoss('jade_dragon') && isTopSigBoss('jenglot_sovereign') && !isTopSigBoss('drowned_admiral'));
+  // Only the eternal-tier bosses' weapons take it; the rest keep x1.3 over their base.
+  for (const it of Object.values(ITEMS).filter((x) => x.signature)) {
+    // (A two-handed gun's grip adds its quiver's Ranged afterwards, on top of the multiplier.)
+    const b = ITEMS[it.signature.base].equip, mult = isTopSigBoss(it.signature.boss) ? TOP_SIGNATURE_MULT : 1.3;
+    for (const k of ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance']) {
+      const base = (b.bonuses[k] || 0) - (b.grip?.[k] || 0), mine = (it.equip.bonuses[k] || 0) - (it.equip.grip?.[k] || 0);
+      if (base) assert.equal(mine, Math.round(base * mult), `${it.id} ${k} x${mult}`);
+    }
+  }
+});
+
+test('every class: a plain top signature weapon beats a Mythic eternal one, and keeps 15% at equal quality, at any upgrade', () => {
+  for (const c of CLASSES) {
+    const sigs = topSigsOf(c.id), eternals = eternalFor(c.weapon);
+    assert.ok(sigs.length, `${c.name} has a top signature weapon`);
+    assert.ok(eternals.length, `${c.name} has an eternal ${c.weapon}`);
+    for (const sig of sigs) assert.deepEqual(sig.equip.req, ITEMS[sig.signature.base].equip.req, `${sig.id} needs no more than its base`);
+    const lineSets = [[], ...enchantPool(eternals[0].id).map((k) => [k, k, k])];
+    for (const rank of [0, 3, 6, MAX_RANK]) for (const ref of [0, 9, MAX_REFINE]) for (const lines of lineSets) {
+      const at = `rank ${rank}, ★${ref}, lines ${lines.join('+') || 'none'}`;
+      const best = (q) => Math.max(...sigs.map((s) => offence(s.id, q, rank, ref, lines)));
+      const et = (q) => Math.max(...eternals.map((e) => offence(e.id, q, rank, ref, lines)));
+      assert.ok(best(null) > et('mythic'), `${c.name}: plain ${best(null)} vs Mythic eternal ${et('mythic')} (${at})`);
+      for (const q of [null, ...QUALITY_ORDER]) assert.ok(best(q) >= et(q) * 1.15, `${c.name}: ${q || 'plain'} ${best(q)} vs ${et(q)} (${at})`);
+    }
+  }
+});
+
+test('Equip best swaps a Mythic eternal weapon for a plain top signature one, and never back', () => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  for (const cls of ['swordsman', 'sniper', 'wizard']) {
+    clearSave();
+    const g = new Game(); g.start(); g.chooseClass(cls);
+    g.ui = new Proxy({}, { get: () => () => {} });
+    for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(300);
+    for (const s of EQUIP_SLOTS) g.equipment.clearSlot(s);
+    g.inventory.clear();
+    const c = CLASSES.find((x) => x.id === cls), et = eternalFor(c.weapon)[0].id, sig = topSigsOf(cls)[0].id;
+    g.equipment.set('weapon', et, 'mythic');
+    g.inventory.add(sig, 1);
+    const p = pickGain(g, g.inventory.slots.find((s) => s?.id === sig));
+    assert.ok(p && p.rank > 0, `${cls}: the plain ${sig} is an upgrade on a Mythic ${et}`);
+    g.equipBest();
+    assert.equal(g.equipment.get('weapon'), sig, `${cls}: Equip best wears the signature weapon`);
+    g.inventory.add(et, 1, 'mythic');
+    const back = pickGain(g, g.inventory.slots.find((s) => s?.id === et));
+    assert.ok(!back || back.rank <= 0, `${cls}: a Mythic ${et} doesn't replace it`);
+  }
 });
