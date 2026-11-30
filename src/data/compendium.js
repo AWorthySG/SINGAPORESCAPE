@@ -52,6 +52,7 @@ import {
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
+import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { APIARIES } from './beekeeping.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
@@ -821,7 +822,19 @@ export const CHAPTERS = [
           () => `Lines can be: ${Object.values(ENCHANT_LABELS).join(', ')} (physical damage for weapons and armour that hit, magic for casters). Lines grow with the item's level.`,
           'An **upgrade ward** lets you reroll the three offers. On a full item, a new line replaces one you choose.',
         ],
-        see: ['refining', 'upgrade-materials', 'carry-over'],
+        see: ['refining', 'upgrade-materials', 'carry-over', 'glyphs'],
+      },
+      {
+        id: 'glyphs', title: 'Glyphs (the Enchanting skill)',
+        summary: 'Glyphs bound onto gear: burns, chills, sparks, wards, thorns and mending.',
+        body: [
+          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table (Kampong Glam, and Kranji) from rune essence mined at the crystals beside it. Glyphs past tier I take a crystal from Mining.',
+          () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
+          `**Bind** a glyph onto a piece at the table: it stays on the item (every copy carries it), as refine stars and enchant lines do. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best.`,
+          '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
+          '**Charms** (made with old finds from Archaeology) give a glyph\'s power for ten minutes, one at a time.',
+        ],
+        see: ['enchanting', 'refining'],
       },
       {
         id: 'refining', title: 'Refining',

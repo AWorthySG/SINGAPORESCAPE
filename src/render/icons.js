@@ -13,6 +13,7 @@ import { CON_TIERS, CON_WOOD } from '../data/construction.js';
 import { ORCHIDS } from '../data/orchids.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
+import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
   // palettes
   const C = {
@@ -679,6 +680,37 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
+  // ---- Enchanting (enchanting.js): stickered vectors until the painted stickers arrive ----
+  // The skill: a star-inlaid table top with a violet crystal and two sparkles over it.
+  const sparkle = (x, y, r, col) => `<path d="M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z" fill="${col}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>`;
+  const crystal = (col, hi) => `<path d="M12 3 L16.5 9 L14.5 18 L9.5 18 L7.5 9 Z" fill="${col}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 3 L12 18 M7.5 9 L16.5 9" stroke="${hi}" stroke-width="0.9" opacity=".85"/>${glint(10.4, 7.6, 0.9)}`;
+  S.enchanting = `<ellipse cx="12" cy="18.5" rx="9.5" ry="3.2" fill="#c8905a" stroke="${OL}" stroke-width="1.1"/><ellipse cx="12" cy="18" rx="6.5" ry="1.7" fill="none" stroke="#ffe08a" stroke-width="0.9" stroke-dasharray="1.2 1.4"/>`
+    + `<g transform="translate(0 -1.5) scale(1 0.92)">${crystal('#b8a6ff', '#efe8ff')}</g>${sparkle(4.6, 6, 2.6, '#ffe08a')}${sparkle(19.6, 4.4, 2, '#fff3b0')}`;
+  I.rune_essence = `${crystal('#b8a6ff', '#efe8ff')}<path d="M6 19 L9 13 L11 19 Z M13 19 L15.5 14 L18 19 Z" fill="#9a86f0" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`;
+  I.arcane_shard = `<path d="M6 20 L9 5 L13 9 L16 3 L18 13 L13 21 Z" fill="#f0c8ff" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 5 L11 15 L13 21 M16 3 L13 9" stroke="#b070e0" stroke-width="0.9"/>${sparkle(19, 18, 2.2, '#ffe08a')}${glint(10, 9, 0.9)}`;
+  // Each kind's mark: a flame, a snowflake, a spark, a shield, a thorny sprig, a leaf (no religious symbols).
+  const GLYPH_MARK = {
+    ember: (c) => `<path d="M12 6 C14.5 8.5 15.5 10.5 15 12.8 C14.6 14.6 13.4 15.6 12 15.6 C10.6 15.6 9.2 14.6 9 12.8 C8.8 11.2 9.8 10 10.6 9.4 C10.6 10.8 11.2 11.4 11.8 11.6 C11.4 9.8 11.6 7.8 12 6 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`,
+    frost: (c) => `<g stroke="${OL}" stroke-width="2.2" stroke-linecap="round"><path d="M12 6.4 L12 15.6 M8 8.7 L16 13.3 M8 13.3 L16 8.7"/></g><g stroke="${c}" stroke-width="1.1" stroke-linecap="round"><path d="M12 6.4 L12 15.6 M8 8.7 L16 13.3 M8 13.3 L16 8.7"/></g>`,
+    storm: (c) => `<path d="M13 5.6 L9 11.6 L11.6 11.6 L10.6 16.4 L15 9.8 L12.4 9.8 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`,
+    ward: (c) => `<path d="M12 5.8 L16 7.4 C16 11.4 14.6 14.4 12 16 C9.4 14.4 8 11.4 8 7.4 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/><path d="M12 7.6 L12 14.2" stroke="#fff" stroke-width="0.8" opacity=".8"/>`,
+    thorns: (c) => `<path d="M8.4 15.6 C10.4 13 13.6 9.6 15.8 6.4" fill="none" stroke="${OL}" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.6 C10.4 13 13.6 9.6 15.8 6.4" fill="none" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/><path d="M10.4 13.2 L9 11.6 M12.4 10.8 L13.4 12.6 M14 8.8 L12.6 7.8" stroke="${OL}" stroke-width="1" stroke-linecap="round"/>`,
+    renewal: (c) => `<path d="M8 15.8 C8 10.4 11 7 16.2 6.2 C16.6 11.4 13.6 15 8 15.8 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/><path d="M8.6 15.2 C10.6 12.4 12.6 10.4 14.6 8.4" stroke="#fff" stroke-width="0.8" opacity=".8" fill="none"/>`,
+  };
+  // A glyph: a rounded stone tablet in the kind's pale colour, its mark, and a pip per tier.
+  for (const [kind, K] of Object.entries(GLYPH_KINDS)) {
+    for (const T of GLYPH_TIERS) {
+      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 - (T.t - 1) * (T.t > 4 ? 1.15 : 1.45) + i * (T.t > 4 ? 2.3 : 2.9)}" cy="19.2" r="1.05" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
+      I[glyphId(kind, T.t)] = `<rect x="4.5" y="2.6" width="15" height="19" rx="5" fill="${K.hi}" stroke="${OL}" stroke-width="1.2"/><rect x="6.4" y="4.4" width="11.2" height="12.6" rx="3.6" fill="#ffffff" stroke="${OL}" stroke-width="0.7" opacity=".85"/>${GLYPH_MARK[kind](K.color)}${pips}`;
+    }
+    // A charm: a round token on a loop of cord, its rim bronze, silver or gold by grade.
+    for (const G of CHARM_GRADES) {
+      const rim = { lesser: '#c88a4a', greater: '#c8d0dc', grand: '#f5c84a' }[G.id];
+      I[charmId(kind, G.id)] = `<path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="${OL}" stroke-width="1.6"/><path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="#e8462e" stroke-width="0.8"/>`
+        + `<circle cx="12" cy="13" r="8" fill="${rim}" stroke="${OL}" stroke-width="1.2"/><circle cx="12" cy="13" r="6" fill="${K.hi}" stroke="${OL}" stroke-width="0.8"/>`
+        + `<g transform="translate(0 2)">${GLYPH_MARK[kind](K.color)}</g>`;
+    }
+  }
   T.prayer = S.prayer;
   T.quests = `<path d="M6 3 L18 3 L18 21 L6 21 Z" fill="${C.cream}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M8 7 L16 7 M8 10 L16 10 M8 13 L14 13" stroke="${C.stoneDk}" stroke-width="1"/><circle cx="17" cy="18" r="3" fill="${C.gold}" stroke="${OL}" stroke-width="1"/>`;
   // Stats tab: a pentagon stat chart (no painted art yet, so this SVG is what shows).
@@ -751,6 +783,9 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    // Enchanting (enchanting.js): essence, shards, glyphs and charms. Stickers drawn from their vectors
+    // (white die-cut rim) until the painted ones arrive.
+    ...Object.keys(enchantItems()),
     'raincap_mushroom', 'raincap_soup',
     ...rewardGear.map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',

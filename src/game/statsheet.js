@@ -29,6 +29,7 @@ import * as Monk from './monk.js';
 import * as Priest from './priest.js';
 import * as Zealot from './zealot.js';
 import { castMult } from './classelements.js';
+import { GLYPH_KINDS, POWER_CAP, fxText as glyphFxText } from '../data/enchanting.js';
 
 // The same set as game.js (not exported there): the Holy path smites these races.
 const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
@@ -352,6 +353,11 @@ export function statSheet(game) {
   if (thorns.total) defence.push(row('thorns', 'Thorns %', fracPct(thorns.total, false), perkLines(thorns), 'Attackers take this share of the damage they deal.'));
   const dot = defPerks.get('dotReduce');
   if (dot.total) defence.push(row('dot', 'Poison, burn & bleed reduction %', fracPct(dot.total, false), perkLines(dot)));
+  // Glyphs bound onto your gear and a charm (Enchanting, enchanting.js): a row per kind at work.
+  for (const g of game.enchanting?.summary() || []) {
+    (g.side === 'offence' ? offence : defence).push(row(`glyph-${g.kind}`, `${g.name} glyphs`, `power ${Math.round(g.power * 10) / 10}${g.capped ? ' (max)' : ''}`,
+      [['What it does', g.text]], `From the glyphs bound on what you wear${game.enchanting.charm?.kind === g.kind ? ' and your charm' : ''}. A kind's power stops at ${POWER_CAP}.`));
+  }
 
   // ---- Utility ----
   const agi = game.agilitySpeed();
@@ -417,6 +423,8 @@ export function activeEffects(game) {
     out.push({ kind: 'consumable', name: pot.name, detail: fxText(pot.fx), left: ms, off });
   }
   if (game.meal) out.push({ kind: 'consumable', name: getItem(game.meal.id).name, detail: fxText(game.meal.fx), left: game.meal.ms, off: '' });
+  const ch = game.enchanting?.charm;   // an Enchanting charm (enchanting.js)
+  if (ch) out.push({ kind: 'consumable', name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${glyphFxText(ch.kind, game.enchanting.power()[ch.kind] || 0)}`, left: ch.ms, off: '' });
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
     // A class buff's haste and armour pierce are already in percent (see attackInterval); its other keys are fractions.

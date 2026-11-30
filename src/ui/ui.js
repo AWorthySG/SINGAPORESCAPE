@@ -60,6 +60,7 @@ import { EQUIP_SLOTS, canDualPair, isTwoHanded, offhandBlocked, takesQuiver } fr
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
+import { glyphMark, glyphSig, glyphTipHTML } from './enchantui.js';
 import { planCarry, carrySummary } from '../game/carry.js';
 import { MATERIAL_KINDS, feedKind, FEED_CAP, FEED_CAP_RANK, materialKind } from '../game/materials.js';
 import { SHRINE_TRACKS, SHRINE_TRACK_IDS, trackText } from '../game/shrine.js';
@@ -1466,7 +1467,7 @@ export class UI {
             betterOf.set(bk, better);
           }
         }
-        sig = `${s.id}|${s.qty}|${up}|${rl}|${better ? 1 : 0}|${s.q || ''}`;
+        sig = `${s.id}|${s.qty}|${up}|${rl}|${better ? 1 : 0}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
       }
       if (cell._sig === sig) continue;
       cell._sig = sig;
@@ -1481,6 +1482,7 @@ export class UI {
         html += `<span class="qty ${lbl.cls}">${lbl.text}</span>`;
       }
       if (up || rl) html += this._gearBadge(s.id);
+      if (item.equip) html += glyphMark(this.game, s.id);   // a glyphed piece's shimmer and pips (enchantui.js)
       if (s.q) html += this._qualityPip(s.q);   // a quality copy: a dot in its colour
       // Green arrow on gear that beats what you're wearing (and you can wear it).
       if (better) html += '<span class="gear-up" title="Better than what you are wearing">▲</span>';
@@ -1500,6 +1502,7 @@ export class UI {
     const item = getItem(s.id);
     if (item.heal) this.game.eatItem(i);
     else if (item.potion) this.game.drinkPotion(i);
+    else if (item.charm) this.game.enchanting.useCharm(i);   // an Enchanting charm (enchanting.js)
     else if (item.equip) this.game.equipItem(i);
     else if (isRound(s.id)) this.game.loadRounds(i);
     else if (item.tags?.includes('log')) this.askFireLogs(s.id);   // how many on this fire
@@ -1534,6 +1537,7 @@ export class UI {
     const opts = [];
     if (item.heal) opts.push({ label: 'Eat', target: item.name, fn: () => this.game.eatItem(i) });
     if (item.potion) opts.push({ label: 'Drink', target: item.name, fn: () => this.game.drinkPotion(i) });
+    if (item.charm) opts.push({ label: 'Snap', target: item.name, fn: () => this.game.enchanting.useCharm(i) });
     if (item.equip) {
       const main = this.game.equipment.get('weapon'), dual = canDualPair(s.id, main);
       if (dual) {
@@ -1639,6 +1643,7 @@ export class UI {
         const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
         if (this.game.equipment.masteryRank(id) || this.game.equipment.refineLevel(id, copy)) cell.insertAdjacentHTML('beforeend', this._gearBadge(id, copy));
         if (q) cell.insertAdjacentHTML('beforeend', this._qualityPip(q));
+        cell.insertAdjacentHTML('beforeend', glyphMark(this.game, id));   // glyphs bound on it (enchantui.js)
         cell.addEventListener('click', () => this.game.unequip(slot));
         // Hold (or right-click): Remove, as a tap does, then this piece's Refine and Enchant windows.
         const gear = !!item.equip?.bonuses && !item.tool;
@@ -1814,6 +1819,7 @@ export class UI {
       + (copy === 'off' ? '<div class="gt-up">Off-hand copy: its own refine and enchantments</div>' : '')
       + (rl ? `<div class="gt-refine">Refined ${refineTag(rl)}</div>` : '')
       + (lines.length ? `<div class="gt-ench">Enchanted: ${lines.map(enchantLabel).join(' · ')}</div>` : '')
+      + glyphTipHTML(this.game, id)   // glyphs bound on it, and what they do (enchantui.js)
       + `<div class="gt-stats">${this._gearStats(id, false, copy, q, gearWorthNotes(this.game, id, copy, q))}</div>`
       + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : eq.slot + ' items'}</div>`;
     if (reqTxt) html += `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>`;

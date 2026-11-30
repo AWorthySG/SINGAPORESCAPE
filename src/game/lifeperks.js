@@ -59,6 +59,8 @@ export const LIFE_PERKS = {
   archaeology: { stat: 'critDmg', max: 30, label: 'crit damage', unit: '%' },
   // Orchid Breeding: a breeder's patience across a whole bench, as a little area damage (Farming's stat: the two add up).
   orchids: { stat: 'aoe', max: 15, label: 'area damage', unit: '%' },
+  // Enchanting: an eye for where a great foe's power runs thin (Hunter's stat: the two add up).
+  enchanting: { stat: 'bossDmg', max: 10, label: 'boss and champion damage', unit: '%' },
   // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
   beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
