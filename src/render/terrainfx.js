@@ -513,6 +513,28 @@ export function bankRelief(a) {
   return 0.29 * ridge(a, 0.59, 0.36) - 0.24 * ridge(a, 0.23, 0.19);
 }
 
+// Where a bank faces the camera (land with water just south of it, so lower
+// on the screen) the land visibly drops to the water: a thin ink line along
+// the lip, a strip of earth (or a quay's stone) for the bank's face, and a
+// darker band of water in its shadow at the foot. It follows the same wavy
+// waterline as the blend (a is the water's coverage there), baked with the
+// chunk, so it costs nothing per frame. Beaches slope into the sea: no drop.
+export const BANK_FACE = { d: [122, 90, 60], q: [142, 138, 128] };   // earth, quay stone
+const BANK_INK = [34, 48, 74], BANK_FOOT = [24, 52, 70];
+const QUAYS = new Set(['Marina Bay', 'Tuas Docklands', 'Punggol Waterway', 'Gardens by the Bay']);
+/** The bank face's three layers at water coverage `a`: the lip's ink line, the face, the water at its foot (alphas 0..1). */
+export const bankLip = (a) => 0.55 * ridge(a, 0.33, 0.07);
+export const bankFace = (a) => 0.9 * ridge(a, 0.47, 0.13);
+export const bankFoot = (a) => 0.34 * ridge(a, 0.74, 0.2);
+/** Which bank face land tile (x, y) shows over water to its south: 'd' earth, 'q' a quay's stone, or null (a beach, or no water). */
+export function bankFaceKind(world, x, y) {
+  const t = world.terrainAt(x, y);
+  if (world.terrainAt(x, y + 1) !== TERRAIN.WATER || !SEAM_GRASS.has(t) && t !== TERRAIN.SAND && t !== TERRAIN.PATH) return null;
+  const zone = world.zoneAt?.(x, y)?.name;
+  if (QUAYS.has(zone)) return 'q';
+  return t === TERRAIN.SAND && BEACH.has(zone) ? null : 'd';
+}
+
 // ---------------- Kerbs ----------------
 
 // Where town paving meets grass or sand it gets a sticker-style kerb: a cream
@@ -1048,8 +1070,21 @@ export class TerrainFx {
       const a = blendMask(bits, v);
       const img = cv.g.createImageData(TILE, TILE);
       for (let i = 0; i < a.length; i++) {
+        const j = i * 4;
+        if (kind === 'd' || kind === 'q') {
+          // The bank's face: foot, face and lip laid over one another.
+          let r = 0, gg = 0, bb = 0, al = 0;
+          for (const [c, f] of [[BANK_FOOT, bankFoot(a[i])], [BANK_FACE[kind], bankFace(a[i])], [BANK_INK, bankLip(a[i])]]) {
+            const na = f + al * (1 - f);
+            if (na <= 0) continue;
+            r = (c[0] * f + r * al * (1 - f)) / na; gg = (c[1] * f + gg * al * (1 - f)) / na; bb = (c[2] * f + bb * al * (1 - f)) / na;
+            al = na;
+          }
+          img.data[j] = r; img.data[j + 1] = gg; img.data[j + 2] = bb; img.data[j + 3] = Math.round(al * 255);
+          continue;
+        }
         const k = kind === 'b' ? a[i] : kind === 'r' ? bankRelief(a[i]) : foamAlpha(a[i], kind === 'f0' ? 0 : 1);
-        const j = i * 4, shade = kind === 'r' && k > 0;
+        const shade = kind === 'r' && k > 0;
         img.data[j] = shade ? 44 : 255;
         img.data[j + 1] = shade ? 66 : (k < 0 ? 244 : 255);
         img.data[j + 2] = shade ? 73 : (k < 0 ? 190 : 255);
@@ -1260,6 +1295,17 @@ export class TerrainFx {
               if (!SEAM_GRASS.has(base) && !(base === TERRAIN.SAND && t === TERRAIN.WATER)) continue;
               const relief = this._mask(p.bits, p.v, 'r');
               if (relief) sg.drawImage(relief, x * TILE - ox, 0);
+            }
+            sg.globalAlpha = 1;
+          }
+          // The near banks' drop to the water (bankFaceKind), over the relief.
+          if (t === TERRAIN.WATER) {
+            for (const [x, p] of row) {
+              const face = p.t === t && p.bits & 4 && bankFaceKind(world, x, y);
+              const m = face && this._mask(4, p.v, face);
+              if (!m) continue;
+              sg.globalAlpha = world.terrainAt(x, y) === TERRAIN.SAND ? 0.75 : 1;
+              sg.drawImage(m, x * TILE - ox, 0);
             }
             sg.globalAlpha = 1;
           }
