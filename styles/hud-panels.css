@@ -451,6 +451,7 @@
 }
 #game-root #settings-panel .set-section + .set-row { border-top: 0; }
 #game-root #settings-panel .set-row.on .ab-switch { background: #327166; }
+#game-root #settings-panel .set-segs button.on { background: #327166; }
 #game-root #settings-panel .set-val {
   border: 1px solid #c4aa7f;
   border-radius: 6px;

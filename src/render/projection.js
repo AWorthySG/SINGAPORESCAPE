@@ -21,8 +21,22 @@
 // Tilt 0 is the flat view exactly (k = 0, c = 1), and callers keep their old
 // flat code for it. Everything here is pure: no DOM, no game.
 
-/** The default tilt, and how each part of the look grows with it. */
+/** The Gentle camera angle's tilt (the original look), and how each part of the look grows with it. */
 export const DEPTH_TILT = 1;
+/**
+ * Settings > Camera angle: how far the camera leans back, as a tilt. Each
+ * part of the look below grows with the tilt, so a deeper angle is the same
+ * perspective leaning further: the far rows smaller, the ground flatter, you
+ * a little lower on the screen. Gentle is the original look; Deep is the
+ * default (older saves too).
+ */
+export const CAMERA_ANGLES = { gentle: DEPTH_TILT, deep: 1.6, deeper: 2 };
+export const CAMERA_ANGLE_DEFAULT = 'deep';
+/** The tilt for a camera angle's name (anything unknown: the default's). */
+export function angleTilt(angle) {
+  return CAMERA_ANGLES[angle] || CAMERA_ANGLES[CAMERA_ANGLE_DEFAULT];
+}
+const TILT_MAX = 2.5;   // the deepest angle with a fight's lean-in, with room to spare
 const RECEDE = 0.34;    // k at tilt 1, per screen height: the top row is about 0.8x, the bottom about 1.17x
 const SQUASH = 0.09;    // the ground is this much flatter than flat at tilt 1
 const LOWER = 0.05;     // the camera's centre (you) sits this far below the middle of the screen at tilt 1
@@ -30,13 +44,13 @@ const MARGIN = 2;       // world px of ground drawn past the screen's edge, so t
 
 /**
  * The projection for a screen of `vw` x `vh` world pixels (the camera's view)
- * at `tilt` (0 flat .. 1 the default), written into `out`. It also carries the
+ * at `tilt` (0 flat .. 1 Gentle, more for the deeper angles), written into `out`. It also carries the
  * flat rectangle the tilted screen sees, offset from the flat view's top-left:
  * the renderer draws the world over that rectangle (fx0, fy0, fw, fh), and its
  * flat centre is (fcx, fcy) inside it.
  */
 export function makeProjection(tilt, vw, vh, out = {}) {
-  const t = Math.max(0, Math.min(1.5, tilt || 0));
+  const t = Math.max(0, Math.min(TILT_MAX, tilt || 0));
   out.tilt = t;
   out.vw = vw; out.vh = vh;
   out.k = vh > 0 ? (RECEDE * t) / vh : 0;

@@ -117,6 +117,22 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
       assert.equal(read(), !was, `${label} flips`);
       assert.equal(r.classList.contains('on'), !was, `${label} shows it`);
     }
+    // Camera angle: Gentle / Deep / Deeper side by side, Deep lit to begin
+    // with; a tap picks one, and the row fades while Depth view is off.
+    const angle = rows.find((r) => r.classList.contains('set-seg'));
+    assert.equal(angle.children[0].textContent, 'Camera angle');
+    const segs = angle.children[1].children;
+    assert.deepEqual(segs.map((b) => b.textContent), ['Gentle', 'Deep', 'Deeper']);
+    assert.deepEqual(segs.map((b) => b.attrs['aria-checked']), ['false', 'true', 'false']);
+    segs[2].click();
+    assert.equal(g.cameraAngle, 'deeper');
+    assert.ok(segs[2].classList.contains('on') && !segs[1].classList.contains('on'));
+    assert.ok(!angle.classList.contains('off'));
+    row('Depth view').click();
+    assert.equal(g.depthView, false);
+    assert.ok(angle.classList.contains('off'), 'faded with Depth view off');
+    row('Depth view').click();
+    assert.ok(!angle.classList.contains('off'));
     // The few-choice rows show their value on a chip and move on with a tap.
     const labels = row('World labels');
     assert.ok(labels.classList.contains('set-cycle'));
