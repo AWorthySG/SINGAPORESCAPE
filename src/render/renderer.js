@@ -92,6 +92,7 @@ import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js
 import { foeThreat } from '../ui/bossbar.js';
 import { applyRow, applyScreen, rowBoxOff } from './projection.js';
 import { DepthView, depthTarget, easeTilt, shadowVec, slowGiveUp } from './depthview.js';
+import { drawGroundMarks } from './groundmarks.js';
 import { bakeBudget } from './governor.js';
 
 // Gathering actions that show a progress ring over the node, and its colour.
@@ -380,6 +381,11 @@ export class Renderer {
     // ripples on the ground, under everyone. Looks only; never gameplay.
     this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
     drawTidalFlats(ctx, game.world.tidalRoute, ox, oy, vw, vh);
+    // Footprints and water rings where people walked (groundmarks.js), on the ground under everyone.
+    if (game.groundMarks) {
+      game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
+      drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, !!game.lowFx, calm);
+    }
     // Critters move on and objects near you react (bushes sway, tall things fade).
     this.react.update(game, fdt);
     {
