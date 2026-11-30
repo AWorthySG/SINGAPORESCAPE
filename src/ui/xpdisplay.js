@@ -150,7 +150,8 @@ export class XpDisplay {
     const P = this.parts;
     if (skill !== this._ringSkill || force) {
       this._ringSkill = skill;
-      P.ic.innerHTML = hudSkillIcon(skill, 18);
+      const icon = hudSkillIcon(skill, 18);
+      if (icon !== this._ringIcon) { this._ringIcon = icon; P.ic.innerHTML = icon; }   // (a level-up redraws the ring, not the same icon)
       P.ring.setAttribute('aria-label', `${skillName(skill)} progress`);
     }
     const xp = this.game.skills?.xp?.[skill] ?? 0;

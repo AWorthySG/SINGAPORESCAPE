@@ -592,7 +592,7 @@ export class UI {
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       const st = btn.querySelector('.ab-status');
       const text = status();
-      if (st && st.textContent !== text) st.textContent = text;
+      setText(st, text);
     }
   }
 
@@ -3004,12 +3004,14 @@ export class UI {
     const good = g.karma.good, evil = g.karma.evil, total = good + evil || 1;
     const goodPct = Math.round((good / total) * 100);
     el.className = `align-${cls}`;
-    el.innerHTML =
+    const html =
       `<div class="align-head">Alignment: <b>${title}</b> <span class="align-net">(${g.alignment() >= 0 ? '+' : ''}${g.alignment()})</span></div>` +
       `<div class="align-bar"><span class="align-good" style="width:${goodPct}%"></span></div>` +
       `<div class="align-legend"><span class="ag-good">Good ${good}</span><span class="ag-evil">Evil ${evil}</span></div>` +
       `<div class="align-combat">${this._karmaCombatText(g.karmaCombat())}</div>` + stewardLineHTML(g) +
       `<div class="align-hint">Make choices around the island to shape your path (${Object.keys(g.moral?.choices || {}).length}/${MORAL_EVENTS.length} met).</div>`;
+    // (Unchanged, left alone: a rewrite restyles the HUD, see setText.)
+    if (html !== this._alignHTML || el.innerHTML === '') { this._alignHTML = html; el.innerHTML = html; }
   }
 
   /** One line on what your alignment does in a fight. */
