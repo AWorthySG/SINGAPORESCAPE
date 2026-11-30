@@ -17,6 +17,7 @@ export const SKILL_HOURS = {
   fishing:     { from: 4,  to: 16, when: 'Dawn',      why: 'the fish bite best at first light' },
   agility:     { from: 5,  to: 17, when: 'Morning',   why: 'cool air for a run' },
   farming:     { from: 6,  to: 18, when: 'Morning',   why: 'crops drink the morning dew' },
+  kampong_keeping: { from: 5, to: 17, when: 'Early morning', why: 'the hens lay and the goats want milking at first light' },
   woodcutting: { from: 8,  to: 20, when: 'Late morning', why: 'dry wood splits clean' },
   smithing:    { from: 11, to: 23, when: 'Afternoon', why: 'the forge runs hottest' },
   crafting:    { from: 12, to: 24, when: 'Afternoon', why: 'good light for fine work' },

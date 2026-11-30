@@ -90,6 +90,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Golden harvest', desc: '+15% chance of an extra jar of honey', fx: { double: 0.15 } },
     { level: 99, name: 'Queen of the kampong', desc: 'Hives fill 15% faster still, +10% extra honey', fx: { grow: 0.15, double: 0.10 } },
   ],
+  kampong_keeping: [
+    { level: 10, name: 'Happy hens', desc: '10% chance of one more egg, jug or bundle each collection', fx: { double: 0.10 } },
+    { level: 25, name: 'Well fed', desc: 'Animals are ready 10% sooner', fx: { grow: 0.10 } },
+    { level: 50, name: 'Farm teleport', desc: 'Teleport to Kranji, by the buffalo wallow and your home', teleport: 'kranji' },
+    { level: 75, name: 'Prize stock', desc: '+15% chance of one more of what they give', fx: { double: 0.15 } },
+    { level: 99, name: 'Kampong elder', desc: 'Animals are ready 15% sooner still, +10% more of what they give', fx: { grow: 0.15, double: 0.10 } },
+  ],
   farming: [
     { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },
     { level: 25, name: 'Rich soil', desc: 'Crops grow 10% faster', fx: { grow: 0.10 } },

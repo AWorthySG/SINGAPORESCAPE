@@ -30,6 +30,9 @@ import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawHive } from './hiveart.js';
+import { drawPen } from './penart.js';
+import { FARM_BY_ID } from '../data/kampongkeeping.js';
+import { getNpc } from '../data/npcs.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3323,6 +3326,18 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   ctx.restore();
 }
 
+// A Kampong Keeping pen with its animal inside: the creature's painted art,
+// small and calm, where it has one (penart.js draws the rest).
+function drawKeepPen(ctx, obj, cx, cy, time) {
+  const f = FARM_BY_ID[obj.def.farm || obj.animal] || null;
+  const state = !obj.fed ? 'hungry' : obj.readyLeft > 0 ? 'content' : 'ready';
+  let def = null;
+  try { def = f?.npc ? getNpc(f.npc) : null; } catch { def = null; }
+  const animal = def ? (c, x, y) => drawCreature(c, f.npc, x, y, { time, still: true, pet: true, calm: true, low: true, scale: 0.6,
+    sprite: def.sprite, color: def.color, family: def.family }) : null;
+  return drawPen(ctx, obj, cx, cy, time, state, f, animal);
+}
+
 function drawObjectRaw(ctx, obj, cx, cy, time) {
   const t = obj.def.type;
   switch (t) {
@@ -3340,6 +3355,7 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'craft': return craftTable(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
     case 'hive': return drawHive(ctx, obj, cx, cy, time, !obj.frame ? 'empty' : obj.fillLeft > 0 ? 'filling' : 'full');   // Beekeeping (hiveart.js)
+    case 'pen': return drawKeepPen(ctx, obj, cx, cy, time);   // Kampong Keeping (penart.js)
     case 'herblore': return apothecaryTable(ctx, cx, cy, time);
     case 'fletch': return fletchingBench(ctx, cx, cy);
     case 'hunt': return huntTrap(ctx, obj, cx, cy);

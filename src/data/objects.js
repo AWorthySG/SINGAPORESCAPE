@@ -13,6 +13,7 @@ import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
+import { FARMS, HOME_PEN } from './kampongkeeping.js';
 
 export const OBJECTS = {
   // ---------------- Trees ----------------
@@ -822,6 +823,15 @@ export const OBJECTS = {
   hawker_counter: { name: 'Your hawker stall', label: 'Your stall', type: 'hawkstall', verb: 'Run', emoji: '🍜', blocking: true, skill: 'hawkering',
     examine: 'A stall of your own, with a wok, a till and a queue of hungry townsfolk.' },
 };
+// Kampong Keeping's pens (kampongkeeping.js): six to a farm, placed at run time
+// by src/game/kampongkeeping.js; feed the animals, collect what they give. The
+// home's pens are built with Construction (home.js), and keep the animal you choose.
+for (const f of FARMS) {
+  OBJECTS[f.pen] = { name: `${f.animal} pen`, label: 'Pen', type: 'pen', verb: 'Tend', emoji: '🐔', blocking: true,
+    skill: 'kampong_keeping', level: f.level, farm: f.id, color: f.color, examine: `${f.examine} (Kampong Keeping ${f.level})` };
+}
+OBJECTS[HOME_PEN] = { name: 'Home pen', label: 'Pen', type: 'pen', verb: 'Tend', emoji: '🐔', blocking: true, skill: 'kampong_keeping', level: 1, home: true,
+  color: '#c8843a', examine: 'A pen of your own in the kampong yard. Choose which animals live in it.' };
 
 // Preserve the footprints that seeded subsequent placements in the old map.
 export const GENERATION_ONLY_SCENERY = new Set(['ruin', 'temasek_gate']);
