@@ -113,7 +113,7 @@ test('the ladder: species and hybrids in level order to 700, every hybrid bred f
   }
   for (const o of ORCHIDS) {
     assert.ok(ITEMS[o.spray] && ITEMS[o.seedling], `${o.id}'s items`);
-    assert.match(itemIconSVG(o.spray), /item-moon_orchid\.webp/, 'sprays borrow the moon orchid sticker, tinted');
+    for (const id of [o.spray, o.seedling]) assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`), `${id} has its own sticker`);
   }
   // Farmer Lim sells every species seedling, never a hybrid's.
   const stock = SHOPS.farming.stock.map((s) => s.id);
