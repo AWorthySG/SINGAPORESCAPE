@@ -48,8 +48,10 @@ export class KampongKeeping {
     for (const f of FARMS) {
       const st = w.station?.(f.station);
       if (!st) continue;
-      const zone = w.zoneAt?.(st.x, st.y)?.name || f.region;
-      const at = findApiarySpot(w, { x: st.x + f.offset[0], y: st.y + f.offset[1] }, zone, this.game.home?.origin);
+      const spot = f.offset.spot;   // (not `at`: an array's .at is a function)
+      const anchor = spot ? w.authoredTile?.({ x: spot[0], y: spot[1] }) ?? { x: spot[0], y: spot[1] } : { x: st.x + f.offset[0], y: st.y + f.offset[1] };
+      const zone = (spot ? w.zoneAt?.(anchor.x, anchor.y)?.name : w.zoneAt?.(st.x, st.y)?.name) || f.region;
+      const at = findApiarySpot(w, anchor, zone, this.game.home?.origin, !!f.offset.tight);
       if (!at) continue;
       const pens = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
