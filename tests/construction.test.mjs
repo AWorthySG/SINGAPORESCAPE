@@ -325,7 +325,7 @@ test('a save from before Construction loads at level 1 with every home upgrade a
   assert.ok(loadGame(g2));
   assert.equal(g2.skills.level('construction'), 1, 'Construction starts at level 1');
   assert.equal(g2.skills.xp.construction, 0);
-  assert.deepEqual({ ...g2.home.tiers }, { storage: 2, range: 2, patches: 2, decor: 2, portal: 1, parlour: 0, bank: 0, workshop: 0, altar: 0, bedroom: 0, portals: 0, trophy: 0, apiary: 0 });
+  assert.deepEqual({ ...g2.home.tiers }, { storage: 2, range: 2, patches: 2, decor: 2, portal: 1, parlour: 0, bank: 0, workshop: 0, altar: 0, bedroom: 0, portals: 0, trophy: 0, apiary: 0, yard: 0 });
   assert.equal(g2.home.capacity, 96, 'the granite strongbox is kept');
   const range = g2.world.objects.find((o) => o.objId === 'range' && o.home);
   assert.deepEqual(range.homeFx, { save: 0.10, quick: 0.05 }, 'the hawker range keeps its perk');

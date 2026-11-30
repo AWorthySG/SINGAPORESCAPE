@@ -3,6 +3,8 @@ import { BEE_DISHES } from './beekeeping.js';
 // Combination dishes: assemble cooked ingredients (and crafted pottery) into
 // hearty meals at a fire or range. Unlike single-item cooking these never burn —
 // they're prepared, not just grilled. inputs -> result, gated by Cooking level.
+import { KEEP_DISHES } from './kampongkeeping.js';
+
 export const DISHES = [
   // Local hawker dishes, unlocked by gathering aromatic herbs.
   { result: 'chicken_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'cooked_chicken', qty: 1 }, { id: 'galangal', qty: 1 }, { id: 'pandan_leaves', qty: 1 }], level: 18, xp: 120 },
@@ -19,4 +21,6 @@ export const DISHES = [
   { result: 'raincap_soup', inputs: [{ id: 'bowl', qty: 1 }, { id: 'raincap_mushroom', qty: 2 }], level: 5, xp: 32 },
   // Beekeeping's honey dishes (beekeeping.js).
   ...BEE_DISHES,
+  // Kampong Keeping's egg and milk dishes (kampongkeeping.js).
+  ...KEEP_DISHES,
 ];

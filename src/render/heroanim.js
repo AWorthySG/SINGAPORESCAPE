@@ -43,6 +43,7 @@ import { itemIconImage, METAL_PAL } from './icons.js';
 import { bestTool } from '../game/tools.js';
 import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { rockImpactPoint, rockLayout } from './miningRock.js';
+import { ORCHID_BY_ID } from '../data/orchids.js';
 
 const EASE = {
   lin: (x) => x,
@@ -922,7 +923,7 @@ export const FISHING = {
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
 export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
-  'recipe', 'firemake', 'farm', 'hive', 'wau', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+  'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 
 function constructionClip(a) {
   const station = a.recipe?.at?.[0] || a.obj?.def?.type;
@@ -951,7 +952,10 @@ export function actionClipId(a) {
       if (o?.crop) return o.growLeft > 0 ? null : 'farm_harvest';   // just looking at a growing crop
       return a.seed || !o ? 'farm_plant' : 'farm_dig';
     }
+    // Orchid Breeding (orchids.js): potting kneels like planting, cutting and crossing like a harvest; waiting is idle.
+    case 'orchid': return a.job === 'pot' ? 'farm_plant' : a.job === 'wait' ? null : 'farm_harvest';
     case 'hive': return a.mode === 'harvest' ? 'farm_harvest' : a.mode === 'stock' ? 'farm_plant' : null;   // Beekeeping: lifting a frame out, or sliding one in
+    case 'pen': return a.mode === 'collect' ? 'farm_harvest' : a.mode === 'feed' ? 'farm_plant' : null;   // Kampong Keeping: collecting, or filling the trough
     // Wau Kite-making (wau.js): holding the kite's string up, as a rod is held; waiting for wind is idle.
     case 'wau': return a.t > 0 ? 'fish_rod' : null;
     case 'thieve': return 'pickpocket';
@@ -999,7 +1003,9 @@ export function actionPropId(game, a) {
     case 'excavate': return itemWithTool(game, 'trowel');
     case 'firemake': return itemWithTool(game, 'tinderbox');
     case 'farm': return a.seed || null;
+    case 'orchid': return a.job === 'pot' ? ORCHID_BY_ID[a.kind]?.seedling || null : null;
     case 'hive': return a.mode === 'harvest' ? 'bee_smoker' : a.mode === 'stock' ? 'hive_frame' : null;
+    case 'pen': return a.mode === 'feed' ? 'kampong_feed' : a.mode === 'collect' ? (a.obj?.def?.farm === 'hens' ? 'egg' : null) : null;
     case 'bury': case 'offer': return 'bones';
     default: return null;
   }
@@ -1325,7 +1331,7 @@ function faceWork(p, o) {
 // thins them out in low graphics); in low graphics these extras are skipped.
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
-  fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers', farming: 'clods', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
+  fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers', farming: 'clods', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;
