@@ -126,3 +126,31 @@
   #modal-body :is(.gc-trigger, .gc-back, .gc-slots button) { min-height: 44px; }
   #game-root #modal-window:has(.gc-view) #modal-body { padding: 8px 10px 12px; }
 }
+
+/* ---- At-a-glance markers (src/ui/gearmarkui.js, gearmark.js) ----
+   ▲ beats what you wear, ▼ is weaker. The bag already drew the ▲ (main.css
+   .inv-slot .gear-up); the bank and shop rows now draw both. A word goes with
+   the arrow in the tooltip, so colour is never the only sign. */
+.inv-slot .gear-down, .item-cell :is(.gear-up, .gear-down) {
+  position: absolute; right: 3px; bottom: 2px; font-size: var(--fs-xs); line-height: 1; font-weight: 900;
+  color: var(--aw-white); border: 1.5px solid var(--aw-ink); border-radius: 999px;
+  padding: 2px 3px 1px; pointer-events: none;
+}
+.item-cell .gear-up { background: var(--aw-grass); }
+.inv-slot .gear-down, .item-cell .gear-down { background: var(--aw-accent); }
+/* Shop and bank rows: on the icon's own corner, clear of the name and price. */
+#game-root #modal-body .trade-item > .trade-icon { position: relative; }
+#game-root #modal-body .trade-item :is(.gear-up, .gear-down) { right: -7px; bottom: -6px; }
+#tooltip .gm-tag {
+  display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; vertical-align: 1px;
+  font-size: var(--fs-xs); font-weight: 900; color: var(--aw-white); border: 1.5px solid var(--aw-ink);
+}
+#tooltip .gm-tag.up { background: var(--aw-grass); }
+#tooltip .gm-tag.down { background: var(--aw-accent); }
+/* The comparison's one-tap Wear / Wield. */
+#modal-body .gc-equip {
+  min-height: 44px; padding: 6px 12px; border: 1px solid #254b45; border-radius: 10px;
+  background: #fffdf7; color: var(--menu-ink); font: 900 var(--fs-md) / 1.2 var(--font); cursor: var(--cur-pointer);
+}
+#modal-body .gc-equip.up { background: var(--aw-grass-deep); border-color: var(--aw-ink); color: #fffaf0; }
+#modal-body .gc-equip:focus-visible { outline: 2px solid #327468; outline-offset: 2px; }

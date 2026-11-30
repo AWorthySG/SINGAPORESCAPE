@@ -16,6 +16,7 @@ test('off-screen pack cells skip layout, and the grid contains its changes', () 
 });
 
 test('the green arrow is worked out once per piece until gear, levels or style change', () => {
-  assert.match(ui, /if \(this\._betterKey !== gearKey\) \{ this\._betterKey = gearKey; this\._betterOf = new Map\(\); \}/);
-  assert.match(ui, /better = betterOf\.get\(bk\);/);
+  // The cache now lives in gearmark.js (gearMarker), shared with the bank and shops; tests/gearmark.test.mjs checks it.
+  assert.match(ui, /const markOf = gearMarker\(this\.game\);/);
+  assert.match(ui, /mark = markOf\(s\.id, s\.q\);/);
 });
