@@ -23,6 +23,33 @@ export const SAILING_PRACTICE = [
     legs: ['reef', 'set', 'leading', 'wash', 'reef', 'current', 'set', 'leading'],
     detail: 'Sound the reef approaches and correct for competing wind and tide before making landfall.',
   },
+  // A first step up from the Changi circuit, for the long climb to the Ubin pilot.
+  {
+    id: 'changi_harbour', name: 'Changi harbour run', from: 'changi', level: 10, requires: 'ubin', xp: 150,
+    legs: ['channel', 'wind', 'wash', 'current'],
+    detail: 'Run out past the ferry wake and back in on the tide.',
+  },
+  // Past 99: longer pilotage, paying more each leg (as the newest rocks and trees do).
+  {
+    id: 'johor_strait', name: 'Johor Strait crossing', from: 'changi', level: 150, requires: 'sentosa', xp: 5400,
+    legs: ['channel', 'traffic', 'current', 'set', 'wash', 'leading', 'wind', 'traffic', 'leading'],
+    detail: 'Cross the busy strait and back, giving the ferries and the tugs room.',
+  },
+  {
+    id: 'southern_islands', name: 'Southern islands pilot', from: 'sentosa', level: 200, requires: 'sentosa', xp: 13000,
+    legs: ['reef', 'set', 'current', 'leading', 'reef', 'wash', 'set', 'wind', 'reef', 'leading'],
+    detail: 'Thread the reefs between the southern islands and bring her home before the tide turns.',
+  },
+  {
+    id: 'harbour_by_night', name: 'Harbour by night', from: 'marina', level: 300, requires: 'marina', xp: 30000,
+    legs: ['traffic', 'leading', 'wash', 'traffic', 'set', 'leading', 'current', 'traffic', 'wash', 'leading'],
+    detail: 'Read the lit marks through the night traffic and the wakes of the big ships.',
+  },
+  {
+    id: 'monsoon_crossing', name: 'Monsoon crossing', from: 'changi', level: 500, requires: 'sentosa', xp: 38000,
+    legs: ['wind', 'set', 'current', 'reef', 'traffic', 'wash', 'set', 'wind', 'leading', 'reef', 'set', 'channel'],
+    detail: 'Sail the length of the island in a monsoon squall, wind and tide against each other the whole way.',
+  },
 ];
 
 export const DIRECT_PASSAGE_CERTIFICATE = 'ubin_creeks';

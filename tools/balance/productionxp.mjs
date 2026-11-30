@@ -46,6 +46,13 @@ import { SMELT, SMITH } from '../../src/data/smithing.js';
 import { CRAFT } from '../../src/data/crafting.js';
 import { FLETCH } from '../../src/data/trades.js';
 import { CONSTRUCT } from '../../src/data/construction.js';
+import { TICK_MS } from '../../src/config.js';
+import { CROPS, CROP_BY_SEED } from '../../src/data/trades.js';
+import { HOME_UPGRADES } from '../../src/game/home.js';
+import { LOOMS, PATTERNS } from '../../src/data/islandlife.js';
+import { TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../../src/data/textiles.js';
+import { finishTextileProject, islandBook, islandSiteTile, makeIslandPattern } from '../../src/game/islandlife.js';
+import { textilePaceMs } from '../../src/game/islandxp.js';
 
 const args = parseArgs();
 const levels = String(args.levels || '30,99,200,500').split(',').map(Number);
@@ -196,7 +203,7 @@ export function measureMake(g, r, sets = SETS) {
 }
 
 /** The table: each level's gathering hours, then each making skill's best hour against their average. */
-export function survey(lvls = levels, { sets = SETS, seed = Number(args.seed) || 20261112 } = {}) {
+export function survey(lvls = levels, { sets = SETS, seed = Number(args.seed) || 20261112, textile = !args.fit } = {}) {
   const rows = [];
   for (const L of lvls) {
     const g = playerAt(L, seed);
@@ -212,9 +219,109 @@ export function survey(lvls = levels, { sets = SETS, seed = Number(args.seed) ||
       const perHour = xp / m.hours;
       rows.push({ level: L, skill, perHour, ratio: perHour / avg, how: `${ITEMS[m.r.result]?.name || m.r.result}${m.chain.some((c) => c.r.skill === skill) ? ' (and the steps before it)' : ''}` });
     }
+    if (textile) {
+      g.skills.xp.textile_arts = g.skills.xp.farming = xpForLevel(L);
+      const t = textileHour(g);
+      rows.push({ level: L, skill: 'textile_arts', perHour: t?.perHour || 0, ratio: (t?.perHour || 0) / avg, how: t ? `${t.how} (an hour's farm feeds ${t.feeds.toFixed(1)} h)` : 'no farmed dyes yet' });
+    }
     rows.push({ level: L, skill: 'gathering avg', perHour: avg, ratio: 1, how: GATHER.join(', ') });
   }
   return rows;
+}
+
+// ---------------- Textile Arts: a making skill fed by Farming ----------------
+// Textile Arts (islandlife.js) makes scarves and hangings from farmed dyes, so
+// its hour is measured as a making skill's is, from the far end: what the dyes
+// an hour of Farming brings in pay when woven. Unlike a station's batch,
+// weaving is paced (islandxp.js: each step has a minimum length), so an hour
+// of it is the lesser of the two: the XP of every piece the farm's dyes make,
+// or the pieces an hour of weaving at its paced length gets through. `feeds`
+// says how many hours of weaving that hour of farming keeps going: over 1, the
+// farm keeps up and Textile pays its paced hour (about the gathering average,
+// tests/islandxp.test.mjs); under 1, a farmer would run out of dye.
+//
+// An hour of Farming is measured: the biggest farm a player works (the twelve
+// Kranji patches and the kampong home's six, as tests/fishing-balance.test.mjs
+// times it), auto gather planting one crop at your Farming level, in play
+// (record harvests and the unlocks' extra crops count), for FARM_TICKS ticks.
+const FARM_TICKS = 2400;
+const ADJ8 = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const cropLevel = Object.fromEntries(CROPS.map((c) => [c[0], c[2]]));
+
+/** `crop` harvested an hour on the biggest farm, at the player's Farming level (0 if it can't be grown). */
+export function farmCropHour(lvl, crop, { ticks = FARM_TICKS, seed = 20261112 } = {}) {
+  if (!(cropLevel[crop] <= lvl)) return 0;
+  const g = playerAt(lvl, seed);
+  g.skills.xp.farming = xpForLevel(lvl);
+  g.home.owned = true; g.home.tiers.patches = HOME_UPGRADES.patches.tiers.length - 1; g.home.refresh();
+  g.inventory.add(`${crop}_seed`, 5000);
+  const patches = g.world.objects.filter((o) => o.def.type === 'farm');
+  const near = (o) => patches.filter((q) => cheb(q, o) <= 12).length;
+  const start = patches.reduce((a, b) => (near(b) > near(a) ? b : a));
+  const [dx, dy] = ADJ8.find(([ax, ay]) => !g.world.isBlocked(start.x + ax, start.y + ay) && !g.world.objectAt(start.x + ax, start.y + ay));
+  g.player.x = g.player.tx = start.x + dx; g.player.y = g.player.ty = start.y + dy;
+  g.toggleAutoGather(true);
+  g.defaultObjectAction(start);
+  let got = 0;
+  for (let i = 0; i < ticks; i++) {
+    g.playMs = 0.5 * 10 * 60 * 1000;   // noon
+    g.update(TICK_MS);
+    const n = g.inventory.count(crop);
+    if (n) { got += n; g.inventory.take(crop, n); }
+    for (let k = 0; k < g.inventory.size; k++) { const sl = g.inventory.slotAt(k); if (sl && !ITEMS[sl.id]?.tool && !CROP_BY_SEED[sl.id]) g.inventory.removeAt(k, sl.qty); }
+  }
+  return got * (3600000 / TICK_MS) / ticks;
+}
+
+/** Each scarf print and hanging Textile Arts allows at your level: one piece's
+ *  XP measured through the real workshop (one piece's dyes and coins, the
+ *  clock moved on by its paced length), with its dyes and paced length. */
+export function textileRuns(g) {
+  const L = g.skills.level('textile_arts');
+  const site = LOOMS.filter((s) => s.level <= L).at(-1), t = islandSiteTile(g.world, site);
+  const rows = [];
+  const run = (how, level, dyes, ms, make) => {
+    clearBag(g);
+    for (const [d, n] of dyes) g.inventory.add(d, n);
+    g.inventory.add('coins', 1000);
+    const f = g._nearestFree?.(t.x, t.y) || t;
+    g.player.x = g.player.tx = f.x; g.player.y = g.player.ty = f.y;
+    const x0 = g.skills.xp.textile_arts, timeMult = g.skills.timeMult;
+    g.skills.timeMult = null;
+    g.tickCount += Math.ceil(ms / TICK_MS);
+    try { if (!make()) throw new Error('textile ' + how); } finally { g.skills.timeMult = timeMult; }
+    const xp = g.skills.xp.textile_arts - x0;
+    g.skills.xp.textile_arts = x0;
+    rows.push({ how, level, dyes, ms, xp, perHour: xp * 3600000 / ms });
+  };
+  for (const p of PATTERNS) if (p.level <= L) run(`${p.name} scarf`, p.level, [[p.dye, 1]], textilePaceMs(1), () => makeIslandPattern(g, p.id, { technique: TEXTILE_SWATCHES[p.id].method }));
+  for (const p of TEXTILE_PROJECTS) {
+    if (p.level > L || p.free) continue;
+    // The first clear is taken.
+    const practice = islandBook(g).practice.textile_arts;
+    if (!practice.includes('project:' + p.id)) practice.push('project:' + p.id);
+    run(p.name, p.level, p.dyes, textilePaceMs(p.steps.length), () => finishTextileProject(g, p.id, p.steps.map((st) => st.method)));
+  }
+  return rows;
+}
+
+/** Textile Arts' best hour fed by Farming at the player's level: { perHour, how, feeds, paced }. */
+export function textileHour(g, { ticks = FARM_TICKS } = {}) {
+  const L = g.skills.level('farming');
+  const runs = textileRuns(g), perCrop = new Map();
+  const cropHour = (d) => { if (!perCrop.has(d)) perCrop.set(d, farmCropHour(L, d, { ticks })); return perCrop.get(d); };
+  let best = null;
+  // Most XP an hour first: only the best few need their crops grown.
+  for (const r of runs.sort((a, b) => b.perHour - a.perHour)) {
+    if (best && r.perHour <= best.perHour) break;
+    const hours = r.dyes.reduce((a, [d, n]) => a + n / (cropHour(d) || 0), 0);   // farm hours behind one piece
+    if (!Number.isFinite(hours)) continue;
+    const farmed = 1 / hours, woven = 3600000 / r.ms;
+    const perHour = r.xp * Math.min(farmed, woven);
+    if (!best || perHour > best.perHour) best = { perHour, how: r.how, feeds: farmed / woven, paced: r.perHour };
+  }
+  return best;
 }
 
 // The levels --fit lists a multiple at (between them skilling.js eases from one to the next).

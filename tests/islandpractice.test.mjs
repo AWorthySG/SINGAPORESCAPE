@@ -5,6 +5,7 @@ import { earnIslandPractice, islandBook, islandMarketDay, islandPractised, resto
 import { Skills } from '../src/game/skillset.js';
 import { islandMarketHTML, islandMarketKeepsake, islandProgressHTML } from '../src/ui/islandprogressui.js';
 import { openHome } from '../src/ui/homeui.js';
+import { islandRunXp } from '../src/game/islandxp.js';
 
 function fresh(saved) {
   return {
@@ -16,14 +17,15 @@ function fresh(saved) {
 
 test('a first clear pays its bonus once, and guided practice remains trainable on repeat and reload', () => {
   const game = fresh();
-  const base = game.skills.xpAtLevel('music', 40);
-  assert.deepEqual(earnIslandPractice(game, 'music', 'tune:kopi', 40), { xp: base * 1.5, first: true });
+  // (each payout's XP is taken back, so the next is at the same level and multiple)
+  const base = islandRunXp(game, 'music', 40), held = (g, fn) => { const xp = g.skills.xp.music; try { return fn(); } finally { g.skills.xp.music = xp; } };
+  assert.deepEqual(held(game, () => earnIslandPractice(game, 'music', 'tune:kopi', 40)), { xp: base * 1.5, first: true, share: 1 });
   assert.equal(islandPractised(game, 'music', 'tune:kopi'), true);
   assert.equal(islandPractised(game, 'photography', 'tune:kopi'), false);
-  assert.deepEqual(earnIslandPractice(game, 'music', 'tune:kopi', 40, { quality: 2 }), { xp: base * 1.25, first: false });
+  assert.deepEqual(held(game, () => earnIslandPractice(game, 'music', 'tune:kopi', 40, { quality: 2 })), { xp: base * 1.25, first: false, share: 1 });
   const reload = fresh(JSON.parse(JSON.stringify(islandBook(game))));
-  assert.deepEqual(earnIslandPractice(reload, 'music', 'tune:kopi', 40), { xp: base, first: false });
-  assert.notEqual(game.skills.xp.music, 0);
+  assert.deepEqual(earnIslandPractice(reload, 'music', 'tune:kopi', 40), { xp: base, first: false, share: 1 });
+  assert.notEqual(reload.skills.xp.music, 0);
   assert.equal(game.saveSoon, true);
 });
 
@@ -32,8 +34,8 @@ test('practice save keys are bounded and validated, and unsupported rewards are 
   assert.equal(islandBook(game).practice.music.length, 128);
   assert.equal(islandPractised(game, 'music', '<script>'), false);
   assert.equal(islandPractised(game, 'defence', 'drill'), false);
-  assert.deepEqual(earnIslandPractice(game, 'defence', 'drill', 100), { xp: 0, first: false });
-  assert.deepEqual(earnIslandPractice(game, 'music', 'kopi', Infinity), { xp: 0, first: false });
+  assert.deepEqual(earnIslandPractice(game, 'defence', 'drill', 100), { xp: 0, first: false, share: 1 });
+  assert.deepEqual(earnIslandPractice(game, 'music', 'kopi', Infinity), { xp: 0, first: false, share: 1 });
 });
 
 test('market day uses three existing activity completions and keeps the fourth free to choose', () => {
