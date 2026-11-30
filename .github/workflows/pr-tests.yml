@@ -1,0 +1,33 @@
+name: PR tests
+
+# Runs the full suite on every pull request, on GitHub's machines, so agents
+# and reviewers don't have to run it on a shared sandbox. GitHub tests the PR
+# as it would be once merged into main (refs/pull/N/merge), so a green run here
+# also means it still passes on top of the latest main.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: pr-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # The suite split four ways: each machine runs a quarter of the test files.
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run tests (shard ${{ matrix.shard }} of 4)
+        run: node --test --test-shard=${{ matrix.shard }}/4 tests/*.test.mjs
