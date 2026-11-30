@@ -65,6 +65,9 @@ export const ACHIEVEMENTS = [
   { id: 'col_page', cat: 'Collection', name: 'Collector', desc: 'Complete a page of the Collection log.', test: (g) => (g.collection?.pagesDone() || 0) >= 1 },
   { id: 'col_10', cat: 'Collection', name: 'Curator', desc: 'Complete 10 pages of the Collection log.', test: (g) => (g.collection?.pagesDone() || 0) >= 10, progress: (g) => `${Math.min(g.collection?.pagesDone() || 0, 10)}/10` },
   { id: 'pet_first', cat: 'Collection', name: 'Best Friend', desc: 'Find a pet.', test: (g) => Object.keys(g.pets?.owned || {}).length >= 1 },
+  // Enchanting (src/game/enchanting.js): a glyph on what you wear, then a kind at its full power.
+  { id: 'glyph_first', cat: 'Skills', name: 'Spellbound', desc: 'Have a glyph at work: bound onto gear you wear, or from a charm.', test: (g) => !!g.enchanting?.summary().length },
+  { id: 'glyph_full', cat: 'Skills', name: 'Brimming', desc: 'Bring a glyph kind to its full power with what you wear.', test: (g) => !!g.enchanting?.summary().some((x) => x.capped) },
   { id: 'pet_5', cat: 'Collection', name: 'Menagerie', desc: 'Find 5 different pets.', test: (g) => Object.keys(g.pets?.owned || {}).length >= 5, progress: (g) => `${Math.min(Object.keys(g.pets?.owned || {}).length, 5)}/5` },
 ];
 
@@ -82,5 +85,6 @@ export const ACH_REWARDS = {
   wave_10: 5000, wave_25: 25000,
   codex_10: 500, codex_50: 5000, codex_150: 25000, codex_all: 250000,
   col_page: 5000, col_10: 50000, pet_first: 10000, pet_5: 100000,
+  glyph_first: 2000, glyph_full: 50000,
 };
 export const rewardFor = (id) => ACH_REWARDS[id] || 250;

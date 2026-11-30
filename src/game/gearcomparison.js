@@ -6,6 +6,7 @@ import { applyCarry, planCarry } from './carry.js';
 import { Equipment, canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
 import { STAT_LABELS, reqLevel, swingBeats } from './gear.js';
 import { validQuality } from './loot.js';
+import { glyphLabel } from './enchanting.js';
 
 export function canCompareGear(id) {
   const item = ITEMS[id];
@@ -94,5 +95,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
     twoHanded: isTwoHanded(id),
     style: item.equip.style || null,
     styleFits: preview.styleFits(id),
+    // Glyphs (Enchanting) belong to the item, like refine stars: the worn piece's stay with it, the new piece brings its own.
+    glyphs: { worn: worn ? (game.enchanting?.on(worn) || []).map((g) => glyphLabel(g)) : [], next: (game.enchanting?.on(id) || []).map((g) => glyphLabel(g)) },
   };
 }
