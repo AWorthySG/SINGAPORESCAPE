@@ -579,6 +579,8 @@ export class TitleScreen {
     this._untrack = () => {};
     this._preload = 0;       // frames spent on the opening shot, so its pictures are asked for
     this._rest = null;       // then frames glancing at the other shots (see frame)
+    this._loadDraws = 0;     // draws of the hidden world while loading (loadingDrawDue)
+    this._loadedAtDraw = -1; // ...and how many pictures were in at the last one
     this._later = [];        // jobs for once loading is done (later)
     this._sinceReady = 0;    // ms since the Enter button showed (see worldHidden)
     this._handedBack = false;   // the camera is back with the player (exit)
@@ -686,6 +688,20 @@ export class TitleScreen {
       for (const id of cast) previewReady(id);
       if (game.jobClass && !PUPPET_HEROES.has(game.jobClass)) warmHeroAnim(game.jobClass);
     });
+  }
+
+  /** While loading, is a draw of the world due? Always behind the fallback
+   *  title. Under the painted one the world can't be seen: it is drawn for the
+   *  first two frames, which ask for the opening view's pictures, then again
+   *  only once more pictures are in (one may ask for the next: a rig's limbs
+   *  after its body), not on every frame spent waiting for them. */
+  loadingDrawDue() {
+    if (!this.keyArtActive) return true;
+    const loaded = this.tracker.status().loaded;
+    if (this._loadDraws >= 2 && loaded === this._loadedAtDraw) return false;
+    this._loadDraws++;
+    this._loadedAtDraw = loaded;
+    return true;
   }
 
   /** Is there an opaque painting over the world? */

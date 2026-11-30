@@ -130,3 +130,26 @@ test('one shared number formatter writes the same as toLocaleString (compendium.
   const f = new Intl.NumberFormat('en-GB');
   for (const x of [0, 1, 2.5, 12.345, 1234, 1234567.891, -3.2, 0.0004, 99.9999]) assert.equal(f.format(x), x.toLocaleString('en-GB'));
 });
+
+test('under the painted title the hidden world is drawn while loading only when a draw can ask for more', () => {
+  withPage(() => {
+    const cls = (init = []) => { const s = new Set(init); return { add: (...c) => c.forEach((x) => s.add(x)), remove: (...c) => c.forEach((x) => s.delete(x)), contains: (c) => s.has(c), toggle() {} }; };
+    const splash = { classList: cls(['title-keyart-on']), querySelector: () => null, style: { setProperty() {} } };
+    const t = new TitleScreen(splash, { still: false, lowFx: true });
+    const pic = { complete: false };
+    t.tracker.add(pic);
+    // The first two frames draw (they ask for the opening view's pictures)...
+    assert.equal(t.loadingDrawDue(), true);
+    assert.equal(t.loadingDrawDue(), true);
+    // ...then frames spent waiting on the same pictures don't...
+    assert.equal(t.loadingDrawDue(), false);
+    assert.equal(t.loadingDrawDue(), false);
+    // ...until another arrives (it may ask for the next layer: a rig after its body).
+    pic.complete = true;
+    assert.equal(t.loadingDrawDue(), true);
+    assert.equal(t.loadingDrawDue(), false);
+    // Behind the fallback title the world can be seen: every frame draws.
+    const open = new TitleScreen({ classList: cls([]), querySelector: () => null, style: { setProperty() {} } }, { still: false, lowFx: true });
+    for (let i = 0; i < 4; i++) assert.equal(open.loadingDrawDue(), true);
+  });
+});

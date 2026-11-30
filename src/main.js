@@ -215,7 +215,9 @@ function frame() {
     if (enterShows) sceneNeedsRedraw = true;
     // Keep the opening view cached for the fade, including the last loading
     // frame and any resize that cleared the canvas behind the title.
-    else if (sceneNeedsRedraw || loadingTitle || !title.worldHidden) {
+    // (While loading under the painted title, only when a draw can ask for
+    // pictures it hasn't yet: title.js loadingDrawDue.)
+    else if ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw) {
       renderer.render(t);
       sceneNeedsRedraw = false;
     }
