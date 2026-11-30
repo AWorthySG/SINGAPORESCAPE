@@ -39,6 +39,7 @@ import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
 import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
+import { SONGBIRDS } from '../data/songbirds.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
@@ -64,6 +65,7 @@ export const SKILL_GUIDES = {
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
     where: [...APIARIES.map((a) => a.hive), HOME_HIVE] },
   wau: { use: 'Make Malay wau kites at a kite-maker\'s bench (by the Marina Bay and Punggol kite fields) from logs and feathers, the endgame kites with a bar for the bridle; you need a knife. Then fly them at a kite field: tap the windsock and the kite goes up for a few seconds; tug the string when a gust comes (the window\'s big button) to carry it higher, for more XP. A heavier kite needs more wind, so the later kites fly only at the windier fields (Changi, Punggol, the Celestial Peaks), and a storm grounds them all. A kite lasts ten flights. Every seventh day is kite festival day, when every flight wins prize money too. Hang your best kite on a pole beside your kampong home. Auto gather flies for you, flight after flight.', where: ['wau_bench', 'kite_field'] },
+  songbirds: { use: 'Buy a hand-reared fledgling from the keeper at the bird corner in Kampong Glam (its board), never a wild-caught bird. Train its song at the corner\'s cage hooks: a session lasts a few seconds and feeds the bird a handful of its favourite food (a Farming crop: chillies for a zebra dove, mangosteens for a magpie-robin...). Three times it pauses for your answer: whistle back in the pause (the window\'s big button) and it learns more song, for more XP. Each session raises its song towards its kind\'s best. Every Sunday of the island\'s calendar (the day after the kite festival) the singing contest is on: enter each bird once for prize money, ribbons and XP. A bird with its full song teaches you the Merbok\'s Call for the Music stages, and calls the wild birds close when you hunt (more second catches at traps). Higher levels keep more birds and better singers. Auto gather trains for you, session after session.', where: ['bird_corner'] },
   farming: { use: 'Crops are herbs for Herblore and ingredients for hawker dishes. The farm shop sells every seed, the endgame ones too; Gardens by the Bay has more patches. About one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
   kampong_keeping: { use: 'Look after farm animals at the twelve farms round the island (the kampong hens in Kampong Glam to start) and, once built with Construction, in your kampong home\'s yard. Fill an animal pen\'s trough with kampong feed (Farmer Lim sells it); the animals eat and settle in on their own clock, then collect what they give: eggs, milk, wool, koi for a happy new pond, feathers and more. Feed them a treat they love from your farm (each animal\'s is listed below) for one more. Eggs and milk go into dishes, wool into knits, and the hens\' feathers into arrows. The animals are friends, never harmed. About one collection in 20 is a bumper day.',
     where: [...FARMS.map((f) => f.pen), HOME_PEN] },
@@ -92,7 +94,8 @@ export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'div
 // (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
 // Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
 export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
-export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids', 'wau'];
+// (Songbird Keeping trains on a timer, as Farming grows: its guide lists its birds, and what each eats, as recipes.)
+export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds'];
 export const COMBAT_SKILLS = ['attack', 'defence', 'ranged', 'magic', 'hitpoints', 'prayer', 'slayer'];
 
 // Tool tags, as the gathering and making code checks them (game.hasTool).
@@ -174,7 +177,7 @@ export function gatherSources() {
 
 const STATION = { hive: [...APIARIES.map((a) => a.hive), HOME_HIVE], pen: [...FARMS.map((f) => f.pen), HOME_PEN], restore: ['restoration_bench'], smelt: ['furnace'], smith: ['anvil'], cook: ['range', 'fire'], craft: ['crafting_table'], fletch: ['fletching_bench'], brew: ['apothecary_table'], farm: ['farm_patch'], burn: [], bury: [],
   saw: ['sawmill', 'home_workbench'], kiln: ['kiln'], build: ['workbench', 'home_workbench'],
-  wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'], orchid: ['orchid_pot'], cross: ['orchid_board'], kite: ['wau_bench'] };
+  wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'], orchid: ['orchid_pot'], cross: ['orchid_board'], kite: ['wau_bench'], bird: ['bird_corner'] };
 let _recipes = null;
 /** Every recipe in the game, in one shape: { key, skill, kind, label, output:
  *  { id, qty } | null, outputs (several, for crops), inputs: [{ id, qty }],
@@ -207,6 +210,8 @@ export function allRecipes() {
     note: r.group === 'glyphs' ? 'bind onto gear at the table' : r.group === 'charms' ? 'one use: a glyph for ten minutes' : '' });
   for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
     note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
+  for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
+    note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins; its song grows to ${b.maxSong}` });
   for (const r of restoreRecipes()) add({ skill: 'archaeology', kind: 'restore', output: { id: r.result, qty: 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: 'brush' });
   for (const [id, p] of Object.entries(POTIONS)) add({ skill: 'herblore', kind: 'brew', output: { id, qty: 1 }, inputs: p.inputs.map(([i, qty]) => ({ id: i, qty })), level: p.level, xp: p.xp, label: p.name });
   for (const c of CROPS.map((x) => cropFor(x[0]))) add({ skill: 'farming', kind: 'farm', output: { id: c.id, qty: c.yield[0], max: c.yield[1] }, inputs: [{ id: c.seed, qty: 1 }], level: c.level, xp: c.plantXp, harvestXp: c.harvestXp, label: c.name,
@@ -229,7 +234,7 @@ export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
 const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
-  wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses', kite: 'Kite-maker\'s bench' };
+  wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses', kite: 'Kite-maker\'s bench', bird: 'Songbirds' };
 export const recipeKindTitle = (k) => KIND_TITLE[k] || k;
 
 /** Can the player make it? { levelOk, inputs: [{ id, qty, bag, bank }], ok (level and every input in the bag),
@@ -305,6 +310,7 @@ export function guideEntries(skill) {
       else if (r.kind === 'orchid') detail = `Pot ${name(r.inputs[0].id)} at an orchid house: ${r.note}`;
       else if (r.kind === 'cross') detail = `At an orchid house, ${r.note}`;
       else if (r.kind === 'kite') detail = `Make at a kite-maker's bench: ${ins}; ${r.note}`;
+      else if (r.kind === 'bird') detail = `Train at the bird corner: a session eats ${ins}; ${r.note}`;
       else if (r.kind === 'burn') detail = `Burn for ${r.xp} xp${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
       else if (r.kind === 'bury') detail = `Bury for ${r.xp} xp; ${r.note}`;
       else detail = `From ${ins}`;

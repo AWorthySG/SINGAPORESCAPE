@@ -70,7 +70,7 @@ export function goSkill(game, skill) {
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
 export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'orchids', 'cooking', 'smithing',
-  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
+  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
@@ -170,6 +170,7 @@ export function lifeShortcutHint(game, skill) {
   if (skill === 'beekeeping') { const o = game.bees?.hiveToTend(); return o ? (game.bees.state(o) === 'full' ? 'A hive is full of honey' : 'Stock a hive with a frame') : 'No hive needs you yet'; }
   if (skill === 'kampong_keeping') { const o = game.keeping?.penToTend(); return o ? (game.keeping.state(o) === 'ready' ? 'Animals have something for you' : 'Feed a hungry pen') : 'No pen needs you yet'; }
   if (skill === 'slayer') return 'Get a task from Rajan';
+  if (skill === 'songbirds') return game.songbirds?.hint() || '';
   if (skill === 'hawkering') return !game.hawker?.rented ? 'Rent your stall at Marina Bay' : game.hawker.menu().length ? 'Open your stall, auto-serve on' : 'Nothing to sell yet';
   if (skill === 'orchids') return game.orchids?.hint() || '';
   return '';
@@ -225,6 +226,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
   }
   if (skill === 'orchids') return !!game.orchids?.goTend();   // the pot that needs you, auto gather on (orchids.js)
   if (skill === 'wau' && game.wau?.kites().length) return !!game.wau.goFly();   // kites in hand: off to the best field you can fly at (wau.js)
+  if (skill === 'songbirds') return !!game.songbirds?.goTrain();   // to a cage hook with your best bird, auto train on (songbirds.js)
   if (MAKING[skill]) {
     const job = makingJob(game, skill);
     if (!job) { game.msg(NOTHING_TO_MAKE[skill], 'system'); return false; }

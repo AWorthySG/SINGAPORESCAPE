@@ -10,6 +10,7 @@ import { teleportPlayer, unlockFx } from './skillunlocks.js';
 import { restorePhotography } from './photowalk.js';
 import { sailingPassage, steerPassage } from './sailing.js';
 import { islandPaceShare, islandXpMult, musicPaceMs, pianoScoreXp, sailingPaceMs, scoreBeats, textilePaceMs } from './islandxp.js';
+import { isContestDay } from './songbirds.js';
 
 export const nearIslandSite = (p, site, range = 2) => Math.max(Math.abs(p.x - site.x), Math.abs(p.y - site.y)) <= range;
 export const islandSiteTile = (world, site) => world?.authoredTile?.(site) ?? site;
@@ -275,7 +276,7 @@ export function recordIslandPhoto(game) {
   if (!game.player.alive || game.waves?.active) return null;
   const book = islandBook(game), phase = game.dayPhase();
   const candidates = PHOTO_ASSIGNMENTS.filter((row) => game.skills.level('photography') >= row.level
-    && atIslandSite(game, row, row.range) && (!row.dusk || (phase >= 17 / 24 && phase < 20 / 24)) && (!row.bloom || game.orchids?.inBloom()));
+    && atIslandSite(game, row, row.range) && (!row.dusk || (phase >= 17 / 24 && phase < 20 / 24)) && (!row.bloom || game.orchids?.inBloom()) && (!row.sunday || isContestDay(game)));
   const fresh = candidates.find((row) => !book.photos.includes(row.id));
   if (fresh) {
     book.photos.push(fresh.id);
@@ -358,7 +359,7 @@ export function learnIslandTune(game, id) {
   const tune = TUNES.find((row) => row.id === id), book = islandBook(game);
   const stage = musicStage(game);
   if (!tune || !islandReady(game) || !stage || (tune.stage && tune.stage !== stage.id)
-    || game.skills.level('music') < tune.level || book.tunes.includes(id)) return false;
+    || game.skills.level('music') < tune.level || book.tunes.includes(id) || (tune.songbird && !game.songbirds?.fullSong())) return false;
   book.tunes.push(id);
   game.saveSoon = true;
   return true;

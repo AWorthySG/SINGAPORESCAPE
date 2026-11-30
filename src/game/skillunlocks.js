@@ -79,6 +79,8 @@ export function unlockFx(game, skill) {
     if (v) out.double = (out.double || 0) + v;
   }
   game.tinkering?.addFx(skill, out);   // a Tinkering gadget in the pack (tinkering.js)
+  // A songbird with its full song calls the wild birds close (Songbird Keeping, songbirds.js).
+  if (skill === 'hunter') { const c = game.songbirds?.hunterCall?.() || 0; if (c) out.double = (out.double || 0) + c; }
   return out;
 }
 

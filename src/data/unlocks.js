@@ -93,6 +93,14 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Master of the bench', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
     { level: 99, name: 'Wau master', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
   ],
+  // Songbird Keeping (songbirds.js reads `song` and `feed` itself).
+  songbirds: [
+    { level: 10, name: 'Patient ear', desc: '10% chance a session teaches an extra note of song', fx: { song: 0.10 } },
+    { level: 25, name: 'Light hand', desc: '10% chance a session saves its food', fx: { feed: 0.10 } },
+    { level: 50, name: 'Bird corner teleport', desc: 'Teleport to Kampong Glam, by the bird corner', teleport: 'kampong_glam' },
+    { level: 75, name: 'Kindred song', desc: '+10% extra notes and +10% food saved', fx: { song: 0.10, feed: 0.10 } },
+    { level: 99, name: 'Master of the corner', desc: '+15% extra notes and +15% food saved', fx: { song: 0.15, feed: 0.15 } },
+  ],
   archaeology: [
     { level: 10, name: 'Careful digger', desc: '+5% chance of a double find', fx: { double: 0.05 } },
     { level: 25, name: 'Keen eye', desc: '5% chance to dig twice in one go', fx: { quick: 0.05 } },

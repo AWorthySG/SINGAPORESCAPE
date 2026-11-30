@@ -35,6 +35,7 @@ import { drawPen } from './penart.js';
 import { FARM_BY_ID } from '../data/kampongkeeping.js';
 import { getNpc } from '../data/npcs.js';
 import { drawWindsock, drawWauBench, drawKitePole } from './wauart.js';
+import { drawBirdHook, drawBirdCorner } from './birdart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3144,6 +3145,9 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (t === 'kitefield') return drawWindsock(ctx, cx, cy, low ? 0 : time);
   if (t === 'waubench') return drawWauBench(ctx, cx, cy);
   if (t === 'waupole') return drawKitePole(ctx, obj, cx, cy, low ? 0 : time);
+  // Songbird Keeping's cage hooks and board: drawn (birdart.js).
+  if (t === 'birdhook') return drawBirdHook(ctx, obj, cx, cy, low ? 0 : time);
+  if (t === 'birdcorner') return drawBirdCorner(ctx, cx, cy);
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
   if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);

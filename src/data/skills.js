@@ -67,6 +67,8 @@ export const SKILLS = [
     group: 'making', desc: 'Make cogs from bars, take spare gear apart and build gadgets that help your life skills.' },
   { id: 'wau', name: 'Wau Kite-making', icon: '🪁', color: '#d0603a',
     group: 'making', desc: 'Make Malay wau kites from logs and feathers, then fly them at the windy kite fields.' },
+  { id: 'songbirds', name: 'Songbird Keeping', icon: '🐦', color: '#3a9ab0',
+    group: 'other', desc: 'Keep songbirds, train their songs at the bird corner and enter the Sunday contest.' },
   ...ISLAND_LIFE,
 ];
 
