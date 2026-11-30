@@ -7,6 +7,7 @@ import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP, SKILL_HOURS } from '../data/skillhours.js';
 import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
+import { buildRelief, setActiveRelief } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
@@ -497,6 +498,10 @@ export class Game {
     placeNewFishingSites(data, TERRAIN.WATER);
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
+    // Real ground height for the regions that have hills (relief.js): only on
+    // the Singapore map the game plays on; the older layout stays flat.
+    if (isGeographic) this.world.setRelief(buildRelief(this.world));
+    setActiveRelief(this.world.relief);
 
     this.skills = new Skills(this.bus);
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
@@ -508,7 +513,9 @@ export class Game {
     this.bank = new Bank(this.bus);
 
     this.player = new Player(data.spawnPoint.x, data.spawnPoint.y);
-    this.player.walkable = (x, y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y);
+    // (No climbing a cliff: a step must be one the ground's height allows, from the tile underfoot.)
+    this.player.walkable = (x, y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y)
+      && (!this.world.relief || this.world.stepOk(this.player.x, this.player.y, x, y));
     this.player.hp = this.maxHp();
 
     this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts));
@@ -910,7 +917,8 @@ export class Game {
     // Its grid is the world's walls, which findPath reads directly (pathfinding.js gridPath).
     const game = this;
     return this._routeCfg || this._pathCfg || (this._pathCfg = { width: this.world.width, height: this.world.height, isBlocked: (x, y) => this.world.isBlocked(x, y),
-      get grid() { return game.world.wallGrid?.() || null; } });
+      get grid() { return game.world.wallGrid?.() || null; },
+      get edges() { return game.world.cliffEdges || null; } });   // the cliffs' blocked steps (relief.js)
   }
 
   // There is no walking or run energy any more: everyone always moves at full

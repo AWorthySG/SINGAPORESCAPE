@@ -1,5 +1,6 @@
 import { TILE } from '../config.js';
-import { makeProjection, worldToScreen as tiltToScreen, screenToWorld as tiltToWorld } from '../render/projection.js';
+import { makeProjection, worldToScreen as tiltToScreen, screenToWorld as tiltToWorld, liftedTile } from '../render/projection.js';
+import { edgeLift, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 
 // Camera centred on a world pixel point, with smooth follow.
 const FRAME_MS = 1000 / 60;   // the follow's `smoothing` is per frame at this rate
@@ -129,9 +130,12 @@ export class Camera {
     return { x: sx / this.zoom + this.originX, y: sy / this.zoom + this.originY };
   }
 
-  /** Convert a screen pixel to a tile coordinate. */
-  screenToTile(sx, sy) {
+  /** Convert a screen pixel to a tile coordinate. With the world's raised
+   *  ground (`relief`, game/relief.js), the tile drawn there: a hilltop is
+   *  drawn higher up the screen than the flat tile under the same point. */
+  screenToTile(sx, sy, relief = null) {
     const w = this.screenToWorld(sx, sy);
+    if (relief) return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
     return { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
   }
 }

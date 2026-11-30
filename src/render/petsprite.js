@@ -9,6 +9,7 @@ import { getNpc } from '../data/npcs.js';
 import { PET_BY_ID } from '../game/pets.js';
 import { drawCreature, drawShadow } from './sprites.js';
 import { motionOK } from './juice.js';
+import { liftPx } from '../game/relief.js';
 
 export const PET_SCALE = 0.45;
 const PET_ART_PX = 28;   // a pet picture's box on the map (its 256px canvas, shrunk)
@@ -45,14 +46,15 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
   const k = 1 - Math.exp(-dt / 160);
   f.px += (tx - f.px) * k; f.py += (ty - f.py) * k;
   const moving = Math.abs(tx - f.px) + Math.abs(ty - f.py) > 1.5;
-  const cx = f.px - ox, cy = f.py - oy;
+  const lift = liftPx(game.world?.relief, f.px, f.py);   // on raised ground (relief.js): drawn lifted
+  const cx = f.px - ox, cy = f.py - oy - lift;
   if (cx < -60 || cy < -60 || cx > vw + 60 || cy > vh + 60) return null;
   const sc = Math.max(0.55, (def.scale || 1) * PET_SCALE);
   // A little hop while it trots after you, a slow breath at rest (none with reduced motion).
   const calm = !motionOK(game);
   const hop = calm ? 0 : moving ? Math.abs(Math.sin(timeMs * 0.016)) * 5 : (1 + Math.sin(timeMs * 0.004)) * 0.6;
   const img = petImage(f.id);
-  return { sortY: f.py / TILE - 0.02, z: 2, draw: () => {
+  return { sortY: f.py / TILE - 0.02, z: 2, lift, draw: () => {
     drawShadow(ctx, cx, cy + 9 * sc, 9 * sc * (1 - hop / 20), 4 * sc);
     if (img && img.complete && img.naturalWidth) {
       // Its own picture, feet where the creature's would be, turned the way it walks.

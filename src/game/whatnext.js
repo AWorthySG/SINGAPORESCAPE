@@ -23,6 +23,7 @@ import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
 import { wouldWear } from './bestpick.js';
+import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
 import { OBJECTS } from '../data/objects.js';
@@ -207,7 +208,7 @@ export function safeRouteCfg(game) {
     }
   }
   const crossable = (x, y) => { const i = x - p.x + LEAVE, j = y - p.y + LEAVE; return i >= 0 && j >= 0 && i < S && j < S && pass[j * S + i] === 1; };
-  return { width: W.width, height: W.height, isBlocked: (x, y) => W.isBlocked(x, y) || !ok(W.zoneAt(x, y))
+  return { width: W.width, height: W.height, edges: W.cliffEdges || null, isBlocked: (x, y) => W.isBlocked(x, y) || !ok(W.zoneAt(x, y))
     || (danger[y * w + x] === 1 && !(pass && crossable(x, y))) };
 }
 /** Whether a node stands somewhere safe for you to gather (above). */
@@ -230,6 +231,7 @@ function safeLand(cfg, from, bufs) {
       const nx = x + dx, ny = y + dy, j = ny * w + nx;
       if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || steps[j] >= 0 || isBlocked(nx, ny)) continue;
       if (dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy))) continue;   // no cutting corners, as findPath
+      if (cfg.edges && !edgeOpen(cfg.edges, w, i, dx, dy)) continue;   // nor climbing a cliff (relief.js)
       steps[j] = steps[i] + 1; q[tail++] = j;
     }
   }
