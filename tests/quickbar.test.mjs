@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, suppressSaves } from '../src/game/save.js';
-import { QB_ACTIONS, QB_DEFAULT, QB_SLOTS, quickbarOf, setQuickSlot, loadQuickbar, runQuickAction, bestPotion } from '../src/game/quickbar.js';
+import { QB_ACTIONS, QB_DEFAULT, QB_LATER, QB_SLOTS, quickbarOf, setQuickSlot, loadQuickbar, runQuickAction, bestPotion } from '../src/game/quickbar.js';
 import { QuickBar, slotOfKey } from '../src/ui/quickbar.js';
 
 function fakeStorage() {
@@ -17,9 +17,9 @@ function fakeStorage() {
 }
 const quietUi = () => new Proxy({}, { get: () => () => {} });
 
-test('a new game starts with Bank, Next quest, Auto battle and Eat', () => {
+test('a new game starts with Bank, Next quest, Auto battle, Eat and Teleport home', () => {
   const g = new Game();
-  assert.deepEqual(quickbarOf(g), ['bank', 'quest', 'battle', 'eat', null, null]);
+  assert.deepEqual(quickbarOf(g), ['bank', 'quest', 'battle', 'eat', 'home', null]);
   assert.equal(QB_DEFAULT.length, QB_SLOTS);
   // Every default is a real action, with an icon from the existing art.
   for (const k of QB_DEFAULT.filter(Boolean)) assert.ok(QB_ACTIONS[k]?.icon, k);
@@ -47,6 +47,37 @@ test('the bar saves and loads; an older save without it gets the defaults', () =
   // Junk in a save is cleaned, never trusted.
   assert.deepEqual(loadQuickbar(['eat', 42, 'nope']), ['eat', null, null, null, null, null]);
   assert.deepEqual(loadQuickbar('eat'), QB_DEFAULT);
+});
+
+test('a bar saved before Teleport home was a default gets it once, in its first empty slot', () => {
+  globalThis.localStorage = fakeStorage();
+  suppressSaves(false);
+  assert.ok(QB_LATER.every((k) => QB_DEFAULT.includes(k) && QB_ACTIONS[k]));
+  const older = (bar) => {   // a save from before: its own bar, no quickbarSeen
+    const g = new Game();
+    g.quickbar = bar; g.quickbarSeen = undefined;
+    assert.ok(saveGame(g));
+    const g2 = new Game();
+    assert.ok(loadGame(g2));
+    return g2;
+  };
+  const g = older(['bank', null, 'battle', 'eat', null, null]);
+  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', null, null]);
+  let ran = 0;
+  g.teleports = { start: (where) => { ran++; assert.equal(where, 'town'); } };
+  runQuickAction(g, 'home');
+  assert.equal(ran, 1, 'the slot starts the town teleport, like K and the Town button');
+  // Taken off again, it stays off through a save and load.
+  setQuickSlot(g, 1, null);
+  assert.ok(saveGame(g));
+  const g3 = new Game();
+  assert.ok(loadGame(g3));
+  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', null, null]);
+  // A full bar is left as the player made it; one that already has it is unchanged.
+  const full = ['bank', 'quest', 'battle', 'eat', 'potion', 'equip'];
+  assert.deepEqual(quickbarOf(older(full.slice())), full);
+  const has = ['home', 'quest', null, null, null, null];
+  assert.deepEqual(quickbarOf(older(has.slice())), has);
 });
 
 test('each action calls the game method its own button uses', () => {
@@ -165,9 +196,9 @@ test('phone layout: a column under the Bag button that stops short of Interact; 
   assert.match(rule, /flex-wrap: wrap-reverse/, 'a second column grows leftwards, away from the edge');
   const btn = Number(/#quickbar \.qb-btn \{ width: (\d+)px/.exec(phone)[1]);
   assert.ok(btn >= 44, 'finger-sized');
-  // The default bar (search, four slots, the pencil) is one column on an 844px
+  // A short bar (search, four slots, the pencil) is one column on an 844px
   // phone; a full one wraps into a second column rather than run on down.
-  assert.ok(5 * (btn + 6) + 32 <= 844 - top - reserve, 'the default bar is one column');
+  assert.ok(5 * (btn + 6) + 32 <= 844 - top - reserve, 'a short bar is one column');
   assert.ok(8 * (btn + 6) + 32 > 844 - top - reserve, 'a full bar wraps');
   // The chat, the Auto button and the joystick are on the left and bottom: the bar is right-aligned.
   assert.match(rule, /right: calc\(13px/);
