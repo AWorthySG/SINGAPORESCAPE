@@ -20,7 +20,10 @@ export function spellPose(shot, t, out = {}) {
     u = 1;
     lift = 78 * (1 - clamp01(t / 0.65) ** 2);
   } else if (shot.el === 'sanctuary') u = 1;
-  else if (!STRAIGHT.has(shot.el)) lift = 8 * Math.sin(t * Math.PI);
+  else if (!STRAIGHT.has(shot.el)) {
+    // Thrown spells lob: a longer throw climbs a little higher (its shadow, airdepth.js, shows how high).
+    lift = Math.min(14, Math.max(8, Math.hypot(shot.ex - shot.x, shot.ey - shot.y) * 0.06)) * Math.sin(t * Math.PI);
+  }
   out.x = shot.x + (shot.ex - shot.x) * u;
   const y = shot.y + (shot.ey - shot.y) * u;
   out.y = y - lift + (shot.el === 'sanctuary' ? 9 : 0);

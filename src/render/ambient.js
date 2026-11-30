@@ -31,6 +31,8 @@ import { plantLean, localWind } from './wind.js';
 import { foliageKind } from './foliage.js';
 import { applyRow } from './projection.js';
 import { arc } from './motionkit.js';
+import { shadowVec } from './depthview.js';
+import { flockShadow } from './airdepth.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -92,6 +94,7 @@ export const LEAF_CAP = 10;
 export const GLINT_CAP = 16;
 export const BIRD_CAP = 5;       // town birds in a group
 export const FLOCK_CAP = 7;      // birds in a flock overhead
+const FLOCK_HEIGHT = 150;        // world px the flock flies above the ground under it
 export const CAT_CAP = 3;
 const STEAMERS = new Set(['stall_food', 'range', 'hawker_stall_noodle', 'hawker_stall_satay']);
 const CAT_STALLS = new Set(['stall_food', 'stall_market', 'hawker_stall_noodle', 'fish_stall']);
@@ -174,6 +177,8 @@ export class AmbientLife {
     this._world = game.world;
     this._scanWater(game.world, ox, oy, vw, vh);
     this._updateLeaves(dt, zone, rain, ox, oy, vw, vh);
+    this._roofed = !!(wx && wx.roofed);
+    shadowVec(game.dayPhase ? game.dayPhase() : 0.5, this._sun || (this._sun = {}));
     this._updateFlock(dt, rain, ox, oy, vw, vh);
     this._updateBirds(game, dt, zone, rain, ox, oy, vw, vh);
   }
@@ -229,7 +234,7 @@ export class AmbientLife {
       if (f.t > 30000 || f.x < ox - 400 || f.x > ox + vw + 400 || f.y < oy - 400 || f.y > oy + vh + 400) f.on = false;
       return;
     }
-    if (this._day < 0.5 || rain > 0.3) return;
+    if (this._day < 0.5 || rain > 0.3 || this._roofed) return;   // by day, under an open sky
     this._flockIn -= dt;
     if (this._flockIn > 0) return;
     this._flockIn = 16000 + this.rnd() * 22000;
@@ -423,14 +428,17 @@ export class AmbientLife {
     this._glints(ctx, ox, oy, t);
     const f = this.flock;
     if (f.on) {
-      // The flock's shadows: well below and a little behind the birds.
+      // The flock's shadows: well below the birds (they fly high), cast along
+      // the sun's line, so they slide over the ground off to one side (airdepth.js).
+      const sh = flockShadow(FLOCK_HEIGHT, this._sun, f.dir, this._fsh || (this._fsh = {}));
       ctx.save();
-      ctx.fillStyle = 'rgba(34,44,80,0.13)';
+      ctx.fillStyle = '#222c50';
+      ctx.globalAlpha *= sh.a;
       ctx.beginPath();
       const q = this._q || (this._q = { x: 0, y: 0 });
       for (let j = 0; j < f.n; j++) {
         this._flockPos(j, q);
-        const x = q.x - ox - 30 * f.dir, y = q.y - oy + 150;
+        const x = q.x - ox + sh.x, y = q.y - oy + sh.y;
         ctx.moveTo(x + 6, y); ctx.ellipse(x, y, 6, 2.4, 0, 0, Math.PI * 2);
       }
       ctx.fill();
