@@ -55,6 +55,7 @@ import { STALL_RENT } from './hawkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { APIARIES } from './beekeeping.js';
 import { FARMS } from './kampongkeeping.js';
+import { GADGET_KINDS, GRADES } from './tinkering.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
 import { ZEALOT, HOLY_FIRE } from '../game/zealot.js';
@@ -835,6 +836,16 @@ export const CHAPTERS = [
           '**Charms** (made with old finds from Archaeology) give a glyph\'s power for ten minutes, one at a time.',
         ],
         see: ['enchanting', 'refining'],
+      },
+      {
+        id: 'tinkering', title: 'Tinkering and gadgets',
+        summary: 'Cogs from bars, parts from spare gear, gadgets that help the life skills.',
+        body: [
+          'The **Tinkering** life skill is worked at a tinker\'s bench (Kampong Glam and Kranji, by the lumber yards). Hammer Smithing\'s bars into **cogs**, four to a bar, and **take spare gear apart** for scrap, fine and boss parts: another road for gear you won\'t wear, beside sacrifice and dismantle.',
+          () => ({ list: Object.values(GADGET_KINDS).map((K) => `**${K.name[0].toUpperCase() + K.name.slice(1)}**: ${K.what}.`) }),
+          `**Gadgets** come in ${GRADES.length} grades (Tinkering ${GRADES.map((g) => g.level).join(', ')}). Carry one and its skill gets a small boost on top of the skill's unlocks; only the best one for a skill counts. Each use wears it (${GRADES.map((g) => g.uses).join(', ')} uses by grade); worn out, it patches itself up with a **repair kit** from your pack (the island gadgets, which pay on daily orders, never wear). Gadgets never help in a fight: that is Enchanting's job.`,
+        ],
+        see: ['salvage'],
       },
       {
         id: 'refining', title: 'Refining',

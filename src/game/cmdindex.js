@@ -27,6 +27,7 @@ const SKILL_WORDS = {
   archaeology: 'dig excavate relics museum restore trowel heritage',
   enchanting: 'enchant runes glyphs charms essence bind sockets table arcane shards',
   beekeeping: 'bees hive hives honey beeswax apiary smoker frame pollinate',
+  tinkering: 'tinker cogs gadgets parts repair kit take apart disassemble bench',
   thieving: 'steal pickpocket stalls', agility: 'course marks', prayer: 'blessings bones faith altar', slayer: 'tasks',
   attack: 'melee', magic: 'spells', ranged: 'bow gun', hitpoints: 'hp life',
 };

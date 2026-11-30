@@ -76,6 +76,7 @@ import { KampongKeeping } from './kampongkeeping.js';
 import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './skillunlocks.js';
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
+import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
@@ -592,6 +593,7 @@ export class Game {
     installSkillUnlocks(this);        // life skill unlocks at 10/25/50/75/99 (skillunlocks.js)
     this.home = new Home(this);       // the kampong home plot in Kranji (home.js)
     this.lumberYards = placeLumberYards(this);   // Construction's sawmills, kilns and workbenches (construction.js)
+    this.tinkering = new Tinkering(this);   // Tinkering's benches and gadget wear (tinkering.js)
     this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
@@ -1576,6 +1578,7 @@ export class Game {
       case 'dive': return this._tickContinuous(a, a.obj, () => resolveDive(this, a));   // with a pause for air (diving.js)
       case 'excavate': return this._tickContinuous(a, a.obj, () => resolveExcavate(this, a));   // (archaeology.js)
       case 'restoremenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('archaeology', a.obj), 'interact:workbench');
+      case 'tinkermenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('tinkering', a.obj), 'interact:workbench');
       case 'enchantmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('enchanting', a.obj), 'interact:workbench');
       case 'fletchmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('fletching', a.obj), 'interact:workbench');
       case 'herbmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('herblore', a.obj), 'interact:workbench');
@@ -6479,6 +6482,7 @@ export class Game {
       case 'dive': return this.beginAction({ type: 'dive', obj }, tgt, true);
       case 'dig': return this.beginAction({ type: 'excavate', obj }, tgt, true);
       case 'restore': return this.beginAction({ type: 'restoremenu', obj, target: tgt }, tgt, true);
+      case 'tinker': return this.beginAction({ type: 'tinkermenu', obj, target: tgt }, tgt, true);
       case 'enchant': return this.beginAction({ type: 'enchantmenu', obj, target: tgt }, tgt, true);
       case 'fletch': return this.beginAction({ type: 'fletchmenu', obj, target: tgt }, tgt, true);
       case 'herblore': return this.beginAction({ type: 'herbmenu', obj, target: tgt }, tgt, true);

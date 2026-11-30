@@ -216,6 +216,7 @@ export class Beekeeping {
     if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); }
     g.collection?.record('apiaries', a.honey, n);   // the Collection log's honeys page
     g.skills.addXp('beekeeping', a.harvestXp * n);
+    g.tinkering?.wearGadget('beekeeping');   // one use of a carried pollinator drone (tinkering.js)
     o.frame = false; o.fillLeft = 0; o.fillTotal = undefined; o.honey = undefined;
     g.spawnSparkle?.({ x: o.x, y: o.y }, a.color, 10);
     g.msg(`The bees hum calmly as you lift out the frame: ${got.join(', ')}.`);

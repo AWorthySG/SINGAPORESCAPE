@@ -1073,6 +1073,10 @@ for (const a of APIARIES) {
 }
 OBJECTS[HOME_HIVE] = { name: 'Home hive', label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true, skill: 'beekeeping', level: 1, home: true,
   color: '#f0c050', examine: 'Your own kampong hive. Its bees forage the farm patches nearby: grow flowers there for finer honey.' };
+// Tinkering's benches (src/game/tinkering.js places them at run time, beside the
+// towns' lumber yards, so the seeded world is left alone).
+OBJECTS.tinker_bench = { name: 'Tinker\'s bench', type: 'tinker', verb: 'Tinker at', emoji: '⚙️', blocking: true,
+  skill: 'tinkering', examine: 'A cluttered bench with a vice, a tin of springs and a radio that only plays old songs. Cogs, gadgets and repairs are made here.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

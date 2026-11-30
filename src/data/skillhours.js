@@ -38,6 +38,7 @@ export const SKILL_HOURS = {
   textile_arts: { from: 9, to: 21,  when: 'Daytime',   why: 'the dyed cloth dries quickly in the sun' },
   music:       { from: 19, to: 7,   when: 'Evening',   why: 'the supper crowd wants a song' },
   beekeeping:  { from: 8,  to: 20,  when: 'Sunny hours', why: 'the bees are out foraging while the sun is up' },
+  tinkering:   { from: 13, to: 1,  when: 'Afternoon', why: 'the radio plays the oldies and the springs behave' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */
