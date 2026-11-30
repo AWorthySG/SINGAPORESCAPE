@@ -24,6 +24,8 @@
 // Smithing, Crafting and Fletching do (tools/balance/productionxp.mjs).
 // Kept free of items.js: items.js reads enchantItems() from here.
 
+import { aOrAn } from '../core/utils.js';
+
 export const ESSENCE = 'rune_essence';
 export const SHARD = 'arcane_shard';
 
@@ -199,7 +201,7 @@ export function enchantItems() {
     const T = GLYPH_TIERS[G.tier - 1];
     out[charmId(kind, G.id)] = { name: `${G.name} ${K.name.toLowerCase()} charm`, icon: '💫', value: 60 * G.tier * G.tier, stackable: true, tags: ['charm'],
       charm: { kind, grade: G.id, tier: G.tier },
-      examine: `Snap it for a ${K.name.toLowerCase()} glyph's power (tier ${T.n}) for ${CHARM_MS / 60000} minutes: ${fxText(kind, T.power)}. One charm at a time. (Enchanting ${G.level})` };
+      examine: `Snap it for ${aOrAn(K.name.toLowerCase())} glyph's power (tier ${T.n}) for ${CHARM_MS / 60000} minutes: ${fxText(kind, T.power)}. One charm at a time. (Enchanting ${G.level})` };
   }
   return out;
 }

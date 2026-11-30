@@ -826,7 +826,7 @@ export const CHAPTERS = [
         id: 'glyphs', title: 'Glyphs (the Enchanting skill)',
         summary: 'Glyphs bound onto gear: burns, chills, sparks, wards, thorns and mending.',
         body: [
-          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table (Kampong Glam, and the Shadow Rift) from rune essence mined at the crystals beside it. Glyphs past tier I take a crystal from Mining.',
+          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table (Kampong Glam, and Kranji) from rune essence mined at the crystals beside it. Glyphs past tier I take a crystal from Mining.',
           () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
           `**Bind** a glyph onto a piece at the table: it stays on the item (every copy carries it), as refine stars and enchant lines do. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best.`,
           '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
