@@ -939,13 +939,15 @@ export class Renderer {
         ctx.strokeStyle = '#22304A'; ctx.lineWidth = size * 0.22; ctx.strokeText(name, cx, y - size * 0.22);
         ctx.fillStyle = '#FFE38A'; ctx.fillText(name, cx, y - size * 0.22);
         ctx.font = `800 ${(size * 0.48).toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`;
-        ctx.fillStyle = '#FAF6EE'; ctx.fillText(`Level ${cine.intro.level}`, cx, y + size * 0.62);
+        ctx.fillStyle = '#FAF6EE'; ctx.fillText(cine.intro.plate || `Level ${cine.intro.level}`, cx, y + size * 0.62);
         ctx.restore();
       }
     }
     const tc = cine.title;
-    if (tc && !cine.intro) {   // a boss entrance takes the stage over a title card
-      const a = titleAlpha(tc.t);
+    // A boss entrance takes the stage over a title card; a first visit's grand
+    // card is the page's own (ui/cinematicui.js) wherever there is a page.
+    if (tc && !cine.intro && !(tc.grand && cine.domTitle)) {
+      const a = titleAlpha(tc.t, tc.dur);
       if (a > 0) {
         const y = vh * 0.3 - (1 - a) * 6;   // clear of the region label and tips
         const room = titleRoom(vw, vh, this.game.camera?.zoom || 1), cx = room.cx;   // clear of a phone's HUD column
