@@ -97,6 +97,8 @@ import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE }
 import { WaveHud } from './wavehud.js';
 import { PlayHud } from './playhud.js';
 import { CompactHud } from './compacthud.js';
+import { Haptics } from './haptics.js';
+import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
 import { upgradeSlots, wouldWear, carryPreview } from '../game/bestpick.js';   // Equip best's own rule, for every upgrade signal
 import { improveCount } from '../game/smartgear.js';
@@ -354,6 +356,8 @@ export class UI {
     this.bus.on('tick', () => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
     this.compactHud = new CompactHud(this);   // Auto caption, quiet chat, area name on arrival (compacthud.js)
+    this.haptics = new Haptics(this.game).attach();   // short buzzes on the big moments (haptics.js)
+    this.immersiveHud = new ImmersiveHud(this);   // the HUD fades while you explore (immersivehud.js)
     this.cmdSearch = new CmdSearch(this);   // the / or Ctrl+K search box (cmdsearch.js)
     this.quickBar = new QuickBar(this);     // one-tap favourites (quickbar.js)
     watchUpgrades(this);   // "Wear it" when loot beats your gear (whatnextui.js)
@@ -3706,6 +3710,21 @@ export class UI {
       this.game.screenShake = this.game.screenShake === false;
       this.game.saveSoon = true;
     });
+    // A short buzz on crits, big hits, boss kills, level-ups and quests (haptics.js).
+    row('Vibration', () => this.game.vibration !== false, () => {
+      this.game.vibration = this.game.vibration === false;
+      this.game.saveSoon = true;
+      if (this.game.vibration) this.haptics?.play?.('crit');   // a taste of it
+    });
+    const vibHint = group.appendChild(document.createElement('div'));
+    vibHint.className = 'set-hint';
+    vibHint.textContent = 'Android phones only: iPhones don\'t let web games vibrate.';
+    // The secondary HUD fades while you explore and comes back on a touch (immersivehud.js).
+    row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
+      this.game.immersiveHud = this.game.immersiveHud === false;
+      this.game.saveSoon = true;
+      this.immersiveHud?.wake?.();
+    });
     // A small readout of frame times and what fills each frame, for a screenshot
     // of what is slow (perfhud.js; main.js keeps the choice on this device).
     row('Show performance', () => !!this.perfOn, () => this.setPerf?.(!this.perfOn));
@@ -4187,7 +4206,7 @@ export class UI {
       fired = true; clearTimeout(timer);
       const h = get();
       if (!h) return;                         // nothing to show (an empty slot)
-      try { navigator.vibrate?.(12); } catch {}
+      this.haptics?.play?.('press');   // (haptics.js: a no-op where phones can't buzz)
       this.showTouchCard(sx, sy, h, actions ? actions() : []);
     };
     el.addEventListener('touchstart', (e) => {

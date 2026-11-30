@@ -25,10 +25,13 @@ export const TIPS = {
   champion: 'A gold-ringed <b>&#9733; Champion</b> is near: tougher, with extra loot.',
   bounty: '<b>Daily bounties</b> in the Quest Journal pay coins. The Objectives point the way.',
   upgrade: 'Kills give your gear <b>mastery</b>. Spend upgrade stones to <b>enchant</b> it in Worn Equipment.',
+  // Shown the first time the immersive HUD fades (immersivehud.js).
+  calm: 'The buttons fade while you explore. <b>Tap</b> any of them to bring them back (Settings: Immersive HUD).',
 };
 
 export function tipText(id, touch) {
   if (touch && id === 'move') return 'Drag the <b>joystick</b> to move. Tap <b>Talk</b> when you’re near someone.';
+  if (!touch && id === 'calm') return 'The buttons fade while you explore. <b>Point at</b> any of them, or press a key, to bring them back (Settings: Immersive HUD).';
   return TIPS[id];
 }
 
@@ -51,6 +54,7 @@ export function nextTip(game) {
   // both sit in the same place at the top of the screen.
   if (game.cine?.title || game.cine?.intro) return null;
   if (want('move', () => game.tickCount > 3)) return 'move';
+  if (want('calm', () => game.hudCalmed === true)) return 'calm';
   if (want('champion', () => game.npcs.some((n) => n.alive && n.champion && Math.abs(n.x - p.x) <= 10 && Math.abs(n.y - p.y) <= 10))) return 'champion';
   if (want('auto', () => game.totalKills >= 1)) return 'auto';
   if (want('gear', () => game.tickCount % 5 === 0 && game.inventory.slots.some((s) => s && getItem(s.id).equip
