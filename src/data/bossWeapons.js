@@ -153,6 +153,19 @@ const NOUNS = {
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;
+// The top signature weapons (from a boss of ASCENDED_LEVEL or more: the eternal
+// tier) are the best weapons a class can hold, so they must beat any eternal
+// weapon, however lucky its drop. A Mythic copy multiplies its stats by 1.6, and
+// signature weapons roll quality and take mastery, refine and enchant lines like
+// any other gear, so x1.3 lost to a Mythic eternal weapon. x1.6 x 1.1 (x1.76)
+// keeps a plain top signature weapon about a tenth ahead of a Mythic eternal one
+// at the same mastery, refine and lines, and three quarters ahead at equal quality.
+// MYTHIC_MULT is 1 + QUALITY.mythic.gain (loot.js imports items.js, so this file
+// can't import it; tests/ascended.test.mjs keeps the two in step).
+export const MYTHIC_MULT = 1.6;
+export const TOP_SIGNATURE_MULT = Math.round(MYTHIC_MULT * 1.1 * 100) / 100;
+/** Is a signature weapon from this boss one of the top ones (TOP_SIGNATURE_MULT)? */
+export const isTopSigBoss = (bossId) => (SIG_BOSSES.find((b) => b[0] === bossId)?.[1] || 0) >= ASCENDED_LEVEL;
 const SCALED = ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance'];
 // Two offensive extras per weapon, picked from the boss's id. Values start at
 // about the boss uniques' (tiger_kris and friends) and grow to double for the
@@ -189,7 +202,8 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     if (!baseId) throw new Error(`no ${type} weapon to base ${bossId}'s signature weapon on`);
     const base = RAW[baseId], h = hash(id === sigIdFor(bossId) ? bossId : id);   // a boss's first weapon keeps its old hash
     const bonuses = { ...(base.equip.bonuses || {}) };
-    for (const k of SCALED) if (bonuses[k]) bonuses[k] = Math.round(bonuses[k] * SIGNATURE_MULT);
+    const mult = isTopSigBoss(bossId) ? TOP_SIGNATURE_MULT : SIGNATURE_MULT;
+    for (const k of SCALED) if (bonuses[k]) bonuses[k] = Math.round(bonuses[k] * mult);
     const ascended = id !== sigIdFor(bossId) && level >= ASCENDED_LEVEL;   // an extra one from a boss of the eternal tier
     const nouns = NOUNS[type];
     const article = /^[AEIOU]/.test(className) ? 'an' : 'a';
