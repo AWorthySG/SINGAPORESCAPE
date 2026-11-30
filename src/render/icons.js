@@ -13,6 +13,8 @@ import { CON_TIERS, CON_WOOD } from '../data/construction.js';
 import { WAU_KITES } from '../data/wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
+import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
+import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
   // palettes
   const C = {
@@ -674,6 +676,74 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // ---- Tinkering (tinkering.js): stickered vectors until the painted stickers arrive ----
+  const cog = (x, y, r, col, hi) => {
+    const teeth = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<rect x="${(x - 1.1).toFixed(2)}" y="${(y - r - 1.6).toFixed(2)}" width="2.2" height="3" rx="0.6" transform="rotate(${i * 45} ${x} ${y})"/>`; }).join('');
+    return `<g fill="${col}" stroke="${OL}" stroke-width="0.8">${teeth}</g><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${OL}" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="${(r * 0.38).toFixed(2)}" fill="${hi}" stroke="${OL}" stroke-width="0.8"/>`;
+  };
+  S.tinkering = `${cog(9, 13, 5.2, '#c8d0dc', '#ffffff')}${cog(16.5, 8, 3.4, '#f5c84a', '#fff3b0')}<path d="M13 21 L21 13" stroke="${OL}" stroke-width="3" stroke-linecap="round"/><path d="M13 21 L21 13" stroke="#c8905a" stroke-width="1.6" stroke-linecap="round"/>`;
+  // Cogs in each metal's colours (the smithing palette), a big one and a spring.
+  for (const c of COGS) {
+    const [col, hi] = METAL_PAL[c.metal] || [C.iron, C.ironHi];
+    I[c.id] = `${cog(10, 12, 5.6, col, hi)}${cog(17.5, 17, 3.2, col, hi)}<path d="M16 4 q2 1.2 0 2.4 q-2 1.2 0 2.4 q2 1.2 0 2.4" fill="none" stroke="${OL}" stroke-width="1.9"/><path d="M16 4 q2 1.2 0 2.4 q-2 1.2 0 2.4 q2 1.2 0 2.4" fill="none" stroke="${hi}" stroke-width="0.9"/>`;
+  }
+  const partsIcon = (a, b) => `<path d="M4 15 L9 11 L14 14 L10 20 Z" fill="${a}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>${cog(16, 9, 3.6, b, '#ffffff')}<circle cx="17" cy="18" r="2.2" fill="${a}" stroke="${OL}" stroke-width="0.9"/><path d="M5 6 L9 8" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M5 6 L9 8" stroke="${b}" stroke-width="1.2" stroke-linecap="round"/>`;
+  I.scrap_parts = partsIcon('#a8a49a', '#c8d0dc');
+  I.fine_parts = partsIcon('#9adcff', '#e0e8f0');
+  I.boss_parts = partsIcon('#d070ff', '#f5c84a');
+  I.repair_kit = `<rect x="3" y="8" width="18" height="12" rx="2.4" fill="#e8462e" stroke="${OL}" stroke-width="1.2"/><path d="M9 8 L9 5.4 L15 5.4 L15 8" fill="none" stroke="${OL}" stroke-width="1.6"/><rect x="3" y="12" width="18" height="2" fill="#b8341f"/><rect x="10.5" y="11" width="3" height="4" rx="0.6" fill="#f5c84a" stroke="${OL}" stroke-width="0.8"/>`;
+  // A gadget: its own little machine, on a plate in its grade's metal (iron, mithril, orichalcum, celestial).
+  const GADGET_LOOK = {
+    ore_sorter: `<path d="M6 7 L18 7 L15 13 L9 13 Z" fill="#9a948a" stroke="${OL}" stroke-width="1"/><circle cx="10" cy="10" r="1" fill="#46b3c4"/><circle cx="14" cy="9.6" r="1" fill="#e8c84a"/>`,
+    log_winch: `<rect x="6" y="7" width="12" height="5" rx="2.4" fill="#c8905a" stroke="${OL}" stroke-width="1"/><path d="M8 9.5 L16 9.5" stroke="#8a5a30" stroke-width="0.9"/>`,
+    tide_clock: `<circle cx="12" cy="10" r="4.6" fill="#e8f4ff" stroke="${OL}" stroke-width="1"/><path d="M8.6 11 q1.7 -1.6 3.4 0 q1.7 1.6 3.4 0" fill="none" stroke="#3a8aa0" stroke-width="1"/><path d="M12 10 L12 6.6" stroke="${OL}" stroke-width="0.9"/>`,
+    spring_trap: `<path d="M7 12 q1.2 -2 2.4 0 q1.2 2 2.4 0 q1.2 -2 2.4 0 q1.2 2 2.4 0" fill="none" stroke="${OL}" stroke-width="1.8"/><path d="M7 12 q1.2 -2 2.4 0 q1.2 2 2.4 0 q1.2 -2 2.4 0 q1.2 2 2.4 0" fill="none" stroke="#c8d0dc" stroke-width="0.9"/>`,
+    dowsing_compass: `<circle cx="12" cy="10" r="4.6" fill="#fff3d8" stroke="${OL}" stroke-width="1"/><path d="M12 6.4 L13.4 10 L12 13.6 L10.6 10 Z" fill="#e8462e" stroke="${OL}" stroke-width="0.7"/>`,
+    bellows_pump: `<path d="M7 12 L12 6.5 L17 12 Z" fill="#c8905a" stroke="${OL}" stroke-width="1"/><circle cx="18.5" cy="7" r="1.3" fill="#c8f0ff" stroke="${OL}" stroke-width="0.6"/><circle cx="20" cy="4.4" r="0.9" fill="#c8f0ff" stroke="${OL}" stroke-width="0.5"/>`,
+    seed_drill: `<path d="M12 5 L12 13" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M12 5 L12 13" stroke="#c8d0dc" stroke-width="1.2" stroke-linecap="round"/><circle cx="9" cy="12" r="1" fill="#7aa050"/><circle cx="15" cy="12" r="1" fill="#7aa050"/>`,
+    fire_bellows: `<path d="M7 12 L12 6.5 L17 12 Z" fill="#a8743a" stroke="${OL}" stroke-width="1"/><path d="M18 9 C19.6 7.6 19.6 6 18.8 4.8 C18.8 6 18 6.6 17.4 6.6 C17.6 7.6 17.2 8.4 18 9 Z" fill="#ef7a23" stroke="${OL}" stroke-width="0.6"/>`,
+    toolkit: `<rect x="6" y="7.5" width="12" height="5.5" rx="1.2" fill="#e8462e" stroke="${OL}" stroke-width="1"/><path d="M10 7.5 L10 5.6 L14 5.6 L14 7.5" fill="none" stroke="${OL}" stroke-width="1"/>`,
+    pollinator_drone: `<path d="M7 7 L17 7" stroke="${OL}" stroke-width="1.2"/><ellipse cx="7" cy="6" rx="2.6" ry="0.9" fill="#e8f4ff" stroke="${OL}" stroke-width="0.6"/><ellipse cx="17" cy="6" rx="2.6" ry="0.9" fill="#e8f4ff" stroke="${OL}" stroke-width="0.6"/><ellipse cx="12" cy="10" rx="3.6" ry="2.6" fill="#f5c84a" stroke="${OL}" stroke-width="1"/><path d="M11 7.6 L11 12.4 M13 7.6 L13 12.4" stroke="${OL}" stroke-width="0.9"/>`,
+    camera_rig: `<path d="M9 13 L12 9 L15 13" fill="none" stroke="${OL}" stroke-width="1.2"/><rect x="7" y="4.5" width="10" height="6" rx="1.4" fill="#5a6478" stroke="${OL}" stroke-width="1"/><circle cx="12" cy="7.5" r="2" fill="#9adcff" stroke="${OL}" stroke-width="0.8"/>`,
+    tide_chart: `<path d="M6 5 L18 5 L18 12.5 L6 12.5 Z" fill="#fff3d8" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><path d="M7.5 9 q1.5 -1.4 3 0 q1.5 1.4 3 0 q1.5 -1.4 3 0" fill="none" stroke="#3a8aa0" stroke-width="0.9"/><path d="M8 6.8 L11 6.8" stroke="#e8462e" stroke-width="0.8"/>`,
+  };
+  const PLATE = { basic: ['#a8a49a', '#d8d4ca'], fine: ['#5b6bd6', '#9aa8f0'], master: ['#d08a3a', '#f5c84a'], grand: ['#9a5ad8', '#e8c8ff'] };
+  for (const kind of Object.keys(GADGET_KINDS)) for (const G of GRADES) {
+    const [col, hi] = PLATE[G.id];
+    I[gadgetId(kind, G.id)] = `<rect x="3.5" y="14" width="17" height="6.5" rx="2" fill="${col}" stroke="${OL}" stroke-width="1.1"/>${cog(6.5, 17.2, 1.9, hi, '#ffffff')}${cog(17.5, 17.2, 1.9, hi, '#ffffff')}`
+      + `<path d="M12 13 L12 14" stroke="${OL}" stroke-width="1.6"/>${GADGET_LOOK[kind] || ''}`;
+  }
+  // ---- Enchanting (enchanting.js): stickered vectors until the painted stickers arrive ----
+  // The skill: a star-inlaid table top with a violet crystal and two sparkles over it.
+  const sparkle = (x, y, r, col) => `<path d="M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z" fill="${col}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>`;
+  const crystal = (col, hi) => `<path d="M12 3 L16.5 9 L14.5 18 L9.5 18 L7.5 9 Z" fill="${col}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 3 L12 18 M7.5 9 L16.5 9" stroke="${hi}" stroke-width="0.9" opacity=".85"/>${glint(10.4, 7.6, 0.9)}`;
+  S.enchanting = `<ellipse cx="12" cy="18.5" rx="9.5" ry="3.2" fill="#c8905a" stroke="${OL}" stroke-width="1.1"/><ellipse cx="12" cy="18" rx="6.5" ry="1.7" fill="none" stroke="#ffe08a" stroke-width="0.9" stroke-dasharray="1.2 1.4"/>`
+    + `<g transform="translate(0 -1.5) scale(1 0.92)">${crystal('#b8a6ff', '#efe8ff')}</g>${sparkle(4.6, 6, 2.6, '#ffe08a')}${sparkle(19.6, 4.4, 2, '#fff3b0')}`;
+  I.rune_essence = `${crystal('#b8a6ff', '#efe8ff')}<path d="M6 19 L9 13 L11 19 Z M13 19 L15.5 14 L18 19 Z" fill="#9a86f0" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`;
+  I.arcane_shard = `<path d="M6 20 L9 5 L13 9 L16 3 L18 13 L13 21 Z" fill="#f0c8ff" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 5 L11 15 L13 21 M16 3 L13 9" stroke="#b070e0" stroke-width="0.9"/>${sparkle(19, 18, 2.2, '#ffe08a')}${glint(10, 9, 0.9)}`;
+  // Each kind's mark: a flame, a snowflake, a spark, a shield, a thorny sprig, a leaf (no religious symbols).
+  const GLYPH_MARK = {
+    ember: (c) => `<path d="M12 6 C14.5 8.5 15.5 10.5 15 12.8 C14.6 14.6 13.4 15.6 12 15.6 C10.6 15.6 9.2 14.6 9 12.8 C8.8 11.2 9.8 10 10.6 9.4 C10.6 10.8 11.2 11.4 11.8 11.6 C11.4 9.8 11.6 7.8 12 6 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`,
+    frost: (c) => `<g stroke="${OL}" stroke-width="2.2" stroke-linecap="round"><path d="M12 6.4 L12 15.6 M8 8.7 L16 13.3 M8 13.3 L16 8.7"/></g><g stroke="${c}" stroke-width="1.1" stroke-linecap="round"><path d="M12 6.4 L12 15.6 M8 8.7 L16 13.3 M8 13.3 L16 8.7"/></g>`,
+    storm: (c) => `<path d="M13 5.6 L9 11.6 L11.6 11.6 L10.6 16.4 L15 9.8 L12.4 9.8 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>`,
+    ward: (c) => `<path d="M12 5.8 L16 7.4 C16 11.4 14.6 14.4 12 16 C9.4 14.4 8 11.4 8 7.4 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/><path d="M12 7.6 L12 14.2" stroke="#fff" stroke-width="0.8" opacity=".8"/>`,
+    thorns: (c) => `<path d="M8.4 15.6 C10.4 13 13.6 9.6 15.8 6.4" fill="none" stroke="${OL}" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.6 C10.4 13 13.6 9.6 15.8 6.4" fill="none" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/><path d="M10.4 13.2 L9 11.6 M12.4 10.8 L13.4 12.6 M14 8.8 L12.6 7.8" stroke="${OL}" stroke-width="1" stroke-linecap="round"/>`,
+    renewal: (c) => `<path d="M8 15.8 C8 10.4 11 7 16.2 6.2 C16.6 11.4 13.6 15 8 15.8 Z" fill="${c}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/><path d="M8.6 15.2 C10.6 12.4 12.6 10.4 14.6 8.4" stroke="#fff" stroke-width="0.8" opacity=".8" fill="none"/>`,
+  };
+  // A glyph: a rounded stone tablet in the kind's pale colour, its mark, and a pip per tier.
+  for (const [kind, K] of Object.entries(GLYPH_KINDS)) {
+    for (const T of GLYPH_TIERS) {
+      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 - (T.t - 1) * (T.t > 4 ? 1.15 : 1.45) + i * (T.t > 4 ? 2.3 : 2.9)}" cy="19.2" r="1.05" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
+      I[glyphId(kind, T.t)] = `<rect x="4.5" y="2.6" width="15" height="19" rx="5" fill="${K.hi}" stroke="${OL}" stroke-width="1.2"/><rect x="6.4" y="4.4" width="11.2" height="12.6" rx="3.6" fill="#ffffff" stroke="${OL}" stroke-width="0.7" opacity=".85"/>${GLYPH_MARK[kind](K.color)}${pips}`;
+    }
+    // A charm: a round token on a loop of cord, its rim bronze, silver or gold by grade.
+    for (const G of CHARM_GRADES) {
+      const rim = { lesser: '#c88a4a', greater: '#c8d0dc', grand: '#f5c84a' }[G.id];
+      I[charmId(kind, G.id)] = `<path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="${OL}" stroke-width="1.6"/><path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="#e8462e" stroke-width="0.8"/>`
+        + `<circle cx="12" cy="13" r="8" fill="${rim}" stroke="${OL}" stroke-width="1.2"/><circle cx="12" cy="13" r="6" fill="${K.hi}" stroke="${OL}" stroke-width="0.8"/>`
+        + `<g transform="translate(0 2)">${GLYPH_MARK[kind](K.color)}</g>`;
+    }
+  }
   // Wau Kite-making: a wau kite (head, swept wings, crescent tail) in each kite's
   // colours, for the skill and each kite (stickered vectors until painted ones arrive).
   const wauIcon = ([body, wings, trim]) => `<path d="M12 4.6 C7 2.6 2.6 3.6 1.6 7.6 C5.4 9 9 9.2 12 9.2 C15 9.2 18.6 9 22.4 7.6 C21.4 3.6 17 2.6 12 4.6 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
@@ -755,6 +825,9 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    // Enchanting (enchanting.js): essence, shards, glyphs and charms. Stickers drawn from their vectors
+    // (white die-cut rim) until the painted ones arrive.
+    ...Object.keys(enchantItems()),
     'raincap_mushroom', 'raincap_soup',
     ...rewardGear.map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',
@@ -873,6 +946,8 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   // Weapons of the newer classes (pistols, shurikens, canes) and scout leather: painted stickers.
   ITEM_ART.add('hide_vest');
   ITEM_ART.add('upgrade_stone'); ITEM_ART.add('upgrade_ward');
+  // Tinkering's cogs, parts, gadgets and repair kit: stickers cut from their vectors until the painted ones arrive.
+  for (const id of TINKER_ITEM_IDS) ITEM_ART.add(id);
   for (const t of ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal']) {
     for (const w of ['pistol', 'shuriken', 'cane', 'scout_hood', 'scout_jerkin', 'scout_breeches']) ITEM_ART.add(`${t}_${w}`);
     // Art batch 1: the secondary weapon types, quivers and the scout, hide and mage gloves and boots.
@@ -957,6 +1032,11 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
+  // Beekeeping (beekeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  for (const id of ['wildflower_honey', 'mangrove_honey', 'misai_kucing_honey', 'coconut_blossom_honey', 'butterfly_pea_honey', 'orchid_honey',
+    'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',
+    'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle', 'honey_kaya_toast', 'honey_ginger_tea',
+    'honey_glazed_chicken', 'tualang_honey_cake', 'propolis_salve', 'royal_jelly_tonic']) ITEM_ART.add(id);
   // Wau Kite-making's kites: stickers of their own, for now each kite's vector at sticker
   // size with a white rim (placeholders until painted ones arrive; the vectors stay as fallbacks).
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
@@ -1053,6 +1133,12 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     if (!m || !BORROW[m[2]] || !METAL_PAL[m[1]]) return null;
     return { file: BORROW[m[2]], tint: metalTint(m[1]) };
   }
+  // Beekeeping: a kampong bee by a dripping honey pot (a stickered vector until its painted icon arrives).
+  S.beekeeping = `<path d="M3 13 C3 10 5 9 8.5 9 C12 9 14 10 14 13 L13.3 20 C13.2 21 12.4 21.6 11.4 21.6 L5.6 21.6 C4.6 21.6 3.8 21 3.7 20 Z" fill="#f0b030" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M3.2 12.6 C5 13.8 12 13.8 13.8 12.6" stroke="#fff1c0" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M6 13.6 L6 16.4 C6 17.2 7.2 17.2 7.2 16.4 L7.2 13.8" fill="#e08a1a" stroke="${OL}" stroke-width="0.7"/>
+    <ellipse cx="15.6" cy="4.8" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(-25 15.6 4.8)"/><ellipse cx="19" cy="4.6" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(25 19 4.6)"/>
+    <ellipse cx="17.4" cy="8.6" rx="4.2" ry="3" fill="#f5c84a" stroke="${OL}" stroke-width="1.1"/><path d="M16 5.9 L16 11.3 M18.8 5.9 L18.8 11.3" stroke="${OL}" stroke-width="1.3"/>
+    <circle cx="21.2" cy="8.2" r="0.8" fill="${OL}"/>`;
   S.sailing = `<path d="M3 17h18l-4 4H7zM12 3v12H5zM14 7l5 8h-5z" fill="#81caca" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
   S.photography = `<path d="M3 7h5l1-2h6l1 2h5v12H3z" fill="#d6a8b8" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="#9cd2dc" stroke="${OL}" stroke-width="1.2"/>`;
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;

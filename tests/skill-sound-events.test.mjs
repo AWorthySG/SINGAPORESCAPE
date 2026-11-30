@@ -64,7 +64,7 @@ test('work sounds play once for a successful multi-item or multi-recipe batch', 
   const { game, sounds } = setup();
   for (const [type, skill, cue] of [
     ['cook', null, 'cooking'], ['cookdish', null, 'cooking'], ['craft', null, 'crafting'], ['smith', null, 'smithing'],
-    ...['construction', 'fletching', 'herblore', 'archaeology', 'hawkering'].map((s) => ['recipe', s, s === 'hawkering' ? 'hawker' : s]),
+    ...['construction', 'fletching', 'herblore', 'archaeology', 'enchanting', 'tinkering', 'hawkering'].map((s) => ['recipe', s, s === 'hawkering' ? 'hawker' : s]),
   ]) {
     sounds.length = 0;
     const a = { type, skill, rawId: 'raw_anchovy', recipe: { result: 'anchovy' }, limit: 3 };

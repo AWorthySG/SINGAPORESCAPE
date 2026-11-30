@@ -71,6 +71,7 @@ test('a wrong helm choice holds the marker and a guided charter still lands at t
 
 test('dock practice can earn experience twice on the same day and never claims freight coins', () => {
   const game = fresh();
+  game.checkAchievements = () => {};   // (practice pays enough to level up: the levels' achievements pay coins of their own)
   moor(game, 'changi');
   const coin = game.inventory.count('coins');
   const first = pilot(game, beginSailingPassage(game, 'changi_basics', { practice: true }));
@@ -92,6 +93,7 @@ test('dock practice can earn experience twice on the same day and never claims f
 test('advanced pilots respect their level, chart and dock and appear in the skill guide', () => {
   const game = fresh();
   for (const entry of SAILING_PRACTICE.slice(1)) {
+    islandBook(game).voyages.length = 0;   // (an earlier pilot's chart may be this one's too)
     const open = () => beginSailingPassage(game, entry.id, { practice: true });
     moor(game, entry.from);
     game.skills.xp.sailing = xpForLevel(entry.level);

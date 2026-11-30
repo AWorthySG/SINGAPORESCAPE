@@ -52,6 +52,9 @@ import {
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
+import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
+import { APIARIES } from './beekeeping.js';
+import { GADGET_KINDS, GRADES } from './tinkering.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
 import { ZEALOT, HOLY_FIRE } from '../game/zealot.js';
@@ -820,7 +823,29 @@ export const CHAPTERS = [
           () => `Lines can be: ${Object.values(ENCHANT_LABELS).join(', ')} (physical damage for weapons and armour that hit, magic for casters). Lines grow with the item's level.`,
           'An **upgrade ward** lets you reroll the three offers. On a full item, a new line replaces one you choose.',
         ],
-        see: ['refining', 'upgrade-materials', 'carry-over'],
+        see: ['refining', 'upgrade-materials', 'carry-over', 'glyphs'],
+      },
+      {
+        id: 'glyphs', title: 'Glyphs (the Enchanting skill)',
+        summary: 'Glyphs bound onto gear: burns, chills, sparks, wards, thorns and mending.',
+        body: [
+          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table (Kampong Glam, and Kranji) from rune essence mined at the crystals beside it. Glyphs past tier I take a crystal from Mining.',
+          () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
+          `**Bind** a glyph onto a piece at the table: it stays on the item (every copy carries it), as refine stars and enchant lines do. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best.`,
+          '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
+          '**Charms** (made with old finds from Archaeology) give a glyph\'s power for ten minutes, one at a time.',
+        ],
+        see: ['enchanting', 'refining'],
+      },
+      {
+        id: 'tinkering', title: 'Tinkering and gadgets',
+        summary: 'Cogs from bars, parts from spare gear, gadgets that help the life skills.',
+        body: [
+          'The **Tinkering** life skill is worked at a tinker\'s bench (Kampong Glam and Kranji, by the lumber yards). Hammer Smithing\'s bars into **cogs**, four to a bar, and **take spare gear apart** for scrap, fine and boss parts: another road for gear you won\'t wear, beside sacrifice and dismantle.',
+          () => ({ list: Object.values(GADGET_KINDS).map((K) => `**${K.name[0].toUpperCase() + K.name.slice(1)}**: ${K.what}.`) }),
+          `**Gadgets** come in ${GRADES.length} grades (Tinkering ${GRADES.map((g) => g.level).join(', ')}). Carry one and its skill gets a small boost on top of the skill's unlocks; only the best one for a skill counts. Each use wears it (${GRADES.map((g) => g.uses).join(', ')} uses by grade); worn out, it patches itself up with a **repair kit** from your pack (the island gadgets, which pay on daily orders, never wear). Gadgets never help in a fight: that is Enchanting's job.`,
+        ],
+        see: ['salvage'],
       },
       {
         id: 'refining', title: 'Refining',
@@ -1236,7 +1261,7 @@ export const CHAPTERS = [
         summary: `A plot in Kranji Farmlands for ${num(HOME_PRICE)} coins.`,
         body: [
           `Buy a home plot just east of Kranji Village for **${num(HOME_PRICE)} coins**. It has a storage chest (separate from the bank), a cooking range, a fire that never goes out, farm patches, a trophy wall, and a teleport home with a cooldown.`,
-          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
+          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping) and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
           () => ({ table: { head: ['Upgrade', 'Tiers'], rows: homeRows() } }),
         ],
         see: ['mrt', 'skill-unlocks'],
@@ -1254,6 +1279,21 @@ export const CHAPTERS = [
           ] },
         ],
         see: ['skill-unlocks', 'home'],
+      },
+      {
+        id: 'beekeeping', title: 'Beekeeping',
+        summary: 'Keep bees at the island\'s apiaries and at home: frames in, honey out.',
+        body: [
+          `There are **${APIARIES.length} apiaries** round the island, from the kampong hives outside Kampong Glam (level 1) to the palace garden in the Temasek Ruins (level 300), each six hives and a honey of its own. Put a **hive frame** in an empty hive and the bees fill it on their own clock; then calm them with a **bee smoker** and lift the frame out for honey and beeswax, and now and then propolis or royal jelly. Farmer Lim sells frames and smokers, and a workbench builds frames from a plank and some beeswax.`,
+          { list: [
+            'Build an **apiary** in your home\'s garden (Construction) for up to six hives of your own. Their bees forage the farm patches nearby: grow a honey\'s flower there (cat\'s whiskers, butterfly pea, durian and on up) and they make that honey.',
+            '**Pollination**: a crop harvested near a working hive is likelier to give one more, more so as your Beekeeping rises.',
+            'About one harvest in 20 is a **honey flow**: the frame gives its honey many times over.',
+            'Honey goes into dishes (honey kaya toast and on up), beeswax into candles and frames, propolis and royal jelly into a salve and a tonic.',
+            'Auto gather tends a whole apiary for you, hive after hive. The bees are calm, kampong bees: nobody is stung and no colony is harmed.',
+          ] },
+        ],
+        see: ['home', 'skill-unlocks'],
       },
       {
         id: 'wau-kites', title: 'Wau kites',

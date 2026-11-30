@@ -51,6 +51,8 @@ export const ACHIEVEMENTS = [
   { id: 'slayer_helm', cat: 'Collection', name: 'Helm of the Hunt', desc: 'Own a Slayer helmet.', test: (g) => own(g, 'slayer_helmet') },
   { id: 'angler', cat: 'Skills', name: 'Master Angler', desc: 'Catch a shark.', test: (g) => own(g, 'raw_shark') || own(g, 'shark') },
   { id: 'lumberjack', cat: 'Skills', name: 'Lumberjack', desc: 'Chop magic logs.', test: (g) => own(g, 'magic_logs') },
+  { id: 'busy_bee', cat: 'Skills', name: 'Busy Bee', desc: 'Harvest honey from a hive.', test: (g) => (g.collection?.log?.apiaries && Object.keys(g.collection.log.apiaries).length > 0) || own(g, 'wildflower_honey') },
+  { id: 'queen_bee', cat: 'Skills', name: 'Queen Bee', desc: 'Harvest the eternal lotus honey of the palace apiary.', test: (g) => (g.collection?.log?.apiaries?.eternal_lotus_honey || 0) > 0 },
   { id: 'wave_10', cat: 'Combat', name: 'Through the Gate', desc: 'Reach wave 10 of the Endless Gate.', test: (g) => (g.waves?.best || 0) >= 10, progress: (g) => `${Math.min(g.waves?.best || 0, 10)}/10` },
   { id: 'wave_25', cat: 'Combat', name: 'Endless', desc: 'Reach wave 25 of the Endless Gate.', test: (g) => (g.waves?.best || 0) >= 25, progress: (g) => `${Math.min(g.waves?.best || 0, 25)}/25` },
   { id: 'codex_10', cat: 'Codex', name: 'Field Notes', desc: 'Discover 10 creatures in the Monster Codex.', test: (g) => codexSeen(g) >= 10, progress: (g) => `${Math.min(codexSeen(g), 10)}/10` },
@@ -61,6 +63,9 @@ export const ACHIEVEMENTS = [
   { id: 'col_page', cat: 'Collection', name: 'Collector', desc: 'Complete a page of the Collection log.', test: (g) => (g.collection?.pagesDone() || 0) >= 1 },
   { id: 'col_10', cat: 'Collection', name: 'Curator', desc: 'Complete 10 pages of the Collection log.', test: (g) => (g.collection?.pagesDone() || 0) >= 10, progress: (g) => `${Math.min(g.collection?.pagesDone() || 0, 10)}/10` },
   { id: 'pet_first', cat: 'Collection', name: 'Best Friend', desc: 'Find a pet.', test: (g) => Object.keys(g.pets?.owned || {}).length >= 1 },
+  // Enchanting (src/game/enchanting.js): a glyph on what you wear, then a kind at its full power.
+  { id: 'glyph_first', cat: 'Skills', name: 'Spellbound', desc: 'Have a glyph at work: bound onto gear you wear, or from a charm.', test: (g) => !!g.enchanting?.summary().length },
+  { id: 'glyph_full', cat: 'Skills', name: 'Brimming', desc: 'Bring a glyph kind to its full power with what you wear.', test: (g) => !!g.enchanting?.summary().some((x) => x.capped) },
   { id: 'pet_5', cat: 'Collection', name: 'Menagerie', desc: 'Find 5 different pets.', test: (g) => Object.keys(g.pets?.owned || {}).length >= 5, progress: (g) => `${Math.min(Object.keys(g.pets?.owned || {}).length, 5)}/5` },
 ];
 
@@ -73,9 +78,10 @@ export const ACH_REWARDS = {
   helper: 300, quester: 10000, pillars: 1000, defender: 3000,
   armed: 500, dragonkin: 5000, legendary: 5000, slayer_helm: 3000,
   first_task: 300, task_master: 3000, slayer_50: 5000,
-  angler: 500, lumberjack: 1000,
+  angler: 500, lumberjack: 1000, busy_bee: 300, queen_bee: 50000,
   wave_10: 5000, wave_25: 25000,
   codex_10: 500, codex_50: 5000, codex_150: 25000, codex_all: 250000,
   col_page: 5000, col_10: 50000, pet_first: 10000, pet_5: 100000,
+  glyph_first: 2000, glyph_full: 50000,
 };
 export const rewardFor = (id) => ACH_REWARDS[id] || 250;

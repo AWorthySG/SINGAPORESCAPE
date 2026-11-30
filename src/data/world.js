@@ -1117,12 +1117,13 @@ export function buildWorld({ groves: withGroves = true } = {}) {
     };
     const zoneOf = (x, y) => zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
     const taken = new Set(npcSpawns.map((s) => key(s.x, s.y)));
+    const outerStations = STATIONS.filter(outer);
     for (const s of npcSpawns) {
       const def = NPCS[s.npcId];
       if (!def?.attackable) continue;
       // Every station counts for a fighter that attacks on sight; only the
       // outer ones for the rest (the starter fields keep their chickens).
-      const near = STATIONS.filter((st) => def.aggressive || outer(st));
+      const near = def.aggressive ? STATIONS : outerStations;
       if (gapTo(s.x, s.y, near) >= MRT_CLEAR) continue;
       const far = MRT_CLEAR + Math.floor(R() * 7);
       const home = zoneOf(s.x, s.y);
@@ -1131,8 +1132,10 @@ export function buildWorld({ groves: withGroves = true } = {}) {
       let spot = null;
       for (let r = 1; r <= 4 * MRT_CLEAR && !spot; r++) {
         const ring = [];
-        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok(s.x + dx, s.y + dy)) ring.push([s.x + dx, s.y + dy]);
+        // The ring's tiles in the order a scan of the square meets them: whole
+        // rows at its top and bottom, its two ends between.
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += dy === -r || dy === r ? 1 : 2 * r) {
+          if (ok(s.x + dx, s.y + dy)) ring.push([s.x + dx, s.y + dy]);
         }
         if (ring.length) spot = ring[Math.floor(R() * ring.length)];
       }

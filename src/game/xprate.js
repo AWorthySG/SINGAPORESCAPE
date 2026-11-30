@@ -57,6 +57,11 @@ import { TOOL_NAMES } from './skillguide.js';
 import { diveBreath } from './diving.js';
 import { SURFACE_TICKS, diveUptime } from '../data/diving.js';
 
+// Sailing, Photography, Textile Arts and Music are menus and taps, not ticks
+// of auto gather: their hour is each activity at its paced length, worked out
+// beside their pace (islandxp.js), and shown in their panels and For you.
+export { islandMethods, bestIslandMethod } from './islandxp.js';
+
 export const TICKS_AN_HOUR = 3600000 / TICK_MS;
 // A failed theft costs the try and the stun after it (Game.stealFromStall).
 const CAUGHT_TICKS = 1 + STALL_STUN_TICKS;

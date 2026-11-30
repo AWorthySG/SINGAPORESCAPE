@@ -21,6 +21,7 @@ import { regionList, regionInfo } from '../src/game/regioninfo.js';
 import { regionPageHTML, regionListHTML } from '../src/ui/regionui.js';
 import { addRep } from '../src/game/reputation.js';
 import { TRAIN_SKILLS, trainingFor, xpPerHour, ACTIONS_PER_HOUR, preyFor, myWeaponType, gearUpgrades } from '../src/game/foryou.js';
+import { bestIslandMethod } from '../src/game/islandxp.js';
 import { xpRate } from '../src/game/xprate.js';
 import { gatherSources } from '../src/game/skillguide.js';
 import { forYouHTML } from '../src/ui/foryouui.js';
@@ -320,7 +321,9 @@ test('For you suggests a training spot for each life skill at your level, with i
     assert.ok(s.level <= g.skills.level(skill), `${skill}: nothing above your level`);
     // A node's hour is the skill guide's (xprate.js); a recipe's the rough "up to".
     const src = gatherSources().find((x) => x.skill === skill && x.level === s.level && x.name === s.name.replace(/ \(.*\)$/, ''));
-    if (s.rough) assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, s.xp)), `${skill}: a rough figure (a make at its making multiple)`);
+    // An island skill's best activity: its panel's figure (islandxp.js, paced).
+    if (s.island) assert.equal(s.xph, Math.round(bestIslandMethod(g, skill).perHour), `${skill}: the island panel's figure`);
+    else if (s.rough) assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, s.xp)), `${skill}: a rough figure (a make at its making multiple)`);
     else assert.equal(s.xph, Math.round(xpRate(g, src).perHour), `${skill}: the guide's figure`);
     assert.ok(s.xph > 0);
   }

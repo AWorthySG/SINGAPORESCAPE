@@ -71,9 +71,12 @@ import {
 } from './skilling.js';
 import { resolveDive } from './diving.js';
 import { resolveExcavate } from './archaeology.js';
+import { Beekeeping } from './beekeeping.js';
 import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './skillunlocks.js';
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
+import { Tinkering } from './tinkering.js';
+import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
 import { WauKites } from './wau.js';
@@ -246,7 +249,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // many times their own level.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -590,8 +593,11 @@ export class Game {
     installSkillUnlocks(this);        // life skill unlocks at 10/25/50/75/99 (skillunlocks.js)
     this.home = new Home(this);       // the kampong home plot in Kranji (home.js)
     this.lumberYards = placeLumberYards(this);   // Construction's sawmills, kilns and workbenches (construction.js)
+    this.tinkering = new Tinkering(this);   // Tinkering's benches and gadget wear (tinkering.js)
+    this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
+    this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
     this.wau = new WauKites(this);   // the kite fields and their benches: Wau Kite-making (wau.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
@@ -1572,12 +1578,15 @@ export class Game {
       case 'dive': return this._tickContinuous(a, a.obj, () => resolveDive(this, a));   // with a pause for air (diving.js)
       case 'excavate': return this._tickContinuous(a, a.obj, () => resolveExcavate(this, a));   // (archaeology.js)
       case 'restoremenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('archaeology', a.obj), 'interact:workbench');
+      case 'tinkermenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('tinkering', a.obj), 'interact:workbench');
+      case 'enchantmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('enchanting', a.obj), 'interact:workbench');
       case 'fletchmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('fletching', a.obj), 'interact:workbench');
       case 'herbmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('herblore', a.obj), 'interact:workbench');
       case 'conmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('construction', a.obj), 'interact:workbench');
       // Hawkering: walk up to your stall (open it, once rented), and run it while you stand there.
       case 'hawkmenu': return this._tickArrival(a, a.obj, true, () => { if (this.hawker.rented) this.hawker.open(); this.bus.emit('hawkeropen'); });
       case 'hawk': return this.hawker.tickAction(a);
+      case 'hive': return this.bees.tickAction(a);   // a few ticks' work at a hive (beekeeping.js)
       // Wau Kite-making: a field's windsock opens its window and flies your best kite; the flight runs there (wau.js).
       case 'waumenu': return this._tickArrival(a, a.obj, true, () => { this.bus.emit('wauopen', a.obj); if (!this.wau.whyNot(a.obj)) this.wau.fly(a.obj); });
       case 'wau': return this.wau.tickAction(a);
@@ -1914,6 +1923,12 @@ export class Game {
       else this._autoLife = null;
       return;
     }
+    // Beekeeping: the nearest hive that's full, or empty when you carry a frame (beekeeping.js).
+    if (job.kind === 'hive') {
+      const o = this.bees.nextHive(20, job.objId);
+      if (o) this.bees.tend(o);
+      return;   // nothing ready yet: wait here (the bees keep filling)
+    }
     // Farming: the nearest patch that's ripe, or empty when you have a seed you can plant.
     const lvl = this.skills.level('farming');
     const seed = this.inventory.slots.filter((sl) => sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl)
@@ -1952,6 +1967,7 @@ export class Game {
     if (round.length > 1) return round.map((id) => capitalize(this._gatherKindName(id))).join(' + ');
     if (a && GATHER_ACTIONS.has(a.type) && a.obj?.def) return a.obj.def.name;
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
+    if (a?.type === 'hive' || this._autoLife?.kind === 'hive') return 'Beekeeping';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
     if (a?.type === 'wau') return a.t > 0 ? 'Auto fly' : 'Kites: waiting for wind';   // (wau.js)
@@ -2804,6 +2820,7 @@ export class Game {
       this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.max(1, Math.round(realDmg * ls / 100)));
       this.bus.emit('hp');
     }
+    if (dmg > 0 && !opts.aoe) Ench.onPlayerHit(this, npc, dmg);   // a glyph's burn, chill or spark (enchanting.js)
     const perk = this._perkCtx;
     if (perk && dmg > 0) {
       this._lastHitDmg = dmg;
@@ -3768,6 +3785,7 @@ export class Game {
     if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5); // the Brace ability soaks the blow
     if (this.buffMod('reduce')) dmg = Math.floor(dmg * (1 - Math.min(0.9, this.buffMod('reduce'))));   // a defensive class buff
     dmg = this._perkReduce(dmg, npc);
+    dmg = Ench.onPlayerHurt(this, npc, dmg, blow);   // Ward and Thorns glyphs (enchanting.js)
     if ((dmg > 0 && perk.thorns || blow > 0 && skillThorns) && npc.alive) {           // Spiked Armour perk, thorny skills
       const back = Math.max(1, Math.round((dmg * (perk.thorns || 0) + blow * skillThorns) / (npc.def?.hpScale || 1)));
       npc.takeDamage(back); this.addHitsplat(npc, back, { tint: '#9aa6b2' });
@@ -4424,6 +4442,7 @@ export class Game {
     // Refine scrolls: rare from monsters, likelier from champions, a few from every boss (see refine.js).
     const scrolls = refineScrollDrop(def.tierLevel || def.level || 1, def.boss ? 'boss' : npc.champion ? 'champion' : 'normal');
     if (scrolls) loot.push([REFINE_SCROLL, Math.max(1, Math.round(scrolls * siege)), def.boss ? 'epic' : 'rare']);
+    loot.push(...Ench.shardLoot(this, def, npc, siege));   // arcane shards for Enchanting (enchanting.js)
     // Treasure trails: a rare clue scroll, if you aren't already carrying one.
     if (!this.clue && !this._holdsClue()) {
       const clueChance = Math.min(0.05, (def.tierLevel || def.level || 1) / 3000 + (def.boss ? 0.04 : 0.006));
@@ -6460,6 +6479,8 @@ export class Game {
       case 'dive': return this.beginAction({ type: 'dive', obj }, tgt, true);
       case 'dig': return this.beginAction({ type: 'excavate', obj }, tgt, true);
       case 'restore': return this.beginAction({ type: 'restoremenu', obj, target: tgt }, tgt, true);
+      case 'tinker': return this.beginAction({ type: 'tinkermenu', obj, target: tgt }, tgt, true);
+      case 'enchant': return this.beginAction({ type: 'enchantmenu', obj, target: tgt }, tgt, true);
       case 'fletch': return this.beginAction({ type: 'fletchmenu', obj, target: tgt }, tgt, true);
       case 'herblore': return this.beginAction({ type: 'herbmenu', obj, target: tgt }, tgt, true);
       case 'saw': case 'kiln': case 'build': case 'homebench': return this.beginAction({ type: 'conmenu', obj, target: tgt }, tgt, true);
@@ -6468,6 +6489,7 @@ export class Game {
       case 'waubench': return this.beginAction({ type: 'waumake', obj, target: tgt }, tgt, true);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
+      case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);
       case 'shrine': return this.beginAction({ type: 'pray', obj }, tgt, true);
       case 'offering': return this.beginAction({ type: 'shrinemenu', obj, target: tgt }, tgt, true);
@@ -7167,7 +7189,8 @@ export class Game {
     // Green fingers: higher levels coax a little more from each patch (50% at
     // the crop's level + 50, then on to 75% at level 9999 and 100%: trades.js).
     const rolled = randInt(c.yield[0], c.yield[1]);
-    const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this);
+    // ...and a working hive nearby pollinates it now and then (Beekeeping, beekeeping.js).
+    const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this) + (this.bees?.pollinated(obj) || 0);
     if (this.inventory.canAdd(c.id, n) <= 0) { this.msg('Your inventory is too full to harvest.'); return false; }
     this.inventory.add(c.id, n);
     this.skills.addXp('farming', c.harvestXp * n);

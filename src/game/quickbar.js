@@ -54,6 +54,7 @@ export function drinkBestPotion(game) {
 /** "Go" to a skill's spot, like the skill guide's own Go. */
 export function goSkill(game, skill) {
   const where = SKILL_GUIDES[skill]?.where;
+  if (skill === 'beekeeping') return startBees(game);   // the hive that needs you, not just the nearest
   if (where?.length && !GATHERING.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
   const src = bestSource(game, skill);
   if (!src) { game.msg(`There's nothing for ${skillName(skill)} I can take you to right now.`, 'system'); return false; }
@@ -67,8 +68,8 @@ export function goSkill(game, skill) {
 // can there (best first), a fire from your logs, the farm patch that needs
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
-export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'cooking', 'smithing',
-  'crafting', 'fletching', 'herblore', 'construction', 'firemaking', 'hawkering', 'wau', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
+export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'cooking', 'smithing',
+  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
@@ -81,6 +82,10 @@ const MAKING = {
   wau: [['wau', ['wau_bench']]],
   // Furniture first (planks you carry are its input), then planks from logs, then bricks.
   construction: [['build', ['workbench', 'home_workbench']], ['saw', ['sawmill', 'home_workbench']], ['kiln', ['kiln']]],
+  // Bars into cogs (gadgets and kits are made by choice, at the bench).
+  tinkering: [['tinkering', ['tinker_bench']]],
+  // Essence into runes (glyphs and charms are made by choice, at the table).
+  enchanting: [['enchanting', ['enchanting_table']]],
 };
 const NOTHING_TO_MAKE = {
   cooking: 'You have nothing you can cook: catch some fish or buy something raw first.',
@@ -90,6 +95,8 @@ const NOTHING_TO_MAKE = {
   herblore: 'You have nothing you can brew: farm or forage some herbs first.',
   wau: 'You have nothing to make a kite from: bring logs and feathers (and a knife) to a kite-maker\'s bench.',
   construction: 'You have nothing to build with: bring logs to the sawmill, clay to the kiln, or planks and nails (and a hammer) to a workbench.',
+  tinkering: 'You have no bars to hammer into cogs: smelt some at a furnace (Smithing) first.',
+  enchanting: 'You have no rune essence to enchant: mine some from the essence crystals beside an enchanting circle (Kampong Glam) first.',
 };
 
 /** The making job a shortcut would start, and where: { kind, where } or null. */
@@ -113,6 +120,21 @@ function patchToTend(game) {
   return best ? { obj: best, ready: rank === 0 } : { seeds };
 }
 
+/** Beekeeping's shortcut and Go: to the hive that needs you (beekeeping.js
+ *  hiveToTend), with auto gather on so you carry on round the apiary; or why not. */
+function startBees(game) {
+  const o = game.bees?.hiveToTend();
+  if (!o) {
+    const busy = game.bees?.hives.some((h) => h.frame);
+    game.msg(!game.inventory.has('hive_frame') && !busy ? 'You have no hive frames: Farmer Lim (in Kampong Glam and Kranji) sells them, and a workbench builds them from planks and beeswax.'
+      : !game.hasTool('smoker') && busy ? 'Your hives are filling. Bring a bee smoker to harvest them: Farmer Lim (in Kampong Glam and Kranji) sells them.'
+        : 'Your hives are all busy filling: come back when one is full.', 'system');
+    return false;
+  }
+  if (!game.autoGather) game.toggleAutoGather(true);
+  return game.goToObject(o);
+}
+
 /** A shortcut's one-line note for the grid: what a tap would do now. */
 export function lifeShortcutHint(game, skill) {
   if (ISLAND_BY_ID[skill]) return ISLAND_BY_ID[skill].desc;
@@ -129,6 +151,7 @@ export function lifeShortcutHint(game, skill) {
   if (MAKING[skill]) return makingJob(game, skill) ? 'Make everything you can' : 'Nothing to make yet';
   if (skill === 'firemaking') return game.burnableLogs?.().length ? 'Light a fire from your logs' : 'No logs to burn';
   if (skill === 'farming') { const t = patchToTend(game); return t.obj ? (t.ready ? 'A crop is ready to pick' : 'Plant your seeds') : 'Nothing to plant or pick'; }
+  if (skill === 'beekeeping') { const o = game.bees?.hiveToTend(); return o ? (game.bees.state(o) === 'full' ? 'A hive is full of honey' : 'Stock a hive with a frame') : 'No hive needs you yet'; }
   if (skill === 'slayer') return 'Get a task from Rajan';
   if (skill === 'hawkering') return !game.hawker?.rented ? 'Rent your stall at Marina Bay' : game.hawker.menu().length ? 'Open your stall, auto-serve on' : 'Nothing to sell yet';
   return '';
@@ -202,6 +225,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     }
     return game.goToObject(t.obj);
   }
+  if (skill === 'beekeeping') return startBees(game);
   if (skill === 'slayer') {
     const npc = game.npcs.find((n) => n.npcId === 'slayer_master' && n.alive);
     if (!npc) { game.msg("I can't find the Slayer master anywhere.", 'system'); return false; }

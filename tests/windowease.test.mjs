@@ -85,11 +85,38 @@ test('the side panel restores each view using its pre-switch scroll position', (
   memory.panelShown('combat', 'prayer', 615);
   assert.equal(memory.panelScroll.get('stats'), 615, 'the old view may have been clamped already');
   assert.equal(body.scrollTop, 280);
+  // (Clamped to 0 by now; the browser's own place, 280, is what is told apart.)
   memory.panelShown('combat', 'combat', 0);
-  assert.equal(body.scrollTop, 0, 'a new view starts at its top');
+  assert.equal(memory.panelScroll.get('prayer'), 0, 'zero is a real saved position');
+  body.scrollTop = 0;
   memory.panelShown('combat', 'stats', 0);
   assert.equal(body.scrollTop, 615);
-  assert.equal(memory.panelScroll.get('prayer'), 0, 'zero is a real saved position');
+  memory.panelShown('combat', 'combat', 615);
+  assert.equal(body.scrollTop, 0, 'back at the top it was left at');
+});
+
+test('switching side panel views writes the scroll only when it changes', (t) => {
+  // Setting scrollTop makes the browser lay the panel out there and then;
+  // a view whose saved place is where the panel already is needs no write.
+  const previous = globalThis.document;
+  let writes = 0, top = 0;
+  const body = { get scrollTop() { return top; }, set scrollTop(v) { writes++; top = v; } };
+  globalThis.document = { getElementById: (id) => id === 'panel-body' ? body : null };
+  t.after(() => { globalThis.document = previous; });
+  const memory = new WindowMemory({ el: { sidepanel: { classList: { contains: () => false } } } });
+  memory.panelView = 'inventory';
+  memory.panelShown('inventory', 'equipment', memory.panelTop());
+  assert.equal(writes, 0, 'both at the top: nothing written');
+  memory.panelScroll.set('inventory', 300);
+  memory.panelShown('inventory', 'inventory', memory.panelTop());
+  assert.equal(writes, 1);
+  assert.equal(top, 300);
+  // A folded panel's hidden body can't be trusted: ask the page, write always.
+  const folded = new WindowMemory({ el: { sidepanel: { classList: { contains: (c) => c === 'collapsed' } } } });
+  assert.equal(folded.panelTop(), null);
+  folded.panelView = 'skills';
+  folded.panelShown('skills', 'inventory', folded.panelTop());
+  assert.equal(writes, 2);
 });
 
 test('opening and swapping shared dialogs keeps focus inside and remembers the original opener', () => {

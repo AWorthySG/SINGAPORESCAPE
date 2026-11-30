@@ -30,7 +30,7 @@ const ACTIONS = [
   { type: 'recipe', skill: 'herblore', recipe: { inputs: [['vial', 1]] } },
   { type: 'recipe', skill: 'archaeology', recipe: { inputs: [['encrusted_relic', 1]] } },
   ...['plank', 'brick', 'wooden_stool'].map((result) => ({ type: 'recipe', skill: 'construction', recipe: CONSTRUCT.find((r) => r.result === result) })),
-  { type: 'firemake' }, { type: 'farm', obj: {} }, { type: 'farm', seed: 'durian_seed', obj: {} }, { type: 'farm', obj: { crop: 'x', growLeft: 0 } }, { type: 'wau', t: 3, kite: 'wau_bulan' },
+  { type: 'firemake' }, { type: 'wau', t: 3, kite: 'wau_bulan' }, { type: 'farm', obj: {} }, { type: 'farm', seed: 'durian_seed', obj: {} }, { type: 'farm', obj: { crop: 'x', growLeft: 0 } }, { type: 'hive', mode: 'harvest', obj: {} }, { type: 'hive', mode: 'stock', obj: {} },
   { type: 'thieve' }, { type: 'stall' },
   ...['agility_balance', 'agility_net', 'agility_rope', 'agility_ledge', 'agility_zip', 'agility_course'].map((objId) => ({ type: 'agility', obj: { objId } })),
   { type: 'pray' }, { type: 'rest' }, { type: 'bury' }, { type: 'offer' },

@@ -7,6 +7,7 @@
 
 import { TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { towardTop } from './xp.js';
+import { BEE_POTIONS } from './beekeeping.js';
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
@@ -150,6 +151,8 @@ export const POTIONS = {
     group: 'phoenix', covers: ['might', 'haste', 'focus', 'garuda', 'naga'], revive: 0.5,
     fx: { dmg: 0.15, haste: 0.15, crit: 0.10, boss: 0.25, lifesteal: 0.05, maxhp: 0.2 }, ms: 10 * MIN, color: '#ff7a2a' },
 };
+// Beekeeping's salve and tonic, from the hive's propolis and royal jelly (beekeeping.js).
+Object.assign(POTIONS, BEE_POTIONS);
 export const POTION_IDS = Object.keys(POTIONS);
 
 // Fletching recipes, worked at a fletching bench. `qty` items come out per make.

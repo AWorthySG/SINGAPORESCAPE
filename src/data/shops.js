@@ -89,6 +89,9 @@ export const SHOPS = {
       { id: 'hunting_snare', qty: 10 },
       { id: 'feather', qty: 2000 },
       { id: 'arrow_shaft', qty: 2000 },
+      // Beekeeping (beekeeping.js): frames for the hives and a smoker to harvest them.
+      { id: 'hive_frame', qty: 2000 },
+      { id: 'bee_smoker', qty: 10 },
     ],
   },
   archery: {
@@ -185,6 +188,9 @@ export const SHOPS = {
       { id: 'lemongrass', qty: 100 },
       { id: 'pandan_leaves', qty: 100 },
       { id: 'turmeric', qty: 100 },
+      // dyes for Textile Arts' mid-level hangings, so a weaver needn't farm them
+      { id: 'sireh_leaf', qty: 100 },
+      { id: 'butterfly_pea', qty: 100 },
       // dry goods for a hawker stall's signature dishes (Hawkering, hawkering.js)
       { id: 'bread', qty: 200 },
       { id: 'tea_leaves', qty: 200 },

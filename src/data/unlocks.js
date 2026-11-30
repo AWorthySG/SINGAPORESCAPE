@@ -91,6 +91,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Steady hands', desc: '+10% double finds, and 5% chance a restore keeps its materials', fx: { double: 0.10, save: 0.05 } },
     { level: 99, name: 'Master of the past', desc: '10% more quick digs, +10% materials kept restoring', fx: { quick: 0.10, save: 0.10 } },
   ],
+  beekeeping: [
+    { level: 10, name: 'Gentle hands', desc: '10% chance of an extra jar of honey each harvest', fx: { double: 0.10 } },
+    { level: 25, name: 'Busy bees', desc: 'Hives fill 10% faster', fx: { grow: 0.10 } },
+    { level: 50, name: 'Apiary teleport', desc: 'Teleport to Kranji, by the durian orchard apiary and your home', teleport: 'kranji' },
+    { level: 75, name: 'Golden harvest', desc: '+15% chance of an extra jar of honey', fx: { double: 0.15 } },
+    { level: 99, name: 'Queen of the kampong', desc: 'Hives fill 15% faster still, +10% extra honey', fx: { grow: 0.15, double: 0.10 } },
+  ],
   farming: [
     { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },
     { level: 25, name: 'Rich soil', desc: 'Crops grow 10% faster', fx: { grow: 0.10 } },
@@ -139,6 +146,20 @@ export const SKILL_UNLOCKS = {
     { level: 50, name: 'Hawker centre teleport', desc: 'Teleport to Marina Bay, by the hawker centre', teleport: 'marina_bay' },
     { level: 75, name: 'Wok hei', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
     { level: 99, name: 'Hawker legend', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
+  ],
+  tinkering: [
+    { level: 10, name: 'Spare screws', desc: '5% chance a make keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick fingers', desc: '5% chance to make twice in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Workshop teleport', desc: 'Teleport to Kampong Glam, by the tinker\'s bench', teleport: 'kampong_glam' },
+    { level: 75, name: 'Well oiled', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Master tinker', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+  ],
+  enchanting: [
+    { level: 10, name: 'Steady hand', desc: '5% chance an enchant keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick sigils', desc: '5% chance to enchant twice in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Circle teleport', desc: 'Teleport to Kampong Glam, by the enchanting circle', teleport: 'kampong_glam' },
+    { level: 75, name: 'Deep focus', desc: '+5% materials kept and 5% more double enchants', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Master enchanter', desc: '+5% materials kept and 5% more double enchants', fx: { save: 0.05, quick: 0.05 } },
   ],
   herblore: [
     { level: 10, name: 'Steady pour', desc: '5% chance a brew keeps its herbs', fx: { save: 0.05 } },
