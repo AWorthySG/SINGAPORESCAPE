@@ -69,6 +69,7 @@ import { LightPass, regionalDark, skyWashes } from './lighting.js';
 import { CosyLight } from './cosylight.js';
 import { Atmosphere, timeGrade } from './atmosphere.js';
 import { AmbientLife, swayLean } from './ambient.js';
+import { FestivalFx } from './festivalfx.js';
 import { AirDepth, heatShimmer, shotLift } from './airdepth.js';
 import { ForegroundLeaves } from './foreground.js';
 import { AirMotes } from './airmotes.js';
@@ -207,6 +208,7 @@ export class Renderer {
     this.react = new ObjectReactions();
     this.critters = new Critters();
     this.lights = new LightPass();   // night lighting and the colour grade (lighting.js)
+    this.lights.festival = this.fest = new FestivalFx();   // the island dressed for a festival on the real calendar (festivalfx.js)
     this.cosy = new CosyLight();     // golden hour and lantern bloom over it (cosylight.js)
     this.atmos = new Atmosphere();   // region grade across borders, crisp at midday (atmosphere.js)
     this.amb = new AmbientLife();    // breeze, glints, flocks, town birds, cats, steam, leaves (ambient.js)
@@ -420,6 +422,7 @@ export class Renderer {
     if (W.objectsIn) W.objectsIn(x0 - 1, y0 - 1, x1 + 1, y1 + 1, visObjs);
     else { visObjs.length = 0; for (const o of W.objects) if (!(o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1)) visObjs.push(o); }
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
+    this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
     this._drawGroundDecals(ox, oy);
     this._drawHazards(ox, oy, timeMs, vw, vh, !trim, calm);
     // Tilted, trees and landmarks stand a touch taller than flat (see the drawables loop).
@@ -431,6 +434,7 @@ export class Renderer {
       const lf = tileLift(W.relief, prop.x, prop.y);   // standing on raised ground (relief.js): drawn lifted
       drawables.push({ sortY: prop.y + .18, z: 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
+    this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     for (const o of visObjs) {
       if (o.def.footprint) continue;   // landmarks: below, by their own list
       const type = o.def.type;
@@ -803,6 +807,7 @@ export class Renderer {
     this.critters.drawAir(ctx, ox, oy, timeMs);
     this.motes.drawGlow(ctx, ox, oy, timeMs);   // sunlit motes and glow-flies, over the night
     if (pj) applyScreen(ctx, pj);
+    this.fest.drawSky(ctx, game, svw, svh, fdt, trim);   // festival fireworks after dark (festivalfx.js)
     drawSkyKite(ctx, game, ox, oy, calm ? 0 : timeMs);   // your kite up on its string while you fly (wauart.js)
     this._drawParticles(ox, oy);
     this._drawProjectiles(ox, oy, calm);

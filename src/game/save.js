@@ -141,6 +141,7 @@ export function snapshot(game) {
     tinkering: game.tinkering?.serialize(),   // how worn each gadget is (tinkering.js)
     wau: game.wau?.serialize(),   // Wau Kite-making: wear on your kites, totals, the kite hung at home (wau.js)
     songbirds: game.songbirds?.serialize(),   // Songbird Keeping: your birds and their songs, totals (songbirds.js)
+    festivals: game.festivals?.serialize(),   // which festivals have greeted you and given their treat (festivals.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
     economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
@@ -529,6 +530,7 @@ function loadFields(game, data) {
   game.tinkering?.load(data.tinkering);   // older saves have none: every gadget as good as new
   game.wau?.load(data.wau);   // older saves have none (after the home: the kite pole stands beside it)
   game.songbirds?.load(data.songbirds);   // older saves have none: no birds yet
+  game.festivals?.load(data.festivals);   // older saves have none: nothing greeted or given yet
   if (Array.isArray(data.farms)) {
     for (const f of data.farms) {
       const o = game.world.objectAt(f.x, f.y);

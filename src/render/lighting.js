@@ -221,6 +221,7 @@ export class LightPass {
     this._lit = new Map();                       // each light colour lifted for the light map
     this.count = 0;                              // lights drawn last frame (for tests and tuning)
     this.vignetted = false;                      // the edge vignette went into the light map this frame
+    this.festival = null;                        // the festival decorations' lights, if any (festivalfx.js)
     this._vig = null; this._vigAt = '';
   }
 
@@ -293,6 +294,10 @@ export class LightPass {
       if (out.length >= MAX_LIGHTS || !inView(x, y, r)) return false;
       add(x, y, r, hexRgb(col, [255, 235, 180]), movingLight ? k : k * 0.65, 0.72);
       return true;
+    });
+    // A festival's strings of lanterns and lights (festivalfx.js).
+    this.festival?.lights(game, ox / TILE, oy / TILE, (ox + vw) / TILE, (oy + vh) / TILE, (wx, wy, r, rgb, k) => {
+      if (inView(wx - ox, wy - oy, r)) add(wx - ox, wy - oy, r, rgb, k, 0.72);
     });
     // Bosses carry their own glow, in their colour.
     const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
