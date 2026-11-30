@@ -202,7 +202,14 @@ export class XpDisplay {
     const r = this.parts.ring;
     // Reduce motion and low graphics: the ring just glows gold, no pulse.
     const cls = this.game.reduceMotion || this.game.lowFx ? 'lvl-still' : 'lvl';
-    r.classList.remove('lvl', 'lvl-still'); void r.offsetWidth; r.classList.add(cls);
+    // Pulse again from the start. Only a ring still glowing from the last
+    // level-up needs restarting; a fresh one just takes the class (reading the
+    // layout back to restart it laid out the whole HUD mid-script, see bump).
+    if (r.classList.contains('lvl') || r.classList.contains('lvl-still')) {
+      const live = r.getAnimations?.().filter((a) => a.animationName === 'xphLvl') || [];
+      if (cls === 'lvl' && r.classList.contains('lvl') && live.length) live.forEach((a) => { a.currentTime = 0; });
+      else { r.classList.remove('lvl', 'lvl-still'); void r.offsetWidth; r.classList.add(cls); }
+    } else r.classList.add(cls);
     clearTimeout(this._lvlTimer);
     this._lvlTimer = setTimeout(() => r.classList.remove('lvl', 'lvl-still'), 1600);
     clearTimeout(this._ringTimer);
