@@ -46,11 +46,12 @@ import { SMELT, SMITH } from '../../src/data/smithing.js';
 import { CRAFT } from '../../src/data/crafting.js';
 import { FLETCH } from '../../src/data/trades.js';
 import { CONSTRUCT } from '../../src/data/construction.js';
+import { ENCHANT_RECIPES } from '../../src/data/enchanting.js';
 
 const args = parseArgs();
 const levels = String(args.levels || '30,99,200,500').split(',').map(Number);
 const SETS = Number(args.sets) || 40;   // makes measured for each recipe
-export const MAKE = ['smithing', 'cooking', 'crafting', 'fletching', 'construction'];
+export const MAKE = ['smithing', 'cooking', 'crafting', 'fletching', 'construction', 'enchanting'];
 export const GATHER = ['mining', 'woodcutting', 'fishing'];
 const SUPPLY = ['mining', 'woodcutting', 'fishing', 'hunter'];
 
@@ -65,6 +66,9 @@ const RECIPES = [
   // Construction at the Kranji lumber yard (src/game/construction.js): planks at the sawmill, bricks at the kiln, furniture at the workbench.
   ...CONSTRUCT.map((r) => ({ skill: 'construction', kind: 'construct', ref: r, result: r.result, qty: r.qty || 1, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     station: { saw: 'sawmill', kiln: 'kiln', build: 'workbench' }[r.at[0]], start: (g, o) => g.startRecipe('construction', r, o) })),
+  // Enchanting at an enchanting circle (src/game/enchanting.js): runes from essence, and glyphs (charms take Archaeology's finds, outside this supply).
+  ...ENCHANT_RECIPES.map((r) => ({ skill: 'enchanting', kind: 'enchant', ref: r, result: r.result, qty: r.qty || 1, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
+    station: 'enchanting_table', start: (g, o) => g.startRecipe('enchanting', r, o) })),
 ];
 // A perfect cook (resolveCook) pays half again, 8% of the time.
 const PERFECT = 1 + 0.08 * 0.5;

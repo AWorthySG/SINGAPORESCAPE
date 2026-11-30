@@ -1,0 +1,476 @@
+// Enchanting: rune essence mined at the enchanting circles, runes, glyphs and
+// charms made at the table, glyphs bound onto gear (empowered, lifted out,
+// transmuted, shattered), arcane shards from bosses and champions, and what
+// the six kinds do in a fight. Also: its XP an hour matches the other making
+// skills at levels 30, 99, 200 and 500, a full set of glyphs is a clear but
+// bounded gain, its wiring is all there, and old saves load with it at level 1.
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { Game } from '../src/game/game.js';
+import { saveGame, loadGame, clearSave } from '../src/game/save.js';
+import { SAVE_KEY, TICK_MS } from '../src/config.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { ITEMS } from '../src/data/items.js';
+import { OBJECTS } from '../src/data/objects.js';
+import { SKILL_BY_ID } from '../src/data/skills.js';
+import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
+import { SKILL_HOURS } from '../src/data/skillhours.js';
+import { LIFE_PERKS } from '../src/game/lifeperks.js';
+import { SKILL_PETS } from '../src/game/pets.js';
+import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { GATHER_FUN } from '../src/game/gathering.js';
+import { FISH_SCHOOL } from '../src/game/fishschool.js';
+import { NODE_JACKPOT } from '../src/game/jackpot.js';
+import { LEVEL_HAUL } from '../src/game/levelhaul.js';
+import { makeXp, makeXpMult, PRODUCTION_XP_MULT } from '../src/game/skilling.js';
+import { nextJob } from '../src/game/autoprocess.js';
+import { recipesFor, SKILL_GUIDES, MAKE_SKILLS } from '../src/game/skillguide.js';
+import { TRAIN_SKILLS } from '../src/game/foryou.js';
+import { LIFE_SHORTCUTS } from '../src/game/quickbar.js';
+import { itemIconSVG, skillIconSVG } from '../src/render/icons.js';
+import { statSheet } from '../src/game/statsheet.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
+import {
+  ESSENCE, SHARD, GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, CHARM_MS, ENCHANT_RECIPES, POWER_CAP, GLYPH_FX, glyphId, charmId,
+  parseGlyph, parseCharm, empowerCost, liftCost, transmuteCost, glyphPower, SECOND_SOCKET_LEVEL,
+} from '../src/data/enchanting.js';
+import { CIRCLE_ANCHORS, gearSide, socketCount, onPlayerHit, onPlayerHurt, shardLoot, setEnchantRand } from '../src/game/enchanting.js';
+import { bindHTML, glyphMark } from '../src/ui/enchantui.js';
+import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
+import { bigDps, hurtRate } from '../tools/balance/enchanting.mjs';
+
+function fakeStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+function newGame() {
+  globalThis.localStorage = fakeStorage();
+  clearSave();
+  const g = new Game();
+  g.start();
+  g.chooseStartingStyle('melee');
+  g.ui = new Proxy({}, { get: () => () => {} });
+  g.npcs = [];   // nothing to interrupt the work
+  return g;
+}
+const setLevel = (g, s, l) => { g.skills.xp[s] = xpForLevel(l); };
+const ADJ = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+function standBy(g, obj) {
+  for (const [dx, dy] of ADJ) {
+    const x = obj.x + dx, y = obj.y + dy;
+    if (!g.world.isBlocked(x, y) && !g.world.objectAt(x, y)) { g.player.x = g.player.tx = x; g.player.y = g.player.ty = y; g.player.path = []; return; }
+  }
+  throw new Error(`no room beside ${obj.objId}`);
+}
+const table = (g) => g.world.objects.find((o) => o.objId === 'enchanting_table');
+const always = () => 0;   // every glyph chance comes up
+const never = () => 0.999;
+
+// ---------------- The tables ----------------
+
+test('every glyph kind has six tiers and three charms, each an item with a recipe; ids parse back', () => {
+  assert.equal(Object.keys(GLYPH_KINDS).length, 6);
+  assert.deepEqual(Object.values(GLYPH_KINDS).map((k) => k.side).sort(), ['defence', 'defence', 'defence', 'offence', 'offence', 'offence']);
+  for (const kind of Object.keys(GLYPH_KINDS)) {
+    for (const T of GLYPH_TIERS) {
+      const id = glyphId(kind, T.t);
+      assert.ok(ITEMS[id]?.glyph, id);
+      assert.deepEqual(parseGlyph(id), { kind, t: T.t });
+      const r = ENCHANT_RECIPES.find((x) => x.result === id);
+      assert.ok(r && r.level === T.level && r.choice, `${id} has a recipe made by choice`);
+      assert.ok(r.inputs.every(([i]) => ITEMS[i]), `${id}'s inputs are items`);
+      if (T.t > 1) assert.ok(r.inputs.some(([i]) => i === T.crystal[0]), `${id} takes a Mining crystal`);
+    }
+    for (const G of CHARM_GRADES) {
+      const id = charmId(kind, G.id);
+      assert.ok(ITEMS[id]?.charm, id);
+      assert.equal(parseCharm(id).kind, kind);
+      assert.ok(ENCHANT_RECIPES.some((x) => x.result === id && x.inputs.some(([i]) => i === G.relic)), `${id} takes an Archaeology find`);
+    }
+  }
+  // Runes for Magic come from essence.
+  for (const rune of ['air_rune', 'mind_rune', 'water_rune', 'earth_rune', 'fire_rune', 'chaos_rune', 'nature_rune', 'death_rune', 'blood_rune']) {
+    assert.ok(ENCHANT_RECIPES.some((r) => r.result === rune && r.inputs.some(([i]) => i === ESSENCE)), rune);
+  }
+  assert.ok(ITEMS[ESSENCE] && ITEMS[SHARD]);
+  assert.equal(new Set(ENCHANT_RECIPES.map((r) => r.result)).size, ENCHANT_RECIPES.length, 'one recipe an item');
+  // Tiers climb in level and power, into the late game.
+  for (let i = 1; i < GLYPH_TIERS.length; i++) assert.ok(GLYPH_TIERS[i].level > GLYPH_TIERS[i - 1].level && GLYPH_TIERS[i].power > GLYPH_TIERS[i - 1].power);
+  assert.ok(GLYPH_TIERS.at(-1).level >= 250);
+  // No real-world religious marks: the icons are flames, snowflakes, sparks, shields, sprigs and leaves.
+  for (const kind of Object.keys(GLYPH_KINDS)) assert.match(itemIconSVG(glyphId(kind, 1)), /<svg/);
+});
+
+// ---------------- The circles and essence ----------------
+
+test('the enchanting circles stand in their regions, in the same place every boot, with a table and essence crystals', () => {
+  const a = newGame(), b = newGame();
+  assert.equal(a.enchanting.circles.length, CIRCLE_ANCHORS.length);
+  assert.deepEqual(a.enchanting.circles, b.enchanting.circles, 'deterministic');
+  for (const c of a.enchanting.circles) {
+    const objs = a.world.objects.filter((o) => Math.abs(o.x - c.x - 3) <= 3 && Math.abs(o.y - c.y) <= 2);
+    assert.equal(objs.filter((o) => o.objId === 'enchanting_table').length, 1, `${c.name} has a table`);
+    assert.equal(objs.filter((o) => o.objId === 'essence_crystal').length, 3, `${c.name} has three crystals`);
+    for (const o of objs) assert.equal(a.world.zoneAt(o.x, o.y)?.name, c.zone);
+  }
+});
+
+test('Mining an essence crystal gives rune essence and Mining XP, and the crystal never runs dry', () => {
+  const g = newGame();
+  const rock = g.world.objects.find((o) => o.objId === 'essence_crystal');
+  standBy(g, rock);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'bronze_pickaxe'));
+  const xp0 = g.skills.xp.mining;
+  g.defaultObjectAction(rock);
+  for (let i = 0; i < 60; i++) g.update(TICK_MS);
+  assert.ok(g.inventory.count(ESSENCE) >= 20, `mined ${g.inventory.count(ESSENCE)} essence`);
+  assert.ok(g.skills.xp.mining > xp0);
+  assert.ok(!rock.depleted, 'still standing');
+  assert.equal(g.player.action?.type, 'mine', 'still mining');
+});
+
+// ---------------- Making ----------------
+
+test('the table makes runes from essence at the making XP; "Enchant all here" makes runes only, never glyphs or charms', () => {
+  const g = newGame();
+  const t = table(g);
+  standBy(g, t);
+  setLevel(g, 'enchanting', 99);   // a level a million XP wide: no make levels up part-way (the multiple eases with level)
+  g.inventory.add(ESSENCE, 10);
+  const r = ENCHANT_RECIPES.find((x) => x.result === 'air_rune');
+  const xp0 = g.skills.xp.enchanting;
+  g.startRecipe('enchanting', r, t, 1);
+  for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
+  assert.equal(g.inventory.count('air_rune'), r.qty);
+  assert.ok(Math.abs(g.skills.xp.enchanting - xp0 - g.skills.xpAtLevel('enchanting', makeXp(g, 'enchanting', r.xp))) < 1e-6);
+  // With fire runes and essence for a glyph in the pack, Do all still only turns essence into runes.
+  g.inventory.add('fire_rune', 40);
+  const job = nextJob(g, 'enchanting');
+  assert.equal(job.recipe.group, 'runes', 'Do all picks a rune');
+  g.startAll('enchanting', t);
+  for (let i = 0; i < 6 && g.player.action; i++) g.update(TICK_MS);
+  assert.equal(g.inventory.count(ESSENCE), 0, 'all the essence became runes');
+  assert.equal(g.inventory.count(glyphId('ember', 1)), 0, 'no glyph was made');
+  // A glyph is made by choice.
+  g.inventory.add(ESSENCE, 4);
+  g.startRecipe('enchanting', ENCHANT_RECIPES.find((x) => x.result === glyphId('ember', 1)), t, 1);
+  for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
+  assert.equal(g.inventory.count(glyphId('ember', 1)), 1);
+});
+
+// ---------------- Binding ----------------
+
+test('binding: sides, levels, sockets (a second on weapons from 60), and binding over keeps empowerment for a higher tier', () => {
+  const g = newGame(), en = g.enchanting;
+  const sword = g.equipment.get('weapon');
+  assert.equal(gearSide(sword), 'offence');
+  assert.equal(gearSide('bronze_platebody'), 'defence');
+  assert.equal(gearSide('bronze_pickaxe'), null, 'tools take no glyphs');
+  g.inventory.add(glyphId('ember', 1), 3); g.inventory.add(glyphId('ward', 1), 1); g.inventory.add(glyphId('storm', 2), 1);
+  assert.match(en.whyNot(sword, glyphId('ember', 1)), /Enchanting 10/);
+  setLevel(g, 'enchanting', 10);
+  assert.match(en.whyNot(sword, glyphId('ward', 1)), /Ember, Frost and Storm/, 'a weapon takes no Ward');
+  assert.equal(socketCount(g, sword), 1);
+  assert.ok(en.bind(sword, glyphId('ember', 1)));
+  assert.equal(g.inventory.count(glyphId('ember', 1)), 2, 'the glyph is used up');
+  assert.deepEqual(en.on(sword), [{ k: 'ember', t: 1, e: 0 }]);
+  assert.equal(en.power().ember, glyphPower(1));
+  assert.ok(glyphMark(g, sword).includes('glyph-aura'), 'the icon shimmers');
+  // The second weapon socket opens at Enchanting 60.
+  setLevel(g, 'enchanting', SECOND_SOCKET_LEVEL);
+  assert.equal(socketCount(g, sword), 2);
+  g.inventory.add(SHARD, 100);
+  assert.ok(en.empower(sword, 0));
+  assert.equal(g.inventory.count(SHARD), 100 - empowerCost(1, 0));
+  assert.ok(en.bind(sword, glyphId('storm', 2)), 'into the second socket');
+  assert.equal(en.on(sword).length, 2);
+  // Binding a higher Ember over the first keeps its +1.
+  g.inventory.add(glyphId('ember', 3), 1);
+  assert.ok(en.bind(sword, glyphId('ember', 3), 0));
+  assert.deepEqual(en.on(sword)[0], { k: 'ember', t: 3, e: 1 });
+  assert.ok(Math.abs(en.power().ember - glyphPower(3, 1)) < 1e-9);
+  // Every copy carries it: the same id in the pack shows it too.
+  g.inventory.add(sword, 1);
+  assert.equal(en.on(sword).length, 2);
+});
+
+test('empower, lift out, transmute and shatter: their shard and essence costs, and what each leaves', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
+  setLevel(g, 'enchanting', 99);
+  g.inventory.add(glyphId('frost', 3), 1);
+  en.bind(sword, glyphId('frost', 3));
+  // No shards: nothing happens.
+  assert.equal(en.empower(sword, 0), false);
+  g.inventory.add(SHARD, 200); g.inventory.add(ESSENCE, 100);
+  for (let e = 0; e < 3; e++) assert.ok(en.empower(sword, 0));
+  assert.equal(en.empower(sword, 0), false, 'at most +3');
+  assert.equal(g.inventory.count(SHARD), 200 - [0, 1, 2].reduce((a, e) => a + empowerCost(3, e), 0));
+  // Transmute keeps tier and empowerment, same side only.
+  const s0 = g.inventory.count(SHARD), e0 = g.inventory.count(ESSENCE);
+  assert.equal(en.transmute(sword, 0, 'ward'), false, 'not across sides');
+  assert.ok(en.transmute(sword, 0, 'storm'));
+  assert.deepEqual(en.on(sword)[0], { k: 'storm', t: 3, e: 3 });
+  assert.equal(g.inventory.count(SHARD), s0 - transmuteCost(3).shards);
+  assert.equal(g.inventory.count(ESSENCE), e0 - transmuteCost(3).essence);
+  // Lift out: the glyph comes back whole (its empowerment is spent).
+  const s1 = g.inventory.count(SHARD);
+  assert.ok(en.lift(sword, 0));
+  assert.equal(g.inventory.count(glyphId('storm', 3)), 1);
+  assert.equal(g.inventory.count(SHARD), s1 - liftCost(3));
+  assert.equal(en.has(sword), false);
+  // Shatter: free, and the glyph is gone.
+  en.bind(sword, glyphId('storm', 3));
+  const s2 = g.inventory.count(SHARD);
+  assert.ok(en.shatter(sword, 0));
+  assert.equal(en.has(sword), false);
+  assert.equal(g.inventory.count(glyphId('storm', 3)), 0);
+  assert.equal(g.inventory.count(SHARD), s2);
+});
+
+test('the Bind glyphs window lists worn gear and its sockets, with the glyphs that fit', () => {
+  const g = newGame();
+  setLevel(g, 'enchanting', 10);
+  const sword = g.equipment.get('weapon');
+  g.inventory.add(glyphId('ember', 1), 1); g.inventory.add(glyphId('ward', 1), 1);
+  const html = bindHTML(g, sword);
+  assert.match(html, /Worn/);
+  assert.match(html, /Bind Ember glyph I/);
+  assert.ok(!/Bind Ward glyph I/.test(html), 'a Ward glyph is not offered for a weapon');
+  g.enchanting.bind(sword, glyphId('ember', 1));
+  const after = bindHTML(g, sword);
+  assert.match(after, /Ember I/);
+  assert.match(after, /Empower \+1/);
+  assert.match(after, /Lift out/);
+  assert.match(after, /Into Frost/);
+  assert.match(after, /Shatter/);
+});
+
+// ---------------- In a fight ----------------
+
+function foe(g, id = 'goblin', dx = 1, dy = 0) {
+  const n = g.spawnNpc(id, g.player.x + dx, g.player.y + dy, { wander: 0 });
+  n.maxHp = n.hp = 1e6;
+  return n;
+}
+
+test('Ember burns, Frost chills (and chilled foes take more), Storm sparks and arcs to another foe', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
+  setLevel(g, 'enchanting', 99);
+  en.glyphs[sword] = [{ k: 'ember', t: 3, e: 0 }]; en._fx = null;
+  setEnchantRand(always);
+  const a = foe(g);
+  onPlayerHit(g, a, 100);
+  assert.equal(a.wounds.ember.length, 1, 'a burn is lit');
+  assert.ok(Math.abs(a.wounds.ember[0].perSec * GLYPH_FX.ember.secs - 100 * GLYPH_FX.ember.share * glyphPower(3)) < 1e-9);
+  const hp = a.hp;
+  for (let i = 0; i < 6; i++) g.update(TICK_MS);
+  assert.ok(a.hp < hp, 'the burn ticks');
+  // Frost.
+  en.glyphs[sword] = [{ k: 'frost', t: 3, e: 0 }]; en._fx = null;
+  const b = foe(g, 'goblin', 1, 1);
+  onPlayerHit(g, b, 100);
+  assert.ok(b.slowTicks > 0, 'chilled');
+  const hb = b.hp;
+  onPlayerHit(g, b, 1000);
+  assert.ok(hb - b.hp >= Math.round(1000 * GLYPH_FX.frost.brittle * glyphPower(3)), 'brittle: a chilled foe takes more');
+  // Storm: the foe and one more nearby.
+  en.glyphs[sword] = [{ k: 'storm', t: 3, e: 0 }]; en._fx = null;
+  const c = foe(g, 'goblin', -1, 0), d = foe(g, 'goblin', -2, 0);
+  d.target = g.player;
+  const hc = c.hp, hd = d.hp;
+  onPlayerHit(g, c, 1000);
+  assert.equal(hc - c.hp, Math.round(1000 * GLYPH_FX.storm.share * glyphPower(3)));
+  assert.ok(d.hp < hd, 'the spark arcs');
+  // Nothing comes up: nothing happens.
+  setEnchantRand(never);
+  const e = foe(g, 'goblin', 0, 1);
+  en.glyphs[sword] = [{ k: 'ember', t: 3, e: 0 }]; en._fx = null;
+  onPlayerHit(g, e, 100);
+  assert.ok(!e.wounds?.ember?.length);
+});
+
+test('Ward softens blows, Thorns strikes back, Renewal mends in a fight; a kind stops at its power cap', () => {
+  const g = newGame(), en = g.enchanting;
+  setLevel(g, 'enchanting', 300);
+  const body = 'bronze_platebody';
+  g.equipment.set('body', body);
+  en.glyphs[body] = [{ k: 'ward', t: 6, e: 3 }]; en._fx = null;
+  const n = foe(g);
+  const P = glyphPower(6, 3);
+  assert.equal(onPlayerHurt(g, n, 1000, 1000), Math.floor(1000 * (1 - GLYPH_FX.ward.per * P)));
+  en.glyphs[body] = [{ k: 'thorns', t: 6, e: 0 }]; en._fx = null;
+  const h = n.hp;
+  assert.equal(onPlayerHurt(g, n, 1000, 1000), 1000, 'thorns does not soften');
+  assert.equal(h - n.hp, Math.round(1000 * GLYPH_FX.thorns.per * glyphPower(6)));
+  // Renewal: life mends while a foe is on you, not otherwise.
+  en.glyphs[body] = [{ k: 'renewal', t: 6, e: 0 }]; en._fx = null;
+  g.player.hp = 1;
+  n.target = null; g.player.clearAction();
+  en.tick();
+  assert.equal(g.player.hp, 1, 'no mending out of a fight');
+  n.target = g.player;
+  for (let i = 0; i < 20; i++) en.tick();
+  assert.ok(g.player.hp > 1, 'mending in a fight');
+  // The cap: many glyphs of one kind add no more than POWER_CAP.
+  for (const id of ['bronze_full_helm', 'bronze_platelegs', 'bronze_boots', 'bronze_kiteshield']) en.glyphs[id] = [{ k: 'ward', t: 6, e: 3 }];
+  for (const [s, id] of [['head', 'bronze_full_helm'], ['legs', 'bronze_platelegs'], ['feet', 'bronze_boots'], ['shield', 'bronze_kiteshield']]) g.equipment.slots[s] = id;
+  en.glyphs[body] = [{ k: 'ward', t: 6, e: 3 }]; en._fx = null;
+  assert.equal(en.power().ward, POWER_CAP);
+});
+
+test('a real fight: an Ember glyph on the weapon lights burns that tick for style XP', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
+  setLevel(g, 'enchanting', 10);
+  en.glyphs[sword] = [{ k: 'ember', t: 1, e: 0 }]; en._fx = null;
+  setEnchantRand(always);
+  const n = foe(g);
+  g.attackNpc(n);
+  let burned = false;
+  for (let i = 0; i < 20; i++) { g.update(TICK_MS); if (n.wounds?.ember?.length) burned = true; }
+  assert.ok(burned, 'a blow lit a burn');
+  assert.ok(n.hp < n.maxHp);
+  setEnchantRand(Math.random);
+});
+
+// ---------------- Charms and shards ----------------
+
+test('a charm gives its kind a glyph\'s power for ten minutes, one at a time', () => {
+  const g = newGame(), en = g.enchanting;
+  g.inventory.add(charmId('ember', 'lesser'), 1); g.inventory.add(charmId('ward', 'grand'), 1);
+  en.useCharm(g.inventory.slots.findIndex((s) => s?.id === charmId('ember', 'lesser')));
+  assert.equal(en.power().ember, glyphPower(2));
+  assert.ok(statSheet(g).effects.some((e) => /ember charm/i.test(e.name)), 'the stat sheet lists it');
+  en.useCharm(g.inventory.slots.findIndex((s) => s?.id === charmId('ward', 'grand')));
+  assert.equal(en.power().ember, undefined, 'the new charm takes the old one\'s place');
+  assert.equal(en.power().ward, glyphPower(6));
+  for (let t = 0; t < CHARM_MS / TICK_MS + 1; t++) en.tick();
+  assert.equal(en.charm, null, 'worn off');
+  assert.equal(en.power().ward, undefined);
+});
+
+test('arcane shards: every boss leaves a few, a champion now and then, a strong monster rarely, a weak one never', () => {
+  const g = newGame();
+  setEnchantRand(Math.random);
+  const boss = shardLoot(g, { boss: true, level: 300 }, {});
+  assert.equal(boss[0][0], SHARD);
+  assert.ok(boss[0][1] >= 2 + 2, `a level 300 boss leaves ${boss[0][1]}`);
+  let champ = 0, strong = 0, weak = 0;
+  for (let i = 0; i < 2000; i++) {
+    champ += shardLoot(g, { level: 100 }, { champion: true }).length;
+    strong += shardLoot(g, { level: 100 }, {}).length;
+    weak += shardLoot(g, { level: 10 }, {}).length;
+  }
+  assert.ok(champ > 500 && champ < 900, `champions ${champ}/2000`);
+  assert.ok(strong > 0 && strong < 30, `strong monsters ${strong}/2000`);
+  assert.equal(weak, 0);
+});
+
+// ---------------- Gear windows ----------------
+
+test('glyphs show in the gear tooltip\'s data, the stat sheet and the gear comparison', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
+  setLevel(g, 'enchanting', 10);
+  en.glyphs[sword] = [{ k: 'ember', t: 1, e: 0 }]; en._fx = null;
+  const rows = statSheet(g).sections.find((s) => s.id === 'offence').rows;
+  assert.ok(rows.some((r) => r.id === 'glyph-ember'), 'an Ember row on the stat sheet');
+  const other = Object.keys(ITEMS).find((id) => ITEMS[id].equip?.slot === 'weapon' && id !== sword && gearSide(id) && !ITEMS[id].equip.req?.attack);
+  const cmp = gearComparison(g, other);
+  assert.deepEqual(cmp.glyphs.worn, ['Ember I']);
+});
+
+// ---------------- XP parity ----------------
+
+test('XP an hour: Enchanting pays what the other making skills do at levels 30, 99, 200 and 500', () => {
+  // Measured as tools/balance/productionxp.mjs does, with everything in play.
+  const was = [UNLOCKS.on, GATHER_FUN.on, FISH_SCHOOL.on, NODE_JACKPOT.on, LEVEL_HAUL.on];
+  UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;
+  try {
+    for (const L of [30, 99, 200, 500]) {
+      const g = playerAt(L, 20261112);
+      const { perItem, best } = gatherHour(g);
+      const avg = GATHER.reduce((a, s) => a + best[s].perHour, 0) / GATHER.length;
+      const hour = (skill) => {
+        const m = bestMake(g, skill, perItem);
+        let xp = measureMake(g, m.r, 6);
+        for (const c of m.chain) if (c.r.skill === skill) xp += c.n * measureMake(g, c.r, 6);
+        return xp / m.hours;
+      };
+      const en = hour('enchanting');
+      const others = ['smithing', 'crafting', 'fletching'].map(hour);
+      const making = others.reduce((a, b) => a + b, 0) / others.length;
+      assert.ok(en / avg > 0.85 && en / avg < 1.15, `level ${L}: Enchanting ${(en / avg).toFixed(2)}x the gathering average`);
+      assert.ok(en / making > 0.85 && en / making < 1.15, `level ${L}: Enchanting ${(en / making).toFixed(2)}x Smithing, Crafting and Fletching`);
+    }
+  } finally { [UNLOCKS.on, GATHER_FUN.on, FISH_SCHOOL.on, NODE_JACKPOT.on, LEVEL_HAUL.on] = was; }
+  const t = PRODUCTION_XP_MULT.enchanting;
+  for (const [l, m] of t) assert.ok(Math.abs(makeXpMult('enchanting', l) - m) < 1e-9);
+  assert.equal(makeXpMult('enchanting', 9999), t.at(-1)[1], 'held past the last');
+});
+
+// ---------------- Balance ----------------
+
+test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', () => {
+  // A small slice of tools/balance/enchanting.mjs: one class, two levels.
+  for (const L of [99, 300]) {
+    const d0 = bigDps('swordsman', L, {}, 200), d1 = bigDps('swordsman', L, { glyphs: true }, 200);
+    const gain = d1 / d0 - 1;
+    assert.ok(gain > 0.06 && gain < 0.4, `level ${L}: glyphs add ${Math.round(gain * 100)}% damage in a long fight`);
+    const h0 = hurtRate('swordsman', L, {}, 120), h1 = hurtRate('swordsman', L, { glyphs: true }, 120);
+    const cut = 1 - h1 / h0;
+    assert.ok(cut > 0.05 && cut < 0.6, `level ${L}: glyphs cut life lost in a pack by ${Math.round(cut * 100)}%`);
+  }
+});
+
+// ---------------- Wiring ----------------
+
+test('Enchanting is wired in: skill, guide, unlocks, golden hours, perk, pet, shortcuts, For you, icons', () => {
+  assert.equal(SKILL_BY_ID.enchanting.group, 'making');
+  assert.ok(MAKE_SKILLS.includes('enchanting') && SKILL_GUIDES.enchanting.where.includes('enchanting_table'));
+  assert.equal(recipesFor('enchanting').length, ENCHANT_RECIPES.length, 'the skill guide lists every recipe');
+  assert.deepEqual(SKILL_UNLOCKS.enchanting.map((u) => u.level), [10, 25, 50, 75, 99]);
+  assert.ok(SKILL_UNLOCKS.enchanting.some((u) => u.teleport));
+  assert.ok(SKILL_HOURS.enchanting && LIFE_PERKS.enchanting);
+  assert.ok(SKILL_PETS.enchanting && PET_ART_PENDING.has('pet_enchanting'));
+  assert.ok(LIFE_SHORTCUTS.includes('enchanting') && TRAIN_SKILLS.includes('enchanting'));
+  assert.ok(OBJECTS.enchanting_table && OBJECTS.essence_crystal?.endless);
+  assert.match(skillIconSVG('enchanting'), /<svg/);
+});
+
+// ---------------- Saves ----------------
+
+test('a save from before Enchanting loads at level 1 with no glyphs; a new save round-trips glyphs and the charm', () => {
+  const g = newGame();
+  assert.ok(saveGame(g));
+  const raw = JSON.parse(globalThis.localStorage.getItem(SAVE_KEY));
+  delete raw.skills.enchanting;
+  delete raw.enchanting;
+  globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+  const g2 = new Game();
+  assert.ok(loadGame(g2));
+  assert.equal(g2.skills.level('enchanting'), 1);
+  assert.equal(g2.skills.xp.enchanting, 0);
+  assert.deepEqual(g2.enchanting.glyphs, {});
+  assert.equal(g2.enchanting.charm, null);
+  // Glyphs and a charm round-trip; nonsense is dropped.
+  const sword = g2.equipment.get('weapon');
+  setLevel(g2, 'enchanting', 120);
+  g2.enchanting.glyphs[sword] = [{ k: 'ember', t: 4, e: 2 }, { k: 'storm', t: 2, e: 0 }];
+  g2.enchanting.glyphs.bronze_platebody = [{ k: 'ward', t: 1, e: 0 }];
+  g2.enchanting.charm = { id: charmId('frost', 'greater'), kind: 'frost', tier: 4, ms: 123000 };
+  g2.ui = new Proxy({}, { get: () => () => {} });
+  assert.ok(saveGame(g2));
+  const raw2 = JSON.parse(globalThis.localStorage.getItem(SAVE_KEY));
+  raw2.enchanting.glyphs.bronze_platebody.push({ k: 'ember', t: 1, e: 0 });   // an offence glyph on armour: dropped
+  raw2.enchanting.glyphs.no_such_item = [{ k: 'ember', t: 1, e: 0 }];
+  globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(raw2));
+  const g3 = new Game();
+  assert.ok(loadGame(g3));
+  assert.equal(g3.skills.level('enchanting'), 120);
+  assert.deepEqual(g3.enchanting.on(sword), [{ k: 'ember', t: 4, e: 2 }, { k: 'storm', t: 2, e: 0 }]);
+  assert.deepEqual(g3.enchanting.on('bronze_platebody'), [{ k: 'ward', t: 1, e: 0 }]);
+  assert.equal(g3.enchanting.glyphs.no_such_item, undefined);
+  assert.equal(g3.enchanting.charm.ms, 123000);
+});

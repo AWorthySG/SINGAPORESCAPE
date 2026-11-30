@@ -54,12 +54,12 @@ export const GLYPH_KIND_IDS = Object.keys(GLYPH_KINDS);
 // Mining at about the same level (quartz, a sapphire, obsidian, jade, a
 // celestial crystal).
 export const GLYPH_TIERS = [
-  { t: 1, n: 'I', level: 10, essence: 4, runes: 4, crystal: null, xp: 40, power: 1 },
-  { t: 2, n: 'II', level: 36, essence: 6, runes: 8, crystal: ['quartz', 2], xp: 92, power: 1.7 },
-  { t: 3, n: 'III', level: 55, essence: 8, runes: 12, crystal: ['sapphire', 1], xp: 170, power: 2.5 },
-  { t: 4, n: 'IV', level: 100, essence: 10, runes: 16, crystal: ['obsidian_shard', 1], xp: 330, power: 3.4 },
-  { t: 5, n: 'V', level: 160, essence: 12, runes: 20, crystal: ['raw_jade', 1], xp: 560, power: 4.4 },
-  { t: 6, n: 'VI', level: 250, essence: 15, runes: 25, crystal: ['celestial_crystal', 1], xp: 900, power: 5.5 },
+  { t: 1, n: 'I', level: 10, essence: 4, runes: 4, crystal: null, xp: 120, power: 1 },
+  { t: 2, n: 'II', level: 36, essence: 6, runes: 8, crystal: ['quartz', 2], xp: 276, power: 1.7 },
+  { t: 3, n: 'III', level: 55, essence: 8, runes: 12, crystal: ['sapphire', 1], xp: 510, power: 2.5 },
+  { t: 4, n: 'IV', level: 100, essence: 10, runes: 16, crystal: ['obsidian_shard', 1], xp: 990, power: 3.4 },
+  { t: 5, n: 'V', level: 160, essence: 12, runes: 20, crystal: ['raw_jade', 1], xp: 1680, power: 4.4 },
+  { t: 6, n: 'VI', level: 250, essence: 15, runes: 25, crystal: ['celestial_crystal', 1], xp: 2700, power: 5.5 },
 ];
 export const MAX_TIER = GLYPH_TIERS.length;
 export const glyphId = (kind, t) => `${kind}_glyph_${t}`;
@@ -120,9 +120,9 @@ export const GLYPH_FX = {
 // for `ms`. One charm at a time; a new one takes the old one's place.
 export const CHARM_MS = 10 * 60000;
 export const CHARM_GRADES = [
-  { id: 'lesser', name: 'Lesser', level: 25, tier: 2, essence: 2, runes: 3, relic: 'pottery_shard', xp: 24 },
-  { id: 'greater', name: 'Greater', level: 100, tier: 4, essence: 4, runes: 6, relic: 'bronze_fragment', xp: 120 },
-  { id: 'grand', name: 'Grand', level: 200, tier: 6, essence: 6, runes: 10, relic: 'star_glass', xp: 330 },
+  { id: 'lesser', name: 'Lesser', level: 25, tier: 2, essence: 2, runes: 3, relic: 'pottery_shard', xp: 72 },
+  { id: 'greater', name: 'Greater', level: 100, tier: 4, essence: 4, runes: 6, relic: 'bronze_fragment', xp: 360 },
+  { id: 'grand', name: 'Grand', level: 200, tier: 6, essence: 6, runes: 10, relic: 'star_glass', xp: 990 },
 ];
 export const charmId = (kind, grade) => `${kind}_charm_${grade}`;
 /** { kind, grade } for a charm item id, or null. */
@@ -136,28 +136,31 @@ export function parseCharm(id) {
 // The runes Magic casts with: the plain four and mind runes four to an
 // essence, the rarer ones two from two essence and a little something mined.
 export const RUNES = [
-  { result: 'air_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 1, xp: 5 },
-  { result: 'mind_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 2, xp: 5.5 },
-  { result: 'water_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 5, xp: 6 },
-  { result: 'earth_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 9, xp: 6.5 },
-  { result: 'fire_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 14, xp: 7 },
-  { result: 'chaos_rune', qty: 2, inputs: [[ESSENCE, 2], ['limestone', 1]], level: 20, xp: 16 },
-  { result: 'nature_rune', qty: 2, inputs: [[ESSENCE, 2], ['laterite', 1]], level: 27, xp: 20 },
-  { result: 'death_rune', qty: 2, inputs: [[ESSENCE, 2], ['quartz', 1]], level: 40, xp: 26 },
-  { result: 'blood_rune', qty: 2, inputs: [[ESSENCE, 2], ['silver_ore', 1]], level: 50, xp: 32 },
+  { result: 'air_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 1, xp: 15 },
+  { result: 'mind_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 2, xp: 16.5 },
+  { result: 'water_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 5, xp: 18 },
+  { result: 'earth_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 9, xp: 19.5 },
+  { result: 'fire_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 14, xp: 21 },
+  { result: 'chaos_rune', qty: 2, inputs: [[ESSENCE, 2], ['limestone', 1]], level: 20, xp: 48 },
+  { result: 'nature_rune', qty: 2, inputs: [[ESSENCE, 2], ['laterite', 1]], level: 27, xp: 60 },
+  { result: 'death_rune', qty: 2, inputs: [[ESSENCE, 2], ['quartz', 1]], level: 40, xp: 78 },
+  { result: 'blood_rune', qty: 2, inputs: [[ESSENCE, 2], ['silver_ore', 1]], level: 50, xp: 96 },
 ];
 
-/** Every Enchanting recipe in the shared shape, runes first, then glyphs, then charms. */
+/** Every Enchanting recipe in the shared shape, runes first, then glyphs, then charms.
+ *  Glyphs and charms are only made by choice (`choice`): "Enchant all here" turns
+ *  your essence into runes, and never spends your runes or relics on a kind you
+ *  didn't pick. */
 export function enchantRecipes() {
   const out = RUNES.map((r) => ({ ...r, group: 'runes' }));
   for (const T of GLYPH_TIERS) for (const kind of GLYPH_KIND_IDS) {
     const inputs = [[ESSENCE, T.essence], [GLYPH_KINDS[kind].rune, T.runes]];
     if (T.crystal) inputs.push(T.crystal);
-    out.push({ result: glyphId(kind, T.t), qty: 1, inputs, level: T.level, xp: T.xp, group: 'glyphs' });
+    out.push({ result: glyphId(kind, T.t), qty: 1, inputs, level: T.level, xp: T.xp, group: 'glyphs', choice: true });
   }
   for (const G of CHARM_GRADES) for (const kind of GLYPH_KIND_IDS) {
     out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], [GLYPH_KINDS[kind].rune, G.runes], [G.relic, 1]],
-      level: G.level, xp: G.xp, group: 'charms' });
+      level: G.level, xp: G.xp, group: 'charms', choice: true });
   }
   return out;
 }
