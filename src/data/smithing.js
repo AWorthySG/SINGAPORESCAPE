@@ -63,6 +63,9 @@ const _PIECES = [
   ['knuckles', 1, 2], ['monk_gloves', 1, 3],   // the Monk's
   ['censer', 2, 5],   // the Zealot's (the Priest's second): a metal censer on a chain
   ['shuriken', 1, 2],   // the Ninja's: one bar a star, like a dagger (they hold one in each hand)
+  ['pistol', 1, 2],     // the Pistoler's: dual wielded too, so one bar each
+  ['cane', 2, 4],       // the Merchant's: a metal-tipped cane
+  ['rifle', 3, 9],      // the Sniper's: a long barrel, two-handed
 ];
 const _existing = new Set(SMITH.map((r) => r.result));
 for (const M of _SMETALS) {
