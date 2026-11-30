@@ -124,6 +124,18 @@ export class WindowMemory {
     this.openedAt = -1e9;
     this._applied = undefined;      // the game.uiMemory last put back on the UI
     ui.bus?.on?.('tick', () => this.recall());
+    // The side panel body's scroll as its scroll events leave it (panelTop).
+    this._top = 0;
+    const body = typeof document !== 'undefined' ? document.getElementById?.('panel-body') : null;
+    body?.addEventListener?.('scroll', () => { this._top = body.scrollTop; }, { passive: true });
+  }
+
+  /** Where the side panel body is scrolled, without asking the page: reading
+   *  scrollTop straight after a tab tap unfolded the sheet made the browser
+   *  lay the panel out for the old view, and then again for the new one.
+   *  Null while the panel is folded (its hidden body reads 0: ask the page). */
+  panelTop() {
+    return this.ui.el?.sidepanel?.classList?.contains('collapsed') ? null : this._top;
   }
 
   /** A save loads after the UI is built: put its memory back once it's there
@@ -167,7 +179,9 @@ export class WindowMemory {
     const body = typeof document !== 'undefined' ? document.getElementById('panel-body') : null;
     if (body && this.panelView !== view) {
       if (this.panelView) this.panelScroll.set(this.panelView, previousScroll ?? body.scrollTop ?? 0);
-      body.scrollTop = this.panelScroll.get(view) || 0;
+      // Only a change is written: setting scrollTop lays the panel out there and then.
+      const top = this.panelScroll.get(view) || 0;
+      if (top !== previousScroll) body.scrollTop = top;
     }
     this.panelView = view;
     if (this.panelTab !== tab) { this.panelTab = tab; this.store(); }
