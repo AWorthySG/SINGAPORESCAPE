@@ -91,6 +91,7 @@ export function snapshot(game) {
     totalKills: game.totalKills,
     bossKills: game.bossKills,
     zonesVisited: [...game.zonesVisited],
+    seenRegions: game.cine ? [...game.cine.seenRegions] : [],   // regions whose grand title card has shown (cinematics.js)
     stationsFound: [...game.stationsFound],
     learning: game.learning.serialize(),
     kills: game.kills,
@@ -461,6 +462,9 @@ function loadFields(game, data) {
   if (typeof data.totalKills === 'number') game.totalKills = data.totalKills;
   if (typeof data.bossKills === 'number') game.bossKills = data.bossKills;
   if (Array.isArray(data.zonesVisited)) game.zonesVisited = new Set(data.zonesVisited);
+  // Older saves have no list: every region already visited counts as greeted,
+  // so a returning player isn't shown grand "first visit" cards for home.
+  if (game.cine) game.cine.seenRegions = new Set(Array.isArray(data.seenRegions) ? data.seenRegions.filter((r) => typeof r === 'string') : game.zonesVisited);
   if (Array.isArray(data.stationsFound)) game.stationsFound = new Set(['kampong_glam', ...data.stationsFound.filter((id) => STATION_BY_ID[id])]);
   if (data.kills && typeof data.kills === 'object') game.kills = { ...data.kills };
   if (data.slayer && typeof data.slayer === 'object') {

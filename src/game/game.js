@@ -89,7 +89,7 @@ import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from
 import { saveGame, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
-import { RARE_DROP_TABLE, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../data/npcs.js';
+import { RARE_DROP_TABLE, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
@@ -4361,7 +4361,7 @@ export class Game {
         // Regions with a level band say so, on the scale their monsters show.
         const rec = zoneLevel(z);
         this.msg(rec ? `You enter ${name} (monsters level ${rec}+).` : `You enter ${name}.`, 'system');
-        this.cine.enterRegion(name, { sub: rec ? `Monsters level ${rec}+` : '' });
+        this.cine.enterRegion(name, { sub: rec ? `Monsters level ${rec}+` : '', levels: rec ? `Monsters level ${rec}\u2013${stretchLevel(z.hi || z.lo)}` : '' });
       }
     }
     if (lvl !== this.wildLevel) this.bus.emit('xpbonus');

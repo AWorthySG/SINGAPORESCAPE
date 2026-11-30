@@ -1,0 +1,94 @@
+/* Cinematic moments (src/ui/cinematicui.js): a region's grand first-visit
+   title card and a boss entrance's letterbox bars. The layer sits just above
+   the world canvas and under the HUD, and never takes a tap. */
+#cine-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#cine-layer * { pointer-events: none; }
+
+/* ---- Letterbox: navy bars that slide in from the edges (past a notch) ---- */
+.cine-bar {
+  position: absolute; left: 0; right: 0; background: #22304A;
+  transition: transform 260ms cubic-bezier(.2, .8, .3, 1);
+  will-change: transform;
+}
+.cine-top { top: 0; height: calc(env(safe-area-inset-top, 0px) + min(9vh, 84px)); transform: translateY(-101%); box-shadow: 0 2px 0 #F5B82E; }
+.cine-bottom { bottom: 0; height: calc(env(safe-area-inset-bottom, 0px) + min(9vh, 84px)); transform: translateY(101%); box-shadow: 0 -2px 0 #F5B82E; }
+#cine-layer.letterbox .cine-bar { transform: none; }
+#cine-layer:not(.letterbox) .cine-bar { transition-duration: 340ms; transition-timing-function: cubic-bezier(.4, 0, .6, 1); }
+
+/* ---- The grand title card ---- */
+#cine-title {
+  position: absolute; left: 0; right: 0;
+  top: max(24vh, calc(env(safe-area-inset-top, 0px) + 132px));
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  opacity: 0; visibility: hidden;
+  font-family: "Nunito", "Trebuchet MS", sans-serif;
+  --cine-dur: 3800ms;
+}
+#cine-title.show { visibility: visible; animation: cine-card var(--cine-dur) linear both; }
+/* A soft cream glow behind the words, so they read over any ground. */
+#cine-title::before {
+  content: ""; position: absolute; left: 50%; top: 50%; z-index: -1;
+  width: min(720px, 96%); height: 150%; transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(250, 246, 238, .78) 0%, rgba(250, 246, 238, .45) 45%, rgba(250, 246, 238, 0) 72%);
+}
+.cine-kicker {
+  font-weight: 900; font-size: clamp(11px, 1.6vw, 14px); letter-spacing: .22em; text-transform: uppercase;
+  color: #8A5A1E;
+}
+.cine-name {
+  font-weight: 900; font-size: clamp(32px, 7.4vw, 66px); line-height: 1.05; margin: 2px 0 4px;
+  color: #F5B82E; letter-spacing: .02em;
+  -webkit-text-stroke: .12em #22304A; paint-order: stroke fill;
+  /* The white sticker border round the navy ink, and a soft navy drop. */
+  text-shadow: 0 .07em 0 #FFFFFF, .07em 0 0 #FFFFFF, -.07em 0 0 #FFFFFF, 0 -.07em 0 #FFFFFF,
+    .05em .05em 0 #FFFFFF, -.05em .05em 0 #FFFFFF, .05em -.05em 0 #FFFFFF, -.05em -.05em 0 #FFFFFF,
+    0 .16em .14em rgba(34, 48, 74, .35);
+  overflow-wrap: anywhere;
+}
+#cine-title.show .cine-name { animation: cine-name var(--cine-dur) cubic-bezier(.2, .8, .3, 1) both; }
+.cine-rule { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.cine-rule span { display: block; width: clamp(36px, 10vw, 90px); height: 2px; border-radius: 2px; background: #22304A; opacity: .7; }
+.cine-rule i { display: block; width: 8px; height: 8px; background: #E0533D; border: 2px solid #22304A; transform: rotate(45deg); border-radius: 2px; }
+.cine-line { font-weight: 800; font-style: italic; font-size: clamp(14px, 2.2vw, 19px); color: #22304A; max-width: 34em; }
+.cine-levels { font-weight: 800; font-size: clamp(11px, 1.5vw, 13px); color: #6B5B4A; margin-top: 3px; }
+.cine-levels:empty { display: none; }
+#cine-title.no-line .cine-line { display: none; }
+
+@keyframes cine-card {
+  0% { opacity: 0; transform: translateY(8px); }
+  15% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes cine-name {
+  0% { letter-spacing: -.01em; }
+  100% { letter-spacing: .05em; }
+}
+
+/* A portrait phone: keep left of the HUD column down the right (as the canvas
+   cards do, render/postcard.js titleRoom), and a little lower, under the
+   objectives and minimap. */
+@media (max-width: 540px) and (orientation: portrait) {
+  #cine-title { right: 150px; padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: 0; top: max(27vh, calc(env(safe-area-inset-top, 0px) + 150px)); }
+  .cine-name { font-size: clamp(26px, 8.4vw, 40px); }
+  .cine-kicker { letter-spacing: .14em; }
+}
+/* Landscape phones: short screens, so a smaller card and thinner bars. */
+@media (max-height: 500px) {
+  #cine-title { top: max(20vh, calc(env(safe-area-inset-top, 0px) + 64px)); }
+  .cine-name { font-size: clamp(26px, 5vw, 40px); }
+  .cine-top { height: calc(env(safe-area-inset-top, 0px) + 10vh); }
+  .cine-bottom { height: calc(env(safe-area-inset-bottom, 0px) + 10vh); }
+}
+
+/* Reduce motion: the card only fades (no rise, no letter spread). */
+body.reduce-motion #cine-title.show { animation-name: cine-fade; }
+body.reduce-motion #cine-title.show .cine-name { animation-name: none; }
+body.reduce-motion .cine-bar { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #cine-title.show { animation-name: cine-fade; }
+  #cine-title.show .cine-name { animation-name: none; }
+  .cine-bar { transition: none; }
+}
+@keyframes cine-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
