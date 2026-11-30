@@ -273,15 +273,22 @@ function makeNetwork(terrain, mainland, { blocked, reserved }) {
     return null;
   };
   const anchor = (id) => near(tile(ANCHORS[id]), hasLand);
-  const path = (from, to, isBlocked, maxNodes = 32000) => findPath({ width: W, height: H, isBlocked }, from, to, { maxNodes });
+  const path = (from, to, isBlocked, maxNodes = 32000, grid) => findPath({ width: W, height: H, isBlocked, grid }, from, to, { maxNodes });
+  // The roads' walls (anything but open mainland), a byte a tile, kept up to
+  // date as roads are painted: the searches read it straight off (the same
+  // paths, pathfinding.js) instead of asking a function for every step.
+  const landWalls = new Uint8Array(W * H);
+  const landWall = (i) => (blocked[i] || terrain[i] === T.WATER || !mainland[i] ? 1 : 0);
+  for (let i = 0; i < landWalls.length; i++) landWalls[i] = landWall(i);
   const paint = (x, y, bridge) => {
     const i = idx(x, y);
     if (!reserved[i] && terrain[i] !== T.STONE) terrain[i] = bridge || terrain[i] === T.WATER ? T.WOOD : T.PATH;
+    landWalls[i] = landWall(i);
   };
   for (const [a, b] of ROADS) {
     const landOnly = (x, y) => !hasLand(x, y) || !mainland[idx(x, y)];
     const from = anchor(a), to = anchor(b);
-    let steps = path(from, to, landOnly);
+    let steps = path(from, to, landOnly, undefined, landWalls);
     if (!steps.length) steps = path(from, to, (x, y) => {
       const i = idx(x, y);
       return blocked[i] || !mainland[i] || (terrain[i] === T.WATER && reserved[i]);
