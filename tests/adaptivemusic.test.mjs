@@ -232,3 +232,27 @@ test('the region tune rests its picking pattern when thinned', () => {
   const full = count(false), thin = count(true);
   assert.ok(thin < full, `thinned ${thin} < full ${full}`);
 });
+
+test("a boss's entrance gets a sting: a swelling timpani roll into a minor chord in the tune's key", () => {
+  const ctx = fakeCtx(), out = ctx.createGain();
+  const mood = new MoodLayers(ctx, out, () => 0.5);
+  const before = ctx.made.length;
+  mood.sting('boss', score);
+  const made = ctx.made.slice(before);
+  const oscs = made.filter((n) => n.kind === 'osc');
+  assert.ok(oscs.length >= 12, 'roll, chord and lean');
+  // Everything goes to the sting bus (through its own gain), so the dip under it leaves it whole.
+  const gains = made.filter((n) => n.kind === 'gain');
+  assert.ok(gains.every((g) => g.out.every((o) => o === mood.stingBus || o.kind === 'filter')));
+  // The roll swells: each drum's peak is louder than the one before, ending on the big hit.
+  const drums = oscs.filter((o) => o.type === 'sine');
+  const peaks = drums.map((o) => gains.find((g) => o.out.includes(g)).gain.calls[1][1]);
+  for (let i = 1; i < peaks.length; i++) assert.ok(peaks[i] > peaks[i - 1], `drum ${i} louder`);
+  // The chord is minor, on the tune's tonic (A: the score's first chord): A, C and E.
+  const pc = (f) => ((Math.round(69 + 12 * Math.log2(f / 440)) % 12) + 12) % 12;
+  const chord = new Set(oscs.filter((o) => o.type === 'sawtooth').map((o) => pc(o.frequency.calls[0][1])));
+  assert.deepEqual([...chord].sort((a, b) => a - b), [0, 4, 9]);
+  // It lasts about as long as the entrance banner (1.5s), give or take.
+  const end = Math.max(...oscs.map((o) => o.stopAt));
+  assert.ok(end > 1.2 && end < 2.6, `ends at ${end}`);
+});

@@ -8,6 +8,8 @@
 //   boss     the combat layers plus a low drone and timpani-like hits, with a
 //            rising roll at the end of every fourth bar
 //   victory  a beaten boss: the layers fall away under a short major sting
+// A boss's entrance (its banner, game/cinematics.js) gets a sting of its own:
+// a timpani roll into a dark minor chord, the opposite of the victory sting.
 // and, over any of those, a few "moments": a muffled, quieter tune with a
 // soft heartbeat while your life is very low, a brief dip under the level-up
 // chime and quest-complete sting, a gentle dip while a conversation is open,
@@ -336,11 +338,13 @@ export class MoodLayers {
   }
 
   /** A short sting in the tune's key: 'victory' (a boss beaten: a rising major
-   *  arpeggio onto a held chord) or 'quest' (a warm three-note lift). */
+   *  arpeggio onto a held chord), 'quest' (a warm three-note lift) or 'boss'
+   *  (a boss's entrance: see _bossSting). */
   sting(kind, score, delay = 0) {
     const now = this.ctx.currentTime + delay;
     let tonic = 60 + ((score?.chords?.[0]?.[0] ?? 48) % 12);
     if (tonic > 66) tonic -= 12;
+    if (kind === 'boss') { this._bossSting(tonic, now); return; }
     const notes = kind === 'victory'
       ? [[0, 0, 0.3], [0.11, 4, 0.3], [0.22, 7, 0.3], [0.36, 12, 1.3], [0.36, 4, 1.2], [0.36, 7, 1.2]]
       : [[0, 7, 0.32], [0.12, 12, 0.32], [0.26, 16, 0.9]];
@@ -350,5 +354,25 @@ export class MoodLayers {
       this._tone(this.stingBus, 'sine', hz * 2, now + t, 0.03, 0.01, length * 0.6);
     }
     if (kind === 'victory') this._timpani(now, tonic - 24, 0.8, this.stingBus);
+  }
+
+  /** A boss's entrance, timed to its banner (about a second and a half): a
+   *  timpani roll swelling on the low tonic, then a dark minor chord with a
+   *  semitone lean in the top voice that settles back down. Minor and low on
+   *  purpose, so it reads as a threat where the victory sting reads as relief.
+   *  About as loud as the victory sting at its peak (checked by rendering both). */
+  _bossSting(tonic, now) {
+    const low = tonic - 24;
+    for (let i = 0; i < 7; i++) this._timpani(now + i * 0.09, low, 0.16 + i * 0.06, this.stingBus);
+    const hit = now + 0.7;
+    this._timpani(hit, low, 0.65, this.stingBus);
+    for (const interval of [-12, 0, 3, 7]) {
+      const hz = midiHz(tonic + interval);
+      this._tone(this.stingBus, 'sawtooth', hz, hit, 0.03, 0.02, 1.4);
+      this._tone(this.stingBus, 'triangle', hz, hit, 0.045, 0.02, 1.5);
+    }
+    // The lean: the minor sixth falling to the fifth, over the held chord.
+    this._tone(this.stingBus, 'triangle', midiHz(tonic + 20), hit + 0.05, 0.055, 0.02, 0.45);
+    this._tone(this.stingBus, 'triangle', midiHz(tonic + 19), hit + 0.5, 0.055, 0.02, 0.9);
   }
 }
