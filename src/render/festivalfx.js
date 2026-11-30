@@ -84,7 +84,19 @@ export function festivalLayout(world) {
       for (let i = 0; i + 1 < ties.length; i++) spans.push([ties[i], ties[i + 1]]);
     }
     // A span too long on this map (the two ends landed apart) is left out.
-    lay[name] = { spans: spans.filter(([a, b]) => Math.hypot(a.tx - b.tx, a.ty - b.ty) <= 9), poles, kolam: P.kolam.map(tie) };
+    const kept = spans.filter(([a, b]) => Math.hypot(a.tx - b.tx, a.ty - b.ty) <= 9);
+    // Where oil lamps stand: two a string, a step in from the flower border
+    // toward the square's middle, so the beds don't hide them.
+    let cx = 0, cy = 0;
+    for (const [a] of kept) { cx += a.tx; cy += a.ty; }
+    cx /= kept.length || 1; cy /= kept.length || 1;
+    const feet = [];
+    for (const [a, b] of kept) for (const u of [0.33, 0.67]) {
+      const tx = a.tx + (b.tx - a.tx) * u, ty = a.ty + (b.ty - a.ty) * u;
+      const d = Math.hypot(cx - tx, cy - ty) || 1, fx = tx + (cx - tx) / d * 1.1, fy = ty + (cy - ty) / d * 1.1;
+      feet.push({ tx: fx, ty: fy, x: fx * TILE + TILE / 2, y: fy * TILE + TILE / 2 });
+    }
+    lay[name] = { spans: kept, poles, feet, kolam: P.kolam.map(tie) };
   }
   layouts.set(world, lay);
   return lay;
@@ -124,27 +136,28 @@ export class FestivalFx {
     }
   }
 
-  /** Flat decorations on the ground (under everything): kolam, oil lamps and pelita. */
+  /** The lamp spots of the look's places in view (tile box), each to `fn`. */
+  _feetIn(game, look, x0, y0, x1, y1, fn) {
+    const lay = festivalLayout(game.world);
+    for (const place of look.places) for (const p of lay[place]?.feet || []) {
+      if (p.tx >= x0 && p.tx <= x1 && p.ty >= y0 && p.ty <= y1) fn(p);
+    }
+  }
+
+  /** Flat decorations on the ground (under everything): kolam and clay oil lamps. */
   drawGround(ctx, game, x0, y0, x1, y1, ox, oy, t, low) {
     const f = this.festival(game);
-    if (!f) return;
+    if (!f || f.look !== 'diya') return;
     const look = lookFor(f);
     const lay = festivalLayout(game.world);
-    if (f.look === 'diya') {
-      for (const place of look.places) for (const k of lay[place]?.kolam || []) {
-        if (k.tx < x0 - 2 || k.tx > x1 + 2 || k.ty < y0 - 2 || k.ty > y1 + 2) continue;
-        drawKolam(ctx, k.x - ox, k.y - oy);
-      }
+    for (const place of look.places) for (const k of lay[place]?.kolam || []) {
+      if (k.tx < x0 - 2 || k.tx > x1 + 2 || k.ty < y0 - 2 || k.ty > y1 + 2) continue;
+      drawKolam(ctx, k.x - ox, k.y - oy);
     }
-    if (!look.ground) return;
     const flick = !low && motionOK(game);
-    this._spansIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, ([a, b]) => {
-      // Two along each string's foot, between the poles.
-      for (const u of [0.33, 0.67]) {
-        const x = a.x + (b.x - a.x) * u - ox, y = a.y + (b.y - a.y) * u - oy + 10;
-        const k = flick ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1;
-        if (look.ground === 'diya') drawDiya(ctx, x, y, k); else drawPelita(ctx, x, y, k);
-      }
+    this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
+      const x = p.x - ox, y = p.y - oy;
+      drawDiya(ctx, x, y, flick ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1);
     });
   }
 
@@ -160,6 +173,13 @@ export class FestivalFx {
       if (p.tx < x0 - 1 || p.tx > x1 + 1 || p.ty < y0 - 1 || p.ty > y1 + 2) continue;
       out.push({ sortY: p.ty + 0.3, z: 1, draw: () => drawPole(ctxOf(), p.x - ox, p.y - oy, look.finial) });
     }
+    // Hari Raya's pelita stand upright on their stakes, so they sort like props.
+    if (look.ground === 'pelita') this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
+      out.push({ sortY: p.ty + 0.2, z: 1, draw: () => {
+        const x = p.x - ox;
+        drawPelita(ctxOf(), x, p.y - oy + 6, sway ? 0.75 + 0.25 * Math.sin(t * 0.011 + x * 0.7) : 1);
+      } });
+    });
     this._spansIn(game, look, x0 - 2, y0 - 2, x1 + 2, y1 + 3, ([a, b]) => {
       this.drawn++;
       out.push({ sortY: Math.max(a.ty, b.ty) + 0.45, z: 1, draw: () => this._string(ctxOf(), a, b, ox, oy, look, t, sway) });
@@ -298,7 +318,7 @@ function drawLantern(ctx, x, y, col) {
 /** A small round light bulb on the string. */
 function drawBulb(ctx, x, y, col, k = 1) {
   ctx.globalAlpha = k;
-  ctx.beginPath(); ctx.arc(x, y, 2.3, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); outline(ctx, 0.9);
+  ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); outline(ctx, 0.9);
   ctx.globalAlpha = 1;
 }
 
@@ -319,17 +339,17 @@ function drawFlag(ctx, x, y, col, dir) {
 
 /** A little clay oil lamp (diya) with its flame. */
 function drawDiya(ctx, x, y, k) {
-  ctx.beginPath(); ctx.ellipse(x, y, 4.6, 2.4, 0, 0, Math.PI); ctx.lineTo(x - 4.6, y);
-  ctx.fillStyle = '#c8693a'; ctx.fill(); outline(ctx, 1);
-  drawFlame(ctx, x + 1.5, y - 1, k);
+  ctx.beginPath(); ctx.ellipse(x, y, 6, 3.2, 0, 0, Math.PI); ctx.lineTo(x - 6, y);
+  ctx.fillStyle = '#c8693a'; ctx.fill(); outline(ctx, 1.1);
+  drawFlame(ctx, x + 2, y - 1, k * 1.25);
 }
 
 /** A pelita: a small oil lamp on a bamboo stake. */
 function drawPelita(ctx, x, y, k) {
-  ctx.fillStyle = RIM; ctx.fillRect(x - 2.2, y - 13, 4.4, 14);
-  ctx.beginPath(); ctx.rect(x - 1, y - 12, 2, 12); ctx.fillStyle = '#c9a45c'; ctx.fill(); outline(ctx, 0.8);
-  ctx.beginPath(); ctx.rect(x - 2.6, y - 15, 5.2, 3.2); ctx.fillStyle = '#3fae5a'; ctx.fill(); outline(ctx, 0.9);
-  drawFlame(ctx, x, y - 15.5, k);
+  ctx.fillStyle = RIM; ctx.fillRect(x - 2.6, y - 18, 5.2, 19);
+  ctx.beginPath(); ctx.rect(x - 1.3, y - 17, 2.6, 17); ctx.fillStyle = '#c9a45c'; ctx.fill(); outline(ctx, 0.9);
+  ctx.beginPath(); ctx.rect(x - 3.4, y - 21, 6.8, 4.2); ctx.fillStyle = '#3fae5a'; ctx.fill(); outline(ctx, 1);
+  drawFlame(ctx, x, y - 21.5, k * 1.2);
 }
 
 function drawFlame(ctx, x, y, k) {

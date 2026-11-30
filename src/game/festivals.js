@@ -158,7 +158,9 @@ export class Festivals {
     if (!f || this.greeted.includes(f.key)) return null;
     if (!g.player?.alive || g.pendingClassChoice || g.pendingStyleChoice || g.story?.scene) return null;
     this.greeted.push(f.key);
-    g.banner?.(`<b>${f.name}</b><br>${f.greet}`, 'festival');
+    // The notice lane's two-line card: the wish big, the rest under it.
+    const cut = f.greet.indexOf('! ');
+    g.banner?.(cut > 0 ? `<span class="big">${f.greet.slice(0, cut + 1)}</span>${f.greet.slice(cut + 2)}` : f.greet, 'festival');
     g.msg?.(f.greet, 'game');
     this.giveTreat(f);
     if (g.saveSoon !== undefined) g.saveSoon = true;
