@@ -7382,6 +7382,11 @@ test('auto quest leads when auto battle is on too: no detours to "monsters of yo
   const detours = [];
   const msg = game.msg.bind(game);
   game.msg = (t, c) => { if (/monsters of your level/.test(t) && game.autoQuest) detours.push(t); return msg(t, c); };
+  // A long unattended run can stray into a far stronger region and die (a
+  // death switches auto battle off, as it should), and whether it does hangs
+  // on the seeded rolls: keep the hero alive, so the run checks only that
+  // auto quest leaves your auto battle alone.
+  game.player.hp = 1e6;
   game.toggleAutoBattle(true);
   step(game, 1);
   game.toggleAutoQuest(true);
