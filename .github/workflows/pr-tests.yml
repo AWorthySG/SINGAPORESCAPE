@@ -21,13 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # The suite split four ways: each machine runs a quarter of the test files.
+      # The suite split eight ways: each machine runs an eighth of the test files,
+      # four at a time (a GitHub runner has four cores).
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run tests (shard ${{ matrix.shard }} of 4)
-        run: node --test --test-shard=${{ matrix.shard }}/4 tests/*.test.mjs
+      - name: Run tests (shard ${{ matrix.shard }} of 8)
+        run: node --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/8 tests/*.test.mjs
