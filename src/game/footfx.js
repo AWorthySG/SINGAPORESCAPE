@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { leafArt } from '../render/fxart.js';
+import { GroundMarks, stepMarks } from './groundmarks.js';
 
 // Little reactions to the player moving through the world, made from the game's
 // own particles (so they share its cap): dust kicked up at your feet as you run
@@ -34,11 +35,18 @@ export function footFx(game, st) {
   // Reading it separately from the particles keeps audio on low graphics.
   const stepped = Math.floor(p.walkPhase + 1e-9) > Math.floor((st.phase ?? p.walkPhase) + 1e-9);
   st.phase = p.walkPhase;
+  // Footprints and water rings (groundmarks.js). Prints stay in low graphics
+  // (they are still pictures); the rings and splashes do not.
+  const marks = game.groundMarks || (game.groundMarks = new GroundMarks());
   if (p.alive && stepped) {
     const cue = FOOTSTEP[game.world.terrainAt(p.x, p.y)];
     if (cue) game.bus.emit('sfx', cue);
+    const wet = stepMarks(game.world, marks, p, st.fx ?? p.x, st.fy ?? p.y, game.playMs || 0, { ripples: !game.lowFx });
+    if (wet && !game.lowFx) splash(game, p);
   }
+  st.fx = p.x; st.fy = p.y;
   if (game.lowFx || !p.alive) { st.tile = -1; return; }
+  monsterMarks(game, marks, p);
   const c = p.renderCenter();
   // A running footstep raises a small puff behind the player.
   if (stepped && p.running && p.moving) dust(game, c.x - (p.facing?.dx || 0) * 6, c.y + 13, 2);
@@ -76,5 +84,36 @@ function dust(game, x, y, n) {
     const a = rnd() * Math.PI * 2, s = 0.006 + rnd() * 0.014;
     game._pushParticle({ x: x + Math.cos(a) * 3, y, vx: Math.cos(a) * s, vy: -0.008 - rnd() * 0.01, g: 0.00001, drag: 0.97,
       life: 340 + rnd() * 120, maxLife: 460, size: 1.8 + rnd() * 1.4, color, add: false, art: n >= 4 ? 'dust_m' : 'dust_s' });
+  }
+}
+
+// A few drops thrown up round the feet when a step lands in the water.
+function splash(game, who) {
+  const c = who.renderCenter();
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 2.2, v = 0.03 + rnd() * 0.03;
+    game._pushParticle({ x: c.x + (rnd() - 0.5) * 8, y: c.y + 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.00022,
+      life: 320 + rnd() * 120, maxLife: 440, size: 1.3 + rnd() * 0.8, color: '#e6f5fb', add: false });
+  }
+}
+
+// Others walking near you mark the ground too: big monsters leave prints in
+// sand and mud, and anyone stepping by the water rings it. Only those within a
+// few screens' reach, and only on the frame a step lands, so it stays cheap.
+const MARK_RADIUS = 12;
+// Each walker's last step is kept here, off the monster itself: monsters keep
+// one fixed shape from the moment they are made (tests/crowdlogic.test.mjs).
+const lastStep = new WeakMap();
+function monsterMarks(game, marks, p) {
+  const list = game._npcsAround ? game._npcsAround() : game.npcs || [];
+  for (const n of list) {
+    if (!n.alive || Math.abs(n.x - p.x) > MARK_RADIUS || Math.abs(n.y - p.y) > MARK_RADIUS) { lastStep.delete(n); continue; }
+    const st = lastStep.get(n);
+    if (!st) { lastStep.set(n, { phase: n.walkPhase, x: n.x, y: n.y }); continue; }
+    const was = st.phase;
+    st.phase = n.walkPhase;
+    if (Math.floor(n.walkPhase + 1e-9) <= Math.floor(was + 1e-9)) { st.x = n.x; st.y = n.y; continue; }
+    stepMarks(game.world, marks, n, st.x, st.y, game.playMs || 0, { prints: (n.def?.scale || 1) >= 1.25 });
+    st.x = n.x; st.y = n.y;
   }
 }
