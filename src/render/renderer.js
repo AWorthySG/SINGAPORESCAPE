@@ -2203,7 +2203,7 @@ export class Renderer {
       ty = py - 78;
     }
     // A Codex title (from a mastered topic) sits above the name, in gold.
-    const title = game.learning?.titleText() || game.collection?.titleText();   // or a Collection log title
+    const title = game.learning?.titleText() || game.collection?.titleText() || game.economy?.titleText();   // or a Collection log or landmark title
     if (title && !status) {   // a status badge takes that spot while it lasts
       ctx.font = '900 9.5px Nunito,"Trebuchet MS",sans-serif';
       ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3;

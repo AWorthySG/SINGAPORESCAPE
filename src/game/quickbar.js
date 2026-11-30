@@ -283,6 +283,7 @@ const WINDOWS = [
   // The shrine window works only beside an Offering Shrine: away from one, walk there.
   ['shrine', 'Offering Shrine', { ui: 'blessing-slot' }, (ui, g) => (nearOfferingShrine(g) ? ui.openOfferingShrine() : g.goToNearest(['offering_shrine']))],
   ['life', 'Life skills', { tab: 'skills' }, (ui) => ui.openLifeSkills?.()],   // (added by src/ui/quickbar.js)
+  ['purse', 'Coin purse', { item: 'coins' }, (ui) => ui.openCoinPurse?.()],   // what coins are for (added by src/ui/economyui.js)
 ];
 
 /** Every action a slot can hold: key -> { label, group, icon, run(game, ui), on?(game) }.

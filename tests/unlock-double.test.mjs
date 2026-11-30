@@ -185,7 +185,11 @@ test("a stall's double is the theft's loot again, as before", () => {
   const g = newGame();
   setLevel(g, 'thieving', 20);
   const stall = find(g, 'stall_food');
-  const r = withRandom(0, () => gather(g, 'stall', stall, (gm, a) => gm.stealFromStall(stall, a)));   // 5 coins
-  assert.deepEqual(r.gave, { coins: 5 });
+  g.checkAchievements = () => {};   // (a theft pays enough to level up: the levels' achievement coins aside)
+  let purse = 0;
+  const r = withRandom(0, () => gather(g, 'stall', stall, (gm, a) => { const going = gm.stealFromStall(stall, a); purse ||= a.purse; return going; }));   // 5 coins
+  // Light fingers' coins (thieving.js) come with the theft, but the double copies only its loot.
+  assert.ok(purse > 0, 'the theft turns up coins of its own');
+  assert.deepEqual(r.gave, { coins: 5 + purse });
   assert.deepEqual(r.double, { coins: 5 });
 });

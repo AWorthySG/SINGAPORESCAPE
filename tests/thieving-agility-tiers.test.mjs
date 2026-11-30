@@ -17,6 +17,7 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { gatherSources, guideEntries, regionsOf } from '../src/game/skillguide.js';
 import { trainingFor } from '../src/game/foryou.js';
 import { xpRate } from '../src/game/xprate.js';
+import { thievingXpMult } from '../src/game/thieving.js';
 import { itemIconSVG } from '../src/render/icons.js';
 import { worldArt } from '../src/render/sprites.js';
 
@@ -131,6 +132,7 @@ test('five stall tiers bridge gems and marks, with loot, art and an MRT route in
 test('the new stalls gate theft, pay the listed XP and wait for stock with Auto Gather', () => {
   const g = newGame();
   const said = listen(g);
+  g.checkAchievements = () => {};   // (a theft pays levels now: the levels' achievement coins aside)
   for (const t of STALLS) {
     const stall = g.world.objects.find((o) => o.objId === t.id);
     g.player.clearAction();
@@ -148,7 +150,7 @@ test('the new stalls gate theft, pay the listed XP and wait for stock with Auto 
 
     setLevel(g, 'thieving', t.lvl);
     const base = g.skills.xp.thieving;
-    const reward = t.xp * XP_RATE * g.skills.lifeXpMult('thieving');
+    const reward = t.xp * XP_RATE * g.skills.lifeXpMult('thieving') * thievingXpMult(t.lvl);   // (Thieving's multiple: thieving.js)
     const hp = g.player.hp;
     g.defaultObjectAction(stall);
     stepStall(g, 0.99);
@@ -161,15 +163,16 @@ test('the new stalls gate theft, pay the listed XP and wait for stock with Auto 
     g.toggleAutoGather(true);
     g.defaultObjectAction(stall);
     stepStall(g, 0);
-    assert.equal(g.skills.xp.thieving - base, reward, t.id);
+    assert.ok(Math.abs(g.skills.xp.thieving - base - reward) <= 1e-9 * reward, t.id);
     assert.ok(g.inventory.count(item) > count, t.id);
     assert.equal(stall.depleted, true, t.id);
     assert.equal(g.player.action?.obj, stall, t.id);
     stepStall(g, 0, t.respawn - 1);
-    assert.equal(g.skills.xp.thieving - base, reward, t.id);
+    assert.ok(Math.abs(g.skills.xp.thieving - base - reward) <= 1e-9 * reward, t.id);
     assert.equal(stall.depleted, false, t.id);
+    g.skills.xp.thieving = base;   // (a theft pays levels now: back to the stall's level, where its multiple is)
     stepStall(g, 0);
-    assert.equal(g.skills.xp.thieving - base, 2 * reward, t.id);
+    assert.ok(Math.abs(g.skills.xp.thieving - base - reward) <= 1e-9 * reward, t.id);
   }
 });
 
@@ -232,7 +235,7 @@ test('the new marks stand in their towns, and are pickpocketed at their level fo
     assert.ok(said.some((s) => s.includes(`Thieving level ${m.lvl}`)));
     setLevel(g, 'thieving', m.lvl);
     const xp0 = g.skills.xp.thieving, evil0 = g.karma.evil;
-    const reward = m.xp * XP_RATE * g.skills.lifeXpMult('thieving');
+    const reward = m.xp * XP_RATE * g.skills.lifeXpMult('thieving') * thievingXpMult(m.lvl);   // (Thieving's multiple: thieving.js)
     const got = new Set();
     for (let i = 0; i < 400; i++) {
       const counts = Object.fromEntries(m.loot.map((id) => [id, g.inventory.count(id)]));
@@ -269,7 +272,7 @@ test('the chests sit in their regions, reachable, and are cracked at their level
     assert.ok(said.some((s) => s.includes(`Thieving level ${c.lvl}`)));
     setLevel(g, 'thieving', c.lvl);
     const xp0 = g.skills.xp.thieving;
-    const reward = c.xp * XP_RATE * g.skills.lifeXpMult('thieving');
+    const reward = c.xp * XP_RATE * g.skills.lifeXpMult('thieving') * thievingXpMult(c.lvl);   // (Thieving's multiple: thieving.js)
     g.defaultObjectAction(chest);
     stepStall(g, 0);
     assert.ok(Math.abs(g.skills.xp.thieving - xp0 - reward) < 0.01, `${c.id} pays the listed XP`);

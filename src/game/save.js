@@ -141,6 +141,7 @@ export function snapshot(game) {
     songbirds: game.songbirds?.serialize(),   // Songbird Keeping: your birds and their songs, totals (songbirds.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
+    economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
   };
 }
@@ -533,6 +534,7 @@ function loadFields(game, data) {
     }
   }
   game.keeping?.load(data.keeping);   // older saves have none: every pen unfed (after the home: its pens go up with it)
+  game.economy?.load(data.economy);   // older saves have none: no landmarks restored yet
   if (data.settings?.autoGather === true) game.autoGather = true;
   // What auto battle learned about bosses (beaten / lost to at a fight level); older saves have none.
   {

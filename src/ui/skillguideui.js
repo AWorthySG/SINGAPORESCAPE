@@ -1,3 +1,4 @@
+import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
 // The skill guides and the Resources index, drawn from src/game/skillguide.js.
 //
@@ -508,6 +509,7 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
     if (sk === 'firemaking') body.insertAdjacentHTML('beforeend', fireStartHTML(game));
+    if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
     // gathering guides a long wall to scroll past before the spots and nodes.
     const lv = game.skills.level(sk), ul = unlockLadder(sk, lv), inUse = toolLadder(game, sk).find((r) => r.inUse);
@@ -571,6 +573,7 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.start) { game.startGatherPicks(); ui.closeModal(); }
     else if (d.fire) { ui.closeModal(); ui.askFireLogs ? ui.askFireLogs(null) : game.startFiremaking(); }
+    else if (d.purse) ui.openCoinPurse?.(d.purse);
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.skilltp) { if (skillTeleport(game, d.skilltp)) ui.closeModal(); }
     else if (d.go) game.goToNearest(d.go.split(','));
