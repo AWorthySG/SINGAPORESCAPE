@@ -3,7 +3,7 @@ import { makeCap } from './autoprocess.js';
 import { nearestSource } from './encyclopedia.js';
 import { allRecipes, itemSources, nearestObject } from './skillguide.js';
 
-const STATION_KINDS = new Set(['cook', 'dish', 'smelt', 'smith', 'craft', 'fletch', 'brew', 'saw', 'kiln', 'build', 'wok', 'restore']);
+const STATION_KINDS = new Set(['cook', 'dish', 'smelt', 'smith', 'craft', 'fletch', 'brew', 'saw', 'kiln', 'build', 'wok', 'restore', 'kite']);
 
 // Keep pins stable when new recipes are inserted or ingredient quantities
 // change. The inputs distinguish recipes such as shafts from different logs.

@@ -387,6 +387,7 @@ export const PRODUCTION_XP_MULT = {
   tinkering: [[1, 6.7], [10, 9.4], [30, 4.4], [60, 12], [99, 12], [150, 20], [200, 28], [300, 37]],
   // Enchanting (enchanting.js): runes and glyphs from essence and Mining's crystals, fitted the same way.
   enchanting: [[1, 5.4], [10, 4.1], [30, 7.1], [60, 13], [99, 13], [150, 12], [200, 17], [300, 26]],
+  wau: [[1, 11], [10, 16], [30, 11], [60, 16], [99, 13], [150, 23], [200, 39], [300, 57], [500, 50]],
 };
 /** The making multiple for `skill` at level `lvl` (1 for any other skill). */
 export function makeXpMult(skill, lvl) {
@@ -674,6 +675,7 @@ export function resolveRecipe(game, action) {
   game.msg(skill === 'herblore' ? `You brew ${aOrAn(name)}.` : skill === 'hawkering' ? `You cook ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : name} at your stall.` : skill === 'construction' ? `You make ${aOrAn(name)}.` : skill === 'archaeology' ? `You clean and restore ${aOrAn(name)}.`
     : skill === 'tinkering' ? `You make ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : aOrAn(name)}.`
     : skill === 'enchanting' ? `You enchant ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : aOrAn(name)}.`
+    : skill === 'wau' ? `You make ${aOrAn(name)}.`
     : `You fletch ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : `${aOrAn(name)}`}.`);
   return r.inputs.every(([id, n]) => game.inventory.has(id, n));
 }
