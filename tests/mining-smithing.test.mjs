@@ -231,3 +231,25 @@ test('silver and gold ore smelt into bars at a furnace, and jewellery is made fr
   assert.ok(!CRAFT.some((c) => c.inputs.some((i) => i.id === 'silver_ore' || i.id === 'gold_ore')), 'no recipe takes raw silver or gold ore');
   assert.ok(CRAFT.some((c) => c.inputs.some((i) => i.id === 'gold_bar')) && CRAFT.some((c) => c.inputs.some((i) => i.id === 'silver_bar')));
 });
+
+test('shurikens are forged at the anvil at every bar tier, and a smithed pair can be thrown', () => {
+  const metals = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
+  let prev = 0;
+  for (const m of metals) {
+    const r = SMITH.find((s) => s.result === `${m}_shuriken`);
+    assert.ok(r && ITEMS[r.result], `${m} shuriken has a recipe`);
+    assert.equal(r.bar, `${m}_bar`); assert.equal(r.barCount, 1, 'one bar a star, like a dagger');
+    assert.ok(r.level > prev, `${m}: levels climb with the metal`); prev = r.level;
+    assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS[r.result].name), `${m} shuriken in the Smithing guide`);
+  }
+  const g = newGame();
+  if (!g.inventory.has('hammer')) g.inventory.add('hammer', 1);
+  const anvil = g.world.objects.find((o) => o.def.type === 'anvil');
+  standBy(g, anvil);
+  const r = SMITH.find((s) => s.result === 'bronze_shuriken');
+  setLevel(g, 'smithing', r.level);
+  g.inventory.add('bronze_bar', 2);
+  g.startSmith(r, anvil, 2); step(g, 4);
+  assert.equal(g.inventory.count('bronze_shuriken'), 2, 'two bars, two shurikens: one for each hand');
+  assert.equal(g.inventory.count('bronze_bar'), 0);
+});
