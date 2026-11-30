@@ -18,7 +18,7 @@ import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import { NODE_JACKPOT } from '../src/game/jackpot.js';
@@ -298,7 +298,7 @@ test('Tinkering is wired in: skill, guide, unlocks, golden hours, perk, pet, sho
   assert.equal(recipesFor('tinkering').length, TINKER_RECIPES.length);
   assert.deepEqual(SKILL_UNLOCKS.tinkering.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.ok(SKILL_HOURS.tinkering && LIFE_PERKS.tinkering);
-  assert.ok(SKILL_PETS.tinkering && PET_ART_PENDING.has('pet_tinkering'));
+  assert.ok(SKILL_PETS.tinkering && PET_ART.has('pet_tinkering'));
   assert.ok(LIFE_SHORTCUTS.includes('tinkering') && TRAIN_SKILLS.includes('tinkering'));
   assert.ok(OBJECTS.tinker_bench);
   assert.match(skillIconSVG('tinkering'), /<svg/);

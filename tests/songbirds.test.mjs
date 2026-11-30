@@ -25,7 +25,7 @@ import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../src/game/quickbar.js';
 import { SKILL_GUIDES, MAKE_SKILLS, recipesFor } from '../src/game/skillguide.js';
 import { CHAPTERS } from '../src/data/compendium.js';
@@ -225,7 +225,7 @@ test('Songbird Keeping is wired in: guide, unlocks and teleport, golden hours, l
   assert.equal(recipesFor('songbirds').length, SONGBIRDS.length);
   assert.deepEqual(SKILL_UNLOCKS.songbirds.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.songbirds.find((u) => u.teleport).teleport, 'kampong_glam');
-  assert.ok(SKILL_HOURS.songbirds && LIFE_PERKS.songbirds && SKILL_PETS.songbirds && PET_ART_PENDING.has('pet_songbirds'));
+  assert.ok(SKILL_HOURS.songbirds && LIFE_PERKS.songbirds && SKILL_PETS.songbirds && PET_ART.has('pet_songbirds'));
   assert.ok(skillIconSVG('songbirds').includes('<svg'));
   assert.ok(JSON.stringify(CHAPTERS).includes('"bird-corner"'));
   assert.ok(LIFE_SHORTCUTS.includes('songbirds'));

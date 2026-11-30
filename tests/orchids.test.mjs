@@ -27,7 +27,7 @@ import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../src/game/quickbar.js';
 import { SKILL_GUIDES, MAKE_SKILLS, recipesFor, guideEntries, itemOtherUses } from '../src/game/skillguide.js';
 import { PAGE_BY_ID } from '../src/game/collection.js';
@@ -284,7 +284,7 @@ test('Orchid Breeding is wired in: guide, unlocks and teleport, golden hours, li
   assert.ok(guideEntries('orchids').some((e) => /Cross|cross/.test(e.detail)));
   assert.deepEqual(SKILL_UNLOCKS.orchids.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.orchids.find((u) => u.teleport).teleport, 'bukit_timah');
-  assert.ok(SKILL_HOURS.orchids && LIFE_PERKS.orchids && SKILL_PETS.orchids && PET_ART_PENDING.has('pet_orchids'));
+  assert.ok(SKILL_HOURS.orchids && LIFE_PERKS.orchids && SKILL_PETS.orchids && PET_ART.has('pet_orchids'));
   assert.ok(skillIconSVG('orchids').includes('<svg'), 'a vector icon until its painted one arrives');
   assert.ok(JSON.stringify(CHAPTERS).includes('"orchid-house"'), 'a compendium entry');
   assert.equal(actionClipId({ type: 'orchid', job: 'pot' }), 'farm_plant');
