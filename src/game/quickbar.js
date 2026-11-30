@@ -6,7 +6,8 @@
 // window; this file has no DOM, so the tests can drive it headlessly.
 //
 // Saved as `game.quickbar`: an array of QB_SLOTS action keys (null for an
-// empty slot). Older saves have none and get QB_DEFAULT.
+// empty slot). Older saves have none and get QB_DEFAULT. `game.quickbarSeen`
+// lists the later defaults (QB_LATER) a bar has already been given.
 import { POTIONS, CROP_BY_SEED, cropFor } from '../data/trades.js';
 import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -18,7 +19,11 @@ import { nearOfferingShrine } from './salvage.js';
 import { nextJob } from './autoprocess.js';
 
 export const QB_SLOTS = 6;
-export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', null, null];
+export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', 'home', null];
+// Defaults added after players had saved bars of their own. Each goes once into
+// a saved bar's first empty slot (a full bar is left as the player made it),
+// and is then remembered in game.quickbarSeen, so taking it off sticks.
+export const QB_LATER = ['home'];
 
 const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best
@@ -318,7 +323,18 @@ export function loadQuickbar(raw) {
 /** The bar on this game: a loaded one is cleaned the first time it is asked
  *  for (save.js only copies the strings), and a new game gets the defaults. */
 export function quickbarOf(game) {
-  if (!game.quickbar || game._qbClean !== game.quickbar) game._qbClean = game.quickbar = loadQuickbar(game.quickbar);
+  if (!game.quickbar || game._qbClean !== game.quickbar) {
+    const saved = Array.isArray(game.quickbar), bar = loadQuickbar(game.quickbar);
+    const seen = new Set(Array.isArray(game.quickbarSeen) ? game.quickbarSeen : []);
+    for (const k of QB_LATER) {
+      if (seen.has(k)) continue;
+      const free = bar.indexOf(null);
+      if (saved && !bar.includes(k) && free >= 0) bar[free] = k;
+      seen.add(k);
+    }
+    game.quickbarSeen = [...seen];
+    game._qbClean = game.quickbar = bar;
+  }
   return game.quickbar;
 }
 

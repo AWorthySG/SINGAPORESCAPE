@@ -143,6 +143,7 @@ export function snapshot(game) {
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
     economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
+    quickbarSeen: Array.isArray(game.quickbarSeen) ? [...game.quickbarSeen] : undefined,   // later defaults it was given
   };
 }
 
@@ -608,6 +609,7 @@ function loadFields(game, data) {
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
+  game.quickbarSeen = Array.isArray(data.quickbarSeen) ? data.quickbarSeen.filter((k) => typeof k === 'string') : null;
   game.craftingProject = readCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
   game.tripTarget = null;
