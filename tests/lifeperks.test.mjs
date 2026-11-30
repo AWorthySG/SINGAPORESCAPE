@@ -87,7 +87,7 @@ test('life perks: gear-style stats (crit damage, pierce, crit, Attack/Magic %, l
   assert.equal(after.atkPct - before.atkPct, 15 + 10 + 10, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
   assert.equal(after.lifesteal - before.lifesteal, 12, 'Herblore and Textile Arts: lifesteal');
   assert.equal(game.lifePerks().haste, 35, 'Fletching, Hawkering and Music: attack speed');
-  assert.equal(after.bossDmg - before.bossDmg, 20, 'Hunter: boss damage');
+  assert.equal(after.bossDmg - before.bossDmg, 20 + 10, 'Hunter and Enchanting: boss damage');
   assert.equal(after.strength - before.strength, 0, 'no flat power any more (Fishing is a percentage)');
   // Halfway-ish levels give part of it.
   setLevel(game, 'mining', 99); setLevel(game, 'archaeology', 1);   // (Archaeology shares the stat)

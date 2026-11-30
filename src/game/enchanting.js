@@ -54,21 +54,27 @@ export const CIRCLE_ANCHORS = [
   { name: 'Kampong Glam', zone: 'Kampong Glam', x: 66, y: 56 },
   { name: 'Kranji', zone: 'Kranji Farmlands', x: 444, y: 132 },
 ];
-// [objId, dx, dy] in a 7 x 3 patch: a crystal either side of the table, and one behind.
-export const CIRCLE = [['essence_crystal', 0, 1], ['enchanting_table', 3, 1], ['essence_crystal', 6, 1], ['essence_crystal', 3, -1]];
-const CIRCLE_W = 7, CIRCLE_H = 4;
+// [objId, dx, dy] in a 5 x 3 patch: a crystal either side of the table, with a
+// free tile between each and a free row either side (towns are busy places).
+export const CIRCLE = [['essence_crystal', 0, 1], ['enchanting_table', 2, 1], ['essence_crystal', 4, 1]];
+const CIRCLE_W = 5, CIRCLE_H = 3;
 
 /** The circle's top-left tile: the first free patch near the anchor inside its
- *  region, out of every aggressive monster's reach (`npcs`, as they spawn), or null. */
+ *  region, out of every aggressive monster's reach and off every townsperson's
+ *  spot (`npcs`, as they spawn), or null. */
 export function findCircle(world, home, anchor, npcs = []) {
   const foes = npcs.filter((n) => n.attackable && n.def?.aggressive)
     .map((n) => ({ x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, r: (n.wander || 0) + Math.max(n.def.aggroRange || 4, n.def.boss ? 8 : 0) + 2 }));
-  const safe = (x, y) => !foes.some((f) => Math.abs(f.x - x) <= f.r && Math.abs(f.y - y) <= f.r);
+  // ...and off every townsperson's spot (a stall keeper's post, a neighbour's
+  // bench), with a tile to spare, so nobody's daily round is walled in.
+  const folk = new Set();
+  for (const n of npcs) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) folk.add(`${(n.spawnX ?? n.x) + dx},${(n.spawnY ?? n.y) + dy}`);
+  const safe = (x, y) => !folk.has(`${x},${y}`) && !foes.some((f) => Math.abs(f.x - x) <= f.r && Math.abs(f.y - y) <= f.r);
   const center = world.authoredTile?.(anchor) ?? anchor, plot = home?.origin;
   const clearOfHome = (x0, y0) => !plot || x0 + CIRCLE_W < plot.x - 1 || x0 > plot.x + 12 || y0 + CIRCLE_H < plot.y - 1 || y0 > plot.y + 12;
   const free = (x0, y0) => {
     if (!clearOfHome(x0, y0)) return false;
-    for (let y = y0 - 1; y < y0 + CIRCLE_H - 1; y++) for (let x = x0; x < x0 + CIRCLE_W; x++) {
+    for (let y = y0; y < y0 + CIRCLE_H; y++) for (let x = x0; x < x0 + CIRCLE_W; x++) {
       if (!world.inBounds(x, y) || world.isBlocked(x, y) || world.objectAt(x, y)) return false;
       if (anchor.zone && world.zoneAt?.(x, y)?.name !== anchor.zone) return false;
       if (!safe(x, y)) return false;

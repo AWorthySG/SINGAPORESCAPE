@@ -110,9 +110,9 @@ test('the enchanting circles stand in their regions, in the same place every boo
   assert.equal(a.enchanting.circles.length, CIRCLE_ANCHORS.length);
   assert.deepEqual(a.enchanting.circles, b.enchanting.circles, 'deterministic');
   for (const c of a.enchanting.circles) {
-    const objs = a.world.objects.filter((o) => Math.abs(o.x - c.x - 3) <= 3 && Math.abs(o.y - c.y) <= 2);
+    const objs = a.world.objects.filter((o) => o.x >= c.x && o.x < c.x + 5 && o.y >= c.y && o.y < c.y + 3);
     assert.equal(objs.filter((o) => o.objId === 'enchanting_table').length, 1, `${c.name} has a table`);
-    assert.equal(objs.filter((o) => o.objId === 'essence_crystal').length, 3, `${c.name} has three crystals`);
+    assert.equal(objs.filter((o) => o.objId === 'essence_crystal').length, 2, `${c.name} has two crystals`);
     for (const o of objs) assert.equal(a.world.zoneAt(o.x, o.y)?.name, c.zone);
   }
 });
