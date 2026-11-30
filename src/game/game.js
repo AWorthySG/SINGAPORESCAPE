@@ -1236,7 +1236,7 @@ export class Game {
     const c = npc.renderCenter();
     this.spawnHitSparks(npc, '#ffd9b0', null);
     this.spawnPoof(c.x, c.y - 4, npc.def.color || '#caa15a');
-    this.bus.emit('sfx', npc.def.boss ? 'bossdie' : 'die');
+    this.bus.emit('sfx', npc.def.boss ? 'bossdie' : 'die', npc);   // heard from where it fell
     deathFx(this, npc);   // a puff of stars and a sticker "poof" as it falls
     if (npc.def.boss) { this.spawnSparkle(npc, '#ffd24a', 20); this.spawnPoof(c.x, c.y - 8, '#ff7a3a'); this.addShake(5, 340); }
   }
@@ -2859,7 +2859,7 @@ export class Game {
     if (dmg > 0 && !opts.aoe && this._hitMode && weaknessOf(npc.def) === this._hitMode) opts = { ...opts, weak: true };   // a "weak!" tag on the number
     this.addHitsplat(npc, dmg, opts);
     if (dmg > 0) {
-      this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit));
+      this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit), npc);
       this._hitAdrenaline(wasCrit);
       // A running average of your landed hits, so auto battle can tell when a
       // foe is about to drop and hold its big skills back.
@@ -3822,7 +3822,7 @@ export class Game {
     this.addHitsplat(p, dmg, { crit: heavy && dmg > 0 });
     if (dmg > 0) {
       this.spawnHitSparks(p, heavy ? '#ff5a5a' : '#ff8a8a');
-      this.bus.emit('sfx', heavy ? 'hurt:heavy' : 'hurt:melee');
+      this.bus.emit('sfx', heavy ? 'hurt:heavy' : 'hurt:melee', npc);   // leans toward the attacker
       this._gainAdrenaline((heavy ? 2 : 1) * ADREN_PER_HURT + this._adrenTrait('hurt'));
       Bless.faithGain(this, 'hurt');
     } else if (incoming > 0) {

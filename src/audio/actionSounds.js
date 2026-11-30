@@ -108,6 +108,13 @@ export const ACTION_SOUNDS = Object.freeze({
   'footstep:wood': cue(tone(320, 0.061, 0.115, { bend: 168, wave: 'triangle', attack: 0.003 }), noise(0.018, 1030, 0.07)),
   'footstep:sand': cue(noise(0.077, 1420, 0.12), noise(0.027, 2120, 0.07, 0.036)),
   'footstep:water': cue(noise(0.086, 1360, 0.12), tone(154, 0.067, 0.085, { delay: 0.018, bend: 410 })),
+  // In the rain the same steps land in a film of water: a dulled footfall and
+  // a short, bright squelch just after it (spatial.js picks these).
+  'footstep:stone:wet': cue(tone(610, 0.036, 0.09, { bend: 360, wave: 'triangle', attack: 0.003 }), noise(0.04, 2400, 0.07, 0.012)),
+  'footstep:grass:wet': cue(noise(0.07, 700, 0.12), noise(0.04, 1900, 0.06, 0.02), tone(150, 0.05, 0.05, { bend: 82 })),
+  'footstep:path:wet': cue(noise(0.05, 1200, 0.12), noise(0.042, 2300, 0.07, 0.014), tone(225, 0.04, 0.05, { bend: 112, wave: 'triangle' })),
+  'footstep:wood:wet': cue(tone(300, 0.058, 0.1, { bend: 160, wave: 'triangle', attack: 0.003 }), noise(0.038, 2100, 0.065, 0.014)),
+  'footstep:sand:wet': cue(noise(0.07, 980, 0.12), tone(130, 0.06, 0.06, { delay: 0.012, bend: 260 })),
 
   // A door opens into a space. Item transfers and other actions use smaller
   // gestures inside that space, so the interaction and its result can coexist.

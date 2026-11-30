@@ -253,7 +253,7 @@ export function mercTick(game, m) {
         allySplat(game, target, dmg, m.follower ? '#f5b82e' : '#3fbf9f', critX);
         allyCoin(game, m, target);
         if (dmg > 0) {
-          game.bus.emit('sfx', impactCue(target.def, target.npcId, critX > 0));
+          game.bus.emit('sfx', impactCue(target.def, target.npcId, critX > 0), target);
           allyCleave(game, target, dmg);   // the coins scatter into foes beside the target
           // Every hit by the Merchant's allies earns the Merchant the full combat XP.
           allyXp(game, dmg);

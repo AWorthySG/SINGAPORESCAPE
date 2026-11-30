@@ -8,6 +8,7 @@ import { ABILITY_SOUNDS, ELEMENT_SOUNDS, HURT_SOUNDS, IMPACT_SOUNDS, impactCrit 
 import { RegionMusic } from './regionMusic.js';
 import { musicTheme } from './musicThemes.js';
 import { isPianoKey, Piano } from './piano.js';
+import { spatialMix, reverbWet, muffleHz, OPEN_HZ } from './spatial.js';
 
 const MUTE_KEY = 'singaporescape:muted';
 const MUSIC_KEY = 'singaporescape:music';
@@ -54,6 +55,12 @@ const ABILITY_GROUP = {
   faith: 'faith', interrupt: 'interrupt', ready: 'ready', bless: 'bless',
 };
 
+// ---- A sense of place (spatial.js) ----
+// Panners for sounds that come from somewhere, made once and taken in turn:
+// enough that a sound still ringing is rarely moved by a newer one.
+const PANNERS = 8;
+const REVERB_SECONDS = 1.6;
+
 const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const recipeFor = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 
@@ -78,8 +85,18 @@ export class Sfx {
     this.ambienceSource = null;    // set by main: () => ({ zone, night })
     this.autoSource = null;        // set by main: () => is auto battle on?
     this.combo = 0;                // kills in quick succession (see 'die')
+    // Set by main: (out) => fills out with { x, y, halfW, zone, under }: where
+    // the hero stands (tiles), half the screen's width (tiles), the region and
+    // whether they are underwater. Without it every sound stays centred and dry.
+    this.listenerSource = null;
+    this._ear = { x: 0, y: 0, halfW: 12, zone: null, under: false };
+    this._mix = { pan: 0, gain: 1 };
+    this._out = null;              // where the sound being made goes (a panner), or null for the centre
+    this.sfxIn = null;             // effects enter here: the underwater muffle, then the sfx gain and the echo
+    this.panners = [];
+    this._space = { wet: -1, hz: -1 };
     this._randomState = (Date.now() >>> 0) || 1;
-    bus.on('sfx', (n) => this.play(n));
+    bus.on('sfx', (n, at) => this.play(n, at));
     // Many levels at once (a big batch, a boss) chime once, not once per level;
     // and on auto battle, where a new hero levels up almost every second, the
     // chime comes at most once every LEVEL_GAP_AUTO seconds so it stays a treat.
@@ -120,15 +137,111 @@ export class Sfx {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.sfxVolume;
       this.sfxGain.connect(this.master);
+      this._buildSpace();
       this._startMusic();
       this._startAmbience();
     } catch { this.ctx = null; }
   }
 
+  // ---------------- A sense of place (see spatial.js) ----------------
+  /** The fixed graph behind every effect, made once on unlock: a low-pass
+   *  (open, until you dive) into the sfx gain, an echo sent from it, a muffle
+   *  for the ambience, and a few panners. Each part is skipped where the
+   *  browser (or a test's pretend audio) lacks it, leaving the plain route. */
+  _buildSpace() {
+    const ctx = this.ctx;
+    const lowpass = (to) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = OPEN_HZ; f.Q.value = 0.5;
+      f.connect(to);
+      return f;
+    };
+    try {
+      if (typeof ctx.createBiquadFilter === 'function') {
+        this.sfxIn = lowpass(this.sfxGain);
+        this.ambIn = lowpass(this.master);
+      }
+      if (this.sfxIn && typeof ctx.createConvolver === 'function') {
+        this.reverb = ctx.createConvolver();
+        this.reverb.buffer = this._impulse();
+        this.wetSend = ctx.createGain();
+        this.wetSend.gain.value = 0;
+        this.sfxIn.connect(this.wetSend);
+        this.wetSend.connect(this.reverb);
+        this.reverb.connect(this.sfxGain);
+      }
+      if (typeof ctx.createStereoPanner === 'function') {
+        for (let i = 0; i < PANNERS; i++) {
+          const p = ctx.createStereoPanner();
+          p.connect(this.sfxIn || this.sfxGain);
+          this.panners.push(p);
+        }
+      }
+    } catch { /* keep whatever was built; the rest stays on the plain route */ }
+    this._spaceTick();
+  }
+
+  /** A short room's echo, synthesised once: two channels of noise dying away
+   *  quickly, softened as it fades (walls swallow the highs first). */
+  _impulse() {
+    const sr = this.ctx.sampleRate, n = Math.floor(sr * REVERB_SECONDS);
+    const buf = this.ctx.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const soft = 0.25 + 0.7 * (t / REVERB_SECONDS);   // the later, the duller
+        lp += (this._random() * 2 - 1 - lp) * (1 - soft);
+        d[i] = lp * Math.exp(-t * 3.4) * (t < 0.012 ? t / 0.012 : 1);
+      }
+    }
+    return buf;
+  }
+
+  /** Where the hero is now (fills this._ear); false if nobody has said. */
+  _hear() {
+    if (!this.listenerSource) return false;
+    try { this.listenerSource(this._ear); return true; } catch { return false; }
+  }
+
+  /** Follow the place you're in: its echo, and the muffle while underwater.
+   *  Only touches the nodes when the answer changes. */
+  _spaceTick() {
+    if (!this.ctx || !this._hear()) return;
+    const wet = reverbWet(this._ear.zone, this._ear.under), hz = muffleHz(this._ear.under);
+    const t = this.ctx.currentTime;
+    if (wet !== this._space.wet) {
+      this._space.wet = wet;
+      this.wetSend?.gain.setTargetAtTime(wet, t, 0.5);
+    }
+    if (hz !== this._space.hz) {
+      this._space.hz = hz;
+      // Ducking under is quick; surfacing clears a touch more slowly.
+      const tc = hz < OPEN_HZ ? 0.08 : 0.25;
+      this.sfxIn?.frequency.setTargetAtTime(hz, t, tc);
+      this.ambIn?.frequency.setTargetAtTime(hz, t, tc);
+    }
+  }
+
+  /** Aim the sound about to be made at `at` (anything with tile x and y):
+   *  a panner and a level from where it is next to the hero. Near ones, and
+   *  sounds with no place, stay centred exactly as before. */
+  _place(at) {
+    this._out = null;
+    if (!at || !this.panners.length || !Number.isFinite(at.x) || !Number.isFinite(at.y) || !this._hear()) return;
+    const ear = this._ear, mix = spatialMix(at.x - ear.x, at.y - ear.y, ear.halfW, this._mix);
+    this._vf *= mix.gain;
+    if (Math.abs(mix.pan) < 0.02) return;
+    const p = this.panners[this._rr('pan', this.panners.length)];
+    p.pan.setValueAtTime(mix.pan, this.ctx.currentTime);
+    this._out = p;
+  }
+
   // ---------------- Region ambience (see ambience.js) ----------------
   _startAmbience() {
     if (!this.ctx || this.amb) return;
-    try { this.amb = new AmbienceBed(this.ctx, this.master, () => this._random()); } catch { this.amb = null; return; }
+    try { this.amb = new AmbienceBed(this.ctx, this.ambIn || this.master, () => this._random()); } catch { this.amb = null; return; }
     // Once a second is plenty: the beds glide between levels on their own.
     this._ambTick();
     setInterval(() => this._ambTick(), 1000);
@@ -157,6 +270,7 @@ export class Sfx {
   }
 
   _musicTick() {
+    this._spaceTick();   // the echo and muffle follow you at the music's pace
     if (this.ctx?.state !== 'running' || !this.musicSource) return;
     const audible = this.musicOn && !this.muted && this.volume > 0 && this.musicVolume > 0;
     this.music.update(this.musicSource(), audible);
@@ -231,7 +345,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * (this._vf ?? 1)), t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this.sfxGain || this.master);
+    o.connect(g); g.connect(this._out || this.sfxIn || this.sfxGain || this.master);
     o.start(t); o.stop(t + dur + 0.03);
   }
 
@@ -257,7 +371,7 @@ export class Sfx {
     // envelope the old per-burst buffers had baked in.
     g.gain.setValueAtTime(vol * (this._vf ?? 1), t);
     g.gain.linearRampToValueAtTime(0, t + n / sr);
-    const out = this.sfxGain || this.master, f = cutoff ? this._noiseFilter(cutoff, filter) : null;
+    const out = this._out || this.sfxIn || this.sfxGain || this.master, f = cutoff ? this._noiseFilter(cutoff, filter) : null;
     s.connect(g);
     if (f) { g.connect(f); f.connect(out); } else g.connect(out);
     s.start(t, Math.floor(this._random() * Math.max(1, len - n)) / sr, n / sr);
@@ -316,7 +430,9 @@ export class Sfx {
     }
   }
 
-  play(name) {
+  /** Make a sound. `at` (optional) is where in the world it comes from (tile
+   *  x and y, e.g. the monster struck): it then pans and fades with distance. */
+  play(name, at = null) {
     if (!this.ctx || this.muted || typeof name !== 'string') return;
     const now = this.ctx.currentTime;
     const [family, detail, element] = name.split(':');
@@ -343,6 +459,7 @@ export class Sfx {
     this._pf = JITTERED.has(kind) ? 1 + (this._random() * 2 - 1) * PITCH_JITTER : 1;
     this._vf = ROUTINE.has(kind) && this.autoSource?.() ? AUTO_LEVEL : 1;
     try {
+      if (at) this._place(at);
       if (kind === 'atk') {
         const accent = recipeFor(ELEMENT_SOUNDS, element);
         if (accent) this._vf *= 0.77;
@@ -358,7 +475,7 @@ export class Sfx {
       } else {
         this._sound(kind, now);
       }
-    } finally { this._pf = 1; this._vf = 1; }
+    } finally { this._pf = 1; this._vf = 1; this._out = null; }
   }
 
   /** May this sound start now? Not if the same one started a moment ago, nor
