@@ -1,10 +1,10 @@
 import { ISLAND_BY_ID, STAGES, TUNES } from '../data/islandlife.js';
 import { MUSIC_PROJECTS, musicBeatMs, musicBeatWindow, musicChartByKey, musicChartNotes, musicProjectChart, musicTuneChart } from '../data/islandmusic.js';
-import { atIslandSite, islandBook, islandClaimed, islandMusicAvailable, islandPractised, islandReady, islandSiteTile, learnIslandTune, musicStage, performIslandMusic } from '../game/islandlife.js';
+import { atIslandSite, islandBook, islandClaimed, islandMusicAvailable, islandPractised, islandReady, islandSiteTile, learnIslandTune, musicStage, performIslandMusic, RUSHED } from '../game/islandlife.js';
 import { lifePerkText } from '../game/lifeperks.js';
 import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks.js';
 import { skillIconSVG } from '../render/icons.js';
-import { bindIslandMarket, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
+import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { openIslandPiano } from './islandpianoui.js';
 
 const NOTE_NAMES = ['Low', 'Middle', 'High'];
@@ -95,7 +95,9 @@ export function openIslandMusic(ui, openSkill) {
       const done = islandClaimed(game, `encore:${tune.id}`);
       const encore = known && performed && level >= 3 ? play(musicTuneChart(tune.id, 'encore'), done ? 'Encore played today' : 'Play encore') : '';
       const arrangements = known && level >= 25 ? play(musicTuneChart(tune.id, 'variation'), 'Play variation') + (level >= 50 ? play(musicTuneChart(tune.id, 'duet'), 'Play duet') : '') : '';
-      return row(tune.name, `Level ${tune.level} · ${tune.notes.length} notes${performed ? ' · Performed' : ''}${teacher && !known ? ` · Learn at ${teacher.name}` : ''}`, main + encore + arrangements);
+      // The hour of its newest arrangement your level allows.
+      const style = level >= 50 ? 'duet' : level >= 25 ? 'variation' : 'standard';
+      return row(tune.name, `Level ${tune.level}${islandHourText(game, 'music', musicTuneChart(tune.id, style).key)} · ${tune.notes.length} notes${performed ? ' · Performed' : ''}${teacher && !known ? ` · Learn at ${teacher.name}` : ''}`, main + encore + arrangements);
     }).join('');
     const projects = MUSIC_PROJECTS.map((project) => {
       const chart = musicProjectChart(project.id), stage = STAGES.find((entry) => entry.id === project.stage);
@@ -104,7 +106,7 @@ export function openIslandMusic(ui, openSkill) {
       const action = at?.id === stage.id ? button(label, `play:${chart.key}`, !islandMusicAvailable(game, chart)) : level >= project.level ? go(stage) : '';
       const names = chart.phrases.map((phrase) => phrase.name).join(' · ');
       const requirement = missing.length ? ' · Perform each tune first' : '';
-      return row(project.name, `Level ${project.level} · ${names}${requirement}`, action);
+      return row(project.name, `Level ${project.level}${islandHourText(game, 'music', chart.key)} · ${names}${requirement}`, action);
     }).join('');
     const milestone = nextUnlock('music', level), teleport = skillTeleportOf(game, 'music');
     const reward = milestone || teleport ? row('Skill perks', milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All skill perks earned', teleport ? button('Skill teleport', 'teleport', !islandReady(game)) : '') : '';
@@ -175,7 +177,7 @@ export function openIslandMusic(ui, openSkill) {
         if (attempt.notes.length === attempt.score.length) {
           const { chart, notes, timings, beatStart } = attempt;
           const result = performIslandMusic(game, chart.key, notes, { mode: beatStart === null ? 'guided' : 'beat', timings });
-          message = result ? `${chart.name} complete.${result.tip ? ` The crowd tipped ${result.tip} coins.` : ''}${result.first ? ' First performance bonus earned.' : ''}${result.quality > 0 ? ` Beat bonus +${Math.round(result.quality * 25)}% XP.` : ''}` : 'This stage is no longer available. Try again when you can perform here.';
+          message = result ? `${chart.name} complete.${result.tip ? ` The crowd tipped ${result.tip} coins.` : ''}${result.first ? ' First performance bonus earned.' : ''}${result.quality > 0 ? ` Beat bonus +${Math.round(result.quality * 25)}% XP.` : ''}${result.share < 1 ? ` ${RUSHED}` : ''}` : 'This stage is no longer available. Try again when you can perform here.';
           focus = `play:${chart.key}`;
           attempt = null;
         }

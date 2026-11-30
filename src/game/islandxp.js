@@ -24,6 +24,13 @@
 // figure tools/balance/productionxp.mjs uses). Fitted with
 // `node tools/balance/islandxp.mjs --fit`; tests/islandxp.test.mjs holds it.
 import { TICK_MS } from '../config.js';
+import { PATTERNS } from '../data/islandlife.js';
+import { SAILING_PRACTICE } from '../data/sailing.js';
+import { MUSIC_PRACTICE_KEYS, musicChartByKey, musicChartNotes } from '../data/islandmusic.js';
+import { PIANO_SCORES } from '../data/piano.js';
+import { TEXTILE_PROJECTS } from '../data/textiles.js';
+import { PHOTO_WALKS } from '../data/photowalks.js';
+import { unlockFx } from './skillunlocks.js';
 
 // Minimum lengths, in milliseconds of game time.
 export const SAIL_LEG_MS = 2000;      // read a leg's water, then steer
@@ -38,24 +45,32 @@ export const islandClock = (game) => (game?.tickCount || 0) * TICK_MS + (game?.t
 export const sailingPaceMs = (legs) => Math.max(1, legs) * SAIL_LEG_MS;
 export const textilePaceMs = (steps) => (Math.max(1, steps) + 1) * TEXTILE_STEP_MS;
 export const musicPaceMs = (beats, bpm) => MUSIC_PACE * Math.max(1, beats) * 60000 / bpm;
+/** A piano score's length in beats (a minim is two). */
+export const scoreBeats = (score) => score.notes.reduce((a, n) => a + (n.beats || 1), 0);
+
+// A switch for the test suite: tests that finish several activities in the
+// same instant turn pacing off (tests/seed.mjs); tests/islandxp.test.mjs turns it on.
+export const ISLAND_PACE = { on: true };
 
 /** The share (0-1) of a paced activity's XP the time since the last paced
  *  island payout covers, and the clock reset for the next one. The first since
  *  the game started pays in full. */
 export function islandPaceShare(game, paceMs) {
-  if (!game || !(paceMs > 0)) return 1;
+  if (!game || !(paceMs > 0) || !ISLAND_PACE.on) return 1;
   const now = islandClock(game), last = game._islandPaceAt;
   game._islandPaceAt = now;
   if (!Number.isFinite(last) || now < last) return 1;
   return Math.max(0, Math.min(1, (now - last) / paceMs));
 }
 
-// [your level, multiple] pairs, eased between and held past the last.
+// [your level, multiple] pairs, eased between and held past the last. Past 99
+// the new routes, walks, hangings and sets pay more each (as the newest rocks
+// and trees do), so the multiple holds at about 50-60 there.
 export const ISLAND_XP_MULT = {
-  sailing: [[1, 1]],
-  photography: [[1, 1]],
-  textile_arts: [[1, 1]],
-  music: [[1, 1]],
+  sailing: [[1, 180], [10, 57], [30, 100], [60, 140], [99, 50], [150, 46], [200, 49], [300, 50], [500, 50]],
+  photography: [[1, 58], [10, 85], [30, 110], [60, 130], [99, 58], [150, 56], [200, 60], [300, 61], [500, 61]],
+  textile_arts: [[1, 120], [10, 51], [30, 37], [60, 81], [99, 47], [150, 40], [200, 46], [300, 48], [500, 47]],
+  music: [[1, 110], [10, 74], [30, 57], [60, 70], [99, 59], [150, 49], [200, 59], [300, 59], [500, 60]],
 };
 /** The island multiple for `skill` at level `lvl` (1 for any other skill). */
 export function islandXpMult(skill, lvl) {
@@ -69,4 +84,58 @@ export function islandXpMult(skill, lvl) {
     return m0 * (m1 / m0) ** (Math.log(lvl / l0) / Math.log(l1 / l0));
   }
   return t[t.length - 1][1];
+}
+
+// The tune charts and sets that can be practised again (an encore is once a day).
+const CHARTS = MUSIC_PRACTICE_KEYS.map(musicChartByKey).filter((c) => c.arrangement !== 'encore');
+const chartPaceMs = (chart) => musicPaceMs(musicChartNotes(chart).length, chart.bpm);
+/** A piano score pays, for its length, what the best tune or set your Music
+ *  level allows does for its own (scores used to pay about a third as much a
+ *  beat), so any score you like is as good a practice as the stage. */
+export function pianoScoreXp(game, score) {
+  const lvl = game?.skills?.level?.('music') || 1;
+  let rate = 0;
+  for (const c of CHARTS) if (c.level <= lvl) rate = Math.max(rate, c.xp / chartPaceMs(c));
+  return rate * musicPaceMs(scoreBeats(score), score.bpm);
+}
+
+/** XP one run listed at `xp` really pays you now: the island multiple, the
+ *  activity unlocks and the life-skill rates (Skills.xpAtLevel), golden hours
+ *  and first clears aside. */
+export function islandRunXp(game, skill, xp) {
+  const lvl = game?.skills?.level?.(skill) || 1;
+  const fx = 1 + (unlockFx(game, skill).activityXp || 0);
+  const each = xp * islandXpMult(skill, lvl) * fx;
+  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, each) : each;
+}
+
+/** Each repeatable activity of an island skill with its XP an hour played
+ *  well at its paced length (a clean passage, framed shots, on the beat or
+ *  guided: the beat bonus and the guided floor come to the same hour), as
+ *  tests/islandxp.test.mjs measures it: [{ id, name, level, xp, perHour, paceMs }].
+ *  Requirements other than level (a charted route, a learned tune) aside. */
+export function islandMethods(game, skill) {
+  const out = [];
+  const add = (id, name, level, base, paceMs, bonus = 1) => {
+    const xp = islandRunXp(game, skill, base * bonus);
+    out.push({ id, name, level, xp, perHour: xp * 3600000 / paceMs, paceMs });
+  };
+  if (skill === 'sailing') for (const e of SAILING_PRACTICE) add(e.id, e.name, e.level, e.xp, sailingPaceMs(e.legs.length), 1.25);
+  if (skill === 'music') {
+    for (const c of CHARTS) add(c.key, c.name, c.level, c.xp, chartPaceMs(c));
+    for (const s of PIANO_SCORES) add('piano:' + s.id, s.name, s.level, pianoScoreXp(game, s), musicPaceMs(scoreBeats(s), s.bpm));
+  }
+  if (skill === 'textile_arts') {
+    for (const p of PATTERNS) add('print:' + p.id, p.name + ' scarf', p.level, p.xp, textilePaceMs(1));
+    for (const p of TEXTILE_PROJECTS) if (!p.free) add('project:' + p.id, p.name, p.level, p.xp, textilePaceMs(p.steps.length));
+  }
+  // Framed shots, at any hour: a dusk subject framed in daylight scores 0.7 (photowalk.js).
+  if (skill === 'photography') for (const w of PHOTO_WALKS) add(w.id, w.name, w.level, w.xp, w.stops.length * PHOTO_STOP_MS, 1 + 0.25 * w.stops.reduce((a, st) => a + (st.dusk ? 0.7 : 1), 0) / w.stops.length);
+  return out;
+}
+
+/** The activity that pays the most an hour at your level, or null. */
+export function bestIslandMethod(game, skill) {
+  const lvl = game?.skills?.level?.(skill) || 1;
+  return islandMethods(game, skill).filter((m) => m.level <= lvl).reduce((b, m) => (!b || m.perHour > b.perHour ? m : b), null);
 }

@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { atIslandSite, encoreNotes, finishIslandTune, islandBook, islandMusicAvailable, islandPractised, islandSiteTile, learnIslandTune, performIslandMusic } from '../src/game/islandlife.js';
 import { saveGame } from '../src/game/save.js';
 import { playMusicNote, startMusicAttempt } from '../src/ui/islandmusicui.js';
+import { islandRunXp } from '../src/game/islandxp.js';
 
 function setup(level, stage = STAGES[0]) {
   const store = new Map();
@@ -17,6 +18,13 @@ function setup(level, stage = STAGES[0]) {
   game.skills.timeMult = () => 1;
   visit(game, stage);
   return game;
+}
+
+// Performs with the Music level held where it was: a performance pays its island
+// multiple (islandxp.js), enough to level up, which would move the next one's XP.
+function held(game, fn) {
+  const xp = game.skills.xp.music;
+  try { return fn(); } finally { game.skills.xp.music = xp; }
 }
 
 function visit(game, stage) {
@@ -36,14 +44,14 @@ test('guided notes survive mistakes and long pauses, with a one-time bonus and r
   assert.deepEqual(attempt.notes, [0]);
   for (const note of [1, 2, 1]) assert.equal(playMusicNote(attempt, note, 60000), true);
   assert.deepEqual(attempt.timings, []);
-  const expected = game.skills.xpAtLevel('music', chart.xp);
-  const first = performIslandMusic(game, chart.key, attempt.notes);
-  const repeat = performIslandMusic(game, chart.key, attempt.notes);
+  const expected = islandRunXp(game, 'music', chart.xp);
+  const first = held(game, () => performIslandMusic(game, chart.key, attempt.notes));
+  const repeat = held(game, () => performIslandMusic(game, chart.key, attempt.notes));
   assert.deepEqual([first.xp, repeat.xp], [expected * 1.5, expected]);
   assert.deepEqual([first.first, repeat.first], [true, false]);
   assert.deepEqual([first.tip, repeat.tip], [12, 0]);
   game.tickCount += 2;
-  const later = performIslandMusic(game, chart.key, attempt.notes);
+  const later = held(game, () => performIslandMusic(game, chart.key, attempt.notes));
   assert.deepEqual([later.xp, later.tip], [expected, 12]);
   assert.equal(islandPractised(game, 'music', chart.key), true);
   assert.equal(performIslandMusic(game, chart.key, [0, 1, 1, 1]), null);
@@ -54,15 +62,15 @@ test('beat scoring rewards up to 25% without a timing failure, and resynchronize
   const game = setup(3), chart = musicTuneChart('kopi');
   learnIslandTune(game, 'kopi');
   const notes = musicChartNotes(chart), beat = musicBeatMs(chart);
-  performIslandMusic(game, chart.key, notes);
-  const base = game.skills.xpAtLevel('music', chart.xp);
+  held(game, () => performIslandMusic(game, chart.key, notes));
+  const base = islandRunXp(game, 'music', chart.xp);
   const clean = [1, 2, 3, 4].map((step) => step * beat);
   const recovered = [1, 4, 5, 6].map((step) => step * beat);
   assert.equal(musicBeatQuality(chart, clean), 1);
   assert.equal(musicBeatQuality(chart, recovered), .75);
   assert.equal(musicBeatQuality(chart, [beat, Infinity, 4, 6]), 0);
-  assert.equal(performIslandMusic(game, chart.key, notes, { mode: 'beat', timings: clean }).xp, base * 1.25);
-  assert.equal(performIslandMusic(game, chart.key, notes, { mode: 'beat', timings: [0, 0, 0, 0] }).xp, base);
+  assert.equal(held(game, () => performIslandMusic(game, chart.key, notes, { mode: 'beat', timings: clean })).xp, base * 1.25);
+  assert.equal(held(game, () => performIslandMusic(game, chart.key, notes, { mode: 'beat', timings: [0, 0, 0, 0] })).xp, base);
 });
 
 test('premium encores keep the main melody and can be claimed once daily across the stages', () => {
@@ -72,8 +80,8 @@ test('premium encores keep the main melody and can be claimed once daily across 
   assert.notDeepEqual(encoreNotes(tune), tune.notes);
   assert.equal(learnIslandTune(game, tune.id), true);
   assert.equal(performIslandMusic(game, encore.key, musicChartNotes(encore)), null);
-  const main = performIslandMusic(game, standard.key, musicChartNotes(standard));
-  const premium = performIslandMusic(game, encore.key, musicChartNotes(encore));
+  const main = held(game, () => performIslandMusic(game, standard.key, musicChartNotes(standard)));
+  const premium = held(game, () => performIslandMusic(game, encore.key, musicChartNotes(encore)));
   assert.equal(premium.tip, main.tip * 3);
   assert.equal(premium.xp, main.xp * 2);
   assert.equal(performIslandMusic(game, encore.key, musicChartNotes(encore)), null);

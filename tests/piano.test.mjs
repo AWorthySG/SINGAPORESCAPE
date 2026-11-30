@@ -7,6 +7,7 @@ import { xpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { atIslandSite, finishPianoLesson, islandBook, islandPractised, islandSiteTile, pianoLessonAvailable } from '../src/game/islandlife.js';
 import { saveGame } from '../src/game/save.js';
+import { islandRunXp, pianoScoreXp } from '../src/game/islandxp.js';
 
 function freshGame() {
   const store = new Map();
@@ -95,6 +96,7 @@ test('the four advanced piano scores lengthen with each Music milestone and rema
     assert.equal(finishPianoLesson(game, score.id, notes), null, score.id);
     game.skills.xp.music = xpForLevel(score.level);
     const first = finishPianoLesson(game, score.id, notes);
+    game.skills.xp.music = xpForLevel(score.level);   // (a lesson pays enough to level up: the repeat at the same level)
     const repeat = finishPianoLesson(game, score.id, notes);
     assert.equal(first.first, true, score.id);
     assert.equal(repeat.first, false, score.id);
@@ -135,11 +137,18 @@ test('piano first-clear bonus survives saving, and repeated full scores grant Mu
   visitStage(game, STAGES[0]);
   const mary = pianoScoreById('mary');
   const notes = pitches(mary);
-  const base = game.skills.xpAtLevel('music', mary.xp);
+  // What a lesson pays at the level you are now: its score's XP (level with the stage's sets) and the island multiple.
+  // Each lesson's XP is taken back, so both are at the same level, and the
+  // levels' achievements (which pay coins) are left out: a lesson pays enough to level up.
+  game.checkAchievements = () => {};
+  const base = (g) => islandRunXp(g, 'music', pianoScoreXp(g, mary));
+  let gained = 0;
+  const held = (fn) => { const x = game.skills.xp.music; try { return fn(); } finally { gained += game.skills.xp.music - x; game.skills.xp.music = x; } };
   const coins = [game.inventory.count('coins'), game.bank.count('coins')];
-  assert.deepEqual(finishPianoLesson(game, mary.id, notes), { xp: base * 1.5, first: true });
-  assert.deepEqual(finishPianoLesson(game, mary.id, notes), { xp: base, first: false });
-  assert.equal(game.skills.xp.music, base * 2.5);
+  const want = base(game);
+  assert.deepEqual(held(() => finishPianoLesson(game, mary.id, notes)), { xp: want * 1.5, first: true, share: 1 });
+  assert.deepEqual(held(() => finishPianoLesson(game, mary.id, notes)), { xp: want, first: false, share: 1 });
+  assert.equal(gained, want * 2.5);
   assert.deepEqual(islandBook(game).performed, []);
   assert.equal(islandBook(game).daily, null);
   assert.deepEqual([game.inventory.count('coins'), game.bank.count('coins')], coins);
@@ -148,5 +157,6 @@ test('piano first-clear bonus survives saving, and repeated full scores grant Mu
   loaded.start();
   loaded.skills.timeMult = () => 1;
   assert.equal(islandPractised(loaded, 'music', 'piano:mary'), true);
-  assert.deepEqual(finishPianoLesson(loaded, mary.id, notes), { xp: base, first: false });
+  const reloaded = base(loaded);
+  assert.deepEqual(finishPianoLesson(loaded, mary.id, notes), { xp: reloaded, first: false, share: 1 });
 });

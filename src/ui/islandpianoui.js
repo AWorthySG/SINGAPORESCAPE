@@ -1,8 +1,9 @@
 import { formatNumber } from '../core/utils.js';
 import { STAGES } from '../data/islandlife.js';
 import { PIANO_SCORES } from '../data/piano.js';
-import { finishPianoLesson, islandPractised, islandSiteTile, musicStage, pianoLessonAvailable } from '../game/islandlife.js';
-import { unlockFx } from '../game/skillunlocks.js';
+import { finishPianoLesson, islandPractised, islandSiteTile, musicStage, pianoLessonAvailable, RUSHED } from '../game/islandlife.js';
+import { islandRunXp, pianoScoreXp } from '../game/islandxp.js';
+import { islandHourText } from './islandprogressui.js';
 import { pianoKeyboardHTML, pianoMidiForKey, pianoNoteName, pianoStaffHTML, pianoStaffStarts, pianoTimeSignature } from './piano-score.js';
 
 const action = (name, id) => `<button type="button" class="wm-go" data-piano-action="${id}">${name}</button>`;
@@ -95,9 +96,9 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
       if (!stage) return 'Practise at a Music stage to earn XP. Free play and score playback are available here.';
       if (!pianoLessonAvailable(game, score)) return 'Practise when it’s safe to perform at this stage.';
       const cleared = islandPractised(game, 'music', `piano:${score.id}`);
-      const base = score.xp * (1 + (unlockFx(game, 'music').activityXp || 0)) * (cleared ? 1 : 1.5);
-      const xp = formatNumber(Math.round(game.skills.xpAtLevel('music', base)));
-      return `${stage.name} · About ${xp} Music XP on completion.`;
+      // A score pays as the stage's best tune or set does for its length (islandxp.js).
+      const xp = formatNumber(Math.round(islandRunXp(game, 'music', pianoScoreXp(game, score) * (cleared ? 1 : 1.5))));
+      return `${stage.name} · About ${xp} Music XP on completion${islandHourText(game, 'music', 'piano:' + score.id)}.`;
     }
 
     function nextMessage(prefix = '') {
@@ -172,7 +173,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
         mode = 'complete';
         const result = finishPianoLesson(game, score.id, played);
         status.textContent = result
-          ? `${score.name} complete. +${formatNumber(result.xp)} Music XP${result.first ? ' with the first-clear bonus' : ''}.`
+          ? `${score.name} complete. +${formatNumber(Math.round(result.xp))} Music XP${result.first ? ' with the first-clear bonus' : ''}.${result.share < 1 ? ` ${RUSHED}` : ''}`
           : 'Score complete. Return to an available stage to earn Music XP.';
       } else nextMessage();
       drawScore();

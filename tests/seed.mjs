@@ -13,6 +13,7 @@ import { NODE_JACKPOT } from '../src/game/jackpot.js';
 import { BOSS_TOOLS } from '../src/game/bosstools.js';
 import { LEVEL_HAUL } from '../src/game/levelhaul.js';
 import { PET_SEED } from '../src/game/pets.js';
+import { ISLAND_PACE } from '../src/game/islandxp.js';
 
 export const SEED = Number(process.env.TEST_SEED) || 20261112;
 
@@ -36,4 +37,5 @@ PET_SEED.value = SEED;
 // Skill unlocks off as well, so balance checks see the base rates (skillshome.test.mjs turns them on).
 // Gathering streaks, lucky finds and contracts too (lifeskillfun.test.mjs turns them on),
 // schools of fish (fish-school.test.mjs) whole trees and seams at once (jackpot.test.mjs) world bosses' tool drops (bosstools.test.mjs) and the level haul (level-haul.test.mjs).
-beforeEach(() => { seedRandom(); GOLDEN.on = false; UNLOCKS.on = false; GATHER_FUN.on = false; FISH_SCHOOL.on = false; NODE_JACKPOT.on = false; BOSS_TOOLS.on = false; LEVEL_HAUL.on = false; });
+// Island activities' pacing too, so a test can finish several in one instant (islandxp.test.mjs turns it on).
+beforeEach(() => { seedRandom(); GOLDEN.on = false; UNLOCKS.on = false; GATHER_FUN.on = false; FISH_SCHOOL.on = false; NODE_JACKPOT.on = false; BOSS_TOOLS.on = false; LEVEL_HAUL.on = false; ISLAND_PACE.on = false; });
