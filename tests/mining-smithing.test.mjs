@@ -253,3 +253,27 @@ test('shurikens are forged at the anvil at every bar tier, and a smithed pair ca
   assert.equal(g.inventory.count('bronze_shuriken'), 2, 'two bars, two shurikens: one for each hand');
   assert.equal(g.inventory.count('bronze_bar'), 0);
 });
+
+test('pistols, canes and sniper rifles are forged at the anvil at every bar tier', () => {
+  const metals = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
+  for (const [kind, bars] of [['pistol', 1], ['cane', 2], ['rifle', 3]]) {
+    let prev = 0;
+    for (const m of metals) {
+      const r = SMITH.find((s) => s.result === `${m}_${kind}`);
+      assert.ok(r && ITEMS[r.result], `${m} ${kind} has a recipe`);
+      assert.equal(r.bar, `${m}_bar`); assert.equal(r.barCount, bars);
+      assert.ok(r.level > prev, `${m} ${kind}: levels climb with the metal`); prev = r.level;
+      assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS[r.result].name), `${m} ${kind} in the Smithing guide`);
+    }
+  }
+  const g = newGame();
+  if (!g.inventory.has('hammer')) g.inventory.add('hammer', 1);
+  const anvil = g.world.objects.find((o) => o.def.type === 'anvil');
+  standBy(g, anvil);
+  const r = SMITH.find((s) => s.result === 'bronze_rifle');
+  setLevel(g, 'smithing', r.level);
+  g.inventory.add('bronze_bar', 3);
+  g.startSmith(r, anvil, 1); step(g, 4);
+  assert.equal(g.inventory.count('bronze_rifle'), 1);
+  assert.equal(g.inventory.count('bronze_bar'), 0);
+});
