@@ -55,6 +55,7 @@ export function drinkBestPotion(game) {
 export function goSkill(game, skill) {
   const where = SKILL_GUIDES[skill]?.where;
   if (skill === 'beekeeping') return startBees(game);   // the hive that needs you, not just the nearest
+  if (skill === 'kampong_keeping') return startKeeping(game);   // the pen that needs you, not just the nearest
   if (where?.length && !GATHERING.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
   const src = bestSource(game, skill);
   if (!src) { game.msg(`There's nothing for ${skillName(skill)} I can take you to right now.`, 'system'); return false; }
@@ -68,7 +69,7 @@ export function goSkill(game, skill) {
 // can there (best first), a fire from your logs, the farm patch that needs
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
-export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'cooking', 'smithing',
+export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'cooking', 'smithing',
   'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
@@ -133,6 +134,21 @@ function startBees(game) {
   return game.goToObject(o);
 }
 
+/** Kampong Keeping's shortcut and Go: to the pen that needs you
+ *  (kampongkeeping.js penToTend), with auto gather on so you carry on round the
+ *  farm; or why not. */
+function startKeeping(game) {
+  const o = game.keeping?.penToTend();
+  if (!o) {
+    const busy = game.keeping?.pens.some((p) => p.fed);
+    game.msg(!game.inventory.has('kampong_feed') && !busy ? 'You have no kampong feed: Farmer Lim (in Kampong Glam and Kranji) sells it.'
+      : 'Your animals are all content for now: come back when one has something for you.', 'system');
+    return false;
+  }
+  if (!game.autoGather) game.toggleAutoGather(true);
+  return game.goToObject(o);
+}
+
 /** A shortcut's one-line note for the grid: what a tap would do now. */
 export function lifeShortcutHint(game, skill) {
   if (ISLAND_BY_ID[skill]) return ISLAND_BY_ID[skill].desc;
@@ -149,6 +165,7 @@ export function lifeShortcutHint(game, skill) {
   if (skill === 'firemaking') return game.burnableLogs?.().length ? 'Light a fire from your logs' : 'No logs to burn';
   if (skill === 'farming') { const t = patchToTend(game); return t.obj ? (t.ready ? 'A crop is ready to pick' : 'Plant your seeds') : 'Nothing to plant or pick'; }
   if (skill === 'beekeeping') { const o = game.bees?.hiveToTend(); return o ? (game.bees.state(o) === 'full' ? 'A hive is full of honey' : 'Stock a hive with a frame') : 'No hive needs you yet'; }
+  if (skill === 'kampong_keeping') { const o = game.keeping?.penToTend(); return o ? (game.keeping.state(o) === 'ready' ? 'Animals have something for you' : 'Feed a hungry pen') : 'No pen needs you yet'; }
   if (skill === 'slayer') return 'Get a task from Rajan';
   if (skill === 'hawkering') return !game.hawker?.rented ? 'Rent your stall at Marina Bay' : game.hawker.menu().length ? 'Open your stall, auto-serve on' : 'Nothing to sell yet';
   return '';
@@ -222,6 +239,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     return game.goToObject(t.obj);
   }
   if (skill === 'beekeeping') return startBees(game);
+  if (skill === 'kampong_keeping') return startKeeping(game);
   if (skill === 'slayer') {
     const npc = game.npcs.find((n) => n.npcId === 'slayer_master' && n.alive);
     if (!npc) { game.msg("I can't find the Slayer master anywhere.", 'system'); return false; }

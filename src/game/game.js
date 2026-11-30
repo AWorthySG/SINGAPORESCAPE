@@ -72,6 +72,7 @@ import {
 import { resolveDive } from './diving.js';
 import { resolveExcavate } from './archaeology.js';
 import { Beekeeping } from './beekeeping.js';
+import { KampongKeeping } from './kampongkeeping.js';
 import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './skillunlocks.js';
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
@@ -248,7 +249,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // many times their own level.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall', 'pen']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -597,6 +598,7 @@ export class Game {
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
+    this.keeping = new KampongKeeping(this);   // the farms' animal pens and the home's: Kampong Keeping (kampongkeeping.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
@@ -1586,6 +1588,7 @@ export class Game {
       case 'hawk': return this.hawker.tickAction(a);
       case 'hive': return this.bees.tickAction(a);   // a few ticks' work at a hive (beekeeping.js)
       case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
+      case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
       case 'smeltmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openSmeltMenu(a.obj), 'interact:workbench');
@@ -1912,6 +1915,12 @@ export class Game {
       if (best) this._gatherAt(best);
       return;
     }
+    // Kampong Keeping: the nearest pen of the farm you're at that's ready, or hungry when you carry feed (kampongkeeping.js).
+    if (job.kind === 'pen') {
+      const o = this.keeping.nextPen(20, job.objId);
+      if (o) this.keeping.tend(o);
+      return;   // nothing ready yet: wait here (the animals keep eating)
+    }
     if (job.kind === 'thieve') {
       if (job.npc?.alive && chebyshev(job.npc.x, job.npc.y, p.x, p.y) <= 6) this.startPickpocket(job.npc);
       else this._autoLife = null;
@@ -1962,6 +1971,7 @@ export class Game {
     if (a && GATHER_ACTIONS.has(a.type) && a.obj?.def) return a.obj.def.name;
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
     if (a?.type === 'hive' || this._autoLife?.kind === 'hive') return 'Beekeeping';
+    if (a?.type === 'pen' || this._autoLife?.kind === 'pen') return 'Kampong Keeping';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
     return this._autoLife ? 'Waiting for regrowth' : 'Start gathering';
@@ -6481,6 +6491,7 @@ export class Game {
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
       case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)
+      case 'pen': return this.keeping.tend(obj);   // feed or collect from an animal pen (kampongkeeping.js)
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);
       case 'shrine': return this.beginAction({ type: 'pray', obj }, tgt, true);
       case 'offering': return this.beginAction({ type: 'shrinemenu', obj, target: tgt }, tgt, true);

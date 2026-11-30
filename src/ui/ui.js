@@ -4466,6 +4466,24 @@ export class UI {
     this.modal.kind = 'farm';
   }
 
+  /** Kampong Keeping: which animals a home pen keeps (kampongkeeping.js choose), then feed them. */
+  openPenMenu(obj, farms) {
+    const render = (body) => {
+      body.innerHTML = '<div class="modal-hint">Choose the animals for this pen. They stay until you choose again (only while they\'re hungry).</div>';
+      const list = document.createElement('div');
+      for (const f of farms) {
+        const row = document.createElement('div');
+        row.className = 'dialogue-option';
+        row.innerHTML = `<span class="row-ic">${itemIconSVG(f.produce, 22)}</span> <b>${escapeHtml(f.animal)}</b>${obj.animal === f.id ? ' <i>(here now)</i>' : ''} <span style="opacity:.75">(Kampong Keeping ${f.level} &mdash; ${escapeHtml(getItem(f.produce).name.toLowerCase())})</span>`;
+        row.addEventListener('click', () => { this.closeModal(); if (obj.animal === f.id || this.game.keeping.choose(obj, f.id)) this.game.keeping.tend(obj, true); });
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+    };
+    this.openModal('Choose the animals', render);
+    this.modal.kind = 'farm';
+  }
+
   openSmithMenu(obj) { openSmithing(this, obj); }
 
   openSlayerMaster(npc) {

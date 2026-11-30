@@ -48,6 +48,8 @@ export const LIFE_PERKS = {
   herblore: { stat: 'lifesteal', max: 8, label: 'lifesteal', unit: '%' },
   hunter: { stat: 'bossDmg', max: 20, label: 'boss and champion damage', unit: '%' },
   farming: { stat: 'aoe', max: 30, label: 'area damage', unit: '%' },
+  // Kampong Keeping: a sturdy farmhand, as a little more area damage (Farming's stat: the two add up).
+  kampong_keeping: { stat: 'aoe', max: 15, label: 'area damage', unit: '%' },
   thieving: { stat: 'extra', max: 12, label: 'chance of an extra strike', unit: '%' },
   // Diving shares Fishing's stat (the sea's own perk): the two add up.
   diving: { stat: 'dmgPct', max: 10, label: 'damage (every style)', unit: '%' },

@@ -37,6 +37,7 @@ import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
+import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
 import { goodsKind, goodsPoints } from './offerings.js';
 import { isSalvageable } from './salvage.js';
@@ -59,6 +60,8 @@ export const SKILL_GUIDES = {
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
     where: [...APIARIES.map((a) => a.hive), HOME_HIVE] },
   farming: { use: 'Crops are herbs for Herblore and ingredients for hawker dishes. The farm shop sells every seed, the endgame ones too; Gardens by the Bay has more patches. About one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
+  kampong_keeping: { use: 'Look after farm animals at the twelve farms round the island (the kampong hens in Kampong Glam to start) and, once built with Construction, in your kampong home\'s yard. Fill an animal pen\'s trough with kampong feed (Farmer Lim sells it); the animals eat and settle in on their own clock, then collect what they give: eggs, milk, wool, koi for a happy new pond, feathers and more. Feed them a treat they love from your farm (each animal\'s is listed below) for one more. Eggs and milk go into dishes, wool into knits, and the hens\' feathers into arrows. The animals are friends, never harmed. About one collection in 20 is a bumper day.',
+    where: [...FARMS.map((f) => f.pen), HOME_PEN] },
   cooking: { use: 'Food heals you in a fight; better food heals more. From level 100 the endgame fish cook into dishes that heal a share of your life, and some boost you too.', where: ['range', 'fire'] },
   smithing: { use: 'Smelt ore into bars at a furnace, then forge weapons, armour and upgrade stones at an anvil. From level 100 you can forge the obsidian to eternal gear.', where: ['furnace', 'anvil'] },
   crafting: { use: 'Jewellery, pottery, leather armour, and refine scrolls and upgrade wards. From level 100 the endgame ores and bars make jewellery for every fighting style, and the Dancer\'s war fans and whips.', where: ['crafting_table'] },
@@ -80,9 +83,9 @@ export const SKILL_GUIDES = {
 };
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
-export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'thieving', 'agility'];
-// Gathering skills worked on their own clock (crops, hives): their guide lists what you put in, as recipes.
-export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping']);
+export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
+// Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
+export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
 export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering'];
 export const COMBAT_SKILLS = ['attack', 'defence', 'ranged', 'magic', 'hitpoints', 'prayer', 'slayer'];
 
@@ -163,7 +166,7 @@ export function gatherSources() {
 
 // ---------------- Recipes ----------------
 
-const STATION = { hive: [...APIARIES.map((a) => a.hive), HOME_HIVE], restore: ['restoration_bench'], smelt: ['furnace'], smith: ['anvil'], cook: ['range', 'fire'], craft: ['crafting_table'], fletch: ['fletching_bench'], brew: ['apothecary_table'], farm: ['farm_patch'], burn: [], bury: [],
+const STATION = { hive: [...APIARIES.map((a) => a.hive), HOME_HIVE], pen: [...FARMS.map((f) => f.pen), HOME_PEN], restore: ['restoration_bench'], smelt: ['furnace'], smith: ['anvil'], cook: ['range', 'fire'], craft: ['crafting_table'], fletch: ['fletching_bench'], brew: ['apothecary_table'], farm: ['farm_patch'], burn: [], bury: [],
   saw: ['sawmill', 'home_workbench'], kiln: ['kiln'], build: ['workbench', 'home_workbench'],
   wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'] };
 let _recipes = null;
@@ -199,6 +202,9 @@ export function allRecipes() {
   for (const a of APIARIES) add({ skill: 'beekeeping', kind: 'hive', output: { id: a.honey, qty: HONEY_YIELD[0], max: HONEY_YIELD[1] }, inputs: [{ id: FRAME, qty: 1 }], level: a.level, xp: a.stockXp, harvestXp: a.harvestXp, label: a.honeyName,
     stations: [a.hive, ...(a.flower || a.level === 1 ? [HOME_HIVE] : [])], tool: 'smoker',
     note: `${a.name}, ${a.region}; fills in ${Math.round(a.fill * TICK_S / 60 * 10) / 10} min${a.flower ? `; home hives make it with ${name(a.flower).toLowerCase()} growing nearby` : ''}` });
+  // Kampong Keeping: feed in a farm's pen (or a home pen keeping that animal) for what the animals give.
+  for (const f of FARMS) add({ skill: 'kampong_keeping', kind: 'pen', output: { id: f.produce, qty: PRODUCE_YIELD[0], max: PRODUCE_YIELD[1] }, inputs: [{ id: FEED, qty: 1 }], level: f.level, xp: f.feedXp, harvestXp: f.collectXp, label: f.animal,
+    stations: [f.pen, HOME_PEN], note: `${f.name}, ${f.region}; ready in ${Math.round(f.cycle * TICK_S / 60 * 10) / 10} min; a treat of ${name(f.treat).toLowerCase()} gives one more${f.extra ? `; ${name(f.extra.id).toLowerCase()}s now and then` : ''}` });
   for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) add({ skill: 'firemaking', kind: 'burn', output: it.ash ? { id: it.ash, qty: 1 } : null, inputs: [{ id, qty: 1 }], level: it.firemaking, xp: it.fmXp || 0, tool: 'tinderbox', label: it.name, note: 'light it anywhere' });
   for (const id of BONE_IDS) add({ skill: 'prayer', kind: 'bury', output: null, inputs: [{ id, qty: 1 }], level: 1, xp: boneXp(id), label: name(id), note: `${ALTAR_XP_MULT}x the XP offered at a monument` });   // (a multiple: the row's badge shows the real XP)
   _recipes = out;
@@ -208,7 +214,7 @@ export function allRecipes() {
 export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.qty} ` : ''}${name(r.output?.id)}`;
 /** Recipes for one skill, by level. */
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
-const KIND_TITLE = { hive: 'Beekeeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
+const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
   wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits' };
 export const recipeKindTitle = (k) => KIND_TITLE[k] || k;
@@ -264,6 +270,8 @@ export function guideEntries(skill) {
     for (const r of recipesFor('farming')) out.push({ level: r.level, label: r.label, detail: `Plant ${name(r.inputs[0].id)} in a farm patch`, objIds: ['farm_patch'], xp: r.xp, recipe: r });
   } else if (skill === 'beekeeping') {
     for (const r of recipesFor('beekeeping')) out.push({ level: r.level, label: r.label, detail: `Stock a hive with a frame: ${r.note}`, objIds: r.stations, xp: r.xp, recipe: r });
+  } else if (skill === 'kampong_keeping') {
+    for (const r of recipesFor('kampong_keeping')) out.push({ level: r.level, label: r.label, detail: `Feed them: ${r.note}`, objIds: r.stations, xp: r.xp, recipe: r });
   } else {
     // Fighting skills: the perks on their track, and their spells, prayers, tasks or food.
     if (SKILL_GUIDES[skill]?.combat) {

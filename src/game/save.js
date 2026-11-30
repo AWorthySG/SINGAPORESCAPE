@@ -134,6 +134,7 @@ export function snapshot(game) {
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
     enchanting: game.enchanting?.serialize(),   // glyphs bound onto gear and the charm snapped (enchanting.js)
     bees: game.bees?.serialize(),   // Beekeeping's stocked hives, by hive (beekeeping.js)
+    keeping: game.keeping?.serialize(),   // Kampong Keeping's fed pens and home pens' animals, by pen (kampongkeeping.js)
     tinkering: game.tinkering?.serialize(),   // how worn each gadget is (tinkering.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
@@ -525,6 +526,7 @@ function loadFields(game, data) {
       }
     }
   }
+  game.keeping?.load(data.keeping);   // older saves have none: every pen unfed (after the home: its pens go up with it)
   if (data.settings?.autoGather === true) game.autoGather = true;
   // What auto battle learned about bosses (beaten / lost to at a fight level); older saves have none.
   {

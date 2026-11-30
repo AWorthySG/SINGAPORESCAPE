@@ -23,7 +23,7 @@ export const CMD_LIMIT = 8;
 const SKILL_WORDS = {
   smithing: 'smelt smelting bars furnace anvil forge', mining: 'ore rocks pickaxe', woodcutting: 'chop trees logs axe',
   fishing: 'fish net rod', cooking: 'cook range food', firemaking: 'fire logs tinderbox', crafting: 'jewellery gems leather',
-  fletching: 'bows arrows', hawkering: 'hawker stall serve customers food sell marina', construction: 'build home planks bricks nails furniture sawmill kiln workbench', herblore: 'potions brew herbs', farming: 'seeds crops patch', hunter: 'traps snare', diving: 'dive reef pearls shells coral snorkel swim',
+  fletching: 'bows arrows', hawkering: 'hawker stall serve customers food sell marina', construction: 'build home planks bricks nails furniture sawmill kiln workbench', herblore: 'potions brew herbs', farming: 'seeds crops patch', kampong_keeping: 'animals hens chickens eggs ducks goats milk koi sheep wool pen feed husbandry', hunter: 'traps snare', diving: 'dive reef pearls shells coral snorkel swim',
   archaeology: 'dig excavate relics museum restore trowel heritage',
   enchanting: 'enchant runes glyphs charms essence bind sockets table arcane shards',
   beekeeping: 'bees hive hives honey beeswax apiary smoker frame pollinate',

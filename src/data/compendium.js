@@ -54,6 +54,7 @@ import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { APIARIES } from './beekeeping.js';
+import { FARMS } from './kampongkeeping.js';
 import { GADGET_KINDS, GRADES } from './tinkering.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
@@ -1260,10 +1261,25 @@ export const CHAPTERS = [
         summary: `A plot in Kranji Farmlands for ${num(HOME_PRICE)} coins.`,
         body: [
           `Buy a home plot just east of Kranji Village for **${num(HOME_PRICE)} coins**. It has a storage chest (separate from the bank), a cooking range, a fire that never goes out, farm patches, a trophy wall, and a teleport home with a cooldown.`,
-          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping) and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
+          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping), a trophy hall (a little extra damage to bosses) and a kampong yard (animal pens for Kampong Keeping). Upgrades bought before Construction are all kept.',
           () => ({ table: { head: ['Upgrade', 'Tiers'], rows: homeRows() } }),
         ],
         see: ['mrt', 'skill-unlocks'],
+      },
+      {
+        id: 'kampong-keeping', title: 'Kampong Keeping',
+        summary: 'Look after farm animals: feed them, then collect eggs, milk, wool and more.',
+        body: [
+          `There are **${FARMS.length} farms** round the island, from the kampong hens in Kampong Glam (level 1) to the qilin calves high in the Celestial Peaks (level 300), each six pens of one kind of animal. Fill a pen's trough with **kampong feed** (Farmer Lim sells it) and the animals eat and settle in on their own clock; then **collect** what they give: eggs, milk, wool, koi for a happy new pond, feathers and more.`,
+          { list: [
+            'Feed them a **treat** they love from your farm instead (each animal has its own crop, from kangkong to the peach of immortality) for one more of what they give.',
+            'Build **animal pens** in your home\'s yard (Construction) for up to six of your own, and choose which animals live in each.',
+            'About one collection in 20 is a **bumper day**: the animals give many times over.',
+            'Eggs and milk go into dishes (half-boiled eggs to buffalo milk curd), wool into knits, and the hens\' and ducks\' feathers into arrows. Koi go to collectors for a good price.',
+            'Auto gather tends a whole farm for you, pen after pen. The animals are friends: nobody is ever harmed.',
+          ] },
+        ],
+        see: ['home', 'skill-unlocks'],
       },
       {
         id: 'hawker-stall', title: 'Your hawker stall',

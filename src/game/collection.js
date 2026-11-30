@@ -18,6 +18,7 @@ import { PEARL_GRADES } from '../data/diving.js';
 import { MUSEUM_SETS, museumPage } from '../data/archaeology.js';
 import { APIARIES } from '../data/beekeeping.js';
 import { OBJECTS } from '../data/objects.js';
+import { FARMS } from '../data/kampongkeeping.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
 import { sigDropsFor } from '../data/bossWeapons.js';
 import { GEM_TABLE } from './skilling.js';
@@ -103,6 +104,10 @@ PAGES.push(
   { id: 'pets', name: 'Pets', group: 'Life skills', title: 'Beastmaster',
     entries: [...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS)].map((p) => pet(p.id)) },
 );
+// Kampong Keeping's farms (kampongkeeping.js): what each kind of animal gives,
+// filled as you collect it (game/kampongkeeping.js collect).
+PAGES.push({ id: 'kampong', name: 'Kampong farm', group: 'Life skills', title: 'Kampong Elder',
+  entries: uniq(FARMS.map((f) => f.produce)).map(item) });
 // Archaeology's museum sets (archaeology.js): a page each, filled by giving the
 // curator its restored pieces (game/archaeology.js donateAll), with its own title.
 PAGES.push(...MUSEUM_SETS.map((m) => ({ id: museumPage(m.id), name: m.name, group: 'Museum', title: m.title, entries: m.items.map(item) })));

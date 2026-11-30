@@ -41,6 +41,8 @@ export const SKILLS = [
     group: 'combat', desc: 'Tasks from Slayer Master Rajan. Hit task monsters harder and get extra loot.' },
   { id: 'farming', name: 'Farming', icon: '🌱', color: '#4a9a3a',
     group: 'gathering', desc: 'Plant seeds in farm patches and harvest the crops when they are grown.' },
+  { id: 'kampong_keeping', name: 'Kampong Keeping', icon: '🐔', color: '#c8843a',
+    group: 'gathering', desc: 'Raise hens, ducks, goats, koi and more: feed them, then collect eggs, milk and wool.' },
   { id: 'hunter', name: 'Hunter', icon: '🪤', color: '#8a6a3a',
     group: 'gathering', desc: 'Work traps and trails in the wild for feathers, meat and hides. Needs a hunting snare.' },
   { id: 'herblore', name: 'Herblore', icon: '🧪', color: '#3aa07a',

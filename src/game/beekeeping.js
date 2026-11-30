@@ -33,9 +33,11 @@ const HOME_SPOTS = [[1, HOME_H + 1], [3, HOME_H + 1], [5, HOME_H + 1], [7, HOME_
 
 /** The top-left tile of the first patch of open ground round `anchor` with
  *  room for an apiary and a free ring round it (unless `tight`), inside `zone` ('' for ground
- *  no region claims; null for anywhere) and clear of the home plot; or null. */
+ *  no region claims; null for anywhere) and clear of the home plot and the rows
+ *  round it its hives (south) and Kampong Keeping's pens (north) use; or null.
+ *  Kampong Keeping's farms are the same shape and use it too (kampongkeeping.js). */
 export function findApiarySpot(world, anchor, zone, plot, tight = false) {
-  const clearOfHome = (x0, y0) => !plot || x0 + PATCH_W < plot.x - 1 || x0 > plot.x + HOME_W || y0 + PATCH_H < plot.y - 1 || y0 > plot.y + HOME_H + 4;
+  const clearOfHome = (x0, y0) => !plot || x0 + PATCH_W < plot.x - 1 || x0 > plot.x + HOME_W || y0 + PATCH_H < plot.y - 6 || y0 > plot.y + HOME_H + 4;
   const free = (x0, y0) => {
     if (!clearOfHome(x0, y0)) return false;
     const m = tight ? 0 : 1;

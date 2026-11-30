@@ -18,6 +18,7 @@
 //                faster teleport home
 //   Garden       more farm patches, an apiary (Beekeeping's home hives), and decor
 //   Trophy hall  a little extra damage to bosses (Game.outsideBonuses)
+//   Kampong yard animal pens for Kampong Keeping, each with the animal you choose
 //
 // Everything stands on ordinary world objects (range, fire, farm_patch, anvil,
 // crafting_table, fletching_bench, lamp, flower, fence, mascot_statue) plus the
@@ -86,6 +87,14 @@ export const HOME_UPGRADES = {
     { name: 'Swift return', desc: 'Recharges in 4 minutes', ticks: 400, level: 35, xp: 1000, cost: { coins: 10000, items: { feather: 200, teak_plank: 20 } } },
     { name: 'Homing lantern', desc: 'Recharges in 2 minutes', ticks: 200, level: 130, xp: 5300, cost: { coins: 100000, items: { meranti_plank: 30, orichalcum_nails: 30 } } },
   ] },
+  // Kampong Keeping's yard (src/game/kampongkeeping.js places its pens, just
+  // north of the plot): `count` pens, each keeping the animal you choose.
+  yard: { name: 'Animal pens', tiers: [
+    { name: 'No pens', desc: 'Look after animals at the farms round the island', count: 0 },
+    { name: 'Two pens', desc: 'Two pens of your own, for any animal you can keep', count: 2, level: 12, xp: 350, cost: { coins: 3000, items: { plank: 16, bronze_nails: 24 } } },
+    { name: 'Four pens', desc: 'Two more pens', count: 4, level: 35, xp: 1000, cost: { coins: 10000, items: { teak_plank: 16, steel_nails: 30, brick: 20 } } },
+    { name: 'Six pens', desc: 'Two more pens', count: 6, level: 65, xp: 2000, cost: { coins: 35000, items: { yew_plank: 20, adamant_nails: 30, brick: 40 } } },
+  ] },
   // ---- Construction's own rooms ----
   // `focus`: at home, Focus refills this many times as fast as hands-on play.
   parlour: { name: 'Parlour', tiers: [
@@ -148,6 +157,7 @@ export const ROOMS = [
   { id: 'portals', name: 'Portal room', icon: '🌀', lines: ['portals', 'portal'] },
   { id: 'garden', name: 'Garden', icon: '🌱', lines: ['patches', 'apiary', 'decor'] },
   { id: 'trophy', name: 'Trophy hall', icon: '🏆', lines: ['trophy'] },
+  { id: 'yard', name: 'Kampong yard', icon: '🐔', lines: ['yard'] },
 ];
 export const UPGRADE_KEYS = Object.keys(HOME_UPGRADES);
 
@@ -229,6 +239,7 @@ export class Home {
     const n = HOME_UPGRADES.patches.tiers[this.tiers.patches].count;
     for (const [dx, dy] of PATCHES.slice(0, n)) this._put('farm_patch', dx, dy, { home: true });
     this.game._farms = null;   // the farm tick caches its patch list
+    this.game.keeping?.refreshHome();   // the yard's animal pens (kampongkeeping.js)
     for (let t = 1; t <= this.tiers.decor; t++) for (const [id, dx, dy] of DECOR[t]) this._put(id, dx, dy);
     this.game.bees?.refreshHome();   // the apiary's hives (beekeeping.js)
     // Construction's furniture, and the Master workshop's kept materials at the home stations.
@@ -377,6 +388,8 @@ export class Home {
   restedBonus() { return this._tier('bedroom').rested || 0; }
   /** The apiary: how many home hives are built (Beekeeping). */
   hiveCount() { return this._tier('apiary').count || 0; }
+  /** The yard: how many home animal pens are built (Kampong Keeping). */
+  penCount() { return this._tier('yard').count || 0; }
   /** The trophy hall: extra damage to bosses, in percent. */
   trophyBoss() { return this._tier('trophy').boss || 0; }
   /** Is the player on the plot? */
