@@ -89,6 +89,9 @@ export const SHOPS = {
       { id: 'hunting_snare', qty: 10 },
       { id: 'feather', qty: 2000 },
       { id: 'arrow_shaft', qty: 2000 },
+      // Beekeeping (beekeeping.js): frames for the hives and a smoker to harvest them.
+      { id: 'hive_frame', qty: 2000 },
+      { id: 'bee_smoker', qty: 10 },
     ],
   },
   archery: {

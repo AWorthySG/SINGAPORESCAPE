@@ -16,7 +16,7 @@
 //   Bedroom      Rested XP builds faster while you're away (playbalance.js)
 //   Portal room  teleports to the MRT of any region you've visited, and a
 //                faster teleport home
-//   Garden       more farm patches, and decor
+//   Garden       more farm patches, an apiary (Beekeeping's home hives), and decor
 //   Trophy hall  a little extra damage to bosses (Game.outsideBonuses)
 //
 // Everything stands on ordinary world objects (range, fire, farm_patch, anvil,
@@ -67,6 +67,14 @@ export const HOME_UPGRADES = {
     { name: 'Two patches', desc: 'Two farm patches by the house', count: 2 },
     { name: 'Four patches', desc: 'Two more patches', count: 4, level: 5, xp: 150, cost: { coins: 3000, items: { plank: 20, bronze_nails: 20 } } },
     { name: 'Six patches', desc: 'Two more patches', count: 6, level: 25, xp: 600, cost: { coins: 10000, items: { oak_plank: 30, iron_nails: 30 } } },
+  ] },
+  // Beekeeping's home hives (src/game/beekeeping.js places them, just south of
+  // the plot): `count` hives, whose bees forage the patches for their honey.
+  apiary: { name: 'Apiary', tiers: [
+    { name: 'No hives', desc: 'Keep bees at the apiaries round the island', count: 0 },
+    { name: 'Two log hives', desc: 'Two hives of your own by the patches', count: 2, level: 8, xp: 250, cost: { coins: 2000, items: { plank: 10, bronze_nails: 20 } } },
+    { name: 'Four box hives', desc: 'Two more hives', count: 4, level: 30, xp: 900, cost: { coins: 8000, items: { teak_plank: 16, steel_nails: 30 } } },
+    { name: 'Six garden hives', desc: 'Two more hives', count: 6, level: 60, xp: 2000, cost: { coins: 30000, items: { yew_plank: 20, adamant_nails: 30 } } },
   ] },
   decor: { name: 'Decor', tiers: [
     { name: 'Bare plot', desc: 'Nothing yet' },
@@ -138,7 +146,7 @@ export const ROOMS = [
   { id: 'altar', name: 'Altar room', icon: '🕯️', lines: ['altar'] },
   { id: 'bedroom', name: 'Bedroom', icon: '🛏️', lines: ['bedroom'] },
   { id: 'portals', name: 'Portal room', icon: '🌀', lines: ['portals', 'portal'] },
-  { id: 'garden', name: 'Garden', icon: '🌱', lines: ['patches', 'decor'] },
+  { id: 'garden', name: 'Garden', icon: '🌱', lines: ['patches', 'apiary', 'decor'] },
   { id: 'trophy', name: 'Trophy hall', icon: '🏆', lines: ['trophy'] },
 ];
 export const UPGRADE_KEYS = Object.keys(HOME_UPGRADES);
@@ -222,6 +230,7 @@ export class Home {
     for (const [dx, dy] of PATCHES.slice(0, n)) this._put('farm_patch', dx, dy, { home: true });
     this.game._farms = null;   // the farm tick caches its patch list
     for (let t = 1; t <= this.tiers.decor; t++) for (const [id, dx, dy] of DECOR[t]) this._put(id, dx, dy);
+    this.game.bees?.refreshHome();   // the apiary's hives (beekeeping.js)
     // Construction's furniture, and the Master workshop's kept materials at the home stations.
     const shop = HOME_UPGRADES.workshop.tiers[this.tiers.workshop].fx || null;
     for (const [k, from, id, dx, dy] of BUILT) {
@@ -366,6 +375,8 @@ export class Home {
   altarMult() { return this._tier('altar').mult || 1; }
   /** The bedroom: Rested XP builds this share faster while you're away. */
   restedBonus() { return this._tier('bedroom').rested || 0; }
+  /** The apiary: how many home hives are built (Beekeeping). */
+  hiveCount() { return this._tier('apiary').count || 0; }
   /** The trophy hall: extra damage to bosses, in percent. */
   trophyBoss() { return this._tier('trophy').boss || 0; }
   /** Is the player on the plot? */

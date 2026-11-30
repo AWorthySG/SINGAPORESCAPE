@@ -20,10 +20,13 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 }
 #splash::before {
   z-index: 0; opacity: 1; transition: opacity 1.1s ease .1s;
-  background: var(--aw-bg) url('../assets/title/backdrop.webp') center / cover no-repeat;
+  background: var(--aw-bg) center / cover no-repeat;
 }
+/* Only the fallback title shows the backdrop (the painted title has no ::before,
+   heritage.css), so only it asks for the picture: else it was downloaded unseen. */
+#splash:not(.title-keyart-on)::before { background-image: url('../assets/title/backdrop.webp'); }
 @media (orientation: portrait) {
-  #splash::before { background-image: url('../assets/title/backdrop-portrait.webp'); }
+  #splash:not(.title-keyart-on)::before { background-image: url('../assets/title/backdrop-portrait.webp'); }
 }
 /* Cream at the edges and along the ground, so the card and heroes read over a busy map. */
 #splash::after {

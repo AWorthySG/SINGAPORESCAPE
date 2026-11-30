@@ -57,6 +57,8 @@ export const LIFE_PERKS = {
   hawkering: { stat: 'haste', max: 12, label: 'attack speed', unit: '%' },
   // Archaeology: the patience of a dig, as a little more crit damage (Mining's stat: the two add up).
   archaeology: { stat: 'critDmg', max: 30, label: 'crit damage', unit: '%' },
+  // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
+  beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },
