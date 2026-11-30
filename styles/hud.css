@@ -92,6 +92,11 @@
 #minimap-dock #tp-row #tp-town { flex-basis: 34%; }
 #minimap-dock #tp-row #tp-grave { flex-basis: 100%; }
 #minimap-dock #tp-row :is(kbd, .ab-status:empty) { display: none; }
+/* With a mouse and keyboard, show each teleport's key (K home, R grave) so players
+   can find them; touch screens have no keys and keep the buttons short. */
+@media (hover: hover) and (pointer: fine) {
+  #minimap-dock #tp-row .tp-btn .ab-label kbd { display: inline-block; }
+}
 #minimap-dock #tp-row .ab-status {
   flex: 1 0 100%;
   text-align: center;
