@@ -22,7 +22,7 @@ import { QUESTS } from '../data/quests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
-import { wouldWear } from './bestpick.js';
+import { gearMarker } from './gearmark.js';
 import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
@@ -43,19 +43,21 @@ const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** Whether the piece in pack slot `s` beats what you wear (and you can wear it now). */
-function beatsWorn(game, s) {
+function beatsWorn(game, s, mark = gearMarker(game)) {
   if (!s || !getItem(s.id).equip || getItem(s.id).tool) return false;
   if (game.jobClass && !canWear(game.jobClass, s.id)) return false;
   if (!meetsReq(s.id, game.skills).ok) return false;
   if (game._canEquipNow && !game._canEquipNow(s.id)) return false;
-  // Equip best's own test (bestpick.js): it weighs a piece once its ★ and lines carry over.
-  return wouldWear(game, s);
+  // The bag's ▲ (gearmark.js): Equip best's own test, ★ and lines carried over,
+  // and its off-hand pass for dual wielders, so the note and the arrow agree.
+  return mark(s.id, s.q || null) === 'up';
 }
 
 /** The pieces in the pack that beat what you wear (and that you can wear now). */
 export function packUpgrades(game) {
   const out = [];
-  for (const s of game.inventory.slots) if (beatsWorn(game, s)) out.push(s);
+  const mark = gearMarker(game);
+  for (const s of game.inventory.slots) if (beatsWorn(game, s, mark)) out.push(s);
   // Rounds that beat the loaded ones, while a gun is in hand (Equip best loads them).
   const r = betterRoundsInPack(game);
   if (r) out.push(r);
@@ -64,13 +66,15 @@ export function packUpgrades(game) {
 /** The first of them, or null. It stops at the first rather than weighing
  *  every piece in a late-game pack of hundreds (the tracker asks every few ticks). */
 export function packUpgrade(game) {
-  for (const s of game.inventory.slots) if (beatsWorn(game, s)) return s;
+  const mark = gearMarker(game);
+  for (const s of game.inventory.slots) if (beatsWorn(game, s, mark)) return s;
   return betterRoundsInPack(game) || null;
 }
 /** The first of packUpgrades(game) that `want` takes, or null; the pieces
  *  `want` turns down (say, ones already mentioned) are never weighed at all. */
 export function firstPackUpgrade(game, want) {
-  for (const s of game.inventory.slots) if (s && want(s) && beatsWorn(game, s)) return s;
+  const mark = gearMarker(game);
+  for (const s of game.inventory.slots) if (s && want(s) && beatsWorn(game, s, mark)) return s;
   const r = betterRoundsInPack(game);
   return r && want(r) ? r : null;
 }

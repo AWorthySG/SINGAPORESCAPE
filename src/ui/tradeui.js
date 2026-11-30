@@ -8,6 +8,7 @@ import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
+import { gearMarker } from '../game/gearmark.js';
 
 const number = new Intl.NumberFormat('en-GB');
 const coins = (n) => `${number.format(n)} coins`;
@@ -197,10 +198,12 @@ export function openBank(ui) {
     const term = search.value.trim().toLowerCase();
     clear.hidden = !search.value;
     const shown = game.bank.items.filter(({ id }) => !term || getItem(id).name.toLowerCase().includes(term));
+    // ▲ / ▼ on gear against what you wear (gearmark.js keeps each piece's mark until your gear changes).
+    const markOf = gearMarker(game);
     const bankRows = shown.map(({ id, qty, q = null }) => {
-      const amount = Math.min(withdrawQty, qty);
-      return slots.get(`${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
-        q,
+      const amount = Math.min(withdrawQty, qty), mark = markOf(id, q);
+      return slots.get(`${id}|${q || ''}|${qty}|${amount}|${mark || ''}`, () => itemRow(ui, id, qty, {
+        q, mark,
         detail: `${number.format(qty)} banked`,
         label: `Withdraw ${number.format(amount)}`,
         onClick: () => game.withdraw(id, amount, q),
@@ -221,7 +224,7 @@ export function openBank(ui) {
     const packRows = game.inventory.slots.filter(Boolean).map(({ id, qty, q = null }) => {
       const amount = Math.min(depositQty, qty);
       return markKept(ui, itemRow(ui, id, qty, {
-        q,
+        q, mark: markOf(id, q),
         detail: `${number.format(qty)} in this stack`,
         label: `Deposit ${number.format(amount)}`,
         onClick: () => game.deposit(id, amount, q),
@@ -256,6 +259,7 @@ export function openShop(ui, shopId) {
   let view;
   let buyQty = 1;
   let sellQty = 1;
+  let markOf = () => null;   // ▲ / ▼ against what you wear, taken afresh each fill (gearmark.js)
 
   function build(body) {
     const frame = tradeView(body, ['Buy', 'Sell'], ['Coins in backpack']);
@@ -282,10 +286,11 @@ export function openShop(ui, shopId) {
     const affordable = () => game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price));
     const amount = Math.min(requested, buying ? affordable() : qty);
     // Everything the row shows or does follows from these (its menu works out what you can afford when opened).
-    return slots.get(`${trade}|${id}|${qty}|${price}|${requested}|${amount}`, () => makeRow(id, qty, price, requested, trade, amount, affordable));
+    const mark = markOf(id);
+    return slots.get(`${trade}|${id}|${qty}|${price}|${requested}|${amount}|${mark || ''}`, () => makeRow(id, qty, price, requested, trade, amount, affordable, mark));
   }
 
-  function makeRow(id, qty, price, requested, trade, amount, affordable) {
+  function makeRow(id, qty, price, requested, trade, amount, affordable, mark) {
     const buying = trade === 'Buy';
     const execute = (n) => buying ? game.buyItem(shopId, id, n) : game.sellItem(shopId, id, n);
     const choices = [1, 5, 10];
@@ -295,6 +300,7 @@ export function openShop(ui, shopId) {
       detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`,
       label: amount > 0 ? `${trade} ${number.format(amount)}` : 'Need coins',
       total: amount > 0 ? coins(amount * price) : '',
+      mark,
       onClick: (event) => execute(event.shiftKey ? 10 : requested === Infinity ? qty : requested),
       menu: () => {
         const available = buying ? affordable() : qty;
@@ -316,6 +322,7 @@ export function openShop(ui, shopId) {
 
   function fill() {
     const { values, sides: [buy, sell], sellGear, buyAmounts, sellAmounts } = view;
+    markOf = gearMarker(game);
     values[0].textContent = number.format(game.inventory.count('coins'));
     const inventory = new Map();
     for (const slot of game.inventory.slots) {
