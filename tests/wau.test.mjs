@@ -86,7 +86,7 @@ test('the kites: in level order to 450, each needing more wind, from logs and fe
     assert.ok(ITEMS[k.id], k.id);
     assert.ok(k.inputs.every(([id]) => ITEMS[id]), `${k.id}'s inputs exist`);
     assert.ok(k.inputs.some(([id]) => ITEMS[id].tags?.includes('log')) && k.inputs.some(([id]) => id === 'feather'), `${k.id}: logs and feathers`);
-    assert.match(itemIconSVG(k.id), /<svg/, 'a vector kite of its own colours');
+    assert.ok(itemIconSVG(k.id).includes(`assets/icons/item-${k.id}.webp`), `${k.id} has its own sticker`);
     // Always flies at the windiest field its level allows, storms aside.
     const best = WAU_FIELDS.filter((f) => f.level <= k.level).pop();
     assert.ok(k.wind <= best.breeze, `${k.id} flies at the ${best.id} field in any weather but a storm`);

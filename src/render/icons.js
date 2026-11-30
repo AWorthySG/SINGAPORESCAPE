@@ -957,6 +957,9 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
+  // Wau Kite-making's kites: stickers of their own, for now each kite's vector at sticker
+  // size with a white rim (placeholders until painted ones arrive; the vectors stay as fallbacks).
+  for (const k of WAU_KITES) ITEM_ART.add(k.id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
   const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
