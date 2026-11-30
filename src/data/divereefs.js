@@ -13,16 +13,23 @@ export function placeDiveSpots({ T, width: W, height: H, get, inB, isFree, place
   // The land you can walk to from the start (water and blocking objects are walls).
   const blocked = new Uint8Array(W * H), reach = new Uint8Array(W * H);
   for (const o of objects) if (OBJECTS[o.objId]?.blocking && inB(o.x, o.y)) blocked[o.y * W + o.x] = 1;
-  const q = [start.y * W + start.x];
+  // (A stack of tile numbers in a typed array: a few pairs of numbers built
+  // for every tile of the map were most of the cost of this pass.)
+  const q = new Int32Array(W * H);
+  let n = 0;
+  q[n++] = start.y * W + start.x;
   reach[q[0]] = 1;
-  while (q.length) {
-    const k = q.pop(), x = k % W, y = (k - x) / W;
-    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const nk = ny * W + nx;
-      if (reach[nk] || blocked[nk] || get(nx, ny) === T.WATER) continue;
-      reach[nk] = 1; q.push(nk);
-    }
+  const visit = (nx, ny) => {
+    const nk = ny * W + nx;
+    if (reach[nk] || blocked[nk] || get(nx, ny) === T.WATER) return;
+    reach[nk] = 1; q[n++] = nk;
+  };
+  while (n) {
+    const k = q[--n], x = k % W, y = (k - x) / W;
+    if (x + 1 < W) visit(x + 1, y);
+    if (x > 0) visit(x - 1, y);
+    if (y + 1 < H) visit(x, y + 1);
+    if (y > 0) visit(x, y - 1);
   }
   const stations = objects.filter((o) => o.objId === 'mrt_station');
   const byStation = (x, y) => stations.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 8);

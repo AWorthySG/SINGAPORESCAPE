@@ -32,6 +32,7 @@ export const SKILL_HOURS = {
   hawkering:   { from: 11, to: 23,  when: 'Lunch to supper', why: 'the lunch crowd, then the supper crowd' },
   archaeology: { from: 7,  to: 19,  when: 'Morning',   why: 'the ground is soft and cool before the heat' },
   enchanting:  { from: 19, to: 7,  when: 'Starlight', why: 'glyphs take best under the stars' },
+  beekeeping:  { from: 8,  to: 20,  when: 'Sunny hours', why: 'the bees are out foraging while the sun is up' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */

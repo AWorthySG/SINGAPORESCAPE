@@ -11,6 +11,7 @@
 import { HUNT } from './trades.js';
 import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
+import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 
 export const OBJECTS = {
@@ -1052,6 +1053,16 @@ OBJECTS.essence_crystal = { name: 'Essence crystal', label: 'Essence', type: 'ro
   examine: 'A violet crystal humming beside the enchanting table. It gives rune essence and never runs dry. (Mining 1)' };
 OBJECTS.enchanting_table = { name: 'Enchanting table', type: 'enchant', verb: 'Enchant at', emoji: '✨', blocking: true,
   skill: 'enchanting', examine: 'A round teak table inlaid with a ring of little stars. Runes, glyphs and charms are made here, and glyphs bound onto gear.' };
+// Beekeeping's hives (beekeeping.js): six to an apiary, placed at run time by
+// src/game/beekeeping.js; stock one with a hive frame, harvest it once full.
+// The home's hives are built with Construction (home.js) and make the honey of
+// the flowers growing near them.
+for (const a of APIARIES) {
+  OBJECTS[a.hive] = { name: `${a.name.replace(/ apiary$/, '')} hive`, label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true,
+    skill: 'beekeeping', level: a.level, apiary: a.id, color: a.color, examine: `${a.examine} (Beekeeping ${a.level})` };
+}
+OBJECTS[HOME_HIVE] = { name: 'Home hive', label: 'Hive', type: 'hive', verb: 'Tend', emoji: '🐝', blocking: true, skill: 'beekeeping', level: 1, home: true,
+  color: '#f0c050', examine: 'Your own kampong hive. Its bees forage the farm patches nearby: grow flowers there for finer honey.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

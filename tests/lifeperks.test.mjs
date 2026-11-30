@@ -82,7 +82,7 @@ test('life perks: gear-style stats (crit damage, pierce, crit, Attack/Magic %, l
   const after = game.equipment.bonuses();
   assert.equal(after.critDmg - before.critDmg, 60 + 30, 'Mining and Archaeology: crit damage');
   assert.equal(after.pierce - before.pierce, 23, 'Smithing and Sailing: armour pierce');
-  assert.equal(after.crit - before.crit, 23, 'Crafting and Photography: crit chance');
+  assert.equal(after.crit - before.crit, 31, 'Crafting, Photography and Beekeeping: crit chance');
   assert.equal(after.magPct - before.magPct, 15 + 10 + 10, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
   assert.equal(after.atkPct - before.atkPct, 15 + 10 + 10, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
   assert.equal(after.lifesteal - before.lifesteal, 12, 'Herblore and Textile Arts: lifesteal');
