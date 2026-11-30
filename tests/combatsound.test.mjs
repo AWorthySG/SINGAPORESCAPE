@@ -320,3 +320,13 @@ test('audio does not consume the game random stream', () => {
     globalThis.setInterval = originalTimer;
   }
 });
+
+test("a boss's entrance plays the boss sting, dipping the tune beneath it", async () => {
+  const handlers = {};
+  const { Sfx } = await import('../src/audio/sfx.js');
+  const a = new Sfx({ on: (n, f) => { handlers[n] = f; } });
+  const stings = [];
+  a._sting = (kind, duck) => stings.push([kind, duck]);
+  handlers.bossIntro('test_boss');
+  assert.deepEqual(stings, [['boss', 1.6]]);
+});

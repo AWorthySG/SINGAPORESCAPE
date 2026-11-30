@@ -125,6 +125,9 @@ export class Sfx {
       if (k?.boss && this.mood && noteBossDown(this.mood.state, this.ctx.currentTime)) this._sting('victory', 2.2);
     });
     bus.on('chat', (m) => { if (this.mood && /^Quest complete\b/.test(m?.text || '')) this._sting('quest', 1.6); });
+    // A boss's entrance (game/cinematics.js) gets a sting of its own under the
+    // banner; the boss layers follow once the fight starts.
+    bus.on('bossIntro', () => this._sting('boss', 1.6));
   }
 
   // All audio variation uses its own stream so sound and mute cannot change
