@@ -80,6 +80,7 @@ import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
+import { OrchidHouse } from './orchids.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
 import { saveGame, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
@@ -597,6 +598,7 @@ export class Game {
     this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
+    this.orchids = new OrchidHouse(this);   // the orchid houses and their pots: Orchid Breeding (orchids.js)
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
     this.keeping = new KampongKeeping(this);   // the farms' animal pens and the home's: Kampong Keeping (kampongkeeping.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
@@ -1586,6 +1588,9 @@ export class Game {
       // Hawkering: walk up to your stall (open it, once rented), and run it while you stand there.
       case 'hawkmenu': return this._tickArrival(a, a.obj, true, () => { if (this.hawker.rented) this.hawker.open(); this.bus.emit('hawkeropen'); });
       case 'hawk': return this.hawker.tickAction(a);
+      // Orchid Breeding: an orchid house's board opens its window; the work at a pot runs there (orchids.js).
+      case 'orchidmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('orchidopen', a.obj.house));
+      case 'orchid': return this.orchids.tickAction(a);
       case 'hive': return this.bees.tickAction(a);   // a few ticks' work at a hive (beekeeping.js)
       case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
       case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
@@ -1974,6 +1979,7 @@ export class Game {
     if (a?.type === 'pen' || this._autoLife?.kind === 'pen') return 'Kampong Keeping';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
+    if (a?.type === 'orchid') return a.job === 'wait' ? 'Orchids: waiting for blooms' : 'Orchid house';   // (orchids.js)
     return this._autoLife ? 'Waiting for regrowth' : 'Start gathering';
   }
 
@@ -6488,6 +6494,8 @@ export class Game {
       case 'herblore': return this.beginAction({ type: 'herbmenu', obj, target: tgt }, tgt, true);
       case 'saw': case 'kiln': case 'build': case 'homebench': return this.beginAction({ type: 'conmenu', obj, target: tgt }, tgt, true);
       case 'hawkstall': return this.beginAction({ type: 'hawkmenu', obj, target: tgt }, tgt, true);
+      case 'orchid': return this.orchids.tend(obj);
+      case 'orchidboard': return this.beginAction({ type: 'orchidmenu', obj, target: tgt }, tgt, true);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
       case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)

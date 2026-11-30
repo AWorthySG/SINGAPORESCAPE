@@ -10,6 +10,7 @@ import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { BESTIARY_BOSSES } from '../data/bestiary.js';
 import { CON_TIERS, CON_WOOD } from '../data/construction.js';
+import { ORCHIDS } from '../data/orchids.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
@@ -675,6 +676,11 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // Orchid Breeding: an orchid flower on its stem, three sepals, two petals and a lip (no painted icon yet).
+  S.orchids = `<path d="M12 13 C12 17 11 20 9 22" stroke="#4a9a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M10.4 19 C7 18 5 19.5 4 21.5 C7 21.5 9 21 10.4 19 Z" fill="#7ac05a" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
   // ---- Tinkering (tinkering.js): stickered vectors until the painted stickers arrive ----
   const cog = (x, y, r, col, hi) => {
     const teeth = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<rect x="${(x - 1.1).toFixed(2)}" y="${(y - r - 1.6).toFixed(2)}" width="2.2" height="3" rx="0.6" transform="rotate(${i * 45} ${x} ${y})"/>`; }).join('');
@@ -1022,6 +1028,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
+  // Orchid Breeding's sprays and seedlings: stickers of their own, for now the moon
+  // orchid's colourised per orchid with a white rim (placeholders until painted ones arrive).
+  for (const o of ORCHIDS) { ITEM_ART.add(o.spray); ITEM_ART.add(o.seedling); }
   // Beekeeping (beekeeping.js): drawn stickers in the house style, until the painted ones arrive.
   for (const id of ['wildflower_honey', 'mangrove_honey', 'misai_kucing_honey', 'coconut_blossom_honey', 'butterfly_pea_honey', 'orchid_honey',
     'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',

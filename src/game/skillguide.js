@@ -33,6 +33,8 @@ import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LO
 import { CODEX_IDS, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
+import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS } from '../data/orchids.js';
+import { orchidXpMult } from './orchids.js';
 import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data/enchanting.js';
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
@@ -57,6 +59,7 @@ export const SKILL_GUIDES = {
   tinkering: { use: 'At a tinker\'s bench (Kampong Glam and Kranji, by the lumber yards) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
   enchanting: { use: 'Mine rune essence from the essence crystals at the enchanting circles in Kampong Glam and Kranji, then work it at the enchanting table: runes for Magic, glyphs and charms. Bind glyphs onto your gear at the table (Bind glyphs): Ember, Frost and Storm on weapons and jewellery, Ward, Thorns and Renewal on armour. They stay on the item, and a weapon takes two from level 60. Glyphs past tier I take crystals from Mining; charms take old finds from Archaeology; arcane shards from bosses and champions empower, lift out or transmute a bound glyph.', where: ['enchanting_table'] },
   archaeology: { use: 'Start at the museum teaching trench in Chinatown. Dig the island\'s heritage sites for pottery shards, old coins and other finds, and now and then an encrusted relic. Clean relics at the restoration bench in Chinatown (you need a soft brush), then give the restored pieces to Curator Siti beside it: each site\'s three pieces make a museum set, with coins, XP, a title, and relics a little likelier from then on. You can dig with your hands; a trowel makes you faster. Everyday and ancient things only. About one dig in 20 hits a rich layer: 10 to 140 finds at once.', where: ['restoration_bench'] },
+  orchids: { use: 'Start at the Botanic orchid house in Bukit Timah, west of the MRT. Buy seedlings from a farm shop, pot one in an empty pot (tap it) and it blooms on its own clock; then cut its sprays, for coins, for Textile Arts\' orchid dye and for Photography\'s orchid house picture. Cut blooms now and then leave a keiki (a seedling) to pot again. When two kinds that make a hybrid bloom in the same house, cross them at the house\'s board for hybrid seedlings: a hybrid\'s first bloom registers it in the Orchid Registry (a Collection log page), with coins and XP, and the nursery sells its seedlings from then on. Build a shade-house beside your kampong home with Construction for more pots of your own. Auto gather cuts and repots for you, pot after pot.', where: ['orchid_board'] },
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
     where: [...APIARIES.map((a) => a.hive), HOME_HIVE] },
   farming: { use: 'Crops are herbs for Herblore and ingredients for hawker dishes. The farm shop sells every seed, the endgame ones too; Gardens by the Bay has more patches. About one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
@@ -84,9 +87,10 @@ export const SKILL_GUIDES = {
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
 export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
+// (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
 // Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
 export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
-export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering'];
+export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids'];
 export const COMBAT_SKILLS = ['attack', 'defence', 'ranged', 'magic', 'hitpoints', 'prayer', 'slayer'];
 
 // Tool tags, as the gathering and making code checks them (game.hasTool).
@@ -168,7 +172,7 @@ export function gatherSources() {
 
 const STATION = { hive: [...APIARIES.map((a) => a.hive), HOME_HIVE], pen: [...FARMS.map((f) => f.pen), HOME_PEN], restore: ['restoration_bench'], smelt: ['furnace'], smith: ['anvil'], cook: ['range', 'fire'], craft: ['crafting_table'], fletch: ['fletching_bench'], brew: ['apothecary_table'], farm: ['farm_patch'], burn: [], bury: [],
   saw: ['sawmill', 'home_workbench'], kiln: ['kiln'], build: ['workbench', 'home_workbench'],
-  wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'] };
+  wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'], orchid: ['orchid_pot'], cross: ['orchid_board'] };
 let _recipes = null;
 /** Every recipe in the game, in one shape: { key, skill, kind, label, output:
  *  { id, qty } | null, outputs (several, for crops), inputs: [{ id, qty }],
@@ -190,6 +194,11 @@ export function allRecipes() {
   for (const r of FLETCH) add({ skill: 'fletching', kind: 'fletch', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of CONSTRUCT) add({ skill: 'construction', kind: r.at[0], output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of SIGNATURE) add({ skill: 'hawkering', kind: 'wok', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, note: 'a signature dish, cooked at your stall' });
+  // Orchid Breeding: each orchid potted and cut (its XP: a whole cycle at its own level), and each hybrid's cross.
+  for (const o of ORCHIDS) add({ skill: 'orchids', kind: 'orchid', output: { id: o.spray, qty: o.sprays[0], max: o.sprays[1] }, inputs: [{ id: o.seedling, qty: 1 }], level: o.level,
+    xp: o.xp * orchidXpMult(o.level), label: o.name, note: `blooms in ${Math.round(o.grow * TICK_S)}s, ${o.sprays[0]}-${o.sprays[1]} sprays a cut` });
+  for (const h of HYBRIDS) add({ skill: 'orchids', kind: 'cross', output: { id: h.seedling, qty: CROSS_SEEDLINGS }, inputs: [], level: h.level, xp: h.xp * 0.75 * orchidXpMult(h.level),
+    label: `${h.name} (cross)`, note: `cross a blooming ${ORCHID_BY_ID[h.parents[0]].name.toLowerCase()} with a blooming ${ORCHID_BY_ID[h.parents[1]].name.toLowerCase()}` });
   for (const r of TINKER_RECIPES) add({ skill: 'tinkering', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     note: r.group === 'gadgets' ? 'carry it: a small boost to a life skill' : r.group === 'kits' ? 'patches up a worn-out gadget' : '' });
   for (const r of ENCHANT_RECIPES) add({ skill: 'enchanting', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
@@ -216,7 +225,7 @@ export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
 const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
-  wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits' };
+  wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses' };
 export const recipeKindTitle = (k) => KIND_TITLE[k] || k;
 
 /** Can the player make it? { levelOk, inputs: [{ id, qty, bag, bank }], ok (level and every input in the bag),
@@ -289,6 +298,8 @@ export function guideEntries(skill) {
       else if (r.kind === 'kiln') detail = `Fire ${ins}`;
       else if (r.kind === 'build') detail = `Build from ${ins}`;
       else if (r.kind === 'wok') detail = `Cook at your stall: ${ins}`;
+      else if (r.kind === 'orchid') detail = `Pot ${name(r.inputs[0].id)} at an orchid house: ${r.note}`;
+      else if (r.kind === 'cross') detail = `At an orchid house, ${r.note}`;
       else if (r.kind === 'burn') detail = `Burn for ${r.xp} xp${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
       else if (r.kind === 'bury') detail = `Bury for ${r.xp} xp; ${r.note}`;
       else detail = `From ${ins}`;
@@ -503,6 +514,7 @@ export function itemOtherUses(id) {
   const builds = Object.values(HOME_UPGRADES).flatMap((u) => u.tiers.filter((t) => t.cost?.items?.[id] && t.level).map((t) => `${t.name} (Construction ${t.level})`));
   if (builds.length) add('build', `Home build: ${builds.slice(0, 3).join(', ')}${builds.length > 3 ? ` and ${builds.length - 3} more` : ''}`);
   if (ORDER_BY_ID[id]) add('serve', `Serve at your hawker stall (Hawkering ${ORDER_BY_ID[id].level})`);
+  if (ORCHID_BY_ITEM[id]?.seedling === id) add('pot', `Pot it at an orchid house (Orchid Breeding ${ORCHID_BY_ITEM[id].level})`);
   // No number: boneXp is before the XP rate, and the bury row on the same page shows the real one.
   if (BONE_IDS.includes(id)) add('prayer', `Bury for Prayer XP, or offer at a monument for ${ALTAR_XP_MULT}x as much`);
   // The Offering Shrine: materials and goods for blessing points, gear by salvage.

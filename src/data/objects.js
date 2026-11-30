@@ -1054,6 +1054,14 @@ for (const s of DIG_SITES) {
 }
 OBJECTS.restoration_bench = { name: 'Restoration bench', type: 'restore', verb: 'Restore at', emoji: '🖌️', blocking: true,
   skill: 'archaeology', examine: 'A bench with brushes, picks and glue for cleaning old finds.' };
+// Orchid Breeding's houses (src/game/orchids.js), placed at run time: the pots
+// (drawn by orchidart.js, each showing what grows in it) and each house's board,
+// which opens its window (the registry, crosses, the nursery and the
+// shade-house). The board borrows the signboard's picture until its own arrives.
+OBJECTS.orchid_pot = { name: 'Orchid pot', label: 'Orchid', type: 'orchid', verb: 'Tend', emoji: '🪴', blocking: false,
+  skill: 'orchids', examine: 'A clay pot of charcoal chunks on a slatted bench, just right for an orchid.' };
+OBJECTS.orchid_board = { name: 'Orchid house board', label: 'Orchids', type: 'orchidboard', verb: 'Read', emoji: '🌸', blocking: true,
+  skill: 'orchids', art: 'obj-signboard', tint: 'hue-rotate(250deg) saturate(1.2)', examine: 'The orchid house\'s board: the Orchid Registry, the nursery and what is in bloom.' };
 // Enchanting's circles (src/game/enchanting.js places them at run time, so the
 // seeded world is left alone): an enchanting table, and essence crystals that
 // Mining works for rune essence. A crystal never runs dry, like a dig site.

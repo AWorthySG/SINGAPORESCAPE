@@ -32,6 +32,7 @@ export const SKILL_HOURS = {
   construction: { from: 7, to: 19,  when: 'Daytime',   why: 'good light, and the neighbours are awake anyway' },
   hawkering:   { from: 11, to: 23,  when: 'Lunch to supper', why: 'the lunch crowd, then the supper crowd' },
   archaeology: { from: 7,  to: 19,  when: 'Morning',   why: 'the ground is soft and cool before the heat' },
+  orchids:     { from: 5,  to: 17,  when: 'Morning',   why: 'orchids open in the cool, misty morning' },
   enchanting:  { from: 19, to: 7,  when: 'Starlight', why: 'glyphs take best under the stars' },
   sailing:     { from: 3,  to: 15,  when: 'Early tide', why: 'a fresh land breeze and a full tide carry you out' },
   photography: { from: 15, to: 3,   when: 'Golden hour', why: 'the low sun turns the whole island gold' },

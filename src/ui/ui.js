@@ -7,6 +7,7 @@ import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL
 import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
+import { installOrchidUI } from './orchidui.js';
 import { installStoryUI } from './storyui.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
@@ -433,6 +434,7 @@ export class UI {
     installHomeUI(this);
     installTouchLayout(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
+    installOrchidUI(this);   // the orchid house window (orchidui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
     installReputationUI(this, PANEL_TABS, SUBTAB_LABELS);   // the Journal's Regions view and the region pill (reputationui.js)

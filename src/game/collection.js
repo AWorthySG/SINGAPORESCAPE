@@ -16,6 +16,7 @@ import { SLAYER_REWARDS } from '../data/slayer.js';
 import { HUNT } from '../data/trades.js';
 import { PEARL_GRADES } from '../data/diving.js';
 import { MUSEUM_SETS, museumPage } from '../data/archaeology.js';
+import { HYBRIDS, REGISTRY_PAGE, REGISTRY_TITLE } from '../data/orchids.js';
 import { APIARIES } from '../data/beekeeping.js';
 import { OBJECTS } from '../data/objects.js';
 import { FARMS } from '../data/kampongkeeping.js';
@@ -111,6 +112,8 @@ PAGES.push({ id: 'kampong', name: 'Kampong farm', group: 'Life skills', title: '
 // Archaeology's museum sets (archaeology.js): a page each, filled by giving the
 // curator its restored pieces (game/archaeology.js donateAll), with its own title.
 PAGES.push(...MUSEUM_SETS.map((m) => ({ id: museumPage(m.id), name: m.name, group: 'Museum', title: m.title, entries: m.items.map(item) })));
+// Orchid Breeding's registry (orchids.js): every hybrid's spray, ticked off by its first cut.
+PAGES.push({ id: REGISTRY_PAGE, name: 'Orchid Registry', group: 'Life skills', title: REGISTRY_TITLE, entries: HYBRIDS.map((h) => item(h.spray)) });
 // Beekeeping's honeys (beekeeping.js): one from every apiary, and the hive's two
 // rare gifts, filled as you harvest them (game/beekeeping.js harvest).
 PAGES.push({ id: 'apiaries', name: 'Honeys of the island', group: 'Life skills', title: 'Keeper of the Bees',

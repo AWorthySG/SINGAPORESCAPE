@@ -19,6 +19,7 @@ import { signatureWeapons } from './bossWeapons.js';
 import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
+import { orchidItems } from './orchids.js';
 import { enchantItems } from './enchanting.js';
 import { beeItems } from './beekeeping.js';
 import { tinkerItems } from './tinkering.js';
@@ -1308,6 +1309,8 @@ for (const [id, name, slot, P, value, , , , art, tint, examine] of PEARL_JEWELLE
 // ---- Archaeology (archaeology.js): site materials, relics (encrusted and
 // restored), trowels and the soft brush ----
 Object.assign(RAW, digItems());
+// ---- Orchid Breeding (orchids.js): each orchid's sprays and seedlings ----
+Object.assign(RAW, orchidItems());
 // ---- Enchanting (enchanting.js): rune essence, arcane shards, glyphs and charms ----
 Object.assign(RAW, enchantItems());
 // ---- Beekeeping (beekeeping.js): honeys, beeswax, propolis, royal jelly, the

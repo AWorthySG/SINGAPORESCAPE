@@ -25,6 +25,7 @@ const SKILL_WORDS = {
   fishing: 'fish net rod', cooking: 'cook range food', firemaking: 'fire logs tinderbox', crafting: 'jewellery gems leather',
   fletching: 'bows arrows', hawkering: 'hawker stall serve customers food sell marina', construction: 'build home planks bricks nails furniture sawmill kiln workbench', herblore: 'potions brew herbs', farming: 'seeds crops patch', kampong_keeping: 'animals hens chickens eggs ducks goats milk koi sheep wool pen feed husbandry', hunter: 'traps snare', diving: 'dive reef pearls shells coral snorkel swim',
   archaeology: 'dig excavate relics museum restore trowel heritage',
+  orchids: 'orchid flowers breed hybrid cross pollinate registry botanic gardens shade-house',
   enchanting: 'enchant runes glyphs charms essence bind sockets table arcane shards',
   beekeeping: 'bees hive hives honey beeswax apiary smoker frame pollinate',
   tinkering: 'tinker cogs gadgets parts repair kit take apart disassemble bench',

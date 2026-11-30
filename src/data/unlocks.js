@@ -9,6 +9,7 @@
 //   grow    crops grow this share faster
 //   burn    fires you light burn this share longer
 //   tip     tips at your hawker stall are this share bigger (Hawkering)
+//   spray   chance an orchid cut gives an extra spray; keiki: more keikis (Orchid Breeding)
 // A rung with `teleport` opens a teleport to the skill's best training area
 // (an MRT station, from the skill guide); a rung with `recipe` names the new
 // recipe that opens at that level (the recipe's own level gates it).
@@ -75,6 +76,14 @@ export const SKILL_UNLOCKS = {
     { level: 50, name: 'Jetty teleport', desc: 'Teleport to the Sentosa Beach dive jetty', teleport: 'sentosa' },
     { level: 75, name: 'Reef sense', desc: '+10% chance of a double catch', fx: { double: 0.10 } },
     { level: 99, name: 'Pearl legend', desc: '10% more quick dives', fx: { quick: 0.10 } },
+  ],
+  // Orchid Breeding (orchids.js reads `spray`, `keiki` and `grow` itself).
+  orchids: [
+    { level: 10, name: 'Gentle snips', desc: '10% chance a cut gives an extra spray', fx: { spray: 0.10 } },
+    { level: 25, name: 'Keiki whisperer', desc: '+10% chance a cut gives a keiki', fx: { keiki: 0.10 } },
+    { level: 50, name: 'Orchid house teleport', desc: 'Teleport to Bukit Timah, by the Botanic orchid house', teleport: 'bukit_timah' },
+    { level: 75, name: 'Green fingers', desc: 'Orchids bloom 10% faster', fx: { grow: 0.10 } },
+    { level: 99, name: 'Master grower', desc: 'Orchids bloom 10% faster again, 10% more extra sprays', fx: { grow: 0.10, spray: 0.10 } },
   ],
   archaeology: [
     { level: 10, name: 'Careful digger', desc: '+5% chance of a double find', fx: { double: 0.05 } },

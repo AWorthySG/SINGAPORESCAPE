@@ -69,7 +69,7 @@ export function goSkill(game, skill) {
 // can there (best first), a fire from your logs, the farm patch that needs
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
-export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'cooking', 'smithing',
+export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'orchids', 'cooking', 'smithing',
   'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
@@ -168,6 +168,7 @@ export function lifeShortcutHint(game, skill) {
   if (skill === 'kampong_keeping') { const o = game.keeping?.penToTend(); return o ? (game.keeping.state(o) === 'ready' ? 'Animals have something for you' : 'Feed a hungry pen') : 'No pen needs you yet'; }
   if (skill === 'slayer') return 'Get a task from Rajan';
   if (skill === 'hawkering') return !game.hawker?.rented ? 'Rent your stall at Marina Bay' : game.hawker.menu().length ? 'Open your stall, auto-serve on' : 'Nothing to sell yet';
+  if (skill === 'orchids') return game.orchids?.hint() || '';
   return '';
 }
 
@@ -219,6 +220,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     if (h.rented && !game.autoGather) game.toggleAutoGather(true);
     return game.goToObject(h.obj);
   }
+  if (skill === 'orchids') return !!game.orchids?.goTend();   // the pot that needs you, auto gather on (orchids.js)
   if (MAKING[skill]) {
     const job = makingJob(game, skill);
     if (!job) { game.msg(NOTHING_TO_MAKE[skill], 'system'); return false; }
