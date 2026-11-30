@@ -30,6 +30,7 @@ import * as Priest from './priest.js';
 import * as Zealot from './zealot.js';
 import { castMult } from './classelements.js';
 import { GLYPH_KINDS, POWER_CAP, fxText as glyphFxText } from '../data/enchanting.js';
+import { warmthBonus, warmthChip } from './bonfire.js';
 
 // The same set as game.js (not exported there): the Holy path smites these races.
 const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
@@ -58,14 +59,15 @@ export function currentSpell(game) {
 }
 
 /** Bonuses split by where they come from: the gear you wear (with set bonuses),
- *  and the outside bonuses Equipment.extra adds (life perks, shrine, Dark path). */
+ *  and the outside bonuses Equipment.extra adds (life perks, shrine, Dark path,
+ *  a fire's warmth). */
 function sources(game) {
-  const b = game.equipment.bonuses(), lp = game.lifePerks(), sh = game.shrine.bonuses(), kc = game.karmaCombat();
+  const b = game.equipment.bonuses(), lp = game.lifePerks(), sh = game.shrine.bonuses(), kc = game.karmaCombat(), wb = warmthBonus(game) || {};
   const part = (k) => {
-    const life = lp[k] || 0, shrine = sh[k] || 0;
+    const life = lp[k] || 0, shrine = sh[k] || 0, warm = wb[k] || 0;
     const dark = kc.side === 'dark' && (k === 'critDmg' || k === 'lifesteal') ? kc[k] || 0 : 0;
     const total = b[k] || 0;
-    return { total, gear: total - life - shrine - dark, life, shrine, dark };
+    return { total, gear: total - life - shrine - dark - warm, life, shrine, dark, warm };
   };
   return { b, part, kc };
 }
@@ -73,7 +75,7 @@ function sources(game) {
 /** "gear 12 + life skills 6 ..." lines for a gear-style bonus (no zero parts). */
 function bonusParts(p, unit = '%') {
   const f = unit === '%' ? (v) => pct(v) : (v) => `${v > 0 ? '+' : ''}${num(v)}`;
-  return [['Gear', p.gear], ['Life skill perks', p.life], ['Shrine blessings', p.shrine], ['Dark path', p.dark]]
+  return [['Gear', p.gear], ['Life skill perks', p.life], ['Shrine blessings', p.shrine], ['Dark path', p.dark], ['Fire\'s warmth', p.warm]]
     .filter(([, v]) => v).map(([l, v]) => [l, f(v)]);
 }
 
@@ -442,6 +444,12 @@ export function activeEffects(game) {
   }
   if (game.burstWard > 0) out.push({ kind: 'blessing', name: 'Burst ward', detail: 'every blow stopped', left: game.burstWard * TICK_MS, off: '' });
   if (game.burstZeal > 0) out.push({ kind: 'blessing', name: 'Burst zeal', detail: `${fracPct(burstPower(game.skills.prayer).zeal)} damage`, left: game.burstZeal * TICK_MS, off: '' });
+  const warm = warmthChip(game);   // standing in a fire's warmth (bonfire.js)
+  if (warm) {
+    const f = game.warmthFire;
+    out.push({ kind: 'combat', name: 'Fire\'s warmth', detail: `+${warm.pct}% damage while within ${warm.radius} tiles of the fire`,
+      left: f.lifetime > 0 && f.lifetime !== Infinity ? f.lifetime * TICK_MS : null, off: '' });
+  }
   if (game.braceTicks > 0) out.push({ kind: 'combat', name: 'Brace', detail: 'incoming damage halved', left: game.braceTicks * TICK_MS, off: '' });
   if (game.blessedMs > 0) out.push({ kind: 'blessing', name: 'Blessed', detail: `combat XP ${times(game.xpBreakdown().blessed)}`, left: game.blessedMs, off: '' });
   if (game.slayer?.task) out.push({ kind: 'slayer', name: 'Slayer task', detail: `${game.slayer.task.remaining} ${game.slayer.task.name} left, ${pct(game.slayerBonus().dmg)} damage to them`, left: null, off: '' });

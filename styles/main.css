@@ -3095,6 +3095,28 @@ body.cb-safe #hp-orb.low::after {
 @media (hover: none) and (pointer: coarse) {   /* not plain (pointer: coarse): layout.test reads the last block of that name */
   #play-hud .ph-focus, #play-hud .ph-rested, #play-hud .ph-grave { min-height: 44px; }
 }
+/* A fire's warmth (src/ui/warmthchip.js): a flame tag on the end of the life
+   bar. The bar ignores taps; the tag takes them, through a hit area taller
+   than it looks. It pops once when the warmth starts or grows. */
+#hp-bar #warm-chip {
+  position: relative; z-index: 1; pointer-events: auto; cursor: var(--cur-pointer);
+  margin: 0 -4px 0 auto; flex: none; display: inline-flex; align-items: center; gap: 2px;
+  height: 18px; padding: 0 6px 0 2px; box-sizing: border-box;
+  font-family: inherit; font-size: 11px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: #7a2f08; background: #ffd9a3; border: 1.5px solid var(--aw-ink); border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(255, 170, 70, .45); text-shadow: none;
+}
+#hp-bar #warm-chip::before { content: ""; position: absolute; inset: -13px -6px; }
+#hp-bar #warm-chip.hidden { display: none; }
+#hp-bar #warm-chip .wc-ic { width: 16px; height: 16px; flex: none; }
+#hp-bar #warm-chip.pop { animation: warm-chip-pop .7s ease-out; }
+@keyframes warm-chip-pop {
+  0% { transform: scale(.6); box-shadow: 0 0 0 2px rgba(255, 170, 70, .45); }
+  40% { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(255, 170, 70, .55); }
+  100% { transform: scale(1); box-shadow: 0 0 0 2px rgba(255, 170, 70, .45); }
+}
+body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
+@media (prefers-reduced-motion: reduce) { #hp-bar #warm-chip.pop { animation: none; } }
 /* ---------------- Boss mechanics (src/game/bossmech.js) ---------------- */
 .cx-mech { border-left: 4px solid #9a6ae8; padding-left: 8px; }
 /* ---------------- Collection log, pets and Endless Gate modifiers ---------------- */
