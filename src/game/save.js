@@ -123,7 +123,8 @@ export function snapshot(game) {
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
       worldLabels: game.worldLabels || 'smart', tips: game.tipsOn !== false, tipsSeen: [...(game.tipsSeen || [])],
       colourBlind: !!game.colourBlind, reduceMotion: !!game.reduceMotion, screenShake: game.screenShake !== false, xpDisplay: game.xpDisplay || 'combined',
-      tapClose: game.tapClose !== false, depthView: game.depthView !== false, vibration: game.vibration !== false, immersiveHud: game.immersiveHud !== false },
+      tapClose: game.tapClose !== false, depthView: game.depthView !== false, cameraAngle: game.cameraAngle || 'deep',
+      vibration: game.vibration !== false, immersiveHud: game.immersiveHud !== false },
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
     jobClass: game.jobClass,
@@ -585,6 +586,8 @@ function loadFields(game, data) {
   game.depthView = data.settings?.depthView !== false;   // Settings > Depth view (older saves: on)
   game.vibration = data.settings?.vibration !== false;   // Settings > Vibration (older saves: on)
   game.immersiveHud = data.settings?.immersiveHud !== false;   // Settings > Immersive HUD (older saves: on, as the owner wants)
+  // Settings > Camera angle (render/projection.js); older saves: Deep, the new default.
+  game.cameraAngle = ['gentle', 'deep', 'deeper'].includes(data.settings?.cameraAngle) ? data.settings.cameraAngle : 'deep';
   // The windows' remembered tabs and filters (older saves: none; windowease.js checks each value).
   game.uiMemory = data.uiMemory && typeof data.uiMemory === 'object' && !Array.isArray(data.uiMemory) ? data.uiMemory : null;
   // Settings > XP display (xpdisplay.js); older saves: Combined.

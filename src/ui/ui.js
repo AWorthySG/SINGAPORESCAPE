@@ -3637,12 +3637,36 @@ export class UI {
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
     });
     // The tilted 2.5D camera (render/depthview.js); Low graphics keeps the flat view.
+    let angleRow = null;
     row('Depth view', () => this.game.depthView !== false, () => {
       this.game.depthView = this.game.depthView === false;
       this.game.depthPaused = false;   // (set when a slow device gave it up for the visit, depthview.js)
       this.game.saveSoon = true;
       if (this.game.depthView && this.game.lowFx) this.game.msg('Depth view shows with Graphics on High.', 'system');
+      angleRow?.refresh();
     });
+    // How far the depth view's camera leans back (render/projection.js): three
+    // choices side by side, the current one lit; faded while Depth view is off.
+    angleRow = group.appendChild(document.createElement('div'));
+    angleRow.className = 'set-row set-seg';
+    const angleLbl = angleRow.appendChild(document.createElement('span'));
+    angleLbl.className = 'set-lbl'; angleLbl.textContent = 'Camera angle';
+    const segs = angleRow.appendChild(document.createElement('span'));
+    segs.className = 'set-segs'; segs.setAttribute('role', 'radiogroup'); segs.setAttribute('aria-label', 'Camera angle');
+    for (const [id, name] of [['gentle', 'Gentle'], ['deep', 'Deep'], ['deeper', 'Deeper']]) {
+      const b = segs.appendChild(document.createElement('button'));
+      b.type = 'button'; b.textContent = name; b.dataset.angle = id; b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => { this.game.cameraAngle = id; this.game.saveSoon = true; angleRow.refresh(); });
+    }
+    angleRow.refresh = () => {
+      for (const b of segs.children) {
+        const on = b.dataset.angle === (this.game.cameraAngle || 'deep');
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+      angleRow.classList.toggle('off', this.game.depthView === false);
+    };
+    angleRow.refresh();
     row('Minimal HUD', () => !!this.game.minimalHud, () => {
       this.game.minimalHud = !this.game.minimalHud;
       this.game.saveSoon = true;
