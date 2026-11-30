@@ -547,6 +547,8 @@ export class Game {
     this.worldLabels = 'smart';     // Settings > World labels: smart / all / off (render/worldlabels.js)
     this.tipsOn = true;             // Settings > Tips: On / Off
     this.tipsSeen = new Set();      // first-time tips this save has shown (ui/tips.js)
+    this.vibration = true;          // Settings > Vibration (ui/haptics.js; saved)
+    this.immersiveHud = true;       // Settings > Immersive HUD (ui/immersivehud.js; saved)
     this._footSt = {};              // footFx's memory of your last step and turn
     this.cfx = new CombatFx();      // pooled impact, crit, death and level-up effects (render/combatfx.js)
     // Screen-shake state (big hits, boss slams). Decays over shakeDur ms.
@@ -1056,6 +1058,10 @@ export class Game {
   banner(html, tag) { this.ui?.showBanner(html, tag); this.saveSoon = true; }
   addHitsplat(entity, dmg, opts = {}) {
     if (entity && dmg > 0) entity.hurt = 200; // flash the struck entity
+    // A hit on you, or a crit of yours: the phone's buzz and the immersive HUD listen, merged into a number or not (ui/haptics.js, ui/immersivehud.js).
+    if (dmg > 0 && !opts.text && (entity === this.player || opts.critX)) {
+      this.bus.emit('hit', { player: entity === this.player, dmg, maxHp: entity === this.player ? this.maxHp() : entity?.maxHp, critX: opts.critX || 0 });
+    }
     // Very fast attacks: hits landing on the same foe within 120ms of its last
     // number add into that number instead of each drawing its own, so a flurry
     // stays readable and cheap to draw. Text splats and crits keep their own.
@@ -4093,6 +4099,7 @@ export class Game {
       if (++this.moral.heroKills >= HERO_KILLS_PER_GOOD) { this.moral.heroKills = 0; this.addGood(1); }
     }
     juiceKill(this, npc);   // it alone freezes for a beat before it falls
+    this.bus.emit('kill', { npcId: npc.npcId, boss: !!npc.def.boss, champion: !!npc.champion });   // (ui/haptics.js)
     ClassEl.onKill(this, npc);   // Ash's Cinders
     if (npc.def.boss) {
       this.msg(`You have slain ${npc.name}!`, 'combat');
