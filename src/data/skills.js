@@ -56,7 +56,7 @@ export const SKILLS = [
   { id: 'archaeology', name: 'Archaeology', icon: '🏺', color: '#b07a4a',
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
   { id: 'songbirds', name: 'Songbird Keeping', icon: '🐦', color: '#3a9ab0',
-    group: 'other', desc: 'Keep songbirds, train their songs at the bird corner and enter the Sunday singing contest.' },
+    group: 'other', desc: 'Keep songbirds, train their songs at the bird corner and enter the Sunday contest.' },
   ...ISLAND_LIFE,
 ];
 
