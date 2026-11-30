@@ -20,36 +20,14 @@ import { getItem } from '../data/items.js';
 import { unlockFx, unlockRand } from './skillunlocks.js';
 import { kampongBounty } from './jackpot.js';
 import { HOME_W, HOME_H } from './home.js';
+import { findApiarySpot } from './beekeeping.js';   // a farm is an apiary's shape: the same search
 import { TICK_MS } from '../config.js';
 import { chebyshev, randInt } from '../core/utils.js';
 
-const COLS = 3, ROWS = 2;              // a farm's pens: three across, two deep...
-const PATCH_W = 2 * COLS - 1, PATCH_H = 2 * ROWS - 1;   // ...a free tile between each
+const COLS = 3, ROWS = 2;              // a farm's pens: three across, two deep, a free tile between each (as an apiary's hives)
 // The home's pens, as [dx, dy] from the plot's top-left corner: two rows just
 // north of it, a free tile between each.
 const HOME_SPOTS = [[1, -2], [3, -2], [5, -2], [7, -2], [2, -4], [6, -4]];
-
-/** The top-left tile of the first patch of open ground round `anchor` with
- *  room for a farm and a free ring round it, inside `zone` and clear of the
- *  home plot (and the rows round it its hives and pens use); or null. */
-export function findFarmSpot(world, anchor, zone, plot) {
-  const clearOfHome = (x0, y0) => !plot || x0 + PATCH_W < plot.x - 1 || x0 > plot.x + HOME_W || y0 + PATCH_H < plot.y - 6 || y0 > plot.y + HOME_H + 4;
-  const free = (x0, y0) => {
-    if (!clearOfHome(x0, y0)) return false;
-    for (let y = y0 - 1; y <= y0 + PATCH_H; y++) for (let x = x0 - 1; x <= x0 + PATCH_W; x++) {
-      if (!world.inBounds(x, y) || world.isBlocked(x, y) || world.objectAt(x, y)) return false;
-      if (zone && world.zoneAt?.(x, y)?.name !== zone) return false;
-    }
-    return true;
-  };
-  for (let r = 0; r <= 30; r++) {
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      if (free(anchor.x + dx, anchor.y + dy)) return { x: anchor.x + dx, y: anchor.y + dy };
-    }
-  }
-  return null;
-}
 
 export class KampongKeeping {
   constructor(game) {
@@ -71,7 +49,7 @@ export class KampongKeeping {
       const st = w.station?.(f.station);
       if (!st) continue;
       const zone = w.zoneAt?.(st.x, st.y)?.name || f.region;
-      const at = findFarmSpot(w, { x: st.x + f.offset[0], y: st.y + f.offset[1] }, zone, this.game.home?.origin);
+      const at = findApiarySpot(w, { x: st.x + f.offset[0], y: st.y + f.offset[1] }, zone, this.game.home?.origin);
       if (!at) continue;
       const pens = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
