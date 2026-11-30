@@ -105,7 +105,9 @@ images or zips (sheets on white backgrounds); it is cut out, sized, saved as
 |---|---|---|---|
 | Monster species | `assets/creatures/species/<family>.webp` | `SPECIES_ART` (sprites.js) | 256px, run through `tools/unify_creatures.py` |
 | Bosses | `assets/creatures/bosses/<npcId>.webp` | `BOSS_ART` | 320px, unify too |
-| Boss rigs | `assets/creatures/bosses/rig/<id>_<part>.webp` | `RIGS` | only the Eternal Wyrm so far |
+| Boss rigs | `assets/creatures/bosses/rig/<id>_<part>.webp` | `RIGS` | every boss except the Abyssal Oarfish |
+| Monster species rigs | `assets/creatures/species/rig/<family>_<part>.webp` | `creatureRigs.js` | many species; the rest glide as one picture |
+| Hero rigs | `assets/creatures/hero/rig/<classId>-<part>.webp` | `heroRig.js`, `rangedHeroRig.js` | six parts per class; see `hero/rig/README.md` |
 | Class heroes | `assets/creatures/hero/<classId>.webp` | `CLASS_HERO_ART` | 256px tall |
 | Townsfolk | `assets/creatures/townsfolk/<npcId>.webp` | `TOWN_ART` | 256px tall |
 | Item icons | `assets/icons/item-<id>.webp` | `ITEM_ART` (icons.js) | 160px |
@@ -151,18 +153,18 @@ rules keep that safe:
    agent only when the owner says so), one PR at a time, each landing on the
    live site. After a merge, check the "Test & Deploy" Action went green.
 
-## Current state and open threads (Oct 2026)
+## Current state and open threads (Nov 2026)
 
-- All painted art is in except **hero animation parts**. Heroes currently walk
-  with a puppet animation cut from their single picture (feet step in turn,
-  bounce, lean, turn-around, idle breathing; `heroPuppet` in sprites.js). The
-  owner has a prompt page asking a design agent for a six-part sheet per class
-  (body, front arm + weapon, back arm, two feet, strike arm), Swordsman first as
-  a pilot. When it arrives: cut the parts, add a hero rig (like `RIGS`), and
-  animate arms and weapon swings.
-- Boss rigs exist only for the Eternal Wyrm; layered-part prompts for the other
-  bosses were handed to the owner.
-- Fires and farm patches are still drawn procedurally (they animate or show
-  growth stages); everything else in the world uses painted art.
+- Heroes are rigged: each class has six painted parts in
+  `assets/creatures/hero/rig/` (melee in `heroRig.js`, ranged and magic in
+  `rangedHeroRig.js`; see that folder's README). `heroPuppet` in sprites.js is
+  only the fallback while parts load or for paintings without parts.
+- Every boss has a part rig except the Abyssal Oarfish. Many monster species
+  are rigged (`creatureRigs.js`); the rest still glide as a single picture.
+- Campfires and farm patches have painted frames (`obj-fire-*`,
+  `obj-farm_patch-*`). What is still drawn in code (festival decorations,
+  fireworks, ground details, ambient cats/birds, combat and spell effects) is
+  listed in README.md under "Art still drawn in code", with the painted sheet
+  that would replace the festival pieces.
 - Auto battle and quest auto-travel ("Go" in the quest journal) were reworked
   recently; there are integration tests for both.
