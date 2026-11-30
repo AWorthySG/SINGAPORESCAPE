@@ -17,6 +17,7 @@ import { greetingFor, alignmentTier } from '../data/alignment.js';
 import { PET_BY_ID } from './pets.js';
 import { weatherAt } from '../render/weather.js';
 import { repRank, repAtLeast } from './reputation.js';
+import { townLines } from './townlife.js';
 import {
   MEMORY_LINES, MORNING_LINES, EVENING_LINES, NIGHT_LINES, RAIN_LINES, AMBIENT_LINES,
   BOSS_TAUNTS_BY_ID, BOSS_TAUNTS_BY_RACE, BOSS_TAUNT_FALLBACK, REGION_NEWS, NEWS_FALLBACK,
@@ -27,6 +28,8 @@ export const FRESH_MS = 2 * DAY_CYCLE_MS;
 // within REMARK_RANGE tiles who hasn't said anything for a while.
 export const REMARK_EVERY = 20, REMARK_RANGE = 5, REMARK_NPC_GAP = 150;
 const DEED_KINDS = ['boss', 'champion', 'quest', 'event'];
+// Other lines that count as news: a pet, a grudge, a level just gained, a festival (townlife.js).
+const NEWS_KINDS = new Set(['pet', 'distrust', 'feat', 'festival']);
 
 export const freshDeeds = () => ({});
 
@@ -92,6 +95,7 @@ export function memoryLines(game, region) {
     else if (repAtLeast(game, region, 'friend')) fill('rank', MEMORY_LINES.rank);
   }
   for (const l of momentLines(game)) out.push({ kind: 'moment', text: l });
+  for (const l of townLines(game)) fill(l.kind, [l.line], l.extra);   // the hour, heavy weather, your latest level and gear (townlife.js)
   fill('name', MEMORY_LINES.name);
   if (game.jobClass) fill('class', MEMORY_LINES.class);
   if ((game.fightLevel?.() || 1) >= 5) fill('level', MEMORY_LINES.level);
@@ -101,7 +105,7 @@ export function memoryLines(game, region) {
 /** One remark, picked by `r` in [0,1): news beats small talk most of the time. */
 export function remarkFor(game, region, r) {
   const lines = memoryLines(game, region);
-  const news = lines.filter((l) => DEED_KINDS.includes(l.kind) || l.kind === 'pet' || l.kind === 'distrust');
+  const news = lines.filter((l) => DEED_KINDS.includes(l.kind) || NEWS_KINDS.has(l.kind));
   if (news.length && r < 0.6) return pick(news, r / 0.6).text;
   const rest = lines.length ? lines : AMBIENT_LINES.map((t) => ({ text: t }));
   return pick(rest, r < 0.6 ? r / 0.6 : (r - 0.6) / 0.4).text;

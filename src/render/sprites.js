@@ -1328,7 +1328,8 @@ function drawTownIdle(c, id, imgs, h, seed, opts, face) {
   const blink = !!d.piv.body_blink && (t + ph) % 4300 < 150;
   // Every so often a friendly wave (or, without a loose arm, a little nod of
   // the whole body); otherwise the arm hangs, stirring a little.
-  const w = ((t + ph * 1.3) % 12000) / 1800;
+  // (A wave the town asked for as you came up, townlife.js, plays in the same window.)
+  const w = opts.greet >= 0 ? opts.greet : ((t + ph * 1.3) % 12000) / 1800;
   const greet = !opts.calm && w < 1 ? stepLift(w) * (1 - move) : 0;
   const waving = !acting?.work && greet > 0.02 && move < 0.06 && d.piv.arm_wave;
   const sway = opts.calm ? 0 : Math.sin(t * 0.0021 + ph) * 0.05 * (1 - move) + step * 0.15 + (acting?.arm || 0);

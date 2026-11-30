@@ -3,6 +3,8 @@ import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLo
 import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
+import { drawStallShutter, drawNightLamp } from './townlife.js';
+import { waveK } from '../game/townlife.js';
 import { buildingSun, isDepthShop } from './streetdepth.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
@@ -483,6 +485,7 @@ export class Renderer {
           ctx.restore();
         } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean);
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
+        if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
         if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);
         if (type === 'hawkstall') {
           const now = performance.now();
@@ -675,7 +678,7 @@ export class Renderer {
         const sq = applySquash(ctx, n, hurt, cx + off.x, cy + 12 * sc + off.y);
         drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
-          moving: n.isMoving, walk: n.walkPhase, move: n.animMove,
+          moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family,
           attackK: n.swingProgress ? n.swingProgress() : -1,
           hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
@@ -686,6 +689,7 @@ export class Renderer {
         });
         if (sq) ctx.restore();
         if (sp) ctx.restore();
+        if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + off.x, cy + off.y, night, timeMs, calm);   // keeping their post after dark
         if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
       } });
     }

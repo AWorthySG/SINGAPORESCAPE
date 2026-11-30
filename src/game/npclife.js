@@ -25,6 +25,7 @@ import { ROUTINES, GIVER_ROUTINE, CHAT_EXCHANGES, SLEEP_LINE } from '../data/npc
 import { addRep, repOnKill, repOnMoral, seedRep, REP_GAIN } from './reputation.js';
 import { noteDeed, tickMemory, hash01, fillLine } from './memory.js';
 import { syncConsequences } from './consequences.js';
+import { tickTown } from './townlife.js';
 
 const UPDATE_BOX = 46;           // the same box doTick ticks NPCs in
 export const HOLD_TICKS = 20;    // a clicked NPC waits ~12s for you to arrive
@@ -316,6 +317,7 @@ export function tickLife(game) {
     if (Math.abs(pair.a.x - p.x) <= CHAT_HEAR && Math.abs(pair.a.y - p.y) <= CHAT_HEAR) stepChat(game, pair, hour);
   }
   if (game.tickCount % POLL_EVERY === 0) pollDeeds(game, L);
+  tickTown(game);   // lunch at the food stalls, and townsfolk who turn and wave (townlife.js)
   tickMemory(game);
 }
 
