@@ -1,6 +1,8 @@
 import { getItem } from '../data/items.js';
 import { carrySummary } from '../game/carry.js';
 import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
+import { gearMark } from '../game/gearmark.js';
+import { canDualPair } from '../game/equipment.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 
@@ -32,6 +34,21 @@ function gearCard(label, id, q, suffix = '') {
   const art = id ? `<span class="trade-icon">${lazyIcon(itemIconSVG(id, 40))}</span>` : '';
   return `<div class="gc-piece">${art}<div><span class="gc-piece-label">${label}</span>
     <strong>${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
+}
+
+/** The pack slot holding this copy (id and quality), or -1. */
+function packIndex(game, id, q) {
+  return game.inventory.slots.findIndex((s) => s && s.id === id && (s.q || null) === (q || null));
+}
+
+/** Put the compared copy on, in the hand the comparison is about. */
+function equipFromComparison(game, data) {
+  const i = packIndex(game, data.id, data.quality);
+  if (i < 0) return false;
+  const main = game.equipment.get('weapon');
+  if (getItem(data.id).equip.slot === 'weapon' && canDualPair(data.id, main)) game.equipItem(i, { offhand: data.slot === 'shield' });
+  else game.equipItem(i);
+  return true;
 }
 
 function detailsHTML(data, source) {
@@ -124,6 +141,24 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         picker.textContent = SLOT_NAMES[data.slot];
       }
       details.innerHTML = detailsHTML(data, source);
+      // One tap to put it on, when you carry this copy and can wear it: the
+      // comparison used to end in "Back", then a hunt through the bag for it.
+      const worn = data.worn === id && (data.wornQuality || null) === (data.quality || null);
+      if (data.ready && !worn && packIndex(ui.game, id, data.quality) >= 0) {
+        const mark = gearMark(ui.game, id, data.quality);
+        const equip = document.createElement('button');
+        equip.type = 'button';
+        equip.className = `gc-equip${mark ? ` ${mark}` : ''}`;
+        const hand = data.slots.length > 1 ? ` in ${SLOT_NAMES[data.slot].toLowerCase()}` : '';
+        equip.textContent = `${mark === 'up' ? '▲ ' : ''}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${hand}${mark === 'up' ? ': an upgrade' : ''}`;
+        equip.onclick = () => {
+          if (!equipFromComparison(ui.game, data)) return;
+          if (origin) returnToOrigin(); else ui.closeModal();
+        };
+        // Near the top, under the requirements line: a phone shows the table's end only after a scroll.
+        const status = details.querySelector('.gc-status');
+        if (status) status.after(equip); else details.append(equip);
+      }
     }
     draw();
   });

@@ -100,7 +100,9 @@ import { CompactHud } from './compacthud.js';
 import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
-import { upgradeSlots, wouldWear, carryPreview } from '../game/bestpick.js';   // Equip best's own rule, for every upgrade signal
+import { upgradeSlots, carryPreview } from '../game/bestpick.js';   // Equip best's own rule, for every upgrade signal
+import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
+import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
 import { improveCount } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
@@ -1436,22 +1438,18 @@ export class UI {
         const sl = this.game.inventory.slotAt(i);
         if (!sl) return '';
         const item = getItem(sl.id);
-        return `<b>${qualityNameHTML(sl.id, sl.q)}</b><br><span style="opacity:.8">${item.examine}</span>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
+        return `<b>${qualityNameHTML(sl.id, sl.q)}</b>${gearMarkTag(gearMarker(this.game)(sl.id, sl.q))}<br><span style="opacity:.8">${item.examine}</span>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
       cell._sig = null;
       grid.appendChild(cell);
       cells.push(cell);
     }
     while (cells.length > slots.length) cells.pop().remove();
-    // Whether a piece beats what you wear only changes with your gear, levels or
-    // style, so it is worked out once per piece until one of those changes (the
-    // endless pack holds hundreds of pieces late on, and every pickup redraws it).
-    const eqp = this.game.equipment, sk = this.game.skills;
-    // (Each worn piece's lines by stat and size: a replaced line changes what carries over.)
-    const gearKey = this.game.combatMode() + '|' + ['attack', 'strength', 'defence', 'ranged', 'magic', 'agility', 'prayer'].map((k) => sk.level(k)).join(',')
-      + '|' + EQUIP_SLOTS.map((sl) => { const w = eqp.get(sl); return w ? `${w}:${eqp.qualityIn?.(sl) || ''}:${eqp.refineLevel(w)}:${eqp.masteryRank(w)}:${(eqp.enchantLines?.(w) || []).map((l) => l.stat + l.value).join('+')}` : ''; }).join(',');
-    if (this._betterKey !== gearKey) { this._betterKey = gearKey; this._betterOf = new Map(); }
-    const betterOf = this._betterOf;
+    // Whether a piece beats (▲) or trails (▼) what you wear only changes with your
+    // gear, levels, class or style, so gearmark.js keeps each piece's mark until
+    // one of those changes (the endless pack holds hundreds of pieces late on,
+    // and every pickup redraws it).
+    const markOf = gearMarker(this.game);
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       const cell = cells[i];
@@ -1464,20 +1462,14 @@ export class UI {
       if (!show) continue;
       if (s) found = true;
       let sig = 'empty';
-      let up = 0, rl = 0, better = false;
+      let up = 0, rl = 0, mark = null;
       if (s) {
         if (item.equip) {
           up = this.game.equipment.masteryRank(s.id);
           rl = this.game.equipment.refineLevel(s.id);
-          const ln = eqp.enchantLines(s.id);
-          const bk = `${s.id}|${s.q || ''}|${up}|${rl}${ln.length ? `|${ln.map((l) => l.stat + l.value).join('+')}` : ''}`;
-          better = betterOf.get(bk);
-          if (better === undefined) {
-            better = wouldWear(this.game, s);   // what Equip best would put on, ★ and lines carried over (bestpick.js)
-            betterOf.set(bk, better);
-          }
+          mark = markOf(s.id, s.q);   // Equip best's rule, ★ and lines carried over (gearmark.js)
         }
-        sig = `${s.id}|${s.qty}|${up}|${rl}|${better ? 1 : 0}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
+        sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
       }
       if (cell._sig === sig) continue;
       cell._sig = sig;
@@ -1494,8 +1486,8 @@ export class UI {
       if (up || rl) html += this._gearBadge(s.id);
       if (item.equip) html += glyphMark(this.game, s.id);   // a glyphed piece's shimmer and pips (enchantui.js)
       if (s.q) html += this._qualityPip(s.q);   // a quality copy: a dot in its colour
-      // Green arrow on gear that beats what you're wearing (and you can wear it).
-      if (better) html += '<span class="gear-up" title="Better than what you are wearing">▲</span>';
+      // Green ▲ on gear that beats what you're wearing (and you can wear it), red ▼ on weaker gear.
+      html += gearMarkHTML(mark);
       cell.innerHTML = html;
     }
     const empty = this._invTools?.empty;
@@ -4682,7 +4674,7 @@ export class UI {
   // Shared item cell ---------------------------------------------------
   // `menu` lists the amount choices (Buy 5, Withdraw all ...): a right-click menu on
   // desktop, and buttons on the press-and-hold card on phones, which have no right-click.
-  _cell(id, qty, { onClick, menu, tooltip, q = null, action = null } = {}) {
+  _cell(id, qty, { onClick, menu, tooltip, q = null, action = null, mark = null } = {}) {
     const item = getItem(id);
     const cell = document.createElement(action ? 'button' : 'div');
     cell.className = 'item-cell';
@@ -4700,7 +4692,7 @@ export class UI {
         this.showContextMenu(at.left, at.bottom, menu(), 'Amounts', cell);
       });
     }
-    cell.innerHTML = `<span>${lazyIcon(itemIconSVG(id, 30))}</span>${q ? this._qualityPip(q) : ''}`;
+    cell.innerHTML = `<span>${lazyIcon(itemIconSVG(id, 30))}${gearMarkHTML(mark)}</span>${q ? this._qualityPip(q) : ''}`;
     if (item.stackable || qty > 1) {
       const lbl = stackLabel(qty);
       const q = document.createElement('span'); q.className = 'qty'; q.textContent = lbl.text;
@@ -4709,7 +4701,8 @@ export class UI {
     if (onClick) cell.addEventListener('click', onClick);
     if (menu) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, menu()); });
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
-    this._tip(cell, tooltip || (() => `<b>${qualityNameHTML(id, q)}</b><br><span style="opacity:.8">${item.examine || ''}</span>${q && item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
+    // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
+    this._tip(cell, tooltip || (() => `<b>${qualityNameHTML(id, q)}</b>${item.equip ? gearMarkTag(gearMarker(this.game)(id, q)) : ''}<br><span style="opacity:.8">${item.examine || ''}</span>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
     return cell;
   }
 
