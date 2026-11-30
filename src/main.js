@@ -207,14 +207,22 @@ function frame() {
     const loadingTitle = title.active && !title.ready;
     title.frame(dt);   // on the title: tours the camera, runs the loading bar
     const p2 = ph ? now() : 0;
+    // The frame the loading ends shows the Enter button: when the painted
+    // title covers the world, that frame skips drawing it and the next one
+    // draws the last loading view instead, so the button isn't held back
+    // by a whole draw of a world no one can see yet.
+    const enterShows = loadingTitle && title.ready && title.worldHidden;
+    if (enterShows) sceneNeedsRedraw = true;
     // Keep the opening view cached for the fade, including the last loading
     // frame and any resize that cleared the canvas behind the title.
-    if (sceneNeedsRedraw || loadingTitle || !title.worldHidden) {
+    else if (sceneNeedsRedraw || loadingTitle || !title.worldHidden) {
       renderer.render(t);
       sceneNeedsRedraw = false;
     }
     const p3 = ph ? now() : 0;
-    ui.renderMinimap();
+    // The minimap is out of sight behind the title: its first painting waits
+    // until the loading is done (it is ready long before the title leaves).
+    if (!loadingTitle) ui.renderMinimap();
     // Frames whose work keeps running long trim the decorative extras (governor.js).
     // So do frames that keep arriving slowly whatever the work (a phone whose
     // painting can't keep up): the extras go before the resolution does.

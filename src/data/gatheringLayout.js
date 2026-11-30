@@ -102,7 +102,8 @@ function assignEncounters(spawns, canSpawn, protectedTiles, zoneAt, occupied, w)
         // bottom, its two ends between (the order a scan of the square has).
         for (let dy = -r; dy <= r && !dest; dy++) for (let dx = -r; dx <= r && !dest; dx += dy === -r || dy === r ? 1 : 2 * r) {
           const x = s.x + dx, y = s.y + dy;
-          if (canSpawn(x, y) && !occupied.has(y * w + x) && zoneAt(x, y) === zone && !protectedTiles(x, y, reach)) dest = { x, y };
+          // (Cheapest and likeliest to fail first; the set lookup last.)
+          if (canSpawn(x, y) && !protectedTiles(x, y, reach) && zoneAt(x, y) === zone && !occupied.has(y * w + x)) dest = { x, y };
         }
       }
     }
@@ -219,7 +220,7 @@ function placementPools(w, h, terrain, T, zoneIds, reach, menace, reserved, guar
     if (menace[i] || reserved[i] || guard[i]) continue;
     const wet = t === T.WATER;
     if (!wet && (t === T.PATH || t === T.WOOD || !reach[i])) continue;
-    if (!SIDES.some(([a, b]) => reach[(y + b) * w + x + a])) continue;
+    if (!reach[i + 1] && !reach[i - 1] && !reach[i + w] && !reach[i - w]) continue;   // (the four SIDES)
     const k = (y / CELL | 0) * cellCount + (x / CELL | 0);
     const col = wet ? (sea[i] ? 3 : 2) : t === T.STONE || t === T.SAND ? 1 : 0, byCell = cells[col];
     // Some cells straddle a district boundary. Keep their tiles by level band.
