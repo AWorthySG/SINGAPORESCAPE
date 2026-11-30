@@ -29,6 +29,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
+import { drawWindsock, drawWauBench, drawKitePole } from './wauart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3133,6 +3134,10 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     drawDiveWorldBed(ctx, obj, cx, cy);
     return drawDiveMarker(ctx, obj, cx, cy, time, low);
   }
+  // Wau Kite-making's windsock, bench and kite pole: drawn (wauart.js).
+  if (t === 'kitefield') return drawWindsock(ctx, cx, cy, low ? 0 : time);
+  if (t === 'waubench') return drawWauBench(ctx, cx, cy);
+  if (t === 'waupole') return drawKitePole(ctx, obj, cx, cy, low ? 0 : time);
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
   if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);

@@ -76,6 +76,14 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Reef sense', desc: '+10% chance of a double catch', fx: { double: 0.10 } },
     { level: 99, name: 'Pearl legend', desc: '10% more quick dives', fx: { quick: 0.10 } },
   ],
+  // Wau Kite-making: its benches' kept materials and double makes, a teleport to the first kite field.
+  wau: [
+    { level: 10, name: 'Neat paper', desc: '5% chance a kite keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick frames', desc: '5% chance to make two kites in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Kite field teleport', desc: 'Teleport to Marina Bay, by the kite field', teleport: 'marina_bay' },
+    { level: 75, name: 'Master of the bench', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Wau master', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+  ],
   archaeology: [
     { level: 10, name: 'Careful digger', desc: '+5% chance of a double find', fx: { double: 0.05 } },
     { level: 25, name: 'Keen eye', desc: '5% chance to dig twice in one go', fx: { quick: 0.05 } },

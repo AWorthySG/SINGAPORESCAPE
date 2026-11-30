@@ -240,6 +240,7 @@ const stationActions = {
   hawkering: ['Stall wok', 'Cook'],
   herblore: ['Herblore', 'Brew'],
   archaeology: ['Restoration bench', 'Restore'],
+  wau: ['Kite-maker\'s bench', 'Make'],
   fletching: ['Fletching', 'Fletch'],
 };
 

@@ -85,6 +85,7 @@ import { REWARD_COINS_EACH, REWARD_COINS_MIN, REWARD_COINS_MAX, REWARD_LAMPS } f
 // ---------------- Little helpers for the numbers ----------------
 import { AOrAn } from '../core/utils.js';
 import { SMITH } from './smithing.js';
+import { WAU_KITES, KITE_FLIGHTS, FESTIVAL_EVERY } from './wau.js';
 import { ROUND_SPEND, SPECIAL_CHANCE, INCENDIARY_SHARE, SHOCK_SHARE, FROST_SLOW_TICKS } from '../game/rounds.js';
 // One number formatter for them all: toLocaleString makes a new one at every
 // call, and the tables below format a few thousand numbers as the game loads.
@@ -1250,6 +1251,20 @@ export const CHAPTERS = [
             '**Auto-serve** (the auto gather switch) keeps serving from what you carry, best dish first.',
             'Levels bring more counters and faster service, **VIP regulars** with special orders and big tips (level 40), and **signature dishes** cooked at the stall\'s wok from the Hawker Auntie\'s dry goods.',
             'From level 100 customers order the endgame dishes; at level 50 a skill unlock teleports you to Marina Bay.',
+          ] },
+        ],
+        see: ['skill-unlocks', 'home'],
+      },
+      {
+        id: 'wau-kites', title: 'Wau kites',
+        summary: `Wau Kite-making: make ${WAU_KITES.length} kinds of Malay kite and fly them at the windy kite fields.`,
+        body: [
+          'Make **wau kites** at a **kite-maker\'s bench** (beside the Marina Bay and Punggol kite fields) from **logs** and **feathers**, with a knife; the endgame kites take a bar too, for the bridle. Then fly them: tap a kite field\'s **windsock** and your kite goes up for a few seconds, however fast you tap.',
+          { list: [
+            'Three **gusts** come during a flight: **tug** the string in a gust\'s window (the big button) and it carries the kite higher, for more XP. **Auto fly** (the auto gather switch) launches again as a kite lands and catches two gusts of three.',
+            'Each field has its own **breeze**, and the weather adds to it; a heavier kite needs more **wind**, so the later kites fly only at the windier fields. A **storm** grounds every kite.',
+            `A kite lasts **${KITE_FLIGHTS} flights**. Every ${FESTIVAL_EVERY}th day of the island's calendar is **kite festival** day: every flight wins prize money too.`,
+            'Hang your best kite on a **pole beside your kampong home**.',
           ] },
         ],
         see: ['skill-unlocks', 'home'],

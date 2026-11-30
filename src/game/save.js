@@ -132,6 +132,7 @@ export function snapshot(game) {
       .map((o) => ({ x: o.x, y: o.y, crop: o.crop, left: o.growLeft, total: o.growTotal })),
     home: game.home?.serialize(),   // the kampong home (home.js)
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
+    wau: game.wau?.serialize(),   // Wau Kite-making: wear on your kites, totals, the kite hung at home (wau.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
@@ -509,6 +510,7 @@ function loadFields(game, data) {
   // The kampong home goes up before the crops are put back: some of them grow in its patches.
   game.home?.load(data.home);
   game.hawker?.load(data.hawker);   // older saves have none: no stall yet
+  game.wau?.load(data.wau);   // older saves have none (after the home: the kite pole stands beside it)
   if (Array.isArray(data.farms)) {
     for (const f of data.farms) {
       const o = game.world.objectAt(f.x, f.y);

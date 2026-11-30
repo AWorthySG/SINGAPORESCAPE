@@ -55,6 +55,8 @@ export const SKILLS = [
     group: 'making', desc: 'Run your own stall at the Marina Bay hawker centre. Serve dishes for coins.' },
   { id: 'archaeology', name: 'Archaeology', icon: '🏺', color: '#b07a4a',
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
+  { id: 'wau', name: 'Wau Kite-making', icon: '🪁', color: '#d0603a',
+    group: 'making', desc: 'Make Malay wau kites from logs and feathers, then fly them at the windy kite fields.' },
   ...ISLAND_LIFE,
 ];
 

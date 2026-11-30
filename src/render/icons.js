@@ -10,6 +10,7 @@ import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { BESTIARY_BOSSES } from '../data/bestiary.js';
 import { CON_TIERS, CON_WOOD } from '../data/construction.js';
+import { WAU_KITES } from '../data/wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -673,6 +674,15 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // Wau Kite-making: a wau kite (head, swept wings, crescent tail) in each kite's
+  // colours, for the skill and each kite (stickered vectors until painted ones arrive).
+  const wauIcon = ([body, wings, trim]) => `<path d="M12 4.6 C7 2.6 2.6 3.6 1.6 7.6 C5.4 9 9 9.2 12 9.2 C15 9.2 18.6 9 22.4 7.6 C21.4 3.6 17 2.6 12 4.6 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M5.6 18.4 C9 21 15 21 18.4 18.4 C15 19.4 9 19.4 5.6 18.4 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 1.6 C13.6 2.6 13.6 4.6 12.8 6.4 C14.4 10 14 15 12.6 19 L11.4 19 C10 15 9.6 10 11.2 6.4 C10.4 4.6 10.4 2.6 12 1.6 Z" fill="${body}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M3.4 6.6 C6.4 7.6 8.8 7.4 10.8 6.8 M20.6 6.6 C17.6 7.6 15.2 7.4 13.2 6.8" stroke="${trim}" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+    <path d="M12 19 C11 21 13 22 12 23.4" stroke="${OL}" stroke-width="0.8" fill="none"/>`;
+  S.wau = wauIcon(['#f0c84a', '#e85a5a', '#2a4a8a']);
+  for (const k of WAU_KITES) I[k.id] = wauIcon(k.colours);
   T.prayer = S.prayer;
   T.quests = `<path d="M6 3 L18 3 L18 21 L6 21 Z" fill="${C.cream}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M8 7 L16 7 M8 10 L16 10 M8 13 L14 13" stroke="${C.stoneDk}" stroke-width="1"/><circle cx="17" cy="18" r="3" fill="${C.gold}" stroke="${OL}" stroke-width="1"/>`;
   // Stats tab: a pentagon stat chart (no painted art yet, so this SVG is what shows).

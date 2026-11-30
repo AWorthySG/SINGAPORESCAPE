@@ -33,6 +33,7 @@ import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LO
 import { CODEX_IDS, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
+import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
 import { goodsKind, goodsPoints } from './offerings.js';
@@ -51,6 +52,7 @@ export const SKILL_GUIDES = {
   hunter: { use: 'Pelts, skins and hides become armour; meat is cooked into food. From level 100, hunting grounds in the far regions give the catches for the endgame brews. About one catch in 20 springs the trap on a whole flock, nest or herd at once: 10 to 140 catches, with XP for every one.' },
   diving: { use: 'Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level 100, reefs in the far regions. About one dive in 20 finds a whole reef bed at once: 10 to 140 catches, with XP for each, and now and then a sunken chest.' },
   archaeology: { use: 'Start at the museum teaching trench in Chinatown. Dig the island\'s heritage sites for pottery shards, old coins and other finds, and now and then an encrusted relic. Clean relics at the restoration bench in Chinatown (you need a soft brush), then give the restored pieces to Curator Siti beside it: each site\'s three pieces make a museum set, with coins, XP, a title, and relics a little likelier from then on. You can dig with your hands; a trowel makes you faster. Everyday and ancient things only. About one dig in 20 hits a rich layer: 10 to 140 finds at once.', where: ['restoration_bench'] },
+  wau: { use: 'Make Malay wau kites at a kite-maker\'s bench (by the Marina Bay and Punggol kite fields) from logs and feathers, the endgame kites with a bar for the bridle; you need a knife. Then fly them at a kite field: tap the windsock and the kite goes up for a few seconds; tug the string when a gust comes (the window\'s big button) to carry it higher, for more XP. A heavier kite needs more wind, so the later kites fly only at the windier fields (Changi, Punggol, the Celestial Peaks), and a storm grounds them all. A kite lasts ten flights. Every seventh day is kite festival day, when every flight wins prize money too. Hang your best kite on a pole beside your kampong home. Auto gather flies for you, flight after flight.', where: ['wau_bench', 'kite_field'] },
   farming: { use: 'Crops are herbs for Herblore and ingredients for hawker dishes. The farm shop sells every seed, the endgame ones too; Gardens by the Bay has more patches. About one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
   cooking: { use: 'Food heals you in a fight; better food heals more. From level 100 the endgame fish cook into dishes that heal a share of your life, and some boost you too.', where: ['range', 'fire'] },
   smithing: { use: 'Smelt ore into bars at a furnace, then forge weapons, armour and upgrade stones at an anvil. From level 100 you can forge the obsidian to eternal gear.', where: ['furnace', 'anvil'] },
@@ -74,7 +76,7 @@ export const SKILL_GUIDES = {
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
 export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'thieving', 'agility'];
-export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering'];
+export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'wau'];
 export const COMBAT_SKILLS = ['attack', 'defence', 'ranged', 'magic', 'hitpoints', 'prayer', 'slayer'];
 
 // Tool tags, as the gathering and making code checks them (game.hasTool).
@@ -154,7 +156,7 @@ export function gatherSources() {
 
 const STATION = { restore: ['restoration_bench'], smelt: ['furnace'], smith: ['anvil'], cook: ['range', 'fire'], craft: ['crafting_table'], fletch: ['fletching_bench'], brew: ['apothecary_table'], farm: ['farm_patch'], burn: [], bury: [],
   saw: ['sawmill', 'home_workbench'], kiln: ['kiln'], build: ['workbench', 'home_workbench'],
-  wok: ['hawker_counter'] };
+  wok: ['hawker_counter'], kite: ['wau_bench'] };
 let _recipes = null;
 /** Every recipe in the game, in one shape: { key, skill, kind, label, output:
  *  { id, qty } | null, outputs (several, for crops), inputs: [{ id, qty }],
@@ -176,6 +178,8 @@ export function allRecipes() {
   for (const r of FLETCH) add({ skill: 'fletching', kind: 'fletch', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of CONSTRUCT) add({ skill: 'construction', kind: r.at[0], output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of SIGNATURE) add({ skill: 'hawkering', kind: 'wok', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, note: 'a signature dish, cooked at your stall' });
+  for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
+    note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
   for (const r of restoreRecipes()) add({ skill: 'archaeology', kind: 'restore', output: { id: r.result, qty: 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: 'brush' });
   for (const [id, p] of Object.entries(POTIONS)) add({ skill: 'herblore', kind: 'brew', output: { id, qty: 1 }, inputs: p.inputs.map(([i, qty]) => ({ id: i, qty })), level: p.level, xp: p.xp, label: p.name });
   for (const c of CROPS.map((x) => cropFor(x[0]))) add({ skill: 'farming', kind: 'farm', output: { id: c.id, qty: c.yield[0], max: c.yield[1] }, inputs: [{ id: c.seed, qty: 1 }], level: c.level, xp: c.plantXp, harvestXp: c.harvestXp, label: c.name,
@@ -191,7 +195,7 @@ export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
 const KIND_TITLE = { restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
-  wok: 'Stall wok' };
+  wok: 'Stall wok', kite: 'Kite-maker\'s bench' };
 export const recipeKindTitle = (k) => KIND_TITLE[k] || k;
 
 /** Can the player make it? { levelOk, inputs: [{ id, qty, bag, bank }], ok (level and every input in the bag),
@@ -260,6 +264,7 @@ export function guideEntries(skill) {
       else if (r.kind === 'kiln') detail = `Fire ${ins}`;
       else if (r.kind === 'build') detail = `Build from ${ins}`;
       else if (r.kind === 'wok') detail = `Cook at your stall: ${ins}`;
+      else if (r.kind === 'kite') detail = `Make at a kite-maker's bench: ${ins}; ${r.note}`;
       else if (r.kind === 'burn') detail = `Burn for ${r.xp} xp${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
       else if (r.kind === 'bury') detail = `Bury for ${r.xp} xp; ${r.note}`;
       else detail = `From ${ins}`;
@@ -466,6 +471,7 @@ export function itemOtherUses(id) {
   const builds = Object.values(HOME_UPGRADES).flatMap((u) => u.tiers.filter((t) => t.cost?.items?.[id] && t.level).map((t) => `${t.name} (Construction ${t.level})`));
   if (builds.length) add('build', `Home build: ${builds.slice(0, 3).join(', ')}${builds.length > 3 ? ` and ${builds.length - 3} more` : ''}`);
   if (ORDER_BY_ID[id]) add('serve', `Serve at your hawker stall (Hawkering ${ORDER_BY_ID[id].level})`);
+  if (KITE_BY_ID[id]) add('fly', `Fly it at a kite field (Wau Kite-making ${KITE_BY_ID[id].level}, wind ${Math.round(KITE_BY_ID[id].wind * 100)} and up), or hang it at home`);
   // No number: boneXp is before the XP rate, and the bury row on the same page shows the real one.
   if (BONE_IDS.includes(id)) add('prayer', `Bury for Prayer XP, or offer at a monument for ${ALTAR_XP_MULT}x as much`);
   // The Offering Shrine: materials and goods for blessing points, gear by salvage.

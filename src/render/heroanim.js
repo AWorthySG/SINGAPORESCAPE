@@ -922,7 +922,7 @@ export const FISHING = {
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
 export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
-  'recipe', 'firemake', 'farm', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+  'recipe', 'firemake', 'farm', 'wau', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 
 function constructionClip(a) {
   const station = a.recipe?.at?.[0] || a.obj?.def?.type;
@@ -951,6 +951,8 @@ export function actionClipId(a) {
       if (o?.crop) return o.growLeft > 0 ? null : 'farm_harvest';   // just looking at a growing crop
       return a.seed || !o ? 'farm_plant' : 'farm_dig';
     }
+    // Wau Kite-making (wau.js): holding the kite's string up, as a rod is held; waiting for wind is idle.
+    case 'wau': return a.t > 0 ? 'fish_rod' : null;
     case 'thieve': return 'pickpocket';
     case 'stall': return 'stall';
     case 'agility': return agilityClipId(a.obj);

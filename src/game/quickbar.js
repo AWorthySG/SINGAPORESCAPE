@@ -68,7 +68,7 @@ export function goSkill(game, skill) {
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
 export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'cooking', 'smithing',
-  'crafting', 'fletching', 'herblore', 'construction', 'firemaking', 'hawkering', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
+  'crafting', 'fletching', 'herblore', 'construction', 'firemaking', 'hawkering', 'wau', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
@@ -78,6 +78,7 @@ const MAKING = {
   crafting: [['craft', ['crafting_table']]],
   fletching: [['fletching', ['fletching_bench']]],
   herblore: [['herblore', ['apothecary_table']]],
+  wau: [['wau', ['wau_bench']]],
   // Furniture first (planks you carry are its input), then planks from logs, then bricks.
   construction: [['build', ['workbench', 'home_workbench']], ['saw', ['sawmill', 'home_workbench']], ['kiln', ['kiln']]],
 };
@@ -87,6 +88,7 @@ const NOTHING_TO_MAKE = {
   crafting: 'You have nothing you can craft yet: gather its materials (gems, bars, hides or clay) first.',
   fletching: 'You have nothing you can fletch: chop some logs first (and carry a knife).',
   herblore: 'You have nothing you can brew: farm or forage some herbs first.',
+  wau: 'You have nothing to make a kite from: bring logs and feathers (and a knife) to a kite-maker\'s bench.',
   construction: 'You have nothing to build with: bring logs to the sawmill, clay to the kiln, or planks and nails (and a hammer) to a workbench.',
 };
 
@@ -123,6 +125,7 @@ export function lifeShortcutHint(game, skill) {
     const src = bestSource(game, skill);
     return src ? `${src.src.name} (lvl ${src.src.level})` : 'Nothing at your level yet';
   }
+  if (skill === 'wau' && game.wau?.kites().length) return 'Fly your kites, auto fly on';
   if (MAKING[skill]) return makingJob(game, skill) ? 'Make everything you can' : 'Nothing to make yet';
   if (skill === 'firemaking') return game.burnableLogs?.().length ? 'Light a fire from your logs' : 'No logs to burn';
   if (skill === 'farming') { const t = patchToTend(game); return t.obj ? (t.ready ? 'A crop is ready to pick' : 'Plant your seeds') : 'Nothing to plant or pick'; }
@@ -179,6 +182,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     if (h.rented && !game.autoGather) game.toggleAutoGather(true);
     return game.goToObject(h.obj);
   }
+  if (skill === 'wau' && game.wau?.kites().length) return !!game.wau.goFly();   // kites in hand: off to the best field you can fly at (wau.js)
   if (MAKING[skill]) {
     const job = makingJob(game, skill);
     if (!job) { game.msg(NOTHING_TO_MAKE[skill], 'system'); return false; }
