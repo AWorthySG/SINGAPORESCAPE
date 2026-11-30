@@ -173,3 +173,48 @@
   .piano-keyboard .piano-key { padding-bottom: .52rem; }
   .piano-keyboard .piano-key kbd { display: none; }
 }
+
+/* ---------- Enchanting (src/ui/enchantui.js): Bind glyphs, and glyphed gear ---------- */
+/* Each glyph kind's colour (src/data/enchanting.js GLYPH_KINDS). */
+.k-ember { --gly: #ff8a3d; --gly-hi: #ffd08a; }
+.k-frost { --gly: #7fd4ff; --gly-hi: #dff6ff; }
+.k-storm { --gly: #f5d34a; --gly-hi: #fff6c0; }
+.k-ward { --gly: #8fb0ff; --gly-hi: #e0e8ff; }
+.k-thorns { --gly: #c07ae0; --gly-hi: #f0d4ff; }
+.k-renewal { --gly: #6fd08a; --gly-hi: #d4ffd8; }
+.gly-power { display: grid; gap: 6px; margin: 8px 0; }
+.gly-pow { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border: 2px solid var(--aw-ink); border-radius: var(--r2);
+  background: linear-gradient(90deg, var(--gly-hi, var(--aw-muted)), var(--aw-card) 70%); font-size: var(--fs-sm); }
+.gly-pow span { font-size: var(--fs-xs); color: var(--aw-text-sec); }
+.gly-purse { margin-bottom: 4px; font-weight: 800; }
+.gly-h { margin: 12px 0 6px; font-size: var(--fs-sm); }
+.gly-row { cursor: var(--cur-pointer); min-height: 52px; }
+.gly-row.open { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.gly-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.gly-chip { font-size: var(--fs-cap); font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--aw-ink);
+  background: var(--gly-hi, var(--aw-muted)); color: var(--aw-ink); }
+.gly-chip.empty { background: var(--aw-locked); color: var(--aw-text-sec); border-style: dashed; }
+.gly-sockets { border: 2px solid var(--aw-ink); border-top: 0; border-radius: 0 0 var(--r2) var(--r2); background: var(--aw-muted); padding: 6px 8px 8px; margin-bottom: 6px; }
+.gly-socket { padding: 6px 0; }
+.gly-socket + .gly-socket { border-top: 2px dashed var(--aw-ink-faint); }
+.gly-socket-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 800; }
+.gly-binds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gly-btn { min-height: 44px; min-width: 96px; line-height: 1.2; }
+.gly-btn[class*='k-'] { background: var(--gly-hi); }
+.gly-btn.gly-danger { background: var(--aw-accent-bg); color: var(--aw-accent-dk); }
+.gly-btn span { font-size: var(--fs-cap); font-weight: 700; }
+.gly-tier { margin-top: 4px; }
+/* A glyphed piece shimmers softly on its icon, in its first glyph's colour (bag, gear, Bind window). */
+.glyph-aura {
+  position: absolute; inset: 1px; border-radius: 8px; pointer-events: none;
+  background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--gly) 42%, transparent) 0%, transparent 68%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gly) 70%, transparent);
+  animation: glyph-shimmer 2.6s ease-in-out infinite;
+}
+.glyph-pips { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 2px; pointer-events: none; }
+.glyph-pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--gly); border: 1.5px solid var(--aw-ink); }
+.gly-ic { position: relative; border-radius: 8px; }
+.gly-row.glyphed .gly-ic { box-shadow: 0 0 0 2px var(--gly), 0 0 10px var(--gly); }
+@keyframes glyph-shimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .glyph-aura { animation: none; opacity: 0.8; } }
+#tooltip .gt-glyph { font-weight: 900; margin-top: 3px; color: #6a4ac0; }

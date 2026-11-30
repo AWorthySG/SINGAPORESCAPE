@@ -1323,7 +1323,7 @@ function faceWork(p, o) {
 // thins them out in low graphics); in low graphics these extras are skipped.
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
-  fletching: 'shavings', construction: 'shavings', hawkering: 'puff', firemaking: 'embers', farming: 'clods', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
+  fletching: 'shavings', construction: 'shavings', enchanting: 'glint', hawkering: 'puff', firemaking: 'embers', farming: 'clods', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;

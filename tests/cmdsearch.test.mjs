@@ -32,7 +32,9 @@ test('ranking: "smlt" finds Smithing (smelting), "toman" the Toman Tyrant, "bank
   assert.equal(top(g, 'toman tyrant').id, 'toman_tyrant');
   assert.equal(top(g, 'bank').id, 'bank');
   assert.equal(top(g, 'map').id, 'win:map');
-  assert.equal(top(g, 'ench').id, 'win:mastery', 'enchanting lives in Gear Mastery');
+  // "ench" finds the Enchanting skill (glyphs) first; the stone-bought enchant lines still live in Gear Mastery.
+  assert.equal(top(g, 'ench').id, 'enchanting', 'the Enchanting skill');
+  assert.ok(searchCommands(g, 'ench').some((e) => e.id === 'win:mastery'), 'and Gear Mastery\'s enchant lines');
   assert.equal(top(g, 'refine').id, 'win:mastery', 'so does refining');
   assert.equal(top(g, 'improve').id, 'win:improve', 'every safe upgrade on worn gear');
   assert.equal(top(g, 'bless').id, 'win:prayer');
