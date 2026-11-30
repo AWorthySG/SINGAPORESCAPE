@@ -2079,6 +2079,16 @@ export class Renderer {
     for (const h of game.hazards || []) drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm);
   }
 
+  /** A faint dashed ring under the foe auto battle will turn to next. */
+  _nextMark(cx, cy, sc) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 2;
+    ctx.setLineDash?.([4, 4]);
+    ctx.beginPath(); ctx.ellipse(cx, cy, 14 * sc, 6 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
   /** The locked-on ring on the ground under the foe you're fighting. */
   _lockOn(cx, cy, sc, timeMs, calm) {
     const img = this._lockImg || (typeof Image !== 'undefined' ? (this._lockImg = Object.assign(new Image(), { src: 'assets/icons/ui-lockon.webp' })) : null);
@@ -2488,15 +2498,17 @@ export class Renderer {
   _drawCombatCues(npcs, target, ox, oy, vw, vh, calm) {
     const { ctx, game } = this, pj = this._pj;
     const time = this._now || 0, detail = !game.lowFx && !game.fxTrim;
+    const next = game.autoBattle && game.autoNextFoe !== target ? game.autoNextFoe : null;   // auto battle's next foe (autoflow.js)
     for (const n of npcs) {
       if (!n.alive) continue;
       const selected = n === target, healer = n.mechHealer?.alive, cast = n.mech?.type === 'cast';
-      if (!selected && !healer && !cast) continue;
+      if (!selected && !healer && !cast && n !== next) continue;
       const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = n.def.scale || 1;
       if (pj) applyRow(ctx, pj, y + 12);
       if (selected) this._lockOn(x, y + 12 * sc, sc, time, calm);
+      else if (n === next) this._nextMark(x, y + 12 * sc, sc);
       if (cast) {
         const cy = y - 34 * sc - 10;
         this._place(x, cy, 29);

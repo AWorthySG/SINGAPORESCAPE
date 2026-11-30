@@ -1,0 +1,287 @@
+// Auto battle from one fight to the next (src/game/autoflow.js, measured with
+// tools/balance/autobattle.mjs): no flip-flopping between a far champion and the
+// monster biting you, a half-beaten foe finished first, the next foe lined up and
+// then taken, a quick turn to a new attacker, ranged fighters standing their
+// ground, nothing chased across water, sleeping / fleeing / pack monsters all
+// fought out, and no trips into (or fights in) a region far above you.
+import { SEED, seedRandom } from './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
+import { clearSave } from '../src/game/save.js';
+import { chebyshev } from '../src/core/utils.js';
+import { deadlyAt } from '../src/game/autoflow.js';
+import { planTravel } from '../src/game/travel.js';
+import { creatureState, isAsleep } from '../src/game/creaturelife.js';
+
+function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
+
+/** A strong character of the given class on an open patch of ground, alone. */
+function arena(cls) {
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game(); g.start(); g.chooseClass(cls);
+  g.ui = new Proxy({}, { get: () => () => {} });
+  g.msg = () => {};
+  let spot = null;
+  for (let y = 30; y < 250 && !spot; y += 2) for (let x = 30; x < 370 && !spot; x += 2) {
+    let ok = !g.world.zoneAt(x, y)?.wilderness && !deadlyAt(g, x, y);
+    for (let dy = -12; dy <= 12 && ok; dy++) for (let dx = -14; dx <= 14 && ok; dx++) if (!g.world.inBounds(x + dx, y + dy) || g.world.isBlocked(x + dx, y + dy)) ok = false;
+    if (ok) spot = { x, y };
+  }
+  assert.ok(spot, 'an open patch of ground');
+  g.npcs = [];
+  g._placePlayer(spot.x, spot.y);
+  g._autoChampionOk = () => true;
+  g.autoCfg.eatAt = 0;   // no eating breaks in these fights
+  return { g, p: g.player };
+}
+
+/** A monster of your level `dx`, `dy` tiles off that stays put and can't hurt
+ *  you (but does come for you when `attacking`). */
+function foe(g, dx, dy = 0, { hp = 1e6, attacking = false, id = 'goblin' } = {}) {
+  const p = g.player;
+  const n = g.spawnNpc(id, p.x + dx, p.y + dy, { wander: 0 });
+  n.def = { ...n.def, level: g.fightLevel(), maxHit: 0, aggressive: false };
+  n.hp = n.maxHp = hp;
+  n.respawnTicks = 1e9;
+  if (attacking) n.target = p;
+  return n;
+}
+
+const target = (g) => (g.player.action?.type === 'attack' && g.player.action.npc?.alive ? g.player.action.npc : null);
+
+/** Run `ticks` ticks in 100ms frames, noting every change of target. */
+function run(g, ticks, onTick) {
+  const seen = [];
+  let cur = target(g);
+  for (let i = 0; i < ticks * 6; i++) {
+    g.update(100);
+    const t = target(g);
+    if (t !== cur) { seen.push(t); cur = t; }
+    if (i % 6 === 5 && onTick?.(i / 6) === false) break;
+  }
+  return seen;
+}
+
+test('a half-beaten monster biting you comes before a far champion, with no flip-flop between them', () => {
+  for (const cls of ['swordsman', 'wizard']) {
+    const { g } = arena(cls);
+    const reach = Math.max(1, g.attackRange());
+    const biter = foe(g, 1, 0, { hp: 400, attacking: true });
+    biter.hp = 150;
+    const champ = foe(g, reach + 9, 0);
+    champ.makeChampion(); champ.hp = champ.maxHp = 1e6;
+    assert.equal(g._autoPickTarget(), biter, `${cls}: the half-beaten one attacking you, in reach`);
+    g.toggleAutoBattle(true);
+    const seen = run(g, 60, () => biter.alive);
+    assert.ok(!biter.alive, `${cls}: the biter was fought out`);
+    assert.ok(!seen.includes(champ) || seen.indexOf(champ) === seen.length - 1,
+      `${cls}: never off to the champion while the biter lived (${seen.map((n) => n?.name)})`);
+  }
+});
+
+test('"Bosses & champions first" goes for the champion past a fresh biter, and keeps to it', () => {
+  const { g } = arena('swordsman');
+  const biter = foe(g, 1, 0, { hp: 1e6, attacking: true });
+  const champ = foe(g, 9, 0);
+  champ.makeChampion(); champ.hp = champ.maxHp = 1e6;
+  assert.equal(g._autoPickTarget(), champ);
+  g.toggleAutoBattle(true);
+  const seen = run(g, 12);
+  assert.ok(!seen.includes(biter), `it never turned back to the biter (${seen.map((n) => n?.name)})`);
+  assert.equal(target(g), champ);
+});
+
+test('a half-beaten foe in reach is finished before a champion that turns up beside it', () => {
+  const { g } = arena('swordsman');
+  const cur = foe(g, 1, 0, { hp: 1e6, attacking: true });
+  g.toggleAutoBattle(true);
+  run(g, 3);
+  assert.equal(target(g), cur);
+  cur.hp = cur.maxHp * 0.4;
+  const champ = foe(g, -1, 0);
+  champ.makeChampion(); champ.hp = champ.maxHp = 1e6;
+  const seen = run(g, 9);
+  assert.ok(!seen.includes(champ), 'it kept on the half-beaten one');
+  assert.equal(target(g), cur);
+});
+
+test('the next foe is lined up as the current one falls, and auto battle turns straight to it', () => {
+  const { g, p } = arena('swordsman');
+  const first = foe(g, 1, 0, { hp: 2000 });
+  const second = foe(g, -2, 0, { hp: 2000 });
+  foe(g, 6, 4, { hp: 2000 });
+  g.toggleAutoBattle(true);
+  g.attackNpc(first);
+  let lined = null, killAt = null, swingAt = null;
+  const kill = g.killNpc.bind(g);
+  g.killNpc = (n, o) => { if (n === first) { lined = g.autoNextFoe; killAt = g.playMs; } return kill(n, o); };
+  const swing = g.doPlayerAttack.bind(g);
+  g.doPlayerAttack = (n) => { if (killAt != null && swingAt == null) swingAt = g.playMs; return swing(n); };
+  run(g, 200, () => !(swingAt != null));
+  assert.ok(!first.alive, 'the first one fell');
+  assert.equal(lined, second, 'the nearest other foe was lined up before it fell');
+  assert.equal(target(g), second, 'and fought next');
+  assert.ok((swingAt - killAt) / 600 <= 2, `next swing ${(swingAt - killAt) / 600} ticks after the kill`);
+  assert.ok(chebyshev(p.x, p.y, second.x, second.y) <= g.attackRange());
+});
+
+test('a new attacker is answered within two ticks while chasing one that is not fighting', () => {
+  const { g } = arena('swordsman');
+  const far = foe(g, 10, 0);
+  g.toggleAutoBattle(true);
+  g.attackNpc(far);
+  run(g, 1);
+  assert.equal(target(g), far, 'off after the far one');
+  const biter = foe(g, -1, 0, { attacking: true });
+  let took = -1;
+  run(g, 6, (t) => { if (target(g) === biter) { took = t; return false; } });
+  assert.ok(took >= 0 && took <= 2, `turned on the attacker after ${took} ticks`);
+});
+
+test('ranged fighters hold their ground while foes are in reach', () => {
+  for (const cls of ['ranger', 'wizard']) {
+    const { g, p } = arena(cls);
+    const foes = [foe(g, 4, 0, { hp: 300 }), foe(g, -5, 2, { hp: 300 }), foe(g, 2, -6, { hp: 300 })];
+    const x0 = p.x, y0 = p.y;
+    let moved = 0;
+    g.toggleAutoBattle(true);
+    run(g, 150, () => { moved = Math.max(moved, chebyshev(p.x, p.y, x0, y0)); return foes.some((n) => n.alive); });
+    assert.ok(foes.every((n) => !n.alive), `${cls}: all shot down`);
+    assert.ok(moved <= 1, `${cls}: stood its ground (moved ${moved})`);
+  }
+});
+
+test('a monster across water is never chased', () => {
+  const { g, p } = arena('swordsman');
+  const moated = foe(g, 6, 0);
+  // Ring it with water.
+  const W = g.world;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) W.baseBlocked[W.idx(moated.x + dx, moated.y + dy)] = 1;
+  }
+  const near = foe(g, -4, 3, { hp: 300 });
+  assert.equal(g._autoPickTarget(), near, 'the reachable one, though further off');
+  near.alive = false;
+  assert.equal(g._autoPickTarget(), null, 'and nothing once only the moated one is left');
+  g.toggleAutoBattle(true);
+  const x0 = p.x;
+  run(g, 20);
+  assert.ok(Math.abs(p.x - x0) <= 1, 'it did not walk off towards it');
+});
+
+test('at night auto battle fights sleeping monsters, finishes fleeing prey and answers pack kin', () => {
+  const { g } = arena('swordsman');
+  g.playMs = 0;   // midnight
+  const p = g.player;
+  const mk = (id, dx, dy, hp) => {
+    const n = new NPC(id, p.x + dx, p.y + dy, 0, {});
+    n.def = { ...n.def, level: Math.max(1, Math.floor(g.fightLevel() * 0.8)), maxHit: 0, aggressive: id !== 'chicken' };
+    n.hp = n.maxHp = hp; n.respawnTicks = 1e9; n.wander = 0;
+    g.npcs.push(n);
+    return n;
+  };
+  const sleeper = mk('wild_stray_dog', 5, 0, 400);
+  sleeper.tick(g); creatureState(sleeper).sleepy = true;
+  for (let i = 0; i < 120 && !isAsleep(sleeper); i++) { sleeper.target = null; g._aggroAttackers = 0; g.update(600); }
+  assert.ok(isAsleep(sleeper), 'one dog dozed off');
+  const hen = mk('chicken', -4, 0, 600);
+  const kin = [mk('wild_stray_dog', 7, 2, 400), mk('wild_stray_dog', 7, -2, 400)];
+  for (const n of kin) n.tick(g);
+  const all = [sleeper, hen, ...kin];
+  const downed = new Set();
+  const kill = g.killNpc.bind(g);
+  g.killNpc = (n, o) => { downed.add(n); return kill(n, o); };
+  g.toggleAutoBattle(true);
+  run(g, 400, () => all.some((n) => !downed.has(n)));
+  assert.ok(p.alive);
+  assert.ok(downed.has(sleeper), 'the sleeping dog was fought (sleepers are fair game)');
+  assert.ok(downed.has(hen), 'the hen was finished off, bolt and all');
+  assert.ok(kin.every((n) => downed.has(n)), 'and the pack too');
+});
+
+test('auto trips never head into a region far above you, and one found there walks back out', () => {
+  const { g, p } = arena('swordsman');
+  const deadly = g.world.zones.find((z) => z.name === 'Southern Islands');
+  assert.ok(deadly && deadlyAt(g, 105, 250), 'the Southern Islands are far above a new character');
+  // A trip auto battle or auto quest plans itself won't go there...
+  const goal = { x: 105, y: 250 };
+  assert.ok(planTravel(g, [goal]), 'you can still go there yourself');
+  g.autoQuest = true;
+  assert.equal(g._autoRun(() => planTravel(g, [goal])), null, 'but auto quest won\'t take you');
+  g.autoQuest = false;
+  // ...and a character set down there heads straight back out. (The monsters
+  // round it are cleared, so the walk out itself is what is tested.)
+  let at = null;
+  for (let r = 0; r < 20 && !at; r++) for (let dx = -r; dx <= r && !at; dx++) if (!g.world.isBlocked(105 + dx, 250 + r) && deadlyAt(g, 105 + dx, 250 + r)) at = { x: 105 + dx, y: 250 + r };
+  g._placePlayer(at.x, at.y);
+  g.npcs = g.npcs.filter((n) => chebyshev(n.x, n.y, at.x, at.y) > 40);
+  g.toggleAutoBattle(true);
+  let out = -1;
+  run(g, 300, (t) => { if (!deadlyAt(g, p.x, p.y)) { out = t; return false; } });
+  assert.ok(out >= 0, `it walked out (still at ${p.x},${p.y})`);
+});
+
+test('regression: an unattended new Archer on auto quest + auto battle stays out of regions far above it', () => {
+  // With this seed a fresh ranged start used to ride the MRT to Tuas Docklands
+  // (monsters level 1739+) for coal at combat level 57, run in circles from an
+  // Eternal Wraith, then out through the Southern Islands (691+).
+  seedRandom(2);
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game(); g.start(); g.chooseStartingStyle('ranged');
+  g.ui = new Proxy({}, { get: () => () => {} });
+  g.toggleAutoBattle(true); g.toggleAutoQuest(true);
+  const p = g.player;
+  let inDeadly = null;
+  for (let i = 0; i < 900 && p.alive; i++) {
+    g.update(600);
+    if (!inDeadly && deadlyAt(g, p.x, p.y)) inDeadly = { tick: g.tickCount, x: p.x, y: p.y, zone: g.world.zoneAt(p.x, p.y)?.name };
+  }
+  seedRandom(SEED);
+  assert.ok(p.alive, 'still alive');
+  assert.equal(inDeadly, null, `never set foot in a region far above it (${JSON.stringify(inDeadly)})`);
+});
+
+test('on Bukit Timah Hill\'s terraces auto battle never steps up or down a cliff', async () => {
+  const { edgeOpen } = await import('../src/engine/pathfinding.js');
+  // The Singapore map the game plays on (the one with hills).
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game({ layout: 'singapore' }); g.start(); g.chooseClass('swordsman');
+  g.ui = new Proxy({}, { get: () => () => {} });
+  g.msg = () => {}; g.autoCfg.eatAt = 0; g.npcs = [];
+  const p = g.player;
+  const W = g.world, E = W.cliffEdges;
+  assert.ok(E, 'the world has terraces');
+  // A walkable tile on a cliff's edge, with open ground about it.
+  let at = null;
+  for (let i = 0; i < E.length && !at; i++) {
+    if (!E[i]) continue;
+    const x = i % W.width, y = Math.floor(i / W.width);
+    if (W.isBlocked(x, y) || deadlyAt(g, x, y) || W.zoneAt(x, y)?.wilderness) continue;
+    let open = 0;
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!W.isBlocked(x + dx, y + dy)) open++;
+    if (open >= 60) at = { x, y };
+  }
+  assert.ok(at, 'a cliff edge to fight beside');
+  g._placePlayer(at.x, at.y);
+  const foes = [];
+  for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3], [4, 4], [-4, -4]]) {
+    if (!W.isBlocked(at.x + dx, at.y + dy)) foes.push(foe(g, dx, dy, { hp: 200 }));
+  }
+  g.toggleAutoBattle(true);
+  let tx = p.tx, ty = p.ty, bad = [];
+  for (let i = 0; i < 150 * 6; i++) {
+    const fx = p.x, fy = p.y;
+    g.update(100);
+    // Each new step the hero sets off on must be one the cliffs allow.
+    if (p.tx !== tx || p.ty !== ty) {
+      const sx = p.moving ? p.x : fx, sy = p.moving ? p.y : fy;
+      const dx = Math.sign(p.tx - sx), dy = Math.sign(p.ty - sy);
+      if ((dx || dy) && !edgeOpen(E, W.width, sy * W.width + sx, dx, dy)) bad.push(`${sx},${sy}->${p.tx},${p.ty}`);
+      tx = p.tx; ty = p.ty;
+    }
+  }
+  assert.deepEqual(bad, [], 'no step crossed a cliff');
+  assert.ok(foes.some((n) => !n.alive), 'and it still fought');
+});
