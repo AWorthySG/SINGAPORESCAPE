@@ -147,7 +147,7 @@ test('ui.js hooks the motion in without changing when state changes', () => {
   const src = read('src/ui/ui.js');
   assert.match(src, /from '\.\/motion\.js'/);
   // The sheet's exit copy is made before the panel folds; the fold itself is immediate.
-  assert.match(src, /sheetCloseGhost\(panel, this\.game\);\n\s*panel\.classList\.toggle\('collapsed', collapsed\);/);
+  assert.match(src, /sheetCloseGhost\(panel, this\.game(, this\.winMem\?\.panelTop\(\))?\);\n\s*panel\.classList\.toggle\('collapsed', collapsed\);/);
   // A window opened from another fades in; a fresh one staggers its sections.
   assert.match(src, /if \(swap\) swapIn\(this\.el\.modalBody, this\.game\);\n\s*else staggerIn\(this\.el\.modalBody, this\.game\);/);
   assert.match(src, /const kind = big \? 'milestone' : 'level'/);
