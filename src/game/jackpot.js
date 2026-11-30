@@ -3,8 +3,8 @@
 // (the owner's ask, after the fish schools' "whole school" catch). It uses the
 // tree or rock up, as if you had chopped or mined it to the end. Every fishing
 // spot has the same chance of a whole school (schoolJackpot, fishschool.js),
-// every trap of a whole flock (huntJackpot) and every harvest of a record one
-// (recordHarvest).
+// every trap of a whole flock (huntJackpot), every harvest of a record one
+// (recordHarvest) and every hive of a honey flow (honeyFlow).
 //
 // Kept out of skilling.js: resolveWoodcut and resolveMine call `nodeJackpot`
 // once per swing, after that swing's own log or ore, resolveHunt calls
@@ -167,6 +167,26 @@ export function huntJackpot(game, obj, { xpEach }) {
 // the last crop paying far more than the other skills at level 500. The patch
 // is empty after it, as after any harvest.
 export const RECORD_STOCK = [1, 14];
+
+// Beekeeping's honey flow (the same burst for a hive): about one harvest in 20
+// the hive was on a great nectar flow, and the frame gives its honey ten times
+// a stock of 1-14 over again, with XP for every jar, sized on the yield the
+// harvest rolled (as a record harvest).
+/** After a harvest of apiary `a` (beekeeping.js) at hive `obj` whose own yield
+ *  roll was `rolled` jars: maybe a honey flow. Returns how many more jars it added. */
+export function honeyFlow(game, obj, a, rolled) {
+  if (!NODE_JACKPOT.on || !(rolled > 0) || roll() >= JACKPOT_CHANCE) return 0;
+  const n = rolled * SEAM_MULT * between(RECORD_STOCK);
+  game.inventory.add(a.honey, n);
+  game.skills.addXp('beekeeping', a.harvestXp * n);
+  game.msg(`A honey flow! The bees were busy: the hive gives ${count(n)} more jars of ${a.honeyName.toLowerCase()}.`, 'level');
+  game.banner?.(`<span class="big">Honey flow!</span>+${count(n)} ${a.honeyName}`);
+  game.addHitsplat?.(game.player, 0, { text: `Honey flow! +${count(n)}` });
+  game.spawnSparkle?.({ x: obj.x, y: obj.y }, a.color, 18);
+  game.spawnSparkle?.(game.player, '#ffd24a', 14);
+  game.bus.emit('sfx', 'dropepic');
+  return n;
+}
 
 /** After a harvest of `crop` (cropFor) at patch `obj` whose own yield roll was
  *  `rolled` crops: maybe a record harvest. Returns how many more crops it added

@@ -947,6 +947,11 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
+  // Beekeeping (beekeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  for (const id of ['wildflower_honey', 'mangrove_honey', 'misai_kucing_honey', 'coconut_blossom_honey', 'butterfly_pea_honey', 'orchid_honey',
+    'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',
+    'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle', 'honey_kaya_toast', 'honey_ginger_tea',
+    'honey_glazed_chicken', 'tualang_honey_cake', 'propolis_salve', 'royal_jelly_tonic']) ITEM_ART.add(id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
   const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
@@ -1040,6 +1045,12 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     if (!m || !BORROW[m[2]] || !METAL_PAL[m[1]]) return null;
     return { file: BORROW[m[2]], tint: metalTint(m[1]) };
   }
+  // Beekeeping: a kampong bee by a dripping honey pot (a stickered vector until its painted icon arrives).
+  S.beekeeping = `<path d="M3 13 C3 10 5 9 8.5 9 C12 9 14 10 14 13 L13.3 20 C13.2 21 12.4 21.6 11.4 21.6 L5.6 21.6 C4.6 21.6 3.8 21 3.7 20 Z" fill="#f0b030" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M3.2 12.6 C5 13.8 12 13.8 13.8 12.6" stroke="#fff1c0" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M6 13.6 L6 16.4 C6 17.2 7.2 17.2 7.2 16.4 L7.2 13.8" fill="#e08a1a" stroke="${OL}" stroke-width="0.7"/>
+    <ellipse cx="15.6" cy="4.8" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(-25 15.6 4.8)"/><ellipse cx="19" cy="4.6" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(25 19 4.6)"/>
+    <ellipse cx="17.4" cy="8.6" rx="4.2" ry="3" fill="#f5c84a" stroke="${OL}" stroke-width="1.1"/><path d="M16 5.9 L16 11.3 M18.8 5.9 L18.8 11.3" stroke="${OL}" stroke-width="1.3"/>
+    <circle cx="21.2" cy="8.2" r="0.8" fill="${OL}"/>`;
   S.sailing = `<path d="M3 17h18l-4 4H7zM12 3v12H5zM14 7l5 8h-5z" fill="#81caca" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
   S.photography = `<path d="M3 7h5l1-2h6l1 2h5v12H3z" fill="#d6a8b8" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="#9cd2dc" stroke="${OL}" stroke-width="1.2"/>`;
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;

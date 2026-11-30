@@ -1,6 +1,7 @@
 import { HIDE_CRAFT } from './trades.js';
 import { diveCraftRecipes } from './diving.js';
 import { trowelCraftRecipes } from './archaeology.js';
+import { BEE_CRAFT } from './beekeeping.js';
 import { CRAFTED_ACCESSORIES } from './accessories.js';
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
@@ -57,6 +58,8 @@ export const CRAFT = [
   ...diveCraftRecipes(),
   // ---- Archaeology: trowels past the shop's (archaeology.js) ----
   ...trowelCraftRecipes(),
+  // ---- Beekeeping: beeswax candles (beekeeping.js) ----
+  ...BEE_CRAFT,
 
   // ---- Refine scrolls and upgrade wards (see refine.js and mastery.js) ----
   // Crafting, because it is already the trade that sets gems into metal with

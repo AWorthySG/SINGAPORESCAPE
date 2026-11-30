@@ -21,6 +21,7 @@
 // Fletching do. Kept free of items.js: items.js reads conItems() from here.
 
 import { aOrAn } from '../core/utils.js';
+import { BEE_BUILD } from './beekeeping.js';
 
 // One row per tier: its plank, the nail that goes with it and the furniture
 // built from both. Levels follow the logs (Woodcutting) and the bars (Smithing).
@@ -97,6 +98,8 @@ export const CONSTRUCT = [
   { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: 24, xp: 8, at: ['kiln'] },
   ...TIERS.map((t) => ({ result: t.item[0], qty: 1, level: t.flvl, xp: t.fxp, at: ['build'], tool: 'hammer',
     inputs: [[t.k, t.planks], [`${t.nail}_nails`, t.nails], ...(t.bricks ? [[BRICK, t.bricks]] : [])] })),
+  // Beekeeping's hive frames, at a workbench (beekeeping.js).
+  ...BEE_BUILD,
 ];
 /** Construction's station types, as an object's `type` (objects.js): the
  *  home workbench ('homebench') both saws and builds. */
