@@ -147,7 +147,7 @@ export const BEE_DISHES = [
   { result: 'honey_kaya_toast', inputs: [{ id: 'bread', qty: 1 }, { id: 'egg', qty: 1 }, { id: 'wildflower_honey', qty: 1 }], level: 5, xp: 40 },
   { result: 'honey_ginger_tea', inputs: [{ id: 'jug', qty: 1 }, { id: 'galangal', qty: 1 }, { id: 'mangrove_honey', qty: 1 }], level: 20, xp: 95 },
   { result: 'honey_glazed_chicken', inputs: [{ id: 'cooked_chicken', qty: 1 }, { id: 'coconut_blossom_honey', qty: 1 }], level: 45, xp: 190 },
-  { result: 'tualang_honey_cake', inputs: [{ id: 'flour', qty: 2 }, { id: 'egg', qty: 2 }, { id: 'tualang_honey', qty: 1 }], level: 110, xp: 420 },
+  { result: 'tualang_honey_cake', inputs: [{ id: 'flour', qty: 2 }, { id: 'egg', qty: 2 }, { id: 'tualang_honey', qty: 1 }], level: 95, xp: 250 },
 ];
 // Crafting (crafting.js CRAFT): candles from the wax.
 export const BEE_CRAFT = [
