@@ -1,5 +1,5 @@
 import { TILE } from '../config.js';
-import { DEPTH_TILT, relV, rowScaleRel } from './projection.js';
+import { DEPTH_TILT, angleTilt, relV, rowScaleRel } from './projection.js';
 import { creatureCastArt, creatureFloats, heroCastArt, worldArtBox, worldArtMax, SHADOW_RGB } from './sprites.js';
 import { clamp01, smooth } from './motionkit.js';
 import { bakeBudget } from './governor.js';
@@ -32,6 +32,10 @@ const STRIP_MIN = 3, STRIP_MAX = 24;   // device px per warp row
 // smaller than flat anyway; the soft painted ground loses little, and the
 // canvas (a fifth again bigger than the screen) costs no more to paint than flat.
 const GROUND_RES = 0.85, GROUND_RES_TRIM = 0.7;   // (the second while frames run slow, governor.js)
+// The deeper camera angles see much more ground (Deeper about 2.4x Gentle's):
+// past this many screens of it, the canvas's resolution drops to keep its
+// pixel count (and the cost of painting it) about the same.
+const GROUND_SCREENS = 2.4;
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
 const SIL_MAX = 112;       // px: outlines are baked at most this tall (they are soft anyway)
@@ -39,13 +43,17 @@ const SIL_PAD = 8;         // px of blur margin round a baked outline
 const ART_AHEAD = 12 * TILE;   // world px: a landmark's picture is asked for this far ahead of its shadow reaching the screen
 
 /** The tilt the view should have now: 0 (flat) when the setting is off, in
- *  low graphics or without a screen to draw on; else the default, leaning in
- *  a touch while the camera pushes in for a fight (not with Reduce motion). */
+ *  low graphics or without a screen to draw on; else the camera angle's
+ *  (Settings > Camera angle, projection.js), leaning in a touch while the
+ *  camera pushes in for a fight (not with Reduce motion). The lean is the
+ *  same at every angle (added, not multiplied), so the deeper angles don't
+ *  swing further in a fight. */
 export function depthTarget(game, cam = game?.camera, canDraw = typeof document !== 'undefined') {
   if (!game || !canDraw || game.depthView === false || game.lowFx || game.depthPaused) return 0;
-  if (game.reduceMotion) return DEPTH_TILT;
+  const base = angleTilt(game.cameraAngle);
+  if (game.reduceMotion) return base;
   const lean = Math.max(0, Math.min(LEAN_MAX, ((cam?.zoomMul || 1) - 1) * LEAN_K));
-  return DEPTH_TILT * (1 + lean);
+  return base + DEPTH_TILT * lean;
 }
 
 /** A device whose frames keep running slow (the governor's trim, governor.js)
@@ -137,7 +145,8 @@ export class DepthView {
       try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d', { alpha: false }); } catch { this.g = null; }
       if (!this.g) { this.ok = false; return null; }
     }
-    const G = this.G = D * (trim ? GROUND_RES_TRIM : GROUND_RES);
+    const screens = pj.fw * pj.fh / Math.max(1, pj.vw * pj.vh);
+    const G = this.G = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
     if (this.buf.width !== w || this.buf.height !== h) { this.buf.width = w; this.buf.height = h; }
     const g = this.g;

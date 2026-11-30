@@ -116,6 +116,34 @@ const wrap = (v, span) => ((v % span) + span) % span;
 function paving(tt) { return tt === TERRAIN.PATH || tt === TERRAIN.STONE; }
 const puddleSeed = (x, y) => hash01(x * 92821 + y * 68917);
 
+/** Whether tile (x, y) holds a rain puddle when the ground is wet (paving only). */
+export function hasPuddle(world, x, y) {
+  return paving(world.terrainAt(x, y)) && puddleSeed(x, y) <= 0.28;
+}
+
+const _centre = { x: 0, y: 0 };
+/** The middle of tile (x, y)'s puddle, in world pixels (shared object, read it at once). */
+export function puddleCentre(x, y) {
+  const h = puddleSeed(x, y);
+  _centre.x = x * TILE + 8 + h * 50; _centre.y = y * TILE + 10 + ((h * 977) % 1) * 14;
+  return _centre;
+}
+
+/**
+ * How wet the ground would be at a moment of play, from the forecast alone:
+ * soaking up through a wet slot, and drying through the slot after one. Used
+ * to start the ground at the right wetness when the clock is loaded or jumps,
+ * so puddles left by a shower that just ended are still there (Weather.update
+ * eases it from then on, with the same rise and dry times).
+ */
+export function wetAt(ms) {
+  const slot = Math.floor(ms / WEATHER_SLOT_MS), into = ms - slot * WEATHER_SLOT_MS;
+  const kind = slotWeather(slot);
+  if (kind) return Math.min(1, rainAmount(slot, kind) * 1.4) * (1 - Math.exp(-into / 18000));
+  const prev = slotWeather(slot - 1);
+  return prev ? Math.min(1, rainAmount(slot - 1, prev) * 1.4) * Math.exp(-into / 56000) : 0;
+}
+
 // Cloud shadows: on a clear day, big soft shadows of passing clouds drift
 // across the land (and everyone on it). Each keeps its place in the world and
 // slides east with the wind; they fade out at night, in rain (the sky is all
@@ -173,7 +201,10 @@ export class Weather {
     const s = this.state;
     // A move into another climate keeps the sky on screen while it blends.
     // A loaded clock or a sealed room starts directly in its own conditions.
-    const mix = this._weatherAt === null || Math.abs(ms - this._weatherAt) > 3000 || roofed ? 1 : 1 - Math.exp(-Math.max(0, dt) / 740);
+    const jump = this._weatherAt === null || Math.abs(ms - this._weatherAt) > 3000;
+    const mix = jump || roofed ? 1 : 1 - Math.exp(-Math.max(0, dt) / 740);
+    // A loaded or jumped clock starts the ground as wet as the forecast left it.
+    if (jump && !roofed) this.wet = Math.max(this.wet, wetAt(ms));
     this._weatherAt = ms;
     s.rain += (w.rain - s.rain) * mix; s.snow += (w.snow - s.snow) * mix;
     s.embers += (w.embers - s.embers) * mix; s.storm += (w.storm - s.storm) * mix;

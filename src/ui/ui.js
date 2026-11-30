@@ -97,6 +97,8 @@ import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE }
 import { WaveHud } from './wavehud.js';
 import { PlayHud } from './playhud.js';
 import { CompactHud } from './compacthud.js';
+import { Haptics } from './haptics.js';
+import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
 import { upgradeSlots, wouldWear, carryPreview } from '../game/bestpick.js';   // Equip best's own rule, for every upgrade signal
 import { improveCount } from '../game/smartgear.js';
@@ -354,6 +356,8 @@ export class UI {
     this.bus.on('tick', () => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
     this.compactHud = new CompactHud(this);   // Auto caption, quiet chat, area name on arrival (compacthud.js)
+    this.haptics = new Haptics(this.game).attach();   // short buzzes on the big moments (haptics.js)
+    this.immersiveHud = new ImmersiveHud(this);   // the HUD fades while you explore (immersivehud.js)
     this.cmdSearch = new CmdSearch(this);   // the / or Ctrl+K search box (cmdsearch.js)
     this.quickBar = new QuickBar(this);     // one-tap favourites (quickbar.js)
     watchUpgrades(this);   // "Wear it" when loot beats your gear (whatnextui.js)
@@ -3633,12 +3637,36 @@ export class UI {
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
     });
     // The tilted 2.5D camera (render/depthview.js); Low graphics keeps the flat view.
+    let angleRow = null;
     row('Depth view', () => this.game.depthView !== false, () => {
       this.game.depthView = this.game.depthView === false;
       this.game.depthPaused = false;   // (set when a slow device gave it up for the visit, depthview.js)
       this.game.saveSoon = true;
       if (this.game.depthView && this.game.lowFx) this.game.msg('Depth view shows with Graphics on High.', 'system');
+      angleRow?.refresh();
     });
+    // How far the depth view's camera leans back (render/projection.js): three
+    // choices side by side, the current one lit; faded while Depth view is off.
+    angleRow = group.appendChild(document.createElement('div'));
+    angleRow.className = 'set-row set-seg';
+    const angleLbl = angleRow.appendChild(document.createElement('span'));
+    angleLbl.className = 'set-lbl'; angleLbl.textContent = 'Camera angle';
+    const segs = angleRow.appendChild(document.createElement('span'));
+    segs.className = 'set-segs'; segs.setAttribute('role', 'radiogroup'); segs.setAttribute('aria-label', 'Camera angle');
+    for (const [id, name] of [['gentle', 'Gentle'], ['deep', 'Deep'], ['deeper', 'Deeper']]) {
+      const b = segs.appendChild(document.createElement('button'));
+      b.type = 'button'; b.textContent = name; b.dataset.angle = id; b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => { this.game.cameraAngle = id; this.game.saveSoon = true; angleRow.refresh(); });
+    }
+    angleRow.refresh = () => {
+      for (const b of segs.children) {
+        const on = b.dataset.angle === (this.game.cameraAngle || 'deep');
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+      angleRow.classList.toggle('off', this.game.depthView === false);
+    };
+    angleRow.refresh();
     row('Minimal HUD', () => !!this.game.minimalHud, () => {
       this.game.minimalHud = !this.game.minimalHud;
       this.game.saveSoon = true;
@@ -3681,6 +3709,21 @@ export class UI {
     row('Screen shake', () => this.game.screenShake !== false, () => {
       this.game.screenShake = this.game.screenShake === false;
       this.game.saveSoon = true;
+    });
+    // A short buzz on crits, big hits, boss kills, level-ups and quests (haptics.js).
+    row('Vibration', () => this.game.vibration !== false, () => {
+      this.game.vibration = this.game.vibration === false;
+      this.game.saveSoon = true;
+      if (this.game.vibration) this.haptics?.play?.('crit');   // a taste of it
+    });
+    const vibHint = group.appendChild(document.createElement('div'));
+    vibHint.className = 'set-hint';
+    vibHint.textContent = 'Android phones only: iPhones don\'t let web games vibrate.';
+    // The secondary HUD fades while you explore and comes back on a touch (immersivehud.js).
+    row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
+      this.game.immersiveHud = this.game.immersiveHud === false;
+      this.game.saveSoon = true;
+      this.immersiveHud?.wake?.();
     });
     // A small readout of frame times and what fills each frame, for a screenshot
     // of what is slow (perfhud.js; main.js keeps the choice on this device).
@@ -4163,7 +4206,7 @@ export class UI {
       fired = true; clearTimeout(timer);
       const h = get();
       if (!h) return;                         // nothing to show (an empty slot)
-      try { navigator.vibrate?.(12); } catch {}
+      this.haptics?.play?.('press');   // (haptics.js: a no-op where phones can't buzz)
       this.showTouchCard(sx, sy, h, actions ? actions() : []);
     };
     el.addEventListener('touchstart', (e) => {
