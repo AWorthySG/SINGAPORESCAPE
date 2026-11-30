@@ -165,3 +165,28 @@ export function applyScreen(ctx, pj) {
 export function projectFlat(pj, fx, fy, out = {}) {
   return projectRel(pj, fx - pj.fcx, fy - pj.fcy, out);
 }
+
+const _edge = { n: 0, s: 0 };
+/**
+ * The tile under a flat point (wx, wy) where the ground may be raised (the
+ * hills, game/relief.js): a raised tile is drawn `lift` px up the screen, so
+ * the point can lie on a tile further south than flat. `edgeLift(x, y, o)`
+ * writes how far up a tile's north and south edges are drawn (o.n, o.s; they
+ * differ on a stair) and `maxLift` is the most any can be. The nearest tile
+ * drawn over the point wins (rows nearer the camera are drawn over the ones
+ * behind); a point on a cliff face picks the ground at its foot. Written into
+ * `out` as { x, y }. With no raised ground it is the flat tile exactly.
+ */
+export function liftedTile(wx, wy, edgeLift, maxLift, out = {}, T = 32) {
+  const x = Math.floor(wx / T), flat = Math.floor(wy / T);
+  out.x = x; out.y = flat;
+  let foot = null;
+  for (let y = Math.floor((wy + maxLift) / T); y >= flat; y--) {
+    edgeLift(x, y, _edge);
+    const top = y * T - _edge.n, bot = (y + 1) * T - _edge.s;
+    if (wy >= top && wy < bot) { out.y = y; return out; }
+    if (wy < top) foot = y;   // (the nearest tile still below the point: the foot of a face)
+  }
+  if (foot !== null) out.y = foot;
+  return out;
+}

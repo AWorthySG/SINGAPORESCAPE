@@ -4,6 +4,7 @@ import { STATIONS } from '../data/transport.js';
 import { GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { uid } from '../core/utils.js';
 import { FIRE_LIFETIME_TICKS, GROUND_ITEM_LIFETIME_TICKS } from '../config.js';
+import { levelAt, rampAt, reliefStepOk } from './relief.js';
 
 const OBJ_CELL = 16;   // tiles per side of a spatial-index bucket
 
@@ -35,6 +36,8 @@ export class World {
     this._stationById = new Map(stations.map((station) => [station.id, station]));
     this.ferryLinks = data.ferryLinks || [];
     this._walkComponents = null;
+    this.relief = null;       // ground height (relief.js), set by the Game where a region has hills
+    this.cliffEdges = null;   // ...and its blocked steps, one byte a tile, for path searches
 
     this.objects = [];
     this.objectByTile = new Map();
@@ -298,6 +301,17 @@ export class World {
     if (!this.inBounds(x, y)) return true;
     return this.baseBlocked[this.idx(x, y)] === 1;
   }
+
+  /** Raise the ground (relief.js buildRelief's result, or null for flat). */
+  setRelief(rel) {
+    this.relief = rel || null;
+    this.cliffEdges = rel ? rel.edges : null;
+  }
+  /** The ground's level at a tile (0 off the hills), and its stair kind (relief.js RAMP, 0 for none). */
+  heightAt(x, y) { return levelAt(this.relief, x, y); }
+  rampAt(x, y) { return rampAt(this.relief, x, y); }
+  /** Can you step from tile (ax, ay) to (bx, by) without climbing a cliff? (Walls are isBlocked's.) */
+  stepOk(ax, ay, bx, by) { return reliefStepOk(this.relief, ax, ay, bx, by); }
 
   /** The walls as a grid for path searches (findPath's cfg.grid, read straight
    *  off): baseBlocked, unless isBlocked has been swapped on this world (tests

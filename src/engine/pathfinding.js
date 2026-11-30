@@ -72,6 +72,9 @@ function scratch(n) {
  * @param {(x:number,y:number)=>boolean} cfg.isBlocked
  * @param {Uint8Array|null} [cfg.grid] the same walls as isBlocked, one byte a
  *   tile (1 = blocked, row by row), when there is such a grid: searched directly
+ * @param {Uint8Array|null} [cfg.edges] steps blocked by the ground's height
+ *   (cliffs, game/relief.js), one byte a tile: bit 1 east, 2 west, 4 south,
+ *   8 north. A corner step needs its four side steps open. Null: no cliffs
  * @param {{x:number,y:number}} start
  * @param {{x:number,y:number}} goal
  * @param {object} [opts]
@@ -86,8 +89,9 @@ export function findPath(cfg, start, goal, opts = {}) {
   const maxNodes = opts.maxNodes ?? 20000;
   // The world's own walls: the same search, reading the grid straight off.
   const grid = cfg.grid;
+  const edges = cfg.edges && cfg.edges.length === width * height ? cfg.edges : null;
   if (grid && grid.length === width * height && isTile(start, width, height) && Number.isInteger(goal.x) && Number.isInteger(goal.y)) {
-    return gridPath(grid, width, height, start, goal, range, maxNodes);
+    return gridPath(grid, width, height, start, goal, range, maxNodes, edges);
   }
 
   const inB = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
@@ -126,6 +130,7 @@ export function findPath(cfg, start, goal, opts = {}) {
         // No corner cutting through blocked orthogonal neighbours.
         if (isBlocked(cx + dx, cy) || isBlocked(cx, cy + dy)) continue;
       }
+      if (edges && !edgeOpen(edges, width, ci, dx, dy)) continue;   // no climbing a cliff
       const ni = idx(nx, ny);
       if (closed[ni] === gen) continue;
       const tentative = g[ci] + 1;
@@ -140,6 +145,35 @@ export function findPath(cfg, start, goal, opts = {}) {
 }
 
 const DXS = Int8Array.from(DIRS, (d) => d[0]), DYS = Int8Array.from(DIRS, (d) => d[1]), OFF = new Int32Array(8);
+
+/** Whether the cliffs (edges, see findPath) let a step (dx, dy) out of tile
+ *  index i through: a side step its own bit; a corner step all four sides
+ *  round it (both of this tile's, and the far side of each neighbour). */
+export function edgeOpen(edges, width, i, dx, dy) {
+  const bx = dx > 0 ? 1 : 2, by = dy > 0 ? 4 : 8;
+  if (!dy) return !(edges[i] & bx);
+  if (!dx) return !(edges[i] & by);
+  return !(edges[i] & (bx | by)) && !(edges[i + dx] & by) && !(edges[i + dy * width] & bx);
+}
+
+/** gridPath's open ways out of tile index i (its bits: the four sides, then
+ *  the corners in DIRS' order) that the cliffs leave open. Called only for a
+ *  tile whose neighbours are in the map (an open way already says so). */
+function cliffMask(edges, W, i) {
+  const e = edges[i];
+  if (!e && !(edges[i + 1] & 12) && !(edges[i - 1] & 12) && !(edges[i + W] & 3) && !(edges[i - W] & 3)) return 255;
+  let m = 255;
+  if (e & 1) m &= ~(1 | 16 | 32);
+  if (e & 2) m &= ~(2 | 64 | 128);
+  if (e & 4) m &= ~(4 | 16 | 64);
+  if (e & 8) m &= ~(8 | 32 | 128);
+  // Each corner also needs the far side of both neighbours it passes between.
+  if ((edges[i + 1] & 4) || (edges[i + W] & 1)) m &= ~16;        // +x +y
+  if ((edges[i + 1] & 8) || (edges[i - W] & 1)) m &= ~32;        // +x -y
+  if ((edges[i - 1] & 4) || (edges[i + W] & 2)) m &= ~64;        // -x +y
+  if ((edges[i - 1] & 8) || (edges[i - W] & 2)) m &= ~128;       // -x -y
+  return m;
+}
 const isTile = (t, w, h) => Number.isInteger(t.x) && Number.isInteger(t.y) && t.x >= 0 && t.y >= 0 && t.x < w && t.y < h;
 
 /** findPath over a grid of walls (1 = blocked). Searches exactly as findPath
@@ -149,7 +183,7 @@ const isTile = (t, w, h) => Number.isInteger(t.x) && Number.isInteger(t.y) && t.
  *  Off the map counts as a wall, as World.isBlocked has it. Every search a
  *  crowd makes (chases, wandering, auto battle's route checks, quest trips)
  *  comes through here: on a phone the longest took tens of milliseconds. */
-function gridPath(grid, width, height, start, goal, range, maxNodes) {
+function gridPath(grid, width, height, start, goal, range, maxNodes, edges = null) {
   const gx = goal.x, gy = goal.y;
   const sc = Math.max(Math.abs(start.x - gx), Math.abs(start.y - gy));
   if (sc <= range) return [];
@@ -188,6 +222,8 @@ function gridPath(grid, width, height, start, goal, range, maxNodes) {
     if ((open & 9) === 9 && grid[ci - W + 1] !== 1) open |= 32;
     if ((open & 6) === 6 && grid[ci + W - 1] !== 1) open |= 64;
     if ((open & 10) === 10 && grid[ci - W - 1] !== 1) open |= 128;
+    // The cliffs (relief.js): a blocked side shuts that way and both corners beside it.
+    if (edges) open &= cliffMask(edges, W, ci);
     const gn = g[ci] + 1;
     for (let k = 0; k < 8; k++) {
       if (!(open & (1 << k))) continue;
@@ -225,6 +261,7 @@ function reconstruct(cameX, cameY, width, start, end) {
 export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false } = {}) {
   const { width: w, height: h, grid } = cfg;
   if (!isTile(start, w, h) || !goals.length) return null;
+  const edges = cfg.edges && cfg.edges.length === w * h ? cfg.edges : null;   // the cliffs (see findPath)
   const blocked = grid?.length === w * h ? (x, y, i) => grid[i] === 1 : cfg.isBlocked;
   const index = (x, y) => y * w + x;
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
@@ -322,6 +359,7 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
       const dx = DXS[k], dy = DYS[k], nx = x + dx, ny = y + dy, next = index(nx, ny);
       if (!inside(nx, ny) || blocked(nx, ny, next)) continue;
       if (dx && dy && (blocked(nx, y, i + dx) || blocked(x, ny, i + dy * w))) continue;
+      if (edges && !edgeOpen(edges, w, i, dx, dy)) continue;
       offer(nx, ny, next, g[i] + (dx && dy ? diagonal : step), i);
     }
   }

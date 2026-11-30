@@ -93,6 +93,8 @@ import { censerBolt } from './censerSwing.js';   // a Zealot's bolt leaves the s
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { foeThreat } from '../ui/bossbar.js';
 import { applyRow, applyScreen, rowBoxOff } from './projection.js';
+import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
+import { tileLift } from '../game/relief.js';
 import { DepthView, depthTarget, easeTilt, shadowVec, slowGiveUp } from './depthview.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { bakeBudget } from './governor.js';
@@ -373,6 +375,7 @@ export class Renderer {
       // A tall object can still cast into the view when its base is off-screen.
       const casters = W.objectsIn ? W.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, this._casters || (this._casters = [])) : W.objects;
       const lean = calm ? null : (o) => swayLean(o, timeMs, this.amb.wind) + this.react.skew(o, timeMs);
+      this.depth.relief = W.relief;   // things on raised ground cast from where they stand (relief.js)
       this.depth.castShadows(ctx, casters, W.landmarks, ox, oy, vw, vh, dayPhase, timeMs, ground ? this.depth.G : dpr, sky, lean);
     }
     drawHomeAlbum(ctx, game, ox, oy, vw, vh);
@@ -403,6 +406,7 @@ export class Renderer {
 
     // Depth-sorted drawables.
     const drawables = [];
+    if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
       (o.def.type === 'scenery' && o.objId === 'lamp');
     // The objects in view, kept for the node labels and signposts drawn later
@@ -420,54 +424,57 @@ export class Renderer {
     for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery)) {
       const p = game.player;
       const near = Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
-      drawables.push({ sortY: prop.y + .18, z: 1, draw: () => drawDistrictScenery(ctx, prop, ox, oy, near ? .48 : 1) });
+      const lf = tileLift(W.relief, prop.x, prop.y);   // standing on raised ground (relief.js): drawn lifted
+      drawables.push({ sortY: prop.y + .18, z: 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
     for (const o of visObjs) {
       if (o.def.footprint) continue;   // landmarks: below, by their own list
       const type = o.def.type;
+      const lf = tileLift(W.relief, o.x, o.y);   // on raised ground (relief.js) it's drawn lifted, its row too
       if (type === 'raincap') {
         const f = fieldForecast(game.playMs);
-        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
-        drawables.push({ sortY: o.y + 0.4, z: 1,
+        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
+        drawables.push({ sortY: o.y + 0.4, z: 1, lift: lf,
           draw: () => drawRaincapPatch(ctx, cx, cy, f.damp && game.lastRaincapSlot !== f.slot) });
         continue;
       }
       if (type === 'rock') {
-        const rock = miningRockSpriteLayout(o), cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
+        const rock = miningRockSpriteLayout(o), cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
         const selected = !o.depleted && (game.hover?.obj === o || game.player.action?.obj === o);
         const reduced = calm || game.lowFx;
         const pulse = selected && !reduced ? 1 + Math.sin(timeMs * 0.006) * 0.065 : 1;
         drawMiningGround(ctx, cx, cy, rock, selected, pulse);
         // The generic drawable transform adds 12px to its sort row. A rock's
         // shape uses exactly the same ground contact as the shadow below it.
-        drawables.push({ sortY: o.y + (TILE / 2 + rock.foot - 12) / TILE, z: 1,
+        drawables.push({ sortY: o.y + (TILE / 2 + rock.foot - 12) / TILE, z: 1, lift: lf,
           draw: () => drawMiningRockSprite(ctx, o, cx, cy, reduced, rock) });
         continue;
       }
       if (type === 'dive' || type === 'dig') {
-        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
+        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
         const selected = game.hover?.obj === o || game.player.action?.obj === o;
         if (type === 'dive') {
           drawDiveWorldBed(ctx, o, cx, cy);
-          drawables.push({ sortY: o.y + (TILE / 2 + DIVE_WATER_Y - 12) / TILE, z: 1,
+          drawables.push({ sortY: o.y + (TILE / 2 + DIVE_WATER_Y - 12) / TILE, z: 1, lift: lf,
             draw: () => drawDiveMarker(ctx, o, cx, cy, timeMs, trim || calm, selected) });
         } else {
           drawDigGround(ctx, cx, cy, selected);
-          drawables.push({ sortY: o.y + (TILE / 2 + DIG_SITE_BOX[2] - 12) / TILE, z: 1,
+          drawables.push({ sortY: o.y + (TILE / 2 + DIG_SITE_BOX[2] - 12) / TILE, z: 1, lift: lf,
             draw: () => drawObjectSprite(ctx, o, cx, cy, timeMs) });
         }
         continue;
       }
       // Harvest judder: a struck tree wobbles briefly as the resource pops.
       const jx = !calm && o.shakeT > 0 ? Math.sin(o.shakeT * 0.09) * 1.7 * (o.shakeT / 280) : 0;
-      const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy;
+      const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy - lf;
       const lit = night > 0.12 && isLightSource(o);
       const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
       const fade = this.react.alpha(o), upper = tree && !o.depleted;
       const lean = trim || calm ? 0 : this.react.skew(o, timeMs) + this.amb.lean(o, timeMs);
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
-      drawables.push({ sortY: o.y + (o.def.overhead ? 0.9 : 0.4), z: 1, rise: tree ? riseTree : 0, draw: () => {   // (a hanging lantern goes over your head)
+      if (W.relief) this._rimOcclude(drawables, o.x, o.y, ox, oy);
+      drawables.push({ sortY: o.y + (o.def.overhead ? 0.9 : 0.4), z: 1, rise: tree ? riseTree : 0, lift: lf, draw: () => {   // (a hanging lantern goes over your head)
         const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
         if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
         if (lit) {
@@ -530,10 +537,12 @@ export class Renderer {
       drawables.push({ sortY: o.y + 0.41, z: 1, draw: () => drawFishSchool(ctx, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy, timeMs, sc, fishSchoolTick, !!game.lowFx || calm) });
     }
     { const gr = game.play?.grave;   // your gravestone, where you last fell (playbalance.js)
-      if (gr && gr.x >= x0 && gr.x <= x1 && gr.y >= y0 && gr.y <= y1) drawables.push({ sortY: gr.y + 0.3, z: 1, draw: () => drawGrave(ctx, gr.x * TILE + TILE / 2 - ox, gr.y * TILE + TILE * 0.8 - oy, timeMs) }); }
+      const lf = gr ? tileLift(W.relief, gr.x, gr.y) : 0;
+      if (gr && gr.x >= x0 && gr.x <= x1 && gr.y >= y0 && gr.y <= y1) drawables.push({ sortY: gr.y + 0.3, z: 1, lift: lf, draw: () => drawGrave(ctx, gr.x * TILE + TILE / 2 - ox, gr.y * TILE + TILE * 0.8 - oy - lf, timeMs) }); }
     for (const g of game.world.groundItems) {
       if (g.x < x0 || g.x > x1 || g.y < y0 || g.y > y1) continue;
-      drawables.push({ sortY: g.y - 0.3, z: 0, draw: () => {
+      const lf = tileLift(W.relief, g.x, g.y);
+      drawables.push({ sortY: g.y - 0.3, z: 0, lift: lf, draw: () => {
         // (Worked out at draw time, after the hero's clip has noted this frame's blow.)
         if (g.born && !g._fx) {
           // First sight: a drop from a blow still being swung waits for the strike; coins sparkle as they land.
@@ -546,7 +555,7 @@ export class Renderer {
         const ms = g.born ? performance.now() - g.born : 1e9;
         if (ms < 0) return;   // still waiting for the blow that dropped it to land
         const arc = dropArc(ms, this._arc || (this._arc = {}));
-        const cx = g.x * TILE + TILE / 2 - ox + (g.ox || 0) * arc.k, cy = g.y * TILE + TILE * 0.62 - oy + (g.oy || 0) * arc.k - arc.h;
+        const cx = g.x * TILE + TILE / 2 - ox + (g.ox || 0) * arc.k, cy = g.y * TILE + TILE * 0.62 - oy - lf + (g.oy || 0) * arc.k - arc.h;
         // Uncommon and up glow in their rarity's colour; rare and up stand in a
         // beam of light once they've landed, legendary ones sparkle (juice.js).
         drawLootGlow(ctx, g.rarity, cx, cy, ms, timeMs, !!(game.lowFx || game.fxTrim), !motionOK(game));
@@ -595,7 +604,7 @@ export class Renderer {
         // and faster while it skids back, a thump on the ground, then fade (creatureanim.js).
         const d = deathPose(k, this._deathPose || (this._deathPose = {}));
         const rot = d.rot, dsx = d.sx, dsy = d.sy, da = d.a, slide = calm ? 0 : dir * d.slide * 6 * sc;
-        drawables.push({ sortY: c.y / TILE - 0.01, z: 1, draw: () => {
+        drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE - 0.01, z: 1, lift: c.lift || 0, draw: () => {
           ctx.save();
           ctx.globalAlpha = da;
           ctx.translate(cx + slide, cy + 11 * sc);
@@ -643,7 +652,9 @@ export class Renderer {
       const cast = worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1));
       drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
-      drawables.push({ sortY: c.y / TILE, z: 2, draw: () => {
+      // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
+      if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
+      drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
         if (sp) {
           const fy = cy + 12 * sc + off.y;
           ctx.save(); ctx.globalAlpha = sp.a;
@@ -712,10 +723,11 @@ export class Renderer {
       // Fishing gear out on the water (line, bobber, net, pot, harpoon, the
       // fish flipping in) goes over the hero and over the spot, whichever is nearer.
       if (anim?.fish) {
-        const sy = Math.max(c.y / TILE, (anim.fish.oy ?? 0) + 0.4) + 0.001;
-        drawables.push({ sortY: sy, z: 3, draw: () => drawFishingGear(ctx, anim, cx + off.x, cy + off.y, cx, cy) });
+        const sy = Math.max((c.y + (c.lift || 0)) / TILE, (anim.fish.oy ?? 0) + 0.4) + 0.001;
+        drawables.push({ sortY: sy, z: 3, lift: c.lift || 0, draw: () => drawFishingGear(ctx, anim, cx + off.x, cy + off.y, cx, cy) });
       }
-      drawables.push({ sortY: c.y / TILE, z: 2, draw: () => {
+      if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
+      drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = game.player.swingProgress();
         if (sk >= 0 && style === 'magic') this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
@@ -751,7 +763,8 @@ export class Renderer {
     }
     drawables.sort((a, b) => (a.sortY - b.sortY) || (a.z - b.z));
     // Tilted, each stands at its row's scale about its feet (projection.js applyRow).
-    if (pj) { for (const d of drawables) { applyRow(ctx, pj, d.sortY * TILE + 12 - oy, d.rise); d.draw(); } }
+    // On raised ground (relief.js) a drawable is drawn lifted, so its row is the lifted one.
+    if (pj) { for (const d of drawables) { applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise); d.draw(); } }
     else for (const d of drawables) d.draw();
     this.amb.drawOver(ctx, visObjs, ox, oy, timeMs, pj);     // steam off the hawker stalls
     if (pj) {
@@ -1633,6 +1646,33 @@ export class Renderer {
     if (pj) applyScreen(ctx, pj);
   }
 
+  /** Something stands on tile (tx, ty): where the terrace in front of it
+   *  (row ty + 1) rises above it, that terrace's lip is drawn again over it
+   *  (sorted between the two rows), so its feet go behind the edge as they
+   *  should. Once per tile a frame, and only where something stands. */
+  _rimOcclude(drawables, tx, ty, ox, oy) {
+    const rel = this.game.world?.relief, seen = this._rimSeen, rim = this._rim || (this._rim = {});
+    for (let x = tx - 1; x <= tx + 1; x++) {
+      const k = (ty + 1) * rel.w + x;
+      if (seen.has(k) || !rimOver(rel, x, ty + 1, rim)) continue;
+      seen.add(k);
+      const X = x * TILE, top = rim.top, bot = rim.bot, sortY = ty + 0.95;
+      drawables.push({ sortY, z: 0, lift: sortY * TILE + 12 - bot, draw: () => this._drawRimStrip(X, top, bot, ox, oy) });
+    }
+  }
+
+  /** Copy a tile-wide strip of baked ground (flat px X.., top..bot) back over the scene. */
+  _drawRimStrip(X, top, bot, ox, oy) {
+    const span = TERRAIN_CHUNK * TILE, cx = Math.floor(X / span), chunks = this.terrainCanvas?.chunks;
+    if (!chunks) return;
+    for (let y = top; y < bot;) {
+      const cy = Math.floor(y / span), end = Math.min(bot, (cy + 1) * span);
+      const cv = chunks.get(cx + ',' + cy);
+      if (cv && !cv.fxJob) this.ctx.drawImage(cv, X - cx * span, y - cy * span, TILE, end - y, X - ox, y - oy, TILE, end - y);
+      y = end;
+    }
+  }
+
   // Bake all static terrain (everything but the animated water surface) to a
   // full-world offscreen canvas. Returns null in headless/no-DOM environments.
   /** The chunked terrain cache: a map of baked chunks, or null without a DOM. */
@@ -1655,6 +1695,40 @@ export class Renderer {
     const tx0 = cx0 * TERRAIN_CHUNK, ty0 = cy0 * TERRAIN_CHUNK;
     const tx1 = Math.min(w.width, tx0 + TERRAIN_CHUNK), ty1 = Math.min(w.height, ty0 + TERRAIN_CHUNK);
     const fx = this.tfx || (this.tfx = new TerrainFx());
+    this._paintTiles(g, tx0, ty0, tx1, ty1);
+    // Soft edges between grounds, small ground details, contact shadows and
+    // the water's extras (terrainfx.js), baked into the chunk once.
+    // It runs a few rows at a time over the next frames (see _polishChunk).
+    cnv.fx = null;
+    const fill = (sg, t) => this._groundFill(sg, t), opts = { low: !!this.game.lowFx };
+    cnv.fxJob = fx.bakeSteps(g, w, tx0, ty0, tx1, ty1, fill, opts);
+    // Raised ground (relief.js) goes on last, over the finished flat ground.
+    if (reliefTouches(w.relief, tx0, ty0 - 1, tx1, ty1 + RELIEF_SPILL)) cnv.fxJob = this._reliefSteps(cnv.fxJob, g, tx0, ty0, tx1, ty1, fill, opts);
+    return cnv;
+  }
+
+  /** A chunk's polish, then its raised ground: the flat rows just below it
+   *  are baked too (a strip of their own) for its lowest hills to rise from. */
+  *_reliefSteps(job, g, tx0, ty0, tx1, ty1, fill, opts) {
+    const value = yield* job;
+    const w = this.game.world, sy1 = Math.min(w.height, ty1 + RELIEF_SPILL);
+    let spill = null;
+    if (sy1 > ty1 && reliefTouches(w.relief, tx0, ty1, tx1, sy1)) {
+      try {
+        spill = document.createElement('canvas');
+        spill.width = (tx1 - tx0) * TILE; spill.height = (sy1 - ty1) * TILE;
+        const sg = spill.getContext('2d');
+        this._paintTiles(sg, tx0, ty1, tx1, sy1);
+        yield* this.tfx.bakeSteps(sg, w, tx0, ty1, tx1, sy1, fill, opts);
+      } catch { spill = null; }
+    }
+    bakeRelief(g, spill, w.relief, w, tx0, ty0, tx1, ty1, !!this.game.lowFx);
+    return value;
+  }
+
+  /** Paint tiles [tx0, tx1) x [ty0, ty1) of flat ground into `g` (its origin at tx0, ty0). */
+  _paintTiles(g, tx0, ty0, tx1, ty1) {
+    const w = this.game.world, fx = this.tfx;
     for (let y = ty0; y < ty1; y++) {
       for (let x = tx0; x < tx1; x++) {
         const t = w.terrainAt(x, y);
@@ -1673,12 +1747,6 @@ export class Renderer {
         if (t === TERRAIN.STONE && !naturalStone(w, x, y)) this._tileEdges(g, w, t, x, y, sx, sy);
       }
     }
-    // Soft edges between grounds, small ground details, contact shadows and
-    // the water's extras (terrainfx.js), baked into the chunk once.
-    // It runs a few rows at a time over the next frames (see _polishChunk).
-    cnv.fx = null;
-    cnv.fxJob = fx.bakeSteps(g, w, tx0, ty0, tx1, ty1, (sg, t) => this._groundFill(sg, t), { low: !!this.game.lowFx });
-    return cnv;
   }
 
   /** Carry on a chunk's polish bake for up to `ms` milliseconds; true once it's done. */
@@ -2039,9 +2107,9 @@ export class Renderer {
       ctx.restore();
     }
     if (game.input && game.input.inside) {
-      const tile = game.camera.screenToTile(game.input.mx, game.input.my);
+      const tile = game.camera.screenToTile(game.input.mx, game.input.my, game.world?.relief);
       if (game.world.inBounds(tile.x, tile.y)) {
-        const sx = tile.x * TILE - ox, sy = tile.y * TILE - oy;
+        const sx = tile.x * TILE - ox, sy = tile.y * TILE - oy - tileLift(game.world?.relief, tile.x, tile.y);
         ctx.fillStyle = 'rgba(255,240,150,0.12)';
         ctx.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
         ctx.strokeStyle = 'rgba(255,235,130,0.9)'; ctx.lineWidth = 2;
@@ -2060,7 +2128,7 @@ export class Renderer {
         cx = c.x - ox; cy = c.y - oy + 12 * sc; rx = 11 * sc * pulse;
         col = hv.npc.attackable ? 'rgba(255,122,90,0.85)' : 'rgba(127,224,208,0.85)';
       } else if (hv.obj && !hv.obj.depleted && !GROUND_NODE_RINGS.has(hv.obj.def?.type)) {
-        cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy;
+        cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy - tileLift(game.world?.relief, hv.obj.x, hv.obj.y);
         rx = 12 * pulse; col = 'rgba(255,215,115,0.8)';
       }
       if (col) {
@@ -2116,7 +2184,7 @@ export class Renderer {
       if (o.depleted || !o.def.label) continue;
       const rock = t === 'rock' ? rockLayout(o) : null;
       const cx = o.x * TILE + TILE / 2 - ox + (rock?.dx || 0);
-      const cy = o.y * TILE + TILE / 2 - oy;
+      const cy = o.y * TILE + TILE / 2 - oy - tileLift(game.world?.relief, o.x, o.y);   // (lifted on raised ground, relief.js)
       if (cx < -30 || cx > vw + 30 || cy < -20 || cy > vh + 20) continue;
       const alpha = objectLabelAlpha(game, o, mode);
       if (alpha <= 0) continue;
@@ -2142,7 +2210,7 @@ export class Renderer {
     for (const o of objs) {
       const info = wayfindingInfo(game.world, o);
       if (!info) continue;
-      const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
+      const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - tileLift(game.world?.relief, o.x, o.y);
       if (cx < -40 || cx > vw + 40 || cy < -20 || cy > vh + 20) continue;
       if (pj) applyRow(ctx, pj, cy + 13);
       const station = !o.sign;
