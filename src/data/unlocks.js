@@ -9,6 +9,7 @@
 //   grow    crops grow this share faster
 //   burn    fires you light burn this share longer
 //   tip     tips at your hawker stall are this share bigger (Hawkering)
+//   spray   chance an orchid cut gives an extra spray; keiki: more keikis (Orchid Breeding)
 // A rung with `teleport` opens a teleport to the skill's best training area
 // (an MRT station, from the skill guide); a rung with `recipe` names the new
 // recipe that opens at that level (the recipe's own level gates it).
@@ -76,6 +77,22 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Reef sense', desc: '+10% chance of a double catch', fx: { double: 0.10 } },
     { level: 99, name: 'Pearl legend', desc: '10% more quick dives', fx: { quick: 0.10 } },
   ],
+  // Orchid Breeding (orchids.js reads `spray`, `keiki` and `grow` itself).
+  orchids: [
+    { level: 10, name: 'Gentle snips', desc: '10% chance a cut gives an extra spray', fx: { spray: 0.10 } },
+    { level: 25, name: 'Keiki whisperer', desc: '+10% chance a cut gives a keiki', fx: { keiki: 0.10 } },
+    { level: 50, name: 'Orchid house teleport', desc: 'Teleport to Bukit Timah, by the Botanic orchid house', teleport: 'bukit_timah' },
+    { level: 75, name: 'Green fingers', desc: 'Orchids bloom 10% faster', fx: { grow: 0.10 } },
+    { level: 99, name: 'Master grower', desc: 'Orchids bloom 10% faster again, 10% more extra sprays', fx: { grow: 0.10, spray: 0.10 } },
+  ],
+  // Wau Kite-making: its benches' kept materials and double makes, a teleport to the first kite field.
+  wau: [
+    { level: 10, name: 'Neat paper', desc: '5% chance a kite keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick frames', desc: '5% chance to make two kites in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Kite field teleport', desc: 'Teleport to Marina Bay, by the kite field', teleport: 'marina_bay' },
+    { level: 75, name: 'Master of the bench', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Wau master', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+  ],
   // Songbird Keeping (songbirds.js reads `song` and `feed` itself).
   songbirds: [
     { level: 10, name: 'Patient ear', desc: '10% chance a session teaches an extra note of song', fx: { song: 0.10 } },
@@ -97,6 +114,13 @@ export const SKILL_UNLOCKS = {
     { level: 50, name: 'Apiary teleport', desc: 'Teleport to Kranji, by the durian orchard apiary and your home', teleport: 'kranji' },
     { level: 75, name: 'Golden harvest', desc: '+15% chance of an extra jar of honey', fx: { double: 0.15 } },
     { level: 99, name: 'Queen of the kampong', desc: 'Hives fill 15% faster still, +10% extra honey', fx: { grow: 0.15, double: 0.10 } },
+  ],
+  kampong_keeping: [
+    { level: 10, name: 'Happy hens', desc: '10% chance of one more egg, jug or bundle each collection', fx: { double: 0.10 } },
+    { level: 25, name: 'Well fed', desc: 'Animals are ready 10% sooner', fx: { grow: 0.10 } },
+    { level: 50, name: 'Farm teleport', desc: 'Teleport to Kranji, by the buffalo wallow and your home', teleport: 'kranji' },
+    { level: 75, name: 'Prize stock', desc: '+15% chance of one more of what they give', fx: { double: 0.15 } },
+    { level: 99, name: 'Kampong elder', desc: 'Animals are ready 15% sooner still, +10% more of what they give', fx: { grow: 0.15, double: 0.10 } },
   ],
   farming: [
     { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },

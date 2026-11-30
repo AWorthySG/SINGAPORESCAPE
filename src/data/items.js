@@ -14,13 +14,16 @@
 import { CROPS, POTIONS } from './trades.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
+import { keepItems } from './kampongkeeping.js';
 import { signatureWeapons } from './bossWeapons.js';
 import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
+import { orchidItems } from './orchids.js';
 import { enchantItems } from './enchanting.js';
 import { beeItems } from './beekeeping.js';
 import { tinkerItems } from './tinkering.js';
+import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
 
@@ -901,6 +904,9 @@ Object.assign(RAW, conItems((id) => RAW[id]?.value || 1));
 // ---- Hawkering (see hawkering.js): the stall's dry goods and its two new dishes ----
 Object.assign(RAW, hawkerItems());
 
+// ---- Kampong Keeping (see kampongkeeping.js): what the animals give, their feed, and the dishes and knits made from them ----
+Object.assign(RAW, keepItems());
+
 // ---- Weapons for the newer classes, one per metal tier ----
 // Pistols (Pistoler): dual wielded, need no ammo, light shots fired very fast.
 // Shurikens (Ninja): thrown, need no ammo, and ricochet into a second foe.
@@ -1304,6 +1310,8 @@ for (const [id, name, slot, P, value, , , , art, tint, examine] of PEARL_JEWELLE
 // ---- Archaeology (archaeology.js): site materials, relics (encrusted and
 // restored), trowels and the soft brush ----
 Object.assign(RAW, digItems());
+// ---- Orchid Breeding (orchids.js): each orchid's sprays and seedlings ----
+Object.assign(RAW, orchidItems());
 // ---- Enchanting (enchanting.js): rune essence, arcane shards, glyphs and charms ----
 Object.assign(RAW, enchantItems());
 // ---- Beekeeping (beekeeping.js): honeys, beeswax, propolis, royal jelly, the
@@ -1311,6 +1319,8 @@ Object.assign(RAW, enchantItems());
 Object.assign(RAW, beeItems());
 // ---- Tinkering (tinkering.js): cogs, parts, gadgets and repair kits ----
 Object.assign(RAW, tinkerItems((id) => RAW[id]?.value || 1));
+// ---- Wau Kite-making (wau.js): the kites ----
+Object.assign(RAW, wauItems());
 
 // ---- Prayer accessories: no fighting stats, but Faith fills faster (bonus `prayer`, see blessings.js gainFaith) ----
 export const PRAYER_GEAR = [

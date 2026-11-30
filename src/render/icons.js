@@ -10,6 +10,8 @@ import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { BESTIARY_BOSSES } from '../data/bestiary.js';
 import { CON_TIERS, CON_WOOD } from '../data/construction.js';
+import { ORCHIDS } from '../data/orchids.js';
+import { WAU_KITES } from '../data/wau.js';
 import { SONGBIRDS } from '../data/songbirds.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
@@ -676,6 +678,11 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // Orchid Breeding: an orchid flower on its stem, three sepals, two petals and a lip (no painted icon yet).
+  S.orchids = `<path d="M12 13 C12 17 11 20 9 22" stroke="#4a9a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M10.4 19 C7 18 5 19.5 4 21.5 C7 21.5 9 21 10.4 19 Z" fill="#7ac05a" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
   // ---- Tinkering (tinkering.js): stickered vectors until the painted stickers arrive ----
   const cog = (x, y, r, col, hi) => {
     const teeth = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<rect x="${(x - 1.1).toFixed(2)}" y="${(y - r - 1.6).toFixed(2)}" width="2.2" height="3" rx="0.6" transform="rotate(${i * 45} ${x} ${y})"/>`; }).join('');
@@ -744,6 +751,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
         + `<g transform="translate(0 2)">${GLYPH_MARK[kind](K.color)}</g>`;
     }
   }
+  // Wau Kite-making: a wau kite (head, swept wings, crescent tail) in each kite's
+  // colours, for the skill and each kite (stickered vectors until painted ones arrive).
+  const wauIcon = ([body, wings, trim]) => `<path d="M12 4.6 C7 2.6 2.6 3.6 1.6 7.6 C5.4 9 9 9.2 12 9.2 C15 9.2 18.6 9 22.4 7.6 C21.4 3.6 17 2.6 12 4.6 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M5.6 18.4 C9 21 15 21 18.4 18.4 C15 19.4 9 19.4 5.6 18.4 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 1.6 C13.6 2.6 13.6 4.6 12.8 6.4 C14.4 10 14 15 12.6 19 L11.4 19 C10 15 9.6 10 11.2 6.4 C10.4 4.6 10.4 2.6 12 1.6 Z" fill="${body}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M3.4 6.6 C6.4 7.6 8.8 7.4 10.8 6.8 M20.6 6.6 C17.6 7.6 15.2 7.4 13.2 6.8" stroke="${trim}" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+    <path d="M12 19 C11 21 13 22 12 23.4" stroke="${OL}" stroke-width="0.8" fill="none"/>`;
+  S.wau = wauIcon(['#f0c84a', '#e85a5a', '#2a4a8a']);
+  for (const k of WAU_KITES) I[k.id] = wauIcon(k.colours);
   // Songbird Keeping: a little songbird on a perch, singing (a stickered vector until its painted icon arrives);
   // each kind of bird in its own colours for the bird corner's window (birdIconSVG).
   const birdIcon = ([body, breast, wing]) => `<path d="M3 20.5 L21 20.5" stroke="#9a6a44" stroke-width="2" stroke-linecap="round"/>
@@ -1032,11 +1048,21 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
+  // Orchid Breeding's sprays and seedlings: stickers of their own, for now the moon
+  // orchid's colourised per orchid with a white rim (placeholders until painted ones arrive).
+  for (const o of ORCHIDS) { ITEM_ART.add(o.spray); ITEM_ART.add(o.seedling); }
   // Beekeeping (beekeeping.js): drawn stickers in the house style, until the painted ones arrive.
   for (const id of ['wildflower_honey', 'mangrove_honey', 'misai_kucing_honey', 'coconut_blossom_honey', 'butterfly_pea_honey', 'orchid_honey',
     'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',
     'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle', 'honey_kaya_toast', 'honey_ginger_tea',
     'honey_glazed_chicken', 'tualang_honey_cake', 'propolis_salve', 'royal_jelly_tonic']) ITEM_ART.add(id);
+  // Kampong Keeping (kampongkeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  for (const id of ['duck_egg', 'goat_milk', 'koi', 'wool', 'fresh_milk', 'buffalo_milk', 'peacock_feather', 'angora_wool', 'argus_plume',
+    'phoenix_down', 'cloud_fleece', 'kampong_feed', 'half_boiled_eggs', 'salted_egg_chicken', 'goat_milk_pudding', 'milk_tea', 'buffalo_curd',
+    'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
+  // Wau Kite-making's kites: stickers of their own, for now each kite's vector at sticker
+  // size with a white rim (placeholders until painted ones arrive; the vectors stay as fallbacks).
+  for (const k of WAU_KITES) ITEM_ART.add(k.id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
   const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
@@ -1136,6 +1162,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <ellipse cx="15.6" cy="4.8" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(-25 15.6 4.8)"/><ellipse cx="19" cy="4.6" rx="2.4" ry="1.7" fill="#eaf6ff" stroke="${OL}" stroke-width="0.8" transform="rotate(25 19 4.6)"/>
     <ellipse cx="17.4" cy="8.6" rx="4.2" ry="3" fill="#f5c84a" stroke="${OL}" stroke-width="1.1"/><path d="M16 5.9 L16 11.3 M18.8 5.9 L18.8 11.3" stroke="${OL}" stroke-width="1.3"/>
     <circle cx="21.2" cy="8.2" r="0.8" fill="${OL}"/>`;
+  // Kampong Keeping: a kampong hen by a basket of eggs (a stickered vector until its painted icon arrives).
+  S.kampong_keeping = `<path d="M3 17 C3 14 6 13 10 13 C14 13 16 14 16 17 L15 21 L4 21 Z" fill="#c8945a" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M4 16.6 L15 16.6 M5 19 L14 19" stroke="#a8743a" stroke-width="0.9"/>
+    <ellipse cx="7.4" cy="13" rx="2" ry="2.5" fill="#fbf4e4" stroke="${OL}" stroke-width="0.9"/><ellipse cx="11.4" cy="12.8" rx="2" ry="2.5" fill="#f3e6c8" stroke="${OL}" stroke-width="0.9"/>
+    <path d="M13 9 C13 5.5 15.5 4 18 4.6 C20.6 5.2 21.6 8 20.6 10.6 C19.6 13 16.6 13.6 14.6 12.6 C13.6 12 13 10.6 13 9 Z" fill="#fbf8f0" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M17.4 4.8 C17 3.2 18 2.2 18.8 3 C19.4 2 20.6 2.8 20 4 C20.6 4.6 19.8 5.6 18.8 5.2" fill="#e8402a" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M20.8 7.2 L22.8 7.8 L20.8 8.6 Z" fill="#f5a030" stroke="${OL}" stroke-width="0.7" stroke-linejoin="round"/>
+    <circle cx="19.2" cy="7.2" r="0.7" fill="${OL}"/><path d="M14.6 9.6 C15.8 10.4 17 10.4 18 9.8" stroke="#d8c8a8" stroke-width="0.9" fill="none"/>`;
   S.sailing = `<path d="M3 17h18l-4 4H7zM12 3v12H5zM14 7l5 8h-5z" fill="#81caca" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`;
   S.photography = `<path d="M3 7h5l1-2h6l1 2h5v12H3z" fill="#d6a8b8" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="#9cd2dc" stroke="${OL}" stroke-width="1.2"/>`;
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;

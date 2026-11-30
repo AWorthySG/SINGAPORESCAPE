@@ -7,6 +7,8 @@ import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL
 import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
+import { installOrchidUI } from './orchidui.js';
+import { installWauUI } from './wauui.js';
 import { installSongbirdUI } from './songbirdui.js';
 import { installStoryUI } from './storyui.js';
 import { openConversation } from './dialogueui.js';
@@ -434,6 +436,8 @@ export class UI {
     installHomeUI(this);
     installTouchLayout(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
+    installOrchidUI(this);   // the orchid house window (orchidui.js)
+    installWauUI(this);   // the kite field window (wauui.js)
     installSongbirdUI(this);   // the bird corner window (songbirdui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
@@ -4465,6 +4469,24 @@ export class UI {
       body.appendChild(list);
     };
     this.openModal('Plant a seed', render);
+    this.modal.kind = 'farm';
+  }
+
+  /** Kampong Keeping: which animals a home pen keeps (kampongkeeping.js choose), then feed them. */
+  openPenMenu(obj, farms) {
+    const render = (body) => {
+      body.innerHTML = '<div class="modal-hint">Choose the animals for this pen. They stay until you choose again (only while they\'re hungry).</div>';
+      const list = document.createElement('div');
+      for (const f of farms) {
+        const row = document.createElement('div');
+        row.className = 'dialogue-option';
+        row.innerHTML = `<span class="row-ic">${itemIconSVG(f.produce, 22)}</span> <b>${escapeHtml(f.animal)}</b>${obj.animal === f.id ? ' <i>(here now)</i>' : ''} <span style="opacity:.75">(Kampong Keeping ${f.level} &mdash; ${escapeHtml(getItem(f.produce).name.toLowerCase())})</span>`;
+        row.addEventListener('click', () => { this.closeModal(); if (obj.animal === f.id || this.game.keeping.choose(obj, f.id)) this.game.keeping.tend(obj, true); });
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+    };
+    this.openModal('Choose the animals', render);
     this.modal.kind = 'farm';
   }
 

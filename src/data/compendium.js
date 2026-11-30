@@ -54,6 +54,7 @@ import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { APIARIES } from './beekeeping.js';
+import { FARMS } from './kampongkeeping.js';
 import { GADGET_KINDS, GRADES } from './tinkering.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
@@ -88,6 +89,8 @@ import { REWARD_COINS_EACH, REWARD_COINS_MIN, REWARD_COINS_MAX, REWARD_LAMPS } f
 // ---------------- Little helpers for the numbers ----------------
 import { AOrAn } from '../core/utils.js';
 import { SMITH } from './smithing.js';
+import { HYBRIDS, ORCHIDS, CROSS_SEEDLINGS, KEIKI_CHANCE } from './orchids.js';
+import { WAU_KITES, KITE_FLIGHTS, FESTIVAL_EVERY } from './wau.js';
 import { SONGBIRDS, cagesAt } from './songbirds.js';
 import { ROUND_SPEND, SPECIAL_CHANCE, INCENDIARY_SHARE, SHOCK_SHARE, FROST_SLOW_TICKS } from '../game/rounds.js';
 // One number formatter for them all: toLocaleString makes a new one at every
@@ -1261,10 +1264,25 @@ export const CHAPTERS = [
         summary: `A plot in Kranji Farmlands for ${num(HOME_PRICE)} coins.`,
         body: [
           `Buy a home plot just east of Kranji Village for **${num(HOME_PRICE)} coins**. It has a storage chest (separate from the bank), a cooking range, a fire that never goes out, farm patches, a trophy wall, and a teleport home with a cooldown.`,
-          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping) and a trophy hall (a little extra damage to bosses). Upgrades bought before Construction are all kept.',
+          'Then build it up with **Construction**, room by room, in the home window\'s **Build** tab: each build needs a Construction level and a hammer, costs planks, nails, bricks or furniture (from your pack, then the bank) and some coins, pays Construction XP and gives the room a perk. Rooms: a parlour (Focus refills fast while you\'re home, and a bank chest), a kitchen (a better range), a workshop (a workbench, an anvil, a crafting table and a fletching bench of your own), an altar (offer bones at home), a bedroom (Rested XP builds faster while you\'re away), a portal room (teleports to the MRT of any region you\'ve visited), a garden (more patches, and an apiary for Beekeeping), a trophy hall (a little extra damage to bosses) and a kampong yard (animal pens for Kampong Keeping). Upgrades bought before Construction are all kept.',
           () => ({ table: { head: ['Upgrade', 'Tiers'], rows: homeRows() } }),
         ],
         see: ['mrt', 'skill-unlocks'],
+      },
+      {
+        id: 'kampong-keeping', title: 'Kampong Keeping',
+        summary: 'Look after farm animals: feed them, then collect eggs, milk, wool and more.',
+        body: [
+          `There are **${FARMS.length} farms** round the island, from the kampong hens in Kampong Glam (level 1) to the qilin calves high in the Celestial Peaks (level 300), each six pens of one kind of animal. Fill a pen's trough with **kampong feed** (Farmer Lim sells it) and the animals eat and settle in on their own clock; then **collect** what they give: eggs, milk, wool, koi for a happy new pond, feathers and more.`,
+          { list: [
+            'Feed them a **treat** they love from your farm instead (each animal has its own crop, from kangkong to the peach of immortality) for one more of what they give.',
+            'Build **animal pens** in your home\'s yard (Construction) for up to six of your own, and choose which animals live in each.',
+            'About one collection in 20 is a **bumper day**: the animals give many times over.',
+            'Eggs and milk go into dishes (half-boiled eggs to buffalo milk curd), wool into knits, and the hens\' and ducks\' feathers into arrows. Koi go to collectors for a good price.',
+            'Auto gather tends a whole farm for you, pen after pen. The animals are friends: nobody is ever harmed.',
+          ] },
+        ],
+        see: ['home', 'skill-unlocks'],
       },
       {
         id: 'hawker-stall', title: 'Your hawker stall',
@@ -1281,6 +1299,20 @@ export const CHAPTERS = [
         see: ['skill-unlocks', 'home'],
       },
       {
+        id: 'orchid-house', title: 'The orchid houses',
+        summary: `Orchid Breeding: grow ${ORCHIDS.length - HYBRIDS.length} kinds of orchid and breed ${HYBRIDS.length} hybrids for the Orchid Registry.`,
+        body: [
+          'Start at the **Botanic orchid house**, west of Bukit Timah MRT: eight pots on two benches. Buy a **seedling** from Farmer Lim, tap an empty pot to pot it, and it grows on its own clock. When it **blooms**, tap it to cut its **sprays** for **Orchid Breeding** XP (each job takes a few seconds, however fast you tap).',
+          { list: [
+            `A cut now and then leaves a **keiki**, a baby plant, to pot again (${Math.round(KEIKI_CHANCE * 100)}% of the time, more with the skill's unlocks).`,
+            `When two kinds that make a **hybrid** bloom in the same house, **cross** them from the house's board: the seed pod gives ${CROSS_SEEDLINGS} hybrid seedlings. A hybrid's first cut **registers** it in the Orchid Registry (a Collection log page, with the title "Orchidist"), with coins and XP; the board's **nursery** sells its seedlings from then on.`,
+            'Build a **shade-house** beside your kampong home with Construction (planks, nails and a hammer): two to eight pots of your own, and a mister that makes them grow faster.',
+            'Sprays sell, dye a **Textile Arts** scarf (the dancing lady), and a house in bloom is a **Photography** assignment. **Auto gather** cuts and repots for you, pot after pot.',
+          ] },
+        ],
+        see: ['skill-unlocks', 'home', 'collection-log'],
+      },
+      {
         id: 'beekeeping', title: 'Beekeeping',
         summary: 'Keep bees at the island\'s apiaries and at home: frames in, honey out.',
         body: [
@@ -1294,6 +1326,20 @@ export const CHAPTERS = [
           ] },
         ],
         see: ['home', 'skill-unlocks'],
+      },
+      {
+        id: 'wau-kites', title: 'Wau kites',
+        summary: `Wau Kite-making: make ${WAU_KITES.length} kinds of Malay kite and fly them at the windy kite fields.`,
+        body: [
+          'Make **wau kites** at a **kite-maker\'s bench** (beside the Marina Bay and Punggol kite fields) from **logs** and **feathers**, with a knife; the endgame kites take a bar too, for the bridle. Then fly them: tap a kite field\'s **windsock** and your kite goes up for a few seconds, however fast you tap.',
+          { list: [
+            'Three **gusts** come during a flight: **tug** the string in a gust\'s window (the big button) and it carries the kite higher, for more XP. **Auto fly** (the auto gather switch) launches again as a kite lands and catches two gusts of three.',
+            'Each field has its own **breeze**, and the weather adds to it; a heavier kite needs more **wind**, so the later kites fly only at the windier fields. A **storm** grounds every kite.',
+            `A kite lasts **${KITE_FLIGHTS} flights**. Every ${FESTIVAL_EVERY}th day of the island's calendar is **kite festival** day: every flight wins prize money too.`,
+            'Hang your best kite on a **pole beside your kampong home**.',
+          ] },
+        ],
+        see: ['skill-unlocks', 'home'],
       },
       {
         id: 'bird-corner', title: 'The bird corner',

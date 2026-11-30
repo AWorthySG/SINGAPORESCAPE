@@ -50,6 +50,7 @@ const AUTO_TEXT = {
   diving: 'keep diving the reef you start on, coming up for air between dives (a reef never runs dry). Tick a reef below and Start walks you to the nearest one',
   farming: 'harvest ripe patches and replant with your best seed, patch after patch',
   beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
+  kampong_keeping: 'collect from the animals that are ready and feed the hungry ones, pen after pen',
   thieving: 'keep picking the same pocket after each try',
 };
 
@@ -143,13 +144,13 @@ function recipeRowHTML(game, r, { showSkill = false } = {}) {
     return `<span class="sgx-in ${enough}">${itemBtn(i.id, `${i.qty} × `)}<i title="In your bag · in the bank">${formatNumber(i.bag)}${i.bank ? ` · ${formatNumber(i.bank)} banked` : ''}</i></span>`;
   }).join('');
   const status = !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
-    : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
+    : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
   const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
-    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, r.xp))}${status}</span><span>${esc(facts)}</span>`
+    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : r.kind === 'pen' ? 'Experience for feeding the animals, then for each thing they give you' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : r.kind === 'pen' ? 'collected' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, r.xp))}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span></div>`;
 }
 

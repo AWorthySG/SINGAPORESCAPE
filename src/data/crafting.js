@@ -3,6 +3,7 @@ import { diveCraftRecipes } from './diving.js';
 import { trowelCraftRecipes } from './archaeology.js';
 import { BEE_CRAFT } from './beekeeping.js';
 import { CRAFTED_ACCESSORIES } from './accessories.js';
+import { KEEP_CRAFT } from './kampongkeeping.js';
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
@@ -53,6 +54,9 @@ export const CRAFT = [
 
   // ---- Hunter hides into archer armour ----
   ...HIDE_CRAFT,
+
+  // ---- Kampong Keeping: wool knitted into blankets, shawls and quilts (kampongkeeping.js) ----
+  ...KEEP_CRAFT,
 
   // ---- Diving: pearl jewellery, and dive gear past the shop's (diving.js) ----
   ...diveCraftRecipes(),
