@@ -52,6 +52,7 @@ import {
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
+import { LANDMARKS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX, MARKET_OFF_STEP, MARKET_OFF_MAX } from './economy.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { APIARIES } from './beekeeping.js';
 import { FARMS } from './kampongkeeping.js';
@@ -780,6 +781,22 @@ export const CHAPTERS = [
           'A new pet follows you straight away. Choose or dismiss your follower from the Pets section of the Collection log; pets take no bag space.',
         ],
         see: ['collection-log', 'bosses'],
+      },
+      {
+        id: 'coin-purse', title: 'Coins and the Coin purse',
+        summary: 'What coins are for: the Pasar malam, restoring the kampong, the fortune teller, and Thieving, the coin skill.',
+        body: [
+          'Open the **Coin purse** from the quick bar or search, the For you list or the Thieving skill guide. Coins are paid from your pack first, then your bank.',
+          { list: [
+            `**The Pasar malam**: a night market whose goods change every day, each with a limit a day: upgrade stones, refine scrolls, clue scrolls and the best food. From Thieving ${BACK_LANE_LEVEL} its **back lane** sells upgrade wards and hard clue scrolls, and from Thieving ${COLLECTOR_LEVEL} a **collector's piece**, a rare drop you would otherwise wait a long time for.`,
+            `**Restore the kampong**: ${LANDMARKS.length} old landmarks, from ${num(LANDMARKS[0].cost)} coins to ${num(LANDMARKS[LANDMARKS.length - 1].cost)}. Give as much as you like at a time; each one restored earns a title (wear it from the purse) and a lasting perk: better prices at every shop, or more at the market.`,
+            '**The fortune teller**: in any Enchant window, reroll the three lines on offer for coins instead of a ward. Each reroll of the same piece costs half as much again that day.',
+            '**The tinker** (the purse\'s Services tab): mends a worn Tinkering gadget to as good as new for coins, if you have no repair kit to hand.',
+            `**Thieving** is the coin skill. **Light fingers**: every theft turns up coins in proportion to the XP it pays, so the best Thieving brings in more coins an hour than any other skill. **Silver tongue**: shops pay you a point more for what you sell every ${SILVER_STEP} Thieving levels (up to ${SILVER_MAX}%). **Back-lane contacts**: the market's prices come down a point every ${MARKET_OFF_STEP} levels (up to ${MARKET_OFF_MAX}%) and more of its goods are on show.`,
+          ] },
+          'Nothing in the purse is XP, and a shop never pays more for a thing than it asks for it.',
+        ],
+        see: ['upgrade-materials', 'clues', 'enchanting'],
       },
     ],
   },

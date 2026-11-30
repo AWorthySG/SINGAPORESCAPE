@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game, pickpocketXp } from '../src/game/game.js';
+import { thievingXpMult } from '../src/game/thieving.js';
 import { clearSave } from '../src/game/save.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
@@ -105,7 +106,8 @@ test('thieving: townsfolk give more XP up to 99 and starting stalls out-earn poc
   const npc = { def: { role: 'townsfolk' }, name: 'Uncle' };
   for (const [lvl, base] of [[1, 11], [50, 73], [99, 134], [1000, 134]]) {
     setLevel(g, 'thieving', lvl);
-    assert.ok(Math.abs(gained(g, 'thieving', () => g.pickpocket(npc)) - base * XP_RATE * LIFE_XP_BOOST * pastCapXpMult(lvl)) < 0.01, `level ${lvl}`);
+    const want = base * XP_RATE * LIFE_XP_BOOST * pastCapXpMult(lvl) * thievingXpMult(lvl);   // (times Thieving's multiple: thieving.js)
+    assert.ok(Math.abs(gained(g, 'thieving', () => g.pickpocket(npc)) - want) < 0.01 * Math.max(1, want / 1e4), `level ${lvl}`);
   }
   // A stall restocks every few ticks and can fail; even so, ten levels past
   // its unlock it pays more a tick than a pocket picked every tick.
@@ -122,7 +124,7 @@ test('thieving: townsfolk give more XP up to 99 and starting stalls out-earn poc
       t.update(600);
       gain += t.skills.xp.thieving - base; t.skills.xp.thieving = base;
     }
-    const perTick = gain / T / XP_RATE / t.skills.lifeXpMult('thieving');
+    const perTick = gain / T / XP_RATE / t.skills.lifeXpMult('thieving') / thievingXpMult(L);   // (Thieving's multiple is the same for both)
     const pocket = pickpocketXp(L);
     assert.ok(perTick > pocket, `${id}: ${perTick.toFixed(1)} xp a tick vs ${pocket} pickpocketing`);
   }

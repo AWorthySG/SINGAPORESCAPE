@@ -185,6 +185,7 @@ export function renderEncyclopedia(ui, body, view, flip) {
       return;
     }
     if (d.claim) { claimDiscovery(game, d.claim); redraw(); return; }
+    if (d.purse) { ui.openCoinPurse?.(d.purse); return; }   // For you's coins (economyui.js)
     if (d.gosrc) { ui.closeModal?.(); goToSource(game, d.gosrc); return; }
     if (d.go) { game.goToNearest?.(d.go.split(',')); return; }
     if (d.map) { const s = nearestObject(game, d.map.split(',')); if (s) ui.openWorldMap?.({ x: s.x, y: s.y, label: d.label || '' }); return; }

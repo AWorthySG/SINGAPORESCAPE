@@ -43,6 +43,7 @@ const ACTION_WORDS = {
   'win:compendium': 'guide help how', 'win:mastery': 'enchant refine upgrade dismantle', 'win:shrine': 'offer offering points blessings',
   'win:improve': 'all worn gear safe stars lines feed boost',
   'win:settings': 'options sound graphics',
+  'win:purse': 'coins money spend market pasar malam night landmark donate restore kampong title thieving',
 };
 
 /** Lower case, letters and digits only, single spaces. */

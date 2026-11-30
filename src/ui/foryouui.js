@@ -9,6 +9,7 @@ import { formatNumber, shortNumber } from '../core/utils.js';
 import { itemIconSVG } from '../render/icons.js';
 import { bestSpotsFor } from '../game/skillguide.js';
 import { TRAIN_SKILLS, trainingFor, preyFor, strongRaces, weaponName, gearUpgrades } from '../game/foryou.js';
+import { coinNotes } from '../game/economy.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const where = (zs, n = 2) => (zs.length ? esc(zs.slice(0, n).join(', ')) + (zs.length > n ? ` +${zs.length - n}` : '') : '');
@@ -52,5 +53,12 @@ export function forYouHTML(game) {
     `<span class="ency-gear-why"><small>${esc(u.slot)}: +${formatNumber(u.gain)} rating${u.worn ? ` over ${esc(getItem(u.worn).name)}` : ' (slot empty)'}` +
     (u.source ? ` · ${{ node: 'gather', shop: 'buy from', drop: 'drops from' }[u.source.kind]} ${esc(u.source.label)}` : u.make ? ` · make it (${esc(SKILL_BY_ID[u.make.skill]?.name || u.make.skill)} ${formatNumber(u.make.level)})` : '') + '</small></span></div>').join('')
     : '<div class="modal-hint">Nothing you can wear yet beats your gear. Well kitted out!</div>';
-  return html + '</section>';
+  html += '</section>';
+  // ---- Coins (economy.js) ----
+  const coins = coinNotes(game);
+  if (coins.length) {
+    html += '<section class="cx-sec"><h3 class="ency-h3">Coins worth saving</h3>' + coins.map((c) => `<div class="ency-line"><span>${esc(c.text)}</span>`
+      + `<button type="button" class="wm-go" data-purse="${esc(c.tab)}">${esc(c.go)}</button></div>`).join('') + '</section>';
+  }
+  return html;
 }
