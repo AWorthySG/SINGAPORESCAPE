@@ -673,6 +673,11 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // Orchid Breeding: an orchid flower on its stem, three sepals, two petals and a lip (no painted icon yet).
+  S.orchids = `<path d="M12 13 C12 17 11 20 9 22" stroke="#4a9a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M10.4 19 C7 18 5 19.5 4 21.5 C7 21.5 9 21 10.4 19 Z" fill="#7ac05a" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
   T.prayer = S.prayer;
   T.quests = `<path d="M6 3 L18 3 L18 21 L6 21 Z" fill="${C.cream}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M8 7 L16 7 M8 10 L16 10 M8 13 L14 13" stroke="${C.stoneDk}" stroke-width="1"/><circle cx="17" cy="18" r="3" fill="${C.gold}" stroke="${OL}" stroke-width="1"/>`;
   // Stats tab: a pentagon stat chart (no painted art yet, so this SVG is what shows).

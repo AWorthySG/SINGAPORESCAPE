@@ -39,6 +39,8 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'temple', name: 'Chinatown temple', detail: 'Take a postcard outside the clan temple in Chinatown.', x: 83, y: 57, range: 4, level: 10, xp: 96, art: 'obj-chinese_temple', worldArt: true, subject: 'chinese_temple' },
   { id: 'wheel', name: 'Marina Bay blue hour', detail: 'Photograph the observation wheel at dusk (17:00–20:00).', x: 199, y: 162, range: 4, dusk: true, level: 14, xp: 125, art: 'obj-observation_wheel', worldArt: true, subject: 'observation_wheel' },
   { id: 'gardens', name: 'Gardens under glass', detail: 'Take a postcard in front of the Flower Dome.', x: 350, y: 32, range: 4, level: 20, xp: 165, art: 'obj-flower_dome', worldArt: true, subject: 'flower_dome' },
+  // Orchid Breeding's Botanic orchid house (src/game/orchids.js): only while an orchid there is in bloom.
+  { id: 'orchids', name: 'Orchids in bloom', detail: 'Photograph the Botanic orchid house, south of Bukit Timah MRT, while an orchid there is in bloom.', x: 66, y: 28, range: 5, bloom: true, level: 5, xp: 60, art: 'obj-orchid_planter', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [
@@ -48,6 +50,8 @@ export const PATTERNS = [
   { id: 'butterfly', name: 'Butterfly pea indigo', level: 8, xp: 78, dye: 'butterfly_pea', reward: 'batik_bloom_ring', art: 'pandan', hue: 108, colours: ['#484b91', '#b9a4df'] },
   { id: 'ginger', name: 'Torch ginger bloom', level: 15, xp: 118, dye: 'torch_ginger', art: 'chilli', hue: -28, colours: ['#9d496f', '#f7c8a8'] },
   { id: 'mangosteen', name: 'Mangosteen night', level: 22, xp: 158, dye: 'mangosteen', reward: 'batik_night_amulet', art: 'sireh', hue: 58, colours: ['#604961', '#dcc3a5'] },
+  // Dyed with Orchid Breeding's dancing lady sprays (orchids.js).
+  { id: 'orchid', name: 'Dancing lady orchid', level: 12, xp: 100, dye: 'dancing_lady_spray', art: 'chilli', hue: 40, colours: ['#c8941a', '#f8e8a0'] },
 ];
 export const TUNES = [
   { id: 'kopi', name: 'Kopi Waltz', notes: [0, 1, 2, 1], level: 1, xp: 17, tip: 12 },

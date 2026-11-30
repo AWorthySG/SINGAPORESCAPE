@@ -29,6 +29,7 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
+import { drawOrchidPot } from './orchidart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3133,6 +3134,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     drawDiveWorldBed(ctx, obj, cx, cy);
     return drawDiveMarker(ctx, obj, cx, cy, time, low);
   }
+  if (t === 'orchid') return drawOrchidPot(ctx, obj, cx, cy, low ? 0 : time);   // drawn, showing what grows in it (orchidart.js)
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
   if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);

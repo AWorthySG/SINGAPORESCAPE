@@ -55,6 +55,8 @@ export const SKILLS = [
     group: 'making', desc: 'Run your own stall at the Marina Bay hawker centre. Serve dishes for coins.' },
   { id: 'archaeology', name: 'Archaeology', icon: '🏺', color: '#b07a4a',
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
+  { id: 'orchids', name: 'Orchid Breeding', icon: '🌸', color: '#c0569a',
+    group: 'gathering', desc: 'Grow orchids at an orchid house, cut their sprays and cross them to breed new hybrids.' },
   ...ISLAND_LIFE,
 ];
 

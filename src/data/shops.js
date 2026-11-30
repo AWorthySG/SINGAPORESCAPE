@@ -2,6 +2,7 @@ import { REGION_SHOPS } from './regionQuests.js';
 import { TOOL_KINDS, SHOP_TOOL_TIER, toolId } from './tooltiers.js';
 import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
 import { TROWELS, SHOP_TROWEL_TIER } from './archaeology.js';
+import { SPECIES } from './orchids.js';
 
 // Shop stock definitions.
 //   buyMul:  multiplier on item value for the price the PLAYER pays to buy.
@@ -84,6 +85,8 @@ export const SHOPS = {
       { id: 'starbloom_seed', qty: 150 },
       { id: 'moon_orchid_seed', qty: 100 },
       { id: 'eternal_lotus_seed', qty: 100 },
+      // Orchid Breeding's species seedlings (orchids.js); the hybrids' come from crossing, and the orchid house's nursery.
+      ...SPECIES.map((o) => ({ id: o.seedling, qty: 200 })),
       { id: 'vial', qty: 500 },
       { id: 'knife', qty: 10 },
       { id: 'hunting_snare', qty: 10 },
