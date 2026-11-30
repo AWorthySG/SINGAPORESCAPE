@@ -1,6 +1,8 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { leafArt } from '../render/fxart.js';
+import { weatherAt, regionWeather } from '../render/weather.js';
+import { footstepCue } from '../audio/spatial.js';
 import { GroundMarks, stepMarks } from './groundmarks.js';
 
 // Little reactions to the player moving through the world, made from the game's
@@ -14,10 +16,7 @@ const DUST = {
   [TERRAIN.SAND]: '#e9d7ad', [TERRAIN.PATH]: '#e2cfa8', [TERRAIN.STONE]: '#ddd5c6', [TERRAIN.WOOD]: '#cfb48e',
   [TERRAIN.GRASS]: '#c9d9b4', [TERRAIN.DARKGRASS]: '#bccfa8',
 };
-const FOOTSTEP = {
-  [TERRAIN.STONE]: 'footstep:stone', [TERRAIN.GRASS]: 'footstep:grass', [TERRAIN.DARKGRASS]: 'footstep:grass',
-  [TERRAIN.PATH]: 'footstep:path', [TERRAIN.WOOD]: 'footstep:wood', [TERRAIN.SAND]: 'footstep:sand', [TERRAIN.WATER]: 'footstep:water',
-};
+const SKY = { rain: 0, storm: 0, flash: 0 };   // reused: the forecast read on each step
 const LEAF_CHANCE = 0.3;   // per tile stepped beside a tree
 
 // Its own little random source, so these cosmetic rolls never shift the game's
@@ -39,7 +38,9 @@ export function footFx(game, st) {
   // (they are still pictures); the rings and splashes do not.
   const marks = game.groundMarks || (game.groundMarks = new GroundMarks());
   if (p.alive && stepped) {
-    const cue = FOOTSTEP[game.world.terrainAt(p.x, p.y)];
+    // The ground decides the step (spatial.js); rain, where the sky has any, makes it wet.
+    const rain = typeof game.playMs === 'number' ? regionWeather(game.currentZoneName, weatherAt(game.playMs, SKY)).rain : 0;
+    const cue = footstepCue(game.world.terrainAt(p.x, p.y), rain);
     if (cue) game.bus.emit('sfx', cue);
     const wet = stepMarks(game.world, marks, p, st.fx ?? p.x, st.fy ?? p.y, game.playMs || 0, { ripples: !game.lowFx });
     if (wet && !game.lowFx) splash(game, p);

@@ -5,6 +5,7 @@ import { Renderer } from './render/renderer.js';
 import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './engine/input.js';
 import { MovePad } from './engine/movepad.js';
 import { Sfx } from './audio/sfx.js';
+import { isUnderwater } from './audio/spatial.js';
 import { now } from './core/utils.js';
 import { TILE } from './config.js';
 import { saveGame, watchForImports } from './game/save.js';
@@ -72,6 +73,15 @@ game.audio.ambienceSource = () => ({ zone: game.currentZoneName, night: 1 - game
 game.audio.musicSource = () => title.active ? 'Singapore' : game.currentZoneName;
 // Routine combat sounds sit a little lower while auto battle runs the fight.
 game.audio.autoSource = () => game.autoBattle;
+// Where the hero listens from (spatial.js): sounds with a place pan and fade by
+// it, and the region and a dive set the echo and the underwater muffle.
+game.audio.listenerSource = (ear) => {
+  const p = game.player;
+  ear.x = p.x; ear.y = p.y;
+  ear.halfW = (game.camera?.viewW || 768) / 2 / TILE;
+  ear.zone = title.active ? null : game.currentZoneName;
+  ear.under = isUnderwater(p);
+};
 // Web Audio needs a user gesture to start; unlock on the first interaction.
 const unlockAudio = () => game.audio.unlock();
 window.addEventListener('pointerdown', unlockAudio, { once: true });

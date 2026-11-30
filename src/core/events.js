@@ -14,12 +14,14 @@ export class EventBus {
     this.listeners.get(event)?.delete(fn);
   }
 
-  emit(event, payload) {
+  // `extra` is an optional second argument for listeners that want it (an
+  // 'sfx' event's place in the world); the rest just ignore it.
+  emit(event, payload, extra) {
     const set = this.listeners.get(event);
     if (!set) return;
     for (const fn of [...set]) {
       try {
-        fn(payload);
+        fn(payload, extra);
       } catch (err) {
         console.error(`Error in handler for "${event}":`, err);
       }
