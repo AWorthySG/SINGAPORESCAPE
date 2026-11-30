@@ -14,6 +14,9 @@ const JUNGLE = new Set(['Bukit Timah', 'Jurong Forest', 'Mandai Rainforest', 'Su
 const RESERVOIR = new Set(['MacRitchie Reservoir']);
 const BLEAK = new Set(['The Wilderness', 'Pulau Hantu', 'Tekong Badlands', 'The Shadow Rift', 'Temasek Ruins', 'The Celestial Peaks']);
 
+/** Is this one of the towns (the music thins out there at night)? */
+export const isTownZone = (zone) => TOWN.has(zone);
+
 /**
  * How loud each bed should be (0..1) in a region at a darkness level (0 noon
  * .. 1 midnight). Pure, so it can be tested without any audio.
