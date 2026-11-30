@@ -100,6 +100,7 @@ import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, depthTarget, easeTilt, shadowVec, slowGiveUp } from './depthview.js';
 import { drawGroundMarks } from './groundmarks.js';
+import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
 
 // Gathering actions that show a progress ring over the node, and its colour.
@@ -397,6 +398,8 @@ export class Renderer {
       game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
       drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, !!game.lowFx, calm);
     }
+    // Where each fire's warmth reaches (firewarmth.js), on the ground under everyone.
+    drawWarmthAreas(ctx, W, ox, oy, vw, vh, timeMs, !!game.lowFx, calm);
     // Critters move on and objects near you react (bushes sway, tall things fade).
     this.react.update(game, fdt);
     {

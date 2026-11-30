@@ -3079,7 +3079,8 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend)
   const [mw, mh, foot] = WORLD_ART[key];
   const t = obj.def.type;
   const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
-  const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look ? look.s : 1);
+  // A bonfire (more logs on one fire, bonfire.js) stands bigger, from its base, as the drawn one did.
+  const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
   const shopDepth = isDepthShop(obj);
   const plant = foliageKind(obj);

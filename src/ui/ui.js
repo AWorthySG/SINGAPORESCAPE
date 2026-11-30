@@ -96,6 +96,7 @@ import { isBone } from '../data/bones.js';
 import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE } from '../data/races.js';
 import { WaveHud } from './wavehud.js';
 import { PlayHud } from './playhud.js';
+import { WarmthChip } from './warmthchip.js';
 import { CompactHud } from './compacthud.js';
 import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
@@ -351,6 +352,7 @@ export class UI {
     this._initMinimalHud();
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
     this.playHud = new PlayHud(this);   // Focus, Rested and the Grave button (playhud.js)
+    this.warmthChip = new WarmthChip(this);   // a fire's warmth, on the life bar (warmthchip.js)
     this.lane ||= new NoticeLane(this);   // the one notification lane (noticelane.js)
     this.bus.on('celebration', (award) => this.showCelebration(award));
     this.quickSlot = new QuickSlot(this);   // food / potion button beside Attack (hudease.js)

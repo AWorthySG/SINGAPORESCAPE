@@ -7,7 +7,7 @@
 // calls tickWarmth, and outsideBonuses adds warmthBonus to your stats.
 
 import { getItem } from '../data/items.js';
-import { FIRE_LIFETIME_TICKS } from '../config.js';
+import { FIRE_LIFETIME_TICKS, TICK_MS } from '../config.js';
 import { randInt } from '../core/utils.js';
 import { afterFireLit } from './skillunlocks.js';
 
@@ -30,6 +30,9 @@ export const fireScale = (o) => Math.min(2.5, 1 + fireStep(o) * 0.15);
 export function feedFire(fire, n) {
   if (!fire || n <= 0) return;
   fire.logs = fireLogs(fire) + n;
+  // A fire that never burns out (your home's hearth, home.js) stays that way:
+  // capping it here used to leave the hearth half an hour to live.
+  if (fire.lifetime === Infinity) return;
   fire.lifetime = Math.min(FIRE_MAX_LIFE, (fire.lifetime || FIRE_LIFETIME_TICKS) + n * FIRE_LIFE_PER_LOG);
 }
 
@@ -78,35 +81,90 @@ export function burnAll(game, kinds, limit = Infinity) {
   game.bus.emit('sfx', 'make:firemaking');
   const size = fireLogs(here);
   game.msg(burned > 1
-    ? `You pile ${burned} logs onto the fire${roars ? ` (it roars up ${roars} time${roars > 1 ? 's' : ''})` : ''}: a ${size}-log bonfire, warming everyone within ${warmthRadius(here)} tiles (+${warmthPct(here)}% damage).`
+    ? `You pile ${burned} logs onto the fire${roars ? ` (it roars up ${roars} time${roars > 1 ? 's' : ''})` : ''}: a ${size}-log bonfire, warming you within ${warmthRadius(here)} tiles of it (+${warmthPct(here)}% damage).`
     : roars ? 'The fire roars to life — bonus Firemaking XP!' : 'The fire catches and the logs begin to burn.', burned > 1 || roars ? 'level' : undefined);
   if (coins) game.msg(`You spot ${coins} coins glinting in the ashes.`);
   if (roars) game.spawnSparkle?.(p, '#ffae3a', Math.min(16, 6 + roars));
   return burned;
 }
 
-/** The strongest warmth reaching the player from a fire nearby: { pct, logs } or null. */
+/** Whether tile (x, y) is in a fire's warmth: a square `warmthRadius` tiles
+ *  out each way (the same tile distance as every other range on the map), which
+ *  is exactly the area its ground glow shows (render/firewarmth.js). */
+export const inWarmth = (o, x, y) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) <= warmthRadius(o);
+
+/** The strongest warmth reaching the player from a fire nearby:
+ *  { pct, logs, radius, fire } or null. Where fires overlap the warmest one
+ *  counts (they don't add up); between equals, the one that reaches furthest. */
 export function warmthAt(game) {
   const p = game.player;
   if (!p?.alive) return null;
   const objs = game.world.objectsIn ? game.world.objectsIn(p.x - 10, p.y - 10, p.x + 10, p.y + 10) : game.world.objects;
   let best = null;
   for (const o of objs) {
-    if (o.def?.type !== 'fire') continue;
-    if (Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y)) > warmthRadius(o)) continue;
-    const pct = warmthPct(o);
-    if (!best || pct > best.pct) best = { pct, logs: fireLogs(o) };
+    if (o.def?.type !== 'fire' || !inWarmth(o, p.x, p.y)) continue;
+    const pct = warmthPct(o), radius = warmthRadius(o);
+    if (!best || pct > best.pct || (pct === best.pct && radius > best.radius)) best = { pct, logs: fireLogs(o), radius, fire: o };
   }
   return best;
 }
 
-/** Each tick: update the warmth, and say so when it starts, grows or fades. */
+// The chat lines are smoothed, so walking (or auto battle) along the edge of a
+// fire's warmth doesn't post them every tick. The bonus itself still follows
+// the range exactly, tick by tick.
+export const WARM_LEAVE_TICKS = 4;      // ticks out of range (about 2s) before "You leave the warmth"
+export const WARM_REPEAT_TICKS = 50;    // the same "+N%" isn't told again within 30s of last having it
+
+/** Each tick: update the warmth (exactly), and say so when it starts, grows or fades (smoothed). */
 export function tickWarmth(game) {
-  const w = warmthAt(game), pct = w?.pct || 0, was = game.warmth || 0;
-  if (pct === was) return;
+  const w = warmthAt(game), pct = w?.pct || 0, t = game.tickCount || 0;
   game.warmth = pct;
-  if (pct > was) game.msg(`A fire's warmth: +${pct}% damage while you stay near it.`, 'level');
-  else if (!pct) game.msg('You leave the warmth of the fire.');
+  const m = game._warmMsg || (game._warmMsg = { said: 0, pct: 0, at: -Infinity, out: 0 });
+  if (w) {
+    game.warmthFire = w.fire;
+    m.out = 0;
+    // Entering, or a warmer fire: say so, unless you had this same warmth moments ago.
+    if (pct > m.said && !(m.pct === pct && t - m.at < WARM_REPEAT_TICKS)) {
+      game.msg(`A fire's warmth: +${pct}% damage while you stay within ${w.radius} tiles of it.`, 'level');
+      m.pct = pct;
+    }
+    if (pct === m.pct) m.at = t;   // (the last tick you had the warmth last told)
+    m.said = pct;
+    return;
+  }
+  const src = game.warmthFire;
+  if (!m.said) { game.warmthFire = null; return; }
+  if (!game.player?.alive) { m.said = 0; m.out = 0; game.warmthFire = null; return; }   // dying says nothing
+  if (src && game.world.objectAt(src.x, src.y) !== src) {
+    // The fire burnt out under you: said at once (that can't flicker).
+    game.msg('The fire burns out, and its warmth fades.');
+  } else if (++m.out < WARM_LEAVE_TICKS) {
+    return;   // only a real step away, not a stumble over the edge
+  } else {
+    game.msg('You leave the warmth of the fire.');
+  }
+  m.said = 0; m.out = 0; game.warmthFire = null;
+}
+
+/** What the HUD's warmth chip shows (ui/warmthchip.js): null while you're not
+ *  warm, else { pct, radius, logs, label, tip }. The tip is said in the chat
+ *  when the chip is tapped (phones have no hover) and is its title too. */
+export function warmthChip(game) {
+  const pct = game.warmth || 0, f = game.warmthFire;
+  if (!pct || !f) return null;
+  const radius = warmthRadius(f), logs = fireLogs(f);
+  const life = f.lifetime === Infinity ? 'your hearth never does'
+    : f.lifetime > 0 ? `about ${fmtLeft(f.lifetime * TICK_MS)} left` : 'it is burning low';
+  const tip = `Fire's warmth: +${pct}% damage, every style, while you stay within ${radius} tiles of this `
+    + `${logs > 1 ? `${logs}-log bonfire` : 'fire'} (the warm glow on the ground). Bigger bonfires warm more and further: `
+    + '+3% for each doubling of the logs on one fire, up to +30% within 10 tiles. Overlapping fires don\'t add up. '
+    + `It ends when you leave the glow or the fire burns out (${life}).`;
+  return { pct, radius, logs, label: `Warm +${pct}%`, tip };
+}
+
+function fmtLeft(ms) {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s < 60 ? `${s}s` : `${Math.round(s / 60)} min`;
 }
 
 /** Warmth as bonuses for Equipment.extra (game.js outsideBonuses): damage for every style. */
