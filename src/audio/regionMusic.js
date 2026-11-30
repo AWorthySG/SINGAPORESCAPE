@@ -172,6 +172,9 @@ export class RegionMusic {
     this.outgoing = null;
     this.candidate = null;
     this.audible = true;
+    // Set by the mixer (adaptiveMusic.js) in town at night: the picking
+    // pattern rests, leaving the melody, the held chords and the bass.
+    this.thin = false;
   }
 
   /** Called by the mixer. Audio time also freezes the phase during suspension. */
@@ -244,7 +247,7 @@ export class RegionMusic {
       const note = notes[track.index];
       const at = track.start + track.loop * duration + note.time;
       if (at >= until) break;
-      if (at >= now) scheduleNote(this.ctx, track.gain, note, at, track.voices);
+      if (at >= now && !(this.thin && note.voice === 'backing')) scheduleNote(this.ctx, track.gain, note, at, track.voices);
       track.index++;
       if (track.index === notes.length) {
         track.index = 0;

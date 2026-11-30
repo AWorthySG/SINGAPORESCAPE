@@ -6,6 +6,7 @@ import { AmbienceBed, ambienceMix } from './ambience.js';
 import { ACTION_SOUNDS } from './actionSounds.js';
 import { ABILITY_SOUNDS, ELEMENT_SOUNDS, HURT_SOUNDS, IMPACT_SOUNDS, impactCrit } from './combatSounds.js';
 import { RegionMusic } from './regionMusic.js';
+import { MoodLayers, noteBossDown, noteDuck, noteFight } from './adaptiveMusic.js';
 import { musicTheme } from './musicThemes.js';
 import { isPianoKey, Piano } from './piano.js';
 import { spatialMix, reverbWet, muffleHz, OPEN_HZ } from './spatial.js';
@@ -75,6 +76,11 @@ export class Sfx {
     this.sfxGain = null;           // every sound effect goes through this, so its own slider sets them all
     this.music = null;
     this.musicSource = null;      // set by main: () => the current region name
+    this.mood = null;             // the fight layers and moments under the tune (adaptiveMusic.js), made on unlock
+    // Set by main: (out) => fills out with { alive, fighting, boss, hp, dialogue,
+    // night, town }. Without it the tune just plays, as before.
+    this.moodSource = null;
+    this._moodIn = { alive: true, fighting: false, boss: false, hp: 1, dialogue: false, night: 0, town: false };
     this.muted = this._loadMuted();
     this.volume = this._loadVolume();   // 0..1, scales everything
     this.musicOn = this._loadMusic();
@@ -106,8 +112,19 @@ export class Sfx {
       if (this.ctx && now - (this._lastLevel ?? -1) < gap) return;
       this._lastLevel = now;
       this.play('level');
+      // The tune dips under the chime; not on auto battle, where a chime every
+      // few seconds would make the music pump.
+      if (this.mood && !this.autoSource?.()) noteDuck(this.mood.state, now, 1.1);
     });
     bus.on('achievement', () => this.play('achievement'));
+    // The music's moments (adaptiveMusic.js): a blow starts the fight layers
+    // at once, a boss falling ends a boss fight with a sting, and a finished
+    // quest gets a short sting of its own with the tune dipped beneath it.
+    bus.on('hit', () => { if (this.mood) noteFight(this.mood.state, this.ctx.currentTime); });
+    bus.on('kill', (k) => {
+      if (k?.boss && this.mood && noteBossDown(this.mood.state, this.ctx.currentTime)) this._sting('victory', 2.2);
+    });
+    bus.on('chat', (m) => { if (this.mood && /^Quest complete\b/.test(m?.text || '')) this._sting('quest', 1.6); });
   }
 
   // All audio variation uses its own stream so sound and mute cannot change
@@ -264,7 +281,8 @@ export class Sfx {
   // ---------------- Region soundtrack ----------------
   _startMusic() {
     if (!this.ctx || this.music) return;
-    this.music = new RegionMusic(this.ctx, this.musicGain, musicTheme);
+    try { this.mood = new MoodLayers(this.ctx, this.musicGain, () => this._random()); } catch { this.mood = null; }
+    this.music = new RegionMusic(this.ctx, this.mood?.input || this.musicGain, musicTheme);
     this._musicTick();
     setInterval(() => this._musicTick(), MUSIC_UPDATE_MS);
   }
@@ -274,6 +292,19 @@ export class Sfx {
     if (this.ctx?.state !== 'running' || !this.musicSource) return;
     const audible = this.musicOn && !this.muted && this.volume > 0 && this.musicVolume > 0;
     this.music.update(this.musicSource(), audible);
+    if (!this.mood || !this.moodSource) return;
+    try {
+      this.moodSource(this._moodIn);
+      this.mood.update(this._moodIn, this.music.active, audible);
+      this.music.thin = this.mood.mix.thin;   // town at night: the picking pattern rests
+    } catch { /* the tune carries on as written */ }
+  }
+
+  /** A short sting in the current tune's key, with the tune dipped beneath it. */
+  _sting(kind, duck) {
+    if (!this.mood || this.muted || !this.musicOn || this.ctx?.state !== 'running') return;
+    noteDuck(this.mood.state, this.ctx.currentTime, duck);
+    try { this.mood.sting(kind, this.music?.active?.score, 0.12); } catch { /* no sting */ }
   }
 
   toggleMusic() {
