@@ -61,6 +61,8 @@ export const LIFE_PERKS = {
   enchanting: { stat: 'bossDmg', max: 10, label: 'boss and champion damage', unit: '%' },
   // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
   beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
+  // Tinkering: a tinker's eye for the weak joint in armour (Smithing's stat: the two add up).
+  tinkering: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },

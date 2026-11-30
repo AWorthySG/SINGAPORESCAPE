@@ -20,6 +20,7 @@ import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
 import { enchantItems } from './enchanting.js';
 import { beeItems } from './beekeeping.js';
+import { tinkerItems } from './tinkering.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
 
@@ -1308,6 +1309,8 @@ Object.assign(RAW, enchantItems());
 // ---- Beekeeping (beekeeping.js): honeys, beeswax, propolis, royal jelly, the
 // frame and the smoker, and the candle and dishes made from them ----
 Object.assign(RAW, beeItems());
+// ---- Tinkering (tinkering.js): cogs, parts, gadgets and repair kits ----
+Object.assign(RAW, tinkerItems((id) => RAW[id]?.value || 1));
 
 // ---- Prayer accessories: no fighting stats, but Faith fills faster (bonus `prayer`, see blessings.js gainFaith) ----
 export const PRAYER_GEAR = [

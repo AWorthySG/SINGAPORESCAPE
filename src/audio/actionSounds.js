@@ -85,6 +85,10 @@ export const ACTION_SOUNDS = Object.freeze({
     tone(1148, 0.077, 0.14, { delay: 0.019, bend: 1009 }),
     noise(0.064, 1760, 0.12, 0.033),
   ),
+  'make:tinkering': cue(                               // a ratchet's clicks and a spring's boing
+    noise(0.02, 2600, 0.12), noise(0.02, 2600, 0.11, 0.05), noise(0.02, 2600, 0.1, 0.1),
+    tone(520, 0.12, 0.14, { delay: 0.14, bend: 780, wave: 'triangle' }),
+  ),
   'make:enchanting': cue(                              // a soft chime as the glyph takes, and a shimmer
     tone(988, 0.12, 0.16, { attack: 0.006 }),
     tone(1480, 0.14, 0.12, { delay: 0.06, attack: 0.008 }),

@@ -12,6 +12,9 @@ import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.j
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
+import { openTakeApart, openGadgets } from './tinkerui.js';
+
+const TINKER_GROUPS = [['cogs', 'Cogs (from bars)'], ['gadgets', 'Gadgets for your life skills'], ['kits', 'Repair kits']];
 import { openGlyphBinding } from './enchantui.js';
 
 const ENCHANT_GROUPS = [['runes', 'Runes for Magic'], ['glyphs', 'Glyphs (bind onto gear)'], ['charms', 'Charms (one use, ten minutes)']];
@@ -189,7 +192,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
     const actions = document.createElement('div');
     actions.className = 'recipe-options trade-chips';
     actions.append(filter, all);
-    // A station's own windows beside its recipes (the enchanting table's Bind glyphs).
+    // A station's own windows beside its recipes (the tinker's bench's Take apart and Your gadgets, the enchanting table's Bind glyphs).
     for (const [label, fn] of extras) actions.append(action(label, fn));
     toolbar.append(makeQtyRow(game, redraw), actions);
     root.append(toolbar, list, message);
@@ -245,6 +248,7 @@ const stationActions = {
   hawkering: ['Stall wok', 'Cook'],
   herblore: ['Herblore', 'Brew'],
   archaeology: ['Restoration bench', 'Restore'],
+  tinkering: ['Tinker\'s bench', 'Tinker'],
   enchanting: ['Enchanting table', 'Enchant'],
   fletching: ['Fletching', 'Fletch'],
 };
@@ -257,16 +261,17 @@ export function openTradeStation(ui, skill, object) {
   const recipes = construction ? conRecipes(mode) : tradeRecipes(skill);
   const restore = skill === 'archaeology';
   const make = (r) => game.startRecipe(skill, r, object);
-  // The enchanting table's recipes come in three groups, and it opens the Bind glyphs window too (enchantui.js).
-  const enchant = skill === 'enchanting';
+  // The tinker's bench's and the enchanting table's recipes come in groups, and each opens its own windows too (tinkerui.js, enchantui.js).
+  const tinker = skill === 'tinkering', enchant = skill === 'enchanting';
+  const grouped = tinker ? TINKER_GROUPS : enchant ? ENCHANT_GROUPS : null;
   openStation(ui, object, {
     title: construction ? object?.def?.name || title : title, skill, mode, verb,
-    groups: enchant ? ENCHANT_GROUPS.map(([id, name]) => ({ kind: 'recipe', name, recipes: recipes.filter((r) => r.group === id), make })) : [{
+    groups: grouped ? grouped.map(([id, name]) => ({ kind: 'recipe', name, recipes: recipes.filter((r) => r.group === id), make })) : [{
       kind: 'recipe',
       recipes: restore ? recipes.filter((r) => game.inventory.has(r.inputs[0][0])) : recipes,
       make,
     }],
     empty: restore ? 'Bring an encrusted relic or porcelain from a heritage dig to see its recipes.' : undefined,
-    extras: enchant ? [['Bind glyphs…', () => openGlyphBinding(ui, object)]] : [],
+    extras: tinker ? [['Take apart…', () => openTakeApart(ui, object)], ['Your gadgets…', () => openGadgets(ui, object)]] : enchant ? [['Bind glyphs…', () => openGlyphBinding(ui, object)]] : [],
   });
 }
