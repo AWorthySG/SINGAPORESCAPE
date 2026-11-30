@@ -1043,6 +1043,13 @@ for (const s of DIG_SITES) {
 }
 OBJECTS.restoration_bench = { name: 'Restoration bench', type: 'restore', verb: 'Restore at', emoji: '🖌️', blocking: true,
   skill: 'archaeology', examine: 'A bench with brushes, picks and glue for cleaning old finds.' };
+// Songbird Keeping's bird corner in Kampong Glam (src/game/songbirds.js), placed
+// at run time and drawn by birdart.js: its board (the keeper's fledglings, your
+// birds, the Sunday contest) and the cage hooks where your birds train.
+OBJECTS.bird_corner = { name: 'Bird corner board', label: 'Bird corner', type: 'birdcorner', verb: 'Visit', emoji: '🐦', blocking: true,
+  skill: 'songbirds', examine: 'The bird-singing corner\'s board: the keeper\'s hand-reared fledglings, and the Sunday singing contest.' };
+OBJECTS.bird_hook = { name: 'Cage hook', label: 'Hook', type: 'birdhook', verb: 'Train', emoji: '🐦', blocking: true,
+  skill: 'songbirds', examine: 'A tall pole with a hook at the top, for hanging a songbird\'s cage while it sings.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

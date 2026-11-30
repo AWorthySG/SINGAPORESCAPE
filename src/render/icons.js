@@ -10,6 +10,7 @@ import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { BESTIARY_BOSSES } from '../data/bestiary.js';
 import { CON_TIERS, CON_WOOD } from '../data/construction.js';
+import { SONGBIRDS } from '../data/songbirds.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -673,6 +674,15 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
     <path d="M8 12 L15 12" stroke="#fff1d8" stroke-width="1.2" stroke-linecap="round"/><path d="M8.6 14.5 L14.4 14.5" stroke="#b85a3a" stroke-width="0.9"/>
     <path d="M17.5 4 L21 7.5 L19.3 9.2 L15.8 5.7 Z" fill="${C.iron}" stroke="${OL}" stroke-width="0.9" stroke-linejoin="round"/>
     <path d="M15.8 5.7 L13 2.9" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M15.8 5.7 L13 2.9" stroke="#d8b070" stroke-width="1.2" stroke-linecap="round"/>`;
+  // Songbird Keeping: a little songbird on a perch, singing (a stickered vector until its painted icon arrives);
+  // each kind of bird in its own colours for the bird corner's window (birdIconSVG).
+  const birdIcon = ([body, breast, wing]) => `<path d="M3 20.5 L21 20.5" stroke="#9a6a44" stroke-width="2" stroke-linecap="round"/>
+    <path d="M6 15 C3 12.5 4 8 8.4 7.4 C9.6 4.6 13.6 4.4 15 7.2 L18.6 8.2 L15.6 9.6 C16.6 13.6 14 17.4 9.6 17.4 L5 21 L6.2 16.4 Z" fill="${body}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M9 11.6 C10.6 15 13.6 15.2 15.2 11.6 C14 13.4 11 13.6 9 11.6 Z" fill="${breast}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M6.6 10.6 C8.6 9.6 11 10.6 11.4 13 C9.4 13.4 7.6 12.6 6.6 10.6 Z" fill="${wing}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>
+    <circle cx="13" cy="7.6" r="0.9" fill="${OL}"/><path d="M18.6 4.4 Q20 3.4 21 4.8 M19.4 2 Q21.4 1.2 22.4 3" stroke="${OL}" stroke-width="0.9" fill="none" stroke-linecap="round"/>`;
+  S.songbirds = birdIcon(['#8ad0e0', '#f8e8a0', '#3a8aa0']);
+  for (const b of SONGBIRDS) S[`bird-${b.id}`] = birdIcon(b.colours);
   T.prayer = S.prayer;
   T.quests = `<path d="M6 3 L18 3 L18 21 L6 21 Z" fill="${C.cream}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M8 7 L16 7 M8 10 L16 10 M8 13 L14 13" stroke="${C.stoneDk}" stroke-width="1"/><circle cx="17" cy="18" r="3" fill="${C.gold}" stroke="${OL}" stroke-width="1"/>`;
   // Stats tab: a pentagon stat chart (no painted art yet, so this SVG is what shows).
@@ -1047,6 +1057,8 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
   const SKILL_ART = new Set(['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer',
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
     'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music']);
+  /** A songbird kind's own little sticker (Songbird Keeping's window). */
+  export const birdIconSVG = (kind, size = 30, cls) => svg(S[`bird-${kind}`] || S.songbirds, size, cls);
   export const skillIconSVG = (id, size = 20, cls) => (SKILL_ART.has(id) ? artImg(`skill-${id}`, size, cls) : svg(S[id] || S.attack, size, cls));
 
   // Both layers occupy the same box. Show the vector until the paint has

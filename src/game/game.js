@@ -76,6 +76,7 @@ import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
 import { placeIslandSites } from './islandlife.js';
 import { HawkerStall } from './hawkerstall.js';
+import { Songbirds } from './songbirds.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
 import { saveGame, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
@@ -591,6 +592,7 @@ export class Game {
     this.lumberYards = placeLumberYards(this);   // Construction's sawmills, kilns and workbenches (construction.js)
     placeIslandSites(this.world);
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
+    this.songbirds = new Songbirds(this);   // your songbirds and the Kampong Glam bird corner: Songbird Keeping (songbirds.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
@@ -1576,6 +1578,9 @@ export class Game {
       // Hawkering: walk up to your stall (open it, once rented), and run it while you stand there.
       case 'hawkmenu': return this._tickArrival(a, a.obj, true, () => { if (this.hawker.rented) this.hawker.open(); this.bus.emit('hawkeropen'); });
       case 'hawk': return this.hawker.tickAction(a);
+      // Songbird Keeping: the bird corner's board opens its window; a session (or a contest round) runs there (songbirds.js).
+      case 'birdmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('songbirdopen'));
+      case 'songbird': return this.songbirds.tickAction(a);
       case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
@@ -1948,6 +1953,7 @@ export class Game {
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
     if (a?.type === 'hawk') return 'Auto-serve';   // your hawker stall serves by itself (hawkerstall.js)
+    if (a?.type === 'songbird') return 'Auto train';   // (songbirds.js)
     return this._autoLife ? 'Waiting for regrowth' : 'Start gathering';
   }
 
@@ -6457,6 +6463,8 @@ export class Game {
       case 'herblore': return this.beginAction({ type: 'herbmenu', obj, target: tgt }, tgt, true);
       case 'saw': case 'kiln': case 'build': case 'homebench': return this.beginAction({ type: 'conmenu', obj, target: tgt }, tgt, true);
       case 'hawkstall': return this.beginAction({ type: 'hawkmenu', obj, target: tgt }, tgt, true);
+      case 'birdcorner': return this.beginAction({ type: 'birdmenu', obj, target: tgt }, tgt, true);
+      case 'birdhook': return this.songbirds.train(obj);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);

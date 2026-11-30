@@ -78,6 +78,8 @@ export function unlockFx(game, skill) {
     const v = POTIONS[id]?.fx?.[key];
     if (v) out.double = (out.double || 0) + v;
   }
+  // A songbird with its full song calls the wild birds close (Songbird Keeping, songbirds.js).
+  if (skill === 'hunter') { const c = game.songbirds?.hunterCall?.() || 0; if (c) out.double = (out.double || 0) + c; }
   return out;
 }
 

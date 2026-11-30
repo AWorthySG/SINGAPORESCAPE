@@ -31,6 +31,7 @@ export const SKILL_HOURS = {
   construction: { from: 7, to: 19,  when: 'Daytime',   why: 'good light, and the neighbours are awake anyway' },
   hawkering:   { from: 11, to: 23,  when: 'Lunch to supper', why: 'the lunch crowd, then the supper crowd' },
   archaeology: { from: 7,  to: 19,  when: 'Morning',   why: 'the ground is soft and cool before the heat' },
+  songbirds:   { from: 5,  to: 17,  when: 'Morning',   why: 'the birds sing best in the cool of the morning, as at the old bird corners' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */

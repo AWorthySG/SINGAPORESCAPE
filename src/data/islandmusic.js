@@ -9,6 +9,8 @@ const VOICINGS = {
   rain: { bpm: 88, ending: [2, 1, 0], variation: [0, 0, 2, 1, 2, 0], partner: [0, 2, 1], response: [0, 1, 1] },
   tide: { bpm: 86, ending: [1, 0, 1], variation: [1, 2, 1, 0, 1, 2], partner: [1, 2, 0], response: [0, 1, 2] },
   lanterns: { bpm: 94, ending: [1, 2, 0], variation: [2, 1, 0, 2, 1, 0], partner: [2, 0, 1], response: [1, 2, 2] },
+  // The Merbok's Call, taught by a songbird (Songbird Keeping): its duet partner is the dove's own coo.
+  merbok: { bpm: 80, ending: [2, 0, 0], variation: [0, 2, 1, 2, 0, 0], partner: [0, 2, 0], response: [2, 0, 2] },
 };
 
 export const MUSIC_ARRANGEMENTS = {

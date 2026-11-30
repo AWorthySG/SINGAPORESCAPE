@@ -39,6 +39,8 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'temple', name: 'Chinatown temple', detail: 'Take a postcard outside the clan temple in Chinatown.', x: 83, y: 57, range: 4, level: 10, xp: 96, art: 'obj-chinese_temple', worldArt: true, subject: 'chinese_temple' },
   { id: 'wheel', name: 'Marina Bay blue hour', detail: 'Photograph the observation wheel at dusk (17:00–20:00).', x: 199, y: 162, range: 4, dusk: true, level: 14, xp: 125, art: 'obj-observation_wheel', worldArt: true, subject: 'observation_wheel' },
   { id: 'gardens', name: 'Gardens under glass', detail: 'Take a postcard in front of the Flower Dome.', x: 350, y: 32, range: 4, level: 20, xp: 165, art: 'obj-flower_dome', worldArt: true, subject: 'flower_dome' },
+  // Songbird Keeping's bird corner (src/game/songbirds.js): only on contest Sunday.
+  { id: 'birdcorner', name: 'Sunday at the bird corner', detail: 'Photograph the Kampong Glam bird corner on a Sunday, when the singing contest is on.', x: 52, y: 58, range: 5, sunday: true, level: 4, xp: 48, art: 'obj-birdcage_pole', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [
@@ -56,4 +58,6 @@ export const TUNES = [
   { id: 'rain', name: 'Rain on the Roof', notes: [0, 2, 1, 0, 0, 2, 1], level: 8, xp: 69, tip: 56, stage: 'marina' },
   { id: 'tide', name: 'Sentosa Tide', notes: [1, 2, 0, 2, 1, 0, 1, 2], level: 12, xp: 92, tip: 74, stage: 'sentosa' },
   { id: 'lanterns', name: 'Lantern Procession', notes: [2, 0, 1, 2, 2, 0, 1, 0, 2], level: 18, xp: 133, tip: 106, stage: 'marina' },
+  // Taught by a songbird with its full song (Songbird Keeping, src/game/songbirds.js).
+  { id: 'merbok', name: 'Merbok\'s Call', notes: [0, 2, 0, 2, 1, 0], level: 6, xp: 56, tip: 45, songbird: true },
 ];
