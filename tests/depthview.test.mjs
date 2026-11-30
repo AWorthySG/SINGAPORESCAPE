@@ -13,6 +13,7 @@ import { clearSave, saveGame } from '../src/game/save.js';
 import { TILE, SAVE_KEY } from '../src/config.js';
 import {
   DEPTH_TILT, makeProjection, projectRel, unprojectRel, worldToScreen, screenToWorld, rowTransform, projectFlat,
+  CAMERA_ANGLES, CAMERA_ANGLE_DEFAULT, angleTilt,
 } from '../src/render/projection.js';
 import { depthTarget, easeTilt, shadowVec, hazeColour, DepthView, slowGiveUp, GIVE_UP_MS } from '../src/render/depthview.js';
 import { buildingSun } from '../src/render/streetdepth.js';
@@ -155,6 +156,69 @@ test('tilted picking: the tile you tap is the tile drawn there, right to the scr
   assert.ok(top.x - 195 < mid.x - 195, 'far tiles are narrower');
 });
 
+test('camera angles: Gentle is the original look, Deep and Deeper lean further, and taps still land exactly', () => {
+  assert.equal(CAMERA_ANGLE_DEFAULT, 'deep');
+  assert.equal(CAMERA_ANGLES.gentle, DEPTH_TILT);
+  assert.ok(CAMERA_ANGLES.gentle < CAMERA_ANGLES.deep && CAMERA_ANGLES.deep < CAMERA_ANGLES.deeper, 'ordered');
+  assert.equal(angleTilt(undefined), CAMERA_ANGLES.deep, 'no setting: the default');
+  assert.equal(angleTilt('sideways'), CAMERA_ANGLES.deep);
+  // The deepest the camera ever goes: Deeper, leaning in for a fight.
+  const fightMax = depthTarget({ depthView: true, cameraAngle: 'deeper' }, { zoomMul: 3 }, true);
+  assert.ok(fightMax > CAMERA_ANGLES.deeper);
+  for (const [vw, vh] of VIEWS) {
+    // Gentle is exactly the numbers the depth view always had.
+    const g = makeProjection(angleTilt('gentle'), vw, vh);
+    assert.equal(g.k, 0.34 / vh); assert.equal(g.c, 1 - 0.09); assert.equal(g.scy, vh * (0.5 + 0.05));
+    // Each angle deeper than the last: more recede, more squash, the far rows smaller, the near ones bigger.
+    const [a, b, c] = ['gentle', 'deep', 'deeper'].map((n) => makeProjection(angleTilt(n), vw, vh));
+    assert.ok(a.k < b.k && b.k < c.k && a.c > b.c && b.c > c.c);
+    assert.ok(a.sTop > b.sTop && b.sTop > c.sTop && a.sBot < b.sBot && b.sBot < c.sBot);
+    for (const t of [CAMERA_ANGLES.deeper, fightMax]) {
+      const pj = makeProjection(t, vw, vh);
+      assert.equal(pj.tilt, t, 'not clamped');
+      assert.ok(pj.sTop > 0.3, `the top row stays clear of the row-scale floor (${pj.sTop})`);
+      // Every screen point round-trips exactly, and the ground drawn covers the whole screen.
+      for (let X = 0; X <= vw; X += vw / 8) {
+        for (let Y = 0; Y <= vh; Y += vh / 8) {
+          const r = unprojectRel(pj, X, Y), s = projectRel(pj, r.u, r.v);
+          near(s.x, X, 1e-9, 'screen x'); near(s.y, Y, 1e-9, 'screen y');
+          const w = screenToWorld(pj, X, Y, 1000, 2000), back = worldToScreen(pj, w.x, w.y, 1000, 2000);
+          near(back.x, X, 1e-9, 'world -> screen x'); near(back.y, Y, 1e-9, 'world -> screen y');
+          const fx = r.u + vw / 2 - pj.fx0, fy = r.v + vh / 2 - pj.fy0;
+          assert.ok(fx >= 0 && fx <= pj.fw && fy >= 0 && fy <= pj.fh, `screen (${X}, ${Y}) is inside the ground drawn`);
+        }
+      }
+      // Still a true perspective: rows level, straight lines straight.
+      const p = projectRel(pj, 0, -100), q = projectRel(pj, 40, 0), m = projectRel(pj, 20, -50);
+      near((m.x - p.x) * (q.y - p.y), (m.y - p.y) * (q.x - p.x), 1e-6, 'collinear');
+      near(projectRel(pj, -50, -80).y, projectRel(pj, 50, -80).y, 1e-9, 'rows stay level');
+    }
+  }
+  // The ground canvas keeps Gentle's resolution, and keeps its size in check at the deeper angles.
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const dv = new DepthView(), [vw, vh] = VIEWS[0];
+    dv.begin(makeProjection(DEPTH_TILT * 1.18, vw, vh), 2, '#000');
+    assert.equal(dv.G, 2 * 0.85, 'Gentle (leaning in too): as before');
+    const pj = makeProjection(fightMax, vw, vh);
+    dv.begin(pj, 2, '#000');
+    assert.ok(dv.G < 2 * 0.85 && dv.buf.width * dv.buf.height <= 2.5 * (vw * 2 * 0.85) * (vh * 2 * 0.85), 'Deeper: no more than about 2.4 screens of ground');
+  } finally { delete globalThis.document; }
+  // The camera picks the tile drawn under a tap at Deeper too, right to the edges.
+  const cam = new Camera();
+  cam.resize(390, 844, 1.76, 2);
+  cam.follow(60 * TILE + 16, 56 * TILE + 16, 1);
+  cam.tilt = fightMax;
+  for (let i = 0; i <= 10; i++) {
+    for (const [x, y] of [[390 * i / 10, 1], [390 * i / 10, 843], [1, 844 * i / 10], [389, 844 * i / 10]]) {
+      const t = cam.screenToTile(x, y), c = cam.worldToScreen(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2);
+      assert.deepEqual(cam.screenToTile(c.x, c.y), t, `tap (${x}, ${y}): the tile's own middle picks it again`);
+      const w = cam.screenToWorld(x, y), b = cam.worldToScreen(w.x, w.y);
+      near(b.x, x, 1e-6, 'tap x'); near(b.y, y, 1e-6, 'tap y');
+    }
+  }
+});
+
 test('cast shadows follow the clock: west in the morning, short at noon, east at dusk, none at night', () => {
   const morning = shadowVec(0.3), noon = shadowVec(0.5), evening = shadowVec(0.7), night = shadowVec(0.02);
   assert.ok(morning.on && noon.on && evening.on);
@@ -175,14 +239,18 @@ test('cast shadows follow the clock: west in the morning, short at noon, east at
 
 test('the tilt: on by default, flat in low graphics, headless or switched off, still with Reduce motion', () => {
   const g = { depthView: true, lowFx: false, reduceMotion: false, camera: { zoomMul: 1 } };
-  assert.equal(depthTarget(g, g.camera, true), DEPTH_TILT);
+  assert.equal(depthTarget(g, g.camera, true), CAMERA_ANGLES.deep, 'no camera angle saved: Deep');
+  for (const a of ['gentle', 'deep', 'deeper']) assert.equal(depthTarget({ ...g, cameraAngle: a }, g.camera, true), CAMERA_ANGLES[a]);
   assert.equal(depthTarget({ ...g, lowFx: true }, g.camera, true), 0, 'low graphics forces flat');
   assert.equal(depthTarget({ ...g, depthView: false }, g.camera, true), 0, 'the setting off is flat');
   assert.equal(depthTarget(g, g.camera, false), 0, 'nothing to draw on (headless): flat');
   const fight = { zoomMul: 1.06 };
-  assert.ok(depthTarget(g, fight, true) > DEPTH_TILT, 'a fight leans the tilt in a touch');
-  assert.ok(depthTarget(g, { zoomMul: 3 }, true) <= DEPTH_TILT * 1.2, '...never far');
-  assert.equal(depthTarget({ ...g, reduceMotion: true }, fight, true), DEPTH_TILT, 'Reduce motion keeps it still');
+  assert.ok(depthTarget(g, fight, true) > CAMERA_ANGLES.deep, 'a fight leans the tilt in a touch');
+  assert.ok(depthTarget(g, { zoomMul: 3 }, true) <= CAMERA_ANGLES.deep + 0.2, '...never far');
+  assert.equal(depthTarget({ ...g, reduceMotion: true }, fight, true), CAMERA_ANGLES.deep, 'Reduce motion keeps it still');
+  // Gentle leans in exactly as the depth view always did.
+  const gentle = { ...g, cameraAngle: 'gentle' };
+  for (const z of [1.03, 1.06, 3]) assert.equal(depthTarget(gentle, { zoomMul: z }, true), DEPTH_TILT * (1 + Math.min(0.18, (z - 1) * 2.5)));
   // Easing: gradual normally, a snap with Reduce motion, and it settles exactly.
   const half = easeTilt(0, 1, 100);
   assert.ok(half > 0.2 && half < 0.6);
@@ -230,6 +298,25 @@ test('a headless game stays flat, and the setting is saved (older saves: on)', (
   assert.equal(newGame(false).depthView, true, 'older saves: on');
 });
 
+test('the camera angle is saved; older saves (and anything unknown) get Deep', () => {
+  const g = newGame();
+  assert.equal(g.cameraAngle, 'deep', 'Deep for a new player');
+  g.cameraAngle = 'deeper';
+  saveGame(g);
+  assert.equal(newGame(false).cameraAngle, 'deeper', 'kept across a reload');
+  const raw = JSON.parse(globalThis.localStorage.getItem(SAVE_KEY));
+  assert.equal(raw.settings.cameraAngle, 'deeper');
+  raw.settings.cameraAngle = 'gentle';
+  globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+  assert.equal(newGame(false).cameraAngle, 'gentle');
+  delete raw.settings.cameraAngle;
+  globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+  assert.equal(newGame(false).cameraAngle, 'deep', 'older saves: Deep');
+  raw.settings.cameraAngle = 'upside-down';
+  globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(raw));
+  assert.equal(newGame(false).cameraAngle, 'deep', 'an unknown angle: Deep');
+});
+
 test('the renderer: tilted, the ground goes through the warp; low graphics and headless stay flat', () => {
   const made = { canvases: 0 };
   globalThis.document = { createElement: () => { made.canvases++; return { width: 0, height: 0, getContext: () => recordingCtx() }; } };
@@ -250,7 +337,7 @@ test('the renderer: tilted, the ground goes through the warp; low graphics and h
     };
     g.reduceMotion = true;   // snap the tilt on at once
     r.render(1000);
-    assert.equal(g.camera.tilt, DEPTH_TILT, 'tilted at once with Reduce motion');
+    assert.equal(g.camera.tilt, CAMERA_ANGLES.deep, 'tilted at once with Reduce motion (at the default angle, Deep)');
     assert.ok(r._pj, 'this frame drew through the projection');
     assert.equal(creatureCastContext, r.depth.g, 'creature casts are painted on the ground before the warp');
     assert.ok(r.depth.strips > 20, `the ground went on in rows (${r.depth.strips})`);
