@@ -60,6 +60,7 @@ const SKILL_PET_LOOK = {
   farming: ['Orang-orang', 'scarecrow'], hunter: ['Sang Kancil', 'kancil'], herblore: ['Periuk', 'pitcher_plant'],
   fletching: ['Myna', 'javan_myna'], diving: ['Penyu', 'hawksbill_turtle'], construction: ['Bata', 'concrete_golem'], hawkering: ['Gagak', 'house_crow'],
   archaeology: ['Tenggiling', 'pangolin'], beekeeping: ['Lebah', 'wild_hornet'],
+  tinkering: ['Sprocket', 'rust_golem'],
   sailing: ['Skipper', 'hawksbill_turtle'], photography: ['Shutter', 'kingfisher'],
   textile_arts: ['Bobbin', 'weaver_ant'], music: ['Kicau', 'javan_myna'],
 };

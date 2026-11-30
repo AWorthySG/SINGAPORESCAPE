@@ -12,6 +12,9 @@ import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.j
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
+import { openTakeApart, openGadgets } from './tinkerui.js';
+
+const TINKER_GROUPS = [['cogs', 'Cogs (from bars)'], ['gadgets', 'Gadgets for your life skills'], ['kits', 'Repair kits']];
 
 const number = new Intl.NumberFormat('en-GB');
 const format = (n) => number.format(n);
@@ -119,7 +122,7 @@ function renderCard(ui, details, skill, verb, onMake) {
   };
 }
 
-function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No recipes here.' }) {
+function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No recipes here.', extras = [] }) {
   const game = ui.game;
   let readyOnly = false;
   ui.openModal(title, (body) => {
@@ -186,6 +189,8 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
     const actions = document.createElement('div');
     actions.className = 'recipe-options trade-chips';
     actions.append(filter, all);
+    // A station's own windows beside its recipes (the tinker's bench's Take apart and Your gadgets).
+    for (const [label, fn] of extras) actions.append(action(label, fn));
     toolbar.append(makeQtyRow(game, redraw), actions);
     root.append(toolbar, list, message);
     body.replaceChildren(root);
@@ -240,6 +245,7 @@ const stationActions = {
   hawkering: ['Stall wok', 'Cook'],
   herblore: ['Herblore', 'Brew'],
   archaeology: ['Restoration bench', 'Restore'],
+  tinkering: ['Tinker\'s bench', 'Tinker'],
   fletching: ['Fletching', 'Fletch'],
 };
 
@@ -250,13 +256,17 @@ export function openTradeStation(ui, skill, object) {
   const [title, verb] = stationActions[mode];
   const recipes = construction ? conRecipes(mode) : tradeRecipes(skill);
   const restore = skill === 'archaeology';
+  const make = (r) => game.startRecipe(skill, r, object);
+  // The tinker's bench's recipes come in groups, and it opens its own windows too (tinkerui.js).
+  const tinker = skill === 'tinkering';
   openStation(ui, object, {
     title: construction ? object?.def?.name || title : title, skill, mode, verb,
-    groups: [{
+    groups: tinker ? TINKER_GROUPS.map(([id, name]) => ({ kind: 'recipe', name, recipes: recipes.filter((r) => r.group === id), make })) : [{
       kind: 'recipe',
       recipes: restore ? recipes.filter((r) => game.inventory.has(r.inputs[0][0])) : recipes,
-      make: (r) => game.startRecipe(skill, r, object),
+      make,
     }],
     empty: restore ? 'Bring an encrusted relic or porcelain from a heritage dig to see its recipes.' : undefined,
+    extras: tinker ? [['Take apart…', () => openTakeApart(ui, object)], ['Your gadgets…', () => openGadgets(ui, object)]] : [],
   });
 }

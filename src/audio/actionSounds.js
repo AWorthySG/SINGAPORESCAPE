@@ -85,6 +85,10 @@ export const ACTION_SOUNDS = Object.freeze({
     tone(1148, 0.077, 0.14, { delay: 0.019, bend: 1009 }),
     noise(0.064, 1760, 0.12, 0.033),
   ),
+  'make:tinkering': cue(                               // a ratchet's clicks and a spring's boing
+    noise(0.02, 2600, 0.12), noise(0.02, 2600, 0.11, 0.05), noise(0.02, 2600, 0.1, 0.1),
+    tone(520, 0.12, 0.14, { delay: 0.14, bend: 780, wave: 'triangle' }),
+  ),
   'make:archaeology': cue(                             // a sweep and the restored piece's click
     noise(0.097, 2510, 0.18),
     tone(411, 0.045, 0.19, { delay: 0.072, bend: 272, wave: 'triangle' }),

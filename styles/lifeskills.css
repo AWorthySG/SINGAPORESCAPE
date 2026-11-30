@@ -173,3 +173,11 @@
   .piano-keyboard .piano-key { padding-bottom: .52rem; }
   .piano-keyboard .piano-key kbd { display: none; }
 }
+
+/* ---------- Tinkering (src/ui/tinkerui.js): Take apart and Your gadgets ---------- */
+.tk-purse { margin: 6px 0 8px; font-weight: 800; }
+.tk-row { min-height: 52px; }
+.tk-row.spare { background: var(--aw-sun-wash); }
+.tk-btn { flex: none; min-height: 44px; min-width: 96px; }
+.tk-all { width: 100%; min-height: 44px; margin-bottom: 8px; }
+.tk-wear { margin: 4px 0 2px; }

@@ -57,6 +57,8 @@ export const SKILLS = [
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
   { id: 'beekeeping', name: 'Beekeeping', icon: '🐝', color: '#e0a020',
     group: 'gathering', desc: 'Keep bee hives: stock them with frames, then harvest honey and wax. Needs a bee smoker.' },
+  { id: 'tinkering', name: 'Tinkering', icon: '⚙️', color: '#6a8aa0',
+    group: 'making', desc: 'Make cogs from bars, take spare gear apart and build gadgets that help your life skills.' },
   ...ISLAND_LIFE,
 ];
 

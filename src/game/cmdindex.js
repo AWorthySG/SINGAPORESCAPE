@@ -26,6 +26,7 @@ const SKILL_WORDS = {
   fletching: 'bows arrows', hawkering: 'hawker stall serve customers food sell marina', construction: 'build home planks bricks nails furniture sawmill kiln workbench', herblore: 'potions brew herbs', farming: 'seeds crops patch', hunter: 'traps snare', diving: 'dive reef pearls shells coral snorkel swim',
   archaeology: 'dig excavate relics museum restore trowel heritage',
   beekeeping: 'bees hive hives honey beeswax apiary smoker frame pollinate',
+  tinkering: 'tinker cogs gadgets parts repair kit take apart disassemble bench',
   thieving: 'steal pickpocket stalls', agility: 'course marks', prayer: 'blessings bones faith altar', slayer: 'tasks',
   attack: 'melee', magic: 'spells', ranged: 'bow gun', hitpoints: 'hp life',
 };

@@ -139,6 +139,13 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Wok hei', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
     { level: 99, name: 'Hawker legend', desc: '5% more double serves, tips 10% bigger', fx: { quick: 0.05, tip: 0.10 } },
   ],
+  tinkering: [
+    { level: 10, name: 'Spare screws', desc: '5% chance a make keeps its materials', fx: { save: 0.05 } },
+    { level: 25, name: 'Quick fingers', desc: '5% chance to make twice in one go', fx: { quick: 0.05 } },
+    { level: 50, name: 'Workshop teleport', desc: 'Teleport to Kampong Glam, by the tinker\'s bench', teleport: 'kampong_glam' },
+    { level: 75, name: 'Well oiled', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+    { level: 99, name: 'Master tinker', desc: '+5% materials kept and 5% more double makes', fx: { save: 0.05, quick: 0.05 } },
+  ],
   herblore: [
     { level: 10, name: 'Steady pour', desc: '5% chance a brew keeps its herbs', fx: { save: 0.05 } },
     { level: 25, name: "New recipe: Angler's brew", desc: 'A brew for Fishing: more double catches', recipe: 'anglers_brew' },
