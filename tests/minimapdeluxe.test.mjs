@@ -225,6 +225,13 @@ test('the minimap stylesheet: linked before compact.css, the canvas carries the 
   assert.match(css, /#minimap-panel #minimap-region \{[^}]*margin-top: -14px/, 'the area name hangs off the ring');
 });
 
+test('the teleport buttons show their keys (K, R) with a mouse and keyboard, not on touch screens', () => {
+  const hud = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
+  assert.match(hud, /#minimap-dock #tp-row :is\(kbd, \.ab-status:empty\) \{ display: none; \}/, 'touch screens keep the buttons short');
+  assert.match(hud, /@media \(hover: hover\) and \(pointer: fine\) \{\s*#minimap-dock #tp-row \.tp-btn \.ab-label kbd \{ display: inline-block; \}/,
+    'a desktop player sees which key teleports home');
+});
+
 test('the world map baked a band of rows at a time is the same picture as baked whole', () => {
   const G = T.GRASS, Wt = T.WATER, P = T.PATH;
   const rows = [];
