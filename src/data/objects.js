@@ -1085,6 +1085,15 @@ OBJECTS[HOME_HIVE] = { name: 'Home hive', label: 'Hive', type: 'hive', verb: 'Te
 // towns' lumber yards, so the seeded world is left alone).
 OBJECTS.tinker_bench = { name: 'Tinker\'s bench', type: 'tinker', verb: 'Tinker at', emoji: '⚙️', blocking: true,
   skill: 'tinkering', examine: 'A cluttered bench with a vice, a tin of springs and a radio that only plays old songs. Cogs, gadgets and repairs are made here.' };
+// Wau Kite-making (src/game/wau.js), placed at run time and drawn by wauart.js:
+// a kite field's windsock (fly there), the kite-maker's bench (make kites) and
+// the pole beside your home that carries the kite you hang there.
+OBJECTS.kite_field = { name: 'Kite field', label: 'Kite', type: 'kitefield', verb: 'Fly', emoji: '🪁', blocking: true,
+  skill: 'wau', examine: 'A windsock on open ground, where the wind runs free: fly your kites here.' };
+OBJECTS.wau_bench = { name: 'Kite-maker\'s bench', label: 'Kites', type: 'waubench', verb: 'Make', emoji: '🪁', blocking: true,
+  skill: 'wau', examine: 'A low bench with split bamboo, paper, glue and string: make wau kites here (you need a knife).' };
+OBJECTS.wau_pole = { name: 'Kite pole', type: 'waupole', verb: 'Admire', emoji: '🪁', blocking: true,
+  examine: 'A tall pole beside your home, flying the kite you hung there.' };
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

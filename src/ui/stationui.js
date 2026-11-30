@@ -250,6 +250,7 @@ const stationActions = {
   archaeology: ['Restoration bench', 'Restore'],
   tinkering: ['Tinker\'s bench', 'Tinker'],
   enchanting: ['Enchanting table', 'Enchant'],
+  wau: ['Kite-maker\'s bench', 'Make'],
   fletching: ['Fletching', 'Fletch'],
 };
 
@@ -272,6 +273,7 @@ export function openTradeStation(ui, skill, object) {
       make,
     }],
     empty: restore ? 'Bring an encrusted relic or porcelain from a heritage dig to see its recipes.' : undefined,
-    extras: tinker ? [['Take apart…', () => openTakeApart(ui, object)], ['Your gadgets…', () => openGadgets(ui, object)]] : enchant ? [['Bind glyphs…', () => openGlyphBinding(ui, object)]] : [],
+    extras: tinker ? [['Take apart…', () => openTakeApart(ui, object)], ['Your gadgets…', () => openGadgets(ui, object)]] : enchant ? [['Bind glyphs…', () => openGlyphBinding(ui, object)]]
+      : skill === 'wau' ? [['Fly your kites…', () => { ui.closeModal(); game.wau.goFly(); }]] : [],   // (the kite fields, wau.js)
   });
 }

@@ -34,6 +34,7 @@ import { drawHive } from './hiveart.js';
 import { drawPen } from './penart.js';
 import { FARM_BY_ID } from '../data/kampongkeeping.js';
 import { getNpc } from '../data/npcs.js';
+import { drawWindsock, drawWauBench, drawKitePole } from './wauart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3139,6 +3140,10 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     return drawDiveMarker(ctx, obj, cx, cy, time, low);
   }
   if (t === 'orchid') return drawOrchidPot(ctx, obj, cx, cy, low ? 0 : time);   // drawn, showing what grows in it (orchidart.js)
+  // Wau Kite-making's windsock, bench and kite pole: drawn (wauart.js).
+  if (t === 'kitefield') return drawWindsock(ctx, cx, cy, low ? 0 : time);
+  if (t === 'waubench') return drawWauBench(ctx, cx, cy);
+  if (t === 'waupole') return drawKitePole(ctx, obj, cx, cy, low ? 0 : time);
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
   if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);

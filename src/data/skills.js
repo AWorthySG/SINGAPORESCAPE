@@ -65,6 +65,8 @@ export const SKILLS = [
     group: 'gathering', desc: 'Keep bee hives: stock them with frames, then harvest honey and wax. Needs a bee smoker.' },
   { id: 'tinkering', name: 'Tinkering', icon: '⚙️', color: '#6a8aa0',
     group: 'making', desc: 'Make cogs from bars, take spare gear apart and build gadgets that help your life skills.' },
+  { id: 'wau', name: 'Wau Kite-making', icon: '🪁', color: '#d0603a',
+    group: 'making', desc: 'Make Malay wau kites from logs and feathers, then fly them at the windy kite fields.' },
   ...ISLAND_LIFE,
 ];
 

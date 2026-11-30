@@ -40,6 +40,7 @@ export const SKILL_HOURS = {
   music:       { from: 19, to: 7,   when: 'Evening',   why: 'the supper crowd wants a song' },
   beekeeping:  { from: 8,  to: 20,  when: 'Sunny hours', why: 'the bees are out foraging while the sun is up' },
   tinkering:   { from: 13, to: 1,  when: 'Afternoon', why: 'the radio plays the oldies and the springs behave' },
+  wau:         { from: 14, to: 2,  when: 'Afternoon', why: 'the sea breeze comes up after lunch' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */

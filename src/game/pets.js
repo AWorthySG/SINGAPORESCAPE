@@ -59,7 +59,7 @@ const SKILL_PET_LOOK = {
   woodcutting: ['Kubung', 'colugo'], thieving: ['Cheeky', 'macaque'], agility: ['Zippy', 'slow_loris'],
   farming: ['Orang-orang', 'scarecrow'], kampong_keeping: ['Ah Kio', 'chicken'], hunter: ['Sang Kancil', 'kancil'], herblore: ['Periuk', 'pitcher_plant'],
   fletching: ['Myna', 'javan_myna'], diving: ['Penyu', 'hawksbill_turtle'], construction: ['Bata', 'concrete_golem'], hawkering: ['Gagak', 'house_crow'],
-  archaeology: ['Tenggiling', 'pangolin'], beekeeping: ['Lebah', 'wild_hornet'],
+  archaeology: ['Tenggiling', 'pangolin'], beekeeping: ['Lebah', 'wild_hornet'], wau: ['Layang', 'white_bellied_sea_eagle'],
   tinkering: ['Sprocket', 'rust_golem'],
   enchanting: ['Kelip Bintang', 'lantern_moth'],
   orchids: ['Bunga', 'orchid_mantis'],

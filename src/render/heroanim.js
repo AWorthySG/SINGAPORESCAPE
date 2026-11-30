@@ -923,7 +923,7 @@ export const FISHING = {
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
 export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
-  'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+  'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 
 function constructionClip(a) {
   const station = a.recipe?.at?.[0] || a.obj?.def?.type;
@@ -956,6 +956,8 @@ export function actionClipId(a) {
     case 'orchid': return a.job === 'pot' ? 'farm_plant' : a.job === 'wait' ? null : 'farm_harvest';
     case 'hive': return a.mode === 'harvest' ? 'farm_harvest' : a.mode === 'stock' ? 'farm_plant' : null;   // Beekeeping: lifting a frame out, or sliding one in
     case 'pen': return a.mode === 'collect' ? 'farm_harvest' : a.mode === 'feed' ? 'farm_plant' : null;   // Kampong Keeping: collecting, or filling the trough
+    // Wau Kite-making (wau.js): holding the kite's string up, as a rod is held; waiting for wind is idle.
+    case 'wau': return a.t > 0 ? 'fish_rod' : null;
     case 'thieve': return 'pickpocket';
     case 'stall': return 'stall';
     case 'agility': return agilityClipId(a.obj);

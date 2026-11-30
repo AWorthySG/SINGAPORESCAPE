@@ -23,6 +23,7 @@ import { orchidItems } from './orchids.js';
 import { enchantItems } from './enchanting.js';
 import { beeItems } from './beekeeping.js';
 import { tinkerItems } from './tinkering.js';
+import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
 
@@ -1318,6 +1319,8 @@ Object.assign(RAW, enchantItems());
 Object.assign(RAW, beeItems());
 // ---- Tinkering (tinkering.js): cogs, parts, gadgets and repair kits ----
 Object.assign(RAW, tinkerItems((id) => RAW[id]?.value || 1));
+// ---- Wau Kite-making (wau.js): the kites ----
+Object.assign(RAW, wauItems());
 
 // ---- Prayer accessories: no fighting stats, but Faith fills faster (bonus `prayer`, see blessings.js gainFaith) ----
 export const PRAYER_GEAR = [

@@ -67,6 +67,8 @@ export const LIFE_PERKS = {
   beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   // Tinkering: a tinker's eye for the weak joint in armour (Smithing's stat: the two add up).
   tinkering: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
+  // Wau Kite-making: a quick hand on the string, as a little chance of an extra strike (Thieving's stat: the two add up).
+  wau: { stat: 'extra', max: 6, label: 'chance of an extra strike', unit: '%' },
   sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
   photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },
