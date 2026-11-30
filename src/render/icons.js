@@ -12,7 +12,7 @@ import { BESTIARY_BOSSES } from '../data/bestiary.js';
 import { CON_TIERS, CON_WOOD } from '../data/construction.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
-import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId } from '../data/enchanting.js';
+import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
   // palettes
   const C = {
@@ -694,7 +694,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId } from '../dat
   // A glyph: a rounded stone tablet in the kind's pale colour, its mark, and a pip per tier.
   for (const [kind, K] of Object.entries(GLYPH_KINDS)) {
     for (const T of GLYPH_TIERS) {
-      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 - (T.t - 1) * 1.45 + i * 2.9}" cy="19.2" r="1.05" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
+      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 - (T.t - 1) * (T.t > 4 ? 1.15 : 1.45) + i * (T.t > 4 ? 2.3 : 2.9)}" cy="19.2" r="1.05" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
       I[glyphId(kind, T.t)] = `<rect x="4.5" y="2.6" width="15" height="19" rx="5" fill="${K.hi}" stroke="${OL}" stroke-width="1.2"/><rect x="6.4" y="4.4" width="11.2" height="12.6" rx="3.6" fill="#ffffff" stroke="${OL}" stroke-width="0.7" opacity=".85"/>${GLYPH_MARK[kind](K.color)}${pips}`;
     }
     // A charm: a round token on a loop of cord, its rim bronze, silver or gold by grade.
@@ -777,6 +777,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId } from '../dat
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    // Enchanting (enchanting.js): essence, shards, glyphs and charms. Stickers drawn from their vectors
+    // (white die-cut rim) until the painted ones arrive.
+    ...Object.keys(enchantItems()),
     'raincap_mushroom', 'raincap_soup',
     ...rewardGear.map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',

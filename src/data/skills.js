@@ -56,7 +56,7 @@ export const SKILLS = [
   { id: 'archaeology', name: 'Archaeology', icon: '🏺', color: '#b07a4a',
     group: 'gathering', desc: 'Dig heritage sites for old finds, restore them and fill the museum.' },
   { id: 'enchanting', name: 'Enchanting', icon: '✨', color: '#8a6ad8',
-    group: 'making', desc: 'Make runes, glyphs and charms at an enchanting table, and bind glyphs onto your gear for fights.' },
+    group: 'making', desc: 'Make runes, glyphs and charms; bind glyphs onto your gear to aid you in fights.' },
   ...ISLAND_LIFE,
 ];
 

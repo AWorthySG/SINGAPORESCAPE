@@ -100,7 +100,7 @@ test('every glyph kind has six tiers and three charms, each an item with a recip
   for (let i = 1; i < GLYPH_TIERS.length; i++) assert.ok(GLYPH_TIERS[i].level > GLYPH_TIERS[i - 1].level && GLYPH_TIERS[i].power > GLYPH_TIERS[i - 1].power);
   assert.ok(GLYPH_TIERS.at(-1).level >= 250);
   // No real-world religious marks: the icons are flames, snowflakes, sparks, shields, sprigs and leaves.
-  for (const kind of Object.keys(GLYPH_KINDS)) assert.match(itemIconSVG(glyphId(kind, 1)), /<svg/);
+  for (const kind of Object.keys(GLYPH_KINDS)) assert.ok(itemIconSVG(glyphId(kind, 1)).includes(`assets/icons/item-${glyphId(kind, 1)}.webp`), `${kind}: its sticker`);
 });
 
 // ---------------- The circles and essence ----------------
