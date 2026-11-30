@@ -27,6 +27,9 @@
   #game-root:has(#boss-bar:not(.hidden)) { --hud-boss-row: 60px; }
   #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 56px; }
   #game-root:has(#minimap-panel.collapsed) { --hud-map-bottom: 44px; }
+  /* A long area name ("MacRitchie Reservoir") takes two lines in the dock
+     under the map; the row below steps down so the dock doesn't sit on it. */
+  #game-root:has(#minimap-panel:not(.collapsed) #minimap-region.long) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
 
   #game-root #hp-bar {
     top: var(--hud-top); left: var(--hud-left); bottom: auto;
@@ -135,12 +138,16 @@
   }
   #game-root #chatbox.collapsed { min-width: 64px; min-height: 44px; }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) {
-    width: min(188px, calc(100dvw - var(--hud-left) - var(--hud-right) - 132px)); max-width: none;
+    /* Stops 6px short of the food slot (183px in from the right edge). */
+    width: min(188px, calc(100dvw - var(--hud-left) - var(--hud-right) - 189px)); max-width: none;
   }
   #game-root #chatbox:not(.collapsed) {
     width: min(258px, calc(100dvw - var(--hud-left) - var(--hud-right))); max-width: none;
     height: clamp(108px, calc(100dvh - var(--hud-log-bottom) - var(--hud-tracker-top) - 18px), 158px);
   }
+  /* The open log is wider than its tab: it starts above the food slot (no
+     longer covering its top) rather than level with the folded tab. */
+  #game-root #chatbox:not(.collapsed) { bottom: max(var(--hud-log-bottom), calc(var(--pad-b) + 174px)); }
   #game-root #attack-btn .atk-icon { font-size: 25px; }
   #game-root #attack-btn::before { inset: -5px; }
   #game-root #target-btn {
@@ -170,6 +177,10 @@
     border-radius: 18px 18px 0 0; border-bottom: 0; padding-bottom: var(--sa-b);
   }
   #game-root #sidepanel.sheet-full:not(.collapsed) { height: 85dvh; }
+  /* A full-height sheet ends just under the map: what it would cut in half
+     (the travel dock, the tracker and wave rows below the health and boss
+     bars) steps aside until it folds. */
+  #game-root:has(#sidepanel.sheet-full:not(.collapsed)) :is(#minimap-dock, #quest-tracker, #wave-hud) { visibility: hidden; opacity: 0; }
   #game-root #sidepanel:not(.collapsed) #panel-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #game-root #sidepanel:not(.collapsed) #panel-body { height: auto; min-height: 0; max-height: none; contain: none; overscroll-behavior: contain; }
   #game-root #sidepanel:not(.collapsed) .tab-btn { min-width: 0; min-height: 48px; }
@@ -219,6 +230,7 @@
   #game-root #chatbox:not(.collapsed) {
     width: clamp(124px, calc(100dvw - var(--hud-left) - var(--hud-right) - var(--hud-stick) - 270px), 256px);
     height: min(144px, calc(100dvh - var(--pad-b) - var(--hud-top) - 46px));
+    bottom: var(--hud-log-bottom);   /* the food slot is over on the right here */
   }
   #game-root #interact-btn { right: calc(var(--pad-r) + 177px); bottom: var(--pad-b); width: 52px; height: 52px; }
   #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -155px; --ay: -107px; }

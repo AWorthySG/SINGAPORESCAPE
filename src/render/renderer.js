@@ -87,7 +87,7 @@ import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // a Zealot's bolt leaves the swinging censer
-import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
+import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { foeThreat } from '../ui/bossbar.js';
 import { applyRow, applyScreen, rowBoxOff } from './projection.js';
 import { DepthView, depthTarget, easeTilt, shadowVec, slowGiveUp } from './depthview.js';
@@ -2131,11 +2131,15 @@ export class Renderer {
       const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy;
       if (cx < -40 || cx > vw + 40 || cy < -20 || cy > vh + 20) continue;
       if (pj) applyRow(ctx, pj, cy + 13);
-      const station = !o.sign, left = station ? cx + 16 : cx;
+      const station = !o.sign;
+      let left = station ? cx + 16 : cx;
       const top = cy - (info.kind ? 23 : 20);
       const pill = namePill(ctx, info.label, info.warning ? 'warningSign' : info.kind || 'sign', this._pillRes);
-      drawPill(ctx, pill, left, top);
       const m = ctx.getTransform?.(), dpr = game.camera.dpr || 1;
+      // A place name by the side of the screen slides in to stay whole (a phone
+      // showed "utcrop" for Kampong Outcrop), by at most half its width.
+      if (m?.a > 0) left = pillInView(left, pill.w, m.a, m.e, ctx.canvas?.width || vw * dpr, 4 * dpr);
+      drawPill(ctx, pill, left, top);
       if (!m) continue;
       const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
       this._travelHitCount++;

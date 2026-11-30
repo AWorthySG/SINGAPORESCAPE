@@ -1,0 +1,58 @@
+// The HUD fitting on a phone: place names kept whole at the screen's sides
+// (pillInView, namepill.js, a pure helper) and the touch layout's room-making
+// rules (story.css, hud-touch.css, hud-information.css), checked as text since
+// the tests have no browser.
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pillInView } from '../src/render/namepill.js';
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+const touch = read('styles/hud-touch.css');
+
+test('a place name by the side of the screen slides in to stay whole', () => {
+  // No transform (a = 1, e = 0), a 390px canvas, 4px in from each side.
+  assert.equal(pillInView(200, 80, 1, 0, 390, 4), 200);           // well inside: left alone
+  assert.equal(pillInView(20, 80, 1, 0, 390, 4), 45);             // cut at the left: moves right to 4 + 41
+  assert.equal(pillInView(380, 80, 1, 0, 390, 4), 345);           // cut at the right: moves left
+  assert.equal(pillInView(-30, 80, 1, 0, 390, 4), 10);            // its spot off screen: half its width at most
+  assert.equal(pillInView(20, 500, 1, 0, 390, 4), 20);            // wider than the screen: left as it was
+  // Under a zoom of 2 and a shift of 100 device pixels (screen x = 2x + 100).
+  const x = pillInView(-40, 60, 2, 100, 780, 8);
+  assert.equal(2 * (x - 31) + 100, 8);                              // its left edge lands 8px in
+});
+
+test('a chapter scene clears the playing HUD from round its title bar and caption', () => {
+  const story = read('styles/story.css');
+  const rule = story.match(/#game-root:has\(> \.story-scene\.on\) > :not\(([^)]*)\),\s*#game-root:has\(> \.story-scene\.on\) > #centre-hud > \* \{([^}]*)\}/);
+  assert.ok(rule, 'the HUD-hiding rule is there');
+  for (const kept of ['#game-canvas', '.story-scene', '#modal-overlay', '#notice-lane']) assert.ok(rule[1].includes(kept), `${kept} stays`);
+  assert.match(rule[2], /visibility: hidden/);
+  assert.match(rule[2], /pointer-events: none/);
+});
+
+test('the touch layout keeps the log, the map dock and the sheet clear of their neighbours', () => {
+  const px = (re, text = touch) => Number(text.match(re)?.[1]);
+  // The food slot (portrait): right + width and bottom + height, from the edges.
+  const slotRight = px(/#game-root #quick-slot \{ right: calc\(var\(--pad-r\) \+ (\d+)px\)/);
+  const slotBottom = px(/#game-root #quick-slot \{[^}]*bottom: calc\(var\(--pad-b\) \+ (\d+)px\)/);
+  const slotSize = px(/#game-root #quick-slot \{[^}]*width: (\d+)px/);
+  assert.ok(slotRight > 0 && slotBottom > 0 && slotSize >= 44);
+  // The open log starts above the slot; the folded log with a preview stops short of it.
+  const openBottom = px(/#chatbox:not\(\.collapsed\) \{ bottom: max\(var\(--hud-log-bottom\), calc\(var\(--pad-b\) \+ (\d+)px\)\)/);
+  assert.ok(openBottom >= slotBottom + slotSize + 4, 'open log clears the food slot');
+  const peekGap = px(/#chatbox\.collapsed:has\(#chat-peek:not\(:empty\)\) \{[^}]*var\(--hud-right\) - (\d+)px\)\)/);
+  assert.ok(peekGap >= slotRight + slotSize + 4, 'log preview stops short of the food slot');
+  // Landscape puts the open log back on its own line (the slot is far right there).
+  assert.match(touch, /bottom: var\(--hud-log-bottom\);\s+\/\* the food slot is over on the right here \*\//);
+  // A two-line area name in the dock moves the row below it down.
+  assert.match(touch, /#game-root:has\(#minimap-panel:not\(\.collapsed\) #minimap-region\.long\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px\); \}/);
+  // A full-height phone sheet hides what it would cut in half.
+  assert.match(touch, /#game-root:has\(#sidepanel\.sheet-full:not\(\.collapsed\)\) :is\(#minimap-dock, #quest-tracker, #wave-hud\) \{ visibility: hidden;/);
+  // The slim log tabs keep a 44px tap.
+  const info = read('styles/hud-information.css');
+  const tab = px(/#game-root #chatbox \.chat-tab \{ min-height: (\d+)px; \}/, info);
+  const grow = info.match(/#game-root #chatbox \.chat-tab::before \{ content: ""; position: absolute; inset: -(\d+)px 0 -(\d+)px; \}/);
+  assert.ok(grow && tab + Number(grow[1]) + Number(grow[2]) >= 44);
+});
