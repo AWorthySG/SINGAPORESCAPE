@@ -20,23 +20,33 @@ export function placeDigSites({ T, width: W, height: H, get, inB, isFree, placeO
   const blocked = new Uint8Array(W * H), reach = new Uint8Array(W * H);
   const mark = () => { blocked.fill(0); for (const o of objects) if (OBJECTS[o.objId]?.blocking && inB(o.x, o.y)) blocked[o.y * W + o.x] = 1; };
   mark();
-  const q = [start.y * W + start.x];
+  // (A stack of tile numbers in a typed array: a few pairs of numbers built
+  // for every tile of the map were most of the cost of this pass.)
+  const q = new Int32Array(W * H);
+  let n = 0;
+  q[n++] = start.y * W + start.x;
   reach[q[0]] = 1;
-  while (q.length) {
-    const k = q.pop(), x = k % W, y = (k - x) / W;
-    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const nk = ny * W + nx;
-      if (reach[nk] || blocked[nk] || get(nx, ny) === T.WATER) continue;
-      reach[nk] = 1; q.push(nk);
-    }
+  const visit = (nx, ny) => {
+    const nk = ny * W + nx;
+    if (reach[nk] || blocked[nk] || get(nx, ny) === T.WATER) return;
+    reach[nk] = 1; q[n++] = nk;
+  };
+  while (n) {
+    const k = q[--n], x = k % W, y = (k - x) / W;
+    if (x + 1 < W) visit(x + 1, y);
+    if (x > 0) visit(x - 1, y);
+    if (y + 1 < H) visit(x, y + 1);
+    if (y > 0) visit(x, y - 1);
   }
-  const npcAt = new Set(npcSpawns.map((s) => s.y * W + s.x));
+  // Where something spawns, a byte a tile (a set of ten thousand spawns was slow to ask, five times a tile).
+  const npcAt = new Uint8Array(W * H);
+  for (const s of npcSpawns) { const k = s.y * W + s.x; if (k >= 0 && k < npcAt.length) npcAt[k] = 1; }
   const GROUND = [T.GRASS, T.DARKGRASS, T.SAND, T.STONE];
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const walk = (x, y) => inB(x, y) && reach[y * W + x] === 1 && isFree(x, y) && !npcAt.has(y * W + x);
-  const open = (x, y) => walk(x, y) && GROUND.includes(get(x, y)) && !inTown(x, y) && !inNewTown(x, y)
-    && N4.filter(([dx, dy]) => walk(x + dx, y + dy)).length >= 2;
+  const walk = (x, y) => inB(x, y) && reach[y * W + x] === 1 && !npcAt[y * W + x] && isFree(x, y);
+  // Two or more open sides (counted without building a list: this runs for every tile of every site).
+  const twoSides = (x, y) => (walk(x + 1, y) ? 1 : 0) + (walk(x - 1, y) ? 1 : 0) + (walk(x, y + 1) ? 1 : 0) + (walk(x, y - 1) ? 1 : 0) >= 2;
+  const open = (x, y) => walk(x, y) && GROUND.includes(get(x, y)) && !inTown(x, y) && !inNewTown(x, y) && twoSides(x, y);
   const teaching = TEACHING_DIG_TILES.filter(([x, y]) => walk(x, y) && GROUND.includes(get(x, y))
     && N4.filter(([dx, dy]) => walk(x + dx, y + dy)).length >= 2);
   for (const s of DIG_SITES) {
