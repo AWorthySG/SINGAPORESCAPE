@@ -6,6 +6,8 @@ import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './
 import { MovePad } from './engine/movepad.js';
 import { Sfx } from './audio/sfx.js';
 import { isUnderwater } from './audio/spatial.js';
+import { isTownZone } from './audio/ambience.js';
+import { bossBarOpponent } from './ui/bossbar.js';
 import { now } from './core/utils.js';
 import { TILE } from './config.js';
 import { saveGame, watchForImports } from './game/save.js';
@@ -81,6 +83,20 @@ game.audio.listenerSource = (ear) => {
   ear.halfW = (game.camera?.viewW || 768) / 2 / TILE;
   ear.zone = title.active ? null : game.currentZoneName;
   ear.under = isUnderwater(p);
+};
+// What the music reacts to (adaptiveMusic.js), read about eight times a second:
+// a fight (the boss bar's foe counts too), a boss, how much life is left, an
+// open conversation, and night in town.
+game.audio.moodSource = (out) => {
+  const p = game.player;
+  out.alive = !title.active && !!p.alive;
+  const foe = out.alive ? bossBarOpponent(game) : null;
+  out.fighting = out.alive && (!!foe || game._inCombat());
+  out.boss = !!(foe && (foe.def?.boss || foe.worldBoss));
+  out.hp = p.hp / Math.max(1, game.maxHp());
+  out.dialogue = ui.modal?.kind === 'dialogue';
+  out.night = 1 - game.daylightFactor();
+  out.town = isTownZone(game.currentZoneName);
 };
 // Web Audio needs a user gesture to start; unlock on the first interaction.
 const unlockAudio = () => game.audio.unlock();
