@@ -19,7 +19,7 @@ import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import { NODE_JACKPOT } from '../src/game/jackpot.js';
@@ -433,7 +433,7 @@ test('Enchanting is wired in: skill, guide, unlocks, golden hours, perk, pet, sh
   assert.deepEqual(SKILL_UNLOCKS.enchanting.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.ok(SKILL_UNLOCKS.enchanting.some((u) => u.teleport));
   assert.ok(SKILL_HOURS.enchanting && LIFE_PERKS.enchanting);
-  assert.ok(SKILL_PETS.enchanting && PET_ART_PENDING.has('pet_enchanting'));
+  assert.ok(SKILL_PETS.enchanting && PET_ART.has('pet_enchanting'));
   assert.ok(LIFE_SHORTCUTS.includes('enchanting') && TRAIN_SKILLS.includes('enchanting'));
   assert.ok(OBJECTS.enchanting_table && OBJECTS.essence_crystal?.endless);
   assert.match(skillIconSVG('enchanting'), /<svg/);

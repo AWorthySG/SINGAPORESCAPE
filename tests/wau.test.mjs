@@ -22,7 +22,7 @@ import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../src/game/quickbar.js';
 import { SKILL_GUIDES, MAKE_SKILLS, recipesFor, itemOtherUses } from '../src/game/skillguide.js';
 import { TRAIN_SKILLS } from '../src/game/foryou.js';
@@ -236,7 +236,7 @@ test('Wau Kite-making is wired in: guide, unlocks and teleport, golden hours, li
   assert.ok(itemOtherUses('wau_bulan').some((u) => u.kind === 'fly'));
   assert.deepEqual(SKILL_UNLOCKS.wau.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.wau.find((u) => u.teleport).teleport, 'marina_bay');
-  assert.ok(SKILL_HOURS.wau && LIFE_PERKS.wau && SKILL_PETS.wau && PET_ART_PENDING.has('pet_wau'));
+  assert.ok(SKILL_HOURS.wau && LIFE_PERKS.wau && SKILL_PETS.wau && PET_ART.has('pet_wau'));
   assert.ok(skillIconSVG('wau').includes('<svg'));
   assert.ok(JSON.stringify(CHAPTERS).includes('"wau-kites"'));
   assert.ok(LIFE_SHORTCUTS.includes('wau'));

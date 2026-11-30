@@ -27,7 +27,7 @@ import { FARMS, FARM_BY_ID, PENS_PER_FARM, HOME_PEN, FEED, FEED_TICKS, COLLECT_T
 import { NODE_JACKPOT, setJackpotRand } from '../src/game/jackpot.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { itemArtSrc } from '../src/render/icons.js';
 import { gatherSources, recipesFor, guideEntries, GATHER_SKILLS, SKILL_GUIDES } from '../src/game/skillguide.js';
 import { LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../src/game/quickbar.js';
@@ -72,7 +72,7 @@ test('Kampong Keeping is a gathering life skill with its unlocks, golden hours, 
   assert.deepEqual(SKILL_UNLOCKS.kampong_keeping.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.ok(SKILL_UNLOCKS.kampong_keeping.some((u) => u.teleport));
   assert.ok(SKILL_HOURS.kampong_keeping && LIFE_PERKS.kampong_keeping);
-  assert.ok(SKILL_PETS.kampong_keeping && PET_ART_PENDING.has('pet_kampong_keeping'), 'its pet waits for its picture');
+  assert.ok(SKILL_PETS.kampong_keeping && PET_ART.has('pet_kampong_keeping'), 'its pet has its own picture');
   assert.ok(GATHER_SKILLS.includes('kampong_keeping') && SKILL_GUIDES.kampong_keeping.where.length === FARMS.length + 1);
   assert.ok(LIFE_SHORTCUTS.includes('kampong_keeping'));
   assert.equal(FARMS.length, 12);

@@ -27,7 +27,7 @@ import { APIARIES, APIARY_BY_ID, HIVES_PER_APIARY, HOME_HIVE, STOCK_TICKS, HARVE
 import { NODE_JACKPOT, setJackpotRand } from '../src/game/jackpot.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { SKILL_PETS } from '../src/game/pets.js';
-import { PET_ART_PENDING } from '../src/render/petsprite.js';
+import { PET_ART } from '../src/render/petsprite.js';
 import { itemArtSrc } from '../src/render/icons.js';
 import { gatherSources, recipesFor, guideEntries, GATHER_SKILLS, SKILL_GUIDES } from '../src/game/skillguide.js';
 import { LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../src/game/quickbar.js';
@@ -74,7 +74,7 @@ test('Beekeeping is a gathering life skill with its unlocks, golden hours, perk,
   assert.ok(SKILL_UNLOCKS.beekeeping.some((u) => u.teleport));
   assert.ok(SKILL_HOURS.beekeeping);
   assert.ok(LIFE_PERKS.beekeeping);
-  assert.ok(SKILL_PETS.beekeeping && PET_ART_PENDING.has('pet_beekeeping'), 'its pet waits for its picture');
+  assert.ok(SKILL_PETS.beekeeping && PET_ART.has('pet_beekeeping'), 'its pet has its own picture');
   assert.ok(GATHER_SKILLS.includes('beekeeping') && SKILL_GUIDES.beekeeping.where.length === APIARIES.length + 1);
   assert.ok(LIFE_SHORTCUTS.includes('beekeeping'));
   // Twelve apiaries a step apart in level, to 300, each paying more an hour than the one before (the parity test below).
