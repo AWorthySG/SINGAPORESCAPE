@@ -125,15 +125,21 @@ export const ASCENDED = (() => {
   const need = DEAL_ORDER.filter((c) => !served.has(c));
   return need.map((classId, i) => { const boss = TOP_BOSSES[i % TOP_BOSSES.length][0]; return { boss, classId, id: `sig_${boss}_${classId}` }; });
 })();
-// The late classes' signature weapons: three a class, hand-picked, each an extra
+// The late classes' signature weapons: six a class, hand-picked, each an extra
 // drop rolled on its own like an ascended one. One comes from a boss of the
-// eternal tier (so it is ascended, stronger than eternal) and two from earlier
+// eternal tier (so it is ascended, stronger than eternal) and the rest from earlier
 // bosses. Append only: never move or remove one (players own them).
 // [{ boss, classId, id }], like ASCENDED.
 export const LATE_SIGS = [
   ['monk', 'spirit_of_badang'], ['monk', 'harimau_jadian'], ['monk', 'macaque_alpha'],   // 380 the strongman, 210 the were-tiger, 45 the monkey style
   ['priest', 'jade_moon_hare'], ['priest', 'punggol_lantern_spirit'], ['priest', 'lion_of_light'],   // 400 the moon's light, 110 the lanterns, 72
   ['zealot', 'eternal_wyrm'], ['zealot', 'dragon_kiln_wyrm'], ['zealot', 'nian_beast'],   // 320 and 150 the fire-breathers, 55 the beast driven off with fire
+  // Three more a class, filling the gaps between those levels (the owner's ask: more
+  // for the late classes). None is from a boss of the eternal tier, so none is ascended,
+  // and each comes from a boss that carried no extra drop before.
+  ['monk', 'tuas_crane_colossus'], ['monk', 'shadow_panther'], ['monk', 'timah_drake'],   // 270 crane, 150 leopard, 100 dragon: the animal styles
+  ['priest', 'drowned_admiral'], ['priest', 'kusu_tortoise'], ['priest', 'buaya_putih'],   // 295 the drowned laid to rest, 195 the tortoise that saved the sailors, 60 the sacred white crocodile
+  ['zealot', 'rift_tyrant'], ['zealot', 'hungry_ghost_king'], ['zealot', 'molten_golem'],   // 260 the demon of the Rift, 88 the ghosts fed with burnt offerings, 105 molten fire
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 /** Every signature weapon a boss drops: [{ id, classId }], its own first, then any ascended and late ones. */
 export function sigDropsFor(bossId) {
