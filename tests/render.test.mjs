@@ -968,3 +968,38 @@ test('December batch 05 species rigs (RS161-RS170): every part ships, on the she
   }
   assert.equal(parts, 73, 'all 73 delivered parts are used');
 });
+
+test('December batch 06 species rigs (RS171-RS180): every painted part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { scarecrow: 'biped', malayan_tapir: 'quad', kunang_kunang: 'flier', lumpur_slime: 'float', mangrove_terrapin: 'quad',
+    dugong: 'swim', javan_myna: 'biped', weaver_ant: 'crawl', shore_pit_viper: 'slither', moon_jellyfish: 'float' };
+  const ALT = { scarecrow: ['head_attack'], malayan_tapir: ['head_open'], kunang_kunang: ['wing_far_down', 'wing_near_down'], lumpur_slime: ['face_attack'],
+    mangrove_terrapin: ['head_open'], dugong: ['head_attack'], javan_myna: ['head_attack'], weaver_ant: ['claw_open'], shore_pit_viper: ['head_attack'], moon_jellyfish: ['face_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  // The terrapin's and the pit viper's tails were delivered as empty layers: they are left out, not drawn as blanks.
+  for (const id of ['mangrove_terrapin', 'shore_pit_viper']) {
+    assert.ok(!CREATURE_RIGS[id].files.includes('tail'), `${id} has no empty tail layer`);
+    assert.ok(!existsSync(new URL(`../assets/creatures/species/rig/${id}_tail.webp`, import.meta.url)), `${id}_tail.webp is not shipped`);
+  }
+  assert.equal(parts, 57, 'all 57 painted parts are used');
+  // The firefly's wings stand on either side of it, so they beat as a mirrored pair.
+  const { wing_near: near, wing_far: far } = CREATURE_RIGS.kunang_kunang.parts;
+  for (const t of [100, 900, 1700]) assert.ok(near.swing(t, {}) * far.swing(t - 0.4 / 0.04, {}) <= 0, 'kunang-kunang wings mirror each other');
+});
