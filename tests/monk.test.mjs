@@ -177,9 +177,9 @@ test('the Monk\'s skills, passives and perks are all there', () => {
   assert.ok(perks.some((p) => p.label === 'Critical' && /every pair of monk knuckles/.test(p.text)));
 });
 
-test('the Monk came after the signature deal: three extra weapons of its own, and no boss changed hands', () => {
+test('the Monk came after the signature deal: six extra weapons of its own, and no boss changed hands', () => {
   const mine = LATE_SIGS.filter((a) => a.classId === 'monk');
-  assert.equal(mine.length, 3);
+  assert.equal(mine.length, 6);
   for (const a of mine) {
     assert.equal(ITEMS[a.id].equip.weaponType, 'knuckles');
     assert.equal(ITEMS[a.id].signature.classId, 'monk');

@@ -646,7 +646,7 @@ export const CHAPTERS = [
             `Each boss has a **signature weapon** for one class, which drops ${oneIn(SIGNATURE_DROP_CHANCE)} kills. It is a third stronger than the plain weapon of the boss's level.`,
             `So every class has one stronger than its eternal weapon, the bosses of level ${ASCENDED_LEVEL} and up also carry an **ascended** signature weapon for a class none of them serve (${ASCENDED.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}), which drops just as often.`,
             // Classes added after the weapons were dealt keep the deal as it was and carry extra weapons of their own.
-            ...(LATE_SIGS.length ? [`The newer classes have three signature weapons each, carried by bosses on top of their own and dropping just as often (${LATE_SIGS.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
+            ...(LATE_SIGS.length ? [`The newer classes have six signature weapons each, carried by bosses on top of their own and dropping just as often (${LATE_SIGS.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
             'It also leaves 20 to 50 upgrade stones and 1 to 3 upgrade wards.',
             'A boss kill is worth 25 gear mastery points to every piece you wear.',
           ] },

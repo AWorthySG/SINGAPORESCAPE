@@ -984,14 +984,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'lantern_cape', 'starlit_pendant']) ITEM_ART.add(id);
   // The bestiary expansion's bosses' weapons: those listed in SIG_ART have their own
   // stickers (art packs 08 and 09); any without one borrow one below.
-  // (Ascended weapons, bossWeapons.js, borrow one too until theirs arrive.)
-  const NEW_SIG = new Set([...BESTIARY_BOSSES.map((b) => `sig_${b.id}`), ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature?.ascended)]);
+  // (Extra drops, bossWeapons.js's ascended and late-class weapons, borrow one too until theirs arrive.)
+  const NEW_SIG = new Set([...BESTIARY_BOSSES.map((b) => `sig_${b.id}`), ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature && id !== `sig_${ITEMS[id].signature.boss}`)]);
   const SIG_ART = new Set(['toman_tyrant', 'ubin_quarry_python', 'kopitiam_roach_queen', 'bakau_mud_lobster', 'strangler_fig_mother',
     'kranji_bullfrog_emperor', 'sea_eagle_sovereign', 'slag_titan', 'arowana_emperor', 'toyol_kingpin',
     'atlas_moth_empress', 'jembalang_lord', 'krait_matriarch', 'duyung_queen', 'great_argus_monarch',
     'typhoon_mother', 'void_eel_leviathan', 'todak_king', 'jade_moon_hare', 'fenghuang',
     // The Monk's, Priest's and Zealot's ascended weapons (art pack IC-2 to IC-4).
     'spirit_of_badang_monk', 'jade_moon_hare_priest', 'eternal_wyrm_zealot',
+    'harimau_jadian_monk', 'macaque_alpha_monk', 'punggol_lantern_spirit_priest', 'lion_of_light_priest', 'dragon_kiln_wyrm_zealot', 'nian_beast_zealot',
     // Dedicated ascended-weapon stickers from the IC-21 art return.
     'jade_dragon_sniper', 'jade_dragon_ranger', 'fenghuang_pistoler',
     'fenghuang_gladiator', 'celestial_garuda_merchant', 'celestial_garuda_corsair',
