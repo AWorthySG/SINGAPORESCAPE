@@ -1,8 +1,9 @@
-// Orchid Breeding's drawn pictures (no painted ones yet): an orchid pot (a clay
+// Orchid Breeding's orchid pot: its painted picture for each stage (December
+// batch 03, WO-21), and the drawn pot while that loads, and headless (a clay
 // pot of charcoal chunks, its orchid growing in stages: leaves, then a flower
-// spike, then sprays of flowers in the orchid's own colours, swaying a little)
-// and the board stand-in. Sticker style: navy ink #22304A, pastel fills. A
-// dozen paths a pot at most, so a full orchid house stays cheap.
+// spike, then sprays of flowers in the orchid's own colours, swaying a little).
+// Sticker style: navy ink #22304A, pastel fills. A dozen paths a pot at most,
+// so a full orchid house stays cheap.
 import { ORCHID_BY_ID } from '../data/orchids.js';
 
 const INK = '#22304A';
@@ -34,9 +35,61 @@ function flower(ctx, x, y, r, petal, lip) {
   ctx.beginPath(); ctx.ellipse(x, y + r * 0.35, r * 0.45, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
+// The painted pot in bloom has neutral, pale flowers; each orchid recolours
+// them to its own petal and lip once, baked into a bitmap per kind. Only the top
+// of the picture holds flowers (above the leaves), and only its pale-neutral
+// pixels are petals and its mid, cool-grey ones lips: the green spike, the tan
+// tie and the ink are left alone.
+const BLOOM_TOP = 0.36;
+const _bloom = new Map();
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function bloomArt(img, o) {
+  const key = `${img.src}|${o.id}`;
+  if (_bloom.has(key)) return _bloom.get(key);
+  let c = null;
+  if (typeof document !== 'undefined') {
+    try {
+      const w = img.naturalWidth, h = img.naturalHeight, top = Math.ceil(h * BLOOM_TOP);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, w, top), px = d.data, petal = rgb(o.petal), lip = rgb(o.lip);
+      for (let i = 0; i < px.length; i += 4) {
+        if (!px[i + 3]) continue;
+        const r = px[i], gr = px[i + 1], b = px[i + 2], mx = Math.max(r, gr, b), mn = Math.min(r, gr, b), l = (mx + mn) / 2;
+        if (mx - mn > 70 || (gr > b + 8 && gr > r)) continue;   // the spike, its tie
+        const [col, k] = l > 170 ? [petal, l / 235] : l > 85 && b >= gr ? [lip, l / 150] : [null, 0];
+        if (!col) continue;
+        px[i] = Math.min(255, col[0] * k); px[i + 1] = Math.min(255, col[1] * k); px[i + 2] = Math.min(255, col[2] * k);
+      }
+      g.putImageData(d, 0, 0);
+      c = cv;
+    } catch { c = null; }
+  }
+  _bloom.set(key, c);
+  return c;
+}
+
+// The pot stands left of the picture's middle (the spike arches off to the
+// right), so the picture is placed by the pot, not by its own middle.
+const POT_X = 64.4 / 159;
+/** A painted orchid pot (`img`, its stage's picture, fitted to `box`: [max w,
+ *  max h, foot]) at tile centre (cx, cy). */
+function drawPaintedPot(ctx, obj, img, box, cx, cy) {
+  const [mw, mh, foot] = box, s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight);
+  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  ctx.fillStyle = 'rgba(34,48,74,0.16)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + foot - 1, w * 0.4, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+  const o = orchidStage(obj) === 3 ? ORCHID_BY_ID[obj.kind] : null;
+  ctx.drawImage((o && bloomArt(img, o)) || img, cx - w * POT_X, cy + foot - h, w, h);
+}
+
 const SCALE = 1.45;   // drawn small and scaled up round its foot: a pot reads at a glance beside the hero
-/** An orchid pot with its front at (cx, cy + foot), at `time` ms (the bloom sways). */
-export function drawOrchidPot(ctx, obj, cx0, cy0, time = 0) {
+/** An orchid pot with its front at (cx, cy + foot), at `time` ms (the bloom
+ *  sways). `art` is its stage's painted picture and box ({ img, box }) once
+ *  loaded (sprites.js), else null: the drawn pot. */
+export function drawOrchidPot(ctx, obj, cx0, cy0, time = 0, art = null) {
+  if (art?.img) return drawPaintedPot(ctx, obj, art.img, art.box, cx0, cy0);
   const foot = ORCHID_POT_BOX[2];
   ctx.save();
   ctx.translate(cx0, cy0 + foot);

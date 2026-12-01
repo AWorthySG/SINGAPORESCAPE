@@ -1,4 +1,4 @@
-// Kampong Keeping's drawn pen (until its painted pictures arrive, and
+// Kampong Keeping's drawn pen (while its painted picture loads, and
 // headless): a little wooden fence round a patch of straw, a trough at the
 // front, and the animal inside (its painted creature art where it has one:
 // sprites.js passes `animal`, a draw call; the duck and the sheep, never
@@ -48,6 +48,27 @@ function farmPicture(ctx, img, x, y, t) {
   ctx.drawImage(img, x - FARM_SIZE / 2, y + 13.5 * 0.6 - FARM_SIZE + bob, FARM_SIZE, FARM_SIZE);
 }
 
+/** The pen's animal, standing about 8 px below (x, y): `animal(ctx, x, y)` for a
+ *  painted creature, else the duck's or sheep's picture, else their shapes.
+ *  sprites.js calls it on its own over a painted pen, whose middle is left empty. */
+export function drawPenAnimal(ctx, x, y, time = 0, farm = null, animal = null) {
+  const pic = animal ? null : farmImage(FARM_PICTURE[farm?.id] || 'kampong_duck');
+  if (animal) animal(ctx, x, y);
+  else if (pic?.complete && pic.naturalWidth) farmPicture(ctx, pic, x, y, time);
+  else if (farm?.id === 'sheep') sheep(ctx, x, y - 1, time);
+  else duck(ctx, x, y + 1, time);
+}
+
+/** A little heart drifting up from (cx, y) now and then: a content pen. */
+export function drawPenHeart(ctx, cx, y, time = 0) {
+  if (!(Math.sin(time / 700) > 0.6)) return;
+  const hy = y - (time / 60) % 6;
+  ctx.fillStyle = '#f07a9a'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(cx, hy + 3);
+  ctx.bezierCurveTo(cx - 4, hy, cx - 2.5, hy - 3, cx, hy - 1); ctx.bezierCurveTo(cx + 2.5, hy - 3, cx + 4, hy, cx, hy + 3);
+  ctx.fill(); ctx.stroke();
+}
+
 /** A pen at tile centre (cx, cy). `state` is 'hungry', 'content' or 'ready'
  *  (kampongkeeping.js); `farm` its animal's row; `animal(ctx, x, y)` draws a
  *  painted creature, or null for the drawn ones here. */
@@ -64,11 +85,7 @@ export function drawPen(ctx, obj, cx, cy, time = 0, state = 'hungry', farm = nul
   ctx.strokeStyle = INK; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(cx, cy + 4, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   // The animal (behind the front fence).
-  const pic = animal ? null : farmImage(FARM_PICTURE[farm?.id] || 'kampong_duck');
-  if (animal) animal(ctx, cx - 2, cy + 2);
-  else if (pic?.complete && pic.naturalWidth) farmPicture(ctx, pic, cx - 2, cy + 2, time);
-  else if (farm?.id === 'sheep') sheep(ctx, cx - 2, cy + 1, time);
-  else duck(ctx, cx - 2, cy + 3, time);
+  drawPenAnimal(ctx, cx - 2, cy + 2, time, farm, animal);
   // The fence: posts and two rails across the front.
   ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.fillStyle = '#b8865a';
   for (const x of [-14, -5, 5, 14]) { ctx.beginPath(); ctx.rect(cx + x - 1.3, cy + 2, 2.6, 9); ctx.fill(); ctx.stroke(); }
@@ -81,14 +98,7 @@ export function drawPen(ctx, obj, cx, cy, time = 0, state = 'hungry', farm = nul
     ctx.fillStyle = '#e0b84a';
     ctx.beginPath(); ctx.ellipse(cx + 10.5, cy + 9.2, 3.6, 1.2, 0, 0, Math.PI * 2); ctx.fill();
   }
-  if (state === 'content' && Math.sin(time / 700) > 0.6) {
-    // A little heart over the animal now and then.
-    const hy = cy - 10 - (time / 60) % 6;
-    ctx.fillStyle = '#f07a9a'; ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(cx, hy + 3);
-    ctx.bezierCurveTo(cx - 4, hy, cx - 2.5, hy - 3, cx, hy - 1); ctx.bezierCurveTo(cx + 2.5, hy - 3, cx + 4, hy, cx, hy + 3);
-    ctx.fill(); ctx.stroke();
-  }
+  if (state === 'content') drawPenHeart(ctx, cx, cy - 10, time);
   if (state === 'ready') {
     // What they have for you, by the trough, with a soft shine.
     ctx.fillStyle = 'rgba(255,226,120,0.35)';

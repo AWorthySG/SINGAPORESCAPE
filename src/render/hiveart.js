@@ -1,4 +1,4 @@
-// Beekeeping's drawn hive (until its painted pictures arrive, and headless): a
+// Beekeeping's drawn hive (while its painted picture loads, and headless): a
 // little wooden box hive on legs under a pitched roof, its apiary's colour on
 // the band, and how it is doing: empty (a dark slot), filling (a few bees
 // drifting round it) or full (honey dripping from the slot, a soft glow).

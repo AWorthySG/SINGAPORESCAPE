@@ -30,13 +30,14 @@ import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
-import { drawOrchidPot } from './orchidart.js';
+import { drawOrchidPot, orchidStage } from './orchidart.js';
 import { drawHive } from './hiveart.js';
-import { drawPen } from './penart.js';
-import { FARM_BY_ID } from '../data/kampongkeeping.js';
+import { drawPen, drawPenAnimal, drawPenHeart } from './penart.js';
+import { FARMS, FARM_BY_ID, HOME_PEN } from '../data/kampongkeeping.js';
+import { APIARIES, HOME_HIVE } from '../data/beekeeping.js';
 import { getNpc } from '../data/npcs.js';
-import { drawWindsock, drawWauBench, drawKitePole } from './wauart.js';
-import { drawBirdHook, drawBirdCorner } from './birdart.js';
+import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
+import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -2818,7 +2819,8 @@ const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree'
   'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree'];
 const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz'].map((o) => `${o}_rock`);
 const ROCK_IDS = [...ORDINARY_ROCK_IDS,
-  'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode'];
+  'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode',
+  'essence_crystal'];   // Enchanting's crystal (December batch 03): it never runs dry, so it has no spent picture
 const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garden', 'cowrie_reef', 'pearl_oyster_reef', 'sunken_junk',
   'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace'];
 const DIG_ART = ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig', 'kelong_dig', 'plantation_dig',
@@ -2898,6 +2900,16 @@ const WORLD_ART = {
   // Animated set dressing: washing on a laundry pole, and a lantern swaying overhead.
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`obj-laundry_pole-${i}`, [52, 40, 15]])),
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`obj-five_foot_lantern-${i}`, [30, 34, -12]])),
+  // The seven life skills' world objects (December batch 03, WO-14 to WO-21).
+  // Each apiary's hive and each farm's pen (and the home's) in three states,
+  // which share one crop and foot so a change of state never jumps: a hive
+  // empty, filling or full; a pen hungry, content or ready (its animal is drawn
+  // in its empty middle). The orchid pot's four stages are drawn by orchidart.js.
+  ...Object.fromEntries([...APIARIES.map((a) => a.hive), HOME_HIVE].flatMap((id) => [0, 1, 2].map((i) => [`obj-${id}-${i}`, [40, 46, 14]]))),
+  ...Object.fromEntries([...FARMS.map((f) => f.pen), HOME_PEN].flatMap((id) => [0, 1, 2].map((i) => [`obj-${id}-${i}`, [56, 46, 15]]))),
+  ...Object.fromEntries([0, 1, 2, 3].map((i) => [`obj-orchid_pot-${i}`, [44, 58, 12]])),
+  'obj-orchid_board': [40, 48, 15], 'obj-kite_field': [36, 64, 15], 'obj-wau_bench': [52, 46, 16], 'obj-wau_pole': [30, 72, 15],
+  'obj-bird_hook': [40, 64, 15], 'obj-bird_corner': [40, 48, 15], 'obj-enchanting_table': [50, 50, 16], 'obj-tinker_bench': [52, 46, 16],
 };
 const FIRE_FRAME_MS = 110;
 /** A farm patch's growth stage: 0 empty, 1 planted, 2 sprouting, 3 growing, 4 ripe. */
@@ -2915,6 +2927,8 @@ function worldArtKey(obj, time = 0) {
   const t = obj.def.type;
   if (t === 'fire') return `obj-fire-${Math.floor(time / FIRE_FRAME_MS + obj.x * 3 + obj.y) % 4}`;   // each fire on its own beat
   if (t === 'farm') return `obj-farm_patch-${farmStage(obj)}`;
+  if (t === 'hive') return `obj-${obj.objId}-${!obj.frame ? 0 : obj.fillLeft > 0 ? 1 : 2}`;   // empty, filling, full (as drawHive)
+  if (t === 'pen') return `obj-${obj.objId}-${!obj.fed ? 0 : obj.readyLeft > 0 ? 1 : 2}`;     // hungry, content, ready (as drawKeepPen)
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
   if (t === 'rock') return obj.worldEvent ? EVENT_ART.rock : `rock-${obj.objId}`;
   if (obj.worldEvent && !obj.depleted && EVENT_ART[t]) return EVENT_ART[t];   // a world event's node
@@ -2970,7 +2984,7 @@ const readyArt = (img) => img?.complete && img.naturalWidth;
 /** Request a loop together and hold an earlier loaded frame while it decodes. */
 function readyWorldArtKey(obj, key) {
   const type = obj.def.type;
-  const count = type === 'fire' ? 4 : type === 'farm' ? 5 : obj.def.frames;
+  const count = type === 'fire' ? 4 : type === 'farm' ? 5 : type === 'hive' || type === 'pen' ? 3 : obj.def.frames;
   if (!count) return key;
   const split = key.lastIndexOf('-') + 1;
   const prefix = key.slice(0, split);
@@ -3135,6 +3149,35 @@ export function drawDiveWorldBed(ctx, obj, cx, cy) {
   drawDiveBed(ctx, obj, cx, cy, readyArt(art) ? art : null);
 }
 
+// The objects drawn in code until their picture loads, and that picture.
+const STANDS_IN = { kitefield: 'obj-kite_field', waubench: 'obj-wau_bench', waupole: 'obj-wau_pole', birdhook: 'obj-bird_hook', birdcorner: 'obj-bird_corner' };
+/** Where a loaded world picture lands when drawn at (cx, cy) ({ x, y, w, h }), to place what the code adds to it. */
+function artRect(img, key, cx, cy) {
+  const [mw, mh, foot] = WORLD_ART[key], s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight);
+  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  return { x: cx - w / 2, y: cy + foot - h, w, h };
+}
+// The painted kite pole's clip, and the painted hook's perch (where the bird
+// sits, its feet on it), as fractions of their pictures.
+const POLE_CLIP = [0.77, 0.12];
+const HOOK_PERCH = [0.68, 0.55], HOOK_BIRD = 1.35;
+function hookBird(ctx, obj, r, time, note) {
+  ctx.save();
+  ctx.translate(r.x + r.w * HOOK_PERCH[0], r.y + r.h * HOOK_PERCH[1]); ctx.scale(HOOK_BIRD, HOOK_BIRD);
+  if (note) drawHookNote(ctx, obj, 0, -8, time);
+  else drawHookBird(ctx, obj, 0, -8, time, false);   // (it sits about 6 px below its point: on the perch)
+  ctx.restore();
+}
+const ORCHID_POT_KEYS = [0, 1, 2, 3].map((i) => `obj-orchid_pot-${i}`);
+/** An orchid pot's painted picture for its stage, { img, box }, once loaded (all
+ *  four are asked for together, so a pot never flickers back to the drawn one
+ *  as it grows); null meanwhile and headless. */
+function orchidPotArt(obj) {
+  const imgs = ORCHID_POT_KEYS.map(worldImage);
+  const i = orchidStage(obj), img = imgs[i];
+  return readyArt(img) ? { img, box: WORLD_ART[ORCHID_POT_KEYS[i]] } : null;
+}
+
 // `low` (low graphics) and `still` (a school swirling there) change how a
 // fishing spot's fish shows (drawCatchBadge).
 export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0) {
@@ -3144,20 +3187,30 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     drawDiveWorldBed(ctx, obj, cx, cy);
     return drawDiveMarker(ctx, obj, cx, cy, time, low);
   }
-  if (t === 'orchid') return drawOrchidPot(ctx, obj, cx, cy, low ? 0 : time);   // drawn, showing what grows in it (orchidart.js)
-  // Wau Kite-making's windsock, bench and kite pole: drawn (wauart.js).
-  if (t === 'kitefield') return drawWindsock(ctx, cx, cy, low ? 0 : time);
-  if (t === 'waubench') return drawWauBench(ctx, cx, cy);
-  if (t === 'waupole') return drawKitePole(ctx, obj, cx, cy, low ? 0 : time);
-  // Songbird Keeping's cage hooks and board: drawn (birdart.js).
-  if (t === 'birdhook') return drawBirdHook(ctx, obj, cx, cy, low ? 0 : time);
-  if (t === 'birdcorner') return drawBirdCorner(ctx, cx, cy);
+  if (t === 'orchid') return drawOrchidPot(ctx, obj, cx, cy, low ? 0 : time, orchidPotArt(obj));   // its stage's picture, or drawn (orchidart.js)
+  // Wau Kite-making's windsock, bench and kite pole, and Songbird Keeping's
+  // cage hooks and board: their pictures once loaded, drawn till then (wauart.js, birdart.js).
+  const stand = STANDS_IN[t];
+  if (stand && !readyArt(worldImage(stand))) {
+    if (t === 'kitefield') return drawWindsock(ctx, cx, cy, low ? 0 : time);
+    if (t === 'waubench') return drawWauBench(ctx, cx, cy);
+    if (t === 'waupole') return drawKitePole(ctx, obj, cx, cy, low ? 0 : time);
+    if (t === 'birdhook') return drawBirdHook(ctx, obj, cx, cy, low ? 0 : time);
+    return drawBirdCorner(ctx, cx, cy);
+  }
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
   if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);
   if (readyArt(art)) {
+    const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
+    if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
     drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
     if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
+    else if (t === 'pen') drawPenLife(ctx, obj, r, time);
+    else if (t === 'waupole' && obj.kite) {
+      // The kite you hung, from the clip at the end of the pole's arm.
+      drawWau(ctx, obj.kite, r.x + r.w * POLE_CLIP[0], r.y + r.h * POLE_CLIP[1] + 8.4, 12, low ? 0 : Math.sin(time / 1300 + cx) * 0.08);
+    } else if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, true);
     return;
   }
   if (obj.def.footprint) return;   // a landmark has no drawn stand-in: it appears once its picture loads
@@ -3341,16 +3394,35 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   ctx.restore();
 }
 
-// A Kampong Keeping pen with its animal inside: the creature's painted art,
-// small and calm, where it has one (penart.js draws the rest).
-function drawKeepPen(ctx, obj, cx, cy, time) {
+// A Kampong Keeping pen's animal: the creature's painted art, small and calm,
+// where it has one (penart.js draws the rest). { f, state, animal }.
+function keepPenAnimal(obj, time) {
   const f = FARM_BY_ID[obj.def.farm || obj.animal] || null;
   const state = !obj.fed ? 'hungry' : obj.readyLeft > 0 ? 'content' : 'ready';
   let def = null;
   try { def = f?.npc ? getNpc(f.npc) : null; } catch { def = null; }
   const animal = def ? (c, x, y) => drawCreature(c, f.npc, x, y, { time, still: true, pet: true, calm: true, low: true, scale: 0.6,
     sprite: def.sprite, color: def.color, family: def.family }) : null;
+  return { f, state, animal };
+}
+// A drawn pen with its animal inside, while its picture loads (and headless).
+function drawKeepPen(ctx, obj, cx, cy, time) {
+  const { f, state, animal } = keepPenAnimal(obj, time);
   return drawPen(ctx, obj, cx, cy, time, state, f, animal);
+}
+// A painted pen leaves its middle empty on purpose: its animal stands there,
+// feet on the floor in front of the shed or pond (PEN_FLOOR, a fraction of the
+// picture), a touch smaller than in the drawn pen to fit the painted floor,
+// with a heart now and then while content.
+const PEN_FLOOR = [0.5, 0.68];
+const PEN_ANIMAL = 1.15;
+function drawPenLife(ctx, obj, r, time) {
+  const { f, state, animal } = keepPenAnimal(obj, time);
+  ctx.save();
+  ctx.translate(r.x + r.w * PEN_FLOOR[0], r.y + r.h * PEN_FLOOR[1]); ctx.scale(PEN_ANIMAL, PEN_ANIMAL);
+  drawPenAnimal(ctx, 0, -8, time, f, animal);   // (it stands about 8 px below its point)
+  if (state === 'content') drawPenHeart(ctx, 0, -24, time);
+  ctx.restore();
 }
 
 function drawObjectRaw(ctx, obj, cx, cy, time) {
