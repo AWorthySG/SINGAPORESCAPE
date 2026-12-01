@@ -115,8 +115,10 @@ const RING = 1, SPARK = 2, DOT = 3, CHIP = 4, SWIRL = 5, STAR = 6, ARC = 7, TRAC
 const BOLT = 14, CONFETTI = 15, LABEL = 16;
 // A painted effect sticker (fxart.js EFFECT_ART), one picture per slot.
 const STICKER = 17;
+// Wind's hit: a gust spiralling out and unwinding (render/windfx.js draws its flight).
+const GUST = 18;
 /** The slot kinds by name (for the tests and anyone inspecting the pool). */
-export const FX_KIND = { RING, SPARK, DOT, CHIP, SWIRL, STAR, ARC, TRACER, POOF, CLOUD, GLOW, RAY, TWINKLE, BOLT, CONFETTI, LABEL, STICKER };
+export const FX_KIND = { RING, SPARK, DOT, CHIP, SWIRL, STAR, ARC, TRACER, POOF, CLOUD, GLOW, RAY, TWINKLE, BOLT, CONFETTI, LABEL, STICKER, GUST };
 // The shapes an element's pieces can name (elementfx.js).
 const KIND_BY_NAME = { dot: DOT, chip: CHIP, spark: SPARK, cloud: CLOUD, twinkle: TWINKLE, star: STAR, bolt: BOLT, confetti: CONFETTI };
 // Sticker confetti colours: the A-Worthy pastels and white.
@@ -199,9 +201,20 @@ export class CombatFx {
   glow(x, y, size, life, col) { const g = this._take(GLOW, x, y, life, col); g.size = size; return g; }
 
   /** A burst of `n` pieces of a named shape (elementfx.js): 'dot', 'chip',
-   *  'spark', 'cloud', 'twinkle', 'star', 'bolt', 'confetti', 'swirl', 'ray'. */
+   *  'spark', 'cloud', 'twinkle', 'star', 'bolt', 'confetti', 'swirl', 'ray', 'gust'. */
   burstOf(name, x, y, n, p = {}) {
     n = this._n(n);
+    if (name === 'gust') {
+      // Spiral arms of wind, each starting a third of a turn round from the
+      // last and all turning the same way, unwinding outwards as they fade.
+      // (`ex` holds the turn rate, so Reduce motion can slow it when drawn.)
+      const a0 = rnd() * 6.283;
+      for (let i = 0; i < n; i++) {
+        const s = this._take(GUST, x, y, (p.life || 460) * (1 - i * 0.12), i && p.col2 ? p.col2 : p.col);
+        s.rot = a0 + i * 2.094; s.ex = p.turn ?? 0.007; s.size = (p.size || 20) * (1 - i * 0.15); s.sq = p.sq ?? 0.8;
+      }
+      return;
+    }
     if (name === 'swirl') {
       for (let i = 0; i < n; i++) {
         const s = this._take(SWIRL, x, y, p.life || 420, i && p.col2 ? p.col2 : p.col);
@@ -526,6 +539,22 @@ export class CombatFx {
             ctx.beginPath(); ctx.moveTo(-s.size * 0.7, -s.size * 0.5); ctx.lineTo(s.size * 0.63, -s.size * 0.78); ctx.stroke();
           }
           ctx.restore();
+          break;
+        }
+        case GUST: {
+          // A tapering spiral of air: tight and bright at first, then it
+          // widens, turns and thins away. Ink under the near half, white along it.
+          const age = s.max - s.life, R = s.size * (0.35 + 0.65 * (1 - fade * fade));
+          const a0 = s.rot + s.ex * age * (calm ? 0.3 : 1);
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let j = 0; j < 12; j++) {
+            const f = j / 11, a = a0 + f * 4.6, r = R * (0.22 + 0.78 * f);
+            if (j) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * s.sq); else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * s.sq);
+          }
+          if (detail) { ctx.globalAlpha = fade * 0.55; ctx.strokeStyle = INK; ctx.lineWidth = 3.4 * fade + 1.1; ctx.stroke(); }
+          ctx.globalAlpha = fade; ctx.strokeStyle = s.col; ctx.lineWidth = 2.4 * fade + 0.5; ctx.stroke();
+          if (detail) { ctx.globalAlpha = fade * 0.8; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.9 * fade + 0.3; ctx.stroke(); }
           break;
         }
         case SWIRL: {

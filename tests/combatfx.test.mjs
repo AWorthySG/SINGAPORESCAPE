@@ -86,7 +86,8 @@ test('the hit hook spawns each weapon kind\'s own pieces', () => {
   assert.ok(liveSlots(fire).some((s) => s.k === FX_KIND.DOT && s.g < 0), 'embers float up');
   assert.ok(liveSlots(run('staff', 'magic', tint('water'))).some((s) => s.k === FX_KIND.DOT && s.g > 0), 'droplets fall back');
   assert.ok(kinds(run('wand', 'magic', tint('earth'))).has(FX_KIND.CHIP), 'earth chips');
-  assert.ok(kinds(run('wand', 'magic', tint('wind'))).has(FX_KIND.SWIRL), 'wind swirls');
+  const wind = kinds(run('wand', 'magic', tint('wind')));
+  assert.ok(wind.has(FX_KIND.GUST) && !wind.has(FX_KIND.SWIRL), 'wind spirals out as a gust, not round swirls');
 });
 
 test('every playable class has a distinct accent on its weapon impact', () => {

@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
-import { statSheet, maxHitNow, critNow, speedNow, currentSpell } from '../src/game/statsheet.js';
+import { statSheet, maxHitNow, critNow, speedNow, currentSpell, hitRateNow, dpsNow } from '../src/game/statsheet.js';
+import { NPC } from '../src/game/npc.js';
 import { statsPanelHTML } from '../src/ui/statspanel.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -227,4 +228,62 @@ test('region quest perks and the trophy hall are named in the Stats tab, not cou
   const boss = rows().find((r) => r.id === 'boss');
   assert.ok(boss?.parts.some(([l, v]) => l === 'Trophy hall' && v === '+5%'), JSON.stringify(boss?.parts));
   assert.ok(!boss.parts.some(([l]) => l === 'Gear'), 'no gear line made of the trophy hall');
+});
+
+/** Fight a sturdy goblin for `secs` of combat beats at exactly `perSec`
+ *  attacks a second, counting the hits that really land on it (a volley
+ *  counts as its size) and summing the hits the damage numbers say they hold. */
+function countHits(g, perSec, secs = 10) {
+  g.ui = new Proxy({}, { get: () => () => {} });
+  const beats = 1000 / (perSec * COMBAT_BEAT_MS);
+  g.attackInterval = () => beats;
+  g._hasRunes = () => true; g._consumeRunes = () => {};
+  const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
+  t.maxHp = t.hp = 1e12; t.def = { ...t.def, defence: 0, aggressive: false };
+  let landed = 0;
+  const apply = g._applyPlayerHit, splats = new Set();
+  g._applyPlayerHit = function (n, dmg, opts = {}) { if (n === t && !opts.aoe) landed += this._volley || 1; return apply.call(this, n, dmg, opts); };
+  const push = g.effects.push;
+  g.effects.push = function (...a) { for (const e of a) if (e.type === 'hitsplat' && e.entity === t && e.dmg > 0 && !e.aoe) splats.add(e); return push.apply(this, a); };
+  const rnd = Math.random; Math.random = () => 0.5;   // steady rolls: no crits, no extra strikes
+  g.npcs = [t]; g.attackNpc(t);   // (a fresh attack may swing at once)
+  const n = Math.round(secs * 1000 / COMBAT_BEAT_MS);
+  try { for (let i = 0; i < n; i++) g._combatBeat(); } finally { Math.random = rnd; }
+  let shown = 0;
+  for (const e of splats) shown += e.hits;
+  return { landed, shown, secs: n * COMBAT_BEAT_MS / 1000 };
+}
+
+test('stat sheet: hits per second matches the hits really landed over 10s (volleys, arrows and the off-hand)', () => {
+  for (const [style, rates] of [['melee', [3, 27, 100]], [null, [3, 27, 100]], ['ranged', [3, 27]], ['magic', [3, 27, 100]]]) {
+    for (const rate of rates) {
+      const g = style ? newGame(style) : newGame(null, 'swordsman');
+      const label = `${style || 'swordsman'} at ${rate}/s`;
+      // (Before the run swaps in the test's attack speed, the sheet's numbers are the game's own.)
+      const { landed, shown, secs } = countHits(g, rate);
+      const hr = hitRateNow(g);
+      assert.equal(hr.extra, 0, `${label}: no extra-strike chance to blur the count`);
+      if (style === 'melee') assert.equal(hr.off, 1, 'the melee kit dual wields');
+      if (style === 'ranged') assert.equal(hr.arrows, 3, 'the archer\'s shortbow looses three arrows');
+      assert.ok(Math.abs(hr.sp.perSec - rate) < 1e-9, `${label}: the swing rate`);
+      const want = hr.perSec * secs;
+      assert.ok(Math.abs(landed - want) <= hr.perSwing * 1.01 + want * 0.01, `${label}: ${landed} hits landed, the sheet says ${want}`);
+      // Every hit is in a damage number's count (its ×N badge), none twice.
+      assert.ok(Math.abs(shown - landed) < 1e-6, `${label}: numbers count ${shown} hits of ${landed}`);
+      if (rate === 100) assert.ok(g.attackInterval() < 0.05, 'fast enough for volleys');
+    }
+  }
+});
+
+test('stat sheet: damage per second is hits per second times the average hit, crits included', () => {
+  const g = newGame('melee');
+  buffUp(g);
+  const d = dpsNow(g), hr = d.rate, mh = maxHitNow(g);
+  assert.ok(d.main >= (Math.floor(mh.max / 4) + mh.max) / 2, 'at least the average roll');
+  assert.ok(d.main <= mh.max * 4, 'and no more than a crit of the max');
+  assert.ok(Math.abs(d.perSec - hr.sp.perSec * (d.main * hr.main + d.off * hr.off)) < 1e-6);
+  const rows = statSheet(g).sections[0].rows;
+  for (const id of ['aps', 'hps', 'dps']) assert.ok(rows.some((r) => r.id === id), id);
+  assert.equal(rows.find((r) => r.id === 'hps').label, 'Hits per second');
+  assert.ok(Number(rows.find((r) => r.id === 'hps').text) > Number(rows.find((r) => r.id === 'aps').text), 'two hands land more hits than swings');
 });

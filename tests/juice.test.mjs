@@ -149,7 +149,7 @@ test('the element table: every element has a look, and an unknown one falls back
   assert.equal(elementFx('frost'), ELEMENT_FX.ice, 'other names for the same element');
   assert.equal(elementFx('thunder'), ELEMENT_FX.lightning);
   // Each piece names a shape the pool can draw, and spawning one never throws.
-  const names = new Set(['dot', 'chip', 'spark', 'cloud', 'twinkle', 'star', 'bolt', 'confetti', 'swirl', 'ray', 'arc']);
+  const names = new Set(['dot', 'chip', 'spark', 'cloud', 'twinkle', 'star', 'bolt', 'confetti', 'swirl', 'ray', 'arc', 'gust']);
   for (const [el, e] of Object.entries(ELEMENT_FX)) {
     assert.match(e.col, /^#[0-9a-f]{6}$/i, el);
     for (const p of e.pieces) if (!p.ring) assert.ok(names.has(p.kind), `${el}: ${p.kind}`);
