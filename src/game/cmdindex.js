@@ -1,7 +1,9 @@
 // Command search: one box (/ or Ctrl+K, or the magnifier on the quick bar)
 // that finds windows, quick-bar actions, skills, places, quests, monsters and
 // the items in your bag, bank and gear by a few typed letters ("smlt" finds
-// Smithing's smelting, "toman" the Toman Tyrant). This file is the index and
+// Smithing's smelting, "toman" the Toman Tyrant), and below those, from the
+// index it shares with the Codex window's Search (lookup.js), every other
+// item, shop, spell, blessing and ability. This file is the index and
 // the matching, with no DOM; src/ui/cmdsearch.js draws the box and runs a pick.
 //
 // Cheap by design: the fixed parts (actions, skills, quests, monsters) are
@@ -16,11 +18,12 @@ import { POTIONS } from '../data/trades.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { CODEX_IDS } from './codex.js';
 import { QB_ACTIONS, GO_SKILLS } from './quickbar.js';
+import { lookupIndex, correctQuery, compareHits } from './lookup.js';
 
 export const CMD_LIMIT = 8;
 
 // Other words a player might type for a skill (what you do with it, where).
-const SKILL_WORDS = {
+export const SKILL_WORDS = {
   smithing: 'smelt smelting bars furnace anvil forge', mining: 'ore rocks pickaxe', woodcutting: 'chop trees logs axe',
   fishing: 'fish net rod', cooking: 'cook range food', firemaking: 'fire logs tinderbox', crafting: 'jewellery gems leather',
   fletching: 'bows arrows', hawkering: 'hawker stall serve customers food sell marina', construction: 'build home planks bricks nails furniture sawmill kiln workbench', herblore: 'potions brew herbs', farming: 'seeds crops patch', kampong_keeping: 'animals hens chickens eggs ducks goats milk koi sheep wool pen feed husbandry', hunter: 'traps snare', diving: 'dive reef pearls shells coral snorkel swim',
@@ -152,15 +155,42 @@ export function itemVerb(game, e) {
   return e.bank > 0 ? 'bank' : 'info';
 }
 
-/** Search everything: the best `limit` entries, best first, each with its score. */
+// The rest of the shared index (lookup.js) that this box didn't have: every
+// item (not only yours), shops, spells, blessings, abilities and region
+// quests. Below a command or something you carry when the match is as good.
+const LOOKUP_KINDS = new Set(['item', 'shop', 'spell', 'prayer', 'ability', 'quest']);
+let EXTRA = null;
+function lookupEntries() {
+  if (EXTRA) return EXTRA;
+  const quests = new Set(QUESTS.map((q) => q.id));
+  EXTRA = lookupIndex().filter((e) => LOOKUP_KINDS.has(e.kind) && !(e.kind === 'quest' && quests.has(e.id)))
+    .map((e) => ({ kind: e.kind, id: e.id, label: e.label, words: e.words || '', icon: LOOKUP_ICON[e.kind]?.(e) || { tab: 'quests' }, lookup: true, region: e.region }));
+  return EXTRA;
+}
+const LOOKUP_ICON = { item: (e) => ({ item: e.id }), shop: () => ({ skill: 'hawkering' }), spell: () => ({ skill: 'magic' }), prayer: () => ({ skill: 'prayer' }), ability: () => ({ skill: 'attack' }), quest: () => ({ tab: 'quests' }) };
+
+/** Search everything: the best `limit` entries, best first, each with its score.
+ *  A word the game doesn't know is also tried as its nearest known word ("woodcuttimg"). */
 export function searchCommands(game, query, limit = CMD_LIMIT) {
   if (!norm(query)) return [];
-  const all = [...staticEntries(), ...placeEntries(game), ...itemEntries(game)];
-  const hits = [];
-  for (const e of all) {
-    const s = Math.max(matchScore(query, e.label), e.words ? Math.round(matchScore(query, e.words) * 0.85) : 0);
-    if (s > 0) hits.push({ ...e, score: s + (KIND_BONUS[e.kind] || 0) + (e.boss ? 15 : 0) });   // bosses are what people look up
-  }
-  hits.sort((a, b) => b.score - a.score || a.label.length - b.label.length || a.label.localeCompare(b.label));
+  const mine = itemEntries(game);
+  const own = new Set(mine.map((e) => e.id));
+  const all = [...staticEntries(), ...placeEntries(game), ...mine, ...lookupEntries().filter((e) => !(e.kind === 'item' && own.has(e.id)))];
+  const best = new Map();
+  const run = (q, mul) => {
+    for (const e of all) {
+      const s = Math.max(matchScore(q, e.label), e.words ? Math.round(matchScore(q, e.words) * 0.85) : 0);
+      // Bosses are what people look up; the shared index's extras wait behind
+      // commands and your own things (items the furthest: there are nearly two
+      // thousand, and "map" should still mean the World map, not Maple wand).
+      const score = Math.round((s + (KIND_BONUS[e.kind] || 0) + (e.boss ? 15 : 0) - (e.lookup ? (e.kind === 'item' ? 200 : 60) : 0)) * mul);
+      if (s > 0 && !(best.get(e)?.score >= score)) best.set(e, { ...e, score });
+    }
+  };
+  run(query, 1);
+  const fixed = correctQuery(game, query);
+  if (fixed) run(fixed, 0.95);
+  const hits = [...best.values()];
+  hits.sort(compareHits);
   return hits.slice(0, limit);
 }

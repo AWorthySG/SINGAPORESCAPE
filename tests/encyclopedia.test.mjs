@@ -401,7 +401,7 @@ test('one search finds monsters, items, places and Compendium articles, closest 
   assert.equal(searchAll(g, 'iron ore').items[0].id, 'iron_ore', 'an exact name comes first');
   assert.ok(searchAll(g, 'ubin').regions.some((x) => x.id === 'Pulau Ubin'));
   assert.ok(searchAll(g, 'reputation').articles.some((a) => a.id === 'reputation'));
-  assert.deepEqual(searchAll(g, ''), { monsters: [], items: [], regions: [], articles: [] });
+  assert.deepEqual(Object.values(searchAll(g, '')).filter((v) => v?.length), [], 'nothing for an empty box');
   const ui = fakeUi(g);
   const html = searchResultsHTML(ui, 'iron');
   assert.match(html, /data-item="iron_ore"/);

@@ -15,6 +15,9 @@ import { chebyshev } from '../core/utils.js';
 import { CODEX_IDS } from './codex.js';
 import { RESOURCE_CATS, resourceCat, itemSources } from './skillguide.js';
 import { searchArticles } from '../data/compendium.js';
+import { SHOPS } from '../data/shops.js';
+import { GLYPH_KINDS, parseGlyph, parseCharm } from '../data/enchanting.js';
+import { searchLookup, lookupSub } from './lookup.js';
 
 /** Every item the encyclopedia lists (coins aside), by name. */
 let _all = null;
@@ -55,6 +58,10 @@ export function itemKind(id) {
   if (it.healPct) return `Food · heals ${Math.round(it.healPct * 100)}% of your life`;
   if (it.heal) return `Food · heals ${it.heal}`;
   if (it.tool) return 'Tool';
+  // Glyphs and charms sat on the "Other" shelf, which told you nothing.
+  const gl = parseGlyph(id);
+  if (gl) return `Glyph · ${GLYPH_KINDS[gl.kind].side === 'offence' ? 'weapons and jewellery' : 'armour'} · bind onto gear`;
+  if (parseCharm(id)) return 'Charm · snap it for a glyph\'s power';
   return RESOURCE_CATS.find((c) => c.id === resourceCat(id))?.name || 'Item';
 }
 
@@ -65,6 +72,9 @@ export const shopsFor = (id) => itemSources(id).filter((s) => s.kind === 'shop')
 export function nearestNpcSpawn(game, npcId, region = null) {
   return nearestNpcOf(game, (n) => n.npcId === npcId && (!region || game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name === region));
 }
+
+/** The nearest NPC who serves at this shop: { x, y, dist, npcId } or null. */
+export const nearestShopkeeper = (game, shopId) => nearestNpcOf(game, (n) => n.def?.shop === shopId);
 
 /** A nearest NPC spawn of this kind: { x, y, dist } or null. */
 function nearestNpcOf(game, pred) {
@@ -105,7 +115,9 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
   const shopIds = new Set(srcs.filter((s) => s.kind === 'shop').map((s) => s.shopId));
   if (shopIds.size) {
     const s = nearestNpcOf(game, (n) => shopIds.has(n.def?.shop));
-    if (s) cands.push({ kind: 'shop', label: getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
+    // The shop's own name, with who serves you there ("Kampong General Store (Shopkeeper)").
+    const shop = s && SHOPS[getNpc(s.npcId).shop];
+    if (s) cands.push({ kind: 'shop', label: shop ? `${shop.name} (${getNpc(s.npcId).name})` : getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
   }
   const drops = new Set(srcs.filter((s) => s.kind === 'drop' && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => s.npcId));
   if (drops.size) {
@@ -203,25 +215,34 @@ export function findLinks(text, regionNames = []) {
 
 // ---------------- One search over everything ----------------
 
-/** Search monsters, items, regions and Compendium articles at once:
- *  { monsters, items, regions, articles }, each [{ id, title, sub }] (all
- *  matches; the page shows the first few of each). Every word must appear
- *  in the name (or, for an article, anywhere in it). Names you haven't found
- *  yet still match: you typed them, so you know them. */
+// The groups the Search section shows, as searchAll returns them, each fed by
+// some kinds of the shared index (lookup.js).
+export const SEARCH_GROUPS = {
+  pages: ['page'], skills: ['skill'], monsters: ['monster'], items: ['item'], regions: ['place'],
+  quests: ['quest'], shops: ['shop'], powers: ['spell', 'prayer', 'ability'],
+};
+
+/** Search everything at once: { monsters, items, regions, articles, skills,
+ *  quests, shops, powers, pages, corrected }, each list [{ id, kind, title,
+ *  sub, score }], best first (all matches; the page shows the first few of
+ *  each). `sub` answers the likely question: where an item comes from, what a
+ *  skill unlocks next. A word the game doesn't know is read as its nearest
+ *  known word ("woodcuttimg"), and `corrected` says so. Names you haven't
+ *  found yet still match: you typed them, so you know them. */
 export function searchAll(game, query) {
-  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const empty = { monsters: [], items: [], regions: [], articles: [] };
-  if (!words.length) return empty;
-  const hit = (name) => { const n = name.toLowerCase(); return words.every((w) => n.includes(w)); };
-  // Closest names first: an exact or starting match beats one buried inside.
-  const rank = (name) => { const n = name.toLowerCase(), q = words.join(' '); return n === q ? 0 : n.startsWith(q) ? 1 : 2; };
-  const byRank = (a, b) => rank(a.title) - rank(b.title) || a.title.length - b.title.length || a.title.localeCompare(b.title);
-  const monsters = CODEX_IDS.filter((id) => hit(getNpc(id).name)).map((id) => {
-    const d = getNpc(id);
-    return { id, title: d.name, sub: `${d.boss ? 'Boss' : 'Creature'} · level ${d.level.toLocaleString('en-GB')}${game?.kills?.[id] > 0 ? '' : ' · not met yet'}` };
-  }).sort(byRank);
-  const items = allItemIds().filter((id) => hit(getItem(id).name)).map((id) => ({ id, title: getItem(id).name, sub: itemKind(id) })).sort(byRank);
-  const regions = (game?.world?.zones || []).filter((z) => !z.instance && hit(z.name)).map((z) => ({ id: z.name, title: z.name, sub: game.zonesVisited?.has(z.name) ? 'Region · visited' : 'Region' })).sort(byRank);
-  const articles = searchArticles(words.join(' ')).map((h) => ({ id: h.article.id, title: h.article.title, sub: h.inTitle ? h.article.summary : h.snippet || h.article.summary }));
-  return { monsters, items, regions, articles };
+  const empty = { monsters: [], items: [], regions: [], articles: [], skills: [], quests: [], shops: [], powers: [], pages: [], corrected: null };
+  if (!String(query || '').trim()) return empty;
+  const { hits, corrected } = searchLookup(game, query);
+  const out = { ...empty, corrected };
+  for (const [key, kinds] of Object.entries(SEARCH_GROUPS)) {
+    // The answer line is worked out lazily: only the rows on screen ask for it.
+    out[key] = hits.filter((h) => kinds.includes(h.kind)).map((h) => ({
+      id: h.id, kind: h.kind, title: h.label, score: h.score,
+      get sub() { return lookupSub(game, h); },
+    }));
+  }
+  const q = corrected || String(query).trim();
+  out.articles = searchArticles(q).map((h, i) => ({ id: h.article.id, kind: 'article', title: h.article.title, score: (h.inTitle ? 700 : 300) - i,
+    sub: h.inTitle ? h.article.summary : h.snippet || h.article.summary }));
+  return out;
 }
