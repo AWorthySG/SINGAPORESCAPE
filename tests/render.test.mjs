@@ -647,14 +647,11 @@ test('art batch 1: weapon and armour types, signature weapons, bones and trinket
     assert.match(html, new RegExp(`assets/icons/item-${id}\\.webp`), `${id} uses its own sticker`);
     assert.ok(!/filter:hue-rotate/.test(html), `${id} is not recoloured`);
   }
-  // The late classes' second three weapons each borrow a sticker until theirs arrive (tests/late-sigs.test.mjs).
-  const { LATE_SIGS } = await import('../src/data/bossWeapons.js');
-  const lateWaiting = new Set(LATE_SIGS.slice(9).map((a) => a.id));
   const tiers = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
   const ids = [
     ...tiers.flatMap((t) => ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'rifle', 'quiver',
       'scout_gloves', 'scout_boots', 'hide_vambraces', 'hide_boots', 'mage_gloves', 'mage_boots'].map((w) => `${t}_${w}`)),
-    ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature && !ITEMS[id].signature.ascended && !NEW_SIG.has(id) && !lateWaiting.has(id)),
+    ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature && !ITEMS[id].signature.ascended && !NEW_SIG.has(id)),
     'big_bones', 'legend_bones', 'refine_scroll', 'pearl_ring', 'pearl_amulet', 'holy_beads', 'lantern_cape', 'starlit_pendant',
   ];
   for (const id of ids) {

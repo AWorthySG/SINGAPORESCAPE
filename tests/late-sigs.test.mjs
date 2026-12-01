@@ -33,7 +33,7 @@ test('every late class has at least six sources, spread across the level bands',
   }
 });
 
-test('each new late weapon exists for its class and weapon type, drops from its boss and borrows an icon', () => {
+test('each new late weapon exists for its class and weapon type, drops from its boss and has its own sticker file', () => {
   for (const a of LATE_SIGS.slice(9)) {
     const it = ITEMS[a.id], type = SIG_CLASSES.find((c) => c[0] === a.classId)[2];
     assert.ok(it, `${a.id} exists`);
@@ -44,11 +44,8 @@ test('each new late weapon exists for its class and weapon type, drops from its 
     assert.ok(!it.signature.ascended, `${a.id} is not from the eternal tier`);
     assert.equal(sigDropsFor(a.boss)[0].id, sigIdFor(a.boss), `${a.boss} still drops its own weapon first`);
     assert.ok(sigDropsFor(a.boss).some((s) => s.id === a.id), `${a.boss} drops ${a.id}`);
-    // No sticker of its own yet: it borrows one made for the same class.
-    const src = itemArtSrc(a.id);
-    assert.ok(src && src !== `assets/icons/item-${a.id}.webp`, `${a.id} borrows an icon`);
-    const donor = src.match(/item-(.+)\.webp$/)[1];
-    assert.equal(ITEMS[donor].signature?.classId, a.classId, `${a.id} borrows a ${a.classId}'s sticker`);
+    // Its own sticker file (a recoloured copy of an earlier one for its class until IC-60 is painted).
+    assert.equal(itemArtSrc(a.id), `assets/icons/item-${a.id}.webp`, `${a.id} has its own sticker`);
   }
 });
 

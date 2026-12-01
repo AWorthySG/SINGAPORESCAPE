@@ -993,6 +993,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     // The Monk's, Priest's and Zealot's ascended weapons (art pack IC-2 to IC-4).
     'spirit_of_badang_monk', 'jade_moon_hare_priest', 'eternal_wyrm_zealot',
     'harimau_jadian_monk', 'macaque_alpha_monk', 'punggol_lantern_spirit_priest', 'lion_of_light_priest', 'dragon_kiln_wyrm_zealot', 'nian_beast_zealot',
+    // Their second three (bossWeapons.js LATE_SIGS): recoloured copies of the class's earlier stickers until IC-60 is painted.
+    'tuas_crane_colossus_monk', 'shadow_panther_monk', 'timah_drake_monk', 'drowned_admiral_priest', 'kusu_tortoise_priest', 'buaya_putih_priest',
+    'rift_tyrant_zealot', 'hungry_ghost_king_zealot', 'molten_golem_zealot',
     // Dedicated ascended-weapon stickers from the IC-21 art return.
     'jade_dragon_sniper', 'jade_dragon_ranger', 'fenghuang_pistoler',
     'fenghuang_gladiator', 'celestial_garuda_merchant', 'celestial_garuda_corsair',
