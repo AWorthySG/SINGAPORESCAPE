@@ -1,7 +1,9 @@
 // Kampong Keeping's drawn pen (until its painted pictures arrive, and
 // headless): a little wooden fence round a patch of straw, a trough at the
 // front, and the animal inside (its painted creature art where it has one:
-// sprites.js passes `animal`, a draw call; ducks and sheep are drawn here).
+// sprites.js passes `animal`, a draw call; the duck and the sheep, never
+// fought so not bestiary creatures, wear their own pictures from
+// assets/creatures/farm/, drawn here, or the shapes below while those load).
 // How it is doing: hungry (an empty trough), content (feed in the trough, a
 // heart now and then) or ready (what it has for you, shining by the trough).
 // Sticker style: navy ink #22304A, pastel fills. A few paths a frame.
@@ -27,6 +29,25 @@ function sheep(ctx, x, y, t) {
   ctx.beginPath(); ctx.ellipse(x + 7, y - 2 + bob, 2.6, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
+// The duck's and the sheep's painted pictures (December batch 01, CR-4), 256 px
+// like the species art, so drawn at the size the pen gives a creature (sprites.js).
+export const FARM_ART = new Set(['kampong_duck', 'sheep']);
+const FARM_PICTURE = { ducks: 'kampong_duck', sheep: 'sheep' };
+export const farmArtSrc = (id) => (FARM_ART.has(id) ? `assets/creatures/farm/${id}.webp` : null);
+const _farmImg = {};
+function farmImage(id) {
+  if (_farmImg[id]) return _farmImg[id];
+  if (typeof Image === 'undefined') return null;   // headless: the drawn animal
+  const img = new Image();
+  img.src = farmArtSrc(id);
+  return (_farmImg[id] = img);
+}
+const FARM_SIZE = 34 * 0.6;   // creatureArtScale's 34 px at the pen's 0.6
+function farmPicture(ctx, img, x, y, t) {
+  const bob = Math.sin(t / 400) * 0.4;
+  ctx.drawImage(img, x - FARM_SIZE / 2, y + 13.5 * 0.6 - FARM_SIZE + bob, FARM_SIZE, FARM_SIZE);
+}
+
 /** A pen at tile centre (cx, cy). `state` is 'hungry', 'content' or 'ready'
  *  (kampongkeeping.js); `farm` its animal's row; `animal(ctx, x, y)` draws a
  *  painted creature, or null for the drawn ones here. */
@@ -43,7 +64,9 @@ export function drawPen(ctx, obj, cx, cy, time = 0, state = 'hungry', farm = nul
   ctx.strokeStyle = INK; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(cx, cy + 4, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   // The animal (behind the front fence).
+  const pic = animal ? null : farmImage(FARM_PICTURE[farm?.id] || 'kampong_duck');
   if (animal) animal(ctx, cx - 2, cy + 2);
+  else if (pic?.complete && pic.naturalWidth) farmPicture(ctx, pic, cx - 2, cy + 2, time);
   else if (farm?.id === 'sheep') sheep(ctx, cx - 2, cy + 1, time);
   else duck(ctx, cx - 2, cy + 3, time);
   // The fence: posts and two rails across the front.

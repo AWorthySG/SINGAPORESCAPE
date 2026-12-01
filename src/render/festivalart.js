@@ -1,12 +1,14 @@
-// The festival decorations' pictures (festivalfx.js puts them up), drawn in
-// code in the house sticker style until painted art arrives (see README.md,
-// "Art still drawn in code"): chunky rounded shapes, flat two-tone cel shading
+// The festival decorations' pictures (festivalfx.js puts them up). Each is a
+// painted sticker (assets/world/fest-<name>.webp, the FEST_ART registry below,
+// December batch 01) drawn at its world size about its anchor once loaded.
+// While one loads, for a colour without a painting, and headless, today's
+// code drawing stands in: chunky rounded shapes, flat two-tone cel shading
 // with a light top-left highlight, warm pastel colours, the navy ink line
 // round the whole silhouette and a small soft contact shadow, like the
 // painted world objects (whose ink is about 2% of their size, with no white
 // edge in the world).
 //
-// Each picture is baked once into an offscreen canvas (then an ImageBitmap)
+// Each code drawing is baked once into an offscreen canvas (then an ImageBitmap)
 // at ART_RES pixels per world pixel, ink line and shadow included, and only
 // blitted after that, the way static object sprites are cached. Flames,
 // twinkle and glow are drawn on top each frame. Without a DOM (headless
@@ -254,6 +256,61 @@ function kolam() {
 
 const MAKERS = { lantern, bulb, ketupat, flag, pole, diya, pelita, flame, kolam };
 
+// ---------------- the painted pictures ----------------
+// name -> [w, h, ax, ay]: the picture's world size (it is cut at 5x that) and
+// the point in it, in world px from its top left, that sits on the anchor the
+// code drawings use, so either can stand in for the other. The pole's foot
+// stands 6 px below its tie point's tile middle (so the string ties on at the
+// bow under the knob), the pelita's 1 px and the diya's 5 px below theirs.
+const FEST_ART = {
+  ...Object.fromEntries(['red', 'orange', 'pink', 'yellow', 'teal'].map((c) => [`fest-lantern-${c}`, [17, 24, 8.5, 0]])),
+  ...Object.fromEntries(['red', 'green', 'yellow', 'blue', 'orange', 'pink', 'gold', 'cream'].map((c) => [`fest-bulb-${c}`, [10, 12, 5, 0]])),
+  ...Object.fromEntries(['red', 'white'].map((c) => [`fest-flag-${c}`, [10, 11, 5, 0]])),
+  ...Object.fromEntries(['red', 'gold', 'green', 'orange'].map((c) => [`fest-pole-${c}`, [12, 48, 6, 42]])),
+  'fest-ketupat': [12, 17, 6, 0],
+  'fest-pelita': [16, 40, 8, 39],
+  'fest-diya': [25, 15, 12.5, 10],
+  'fest-kolam': [56, 36, 28, 18], 'fest-kolam-2': [56, 36, 28, 18], 'fest-kolam-3': [56, 36, 28, 18],
+  'fest-flame': [8, 11, 4, 11],
+};
+export const festArt = () => new Set(Object.keys(FEST_ART));
+// The looks' colours (festivalfx.js LOOKS) by the painting that wears them: a
+// look's near-twins share one picture.
+const PAINTED_COLOUR = {
+  lantern: { '#e8483f': 'red', '#f7a541': 'orange', '#f49ac1': 'pink', '#ffd55a': 'yellow', '#7fd1c7': 'teal' },
+  bulb: { '#ff6f73': 'red', '#5fcf95': 'green', '#5fc488': 'green', '#ffd24d': 'yellow', '#ffd45c': 'yellow', '#ffd35c': 'yellow',
+    '#ffd23f': 'yellow', '#6cb6ff': 'blue', '#ffa64d': 'orange', '#f7737f': 'pink', '#ffe29a': 'gold', '#fff6dd': 'cream' },
+  flag: { '#e0393e': 'red', '#ffffff': 'white' },
+  pole: { '#e0393e': 'red', '#f5c542': 'gold', '#ffd55a': 'gold', '#ffd23f': 'gold', '#3fae5a': 'green', '#ff9f1c': 'orange' },
+};
+/** The painting for decoration `kind` (in colour `a`; a kolam's `a` is its design, 0-2), or null. */
+function paintedKey(kind, a) {
+  if (PAINTED_COLOUR[kind]) { const c = PAINTED_COLOUR[kind][a]; return c ? `fest-${kind}-${c}` : null; }
+  if (kind === 'kolam') return a ? `fest-kolam-${a + 1}` : 'fest-kolam';
+  return FEST_ART[`fest-${kind}`] ? `fest-${kind}` : null;
+}
+const _festImg = new Map();
+function festImage(key) {
+  let img = _festImg.get(key);
+  if (img) return img;
+  if (typeof Image === 'undefined') return null;   // headless: the code drawing
+  img = new Image(); img.decoding = 'async'; img.src = `assets/world/${key}.webp`;
+  _festImg.set(key, img);
+  return img;
+}
+/** The painted picture for `kind` once it has loaded ({ img, box }), or null. */
+function painted(kind, a) {
+  const key = paintedKey(kind, a), img = key && festImage(key);
+  return img?.complete && img.naturalWidth ? { img, box: FEST_ART[key] } : null;
+}
+// Where the painted lamps' wicks are (world px from the anchor): the flame
+// sits there once the painting shows, else on the code lamp's wick.
+const PAINTED_WICK = { diya: [7.9, -8.5], pelita: [0.4, -37.5] };
+/** Where `kind`'s flame goes (world px from its anchor), painted or drawn. */
+export function wickOf(kind) {
+  return painted(kind) ? PAINTED_WICK[kind] : kind === 'diya' ? DIYA_WICK : PELITA_WICK;
+}
+
 // ---------------- baking ----------------
 const _defs = new Map();
 const _baked = new Map();
@@ -303,6 +360,15 @@ function bake(d) {
  * canvas to bake on, drawn straight onto `ctx`.
  */
 export function drawArt(ctx, kind, x, y, a, b, sx = 1, sy = 1) {
+  const p = painted(kind, a);
+  if (p) {
+    const [w, h, ax, ay] = p.box;
+    // A pennant is painted full width; it narrows (`b`, half-wide) where its string runs away from us.
+    if (kind === 'flag' && b) sx *= b / 5;
+    ctx.drawImage(p.img, x - ax * sx, y - ay * sy, w * sx, h * sy);
+    return;
+  }
+  if (kind === 'kolam') a = null;   // the drawn kolam has one design
   const d = defFor(kind, a, b), img = bake(d);
   const [x0, y0, w, h] = d.box;
   if (img) { ctx.drawImage(img, x + x0 * sx, y + y0 * sy, w * sx, h * sy); return; }

@@ -10,16 +10,14 @@
 //            Year's Eve, only after dark and only for the first few minutes of it
 // Nothing is drawn, and nothing is worked out, when no festival is on.
 //
-// ART STILL DRAWN IN CODE. The pictures (festivalart.js) imitate the A-Worthy
-// sticker style in canvas shapes, baked once into bitmaps; only the flames,
-// twinkle and glow animate on top. The proper fix is painted sticker art: one
-// sheet with these items, cut to assets/world/fest-<name>.webp and drawn
-// through a registry like WORLD_ART (sizes are world px, at 1x):
-//   fest-diya 25x15, fest-pelita 16x40, fest-pole 12x48, fest-kolam 56x36 (flat),
-//   fest-lantern-<red|orange|pink|yellow|teal> 17x24, fest-bulb-<colour> 10x12,
-//   fest-ketupat 12x17, fest-flag-<red|white> 10x11, fest-flame 8x11 (the
-//   flames can stay in code so they can flicker). See README.md, "Art still
-//   drawn in code".
+// The pictures are painted stickers (assets/world/fest-<name>.webp, FEST_ART in
+// festivalart.js, sizes in world px at 1x): fest-diya 25x15, fest-pelita 16x40,
+// fest-pole-<red|gold|green|orange> 12x48, fest-kolam(-2, -3) 56x36 (flat),
+// fest-lantern-<red|orange|pink|yellow|teal> 17x24, fest-bulb-<colour> 10x12,
+// fest-ketupat 12x17, fest-flag-<red|white> 10x11 and fest-flame 8x11, which
+// is stretched each frame to flicker on the lamps' wicks. The twinkle and glow
+// stay in code on top. festivalart.js keeps its code drawings for while a
+// picture loads and for the headless tests.
 //
 // Low graphics keeps the baked pictures but stills them, drops the halos and
 // the lamps' extra pools of light, and cuts the fireworks to a handful of
@@ -27,7 +25,7 @@
 import { TILE } from '../config.js';
 import { fireworksTonight } from '../game/festivals.js';
 import { motionOK } from './juice.js';
-import { INK, drawArt, drawGlow, DIYA_WICK, PELITA_WICK } from './festivalart.js';
+import { INK, drawArt, drawGlow, wickOf } from './festivalart.js';
 
 const HANG = 32;        // how high (px above the tile's middle) a string is tied
 const SAG = 0.16;       // how far a string dips, as a share of its length
@@ -162,16 +160,17 @@ export class FestivalFx {
     if (!f || f.look !== 'diya') return;
     const look = lookFor(f);
     const lay = festivalLayout(game.world);
-    for (const place of look.places) for (const k of lay[place]?.kolam || []) {
-      if (k.tx < x0 - 2 || k.tx > x1 + 2 || k.ty < y0 - 2 || k.ty > y1 + 2) continue;
-      drawArt(ctx, 'kolam', k.x - ox, k.y - oy);
-    }
+    for (const place of look.places) (lay[place]?.kolam || []).forEach((k, i) => {
+      if (k.tx < x0 - 2 || k.tx > x1 + 2 || k.ty < y0 - 2 || k.ty > y1 + 2) return;
+      drawArt(ctx, 'kolam', k.x - ox, k.y - oy, i % 3);   // each spot its own design
+    });
     const flick = !low && motionOK(game);
     const glow = !game.lowFx && !game.fxTrim;   // halos: graphics, not motion
+    const wick = wickOf('diya');
     this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
       const x = p.x - ox, y = p.y - oy;
       drawArt(ctx, 'diya', x, y);
-      lampFlame(ctx, x + DIYA_WICK[0], y + DIYA_WICK[1], flick ? flicker(t, x) : 1, glow, '#ffb347');
+      lampFlame(ctx, x + wick[0], y + wick[1], flick ? flicker(t, x) : 1, glow, '#ffb347');
     });
   }
 
@@ -191,8 +190,9 @@ export class FestivalFx {
     if (look.ground === 'pelita') this._feetIn(game, look, x0 - 1, y0 - 1, x1 + 1, y1 + 1, (p) => {
       out.push({ sortY: p.ty + 0.2, z: 1, draw: () => {
         const ctx = ctxOf(), x = p.x - ox, y = p.y - oy + 6;
+        const wick = wickOf('pelita');
         drawArt(ctx, 'pelita', x, y);
-        lampFlame(ctx, x + PELITA_WICK[0], y + PELITA_WICK[1], sway ? flicker(t, x) : 1, glow, '#ffd36a');
+        lampFlame(ctx, x + wick[0], y + wick[1], sway ? flicker(t, x) : 1, glow, '#ffd36a');
       } });
     });
     this._spansIn(game, look, x0 - 2, y0 - 2, x1 + 2, y1 + 3, ([a, b]) => {

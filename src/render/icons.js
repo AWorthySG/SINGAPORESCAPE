@@ -984,14 +984,18 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'lantern_cape', 'starlit_pendant']) ITEM_ART.add(id);
   // The bestiary expansion's bosses' weapons: those listed in SIG_ART have their own
   // stickers (art packs 08 and 09); any without one borrow one below.
-  // (Ascended weapons, bossWeapons.js, borrow one too until theirs arrive.)
-  const NEW_SIG = new Set([...BESTIARY_BOSSES.map((b) => `sig_${b.id}`), ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature?.ascended)]);
+  // (Extra drops, bossWeapons.js's ascended and late-class weapons, borrow one too until theirs arrive.)
+  const NEW_SIG = new Set([...BESTIARY_BOSSES.map((b) => `sig_${b.id}`), ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature && id !== `sig_${ITEMS[id].signature.boss}`)]);
   const SIG_ART = new Set(['toman_tyrant', 'ubin_quarry_python', 'kopitiam_roach_queen', 'bakau_mud_lobster', 'strangler_fig_mother',
     'kranji_bullfrog_emperor', 'sea_eagle_sovereign', 'slag_titan', 'arowana_emperor', 'toyol_kingpin',
     'atlas_moth_empress', 'jembalang_lord', 'krait_matriarch', 'duyung_queen', 'great_argus_monarch',
     'typhoon_mother', 'void_eel_leviathan', 'todak_king', 'jade_moon_hare', 'fenghuang',
     // The Monk's, Priest's and Zealot's ascended weapons (art pack IC-2 to IC-4).
     'spirit_of_badang_monk', 'jade_moon_hare_priest', 'eternal_wyrm_zealot',
+    'harimau_jadian_monk', 'macaque_alpha_monk', 'punggol_lantern_spirit_priest', 'lion_of_light_priest', 'dragon_kiln_wyrm_zealot', 'nian_beast_zealot',
+    // Their second three (bossWeapons.js LATE_SIGS): recoloured copies of the class's earlier stickers until IC-60 is painted.
+    'tuas_crane_colossus_monk', 'shadow_panther_monk', 'timah_drake_monk', 'drowned_admiral_priest', 'kusu_tortoise_priest', 'buaya_putih_priest',
+    'rift_tyrant_zealot', 'hungry_ghost_king_zealot', 'molten_golem_zealot',
     // Dedicated ascended-weapon stickers from the IC-21 art return.
     'jade_dragon_sniper', 'jade_dragon_ranger', 'fenghuang_pistoler',
     'fenghuang_gladiator', 'celestial_garuda_merchant', 'celestial_garuda_corsair',
@@ -1176,9 +1180,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.music = `<path d="M10 16V6l9-2v11M10 9l9-2" fill="none" stroke="${OL}" stroke-width="1.5"/><ellipse cx="7.5" cy="17" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/><ellipse cx="16.5" cy="15" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/>`;
   const SKILL_ART = new Set(['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer',
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
-    'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music']);
+    'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music',
+    // The seven island life skills (December batch 01, SK-3).
+    'beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds']);
+  // Songbird Keeping's painted portraits (assets/icons/bird-<kind>.webp, CR-5); a kind without one keeps its vector.
+  const BIRD_ART = new Set(['zebra_dove', 'white_eye', 'red_whiskered_bulbul', 'common_iora', 'magpie_robin', 'white_rumped_shama',
+    'hill_myna', 'leafbird', 'moonlit_shama', 'starsong_lark', 'jade_warbler', 'rift_nightingale', 'eternal_songbird']);
+  export const birdArt = () => new Set(BIRD_ART);
   /** A songbird kind's own little sticker (Songbird Keeping's window). */
-  export const birdIconSVG = (kind, size = 30, cls) => svg(S[`bird-${kind}`] || S.songbirds, size, cls);
+  export const birdIconSVG = (kind, size = 30, cls) => (BIRD_ART.has(kind) ? artImg(`bird-${kind}`, size, cls) : svg(S[`bird-${kind}`] || S.songbirds, size, cls));
   export const skillIconSVG = (id, size = 20, cls) => (SKILL_ART.has(id) ? artImg(`skill-${id}`, size, cls) : svg(S[id] || S.attack, size, cls));
 
   // Both layers occupy the same box. Show the vector until the paint has

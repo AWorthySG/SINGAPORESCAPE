@@ -300,9 +300,11 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   const { worldArt } = await import('../src/render/sprites.js');
   const { groundTextures } = await import('../src/render/renderer.js');
   const { groundDetailArt } = await import('../src/render/terrainfx.js');
+  const { festArt } = await import('../src/render/festivalart.js');   // festival pictures, not objects (FEST_ART)
   const dir = fileURLToPath(new URL('../assets/world/', import.meta.url));
   const onDisk = new Set(readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
-  const declared = new Set([...worldArt(), ...[...groundTextures()].map((g) => `ground-${g}`), ...groundDetailArt()]);
+  const declared = new Set([...worldArt(), ...[...groundTextures()].map((g) => `ground-${g}`), ...groundDetailArt(), ...festArt()]);
+  assert.ok([...festArt()].every((k) => k.startsWith('fest-') && !worldArt().has(k)), 'festival pictures are their own registry');
   assert.deepEqual([...declared].filter((s) => !onDisk.has(s)), [], 'declared world art has no file');
   assert.deepEqual([...onDisk].filter((s) => !declared.has(s)), [], 'world art file not declared');
   // Every object picture names a real object (trees and rocks by their id).
@@ -750,9 +752,11 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
     }
   } finally { delete globalThis.Image; }
   // The earlier quest givers and the lost merchant have their own pictures.
-  for (const id of [...Object.keys(REGION_GIVERS), 'event_merchant']) if (id !== 'transit_mapmaker') assert.ok(townArt().has(id), `${id} has its own picture`);
-  const mapmaker = REGION_GIVERS.transit_mapmaker;
-  assert.deepEqual(townPortrait('transit_mapmaker'), { src: `assets/creatures/townsfolk/${mapmaker.art}.webp`, filter: mapmaker.tint });
+  for (const id of [...Object.keys(REGION_GIVERS), 'event_merchant']) assert.ok(townArt().has(id), `${id} has its own picture`);
+  // Transit Road's three wear their own pictures now, untinted (December batch 01).
+  for (const id of ['transit_mapmaker', 'transit_hawker', 'transit_caretaker']) {
+    assert.deepEqual(townPortrait(id), { src: `assets/creatures/townsfolk/${id}.webp`, filter: '' }, id);
+  }
   assert.match(readFileSync(fileURLToPath(new URL('../src/game/worldevents.js', import.meta.url)), 'utf8'), /artId = 'event_merchant'/);
   // Pets: every life-skill pet has its own picture, in lock-step with assets/creatures/pets/.
   const pets = new Set(readdirSync(dir('creatures/pets')).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
@@ -864,4 +868,44 @@ test('new-skills art pack: Diving, Construction, Hawkering and Archaeology wear 
     assert.ok(worldArt().has(`obj-${id}`) && !OBJECTS[id].art && !OBJECTS[id].tint, `${id} wears its own picture`);
   }
   assert.ok(townArt().has('museum_curator'), 'Curator Siti has her picture');
+});
+
+test('December batch 01: Transit Road, the seven skills, the songbirds and the farm animals wear their paintings', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const { skillIconSVG, birdIconSVG, birdArt } = await import('../src/render/icons.js');
+  const { speciesArt, townArt, drawWorldPicture } = await import('../src/render/sprites.js');
+  const { SONGBIRDS } = await import('../src/data/songbirds.js');
+  const { FARM_ART, farmArtSrc, drawPen } = await import('../src/render/penart.js');
+  const { FARMS } = await import('../src/data/kampongkeeping.js');
+  const icons = new Set(readdirSync(fileURLToPath(new URL('../assets/icons/', import.meta.url))));
+  for (const s of ['beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds']) {
+    assert.ok(icons.has(`skill-${s}.webp`), `skill-${s}.webp`);
+    assert.match(skillIconSVG(s, 20), new RegExp(`assets/icons/skill-${s}\\.webp`), `${s} has its painted icon`);
+  }
+  // Every songbird has its portrait, and the portraits on disk are all registered.
+  const birds = new Set([...icons].filter((f) => f.startsWith('bird-')).map((f) => f.slice(5, -5)));
+  assert.deepEqual([...birdArt()].sort(), [...birds].sort(), 'bird portraits in lock-step with assets/icons/bird-*.webp');
+  for (const b of SONGBIRDS) assert.match(birdIconSVG(b.id), new RegExp(`assets/icons/bird-${b.id}\\.webp`), b.id);
+  // Rain-Tree Verge's monsters and Transit Road's townsfolk stop borrowing.
+  for (const f of ['puddle_wisp', 'lantern_moth', 'verge_boar']) assert.ok(speciesArt().has(f), f);
+  for (const id of ['transit_hawker', 'transit_caretaker', 'transit_mapmaker']) assert.ok(townArt().has(id), id);
+  // The duck and the sheep: their own folder in lock-step with FARM_ART, and only for the pens without a creature.
+  const farm = new Set(readdirSync(fileURLToPath(new URL('../assets/creatures/farm/', import.meta.url))).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
+  assert.deepEqual([...farm].sort(), [...FARM_ART].sort());
+  assert.deepEqual(FARMS.filter((f) => !f.npc).map((f) => f.id).sort(), ['ducks', 'sheep']);
+  const ctx = makeCtx(), drawn = [];
+  ctx.drawImage = (img) => drawn.push(img.src);
+  drawPen(ctx, {}, 50, 50, 0, 'hungry', FARMS.find((f) => f.id === 'sheep'));
+  assert.deepEqual(drawn, [], 'headless: the drawn sheep');
+  globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 256; this.naturalHeight = 256; } };
+  try {
+    drawPen(ctx, {}, 50, 50, 0, 'hungry', FARMS.find((f) => f.id === 'sheep'));
+    drawPen(ctx, {}, 50, 50, 0, 'hungry', FARMS.find((f) => f.id === 'ducks'));
+    assert.deepEqual(drawn, [farmArtSrc('sheep'), farmArtSrc('kampong_duck')]);
+    // The raincap trail's two states are world pictures, drawn by key once loaded.
+    drawn.length = 0;
+    for (const k of ['obj-raincap_patch-0', 'obj-raincap_patch-1']) assert.ok(drawWorldPicture(ctx, k, 50, 63), k);
+    assert.equal(drawn.length, 2);
+  } finally { delete globalThis.Image; }
 });

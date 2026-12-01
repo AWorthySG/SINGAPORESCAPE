@@ -6687,13 +6687,13 @@ test('boss signature weapons: one per boss, for one class, dealt fairly and fixe
     assert.ok(canWield(cls.id, it.equip.weaponType), `${cls.name} can wield ${it.name}`);
     assert.ok(it.examine.startsWith('Signature weapon of') && it.examine.includes(cls.name), it.examine);
   }
-  // Every class gets two to five, spread across early and late bosses (a class added
+  // Every class gets two to six, spread across early and late bosses (a class added
   // after the deal, LATE_CLASSES, counts its extra weapons, LATE_SIGS).
   const level = (boss) => SIG_BOSSES.find((b) => b[0] === boss)[1];
   for (const c of CLASSES) {
     const mine = LATE_CLASSES.includes(c.id) ? LATE_SIGS.filter((a) => a.classId === c.id).map((a) => level(a.boss))
       : SIG_BOSSES.filter(([id]) => SIGNATURE_CLASS[id] === c.id).map((b) => b[1]);
-    assert.ok(mine.length >= 2 && mine.length <= 5, `${c.name} has ${mine.length} signature weapons`);
+    assert.ok(mine.length >= 2 && mine.length <= 6, `${c.name} has ${mine.length} signature weapons`);
     assert.ok(Math.max(...mine) - Math.min(...mine) >= 50, `${c.name}'s are spread out (${mine.join(', ')})`);
   }
   // The classes are dealt from the strongest boss down: each dealt class has one of the
