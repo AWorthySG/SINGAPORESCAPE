@@ -155,7 +155,7 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
@@ -516,6 +516,41 @@ const RIG_DATA = {
   house_crow: { plan: 'biped', kind: 'species', fit: 1.110, ground: 0.934,
     order: ['leg_far', 'leg_near', 'cape', 'arm_far', 'body', 'head', 'arm_near'],
     piv: { body: [0.5991, 0.5791], head: [0.7061, 0.5234], arm_near: [0.5902, 0.4343], arm_far: [0.5568, 0.4254], leg_near: [0.4677, 0.7194], leg_far: [0.6192, 0.7061], cape: [0.412, 0.686], head_attack: [0.7061, 0.5234] } },
+  // Species rigs F3 (December batch 06, RS171–RS180): uncropped 512px canvases, as F1. The
+  // terrapin's and the pit viper's tails came as empty (hidden) layers, so they are left out.
+  scarecrow: { plan: 'biped', kind: 'species', fit: 1.083, ground: 0.9344,
+    order: ['cape', 'leg_far', 'leg_near', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5045, 0.6758], head: [0.5112, 0.5392], arm_near: [0.5851, 0.6086], arm_far: [0.4104, 0.6176], leg_near: [0.4418, 0.7632], leg_far: [0.5806, 0.7609], cape: [0.5022, 0.6422], head_attack: [0.5112, 0.5392] } },
+  malayan_tapir: { plan: 'quad', kind: 'species', fit: 1.150, ground: 0.9335,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.4232, 0.6469], head: [0.5789, 0.7116], front_near: [0.5081, 0.7521], front_far: [0.6416, 0.7662], back_near: [0.2149, 0.7298], back_far: [0.3544, 0.7925], tail: [0.1441, 0.6368], head_open: [0.5789, 0.7116] } },
+  // The firefly's wings stand out on either side of it, so the far one turns the
+  // opposite way to beat with the near one; both droop to their down pictures together.
+  kunang_kunang: { plan: 'flier', kind: 'species', fit: 1.031, ground: 0.9351, amp: { wing_far: -1 },
+    order: ['wing_far', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5122, 0.6582], wing_near: [0.4235, 0.6072], wing_far: [0.7407, 0.6737], wing_near_down: [0.4235, 0.6072], wing_far_down: [0.7407, 0.6737] } },
+  lumpur_slime: { plan: 'float', kind: 'species', fit: 1.018, ground: 0.9353,
+    order: ['body', 'face'],
+    piv: { body: [0.5011, 0.7315], face: [0.5482, 0.6552], face_attack: [0.5482, 0.6552] } },
+  mangrove_terrapin: { plan: 'quad', kind: 'species', fit: 1.051, ground: 0.9348,
+    order: ['back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
+    piv: { body: [0.4288, 0.5801], head: [0.6136, 0.7755], front_near: [0.4543, 0.7861], front_far: [0.7262, 0.7861], back_near: [0.2228, 0.784], back_far: [0.3503, 0.8286], head_open: [0.6136, 0.7755] } },
+  dugong: { plan: 'swim', kind: 'species', fit: 1.066, ground: 0.9346,
+    order: ['tail', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5164, 0.6765], head: [0.5735, 0.6656], tail: [0.2423, 0.6042], arm_near: [0.5055, 0.7116], arm_far: [0.7489, 0.7686], head_attack: [0.5735, 0.6656] } },
+  javan_myna: { plan: 'biped', kind: 'species', fit: 1.048, ground: 0.9311,
+    order: ['cape', 'leg_far', 'leg_near', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5941, 0.6606], head: [0.617, 0.5688], arm_near: [0.4771, 0.5321], arm_far: [0.7822, 0.5987], leg_near: [0.4312, 0.8121], leg_far: [0.6652, 0.8121], cape: [0.3394, 0.7363], head_attack: [0.617, 0.5688] } },
+  weaver_ant: { plan: 'crawl', kind: 'species', fit: 1.103, ground: 0.9341,
+    order: ['legs_far', 'legs_near', 'body', 'claw'],
+    piv: { body: [0.4129, 0.673], claw: [0.6452, 0.673], legs_near: [0.3942, 0.7104], legs_far: [0.4896, 0.7104], claw_open: [0.6452, 0.673] } },
+  shore_pit_viper: { plan: 'slither', kind: 'species', fit: 0.988, ground: 0.9357,
+    order: ['body', 'head'],
+    piv: { body: [0.4922, 0.7036], head: [0.5524, 0.6812], head_attack: [0.5524, 0.6812] } },
+  moon_jellyfish: { plan: 'float', kind: 'species', fit: 0.939, ground: 0.9366,
+    order: ['lower', 'body', 'face'],
+    piv: { body: [0.5, 0.4953], face: [0.5231, 0.4976], lower: [0.4977, 0.5922], face_attack: [0.5231, 0.4976] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },

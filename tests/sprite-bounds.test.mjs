@@ -172,8 +172,9 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
   };
   const render = (extra = {}) => {
     const screen = recordingCtx(fakeCanvas());
-    S.drawCreature(screen, 'shore_pit_viper', 100, 120, {
-      family: 'shore_pit_viper', sprite: 'serpent', moving: true, walk: 0.3, ...extra,
+    // (A painted snake without a parts rig: the shore pit viper that stood in here now has one.)
+    S.drawCreature(screen, 'oriental_whip_snake', 100, 120, {
+      family: 'oriental_whip_snake', sprite: 'serpent', moving: true, walk: 0.3, ...extra,
     });
     return screen.ops.filter(({ op }) => op === 'drawImage').length;
   };
