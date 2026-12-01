@@ -65,7 +65,7 @@ export function drawWindShot(ctx, shot, t, ox, oy, detail, calm, accent = null) 
     if (head <= 0) continue;
     const tail = Math.max(0, head - span * (1 - i * 0.18));
     const lane = (i === 0 ? 0 : i === 1 ? -3.6 : 3.4) * k;   // side by side across the line
-    const wmax = (i === 0 ? 3.4 : 2.3) * k;
+    const wmax = (i === 0 ? 4.4 : 3) * k;
     for (let j = 0; j < N; j++) {
       const s = j / (N - 1);                       // 0 at the tail, 1 at the head
       spellPose(shot, tail + (head - tail) * s, _p);
@@ -77,7 +77,7 @@ export function drawWindShot(ctx, shot, t, ox, oy, detail, calm, accent = null) 
     }
     if (i === 0) { hx = _cx[N - 1]; hy = _cy[N - 1]; }
     if (accent && i === 0) {
-      ctx.globalAlpha = alpha * 0.35 * fade; ctx.strokeStyle = accent.colour; ctx.lineWidth = wmax + 3;
+      ctx.globalAlpha = alpha * 0.22 * fade; ctx.strokeStyle = accent.colour; ctx.lineWidth = wmax + 2.5;
       spine(ctx, 1, N - 2);
     }
     ribbon(ctx, nx, ny);
@@ -92,12 +92,12 @@ export function drawWindShot(ctx, shot, t, ox, oy, detail, calm, accent = null) 
   }
   if (t > 0) {
     // The leading wisp: the front streak curls over into an open hook of air.
-    const r = 3.4 * k, turn = calm ? 0 : t * 7;
+    const r = 3.8 * k, turn = calm ? 0 : t * 7;
     const cx = hx - dx * r * 0.4 + nx * r, cy = hy - dy * r * 0.4 + ny * r;
     const a0 = Math.atan2(-ny, -nx) + turn;
     ctx.globalAlpha = alpha * fade;
     if (detail) {
-      fxGlow(ctx, cx, cy, 10 * k, 8 * k, col, 0.42 * fade);
+      fxGlow(ctx, cx, cy, 12 * k, 9 * k, col, 0.55 * fade);
       ctx.globalAlpha = alpha * 0.6 * fade; ctx.strokeStyle = INK; ctx.lineWidth = 2.8 * k;
       ctx.beginPath(); ctx.arc(cx, cy, r, a0, a0 + 4.2); ctx.stroke();
       ctx.globalAlpha = alpha * fade;
