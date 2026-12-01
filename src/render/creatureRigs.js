@@ -155,7 +155,7 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
@@ -551,6 +551,43 @@ const RIG_DATA = {
   moon_jellyfish: { plan: 'float', kind: 'species', fit: 0.939, ground: 0.9366,
     order: ['lower', 'body', 'face'],
     piv: { body: [0.5, 0.4953], face: [0.5231, 0.4976], lower: [0.4977, 0.5922], face_attack: [0.5231, 0.4976] } },
+  // Species rigs F4 (December batch 07, RS181–RS190): uncropped 512px canvases, as F1.
+  merlion_whelp: { plan: 'swim', kind: 'species', fit: 1.176, ground: 0.9332,
+    order: ['tail', 'arm_far', 'body', 'arm_near', 'head'],
+    piv: { body: [0.446, 0.8355], head: [0.5563, 0.7674], tail: [0.3006, 0.8378], arm_near: [0.5047, 0.7862], arm_far: [0.5985, 0.7815], head_attack: [0.5563, 0.7674] } },
+  estuarine_stingray: { plan: 'float', kind: 'species', fit: 1.144, ground: 0.9336,
+    order: ['lower', 'arm_far', 'arm_near', 'body', 'face'],
+    piv: { body: [0.5458, 0.6387], face: [0.6111, 0.5878], arm_near: [0.34, 0.651], arm_far: [0.7496, 0.598], lower: [0.2789, 0.5858], face_attack: [0.6111, 0.5878] } },
+  // The butterfly's and the colugo's wings spread to either side of the body, so (as
+  // on the kunang-kunang) the far one turns the other way and both fold down together.
+  // Their wings are most of the picture, and the down pictures already droop, so they
+  // swing through a smaller angle (the glider's least) rather than tumble the creature.
+  common_birdwing: { plan: 'flier', kind: 'species', fit: 1.024, ground: 0.9352, amp: { wing_near: 0.5, wing_far: -0.5 },
+    order: ['wing_far', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5843, 0.6062], wing_near: [0.5421, 0.6038], wing_far: [0.5843, 0.653], wing_near_down: [0.5421, 0.6038], wing_far_down: [0.5843, 0.653] } },
+  colugo: { plan: 'flier', kind: 'species', fit: 1.046, ground: 0.9349, amp: { wing_near: 0.4, wing_far: -0.4 },
+    order: ['wing_far', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5255, 0.636], wing_near: [0.4834, 0.6182], wing_far: [0.6187, 0.6471], wing_near_down: [0.4834, 0.6182], wing_far_down: [0.6187, 0.6471] } },
+  plantain_squirrel: { plan: 'quad', kind: 'species', fit: 0.999, ground: 0.9356,
+    order: ['tail', 'back_far', 'body', 'back_near', 'head', 'front_far', 'front_near'],
+    piv: { body: [0.5393, 0.7691], head: [0.5563, 0.6693], front_near: [0.4904, 0.7245], front_far: [0.7283, 0.7649], back_near: [0.4097, 0.699], back_far: [0.671, 0.8116], tail: [0.3396, 0.8052], head_open: [0.5563, 0.6693] } },
+  oriental_whip_snake: { plan: 'slither', kind: 'species', fit: 1.229, ground: 0.9326,
+    order: ['tail', 'body', 'head'],
+    piv: { body: [0.575, 0.5776], head: [0.3722, 0.4149], tail: [0.6236, 0.827], head_attack: [0.3722, 0.4149] } },
+  fiddler_crab: { plan: 'crawl', kind: 'species', fit: 1.170, ground: 0.9333,
+    order: ['legs_far', 'legs_near', 'claw', 'body', 'claw_far'],
+    piv: { body: [0.3902, 0.6903], claw: [0.6016, 0.6679], claw_far: [0.3821, 0.7695], legs_near: [0.5528, 0.7451], legs_far: [0.3049, 0.739], claw_open: [0.6016, 0.6679] } },
+  red_junglefowl: { plan: 'biped', kind: 'species', fit: 1.011, ground: 0.9354,
+    order: ['cape', 'leg_far', 'leg_near', 'arm_far', 'body', 'arm_near', 'head'],
+    piv: { body: [0.6288, 0.6534], head: [0.6937, 0.5347], arm_near: [0.6467, 0.5638], arm_far: [0.8057, 0.5885], leg_near: [0.4608, 0.7676], leg_far: [0.6713, 0.7699], cape: [0.4698, 0.5795], head_attack: [0.6937, 0.5347] } },
+  toman_snakehead: { plan: 'swim', kind: 'species', fit: 1.105, ground: 0.9341,
+    order: ['arm_far', 'tail', 'body', 'head', 'arm_near'],
+    piv: { body: [0.4989, 0.7084], head: [0.5941, 0.7041], tail: [0.2324, 0.7549], arm_near: [0.5074, 0.7782], arm_far: [0.6597, 0.8015], head_attack: [0.5941, 0.7041] } },
+  tiger_cub: { plan: 'quad', kind: 'species', fit: 1.074, ground: 0.9345,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.4903, 0.6523], head: [0.5766, 0.5897], front_near: [0.5313, 0.6199], front_far: [0.6975, 0.7041], back_near: [0.3003, 0.6847], back_far: [0.4061, 0.7537], tail: [0.2939, 0.5983], head_open: [0.5766, 0.5897] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
