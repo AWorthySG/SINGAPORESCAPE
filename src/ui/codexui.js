@@ -266,6 +266,12 @@ export function openCodex(ui, id = null, { view, article } = {}) {
   const renderList = (body) => {
     body.innerHTML = codexProgressHTML(game);
     body.querySelectorAll('.cx-title-btn').forEach((b) => b.addEventListener('click', () => { setTitle(game, b.dataset.title || null); render(body); }));
+    // Every boss on one page, with where each is and Go (bossfinderui.js).
+    if (ui.openBossFinder) {
+      const finder = control('button', 'wm-go cx-bossfinder', { type: 'button', textContent: 'Boss Finder: where every boss is' });
+      finder.addEventListener('click', () => ui.openBossFinder());
+      body.appendChild(finder);
+    }
     // The search on a row of its own; under it a Filters chip (with how many
     // are set) and the sort. The chip unfolds the rest (st.filtersOpen).
     const bar = control('div', 'cx-filters');

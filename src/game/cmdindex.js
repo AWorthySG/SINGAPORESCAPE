@@ -39,7 +39,7 @@ const ACTION_WORDS = {
   bank: 'deposit withdraw loot', home: 'town kampong teleport recall', grave: 'death gravestone', quest: 'go journal next step',
   battle: 'fight combat auto', gather: 'skilling auto', autoquest: 'auto quests', eat: 'food heal', potion: 'drink brew buff',
   equip: 'wear upgrade', 'win:bag': 'inventory pack', 'win:gear': 'equipment worn', 'win:prayer': 'blessings faith',
-  'win:journal': 'quests', 'win:awards': 'achievements', 'win:map': 'travel mrt', 'win:codex': 'bestiary monsters',
+  'win:journal': 'quests', 'win:awards': 'achievements', 'win:map': 'travel mrt', 'win:codex': 'bestiary monsters', 'win:bossfinder': 'bosses boss lairs hunt respawn world boss',
   'win:compendium': 'guide help how', 'win:mastery': 'enchant refine upgrade dismantle', 'win:shrine': 'offer offering points blessings',
   'win:improve': 'all worn gear safe stars lines feed boost',
   'win:settings': 'options sound graphics',

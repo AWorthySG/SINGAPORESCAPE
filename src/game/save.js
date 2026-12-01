@@ -125,7 +125,7 @@ export function snapshot(game) {
       worldLabels: game.worldLabels || 'smart', tips: game.tipsOn !== false, tipsSeen: [...(game.tipsSeen || [])],
       colourBlind: !!game.colourBlind, reduceMotion: !!game.reduceMotion, screenShake: game.screenShake !== false, xpDisplay: game.xpDisplay || 'combined',
       tapClose: game.tapClose !== false, depthView: game.depthView !== false, cameraAngle: game.cameraAngle || 'deep',
-      vibration: game.vibration !== false, immersiveHud: game.immersiveHud !== false },
+      vibration: game.vibration !== false, immersiveHud: game.immersiveHud !== false, bossAlerts: game.bossAlerts !== false },
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
     jobClass: game.jobClass,
@@ -591,7 +591,8 @@ function loadFields(game, data) {
   game.tapClose = data.settings?.tapClose !== false;   // Settings > Tap outside a window to close it (older saves: on)
   game.depthView = data.settings?.depthView !== false;   // Settings > Depth view (older saves: on)
   game.vibration = data.settings?.vibration !== false;   // Settings > Vibration (older saves: on)
-  game.immersiveHud = data.settings?.immersiveHud !== false;   // Settings > Immersive HUD (older saves: on, as the owner wants)
+  game.immersiveHud = data.settings?.immersiveHud !== false;
+  game.bossAlerts = data.settings?.bossAlerts !== false;   // the Boss Finder's alerts (older saves: on)   // Settings > Immersive HUD (older saves: on, as the owner wants)
   // Settings > Camera angle (render/projection.js); older saves: Deep, the new default.
   game.cameraAngle = ['gentle', 'deep', 'deeper'].includes(data.settings?.cameraAngle) ? data.settings.cameraAngle : 'deep';
   // The windows' remembered tabs and filters (older saves: none; windowease.js checks each value).

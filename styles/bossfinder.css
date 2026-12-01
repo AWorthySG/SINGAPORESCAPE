@@ -1,0 +1,57 @@
+/* The Boss Finder window (src/ui/bossfinderui.js): one card per boss, with
+   its status, how it suits you and Go / Map / Codex / Practise. Built from the
+   A-Worthy tokens and the Codex's own pieces (cx-select, cx-filter-chip, wm-go). */
+.cx-bossfinder { display: block; width: 100%; margin: 0 0 var(--sp-3); min-height: 40px; }
+.bf-intro { margin: 0 0 var(--sp-3); }
+.bf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.bf-chip[aria-pressed="true"] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.bf-chip.bf-alerts[aria-pressed="false"] { background: var(--ui-well); color: var(--aw-text-sec); }
+.bf-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+.bf-card {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
+  background: var(--ui-card); border: 2px solid var(--ui-line); border-left-width: 6px;
+  border-radius: var(--ui-radius); box-shadow: var(--ui-shadow);
+}
+/* The left edge says how it suits you at a glance. */
+.bf-card.bf-ok { border-left-color: var(--ok); }
+.bf-card.bf-warn { border-left-color: var(--aw-sun); }
+.bf-card.bf-danger { border-left-color: var(--danger); }
+.bf-card.bf-roaming { background: var(--warn-bg); }
+.bf-row { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.bf-pic { flex: none; width: 56px; height: 56px; object-fit: contain; }
+span.bf-pic { display: inline-flex; align-items: center; justify-content: center; font-weight: 900; border-radius: var(--r1); background: var(--ui-well); }
+.bf-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bf-name { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.bf-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bf-lvl { flex: none; font-size: var(--fs-xs); font-weight: 900; color: var(--aw-text-sec); }
+.bf-sub { font-size: var(--fs-sm); color: var(--aw-text-sec); }
+.bf-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.bf-tag {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px;
+  font-size: var(--fs-xs); font-weight: 900; border: 1.5px solid var(--aw-ink-faint); background: var(--ui-well); color: var(--aw-text);
+}
+.bf-status.up { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.bf-status.down { color: var(--aw-text-sec); }
+.bf-status.roam { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.bf-diff.ok { background: var(--ok-bg); color: var(--ok); }
+.bf-diff.warn { background: var(--warn-bg); color: var(--warn); }
+.bf-diff.danger { background: var(--danger-bg); color: var(--danger); }
+.bf-sig { background: var(--info-bg); color: var(--info); border-color: var(--info); }
+.bf-sig svg, .bf-sig img { width: 16px; height: 16px; }
+.bf-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bf-acts .wm-go { margin: 0; min-height: 40px; min-width: 64px; }
+.bf-acts .bf-alt { background: var(--aw-card); color: var(--aw-text); border: 2px solid var(--aw-ink); box-shadow: var(--shadow-btn); }
+.bf-acts .wm-go.danger { background: var(--danger); }
+.bf-acts .wm-go:disabled { opacity: .45; cursor: var(--cur-default); }
+
+@media (min-width: 720px) {
+  /* Wide screens: the buttons sit beside the card's facts. */
+  .bf-card { flex-direction: row; align-items: center; }
+  .bf-row { flex: 1 1 auto; }
+  .bf-acts { flex: none; justify-content: flex-end; max-width: 280px; }
+  .bf-acts .wm-go { min-width: 56px; padding-inline: 10px; }
+}
+@media (pointer: coarse) {
+  .bf-acts .wm-go, .bf-chip { min-height: 44px; }
+}

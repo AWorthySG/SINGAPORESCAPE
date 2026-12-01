@@ -282,6 +282,7 @@ const WINDOWS = [
   ['settings', 'Settings', { tab: 'settings' }, view('settings')],
   ['map', 'World map', { play: 'ui-places' }, (ui) => ui.openWorldMap()],
   ['codex', 'Monster Codex', { skill: 'slayer' }, (ui) => ui.openBestiary()],
+  ['bossfinder', 'Boss Finder', { play: 'ui-target' }, (ui) => ui.openBossFinder?.()],   // every boss, where and how it suits you (src/ui/bossfinderui.js)
   ['compendium', 'Compendium', { play: 'ui-report' }, (ui) => ui.openCompendium?.()],   // (added by src/ui/quickbar.js)
   ['mastery', 'Gear Mastery', { play: 'ui-mastery' }, (ui) => ui.openMastery()],
   ['improve', 'Improve worn gear', { play: 'ui-mastery' }, (ui) => ui.openImproveGear?.()],   // every safe upgrade at once (src/ui/smartgearui.js)
