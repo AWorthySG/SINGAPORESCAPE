@@ -17,8 +17,11 @@ import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { openCodex } from './codexui.js';
+import { isDiscovered } from '../game/codex.js';
+import { badgeSprite } from '../render/minimapart.js';
 import {
   BOSS_FINDER_IDS, FINDER_SORTS, DIFFICULTY, bossFinderList, refreshEntry, statusText, goToBoss, bossAlertCheck, bossEntry,
+  bestBossFor, trackInfo, bossTrackTick, stopTracking, bossLairs, lairsByRegion, bossDifficulty, ARRIVE,
 } from '../game/bossfinder.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -68,10 +71,94 @@ export function bossListHTML(game, list) {
   return `${head}<div class="bf-list">${list.map((e) => bossCardHTML(game, e)).join('')}</div>`;
 }
 
-/** Open the Boss Finder. */
-export function openBossFinder(ui) {
+/** The finder's top line: the best boss for you now, with Go and Map; or,
+ *  when every boss is above you, the first one and when it becomes fair. */
+export function bestBossHTML(game, best) {
+  if (!best) return '';
+  const e = best.entry, name = e.discovered ? esc(e.name) : 'an unknown boss';
+  const fight = game.fightLevel?.() || game.skills?.combatLevel?.() || 1;
+  const acts = `<div class="bf-acts"><button type="button" class="wm-go bf-go${best.fair ? '' : ' danger'}" data-act="go">Go</button>`
+    + '<button type="button" class="wm-go bf-alt" data-act="map">Map</button></div>';
+  const text = best.fair
+    ? `<b>Best for you now:</b> ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> · ${esc(e.region)}, ${distText(e)}`
+    : `<b>Every boss is above you for now</b> (your fight level: ${formatNumber(fight)}). The first is ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> in ${esc(e.region)}: a fair fight from about fight level ${formatNumber(best.fairAt)}.`;
+  return `<div class="bf-best${best.fair ? '' : ' bf-best-far'}" data-id="${esc(e.id)}"><p>${text}</p>${acts}</div>`;
+}
+
+/** The objective tracker's row while a boss is tracked (Go): its name, alive
+ *  or back in Ns, an arrow and how far, and Stop. Tapping the row sets off
+ *  again (after you wandered or a trip gave up). Plain strings, for the tests. */
+export function bossTrackRows(ui) {
+  const t = trackInfo(ui.game);
+  if (!t) return [];
+  // Alive: its level; otherwise when it is back (the line is short on a phone).
+  const st = t.status && t.status.state !== 'alive' ? statusText(t.status) : `Lvl ${formatNumber(t.level)}`;
+  const ptr = t.dist <= ARRIVE ? '<span class="bt-dist here">here</span>'
+    : `<span class="trk-arrow bt-arrow" style="transform:rotate(${t.deg}deg)">&#10148;</span><span class="bt-dist">${formatNumber(t.dist)}m</span>`;
+  return [`<div class="trk-row trk-boss" role="button" tabindex="0" aria-label="Tracking ${esc(t.name)}: tap to set off again">`
+    + `<span class="trk-ic trk-bossic" aria-hidden="true">&#9819;</span><span class="bt-main"><b>${esc(t.name)}</b> <span class="trk-prog">${esc(st)}</span></span>`
+    + `${ptr}<button type="button" class="bt-stop" aria-label="Stop tracking ${esc(t.name)}">Stop</button></div>`];
+}
+
+/** On the minimap (once per minimap frame, so cheap: ~80 lairs): a dead
+ *  boss's lair as a faded crown where it comes back (a live boss already wears
+ *  the crown badge), and the tracked boss as a pulsing ring, or an arrow on
+ *  the rim pointing the way when it is off the edge. */
+export function drawBossLairs(ctx, game, W, H, px, py, radius, scale, rim, dpr = 1, pulse = 0.5) {
+  const inView = (dx, dy) => dx * dx + dy * dy <= (radius - 1) * (radius - 1);
+  const sp = badgeSprite('boss', 6, dpr);
+  if (sp) {
+    ctx.globalAlpha = 0.45;
+    for (const n of bossLairs(game)) {
+      if (n.alive) continue;
+      const x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
+      if (!inView(x - px, y - py)) continue;
+      ctx.drawImage(sp, W / 2 + (x - px) * scale - sp.width / dpr / 2, H / 2 + (y - py) * scale - sp.height / dpr / 2, sp.width / dpr, sp.height / dpr);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const t = game.bossTrack && trackInfo(game);
+  if (!t) return;
+  const dx = t.x - px, dy = t.y - py;
+  ctx.save();
+  if (inView(dx, dy)) {
+    const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
+    ctx.strokeStyle = '#22304a'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(x, y, 8 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    const a = Math.atan2(dy, dx), r = rim - pulse * 1.5;
+    ctx.translate(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+    ctx.rotate(a);
+    ctx.fillStyle = '#E2574C'; ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4.5, -6); ctx.lineTo(-1.5, 0); ctx.lineTo(-4.5, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The note when you walk into a region with a boss lair (once a region per
+ *  play session): "Boss lair here: Goblin Warchief (level 81)", with a Show
+ *  button that opens the finder on that region. Null if it has none. */
+export function regionLairNote(game, region) {
+  const lairs = lairsByRegion(game).get(region);
+  if (!lairs?.length) return null;
+  const ids = [...new Set(lairs.map((n) => n.npcId))];
+  const named = ids.slice(0, 2).map((id) => {
+    const d = getNpc(id), seen = isDiscovered(game, id);
+    const fit = bossDifficulty(game, id);
+    return `${seen ? esc(d.name) : 'an unknown boss'} (level ${formatNumber(d.level)}${fit === 'hard' ? ', too strong' : fit === 'good' ? ', good match' : ''})`;
+  });
+  const more = ids.length > 2 ? ` and ${ids.length - 2} more` : '';
+  return `<b>Boss lair${ids.length > 1 ? 's' : ''} here:</b> ${named.join(', ')}${more} `
+    + `<button type="button" class="nl-act" data-act="bossregion:${esc(region)}">Show</button>`;
+}
+
+/** Open the Boss Finder (`search`: start filtered to a region or name). */
+export function openBossFinder(ui, search = null) {
   const game = ui.game;
   const st = ui._bossFinder || (ui._bossFinder = defaultFinderState());
+  if (search != null) st.search = search;
   let list = [], listEl = null, timer = 0;
 
   const draw = () => {
@@ -95,7 +182,7 @@ export function openBossFinder(ui) {
   };
 
   const act = (btn) => {
-    const id = btn.closest('.bf-card')?.dataset.id;
+    const id = btn.closest('[data-id]')?.dataset.id;
     const e = list.find((x) => x.id === id) || (id && bossEntry(game, id));
     if (!e) return;
     const label = e.discovered ? e.name : 'An undiscovered boss';
@@ -126,6 +213,12 @@ export function openBossFinder(ui) {
     intro.className = 'modal-hint bf-intro';
     intro.textContent = 'Every boss, where it lives and how it suits you. Go takes you there.';
     body.appendChild(intro);
+    // One tap to the boss that suits you best (or, for a new hero, the first
+    // one and the level it becomes a fair fight at).
+    const best = document.createElement('div');
+    best.innerHTML = bestBossHTML(game, bestBossFor(game));
+    best.addEventListener('click', (ev) => { const b = ev.target.closest?.('button[data-act]'); if (b && !b.disabled) act(b); });
+    body.appendChild(best);
     const search = Object.assign(document.createElement('input'), { type: 'search', className: 'bank-search cx-search', placeholder: 'Search bosses or regions…', value: st.search });
     search.setAttribute('aria-label', 'Search bosses');
     search.addEventListener('input', () => { st.search = search.value; draw(); });
@@ -179,10 +272,37 @@ export function installBossFinder(ui) {
       const name = ui.game.kills?.[id] ? getNpc(id).name : 'the boss';
       if (ui.game.player?.alive && goToBoss(ui.game, id)) ui.game.msg(`You set off for ${name}.`, 'system');
     } else if (action === 'bossfinder') openBossFinder(ui);
+    else if (action.startsWith('bossregion:')) openBossFinder(ui, action.slice(11));
     else previous?.call(ui, action);
   };
+  // The tracker's boss row: Stop ends tracking, a tap anywhere else sets off again.
+  ui.el?.tracker?.addEventListener?.('click', (ev) => {
+    const row = ev.target.closest?.('.trk-boss');
+    if (!row) return;
+    const g = ui.game, id = g.bossTrack?.id;
+    if (ev.target.closest('.bt-stop') || !id) stopTracking(g);
+    else if (g.player?.alive) goToBoss(g, id);
+    ui.renderTracker?.();
+  });
+  const seenRegions = new Set();
   ui.game.bus.on('tick', () => {
-    const a = bossAlertCheck(ui.game);
+    const g = ui.game;
+    // Tracking: carry the trip on after a fight; say when you are there.
+    const tr = bossTrackTick(g);
+    if (tr?.kind === 'arrived') {
+      const e = bossEntry(g, tr.id);
+      const name = e.discovered ? e.name : 'the boss';
+      g.msg(e.status?.state === 'respawning' ? `You reach ${name}'s lair. ${statusText(e.status)}.` : `You reach ${name}'s lair.`, 'system');
+    } else if (tr?.kind === 'resumed') g.msg('Back on the way to the boss.', 'system');
+    // A region with a lair says so as you walk in (once a region a session).
+    const zone = g.currentZoneName;
+    if (zone && zone !== ui._bossZone) {
+      ui._bossZone = zone;
+      const html = !seenRegions.has(zone) && g.bossAlerts !== false && g.jobClass && regionLairNote(g, zone);
+      seenRegions.add(zone);
+      if (html) ui.lane?.push({ kind: 'note', key: `bosszone:${zone}`, tag: 'bosszone', priority: 2, ttl: 9000, html });
+    }
+    const a = bossAlertCheck(g);
     if (!a) return;
     ui.lane?.push({ kind: 'note', key: `bossalert:${a.id}`, tag: 'bossalert', priority: 2, ttl: 12000,
       html: `<b>${esc(a.text)}</b> <button type="button" class="nl-act" data-act="bossgo:${esc(a.id)}">Go</button>` });
