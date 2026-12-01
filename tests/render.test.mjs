@@ -1129,3 +1129,33 @@ test('December batch 10 species rigs (RS211-RS220): every painted part ships, on
   assert.ok(!existsSync(new URL('../assets/creatures/species/rig/runaway_cassowary_arm_near.webp', import.meta.url)));
   assert.equal(parts, 67, 'all 67 painted parts are used');
 });
+
+test('December batch 11 species rigs (RS221-RS230): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { bajang: 'quad', ghost_crab: 'crawl', wild_arowana: 'swim', ancient_naga: 'slither', ruin_wraith: 'float',
+    hyacinth_tangle: 'float', blackwater_ghoul: 'biped', polong: 'biped', hantu_laut: 'float', crimson_sunbird: 'flier' };
+  const ALT = { bajang: ['head_open'], ghost_crab: ['claw_open'], wild_arowana: ['head_attack'], ancient_naga: ['head_attack'], ruin_wraith: ['face_attack'],
+    hyacinth_tangle: ['face_attack'], blackwater_ghoul: ['head_attack'], polong: ['head_attack'], hantu_laut: ['face_attack'], crimson_sunbird: ['wing_far_down', 'wing_near_down'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 64, 'all 64 delivered parts are used');
+  // The sunbird's wings both rise behind its back, so they beat the same way (no mirrored see-saw).
+  const { wing_near: near, wing_far: far } = CREATURE_RIGS.crimson_sunbird.parts;
+  for (const t of [100, 900, 1700]) assert.ok(near.swing(t, {}) * far.swing(t - 0.4 / 0.04, {}) >= -1e-12, 'crimson sunbird wings beat together');
+});
