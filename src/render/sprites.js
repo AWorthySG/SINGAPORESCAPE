@@ -727,7 +727,8 @@ function rigInked(id, imgs) {
 // on a scratch canvas first when the frame needs a hit flash or see-through.
 function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
   const rig = RIGS[id];
-  const { w, h, res } = rigFit(id, imgs), x0 = -w / 2, y0 = 13.5 - h;
+  // (A rig whose canvas keeps air under the feet says where on it the creature stands.)
+  const { w, h, res } = rigFit(id, imgs), x0 = -w / 2, y0 = 13.5 - h * (rig.ground || 1);
   const species = rig.kind === 'species';
   // Most frames (no hit flash, fully opaque) the parts go straight onto the
   // screen: composing them on a scratch canvas first cost a clear and an extra

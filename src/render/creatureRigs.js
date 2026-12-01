@@ -444,6 +444,43 @@ const RIG_DATA = {
   kelong_crab: { plan: 'crawl', kind: 'species', fit: 0.703,
     order: ['legs_far', 'claw_far', 'legs_near', 'body', 'claw'],
     piv: { legs_far: [0.2073, 0.6242], claw_far: [0.7314, 0.5595], legs_near: [0.5943, 0.6513], body: [0.4503, 0.3935], claw: [0.384, 0.6591], claw_open: [0.384, 0.6591] } },
+  // Species rigs F1 (December batch 04, RS151–RS160). The parts come on the sheet's
+  // own 512px canvas, uncropped, with air under the feet: `ground` is how far down
+  // that canvas the creature stands (the still's foot line), and `fit` matches the
+  // still's area. Pivots and back-to-front order are the delivered ones.
+  civet: { plan: 'quad', kind: 'species', fit: 0.993, ground: 0.9357,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.4913, 0.697], head: [0.6407, 0.658], front_near: [0.5281, 0.7143], front_far: [0.6926, 0.7381], back_near: [0.2901, 0.7186], back_far: [0.3875, 0.7619], tail: [0.2078, 0.7295], head_open: [0.6407, 0.658] } },
+  // Both its wings stand up on the same side of the body, so they beat the same way,
+  // and both fold back to the delivered down pictures at the bottom of the stroke.
+  mosquito: { plan: 'flier', kind: 'species', fit: 1.065, ground: 0.9326,
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] } },
+    piv: { body: [0.5234, 0.6272], wing_near: [0.5055, 0.5265], wing_far: [0.5503, 0.4817], feet: [0.454, 0.7928], wing_near_down: [0.5055, 0.5265], wing_far_down: [0.5503, 0.4817] } },
+  stray_dog: { plan: 'quad', kind: 'species', fit: 1.077, ground: 0.9344,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.5106, 0.6149], head: [0.6356, 0.5428], front_near: [0.6335, 0.6445], front_far: [0.7585, 0.7038], back_near: [0.2987, 0.6636], back_far: [0.4386, 0.6911], tail: [0.3009, 0.5407], head_open: [0.6356, 0.5428] } },
+  smooth_otter: { plan: 'quad', kind: 'species', fit: 1.137, ground: 0.9405,
+    order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
+    piv: { body: [0.514, 0.7157], head: [0.6642, 0.5896], front_near: [0.54, 0.7137], front_far: [0.7242, 0.7297], back_near: [0.3699, 0.7478], back_far: [0.478, 0.8138], tail: [0.2778, 0.8198], head_open: [0.6642, 0.5896] } },
+  swamp_slime: { plan: 'float', kind: 'species', fit: 1.017, ground: 0.9333,
+    order: ['body', 'face'],
+    piv: { body: [0.4976, 0.8821], face: [0.5293, 0.6288], face_attack: [0.5293, 0.6288] } },
+  praying_mantis: { plan: 'biped', kind: 'species', fit: 1.107, ground: 0.934,
+    order: ['leg_far', 'body', 'cape', 'leg_near', 'arm_far', 'arm_near', 'head'],
+    piv: { body: [0.5152, 0.661], head: [0.5479, 0.4913], arm_near: [0.5239, 0.5762], arm_far: [0.5696, 0.5783], leg_near: [0.3738, 0.7328], leg_far: [0.4956, 0.7328], cape: [0.4434, 0.5827], head_attack: [0.5479, 0.4913] } },
+  pontianak: { plan: 'float', kind: 'species', fit: 1.005, ground: 0.9355,
+    order: ['arm_far', 'lower', 'arm_near', 'body', 'face'],
+    piv: { body: [0.6954, 0.5853], face: [0.7987, 0.372], arm_near: [0.6639, 0.5561], arm_far: [0.7964, 0.5449], lower: [0.7313, 0.6213], face_attack: [0.7987, 0.372] } },
+  monitor_lizard: { plan: 'quad', kind: 'species', fit: 1.125, ground: 0.9338,
+    order: ['tail', 'back_far', 'front_far', 'body', 'head', 'back_near', 'front_near'],
+    piv: { body: [0.4402, 0.6868], head: [0.5517, 0.7598], front_near: [0.5375, 0.7577], front_far: [0.6977, 0.7557], back_near: [0.2922, 0.7537], back_far: [0.3814, 0.7821], tail: [0.2517, 0.7537], head_open: [0.5517, 0.7598] } },
+  toyol: { plan: 'biped', kind: 'species', fit: 1.141, ground: 0.9336,
+    order: ['leg_far', 'leg_near', 'arm_near', 'body', 'arm_far', 'head'],
+    piv: { body: [0.5516, 0.6579], head: [0.5558, 0.5054], arm_near: [0.5945, 0.572], arm_far: [0.515, 0.5462], leg_near: [0.6138, 0.7696], leg_far: [0.4613, 0.7803], head_attack: [0.5558, 0.5054] } },
+  will_o_wisp: { plan: 'float', kind: 'species', fit: 1.153, ground: 0.9315,
+    order: ['body', 'lower', 'face'],
+    piv: { body: [0.5716, 0.6255], face: [0.7368, 0.64], lower: [0.4766, 0.5718], face_attack: [0.7368, 0.64] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
@@ -488,7 +525,7 @@ function build(id, d) {
       swap: p.swap ? (motion ? (o, t) => p.swap[1](o, t, motion) : p.swap[1]) : null,
     };
   }
-  return { kind: d.kind, fit: d.fit, order: d.order, files, parts, body: BODY[d.plan] || null };
+  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.plan] || null };
 }
 // The body plans that move the whole picture as well as its parts (for tests).
 export const bodyPlans = () => Object.keys(BODY);
