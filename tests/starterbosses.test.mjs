@@ -17,7 +17,8 @@ import { getItem } from '../src/data/items.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
 import { sigDropsFor, SIG_BOSSES } from '../src/data/bossWeapons.js';
-import { buildWorld } from '../src/data/world.js';
+import { buildWorld, STARTER_LAIR_GAP } from '../src/data/world.js';
+import { OBJECTS } from '../src/data/objects.js';
 import { BASE_STATIONS } from '../src/data/transport.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { speciesArt, portraitFor, rigKind } from '../src/render/sprites.js';
@@ -112,6 +113,9 @@ test('each has one lair near Kampong Glam or in a gentle region, reachable on fo
     assert.ok(!z.wilderness, `${id} is out of the Wilderness`);
     assert.ok(!z.lo || z.lo <= 15, `${id}'s region is a gentle one (${z.name})`);
     assert.ok(Math.max(Math.abs(s.x - d.lair[0]), Math.abs(s.y - d.lair[1])) <= 3, `${id} sits by its planned lair`);
+    // No beginner (or any) gathering spot beside it: someone chopping or fishing never works next to a boss.
+    const node = world.objects.find((o) => OBJECTS[o.objId]?.skill && Math.max(Math.abs(o.x - s.x), Math.abs(o.y - s.y)) <= STARTER_LAIR_GAP);
+    assert.ok(!node, `${id}'s lair is clear of gathering spots (${node?.objId} at ${node?.x},${node?.y})`);
     // The starting island's three are a short walk from town.
     if (!z.lo) assert.ok(Math.max(Math.abs(s.x - 58), Math.abs(s.y - 55)) <= 40, `${id} is near Kampong Glam`);
     // Walkable from the nearest station (the MRT reaches every region from the start).

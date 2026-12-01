@@ -5,7 +5,7 @@
 import { NPCS, MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS, STARTER_BOSS_IDS, stretchLevel } from './npcs.js';
 import { BASE_STATIONS as STATIONS, TRANSIT_ROAD_STATION } from './transport.js';
 import { LANDINGS } from './islandlife.js';
-import { GENERATION_ONLY_SCENERY, getObject } from './objects.js';
+import { GENERATION_ONLY_SCENERY, getObject, OBJECTS } from './objects.js';
 import { placeLandmarks } from './landmarks.js';
 import { placeGroves, QUARRY_PLAN } from './groves.js';
 import { assignFishSpots } from './fishspots.js';
@@ -21,6 +21,8 @@ export const REGION_COPIES = 3;
 // beyond the starting island (aggressive ones of every station), so riding
 // somewhere new doesn't land you in a pack.
 export const MRT_CLEAR = 9;
+// No gathering spot within this many tiles of a starter boss's lair (see its placement).
+export const STARTER_LAIR_GAP = 7;
 // The level a region recommends, on the same (stretched) scale its monsters
 // display: zone bands are written in the old tier levels. 0 for the old island zones.
 export const zoneLevel = (z) => (z && z.lo ? stretchLevel(z.lo) : 0);
@@ -1616,17 +1618,21 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeObj('stall_goldsmith', 194, 143); // Marina Bay
 
   // The starter bosses (npcs.js STARTER_BOSSES): each settles on the open tile
-  // nearest its lair in its home region. No random draws, and placed last of
-  // all (the dig sites keep clear of spawns), so nothing else moves.
+  // nearest its lair in its home region with no gathering spot (a tree, rock,
+  // fishing spot, trap or dig) within STARTER_LAIR_GAP tiles, so a beginner
+  // chopping or fishing never works beside a boss. No random draws, and placed
+  // last of all (the dig sites keep clear of spawns), so nothing else moves.
   {
     const taken = new Set(npcSpawns.map((sp) => key(sp.x, sp.y)));
+    const nodes = objects.filter((o) => OBJECTS[o.objId]?.skill);
+    const clear = (x, y) => !nodes.some((o) => Math.abs(o.x - x) <= STARTER_LAIR_GAP && Math.abs(o.y - y) <= STARTER_LAIR_GAP);
     for (const id of STARTER_BOSS_IDS) {
       const [lx, ly] = NPCS[id].lair, z = zoneByName(NPCS[id].zone);
       let at = null;
-      for (let r = 0; r <= 12 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) {
+      for (let r = 0; r <= 20 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) {
         const x = lx + dx, y = ly + dy;
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || x < z.x0 || x > z.x1 || y < z.y0 || y > z.y1 || !inB(x, y)) continue;
-        if (LANDABLE.includes(get(x, y)) && isFree(x, y) && !taken.has(key(x, y)) && !inTown(x, y) && !inNewTown(x, y)) at = [x, y];
+        if (LANDABLE.includes(get(x, y)) && isFree(x, y) && !taken.has(key(x, y)) && !inTown(x, y) && !inNewTown(x, y) && clear(x, y)) at = [x, y];
       }
       if (at) { placeNpc(id, at[0], at[1], 3); taken.add(key(at[0], at[1])); }
     }

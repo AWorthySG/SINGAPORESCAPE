@@ -2,7 +2,7 @@
 // uses the main weapon's stats, the off-hand's the off-hand weapon's (at
 // OFFHAND_SHARE), each with its own crit roll and on-hit effects; armour,
 // accessories and perks count for both, and both weapons share their type's mastery.
-import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { seedRandom } from './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { killMastery } from '../src/game/mastery.js';
@@ -92,10 +92,17 @@ test('dual pistols: each gun fires its own shot with its own stats', () => {
   for (const off of ['iron_pistol', 'rune_pistol']) {
     const { g, t } = duel('pistoler', 'rune_pistol', off);
     g.equipment.setAmmo(null, 0);   // the guns alone: loaded rounds add the same to both hands (rounds.js)
+    // Both guns fire on the same dice, so only the guns differ: on whatever rolls
+    // the fresh game left, the iron gun's luck could close the gap.
+    seedRandom();
     runs[off] = { ...swings(g, t, 200), max: g.dualMaxHits() };
   }
   assert.equal(runs.rune_pistol.off.length, 200, 'the off-hand gun fires every attack');
-  assert.ok(sum(runs.rune_pistol.off) > sum(runs.iron_pistol.off) * 1.15, `rune ${sum(runs.rune_pistol.off)} vs iron ${sum(runs.iron_pistol.off)}`);
+  // On the same dice the off-hand's total follows its max hit (rune 14 to iron 12
+  // at level 80: about 1.15x once each blow is rounded). The old bar, 1.15x on
+  // separate dice, sat right on that, so it passed or failed with the rolls.
+  const ratio = sum(runs.rune_pistol.off) / sum(runs.iron_pistol.off), maxRatio = runs.rune_pistol.max.off / runs.iron_pistol.max.off;
+  assert.ok(ratio > 1.1 && Math.abs(ratio / maxRatio - 1) < 0.05, `rune ${sum(runs.rune_pistol.off)} vs iron ${sum(runs.iron_pistol.off)} (max ${maxRatio.toFixed(2)}x)`);
   assert.ok(runs.rune_pistol.max.off > runs.iron_pistol.max.off);
   assert.equal(runs.rune_pistol.max.main, runs.iron_pistol.max.main);
 });
