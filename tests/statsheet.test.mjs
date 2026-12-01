@@ -211,3 +211,20 @@ test('Stats highlights canonical values before the detail sections and groups ef
   assert.ok(sourceGroups.slayer.some(({ name }) => name === 'Slayer task'));
   assert.match(html, /Food &amp; potions[\s\S]*Super strength[\s\S]*1m 00s[\s\S]*Super magic[\s\S]*Inactive · Magic only/);
 });
+
+test('region quest perks and the trophy hall are named in the Stats tab, not counted as gear', () => {
+  const g = newGame('melee');
+  const rows = () => statSheet(g).sections.flatMap((s) => s.rows);
+  const gear = (row) => row?.parts.find(([l]) => l === 'Gear')?.[1] ?? null;
+  const gear0 = gear(rows().find((r) => r.id === 'atkpct'));
+  g.quests.rq_jurong = { ...(g.quests.rq_jurong || {}), state: 'done' };   // its perk: +2% damage
+  g.equipment._bonusMemo = null; g._outsideCache = null;
+  const dmg = rows().find((r) => r.id === 'atkpct');
+  assert.ok(dmg?.parts.some(([l, v]) => l === 'Region quests' && v === '+2%'), JSON.stringify(dmg?.parts));
+  assert.equal(gear(dmg), gear0, 'the quest perk is not gear');
+  g.home.trophyBoss = () => 5;   // a trophy hall tier's boss damage
+  g._outsideCache = null; g.equipment._bonusMemo = null;
+  const boss = rows().find((r) => r.id === 'boss');
+  assert.ok(boss?.parts.some(([l, v]) => l === 'Trophy hall' && v === '+5%'), JSON.stringify(boss?.parts));
+  assert.ok(!boss.parts.some(([l]) => l === 'Gear'), 'no gear line made of the trophy hall');
+});
