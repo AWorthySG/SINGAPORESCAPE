@@ -2,7 +2,7 @@
 // One connected map split into named Singapore-themed zones (returned as `zones`
 // for region detection) plus a dangerous Wilderness. A fixed seed keeps it stable.
 
-import { NPCS, MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS, stretchLevel } from './npcs.js';
+import { NPCS, MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS, STARTER_BOSS_IDS, stretchLevel } from './npcs.js';
 import { BASE_STATIONS as STATIONS, TRANSIT_ROAD_STATION } from './transport.js';
 import { LANDINGS } from './islandlife.js';
 import { GENERATION_ONLY_SCENERY, getObject } from './objects.js';
@@ -1614,6 +1614,23 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeObj('stall_produce', 454, 134);   // Kranji Village
   placeObj('stall_seafood', 434, 44);    // Punggol Point
   placeObj('stall_goldsmith', 194, 143); // Marina Bay
+
+  // The starter bosses (npcs.js STARTER_BOSSES): each settles on the open tile
+  // nearest its lair in its home region. No random draws, and placed last of
+  // all (the dig sites keep clear of spawns), so nothing else moves.
+  {
+    const taken = new Set(npcSpawns.map((sp) => key(sp.x, sp.y)));
+    for (const id of STARTER_BOSS_IDS) {
+      const [lx, ly] = NPCS[id].lair, z = zoneByName(NPCS[id].zone);
+      let at = null;
+      for (let r = 0; r <= 12 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) {
+        const x = lx + dx, y = ly + dy;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || x < z.x0 || x > z.x1 || y < z.y0 || y > z.y1 || !inB(x, y)) continue;
+        if (LANDABLE.includes(get(x, y)) && isFree(x, y) && !taken.has(key(x, y)) && !inTown(x, y) && !inNewTown(x, y)) at = [x, y];
+      }
+      if (at) { placeNpc(id, at[0], at[1], 3); taken.add(key(at[0], at[1])); }
+    }
+  }
 
   return {
     width: W,

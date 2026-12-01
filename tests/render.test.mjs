@@ -534,7 +534,8 @@ test('every boss and champion-able monster has a battle-bar portrait', async () 
     if (!d.attackable) continue;
     const pr = portraitFor(id, d);
     assert.match(pr?.src || '', /\.webp\?v=\d+$/, `${id} has a versioned portrait`);
-    if (d.boss) assert.ok(pr.src.includes('/bosses/'), `${id} uses its boss art`);
+    // A starter boss wears its species' painting until its own arrives (art brief BS-01).
+    if (d.boss) assert.ok(pr.src.includes(d.starter ? `/species/${d.family}.webp` : '/bosses/'), `${id} uses its boss art`);
   }
 });
 

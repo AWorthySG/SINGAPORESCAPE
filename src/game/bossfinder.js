@@ -222,7 +222,9 @@ export function stopTracking(game) { game.bossTrack = null; }
 /** What the tracker row and the markers show for the tracked boss, or null:
  *  { id, name, level, x, y, dist, deg (screen angle to it), status }. x, y is
  *  where the boss stands when it is up (it strays a little from its lair),
- *  else the lair, where it comes back. */
+ *  else the lair, where it comes back. The name is the boss's own even before
+ *  you've met it (owner's call): you chose it, so "Unknown boss" only hid which
+ *  one you were walking to. The finder's cards keep their silhouettes. */
 export function trackInfo(game) {
   const t = game?.bossTrack, p = game?.player;
   if (!t || !p) return null;
@@ -237,7 +239,7 @@ export function trackInfo(game) {
     if (lair?.alive) { x = lair.x; y = lair.y; }
   }
   return {
-    id: t.id, name: isDiscovered(game, t.id) ? d.name : 'Unknown boss', level: d.level || 1, x, y,
+    id: t.id, name: d.name, level: d.level || 1, x, y,
     dist: chebyshev(p.x, p.y, x, y), deg: Math.round(Math.atan2(y - p.y, x - p.x) * 180 / Math.PI), status,
   };
 }

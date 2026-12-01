@@ -45,14 +45,14 @@ function freshGame() {
   return g;
 }
 
-test('the finder lists all 77 bosses, each once, each with a lair to go to', () => {
+test('the finder lists all 83 bosses (the six starter bosses too), each once, each with a lair to go to', () => {
   const game = freshGame();
-  assert.equal(BOSS_FINDER_IDS.length, 77);
+  assert.equal(BOSS_FINDER_IDS.length, 83);
   assert.deepEqual(new Set(BOSS_FINDER_IDS), new Set(ALL_BOSS_IDS));
   for (const sort of ['suggested', 'level', 'distance', 'region']) {
     const list = bossFinderList(game, { sort });
-    assert.equal(list.length, 77, `${sort}: all 77`);
-    assert.equal(new Set(list.map((e) => e.id)).size, 77, `${sort}: each once`);
+    assert.equal(list.length, 83, `${sort}: all 83`);
+    assert.equal(new Set(list.map((e) => e.id)).size, 83, `${sort}: each once`);
   }
   for (const e of bossFinderList(game)) {
     assert.ok(Number.isFinite(e.dist) && e.x != null, `${e.id} has a lair`);
@@ -66,7 +66,7 @@ test('the finder lists all 77 bosses, each once, each with a lair to go to', () 
   assert.deepEqual(ds, [...ds].sort((a, b) => a - b));
   // Filters: not yet beaten, and the search (an undiscovered boss's name too, as in the Codex).
   game.kills = { [BOSS_FINDER_IDS[0]]: 3 };
-  assert.equal(bossFinderList(game, { unbeaten: true }).length, 76);
+  assert.equal(bossFinderList(game, { unbeaten: true }).length, 82);
   const one = getNpc(BOSS_FINDER_IDS[5]).name;
   assert.ok(bossFinderList(game, { search: one.slice(0, 8) }).some((e) => e.name === one));
 });
@@ -88,9 +88,16 @@ test('suggested puts the good matches first, then tough, then too strong', () =>
   assert.deepEqual(lv, [...lv].sort((a, b) => b - a));
   assert.ok(list.some((e) => e.diff === 'hard'), 'some bosses are far above level 400');
   for (const e of list.filter((x) => x.diff === 'hard')) assert.ok(e.level > 500, `${e.id} is red only when far above you`);
-  // A low-level fighter: everything is red and the nearest-in-level comes first.
+  // A level-10 fighter: the first starter boss is fair and comes first; every
+  // boss from level 81 up is red.
   game.fightLevel = () => 10;
   game.bossRecord.beat = {};
+  const ten = bossFinderList(game);
+  assert.equal(ten[0].id, 'jago_rooster_king');
+  assert.notEqual(ten[0].diff, 'hard');
+  assert.ok(ten.filter((e) => e.level >= 81).every((e) => e.diff === 'hard'));
+  // Below every boss: everything is red and the nearest-in-level comes first.
+  game.fightLevel = () => 3;
   const low = bossFinderList(game);
   assert.ok(low.every((e) => e.diff === 'hard'));
   assert.equal(low[0].level, Math.min(...low.map((e) => e.level)));
@@ -144,7 +151,7 @@ test('a dead boss shows when it comes back, and that its count waits while you a
   }
   lair.respawn();
   // The world map's Bosses pins: every lair, a dead one greyed with its time.
-  assert.equal(bossLairs(game).length, 85, 'eight bosses have two lairs');
+  assert.equal(bossLairs(game).length, 91, 'eight bosses have two lairs');
 });
 
 test('Go heads for the nearest lair, or a roaming World Boss where it is', () => {
@@ -246,8 +253,8 @@ test('the finder is reachable from the quick bar and the command search, and ren
     assert.ok(hits.slice(0, 3).some((h) => h.id === 'win:bossfinder'), `"${q}" finds the Boss Finder`);
   }
   const html = bossListHTML(game, bossFinderList(game));
-  assert.match(html, /All 77 bosses/);
-  assert.equal((html.match(/class="bf-card /g) || []).length, 77);
+  assert.match(html, /All 83 bosses/);
+  assert.equal((html.match(/class="bf-card /g) || []).length, 83);
   assert.match(html, /\?\?\?/, 'undiscovered bosses are ??? as in the Codex');
   assert.match(html, /cx-silhouette/);
   assert.match(html, /data-act="go"/);

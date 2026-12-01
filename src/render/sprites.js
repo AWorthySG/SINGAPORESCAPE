@@ -1179,12 +1179,17 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // Low graphics keeps monster packs on the cheaper single-sticker path, and
       // so do slow frames (each pack member's parts are composed afresh every frame).
       const fullParts = !opts.low && !opts.trim;
-      const rigId = opts.boss ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[opts.family]?.kind === 'species' ? opts.family : null);
+      // (A boss without a painting of its own, a starter boss, moves on its species' parts.)
+      const rigId = opts.boss && (RIGS[npcId] || bimg) ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[opts.family]?.kind === 'species' ? opts.family : null);
       // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
       const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
       // A species rig's parts run on the clock, so each member of a pack runs a few
       // seconds apart from the next and they never swing in lock-step.
-      if (rig) { drawRig(c, rigId, rig, opts, opts.boss ? t : t + sd * 7, flash, flashCol, face); return; }
+      if (rig) {
+        drawRig(c, rigId, rig, opts, opts.boss ? t : t + sd * 7, flash, flashCol, face);
+        if (opts.boss && !bimg && !opts.pet) bossCrown(c, opts.time || 0);   // a species' parts have no crown of their own
+        return;
+      }
       const painted = pimg?.complete && pimg.naturalWidth;
       const drawBody = (g) => {
         if (painted) {

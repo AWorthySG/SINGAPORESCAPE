@@ -9,6 +9,7 @@
 // once, so it stays quick on phones. The page-building functions return plain
 // strings, so the tests can render them without a DOM.
 import { knownBossMove } from '../game/bosspractice.js';
+import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { getNpc } from '../data/npcs.js';
@@ -347,7 +348,7 @@ export function openCodex(ui, id = null, { view, article } = {}) {
       const label = isDiscovered(game, id) ? getNpc(id).name : 'An undiscovered creature';
       row.insertAdjacentHTML('beforeend', `<span class="cx-dist">Nearest: ${formatNumber(spot.dist)} tiles away</span>`);
       const go = control('button', 'wm-go', { type: 'button', textContent: 'Go', title: 'Travel to the nearest one (by MRT and on foot)' });
-      go.addEventListener('click', () => { ui.closeModal(); game.travelToTile({ x: spot.x, y: spot.y }); });
+      go.addEventListener('click', () => { ui.closeModal(); codexGo(game, id, spot); });
       const map = control('button', 'wm-go cx-map', { type: 'button', textContent: 'Show on map' });
       map.addEventListener('click', () => ui.openWorldMap({ x: spot.x, y: spot.y, label }));
       row.appendChild(map);
@@ -378,6 +379,14 @@ export function openCodex(ui, id = null, { view, article } = {}) {
 /** Open the Codex window on the Compendium: its contents, or one article. */
 export function openCompendium(ui, article = null) {
   openCodex(ui, null, { view: 'compendium', article });
+}
+
+/** The Codex's Go. A boss is tracked the Boss Finder's way (bossfinder.js
+ *  goToBoss): the tracker row and minimap point at it, and the trip carries on
+ *  after a fight. Anything else is a plain trip to the nearest one (`spot`). */
+export function codexGo(game, id, spot) {
+  if (getNpc(id).boss && goToBoss(game, id)) return true;
+  return spot ? !!game.travelToTile({ x: spot.x, y: spot.y }) : false;
 }
 
 /** The monster drawn under a point on the game screen (CSS pixels), if any:

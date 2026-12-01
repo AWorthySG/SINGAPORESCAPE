@@ -95,6 +95,13 @@ export const BOSS_MECHANICS = {
   todak_king: { type: 'cast', name: 'Swordbill Charge' },
   jade_moon_hare: { type: 'cast', name: 'Elixir of the Moon' },
   fenghuang: { type: 'circle', name: 'Rebirth Blaze' },
+  // The starter bosses (npcs.js STARTER_BOSSES): a first taste of each kind.
+  jago_rooster_king: { type: 'cast', name: 'Sunrise Crow' },
+  datin_berang: { type: 'adds', name: 'Otter Pups', id: 'young_smooth_otter', n: 2 },
+  sergeant_ketam: { type: 'circle', name: 'High Tide' },
+  kenyalang_ubin: { type: 'cast', name: 'Drumming Call' },
+  biawak_besar: { type: 'circle', name: 'Boardwalk Splash' },
+  gagak_hawker_boss: { type: 'adds', name: 'Tray Snatchers', id: 'house_crow', n: 2 },
 };
 
 /** How the mechanic plays, in plain words for the Monster Codex. */

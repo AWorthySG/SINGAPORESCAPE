@@ -56,10 +56,11 @@ test('Go tracks the boss: the tracker row points at it with Stop, and Stop ends 
   assert.deepEqual(went[0], bossTarget(game, id));
   assert.equal(game.bossTrack.id, id);
   const info = trackInfo(game);
-  assert.equal(info.name, 'Unknown boss', 'an undiscovered boss keeps its name hidden, as in the Codex');
+  assert.equal(info.name, getNpc(id).name, 'tracked, it shows its real name even before you have met it (owner\'s call)');
   assert.ok(info.dist > ARRIVE);
   assert.equal(info.status.state, 'alive');
   const [row] = bossTrackRows({ game });
+  assert.ok(row.includes(`<b>${getNpc(id).name.replace(/&/g, '&amp;')}</b>`) && !row.includes('Unknown'), 'the row names it');
   assert.match(row, /trk-boss/);
   assert.match(row, /bt-stop/);
   assert.match(row, new RegExp(`bt-dist">${info.dist}m<`), 'the distance shows (on phones too, as the tracker\'s other pointers: m for tiles)');
@@ -169,7 +170,7 @@ test('a roaming World Boss is followed as it moves', () => {
 
 test('the finder leads with the best boss for you, or the first one and when it becomes fair', () => {
   const game = freshGame();
-  game.fightLevel = () => 10;
+  game.fightLevel = () => 3;
   const low = bestBossFor(game);
   assert.equal(low.fair, false);
   const lowest = Math.min(...bossFinderList(game).map((e) => e.level));
