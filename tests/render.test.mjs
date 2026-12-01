@@ -1038,3 +1038,30 @@ test('December batch 07 species rigs (RS181-RS190): every part ships, on the she
     }
   }
 });
+
+test('December batch 08 species rigs (RS191-RS200): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { paradise_tree_snake: 'slither', changeable_lizard: 'quad', sentosa_peafowl: 'biped', forest_scorpion: 'crawl', strangler_fig: 'float',
+    rock_pigeon: 'biped', hantu_air: 'float', archerfish: 'swim', sandcastle_golem: 'biped', laksa_slime: 'float' };
+  const ALT = { paradise_tree_snake: ['head_attack'], changeable_lizard: ['head_open'], sentosa_peafowl: ['head_attack'], forest_scorpion: ['claw_open'], strangler_fig: ['face_attack'],
+    rock_pigeon: ['head_attack'], hantu_air: ['face_attack'], archerfish: ['head_attack'], sandcastle_golem: ['head_attack'], laksa_slime: ['face_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 63, 'all 63 delivered parts are used');
+});
