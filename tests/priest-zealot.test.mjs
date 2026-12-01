@@ -250,10 +250,10 @@ test('a magic skill with no magic weapon names the class\'s own weapons', () => 
   assert.match(g.said.at(-1), /Holy Light needs a magic weapon equipped \(orbs or censers\)/);
 });
 
-test('the Priest and Zealot came after the signature deal: three extra weapons each, and no boss changed hands', () => {
+test('the Priest and Zealot came after the signature deal: six extra weapons each, and no boss changed hands', () => {
   for (const [cls, type] of [['priest', 'orb'], ['zealot', 'censer']]) {
     const mine = LATE_SIGS.filter((a) => a.classId === cls);
-    assert.equal(mine.length, 3);
+    assert.equal(mine.length, 6);
     for (const a of mine) {
       assert.equal(ITEMS[a.id].equip.weaponType, type);
       assert.equal(ITEMS[a.id].signature.classId, cls);
