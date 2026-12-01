@@ -1094,6 +1094,7 @@ export class Game {
       && opts.tint === last.tint && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.bumps = (last.bumps || 0) + 1;   // the number pops again, so every blow shows landing (renderer.js)
+      last.hits = (last.hits || 1) + (opts.hits || 1);   // ...and its "×N" badge counts the hits folded in
       return;
     }
     // At most SPLAT_MAX_PER numbers per foe. In a heavy fight a further plain
@@ -1107,6 +1108,7 @@ export class Game {
         if (e.text || e.critX || !(e.dmg > 0) || e.aoe !== !!opts.aoe || e.crit !== !!opts.crit || e.tint !== opts.tint) continue;
         e.dmg += dmg;
         e.bumps = (e.bumps || 0) + 1;
+        e.hits = (e.hits || 1) + (opts.hits || 1);
         return;
       }
     }
@@ -1116,7 +1118,7 @@ export class Game {
     // numbers never overlap even where the fan wraps round.
     entity._splatRow = entity._splatRow ? 0 : 1;
     if (mine.length >= SPLAT_MAX_PER) for (const e of mine.slice(0, mine.length - SPLAT_MAX_PER + 1)) e.life = Math.min(e.life, 120);
-    const fx = { type: 'hitsplat', entity, dmg, crit: !!opts.crit, critX: opts.critX || 0, text: opts.text, tint: opts.tint, aoe: !!opts.aoe, weak: !!opts.weak, life: opts.critX ? 1000 : 800, fan: (entity._splatN - 2) * 0.8, row: entity._splatRow };
+    const fx = { type: 'hitsplat', entity, dmg, crit: !!opts.crit, critX: opts.critX || 0, text: opts.text, tint: opts.tint, aoe: !!opts.aoe, weak: !!opts.weak, hits: opts.hits || 1, life: opts.critX ? 1000 : 800, fan: (entity._splatN - 2) * 0.8, row: entity._splatRow };
     fx.maxLife = fx.life;
     entity._lastSplat = fx;
     this.effects.push(fx);
@@ -2881,7 +2883,8 @@ export class Game {
     const rm = dmg > 0 && !opts.tint ? this.raceMatchup(npc) : null;
     if (rm) opts = { ...opts, tint: rm === 'strong' ? '#f5b82e' : '#9aa3b2' };
     if (dmg > 0 && !opts.aoe && this._hitMode && weaknessOf(npc.def) === this._hitMode) opts = { ...opts, weak: true };   // a "weak!" tag on the number
-    this.addHitsplat(npc, dmg, opts);
+    // A volley (_combatBeat) is several real hits in one: its number counts them all.
+    this.addHitsplat(npc, dmg, this._volley > 1 && dmg > 0 ? { ...opts, hits: this._volley } : opts);
     if (dmg > 0) {
       this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit), npc);
       this._hitAdrenaline(wasCrit);
