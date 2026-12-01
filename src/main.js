@@ -220,7 +220,10 @@ function frame() {
   // extras already trimmed: draw at a lower resolution (a step at a time,
   // down to 60%; a reload starts afresh).
   if (dt < 250 && judge) {
-    slowAvg = slowAvg * 0.97 + dt * 0.03;
+    // (A hitch counts as no worse than a 60ms frame: one teleport or picture
+    // arriving would otherwise trim the extras, and lower the resolution, for nothing.
+    // A device that slow all the time still averages over the line.)
+    slowAvg = slowAvg * 0.97 + Math.min(dt, 60) * 0.03;
     if (shouldScaleDown(slowAvg, game.fxTrim) && autoScale > 0.6 && t - lastScaleDown > 2500) {
       autoScale = Math.max(0.6, autoScale - 0.15); lastScaleDown = t; slowAvg = 20; resize();
     }

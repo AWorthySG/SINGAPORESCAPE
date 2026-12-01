@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { fxImage, fxTinted, fxLoop, drawFx } from './fxart.js';
+import { applyRow } from './projection.js';
 
 // Ambient critters: butterflies over grass and flowers by day, fireflies near
 // water and jungle at night, birds that sit on the ground and flutter off when
@@ -183,12 +184,15 @@ export class Critters {
     ctx.globalAlpha = 1;
   }
 
-  /** Things in the air (butterflies, fireflies, birds taking off): drawn over everything. */
-  drawAir(ctx, ox, oy, timeMs) {
+  /** Things in the air (butterflies, fireflies, birds taking off): drawn over
+   *  everything. In the depth view (`pj`) each at its own row's place and
+   *  scale (projection.js), as the ground under it is drawn. */
+  drawAir(ctx, ox, oy, timeMs, pj = null) {
     let glow = false;
     for (const c of this.pool) {
       if (!c.on || c.kind === GECKO || (c.kind === BIRD && !c.flee)) continue;
       const x = c.x - ox, y = c.y - oy, a = this._alpha(c);
+      if (pj) applyRow(ctx, pj, y);
       if (c.kind === FIREFLY) {
         if (!glow) { ctx.globalCompositeOperation = 'lighter'; glow = true; }
         const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(timeMs * 0.0035 + c.phase));

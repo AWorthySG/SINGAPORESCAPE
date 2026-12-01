@@ -57,20 +57,104 @@ export function depthTarget(game, cam = game?.camera, canDraw = typeof document 
   return base + DEPTH_TILT * lean;
 }
 
-/** A device whose frames keep running slow (the governor's trim, governor.js)
- *  for GIVE_UP_MS on end while tilted gets the flat view back for this visit:
- *  sets game.depthPaused and says so once. Settings > Depth view clears it. */
-export const GIVE_UP_MS = 8000;
-export function slowGiveUp(game, st, tilted, dt) {
-  // Only while you play: the title screen's loading runs slow on any phone (its clock, playMs, stands still).
-  const playing = game.playMs !== st.play;
-  st.play = game.playMs;
-  if (!playing) return false;
-  st.ms = tilted && game.fxTrim ? (st.ms || 0) + dt : 0;
-  if (st.ms < GIVE_UP_MS || game.depthPaused) return false;
-  game.depthPaused = true;
-  game.msg?.('Depth view is off for now: this device is running slow. Settings > Depth view turns it back on.', 'system');
-  return true;
+/**
+ * The depth view steps aside on a device that truly can't keep up, and comes
+ * back when it can (DepthGuard below). It used to give up for the whole visit
+ * after 8 s of the governor's trim (governor.js), and that trim holds for 8 s
+ * after any slow moment: one hitch (the first area loading, a teleport, an
+ * MRT ride, a boss's entrance) turned a phone running at 60fps flat for good,
+ * with only a line in the chat log to say so.
+ *
+ * Now it watches the frames themselves while tilted:
+ *  - a hitch (a frame over HITCH_MS) is left out, and so is everything for
+ *    GRACE_MS after you jump somewhere or a boss makes its entrance (the
+ *    count so far is kept, so a device slow all the time still gets there);
+ *  - it pauses only once frames average slower than SLOW_MS (under ~25fps)
+ *    with the extras already trimmed, for GIVE_UP_MS on end; frames back
+ *    under QUICK_MS reset that count, in between it holds (hysteresis);
+ *  - paused, it tries again once flat frames have run quick for RETRY_MS
+ *    (twice as long each time; after MAX_TRIES it waits for you);
+ *  - the first pause says so once, quietly, with a way to turn it back on
+ *    (game.bus 'depthPaused', ui/depthnote.js). Turning it back on yourself
+ *    (that note, or Settings > Depth view) keeps it on for the visit.
+ */
+export const HITCH_MS = 120;     // a frame this long is a hitch (loading, a jump), not a slow device
+export const GRACE_MS = 4000;    // after a jump or a boss's entrance, frames don't count for this long
+export const SLOW_MS = 40;       // tilted frames averaging slower than this (under ~25fps)...
+export const QUICK_MS = 34;      // ...and back under this, the count starts again
+export const GIVE_UP_MS = 6000;  // ...for this long on end, with the extras trimmed: pause
+export const RETRY_MS = 45000;   // flat frames quick for this long: try the depth view again
+export const RETRY_QUICK_MS = 26;   // "quick" for a retry: flat frames this fast leave room for the tilt
+export const MAX_TRIES = 3;      // paused this many times in a visit: it waits for the player
+
+export class DepthGuard {
+  constructor() {
+    this.avg = 0;          // tilted frames' smoothed interval (ms)
+    this.flatAvg = 0;      // paused: flat frames' smoothed interval (ms)
+    this.slowMs = 0;       // how long tilted frames have run slow on end
+    this.quickMs = 0;      // paused: how long flat frames have run quick on end
+    this.grace = 0;        // ms of frames still left out
+    this.pauses = 0;       // times paused this visit
+    this.told = false;     // the note shown (once a visit)
+    this._play = null; this._zone = null; this._px = null; this._py = null; this._intro = false;
+  }
+
+  /** Something that hitches the frames for a while (a jump, a boss's entrance):
+   *  leave them out. The count so far is kept, not reset: a device that is
+   *  slow all the time still gets there between teleports. */
+  hold(ms = GRACE_MS) { this.grace = Math.max(this.grace, ms); }
+
+  /**
+   * Note one frame: `tilted` whether it was drawn tilted, `dt` the real time
+   * since the last one (ms, not clamped). Sets or clears game.depthPaused;
+   * returns 'pause', 'resume' or null.
+   */
+  frame(game, tilted, dt) {
+    // Only while you play: the title's loading runs slow on any phone (its clock, playMs, stands still).
+    const playing = this._play !== null && game.playMs !== this._play;
+    this._play = game.playMs;
+    if (!playing || !(dt > 0)) return null;
+    // Jumps (a teleport, an MRT or ferry ride, a respawn, a new region) and a boss's entrance.
+    const p = game.player, zone = game.currentZoneName ?? null, intro = !!game.cine?.intro;
+    if (p && this._px !== null && Math.max(Math.abs(p.x - this._px), Math.abs(p.y - this._py)) > 3) this.hold();
+    if (this._zone !== null && zone !== this._zone) this.hold();
+    if (intro && !this._intro) this.hold(GRACE_MS + 3000);
+    this._px = p ? p.x : null; this._py = p ? p.y : null; this._zone = zone; this._intro = intro;
+    if (dt > HITCH_MS) return null;   // a hitch (a picture arriving, a bake): no verdict from it
+    if (this.grace > 0) { this.grace -= dt; return null; }
+    if (game.depthPaused) return this._whilePaused(game, dt);
+    if (!tilted || game.depthKeep) { this.slowMs = 0; this.avg = 0; return null; }
+    this.avg = this.avg ? this.avg * 0.95 + dt * 0.05 : dt;
+    if (this.avg < QUICK_MS) this.slowMs = 0;
+    else if (this.avg > SLOW_MS && game.fxTrim) this.slowMs += dt;
+    if (this.slowMs < GIVE_UP_MS) return null;
+    game.depthPaused = true;
+    this.pauses++;
+    this.slowMs = 0; this.quickMs = 0; this.flatAvg = 0;
+    if (!this.told) {
+      this.told = true;
+      game.msg?.('Depth view paused to keep things smooth. Settings > Depth view turns it back on.', 'system');
+      game.bus?.emit?.('depthPaused');
+    }
+    return 'pause';
+  }
+
+  _whilePaused(game, dt) {
+    if (this.pauses >= MAX_TRIES) return null;   // it kept slowing things down: it waits for you now
+    this.flatAvg = this.flatAvg ? this.flatAvg * 0.95 + dt * 0.05 : dt;
+    this.quickMs = this.flatAvg < RETRY_QUICK_MS ? this.quickMs + dt : 0;
+    if (this.quickMs < RETRY_MS * 2 ** (this.pauses - 1)) return null;
+    game.depthPaused = false;   // try again, quietly
+    this.avg = 0; this.slowMs = 0; this.quickMs = 0;
+    this.hold(1500);   // (the tilt easing back in is a moment of new work)
+    return 'resume';
+  }
+}
+
+/** Turn the depth view back on by hand (the note's button, Settings): on for the rest of the visit. */
+export function keepDepth(game) {
+  game.depthPaused = false;
+  game.depthKeep = true;
 }
 
 /** Ease the tilt toward `target` over `dt` ms; Reduce motion snaps it. */
