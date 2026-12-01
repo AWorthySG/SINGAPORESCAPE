@@ -60,7 +60,7 @@ test('Go tracks the boss: the tracker row points at it with Stop, and Stop ends 
   assert.ok(info.dist > ARRIVE);
   assert.equal(info.status.state, 'alive');
   const [row] = bossTrackRows({ game });
-  assert.ok(row.includes(`<b>${getNpc(id).name.replace(/&/g, '&amp;')}</b>`) && !row.includes('Unknown'), 'the row names it');
+  assert.ok(row.includes(`<b>${getNpc(id).name.split(',')[0]}</b>`) && !row.includes('Unknown'), 'the row names it');
   assert.match(row, /trk-boss/);
   assert.match(row, /bt-stop/);
   assert.match(row, new RegExp(`bt-dist">${info.dist}m<`), 'the distance shows (on phones too, as the tracker\'s other pointers: m for tiles)');

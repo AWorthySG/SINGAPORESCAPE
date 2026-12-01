@@ -1187,7 +1187,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // seconds apart from the next and they never swing in lock-step.
       if (rig) {
         drawRig(c, rigId, rig, opts, opts.boss ? t : t + sd * 7, flash, flashCol, face);
-        if (opts.boss && !bimg && !opts.pet) bossCrown(c, opts.time || 0);   // a species' parts have no crown of their own
+        if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, opts.time || 0);   // a species' parts have no crown of their own
         return;
       }
       const painted = pimg?.complete && pimg.naturalWidth;
@@ -1232,7 +1232,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
           }
         }
       } else drawBody(c);   // use the painted picture while its outline waits for a frame's bake allowance
-      if (opts.boss && !bimg && !opts.pet) bossCrown(c, opts.time || 0);  // insignia unless the boss art has its own crown
+      if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, opts.time || 0);  // insignia unless the boss art has its own crown
     });
   }
   // Townsfolk are all A-Worthy mascots; shirts come from the design system's
@@ -1435,6 +1435,9 @@ function bossAura(ctx, time = 0, col = '#ff5a46') {
 const AURA_RING_BOX = { x0: -18, y0: -18, w: 36, h: 36 };
 const AURA_GLOW_BOX = { x0: -30, y0: -30, w: 60, h: 60 };
 const CROWN_BOX = { x0: -10, y0: -31, w: 20, h: 14 };
+// Worn by a boss without a painting of its own (today the starter bosses, in
+// their species' art): set lower, onto the head of a big painted body.
+function bossCrownOn(ctx, time) { ctx.save(); ctx.translate(0, 6); bossCrown(ctx, time); ctx.restore(); }
 // The boss insignia: rising embers, an ornate jewelled crown, and a soft halo.
 function bossCrown(ctx, time = 0) {
   ctx.fillStyle = 'rgba(255,190,110,0.85)';

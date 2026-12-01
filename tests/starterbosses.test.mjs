@@ -193,7 +193,7 @@ test('tracking a boss you have not met shows its real name; the Codex\'s Go trac
   assert.deepEqual(went[0], { x: lair.spawnX, y: lair.spawnY }, 'to its lair');
   assert.equal(trackInfo(game).name, name, 'its real name, though never met');
   const [row] = bossTrackRows({ game });
-  assert.ok(row.includes(`<b>${name}</b>`) && !row.includes('Unknown'));
+  assert.ok(row.includes('<b>Kenyalang</b>') && row.includes(`Tracking ${name}`) && !row.includes('Unknown'), 'the row names it (short on a phone, in full for screen readers)');
   // The Codex page itself still hides an unmet boss's name.
   assert.ok(!codexEntryHTML(game, id).includes(name));
   // A plain monster's Go is a plain trip, nothing tracked.
