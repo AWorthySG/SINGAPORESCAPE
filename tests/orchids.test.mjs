@@ -285,7 +285,7 @@ test('Orchid Breeding is wired in: guide, unlocks and teleport, golden hours, li
   assert.deepEqual(SKILL_UNLOCKS.orchids.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.orchids.find((u) => u.teleport).teleport, 'bukit_timah');
   assert.ok(SKILL_HOURS.orchids && LIFE_PERKS.orchids && SKILL_PETS.orchids && PET_ART.has('pet_orchids'));
-  assert.ok(skillIconSVG('orchids').includes('<svg'), 'a vector icon until its painted one arrives');
+  assert.ok(skillIconSVG('orchids').includes('assets/icons/skill-orchids.webp'), 'its painted icon');
   assert.ok(JSON.stringify(CHAPTERS).includes('"orchid-house"'), 'a compendium entry');
   assert.equal(actionClipId({ type: 'orchid', job: 'pot' }), 'farm_plant');
   // The unlocks: faster blooms.

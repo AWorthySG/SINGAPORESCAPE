@@ -436,7 +436,7 @@ test('Enchanting is wired in: skill, guide, unlocks, golden hours, perk, pet, sh
   assert.ok(SKILL_PETS.enchanting && PET_ART.has('pet_enchanting'));
   assert.ok(LIFE_SHORTCUTS.includes('enchanting') && TRAIN_SKILLS.includes('enchanting'));
   assert.ok(OBJECTS.enchanting_table && OBJECTS.essence_crystal?.endless);
-  assert.match(skillIconSVG('enchanting'), /<svg/);
+  assert.match(skillIconSVG('enchanting'), /assets\/icons\/skill-enchanting\.webp/);
 });
 
 // ---------------- Saves ----------------

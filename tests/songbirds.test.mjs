@@ -95,7 +95,7 @@ test('the birds: a ladder to 450, each eating a Farming crop, bought hand-reared
   const crops = new Set(CROPS.map((c) => c[0]));
   for (const b of SONGBIRDS) {
     assert.ok(crops.has(b.feed) && ITEMS[b.feed], `${b.id} eats a crop`);
-    assert.match(birdIconSVG(b.id), /<svg/);
+    assert.match(birdIconSVG(b.id), new RegExp(`assets/icons/bird-${b.id}\\.webp`), `${b.id} has its portrait`);
   }
   assert.ok(SONGBIRDS.at(-1).level >= 450);
   const g = newGame(), B = g.songbirds, said = listen(g);
@@ -226,7 +226,7 @@ test('Songbird Keeping is wired in: guide, unlocks and teleport, golden hours, l
   assert.deepEqual(SKILL_UNLOCKS.songbirds.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.songbirds.find((u) => u.teleport).teleport, 'kampong_glam');
   assert.ok(SKILL_HOURS.songbirds && LIFE_PERKS.songbirds && SKILL_PETS.songbirds && PET_ART.has('pet_songbirds'));
-  assert.ok(skillIconSVG('songbirds').includes('<svg'));
+  assert.ok(skillIconSVG('songbirds').includes('assets/icons/skill-songbirds.webp'));
   assert.ok(JSON.stringify(CHAPTERS).includes('"bird-corner"'));
   assert.ok(LIFE_SHORTCUTS.includes('songbirds'));
   const { g } = keeper('zebra_dove');

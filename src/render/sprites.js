@@ -206,16 +206,13 @@ const SPECIES_ART = new Set([
   // The last of the bestiary expansion's borrowers (sheets P01-S1 and P01-S2).
   'plantain_squirrel', 'red_junglefowl', 'strangler_fig', 'paradise_tree_snake', 'toman_snakehead',
   'hantu_air', 'fiddler_crab', 'sentosa_peafowl', 'sandcastle_golem', 'bajang',
+  'puddle_wisp', 'lantern_moth', 'verge_boar',   // Rain-Tree Verge off Transit Road (December batch 01, CR-6)
 ]);
 // Newer species without painted art yet borrow a close relative's art until
 // theirs arrives (remove the line when the file is added).
-const SPECIES_ALIAS = { puddle_wisp: 'will_o_wisp', lantern_moth: 'atlas_moth', verge_boar: 'wild_boar' };
+const SPECIES_ALIAS = {};
 // ...recoloured by a CSS filter so a borrowed picture still reads as its own creature.
-const SPECIES_TINT = {
-  puddle_wisp: 'hue-rotate(-24deg) saturate(0.8) brightness(1.08)',
-  lantern_moth: 'hue-rotate(16deg) saturate(1.25)',
-  verge_boar: 'sepia(0.2) saturate(0.82) brightness(0.92)',
-};
+const SPECIES_TINT = {};
 // The bestiary expansion's species (bestiary.js) borrow this way until their art arrives.
 const slugName = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 for (const b of BESTIARY_SPECIES) { const f = slugName(b.name); if (!SPECIES_ART.has(f)) { SPECIES_ALIAS[f] = b.borrow; SPECIES_TINT[f] = b.tint; } }
@@ -291,14 +288,13 @@ const TOWN_ART = new Set([
   'pest_officer', 'marina_high_roller', 'jade_merchant',
   'story_messenger',   // the story's messenger, drawn by this id (`artId`, story.js)
   'museum_curator',   // Curator Siti, beside Archaeology's restoration bench (digsites.js)
+  // Transit Road's three: Uncle Ravi, Mei Lin and Nur Aisyah (December batch 01, NP-5).
+  'transit_hawker', 'transit_caretaker', 'transit_mapmaker',
 ]);
 // Newer townsfolk borrow another's picture, recoloured, until their own art
 // arrives (remove the line when the file is added).
-const TOWN_ALIAS = { transit_hawker: 'rq_rajoo', transit_caretaker: 'rq_priya' };
-const TOWN_TINT = {
-  transit_hawker: 'hue-rotate(-16deg) saturate(1.08)',
-  transit_caretaker: 'hue-rotate(14deg) saturate(0.9)',
-};
+const TOWN_ALIAS = {};
+const TOWN_TINT = {};
 // A region quest giver without a picture of their own borrows one the same way (regionQuests.js).
 for (const [id, g] of Object.entries(REGION_GIVERS)) if (!TOWN_ART.has(id)) { TOWN_ALIAS[id] = g.art; TOWN_TINT[id] = g.tint; }
 // A living-world resident without a picture of their own wears the one they borrow (`art`).
@@ -2885,6 +2881,8 @@ const WORLD_ART = {
   // Animated: a campfire's four flicker frames, and a farm patch's five growth stages.
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`obj-fire-${i}`, [32, 42, 14]])),
   ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`obj-farm_patch-${i}`, [42, 36, 15]])),
+  // The raincap trail (fieldweather.js), bare and sprouted after rain: the renderer picks the state.
+  ...Object.fromEntries([0, 1].map((i) => [`obj-raincap_patch-${i}`, [36, 24, 13]])),
   // Landmarks (landmarks.js): drawn across their footprint, a little wider than it.
   ...Object.fromEntries(Object.entries(OBJECTS).filter(([id, d]) => d.footprint && !GENERATION_ONLY_SCENERY.has(id)).map(([id, d]) => [`obj-${id}`, [d.footprint[0] * 32 * (d.artScale || 1.1), 999, 16]])),
   // Set dressing: one-tile props, most fitted in a 40 px box, a few taller or smaller.

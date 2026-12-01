@@ -256,3 +256,63 @@ test('festival pictures: drawn straight onto the canvas headless, baked once and
     if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
   }
 });
+
+test('festival pictures: the painted stickers draw about their anchors once loaded, the code shapes stand in before', async () => {
+  const { festArt, wickOf, DIYA_WICK, PELITA_WICK } = await import('../src/render/festivalart.js');
+  const { readdirSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const onDisk = readdirSync(fileURLToPath(new URL('../assets/world/', import.meta.url))).filter((f) => /^fest-.*\.webp$/.test(f)).map((f) => f.slice(0, -5));
+  assert.deepEqual([...festArt()].sort(), onDisk.sort(), 'FEST_ART in lock-step with assets/world/fest-*.webp');
+  assert.equal(onDisk.length, 26);
+  // Headless, the lamps keep the code wicks.
+  assert.deepEqual(wickOf('diya'), DIYA_WICK);
+  assert.deepEqual(wickOf('pelita'), PELITA_WICK);
+  const blits = [];
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : k === 'drawImage' ? (img, x, y, w, h) => blits.push([img.src, x, y, w, h]) : () => {}),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+  globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 50; this.naturalHeight = 60; } };
+  try {
+    // Every colour the looks use has its painting, by the look's near-twin where they differ a shade.
+    drawArt(ctx, 'bulb', 100, 200, '#5fc488');
+    assert.deepEqual(blits.pop(), ['assets/world/fest-bulb-green.webp', 95, 200, 10, 12], 'hung from its socket');
+    drawArt(ctx, 'lantern', 100, 200, '#7fd1c7');
+    assert.deepEqual(blits.pop(), ['assets/world/fest-lantern-teal.webp', 91.5, 200, 17, 24], 'hung from the top of its cord');
+    drawArt(ctx, 'pole', 100, 200, '#3fae5a', 32);
+    assert.deepEqual(blits.pop(), ['assets/world/fest-pole-green.webp', 94, 158, 12, 48], 'its foot just below the tie point');
+    drawArt(ctx, 'flag', 100, 200, '#ffffff', 2.5);
+    assert.deepEqual(blits.pop(), ['assets/world/fest-flag-white.webp', 97.5, 200, 5, 11], 'narrowed where the string runs away');
+    for (const [i, file] of ['fest-kolam', 'fest-kolam-2', 'fest-kolam-3'].entries()) {
+      drawArt(ctx, 'kolam', 100, 200, i);
+      assert.deepEqual(blits.pop(), [`assets/world/${file}.webp`, 72, 182, 56, 36], 'each plaza spot its own design');
+    }
+    drawArt(ctx, 'flame', 100, 200, null, null, 1, 0.9);
+    assert.deepEqual(blits.pop(), ['assets/world/fest-flame.webp', 96, 200 - 11 * 0.9, 8, 11 * 0.9], 'stretched up from its base to flicker');
+    // The flames move to the painted lamps' wicks.
+    assert.notDeepEqual(wickOf('diya'), DIYA_WICK);
+    assert.ok(wickOf('pelita')[1] < -36, 'the pelita wick tops its painted cup');
+    // A colour with no painting keeps the code drawing.
+    const n = blits.length;
+    drawArt(ctx, 'bulb', 0, 0, '#123456');
+    assert.ok(blits.slice(n).every(([src]) => !String(src).includes('fest-')));
+    // Every festival's decorations come out painted.
+    const game = newGame();
+    const fx = new FestivalFx();
+    let looks = 0;
+    for (const ymd of ['2026-02-17', '2026-03-20', '2026-09-25', '2026-08-09', '2026-11-08', '2026-12-24', '2026-12-31']) {
+      game.festivals.now = () => on(ymd); game.festivals._cacheAt = -Infinity;
+      if (!fx.festival(game)) continue;
+      looks++;
+      blits.length = 0;
+      const out = [];
+      fx.drawGround(ctx, game, 0, 0, 999, 999, 0, 0, 0, false);
+      fx.collect(game, () => ctx, 0, 0, 999, 999, 0, 0, 0, false, out);
+      for (const d of out) d.draw();
+      const pics = blits.filter(([src]) => String(src).startsWith('assets/world/fest-'));
+      assert.ok(pics.length > 20, `${ymd}: painted decorations`);
+      assert.equal(pics.length, blits.length, `${ymd}: nothing left drawn in code`);
+    }
+    assert.ok(looks >= 5, 'the dates cover the festivals');
+  } finally { delete globalThis.Image; }
+});

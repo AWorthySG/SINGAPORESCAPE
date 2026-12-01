@@ -51,7 +51,7 @@ const ARROW_LOOK = {
   eternal: { head: '#c27bff', fletch: '#ecd6ff', shaft: '#3a2a5a', trail: '#d6a8ff', glow: '#a855ff', size: 1.25, barbed: true },
 };
 import { labelMode, objectLabelAlpha, npcNameVisible, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, SERVE_RELEASE_MS } from './heroanim.js';
 import { visibleAppearance } from '../game/appearance.js';
@@ -445,8 +445,10 @@ export class Renderer {
       if (type === 'raincap') {
         const f = fieldForecast(game.playMs);
         const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
+        const ready = f.damp && game.lastRaincapSlot !== f.slot;
+        // The painted trail, bare or sprouted; fieldart.js draws it while that loads.
         drawables.push({ sortY: o.y + 0.4, z: 1, lift: lf,
-          draw: () => drawRaincapPatch(ctx, cx, cy, f.damp && game.lastRaincapSlot !== f.slot) });
+          draw: () => drawWorldPicture(ctx, `obj-raincap_patch-${ready ? 1 : 0}`, cx, cy + 13) || drawRaincapPatch(ctx, cx, cy, ready) });
         continue;
       }
       if (type === 'rock') {

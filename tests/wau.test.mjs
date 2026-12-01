@@ -237,7 +237,7 @@ test('Wau Kite-making is wired in: guide, unlocks and teleport, golden hours, li
   assert.deepEqual(SKILL_UNLOCKS.wau.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.wau.find((u) => u.teleport).teleport, 'marina_bay');
   assert.ok(SKILL_HOURS.wau && LIFE_PERKS.wau && SKILL_PETS.wau && PET_ART.has('pet_wau'));
-  assert.ok(skillIconSVG('wau').includes('<svg'));
+  assert.ok(skillIconSVG('wau').includes('assets/icons/skill-wau.webp'));
   assert.ok(JSON.stringify(CHAPTERS).includes('"wau-kites"'));
   assert.ok(LIFE_SHORTCUTS.includes('wau'));
   const g = newGame();
