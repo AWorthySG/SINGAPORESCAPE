@@ -7,8 +7,8 @@
 //    Go button to the nearest source on top.
 //  - Places: every region, with what lives there and a small map.
 //  - For you: what to train, hunt and wear next at your levels.
-//  - Search: one box over everything, your recent pages, and your
-//    discoveries with their rewards.
+//  - Search: one box over everything (typos forgiven), a shop's page, your
+//    recent pages, and your discoveries with their rewards.
 //
 // Every page is one HTML string in a fresh wrapper with a single click
 // listener, like the Compendium, so the builders run in the tests without a
@@ -20,7 +20,7 @@ import { itemIconSVG } from '../render/icons.js';
 import { CODEX_IDS } from '../game/codex.js';
 import { nearestObject } from '../game/skillguide.js';
 import {
-  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, goToSource, nearestNpcSpawn,
+  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, goToSource, nearestNpcSpawn, searchAll,
 } from '../game/encyclopedia.js';
 import { discoveryCategories, discoveryTotals, claimDiscovery, obtainableItems } from '../game/discovery.js';
 import { itemPageHTML } from './skillguideui.js';
@@ -29,7 +29,11 @@ import { openCodex, openCompendium } from './codexui.js';
 import { openSkillGuide } from './skillguideui.js';
 import { regionPageHTML, regionListHTML } from './regionui.js';
 import { forYouHTML } from './foryouui.js';
-import { searchHTML, searchResultsHTML, noteRecent } from './searchui.js';
+import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
+import { correctQuery } from '../game/lookup.js';
+import { STAT_LABELS, swingBeats, tierOf, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
+import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 
 export const ITEM_PAGE = 40;
 export const ENCY_VIEWS = ['items', 'places', 'foryou', 'search'];
@@ -43,7 +47,7 @@ export function encyState(ui) {
     items: { search: '', cat: 'all', disc: 'all', shown: ITEM_PAGE, id: null },
     places: { id: null },
     foryou: {},
-    search: { query: '' },
+    search: { query: '', shop: null },
   });
 }
 
@@ -72,10 +76,15 @@ export function itemRowHTML(game, id, named = false) {
 
 /** The Items list: progress, shelves, search, a page of rows. */
 export function itemsListHTML(game, st) {
-  const ids = searchItems(game, st);
+  let ids = searchItems(game, st), fixed = null;
+  // A typo finds nothing by name: read it as the nearest word the game knows.
+  if (!ids.length && String(st.search || '').trim()) {
+    fixed = correctQuery(game, st.search);
+    if (fixed) ids = searchItems(game, { ...st, search: fixed });
+  }
   const shown = ids.slice(0, Math.max(ITEM_PAGE, st.shown || ITEM_PAGE));
   const named = !!String(st.search || '').trim();
-  let html = `<div class="cx-count">${formatNumber(ids.length)} item${ids.length === 1 ? '' : 's'}</div>`;
+  let html = `<div class="cx-count">${formatNumber(ids.length)} item${ids.length === 1 ? '' : 's'}${fixed && ids.length ? ` for <b>${esc(fixed)}</b>` : ''}</div>`;
   if (!ids.length) return html + '<div class="modal-hint">No items match.</div>';
   html += `<div class="cx-list">${shown.map((id) => itemRowHTML(game, id, named)).join('')}</div>`;
   if (shown.length < ids.length) html += `<button type="button" class="cx-more" data-more="1">Show ${Math.min(ITEM_PAGE, ids.length - shown.length)} more (${formatNumber(ids.length - shown.length)} left)</button>`;
@@ -112,9 +121,44 @@ export function itemEntryHTML(game, id, st = {}) {
       `<button type="button" class="wm-go cx-map" data-mapxy="${src.x},${src.y}" data-label="${esc(src.label)}">Map</button>` +
       `<button type="button" class="wm-go" data-gosrc="${esc(id)}">Go</button>`
     : '<span class="cx-dist">No source you can use nearby yet.</span>') + '</div>';
+  html += gearFactsHTML(game, id);
   // The skill guide's page, minus its own heading (the top above replaces it).
   const page = itemPageHTML(game, id, st).replace(/^<div class="sgx-item-head">[\s\S]*?<\/div><\/div>/, '');
   return `<div class="cx-entry ency-entry">${html}${page}</div>`;
+}
+
+const STYLE_NAME = { melee: 'melee', ranged: 'ranged', magic: 'magic', dance: 'dance' };
+/** A piece of gear's own box: its stats, where it ranks in its slot, whether
+ *  you can wear it, and how it compares with what you wear now (the same
+ *  verdict as the bag's green and red arrows), with Compare for the details. */
+export function gearFactsHTML(game, id) {
+  const it = getItem(id), eq = it.equip;
+  if (!eq || it.tool) return '';
+  const stats = Object.entries(eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k]).map(([k, v]) => `${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))} ${STAT_LABELS[k]}`);
+  if (eq.slot === 'weapon') stats.push(`${(swingBeats(id) * 0.3).toFixed(1).replace(/\.0$/, '')}s a swing`);
+  const t = tierOf(id);
+  const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : `${eq.slot} pieces`}` : '';
+  let wear = '';
+  if (game?.skills) {
+    const m = meetsReq(id, game.skills);
+    if (!m.ok) wear = `Needs ${m.missing.map((x) => `${SKILL_BY_ID[x.skill]?.name || x.skill} ${formatNumber(x.lvl)} (you have ${formatNumber(game.skills.level(x.skill))})`).join(', ')}`;
+    else if (game._canEquipNow && !game._canEquipNow(id)) wear = 'Not for your class';
+    else wear = 'You can wear it';
+  }
+  let vs = '';
+  const cmp = game?.equipment ? compareGear(id, game.equipment, null, null, game.combatMode?.() || null) : null;
+  if (cmp) {
+    const worn = cmp.worn ? getItem(cmp.worn).name : '';
+    const d = cmp.deltas.length ? ` · ${deltaText(cmp.deltas)}` : '';
+    vs = cmp.verdict === 'worn' ? 'You are wearing it.'
+      : cmp.verdict === 'empty' ? `Your ${eq.slot} slot is empty: this would fill it${esc(d)}.`
+        : cmp.verdict === 'style' ? `A ${STYLE_NAME[weaponStyle(id)] || ''} weapon; your ${esc(worn)} fights another way${esc(d)}.`
+          : `Against your ${esc(worn)}: <b class="ency-${cmp.verdict}">${{ upgrade: '▲ better', downgrade: '▼ weaker', same: 'about the same' }[cmp.verdict]}</b>${cmp.otherType ? ' (another weapon type)' : ''}${esc(d)}.`;
+  }
+  return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
+    `<div class="ency-stats">${stats.map((x) => `<span class="ency-stat">${esc(x)}</span>`).join('')}</div>` +
+    `<div class="cx-note">${[rank, wear].filter(Boolean).map(esc).join(' · ')}</div>` +
+    (vs ? `<div class="cx-note ency-vs">${vs}${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }
 
 // ---------------- Search tab's discoveries ----------------
@@ -148,6 +192,7 @@ export function encyclopediaPageHTML(ui, view) {
     const s = st.places;
     page = s.id ? `<button type="button" class="cx-back" data-back="places">&#8592; All places</button>${regionPageHTML(game, s.id)}` : regionListHTML(game);
   } else if (view === 'foryou') page = forYouHTML(game);
+  else if (st.search.shop) page = `<button type="button" class="cx-back" data-back="search">&#8592; Search</button>${shopPageHTML(game, st.search.shop)}`;
   else page = searchHTML(ui, st.search) + discoveriesHTML(game);
   return `<div class="ency-wrap cp-wrap-ency">${codexSwitchHTML(view)}${page}</div>`;
 }
@@ -165,10 +210,15 @@ export function renderEncyclopedia(ui, body, view, flip) {
     const t = ev.target.closest?.('button, [data-view]');
     if (!t || t.closest('[data-ency]')) return;   // links are links.js's
     const d = t.dataset;
+    if (d.gearCompare) { openGearComparison(ui, d.gearCompare, { trigger: t }); return; }
     const its = st.items;
     if (d.view) { if (d.view !== view) flip?.(d.view); return; }
     if (d.back === 'items') { its.id = null; redraw(); body.scrollTop = its.listScroll || 0; return; }
     if (d.back === 'places') { st.places.id = null; redraw(true); return; }
+    if (d.back === 'search') { st.search.shop = null; redraw(true); return; }
+    if (d.shop) { st.search.shop = d.shop; noteRecent(ui, 'shop', d.shop); if (view !== 'search') flip?.('search'); else redraw(true); return; }
+    if (d.quest) { ui.closeModal?.(); ui.showPanelView?.('quests'); return; }
+    if (d.questgo) { ui.closeModal?.(); game.questTravel?.(d.questgo); return; }
     if (d.item) { if (!its.id) its.listScroll = body.scrollTop; its.id = d.item; its.allDrops = its.allBoss = its.allThen = false; noteRecent(ui, 'item', d.item); if (view !== 'items') flip?.('items'); else redraw(true); return; }
     if (d.region) { st.places.id = d.region; noteRecent(ui, 'region', d.region); if (view !== 'places') flip?.('places'); else redraw(true); return; }
     if (d.more) { its.shown = (its.shown || ITEM_PAGE) + ITEM_PAGE; refreshList(); return; }
@@ -177,7 +227,7 @@ export function renderEncyclopedia(ui, body, view, flip) {
     if (d.allthen) { its.allThen = true; redraw(); return; }
     if (d.seeall) {
       // The whole list in its own section, already searched.
-      const q = st.search.query || '';
+      const q = searchAll(game, st.search.query || '').corrected || st.search.query || '';
       if (d.seeall === 'items') { Object.assign(its, { search: q, cat: 'all', disc: 'all', shown: ITEM_PAGE, id: null }); }
       else if (d.seeall === 'monsters') { const c = ui._codex; if (c) Object.assign(c, { search: q, id: null, shown: 40 }); }
       else if (d.seeall === 'compendium') { const c = ui._compendium; if (c) Object.assign(c, { query: q, id: null }); }
@@ -211,7 +261,7 @@ export function renderEncyclopedia(ui, body, view, flip) {
   });
 }
 
-/** Open any entry by kind: 'monster', 'item', 'region', 'skill' or 'article'. */
+/** Open any entry by kind: 'monster', 'item', 'region', 'skill', 'article' or 'shop'. */
 export function openEntry(ui, kind, id) {
   if (!ui || !id) return;
   const st = encyState(ui);
@@ -219,7 +269,17 @@ export function openEntry(ui, kind, id) {
   if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id); return; }
   if (kind === 'skill') { openSkillGuide(ui, id); return; }
   if (kind === 'item' && ITEMS[id]) { st.items.id = id; st.items.allDrops = st.items.allBoss = st.items.allThen = false; noteRecent(ui, 'item', id); openCodex(ui, null, { view: 'items' }); return; }
-  if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places' }); }
+  if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places' }); return; }
+  if (kind === 'shop') { st.search.shop = id; noteRecent(ui, 'shop', id); openCodex(ui, null, { view: 'search' }); }
+}
+
+/** Open the Search section with these words already typed (the command search's last row). */
+export function openSearch(ui, query = '') {
+  if (!ui) return;
+  const st = encyState(ui);
+  st.search.query = String(query || '');
+  st.search.shop = null;
+  openCodex(ui, null, { view: 'search' });
 }
 
 /** A Monster's name as the encyclopedia shows it ("???" until defeated). */

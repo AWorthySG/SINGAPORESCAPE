@@ -154,3 +154,23 @@
 .ency-gear { justify-content: flex-start; }
 .ency-gear .sgx-item { flex: none; min-height: 40px; }
 .ency-gear-why { flex: 1; min-width: 0; }
+
+/* ---------- Search results that answer the question ---------- */
+/* Name over its answer line ("Gather: Oak tree · Woodcutting 15"), a Go beside
+   it when the result has a place to go; full-width rows that are easy to tap. */
+.ency-hit-list { display: flex; flex-direction: column; gap: 6px; }
+.ency-hit { display: flex; align-items: stretch; gap: 6px; }
+.ency-hit > .ency-hit-row { flex: 1; min-width: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 52px; }
+.ency-hit-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ency-hit-text > b { overflow-wrap: anywhere; color: var(--aw-text); }
+.ency-hit-ic { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; }
+.ency-hit-go { flex: none; align-self: center; min-width: 58px; min-height: 44px; }
+.ency-fixed { margin: -4px 0 8px; }
+.ency-hits + .ency-hits { margin-top: 6px; }
+/* An item's "As gear" box: its stats as chips, rank, can you wear it, against what you wear. */
+.ency-gearbox { margin: 10px 0 4px; }
+.ency-stats { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+.ency-stat { padding: 3px 9px; border: 2px solid var(--aw-ink); border-radius: 999px; background: var(--aw-card); font-size: var(--fs-sm); font-weight: 800; }
+.ency-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ency-upgrade { color: #1f8a4c; }
+.ency-downgrade { color: #c0392b; }

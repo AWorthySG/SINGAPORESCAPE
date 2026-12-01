@@ -3,13 +3,16 @@
 // the matching are in game/cmdindex.js). Up / Down and Enter on a keyboard, a
 // tap on a phone; a row's small second button is its other action (a skill's
 // Go, a place's Map, a quest's Journal, an item's Codex page). Esc or a tap
-// outside closes it.
+// outside closes it. It searches the same index as the Codex window's Search
+// (game/lookup.js), and its last row carries the words over to that page.
 import { searchCommands, itemVerb, CMD_LIMIT } from '../game/cmdindex.js';
 import { QB_ACTIONS, runQuickAction, goSkill } from '../game/quickbar.js';
 import { regionInfo } from '../game/regioninfo.js';
 import { getItem } from '../data/items.js';
 import { qbIconHTML, typing } from './quickbar.js';
-import { openEntry } from './encyclopediaui.js';
+import { openEntry, openSearch } from './encyclopediaui.js';
+import { lookupSub, shopKeeper } from '../game/lookup.js';
+import { nearestShopkeeper, nearestNpcSpawn } from '../game/encyclopedia.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const QB_ON = (id, game) => (QB_ACTIONS[id]?.on ? QB_ACTIONS[id].on(game) : null);
@@ -20,11 +23,12 @@ export function entrySub(game, e) {
   switch (e.kind) {
     case 'window': return 'Window';
     case 'action': { const on = game ? QB_ON(e.id, game) : null; return on === null ? 'Action' : `Action · ${on ? 'on' : 'off'}`; }
-    case 'skill': return `Skill · level ${game?.skills?.level?.(e.id) ?? 1}`;
+    case 'skill': case 'monster': return lookupSub(game, e);   // a skill's next unlock, where a monster lives
     case 'quest': { const st = game?.quests?.[e.id]?.state; return `Quest · ${st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started'}`; }
     case 'place': return 'Place';
-    case 'monster': return `${e.boss ? 'Boss' : 'Monster'} · level ${e.level}`;
-    case 'item': return ['Item', e.bag && `bag ×${e.bag}`, e.worn && 'worn', e.bank && `bank ×${e.bank}`].filter(Boolean).join(' · ');
+    case 'item': if (e.lookup) return `Item · ${lookupSub(game, e)}`;
+      return ['Item', e.bag && `bag ×${e.bag}`, e.worn && 'worn', e.bank && `bank ×${e.bank}`].filter(Boolean).join(' · ');
+    case 'shop': case 'spell': case 'prayer': case 'ability': return lookupSub(game, e);
     default: return '';
   }
 }
@@ -39,6 +43,9 @@ export function entryVerbs(game, e) {
     case 'place': return ['Go', 'Map'];
     case 'monster': return ['Codex'];
     case 'item': { const v = VERB[itemVerb(game, e)]; return v === 'Codex' ? ['Codex'] : [v, 'Codex']; }
+    case 'shop': return ['Open', 'Go'];
+    case 'spell': return ['Guide'];
+    case 'prayer': case 'ability': return ['Read'];
     default: return ['Open'];
   }
 }
@@ -60,6 +67,16 @@ export function runEntry(ui, e, other = false) {
       return game.travelToTile(info.go);
     }
     case 'monster': return ui.openBestiary(e.id);
+    case 'shop': {
+      if (verb === 'Open') return openEntry(ui, 'shop', e.id);
+      const k = nearestShopkeeper(game, e.id) || (shopKeeper(e.id) && nearestNpcSpawn(game, shopKeeper(e.id).id));
+      if (!k) { game.msg("That shop isn't open in your world yet.", 'system'); return false; }
+      game.msg(`You head for ${e.label}.`, 'system');
+      return game.travelToTile({ x: k.x, y: k.y });
+    }
+    case 'spell': return ui.openSkillGuide('magic');   // its spell list
+    case 'prayer': return openEntry(ui, 'article', 'prayers');
+    case 'ability': return openEntry(ui, 'article', 'abilities');
     case 'item': {
       if (verb === 'Codex') return openEntry(ui, 'item', e.id);
       if (verb === 'Fetch') { game.msg(`Your ${getItem(e.id).name.toLowerCase()} is in the bank: heading there.`, 'system'); return runQuickAction(game, 'bank', ui); }
@@ -116,6 +133,7 @@ export class CmdSearch {
     });
     el.addEventListener('click', (e) => {
       if (!e.target.closest('.cs-box')) { this.close(); return; }   // a tap outside the box
+      if (e.target.closest('.cs-codex')) { const q = input.value; this.close(); openSearch(this.ui, q); return; }
       const row = e.target.closest('.cs-row');
       if (row) this.pick(Number(row.dataset.i), !!e.target.closest('.cs-alt'));
     });
@@ -152,8 +170,10 @@ export class CmdSearch {
 
   draw(text = this.el.querySelector('.cs-input').value) {
     const list = this.el.querySelector('.cs-list');
+    // The words carried over to the Codex window's Search: every match, grouped, with pages.
+    const more = text.trim() ? `<button type="button" class="cs-codex">🔎 Search the Codex for “${esc(text.trim())}”</button>` : '';
     if (!this.results.length) {
-      list.innerHTML = `<div class="cs-empty">${text.trim() ? 'Nothing matches. Try fewer letters.' : 'Type a few letters: <b>bank</b>, <b>smlt</b>, <b>map</b>, a monster, a quest, an item…'}</div>`;
+      list.innerHTML = `<div class="cs-empty">${text.trim() ? 'Nothing matches. Try fewer letters.' : 'Type a few letters: <b>bank</b>, <b>smlt</b>, <b>map</b>, a monster, a quest, an item…'}</div>${more}`;
       return;
     }
     list.innerHTML = this.results.map((e, i) => {
@@ -161,7 +181,7 @@ export class CmdSearch {
       return `<div class="cs-row${i === this.sel ? ' sel' : ''}" role="option" aria-selected="${i === this.sel}" data-i="${i}">`
         + `<span class="cs-ic">${qbIconHTML(e.icon, 26)}</span><span class="cs-text"><b>${esc(e.label)}</b><small>${esc(entrySub(this.game, e))}</small></span>`
         + `<button type="button" class="cs-main">${main}</button>${alt ? `<button type="button" class="cs-alt">${alt}</button>` : ''}</div>`;
-    }).join('');
+    }).join('') + more;
     list.querySelector('.cs-row.sel')?.scrollIntoView?.({ block: 'nearest' });
   }
 
