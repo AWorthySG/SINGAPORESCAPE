@@ -1,5 +1,6 @@
 import { ITEMS, getItem } from '../data/items.js';
 import { EQUIP_SLOTS, QUICK_TYPES, canDualPair } from './equipment.js';
+import { gearScore } from './gearscore.js';
 
 // Gear guide: one comparable "rating" per piece of equipment, plus helpers to
 // compare a piece against what's worn and to rank everything in a slot.
@@ -143,7 +144,9 @@ export function statDeltas(mine, theirs, id, worn) {
 // one in hand is still weighed (the tooltip shows how it compares) but marked
 // `otherType`: Equip best won't swap types, so isUpgrade doesn't call it one. Without it
 // (no player to ask) every stat counts, as before. The owner found the green
-// arrow calling things upgrades that Wear it then refused.
+// arrow calling things upgrades that Wear it then refused. With a game behind
+// the equipment (Game sets equipment.game), both pieces are tried on and the
+// damage you'd deal decides, as Equip best weighs them (gearscore.js).
 export function compareGear(id, equipment, slot = null, q = null, mode = null) {
   const eq = getItem(id).equip;
   if (!eq) return null;
@@ -168,7 +171,9 @@ export function compareGear(id, equipment, slot = null, q = null, mode = null) {
   if (mode) {
     const wt = getItem(worn).equip?.weaponType;
     const otherType = eq.slot === 'weapon' && !!wt && eq.weaponType !== wt && !beats;
-    const d = offenceFirstScore(id, equipment, mode, myCopy, q, beats) - offenceFirstScore(worn, equipment, mode, theirCopy, wornQ, beats);
+    const s = slot || eq.slot, game = equipment.game;
+    const d = game ? gearScore(game, s, id, q) - gearScore(game, s, worn, wornQ)
+      : offenceFirstScore(id, equipment, mode, myCopy, q, beats) - offenceFirstScore(worn, equipment, mode, theirCopy, wornQ, beats);
     return { worn, verdict: d > 0 ? 'upgrade' : d < 0 ? 'downgrade' : 'same', deltas, ratingDelta, otherType };
   }
   return { worn, verdict: ratingDelta > 0 ? 'upgrade' : ratingDelta < 0 ? 'downgrade' : 'same', deltas, ratingDelta };

@@ -78,6 +78,8 @@
 }
 .gc-status.gc-met { background: #e8efe3; }
 .gc-status.gc-locked { background: #f3dfd2; }
+/* How much more damage you'd deal with it on (Equip best's own measure). */
+.gc-dps { margin: 0; font-size: var(--fs-md); font-weight: 700; }
 .gc-met, .gc-gain { color: #234e47; }
 .gc-locked, .gc-loss { color: #862f24; }
 

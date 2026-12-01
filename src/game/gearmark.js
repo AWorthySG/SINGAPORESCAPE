@@ -16,7 +16,7 @@
 // gear, levels, class or style change. No DOM, no Math.random.
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS, canDualPair, canDualWield } from './equipment.js';
-import { offenceFirstScore, swingBeats } from './gear.js';
+import { gearScore } from './gearscore.js';
 import { pickGain } from './bestpick.js';
 
 /** How a dual wielder's spare weapon would do in the off-hand, as Equip best's
@@ -26,10 +26,10 @@ import { pickGain } from './bestpick.js';
 export function offhandGain(game, id, q = null, mode = game.combatMode()) {
   const eqp = game.equipment, main = eqp.get('weapon');
   if (!main || !canDualWield(main) || !canDualPair(id, main)) return null;
-  const beats = swingBeats(main), off = eqp.get('shield');
-  const score = (x, xq) => offenceFirstScore(x, eqp, mode, eqp.copyFor(x, 'shield'), xq, beats);
+  const off = eqp.get('shield');
   if (!canDualPair(off, main)) return 1;
-  return score(id, q || null) - score(off, eqp.qualityIn('shield'));
+  // Each tried on in the off-hand, as Equip best's off-hand pass weighs it (gearscore.js).
+  return gearScore(game, 'shield', id, q || null) - gearScore(game, 'shield', off, eqp.qualityIn('shield'));
 }
 
 /** 'up', 'down' or null for one copy (`id`, quality `q`), worked out afresh. */

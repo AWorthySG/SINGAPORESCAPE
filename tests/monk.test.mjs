@@ -275,6 +275,9 @@ test('the bag tooltip and the equip message weigh monk gloves against the off-ha
   assert.match(tip, /▲ Upgrade vs Rune monk gloves/);
   assert.doesNotMatch(tip, /Downgrade/);
   // Spare knuckles in the off-hand: gloves going in are called an upgrade.
+  // (Plain knuckles: the ★5 ones above out-damage plain rune gloves by a hair, 0.3%,
+  // once Equip best tries each on (gearscore.js), so swapping them in is no upgrade.)
+  delete g.equipment.refines.rune_knuckles;
   g.equipment.set('shield', 'rune_knuckles'); g.inventory.add('rune_monk_gloves', 1);
   g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'rune_monk_gloves'));
   assert.equal(g.equipment.get('shield'), 'rune_monk_gloves');
