@@ -128,6 +128,8 @@ import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
+import { keepDepth } from '../render/depthview.js';
+import { installDepthNote } from './depthnote.js';
 import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
@@ -368,6 +370,7 @@ export class UI {
     this.quickBar = new QuickBar(this);     // one-tap favourites (quickbar.js)
     watchUpgrades(this);   // "Wear it" when loot beats your gear (whatnextui.js)
     installJourneyNotices(this);
+    installDepthNote(this);   // "Depth view paused to keep things smooth", with Turn back on (depthnote.js)
     installBossFinder(this);   // the Boss Finder window and boss alerts (bossfinderui.js)
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', () => this.scheduleInventory());
@@ -3629,20 +3632,38 @@ export class UI {
 
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
-    cycle('Graphics', () => (this.game.lowFx ? 'Low (faster)' : 'High'), () => {
+    // Low graphics is flat by design (no depth view): the chip says so.
+    let angleRow = null, depthRow = null;
+    cycle('Graphics', () => (this.game.lowFx ? 'Low (faster, flat view)' : 'High'), () => {
       this.game.lowFx = !this.game.lowFx;
       try { localStorage.setItem('singaporescape:gfx', this.game.lowFx ? 'low' : 'high'); } catch {}
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
+      depthRow?.refresh(); angleRow?.refresh();
     });
-    // The tilted 2.5D camera (render/depthview.js); Low graphics keeps the flat view.
-    let angleRow = null;
-    row('Depth view', () => this.game.depthView !== false, () => {
-      this.game.depthView = this.game.depthView === false;
-      this.game.depthPaused = false;   // (set when a slow device gave it up for the visit, depthview.js)
+    // The tilted 2.5D camera (render/depthview.js). Its label says when it is
+    // not showing although on: paused to keep a slow moment smooth, or Low graphics.
+    // A tap while paused turns it back on (and keeps it on for the visit).
+    depthRow = row('Depth view', () => this.game.depthView !== false && !this.game.depthPaused, () => {
+      if (this.game.depthView !== false && this.game.depthPaused) keepDepth(this.game);
+      else {
+        this.game.depthView = this.game.depthView === false;
+        if (this.game.depthView) keepDepth(this.game);
+      }
       this.game.saveSoon = true;
       if (this.game.depthView && this.game.lowFx) this.game.msg('Depth view shows with Graphics on High.', 'system');
       angleRow?.refresh();
     });
+    {
+      const plain = depthRow.refresh, lbl = depthRow.querySelector('.set-lbl');
+      depthRow.refresh = () => {
+        plain();
+        const g = this.game;
+        lbl.textContent = g.depthView === false ? 'Depth view'
+          : g.lowFx ? 'Depth view (flat on Low graphics)'
+            : g.depthPaused ? 'Depth view (paused to keep things smooth)' : 'Depth view';
+      };
+      depthRow.refresh();
+    }
     // How far the depth view's camera leans back (render/projection.js): three
     // choices side by side, the current one lit; faded while Depth view is off.
     angleRow = group.appendChild(document.createElement('div'));

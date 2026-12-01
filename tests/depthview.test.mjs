@@ -15,7 +15,7 @@ import {
   DEPTH_TILT, makeProjection, projectRel, unprojectRel, worldToScreen, screenToWorld, rowTransform, projectFlat,
   CAMERA_ANGLES, CAMERA_ANGLE_DEFAULT, angleTilt,
 } from '../src/render/projection.js';
-import { depthTarget, easeTilt, shadowVec, hazeColour, DepthView, slowGiveUp, GIVE_UP_MS } from '../src/render/depthview.js';
+import { depthTarget, easeTilt, shadowVec, hazeColour, DepthView } from '../src/render/depthview.js';
 import { buildingSun } from '../src/render/streetdepth.js';
 
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
@@ -260,25 +260,8 @@ test('the tilt: on by default, flat in low graphics, headless or switched off, s
   assert.equal(t, 1);
   for (let i = 0; i < 200; i++) t = easeTilt(t, 0, 16);
   assert.equal(t, 0);
-  // A device that keeps running slow while tilted goes flat for the visit, once, and says so.
-  const msgs = [], slow = { ...g, fxTrim: true, msg: (m) => msgs.push(m), playMs: 0 }, st = {};
-  const play = (game, s, tilted) => { game.playMs += 16; return slowGiveUp(game, s, tilted, 16); };
-  for (let ms = 0; ms < GIVE_UP_MS - 100; ms += 16) assert.equal(play(slow, st, true), false);
-  slow.fxTrim = false; play(slow, st, true);
-  slow.fxTrim = true;
-  for (let ms = 0; ms < GIVE_UP_MS - 100; ms += 16) play(slow, st, true);
-  assert.ok(!slow.depthPaused, 'a moment of quick frames starts the count again');
-  for (let ms = 0; ms < GIVE_UP_MS * 2; ms += 16) slowGiveUp(slow, st, true, 16);
-  assert.ok(!slow.depthPaused, 'not on the title screen, where the clock stands still (loading runs slow anywhere)');
-  for (let ms = 0; ms < 200; ms += 16) play(slow, st, true);
-  assert.equal(slow.depthPaused, true);
-  assert.equal(msgs.length, 1);
-  assert.equal(depthTarget(slow, slow.camera, true), 0, 'flat for the rest of the visit');
-  for (let ms = 0; ms < GIVE_UP_MS * 2; ms += 16) play(slow, st, true);
-  assert.equal(msgs.length, 1, 'said once');
-  const flat = { ...g, fxTrim: true, playMs: 0 }, st2 = {};
-  for (let ms = 0; ms < GIVE_UP_MS * 2; ms += 16) play(flat, st2, false);
-  assert.ok(!flat.depthPaused, 'slow frames with the flat view are none of its business');
+  // (When a slow device pauses it, and how it comes back: depthguard.test.mjs.)
+  assert.equal(depthTarget({ ...g, depthPaused: true }, g.camera, true), 0, 'paused: flat');
 });
 
 test('a headless game stays flat, and the setting is saved (older saves: on)', () => {
@@ -367,4 +350,49 @@ test('the renderer: tilted, the ground goes through the warp; low graphics and h
   for (let i = 0; i < 10; i++) r.render(1000 + i * 16);
   assert.equal(g.camera.tilt, 0);
   assert.equal(new DepthView().ok, false);
+});
+
+test('the renderer: cats, town birds and critters stand upright, and only a truly slow device pauses the tilt', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const g = newGame();
+    g.camera.resize(390, 844, 1.76, 2);
+    const player = g.player.renderCenter();
+    g.camera.follow(player.x, player.y, 1, g.world);
+    const main = recordingCtx();
+    const r = new Renderer(g, { width: Math.ceil(g.camera.viewW), height: Math.ceil(g.camera.viewH) }, main);
+    const seen = {};
+    const groundOf = r.amb.drawGround.bind(r.amb);
+    r.amb.drawGround = (ctx, objs, ox, oy, t, upright) => { seen.groundCtx = ctx; seen.upright = upright; return groundOf(ctx, objs, ox, oy, t, upright); };
+    r.amb.drawStanding = (ctx, objs, ox, oy, t, pj) => { seen.standCtx = ctx; seen.standPj = pj; };
+    r.critters.drawAir = (ctx, ox, oy, t, pj) => { seen.airPj = pj; };
+    g.reduceMotion = true;
+    r.render(1000);
+    assert.ok(r._pj, 'tilted');
+    assert.equal(seen.groundCtx, r.depth.g, 'glints and flock shadows go on the ground canvas');
+    assert.equal(seen.upright, true, '...but not the cats and birds (the warp would squash them)');
+    assert.equal(seen.standCtx, main, 'they are drawn after the warp, on the screen');
+    assert.equal(seen.standPj, r._pj, '...through the projection');
+    assert.equal(seen.airPj, r._pj, 'butterflies and fireflies each at their own row');
+    // The lair label waits for the warp, then stands upright at the ring's row.
+    main.calls.length = 0;
+    r._drawLairLabel('Boss lair · back in 9s', 100, 200);
+    const firstSet = main.calls.findIndex(([k]) => k === 'setTransform'), text = main.calls.findIndex(([k]) => k === 'fillText');
+    assert.ok(firstSet >= 0 && firstSet < text, 'set to its row before the text');
+    // Frames: a teleport hitch with the extras trimmed doesn't pause it...
+    g.fxTrim = true;
+    let t = 2000;
+    const frames = (n, dt) => { for (let i = 0; i < n; i++) { t += dt; g.playMs = (g.playMs || 0) + dt; r.render(t); } };
+    frames(30, 16);
+    g.player.x += 40;   // the jump
+    frames(3, 300);
+    frames(700, 16);
+    assert.ok(!g.depthPaused, 'a teleport hitch is not a slow device');
+    assert.ok(g.camera.tilt > 0);
+    // ...frames slow all the time do, and the tilt eases out.
+    frames(250, 50);
+    assert.equal(g.depthPaused, true);
+    frames(60, 50);
+    assert.equal(g.camera.tilt, 0, 'flat while paused');
+  } finally { delete globalThis.document; }
 });

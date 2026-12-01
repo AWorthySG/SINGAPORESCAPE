@@ -100,7 +100,7 @@ import { foeThreat } from '../ui/bossbar.js';
 import { applyRow, applyScreen, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
-import { DepthView, depthTarget, easeTilt, shadowVec, slowGiveUp } from './depthview.js';
+import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
@@ -227,6 +227,7 @@ export class Renderer {
     this._lastT = 0;
     this.groundTex = this._loadGroundTextures();
     this.depth = new DepthView();    // the depth view: tilted ground, cast shadows, haze (depthview.js)
+    this.depthGuard = new DepthGuard();   // pauses it on a device that truly can't keep up, and tries again later
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
     game.bus?.on('mealready', ({ id, station }) => {
       this._meal = { img: itemIconImage(id), station, born: performance.now() };
@@ -291,7 +292,8 @@ export class Renderer {
     let ctx = main;
     bakeBudget.frame();   // this frame's allowance for one-off bakes (governor.js)
     const cam = game.camera;
-    const fdt = this._lastT ? Math.max(0, Math.min(100, timeMs - this._lastT)) : 16;
+    const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
+    const fdt = this._lastT ? Math.max(0, Math.min(100, rawDt)) : 16;
     this._lastT = timeMs;
     // The camera's zoom eases a little in fights (cinematics.js): draw at it.
     if (cam.screenW) ctx.setTransform(cam.dpr * cam.zoom, 0, 0, cam.dpr * cam.zoom, 0, 0);
@@ -329,7 +331,7 @@ export class Renderer {
     }
     this._pj = pj;
     this._vw = vw; this._vh = vh;
-    slowGiveUp(game, this._giveUp || (this._giveUp = {}), !!pj, fdt);   // a device that can't keep up goes flat
+    this.depthGuard.frame(game, !!pj, rawDt);   // a device that truly can't keep up goes flat for a while (depthview.js)
     const night = 1 - game.daylightFactor(); // 0 (noon) .. 1 (midnight) — lights, fireflies
     // Shadows lean and stretch with the sun (shadows.js); low graphics keeps the plain ones.
     const dayPhase = game.dayPhase();
@@ -769,13 +771,14 @@ export class Renderer {
     this._holdForStrike(timeMs);
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
     { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.hitTimes[0] - timeMs : this._foeWait); }
-    this.amb.drawGround(ctx, visObjs, ox, oy, timeMs);   // glints, flock shadows, cats, town birds (ambient.js)
+    this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // glints, flock shadows, cats, town birds (ambient.js)
     this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
     if (ground) {
       // The flat ground onto the screen, row by row at each row's distance (depthview.js).
       ctx = this.ctx = main;
       this.depth.warp(main, pj, dpr, this.canvas.width, this.canvas.height);
       applyScreen(main, pj);
+      this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
     drawables.sort((a, b) => (a.sortY - b.sortY) || (a.z - b.z));
     // Tilted, each stands at its row's scale about its feet (projection.js applyRow).
@@ -790,6 +793,7 @@ export class Renderer {
     }
 
     this._drawClueMarker(ox, oy, vw, vh, timeMs);
+    if (this._lairLabel) { const l = this._lairLabel; this._lairLabel = null; this._drawLairLabel(l.text, l.cx, l.cy); }
     // Things drifting in the air are drawn as they are about you (the row you stand on).
     if (pj) applyRow(ctx, pj, pj.fcy);
     this.amb.drawAir(ctx, ox, oy, timeMs);   // leaves, petals and birds, under the grade
@@ -811,11 +815,15 @@ export class Renderer {
     if (!game.fxTrim) this._drawVignette(svw, svh, night);
     this.fore.draw(ctx, game, svw, svh, cam.cx, cam.cy, timeMs, this.amb.wind, night, trim, calm);   // forest leaves in the foreground
     if (pj) applyRow(ctx, pj, pj.fcy);
-    this.critters.drawAir(ctx, ox, oy, timeMs);
+    this.critters.drawAir(ctx, ox, oy, timeMs, pj);   // (each at its own row while tilted)
+    if (pj) applyRow(ctx, pj, pj.fcy);
     this.motes.drawGlow(ctx, ox, oy, timeMs);   // sunlit motes and glow-flies, over the night
     if (pj) applyScreen(ctx, pj);
     this.fest.drawSky(ctx, game, svw, svh, fdt, trim);   // festival fireworks after dark (festivalfx.js)
+    const kite = pj && game.player.action?.type === 'wau';
+    if (kite) applyRow(ctx, pj, game.player.renderCenter().y + 12 - oy);   // tilted: the string starts at your hands
     drawSkyKite(ctx, game, ox, oy, calm ? 0 : timeMs);   // your kite up on its string while you fly (wauart.js)
+    if (kite) applyScreen(ctx, pj);
     this._drawParticles(ox, oy);
     this._drawProjectiles(ox, oy, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj);   // a Grace ward, stored Wrath, Holy Fire's brands
@@ -2192,16 +2200,26 @@ export class Renderer {
       ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke();
       const st = bt.status;
+      // Its label stands up off the ground: tilted, it waits for the warp
+      // (drawn upright at the ring's row by _drawLairLabel), not squashed with it.
       if (st?.state === 'respawning') {
         const text = `Boss lair · back in ${st.secs}s`;
-        ctx.save();
-        ctx.font = '800 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const w = ctx.measureText(text).width + 12;
-        ctx.fillStyle = 'rgba(34,48,74,0.85)'; ctx.fillRect(cx - w / 2, cy - 30, w, 18);
-        ctx.fillStyle = '#ffe9a8'; ctx.fillText(text, cx, cy - 21);
-        ctx.restore();
+        if (this._pj) this._lairLabel = { text, cx, cy };
+        else this._drawLairLabel(text, cx, cy);
       }
     }
+  }
+
+  _drawLairLabel(text, cx, cy) {
+    const { ctx } = this;
+    if (this._pj) applyRow(ctx, this._pj, cy);
+    ctx.save();
+    ctx.font = '800 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 12;
+    ctx.fillStyle = 'rgba(34,48,74,0.85)'; ctx.fillRect(cx - w / 2, cy - 30, w, 18);
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText(text, cx, cy - 21);
+    ctx.restore();
+    if (this._pj) applyScreen(ctx, this._pj);
   }
 
   _drawVignette(vw, vh, night = 0) {

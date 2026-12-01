@@ -421,8 +421,10 @@ export class AmbientLife {
   }
 
   /** On the ground, under everyone: water glints, flock shadows, hawker cats,
-   *  town birds pecking. `objs` are the objects in view. */
-  drawGround(ctx, objs, ox, oy, t) {
+   *  town birds pecking. `objs` are the objects in view. In the depth view
+   *  (`upright`) the cats and birds wait for drawStanding: on the ground
+   *  canvas the warp would squash them like the paving under them. */
+  drawGround(ctx, objs, ox, oy, t, upright = false) {
     this.drawn = 0;
     if (!this.on) return;
     this._glints(ctx, ox, oy, t);
@@ -444,11 +446,22 @@ export class AmbientLife {
       ctx.fill();
       ctx.restore();
     }
-    this._cats(ctx, objs, ox, oy, t);
+    if (!upright) this._standing(ctx, objs, ox, oy, t, null);
+  }
+
+  /** The depth view: the hawker cats and town birds, each upright at its own
+   *  row's scale (projection.js applyRow), after the ground's warp. */
+  drawStanding(ctx, objs, ox, oy, t, pj) {
+    if (this.on) this._standing(ctx, objs, ox, oy, t, pj);
+  }
+
+  _standing(ctx, objs, ox, oy, t, pj) {
+    this._cats(ctx, objs, ox, oy, t, pj);
     const b = this.birds;
     if (b.on && !b.flee) {
       for (let i = 0; i < b.n; i++) {
         const m = b.m[i], x = b.x + m.dx - ox, y = b.y + m.dy - oy;
+        if (pj) applyRow(ctx, pj, y + 2.5);
         const lift = 2 * arc(m.hop / BIRD_HOP_MS);
         const peck = Math.sin(m.p * 0.006 + i) > 0.6;
         // A pigeon bobs through its painted pecking loop; mynas and sparrows peck now and then.
@@ -509,7 +522,7 @@ export class AmbientLife {
     return !!w && w.inBounds(x, y) && !w.objectAt(x, y) && w.terrainAt(x, y) !== TERRAIN.WATER;
   }
 
-  _cats(ctx, objs, ox, oy, t) {
+  _cats(ctx, objs, ox, oy, t, pj = null) {
     if (!objs) return;
     let n = 0;
     const asleep = this._night > 0.55;
@@ -531,6 +544,7 @@ export class AmbientLife {
         : fxLoop('critter', 'cat_tail', t, TAIL_MS, h * 4000);
       const img = art || this._sprite(`cat-${coat}-${asleep ? 'z' : 's'}`);
       if (!img) continue;
+      if (pj) applyRow(ctx, pj, y + 1);
       ctx.fillStyle = 'rgba(34,48,74,0.2)';
       ctx.beginPath(); ctx.ellipse(x, y + 1, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
       if (art) { drawFx(ctx, art, x, y - 11, 24, side > 0); this.drawn++; continue; }   // facing the stall
