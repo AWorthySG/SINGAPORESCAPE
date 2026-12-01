@@ -1097,3 +1097,35 @@ test('December batch 09 species rigs (RS201-RS210): every painted part ships, on
   }
   assert.equal(parts, 68, 'all 68 painted parts are used');
 });
+
+test('December batch 10 species rigs (RS211-RS220): every painted part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { slag_slime: 'float', paddy_locust: 'biped', runaway_cassowary: 'biped', pelesit: 'quad', temasek_guardian: 'biped',
+    pitcher_plant: 'plant', bronze_warrior: 'biped', asian_koel: 'biped', orchid_mantis: 'biped', slow_loris: 'quad' };
+  const ALT = { slag_slime: ['face_attack'], paddy_locust: ['head_attack'], runaway_cassowary: ['head_attack'], pelesit: ['head_open'], temasek_guardian: ['head_attack'],
+    pitcher_plant: ['head_attack'], bronze_warrior: ['head_attack'], asian_koel: ['head_attack'], orchid_mantis: ['head_attack'], slow_loris: ['head_open'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  // The pitcher plant sways as a whole on the plant plan, as the carnivorous plant does; the others move only their parts.
+  assert.ok(CREATURE_RIGS.pitcher_plant.body && CREATURE_RIGS.pitcher_plant.parts.head.grow, 'the pitcher sways and swells to snap');
+  // The cassowary's near wing was delivered as an empty layer: left out, not drawn as a blank.
+  assert.ok(!CREATURE_RIGS.runaway_cassowary.files.includes('arm_near'));
+  assert.ok(!existsSync(new URL('../assets/creatures/species/rig/runaway_cassowary_arm_near.webp', import.meta.url)));
+  assert.equal(parts, 67, 'all 67 painted parts are used');
+});
