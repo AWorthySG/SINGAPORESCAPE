@@ -155,7 +155,10 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05 };
+// Insects whose two wings stand on the same side of the body beat them the same
+// way, and fold the near one back to its delivered down picture too.
+const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
 
 // --- measured from the sheets (tools: cut, fit against the assembled picture, bake) ---
 const RIG_DATA = {
@@ -455,7 +458,7 @@ const RIG_DATA = {
   // and both fold back to the delivered down pictures at the bottom of the stroke.
   mosquito: { plan: 'flier', kind: 'species', fit: 1.065, ground: 0.9326,
     order: ['wing_far', 'wing_near', 'feet', 'body'],
-    acting: { wing_near: { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] } },
+    acting: { wing_near: NEAR_WING_DOWN },
     piv: { body: [0.5234, 0.6272], wing_near: [0.5055, 0.5265], wing_far: [0.5503, 0.4817], feet: [0.454, 0.7928], wing_near_down: [0.5055, 0.5265], wing_far_down: [0.5503, 0.4817] } },
   stray_dog: { plan: 'quad', kind: 'species', fit: 1.077, ground: 0.9344,
     order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
@@ -481,6 +484,38 @@ const RIG_DATA = {
   will_o_wisp: { plan: 'float', kind: 'species', fit: 1.153, ground: 0.9315,
     order: ['body', 'lower', 'face'],
     piv: { body: [0.5716, 0.6255], face: [0.7368, 0.64], lower: [0.4766, 0.5718], face_attack: [0.7368, 0.64] } },
+  // Species rigs F2 (December batch 05, RS161–RS170): uncropped 512px canvases, as F1.
+  water_monitor: { plan: 'quad', kind: 'species', fit: 1.169, ground: 0.9333,
+    order: ['tail', 'back_far', 'front_far', 'body', 'head', 'back_near', 'front_near'],
+    piv: { body: [0.4141, 0.5785], head: [0.4493, 0.6861], front_near: [0.441, 0.6385], front_far: [0.6293, 0.6675], back_near: [0.2548, 0.5619], back_far: [0.2258, 0.622], tail: [0.2196, 0.4978], head_open: [0.4493, 0.6861] } },
+  grey_heron: { plan: 'biped', kind: 'species', fit: 1.163, ground: 0.9334,
+    order: ['leg_far', 'leg_near', 'cape', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.4801, 0.5332], head: [0.595, 0.5486], arm_near: [0.5221, 0.3784], arm_far: [0.4956, 0.3674], leg_near: [0.4138, 0.6127], leg_far: [0.5155, 0.6061], cape: [0.3983, 0.5729], head_attack: [0.595, 0.5486] } },
+  mudskipper: { plan: 'swim', kind: 'species', fit: 1.163, ground: 0.9334,
+    order: ['arm_far', 'tail', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5369, 0.7262], head: [0.6028, 0.7382], tail: [0.2634, 0.7542], arm_near: [0.519, 0.7442], arm_far: [0.4111, 0.6324], head_attack: [0.6028, 0.7382] } },
+  river_otter: { plan: 'swim', kind: 'species', fit: 1.062, ground: 0.9346,
+    order: ['tail', 'body', 'arm_far', 'head', 'arm_near'],
+    piv: { body: [0.4548, 0.7133], head: [0.3192, 0.5733], tail: [0.4483, 0.8575], arm_near: [0.3665, 0.6401], arm_far: [0.6119, 0.78], head_attack: [0.3192, 0.5733] } },
+  field_rat: { plan: 'quad', kind: 'species', fit: 1.065, ground: 0.9346,
+    order: ['tail', 'back_far', 'back_near', 'body', 'head', 'front_far', 'front_near'],
+    piv: { body: [0.5174, 0.6414], head: [0.5379, 0.5328], front_near: [0.6546, 0.6352], front_far: [0.7755, 0.6414], back_near: [0.4416, 0.8503], back_far: [0.6649, 0.8523], tail: [0.3106, 0.8298], head_open: [0.5379, 0.5328] } },
+  sun_bear: { plan: 'biped', kind: 'species', fit: 1.129, ground: 0.9338,
+    order: ['leg_far', 'arm_far', 'body', 'leg_near', 'arm_near', 'head'],
+    piv: { body: [0.4886, 0.5446], head: [0.4844, 0.3725], arm_near: [0.4222, 0.4368], arm_far: [0.5798, 0.4575], leg_near: [0.387, 0.6732], leg_far: [0.584, 0.6773], head_attack: [0.4844, 0.3725] } },
+  water_buffalo: { plan: 'quad', kind: 'species', fit: 1.132, ground: 0.9337,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.489, 0.6189], head: [0.5993, 0.6329], front_near: [0.5833, 0.7012], front_far: [0.7097, 0.7353], back_near: [0.3003, 0.6811], back_far: [0.4308, 0.7453], tail: [0.2642, 0.5386], head_open: [0.5993, 0.6329] } },
+  wild_hornet: { plan: 'flier', kind: 'species', fit: 1.145, ground: 0.9336,
+    order: ['wing_far', 'wing_near', 'body', 'feet'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5202, 0.6608], wing_near: [0.4904, 0.5758], wing_far: [0.5435, 0.5206], feet: [0.4968, 0.7712], wing_near_down: [0.4904, 0.5758], wing_far_down: [0.5435, 0.5206] } },
+  kancil: { plan: 'quad', kind: 'species', fit: 1.099, ground: 0.9341,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'front_near', 'body', 'head'],
+    piv: { body: [0.4331, 0.6693], head: [0.5903, 0.6459], front_near: [0.4968, 0.7797], front_far: [0.6179, 0.7776], back_near: [0.261, 0.767], back_far: [0.3694, 0.784], tail: [0.2016, 0.6247], head_open: [0.5903, 0.6459] } },
+  house_crow: { plan: 'biped', kind: 'species', fit: 1.110, ground: 0.934,
+    order: ['leg_far', 'leg_near', 'cape', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5991, 0.5791], head: [0.7061, 0.5234], arm_near: [0.5902, 0.4343], arm_far: [0.5568, 0.4254], leg_near: [0.4677, 0.7194], leg_far: [0.6192, 0.7061], cape: [0.412, 0.686], head_attack: [0.7061, 0.5234] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
