@@ -1,4 +1,5 @@
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
+import { installBossFinder } from './bossfinderui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
@@ -366,6 +367,7 @@ export class UI {
     this.quickBar = new QuickBar(this);     // one-tap favourites (quickbar.js)
     watchUpgrades(this);   // "Wear it" when loot beats your gear (whatnextui.js)
     installJourneyNotices(this);
+    installBossFinder(this);   // the Boss Finder window and boss alerts (bossfinderui.js)
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', () => this.scheduleInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)

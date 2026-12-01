@@ -4,6 +4,7 @@ import { SKILLS } from '../data/skills.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { motionOff } from './motion.js';
+import { bossLairs, lairStatus, statusText, worldBossOf } from '../game/bossfinder.js';
 
 const FILTERS = [
   { id: 'mrt', name: 'MRT', badge: 'mrt' },
@@ -40,10 +41,22 @@ function terrainMarkers(game) {
     if (!n.temporary && n.def.shop) {
       buckets.shop.push({ f: 'shop', x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, label: n.name });
     }
-    if (n.def.boss && !n.temporary && n.alive) {
-      buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: `${n.name} (level ${n.def.level})` });
+  }
+  // Every boss's lair (bossfinder.js), not only the ones up right now: a live
+  // boss bright where it stands, a dead one greyed on its lair with the time
+  // it comes back; and a roaming World Boss. The live ones go first, so where
+  // two pins would overlap the bright one is drawn.
+  const lairs = bossLairs(game);
+  for (const n of [...lairs.filter((x) => x.alive), ...lairs.filter((x) => !x.alive)]) {
+    const name = `${n.name} (level ${n.def.level})`;
+    if (n.alive) buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: name });
+    else {
+      const s = lairStatus(game, n);
+      buckets.boss.push({ f: 'boss', x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, dead: true, label: `${name}: ${statusText(s).toLowerCase()}` });
     }
   }
+  const wb = worldBossOf(game);
+  if (wb) buckets.boss.unshift({ f: 'boss', x: wb.x, y: wb.y, label: `${wb.name} (roaming)` });
   for (const obj of game.world.objects) {
     const d = obj.def, f = filterByType.get(d.type);
     if (!f) continue;
@@ -265,7 +278,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
         const gap = f.zoom < 1.35 && m.f === 'boss' ? 22 : 16;
         if (hits.some((hit) => Math.hypot(hit.x - x, hit.y - y) < gap)) continue;
         const b = badgeSprite(style.badge, 7.5, dpr), size = b.width / dpr;
+        c.globalAlpha = m.dead ? 0.4 : 1;   // a dead boss's lair, greyed until it is back
         c.drawImage(b, x - size / 2, y - size / 2, size, size);
+        c.globalAlpha = 1;
         blocked.add(Math.floor(x / 8) + (Math.floor(y / 8) << 12));
       } else {
         const key = Math.floor(x / 8) + (Math.floor(y / 8) << 12);
