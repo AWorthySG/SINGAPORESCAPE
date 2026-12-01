@@ -40,6 +40,11 @@ function lateGame() {
 }
 const chatOf = (g) => { const out = []; g.bus.on('chat', (m) => out.push(m.text)); return out; };
 
+// (Recorded on main before the move. One pick changed since, on purpose: the
+// Legendary Champion's helm no longer replaces the jade full helm. Its Attack
+// and boss damage scored higher on the old hand-weighted sum, but tried on
+// (gearscore.js) it costs about 5% damage: the jade helm's 6% armour pierce
+// is worth more than the Attack's sliver of Melee power and 4% boss damage.)
 test('Equip best puts on the same gear as before the move (recorded on main before the change)', () => {
   const g = lateGame();
   for (const [id, n, q] of [['rune_sword', 2], ['dragon_sword', 1], ['rune_platebody', 1], ['dragon_platebody', 1], ['rune_sq_shield', 2],
@@ -50,13 +55,13 @@ test('Equip best puts on the same gear as before the move (recorded on main befo
   const before = wornSnapshot(g.equipment);
   const n = g.equipBest();
   const eq = g.equipment;
-  assert.equal(n, 3);
-  assert.deepEqual(eq.slots, { head: 'champions_helm', cape: null, amulet: null, weapon: 'starmetal_sword', body: 'jade_platebody', shield: 'orichalcum_buckler', legs: 'jade_platelegs', hands: null, feet: null, ring: 'jade_ring' });
-  assert.deepEqual(Object.fromEntries(EQUIP_SLOTS.map((s) => [s, eq.qualityIn(s)])), { head: 'legendary', cape: null, amulet: null, weapon: null, body: null, shield: null, legs: null, hands: null, feet: null, ring: null });
+  assert.equal(n, 2);
+  assert.deepEqual(eq.slots, { head: 'jade_full_helm', cape: null, amulet: null, weapon: 'starmetal_sword', body: 'jade_platebody', shield: 'orichalcum_buckler', legs: 'jade_platelegs', hands: null, feet: null, ring: 'jade_ring' });
+  assert.deepEqual(Object.fromEntries(EQUIP_SLOTS.map((s) => [s, eq.qualityIn(s)])), { head: null, cape: null, amulet: null, weapon: null, body: null, shield: null, legs: null, hands: null, feet: null, ring: null });
   assert.deepEqual(eq.refines, { starmetal_sword: 9 });
   assert.deepEqual(eq.offRefines, {});
   assert.deepEqual(Object.fromEntries(Object.entries(eq.enchants).map(([k, v]) => [k, v.map((l) => `${l.stat}:${l.value}`)])), { starmetal_sword: ['crit:5', 'critDmg:15', 'atkPct:10'] });
-  assert.deepEqual([...wanted].sort(), ['head', 'shield', 'weapon']);
+  assert.deepEqual([...wanted].sort(), ['shield', 'weapon']);
   for (const slot of wanted) assert.notEqual(before.slots[slot], eq.get(slot), `${slot} changed`);
   assert.equal(g.equipBest(), 0, 'and a second press changes nothing');
 });

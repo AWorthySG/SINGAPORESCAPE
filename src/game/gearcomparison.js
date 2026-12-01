@@ -2,9 +2,10 @@ import { COMBAT_BEAT_MS } from '../config.js';
 import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noShieldMsg, shieldBarred, sigBarred } from '../data/classes.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { applyCarry, planCarry } from './carry.js';
+import { applyCarry, planCarry, scoreAfterCarry } from './carry.js';
 import { Equipment, canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
-import { STAT_LABELS, reqLevel, swingBeats } from './gear.js';
+import { STAT_LABELS, reqLevel, swingBeats, weaponStyle } from './gear.js';
+import { dpsWith } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
 
@@ -86,9 +87,20 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
     || (canDualWield(off) && !canDualPair(id, off))) ? off : null;
   if (stowed) preview.clearSlot('shield');
   const beforeSets = eq.activeSets(), afterSets = preview.activeSets();
+  // The damage you'd deal before and after, each piece tried on as it would be
+  // worn (★ and lines carried over): the very sum Equip best and the ▲ / ▼ go by
+  // (gearscore.js), so the window can't tell a different story from them.
+  // Only for a piece you can wear, of the style you fight with.
+  const sameStyle = baseSlot !== 'weapon' || !worn || getItem(worn).equip.slot !== 'weapon' || weaponStyle(worn) === weaponStyle(id);
+  let damage = null;
+  if (ready && sameStyle && game.combatMode) {
+    const from = dpsWith(game, slot, worn, wornQuality);
+    const to = scoreAfterCarry(eq, id, slot, (x) => dpsWith(game, slot, x, q), q);
+    damage = { from, to, change: from > 0 ? to / from - 1 : null };
+  }
 
   return {
-    id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed,
+    id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage,
     stats: compareStats(id, worn, preview.itemBonuses(id, preview.copyIn(slot), q), current, slot),
     gainedSets: afterSets.filter((set) => !beforeSets.includes(set)),
     lostSets: beforeSets.filter((set) => !afterSets.includes(set)),

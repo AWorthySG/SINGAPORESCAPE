@@ -8,7 +8,8 @@
 // could take it. No DOM, no Math.random.
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
-import { offenceFirstScore, gearRating, weaponStyle, statDeltas, swingBeats } from './gear.js';
+import { gearRating, weaponStyle, statDeltas } from './gear.js';
+import { gearScore } from './gearscore.js';
 import { planCarry, scoreAfterCarry } from './carry.js';
 import { swapWorth } from './statworth.js';
 import { betterRoundsInPack } from './rounds.js';
@@ -32,13 +33,11 @@ export function pickGain(game, s, mode = game.combatMode()) {
   // strongest first: knuckles first and gloves second hit hardest, and the off-hand pass
   // then puts the gloves beside them.
   if (eq.slot === 'weapon' && takesMainHand(game.jobClass, s.id, main)) {
-    const gain = offenceFirstScore(s.id, eqp, mode, 'main', s.q || null) - offenceFirstScore(main, eqp, mode, eqp.copyIn('weapon'), eqp.qualityIn('weapon'));
+    const gain = gearScore(game, 'weapon', s.id, s.q || null) - gearScore(game, 'weapon', main, eqp.qualityIn('weapon'));
     return { slot: 'weapon', gain, rank: 1e15 + gearRating(s.id) };
   }
   if (eq.slot === 'weapon' && main && canDualPair(s.id, main) && eq.weaponType !== getItem(main).equip.weaponType) {
-    const beats = swingBeats(main), off = eqp.get('shield');
-    const offScore = (id, q = null) => offenceFirstScore(id, eqp, mode, eqp.copyFor(id, 'shield'), q, beats);
-    const gain = offScore(s.id, s.q || null) - (canDualPair(off, main) ? offScore(off, eqp.qualityIn('shield')) : 0);
+    const gain = gearScore(game, 'shield', s.id, s.q || null) - gearScore(game, 'shield', eqp.get('shield'), eqp.qualityIn('shield'));
     return { slot: 'shield', gain, rank: gain > 0 ? gain : 0 };
   }
   const worn = eqp.get(eq.slot);
@@ -51,9 +50,11 @@ export function pickGain(game, s, mode = game.combatMode()) {
   // (A tool in hand, such as an axe, has no type and is always swapped for a weapon.)
   const wornType = worn && getItem(worn).equip.weaponType;
   if (eq.slot === 'weapon' && wornType && game.jobClass && eq.weaponType !== wornType) return null;
-  // Offensive stats first: damage decides, Defence and HP only break a tie.
-  // Each copy is weighed with its own quality (`q`), the worn piece with its own.
-  const score = (id, q = null) => offenceFirstScore(id, eqp, mode, 'main', q);
+  // The damage you would really deal decides, Defence and HP only break a tie
+  // (gearscore.js: each copy is tried on with its own quality `q`, the worn
+  // piece weighed as it is). It used to be a hand-weighted sum of stats, which
+  // kept a Mythic Celestial wand over a plain Eternal one that deals 3.5% more.
+  const score = (id, q = null) => gearScore(game, eq.slot, id, q);
   // Refine and enchantments carry over to a better piece (carry.js), and
   // mastery belongs to the gear type, so a higher tier of the same line
   // (the same weapon type, or the same armour family) goes on first, the
@@ -62,7 +63,7 @@ export function pickGain(game, s, mode = game.combatMode()) {
   // Mythic copy that is still stronger). Anything else is weighed as it
   // will be worn, after the carry, and must be stronger.
   const q = s.q || null, wornQ = worn ? eqp.qualityIn(eq.slot) : null;
-  const gain = (worn ? scoreAfterCarry(eqp, s.id, eq.slot, (id) => score(id, q), q) : score(s.id, q)) - (worn ? score(worn, wornQ) : 0);
+  const gain = (worn ? scoreAfterCarry(eqp, s.id, eq.slot, (id) => score(id, q), q) : score(s.id, q)) - score(worn || null, wornQ);
   const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
   let rank = gain > 0 ? gain : 0;
   if (sameLine && gearRating(s.id) > gearRating(worn)) rank = gain >= 0 ? 1e15 + gearRating(s.id) : 0;
@@ -125,7 +126,7 @@ export function carryPreview(game, id, q = null, mode = game.combatMode()) {
   const copyIn = eqp.copyIn(slot), wornQ = eqp.qualityIn(slot);
   const now = eqp.itemBonuses(worn, copyIn, wornQ);
   const then = scoreAfterCarry(eqp, id, slot, (x) => eqp.itemBonuses(x, 'main', q), q);
-  const gain = scoreAfterCarry(eqp, id, slot, (x) => offenceFirstScore(x, eqp, mode, 'main', q), q) - offenceFirstScore(worn, eqp, mode, copyIn, wornQ);
+  const gain = scoreAfterCarry(eqp, id, slot, (x) => gearScore(game, slot, x, q), q) - gearScore(game, slot, worn, wornQ);
   const verdict = wouldWear(game, { id, q }, mode) || gain > 0 ? 'upgrade' : gain < 0 ? 'downgrade' : 'same';
   const deltas = statDeltas(then, now, id, worn);
   const worth = swapWorth(game, eqp.styleFits(id) ? then : {}, eqp.styleFits(worn) ? now : {});

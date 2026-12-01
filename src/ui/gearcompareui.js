@@ -51,11 +51,23 @@ function equipFromComparison(game, data) {
   return true;
 }
 
+/** The damage line: how much more (or less) you'd deal per second with it on,
+ *  the measure Equip best and the ▲ / ▼ go by (gearscore.js). Stats alone
+ *  can mislead: a mage's Magic bonus adds little, Magic bonus % and Attack speed % a lot. */
+export function damageHTML(dmg) {
+  if (!dmg || dmg.change == null) return '';
+  const pct = dmg.change * 100, a = Math.abs(pct);
+  if (a < 0.05) return '<p class="gc-dps">Damage: about the same as what you wear</p>';
+  const text = `${pct > 0 ? '+' : '−'}${a >= 10 ? a.toFixed(0) : a.toFixed(1)}%`;
+  return `<p class="gc-dps ${pct > 0 ? 'gc-gain' : 'gc-loss'}">Damage: <b>${text}</b> per second vs what you wear</p>`;
+}
+
 function detailsHTML(data, source) {
   const { slot, quality, worn, wornQuality, checks, carry, stowed, ready, stats } = data;
   const suffix = source === 'boss' ? 'Plain drop preview' : data.twoHanded ? 'Two-handed' : '';
   const items = `<div class="gc-items">${gearCard('Equipped', worn, wornQuality)}${gearCard('Compared item', data.id, quality, suffix)}</div>`;
-  const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`;
+  const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`
+    + damageHTML(data.damage);
   const notes = [
     data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
     data.style ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory${data.styleFits ? '' : ' · offensive bonuses need that fighting style'}` : '',

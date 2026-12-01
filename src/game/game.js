@@ -12,9 +12,10 @@ import { arrangeMining } from '../data/miningLayout.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
-import { compareGear, deltaText, gearRating, effectiveRating, offenceFirstScore, weaponStyle, reqLevel, swingBeats } from './gear.js';
+import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';   // Equip best's rule, shared with every "upgrade" signal
+import { gearScore } from './gearscore.js';   // ...which tries each piece on and weighs the damage you'd deal
 import { RARITY, dropRarity, lootDelay, rollQuality, QUALITY, NORMAL_GEAR_SKIP, qualityName } from './loot.js';
 import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
@@ -511,6 +512,8 @@ export class Game {
     this.equipment = new Equipment(this.bus);
     this.shrine = new Shrine();   // the Offering Shrine's blessings (see shrine.js)
     this.equipment.extra = () => this.outsideBonuses();   // life skill perks and shrine blessings count with your gear
+    // compareGear's verdict tries pieces on to weigh your damage (gearscore.js), which needs the game. Hidden from loops and copies.
+    Object.defineProperty(this.equipment, 'game', { value: this, configurable: true });
     this.bank = new Bank(this.bus);
 
     this.player = new Player(data.spawnPoint.x, data.spawnPoint.y);
@@ -6710,10 +6713,9 @@ export class Game {
     const main = this.equipment.get('weapon');
     if (canDualWield(main)) {
       const off = this.equipment.get('shield');
-      // Each candidate as it would be worn there: a twin of the main weapon reads its off-hand copy's
+      // Each candidate tried on there (gearscore.js): a twin of the main weapon reads its off-hand copy's
       // upgrades, and every one strikes on the main hand's beat (a Monk's gloves keep up with its knuckles).
-      const beats = swingBeats(main);
-      const offScore = (id, q = null) => offenceFirstScore(id, this.equipment, mode, this.equipment.copyFor(id, 'shield'), q, beats);
+      const offScore = (id, q = null) => gearScore(this, 'shield', id, q);
       let bi = -1, br = canDualPair(off, main) ? offScore(off, this.equipment.qualityIn('shield')) : -1;
       this.inventory.slots.forEach((s, i) => {
         if (s && canDualPair(s.id, main) && this._canEquipNow(s.id) && offScore(s.id, s.q || null) > br) { bi = i; br = offScore(s.id, s.q || null); }

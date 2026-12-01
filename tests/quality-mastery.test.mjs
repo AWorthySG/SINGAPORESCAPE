@@ -14,7 +14,7 @@ import { Equipment } from '../src/game/equipment.js';
 import { masteryType, masteryTypeName, MASTERY_RANKS, qualityBonuses } from '../src/game/mastery.js';
 import { QUALITY, qualityName } from '../src/game/loot.js';
 import { sacrificeXp, sacrificeGear } from '../src/game/salvage.js';
-import { offenceFirstScore } from '../src/game/gear.js';
+import { dpsWith } from '../src/game/gearscore.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { Game } from '../src/game/game.js';
@@ -156,7 +156,6 @@ test('a kill drop flies into the pack with its quality, named in the loot messag
 
 test('Equip best weighs each copy as it would be worn: quality, type mastery and the carry', () => {
   const g = hero();
-  const mode = g.combatMode();
   // Two copies of the same sword: the Legendary one goes on, the plain one comes off.
   g.equipment.set('weapon', 'rune_sword');
   g.inventory.add('rune_sword', 1, 'legendary');
@@ -165,10 +164,11 @@ test('Equip best weighs each copy as it would be worn: quality, type mastery and
   assert.deepEqual(g.inventory.qualities('rune_sword'), [null], 'the plain copy went back to the pack');
   assert.equal(g.equipBest(), 0, 'and nothing swaps back');
   // A higher tier of the same line goes on only if it is at least as strong
-  // as the worn copy: find a lower tier whose Mythic copy beats the next tier up.
+  // as the worn copy: find a lower tier whose Mythic copy beats the next tier up
+  // (by the damage it really deals: gearscore.js tries each on).
   const h = hero();
   const pairs = [['steel_sword', 'mithril_sword'], ['mithril_sword', 'adamant_sword'], ['adamant_sword', 'rune_sword'], ['iron_sword', 'steel_sword']];
-  const pick = pairs.find(([lo, hi]) => offenceFirstScore(lo, h.equipment, mode, 'main', 'mythic') > offenceFirstScore(hi, h.equipment, mode));
+  const pick = pairs.find(([lo, hi]) => dpsWith(h, 'weapon', lo, 'mythic') > dpsWith(h, 'weapon', hi));
   assert.ok(pick, 'some Mythic lower tier beats the plain next tier');
   const [lo, hi] = pick;
   h.equipment.set('weapon', lo, 'mythic');
