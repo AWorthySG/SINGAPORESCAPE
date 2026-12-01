@@ -68,7 +68,7 @@ test('quest givers have painted townsfolk art', () => {
   const art = townArt();
   for (const [id, g] of Object.entries(REGION_GIVERS)) {
     assert.ok(art.has(g.art), `${id} falls back on real art (${g.art})`);
-    if (id !== 'transit_mapmaker') assert.ok(art.has(id), `${id} has its own picture`);
+    assert.ok(art.has(id), `${id} has its own picture`);
   }
 });
 

@@ -1176,9 +1176,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.music = `<path d="M10 16V6l9-2v11M10 9l9-2" fill="none" stroke="${OL}" stroke-width="1.5"/><ellipse cx="7.5" cy="17" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/><ellipse cx="16.5" cy="15" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/>`;
   const SKILL_ART = new Set(['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer',
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
-    'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music']);
+    'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music',
+    // The seven island life skills (December batch 01, SK-3).
+    'beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds']);
+  // Songbird Keeping's painted portraits (assets/icons/bird-<kind>.webp, CR-5); a kind without one keeps its vector.
+  const BIRD_ART = new Set(['zebra_dove', 'white_eye', 'red_whiskered_bulbul', 'common_iora', 'magpie_robin', 'white_rumped_shama',
+    'hill_myna', 'leafbird', 'moonlit_shama', 'starsong_lark', 'jade_warbler', 'rift_nightingale', 'eternal_songbird']);
+  export const birdArt = () => new Set(BIRD_ART);
   /** A songbird kind's own little sticker (Songbird Keeping's window). */
-  export const birdIconSVG = (kind, size = 30, cls) => svg(S[`bird-${kind}`] || S.songbirds, size, cls);
+  export const birdIconSVG = (kind, size = 30, cls) => (BIRD_ART.has(kind) ? artImg(`bird-${kind}`, size, cls) : svg(S[`bird-${kind}`] || S.songbirds, size, cls));
   export const skillIconSVG = (id, size = 20, cls) => (SKILL_ART.has(id) ? artImg(`skill-${id}`, size, cls) : svg(S[id] || S.attack, size, cls));
 
   // Both layers occupy the same box. Show the vector until the paint has

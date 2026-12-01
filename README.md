@@ -141,7 +141,6 @@ would be better.
 
 | What | Where | Notes |
 |---|---|---|
-| Festival decorations | `src/render/festivalart.js` (pictures), `src/render/festivalfx.js` (placement) | Baked once into bitmaps; flames, twinkle and glow animate on top |
 | Festival fireworks | `src/render/festivalfx.js` (`drawSky`) | Particles; fine as code |
 | Ground details (tufts, pebbles, shells, lily pads, reeds, drains, petals) | `src/render/terrainfx.js` (`drawDetail`) | Baked into the terrain chunks |
 | Kampong cats, and the bird fallbacks while art loads | `src/render/ambient.js` | `drawCat`, `drawBirdShape`, `drawWings` |
@@ -150,13 +149,13 @@ would be better.
 (Campfires and farm patches used to be procedural; they now have painted
 frames, `assets/world/obj-fire-*` and `obj-farm_patch-*`.)
 
-**The ideal fix for the festival decorations is one painted sticker sheet.**
-Paint these items on white, cut each to `assets/world/fest-<name>.webp` (about
-5x the world size below, like the other world objects) with the white backing
-removed, register them like `WORLD_ART` and
-draw them in `festivalart.js` in place of the code shapes. The anchor is where
-the picture hangs from the string, or where it stands on the ground. Sizes are
-world pixels (1 tile = 32).
+**The festival decorations are painted now** (December batch 01): 26 stickers
+in `assets/world/fest-<name>.webp`, cut at 5x their world size and registered
+in `FEST_ART` (`src/render/festivalart.js`), which says where each sits on the
+anchor `festivalfx.js` places it by. The code drawings in `festivalart.js`
+stay as the stand-ins while a picture loads and in the headless tests; the
+twinkle, the glow and the flames' flicker (the painted `fest-flame`,
+stretched each frame) animate on top. Sizes are world pixels (1 tile = 32).
 
 | File | Item | Size (w × h) | Anchor |
 |---|---|---|---|
@@ -166,9 +165,9 @@ world pixels (1 tile = 32).
 | `fest-lantern-<red\|orange\|pink\|yellow\|teal>` | Round ribbed paper lantern, gold caps, tassel, lit from inside | 17 × 24 | top of its cord |
 | `fest-bulb-<colour>` | Rounded string-light bulb in a grey socket, white glint. Colours: red, green, yellow, blue (Christmas); orange, yellow, pink (Deepavali); green, yellow (Hari Raya); gold, cream (New Year) | 10 × 12 | socket |
 | `fest-ketupat` | Woven ketupat diamond, gold with green weave, two ribbon tails | 12 × 17 | top |
-| `fest-flag-<red\|white>` | Bunting pennant | 10 × 11 | top edge |
-| `fest-kolam` | Kolam seen from above and squashed to 62% height (lies flat) | 56 × 36 | centre |
-| `fest-flame` (optional) | Teardrop flame with a white-hot heart; may stay in code so it can flicker | 8 × 11 | base |
+| `fest-flag-<red\|white>` | Bunting pennant (narrowed where its string runs away from us) | 10 × 11 | top edge |
+| `fest-kolam`, `fest-kolam-2`, `fest-kolam-3` | Kolam seen from above, squashed to lie flat: one design for each of the plaza's three spots | 56 × 36 | centre |
+| `fest-flame` | Teardrop flame on the lamps' wicks | 8 × 11 | base |
 
 ---
 

@@ -301,7 +301,7 @@ test('Tinkering is wired in: skill, guide, unlocks, golden hours, perk, pet, sho
   assert.ok(SKILL_PETS.tinkering && PET_ART.has('pet_tinkering'));
   assert.ok(LIFE_SHORTCUTS.includes('tinkering') && TRAIN_SKILLS.includes('tinkering'));
   assert.ok(OBJECTS.tinker_bench);
-  assert.match(skillIconSVG('tinkering'), /<svg/);
+  assert.match(skillIconSVG('tinkering'), /assets\/icons\/skill-tinkering\.webp/);
 });
 
 // ---------------- Saves ----------------
