@@ -1,0 +1,192 @@
+// Trees across the whole Singapore map, not only in the woodcutting zones.
+// Run once by the Game, last thing in its constructor, so every site placed
+// at run time (the home plot, the apiaries and farms, the kite fields, the
+// benches and stalls) has already found its ground and nothing moves.
+//
+// 1. Woodland trees become real trees. When the north-up layout moved a
+//    woodcutting tree to safer ground (gatheringLayout.js), it left a
+//    'forest_tree' on the old tile wearing the same picture, so the woods kept
+//    their look. Those looked choppable but weren't. Each one with a dry tile
+//    beside it that you can walk to is now a real tree: its own kind when that
+//    suits the region's level, or one that does. What's left (in the
+//    Wilderness, the endgame regions, walled in by the woods, and some of
+//    the high woods where only magic trees fit) stays woodland scenery,
+//    drawn a shade darker (objects.js), with a line to say what it is.
+//
+// 2. Wild trees on open ground. Natural clumps of ordinary trees on grass and
+//    forest floor everywhere a player walks: thick in the dark woods, thin on
+//    open fields, none on sand, paths, plazas, in town or round anything you
+//    use. Each kind suits its region's level band, so the low trees grow near
+//    the start. Each keeps a tile clear all round, so the woods stay walkable
+//    and never block a door, a stall, a person, a station or a ferry.
+//
+// Both are marked `wild`. Unlike the surveyed worksites (gatheringLayout.js)
+// they may stand where monsters roam, as trees do in any wood: auto gather and
+// the "Best" picks only go to a node clear of danger (whatnext.js
+// safeToGather), so they pass these by while the monsters are a threat.
+//
+// It is all seeded (WILD_SEED and fixed noise), so the map is the same on
+// every load, and no save refers to these trees: a player saved where one now
+// stands is stood beside it on load (`wasWalkable`, save.js).
+import { getObject } from '../data/objects.js';
+import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
+import { TERRAIN, mulberry32, fbm } from '../data/world.js';
+import { HOME_W, HOME_H } from './home.js';
+
+export const WILD_SEED = 20261201;
+// Tree-like scenery you can't use: the Interact button beside one, or a tap
+// on it, examines it instead (game.js examineObject).
+export const LOOK_ONLY = new Set(['palm', 'leaning_palm', 'forest_tree']);
+
+// The kinds that grow wild, by the region's level band (a zone's `lo`, as
+// gatheringFits reads it). The endgame regions (Temasek, the Peaks) grow only
+// endgame trees, which keep to their surveyed groves, so none are added there.
+const BANDS = [
+  { below: 40, kinds: [['tree', 6], ['oak', 3], ['gelam_tree', 1]] },
+  { below: 60, kinds: [['angsana', 5], ['teak', 4], ['mahogany', 1]] },
+  { below: 150, kinds: [['rain_tree', 4], ['mahogany', 4], ['yew_tree', 2]] },
+  // Only magic trees suit these regions: a wood of nothing else would lose
+  // its mix of trees, so only some of its old woodland turns (`share`).
+  { below: 290, kinds: [['magic_tree', 1]], share: 0.35 },
+];
+const MAX_WILD_LEVEL = 99;   // endgame trees (100+) only grow in their groves
+const START_PLAIN = 45;      // tiles (x plus y) from the spawn where only plain trees are planted
+// Regions you start in or pass through first: their open ground keeps to the plainest trees.
+const STARTER = new Set(['Bukit Timah', 'MacRitchie Reservoir', 'Sentosa Beach']);
+// Town squares and streets: no wild trees.
+const TOWN_ZONES = new Set(['Kampong Glam', 'Chinatown', 'Transit Road, Nee Soon Camp']);
+
+/** The wild kind for a tile in `zone`, from a roll `r` in 0..1; null where none grows. */
+export function wildTreeKind(zone, r) {
+  if (zone?.wilderness || zone?.instance) return null;
+  const band = BANDS.find((b) => (zone?.lo || 0) < b.below);
+  if (!band) return null;
+  const kinds = STARTER.has(zone?.name) ? [['tree', 1]] : band.kinds;
+  const total = kinds.reduce((s, [, n]) => s + n, 0);
+  let left = r * total;
+  for (const [id, n] of kinds) { left -= n; if (left < 0) return id; }
+  return kinds.at(-1)[0];
+}
+
+/** Turn the reachable woodland into real trees and plant the wild ones.
+ *  Returns { converted, planted }. */
+export function growWildTrees(game) {
+  const world = game.world, w = world.width, h = world.mapHeight || world.height;
+  const T = TERRAIN, idx = (x, y) => y * w + x, N = w * h;
+  const rect = (grid, x0, y0, x1, y1) => {
+    for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) grid.fill(1, y * w + Math.max(0, x0), y * w + Math.min(w, x1 + 1));
+  };
+  const blocked = (i) => world.baseBlocked[i];
+
+  // Ground kept clear: round everything placed, every person, the stations,
+  // ferries and spawn, the home plot, the groves and the towns.
+  const crowd = new Uint8Array(N);
+  for (const o of world.objects) {
+    const [fw, fd] = o.def.footprint || [1, 1];
+    // Workshops, stalls, signs and set pieces get room to be walked up to; a
+    // gathering node or a plant needs only its neighbours left open.
+    const r = ['tree', 'rock', 'fishing', 'scenery'].includes(o.def.type) && !o.def.footprint ? 1 : 2;
+    rect(crowd, o.x - r, o.y - fd + 1 - r, o.x + fw - 1 + r, o.y + r);
+    for (const p of [o.gatheringOrigin, o.miningOrigin]) if (p) rect(crowd, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
+  }
+  // Townsfolk and quest givers keep the ground they stroll; a monster just
+  // the tiles round its spawn (it walks round a tree like anyone).
+  for (const n of game.npcs) {
+    const r = n.def?.attackable ? 1 : 2 + (n.wander || 0), x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
+    rect(crowd, x - r, y - r, x + r, y + r);
+  }
+  const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
+  for (const p of [...origins, world.respawnPoint].filter(Boolean)) rect(crowd, p.x - 4, p.y - 4, p.x + 4, p.y + 4);
+  const home = game.home?.origin;   // the house, its pens, hives and kite pole go up here later
+  if (home) rect(crowd, home.x - 8, home.y - 8, home.x + HOME_W + 8, home.y + HOME_H + 8);
+  for (const a of [...world.groves, ...world.resourceZones]) rect(crowd, a.x0 - 2, a.y0 - 2, a.x1 + 2, a.y1 + 2);
+  for (const [x0, y0, x1, y1] of world.towns) rect(crowd, Math.min(x0, x1) - 3, Math.min(y0, y1) - 3, Math.max(x0, x1) + 3, Math.max(y0, y1) + 3);
+
+  // Dry ground you can walk to from a station, a ferry or the spawn (not the Wilderness).
+  const land = new Uint8Array(N), queue = new Int32Array(N);
+  let head = 0, tail = 0;
+  const visit = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const i = idx(x, y), z = world.zoneAt(x, y);
+    if (land[i] || blocked(i) || z?.wilderness || z?.instance) return;
+    land[i] = 1; queue[tail++] = i;
+  };
+  for (const p of origins) visit(p.x, p.y);
+  while (head < tail) {
+    const i = queue[head++], x = i % w, y = (i - x) / w;
+    visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1);
+  }
+  const approach = (x, y) => land[idx(x + 1, y)] || land[idx(x - 1, y)] || land[idx(x, y + 1)] || land[idx(x, y - 1)];
+  const spawn = world.spawnPoint;
+  const fits = (id, zone, x, y) => {
+    const def = getObject(id);
+    if (def?.type !== 'tree' || def.level > MAX_WILD_LEVEL || !gatheringFits(def, zone)) return false;
+    return !(def.level > 25 && Math.abs(x - spawn.x) + Math.abs(y - spawn.y) < 30);   // (as gatheringLayout.js)
+  };
+  const inArea = (o, a) => o.x >= a.x0 - 1 && o.x <= a.x1 + 1 && o.y >= a.y0 - 1 && o.y <= a.y1 + 1;
+  const worksite = (o) => world.groves.some((a) => inArea(o, a)) || world.resourceZones.some((a) => inArea(o, a));
+
+  // 1. Woodland trees you can walk up to become real trees.
+  const rng = mulberry32(WILD_SEED);
+  let converted = 0;
+  for (const o of world.objects) {
+    if (o.objId !== 'forest_tree' || o.y >= h || !approach(o.x, o.y) || worksite(o)) continue;
+    const zone = world.zoneAt(o.x, o.y), was = o.art?.startsWith('tree-') ? o.art.slice(5) : null;
+    const share = BANDS.find((b) => (zone?.lo || 0) < b.below)?.share ?? 1;
+    if (!(was && fits(was, zone, o.x, o.y)) && rng() >= share) continue;
+    const kind = was && fits(was, zone, o.x, o.y) ? was : wildTreeKind(zone, rng());
+    if (!kind || !fits(kind, zone, o.x, o.y)) continue;
+    o.objId = kind; o.def = getObject(kind); o.wild = true;
+    delete o.art;
+    converted++;
+  }
+
+  // 2. Wild trees in natural clumps on open grass and forest floor.
+  // Ground within reach of a monster that would set on you: a tree must not
+  // close the safe ways between them, which the worksites' approaches use.
+  const danger = new Uint8Array(N);
+  for (const n of game.npcs) {
+    if (!n.attackable || !n.def?.aggressive) continue;
+    const r = (n.wander || 0) + Math.max(n.def.aggroRange || 4, n.def.boss ? 8 : 0) + 1;
+    rect(danger, n.spawnX - r, n.spawnY - r, n.spawnX + r, n.spawnY + r);
+  }
+  const walk = (i) => !blocked(i);
+  const safeWalk = (i) => !blocked(i) && !danger[i];
+  let planted = 0;
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const i = idx(x, y), t = world.terrain[i];
+    if ((t !== T.GRASS && t !== T.DARKGRASS) || blocked(i) || crowd[i] || !land[i]) continue;
+    // Thick where the clump noise is high, thicker on the dark forest floor.
+    const clump = fbm(x / 11, y / 11, 91);
+    if (rng() >= (t === T.DARKGRASS ? 0.16 : 0.07) * Math.max(0, (clump - 0.42) / 0.3)) continue;
+    const zone = world.zoneAt(x, y);
+    if (TOWN_ZONES.has(zone?.name)) continue;
+    // A tile clear all round of every road, plaza and blocking thing.
+    let open = true;
+    for (let dy = -1; dy <= 1 && open; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const j = idx(x + dx, y + dy), u = world.terrain[j];
+      if ((dx || dy) && (blocked(j) || u === T.PATH || u === T.WOOD || u === T.STONE)) { open = false; break; }
+    }
+    if (!open || !keepsLane(x, y, w, walk) || (!danger[i] && !keepsLane(x, y, w, safeWalk))) continue;
+    // A new player's first walk out of town passes plain trees only.
+    const kind = Math.abs(x - spawn.x) + Math.abs(y - spawn.y) < START_PLAIN ? 'tree' : wildTreeKind(zone, rng());
+    if (!kind || !fits(kind, zone, x, y)) continue;
+    world.addObject(kind, x, y, { wild: true, wasWalkable: true });
+    land[i] = 0;
+    planted++;
+  }
+  return { converted, planted };
+}
+
+/** The palm or old woodland drawn at screen point (sx, sy), or null. A tree
+ *  stands on its tile and reaches up over the one behind, so both are tried. */
+export function lookOnlyAt(game, sx, sy) {
+  const world = game?.world, cam = game?.camera;
+  if (!world || !cam?.screenToTile || !Number.isFinite(sx) || !Number.isFinite(sy)) return null;
+  const t = cam.screenToTile(sx, sy, world.relief);
+  for (const y of [t.y, t.y + 1]) {
+    const o = world.inBounds(t.x, y) ? world.objectAt(t.x, y) : null;
+    if (o && LOOK_ONLY.has(o.objId) && !o.def.verb) return o;
+  }
+  return null;
+}

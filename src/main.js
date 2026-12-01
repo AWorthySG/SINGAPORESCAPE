@@ -1,5 +1,6 @@
 import { showResumeNotice } from './ui/journeyui.js';
 import { Game } from './game/game.js';
+import { lookOnlyAt } from './game/wildtrees.js';
 import { UI } from './ui/ui.js';
 import { Renderer } from './render/renderer.js';
 import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './engine/input.js';
@@ -69,6 +70,7 @@ game.ui = ui;
 ui.readWayfindingAt = (x, y) => {
   const sign = renderer.wayfindingAt(x, y);
   if (sign) ui.openWayfinding(sign);
+  else game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
 };
 game.input = input;
 game.audio = new Sfx(game.bus);

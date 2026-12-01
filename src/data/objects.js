@@ -775,9 +775,13 @@ export const OBJECTS = {
   ruin: { name: 'Ruins', type: 'scenery', emoji: '🏚️', blocking: true, examine: 'Crumbling ruins from a forgotten age.' },
   fence: { name: 'Fence', type: 'scenery', emoji: '🪵', blocking: true, examine: 'A wooden fence.' },
   bush: { name: 'Bush', type: 'scenery', emoji: '🌿', blocking: false, examine: 'A leafy bush.' },
-  forest_tree: { name: 'Woodland tree', type: 'scenery', emoji: '🌳', blocking: true },
+  // Old woodland left where a tree couldn't be reached or doesn't belong to its
+  // region's level (game/wildtrees.js turns the rest into real trees). A shade
+  // darker than a tree you can chop, so the two don't look alike.
+  forest_tree: { name: 'Woodland tree', type: 'scenery', emoji: '🌳', blocking: true, tint: 'saturate(.55) brightness(.8)',
+    examine: 'Old woodland, left to grow wild. Not for felling: the trees you can chop stand where you can walk up to them.' },
   flower: { name: 'Flowers', type: 'scenery', emoji: '🌺', blocking: false, examine: 'Pretty orchids.' },
-  palm: { name: 'Palm tree', type: 'scenery', emoji: '🌴', blocking: true, examine: 'A tall palm.' },
+  palm: { name: 'Palm tree', type: 'scenery', emoji: '🌴', blocking: true, examine: 'An ornamental palm. Not for chopping: its stringy trunk is no good for logs.' },
   lamp: { name: 'Lamp post', type: 'scenery', emoji: '🏮', blocking: true, examine: 'It lights the path.' },
   sign: { name: 'Signpost', type: 'scenery', emoji: '🪧', blocking: false, examine: 'Welcome to Kampong Glam!' },
   batik_loom: { name: 'Batik loom', type: 'islandsite', skill: 'textile_arts', verb: 'Use', emoji: '🧵', blocking: false,
