@@ -16,6 +16,7 @@ const PROFILES = {
   jade_seam: [35, 32, 11, '#627563'], fallen_star: [34, 34, 11, '#6c6759'],
   skyglass_crystal: [33, 37, 11, '#617483'], eternal_lode: [36, 37, 11, '#726082'],
   meteorite: [36, 30, 11, '#655746'],
+  essence_crystal: [34, 33, 11, '#6a6080'],   // Enchanting's crystal cluster
 };
 const DEFAULT = [30, 24, 10, '#77766d'];
 // Only interned world-rock keys enter this map. Skill effects can reuse the

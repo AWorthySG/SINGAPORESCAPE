@@ -1,4 +1,6 @@
-// Wau Kite-making's drawn pictures (no painted ones yet): a wau kite (the moon
+// Wau Kite-making's drawn pictures (the windsock, bench and pole only while
+// their painted pictures load, and headless; sprites.js hangs your kite on the
+// painted pole): a wau kite (the moon
 // kite's shape: a round head, wide swept wings, a waist and a crescent tail,
 // in each kite's own colours), the kite field's windsock, the kite-maker's
 // bench, the kite pole at home, and a kite up in the sky on its string while
