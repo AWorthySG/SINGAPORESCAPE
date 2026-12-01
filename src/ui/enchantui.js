@@ -10,7 +10,7 @@ import { EQUIP_SLOTS } from '../game/equipment.js';
 import { gearSide, socketCount, glyphLabel } from '../game/enchanting.js';
 import {
   ESSENCE, SHARD, GLYPH_KINDS, GLYPH_TIERS, MAX_EMPOWER, SECOND_SOCKET_LEVEL, POWER_CAP, empowerCost, liftCost, transmuteCost,
-  glyphPower, fxText, parseGlyph,
+  glyphPower, fxText, parseGlyph, sideNames,
 } from '../data/enchanting.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -70,7 +70,7 @@ function socketHTML(game, id, i, side, confirm) {
         const why = en.whyNot(id, f.id, i);
         return btn(`Bind ${esc(getItem(f.id).name)}${f.n > 1 ? ` (${f.n})` : ''}`, { act: 'bind', id, s: i, g: f.id }, { off: !!why, cls: `k-${f.kind}` });
       }).join('')}</div>`
-        : `<div class="gear-stats">No ${side === 'offence' ? 'Ember, Frost or Storm' : 'Ward, Thorns or Renewal'} glyphs in your pack. Make one at this table.</div>`)
+        : `<div class="gear-stats">No ${sideNames(side)} glyphs in your pack. Make one at this table.</div>`)
       + '</div>';
   }
   const K = GLYPH_KINDS[g.k], T = GLYPH_TIERS[g.t - 1];
@@ -109,7 +109,7 @@ function gearHTML(game, id, open, wornNow, confirm) {
 /** The window's whole body (no DOM: the tests read it). `open`: the piece spread out. */
 export function bindHTML(game, open = null, confirm = null) {
   const en = game.enchanting, sum = en.summary(), { worn, pack } = bindableGear(game);
-  const head = `<div class="modal-hint">Glyphs stay on the item: every copy of it carries them. Weapons and jewellery take Ember, Frost and Storm; armour takes Ward, Thorns and Renewal. A kind's power stops at ${POWER_CAP}, so mix them.</div>`
+  const head = `<div class="modal-hint">Glyphs stay on the item: every copy of it carries them. Weapons and jewellery take ${sideNames('offence', 'and')}; armour takes ${sideNames('defence', 'and')}. A kind's power stops at ${POWER_CAP}, so mix them.</div>`
     + `<div class="gly-power">${sum.length ? sum.map((s) => `<div class="gly-pow k-${s.kind}"><b>${esc(s.name)} ${Math.round(s.power * 10) / 10}${s.capped ? ' (max)' : ''}</b><span>${esc(s.text)}</span></div>`).join('')
       : '<div class="gear-stats">No glyphs at work yet. Bind one onto something you wear.</div>'}`
     + (en.charm ? `<div class="gear-stats">Charm: ${esc(getItem(en.charm.id).name)}, ${Math.ceil(en.charm.ms / 60000)} min left</div>` : '')
