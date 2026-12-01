@@ -9,7 +9,7 @@
 //   Glyphs        essence, runes of the glyph's element and, from tier II, a
 //                 crystal from Mining. A glyph is BOUND onto a piece of gear at
 //                 the table and stays on it: every copy of that item carries it
-//                 (as refine stars and enchant lines do). Six kinds, six tiers.
+//                 (as refine stars and enchant lines do). Seventeen kinds, six tiers.
 //   Charms        a one-use glyph for ten minutes, for when your gear has no
 //                 room or you want to try a kind out. Old finds from
 //                 Archaeology hold the spell.
@@ -33,7 +33,7 @@ export const SHARD = 'arcane_shard';
 // `side`: offence glyphs go on weapons and jewellery (the blow), defence glyphs
 // on armour (the guard). `rune`: the element's rune that goes into each glyph.
 // No real-world religious symbols anywhere: the marks are stars, flames,
-// snowflakes, sparks, leaves and shields.
+// snowflakes, sparks, leaves, shields, drops, waves and feathers.
 export const GLYPH_KINDS = {
   ember: { name: 'Ember', side: 'offence', rune: 'fire_rune', color: '#ff8a3d', hi: '#ffd08a',
     what: 'Your blows now and then set the foe alight: a burn for a share of the blow over 3 seconds.' },
@@ -47,8 +47,48 @@ export const GLYPH_KINDS = {
     what: 'Attackers take back a share of each blow they land on you.' },
   renewal: { name: 'Renewal', side: 'defence', rune: 'nature_rune', color: '#6fd08a', hi: '#d4ffd8',
     what: 'While you fight, your life slowly mends on its own.' },
+  // The second circle of kinds (the owner: "increase the number of special rune
+  // enchantment glyphs"). Each leans on something the fight already has: crit
+  // chance, armour pierce, attack speed, lifesteal, Faith and Agility's pace.
+  // Mind, death and blood runes were free, so those kinds take one rune; the
+  // rest are woven from two (`rune2`, half the runes of each), so no two kinds
+  // share a recipe.
+  leech: { name: 'Leech', side: 'offence', rune: 'blood_rune', color: '#e2485e', hi: '#ffd3da',
+    what: 'Your blows drink a little of the life they take and mend yours with it.' },
+  precision: { name: 'Precision', side: 'offence', rune: 'mind_rune', color: '#e05cb4', hi: '#ffd6ef',
+    what: 'Your blows find the weak spot more often: a higher chance of a critical hit.' },
+  sunder: { name: 'Sunder', side: 'offence', rune: 'death_rune', color: '#c08a62', hi: '#f4e0cf',
+    what: 'Your blows slip past a share of the foe\'s armour, and hit harder still when it has none to spare.' },
+  gale: { name: 'Gale', side: 'offence', rune: 'air_rune', rune2: 'water_rune', color: '#7fb4d8', hi: '#e2f1fa',
+    what: 'A following wind: you attack and cast a little faster.' },
+  bulwark: { name: 'Bulwark', side: 'defence', rune: 'earth_rune', rune2: 'fire_rune', color: '#6f68dc', hi: '#dddaff',
+    what: 'Blows from bosses and champions are softened a good deal (it does nothing against ordinary monsters).' },
+  tide: { name: 'Tide', side: 'defence', rune: 'water_rune', rune2: 'nature_rune', color: '#34bfae', hi: '#cff7f0',
+    what: 'While you fight, your Faith slowly fills on its own, so your Faith Burst comes round sooner.' },
+  swiftfoot: { name: 'Swiftfoot', side: 'defence', rune: 'air_rune', rune2: 'earth_rune', color: '#8bcf3e', hi: '#e6ffc8',
+    what: 'You walk and run faster everywhere, as Agility makes you.' },
+  // ...and four more that go off by chance, as Ember, Frost and Storm do (the
+  // owner: "more chance to proc type of effects"), each with its own mark on the foe.
+  venom: { name: 'Venom', side: 'offence', rune: 'nature_rune', rune2: 'death_rune', color: '#a8b82a', hi: '#f0f5c0', proc: true,
+    what: 'Your blows now and then poison the foe: a slow poison for a share of the blow over 6 seconds, stacking up.' },
+  echo: { name: 'Echo', side: 'offence', rune: 'air_rune', rune2: 'mind_rune', color: '#9d8ee0', hi: '#e8e2ff', proc: true,
+    what: 'Your blows now and then ring out again: a free second strike for part of the blow.' },
+  riposte: { name: 'Riposte', side: 'defence', rune: 'chaos_rune', rune2: 'mind_rune', color: '#e09a2a', hi: '#ffe6bf', proc: true,
+    what: 'Now and then, as a foe strikes you, you strike straight back for a share of its blow.' },
+  quake: { name: 'Quake', side: 'defence', rune: 'earth_rune', rune2: 'chaos_rune', color: '#a8904a', hi: '#efe4c4', proc: true,
+    what: 'Now and then, as a foe strikes you, the ground shakes: foes beside you are jolted and stunned (bosses are only jolted).' },
 };
 export const GLYPH_KIND_IDS = Object.keys(GLYPH_KINDS);
+/** The runes `n` runes' worth of a kind takes: [[rune, n]], or half of each of its two. */
+export const kindRunes = (kind, n) => {
+  const K = GLYPH_KINDS[kind];
+  return K.rune2 ? [[K.rune, Math.ceil(n / 2)], [K.rune2, Math.ceil(n / 2)]] : [[K.rune, n]];
+};
+/** A side's kinds by name, for messages: "Ember, Frost, Storm, ... or Gale". */
+export function sideNames(side, last = 'or') {
+  const n = GLYPH_KIND_IDS.filter((k) => GLYPH_KINDS[k].side === side).map((k) => GLYPH_KINDS[k].name);
+  return `${n.slice(0, -1).join(', ')} ${last} ${n.at(-1)}`;
+}
 
 // ---------------- Glyph tiers ----------------
 // Each tier a step up in `power` (what one glyph adds to its kind, see GLYPH_FX)
@@ -115,7 +155,46 @@ export const GLYPH_FX = {
   thorns: { per: 0.03 },
   // In a fight, `per` x power of your life mends every tick (0.6 s).
   renewal: { per: 0.0004 },
+  // The second circle, each `per` x power added to a stat the fight already has
+  // (enchanting.js glyphMod). At the cap each is worth about what Ember, Frost
+  // or Storm is in a long fight (tools/balance/enchanting.mjs, guarded by the tests).
+  // Lifesteal: heals `per` x power of the damage your blows deal (at most 5.6%,
+  // the fraction carried so quick weapons don't round every sliver up).
+  leech: { per: 0.0035 },
+  // Crit chance: + `per` x power (at most +9.6%), for every style and both hands.
+  precision: { per: 0.006 },
+  // Armour pierce: + `per` x power points (at most 9.6), as gear's Armour pierce.
+  sunder: { per: 0.6 },
+  // Attack and cast speed: + `per` x power % (at most 12.8%), as a class buff's haste.
+  gale: { per: 0.8 },
+  // Blows from a boss or champion are cut by `per` x power (at most 32%).
+  bulwark: { per: 0.02 },
+  // In a fight, `per` x power of the Faith bar fills every tick (as Renewal mends life).
+  tide: { per: 0.0004 },
+  // Movement speed: + `per` x power % (at most 24%), added to Agility's.
+  swiftfoot: { per: 1.5 },
+  // The chance kinds (procChance): `chance` + `chancePer` x power, at most `chanceMax`.
+  // A blow poisons: `share` x power of the blow over `secs` seconds (at most `stacks` doses).
+  venom: { chance: 0.12, chancePer: 0.008, chanceMax: 0.25, share: 0.035, secs: 6, stacks: 6 },
+  // A blow strikes again for `share` of itself.
+  echo: { chance: 0.05, chancePer: 0.007, chanceMax: 0.17, share: 0.6 },
+  // A blow on you is struck back for `share` + `sharePer` x power of it.
+  riposte: { chance: 0.08, chancePer: 0.01, chanceMax: 0.24, share: 0.3, sharePer: 0.05 },
+  // A blow on you shakes the ground: every foe within `tiles` takes `share` x power
+  // of the blow and (not a boss) is stunned for `ticks` + power / 5 ticks.
+  quake: { chance: 0.04, chancePer: 0.004, chanceMax: 0.11, share: 0.04, tiles: 1, ticks: 1 },
 };
+/** A chance kind's chance to go off at `power` (Ember and Storm's never change with it). */
+export const procChance = (kind, power) => {
+  const F = GLYPH_FX[kind];
+  return Math.min(F.chanceMax ?? 1, F.chance + (F.chancePer || 0) * Math.min(POWER_CAP, power));
+};
+// The chance kinds on a side share a budget: if their chances add up past it,
+// each is scaled down to fit, so a full set of them still can't go off every
+// blow (enchanting.js Enchanting.power). Ember, Frost and Storm at their best
+// come to 0.62, under it, so they are as they were.
+export const PROC_KINDS = { offence: ['ember', 'frost', 'storm', 'venom', 'echo'], defence: ['riposte', 'quake'] };
+export const PROC_BUDGET = { offence: 0.75, defence: 0.3 };
 
 // ---------------- Charms ----------------
 // One-use: snapping one gives a glyph's power (of the grade's tier) to its kind
@@ -156,12 +235,12 @@ export const RUNES = [
 export function enchantRecipes() {
   const out = RUNES.map((r) => ({ ...r, group: 'runes' }));
   for (const T of GLYPH_TIERS) for (const kind of GLYPH_KIND_IDS) {
-    const inputs = [[ESSENCE, T.essence], [GLYPH_KINDS[kind].rune, T.runes]];
+    const inputs = [[ESSENCE, T.essence], ...kindRunes(kind, T.runes)];
     if (T.crystal) inputs.push(T.crystal);
     out.push({ result: glyphId(kind, T.t), qty: 1, inputs, level: T.level, xp: T.xp, group: 'glyphs', choice: true });
   }
   for (const G of CHARM_GRADES) for (const kind of GLYPH_KIND_IDS) {
-    out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], [GLYPH_KINDS[kind].rune, G.runes], [G.relic, 1]],
+    out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], ...kindRunes(kind, G.runes), [G.relic, 1]],
       level: G.level, xp: G.xp, group: 'charms', choice: true });
   }
   return out;
@@ -173,11 +252,22 @@ export function fxText(kind, power) {
   const P = Math.min(POWER_CAP, power), F = GLYPH_FX[kind], pc = (v) => `${Math.round(v * 1000) / 10}%`;
   switch (kind) {
     case 'ember': return `${pc(F.chance)} of blows burn for ${pc(F.share * P)} of the blow`;
-    case 'frost': return `${pc(Math.min(F.chanceMax, F.chance + F.chancePer * P))} of blows chill; +${pc(F.brittle * P)} damage to chilled foes`;
+    case 'frost': return `${pc(procChance(kind, P))} of blows chill; +${pc(F.brittle * P)} damage to chilled foes`;
     case 'storm': return `${pc(F.chance)} of blows spark for ${pc(F.share * P)} of the blow, and arc to another foe`;
     case 'ward': return `${pc(F.per * P)} less damage taken`;
     case 'thorns': return `${pc(F.per * P)} of each blow struck back`;
     case 'renewal': return `${pc(F.per * P * 1000 / 600)} of your life a second in a fight`;
+    case 'leech': return `${pc(F.per * P)} of the damage you deal heals you`;
+    case 'precision': return `+${pc(F.per * P)} critical hit chance`;
+    case 'sunder': return `+${Math.round(F.per * P * 10) / 10} armour pierce`;
+    case 'gale': return `${pc(F.per * P / 100)} faster attacks and casts`;
+    case 'bulwark': return `${pc(F.per * P)} less damage from bosses and champions`;
+    case 'tide': return `${pc(F.per * P * 1000 / 600)} of your Faith a second in a fight`;
+    case 'swiftfoot': return `${pc(F.per * P / 100)} faster on your feet`;
+    case 'venom': return `${pc(procChance(kind, P))} of blows poison for ${pc(F.share * P)} of the blow`;
+    case 'echo': return `${pc(procChance(kind, P))} of blows strike again for ${pc(F.share)} of the blow`;
+    case 'riposte': return `${pc(procChance(kind, P))} of blows on you are struck back for ${pc(F.share + F.sharePer * P)} of the blow`;
+    case 'quake': return `${pc(procChance(kind, P))} of blows on you shake the ground: ${pc(F.share * P)} of the blow to foes beside you, and a stun`;
     default: return '';
   }
 }
