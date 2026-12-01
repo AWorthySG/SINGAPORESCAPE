@@ -35,8 +35,12 @@ import { gearComparison } from '../src/game/gearcomparison.js';
 import {
   ESSENCE, SHARD, GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, CHARM_MS, ENCHANT_RECIPES, POWER_CAP, GLYPH_FX, glyphId, charmId,
   parseGlyph, parseCharm, empowerCost, liftCost, transmuteCost, glyphPower, SECOND_SOCKET_LEVEL,
+  GLYPH_KIND_IDS, procChance, PROC_KINDS, PROC_BUDGET, kindRunes, fxText,
 } from '../src/data/enchanting.js';
-import { CIRCLE_ANCHORS, gearSide, socketCount, onPlayerHit, onPlayerHurt, shardLoot, setEnchantRand } from '../src/game/enchanting.js';
+import { CIRCLE_ANCHORS, gearSide, socketCount, onPlayerHit, onPlayerHurt, shardLoot, setEnchantRand, glyphMod } from '../src/game/enchanting.js';
+import { critNow, speedNow } from '../src/game/statsheet.js';
+import { mulberry32 } from '../src/game/pets.js';
+import { existsSync } from 'node:fs';
 import { bindHTML, glyphMark } from '../src/ui/enchantui.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 import { bigDps, hurtRate } from '../tools/balance/enchanting.mjs';
@@ -71,8 +75,11 @@ const never = () => 0.999;
 // ---------------- The tables ----------------
 
 test('every glyph kind has six tiers and three charms, each an item with a recipe; ids parse back', () => {
-  assert.equal(Object.keys(GLYPH_KINDS).length, 6);
-  assert.deepEqual(Object.values(GLYPH_KINDS).map((k) => k.side).sort(), ['defence', 'defence', 'defence', 'offence', 'offence', 'offence']);
+  // The first six, then the second circle of seven and the four chance kinds.
+  assert.equal(Object.keys(GLYPH_KINDS).length, 17);
+  assert.deepEqual(Object.keys(GLYPH_KINDS).slice(0, 6), ['ember', 'frost', 'storm', 'ward', 'thorns', 'renewal'], 'the first six keep their ids and order');
+  assert.equal(Object.values(GLYPH_KINDS).filter((k) => k.side === 'offence').length, 9);
+  assert.equal(Object.values(GLYPH_KINDS).filter((k) => k.side === 'defence').length, 8);
   for (const kind of Object.keys(GLYPH_KINDS)) {
     for (const T of GLYPH_TIERS) {
       const id = glyphId(kind, T.t);
@@ -172,7 +179,7 @@ test('binding: sides, levels, sockets (a second on weapons from 60), and binding
   g.inventory.add(glyphId('ember', 1), 3); g.inventory.add(glyphId('ward', 1), 1); g.inventory.add(glyphId('storm', 2), 1);
   assert.match(en.whyNot(sword, glyphId('ember', 1)), /Enchanting 10/);
   setLevel(g, 'enchanting', 10);
-  assert.match(en.whyNot(sword, glyphId('ward', 1)), /Ember, Frost and Storm/, 'a weapon takes no Ward');
+  assert.match(en.whyNot(sword, glyphId('ward', 1)), /Ember, Frost, Storm/, 'a weapon takes no Ward');
   assert.equal(socketCount(g, sword), 1);
   assert.ok(en.bind(sword, glyphId('ember', 1)));
   assert.equal(g.inventory.count(glyphId('ember', 1)), 2, 'the glyph is used up');
@@ -487,4 +494,191 @@ test('Equip best leaves a glyphed piece on rather than swap it for a plain one (
   assert.ok((pickGain(g, s)?.rank || 0) > 0, 'plain: Equip best would wear it');
   g.enchanting.glyphs[sword] = [{ k: 'ember', t: 1, e: 0 }]; g.enchanting._fx = null;
   assert.equal(pickGain(g, s), null, 'glyphed: Equip best keeps it on');
+});
+
+// ---------------- The second circle and the chance kinds ----------------
+
+const NEW_KINDS = ['leech', 'precision', 'sunder', 'gale', 'bulwark', 'tide', 'swiftfoot', 'venom', 'echo', 'riposte', 'quake'];
+const wearBody = (g) => { g.equipment.set('body', 'bronze_platebody'); return 'bronze_platebody'; };
+/** Bind `kind` at tier `t` onto the right worn piece, nothing else (power cached afresh). */
+function only(g, kind, t = 6, e = 0) {
+  const en = g.enchanting, id = GLYPH_KINDS[kind].side === 'offence' ? g.equipment.get('weapon') : wearBody(g);
+  en.glyphs = { [id]: [{ k: kind, t, e }] }; en._fx = null;
+  return id;
+}
+
+test('the new kinds: each has a rune that exists, its own rune mix, plain words at every tier, and its sticker', () => {
+  assert.deepEqual(GLYPH_KIND_IDS.slice(6), NEW_KINDS);
+  const mixes = new Set();
+  for (const kind of GLYPH_KIND_IDS) {
+    const K = GLYPH_KINDS[kind];
+    assert.ok(ITEMS[K.rune]?.tags.includes('rune') && (!K.rune2 || ITEMS[K.rune2]?.tags.includes('rune')), `${kind}: real runes`);
+    const mix = [K.rune, K.rune2].filter(Boolean).sort().join('+');
+    assert.ok(!mixes.has(mix), `${kind}: no other kind is made from ${mix}`);
+    mixes.add(mix);
+    assert.ok(/^#[0-9a-f]{6}$/.test(K.color) && /^#[0-9a-f]{6}$/.test(K.hi) && K.what.length > 20);
+    for (const T of GLYPH_TIERS) assert.ok(fxText(kind, T.power).length > 10, `${kind} ${T.n}: says what it does`);
+    for (const id of [...GLYPH_TIERS.map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.map((G) => charmId(kind, G.id))]) {
+      assert.ok(existsSync(new URL(`../assets/icons/item-${id}.webp`, import.meta.url)), `${id}: its icon file`);
+      assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`), `${id}: drawn from its sticker`);
+    }
+  }
+  // A two-rune kind takes half its runes (rounded up) of each.
+  assert.deepEqual(kindRunes('gale', 25), [['air_rune', 13], ['water_rune', 13]]);
+  assert.deepEqual(kindRunes('leech', 25), [['blood_rune', 25]]);
+});
+
+test('every new kind is made at the table and binds onto its side only', () => {
+  const g = newGame(), en = g.enchanting, t = table(g), sword = g.equipment.get('weapon'), body = wearBody(g);
+  standBy(g, t);
+  setLevel(g, 'enchanting', 99);
+  for (const kind of NEW_KINDS) {
+    const r = ENCHANT_RECIPES.find((x) => x.result === glyphId(kind, 1));
+    for (const [id, n] of r.inputs) g.inventory.add(id, n);
+    g.startRecipe('enchanting', r, t, 1);
+    for (let i = 0; i < 6 && g.player.action; i++) g.update(TICK_MS);
+    assert.equal(g.inventory.count(glyphId(kind, 1)), 1, `${kind}: made`);
+    const [mine, theirs] = GLYPH_KINDS[kind].side === 'offence' ? [sword, body] : [body, sword];
+    assert.ok(en.whyNot(theirs, glyphId(kind, 1)), `${kind}: not on the other side`);
+    en.glyphs = {}; en._fx = null;
+    assert.ok(en.bind(mine, glyphId(kind, 1)), `${kind}: binds`);
+    assert.equal(en.power()[kind], glyphPower(1));
+  }
+});
+
+test('Precision, Sunder, Gale and Swiftfoot add to crit, pierce, attack speed and pace where the game works them out, up to the cap', () => {
+  const g = newGame(), en = g.enchanting, n = foe(g);
+  setLevel(g, 'enchanting', 300);
+  en.glyphs = {}; en._fx = null;
+  const crit0 = g._offensiveMods(n, 'melee').critCh, dmg0 = g._offensiveMods(n, 'melee').dmgM;
+  const sheet0 = critNow(g).total, int0 = g.attackInterval(), step0 = g.playerStepMul();
+  only(g, 'precision');
+  assert.ok(Math.abs(g._offensiveMods(n, 'melee').critCh - crit0 - GLYPH_FX.precision.per * glyphPower(6)) < 1e-9, 'crit chance in the fight');
+  assert.ok(Math.abs(critNow(g).total - sheet0 - GLYPH_FX.precision.per * glyphPower(6)) < 1e-9, '...and on the stat sheet');
+  only(g, 'sunder');
+  assert.ok(g._offensiveMods(n, 'melee').dmgM > dmg0, 'armour pierce: harder blows');
+  only(g, 'gale');
+  assert.ok(Math.abs(g.attackInterval() - int0 * 100 / (100 + GLYPH_FX.gale.per * glyphPower(6))) < 1e-9, 'quicker attacks');
+  assert.ok(speedNow(g).factors.some(([l, v]) => l === 'Gale glyphs' && v > 0));
+  only(g, 'swiftfoot');
+  assert.ok(g.playerStepMul() < step0, 'quicker steps');
+  // Many glyphs of one kind stop at the cap.
+  const sword = g.equipment.get('weapon');
+  en.glyphs = { [sword]: Array.from({ length: 8 }, () => ({ k: 'precision', t: 6, e: 3 })) }; en._fx = null;
+  assert.equal(glyphMod(g, 'precision'), POWER_CAP * GLYPH_FX.precision.per);
+});
+
+test('Leech heals from your blows, Bulwark softens only bosses and champions, Tide fills Faith in a fight', () => {
+  const g = newGame(), en = g.enchanting;
+  setLevel(g, 'enchanting', 300);
+  only(g, 'leech');
+  const n = foe(g);
+  g.player.hp = 1;
+  onPlayerHit(g, n, 10000);
+  assert.equal(g.player.hp, Math.min(g.maxHp(), 1 + Math.floor(10000 * (n.def.hpScale || 1) * GLYPH_FX.leech.per * glyphPower(6))));
+  only(g, 'bulwark');
+  const P = glyphPower(6);
+  assert.equal(onPlayerHurt(g, { alive: true, hp: 100, def: { boss: true } }, 1000, 1000), Math.floor(1000 * (1 - GLYPH_FX.bulwark.per * P)));
+  assert.equal(onPlayerHurt(g, { alive: true, hp: 100, def: {}, champion: true }, 1000, 1000), Math.floor(1000 * (1 - GLYPH_FX.bulwark.per * P)));
+  assert.equal(onPlayerHurt(g, { alive: true, hp: 100, def: {} }, 1000, 1000), 1000, 'an ordinary monster: no change');
+  only(g, 'tide');
+  g.prayerPoints = 0;
+  n.target = null; g.player.clearAction();
+  en.tick();
+  assert.equal(g.prayerPoints, 0, 'no Faith out of a fight');
+  n.target = g.player;
+  for (let i = 0; i < 10; i++) en.tick();
+  assert.ok(g.prayerPoints > 0, 'Faith fills in a fight');
+});
+
+test('the chance kinds go off at about their stated rate, each with its own mark', () => {
+  const g = newGame(), en = g.enchanting;
+  setLevel(g, 'enchanting', 300);
+  const N = 4000, seen = { venom: 0, echo: 0, riposte: 0, quake: 0 };
+  const burn = en.burn.bind(en);
+  en.burn = (npc, perSec, kind) => { if (kind === 'venom') seen.venom++; return burn(npc, perSec, kind); };
+  g.addHitsplat = (e, d, o = {}) => {
+    if (o.tint === GLYPH_KINDS.echo.color) seen.echo++;
+    if (o.tint === GLYPH_KINDS.riposte.color) seen.riposte++;
+    if (o.text === 'Quake!') seen.quake++;
+  };
+  for (const kind of Object.keys(seen)) {
+    setEnchantRand(mulberry32(0xc0ffee));
+    only(g, kind);
+    const n = foe(g);
+    n.maxHp = n.hp = 1e12;
+    for (let i = 0; i < N; i++) {
+      if (GLYPH_KINDS[kind].side === 'offence') onPlayerHit(g, n, 50); else onPlayerHurt(g, n, 50, 50);
+      n._venomDoses = null;
+    }
+    const want = procChance(kind, glyphPower(6)), got = seen[kind] / N;
+    assert.ok(Math.abs(got - want) < 0.025, `${kind}: ${(got * 100).toFixed(1)}% of blows, want ${(want * 100).toFixed(1)}%`);
+    n.alive = false;
+  }
+  // Tier I goes off less often than tier VI.
+  for (const kind of Object.keys(seen)) assert.ok(procChance(kind, glyphPower(1)) < procChance(kind, glyphPower(6)), kind);
+  // Quake stuns ordinary foes beside you, never a boss.
+  setEnchantRand(always);
+  only(g, 'quake');
+  const a = foe(g, 'goblin', 1, 0);
+  a.attackCooldown = 0;
+  onPlayerHurt(g, a, 50, 50);
+  assert.ok(a.attackCooldown >= 2, 'stunned');
+  setEnchantRand(Math.random);
+});
+
+test('the chance kinds on a side share a budget: a full set can never go off on every blow', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
+  setLevel(g, 'enchanting', 300);
+  en.glyphs = { [sword]: PROC_KINDS.offence.flatMap((k) => [0, 1, 2].map(() => ({ k, t: 6, e: 3 }))) }; en._fx = null;
+  const C = en.power()._chance;
+  const raw = PROC_KINDS.offence.reduce((t, k) => t + procChance(k, POWER_CAP), 0);
+  const sum = PROC_KINDS.offence.reduce((t, k) => t + C[k], 0);
+  assert.ok(raw > PROC_BUDGET.offence, 'all at full power would pass the budget');
+  assert.ok(Math.abs(sum - PROC_BUDGET.offence) < 1e-9, 'scaled down to it');
+  // Measured: well short of every blow (the chance of anything going off is under the budget).
+  setEnchantRand(mulberry32(7));
+  const n = foe(g);
+  n.maxHp = n.hp = 1e12;
+  let any = 0;
+  const N = 2000;
+  const mark = { n: 0 };
+  const burn = en.burn.bind(en);
+  en.burn = (...a) => { mark.n++; return burn(...a); };
+  const splat = g.addHitsplat.bind(g);
+  g.addHitsplat = (e, d, o = {}) => { if (o.tint === GLYPH_KINDS.storm.color || o.tint === GLYPH_KINDS.echo.color) mark.n++; return splat(e, d, o); };
+  for (let i = 0; i < N; i++) {
+    mark.n = 0; n.slowTicks = 0;
+    onPlayerHit(g, n, 100);
+    if (mark.n || n.slowTicks > 0) any++;
+    n._emberBurns = n._venomDoses = null;
+  }
+  assert.ok(any / N < PROC_BUDGET.offence, `something went off on ${(100 * any / N).toFixed(1)}% of blows`);
+  // Ember, Frost and Storm at their best fit under it, so they are unchanged.
+  en.glyphs = { [sword]: ['ember', 'frost', 'storm'].flatMap((k) => [0, 1, 2].map(() => ({ k, t: 6, e: 3 }))) }; en._fx = null;
+  for (const k of ['ember', 'frost', 'storm']) assert.equal(en.power()._chance[k], procChance(k, POWER_CAP));
+  setEnchantRand(Math.random);
+});
+
+test('transmute and lift out work with the new kinds; a save round-trips them and the first six', () => {
+  const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon'), body = wearBody(g);
+  setLevel(g, 'enchanting', 120);
+  g.inventory.add(SHARD, 200); g.inventory.add(ESSENCE, 200);
+  g.inventory.add(glyphId('ember', 2), 1); g.inventory.add(glyphId('ward', 2), 1);
+  en.bind(sword, glyphId('ember', 2)); en.bind(body, glyphId('ward', 2));
+  assert.equal(en.transmute(sword, 0, 'quake'), false, 'not across sides');
+  assert.ok(en.transmute(sword, 0, 'echo'));
+  assert.ok(en.transmute(body, 0, 'riposte'));
+  assert.deepEqual(en.on(sword)[0], { k: 'echo', t: 2, e: 0 });
+  assert.ok(/Into Leech/.test(bindHTML(g, sword)) && /Into Ember/.test(bindHTML(g, sword)), 'the window offers every kind of the side');
+  assert.ok(en.lift(sword, 0));
+  assert.equal(g.inventory.count(glyphId('echo', 2)), 1);
+  en.bind(sword, glyphId('echo', 2));
+  g.inventory.add(glyphId('frost', 4), 1);
+  en.bind(sword, glyphId('frost', 4), 1);
+  assert.ok(saveGame(g));
+  const g2 = new Game();
+  assert.ok(loadGame(g2));
+  assert.deepEqual(g2.enchanting.on(sword), [{ k: 'echo', t: 2, e: 0 }, { k: 'frost', t: 4, e: 0 }]);
+  assert.deepEqual(g2.enchanting.on(body), [{ k: 'riposte', t: 2, e: 0 }]);
 });

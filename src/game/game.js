@@ -2509,7 +2509,7 @@ export class Game {
   /** Agility's bonus to attack and casting speed, in %: tapers towards AGILITY_ATK_MAX. */
   agilityAttackSpeed() { const a = this.skills.agility; return AGILITY_ATK_MAX * a / (a + AGILITY_ATK_HALF); }
   /** The player's step time multiplier: the base pace, quickened by Agility. */
-  playerStepMul() { return PLAYER_STEP_MUL * 100 / (100 + this.agilitySpeed()); }
+  playerStepMul() { return PLAYER_STEP_MUL * 100 / (100 + this.agilitySpeed() + Ench.glyphMod(this, 'swiftfoot')); }   // and Swiftfoot glyphs (enchanting.js)
   /** Standing on a road or a bridge (walking there is quicker). */
   _onRoad() {
     const t = this.world.terrainAt(this.player.x, this.player.y);
@@ -2620,7 +2620,7 @@ export class Game {
     // Equipment.bonuses), so the gear-driven part is worked out per hand.
     const armour = armourOf(npc.def, { champion: npc.champion, fightLevel: this.fightLevel() });
     const cracks = shatterPierce(npc, this.tickCount) * bossBreakMult(npc.def);   // Earth's Shatter: cracked armour, for every style (deeper on a thick hide)
-    const gearM = (g) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce'), weak)
+    const gearM = (g) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce') + Ench.glyphMod(this, 'sunder'), weak)   // Sunder glyphs pierce too
       * (1 + (perk.dmg || 0) + this.learning.perks().dmg +   // English mastery: Eloquence
         ((npc.def.boss || npc.champion) ? (perk.boss || 0) + g.bossDmg / 100 : (g.mobDmg || 0) / 100))   // Cooking's perk: normal monsters
       // Physical damage bonus % (atkPct) boosts melee, ranged and whips; Magic bonus % boosts spells.
@@ -2675,7 +2675,7 @@ export class Game {
     }
     const lvl = mode === 'ranged' ? this.skills.ranged : mode === 'magic' ? this.skills.magic : mode === 'dance' ? this.skills.agility : this.skills.attack;
     // A `crit` ability makes every one of its hits a critical.
-    const critRest = (perk.crit || 0) + this.learning.perks().crit + this.buffMod('crit') + this.prayerCrit()
+    const critRest = (perk.crit || 0) + this.learning.perks().crit + this.buffMod('crit') + this.prayerCrit() + Ench.glyphMod(this, 'precision')   // Precision glyphs
       + (mode === 'magic' ? (this.attrs.int || 0) * CRIT_PER_INT : 0)   // Intelligence
       + (this._castElement ? ELEMENTS[this._castElement].crit || 0 : 0);   // Wind's Gale
     const critCh = ab?.crit ? 1 : critChance(lvl, gb.crit) + critRest;
@@ -2718,7 +2718,8 @@ export class Game {
     // A class buff's attack speed and Agility's speed bonus, on top of gear.
     const ws = this.equipment.weaponSpeed() * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
       * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
-      / (1 + (this.perkMods().haste || 0));   // a haste brew (Herblore)
+      / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
+      * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
     if (this.combatMode() !== 'magic') return ws;
     const sp = spell || classSpell(this.jobClass, this.player.spell);
     return ws * 0.5 * (ELEMENTS[sp.element]?.castSpeed || 1);

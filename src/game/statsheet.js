@@ -30,6 +30,7 @@ import * as Priest from './priest.js';
 import * as Zealot from './zealot.js';
 import { castMult } from './classelements.js';
 import { GLYPH_KINDS, POWER_CAP, fxText as glyphFxText } from '../data/enchanting.js';
+import { glyphMod } from './enchanting.js';
 import { warmthBonus, warmthChip } from './bonfire.js';
 import { regionPerks } from './regionquests.js';
 
@@ -209,8 +210,9 @@ export function critNow(game, mode = game.combatMode(), hand = 'main') {
   const learn = game.learning.perks().crit, buff = game.buffMod('crit'), pray = game.prayerCrit();
   const int = mode === 'magic' ? (game.attrs.int || 0) * CRIT_PER_INT : 0;
   const gale = mode === 'magic' ? ELEMENTS[currentSpell(game).element]?.crit || 0 : 0;   // Wind's Gale
-  const total = base + (perk.crit || 0) + learn + buff + pray + int + gale;
-  return { total, base, levelPart: Math.min(base, lvl * 0.0015), perk: perk.crit || 0, learn, buff, pray, int, gale };
+  const glyph = glyphMod(game, 'precision');   // Precision glyphs (enchanting.js)
+  const total = base + (perk.crit || 0) + learn + buff + pray + int + gale + glyph;
+  return { total, base, levelPart: Math.min(base, lvl * 0.0015), perk: perk.crit || 0, learn, buff, pray, int, gale, glyph };
 }
 
 /** Attack speed: the time between attacks and every factor in it. */
@@ -226,6 +228,7 @@ export function speedNow(game) {
     ['Agility', game.agilityAttackSpeed()],
     ['Dexterity', (game.attrs?.dex || 0) * SPEED_PER_DEX],
     ['Haste brew', (game.perkMods().haste || 0) * 100],
+    ['Gale glyphs', glyphMod(game, 'gale')],
   ];
   const combined = (factors.reduce((t, [, v]) => t * (1 + v / 100), 1) - 1) * 100;
   return { beats, secs, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
@@ -319,6 +322,7 @@ export function statSheet(game) {
     ['Fighting level', fracPct(crit.levelPart)], ...bonusParts(cp).map(([l, v]) => [l, v]),
     ...perkLines(perks.get('crit')), ['Maths mastery', fracPct(crit.learn)], ['Blessings', fracPct(crit.pray)],
     ['Class buff', fracPct(crit.buff)], ['Intelligence', fracPct(crit.int)], ['Wind: Gale', fracPct(crit.gale)],
+    ['Precision glyphs', fracPct(crit.glyph)],
   ].filter(([, v]) => v !== '0%'), crit.total > 1 ? 'Capped at 100%: every hit is a crit.' : ''));
   const cd = part('critDmg');
   offence.push(row('critdmg', 'Crit damage bonus %', pct(cd.total),
@@ -348,9 +352,10 @@ export function statSheet(game) {
   }
   {
     const p = part('lifesteal'), pl = perks.get('lifesteal'), buff = game.buffMod('lifesteal') * 100, priest = Priest.spellLifesteal(game);
-    const tot = p.total + pl.total * 100 + buff + priest;
+    const leech = glyphMod(game, 'leech') * 100;   // Leech glyphs (enchanting.js)
+    const tot = p.total + pl.total * 100 + buff + priest + leech;
     if (tot) offence.push(row('lifesteal', 'Lifesteal %', pct(tot, false), [...bonusParts(p), ...perkLines(pl), ...(buff ? [['Class buff', pct(buff)]] : []),
-      ...(priest ? [['Healing spells (Priest)', pct(priest)]] : [])],
+      ...(priest ? [['Healing spells (Priest)', pct(priest)]] : []), ...(leech ? [['Leech glyphs', pct(leech)]] : [])],
       'Heals this share of the damage you deal.'));
   }
   const splash = perks.get('splash');
@@ -411,8 +416,9 @@ export function statSheet(game) {
   }
 
   // ---- Utility ----
-  const agi = game.agilitySpeed();
-  utility.push(row('move', 'Movement speed bonus %', pct(agi), [['Agility level', num(sk.agility)]], 'Roads and bridges are a third quicker on top.'));
+  const agi = game.agilitySpeed(), swift = glyphMod(game, 'swiftfoot');   // and Swiftfoot glyphs (enchanting.js)
+  utility.push(row('move', 'Movement speed bonus %', pct(agi + swift), [['Agility level', num(sk.agility)], ...(swift ? [['Swiftfoot glyphs', pct(swift)]] : [])],
+    'Roads and bridges are a third quicker on top.'));
   utility.push(row('run', 'Run speed', `${r1(1000 / (TICK_MS * game.playerStepMul() * game.player.runMul))} tiles/s`));
   {
     const p = part('prayer');

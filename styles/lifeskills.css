@@ -189,6 +189,17 @@
 .k-ward { --gly: #8fb0ff; --gly-hi: #e0e8ff; }
 .k-thorns { --gly: #c07ae0; --gly-hi: #f0d4ff; }
 .k-renewal { --gly: #6fd08a; --gly-hi: #d4ffd8; }
+.k-leech { --gly: #e2485e; --gly-hi: #ffd3da; }
+.k-precision { --gly: #e05cb4; --gly-hi: #ffd6ef; }
+.k-sunder { --gly: #c08a62; --gly-hi: #f4e0cf; }
+.k-gale { --gly: #7fb4d8; --gly-hi: #e2f1fa; }
+.k-bulwark { --gly: #6f68dc; --gly-hi: #dddaff; }
+.k-tide { --gly: #34bfae; --gly-hi: #cff7f0; }
+.k-swiftfoot { --gly: #8bcf3e; --gly-hi: #e6ffc8; }
+.k-venom { --gly: #a8b82a; --gly-hi: #f0f5c0; }
+.k-echo { --gly: #9d8ee0; --gly-hi: #e8e2ff; }
+.k-riposte { --gly: #e09a2a; --gly-hi: #ffe6bf; }
+.k-quake { --gly: #a8904a; --gly-hi: #efe4c4; }
 .gly-power { display: grid; gap: 6px; margin: 8px 0; }
 .gly-pow { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border: 2px solid var(--aw-ink); border-radius: var(--r2);
   background: linear-gradient(90deg, var(--gly-hi, var(--aw-muted)), var(--aw-card) 70%); font-size: var(--fs-sm); }
