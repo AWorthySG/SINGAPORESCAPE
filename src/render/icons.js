@@ -683,7 +683,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <path d="M12 9 C10.6 6 11 3 12 2 C13 3 13.4 6 12 9 Z M12 9 C9 11 6 12.5 4.5 12 C5 10 8 9 12 9 Z M12 9 C15 11 18 12.5 19.5 12 C19 10 16 9 12 9 Z" fill="#f4c8e4" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M12 9.4 C9.4 7.4 6.4 6.6 5 7.6 C6 10 9.4 10.6 12 9.4 Z M12 9.4 C14.6 7.4 17.6 6.6 19 7.6 C18 10 14.6 10.6 12 9.4 Z" fill="#e070b0" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M10 10 C10 12.6 11 14 12 14 C13 14 14 12.6 14 10 C13 10.8 11 10.8 10 10 Z" fill="#c0569a" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><circle cx="12" cy="10" r="0.9" fill="#f8d84a"/>`;
-  // ---- Tinkering (tinkering.js): stickered vectors until the painted stickers arrive ----
+  // ---- Tinkering (tinkering.js): vector fallbacks behind the painted icons (IC-50 to IC-54) ----
   const cog = (x, y, r, col, hi) => {
     const teeth = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<rect x="${(x - 1.1).toFixed(2)}" y="${(y - r - 1.6).toFixed(2)}" width="2.2" height="3" rx="0.6" transform="rotate(${i * 45} ${x} ${y})"/>`; }).join('');
     return `<g fill="${col}" stroke="${OL}" stroke-width="0.8">${teeth}</g><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${OL}" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r="${(r * 0.38).toFixed(2)}" fill="${hi}" stroke="${OL}" stroke-width="0.8"/>`;
@@ -720,7 +720,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     I[gadgetId(kind, G.id)] = `<rect x="3.5" y="14" width="17" height="6.5" rx="2" fill="${col}" stroke="${OL}" stroke-width="1.1"/>${cog(6.5, 17.2, 1.9, hi, '#ffffff')}${cog(17.5, 17.2, 1.9, hi, '#ffffff')}`
       + `<path d="M12 13 L12 14" stroke="${OL}" stroke-width="1.6"/>${GADGET_LOOK[kind] || ''}`;
   }
-  // ---- Enchanting (enchanting.js): stickered vectors until the painted stickers arrive ----
+  // ---- Enchanting (enchanting.js): vector fallbacks behind the painted icons (IC-45 to IC-49) ----
   // The skill: a star-inlaid table top with a violet crystal and two sparkles over it.
   const sparkle = (x, y, r, col) => `<path d="M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z" fill="${col}" stroke="${OL}" stroke-width="0.8" stroke-linejoin="round"/>`;
   const crystal = (col, hi) => `<path d="M12 3 L16.5 9 L14.5 18 L9.5 18 L7.5 9 Z" fill="${col}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M12 3 L12 18 M7.5 9 L16.5 9" stroke="${hi}" stroke-width="0.9" opacity=".85"/>${glint(10.4, 7.6, 0.9)}`;
@@ -752,7 +752,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     }
   }
   // Wau Kite-making: a wau kite (head, swept wings, crescent tail) in each kite's
-  // colours, for the skill and each kite (stickered vectors until painted ones arrive).
+  // colours, for the skill and each kite (each kite's painted icon, IC-59, shows over its vector).
   const wauIcon = ([body, wings, trim]) => `<path d="M12 4.6 C7 2.6 2.6 3.6 1.6 7.6 C5.4 9 9 9.2 12 9.2 C15 9.2 18.6 9 22.4 7.6 C21.4 3.6 17 2.6 12 4.6 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M5.6 18.4 C9 21 15 21 18.4 18.4 C15 19.4 9 19.4 5.6 18.4 Z" fill="${wings}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
     <path d="M12 1.6 C13.6 2.6 13.6 4.6 12.8 6.4 C14.4 10 14 15 12.6 19 L11.4 19 C10 15 9.6 10 11.2 6.4 C10.4 4.6 10.4 2.6 12 1.6 Z" fill="${body}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
@@ -841,8 +841,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
-    // Enchanting (enchanting.js): essence, shards, glyphs and charms. Stickers drawn from their vectors
-    // (white die-cut rim) until the painted ones arrive.
+    // Enchanting (enchanting.js): essence, shards, glyphs and charms, painted (IC-45 to IC-49).
     ...Object.keys(enchantItems()),
     'raincap_mushroom', 'raincap_soup',
     ...rewardGear.map(([id]) => id),
@@ -962,7 +961,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Weapons of the newer classes (pistols, shurikens, canes) and scout leather: painted stickers.
   ITEM_ART.add('hide_vest');
   ITEM_ART.add('upgrade_stone'); ITEM_ART.add('upgrade_ward');
-  // Tinkering's cogs, parts, gadgets and repair kit: stickers cut from their vectors until the painted ones arrive.
+  // Tinkering's cogs, parts, gadgets and repair kit: painted (IC-50 to IC-54).
   for (const id of TINKER_ITEM_IDS) ITEM_ART.add(id);
   for (const t of ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal']) {
     for (const w of ['pistol', 'shuriken', 'cane', 'scout_hood', 'scout_jerkin', 'scout_breeches']) ITEM_ART.add(`${t}_${w}`);
@@ -1052,20 +1051,19 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
     'encrusted_temasek_coin_hoard'
   ]) ITEM_ART.add(id);
-  // Orchid Breeding's sprays and seedlings: stickers of their own, for now the moon
-  // orchid's colourised per orchid with a white rim (placeholders until painted ones arrive).
-  for (const o of ORCHIDS) { ITEM_ART.add(o.spray); ITEM_ART.add(o.seedling); }
-  // Beekeeping (beekeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  // Orchid Breeding's sprays and seedlings: painted, each orchid its own (IC-55 to IC-58);
+  // the moon orchid's vectors stay as their fallback.
+  for (const o of ORCHIDS) { ITEM_ART.add(o.spray); ITEM_ART.add(o.seedling); I[o.spray] ||= I.moon_orchid; I[o.seedling] ||= I.moon_orchid_seed; }
+  // Beekeeping (beekeeping.js): honeys, hive goods, dishes and brews, painted (IC-41, IC-42).
   for (const id of ['wildflower_honey', 'mangrove_honey', 'misai_kucing_honey', 'coconut_blossom_honey', 'butterfly_pea_honey', 'orchid_honey',
     'durian_blossom_honey', 'tualang_honey', 'torch_ginger_honey', 'starbloom_honey', 'moon_orchid_honey', 'eternal_lotus_honey',
     'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle', 'honey_kaya_toast', 'honey_ginger_tea',
     'honey_glazed_chicken', 'tualang_honey_cake', 'propolis_salve', 'royal_jelly_tonic']) ITEM_ART.add(id);
-  // Kampong Keeping (kampongkeeping.js): drawn stickers in the house style, until the painted ones arrive.
+  // Kampong Keeping (kampongkeeping.js): produce, feed, dishes and woollens, painted (IC-43, IC-44).
   for (const id of ['duck_egg', 'goat_milk', 'koi', 'wool', 'fresh_milk', 'buffalo_milk', 'peacock_feather', 'angora_wool', 'argus_plume',
     'phoenix_down', 'cloud_fleece', 'kampong_feed', 'half_boiled_eggs', 'salted_egg_chicken', 'goat_milk_pudding', 'milk_tea', 'buffalo_curd',
     'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
-  // Wau Kite-making's kites: stickers of their own, for now each kite's vector at sticker
-  // size with a white rim (placeholders until painted ones arrive; the vectors stay as fallbacks).
+  // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
   const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
