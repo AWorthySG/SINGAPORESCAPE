@@ -2,6 +2,7 @@ import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService } from './heritagewalk.js';
 import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
+import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
 import { waveK } from '../game/townlife.js';
@@ -2179,6 +2180,27 @@ export class Renderer {
       ctx.moveTo(cx - pulse, cy - pulse); ctx.lineTo(cx + pulse, cy + pulse);
       ctx.moveTo(cx + pulse, cy - pulse); ctx.lineTo(cx - pulse, cy + pulse);
       ctx.stroke();
+    }
+    // The boss you set off for (Go in the Boss Finder): a gold ring under it,
+    // or on its lair while it is coming back, so an empty lair is still easy
+    // to find. Only while tracking (a find over ~80 lairs, bossfinder.js).
+    const bt = game.bossTrack && trackInfo(game);
+    if (bt && Math.abs(bt.x - p.x) <= 14 && Math.abs(bt.y - p.y) <= 14) {
+      const cx = bt.x * TILE + TILE / 2 - ox, cy = bt.y * TILE + TILE * 0.7 - oy - tileLift(game.world?.relief, bt.x, bt.y);
+      const rx = 30 + Math.sin(performance.now() * 0.006) * 3;
+      ctx.strokeStyle = 'rgba(34,48,74,0.55)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke();
+      const st = bt.status;
+      if (st?.state === 'respawning') {
+        const text = `Boss lair · back in ${st.secs}s`;
+        ctx.save();
+        ctx.font = '800 12px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(text).width + 12;
+        ctx.fillStyle = 'rgba(34,48,74,0.85)'; ctx.fillRect(cx - w / 2, cy - 30, w, 18);
+        ctx.fillStyle = '#ffe9a8'; ctx.fillText(text, cx, cy - 21);
+        ctx.restore();
+      }
     }
   }
 

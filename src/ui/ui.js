@@ -1,5 +1,6 @@
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
-import { installBossFinder } from './bossfinderui.js';
+import { installBossFinder, bossTrackRows, drawBossLairs } from './bossfinderui.js';
+import { goToBoss } from '../game/bossfinder.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
@@ -739,6 +740,7 @@ export class UI {
       const name = escapeHtml(getItem(plan.recipe.output.id).name);
       rows.unshift(`<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${name}"><span class="trk-ic" aria-hidden="true">&#9733;</span><b>${name}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
     }
+    rows.unshift(...bossTrackRows(this));   // a boss you set off for (Go): on top until you get there (bossfinderui.js)
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
@@ -754,7 +756,7 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const starter = !plan && !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
+    const starter = !plan && !g.bossTrack && !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
     const html = trackerHTML(rows, this._trkFolded, { max: 1, open: !!this._trkOpen, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
@@ -4761,7 +4763,13 @@ export class UI {
       const returnToMap = () => this.openWorldMap(selected, { back });
       trips.onclick = () => openTripPlanner(this, returnToMap);
       weather.onclick = () => openFieldWeather(this, returnToMap);
-      tools.append(trips, weather);
+      // Every boss and where it lives, a tap from the map (bossfinderui.js).
+      const bosses = document.createElement('button');
+      bosses.type = 'button';
+      bosses.className = 'wm-bossfinder';
+      bosses.textContent = 'Boss Finder';
+      bosses.onclick = () => this.openBossFinder?.();
+      tools.append(trips, weather, bosses);
       body.append(tools);
       if (mode === 'atlas') {
         this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, (target) => {
@@ -4775,7 +4783,8 @@ export class UI {
           game, filters, terrain: terrain(), selected,
           onSelect: (target) => { selected = target; },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
-          onTravel: (target) => { game.travelToTile({ x: target.x, y: target.y }); this.closeModal(); },
+          // A boss pin's Go tracks the boss there, as the Boss Finder's does.
+          onTravel: (target) => { if (target.boss) goToBoss(game, target.boss); else game.travelToTile({ x: target.x, y: target.y }); this.closeModal(); },
         });
       }
     };
@@ -4969,6 +4978,7 @@ export class UI {
       }
     }
     drawEventMarker(ctx, game, W, H, px, py, radius, scale, MR - 6);   // a world event: here, or which way (inside the ring)
+    drawBossLairs(ctx, game, W, H, px, py, radius, scale, MR - 6, dpr, pulse);   // dead bosses' lairs, and the boss you track (bossfinderui.js)
     // Quest markers on top: a gold diamond with a navy edge in a gently
     // pulsing glow.
     for (const n of quest) {

@@ -186,11 +186,118 @@ export function bossTarget(game, id) {
   return e.x == null ? null : { x: e.x, y: e.y };
 }
 
-/** Go: set off for the boss (MRT and on foot, the Codex's way). */
+/** Go: set off for the boss (MRT and on foot, the Codex's way), and track it
+ *  until you get there (see "Tracking" below). */
 export function goToBoss(game, id) {
   const t = bossTarget(game, id);
   if (!t) { game.msg?.("I can't find that boss's lair anywhere.", 'system'); return false; }
-  return game.travelToTile(t);
+  trackBoss(game, id, t);
+  const ok = game.travelToTile(t);
+  if (!ok) game.bossTrack = null;
+  return ok;
+}
+
+// ---- Tracking ----
+// The owner still lost bosses after Go: the finder closed, one chat line said
+// "You set off", and any monster that jumped you on the way ended the trip
+// with nothing to pick it up again. So Go now tracks the boss: the objective
+// tracker shows it (arrow, distance, Stop), the minimap rings its lair or
+// points at it from the rim, the trip carries on by itself after a fight, and
+// a note says when you are there. Not saved: a reload simply stops tracking.
+export const ARRIVE = 6;        // tiles from the lair that count as "there"
+export const RESUME_IDLE = 2;   // ticks standing idle after a fight before the trip carries on
+export const RESUME_MAX = 6;    // fights on one trip after which it stops carrying on by itself
+export const ARRIVED_KEEP = 300; // ticks (3 min) the lair stays marked once you are there, waiting for a respawn
+
+/** Start tracking a boss (Go does this). game.bossTrack is
+ *  { id, x, y, auto, fought, idle, resumes }; auto is cleared when you take
+ *  the joystick yourself, so the trip never fights your own steering. */
+export function trackBoss(game, id, at = bossTarget(game, id)) {
+  if (!at) return null;
+  return (game.bossTrack = { id, x: at.x, y: at.y, auto: true, fought: false, idle: 0, resumes: 0 });
+}
+
+export function stopTracking(game) { game.bossTrack = null; }
+
+/** What the tracker row and the markers show for the tracked boss, or null:
+ *  { id, name, level, x, y, dist, deg (screen angle to it), status }. x, y is
+ *  where the boss stands when it is up (it strays a little from its lair),
+ *  else the lair, where it comes back. */
+export function trackInfo(game) {
+  const t = game?.bossTrack, p = game?.player;
+  if (!t || !p) return null;
+  const d = getNpc(t.id);
+  let status = null, x = t.x, y = t.y;
+  const wb = worldBossOf(game);
+  if (wb && wb.npcId === t.id) status = { state: 'roaming' };
+  else {
+    // The lair at the tracked tile (cheap: there are only ~80 lairs).
+    const lair = bossLairs(game).find((n) => n.npcId === t.id && lairTile(n).x === t.x && lairTile(n).y === t.y);
+    if (lair) status = lairStatus(game, lair);
+    if (lair?.alive) { x = lair.x; y = lair.y; }
+  }
+  return {
+    id: t.id, name: isDiscovered(game, t.id) ? d.name : 'Unknown boss', level: d.level || 1, x, y,
+    dist: chebyshev(p.x, p.y, x, y), deg: Math.round(Math.atan2(y - p.y, x - p.x) * 180 / Math.PI), status,
+  };
+}
+
+/** Once a tick: keep the tracked boss's trip going. Returns { kind: 'arrived', id }
+ *  when you get there, { kind: 'resumed', id } when the trip picked up again
+ *  after a fight, else null. Once there, the lair stays marked (t.arrived, the
+ *  tick you came) until you take the boss on, walk well away, or a few
+ *  minutes pass: a boss that is coming back is waited for, not lost. */
+export function bossTrackTick(game) {
+  const t = game.bossTrack, p = game.player;
+  if (!t) return null;
+  if (!p?.alive) { game.bossTrack = null; return null; }
+  // A roaming World Boss moves: follow it.
+  const wb = worldBossOf(game);
+  if (wb && wb.npcId === t.id) { t.x = wb.x; t.y = wb.y; }
+  const dist = chebyshev(p.x, p.y, t.x, t.y), tick = game.tickCount || 0;
+  if (t.arrived != null) {
+    if (p.target?.npcId === t.id || dist > ARRIVE * 4 || tick - t.arrived > ARRIVED_KEEP) game.bossTrack = null;
+    return null;
+  }
+  if (dist <= ARRIVE) { t.arrived = tick; return { kind: 'arrived', id: t.id }; }
+  if (game._driving) t.auto = false;   // you steer: the tracker still points, but the trip leaves the walking to you
+  if ((p.target && p.target.alive) || (game._aggroAttackers || 0) > 0) { t.fought = true; t.idle = 0; return null; }
+  if (!t.auto || !t.fought || game.autoBattle || game.autoQuest || p.isMoving || p.path?.length || p.action) { t.idle = 0; return null; }
+  if (++t.idle < RESUME_IDLE) return null;
+  t.fought = false; t.idle = 0;
+  if (++t.resumes > RESUME_MAX) { t.auto = false; return null; }
+  return game.travelToTile({ x: t.x, y: t.y }) ? { kind: 'resumed', id: t.id } : null;
+}
+
+// ---- Where you are ----
+/** The lairs in each region, worked out once per world: Map name -> lairs. */
+export function lairsByRegion(game) {
+  const lairs = bossLairs(game);
+  const c = game._lairRegions;
+  if (c && c.list === lairs) return c.map;
+  const map = new Map();
+  for (const n of lairs) {
+    const t = lairTile(n), name = game.world?.zoneAt?.(t.x, t.y)?.name;
+    if (!name) continue;
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push(n);
+  }
+  game._lairRegions = { list: lairs, map };
+  return map;
+}
+
+/** The best boss for you right now, for the finder's one-tap line:
+ *  { entry, fair: true } for the top good match (or tough one), else the
+ *  lowest boss with the fight level it becomes fair at:
+ *  { entry, fair: false, fairAt }. Null if there are no bosses. */
+export function bestBossFor(game, list = bossFinderList(game)) {
+  const pick = list.find((e) => !e.roaming && e.diff === 'good') || list.find((e) => !e.roaming && e.diff === 'tough');
+  if (pick) return { entry: pick, fair: true };
+  const low = [...list].filter((e) => !e.roaming && e.x != null).sort((a, b) => a.level - b.level || a.dist - b.dist)[0];
+  if (!low) return null;
+  let fairAt = 1;
+  while (fairAt < 200 && tooStrong(low.level, fairAt)) fairAt++;
+  return { entry: low, fair: false, fairAt };
 }
 
 // ---- Boss alerts ----

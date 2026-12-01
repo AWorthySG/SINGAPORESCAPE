@@ -17,9 +17,9 @@ function fakeStorage() {
 }
 const quietUi = () => new Proxy({}, { get: () => () => {} });
 
-test('a new game starts with Bank, Next quest, Auto battle, Eat and Teleport home', () => {
+test('a new game starts with Bank, Next quest, Auto battle, Eat, Teleport home and the Boss Finder', () => {
   const g = new Game();
-  assert.deepEqual(quickbarOf(g), ['bank', 'quest', 'battle', 'eat', 'home', null]);
+  assert.deepEqual(quickbarOf(g), ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfinder']);
   assert.equal(QB_DEFAULT.length, QB_SLOTS);
   // Every default is a real action, with an icon from the existing art.
   for (const k of QB_DEFAULT.filter(Boolean)) assert.ok(QB_ACTIONS[k]?.icon, k);
@@ -62,7 +62,7 @@ test('a bar saved before Teleport home was a default gets it once, in its first 
     return g2;
   };
   const g = older(['bank', null, 'battle', 'eat', null, null]);
-  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', null, null]);
+  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', 'win:bossfinder', null]);
   let ran = 0;
   g.teleports = { start: (where) => { ran++; assert.equal(where, 'town'); } };
   runQuickAction(g, 'home');
@@ -72,12 +72,14 @@ test('a bar saved before Teleport home was a default gets it once, in its first 
   assert.ok(saveGame(g));
   const g3 = new Game();
   assert.ok(loadGame(g3));
-  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', null, null]);
+  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', 'win:bossfinder', null]);
   // A full bar is left as the player made it; one that already has it is unchanged.
   const full = ['bank', 'quest', 'battle', 'eat', 'potion', 'equip'];
   assert.deepEqual(quickbarOf(older(full.slice())), full);
-  const has = ['home', 'quest', null, null, null, null];
+  const has = ['home', 'quest', null, null, null, 'win:bossfinder'];
   assert.deepEqual(quickbarOf(older(has.slice())), has);
+  // Only Home there: the Boss Finder (a later default too) takes the first gap.
+  assert.deepEqual(quickbarOf(older(['home', 'quest', null, null, null, null])), ['home', 'quest', 'win:bossfinder', null, null, null]);
 });
 
 test('each action calls the game method its own button uses', () => {

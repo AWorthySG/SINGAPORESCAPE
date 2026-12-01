@@ -4,7 +4,7 @@ import { SKILLS } from '../data/skills.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { motionOff } from './motion.js';
-import { bossLairs, lairStatus, statusText, worldBossOf } from '../game/bossfinder.js';
+import { bossLairs, lairStatus, statusText, worldBossOf, bossDifficulty, DIFFICULTY } from '../game/bossfinder.js';
 
 const FILTERS = [
   { id: 'mrt', name: 'MRT', badge: 'mrt' },
@@ -12,6 +12,8 @@ const FILTERS = [
   { id: 'bank', name: 'Banks', badge: 'bank', types: ['bank'] },
   { id: 'shop', name: 'Shops', badge: 'shop' },
   { id: 'boss', name: 'Bosses', badge: 'boss' },
+  // Not a layer of its own: with it on, the boss pins too strong for you are hidden.
+  { id: 'bossfit', name: 'For my level', badge: 'boss', only: 'boss' },
   { id: 'tree', name: 'Trees', colour: '#95cd72', types: ['tree'] },
   { id: 'rock', name: 'Rocks', colour: '#c6ccd2', types: ['rock'] },
   { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
@@ -46,17 +48,20 @@ function terrainMarkers(game) {
   // boss bright where it stands, a dead one greyed on its lair with the time
   // it comes back; and a roaming World Boss. The live ones go first, so where
   // two pins would overlap the bright one is drawn.
-  const lairs = bossLairs(game);
+  // Each pin knows how the boss suits you (the finder's own measure, once a
+  // boss per map opening): a green or amber ring round the fair ones.
+  const lairs = bossLairs(game), fits = new Map();
+  const fit = (id) => fits.get(id) ?? fits.set(id, bossDifficulty(game, id)).get(id);
   for (const n of [...lairs.filter((x) => x.alive), ...lairs.filter((x) => !x.alive)]) {
-    const name = `${n.name} (level ${n.def.level})`;
-    if (n.alive) buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: name });
+    const f = fit(n.npcId), name = `${n.name} (level ${n.def.level}${f === 'hard' ? '' : `, ${DIFFICULTY[f].label.toLowerCase()}`})`;
+    if (n.alive) buckets.boss.push({ f: 'boss', x: n.x, y: n.y, label: name, boss: n.npcId, fit: f });
     else {
       const s = lairStatus(game, n);
-      buckets.boss.push({ f: 'boss', x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, dead: true, label: `${name}: ${statusText(s).toLowerCase()}` });
+      buckets.boss.push({ f: 'boss', x: n.spawnX ?? n.x, y: n.spawnY ?? n.y, dead: true, label: `${name}: ${statusText(s).toLowerCase()}`, boss: n.npcId, fit: f });
     }
   }
   const wb = worldBossOf(game);
-  if (wb) buckets.boss.unshift({ f: 'boss', x: wb.x, y: wb.y, label: `${wb.name} (roaming)` });
+  if (wb) buckets.boss.unshift({ f: 'boss', x: wb.x, y: wb.y, label: `${wb.name} (roaming)`, boss: wb.npcId, fit: fit(wb.npcId) });
   for (const obj of game.world.objects) {
     const d = obj.def, f = filterByType.get(d.type);
     if (!f) continue;
@@ -102,6 +107,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     info.replaceChildren();
     if (!sel) {
       info.textContent = 'Choose a landmark or tap the map to plan a route.';
+      // "For my level" with nothing to show: say why the boss pins went.
+      if (filters.has('bossfit') && filters.has('boss') && !markers.boss.some((m) => m.fit !== 'hard')) {
+        info.textContent += ' No boss is a fair fight for you yet: the Boss Finder shows the first one and when.';
+      }
       return;
     }
     const heading = document.createElement('strong');
@@ -132,6 +141,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
       info.querySelector('button')?.focus({ preventScroll: true });
     });
     if (sel.obj) button('Go', () => game.goToObject(sel.obj));
+    else if (sel.boss) button('Go', () => onTravel(sel), sel.fit === 'hard' ? 'danger' : '');   // tracked there (bossfinder.js)
     else button(sel.crossing ? 'Go to landing' : 'Travel here', () => onTravel(sel));
     if (onAddStop) {
       const at = sel;
@@ -158,7 +168,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
   }
 
   function updateFilters() {
-    visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id] : []);
+    const fair = (m) => m.f !== 'boss' || !filters.has('bossfit') || m.fit !== 'hard';
+    visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id].filter(fair) : []);
     choices = [];
     choose.replaceChildren(new Option('Choose a landmark', ''));
     for (const f of FILTERS) {
@@ -166,7 +177,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
       const group = document.createElement('optgroup');
       group.label = f.badge ? f.name : `Nearby · ${f.name}`;
       const distance = (m) => Math.max(Math.abs(player.x - m.x), Math.abs(player.y - m.y));
-      const listed = f.badge ? markers[f.id] : [...markers[f.id]].sort((a, b) => distance(a) - distance(b)).slice(0, 16);
+      const listed = f.badge ? markers[f.id].filter(fair) : [...markers[f.id]].sort((a, b) => distance(a) - distance(b)).slice(0, 16);
       for (const m of [...listed].sort((a, b) => a.label.localeCompare(b.label))) {
         const label = m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
         group.appendChild(new Option(label, String(choices.length)));
@@ -180,6 +191,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     const b = document.createElement('button');
     b.className = 'wm-chip';
     b.type = 'button';
+    b.dataset.filter = f.id;
     b.setAttribute('aria-pressed', String(filters.has(f.id)));
     if (f.badge) {
       const icon = badgeSprite(f.badge, 8, 2);
@@ -195,6 +207,11 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     b.append(f.name);
     b.addEventListener('click', () => {
       if (filters.has(f.id)) filters.delete(f.id); else filters.add(f.id);
+      // "For my level" needs the boss pins on to show anything.
+      if (f.only && filters.has(f.id) && !filters.has(f.only)) {
+        filters.add(f.only);
+        primary.querySelector(`[data-filter="${f.only}"]`)?.setAttribute('aria-pressed', 'true');
+      }
       b.setAttribute('aria-pressed', String(filters.has(f.id)));
       updateFilters();
       select(sel?.f && !filters.has(sel.f) ? null : sel);
@@ -259,6 +276,17 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
       if (p) labels.push({ ...p, marker, font, colour, paper });
     }
     if (sel?.label) label(sel, '#fff6df', '#244943', 12, 14);
+    // "For my level": the few fair boss pins outrank the region names, which
+    // would otherwise hide a lair standing under its region's label.
+    const reserved = new Set();
+    if (filters.has('bossfit')) {
+      for (const m of visible) {
+        const x = X(m.x), y = Y(m.y);
+        if (m.f !== 'boss' || !inside(x, y, 5)) continue;
+        reserved.add(m);
+        used.push({ left: x - 9, top: y - 9, right: x + 9, bottom: y + 9 });
+      }
+    }
     const labelBudget = f.zoom < 1.35 ? Math.max(6, Math.floor(f.width * f.height / 11500)) : Infinity;
     for (const z of zones) {
       if (labels.length >= labelBudget) break;
@@ -273,12 +301,16 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
       const x = X(m.x), y = Y(m.y), style = markerStyle[m.f];
       if (!inside(x, y, 5)) continue;
       const pad = style.badge ? 8 : 3;
-      if (used.some((p) => x + pad > p.left && x - pad < p.right && y + pad > p.top && y - pad < p.bottom)) continue;
+      if (!reserved.has(m) && used.some((p) => x + pad > p.left && x - pad < p.right && y + pad > p.top && y - pad < p.bottom)) continue;
       if (style.badge) {
         const gap = f.zoom < 1.35 && m.f === 'boss' ? 22 : 16;
         if (hits.some((hit) => Math.hypot(hit.x - x, hit.y - y) < gap)) continue;
         const b = badgeSprite(style.badge, 7.5, dpr), size = b.width / dpr;
         c.globalAlpha = m.dead ? 0.4 : 1;   // a dead boss's lair, greyed until it is back
+        if (m.fit === 'good' || m.fit === 'tough') {   // a fight for your level: ringed green, or amber when tough
+          c.beginPath(); c.arc(x, y, size / 2 + 2, 0, Math.PI * 2);
+          c.lineWidth = 3; c.strokeStyle = m.fit === 'good' ? '#3f9a5a' : '#e0a030'; c.stroke();
+        }
         c.drawImage(b, x - size / 2, y - size / 2, size, size);
         c.globalAlpha = 1;
         blocked.add(Math.floor(x / 8) + (Math.floor(y / 8) << 12));

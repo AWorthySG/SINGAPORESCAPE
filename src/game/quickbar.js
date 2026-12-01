@@ -19,11 +19,13 @@ import { nearOfferingShrine } from './salvage.js';
 import { nextJob } from './autoprocess.js';
 
 export const QB_SLOTS = 6;
-export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', 'home', null];
+export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfinder'];
 // Defaults added after players had saved bars of their own. Each goes once into
 // a saved bar's first empty slot (a full bar is left as the player made it),
 // and is then remembered in game.quickbarSeen, so taking it off sticks.
-export const QB_LATER = ['home'];
+// The Boss Finder joined when the owner still couldn't find the bosses: it had
+// only been reachable through the Codex, the search or by editing the bar.
+export const QB_LATER = ['home', 'win:bossfinder'];
 
 const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best

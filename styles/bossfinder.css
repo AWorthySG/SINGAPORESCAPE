@@ -55,3 +55,26 @@ span.bf-pic { display: inline-flex; align-items: center; justify-content: center
 @media (pointer: coarse) {
   .bf-acts .wm-go, .bf-chip { min-height: 44px; }
 }
+
+/* The finder's top line: the best boss for you now, or the first one and
+   the fight level it becomes fair at. */
+.bf-best {
+  display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: var(--sp-3);
+  background: var(--ok-bg); border: 2px solid var(--ok); border-radius: var(--ui-radius);
+}
+.bf-best.bf-best-far { background: var(--warn-bg); border-color: var(--aw-sun); }
+.bf-best p { margin: 0; line-height: 1.35; }
+
+/* The objective tracker's row while a boss is tracked (Go): arrow, distance
+   (shown on phones too, unlike other rows: it is the point of the row), Stop. */
+#game-root #quest-tracker .trk-row.trk-boss { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; padding: 1px 2px 1px 4px; cursor: var(--cur-pointer); }
+#game-root #quest-tracker .trk-boss .trk-bossic { flex: none; color: var(--danger); }
+#game-root #quest-tracker .trk-row.trk-boss .bt-main { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-arrow { flex: none; margin-left: 2px; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-dist { flex: none; margin-left: 3px; font-size: var(--fs-cap); font-weight: 900; color: var(--aw-text); }
+#game-root #quest-tracker .trk-row.trk-boss .bt-dist.here { color: var(--aw-grass-deep); }
+#game-root #quest-tracker .trk-row.trk-boss .bt-stop {
+  flex: none; margin-left: auto; min-height: 28px; padding: 2px 8px; border-radius: 999px;
+  border: 2px solid var(--aw-ink); background: var(--aw-card); color: var(--aw-text); font: inherit; font-weight: 900; font-size: var(--fs-xs);
+}
+@media (pointer: coarse) { #game-root #quest-tracker .trk-row.trk-boss .bt-stop { min-height: 36px; } }
