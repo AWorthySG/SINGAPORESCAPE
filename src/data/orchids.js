@@ -113,33 +113,16 @@ export const SHADE_TIERS = [
 export const REGISTRY_PAGE = 'orchid_registry';
 export const REGISTRY_TITLE = 'Orchidist';
 
-/** The orchids' items: each kind's spray and seedling (they borrow the moon
- *  orchid's stickers, tinted, until their own arrive). */
+/** The orchids' items: each kind's spray and seedling, each with its own painted
+ *  icon (assets/icons/item-<id>.webp; the moon orchid's vectors are the fallback). */
 export function orchidItems() {
   const out = {};
   for (const o of ORCHIDS) {
-    const hue = tintFor(o.petal);
     out[o.spray] = { name: `${o.name} spray`, icon: '🌸', value: o.value, stackable: true, orchid: o.id,
-      examine: `${o.examine} (Orchid Breeding ${o.level}${o.hybrid ? `: ${ORCHID_NAME(o.parents[0])} x ${ORCHID_NAME(o.parents[1])}` : ''})`, artFrom: ['moon_orchid', hue] };
+      examine: `${o.examine} (Orchid Breeding ${o.level}${o.hybrid ? `: ${ORCHID_NAME(o.parents[0])} x ${ORCHID_NAME(o.parents[1])}` : ''})` };
     out[o.seedling] = { name: `${o.name} seedling`, icon: '🌱', value: Math.round(o.value * SHOP_SEEDLING_MARKUP), stackable: true, orchid: o.id,
-      examine: `A young ${o.name.replace(/ orchid$/, '').toLowerCase()} in a little pot. Pot it at an orchid house (Orchid Breeding ${o.level}).`, artFrom: ['moon_orchid_seed', hue] };
+      examine: `A young ${o.name.replace(/ orchid$/, '').toLowerCase()} in a little pot. Pot it at an orchid house (Orchid Breeding ${o.level}).` };
   }
   return out;
 }
 const ORCHID_NAME = (id) => KINDS.find((k) => k[0] === id)?.[1] || id;
-/** A CSS filter that colours the moon orchid's white sticker towards `hex`:
- *  sepia gives the white petals a colour to turn, then the hue is turned to the
- *  orchid's (sepia sits near 38 degrees) and saturated as much as its petals are. */
-export function tintFor(hex) {
-  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
-  return `sepia(0.85) saturate(${(1.4 + sat * 5).toFixed(1)}) hue-rotate(${Math.round(hueOf(hex) - 38)}deg) brightness(${(1.02 - sat * 0.1).toFixed(2)})`;
-}
-/** The hue of a #rrggbb colour, in degrees. */
-export function hueOf(hex) {
-  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  if (!d) return 0;
-  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (h * 60 + 360) % 360;
-}
