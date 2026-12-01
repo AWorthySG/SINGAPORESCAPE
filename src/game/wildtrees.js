@@ -142,7 +142,16 @@ export function growWildTrees(game) {
   }
 
   // 2. Wild trees in natural clumps on open grass and forest floor.
+  // Ground within reach of a monster that would set on you: a tree must not
+  // close the safe ways between them, which the worksites' approaches use.
+  const danger = new Uint8Array(N);
+  for (const n of game.npcs) {
+    if (!n.attackable || !n.def?.aggressive) continue;
+    const r = (n.wander || 0) + Math.max(n.def.aggroRange || 4, n.def.boss ? 8 : 0) + 1;
+    rect(danger, n.spawnX - r, n.spawnY - r, n.spawnX + r, n.spawnY + r);
+  }
   const walk = (i) => !blocked(i);
+  const safeWalk = (i) => !blocked(i) && !danger[i];
   let planted = 0;
   for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
     const i = idx(x, y), t = world.terrain[i];
@@ -158,7 +167,7 @@ export function growWildTrees(game) {
       const j = idx(x + dx, y + dy), u = world.terrain[j];
       if ((dx || dy) && (blocked(j) || u === T.PATH || u === T.WOOD || u === T.STONE)) { open = false; break; }
     }
-    if (!open || !keepsLane(x, y, w, walk)) continue;
+    if (!open || !keepsLane(x, y, w, walk) || (!danger[i] && !keepsLane(x, y, w, safeWalk))) continue;
     // A new player's first walk out of town passes plain trees only.
     const kind = Math.abs(x - spawn.x) + Math.abs(y - spawn.y) < START_PLAIN ? 'tree' : wildTreeKind(zone, rng());
     if (!kind || !fits(kind, zone, x, y)) continue;
