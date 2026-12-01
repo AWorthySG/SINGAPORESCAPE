@@ -35,9 +35,10 @@ export const ELEMENT_FX = {
     { kind: 'chip', n: 7, speed: 0.12, life: 560, col: '#9a6f40', g: 0.0008, up: -0.12, spin: 0.03, size: 2.6 },
     { kind: 'cloud', n: 3, speed: 0.03, life: 460, col: '#d9c3a0', size: 4, dy: 8 },
   ] },
-  wind: { col: '#a8f0c8', pieces: [   // little swirls spinning out
-    { kind: 'swirl', n: 3, life: 420, col: '#8fe0b8', col2: '#d8fff0' },
-    { kind: 'spark', n: 4, speed: 0.12, life: 220, col: '#e8fff6', add: true, size: 1.3 },
+  wind: { col: '#a8f0c8', pieces: [   // a gust spiralling out and unwinding, a leaf and dust tossed off it
+    { kind: 'gust', n: 3, life: 480, col: '#8fe0b8', col2: '#e2fff2', size: 21 },
+    { kind: 'chip', n: 2, speed: 0.1, life: 600, col: '#8fd18a', g: 0.00012, up: -0.05, spin: 0.05, size: 1.9 },
+    { kind: 'dot', n: 3, speed: 0.12, life: 380, col: '#f2fff8', size: 1.4 },
   ] },
   nature: { col: '#7fd36a', art: 'fx-hit-nature', pieces: [ // leaves twirling away
     { kind: 'chip', n: 6, speed: 0.1, life: 640, col: '#6cc35a', g: 0.0003, up: -0.08, spin: 0.05, size: 2.2 },

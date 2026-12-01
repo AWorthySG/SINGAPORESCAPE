@@ -91,6 +91,7 @@ import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
+import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // a Zealot's bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
@@ -1570,6 +1571,8 @@ export class Renderer {
       if (pj) applyRow(ctx, pj, pose.row - oy);
       // A Priest's or Zealot's own element: a beam, a falling blade, a ground circle... (classfx.js).
       if (drawClassShot(ctx, shot, phase, ox, oy, game, accent, pose)) continue;
+      // Wind: curling streaks of air (windfx.js), its class accent worn under the lead streak.
+      if (shot.el === 'wind') { drawWindShot(ctx, shot, phase, ox, oy, accents, calm, accent); continue; }
       drawSpellBolt(ctx, shot, pose, phase, ox, oy, accents);
       if (accent) {
         const r = shot.crit ? 9.3 : 6.2;
@@ -2589,6 +2592,7 @@ export class Renderer {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(label, 0, 0.5);
         ctx.textBaseline = 'alphabetic';
+        this._hitBadge(e, tw / 2, 4);
         ctx.restore(); ctx.globalAlpha = 1;
         continue;
       }
@@ -2616,6 +2620,7 @@ export class Renderer {
         ctx.fillStyle = mega ? '#ff1a1a' : '#e01b1b';
         ctx.fillText(splatNum(e.dmg), 0, 0);
         ctx.textBaseline = 'alphabetic';
+        if (e.hits >= 1.5) this._hitBadge(e, ctx.measureText(splatNum(e.dmg)).width / 2 + 1, size * 0.45);
         ctx.restore(); ctx.globalAlpha = 1;
         continue;
       }
@@ -2631,9 +2636,21 @@ export class Renderer {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(splatNum(e.dmg), 0, 1);
       ctx.textBaseline = 'alphabetic';
+      this._hitBadge(e, nw > r * 1.6 ? nw / 2 + 4 : r, r - 2);
       ctx.restore();
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** A number that stands for several hits (merged, or a volley) wears a small
+   *  navy "×N" badge just right of `edge`, its middle `dy` below the number's.
+   *  The badge is a cached pill (namepill.js), so it costs one drawImage. */
+  _hitBadge(e, edge, dy) {
+    const n = Math.round(e.hits || 1);
+    if (n < 2) return;
+    const { ctx } = this;
+    const pill = namePill(ctx, `×${n >= 1000 ? splatNum(n) : n}`, 'hits', this._pillRes || pillRes(this.game.camera));
+    drawPill(ctx, pill, edge + pill.w / 2 - 1, dy);
   }
 
   /** While you gather, a ring over the node fills once per attempt (each game

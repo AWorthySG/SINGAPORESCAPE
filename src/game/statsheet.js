@@ -37,6 +37,8 @@ import { regionPerks } from './regionquests.js';
 const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
 // Shortbows loose a spread of 3 arrows, each at half an arrow's damage (game.js).
 const SHORTBOW_ARROWS = 3, SHORTBOW_ARROW_DMG = 0.5;
+// Under this many beats between attacks each attack lands as a volley (game.js VOLLEY_MIN_BEATS).
+const VOLLEY_BEATS = 0.05;
 const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Whip (Dance)' };
 
 // ---- Small formatters (plain text; the panel escapes nothing it doesn't need to) ----
@@ -229,6 +231,40 @@ export function speedNow(game) {
   return { beats, secs, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
 }
 
+/** Hits a second on your target. "Attacks per second" is the swing rate; each
+ *  swing lands one blow (a shortbow's spread of arrows), more on average with
+ *  an extra-strike or spell-echo chance, plus a dual wielder's off-hand blow.
+ *  Volleys need no sum of their own: past 20 attacks a beat each attack call
+ *  stands for `volley` hits and comes that much less often (game.js
+ *  _combatBeat), so the hits still come at the swing rate however fast. */
+export function hitRateNow(game) {
+  const mode = game.combatMode(), sp = speedNow(game), mh = maxHitNow(game);
+  const extra = Math.min(1, (game.perkMods(mode).extra || 0) + (game.equipment.bonuses('main').extra || 0) / 100);
+  const main = (1 + extra) * mh.arrows, off = mh.off && (mode === 'melee' || mode === 'ranged') ? 1 : 0;
+  return { perSec: sp.perSec * (main + off), perSwing: main + off, main, off, extra, arrows: mh.arrows, sp, mh };
+}
+
+/** One blow's average damage from its max hit: the roll is even from a quarter
+ *  of the max up to the max (combat.js rollHit), and a crit (chance `ch`)
+ *  multiplies it by CRIT_MULT (a share MEGA_CRIT_CHANCE of crits by MEGA_CRIT_MULT),
+ *  the crit damage bonus added on top (game.js _critHit). */
+function avgBlow(max, ch, critDmg) {
+  const roll = (Math.max(1, Math.floor(max / 4)) + Math.max(1, max)) / 2;
+  const critX = (1 - MEGA_CRIT_CHANCE) * CRIT_MULT + MEGA_CRIT_CHANCE * MEGA_CRIT_MULT + critDmg / 100;
+  return roll * (1 + Math.min(1, Math.max(0, ch)) * (critX - 1));
+}
+
+/** Damage a second (an estimate) against a normal monster before its armour:
+ *  hitRateNow's hits, each at avgBlow of the sheet's max hit and crit chance.
+ *  Every attack lands (there are no misses), so accuracy is 100%. Burns,
+ *  splash, cleaves and the elements' extras are left out. */
+export function dpsNow(game) {
+  const r = hitRateNow(game), mode = r.mh.mode, eq = game.equipment;
+  const main = avgBlow(r.mh.max, critNow(game, mode).total, eq.bonuses('main').critDmg || 0);
+  const off = r.off ? avgBlow(r.mh.off, critNow(game, mode, 'off').total, eq.bonuses('off').critDmg || 0) : 0;
+  return { perSec: r.sp.perSec * (main * r.main + off * r.off), main, off, rate: r };
+}
+
 const row = (id, label, text, parts = [], note = '') => ({ id, label, text, parts, note });
 
 /** The whole sheet: { mode, modeName, sections: [{ id, title, rows }], effects }.
@@ -256,7 +292,17 @@ export function statSheet(game) {
   const sp = speedNow(game);
   offence.push(row('interval', 'Time between attacks', `${sp.secs < 0.1 ? sp.secs.toFixed(3) : sp.secs.toFixed(2)}s`,
     [], mode === 'magic' ? 'Spells come off at half a swing, times the element\'s cast speed.' : ''));
-  offence.push(row('aps', 'Attacks per second', r1(sp.perSec).toString()));
+  offence.push(row('aps', 'Attacks per second', r1(sp.perSec).toString(), [], 'Swings, casts or shots: each may land more than one hit (below).'));
+  const hr = hitRateNow(game), dps = dpsNow(game);
+  offence.push(row('hps', 'Hits per second', num(hr.perSec), [
+    ['Attacks per second', String(r1(sp.perSec))],
+    ...(hr.arrows > 1 ? [['Arrows per shot', `×${hr.arrows}`]] : []),
+    ...(hr.extra ? [[mode === 'magic' ? 'Spell echo chance' : 'Extra strike chance', fracPct(hr.extra, false)]] : []),
+    ...(hr.off ? [['Off-hand blow', '+1 a swing']] : []),
+  ], sp.beats < VOLLEY_BEATS ? 'So fast that each attack lands as a volley of several hits in one number (its ×N badge counts them).' : 'Numbers landing close together add up, with a ×N badge counting the hits.'));
+  offence.push(row('dps', 'Damage per second (est.)', num(dps.perSec), [
+    ['Average hit', num(dps.main)], ...(hr.off ? [['Average off-hand hit', num(dps.off)]] : []), ['Hits per second', num(hr.perSec)],
+  ], 'Against a normal monster before its armour: each hit rolls from a quarter of your max hit up to it, crits at your crit chance, and every attack lands. Burns, splash and cleaves add more.'));
   if (Math.abs(sp.combined) > 0.05) offence.push(row('haste', 'Attack speed bonus %', pct(sp.combined), sp.factors.filter(([, v]) => Math.abs(v) >= 0.05).map(([l, v]) => [l, pct(v)]), 'The factors multiply together.'));
 
   // Accuracy / power: the style's gear bonus plus what your levels add (combat.js levelBonuses).

@@ -29,6 +29,8 @@ export const PILL_STYLES = {
   tagStrong: { fill: INK, text: '#FFD24A', size: 8.5, weight: 800, line: 1, rim: '#FFFFFF' },
   tagWeak: { fill: INK, text: '#C8CCD4', size: 8.5, weight: 800, line: 1, rim: '#FFFFFF' },
   tagEven: { fill: INK, text: '#9AFFD0', size: 8.5, weight: 800, line: 1, rim: '#FFFFFF' },
+  // The "×N" badge on a damage number that stands for several hits (renderer.js _drawSplats).
+  hits: { fill: INK, text: '#FFFFFF', size: 8, weight: 900, line: 1, rim: '#FFFFFF' },
 };
 
 /** Vertical room one pill takes: labels stepping aside move by this much. */
