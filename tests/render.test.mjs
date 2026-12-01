@@ -1065,3 +1065,35 @@ test('December batch 08 species rigs (RS191-RS200): every part ships, on the she
   }
   assert.equal(parts, 63, 'all 63 delivered parts are used');
 });
+
+test('December batch 09 species rigs (RS201-RS210): every painted part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { mud_lobster: 'crawl', kopitiam_cockroach: 'biped', hermit_crab: 'crawl', milky_stork: 'biped', tunnel_centipede: 'slither',
+    spotted_seahorse: 'swim', dairy_goat: 'quad', malayan_porcupine: 'quad', bullfrog: 'quad', white_bellied_sea_eagle: 'biped' };
+  const ALT = { mud_lobster: ['claw_open'], kopitiam_cockroach: ['head_attack'], hermit_crab: ['claw_open'], milky_stork: ['head_attack'], tunnel_centipede: ['head_attack'],
+    spotted_seahorse: ['head_attack'], dairy_goat: ['head_open'], malayan_porcupine: ['head_open'], bullfrog: ['head_open'], white_bellied_sea_eagle: ['head_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  // The seahorse's far fin and the porcupine's tail were delivered as empty layers: left out, not drawn as blanks.
+  for (const [id, n] of [['spotted_seahorse', 'arm_far'], ['malayan_porcupine', 'tail']]) {
+    assert.ok(!CREATURE_RIGS[id].files.includes(n), `${id} has no empty ${n} layer`);
+    assert.ok(!existsSync(new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url)), `${id}_${n}.webp is not shipped`);
+  }
+  assert.equal(parts, 68, 'all 68 painted parts are used');
+});
