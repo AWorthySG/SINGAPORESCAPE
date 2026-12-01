@@ -909,3 +909,33 @@ test('December batch 01: Transit Road, the seven skills, the songbirds and the f
     assert.equal(drawn.length, 2);
   } finally { delete globalThis.Image; }
 });
+
+test('December batch 04 species rigs (RS151-RS160): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { civet: 'quad', mosquito: 'flier', stray_dog: 'quad', smooth_otter: 'quad', swamp_slime: 'float',
+    praying_mantis: 'biped', pontianak: 'float', monitor_lizard: 'quad', toyol: 'biped', will_o_wisp: 'float' };
+  // The alternate picture each one swaps in to attack (or, for the mosquito, to beat its wings down).
+  const ALT = { civet: ['head_open'], mosquito: ['wing_far_down', 'wing_near_down'], stray_dog: ['head_open'], smooth_otter: ['head_open'],
+    swamp_slime: ['face_attack'], praying_mantis: ['head_attack'], pontianak: ['face_attack'], monitor_lizard: ['head_open'], toyol: ['head_attack'], will_o_wisp: ['face_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 66, 'all 66 delivered parts are used');
+  // Every rig drawn before this batch still stands on its canvas's bottom edge.
+  assert.equal(CREATURE_RIGS.wild_boar.ground, 1);
+});
