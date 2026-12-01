@@ -566,9 +566,56 @@ for (const b of BESTIARY_BOSSES) {
   BESTIARY_BOSS_IDS.push(b.id);
 }
 
+// ---- Starter bosses (Dec 2026) ----
+// The lowest boss was level 81, so a new player had no boss to fairly fight.
+// These six are bosses like the rest (a signature move, a mechanic, a lair, a
+// Codex page) at levels 10 to 59, round Kampong Glam and in the gentle regions.
+// Each is a big crowned champion of a painted species: it wears that species'
+// art and rig (`family`) until its own painting arrives (art brief BS-01).
+// `level` is the old-ladder level (stretched below like every monster's), `lair`
+// the tile world.js settles it nearest to, and `starter` keeps it off the boss
+// ladder (so no other boss's level moves) and out of the signature weapon deal
+// (bossWeapons.js), so it needs no new items: its loot is gear of its tier.
+const STARTER_BOSSES = [
+  { id: 'jago_rooster_king', name: 'Jago, the Rooster King', family: 'red_junglefowl', sprite: 'fowl', color: '#c0402a', level: 10,
+    zone: 'Bukit Timah', lair: [87, 37], scale: 1.7,
+    drops: [{ id: 'feather', min: 20, max: 60, weight: 16 }, { id: 'egg', min: 2, max: 6, weight: 12 }, { id: 'raw_chicken', min: 2, max: 5, weight: 10 }, { id: 'amulet_of_strength', weight: 4 }],
+    lore: 'The loudest junglefowl on the island, who crows the kampong awake an hour too early. His comb is a crown and he knows it.' },
+  { id: 'datin_berang', name: 'Datin Berang, the Otter Matriarch', family: 'smooth_otter', sprite: 'beast', color: '#6a5038', level: 18,
+    zone: 'MacRitchie Reservoir', lair: [23, 77], scale: 1.8,
+    drops: [{ id: 'raw_tilapia', min: 2, max: 5, weight: 16 }, { id: 'raw_trout', min: 2, max: 5, weight: 12 }, { id: 'amulet_of_strength', weight: 5 }],
+    lore: 'Head of the reservoir\'s otter family, and of every picnic along its banks. Her pups do the begging; she does the fighting.' },
+  { id: 'sergeant_ketam', name: 'Sergeant Ketam, the Mud Crab Marshal', family: 'mud_crab', sprite: 'crab', color: '#7a6a4a', level: 22,
+    zone: 'Sentosa Beach', lair: [70, 88], scale: 1.8,
+    drops: [{ id: 'raw_lobster', min: 1, max: 3, weight: 14 }, { id: 'raw_mackerel', min: 2, max: 5, weight: 12 }, { id: 'ring_of_kampong', weight: 5 }],
+    lore: 'A mud crab the size of a deck chair who drills the beach\'s crabs at low tide. Two pinches mean "attention", three mean "dismissed".' },
+  { id: 'kenyalang_ubin', name: 'Kenyalang, the Hornbill of Ubin', family: 'hornbill', sprite: 'fowl', color: '#2a2a2a', level: 25,
+    zone: 'Pulau Ubin', lair: [168, 38], scale: 1.9,
+    drops: [{ id: 'feather', min: 40, max: 120, weight: 16 }, { id: 'ring_of_kampong', weight: 5 }, { id: 'amulet_of_power', weight: 4 }],
+    lore: 'The great pied hornbill who keeps the old kampong trees of Pulau Ubin. You hear her casque drumming long before you see her.' },
+  { id: 'biawak_besar', name: 'Biawak Besar, the Wetland Monitor', family: 'water_monitor', sprite: 'reptile', color: '#5a6a3a', level: 28,
+    zone: 'Sungei Buloh Wetlands', lair: [18, 147], scale: 2.0,
+    drops: [{ id: 'raw_eel', min: 2, max: 4, weight: 14 }, { id: 'raw_climbing_perch', min: 2, max: 4, weight: 12 }, { id: 'amulet_of_power', weight: 6 }],
+    lore: 'An old water monitor as long as a sampan, who suns himself on the boardwalk and will not be moved. The mudskippers call him uncle.' },
+  { id: 'gagak_hawker_boss', name: 'Ah Gagak, the Hawker Crow Boss', family: 'house_crow', sprite: 'fowl', color: '#2a2a30', level: 30,
+    zone: 'Marina Bay', lair: [174, 172], scale: 1.9,
+    drops: [{ id: 'chicken_rice', min: 2, max: 4, weight: 14 }, { id: 'nasi_lemak', min: 2, max: 4, weight: 12 }, { id: 'kaya_toast', min: 2, max: 4, weight: 10 }, { id: 'amulet_of_power', weight: 6 }],
+    lore: 'Boss of the bay\'s crows, who runs a tidy racket in unattended plates of chicken rice. Leave your tray at the table and he will tax it.' },
+];
+const STARTER_BOSS_DEFS = {};
+for (const b of STARTER_BOSSES) {
+  // Gear of its tier, without the rich ores and gems the strong bosses' tables share.
+  const gear = tierGear(b.level, 1).filter((e) => e.id !== 'runite_ore' && e.id !== 'diamond');
+  STARTER_BOSS_DEFS[b.id] = { ...makeBoss(b.id, b.name, b.sprite, b.color, b.level, b.zone, b.scale, [...gear, ...b.drops]),
+    family: b.family, lair: b.lair, starter: true, examine: `${b.lore} (level ${b.level})` };
+}
+const STARTER_BOSS_IDS = Object.keys(STARTER_BOSS_DEFS);
+for (const id of STARTER_BOSS_IDS) if (BOSS_DEFS[id] || _mobs[id]) throw new Error(`boss id clash: ${id}`);
+Object.assign(BOSS_DEFS, STARTER_BOSS_DEFS);
+
 // Give every boss a special mechanic (cycled) + a special-attack cadence.
 const MECHANICS = ['slam', 'heal', 'summon', 'enrage', 'frenzy'];
-[...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS].forEach((id, i) => {
+[...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS].forEach((id, i) => {
   BOSS_DEFS[id].mechanic = MECHANICS[i % MECHANICS.length];
   BOSS_DEFS[id].specialEvery = 9;
   // Each boss's own signature move and ground-attack patterns (see bossAbilities.js).
@@ -652,7 +699,7 @@ for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MO
 }
 // Every boss also drops archery loot: a bow a tier above its level, a big
 // bundle of good arrows, and dragonhide.
-for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS]) {
+for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS]) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
   const lvl = b.level || 1;
@@ -678,7 +725,7 @@ for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
   ];
 }
-for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS]) NPCS[id] = BOSS_DEFS[id];
+for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS]) NPCS[id] = BOSS_DEFS[id];
 Object.assign(NPCS, TOWNSFOLK);
 Object.assign(NPCS, REGION_GIVER_DEFS);   // the region quest givers (regionQuests.js)
 
@@ -705,6 +752,8 @@ for (const d of Object.values(NPCS)) {
 // one that puts the strongest at BOSS_TOP_LEVEL, with its stats scaled to match.
 export const BOSS_TOP_LEVEL = 9999;
 {
+  // The starter bosses keep their own levels: counting them in would move every other boss.
+  for (const d of Object.values(NPCS)) if (d.starter && !d.ladderLevel) d.ladderLevel = d.level;
   const bosses = Object.values(NPCS).filter((d) => d.boss && d.attackable && d.level && !d.ladderLevel);
   const lo = Math.min(...bosses.map((d) => d.level)), hi = Math.max(...bosses.map((d) => d.level));
   for (const d of bosses) {
@@ -769,10 +818,25 @@ export function bossSiegeScale(level) {
   }
   return pts[pts.length - 1][1];
 }
+// The starter bosses' base life is made for the big bosses: with only the siege
+// their fights ran 5-12 minutes against the early builds. Their life is cut to
+// this share as well (eased in a straight line between the anchor levels) for
+// fights of about one to two and a half minutes, measured like the rest
+// (tests/starterbosses.test.mjs). Their siege itself stays, so a first boss pays
+// like the other early bosses, and auto battle gives it as long to fall.
+export const STARTER_LIFE = [[10, 0.13], [30, 0.17], [59, 0.5]];
+export function starterLifeShare(level) {
+  const pts = STARTER_LIFE, l = Math.max(pts[0][0], Math.min(pts[pts.length - 1][0], level || 1));
+  for (let i = 1; i < pts.length; i++) {
+    const [l0, s0] = pts[i - 1], [l1, s1] = pts[i];
+    if (l <= l1) return s0 + (s1 - s0) * (l - l0) / (l1 - l0);
+  }
+  return pts[pts.length - 1][1];
+}
 for (const d of Object.values(NPCS)) {
   if (!d.boss || !d.attackable || !d.maxHp || d.siege) continue;
   d.siege = bossSiegeScale(d.level);
-  d.maxHp = Math.round(d.maxHp * d.siege);
+  d.maxHp = Math.round(d.maxHp * d.siege * (d.starter ? starterLifeShare(d.level) : 1));
 }
 
 // Smaller numbers: above level 100 a monster's life is divided by its level /
@@ -790,11 +854,11 @@ for (const d of Object.values(NPCS)) {
 
 // Everything the bestiary lists, including local encounters outside the procedural pools.
 const ALL_MONSTER_IDS = [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...TRANSIT_MONSTERS.map(([id]) => id)];
-const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS];
+const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS];
 // Each boss's armour type (bossTypes.js), carried into its scaled copies.
 for (const id of ALL_BOSS_IDS) NPCS[id].armourType = bossTypeFor(NPCS[id], id);
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
-export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS };
+export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 
 export function getNpc(id) {
   const npc = NPCS[id];

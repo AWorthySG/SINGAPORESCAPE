@@ -95,8 +95,11 @@ export function bossTrackRows(ui) {
   const st = t.status && t.status.state !== 'alive' ? statusText(t.status) : `Lvl ${formatNumber(t.level)}`;
   const ptr = t.dist <= ARRIVE ? '<span class="bt-dist here">here</span>'
     : `<span class="trk-arrow bt-arrow" style="transform:rotate(${t.deg}deg)">&#10148;</span><span class="bt-dist">${formatNumber(t.dist)}m</span>`;
+  // Its name up to the comma ("Kenyalang", not "Kenyalang, the Hornbill of Ubin"):
+  // the row is short on a phone, and the whole name cut to "Kenyala..." read worse.
+  const short = t.name.split(',')[0];
   return [`<div class="trk-row trk-boss" role="button" tabindex="0" aria-label="Tracking ${esc(t.name)}: tap to set off again">`
-    + `<span class="trk-ic trk-bossic" aria-hidden="true">&#9819;</span><span class="bt-main"><b>${esc(t.name)}</b> <span class="trk-prog">${esc(st)}</span></span>`
+    + `<span class="trk-ic trk-bossic" aria-hidden="true">&#9819;</span><span class="bt-main" title="${esc(t.name)}"><b>${esc(short)}</b> <span class="trk-prog">${esc(st)}</span></span>`
     + `${ptr}<button type="button" class="bt-stop" aria-label="Stop tracking ${esc(t.name)}">Stop</button></div>`];
 }
 

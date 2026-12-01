@@ -185,4 +185,18 @@ export const BOSS_ABILITIES = {
     fx: [{ t: 'strike', mul: 2.2 }, { t: 'heal', frac: 0.12 }], hazards: ['meteors', 'ring', 'quake'] },
   fenghuang: { name: 'Vermilion Rebirth', desc: 'Two blazing strikes, fire that will not go out, and it rises again a little brighter.', color: '#f05a2a',
     fx: [{ t: 'strike', mul: 2.2, hits: 2 }, { t: 'dot', kind: 'burn', per: 0.6, ticks: 5 }, { t: 'heal', frac: 0.08 }, { t: 'enrage' }], hazards: ['ring', 'rain', 'line', 'cross'] },
+  // The starter bosses (npcs.js STARTER_BOSSES): gentle, readable moves for a
+  // first boss fight, one simple idea each, and one or two easy ground patterns.
+  jago_rooster_king: { name: 'Dawn Crow', desc: 'Puffs up and crows so loudly it knocks the wind out of you.', color: '#e0603a',
+    fx: [{ t: 'strike', mul: 1.1 }, { t: 'drain', run: 20 }], hazards: ['blast'] },
+  datin_berang: { name: 'Splash Tackle', desc: 'Slips into the water and pops up beside you with a soggy tackle.', color: '#5a9ac0',
+    fx: [{ t: 'blink' }, { t: 'strike', mul: 1.2 }], hazards: ['line', 'blast'] },
+  sergeant_ketam: { name: 'Pincer Drill', desc: 'Two smart snaps of the pincers, left then right.', color: '#c06a3a',
+    fx: [{ t: 'strike', mul: 0.7, hits: 2 }], hazards: ['twin'] },
+  kenyalang_ubin: { name: 'Casque Drum', desc: 'Bonks you with her great casque, and the drumming rattles your fighting spirit.', color: '#e0b030',
+    fx: [{ t: 'strike', mul: 1.3 }, { t: 'drain', adrenaline: 20 }], hazards: ['blast', 'cross'] },
+  biawak_besar: { name: 'Tail Swipe', desc: 'A lazy swing of his long tail, with a nip that stings for a while.', color: '#7a8a3a',
+    fx: [{ t: 'strike', mul: 1.3 }, { t: 'dot', kind: 'poison', per: 0.2, ticks: 3 }], hazards: ['line', 'twin'] },
+  gagak_hawker_boss: { name: 'Snatch and Peck', desc: 'Swoops in, pecks you, and gulps down a stolen snack.', color: '#5a5a6a',
+    fx: [{ t: 'blink' }, { t: 'strike', mul: 1.2 }, { t: 'heal', frac: 0.04 }], hazards: ['rain', 'blast'] },
 };

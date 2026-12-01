@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
+import { getNpc } from '../src/data/npcs.js';
 import { chebyshev } from '../src/core/utils.js';
 import { deadlyAt } from '../src/game/autoflow.js';
 import { planTravel } from '../src/game/travel.js';
@@ -42,6 +43,9 @@ function arena(cls) {
 function foe(g, dx, dy = 0, { hp = 1e6, attacking = false, id = 'goblin' } = {}) {
   const p = g.player;
   const n = g.spawnNpc(id, p.x + dx, p.y + dy, { wander: 0 });
+  // A plain one: a fresh spawn can roll champion (x150 life, and auto battle
+  // weighs it differently), and whether it did was down to the dice.
+  if (n.champion) { n.champion = false; n.def = getNpc(id); }
   n.def = { ...n.def, level: g.fightLevel(), maxHit: 0, aggressive: false };
   n.hp = n.maxHp = hp;
   n.respawnTicks = 1e9;
@@ -129,14 +133,21 @@ test('the next foe is lined up as the current one falls, and auto battle turns s
 
 test('a new attacker is answered within two ticks while chasing one that is not fighting', () => {
   const { g } = arena('swordsman');
-  const far = foe(g, 10, 0);
+  const far = foe(g, 14, 0);   // the far edge of the open patch: a chase of a few ticks
   g.toggleAutoBattle(true);
   g.attackNpc(far);
   run(g, 1);
   assert.equal(target(g), far, 'off after the far one');
   const biter = foe(g, -1, 0, { attacking: true });
   let took = -1;
-  run(g, 6, (t) => { if (target(g) === biter) { took = t; return false; } });
+  // It keeps at your heels, as an attacker that can keep up would. (Left to its
+  // own pace it fell out of reach behind your run, and whether auto battle
+  // looked before or after that was down to where in its 0.6s tick the run was.)
+  for (let i = 0; i < 6 * 6 && took < 0; i++) {
+    if (biter.alive && target(g) !== biter) { biter.x = biter.tx = g.player.x - 1; biter.y = biter.ty = g.player.y; }
+    g.update(100);
+    if (target(g) === biter) took = Math.floor(i / 6);
+  }
   assert.ok(took >= 0 && took <= 2, `turned on the attacker after ${took} ticks`);
 });
 
@@ -269,6 +280,11 @@ test('on Bukit Timah Hill\'s terraces auto battle never steps up or down a cliff
   for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3], [4, 4], [-4, -4]]) {
     if (!W.isBlocked(at.x + dx, at.y + dy)) foes.push(foe(g, dx, dy, { hp: 200 }));
   }
+  // Count each one's deaths as they happen: a goblin left lying comes back (at
+  // full goblin life), so whether one lay dead at the very last tick was luck.
+  const downed = new Set();
+  const kill = g.killNpc.bind(g);
+  g.killNpc = (n, ...rest) => { downed.add(n); return kill(n, ...rest); };
   g.toggleAutoBattle(true);
   let tx = p.tx, ty = p.ty, bad = [];
   for (let i = 0; i < 150 * 6; i++) {
@@ -283,5 +299,5 @@ test('on Bukit Timah Hill\'s terraces auto battle never steps up or down a cliff
     }
   }
   assert.deepEqual(bad, [], 'no step crossed a cliff');
-  assert.ok(foes.some((n) => !n.alive), 'and it still fought');
+  assert.ok(foes.some((n) => downed.has(n)), 'and it still fought');
 });

@@ -6663,9 +6663,11 @@ test('Equip best puts offensive stats first: a harder-hitting piece beats a stur
 test('boss signature weapons: one per boss, for one class, dealt fairly and fixed', async () => {
   const { SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigIdFor } = await import('../src/data/bossWeapons.js');
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
-  const { NPCS } = await import('../src/data/npcs.js');
+  const { NPCS, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
   // The lists in bossWeapons.js (kept there to avoid an import cycle) match npcs.js and classes.js.
-  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...ALL_BOSS_IDS].sort(), 'every boss is listed exactly once');
+  // The starter bosses (levels 10-59) came after the deal and drop none: dealing them in would move every class's weapons.
+  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id));
+  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'every boss but the starter bosses is listed exactly once');
   for (const [id, lvl, , full] of SIG_BOSSES) {
     assert.equal(lvl, NPCS[id].tierLevel, `${id}'s level matches npcs.js`);
     assert.equal(full, NPCS[id].name, `${id}'s name matches npcs.js`);
@@ -6675,9 +6677,9 @@ test('boss signature weapons: one per boss, for one class, dealt fairly and fixe
   // ones), each id unique, for a real class.
   const { ASCENDED, LATE_SIGS, LATE_CLASSES } = await import('../src/data/bossWeapons.js');
   const sigs = Object.values(ITEMS).filter((it) => it.signature);
-  assert.equal(sigs.length, ALL_BOSS_IDS.length + ASCENDED.length + LATE_SIGS.length);
+  assert.equal(sigs.length, SIG_BOSS_IDS.length + ASCENDED.length + LATE_SIGS.length);
   assert.equal(new Set(sigs.map((it) => it.id)).size, sigs.length);
-  for (const boss of ALL_BOSS_IDS) {
+  for (const boss of SIG_BOSS_IDS) {
     const it = ITEMS[sigIdFor(boss)], cls = CLASS_BY_ID[SIGNATURE_CLASS[boss]];
     assert.ok(it && cls, `${boss} has a signature weapon for a class`);
     assert.equal(it.signature.boss, boss);

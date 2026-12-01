@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
+import { getNpc } from '../src/data/npcs.js';
 import { chebyshev } from '../src/core/utils.js';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
@@ -35,6 +36,9 @@ function arena(cls) {
 function foe(g, dx, dy = 0, hp = 40) {
   const p = g.player;
   const n = g.spawnNpc('goblin', p.x + dx, p.y + dy, { wander: 0 });
+  // A plain one: a fresh spawn can roll champion (x150 life, and auto battle
+  // weighs it differently), and whether it did was down to the dice.
+  if (n.champion) { n.champion = false; n.def = getNpc('goblin'); }
   n.def = { ...n.def, level: g.fightLevel(), maxHit: 0, aggressive: false };
   n.hp = n.maxHp = hp;
   n.respawnTicks = 1e9;
