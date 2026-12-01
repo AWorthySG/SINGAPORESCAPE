@@ -171,7 +171,8 @@ test('permanent life-skill nodes have suitable territory and a safe dry approach
     const i = queue[head], x = i % width, y = Math.floor(i / width);
     for (const [a, b] of sides) visit(x + a, y + b);
   }
-  const nodes = world.objects.filter((o) => gatheringSource(o.def));
+  // (Wild trees, game/wildtrees.js, are no worksite: they grow where monsters roam too. tests/wildtrees.test.mjs.)
+  const nodes = world.objects.filter((o) => gatheringSource(o.def) && !o.wild);
   assert.ok(nodes.length > 4000);
   for (const o of nodes) {
     const where = world.zoneAt(o.x, o.y), label = `${o.objId} at ${o.x}, ${o.y} in ${where?.name || 'Singapore'}`;

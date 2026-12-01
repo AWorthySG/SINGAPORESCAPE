@@ -12,6 +12,7 @@ import { arrangeMining } from '../data/miningLayout.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
+import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';   // Equip best's rule, shared with every "upgrade" signal
@@ -489,7 +490,7 @@ export const STALL_STUN_TICKS = 3;   // caught at a stall: stunned this long
 const KS_TICKS = 12;
 
 export class Game {
-  constructor({ layout = 'legacy' } = {}) {
+  constructor({ layout = 'legacy', wildTrees = true } = {}) {
     this.bus = new EventBus();
     const authored = buildWorld();
     const isGeographic = layout === 'singapore';
@@ -773,6 +774,9 @@ export class Game {
     this._savedTick = -Infinity;  // the tick doTick last saved on
     this.starterGiven = false;
     installFieldSites(this);
+    // Real trees across the whole Singapore map, after every site above has
+    // found its ground (wildtrees.js); `wildTrees: false` leaves them out (tests compare).
+    if (isGeographic && wildTrees) growWildTrees(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -8253,18 +8257,22 @@ export class Game {
       consider('npc', n, n.x, n.y, n.attackable ? fightReach : 2);
     }
     // Only the objects within two tiles (the world's spatial index, in list order).
+    let look = null;
     for (const o of this.world.objectsIn(at.x - 2, at.y - 2, at.x + 2, at.y + 2, this._interactObjs || (this._interactObjs = []))) {
       if (o.sign) consider('sign', o, o.x, o.y, 1);
+      // A palm or old woodland beside you that you can't use: Examine, when nothing else is in reach.
+      if (!o.def.verb && LOOK_ONLY.has(o.objId) && o.def.examine && chebyshev(at.x, at.y, o.x, o.y) <= 1) look ||= o;
       if (!o.def.verb || (o.depleted && (o.def.type === 'tree' || o.def.type === 'rock'))) continue;
       consider('obj', o, o.x, o.y, 2);
     }
-    return best;
+    return best || (look && { kind: 'look', ref: look });
   }
 
   _interactLabel(t) {
     if (!t) return null;
     if (t.kind === 'item') return ['Take', getItem(t.ref.id).name];
     if (t.kind === 'sign') return ['Read', 'Signpost'];
+    if (t.kind === 'look') return ['Examine', t.ref.def.name];
     if (t.kind === 'npc') {
       const n = t.ref;
       if (n.attackable) {
@@ -8404,14 +8412,23 @@ export class Game {
     if (t.kind === 'item') this.pickup(t.ref);
     else if (t.kind === 'npc') this.defaultNpcAction(t.ref);
     else if (t.kind === 'sign') this.ui?.openWayfinding?.(t.ref);
+    else if (t.kind === 'look') this.examineObject(t.ref);
     else this.defaultObjectAction(t.ref);
+  }
+
+  /** Say what a piece of scenery is (a palm, old woodland): the Interact
+   *  button beside one, or a tap on it (main.js). */
+  examineObject(o) {
+    if (!o?.def?.examine) return false;
+    this.msg(o.def.examine, 'system');
+    return true;
   }
 
   updateHover() {
     if (!this.ui) return;
     const t = this._findInteract();
     this.interactTarget = t;
-    this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' ? { obj: t.ref } : null;
+    this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' || t?.kind === 'look' ? { obj: t.ref } : null;
     const label = this._interactLabel(t);
     if (label) this.ui.setHoverText(label[0], label[1]);
     else this.ui.setHoverText('');
