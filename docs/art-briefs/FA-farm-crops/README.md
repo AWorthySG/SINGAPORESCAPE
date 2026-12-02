@@ -163,6 +163,11 @@ like at each stage.
 
 ## For whoever wires it in
 
+The installed frames were made from the same six grids with the plants painted
+on their own. Each cutout was scaled to its growth stage and placed over the
+existing bare bed. Use the original 180 × 155 bed at (0, 0) for a normal crop and
+at (0, 25) for a tall crop, and export lossless WebP to keep the bed pixels.
+
 Cut each cell: remove the background, then crop with **one shared box per crop** that matches the existing patch exactly: the bed must land on
 the same 180 x 155 px rectangle `obj-farm_patch-0` fills (the cell's frame, y = 63 to 294, scaled by 180 / 268), extended upwards to 180 x 180
 for the tall crops. Save as `assets/world/obj-farm_patch-<crop>-<stage>.webp` (stage 2, 3 or 4, as `farmStage` numbers them), at most 200 px on

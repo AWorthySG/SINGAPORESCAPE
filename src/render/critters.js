@@ -287,10 +287,9 @@ function artSitting(ctx, c, x, y) {
 }
 
 function artFlying(ctx, c, x, y, t) {
-  // Wings up and wings down in turn (the kingfisher has the one picture).
+  // Mynas and kingfishers beat through painted loops. A sparrow has an up and a down.
   const up = Math.sin(t * 0.05 + c.phase) > 0;
-  // A myna beats through its painted flight loop; the sparrow has an up and a down.
-  const loop = c.sp === 'myna' && fxLoop('critter', 'myna_fly', t, 80, c.phase * 200);
+  const loop = (c.sp === 'myna' || c.sp === 'kingfisher') && fxLoop('critter', `${c.sp}_fly`, t, 80, c.phase * 200);
   const img = loop || fxImage(c.sp === 'kingfisher' ? 'critter-kingfisher' : `critter-${c.sp}_${up ? 'up' : 'down'}`);
   if (!img) return false;
   drawFx(ctx, img, x, y, loop ? 15 : 13, c.ax < 0);

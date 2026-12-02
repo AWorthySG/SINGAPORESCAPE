@@ -7,6 +7,7 @@
 .story-badge { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: var(--fs-md);
   border: 1.5px solid var(--aw-ink-faint); background: var(--aw-muted); color: var(--aw-text-sec); }
 .story-badge.got { border-color: var(--aw-ink); background: var(--aw-sun-bg); box-shadow: var(--shadow-sticker-sm); }
+.ui-ic.gl-art.story-badge-art { width: var(--story-badge-size, 20px); height: var(--story-badge-size, 20px); }
 .story-titles { font-size: var(--fs-xs); text-align: center; margin-bottom: 8px; color: var(--aw-text-sec); }
 .story-titles i { color: var(--aw-text); font-weight: 700; }
 .story-hint { text-align: center; margin: 0 0 8px; }
@@ -20,7 +21,7 @@
 .story-quests li.done { color: var(--ok); }
 .story-quests li.active { font-weight: 700; }
 .story-quests small { color: var(--aw-text-sec); font-weight: 400; }
-.story-reward { margin-top: 6px; }
+.story-reward { margin-top: 6px; --story-badge-size: 16px; }
 .story-replays { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .story-replay { min-height: 40px; padding: 4px 12px; font: inherit; font-size: var(--fs-sm); cursor: var(--cur-pointer);
   border-radius: var(--r-pill); border: var(--stroke-hair) solid var(--aw-ink); background: var(--aw-card); color: var(--aw-text); }

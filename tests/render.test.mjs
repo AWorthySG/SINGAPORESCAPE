@@ -306,6 +306,7 @@ test('the plaza paving mixes in its variants by 4 x 4 block, the same every bake
 test('world art stays in lock-step with assets/world/ and names real objects', async () => {
   const { readdirSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
+  const { CROP_BY_ID } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
   const { groundTextures } = await import('../src/render/renderer.js');
   const { groundDetailArt } = await import('../src/render/terrainfx.js');
@@ -323,8 +324,81 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
     if (key === 'obj-lore_scroll' || key === 'obj-ransacked_stall') continue;   // story objects (story.js, lore.js)
     if (key === 'obj-gravestone') continue;   // where you last fell (grave.js)
     if (['obj-event_shoal', 'rock-meteorite', 'tree-ancient'].includes(key)) continue;   // world event nodes (worldevents.js)
-    const id = key.replace(/^(obj|tree|stump|rock)-/, '').replace(/-\d+$/, '');   // animation frames end in -0, -1...
+    let id = key.replace(/^(obj|tree|stump|rock)-/, '').replace(/-\d+$/, '');   // animation frames end in -0, -1...
+    if (id.startsWith('farm_patch-')) {
+      assert.ok(Object.hasOwn(CROP_BY_ID, id.slice('farm_patch-'.length)), `${key} names a real crop`);
+      id = 'farm_patch';
+    }
     assert.ok(OBJECTS[id], `${key} names a real object`);
+  }
+});
+
+test('each farm crop has three painted growth stages on the same bed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { CROPS } = await import('../src/data/trades.js');
+  const { worldArt } = await import('../src/render/sprites.js');
+  const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
+  const keys = worldArt();
+  for (const [crop] of CROPS) {
+    for (const stage of [2, 3, 4]) {
+      const key = `obj-farm_patch-${crop}-${stage}`;
+      assert.ok(keys.has(key), key);
+      const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
+      assert.deepEqual(webpSize(readFileSync(file)), [180, tall.has(crop) ? 180 : 155], `${key} keeps the bed's scale`);
+    }
+  }
+});
+
+test('farm patches preload their crop, keep an earlier picture during loading, and share the bare bed', async () => {
+  // Use a fresh sprite cache to control when each picture finishes loading.
+  const { worldArtBox } = await import('../src/render/sprites.js?farm-art-test');
+  const oldImage = globalThis.Image;
+  const frames = new Map();
+  globalThis.Image = class {
+    set src(url) { this.url = url; frames.set(url, this); }
+    get src() { return this.url; }
+    get naturalWidth() { return this.complete ? 180 : 0; }
+    get naturalHeight() { return this.url.includes('-durian-') ? 180 : 155; }
+  };
+  const path = (suffix) => `assets/world/obj-farm_patch-${suffix}.webp`;
+  const patch = { objId: 'farm_patch', def: OBJECTS.farm_patch, x: 1, y: 2, crop: 'chilli', growTotal: 100, growLeft: 100 };
+  try {
+    assert.equal(worldArtBox(patch), null, 'use the drawn fallback while all art loads');
+    assert.deepEqual([...frames.keys()], ['0', '1', 'chilli-2', 'chilli-3', 'chilli-4'].map(path));
+    frames.get(path('0')).complete = true;
+    frames.get(path('1')).complete = true;
+    const planted = worldArtBox(patch);
+    assert.equal(planted.img.src, path('1'));
+
+    patch.growLeft = 70;
+    assert.equal(worldArtBox(patch).img.src, path('1'), 'show the previous loaded stage until the sprouts load');
+    frames.get(path('chilli-2')).complete = true;
+    assert.equal(worldArtBox(patch).img.src, path('chilli-2'));
+    patch.growLeft = 40;
+    frames.get(path('chilli-3')).complete = true;
+    assert.equal(worldArtBox(patch).img.src, path('chilli-3'));
+    patch.growLeft = 0;
+    frames.get(path('chilli-4')).complete = true;
+    assert.equal(worldArtBox(patch).img.src, path('chilli-4'));
+
+    patch.crop = 'durian';
+    assert.equal(worldArtBox(patch).img.src, path('1'), 'a different crop never shows the previous plant');
+    frames.get(path('durian-4')).complete = true;
+    const durian = worldArtBox(patch);
+    assert.equal(durian.img.src, path('durian-4'));
+    assert.ok(Math.abs(durian.w - planted.w) < 1e-9, 'the bed is the same width under a tall crop');
+    assert.ok(durian.h > planted.h, 'the extra height is above the bed');
+    assert.equal(durian.foot, planted.foot);
+
+    patch.crop = null;
+    assert.equal(worldArtBox(patch).img.src, path('0'), 'harvesting goes back to the shared empty bed');
+    patch.crop = 'unknown_crop';
+    worldArtBox(patch);
+    frames.get(path('4')).complete = true;
+    assert.equal(worldArtBox(patch).img.src, path('4'), 'an unregistered crop keeps the generic ripe art');
+  } finally {
+    if (oldImage === undefined) delete globalThis.Image;
+    else globalThis.Image = oldImage;
   }
 });
 

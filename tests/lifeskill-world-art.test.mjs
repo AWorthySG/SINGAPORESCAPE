@@ -94,10 +94,13 @@ test('the orchid pot shows its stage, and the stations their pictures with what 
     assert.equal(draw(obj('orchid_pot', { kind, growLeft: 9, growTotal: 10 }))[0][0], world('obj-orchid_pot-1'), 'leaves');
     assert.equal(draw(obj('orchid_pot', { kind, growLeft: 2, growTotal: 10 }))[0][0], world('obj-orchid_pot-2'), 'a flower spike');
     assert.equal(draw(obj('orchid_pot', { kind, growLeft: 0, growTotal: 10 }))[0][0], world('obj-orchid_pot-3'), 'in bloom');
-    for (const [id, key, extra] of [['orchid_board', 'obj-orchid_board'], ['kite_field', 'obj-kite_field'], ['wau_bench', 'obj-wau_bench'],
-      ['wau_pole', 'obj-wau_pole', { kite: 'wau_bulan' }], ['bird_hook', 'obj-bird_hook', { bird: 'white_rumped_shama' }],
+    for (const [id, key] of [['orchid_board', 'obj-orchid_board'], ['kite_field', 'obj-kite_field'], ['wau_bench', 'obj-wau_bench'],
       ['bird_corner', 'obj-bird_corner'], ['enchanting_table', 'obj-enchanting_table'], ['tinker_bench', 'obj-tinker_bench']]) {
-      assert.deepEqual(draw(obj(id, extra)).map(([src]) => src), [world(key)], id);
+      assert.deepEqual(draw(obj(id)).map(([src]) => src), [world(key)], id);
     }
+    assert.deepEqual(draw(obj('wau_pole', { kite: 'wau_bulan' })).map(([src]) => src),
+      [world('obj-wau_pole'), 'assets/icons/item-wau_bulan.webp'], 'the painted kite is hung on the pole');
+    assert.deepEqual(draw(obj('bird_hook', { bird: 'white_rumped_shama' })).map(([src]) => src),
+      ['assets/icons/bird-white_rumped_shama.webp', world('obj-bird_hook')], 'the painted bird sits behind the cage');
   } finally { delete globalThis.Image; }
 });

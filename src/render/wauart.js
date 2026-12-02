@@ -1,22 +1,27 @@
-// Wau Kite-making's drawn pictures (the windsock, bench and pole only while
-// their painted pictures load, and headless; sprites.js hangs your kite on the
-// painted pole): a wau kite (the moon
-// kite's shape: a round head, wide swept wings, a waist and a crescent tail,
-// in each kite's own colours), the kite field's windsock, the kite-maker's
-// bench, the kite pole at home, and a kite up in the sky on its string while
-// you fly it. Sticker style: navy ink #22304A, pastel fills. A handful of
-// paths each, so it stays cheap.
+// Wau Kite-making shows each kite's painted sticker in flight and on the home
+// pole. The drawn kite, windsock, bench and pole still appear while art loads.
 import { KITE_BY_ID, FLIGHT_TICKS, GUST_AT } from '../data/wau.js';
 import { TILE } from '../config.js';
+import { itemIconImage } from './icons.js';
 
 const INK = '#22304A';
 
 /** A wau kite centred at (x, y), `s` px from wing tip to wing tip / 2, tilted `rot`. */
 export function drawWau(ctx, kite, x, y, s, rot = 0) {
   const k = KITE_BY_ID[kite];
-  const [body, wings, trim] = k?.colours || ['#f2c46a', '#e8763a', '#f8f0d8'];
   ctx.save();
-  ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s / 10, s / 10);
+  ctx.translate(x, y); ctx.rotate(rot);
+  const picture = k && itemIconImage(kite);
+  if (picture?.complete && picture.naturalWidth) {
+    // The kite fills about 82% of its icon. Centre the canopy at the string's
+    // anchor so the painted kite still hangs from the same clip on the pole.
+    const w = 2 * s / 0.82, h = w * picture.naturalHeight / picture.naturalWidth;
+    ctx.drawImage(picture, -w / 2, -h * 0.42, w, h);
+    ctx.restore();
+    return;
+  }
+  const [body, wings, trim] = k?.colours || ['#f2c46a', '#e8763a', '#f8f0d8'];
+  ctx.scale(s / 10, s / 10);
   ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.lineJoin = 'round';
   // Wings: two swept curves from the spine.
   ctx.fillStyle = wings;

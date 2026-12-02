@@ -131,25 +131,26 @@ logic decoupled.
 
 ---
 
-## Art still drawn in code
+## Painted artwork and live effects
 
-Most of the world uses painted A-Worthy sticker art (`assets/`). A few things
-are still drawn in canvas code. Each one imitates the style: chunky rounded
-shapes, two-tone cel shading lit from the top left, warm pastels, a navy ink
-line (`#22304A`, about 2% of the object's size) round the silhouette, and a
-soft navy contact shadow. In the world, painted objects have no white
-die-cut edge. They are matched as closely as code allows, but painted art
-would be better.
+The game uses painted A-Worthy sticker art (`assets/`) with rounded shapes,
+two-tone cel shading lit from the top left, warm pastels and navy outlines
+(`#22304A`). The world renderer adds soft contact shadows.
 
-| What | Where | Notes |
+| Live effect | Where | How it is drawn |
 |---|---|---|
-| Festival fireworks | `src/render/festivalfx.js` (`drawSky`) | Particles; fine as code |
-| The lamp post's pool of shade on the paving | `src/render/terrainfx.js` (`drawDetail`, `lamp_pool`) | A soft gradient with no shape; fine as code |
-| Kampong cats, and the bird fallbacks while art loads | `src/render/ambient.js` | `drawCat`, `drawBirdShape`, `drawWings` |
-| Combat and spell effects | `src/render/renderer.js`, `src/render/juice.js` | Particles and rings; fine as code |
+| Festival fireworks | `src/render/festivalfx.js` | Moving particles |
+| Lamplight and shade | `src/render/terrainfx.js` | Gradients blended with painted terrain |
+| Combat and spell effects | `src/render/renderer.js`, `src/render/juice.js` | Painted impact stickers with live particles, rings and progress bars |
 
-(Campfires and farm patches used to be procedural; they now have painted
-frames, `assets/world/obj-fire-*` and `obj-farm_patch-*`.)
+Each of the 23 farm crops has its own three painted growth stages on the same
+bed. The second-circle glyphs and charms have distinct marks on their painted
+tier frames, and the Monk, Priest and Zealot's later signature weapons have
+their own stickers. The Priest and Zealot element impacts, boss cast frame,
+Story chapter badges and kingfisher flight are also
+painted. Training cages and flying kites use the corresponding species and
+kite artwork. The renderer keeps its canvas fallbacks while art loads and in
+headless tests.
 
 **Painted in Dec-Batch-16:** every other ground detail (tufts, flowers, leaves,
 pebbles, stones, shells, lily pads, reeds, drains, petals and the four
