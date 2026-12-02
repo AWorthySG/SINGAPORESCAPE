@@ -59,6 +59,7 @@ npm test             # node --test tests/*.test.mjs  (Node 22; all tests must pa
 | `styles/main.css` | All styling |
 | `assets/` | `creatures/{species,bosses,hero,townsfolk}`, `icons/`, `items/` (older PNGs), `world/` |
 | `tests/` | `smoke`, `combat`, `movement`, `integration` (headless game scenarios), `render` (art lock-step checks) |
+| `docs/` | `HANDOVER.md` (the work queue), `art-briefs/` (the briefs the artist paints from, with wiring steps) |
 | `tools/unify_creatures.py` | Standardises new monster art (one border, common size, feet on the ground, gentle colour grade) |
 
 The game core talks to the UI through an event bus (`game.bus.emit('hp')` etc.);
@@ -154,6 +155,11 @@ rules keep that safe:
    live site. After a merge, check the "Test & Deploy" Action went green.
 
 ## Current state and open threads (Dec 2026)
+
+**Start here:** `docs/HANDOVER.md` is the work queue: art the owner has
+commissioned (with the briefs in `docs/art-briefs/` and exact wiring steps),
+the procedure for wiring an art delivery, small code follow-ups, open PRs to
+settle, and how the owner likes to work.
 
 - Heroes are rigged: each class has six painted parts in
   `assets/creatures/hero/rig/` (melee in `heroRig.js`, ranged and magic in
