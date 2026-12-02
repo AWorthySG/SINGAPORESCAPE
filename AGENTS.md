@@ -105,8 +105,8 @@ images or zips (sheets on white backgrounds); it is cut out, sized, saved as
 |---|---|---|---|
 | Monster species | `assets/creatures/species/<family>.webp` | `SPECIES_ART` (sprites.js) | 256px, run through `tools/unify_creatures.py` |
 | Bosses | `assets/creatures/bosses/<npcId>.webp` | `BOSS_ART` | 320px, unify too |
-| Boss rigs | `assets/creatures/bosses/rig/<id>_<part>.webp` | `RIGS` | every boss except the Abyssal Oarfish |
-| Monster species rigs | `assets/creatures/species/rig/<family>_<part>.webp` | `creatureRigs.js` | many species; the rest glide as one picture |
+| Boss rigs | `assets/creatures/bosses/rig/<id>_<part>.webp` | `RIGS` | every boss (the six starter bosses borrow their species' rig at boss size) |
+| Monster species rigs | `assets/creatures/species/rig/<family>_<part>.webp` | `creatureRigs.js` | nearly every species (December batches 04–16); the few without parts glide as one picture |
 | Hero rigs | `assets/creatures/hero/rig/<classId>-<part>.webp` | `heroRig.js`, `rangedHeroRig.js` | six parts per class; see `hero/rig/README.md` |
 | Class heroes | `assets/creatures/hero/<classId>.webp` | `CLASS_HERO_ART` | 256px tall |
 | Townsfolk | `assets/creatures/townsfolk/<npcId>.webp` | `TOWN_ART` | 256px tall |
@@ -153,18 +153,24 @@ rules keep that safe:
    agent only when the owner says so), one PR at a time, each landing on the
    live site. After a merge, check the "Test & Deploy" Action went green.
 
-## Current state and open threads (Nov 2026)
+## Current state and open threads (Dec 2026)
 
 - Heroes are rigged: each class has six painted parts in
   `assets/creatures/hero/rig/` (melee in `heroRig.js`, ranged and magic in
   `rangedHeroRig.js`; see that folder's README). `heroPuppet` in sprites.js is
   only the fallback while parts load or for paintings without parts.
-- Every boss has a part rig except the Abyssal Oarfish. Many monster species
-  are rigged (`creatureRigs.js`); the rest still glide as a single picture.
+- Every boss has a part rig (the Abyssal Oarfish's came in December batch 16;
+  the six starter bosses, `STARTER_BOSSES` in npcs.js, have no paintings yet
+  and draw their species' painting and rig at boss size with a drawn crown).
+  Nearly every monster species is rigged (`creatureRigs.js`, December batches
+  04–16); only the lantern moth, puddle wisp and verge boar still glide as a
+  single picture.
 - Campfires and farm patches have painted frames (`obj-fire-*`,
-  `obj-farm_patch-*`). What is still drawn in code (festival decorations,
-  fireworks, ground details, ambient cats/birds, combat and spell effects) is
-  listed in README.md under "Art still drawn in code", with the painted sheet
-  that would replace the festival pieces.
+  `obj-farm_patch-*`). December batch 16 painted the boss ground warnings,
+  cast and healer effects (`hazardart.js`), hover/aim/walk markers
+  (`markerart.js`), element hits, the Light and Flame spell medallions, the
+  censer chain and the ground details and rugs. What is still drawn in code
+  (fireworks, the lamp's pool of shade, kampong cats, particle effects) is
+  listed in README.md under "Art still drawn in code".
 - Auto battle and quest auto-travel ("Go" in the quest journal) were reworked
   recently; there are integration tests for both.
