@@ -1160,3 +1160,35 @@ test('December batch 11 species rigs (RS221-RS230): every part ships, on the she
   const { wing_near: near, wing_far: far } = CREATURE_RIGS.crimson_sunbird.parts;
   for (const t of [100, 900, 1700]) assert.ok(near.swing(t, {}) * far.swing(t - 0.4 / 0.04, {}) >= -1e-12, 'crimson sunbird wings beat together');
 });
+
+test('December batch 12 species rigs (RS231-RS240): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { supertree_vine: 'float', hantu_kum_kum: 'biped', langsuir: 'float', atlas_moth: 'flier', mambang_kuning: 'biped',
+    black_panther: 'quad', spitting_cobra: 'slither', mud_golem: 'biped', jinn: 'float', bunker_bat: 'flier' };
+  const ALT = { supertree_vine: ['face_attack'], hantu_kum_kum: ['head_attack'], langsuir: ['face_attack'], atlas_moth: ['wing_far_down', 'wing_near_down'], mambang_kuning: ['head_attack'],
+    black_panther: ['head_open'], spitting_cobra: ['head_attack'], mud_golem: ['head_attack'], jinn: ['face_attack'], bunker_bat: ['wing_far_down', 'wing_near_down'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.85 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 63, 'all 63 delivered parts are used');
+  // The moth's and the bat's wings spread either side of them: a mirrored pair, not a see-saw.
+  for (const [id, speed] of [['atlas_moth', 0.012], ['bunker_bat', 0.026]]) {
+    const { wing_near: near, wing_far: far } = CREATURE_RIGS[id].parts;
+    for (const t of [100, 900, 1700]) assert.ok(near.swing(t, {}) * far.swing(t - 0.4 / speed, {}) <= 1e-12, `${id} wings mirror each other`);
+  }
+});

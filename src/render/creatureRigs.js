@@ -155,7 +155,7 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, bunker_bat: 0.026 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
@@ -718,6 +718,43 @@ const RIG_DATA = {
     order: ['wing_far', 'feet', 'body', 'wing_near'],
     acting: { wing_near: NEAR_WING_DOWN },
     piv: { body: [0.5581, 0.5518], wing_near: [0.4656, 0.5454], wing_far: [0.4957, 0.498], feet: [0.4139, 0.6788], wing_near_down: [0.4656, 0.5454], wing_far_down: [0.4957, 0.498] } },
+  // Species rigs F9 (December batch 12, RS231–RS240): uncropped 512px canvases, as F1.
+  supertree_vine: { plan: 'float', kind: 'species', fit: 1.023, ground: 0.9352,
+    order: ['arm_far', 'body', 'face', 'arm_near', 'lower'],
+    piv: { body: [0.541, 0.6562], face: [0.5352, 0.5078], arm_near: [0.457, 0.668], arm_far: [0.6445, 0.7051], lower: [0.5254, 0.7578], face_attack: [0.5352, 0.5078] } },
+  // A legless ghost: its cloak (the "cape") trails and its arms swing; there is nothing to step with.
+  hantu_kum_kum: { plan: 'biped', kind: 'species', fit: 0.958, ground: 0.9362,
+    order: ['cape', 'arm_near', 'body', 'head', 'arm_far'],
+    piv: { body: [0.543, 0.6758], head: [0.5742, 0.5156], arm_near: [0.6191, 0.5703], arm_far: [0.4883, 0.5527], cape: [0.4941, 0.5117], head_attack: [0.5742, 0.5156] } },
+  langsuir: { plan: 'float', kind: 'species', fit: 1.166, ground: 0.9333,
+    order: ['arm_far', 'body', 'lower', 'arm_near', 'face'],
+    piv: { body: [0.5898, 0.5566], face: [0.623, 0.3281], arm_near: [0.5371, 0.4668], arm_far: [0.666, 0.543], lower: [0.5645, 0.6133], face_attack: [0.623, 0.3281] } },
+  // The moth's and the bat's wings spread to either side of the body, so (as on the
+  // kunang-kunang) the far one turns the other way and both fold down together. The
+  // moth's broad wings are most of its picture, so they beat through a smaller angle.
+  atlas_moth: { plan: 'flier', kind: 'species', fit: 1.190, ground: 0.9194, amp: { wing_near: 0.5, wing_far: -0.5 },
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5619, 0.6837], wing_near: [0.4805, 0.6406], wing_far: [0.6562, 0.6406], feet: [0.5496, 0.8181], wing_near_down: [0.4805, 0.6406], wing_far_down: [0.6562, 0.6406] } },
+  mambang_kuning: { plan: 'biped', kind: 'species', fit: 1.090, ground: 0.9343,
+    order: ['cape', 'leg_far', 'leg_near', 'arm_near', 'body', 'arm_far', 'head'],
+    piv: { body: [0.4961, 0.7383], head: [0.5195, 0.6367], arm_near: [0.668, 0.709], arm_far: [0.3633, 0.6621], leg_near: [0.4062, 0.8516], leg_far: [0.6035, 0.8457], cape: [0.6406, 0.6816], head_attack: [0.5195, 0.6367] } },
+  black_panther: { plan: 'quad', kind: 'species', fit: 1.017, ground: 0.9353,
+    order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
+    piv: { body: [0.5059, 0.6836], head: [0.6484, 0.5859], front_near: [0.5332, 0.6934], front_far: [0.7109, 0.7012], back_near: [0.3145, 0.6738], back_far: [0.3926, 0.7578], tail: [0.25, 0.6953], head_open: [0.6484, 0.5859] } },
+  spitting_cobra: { plan: 'slither', kind: 'species', fit: 1.073, ground: 0.9345,
+    order: ['tail', 'body', 'head'],
+    piv: { body: [0.5519, 0.8273], head: [0.5412, 0.823], tail: [0.3021, 0.8251], head_attack: [0.5412, 0.823] } },
+  mud_golem: { plan: 'biped', kind: 'species', fit: 0.948, ground: 0.9364,
+    order: ['arm_far', 'leg_far', 'leg_near', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5254, 0.5723], head: [0.5742, 0.3926], arm_near: [0.4043, 0.4199], arm_far: [0.6836, 0.457], leg_near: [0.377, 0.6895], leg_far: [0.623, 0.6953], head_attack: [0.5742, 0.3926] } },
+  jinn: { plan: 'float', kind: 'species', fit: 1.159, ground: 0.9334,
+    order: ['lower', 'arm_far', 'body', 'arm_near', 'face'],
+    piv: { body: [0.627, 0.627], face: [0.6406, 0.418], arm_near: [0.498, 0.5664], arm_far: [0.6934, 0.5977], lower: [0.623, 0.7559], face_attack: [0.6406, 0.418] } },
+  bunker_bat: { plan: 'flier', kind: 'species', fit: 1.155, ground: 0.9335, amp: { wing_near: 0.8, wing_far: -0.8 },
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5601, 0.7197], wing_near: [0.466, 0.6717], wing_far: [0.6719, 0.6934], feet: [0.458, 0.8338], wing_near_down: [0.466, 0.6717], wing_far_down: [0.6719, 0.6934] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
