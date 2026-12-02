@@ -15,7 +15,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawCapeLook, drawEquippedArms, drawFrontLook, drawWeaponLook } from './appearanceart.js';
-import { equippedLook, equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
+import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
@@ -2531,7 +2531,7 @@ function puppetEquipment(ctx, opts, rear) {
     drawEquippedArms(ctx, opts, front[0], front[1], back[0], back[1], 1, false, true);
     return;
   }
-  const main = equippedLook(opts);
+  const main = opts.weaponId;
   const off = equippedOffhand(opts, main);
   const braceWeapon = !off && supportsGrip(main);
   const step = heroWalk(opts.gait, opts.calm || opts.anim?.calm).step;

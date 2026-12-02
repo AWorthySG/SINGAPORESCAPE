@@ -118,7 +118,7 @@ export function snapshot(game) {
     worldEvents: game.worldEvents?.serialize(),
     story: game.story?.serialize(),   // story chapters, lore pages, lore guardians (story.js)
     discovery: game.discovery?.serialize(),   // encyclopedia discoveries (discovery.js)
-    bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver for bows from before quivers (game._giveBowQuiver)
+    bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver grant (game._giveBowQuiver)
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,

@@ -51,17 +51,16 @@ export function starterOffhand(classId) {
   const first = starterWeapon(classId), second = weaponsOfType(SECONDARY_WEAPON[classId] || '')[0];
   return second && canDualPair(first, second) ? second : first;
 }
-// Two-handed weapons need both hands, so no shield-slot item (shield, buckler,
-// quiver or tome) can be held with them: bows, crossbows, rifles, katanas,
-// warhammers, two-handed swords, halberds and claws (a claw on each hand). A
-// Knight's longsword and the toya are held in one hand, so they keep a shield.
+// Two-handed weapons occupy both hands. Compatible bows and crossbows can
+// still wear a quiver in the shield slot. A Knight's longsword and the toya
+// are held in one hand, so they keep a shield.
 // (The list lives in items.js, which gives each of these a "two-handed grip"
 // bonus in place of the off-hand they can't hold.)
 export const TWO_HANDED = TWO_HANDED_TYPES;
 export const isTwoHanded = (id) => !!id && TWO_HANDED.has(getItem(id)?.equip?.weaponType);
 /** A quiver (a shield-slot item for archers). */
 export const isQuiver = (id) => !!id && /_quiver$/.test(id) && getItem(id)?.equip?.slot === 'shield';
-/** Shortbows and longbows take a quiver in the off-hand (but still no shield). */
+/** Can this weapon equip a quiver in the off-hand slot? */
 export const takesQuiver = (weaponId) => !!weaponId && QUIVER_BOW_TYPES.has(getItem(weaponId)?.equip?.weaponType);
 /** Does the weapon in hand leave no room for this off-hand item? */
 export const offhandBlocked = (weaponId, offId) => isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));

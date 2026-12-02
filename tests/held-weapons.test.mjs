@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleHeroClip } from '../src/render/heroanim.js';
+import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { drawPlayer } from '../src/render/sprites.js';
 
 const blocked = new Set(), OriginalImage = globalThis.Image;
@@ -47,9 +47,20 @@ test('an Archer paints the equipped crossbow through aim and recoil, then the ex
   assert.ok(frames[1].x > frames[0].x, 'the stock extends to aim');
   assert.notEqual(frames[2].angle, frames[1].angle, 'it recoils at the release');
   const bow = actor({ ...gear, weaponId: 'shortbow', appearance: { weapon: 'oak_shortbow' } });
-  assert.deepEqual(filenames(items(bow)), [icon('oak_shortbow')], 'a compatible skin remains visible');
-  const exactBow = actor({ ...gear, weaponId: 'shortbow' });
-  assert.deepEqual(filenames(items(exactBow)), [icon('shortbow')]);
+  assert.deepEqual(filenames(items(bow)), [icon('shortbow')], 'an old same-type skin cannot hide a weapon swap');
+});
+
+test('Starmetal and Eternal longbows draw their own item art at rest and on release', () => {
+  const jobClass = 'ranger';
+  for (const weaponId of ['starmetal_longbow', 'eternal_longbow']) {
+    const opts = { jobClass, weaponId, offhandWeaponId: null, weaponType: 'ranged',
+      appearance: { weapon: 'starmetal_longbow' } };
+    const anim = sampleHeroClip(weaponClipId('longbow'), 0.68, { kind: 'combat', jobClass, weapon: 'longbow' });
+    for (const facing of [{ dx: 1, dy: 0 }, { dx: 0, dy: -1 }]) {
+      assert.deepEqual(filenames(items(actor({ ...opts, facing }))), [icon(weaponId)]);
+      assert.deepEqual(filenames(items(actor({ ...opts, facing, anim }))), [icon(weaponId)]);
+    }
+  }
 });
 
 test('dual gear uses both equipped IDs and unarmed players put weapons away', () => {

@@ -6651,10 +6651,8 @@ export class Game {
   }
 
   /** Can this piece be worn right now (levels, class weapon and class armour)? Silent. */
-  /** Bows used to carry a quiver's bonus built into their grip; now the quiver is
-   *  a real off-hand. An Archer or Ranger from before that, holding a bow with an
-   *  empty off-hand and no quiver anywhere, is handed one of the bow's own tier
-   *  (once), so nobody comes back weaker. */
+  /** Give a returning player a quiver of their weapon's tier if they can use
+   *  one, their off-hand is empty and they have never received this grant. */
   _giveBowQuiver() {
     const w = this.equipment.get('weapon');
     if (!takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
@@ -6664,7 +6662,7 @@ export class Game {
     const tier = getItem(w).equip.grip?.tier || 'bronze';
     const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
     this.equipment.set('shield', q);
-    this.msg(`Bows now take a real quiver in the off-hand: you sling on ${aOrAn(getItem(q).name.toLowerCase())}.`, 'level');
+    this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');
   }
 
   /** Take off the shield (a two-handed weapon is in hand) and put it in the pack. */

@@ -38,14 +38,6 @@ const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 
-/** A wardrobe skin keeps its look when it matches the real weapon's type. */
-export function equippedLook(opts) {
-  const id = opts.weaponId;
-  const skin = opts.appearance?.weapon;
-  if (id === undefined) return skin ?? null;
-  return id && skin && weaponTypeOf(skin) === weaponTypeOf(id) ? skin : id;
-}
-
 export const equippedOffhand = (opts, main) => opts.offhandWeaponId || (weaponTypeOf(main) === 'claws' ? main : null);
 export const supportsGrip = (id) => {
   const type = weaponTypeOf(id);

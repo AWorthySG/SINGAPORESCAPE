@@ -28,7 +28,7 @@ import { classAccent } from '../data/classColours.js';
 import { heroLit } from './herolight.js';
 import { heroWalk } from './motionkit.js';
 import { drawGripHand } from './heroanim.js';
-import { drawHeldItem, equippedLook, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
+import { drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
 
 // Centres of the Brawler's visible sleeve openings in the side-on torso.
 // Guard, strike and work arms all turn around these same joints.
@@ -524,7 +524,7 @@ export function drawHeroBack(ctx, opts = {}) {
   const joint = b.weaponShoulder || b.joint;
   const side = Math.sign(joint ? joint[0] - center : center - (b.other?.[0] ?? center + 1)) || 1;
   const offset = side * b.body[2] * 0.34;
-  const mainId = exact ? equippedLook(opts) : null;
+  const mainId = exact ? opts.weaponId : null;
   const offId = exact && equippedOffhand(opts, mainId);
   const braceWeapon = exact && !offId && !shield && supportsGrip(mainId);
   if (!braceWeapon) {

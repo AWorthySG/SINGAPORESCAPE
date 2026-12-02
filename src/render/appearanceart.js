@@ -2,7 +2,7 @@ import { itemIconImage } from './icons.js';
 import { drawGripHand } from './heroanim.js';
 import { drawEmptyArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedLook, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
 import { weaponTypeOf } from '../data/classes.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
@@ -61,7 +61,7 @@ export function drawCosmeticArm(ctx, classId, id, sx, sy, turn, alpha = 1) {
  *  paintings never appear in either hand while the actual IDs are known. */
 export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
   if (alpha <= 0.001) return;
-  const main = equippedLook(opts), off = equippedOffhand(opts, main);
+  const main = opts.weaponId, off = equippedOffhand(opts, main);
   const motion = heldMotion(main, opts), { turn, length } = motion;
   const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
   const support = !off && !keepShield && supportPoint(main, hx, hy, motion);

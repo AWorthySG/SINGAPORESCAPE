@@ -37,8 +37,7 @@ export function openWardrobe(ui) {
       const picker = document.createElement('select');
       picker.setAttribute('aria-label', label);
       for (const [value, text] of options) picker.add(new Option(text, value));
-      const saved = game.appearance?.[key] || '';
-      picker.value = options.some(([value]) => value === saved) ? saved : '';
+      picker.value = game.appearance?.[key] || '';
       picker.onchange = () => {
         game.appearance = readAppearance({ ...game.appearance, [key]: picker.value });
         game.saveSoon = true;
@@ -50,17 +49,14 @@ export function openWardrobe(ui) {
     const choices = document.createElement('div');
     choices.className = 'field-list';
     for (const [slot, label] of LOOK_SLOTS) {
-      const type = ITEMS[game.equipment.get('weapon')]?.equip?.weaponType;
-      const options = [...known].filter((id) => ITEMS[id]?.equip?.slot === slot && !ITEMS[id].tool
-        && (slot !== 'weapon' || ITEMS[id].equip.weaponType === type))
+      const options = [...known].filter((id) => ITEMS[id]?.equip?.slot === slot && !ITEMS[id].tool)
         .map((id) => [id, getItem(id).name]).sort((a, b) => a[1].localeCompare(b[1]));
-      const defaults = slot === 'weapon' ? [['', 'Equipped weapon']] : [['', 'Class look'], ['equipped', 'Show equipped gear']];
-      choices.append(choose(label, slot, [...defaults, ...options]));
+      choices.append(choose(label, slot, [['', 'Class look'], ['equipped', 'Show equipped gear'], ...options]));
     }
     choices.append(choose('Batik dye', 'dye', [['', 'Original colours'],
       ...dyeChoices(known).map((pattern) => [pattern.id, pattern.name])]));
     const note = document.createElement('p');
-    note.textContent = 'Collect gear and natural dyes to add looks. Your equipped gear supplies your bonuses.';
+    note.textContent = 'Collect gear and natural dyes to add looks. The preview shows your equipped weapon.';
     wrap.append(canvas, choices, note);
     body.replaceChildren(wrap);
     draw();

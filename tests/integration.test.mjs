@@ -6875,27 +6875,26 @@ test('bows, katanas, warhammers, 2h swords, halberds, rifles, crossbows and claw
   const again = new Game(); again.start();
   assert.equal(again.equipment.get('shield'), null); assert.equal(again.inventory.count('wooden_shield'), 1);
   clearSave();
-  // The Halberdier, Brawler and Sniper start empty-handed in the off-hand too, and
-  // can't take up a buckler or quiver with the halberd, claws, rifle or crossbow.
+  // Halberds, claws and rifles leave the off-hand empty. Bows and crossbows
+  // accept a quiver in that slot.
   const tryOff = (g, id) => { g.inventory.add(id, 1); g.equipItem(g.inventory.slots.findIndex((s) => s?.id === id)); return g.equipment.get('shield'); };
-  // (The Archer's shortbow and Ranger's longbow are the exception: they take a quiver, see tests/bowquiver.test.mjs.)
   {
     const ar = new Game(); ar.start(); ar.chooseClass('archer');
     assert.equal(ar.equipment.get('shield'), 'bronze_quiver', 'an Archer starts with a quiver');
     const xb = pick('crossbow'); ar.inventory.add(xb, 1);
     ar.equipItem(ar.inventory.slots.findIndex((s) => s?.id === xb));
-    assert.equal(ar.equipment.get('weapon'), xb); assert.equal(ar.equipment.get('shield'), null, 'a crossbow puts the quiver away');
-    assert.equal(ar.inventory.count('bronze_quiver'), 1);
-    assert.equal(tryOff(ar, 'bronze_quiver'), null, 'and takes no quiver');
+    assert.equal(ar.equipment.get('weapon'), xb); assert.equal(ar.equipment.get('shield'), 'bronze_quiver', 'the crossbow keeps a quiver equipped');
+    assert.equal(ar.inventory.count('bronze_quiver'), 0);
+    assert.equal(tryOff(ar, 'wooden_shield'), 'bronze_quiver', 'the crossbow still blocks shields');
   }
   for (const [cls, type, off] of [['halberdier', 'halberd', 'bronze_buckler'], ['brawler', 'claws', 'bronze_buckler'], ['sniper', 'rifle', 'bronze_quiver']]) {
     const g = new Game(); g.start(); g.chooseClass(cls);
     assert.equal(typeOf(g.equipment.get('weapon')), type); assert.equal(g.equipment.get('shield'), null, `${cls} starts without a shield`);
     assert.equal(tryOff(g, off), null, `${cls}: no ${off} with a ${type}`);
-    if (cls === 'sniper' || cls === 'archer') {
+    if (cls === 'sniper') {
       const xb = pick('crossbow'); g.inventory.add(xb, 1);
       g.equipItem(g.inventory.slots.findIndex((s) => s?.id === xb));
-      assert.equal(g.equipment.get('weapon'), xb); assert.equal(tryOff(g, off), null, `${cls}: no ${off} with a crossbow`);
+      assert.equal(g.equipment.get('weapon'), xb); assert.equal(tryOff(g, off), off, `${cls}: can use ${off} with a crossbow`);
     }
   }
   // The toya stays one-handed: a Halberdier switching to one can hold the buckler.
