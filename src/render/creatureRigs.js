@@ -794,6 +794,48 @@ const RIG_DATA = {
     order: ['wing_far', 'wing_near', 'body'],
     acting: { wing_near: NEAR_WING_DOWN },
     piv: { body: [0.6009, 0.623], wing_near: [0.5621, 0.5434], wing_far: [0.7235, 0.5477], wing_near_down: [0.5621, 0.5434], wing_far_down: [0.7235, 0.5477] } },
+  // Species rigs F12 (December batch 15, RS261–RS270): uncropped 512px canvases, as F1.
+  rebar_golem: { plan: 'biped', kind: 'species', fit: 1.000, ground: 0.9355,
+    order: ['leg_far', 'leg_near', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5234, 0.5684], head: [0.5586, 0.459], arm_near: [0.3477, 0.457], arm_far: [0.7129, 0.4648], leg_near: [0.418, 0.6934], leg_far: [0.5879, 0.7031], head_attack: [0.5586, 0.459] } },
+  excavator_crab: { plan: 'crawl', kind: 'species', fit: 1.213, ground: 0.9328,
+    order: ['legs_far', 'legs_near', 'claw', 'body', 'claw_far'],
+    piv: { body: [0.416, 0.6133], claw: [0.502, 0.543], claw_far: [0.2812, 0.7305], legs_near: [0.5762, 0.7441], legs_far: [0.2324, 0.748], claw_open: [0.502, 0.543] } },
+  minyak_shade: { plan: 'float', kind: 'species', fit: 1.071, ground: 0.9345,
+    order: ['body', 'lower', 'arm_far', 'arm_near', 'face'],
+    piv: { body: [0.5034, 0.5367], face: [0.609, 0.3899], arm_near: [0.4713, 0.5987], arm_far: [0.6621, 0.5938], lower: [0.5149, 0.6606], face_attack: [0.609, 0.3899] } },
+  concrete_golem: { plan: 'biped', kind: 'species', fit: 0.993, ground: 0.9357,
+    order: ['leg_far', 'leg_near', 'arm_far', 'arm_near', 'body', 'head'],
+    piv: { body: [0.5312, 0.6055], head: [0.5234, 0.4395], arm_near: [0.2754, 0.5391], arm_far: [0.7773, 0.5801], leg_near: [0.4062, 0.7773], leg_far: [0.6191, 0.7793], head_attack: [0.5234, 0.4395] } },
+  typhoon_wisp: { plan: 'float', kind: 'species', fit: 1.088, ground: 0.9343,
+    order: ['lower', 'arm_far', 'body', 'arm_near', 'face'],
+    piv: { body: [0.5087, 0.4741], face: [0.4957, 0.5433], arm_near: [0.666, 0.6719], arm_far: [0.7749, 0.4286], lower: [0.4978, 0.7186], face_attack: [0.4957, 0.5433] } },
+  majapahit_revenant: { plan: 'biped', kind: 'species', fit: 1.028, ground: 0.9351,
+    order: ['cape', 'leg_far', 'leg_near', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5332, 0.6816], head: [0.5605, 0.5098], arm_near: [0.4512, 0.5625], arm_far: [0.625, 0.5625], leg_near: [0.4082, 0.7695], leg_far: [0.6426, 0.7695], cape: [0.5137, 0.6934], head_attack: [0.5605, 0.5098] } },
+  todak: { plan: 'swim', kind: 'species', fit: 1.093, ground: 0.9342,
+    order: ['tail', 'arm_far', 'body', 'head', 'arm_near'],
+    piv: { body: [0.3281, 0.6367], head: [0.4199, 0.498], tail: [0.293, 0.7891], arm_near: [0.4688, 0.5215], arm_far: [0.3652, 0.3965], head_attack: [0.4199, 0.498] } },
+  keris_spirit: { plan: 'float', kind: 'species', fit: 1.103, ground: 0.9341,
+    order: ['lower', 'arm_far', 'body', 'face', 'arm_near'],
+    piv: { body: [0.5645, 0.4364], face: [0.6236, 0.4014], arm_near: [0.4967, 0.4255], arm_far: [0.6586, 0.5042], lower: [0.4333, 0.5414], face_attack: [0.6236, 0.4014] } },
+  cloud_koi: { plan: 'swim', kind: 'species', fit: 1.000, ground: 0.9355,
+    order: ['arm_far', 'tail', 'body', 'arm_near', 'head'],
+    piv: { body: [0.4102, 0.5215], head: [0.5957, 0.377], tail: [0.4043, 0.6992], arm_near: [0.4766, 0.5117], arm_far: [0.3809, 0.4062], head_attack: [0.5957, 0.377] } },
+  jade_hare: { plan: 'biped', kind: 'species', fit: 1.082, ground: 0.9344,
+    order: ['cape', 'leg_far', 'body', 'leg_near', 'head', 'arm_near', 'arm_far'],
+    piv: { body: [0.5488, 0.7773], head: [0.5391, 0.6309], arm_near: [0.5176, 0.6699], arm_far: [0.7598, 0.7051], leg_near: [0.459, 0.8633], leg_far: [0.7734, 0.8633], cape: [0.3613, 0.7148], head_attack: [0.5391, 0.6309] } },
+  // Species rig F13 (December batch 16, RS271): the last standard monster sheet.
+  phoenix_chick: { plan: 'biped', kind: 'species', fit: 1.078, ground: 0.9344,
+    order: ['cape', 'leg_far', 'arm_far', 'body', 'leg_near', 'head', 'arm_near'],
+    piv: { body: [0.6426, 0.6895], head: [0.6738, 0.5996], arm_near: [0.5859, 0.6484], arm_far: [0.834, 0.6543], leg_near: [0.5195, 0.8301], leg_far: [0.6953, 0.834], cape: [0.4785, 0.5918], head_attack: [0.6738, 0.5996] } },
+  // Boss rig BR2 (December batch 16): the Abyssal Oarfish, the last boss to get moving parts.
+  // The coiled eel body bobs and pitches as a whole like the swimmers (BODY.swim), its tail
+  // fin waves wider than a boss tail, the maned head roars and the pectoral fin strikes.
+  // Its parts keep the sheet's 512px canvas, with air under the coil (`ground`).
+  abyssal_oarfish: { plan: 'boss', body: 'swim', fit: 1.094, ground: 0.9313, amp: { tail: 1.5 },
+    order: ['limb2', 'tail', 'base', 'head', 'limb'],
+    piv: { base: [0.5117, 0.6465], head: [0.5898, 0.3711], limb: [0.5996, 0.3926], limb2: [0.6035, 0.6094], tail: [0.6953, 0.7578], head_roar: [0.5898, 0.3711], limb_strike: [0.5996, 0.3926] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
@@ -838,7 +880,7 @@ function build(id, d) {
       swap: p.swap ? (motion ? (o, t) => p.swap[1](o, t, motion) : p.swap[1]) : null,
     };
   }
-  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.plan] || null };
+  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.body || d.plan] || null };
 }
 // The body plans that move the whole picture as well as its parts (for tests).
 export const bodyPlans = () => Object.keys(BODY);
