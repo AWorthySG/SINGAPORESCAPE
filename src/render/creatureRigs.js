@@ -825,6 +825,10 @@ const RIG_DATA = {
   jade_hare: { plan: 'biped', kind: 'species', fit: 1.082, ground: 0.9344,
     order: ['cape', 'leg_far', 'body', 'leg_near', 'head', 'arm_near', 'arm_far'],
     piv: { body: [0.5488, 0.7773], head: [0.5391, 0.6309], arm_near: [0.5176, 0.6699], arm_far: [0.7598, 0.7051], leg_near: [0.459, 0.8633], leg_far: [0.7734, 0.8633], cape: [0.3613, 0.7148], head_attack: [0.5391, 0.6309] } },
+  // Species rig F13 (December batch 16, RS271): the last standard monster sheet.
+  phoenix_chick: { plan: 'biped', kind: 'species', fit: 1.078, ground: 0.9344,
+    order: ['cape', 'leg_far', 'arm_far', 'body', 'leg_near', 'head', 'arm_near'],
+    piv: { body: [0.6426, 0.6895], head: [0.6738, 0.5996], arm_near: [0.5859, 0.6484], arm_far: [0.834, 0.6543], leg_near: [0.5195, 0.8301], leg_far: [0.6953, 0.834], cape: [0.4785, 0.5918], head_attack: [0.6738, 0.5996] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },

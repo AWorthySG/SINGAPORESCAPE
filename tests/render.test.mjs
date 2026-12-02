@@ -1254,3 +1254,22 @@ test('December batch 15 species rigs (RS261-RS270): every part ships, on the she
   }
   assert.equal(parts, 66, 'all 66 delivered parts are used');
 });
+
+test('December batch 16 RS271: the phoenix chick walks on its own parts, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const rig = CREATURE_RIGS.phoenix_chick;
+  assert.ok(rig && rig.kind === 'species' && rigIds().includes('phoenix_chick'), 'the phoenix chick is rigged');
+  assert.ok(speciesArt().has('phoenix_chick'), 'it keeps its painted still');
+  assert.ok(rig.ground > 0.9 && rig.ground < 1);
+  assert.deepEqual([...rig.files].sort(), ['arm_far', 'arm_near', 'body', 'cape', 'head', 'head_attack', 'leg_far', 'leg_near']);
+  for (const n of rig.files) {
+    const url = new URL(`../assets/creatures/species/rig/phoenix_chick_${n}.webp`, import.meta.url);
+    assert.ok(existsSync(url), `phoenix_chick_${n}.webp ships`);
+    assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512]);
+  }
+  assert.equal(rig.parts.head.alt, 'head_attack');
+  for (const n of rig.order.filter((n) => n !== 'body')) assert.ok(rig.parts[n].swing, `phoenix_chick ${n} moves (biped)`);
+});
