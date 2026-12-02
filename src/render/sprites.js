@@ -249,6 +249,8 @@ const BOSS_ART = new Set([
   'kranji_bullfrog_emperor', 'sea_eagle_sovereign', 'slag_titan', 'arowana_emperor', 'toyol_kingpin',
   'atlas_moth_empress', 'jembalang_lord', 'krait_matriarch', 'duyung_queen', 'great_argus_monarch',
   'typhoon_mother', 'void_eel_leviathan', 'todak_king', 'jade_moon_hare', 'fenghuang',
+  // BS-01: the six starter bosses.
+  'jago_rooster_king', 'datin_berang', 'sergeant_ketam', 'kenyalang_ubin', 'biawak_besar', 'gagak_hawker_boss',
 ]);
 // Newer bosses borrow another boss's art until its own art arrives (remove the line when the file is added).
 const BOSS_ALIAS = {};
@@ -1179,7 +1181,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // Low graphics keeps monster packs on the cheaper single-sticker path, and
       // so do slow frames (each pack member's parts are composed afresh every frame).
       const fullParts = !opts.low && !opts.trim;
-      // (A boss without a painting of its own, a starter boss, moves on its species' parts.)
+      // A boss with its own painting but no rig uses the single-sticker animation.
       const rigId = opts.boss && (RIGS[npcId] || bimg) ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[opts.family]?.kind === 'species' ? opts.family : null);
       // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
       const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
@@ -1435,8 +1437,7 @@ function bossAura(ctx, time = 0, col = '#ff5a46') {
 const AURA_RING_BOX = { x0: -18, y0: -18, w: 36, h: 36 };
 const AURA_GLOW_BOX = { x0: -30, y0: -30, w: 60, h: 60 };
 const CROWN_BOX = { x0: -10, y0: -31, w: 20, h: 14 };
-// Worn by a boss without a painting of its own (today the starter bosses, in
-// their species' art): set lower, onto the head of a big painted body.
+// Fallback for a boss without its own painting: sit the crown on its painted head.
 function bossCrownOn(ctx, time) { ctx.save(); ctx.translate(0, 6); bossCrown(ctx, time); ctx.restore(); }
 // The boss insignia: rising embers, an ornate jewelled crown, and a soft halo.
 function bossCrown(ctx, time = 0) {

@@ -1,8 +1,8 @@
 // Starter bosses (npcs.js STARTER_BOSSES): the lowest boss used to be level 81,
 // so a new player had no fair boss fight. Six bosses from level 10 to 59 now sit
 // round Kampong Glam and in the gentle regions. They are bosses like the rest
-// (move, mechanic, lair, Codex page, Boss Finder card), wear a painted species'
-// art until their own paintings arrive, leave every other boss's level alone,
+// (move, mechanic, lair, Codex page, Boss Finder card), wear their own BS-01
+// paintings, leave every other boss's level alone,
 // and a level-matched fighter beats each in a minute or few while a much lower
 // one can't. Also: a tracked boss shows its real name, and the Codex's Go on a
 // boss tracks it.
@@ -21,7 +21,7 @@ import { buildWorld, STARTER_LAIR_GAP } from '../src/data/world.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { BASE_STATIONS } from '../src/data/transport.js';
 import { findPath } from '../src/engine/pathfinding.js';
-import { speciesArt, portraitFor, rigKind } from '../src/render/sprites.js';
+import { bossArt, portraitFor } from '../src/render/sprites.js';
 import { codexEntryHTML, codexGo } from '../src/ui/codexui.js';
 import { bossLairs, bossFinderList, bestBossFor, bossDifficulty, trackInfo, BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
 import { bestBossHTML, bossTrackRows } from '../src/ui/bossfinderui.js';
@@ -93,11 +93,13 @@ test('six starter bosses from level 10 to 59, proper bosses with gentle signatur
   assert.ok(starterLifeShare(10) < starterLifeShare(30) && starterLifeShare(30) < starterLifeShare(59));
 });
 
-test('each wears a painted species\' art and rig, crowned, until its own painting arrives', () => {
+test('each wears its own boss painting in the world and battle portrait', () => {
+  const paintings = bossArt();
   for (const [id, d] of STARTERS) {
-    assert.ok(speciesArt().has(d.family), `${id} borrows the ${d.family} painting`);
-    assert.equal(rigKind(d.family), 'species', `${id} moves on the ${d.family} parts`);
-    assert.equal(portraitFor(id, d).src.split('?')[0], `assets/creatures/species/${d.family}.webp`);
+    assert.ok(paintings.has(id), `${id} has its own world painting`);
+    const portrait = portraitFor(id, d);
+    assert.equal(portrait.src.split('?')[0], `assets/creatures/bosses/${id}.webp`);
+    assert.equal(portrait.tint, null, `${id} shows the painting's own colours`);
     assert.ok(d.scale >= 1.6, `${id} is drawn big, like a boss`);
   }
 });

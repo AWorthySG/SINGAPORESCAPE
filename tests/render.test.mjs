@@ -259,6 +259,15 @@ test('boss art stays in lock-step with assets/creatures/bosses/ and names real b
   assert.deepEqual([...declared].filter((s) => !BOSS_IDS.includes(s)), [], 'boss art for an unknown boss');
 });
 
+test('BS-01 ships all six starter boss paintings on 320px canvases', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
+  for (const id of STARTER_BOSS_IDS) {
+    const file = new URL(`../assets/creatures/bosses/${id}.webp`, import.meta.url);
+    assert.deepEqual(webpSize(readFileSync(file)), [320, 320], `${id} has a 320px boss painting`);
+  }
+});
+
 test('townsfolk art stays in lock-step with assets/creatures/townsfolk/ and names real NPCs', async () => {
   const { readdirSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
@@ -534,8 +543,7 @@ test('every boss and champion-able monster has a battle-bar portrait', async () 
     if (!d.attackable) continue;
     const pr = portraitFor(id, d);
     assert.match(pr?.src || '', /\.webp\?v=\d+$/, `${id} has a versioned portrait`);
-    // A starter boss wears its species' painting until its own arrives (art brief BS-01).
-    if (d.boss) assert.ok(pr.src.includes(d.starter ? `/species/${d.family}.webp` : '/bosses/'), `${id} uses its boss art`);
+    if (d.boss) assert.ok(pr.src.includes('/bosses/'), `${id} uses boss art`);
   }
 });
 
@@ -1278,10 +1286,10 @@ test('December batch 16 RS271: the phoenix chick walks on its own parts, standin
   for (const n of rig.order.filter((n) => n !== 'body')) assert.ok(rig.parts[n].swing, `phoenix_chick ${n} moves (biped)`);
 });
 
-test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts, so every boss is rigged', async () => {
+test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', async () => {
   const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
   const { rigIds, rigKind, rigParts, rigPivot } = await import('../src/render/sprites.js');
-  const { ALL_BOSS_IDS } = await import('../src/data/npcs.js');
+  const { ALL_BOSS_IDS, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
   const { readFileSync, existsSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const id = 'abyssal_oarfish';
@@ -1302,11 +1310,9 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts, so
   assert.equal(rig.parts.limb.alt, 'limb_strike', 'its fin strikes');
   assert.ok(rig.body && rig.ground > 0.9 && rig.ground < 1, 'the eel body bobs as a whole and stands on its foot line');
   assert.ok(rig.body(1000, {}).dy !== rig.body(1400, {}).dy, 'it bobs while it idles');
-  // With the oarfish done, no boss is left without moving parts: each has its own rig, or
-  // (the starter bosses) draws its family's species rig at boss size.
-  const { NPCS } = await import('../src/data/npcs.js');
-  const bare = ALL_BOSS_IDS.filter((b) => !rigIds().includes(b) && rigKind(NPCS[b]?.family) !== 'species');
-  assert.deepEqual(bare, [], 'every boss moves on parts');
+  // The starter bosses move as single paintings until they get their own parts.
+  const bare = ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
+  assert.deepEqual(bare, STARTER_BOSS_IDS, 'only the starter bosses have no boss rig');
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
