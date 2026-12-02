@@ -603,15 +603,15 @@ test('notification lane never blocks the buttons under it', async () => {
 
 test('fallback icons trace only navy ink and keep white details inside the artwork', async () => {
   const { itemIconImage, itemIconSVG, skillIconSVG, spellIconHTML, tabIconSVG } = await import('../src/render/icons.js');
-  const spell = spellIconHTML('radiance_strike');
-  assert.match(spell, /fill="#ffffff"/, 'the white highlight stays in the spell');
+  // The Priest's and Zealot's spells wear painted medallions now (Dec-Batch-16), not vectors.
+  assert.match(spellIconHTML('radiance_strike'), /assets\/icons\/spell-radiance_strike\.webp/);
 
   const oldImage = globalThis.Image;
   globalThis.Image = class {};
   try {
     const groundItem = itemIconImage('axe');
     assert.match(groundItem.src, /^data:image\/svg\+xml/);
-    const markup = [spell, itemIconSVG('axe'), skillIconSVG('unknown'), tabIconSVG('unknown'),
+    const markup = [itemIconSVG('axe'), skillIconSVG('unknown'), tabIconSVG('unknown'),
       decodeURIComponent(groundItem.src.split(',')[1])];
     for (const icon of markup) {
       assert.deepEqual(Array.from(icon.matchAll(/flood-color="([^"]+)"/g), (match) => match[1]), ['#22304A']);
@@ -725,6 +725,7 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   const { REGION_GIVERS } = await import('../src/data/regionQuests.js');
   const { EVENT_KINDS } = await import('../src/data/worldevents.js');
   const { MECH_KINDS } = await import('../src/data/bossMechanics.js');
+  const { GROUND_MARKER_ART } = await import('../src/render/markerart.js');
   const { ITEMS } = await import('../src/data/items.js');
   const dir = (d) => fileURLToPath(new URL(`../assets/${d}/`, import.meta.url));
   // Items: the endgame goods that used to borrow a tinted sticker now have their own.
@@ -767,7 +768,8 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   // (A new life skill's pet waits in PET_ART_PENDING, wearing its creature's art, until its picture arrives.)
   // Gameplay icons stay in lock-step with assets/icons/{mech,event,quality,ui}-*.webp, and each is used.
   const icons = readdirSync(dir('icons')).filter((f) => /^(mech|event|quality|ui)-/.test(f)).map((f) => f.slice(0, -5))
-    .filter((n) => n !== 'ui-lockon' && n !== 'ui-cancel');   // older HUD art, loaded directly
+    .filter((n) => n !== 'ui-lockon' && n !== 'ui-cancel')   // older HUD art, loaded directly
+    .filter((n) => !GROUND_MARKER_ART.includes(n.slice(3)));   // the ground markers (markerart.js), drawn on the world canvas
   assert.deepEqual(icons.sort(), [...PLAY_ICONS].sort());
   assert.match(playIconHTML('ui-focus', 16), /assets\/icons\/ui-focus\.webp"[^>]*onerror="this\.remove\(\)"/);
   for (const k of Object.keys(EVENT_KINDS)) assert.ok(PLAY_ICONS.includes(EVENT_ICON[k]), `${k} has an event icon`);
