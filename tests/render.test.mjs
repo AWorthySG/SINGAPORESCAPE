@@ -1218,8 +1218,10 @@ test('December batch 13 species rigs (RS241-RS250): every part ships, on the she
     for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
   }
   assert.equal(parts, 62, 'all 62 delivered parts are used');
-  // The oarfish rig is the ordinary oarfish family's: the Abyssal Oarfish boss keeps its own still.
-  assert.ok(!rigIds().includes('abyssal_oarfish'), 'the Abyssal Oarfish boss is not drawn with the oarfish parts');
+  // The oarfish rig is the ordinary oarfish family's: the Abyssal Oarfish boss has its own
+  // boss rig (batch 16, BR2), never these species parts.
+  assert.notEqual(CREATURE_RIGS.abyssal_oarfish?.kind, 'species', 'the Abyssal Oarfish boss is not drawn with the oarfish parts');
+  assert.ok(!CREATURE_RIGS.abyssal_oarfish?.files.includes('body'), 'its rig is its own boss parts');
   // The drake's wings beat together on one side; the fledgling's mirror each other either side.
   const wings = (id) => CREATURE_RIGS[id].parts;
   for (const t of [100, 900, 1700]) {
@@ -1272,4 +1274,35 @@ test('December batch 16 RS271: the phoenix chick walks on its own parts, standin
   }
   assert.equal(rig.parts.head.alt, 'head_attack');
   for (const n of rig.order.filter((n) => n !== 'body')) assert.ok(rig.parts[n].swing, `phoenix_chick ${n} moves (biped)`);
+});
+
+test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts, so every boss is rigged', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, rigKind, rigParts, rigPivot } = await import('../src/render/sprites.js');
+  const { ALL_BOSS_IDS } = await import('../src/data/npcs.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const id = 'abyssal_oarfish';
+  assert.ok(rigIds().includes(id) && rigKind(id) === 'boss', 'the Abyssal Oarfish has a boss rig');
+  // Each layer's painted box on the shared 512px canvas (fractions), measured from the delivered parts.
+  const BOX = { base: [0.225, 0.314, 0.812, 0.826], head: [0.096, 0.09, 0.904, 0.752], head_roar: [0.1, 0.08, 0.904, 0.752], limb: [0.338, 0.346, 0.682, 0.57],
+    limb2: [0.332, 0.475, 0.758, 0.693], limb_strike: [0.295, 0.338, 0.703, 0.564], tail: [0.113, 0.664, 0.82, 0.92] };
+  assert.deepEqual([...rigParts(id)].sort(), Object.keys(BOX).sort(), 'it ships the seven delivered parts');
+  for (const n of rigParts(id)) {
+    const url = new URL(`../assets/creatures/bosses/rig/${id}_${n}.webp`, import.meta.url);
+    assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+    assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+    const [x, y] = rigPivot(id, n), b = BOX[n];
+    assert.ok(x >= b[0] - 0.02 && x <= b[2] + 0.02 && y >= b[1] - 0.02 && y <= b[3] + 0.02, `${id} ${n} joint inside its part`);
+  }
+  const rig = CREATURE_RIGS[id];
+  assert.equal(rig.parts.head.alt, 'head_roar', 'it roars');
+  assert.equal(rig.parts.limb.alt, 'limb_strike', 'its fin strikes');
+  assert.ok(rig.body && rig.ground > 0.9 && rig.ground < 1, 'the eel body bobs as a whole and stands on its foot line');
+  assert.ok(rig.body(1000, {}).dy !== rig.body(1400, {}).dy, 'it bobs while it idles');
+  // With the oarfish done, no boss is left without moving parts: each has its own rig, or
+  // (the starter bosses) draws its family's species rig at boss size.
+  const { NPCS } = await import('../src/data/npcs.js');
+  const bare = ALL_BOSS_IDS.filter((b) => !rigIds().includes(b) && rigKind(NPCS[b]?.family) !== 'species');
+  assert.deepEqual(bare, [], 'every boss moves on parts');
 });

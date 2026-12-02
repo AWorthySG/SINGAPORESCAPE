@@ -829,6 +829,13 @@ const RIG_DATA = {
   phoenix_chick: { plan: 'biped', kind: 'species', fit: 1.078, ground: 0.9344,
     order: ['cape', 'leg_far', 'arm_far', 'body', 'leg_near', 'head', 'arm_near'],
     piv: { body: [0.6426, 0.6895], head: [0.6738, 0.5996], arm_near: [0.5859, 0.6484], arm_far: [0.834, 0.6543], leg_near: [0.5195, 0.8301], leg_far: [0.6953, 0.834], cape: [0.4785, 0.5918], head_attack: [0.6738, 0.5996] } },
+  // Boss rig BR2 (December batch 16): the Abyssal Oarfish, the last boss to get moving parts.
+  // The coiled eel body bobs and pitches as a whole like the swimmers (BODY.swim), its tail
+  // fin waves wider than a boss tail, the maned head roars and the pectoral fin strikes.
+  // Its parts keep the sheet's 512px canvas, with air under the coil (`ground`).
+  abyssal_oarfish: { plan: 'boss', body: 'swim', fit: 1.094, ground: 0.9313, amp: { tail: 1.5 },
+    order: ['limb2', 'tail', 'base', 'head', 'limb'],
+    piv: { base: [0.5117, 0.6465], head: [0.5898, 0.3711], limb: [0.5996, 0.3926], limb2: [0.6035, 0.6094], tail: [0.6953, 0.7578], head_roar: [0.5898, 0.3711], limb_strike: [0.5996, 0.3926] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
@@ -873,7 +880,7 @@ function build(id, d) {
       swap: p.swap ? (motion ? (o, t) => p.swap[1](o, t, motion) : p.swap[1]) : null,
     };
   }
-  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.plan] || null };
+  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.body || d.plan] || null };
 }
 // The body plans that move the whole picture as well as its parts (for tests).
 export const bodyPlans = () => Object.keys(BODY);
