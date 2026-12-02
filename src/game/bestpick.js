@@ -1,17 +1,11 @@
-// Equip best's own rule, in one place. The green arrow on the bag, the Equip
-// best bar's count, the "Wear it" note, the tracker's gear row, the hold
-// card's verdict, the chat and bulk salvage all ask here, so they agree with
-// what Equip best would really put on. They used to ask compareGear, which
-// weighs a piece as it is in the bag: a plain Starmetal sword read
-// "▼ Downgrade" against a ★9 jade sword with three lines, though Equip best
-// wears it and the ★ and lines carry over to it (carry.js), and bulk dismantle
-// could take it. No DOM, no Math.random.
+// Equip best's rule, shared with the Gear bar's count and salvage protection.
+// It weighs each copy as it would be worn, including carried upgrades.
+// Read-only base comparisons apply the same slot rules to clean gear copies.
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
-import { gearRating, weaponStyle, statDeltas } from './gear.js';
+import { gearRating, weaponStyle } from './gear.js';
 import { gearScore } from './gearscore.js';
-import { planCarry, scoreAfterCarry } from './carry.js';
-import { swapWorth } from './statworth.js';
+import { scoreAfterCarry } from './carry.js';
 import { betterRoundsInPack } from './rounds.js';
 
 /** Equip best's test of one copy (a pack slot `s`, { id, q }): null when it
@@ -70,7 +64,7 @@ export function pickGain(game, s, mode = game.combatMode()) {
   return { slot: eq.slot, gain, rank };
 }
 
-/** Would Equip best put this copy on? (The green arrow, and every "upgrade" signal.) */
+/** Would Equip best put this copy on with its actual bonuses? */
 export const wouldWear = (game, s, mode) => (pickGain(game, s, mode)?.rank || 0) > 0;
 
 /** What upgradeSlots' answer was worked out from: the pack's copies, what
@@ -110,27 +104,6 @@ export function upgradeSlots(game) {
   if (betterRoundsInPack(game)) out.add('ammo');
   game._upSlots = { key, set: new Set(out) };
   return out;
-}
-
-/** How a piece in the pack would compare once the ★ and lines a swap carries
- *  over have moved to it (carry.js), for the hold card and the tooltip:
- *  null when nothing would carry (compareGear's own verdict stands), else
- *  { plan, verdict ('upgrade' | 'downgrade' | 'same'), deltas, worth }. */
-export function carryPreview(game, id, q = null, mode = game.combatMode()) {
-  const eqp = game.equipment, eq = getItem(id).equip;
-  if (!eq) return null;
-  const slot = eq.slot, worn = eqp.get(slot);
-  if (!worn || worn === id) return null;
-  const plan = planCarry(eqp, id, slot, q);
-  if (!plan) return null;
-  const copyIn = eqp.copyIn(slot), wornQ = eqp.qualityIn(slot);
-  const now = eqp.itemBonuses(worn, copyIn, wornQ);
-  const then = scoreAfterCarry(eqp, id, slot, (x) => eqp.itemBonuses(x, 'main', q), q);
-  const gain = scoreAfterCarry(eqp, id, slot, (x) => gearScore(game, slot, x, q), q) - gearScore(game, slot, worn, wornQ);
-  const verdict = wouldWear(game, { id, q }, mode) || gain > 0 ? 'upgrade' : gain < 0 ? 'downgrade' : 'same';
-  const deltas = statDeltas(then, now, id, worn);
-  const worth = swapWorth(game, eqp.styleFits(id) ? then : {}, eqp.styleFits(worn) ? now : {});
-  return { plan, verdict, deltas, worth };
 }
 
 /** What you wear, as Equip best's before-and-after picture (wornChanges). */

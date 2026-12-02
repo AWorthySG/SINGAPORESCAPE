@@ -1,5 +1,6 @@
 import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
+import { bulohBoardwalk } from '../data/boardwalk.js';
 import { STATIONS } from '../data/transport.js';
 import { GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { uid } from '../core/utils.js';
@@ -73,6 +74,10 @@ export class World {
       this.addFerryLanding(from, to);
       this.addFerryLanding(to, from);
     }
+    // These water tiles have a walkable deck above them. Their water is still
+    // rendered and remains the underlying terrain for the shoreline systems.
+    this.boardwalk = bulohBoardwalk(this);
+    if (this.boardwalk) for (const i of this.boardwalk.cells) this.baseBlocked[i] = 0;
   }
 
   authoredTile(tile) {
@@ -150,6 +155,7 @@ export class World {
   idx(x, y) { return y * this.width + x; }
   inBounds(x, y) { return x >= 0 && x < this.width && y >= 0 && y < this.height; }
   terrainAt(x, y) { return this.inBounds(x, y) ? this.terrain[this.idx(x, y)] : TERRAIN.WATER; }
+  boardwalkAt(x, y) { return this.inBounds(x, y) && !!this.boardwalk?.cells.has(this.idx(x, y)); }
 
   /** Region/zone descriptor for a tile (first matching rect wins). Asked
    *  hundreds of times a tick (and once per object by auto gather's search),
@@ -210,7 +216,10 @@ export class World {
     for (const [x, y] of inst.def.footprint ? this.footprint(inst) : [[inst.x, inst.y]]) {
       if (this.objectByTile.get(this.idx(x, y)) === inst) this.objectByTile.delete(this.idx(x, y));
       // Recompute blocking for the tile (could still be water).
-      if (this.inBounds(x, y)) this.baseBlocked[this.idx(x, y)] = this.terrain[this.idx(x, y)] === TERRAIN.WATER ? 1 : 0;
+      if (this.inBounds(x, y)) {
+        const i = this.idx(x, y);
+        this.baseBlocked[i] = this.terrain[i] === TERRAIN.WATER && !this.boardwalkAt(x, y) ? 1 : 0;
+      }
     }
     if (inst.def.footprint) this.landmarks = this.landmarks.filter((o) => o !== inst);
   }

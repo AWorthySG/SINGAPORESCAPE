@@ -21,6 +21,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { localWind, gustAt, WIND_DX, WIND_DY } from './wind.js';
+import { applyRow, projectFlat } from './projection.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -58,7 +59,7 @@ export function moteRates(zone, night, wx, wind, out = [0, 0, 0, 0]) {
 export class AirMotes {
   constructor(cap = MOTE_CAP) {
     this.pool = [];
-    for (let i = 0; i < cap; i++) this.pool.push({ on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1, ph: 0, s: 1 });
+    for (let i = 0; i < cap; i++) this.pool.push({ on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1, ph: 0, s: 1, shoreY: 0 });
     this.on = false;
     this.cap = cap;
     this._acc = [0, 0, 0, 0];
@@ -66,6 +67,7 @@ export class AirMotes {
     this._seed = 0x1b873593;   // its own random source
     this._shore = []; this._shoreKey = '';   // shoreline water tiles in view, flat [x, y, ...]
     this._sprites = {};
+    this._point = {};
     this._calm = false;
     this._cap = cap;
     this.drawn = 0;
@@ -146,7 +148,7 @@ export class AirMotes {
       for (let j = 0; j < 4 && q; j++) {
         q.vx = (this.rnd() - 0.5) * 0.05; q.vy = -0.04 - this.rnd() * 0.045;
         q.life = 480 + this.rnd() * 420; q.s = 1 + this.rnd() * 1.3;
-        q.k = k; q.x = x + (this.rnd() - 0.5) * 6; q.y = y; q.age = 0; q.ph = 0; q.on = true;
+        q.k = k; q.x = x + (this.rnd() - 0.5) * 6; q.y = q.shoreY = y; q.age = 0; q.ph = 0; q.on = true;
         q = j < 3 && this.live < this._cap ? this._free() : null;
       }
       return true;
@@ -227,7 +229,7 @@ export class AirMotes {
   }
 
   /** Sand and spray, in the world (under the light pass, so night darkens them). */
-  drawLow(ctx, ox, oy) {
+  drawLow(ctx, ox, oy, pj = null) {
     this.drawn = 0;
     if (!this.on) return;
     let sand = 0, spray = 0;
@@ -242,8 +244,11 @@ export class AirMotes {
       for (const p of this.pool) {
         if (!p.on || p.k !== SAND) continue;
         const f = p.age / p.life, a = Math.sin(f * Math.PI);
-        const x = p.x - ox, y = p.y - oy, u = x * ca + y * sa, v = y * ca - x * sa;
-        const len = p.s * (1.6 + f), th = 4 + p.s * 0.22;
+        const x = p.x - ox, y = p.y - oy;
+        const at = pj ? projectFlat(pj, x, y, this._point) : null;
+        const sx = at ? at.x : x, sy = at ? at.y : y, scale = at ? at.s : 1;
+        const u = sx * ca + sy * sa, v = sy * ca - sx * sa;
+        const len = p.s * (1.6 + f) * scale, th = (4 + p.s * 0.22) * scale;
         ctx.globalAlpha = a * 0.62;
         ctx.drawImage(dust, u - len, v - th / 2, len * 2, th);
         this.drawn++;
@@ -256,6 +261,8 @@ export class AirMotes {
     for (const p of this.pool) {
       if (!p.on || p.k !== SPRAY) continue;
       const f = p.age / p.life;
+      // A droplet rises above its take-off point on the shore.
+      if (pj) applyRow(ctx, pj, p.shoreY - oy);
       ctx.globalAlpha = Math.sin(f * Math.PI) * 0.85;
       ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, p.s * (1 - f * 0.4), 0, Math.PI * 2); ctx.fill();
       this.drawn++;
@@ -264,7 +271,7 @@ export class AirMotes {
   }
 
   /** Motes and glow-flies: points of light, over the night's darkness. */
-  drawGlow(ctx, ox, oy, t) {
+  drawGlow(ctx, ox, oy, t, pj = null) {
     if (!this.on) return;
     let sun = null, fly = null;
     let saved = false;
@@ -284,6 +291,7 @@ export class AirMotes {
       }
       if (!img || a < 0.02) continue;
       if (!saved) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; saved = true; }
+      if (pj) applyRow(ctx, pj, p.y - oy);
       ctx.globalAlpha = Math.min(1, a);
       const r = p.s * (p.k === GLOW ? 2.8 : 1.6);
       ctx.drawImage(img, p.x - ox - r, p.y - oy - r, r * 2, r * 2);

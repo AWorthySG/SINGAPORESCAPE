@@ -140,13 +140,10 @@ export function statDeltas(mine, theirs, id, worn) {
  *           'upgrade' | 'downgrade' | 'same' | 'worn' (it IS the worn piece). */
 // `mode` (your fighting style, Game.combatMode): when given, the verdict follows
 // Equip best's rule (offenceFirstScore: only your style's attack stats count,
-// and damage decides before Defence and HP). A weapon of another type than the
-// one in hand is still weighed (the tooltip shows how it compares) but marked
-// `otherType`: Equip best won't swap types, so isUpgrade doesn't call it one. Without it
-// (no player to ask) every stat counts, as before. The owner found the green
-// arrow calling things upgrades that Wear it then refused. With a game behind
-// the equipment (Game sets equipment.game), both pieces are tried on and the
-// damage you'd deal decides, as Equip best weighs them (gearscore.js).
+// and damage decides before Defence and HP). Different weapon types are marked
+// `otherType` for automated selection. With a game behind the equipment,
+// both pieces are tried on and their damage decides (gearscore.js). Use a
+// clean loadout from baseGearGame for comparisons shown to the player.
 export function compareGear(id, equipment, slot = null, q = null, mode = null) {
   const eq = getItem(id).equip;
   if (!eq) return null;
@@ -179,8 +176,7 @@ export function compareGear(id, equipment, slot = null, q = null, mode = null) {
   return { worn, verdict: ratingDelta > 0 ? 'upgrade' : ratingDelta < 0 ? 'downgrade' : 'same', deltas, ratingDelta };
 }
 
-/** Should the game call this an upgrade (the green arrow, the "Wear it" note)?
- *  Only what Equip best would put on: better for your style, and the weapon type in hand. */
+/** An upgrade within the current fighting style and weapon type. */
 export const isUpgrade = (cmp) => !!cmp && (cmp.verdict === 'empty' || (cmp.verdict === 'upgrade' && !cmp.otherType));
 
 let _bySlot = null;

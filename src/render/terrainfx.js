@@ -16,6 +16,7 @@
 
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
+import { visibleAppearance } from '../game/appearance.js';
 import { drawCreature, drawPlayer, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
@@ -830,20 +831,21 @@ export function waterDetailPlan(world, tx0, ty0, tx1, ty1) {
 // ---------------- Contact shadows and ambient occlusion ----------------
 
 // Soft shadows under objects, by kind: [half-width, half-height, drop below
-// the tile centre, strength]. Fires, farm patches and fishing spots get none
-// (they flicker, grow or float).
+// the tile centre, strength]. Farm beds keep the same footprint as crops grow.
+// Fires and fishing spots flicker or float, so they do not get a baked shadow.
 const SHADOW = {
   tree: [24, 10, 14, 0.49], rock: [16, 6, 12, 0.32], bush: [15, 6, 12, 0.28], flower: [10, 4, 12, 0.24],
   palm: [17, 7, 14, 0.35], lamp: [7, 3, 13, 0.2], sign: [8, 3, 12, 0.18], fence: [18, 5, 12, 0.18],
   wall: [20, 7, 12, 0.34], ruin: [21, 8, 12, 0.34], building: [26, 9.5, 14, 0.36], small: [13, 5, 11, 0.2],
+  farm: [21, 6, 14, 0.4],
 };
-const NO_SHADOW = new Set(['fire', 'farm', 'fishing']);
+const NO_SHADOW = new Set(['fire', 'fishing']);
 // Objects that are walls or buildings darken the ground beside them a little.
 const OCCLUDERS = new Set(['wall', 'building']);
 function shadowKind(o) {
   const t = o.def.type;
   if (NO_SHADOW.has(t)) return null;
-  if (t === 'tree' || t === 'rock') return t;
+  if (t === 'tree' || t === 'rock' || t === 'farm') return t;
   if (t === 'scenery') return foliageKind(o) ?? (SHADOW[o.objId] ? o.objId : 'small');
   if (t === 'hunt') return 'small';
   return 'building';
@@ -1485,8 +1487,11 @@ export class TerrainFx {
       const sc = (p.def && p.def.scale) || 1;
       this._reflect(ctx, tiles, ox, oy, cx, cy + 12 * sc, surfaceTime, p.x, () => {
         if (p === game.player) {
+          const weaponId = game.equipment?.get('weapon') ?? null;
+          const offhandWeaponId = game.equipment?.isDualWielding?.() ? game.equipment.get('shield') : null;
           drawPlayer(ctx, cx, cy - 2, { time: timeMs, facing: p.facing, fx: p.faceX, entity: p, moving: p.isMoving, jobClass: game.jobClass,
-            hasWeapon: !!game.equipment?.get('weapon'), weaponType: game.combatMode ? game.combatMode() : 'melee' });
+            hasWeapon: !!weaponId, weaponType: game.combatMode ? game.combatMode() : 'melee', weaponId, offhandWeaponId,
+            appearance: visibleAppearance(game) });
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: timeMs, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, low: true });

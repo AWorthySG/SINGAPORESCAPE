@@ -1,5 +1,6 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
+import { tileLift } from '../game/relief.js';
 import { fxImage, fxTinted, fxLoop, drawFx } from './fxart.js';
 import { applyRow } from './projection.js';
 
@@ -33,7 +34,10 @@ export class Critters {
   constructor(cap = CRITTER_CAP) {
     this.pool = [];
     for (let i = 0; i < cap; i++) {
-      this.pool.push({ on: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, max: 1, phase: 0, flee: false, col: '', sp: '', ax: 0, ay: 0, next: 0 });
+      const c = { on: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, max: 1,
+        phase: 0, flee: false, col: '', sp: '', ax: 0, ay: 0, next: 0, perch: null };
+      c.standing = { sortY: 0, lift: 0, z: 1.5, draw: () => this._drawStanding(c) };
+      this.pool.push(c);
     }
     this._spawnIn = 0;
     // Its own random source, so critters never shift the game's Math.random rolls.
@@ -103,7 +107,7 @@ export class Critters {
     const c = this._free();
     if (!c) return null;
     c.on = true; c.kind = kind; c.t = 0; c.flee = false; c.phase = this.rnd() * 6.28; c.next = 0;
-    c.vx = 0; c.vy = 0; c.sp = '';
+    c.vx = 0; c.vy = 0; c.sp = ''; c.perch = kind === GECKO ? o : null;
     if (kind === BUTTERFLY) {
       c.x = wx + (this.rnd() - 0.5) * 16; c.y = wy - 10; c.max = c.life = 9000 + this.rnd() * 6000;
       c.col = WINGS[Math.floor(this.rnd() * WINGS.length)];
@@ -172,16 +176,26 @@ export class Critters {
   /** Fade in over the first half-second and out over the last. */
   _alpha(c) { return Math.max(0, Math.min(1, c.t / 500, c.life / 600)); }
 
-  /** Things on the ground or a wall (sitting birds, geckos): drawn under the sprites. */
-  drawGround(ctx, ox, oy) {
+  /** Add sitting birds and geckos to the already depth-sorted sprites. A
+   *  gecko shares its perch's row and draws after it, on the front face. */
+  collectStanding(ctx, world, ox, oy, drawables) {
+    this._standingCtx = ctx; this._standingOx = ox; this._standingOy = oy;
     for (const c of this.pool) {
       if (!c.on || !(c.kind === GECKO || (c.kind === BIRD && !c.flee))) continue;
-      ctx.globalAlpha = this._alpha(c);
-      const x = c.x - ox, y = c.y - oy;
-      if (c.kind === BIRD) drawSitting(ctx, c, x, y);
-      else if (!artGecko(ctx, c, x, y)) drawGecko(ctx, c, x, y);
+      const perch = c.perch, d = c.standing;
+      d.sortY = perch ? perch.y + (perch.def.overhead ? 0.9 : 0.4) : (c.y + 2.5 - 12) / TILE;
+      d.lift = tileLift(world.relief, perch?.x ?? Math.floor(c.x / TILE), perch?.y ?? Math.floor(c.y / TILE));
+      drawables.push(d);
     }
-    ctx.globalAlpha = 1;
+  }
+
+  _drawStanding(c) {
+    const ctx = this._standingCtx, a = ctx.globalAlpha;
+    ctx.globalAlpha = this._alpha(c);
+    const x = c.x - this._standingOx, y = c.y - this._standingOy - c.standing.lift;
+    if (c.kind === BIRD) drawSitting(ctx, c, x, y);
+    else if (!artGecko(ctx, c, x, y)) drawGecko(ctx, c, x, y);
+    ctx.globalAlpha = a;
   }
 
   /** Things in the air (butterflies, fireflies, birds taking off): drawn over

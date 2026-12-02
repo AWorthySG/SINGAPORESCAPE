@@ -1,0 +1,132 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sampleHeroClip } from '../src/render/heroanim.js';
+import { drawPlayer } from '../src/render/sprites.js';
+
+const blocked = new Set(), OriginalImage = globalThis.Image;
+globalThis.Image = class {
+  get complete() { return !blocked.has(this.src); }
+  naturalWidth = 160;
+  naturalHeight = 160;
+};
+after(() => {
+  if (OriginalImage === undefined) delete globalThis.Image;
+  else globalThis.Image = OriginalImage;
+});
+
+function actor(opts) {
+  const draws = [], stack = [];
+  const noop = () => {};
+  const ctx = new Proxy({
+    globalAlpha: 1, x: 0, y: 0, angle: 0, facing: 1,
+    save() { stack.push([this.globalAlpha, this.x, this.y, this.angle, this.facing]); },
+    restore() { [this.globalAlpha, this.x, this.y, this.angle, this.facing] = stack.pop(); },
+    translate(x, y) { this.x += x; this.y += y; },
+    rotate(a) { this.angle += a; },
+    scale(x) { this.facing *= x; },
+    drawImage(img) { draws.push({ src: img.src, x: this.x, y: this.y, angle: this.angle, facing: this.facing }); },
+  }, { get: (target, key) => (key in target ? target[key] : noop) });
+  drawPlayer(ctx, 50, 60, { calm: true, facing: { dx: 1, dy: 0 }, ...opts });
+  assert.equal(stack.length, 0, 'the next sprite gets an untouched context');
+  return draws;
+}
+
+const icon = (id) => `assets/icons/item-${id}.webp`;
+const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));
+const filenames = (draws) => draws.map((d) => d.src);
+
+test('an Archer paints the equipped crossbow through aim and recoil, then the exact bow after a swap', () => {
+  const gear = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null };
+  const frames = [0, 0.41, 0.65, 0.9].map((u) => {
+    const anim = sampleHeroClip('crossbow', u, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
+    const painted = actor({ ...gear, anim, appearance: { weapon: 'oak_shortbow' } });
+    assert.deepEqual(filenames(items(painted)), [icon('bronze_crossbow')]);
+    assert.ok(painted.every((d) => !/archer-(?:weapon|action)\.webp|archer_(?:wind|mid|follow)\.webp/.test(d.src)));
+    return items(painted)[0];
+  });
+  assert.ok(frames[1].x > frames[0].x, 'the stock extends to aim');
+  assert.notEqual(frames[2].angle, frames[1].angle, 'it recoils at the release');
+  const bow = actor({ ...gear, weaponId: 'shortbow', appearance: { weapon: 'oak_shortbow' } });
+  assert.deepEqual(filenames(items(bow)), [icon('oak_shortbow')], 'a compatible skin remains visible');
+  const exactBow = actor({ ...gear, weaponId: 'shortbow' });
+  assert.deepEqual(filenames(items(exactBow)), [icon('shortbow')]);
+});
+
+test('dual gear uses both equipped IDs and unarmed players put weapons away', () => {
+  const opts = { jobClass: 'rogue', hasWeapon: true, weaponType: 'melee', weaponId: 'bronze_dagger', offhandWeaponId: 'steel_dagger', dualWield: true };
+  for (const u of [0, 0.38, 0.68]) {
+    const anim = sampleHeroClip('stab_dual', u, { kind: 'combat', jobClass: 'rogue', weapon: 'dagger', offhand: 'steel_dagger' });
+    const pair = actor({ ...opts, anim });
+    const blades = items(pair);
+    assert.deepEqual(filenames(blades), [icon('steel_dagger'), icon('bronze_dagger')]);
+    assert.ok(blades[0].x < blades[1].x, 'each dagger sits in its own hand');
+  }
+  const bare = actor({ ...opts, weaponId: null, offhandWeaponId: null, hasWeapon: false, appearance: { weapon: 'steel_dagger' } });
+  assert.deepEqual(items(bare), []);
+  assert.ok(bare.every((d) => !/rogue-(?:sword|strike|back)\.webp/.test(d.src)));
+  const claws = actor({ jobClass: 'brawler', hasWeapon: true, weaponId: 'bronze_claws', offhandWeaponId: null, weaponType: 'melee' });
+  assert.deepEqual(filenames(items(claws)), [icon('bronze_claws'), icon('bronze_claws')]);
+});
+
+test('the off pistol turns separately to face the foe for its own shot', () => {
+  const gear = { jobClass: 'pistoler', hasWeapon: true, weaponType: 'ranged',
+    weaponId: 'bronze_pistol', offhandWeaponId: 'iron_pistol', dualWield: true };
+  for (const [u, sign] of [[0, -1], [0.32, -1], [0.635, 1], [1, -1]]) {
+    const anim = sampleHeroClip('pistols', u, { kind: 'combat', jobClass: 'pistoler', weapon: 'pistol' });
+    const painted = items(actor({ ...gear, anim }));
+    assert.deepEqual(filenames(painted), [icon('iron_pistol'), icon('bronze_pistol')]);
+    assert.equal(Math.sign(painted[0].facing), sign, `far pistol at ${u}`);
+  }
+});
+
+test('a thrown item leaves the hand after its release and returns for the next throw', () => {
+  const gear = { jobClass: 'ninja', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_chakram', offhandWeaponId: null };
+  for (const [u, visible] of [[0.2, true], [0.75, false], [0.96, true]]) {
+    const anim = sampleHeroClip('throw_wide', u, { kind: 'combat', jobClass: 'ninja', weapon: 'chakram' });
+    assert.deepEqual(filenames(items(actor({ ...gear, anim }))), visible ? [icon('bronze_chakram')] : []);
+  }
+});
+
+test('the equipped censer swings on its chain in either caster class and an orb stays in hand', () => {
+  for (const jobClass of ['priest', 'zealot']) {
+    const gear = { jobClass, hasWeapon: true, weaponType: 'magic', weaponId: 'iron_censer', offhandWeaponId: null };
+    const wind = sampleHeroClip('censer', 0.32, { kind: 'combat', weapon: 'censer', jobClass });
+    const cast = sampleHeroClip('censer', 0.55, { kind: 'combat', weapon: 'censer', jobClass });
+    const [atWind] = items(actor({ ...gear, anim: wind }));
+    const [atRelease] = items(actor({ ...gear, anim: cast }));
+    assert.equal(atWind.src, icon('iron_censer'));
+    assert.equal(atRelease.src, atWind.src);
+    assert.ok(atRelease.angle < atWind.angle - 1, 'the chain swings out on the release');
+    const orb = sampleHeroClip('orb', 0.55, { kind: 'combat', weapon: 'orb', jobClass });
+    assert.deepEqual(filenames(items(actor({ ...gear, anim: orb, weaponId: 'bronze_orb' }))), [icon('bronze_orb')]);
+  }
+});
+
+test('Sniper’s side pose uses the modern unarmed plate with the exact weapon picture', () => {
+  const opts = { jobClass: 'sniper', hasWeapon: true, weaponId: 'bronze_crossbow', offhandWeaponId: null, weaponType: 'ranged' };
+  const front = filenames(actor(opts));
+  assert.ok(front.includes('assets/creatures/hero/puppet/sniper-work.webp'));
+  assert.ok(front.includes(icon('bronze_crossbow')));
+  assert.ok(!front.includes('assets/creatures/hero/sniper.webp'), 'the rifle baked into the preview cannot show');
+  const world = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
+  assert.ok(world.includes('assets/creatures/hero/puppet/sniper-unarmed-back.webp'));
+  assert.ok(world.includes(icon('bronze_crossbow')));
+  blocked.add('assets/creatures/hero/puppet/sniper-unarmed-back.webp');
+  try {
+    const fallback = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
+    assert.ok(fallback.includes(icon('bronze_crossbow')));
+    assert.ok(!fallback.includes('assets/creatures/hero/puppet/sniper-back.webp'));
+  } finally { blocked.clear(); }
+});
+
+test('a temporarily missing rig or weapon image never shows an old class weapon', () => {
+  const gear = { jobClass: 'ranger', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null };
+  blocked.add('assets/creatures/hero/rig/ranger-body.webp');
+  try {
+    assert.deepEqual(filenames(items(actor(gear))), [icon('bronze_crossbow')], 'loading the body keeps the correct stock');
+    blocked.add(icon('bronze_crossbow'));
+    const partial = actor(gear);
+    assert.deepEqual(items(partial), [], 'the item hand stays empty until the real picture loads');
+    assert.ok(partial.every((d) => !d.src?.includes('hero/ranger.webp')));
+  } finally { blocked.clear(); }
+});

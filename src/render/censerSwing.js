@@ -195,6 +195,24 @@ const SHOT = { swing: 0, u: 1, at: -1e9, rel: false, rx: 0, ry: 0 };
 const _rp = { fx: 0, fy: 0, ax: 0, ay: 0, cx: 0, cy: 0 };
 const _release = { x: 0, y: 0 };
 
+function beginCenserFrame(u, time) {
+  if (u < SHOT.u - 0.05 || time - SHOT.at > 150) { SHOT.swing++; SHOT.rel = false; }
+  SHOT.u = u; SHOT.at = time;
+}
+
+function rememberCenserRelease(ctx, x, y) {
+  if (!ctx.getTransform) return;
+  const point = heroCanvasPoint(ctx, x, y, _release);
+  SHOT.rx = point.x; SHOT.ry = point.y;
+  SHOT.rel = true;
+}
+
+/** Track a cast from the flame on an equipped censer. */
+export function trackCenserShot(ctx, u, time, x, y) {
+  beginCenserFrame(u, time);
+  if (!SHOT.rel && u >= CENSER_RELEASE) rememberCenserRelease(ctx, x, y);
+}
+
 /** Draw the censer swing for this attack frame: the arm from the shoulder
  *  (sx, sy), the chain, the censer, its glow, smoke and embers. `img` is the
  *  resting weapon picture and `w` its width in units. False (nothing drawn)
@@ -204,9 +222,7 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
   const u = Math.max(0, Math.min(1, anim.u || 0));
   const low = !!anim.low, calm = !!anim.calm;
   const time = opts.time || 0;
-  // A new swing (the clip started over, or none drawn for a while).
-  if (u < SHOT.u - 0.05 || time - SHOT.at > 150) { SHOT.swing++; SHOT.rel = false; }
-  SHOT.u = u; SHOT.at = time;
+  beginCenserFrame(u, time);
   const pic = heroLit(img);
   const p = censerPoints(u, sx, sy, w, calm, _pts);
   // (Kept now: the trail's look-ups below reuse the scratch pose.)
@@ -305,22 +321,20 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
   // there): worked out at exactly the release, the first frame past it.
   if (!SHOT.rel && u >= rel && ctx.getTransform) {
     const q = censerPoints(rel, sx, sy, w, calm, _rp);
-    const point = heroCanvasPoint(ctx, q.cx, q.cy, _release);
-    SHOT.rx = point.x; SHOT.ry = point.y;
-    SHOT.rel = true;
+    rememberCenserRelease(ctx, q.cx, q.cy);
   }
   return true;
 }
 
 // A scratch copy of a bolt, flying from the censer (reused: nothing per frame).
 const _bolt = { e: {}, t: 0 };
-/** A Zealot's bolt, seen by the renderer's projectile pass (`t` 0..1 through
+/** A censer's bolt, seen by the renderer's projectile pass (`t` 0..1 through
  *  its flight, `now` the frame's time): null when it isn't one thrown from a
  *  censer swing (drawn as it is), { t: -1 } while it waits in the censer, else
  *  { e, t }: the bolt starting from where the censer let it go, its flight
  *  squeezed into the time left, so it still lands when the game says. */
 export function censerBolt(e, t, game, now, ox, oy) {
-  if (e.kind !== 'bolt' || game?.jobClass !== 'zealot') return null;
+  if (e.kind !== 'bolt' || !e.censer) return null;
   // First seen: thrown from the swing being drawn right now, or not ours.
   if (e._cz === undefined) e._cz = now - SHOT.at < 120 && !SHOT.rel ? SHOT.swing : 0;
   if (!e._cz) return null;

@@ -12,7 +12,8 @@ import { xpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
-import { pickGain, wouldWear, upgradeSlots, carryPreview, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
+import { pickGain, wouldWear, upgradeSlots, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
 import { bulkPicks, dismantleAll, salvageWarning } from '../src/game/salvage.js';
 
 function newGame(cls) {
@@ -66,7 +67,7 @@ test('Equip best puts on the same gear as before the move (recorded on main befo
   assert.equal(g.equipBest(), 0, 'and a second press changes nothing');
 });
 
-test('Starmetal sword: a "downgrade" by its bare numbers, yet Equip best wears it, and every signal says so', () => {
+test('Starmetal sword compares base stats while Equip best accounts for carried upgrades', () => {
   const g = lateGame();
   const mode = g.combatMode();
   assert.equal(compareGear('starmetal_sword', g.equipment, null, null, mode).verdict, 'downgrade', 'the bare piece is weaker');
@@ -74,11 +75,10 @@ test('Starmetal sword: a "downgrade" by its bare numbers, yet Equip best wears i
   assert.ok(wouldWear(g, s), 'Equip best would put it on');
   assert.ok(packUpgrades(g).some((x) => x.id === 'starmetal_sword'), 'the "Wear it" note and the tracker count it');
   assert.ok(upgradeSlots(g).has('weapon'), 'the bar counts its slot');
-  const pv = carryPreview(g, 'starmetal_sword');
+  const pv = gearComparison(g, 'starmetal_sword');
   assert.equal(pv.verdict, 'upgrade');
-  assert.ok(pv.worth > 0, `more damage once the carry is done (${pv.worth})`);
-  assert.ok(pv.deltas.find((d) => d.key === 'attack').delta > 0, 'more Attack');
-  for (const d of pv.deltas) assert.equal(Math.round(d.delta * 10) / 10, d.delta, `${d.label} ${d.delta} has at most one decimal`);
+  assert.ok(pv.stats.find((d) => d.key === 'attack').delta > 0, 'more base Attack');
+  assert.equal(pv.carry.refine.carried, 9, 'the real refine transfer is disclosed separately');
 });
 
 test('the bar counts slots, not pieces: three better square shields are one upgrade', () => {

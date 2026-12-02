@@ -1,0 +1,46 @@
+import { afterLayout } from './noticelane.js';
+
+const BLOCKERS = [
+  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label.fresh',
+  '#chatbox', '#sidepanel:not(.collapsed)', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
+  '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-menu-btn', '#auto-row',
+  '#xp-hud:not(.idle)', '#attack-btn', '#target-btn', '#interact-btn', '#joystick',
+].join(',');
+const PAD = 3;
+
+/** Keep a snapshot of the touch HUD in CSS pixels relative to the world canvas. */
+export function installOverheadHud(ui) {
+  const root = document.getElementById('game-root');
+  const canvas = document.getElementById('game-canvas');
+  const touch = ui._touchLayout;
+  if (!root || !canvas || !touch) return;
+
+  let pending = false;
+  const measure = () => {
+    pending = false;
+    if (!touch.matches) { ui.game.overheadHud = null; return; }
+    const origin = canvas.getBoundingClientRect();
+    const boxes = [];
+    for (const element of root.querySelectorAll(BLOCKERS)) {
+      const r = element.getBoundingClientRect();
+      if (!r.width || !r.height || r.right <= origin.left || r.left >= origin.right || r.bottom <= origin.top || r.top >= origin.bottom) continue;
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden' || +style.opacity < 0.1) continue;
+      boxes.push({ left: r.left - origin.left - PAD, right: r.right - origin.left + PAD,
+        top: r.top - origin.top - PAD, bottom: r.bottom - origin.top + PAD });
+    }
+    ui.game.overheadHud = boxes;
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    if (!afterLayout(measure)) requestAnimationFrame(measure);
+  };
+
+  ui.game.bus.on('tick', schedule);
+  touch.addEventListener?.('change', schedule);
+  window.addEventListener('resize', schedule);
+  root.addEventListener('transitionend', schedule);
+  root.addEventListener('pointerup', schedule);
+  schedule();
+}

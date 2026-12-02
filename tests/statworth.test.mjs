@@ -10,6 +10,8 @@ import { clearSave } from '../src/game/save.js';
 import { armourMult, MEGA_CRIT_CHANCE } from '../src/game/combat.js';
 import { critNow, damageMult, statSheet } from '../src/game/statsheet.js';
 import { statWorth, worthTable, gainOf, worthState, gearWorthNotes, gearSwapWorth, AVG_CRIT_MULT } from '../src/game/statworth.js';
+import { baseGearGame } from '../src/game/gearscore.js';
+import { gearFactsHTML } from '../src/ui/encyclopediaui.js';
 import { statsPanelHTML } from '../src/ui/statspanel.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -113,12 +115,33 @@ test('item tooltips note what each offensive stat is worth to you, and the swap 
   const notes = gearWorthNotes(g, 'bronze_dagger');
   assert.ok(notes.critDmg && notes.haste && !notes.attack, 'only offensive stats get a note');
   // Overall vs the worn weapon: the expected-damage ratio with and without the swap.
-  const sw = gearSwapWorth(g, 'bronze_dagger', 'weapon');
-  if (sw != null && Math.abs(sw) >= 0.05) assert.match(html, /Overall: ≈ [+−][\d.]+% damage vs equipped/);
+  const sw = gearSwapWorth(baseGearGame(g), 'bronze_dagger', 'weapon');
+  if (sw != null && Math.abs(sw) >= 0.05) assert.match(html, /Damage with base stats: ≈ [+−][\d.]+% vs equipped/);
   // Something worn is judged by what it adds now (taken away and compared).
   const worn = g.equipment.get('weapon');
   const wn = gearWorthNotes(g, worn);
   for (const v of Object.values(wn)) assert.ok(/≈|not for your style/.test(v));
+});
+
+test('hold card and Codex comparisons stay fixed when the compared copies are upgraded', () => {
+  const g = newGame('swordsman'), eq = g.equipment;
+  const worn = 'bronze_sword', candidate = 'iron_sword';
+  eq.set('weapon', worn);
+  const ui = { game: g, _gearStats: UI.prototype._gearStats };
+  const render = (quality) => UI.prototype._gearTip.call(ui, candidate, 'main', quality);
+  const comparison = (html) => html.match(/<div class="gt-(?:verdict|deltas|worth-all)[^"]*">.*?<\/div>/g);
+  const clean = render(null), codex = gearFactsHTML(g, candidate);
+  assert.match(clean, /Base stats: ▲ Upgrade vs Bronze sword/);
+  assert.match(codex, /Base stats: Against your Bronze sword/);
+  eq.set('weapon', worn, 'mythic');
+  eq.refines[worn] = 15;
+  eq.refines[candidate] = 5;
+  eq.enchants[worn] = [{ stat: 'haste', value: 200 }];
+  eq.setMastery(candidate, 1e9);
+  const upgraded = render('epic');
+  assert.match(upgraded, /Refined.*★5/);
+  assert.deepEqual(comparison(upgraded), comparison(clean));
+  assert.equal(gearFactsHTML(g, candidate), codex);
 });
 
 test('the Stats tab shows "What 1 point is worth" and picks out the best stat', () => {

@@ -23,11 +23,26 @@
 // Defence, bonus life and lifesteal only break a tie, as before. No DOM, no
 // Math.random.
 import { getItem } from '../data/items.js';
-import { canDualPair, canDualWield, offhandBlocked } from './equipment.js';
+import { Equipment, EQUIP_SLOTS, canDualPair, canDualWield, offhandBlocked } from './equipment.js';
 import { maxHitNow, critNow } from './statsheet.js';
 import { armourMult } from './combat.js';
 import { AVG_CRIT_MULT, refBossArmour } from './statworth.js';
 import { effectiveParts } from './gear.js';
+
+/** The same loadout in plain, fresh copies for a player-facing comparison.
+ *  Keep the character and weapon behaviour. The compared numbers come from
+ *  gear definitions, without mastery, quality, stars, lines, glyphs or sets. */
+export function baseGearGame(game) {
+  const view = Object.create(game);
+  const equipment = new Equipment();
+  for (const slot of EQUIP_SLOTS) equipment.slots[slot] = game.equipment.get(slot);
+  equipment.ammo = game.equipment.ammo;
+  equipment.setBonus = () => ({});
+  view.equipment = equipment;
+  view.enchanting = null;
+  if (game.equipment.game) Object.defineProperty(equipment, 'game', { value: view });
+  return view;
+}
 
 // Weighing a piece asks for your damage twice (with the piece on, and with the
 // worn one), and a bag, bank or shop weighs hundreds of pieces

@@ -311,9 +311,10 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   const { groundTextures } = await import('../src/render/renderer.js');
   const { groundDetailArt } = await import('../src/render/terrainfx.js');
   const { festArt } = await import('../src/render/festivalart.js');   // festival pictures, not objects (FEST_ART)
+  const { boardwalkArt } = await import('../src/render/boardwalk.js');
   const dir = fileURLToPath(new URL('../assets/world/', import.meta.url));
   const onDisk = new Set(readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
-  const declared = new Set([...worldArt(), ...[...groundTextures()].map((g) => `ground-${g}`), ...groundDetailArt(), ...festArt()]);
+  const declared = new Set([...worldArt(), ...[...groundTextures()].map((g) => `ground-${g}`), ...groundDetailArt(), ...festArt(), ...boardwalkArt()]);
   assert.ok([...festArt()].every((k) => k.startsWith('fest-') && !worldArt().has(k)), 'festival pictures are their own registry');
   assert.deepEqual([...declared].filter((s) => !onDisk.has(s)), [], 'declared world art has no file');
   assert.deepEqual([...onDisk].filter((s) => !declared.has(s)), [], 'world art file not declared');
@@ -407,11 +408,17 @@ test('hero art exists for every combat style', async () => {
   const { fileURLToPath } = await import('node:url');
   const { HERO_STYLES } = await import('../src/render/sprites.js');
   for (const s of HERO_STYLES) assert.ok(existsSync(fileURLToPath(new URL(`../assets/creatures/hero/${s}.webp`, import.meta.url))), `hero/${s}.webp`);
-  const { CLASS_HERO_ART } = await import('../src/render/sprites.js');
+  const { CLASS_HERO_ART, PUPPET_HEROES } = await import('../src/render/sprites.js');
   const { CLASS_BY_ID } = await import('../src/data/classes.js');
   for (const id of CLASS_HERO_ART) {
     assert.ok(CLASS_BY_ID[id], `${id} is a class`);
     assert.ok(existsSync(fileURLToPath(new URL(`../assets/creatures/hero/${id}.webp`, import.meta.url))), `hero/${id}.webp`);
+  }
+  for (const id of PUPPET_HEROES) {
+    for (const suffix of ['work', 'unarmed-back']) {
+      const file = `hero/puppet/${id}-${suffix}.webp`;
+      assert.ok(existsSync(fileURLToPath(new URL(`../assets/creatures/${file}`, import.meta.url))), file);
+    }
   }
 });
 

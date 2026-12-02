@@ -1,0 +1,164 @@
+import { weaponTypeOf } from '../data/classes.js';
+import { TWO_HANDED_TYPES } from '../data/items.js';
+import { itemIconImage } from './icons.js';
+
+// Size and grip point of the painted item sticker, then the rotation that
+// puts the art in its guard pose. Aiming straight along a crossbow's stock
+// uses a different baseline from raising the vertical limb of a bow.
+const STANDARD = [32, 0.28, 0.75, 0.19];
+const POSE = {
+  dagger: [24, 0.29, 0.70, 0.17],
+  kerambit: [22, 0.30, 0.68, 0.05],
+  shuriken: [18, 0.50, 0.50, 0],
+  chakram: [24, 0.50, 0.73, 0.12],
+  claws: [22, 0.28, 0.75, 0.1],
+  knuckles: [21, 0.43, 0.56, 0.10],
+  monk_gloves: [20, 0.46, 0.55, 0.10],
+  spear: [43, 0.36, 0.66, 0.14],
+  halberd: [42, 0.37, 0.66, 0.14],
+  toya: [39, 0.38, 0.62, 0.07],
+  '2h_sword': [38, 0.28, 0.74, 0.14],
+  warhammer: [37, 0.30, 0.74, 0.14],
+  shortbow: [34, 0.30, 0.54, 0.65],
+  longbow: [37, 0.41, 0.52, 0.43],
+  crossbow: [34, 0.30, 0.72, 0.76],
+  pistol: [27, 0.32, 0.67, 0.48],
+  rifle: [42, 0.34, 0.65, 0.65],
+  wand: [27, 0.25, 0.77, 0.11],
+  orb: [24, 0.50, 0.68, 0],
+  censer: [29, 0.78, 0.18, -0.54],
+  whip: [29, 0.19, 0.70, 0.23],
+  fan: [24, 0.55, 0.68, 0.1],
+};
+const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol']);
+const BOWS = new Set(['shortbow', 'longbow']);
+const CASTERS = new Set(['staff', 'wand', 'orb', 'censer']);
+const THROWN = new Set(['shuriken', 'chakram']);
+const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
+
+export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
+
+/** A wardrobe skin keeps its look when it matches the real weapon's type. */
+export function equippedLook(opts) {
+  const id = opts.weaponId;
+  const skin = opts.appearance?.weapon;
+  if (id === undefined) return skin ?? null;
+  return id && skin && weaponTypeOf(skin) === weaponTypeOf(id) ? skin : id;
+}
+
+export const equippedOffhand = (opts, main) => opts.offhandWeaponId || (weaponTypeOf(main) === 'claws' ? main : null);
+export const supportsGrip = (id) => {
+  const type = weaponTypeOf(id);
+  return type !== 'claws' && TWO_HANDED_TYPES.has(type);
+};
+const clamp = (k) => Math.max(0, Math.min(1, k));
+const eased = (k) => { const t = clamp(k); return t * t * (3 - 2 * t); };
+
+export function releasedItem(id, opts, hand = 'main') {
+  if (!THROWN.has(weaponTypeOf(id)) || opts.anim?.kind !== 'combat') return false;
+  const release = opts.anim.hits?.[hand === 'off' ? 1 : 0], u = opts.anim.u;
+  return Number.isFinite(release) && u >= release && u < 0.95;
+}
+
+/** Where the other hand steadies a two-handed weapon, or draws a bow. */
+export function supportPoint(id, hx, hy, motion) {
+  const type = weaponTypeOf(id);
+  if (!TWO_HANDED_TYPES.has(type) || type === 'claws') return null;
+  if (BOWS.has(type)) return [hx - 3 - motion.raised * 9, hy - 3];
+  if (LAUNCHERS.has(type)) return [hx + 9 + motion.raised * 3, hy - 2];
+  return [hx - 4, hy + 4];
+}
+
+/** The arm and pictured item respond to the actual weapon's animation clip. */
+export function heldMotion(id, opts, hand = 'main') {
+  const type = weaponTypeOf(id), ch = opts.anim?.ch;
+  const off = hand === 'off', side = off ? -1 : 1;
+  const walk = opts.gait?.move || 0, step = Math.sin((opts.gait?.phase || 0) * Math.PI) * walk;
+  const swing = opts.swingK >= 0 ? Math.sin(Math.PI * Math.min(opts.swingK, 1)) : 0;
+  let raised = ch?.draw ?? swing;
+  const recoil = (off ? ch?.kick2 : ch?.release) || 0;
+  if (off && type === 'pistol') {
+    // The far pistol turns independently, starting to aim before its own
+    // shot. The sticker passes through edge-on as it turns towards the foe.
+    const delta = opts.anim?.u - opts.anim?.hits?.[1];
+    raised = Number.isFinite(delta) ? eased((delta + 0.2) / 0.2) * (1 - eased((delta - 0.08) / 0.2)) : recoil;
+    return { turn: -0.6 + raised * 2 - recoil * 0.18, length: 9 + raised * 4 - recoil * 1.6,
+      angle: -0.28 * (1 - raised) - recoil * 0.3, raised, recoil, facing: raised * 2 - 1 };
+  }
+  if (LAUNCHERS.has(type)) {
+    // The trigger hand extends the stock, holds its aim, then kicks back.
+    // No drawn bowstring on a crossbow, even on an Archer's rig.
+    return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + step * 0.12),
+      length: 10 + raised * 3.2 - recoil * 2.6, angle: -0.22 * (1 - raised) - recoil * 0.29, raised, recoil };
+  }
+  if (BOWS.has(type)) {
+    return { turn: side * (0.47 + raised * 0.95 + step * 0.12), length: 10 + raised * 3,
+      angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil };
+  }
+  if (CASTERS.has(type)) {
+    const cast = ch?.cast ?? swing, charge = ch?.charge || 0;
+    return { turn: side * (0.54 - charge * 0.2 + cast * 0.98 + step * 0.16),
+      length: 9 + cast * 4, angle: cast * 0.65 - charge * 0.36, raised: cast, recoil: 0 };
+  }
+  const strike = (off ? ch?.strike2 : ch?.strike) ?? swing;
+  const sweep = off ? -(ch?.back || 0) : (ch?.sword || swing * 1.2);
+  const reach = (off ? ch?.reach2 : ch?.reach) || 0;
+  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + step * 0.14),
+    length: 9 + Math.max(-1, Math.min(7, reach * 0.63)), angle: sweep * 0.76, raised: strike, recoil: 0 };
+}
+
+/** Paint with the sticker's grip on the actual mitten. An unloaded image
+ *  leaves the mitten empty until it decodes. */
+export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1 } = {}) {
+  if (!id) return false;
+  const image = itemIconImage(id);
+  if (!image?.complete || !image.naturalWidth) return false;
+  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = POSE[type] || STANDARD;
+  ctx.save();
+  ctx.translate(hx, hy);
+  if (facing !== 1) ctx.scale(facing, 1);
+  ctx.rotate(rest + angle);
+  // The inventory bows' string is on the right. In hand, the stave is
+  // towards the foe and the string is drawn back on the player's side.
+  if (BOWS.has(type)) ctx.scale(-1, 1);
+  ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+  ctx.restore();
+  return true;
+}
+
+/** A point on the item sticker in the same coordinates as its grip. */
+export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
+  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = POSE[type] || STANDARD;
+  const dx = (u - gripX) * size * (BOWS.has(type) ? -1 : 1), dy = (v - gripY) * size;
+  const c = Math.cos(rest + angle), s = Math.sin(rest + angle);
+  return [hx + facing * (dx * c - dy * s), hy + dx * s + dy * c];
+}
+
+/** Loaded ammunition and muzzle light follow the actual weapon's hand. */
+export function drawHeldCue(ctx, id, hx, hy, motion) {
+  const type = weaponTypeOf(id), { raised, recoil, angle, facing = 1 } = motion;
+  if ((BOWS.has(type) || type === 'crossbow') && raised > 0.24 && recoil < 0.08) {
+    const crossbow = type === 'crossbow';
+    const x = hx + (crossbow ? 4 : -3 - raised * 9), y = hy - (crossbow ? 4 : 3);
+    const length = crossbow ? 13 : 23;
+    ctx.save();
+    ctx.strokeStyle = '#8b6442'; ctx.fillStyle = '#f1e2b8'; ctx.lineWidth = 0.95;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + length - 3, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + length, y); ctx.lineTo(x + length - 4, y - 1.7);
+    ctx.lineTo(x + length - 4, y + 1.7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
+    const [u, v] = MOUTH[type];
+    const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalAlpha *= recoil;
+    ctx.fillStyle = '#f7bd60';
+    ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(6, -3.5); ctx.lineTo(10, -0.5);
+    ctx.lineTo(6, 2.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff4d0';
+    ctx.beginPath(); ctx.ellipse(2.8, 0, 3.6, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}

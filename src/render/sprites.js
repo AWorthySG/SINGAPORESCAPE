@@ -11,10 +11,11 @@ import { classAccent } from '../data/classColours.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
-import { drawHeroBack, heroBackReady } from './heroAnimArt.js';
+import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
-import { drawCapeLook, drawFrontLook, drawWeaponLook } from './appearanceart.js';
+import { drawCapeLook, drawEquippedArms, drawFrontLook, drawWeaponLook } from './appearanceart.js';
+import { equippedLook, equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
@@ -2319,8 +2320,8 @@ export function heroCastArt(jobClass, style, out) {
   out.fit = heroArtScale(img);
   return out;
 }
-// These heroes have complete paint for both facings. Each view uses the
-// puppet below so the newer paint stays consistent through the whole pose.
+// These heroes have complete paintings. Live equipment uses the unarmed
+// plates from the same outfit, with the actual items attached at the hands.
 export const PUPPET_HEROES = new Set(['ninja', 'sniper']);
 // The work plates keep the same clothes and planted feet. The near and far
 // sleeves attach at their own joints when the hero puts its weapon away.
@@ -2524,6 +2525,20 @@ function heroAttackPose(style, k, accent, beats) {
 const blendHero = poseBlender();
 const HERO_BLEND = ['dx', 'dy', 'rot', 'sx', 'sy'];
 const _heroBody = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+function puppetEquipment(ctx, opts, rear) {
+  const { front, back } = PUPPET_WORK[opts.jobClass];
+  if (!rear) {
+    drawEquippedArms(ctx, opts, front[0], front[1], back[0], back[1], 1, false, true);
+    return;
+  }
+  const main = equippedLook(opts);
+  const off = equippedOffhand(opts, main);
+  const braceWeapon = !off && supportsGrip(main);
+  const step = heroWalk(opts.gait, opts.calm || opts.anim?.calm).step;
+  if (!braceWeapon) drawRearHand(ctx, opts, off, 'off', -back[0], back[1], 1, step);
+  drawRearHand(ctx, opts, main, 'main', -front[0], front[1], -1, step, braceWeapon);
+}
+
 // A hit recoil: a quick lean back away from the blow, then an eased return,
 // over the 200ms the hit flash lasts. 0 when not hurt.
 export function heroFlinch(hurt) {
@@ -2537,6 +2552,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const style = opts.hasWeapon && (opts.weaponType === 'ranged' || opts.weaponType === 'magic' || opts.weaponType === 'dance') ? opts.weaponType : 'melee';
   const anim = opts.anim, calm = opts.calm || anim?.calm;
   const accent = classAccent(opts.jobClass || anim?.jobClass);
+  const exact = exactWeapons(opts);
   const fancy = !opts.low && !anim?.low && !calm;
   const himg = heroBodyImage(opts.jobClass, style);
   const painted = himg && himg.complete && himg.naturalWidth;
@@ -2585,13 +2601,14 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
       }
       const g = opts.gait;
-      const puppet = PUPPET_HEROES.has(opts.jobClass) && !opts.appearance?.weapon;
+      const puppet = PUPPET_HEROES.has(opts.jobClass) && (exact || !opts.appearance?.weapon);
       const working = anim?.kind === 'skill' || anim?.ch?.mix > 0.05;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
-      const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-back`) : null;
-      const work = puppet && (opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
-      const workReady = working && work?.complete && work.naturalWidth;
-      const ready = north && (puppet ? !!back?.complete && back.naturalWidth > 0 : heroBackReady(opts.jobClass));
+      const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
+      const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
+      const backReady = back?.complete && back.naturalWidth > 0;
+      const workReady = work?.complete && work.naturalWidth > 0;
+      const ready = north && (backReady || (!puppet || exact) && heroBackReady(opts.jobClass, opts));
       const view = heroView(g ? opts.entity : null, ready, t, calm);
       // Work poses are side-on. A previous rear view must not hide the tool
       // or leave loose fishing gear while its normal turn catches up.
@@ -2601,10 +2618,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, -Math.max(0, view.rise - turnHop(turn)));
         c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
       }
+      const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
+      const pic = puppetPlate || (exact ? null : himg);
       drawCapeLook(c, opts.appearance, g?.move, g?.phase);
-      const layered = !puppet && ((rear && drawHeroBack(c, { ...opts, backView: true })) || drawHeroRig(c, opts) || drawRangedHeroRig(c, opts));
-      if (!layered) {
-        const pic = workReady ? work : puppet && rear ? back : himg;
+      const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
+        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
+      if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         if (g) heroPuppet(c, pic, w, h, g, t, calm);
@@ -2614,11 +2633,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           if (mv > 0.001 && !calm) c.rotate(Math.sin(t * 0.018 + cx) * 0.06 * mv);
           c.drawImage(heroLit(pic), -w / 2, HERO_ART_FEET - h, w, h);
         }
-        if (workReady) {
+        if (working && workReady) {
           const joints = PUPPET_WORK[opts.jobClass];
           drawHeroArm(c, anim, 'back', -11, joints.back);
           drawHeroArm(c, anim, 'front', -11, joints.front);
-        } else if (anim) drawPictureTool(c, anim);
+        } else if (exact) puppetEquipment(c, opts, rear);
+        else if (anim) drawPictureTool(c, anim);
         if (fancy && pose && pose.flash > 0) {
           c.save();
           c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
@@ -2626,13 +2646,15 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           c.restore();
         }
       }
-      drawFrontLook(c, opts.appearance, { rear });
+      if (layered || pic) drawFrontLook(c, opts.appearance, { rear });
       c.restore();
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
-      // A melee clip draws its own weapon's swoosh in place of the generic crescent.
-      if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
-      else if (fancy && pose?.front) pose.front(c, k, t);
-      return;
+      if (layered || pic) {
+        // A melee clip draws its own weapon's swoosh in place of the generic crescent.
+        if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
+        else if (fancy && pose?.front) pose.front(c, k, t);
+        return;
+      }
     }
     // The hero is the A-Worthy mascot. Unarmoured, it wears a tunic in the
     // brand's one action colour (rust); a platebody swaps it for steel.
@@ -2692,10 +2714,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     // weapon, held in the right mitten, animated through each attack
     // (opts.swingK: 0..1 progress of the current swing, or -1 when idle).
     const k = opts.swingK ?? -1;
-    if (opts.appearance?.weapon && anim?.kind !== 'skill') {
+    if (exact && anim?.kind === 'skill') drawPictureTool(c, anim);
+    else if (exact) drawEquippedArms(c, opts, 7.5, -5, -7.5, -5, 1, !!opts.hasShield, true);
+    else if (opts.appearance?.weapon && anim?.kind !== 'skill') {
       drawWeaponLook(c, opts.appearance.weapon, 10.6, 4.2, k >= 0 ? -0.65 * Math.sin(k * Math.PI) : 0);
     }
-    const showWeapon = opts.hasWeapon && !opts.appearance?.weapon;
+    const showWeapon = !exact && opts.hasWeapon && !opts.appearance?.weapon;
     if (showWeapon && opts.weaponType === 'ranged') {
       // Bow: the string draws back with an arrow nocked, then snaps on release.
       const draw = k < 0 ? 0 : k < 0.55 ? Math.sin((k / 0.55) * Math.PI / 2) : 0;
@@ -2785,7 +2809,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     }
     // off-hand dagger when dual wielding: a short blade in the left mitten that
     // jabs on the follow-up beat of each swing
-    if (opts.dualWield) {
+    if (!exact && opts.dualWield) {
       const ease = (t) => 1 - (1 - t) * (1 - t);
       const jab = k < 0.35 ? 0 : k < 0.7 ? ease((k - 0.35) / 0.35) : 1 - ease((k - 0.7) / 0.3);
       c.save(); c.translate(-10, 4); c.rotate(0.5 - jab * 1.3); c.translate(10, -4);

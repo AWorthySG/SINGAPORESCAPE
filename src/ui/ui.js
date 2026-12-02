@@ -14,6 +14,7 @@ import { installWauUI } from './wauui.js';
 import { installSongbirdUI } from './songbirdui.js';
 import { installEconomyUI, coinRerollButton } from './economyui.js';
 import { installStoryUI } from './storyui.js';
+import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
@@ -103,7 +104,8 @@ import { CompactHud } from './compacthud.js';
 import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
-import { upgradeSlots, carryPreview } from '../game/bestpick.js';   // Equip best's own rule, for every upgrade signal
+import { upgradeSlots } from '../game/bestpick.js';
+import { baseGearGame } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
 import { improveCount } from '../game/smartgear.js';
@@ -368,6 +370,7 @@ export class UI {
     this.immersiveHud = new ImmersiveHud(this);   // the HUD fades while you explore (immersivehud.js)
     this.cmdSearch = new CmdSearch(this);   // the / or Ctrl+K search box (cmdsearch.js)
     this.quickBar = new QuickBar(this);     // one-tap favourites (quickbar.js)
+    installOverheadHud(this);
     watchUpgrades(this);   // "Wear it" when loot beats your gear (whatnextui.js)
     installJourneyNotices(this);
     installDepthNote(this);   // "Depth view paused to keep things smooth", with Turn back on (depthnote.js)
@@ -1447,7 +1450,7 @@ export class UI {
         const sl = this.game.inventory.slotAt(i);
         if (!sl) return '';
         const item = getItem(sl.id);
-        return `<b>${qualityNameHTML(sl.id, sl.q)}</b>${gearMarkTag(gearMarker(this.game)(sl.id, sl.q))}<br><span style="opacity:.8">${item.examine}</span>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
+        return `<b>${qualityNameHTML(sl.id, sl.q)}</b>${gearMarkTag(gearMarker(this.game)(sl.id))}<br><span style="opacity:.8">${item.examine}</span>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
       cell._sig = null;
       grid.appendChild(cell);
@@ -1476,7 +1479,7 @@ export class UI {
         if (item.equip) {
           up = this.game.equipment.masteryRank(s.id);
           rl = this.game.equipment.refineLevel(s.id);
-          mark = markOf(s.id, s.q);   // Equip best's rule, ★ and lines carried over (gearmark.js)
+          mark = markOf(s.id);   // base stats against the worn gear (gearmark.js)
         }
         sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
       }
@@ -1862,31 +1865,29 @@ export class UI {
     const mixedOff = canDualPair(id, main) && weaponTypeOf(id) !== weaponTypeOf(main) && this.game.goesOffhand(id);
     // A dual wielder's spare weapon is weighed against the off-hand too (each hand hits with its own weapon).
     const dualOff = !mixedOff && eqp.isDualWielding() && canDualPair(id, main);
-    if (copy === 'off' || ((dualOff || mixedOff) && eqp.get('shield') === id && main !== id)) return html + '<div class="gt-verdict same">Currently worn (off-hand)</div>';
-    const cmp = compareGear(id, eqp, mixedOff ? 'shield' : null, q, this.game.combatMode());
-    if (cmp.verdict === 'worn') return html + '<div class="gt-verdict same">Currently worn</div>';
-    const offCmp = dualOff && eqp.get('shield') !== id ? compareGear(id, eqp, 'shield', q, this.game.combatMode()) : null;
+    if (copy === 'off' || ((dualOff || mixedOff) && eqp.get('shield') === id && main !== id && eqp.qualityIn('shield') === q)) return html + '<div class="gt-verdict same">Currently worn (off-hand)</div>';
+    const compareSlot = mixedOff ? 'shield' : eq.slot;
+    if (eqp.get(compareSlot) === id && eqp.qualityIn(compareSlot) === q) return html + '<div class="gt-verdict same">Currently worn</div>';
+    const base = baseGearGame(this.game), mode = this.game.combatMode();
+    const cmp = compareGear(id, base.equipment, compareSlot, null, mode);
+    const verdict = cmp.verdict === 'worn' ? 'same' : cmp.verdict;   // a different copy of the same item
+    const offCmp = dualOff && eqp.get('shield') !== id ? compareGear(id, base.equipment, 'shield', null, mode) : null;
     // A matching weapon goes in a free off-hand first, as equipItem does.
     const slot = mixedOff || (canDualPair(id, main) && !dualOff) ? 'shield' : eq.slot;
-    // A piece in the pack bound for its own slot is weighed as it will be
-    // worn: with the ★ and lines that carry over to it, as Equip best weighs
-    // it (bestpick.js). A plain higher tier read "Downgrade" here, then went on.
-    const pv = slot === eq.slot && this.game.inventory.count(id) > 0 ? carryPreview(this.game, id, q) : null;
     const vs = cmp.worn ? ` vs ${escapeHtml(getItem(cmp.worn).name)}` : '';
-    const label = pv ? { upgrade: cmp.verdict !== 'upgrade' ? '▲ Upgrade once your ★ and lines carry over' : '▲ Upgrade', downgrade: '▼ Downgrade, even with your ★ and lines carried over', same: '= Same strength' }[pv.verdict]
-      : { upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength', empty: '▲ Fills an empty slot', style: '⇄ Different fighting style' }[cmp.verdict];
-    html += `<div class="gt-verdict ${pv ? pv.verdict : cmp.verdict}">${label}${vs}</div>`;
-    const deltas = pv ? pv.deltas : cmp.deltas;
+    const label = { upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength', empty: '▲ Fills an empty slot', style: '⇄ Different fighting style' }[verdict];
+    html += `<div class="gt-verdict ${verdict}">Base stats: ${label}${vs}</div>`;
+    const deltas = cmp.deltas;
     if (deltas.length && cmp.worn) html += `<div class="gt-deltas">${deltas.map((d) => {
       const good = d.lowerIsBetter ? d.delta < 0 : d.delta > 0;
       return `<span class="${good ? 'pos' : 'neg'}">${deltaText([d])}</span>`;
     }).join(' ')}</div>`;
     // The offensive stats summed up in plain damage terms (statworth.js).
-    const sw = pv ? pv.worth : cmp.worn && cmp.verdict !== 'style' && !mixedOff ? gearSwapWorth(this.game, id, eq.slot, q) : null;
+    const sw = cmp.worn && verdict !== 'style' && !mixedOff ? gearSwapWorth(base, id, eq.slot) : null;
     if (sw != null && Math.abs(sw) >= 0.05) {
-      html += `<div class="gt-worth-all ${sw > 0 ? 'pos' : 'neg'}">Overall: ≈ ${fmtWorth(sw)} damage vs equipped${pv ? ', once the carry is done' : ' <span class="gt-worth">(offensive stats)</span>'}</div>`;
+      html += `<div class="gt-worth-all ${sw > 0 ? 'pos' : 'neg'}">Damage with base stats: ≈ ${fmtWorth(sw)} vs equipped <span class="gt-worth">(offensive stats)</span></div>`;
     }
-    if (offCmp?.worn) html += `<div class="gt-verdict ${offCmp.verdict}">Off-hand: ${{ upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength' }[offCmp.verdict] || ''} vs ${escapeHtml(getItem(offCmp.worn).name)}</div>`;
+    if (offCmp?.worn) html += `<div class="gt-verdict ${offCmp.verdict}">Off-hand base stats: ${{ upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength' }[offCmp.verdict] || ''} vs ${escapeHtml(getItem(offCmp.worn).name)}</div>`;
     // Say what a better piece would take over from the worn one (carry.js).
     for (const [s, pre] of [[slot, ''], ...(dualOff ? [['shield', 'Off-hand: ']] : [])]) {
       const plan = planCarry(eqp, id, s, q);
@@ -4729,7 +4730,7 @@ export class UI {
     if (menu) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, menu()); });
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
     // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
-    this._tip(cell, tooltip || (() => `<b>${qualityNameHTML(id, q)}</b>${item.equip ? gearMarkTag(gearMarker(this.game)(id, q)) : ''}<br><span style="opacity:.8">${item.examine || ''}</span>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
+    this._tip(cell, tooltip || (() => `<b>${qualityNameHTML(id, q)}</b>${item.equip ? gearMarkTag(gearMarker(this.game)(id)) : ''}<br><span style="opacity:.8">${item.examine || ''}</span>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
     return cell;
   }
 

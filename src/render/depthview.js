@@ -324,22 +324,22 @@ export class DepthView {
     return s;
   }
 
-  /** Lay the actor's rest silhouette on the ground, following its facing and the sun. */
-  castCreatureShadow(g, npcId, def, x, y, scale, face, sv, opacity = 1) {
+  /** Lay the actor's cached silhouette on the ground, following its facing and the sun. */
+  castCreatureShadow(g, npcId, def, x, y, scale, face, sv, opacity = 1, pose = null) {
     if (!this.ok || !sv?.on || opacity <= 0) return false;
     const art = creatureCastArt(npcId, def, this._actorArt);
     if (!art) return false;
     const floats = creatureFloats(def.sprite, def.family);
-    return this._castActor(g, art, x, y, scale, face, sv, opacity * (floats ? 0.6 : 1), floats ? 4 * scale : 0, def.boss ? 96 : 64);
+    return this._castActor(g, art, x, y, scale, face, sv, opacity * (floats ? 0.6 : 1), floats ? 4 * scale : 0, def.boss ? 96 : 64, pose);
   }
 
-  castHeroShadow(g, jobClass, style, x, y, face, sv, opacity = 1, lift = 0) {
+  castHeroShadow(g, jobClass, style, x, y, face, sv, opacity = 1, lift = 0, pose = null) {
     if (!this.ok || !sv?.on || opacity <= 0) return false;
     const art = heroCastArt(jobClass, style, this._actorArt);
-    return art ? this._castActor(g, art, x, y, 1, face, sv, opacity, lift, 96) : false;
+    return art ? this._castActor(g, art, x, y, 1, face, sv, opacity, lift, 96, pose) : false;
   }
 
-  _castActor(g, { img, fit }, x, y, scale, face, sv, opacity, lift, maxH) {
+  _castActor(g, { img, fit }, x, y, scale, face, sv, opacity, lift, maxH, pose) {
     const sil = this._silhouette(img, maxH);
     if (!sil) return false;
     g.save();
@@ -347,6 +347,9 @@ export class DepthView {
     // Preserve the current canvas scale. The depth view warps this ground
     // along with the terrain, so the shadow stays flat at any camera angle.
     g.transform(face, 0, -sv.kx, -sv.ky, x + sv.kx * lift, y + sv.ky * lift);
+    // Change the silhouette in its own plane before laying it down. Only its
+    // matrix changes, so an entire attack reuses the same baked shadow.
+    if (pose) { g.rotate(pose.lean); g.scale(pose.sx, pose.sy); }
     this._drawSilhouette(g, sil, img.naturalWidth * fit * scale, img.naturalHeight * fit * scale);
     g.restore();
     return true;

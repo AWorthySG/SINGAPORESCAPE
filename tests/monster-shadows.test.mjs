@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DepthView, shadowVec } from '../src/render/depthview.js';
 import { BakeBudget } from '../src/render/governor.js';
-import { drawCreatureContact, sunShadow } from '../src/render/shadows.js';
+import { bossShadowPose, drawBoardwalkContact, drawCreatureContact, heroShadowPose, sunShadow } from '../src/render/shadows.js';
+import { STRIKE_AT, WIND_END } from '../src/render/motionkit.js';
 
 test('a monster cast uses one reusable silhouette, follows facing and sun, and waits for the bake budget', () => {
   let canvases = 0;
@@ -22,13 +23,15 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
     const depth = new DepthView();
     depth.budget = new BakeBudget(1, 250, () => 0);
     const draws = [];
-    let matrix, alpha;
+    let matrix, alpha, lean, stretch;
     const ctx = {
       globalAlpha: 0.8,
       save() { alpha = this.globalAlpha; },
       restore() { this.globalAlpha = alpha; },
-      transform(...args) { matrix = args; },
-      drawImage(image) { draws.push({ image, matrix, alpha: this.globalAlpha }); },
+      transform(...args) { matrix = args; lean = undefined; stretch = undefined; },
+      rotate(angle) { lean = angle; },
+      scale(...args) { stretch = args; },
+      drawImage(image) { draws.push({ image, matrix, lean, stretch, alpha: this.globalAlpha }); },
     };
     const cast = (face, time) => depth.castCreatureShadow(ctx, 'shore_pit_viper', {
       family: 'shore_pit_viper', sprite: 'serpent',
@@ -64,10 +67,51 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
     assert.equal(lifted.image, hero.image);
     assert.ok(lifted.matrix[5] < hero.matrix[5] && lifted.alpha < hero.alpha, 'an airborne hero has a shifted, softer cast');
     assert.equal(canvases, 6);
+
+    depth.budget.spend(1);
+    const pose = heroShadowPose({ lean: 0.2, squash: 0.1 }, {});
+    assert.equal(depth.castHeroShadow(ctx, 'rogue', 'melee', 100, 60, 1, shadowVec(0.5), 1, 0, pose), true);
+    const heroStrike = draws.at(-1);
+    assert.equal(heroStrike.image, hero.image);
+    assert.deepEqual(heroStrike.matrix, hero.matrix, 'the hero still stands on the same point');
+    assert.equal(heroStrike.lean, 0.2);
+    assert.deepEqual(heroStrike.stretch, [1.06, 0.9]);
+    assert.equal(canvases, 6, 'the new pose reuses the old shadow after the bake budget is spent');
+
+    const boss = { boss: true, family: 'red_junglefowl', sprite: 'fowl' };
+    const bossCast = (pose) => depth.castCreatureShadow(ctx, 'jago_rooster_king', boss, 120, 90, 1, 1, shadowVec(0.5), 1, pose);
+    depth.budget.frame();
+    assert.equal(bossCast(null), true);
+    const bossRest = draws.at(-1);
+    depth.budget.spend(1);
+    const bossPose = {};
+    assert.equal(bossCast(bossShadowPose(WIND_END, 400, 0, bossPose)), true);
+    const wind = draws.at(-1);
+    assert.equal(bossCast(bossShadowPose(STRIKE_AT, -1, 0, bossPose)), true);
+    const strike = draws.at(-1);
+    assert.ok(wind.lean < 0 && wind.stretch[1] < 1, 'the shadow gathers into the wind-up');
+    assert.ok(strike.lean > 0 && strike.stretch[1] > 1, 'the shadow stretches into the strike');
+    for (const phase of [wind, strike]) {
+      assert.equal(phase.image, bossRest.image);
+      assert.deepEqual(phase.matrix, bossRest.matrix, 'the boss stays on the same point');
+    }
+    assert.equal(canvases, 8, 'three phases use the same additional pair of canvases');
   } finally {
     if (doc === undefined) delete globalThis.document; else globalThis.document = doc;
     if (prevImage === undefined) delete globalThis.Image; else globalThis.Image = prevImage;
   }
+});
+
+test('boardwalk supports have a small shallow contact where they meet the water', () => {
+  const calls = [];
+  const ctx = {
+    createRadialGradient: () => ({ addColorStop() {} }),
+    beginPath() {}, fill() {},
+    ellipse(x, y, rx, ry) { calls.push({ x, y, rx, ry }); },
+  };
+  drawBoardwalkContact(ctx, 38, 64);
+  drawBoardwalkContact(ctx, 58, 64);
+  assert.deepEqual(calls, [{ x: 38, y: 64, rx: 5.5, ry: 2.2 }, { x: 58, y: 64, rx: 5.5, ry: 2.2 }]);
 });
 
 test('a single-blit contact shadow supports wide bodies, hover and heavy bosses', () => {

@@ -12,25 +12,26 @@ function player(jobClass = 'rogue', level = 99) {
 }
 const stat = (result, key) => result.stats.find((row) => row.key === key);
 
-test('gear comparison counts the quality of both copies and shows signed changes for the matching slot', () => {
+test('gear comparison gives the same base stats for every quality of either copy', () => {
   const g = player('rogue', 10);
-  g.equipment.set('ring', 'gold_ring', 'fine');
+  g.equipment.set('ring', 'sapphire_ring', 'fine');
   const preview = gearComparison(g, 'kelong_claw_ring');
   const actual = gearComparison(g, 'kelong_claw_ring', 'mythic');
   assert.equal(preview.slot, 'ring');
-  assert.equal(preview.worn, 'gold_ring');
+  assert.equal(preview.worn, 'sapphire_ring');
   assert.equal(preview.wornQuality, 'fine');
   assert.equal(preview.ready, false);
   assert.deepEqual(preview.checks.find((r) => !r.met),
     { label: 'Defence level 45', detail: 'You have 10', met: false });
   assert.equal(stat(preview, 'defence').to, getItem('kelong_claw_ring').equip.bonuses.defence);
-  assert.ok(stat(actual, 'defence').to > stat(preview, 'defence').to);
+  assert.equal(stat(preview, 'defence').from, getItem('sapphire_ring').equip.bonuses.defence);
+  assert.deepEqual(actual.stats, preview.stats);
   for (const row of actual.stats) assert.equal(row.delta, Math.round((row.to - row.from) * 100) / 100);
   assert.equal(canCompareGear('fishing_bait'), false);
   assert.equal(canCompareGear('bronze_pickaxe'), false);
 });
 
-test('main-hand comparison forecasts carry and leaves the equipment alone', () => {
+test('main-hand comparison discloses carry separately from base stats', () => {
   const g = player();
   g.equipment.set('weapon', 'bronze_dagger', 'fine');
   g.equipment.refines.bronze_dagger = 8;
@@ -38,12 +39,13 @@ test('main-hand comparison forecasts carry and leaves the equipment alone', () =
   const result = gearComparison(g, 'iron_dagger', null, 'weapon');
   assert.equal(result.slot, 'weapon');
   assert.equal(result.carry.refine.carried, 8);
-  assert.ok(stat(result, 'strength').to > g.equipment.itemBonuses('iron_dagger').strength);
+  assert.equal(stat(result, 'strength').from, getItem('bronze_dagger').equip.bonuses.strength);
+  assert.equal(stat(result, 'strength').to, getItem('iron_dagger').equip.bonuses.strength);
   assert.ok(stat(result, 'swing').lowerIsBetter);
   assert.deepEqual(g.equipment.serialize(), before);
 });
 
-test('off-hand comparisons read the correct twin copy and disclose stowed equipment and slot locks', () => {
+test('off-hand comparisons use the twin item’s base stats and disclose slot locks', () => {
   const g = player(null);
   g.equipment.set('weapon', 'bronze_dagger', 'fine');
   g.equipment.set('shield', 'bronze_dagger', 'mythic');
@@ -51,7 +53,7 @@ test('off-hand comparisons read the correct twin copy and disclose stowed equipm
   const off = gearComparison(g, 'iron_dagger', null, 'shield');
   assert.deepEqual(off.slots, ['weapon', 'shield']);
   assert.equal(off.wornQuality, 'mythic');
-  assert.equal(stat(off, 'strength').from, g.equipment.itemBonuses('bronze_dagger', 'off', 'mythic').strength);
+  assert.equal(stat(off, 'strength').from, getItem('bronze_dagger').equip.bonuses.strength);
   assert.equal(stat(off, 'swing'), undefined);
   assert.equal(gearComparison(g, 'shortbow').stowed, 'bronze_dagger');
   g.equipment.set('weapon', 'shortbow');

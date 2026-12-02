@@ -50,7 +50,7 @@ export function forYouHTML(game) {
   const ups = gearUpgrades(game);
   html += '<section class="cx-sec"><h3 class="ency-h3">Gear you could wear now</h3>';
   html += ups.length ? ups.map((u) => `<div class="ency-line ency-gear"><button type="button" class="sgx-item" data-item="${esc(u.id)}">${itemIconSVG(u.id, 28)}<span>${esc(getItem(u.id).name)}</span></button>` +
-    `<span class="ency-gear-why"><small>${esc(u.slot)}: +${formatNumber(u.gain)} rating${u.worn ? ` over ${esc(getItem(u.worn).name)}` : ' (slot empty)'}` +
+    `<span class="ency-gear-why"><small>${esc(u.slot)}: +${formatNumber(u.gain)} base rating${u.worn ? ` over ${esc(getItem(u.worn).name)}` : ' (slot empty)'}` +
     (u.source ? ` · ${{ node: 'gather', shop: 'buy from', drop: 'drops from' }[u.source.kind]} ${esc(u.source.label)}` : u.make ? ` · make it (${esc(SKILL_BY_ID[u.make.skill]?.name || u.make.skill)} ${formatNumber(u.make.level)})` : '') + '</small></span></div>').join('')
     : '<div class="modal-hint">Nothing you can wear yet beats your gear. Well kitted out!</div>';
   html += '</section>';

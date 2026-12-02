@@ -4,10 +4,8 @@
 // save.js), and Settings > Tips: Off (or "Don't show tips" on a tip) stops them
 // altogether. The card is drawn in the notification lane (ui.js showTip);
 // this part has no DOM so it can be tested headlessly.
-import { getItem } from '../data/items.js';
-import { canWear } from '../data/classes.js';
-import { compareGear, isUpgrade, meetsReq } from '../game/gear.js';
 import { STONE as UP_STONE } from '../game/mastery.js';
+import { gearMarker } from '../game/gearmark.js';
 
 // How long a tip card stays up before it puts itself away (about two
 // readings of its one or two lines; a tap closes it sooner).
@@ -20,7 +18,7 @@ export const TIPS = {
   // (Kept short: each shows as a slim strip in the notification lane.)
   move: 'Move with <b>WASD</b>. Press <b>E</b> to interact nearby.',
   auto: '<b>Auto battle</b> hunts monsters for you; its &#9881; sets when to eat and what to fight.',
-  gear: 'A green <b>&#9650;</b> on an item beats what you wear. <b>Hold</b> (or hover) it for details.',
+  gear: 'A green <b>&#9650;</b> marks stronger base stats. <b>Hold</b> (or hover) the item for details.',
   dodge: 'A boss marked the ground in <b>red</b>! Walk out before it fills up.',
   champion: 'A gold-ringed <b>&#9733; Champion</b> is near: tougher, with extra loot.',
   bounty: '<b>Daily bounties</b> in the Quest Journal pay coins. The Objectives point the way.',
@@ -57,8 +55,11 @@ export function nextTip(game) {
   if (want('calm', () => game.hudCalmed === true)) return 'calm';
   if (want('champion', () => game.npcs.some((n) => n.alive && n.champion && Math.abs(n.x - p.x) <= 10 && Math.abs(n.y - p.y) <= 10))) return 'champion';
   if (want('auto', () => game.totalKills >= 1)) return 'auto';
-  if (want('gear', () => game.tickCount % 5 === 0 && game.inventory.slots.some((s) => s && getItem(s.id).equip
-    && isUpgrade(compareGear(s.id, game.equipment, null, s.q || null, game.combatMode())) && meetsReq(s.id, game.skills).ok && canWear(game.jobClass, s.id)))) return 'gear';
+  if (want('gear', () => {
+    if (game.tickCount % 5 !== 0) return false;
+    const mark = gearMarker(game);
+    return game.inventory.slots.some((s) => s && mark(s.id) === 'up');
+  })) return 'gear';
   if (want('bounty', () => game.tickCount > 150)) return 'bounty';
   if (want('upgrade', () => game.inventory.count(UP_STONE) >= 10)) return 'upgrade';
   return null;

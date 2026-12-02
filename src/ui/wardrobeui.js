@@ -18,11 +18,13 @@ export function openWardrobe(ui) {
       context.clearRect(0, 0, 240, 240);
       context.save();
       context.scale(3, 3);
+      const weaponId = game.equipment.get('weapon');
       const offhand = game.equipment.get('shield');
       const offhandWeapon = !!ITEMS[offhand]?.equip?.weaponType;
       drawPlayer(context, 40, 48, {
         jobClass: game.jobClass, weaponType: game.combatMode(), fx: 1,
-        hasWeapon: !!game.equipment.get('weapon'), dualWield: game.equipment.isDualWielding(),
+        hasWeapon: !!weaponId, dualWield: game.equipment.isDualWielding(),
+        weaponId, offhandWeaponId: offhandWeapon ? offhand : null,
         hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand), offhandWeapon,
         calm: true, appearance: visibleAppearance(game),
       });
@@ -35,7 +37,8 @@ export function openWardrobe(ui) {
       const picker = document.createElement('select');
       picker.setAttribute('aria-label', label);
       for (const [value, text] of options) picker.add(new Option(text, value));
-      picker.value = game.appearance?.[key] || '';
+      const saved = game.appearance?.[key] || '';
+      picker.value = options.some(([value]) => value === saved) ? saved : '';
       picker.onchange = () => {
         game.appearance = readAppearance({ ...game.appearance, [key]: picker.value });
         game.saveSoon = true;
@@ -47,9 +50,12 @@ export function openWardrobe(ui) {
     const choices = document.createElement('div');
     choices.className = 'field-list';
     for (const [slot, label] of LOOK_SLOTS) {
-      const options = [...known].filter((id) => ITEMS[id]?.equip?.slot === slot && !ITEMS[id].tool)
+      const type = ITEMS[game.equipment.get('weapon')]?.equip?.weaponType;
+      const options = [...known].filter((id) => ITEMS[id]?.equip?.slot === slot && !ITEMS[id].tool
+        && (slot !== 'weapon' || ITEMS[id].equip.weaponType === type))
         .map((id) => [id, getItem(id).name]).sort((a, b) => a[1].localeCompare(b[1]));
-      choices.append(choose(label, slot, [['', 'Class look'], ['equipped', 'Show equipped gear'], ...options]));
+      const defaults = slot === 'weapon' ? [['', 'Equipped weapon']] : [['', 'Class look'], ['equipped', 'Show equipped gear']];
+      choices.append(choose(label, slot, [...defaults, ...options]));
     }
     choices.append(choose('Batik dye', 'dye', [['', 'Original colours'],
       ...dyeChoices(known).map((pattern) => [pattern.id, pattern.name])]));

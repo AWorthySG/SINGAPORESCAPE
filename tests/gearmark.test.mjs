@@ -38,8 +38,8 @@ test('a better piece gets ▲, a weaker one ▼, and the marks agree with Equip 
   assert.equal(gearMark(g, 'rune_platebody'), 'up');
   assert.equal(gearMark(g, 'iron_platebody'), 'down');
   for (const s of g.inventory.slots.filter(Boolean)) assert.equal(gearMark(g, s.id) === 'up', wouldWear(g, s), `${s.id} agrees with Equip best`);
-  // A copy of a better quality counts its quality.
-  assert.equal(gearMark(g, 'mithril_sword', 'mythic'), 'up', 'a Mythic copy of the worn sword beats the plain one');
+  assert.ok(wouldWear(g, { id: 'mithril_sword', q: 'mythic' }), 'Equip best still values quality');
+  assert.equal(gearMark(g, 'mithril_sword', 'mythic'), null, 'a Mythic copy has the same base stats');
   assert.equal(gearMark(g, 'mithril_sword'), null, 'the same piece as the worn one is neither');
 });
 
@@ -116,7 +116,7 @@ test('marker HTML: a corner badge and a worded tag (never colour alone)', () => 
   assert.match(gearMarkHTML('up'), /class="gear-up"[^>]*>▲</);
   assert.match(gearMarkHTML('down'), /class="gear-down"[^>]*>▼</);
   assert.equal(gearMarkHTML(null), '');
-  assert.match(gearMarkTag('up'), /▲ Upgrade/);
+  assert.match(gearMarkTag('up'), /▲ Stronger base stats/);
   assert.match(gearMarkTag('down'), /▼ Weaker/);
   assert.equal(gearMarkTag(null), '');
 });
@@ -129,7 +129,7 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   assert.match(ui, /html \+= gearMarkHTML\(mark\);/);
   assert.match(ui, /\$\{gearMarkHTML\(mark\)\}/, 'item cells (bank, shops) draw the badge');
   assert.match(ui, /\$\{item\.equip \? this\._gearTip\(id, 'main', q\) : ''\}/, 'plain gear in the bank and shops shows its comparison too');
-  assert.match(trade, /mark = markOf\(id, q\);\s*return slots\.get\(`\$\{id\}\|\$\{q \|\| ''\}\|\$\{qty\}\|\$\{amount\}\|\$\{mark \|\| ''\}`/, 'a bank row is redrawn when its mark changes');
+  assert.match(trade, /mark = markOf\(id\);\s*return slots\.get\(`\$\{id\}\|\$\{q \|\| ''\}\|\$\{qty\}\|\$\{amount\}\|\$\{mark \|\| ''\}`/, 'a bank row is redrawn when its mark changes');
   assert.match(trade, /const mark = markOf\(id\);/, 'shop rows carry the mark in their key');
   assert.match(compare, /className = `gc-equip/);
 });

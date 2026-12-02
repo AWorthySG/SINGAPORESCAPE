@@ -7,6 +7,7 @@ import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
 import { waveK } from '../game/townlife.js';
 import { buildingSun, isDepthShop } from './streetdepth.js';
+import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
@@ -42,6 +43,7 @@ function nearBoss(n, boss, radius = 7) {
 }
 const ARROW_LOOK = {
   default: { head: '#d9c45a', fletch: '#ffffff', shaft: '#b8874a', trail: '#ffffff', size: 1 },
+  crossbow: { head: '#cedbe2', fletch: '#c9e4d0', shaft: '#936143', trail: '#edf7ee', size: 1 },
   bronze: { head: '#c9874a', fletch: '#ffffff', shaft: '#b8874a', trail: '#ffffff', size: 1 },
   iron: { head: '#9aa3ad', fletch: '#e8ecf0', shaft: '#a8794a', trail: '#ffffff', size: 1 },
   steel: { head: '#d6dde4', fletch: '#cfd8e6', shaft: '#a8794a', trail: '#eef3f8', size: 1 },
@@ -53,7 +55,7 @@ const ARROW_LOOK = {
   starmetal: { head: '#ffd24a', fletch: '#fff2b0', shaft: '#4a4a6a', trail: '#ffe88a', glow: '#ffd24a', size: 1.2, barbed: true },
   eternal: { head: '#c27bff', fletch: '#ecd6ff', shaft: '#3a2a5a', trail: '#d6a8ff', glow: '#a855ff', size: 1.25, barbed: true },
 };
-import { labelMode, objectLabelAlpha, npcNameVisible, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, SERVE_RELEASE_MS } from './heroanim.js';
@@ -81,7 +83,7 @@ import { Weather } from './weather.js';
 import { fxImage, fxLoop, fxTinted, drawFx, drawStrip, badgeKey, DARK_REGIONS } from './fxart.js';
 import { introCurve, titleAlpha, DEATH_FLASH_MS } from '../game/cinematics.js';
 import { TerrainFx, growBox, tileHash, paintGroundWash, naturalStone } from './terrainfx.js';
-import { sunShadow, drawSunShadow, drawCreatureContact, footfall } from './shadows.js';
+import { sunShadow, drawSunShadow, drawCreatureContact, footfall, heroShadowPose, bossShadowPose } from './shadows.js';
 import { actorLight } from './actorlight.js';
 import { dropArc, dropFx, spawnFx, pickupFx } from './combatfx.js';
 import { applySquash, splatMotion, drawCritBurst, drawMissPuff, drawLootGlow, drawCoinGlint, motionOK } from './juice.js';
@@ -96,10 +98,11 @@ import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
-import { censerBolt } from './censerSwing.js';   // a Zealot's bolt leaves the swinging censer
+import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
+import { OverheadLayout } from './overheadlayout.js';
 import { foeThreat } from '../ui/bossbar.js';
-import { applyRow, applyScreen, rowBoxOff, rowTransform } from './projection.js';
+import { applyRow, applyScreen, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
@@ -373,10 +376,21 @@ export class Renderer {
     } else {
       this._drawTerrain(x0, y0, x1, y1, ox, oy, stillWater ? 0 : timeMs);
     }
-    drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
-    drawMarinaSkyline(ctx, W, ox, oy, vw, vh);
     this.weather.update(game, fdt);
     const wx = this.weather.state;
+    this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim);
+    this.amb.drawWater(ctx, ox, oy, timeMs);
+    drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
+    drawMarinaSkyline(ctx, W, ox, oy, vw, vh);
+    // Rain rings, tidal flats and footprints sit on the terrain and water.
+    // The raised deck covers them but still receives the shadows below.
+    this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
+    drawTidalFlats(ctx, W.tidalRoute, ox, oy, vw, vh);
+    if (game.groundMarks) {
+      game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
+      drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, !!game.lowFx, calm);
+    }
+    drawBoardwalkSurface(ctx, W, x0, y0, x1, y1, ox, oy);
     const look = this.atmos.update(game, this._moodOf, fdt);
     const sky = (1 - wx.gloom * 0.84) * (1 - look.shade * 1.45) * (1 - look.cover);
     sun.sky = sky;
@@ -395,15 +409,6 @@ export class Renderer {
     drawHomeTextile(ctx, game, ox, oy, vw, vh);
     const service = game.player.alive && heritageService(game.world, game.player);
     if (service && game.hover?.obj !== service) drawHeritageServiceCue(ctx, service, ox, oy);
-    // Weather (weather.js): the sky for this region and moment, then puddles and
-    // ripples on the ground, under everyone. Looks only; never gameplay.
-    this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
-    drawTidalFlats(ctx, game.world.tidalRoute, ox, oy, vw, vh);
-    // Footprints and water rings where people walked (groundmarks.js), on the ground under everyone.
-    if (game.groundMarks) {
-      game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
-      drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, !!game.lowFx, calm);
-    }
     // Where each fire's warmth reaches (firewarmth.js), on the ground under everyone.
     drawWarmthAreas(ctx, W, ox, oy, vw, vh, timeMs, !!game.lowFx, calm);
     // Critters move on and objects near you react (bushes sway, tall things fade).
@@ -412,15 +417,14 @@ export class Renderer {
       const env = this._critEnv, pc = game.player.renderCenter();
       env.world = game.world; env.zone = game.currentZoneName; env.night = night; env.px = pc.x; env.py = pc.y; env.low = trim;
       this.critters.update(fdt, env, ox, oy, vw, vh);
-      this.critters.drawGround(ctx, ox, oy);
-      this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, this.weather.state, trim);
       const mo = this._moteOpts || (this._moteOpts = {});
       mo.low = !!game.lowFx; mo.trim = !!game.fxTrim; mo.calm = calm;
-      this.motes.update(game, fdt, timeMs, ox, oy, vw, vh, night, this.weather.state, this.amb.wind, mo);
+      this.motes.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, this.amb.wind, mo);
     }
 
     // Depth-sorted drawables.
     const drawables = [];
+    this.critters.collectStanding(main, W, ox, oy, drawables);
     if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
       (o.def.type === 'scenery' && o.objId === 'lamp');
@@ -444,6 +448,7 @@ export class Renderer {
       drawables.push({ sortY: prop.y + .18, z: 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
+    collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
     for (const o of visObjs) {
       if (o.def.footprint) continue;   // landmarks: below, by their own list
       const type = o.def.type;
@@ -596,6 +601,7 @@ export class Renderer {
     // it's stepping to, and the margin is wider than either check below, so
     // nothing that could show is left out.
     const near = this._npcsInView || (this._npcsInView = []);
+    const focus = game.player.target?.mechHealer || game.player.target;
     near.length = 0;
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
@@ -668,8 +674,10 @@ export class Renderer {
       // darken the bodies behind them. Follow footfalls, lunges and knockback.
       const sx = cx + off.x, sy = cy + 12 * sc + off.y;
       const face = (n.faceX || n.facing?.dx || 1) < 0 ? -1 : 1;
+      const posing = worldSun?.on && !calm && n.def.boss && n === focus
+        ? bossShadowPose(n.swingProgress?.(), windAge, n.castT > 0 ? 1 - n.castT / 700 : 0, this._bossShadowPose ||= {}) : null;
       const cast = worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
-        calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1));
+        calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1), posing);
       drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
       if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
@@ -735,7 +743,8 @@ export class Renderer {
       const lift = Math.max(0, -(anim?.ch.by ?? 0));
       const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
       const style = game.combatMode();
-      const cast = worldSun?.on && this.depth.castHeroShadow(ctx, game.jobClass, style, sx, sy, face, worldSun, sky, lift);
+      const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
+      const cast = worldSun?.on && this.depth.castHeroShadow(ctx, game.jobClass, style, sx, sy, face, worldSun, sky, lift, posing);
       const squash = footfall(player.walkPhase, player.animMove > 0) * player.animMove * (player.running ? 0.8 : 0.5);
       drawSunShadow(ctx, sx, sy, 10, 4.5, trim || cast ? null : sun, squash, lift);
       // Struck by a foe whose swing hasn't landed yet: no flinch until it does.
@@ -751,13 +760,15 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = game.player.swingProgress();
         if (sk >= 0 && style === 'magic') this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
+        const weaponId = game.equipment.get('weapon');
         const offhand = game.equipment.get('shield'), dualWield = game.equipment.isDualWielding();
         const offhandWeapon = !!offhand && !!getItem(offhand).equip?.weaponType;
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx, appearance: visibleAppearance(game),
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
-          hasBody: !!game.equipment.get('body'), hasWeapon: !!game.equipment.get('weapon'), weaponType: style,
+          hasBody: !!game.equipment.get('body'), hasWeapon: !!weaponId, weaponType: style,
+          weaponId, offhandWeaponId: offhandWeapon ? offhand : null,
           hasCape: !!game.equipment.get('cape'), hasHelm: !!game.equipment.get('head'),
           hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand),
           offhandWeapon,
@@ -774,7 +785,7 @@ export class Renderer {
     this._holdForStrike(timeMs);
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
     { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.hitTimes[0] - timeMs : this._foeWait); }
-    this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // glints, flock shadows, cats, town birds (ambient.js)
+    this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // flock shadows, cats, town birds (ambient.js)
     this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
     if (ground) {
       // The flat ground onto the screen, row by row at each row's distance (depthview.js).
@@ -797,12 +808,9 @@ export class Renderer {
 
     this._drawClueMarker(ox, oy, vw, vh, timeMs);
     if (this._lairLabel) { const l = this._lairLabel; this._lairLabel = null; this._drawLairLabel(l.text, l.cx, l.cy); }
-    // Things drifting in the air are drawn as they are about you (the row you stand on).
-    if (pj) applyRow(ctx, pj, pj.fcy);
-    this.amb.drawAir(ctx, ox, oy, timeMs);   // leaves, petals and birds, under the grade
-    this.motes.drawLow(ctx, ox, oy);          // blown sand and sea spray, under it too
-    if (!trim && !calm) this.air.drawShimmer(ctx, game, ox, oy, timeMs, heatShimmer(dayPhase, wx, game.currentZoneName));
-    if (pj) applyScreen(ctx, pj);
+    this.amb.drawAir(ctx, ox, oy, timeMs, pj);   // leaves, petals and birds, under the grade
+    this.motes.drawLow(ctx, ox, oy, pj);          // blown sand and sea spray, under it too
+    if (!trim && !calm) this.air.drawShimmer(ctx, game, ox, oy, timeMs, heatShimmer(dayPhase, wx, game.currentZoneName), pj);
     // Age the impacts once before sampling their lights and drawing them.
     game.cfx.update(game.hitStop > 0 ? fdt * 0.12 : fdt);
     // The light pass (lighting.js) paints the grade and the night's darkness
@@ -817,11 +825,9 @@ export class Renderer {
     // things left to paint on a phone that can't keep up.
     if (!game.fxTrim) this._drawVignette(svw, svh, night);
     this.fore.draw(ctx, game, svw, svh, cam.cx, cam.cy, timeMs, this.amb.wind, night, trim, calm);   // forest leaves in the foreground
-    if (pj) applyRow(ctx, pj, pj.fcy);
     this.critters.drawAir(ctx, ox, oy, timeMs, pj);   // (each at its own row while tilted)
-    if (pj) applyRow(ctx, pj, pj.fcy);
-    this.motes.drawGlow(ctx, ox, oy, timeMs);   // sunlit motes and glow-flies, over the night
     if (pj) applyScreen(ctx, pj);
+    this.motes.drawGlow(ctx, ox, oy, timeMs, pj);   // sunlit motes and glow-flies, over the night
     this.fest.drawSky(ctx, game, svw, svh, fdt, trim);   // festival fireworks after dark (festivalfx.js)
     const kite = pj && game.player.action?.type === 'wau';
     if (kite) applyRow(ctx, pj, game.player.renderCenter().y + 12 - oy);   // tilted: the string starts at your hands
@@ -1473,11 +1479,9 @@ export class Renderer {
       const x = e.x + (e.ex - e.x) * t - ox;
       const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'arrow') {
-        const look = ARROW_LOOK[(e.ammo || '').replace(/_arrow$/, '')] || ARROW_LOOK.default;
-        // A fletched arrow arcing out of the bow to its target: it rises and
-        // falls along a shallow parabola, tilting with its flight, with a
-        // white streak behind it.
-        const arc = e.arc || 0;
+        const look = ARROW_LOOK[(e.ammo || '').replace(/_arrow$/, '')] || (e.crossbow ? ARROW_LOOK.crossbow : ARROW_LOOK.default);
+        // Crossbow bolts have a shorter shaft and a shallower visual arc.
+        const arc = shotLift(e, 0.5);
         const at = (tt) => ({ x: e.x + (e.ex - e.x) * tt - ox, y: e.y + (e.ey - e.y) * tt - oy - Math.sin(tt * Math.PI) * arc });
         const pt = at(t);
         const ang = Math.atan2(e.ey - e.y - Math.PI * Math.cos(t * Math.PI) * arc, e.ex - e.x);
@@ -1492,7 +1496,7 @@ export class Renderer {
           ctx.globalAlpha = fade; ctx.strokeStyle = look.trail; ctx.lineWidth = w; ctx.stroke();
         }
         ctx.globalAlpha = 1;
-        ctx.translate(pt.x, pt.y); ctx.rotate(ang); ctx.scale(1.5 * look.size, 1.5 * look.size);
+        ctx.translate(pt.x, pt.y); ctx.rotate(ang); ctx.scale((e.crossbow ? 1 : 1.5) * look.size, 1.5 * look.size);
         if (look.glow || e.crit) {   // the better arrows (and crits) shine as they fly
           ctx.globalAlpha = 0.35; ctx.fillStyle = e.crit ? '#ffd24a' : look.glow;
           ctx.beginPath(); ctx.arc(3, 0, 5, 0, Math.PI * 2); ctx.fill();
@@ -1562,20 +1566,30 @@ export class Renderer {
         continue;
       }
       if (e.kind === 'shuriken') {
-        // A four-pointed throwing star, spinning as it flies.
+        // The weapon leaves the hand, spinning as it flies.
+        const img = e.thrown && itemIconImage(e.thrown);
+        const ring = e.thrown && getItem(e.thrown).equip?.weaponType === 'chakram';
         ctx.save(); ctx.translate(x, y - shotLift(e, t)); ctx.rotate(t * 28); ctx.scale(1.3, 1.3);
         ctx.beginPath();
-        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        if (ring) {
+          ctx.arc(0, 0, 6, 0, Math.PI * 2);
+          ctx.moveTo(3.7, 0); ctx.arc(0, 0, 3.7, 0, Math.PI * 2, true);
+        } else {
+          for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 1.8 : 6; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        }
         ctx.closePath();
         if (accent) strokeAccent(ctx, accent, 3.2, 0.52);
         ctx.globalAlpha = 1;
-        ctx.fillStyle = e.color; ctx.fill();
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill();
+        if (img?.complete && img.naturalWidth) ctx.drawImage(img, -9, -9, 18, 18);
+        else {
+          ctx.fillStyle = e.color; ctx.fill();
+          ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();
+          if (!ring) { ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill(); }
+        }
         ctx.restore();
         continue;
       }
-      // A Zealot's bolt waits in the censer until it's flung, then flies from it (censerSwing.js).
+      // The bolt waits in the censer until it's flung, then flies from it (censerSwing.js).
       const cz = censerBolt(e, t, game, this._now, ox, oy);
       if (cz && cz.t < 0) continue;
       const shot = cz?.e ?? e, phase = cz?.t ?? t;
@@ -2259,7 +2273,8 @@ export class Renderer {
   // ---------------- Overhead UI (bars, hitsplats, name) ----------------
   _drawNodeLabels(ox, oy, objs = this.game.world.objects) {
     const { ctx, game } = this;
-    const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
+    const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH;
+    this._drawWayfindingLabels(ox, oy, objs, vw, vh);
     ctx.font = '10px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     // Settings > World labels: in Smart mode only the hovered, worked and
     // nearest workable nodes get a pill (see worldlabels.js); Off draws none.
@@ -2274,23 +2289,31 @@ export class Renderer {
       if (cx < -30 || cx > vw + 30 || cy < -20 || cy > vh + 20) continue;
       const alpha = objectLabelAlpha(game, o, mode);
       if (alpha <= 0) continue;
-      if (pj) applyRow(ctx, pj, cy + (rock?.foot ?? 13));
-      ctx.globalAlpha = alpha;
+      this._overheadRow(cy + (rock?.foot ?? 13));
       const yy = cy + (rock?.labelY ?? (t === 'tree' ? -30 : -16));
       const label = o.def.label;
       const wpx = ctx.measureText(label).width + 8;
+      const focused = game.hover?.obj === o || game.player.action?.obj === o;
+      const y = this._openLabelY(cx, yy - 3.5, wpx / 2 + 1, 7, -1, focused ? 2 : 0);
+      if (y == null) continue;
+      this._place(cx, y, wpx / 2 + 1, 7);
       // Little white sticker pills, matching the HUD.
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, yy - 10, wpx, 13, 6.5); ctx.fill(); }
-      else ctx.fillRect(cx - wpx / 2, yy - 10, wpx, 13);
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, y - 6.5, wpx, 13, 6.5); ctx.fill(); }
+      else ctx.fillRect(cx - wpx / 2, y - 6.5, wpx, 13);
       ctx.strokeStyle = 'rgba(34,48,74,0.35)'; ctx.lineWidth = 1;
-      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, yy - 10, wpx, 13, 6.5); ctx.stroke(); }
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, y - 6.5, wpx, 13, 6.5); ctx.stroke(); }
       ctx.fillStyle = t === 'tree' ? '#1F7A3D' : t === 'fishing' ? '#1F6FA8' : '#5E594F';
-      ctx.fillText(label, cx, yy);
+      ctx.fillText(label, cx, y + 3.5);
       ctx.globalAlpha = 1;
     }
-    // Keep street names compact. Touch targets use the same projected bounds
-    // as the paint, so they stay aligned when the camera tilts or zooms.
+  }
+
+  /** Keep street names clear of combat and quest labels. The tappable bounds
+   *  move with the pill so they stay aligned through tilt, zoom and crowding. */
+  _drawWayfindingLabels(ox, oy, objs, vw, vh) {
+    const { ctx, game } = this;
     const hits = this._travelHits || (this._travelHits = []);
     this._travelHitCount = 0;
     for (const o of objs) {
@@ -2298,7 +2321,7 @@ export class Renderer {
       if (!info) continue;
       const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - tileLift(game.world?.relief, o.x, o.y);
       if (cx < -40 || cx > vw + 40 || cy < -20 || cy > vh + 20) continue;
-      if (pj) applyRow(ctx, pj, cy + 13);
+      this._overheadRow(cy + 13);
       const station = !o.sign;
       let left = station ? cx + 16 : cx;
       const top = cy - (info.kind ? 23 : 20);
@@ -2307,12 +2330,16 @@ export class Renderer {
       // A place name by the side of the screen slides in to stay whole (a phone
       // showed "utcrop" for Kampong Outcrop), by at most half its width.
       if (m?.a > 0) left = pillInView(left, pill.w, m.a, m.e, ctx.canvas?.width || vw * dpr, 4 * dpr);
-      drawPill(ctx, pill, left, top);
+      const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
+      const y = this._openLabelY(left, top, hw, hh, -1, 1) ?? this._openLabelY(left, top + PILL_ROW, hw, hh, 1, 0);
+      if (y == null) continue;
+      this._place(left, y, hw, hh);
+      drawPill(ctx, pill, left, y);
       if (!m) continue;
       const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
       this._travelHitCount++;
-      hit.x = (left * m.a + top * m.c + m.e) / dpr;
-      hit.y = (left * m.b + top * m.d + m.f) / dpr;
+      hit.x = (left * m.a + y * m.c + m.e) / dpr;
+      hit.y = (left * m.b + y * m.d + m.f) / dpr;
       hit.half = Math.max(22, pill.w * m.a / dpr / 2 + 3);
       hit.depth = Math.max(22, 30 * m.d / dpr);
       hit.obj = o;
@@ -2330,22 +2357,30 @@ export class Renderer {
     return best;
   }
 
-  /** Note a label's spot (centre x and y, half width and height) for this frame.
-   *  The list is kept between frames and reset by count, so placing labels
-   *  makes no garbage. */
-  _place(x, y, hw, hh = PILL_ROW / 2) {
-    const r = this._placed[this._nPlaced] || (this._placed[this._nPlaced] = {});
-    r.x = x; r.y = y; r.hw = hw; r.hh = hh;
-    this._nPlaced++;
+  /** Draw and reserve each label at the row of the actor or object it follows. */
+  _overheadRow(y) {
+    const pj = this._pj;
+    if (!pj) return;
+    const row = this._overhead?.at(y);
+    if (!row) { applyRow(this.ctx, pj, y); return; }
+    const D = pj.D || 1;
+    this.ctx.setTransform(D * row.a, 0, 0, D * row.d, D * row.e, D * row.f);
   }
 
-  /** True when a label at (x, y) would print over one placed already. */
-  _placeHits(x, y, hw, hh = PILL_ROW / 2) {
-    for (let i = 0; i < this._nPlaced; i++) {
-      const r = this._placed[i];
-      if (Math.abs(r.x - x) < r.hw + hw && Math.abs(r.y - y) < r.hh + hh) return true;
+  _place(x, y, hw, hh = PILL_ROW / 2) {
+    this._overhead?.reserve(x, y, hw, hh);
+  }
+
+  _placeHits(x, y, hw, hh = PILL_ROW / 2, checkEdges = false) {
+    return this._overhead?.blocked(x, y, hw, hh, checkEdges) || false;
+  }
+
+  /** The first clear line near a label's home, or null when it has to yield. */
+  _openLabelY(x, y, hw, hh, direction, steps) {
+    for (let i = 0; i <= steps; i++, y += direction * PILL_ROW) {
+      if (!this._placeHits(x, y, hw, hh, true)) return y;
     }
-    return false;
+    return null;
   }
 
   /** Your name over your head (a white sticker pill, namepill.js), with your
@@ -2381,16 +2416,12 @@ export class Renderer {
   _drawOverheads(ox, oy, objs, calm = !motionOK(this.game)) {
     const { ctx, game } = this;
     this._pillRes = pillRes(game.camera);
-    this._drawNodeLabels(ox, oy, objs);
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
-    // Tilted, each name and bar is drawn at its owner's row (projection.js);
-    // the spacing checks below stay in flat terms, near enough at these sizes.
+    const layout = this._overhead ||= new OverheadLayout();
+    layout.begin(pj, vw, vh, game.camera.zoom, game.photoMode ? null : game.overheadHud);
     if (pj) { const sh = game.waves?.active && game.waves.shrine; applyRow(ctx, pj, sh ? sh.y * TILE + 29 - oy : pj.fcy); }
     drawGateShrine(ctx, game, ox, oy, vw, vh);   // the Endless Gate's shrine: its bar and hit flash
     const mode = labelMode(game);
-    // Labels drawn so far this frame (names, tags, your status), to keep them apart.
-    this._placed ||= [];
-    this._nPlaced = 0;
     // Hit numbers go down first, so the names, bars and tags drawn after them
     // always sit on top and stay readable in a crowded fight.
     this._drawSplats(ox, oy);
@@ -2412,6 +2443,7 @@ export class Renderer {
     const showPlayerBar = pc && playerBarVisible(game);
     let ambientBubbles = 0;
     if (pc) {
+      this._overheadRow(pc.y - oy + 12);
       if (showPlayerBar) this._place(pc.x - ox, pc.y - oy - 47, 24);
       if (ownName) this._place(pc.x - ox, pc.y - oy - OWN_NAME_Y, namePill(ctx, game.player.name, 'own', this._pillRes).w / 2 + 1);
       if (status) {
@@ -2419,7 +2451,8 @@ export class Renderer {
         this._place(pc.x - ox, pc.y - oy - 71, ctx.measureText(status[0]).width / 2 + 5);
       }
     }
-    this._drawCombatCues(visible, target, ox, oy, vw, vh, calm);
+    const actors = this._overheadActors ||= [];
+    let count = 0;
     for (const n of npcs) {
       if (!n.alive) continue;
       // Most of the crowd near you (sixty tiles each way) is off screen: skip
@@ -2442,45 +2475,69 @@ export class Renderer {
       if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60) continue;
       const sc = n.def.scale || 1;
       const yo = -(20 * sc) - 6;
-      if (pj) applyRow(ctx, pj, c.y - oy + 12);
       const focusedTown = smart && !n.attackable && game.hover?.npc === n;
+      const required = boss || n.champion || targeted || focusedTown || moral || (!n.attackable && named && questNpcIds(game).has(n.npcId));
+      const a = actors[count] ||= {};
+      count++;
+      a.n = n; a.c = c; a.sc = sc; a.yo = yo; a.boss = boss;
+      a.targeted = targeted; a.incidental = incidental; a.moral = moral;
+      a.named = named; a.focusedTown = focusedTown; a.required = required;
+      a.pass = targeted ? 0 : required ? 1 : 2;
+
+      // These cues must keep their space even when another creature is drawn first.
+      const x = c.x - ox, y = c.y - oy;
+      if (boss || targeted || (!incidental && n.combatLatch > 0)) {
+        this._overheadRow(y + 12);
+        this._place(x, y + yo + 3, boss ? 31 : 16, 4);
+        this._healthBar(x, y + yo, n.hp / n.maxHp, boss);
+      }
+      if (moral || n.telegraph > 0) {
+        this._overheadRow(y + 12);
+        if (n.telegraph > 0) {
+          this._place(x, y + yo - 17, 12);
+          drawDangerMark(ctx, x, y + yo - 17);
+        } else {
+          const py = y + yo - 8 + Math.sin(performance.now() * 0.005) * 1.5;
+          this._place(x, py - 6, 6);
+          ctx.font = '900 14px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3.5; ctx.strokeText('!', x, py);
+          ctx.fillStyle = '#FFD24A'; ctx.fillText('!', x, py);
+        }
+      }
+    }
+    this._drawBossCasts(visible, ox, oy, vw, vh);
+    this._drawCombatCues(visible, target, ox, oy, vw, vh, calm);
+
+    // Target first, then bosses, champions, and quest NPCs, then the crowd.
+    for (let pass = 0; pass < 3; pass++) for (let i = 0; i < count; i++) {
+      const a = actors[i];
+      if (pass !== a.pass) continue;
+      const { n, c, sc, yo, boss, targeted, incidental, moral, named, focusedTown, required } = a;
+      this._overheadRow(c.y - oy + 12);
       const ambient = smart && !boss && !targeted && n.target !== game.player;
       let talking = false;
-      if (!incidental && n.chatTimer > 0 && n.chatText && !focusedTown && (!ambient || ambientBubbles < 2)) {
+      if (!incidental && (!named || !required) && n.chatTimer > 0 && n.chatText && (!ambient || ambientBubbles < 2)) {
         const px = c.x - ox, py = c.y - oy + yo - 18.5;
         const bubble = namePill(ctx, n.chatText, 'town', this._pillRes);
         const hw = bubble.w / 2;
         const overHero = pc && pillOverHero(bubble, c.x - pc.x, py + oy - pc.y);
-        if (!ambient || (!overHero && !this._placeHits(px, py, hw))) {
+        if ((!ambient || !overHero) && !this._placeHits(px, py, hw, PILL_ROW / 2, true)) {
           this._place(px, py, hw);
           drawPill(ctx, bubble, px, py);
           talking = true;
           if (ambient) ambientBubbles++;
         }
       }
-      if (boss || targeted || (!incidental && n.combatLatch > 0)) this._healthBar(c.x - ox, c.y - oy + yo, n.hp / n.maxHp, boss);
-      if (moral && !talking) {
-        // A small gold "!" bobbing over their head until you have chosen.
-        const px = c.x - ox, py = c.y - oy + yo - 8 + Math.sin(performance.now() * 0.005) * 1.5;
-        ctx.font = '900 14px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3.5; ctx.strokeText('!', px, py);
-        ctx.fillStyle = '#FFD24A'; ctx.fillText('!', px, py);
-      }
-      if (n.telegraph > 0) {
-        const px = c.x - ox, py = c.y - oy + yo - 17;
-        this._place(px, py, 12);
-        drawDangerMark(ctx, px, py);
-      }
       if (named && (boss || n.champion)) {
         const px = c.x - ox;
         let py = c.y - oy + yo - 9;   // a pill sitting on the health bar
         // A gold pill for a champion, a red one for a boss.
         const pill = namePill(ctx, n.champion ? `★ ${n.name}` : n.name, n.champion ? 'champion' : 'boss', this._pillRes);
-        // Bosses and champions always wear their name, but step up a line
-        // (twice at most) rather than print over a name already there.
-        const hw = pill.w / 2;
-        for (let k = 0; k < 2 && this._placeHits(px, py, hw); k++) py -= PILL_ROW;
-        this._place(px, py, hw);
+        // Try the next lines above the boss before using the space at its feet.
+        const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
+        py = this._openLabelY(px, py, hw, hh, -1, 4)
+          ?? this._openLabelY(px, c.y - oy + 16 * sc + 9, hw, hh, 1, 4) ?? py;
+        this._place(px, py, hw, hh);
         drawPill(ctx, pill, px, py);
       } else if (named && !talking) {
         // Everyone else: a smaller pill, cream for townsfolk and, for a foe,
@@ -2500,44 +2557,41 @@ export class Renderer {
         }
         // Two foes side by side would print their names over each other: step
         // this one down a line (twice at most), or leave it off if still crowded.
-        const hw = pill.w / 2;
-        let tries = 0;
-        while (this._placeHits(px, py, hw) && tries < 2) { py += PILL_ROW; tries++; }
-        if (this._placeHits(px, py, hw) && !targeted && !focusedTown) continue;
-        this._place(px, py, hw);
+        const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
+        const open = this._openLabelY(px, py, hw, hh, 1, required ? 4 : 2);
+        if (open == null && !required) continue;
+        py = open ?? this._openLabelY(px, py - PILL_ROW, hw, hh, -1, 2) ?? py;
+        this._place(px, py, hw, hh);
         drawPill(ctx, pill, px, py);
       }
       if (targeted) {
-        const px = c.x - ox;
-        // A compact tag: race icon, ▲ effective / ▼ resisted, and one status
-        // count. The weakness, armour and every wound are spelt out in the
-        // battle bar instead (worldlabels.js foeDetails). A navy pill, its
-        // words coloured by the matchup, above the health bar and clear of the
-        // picture (worldlabels.js targetTagY): under the bar it sat on the
-        // monster's face. Drawn after the names, so it steps round them.
-        let py = c.y - oy + targetTagY(sc, yo, n.def.sprite);
+        const centre = c.x - ox, feet = c.y - oy + 16 * sc + 9;
+        // The matchup and status tag keeps clear of warnings and names. The
+        // battle bar still carries the full target details (foeDetails).
+        let home = c.y - oy + targetTagY(sc, yo, n.def.sprite);
         const m = game.raceMatchup(n);
         const pill = namePill(ctx, targetTag(game, n), m === 'strong' ? 'tagStrong' : m === 'weak' ? 'tagWeak' : 'tagEven', this._pillRes);
-        const hw = pill.w / 2;
-        // The "!" of a charging blow or a choice waiting (up to 25px over the
-        // bar) stays in view: the tag goes up over it while it shows.
-        if (n.telegraph > 0 || moral) py = Math.min(py, c.y - oy + yo - 27 - TAG_H / 2);
-        // Clear of a name already there: a line higher (twice at most). Always drawn.
-        for (let k = 0; k < 2 && this._placeHits(px, py, hw); k++) py -= PILL_ROW;
-        // Near the top of the view it would be cut off: under the feet instead
-        // (below a name there), still clear of the picture.
-        if (py - TAG_H / 2 < 2) {
-          py = c.y - oy + 16 * sc + 9;
-          for (let k = 0; k < 2 && this._placeHits(px, py, hw); k++) py += PILL_ROW;
+        const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
+        if (n.telegraph > 0 || moral) home = Math.min(home, c.y - oy + yo - 27 - TAG_H / 2);
+        let px = centre;
+        let py = this._openLabelY(px, home, hw, hh, -1, 4)
+          ?? this._openLabelY(px, feet, hw, hh, 1, 4);
+        // Alongside the target when its overhead and feet are too crowded.
+        for (const offset of [-1, 1]) {
+          if (py != null) break;
+          const side = centre + offset * (hw + Math.max(26, 30 * sc));
+          const beside = this._openLabelY(side, c.y - oy, hw, hh, -1, 2);
+          if (beside != null) { px = side; py = beside; }
         }
-        this._place(px, py, hw);
+        py ??= home;
+        this._place(px, py, hw, hh);
         drawPill(ctx, pill, px, py);
       }
     }
     if (game.player.alive) {
       const c = game.player.renderCenter();
       const px = c.x - ox, py = c.y - oy;
-      if (pj) applyRow(ctx, pj, py + 12);
+      this._overheadRow(py + 12);
       // Your own bar, in a fight or while hurt (not only with a target), with
       // a drain trail on each loss (playerhp.js). A foe's blow still on its
       // way leaves the bar as it was until the blow lands, like your flinch.
@@ -2555,12 +2609,12 @@ export class Renderer {
       if (ownName) this._drawOwnName(px, py, status);
     }
     this._drawGatherRing(ox, oy);
-    this._drawBossCasts(visible, ox, oy, vw, vh);
+    this._drawNodeLabels(ox, oy, objs);
   }
 
   /** Lock-on and mechanic cues sit above the particles, with room reserved for the names. */
   _drawCombatCues(npcs, target, ox, oy, vw, vh, calm) {
-    const { ctx, game } = this, pj = this._pj;
+    const { ctx, game } = this;
     const time = this._now || 0;
     const next = game.autoBattle && game.autoNextFoe !== target ? game.autoNextFoe : null;   // auto battle's next foe (autoflow.js)
     for (const n of npcs) {
@@ -2570,13 +2624,13 @@ export class Renderer {
       const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = n.def.scale || 1;
-      if (pj) applyRow(ctx, pj, y + 12);
+      this._overheadRow(y + 12);
       if (selected) this._lockOn(x, y + 12 * sc, sc, time, calm);
       else if (n === next) this._nextMark(x, y + 12 * sc, sc);
       if (healer) {
         let hy = y + targetTagY(sc, -20 * sc - 6, n.def.sprite);
         for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy -= PILL_ROW;
-        if (hy < 8) {
+        if (this._placeHits(x, hy, 8, PILL_ROW / 2, true)) {
           hy = y + 14 * sc + 10;
           for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy += PILL_ROW;
         }
@@ -2598,7 +2652,8 @@ export class Renderer {
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const hw = bossCastHalfWidth(ctx, n.mech.md.name), sc = n.def.scale || 1;
       // Use this creature's projected row when checking the screen edges.
-      const row = pj && rowTransform(pj, y + 12, 0, this._castRow ||= {});
+      this._overheadRow(y + 12);
+      const row = pj && this._overhead.row;
       const minY = (row ? (2 - row.f) / row.d : 2) + above;
       const maxY = (row ? (pj.vh - 2 - row.f) / row.d : vh - 2) - below;
       const near = Math.min(maxY, y - 34 * sc - 10);
@@ -2612,7 +2667,6 @@ export class Renderer {
       // In a packed fight the interrupt cue takes priority over a label.
       if (cy > maxY) cy = Math.max(minY, near);
       this._place(x, cy + mid, hw, hh);
-      if (pj) applyRow(ctx, pj, y + 12);
       drawBossCast(ctx, n.mech, x, cy, time, detail);
     }
   }

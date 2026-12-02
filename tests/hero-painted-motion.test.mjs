@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ANIM_ART, drawHeroBack, drawSwingArm, heroBackReady } from '../src/render/heroAnimArt.js';
+import { sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
 
 function withPictures(run) {
@@ -20,10 +21,10 @@ function withPictures(run) {
 }
 
 function recordArt() {
-  const draws = [], stack = [];
+  const draws = [], stack = [], fists = [];
   let angle = 0, scale = 1, x = 0, y = 0;
   return {
-    globalAlpha: 1, draws,
+    globalAlpha: 1, draws, fists,
     save() { stack.push([angle, scale, x, y, this.globalAlpha]); },
     restore() { [angle, scale, x, y, this.globalAlpha] = stack.pop(); },
     rotate(turn) { angle += turn; },
@@ -33,6 +34,7 @@ function recordArt() {
       y += scale * (Math.sin(angle) * dx + Math.cos(angle) * dy);
     },
     drawImage(img, dx, dy, w, h) { draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha }); },
+    beginPath() {}, moveTo() {}, lineTo() {}, arc(x, y) { fists.push([x, y]); }, fill() {}, stroke() {},
   };
 }
 
@@ -124,4 +126,59 @@ test('the Swordsman carries a buckler in the rear view while a shield is equippe
     assert.ok(drawHeroBack(ctx, { jobClass: 'swordsman', backView: true, hasShield }));
     assert.ok(ctx.draws.some(({ src }) => src.endsWith(hasShield ? '_backbuckler.webp' : '_backother.webp')));
   }
+}));
+
+test('a rear-facing Archer carries the equipped crossbow through aim and shot', () => withPictures((images) => {
+  const opts = { jobClass: 'archer', backView: true, weaponId: 'bronze_crossbow', offhandWeaponId: null,
+    appearance: { weapon: 'oak_shortbow' } };
+  assert.ok(heroBackReady(opts.jobClass, opts));
+  assert.ok(images.has('assets/creatures/hero/anim/archer_backbody.webp'));
+  assert.ok(!images.has('assets/creatures/hero/anim/archer_backarm.webp'), 'readiness needs only weapon-free art');
+  const itemAt = (anim) => {
+    const ctx = recordArt();
+    assert.ok(drawHeroBack(ctx, { ...opts, anim }));
+    const item = ctx.draws.find(({ src }) => src.endsWith('/item-bronze_crossbow.webp'));
+    assert.ok(item, 'the exact crossbow is visible');
+    assert.ok(!ctx.draws.some(({ src }) => /shortbow|_(backarm|backstrike)\.webp$/.test(src)), 'no baked or mismatched bow');
+    assert.equal(ctx.fists.length, 2, 'the other hand braces the crossbow');
+    assert.ok(ctx.fists[1][0] < ctx.fists[0][0], 'the support point mirrors with the stock');
+    return [item.x, item.y, item.angle];
+  };
+  const rest = itemAt(), aim = itemAt(sampleHeroClip('crossbow', 0.4, { kind: 'combat' }));
+  const release = itemAt(sampleHeroClip('crossbow', 0.62, { kind: 'combat' }));
+  assert.notDeepEqual(aim, rest);
+  assert.notDeepEqual(release, aim);
+}));
+
+test('real rear poses draw the two equipped weapons independently and leave empty hands bare', () => withPictures(() => {
+  const draw = (opts) => {
+    const ctx = recordArt();
+    assert.ok(drawHeroBack(ctx, { jobClass: 'rogue', backView: true, ...opts }));
+    assert.ok(!ctx.draws.some(({ src }) => /_(backarm|backstrike)\.webp$/.test(src)));
+    return ctx.draws.filter(({ src }) => src.includes('/item-'));
+  };
+  const pair = draw({ weaponId: 'iron_dagger', offhandWeaponId: 'dragon_dagger' });
+  assert.deepEqual(pair.map(({ src }) => src.split('/').at(-1)), ['item-dragon_dagger.webp', 'item-iron_dagger.webp']);
+  assert.ok(pair[0].x > 0 && pair[1].x < 0, 'the two daggers stay on opposite sides of the torso');
+  assert.deepEqual(draw({ weaponId: null, offhandWeaponId: null }), []);
+  const shield = recordArt();
+  assert.ok(drawHeroBack(shield, { jobClass: 'swordsman', backView: true, weaponId: null, offhandWeaponId: null, hasShield: true }));
+  assert.ok(shield.draws.some(({ src }) => src.endsWith('_backbuckler.webp')));
+}));
+
+test('rear combat poses keep both claws and put thrown items away at each hand’s release', () => withPictures(() => {
+  const items = (opts) => {
+    const ctx = recordArt();
+    assert.ok(drawHeroBack(ctx, { ...opts, backView: true }));
+    return ctx.draws.filter(({ src }) => src.includes('/item-')).map(({ src }) => src.split('/').at(-1));
+  };
+  assert.deepEqual(items({ jobClass: 'brawler', weaponId: 'bronze_claws', offhandWeaponId: null }),
+    ['item-bronze_claws.webp', 'item-bronze_claws.webp']);
+  const ninja = { jobClass: 'ninja', weaponId: 'bronze_shuriken', offhandWeaponId: 'iron_shuriken' };
+  assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.30) }),
+    ['item-iron_shuriken.webp', 'item-bronze_shuriken.webp']);
+  assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.50) }), ['item-iron_shuriken.webp']);
+  assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.80) }), []);
+  assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.99) }),
+    ['item-iron_shuriken.webp', 'item-bronze_shuriken.webp']);
 }));

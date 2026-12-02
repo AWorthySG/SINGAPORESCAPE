@@ -14,6 +14,7 @@ import { Renderer, splatSide, SPLAT_SIDE } from '../src/render/renderer.js';
 import { namePill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_ROW, PILL_STYLES } from '../src/render/namepill.js';
 import { BOSS_CAST_EXTENT } from '../src/render/bossmechfx.js';
 import { makeProjection, rowTransform } from '../src/render/projection.js';
+import { OverheadLayout } from '../src/render/overheadlayout.js';
 import { MINIMAP_RGB, paintMinimapTerrain, minimapNpcKind } from '../src/render/minimapart.js';
 import { TERRAIN } from '../src/data/world.js';
 
@@ -105,16 +106,66 @@ test('a boss cast stays clear of name and target pills in flat and depth views',
       assert.ok(label, 'the cast cue is drawn');
       const cy = label.y + 3;
       assert.equal(cy > y, y === 24, 'the cue moves below the boss only near the top');
-      const cue = r._placed[r._nPlaced - 1];
-      for (const pill of r._placed.slice(0, r._nPlaced - 1)) {
+      const row = pj ? rowTransform(pj, y + 12) : { a: 1, d: 1, e: 0, f: 0 };
+      const cueX = label.x * row.a + row.e, cueY = (cy + (below - above) / 2) * row.d + row.f;
+      const placed = r._overhead.boxes.slice(0, r._overhead.count);
+      const cue = placed.find((box) => Math.abs(box.x - cueX) < 1e-6 && Math.abs(box.y - cueY) < 1e-6);
+      assert.ok(cue, 'the cue reserves its projected bounds');
+      for (const pill of placed) {
+        if (pill === cue) continue;
         assert.ok(Math.abs(pill.y - cue.y) >= pill.hh + cue.hh || Math.abs(pill.x - cue.x) >= pill.hw + cue.hw,
           'the whole cast cue has room beside each label');
       }
-      const row = pj ? rowTransform(pj, y + 12) : { d: 1, f: 0 };
       assert.ok((cy - above) * row.d + row.f >= 0);
       assert.ok((cy + below) * row.d + row.f <= 700);
     }
   }
+});
+
+test('overhead collision compares projected rows and live HUD bounds at the current zoom', () => {
+  const projection = makeProjection(2, 390, 664), layout = new OverheadLayout();
+  const blockers = [{ left: 200, right: 310, top: 100, bottom: 164 }];
+  layout.begin(projection, 390, 664, 1.25, blockers);
+  const y = projection.fcy - 140, x = projection.fcx;
+  layout.at(y);
+  layout.reserve(x, y - 40, 40, 8);
+  const [first] = layout.boxes;
+  const near = layout.at(projection.fcy + 120);
+  const matchingRow = (first.y - near.f) / near.d;
+  assert.ok(Math.abs(matchingRow - (y - 40)) > 16, 'the flat positions do not collide');
+  assert.ok(layout.blocked(x, matchingRow, 40, 8), 'the drawn rectangles collide');
+  const hudX = (255 / layout.zoom - near.e) / near.a;
+  const hudY = (132 / layout.zoom - near.f) / near.d;
+  assert.ok(layout.blocked(hudX, hudY, 3, 3), 'the label overlaps the measured HUD at this zoom');
+  layout.begin(null, 390, 664, 1, []);
+  assert.ok(!layout.blocked(x, matchingRow, 40, 8), 'old reservations and blockers are gone on the next frame');
+});
+
+test('a quest giver keeps her name while chatter and resource labels yield to her and the HUD', () => {
+  const g = newGame(), p = g.player;
+  const giver = new NPC('guide', p.x + 2, p.y, 0, {});
+  const neighbour = new NPC('banker', giver.x, giver.y, 0, {});
+  neighbour.chatTimer = 4; neighbour.chatText = 'Ambient chatter';
+  g.quests.test_quest = { state: 'active' };
+  g.questGuide = () => ({ kind: 'npc', npcId: giver.npcId });
+  g.worldLabels = 'all';
+  g.nearbyNpcs = () => [neighbour, giver];
+  const { r, ctx, ox, oy } = rendererFor(g);
+  r._drawOverheads(ox, oy, []);
+  const name = ctx.texts.find((t) => t.s === giver.name);
+  assert.ok(name, 'the quest giver has a name');
+  const c = giver.renderCenter(), sc = giver.def.scale || 1;
+  const overlapY = c.y - oy - 20 * sc - 8 - 18.5;
+  // Cover the speech line as well. The ordinary name still has room to move.
+  g.overheadHud = [{ left: name.x - 70, right: name.x + 70, top: overlapY - 8, bottom: overlapY + 8 }];
+  const objectAt = (label, x, y) => ({ x: (ox + x - 16) / 32, y: (oy + y + 33.5 - 16) / 32, def: { type: 'tree', label } });
+  ctx.texts.length = 0;
+  r._drawOverheads(ox, oy, [objectAt('Crowded tree', name.x, name.y - 0.5), objectAt('Open tree', 180, 400)]);
+  const labels = ctx.texts.map((t) => t.s);
+  assert.ok(labels.includes(giver.name));
+  assert.ok(labels.includes('Open tree'));
+  assert.ok(!labels.includes('Crowded tree'));
+  assert.ok(!labels.includes(neighbour.chatText));
 });
 
 // ---------------- Hit numbers ----------------

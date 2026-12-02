@@ -880,7 +880,12 @@ Object.assign(CLIPS, {
     { ...lunges([0.38, 0.66], { push: 3, lean: 0.1 }), impact: impacts(0.38, 0.66) },
     { trail: { kind: 'line', x0: 16, x1: 34, y: -12 }, trail2: null }),
 });
-for (const c of Object.values(CLIPS)) { c.dur ??= 0; c.loop ??= false; c.beat ??= 0; }
+for (const clip of Object.values(CLIPS)) {
+  clip.dur ??= 0;
+  clip.loop ??= false;
+  clip.beat ??= 0;
+  if (clip.hits) Object.freeze(clip.hits);
+}
 export const HERO_CLIPS = CLIPS;
 export const SERVE_RELEASE_MS = CLIPS.serve.dur * CLIPS.serve.releaseProp;
 
@@ -1012,7 +1017,7 @@ export function actionPropId(game, a) {
 }
 
 // ---------------- Sampling ----------------
-/** Sample a clip at u (0..1) into a fresh animation frame: { id, kind, ch, ... }. */
+/** Sample a clip at u (0..1). Its shared hit times are indexed by hand. */
 export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
@@ -1022,7 +1027,7 @@ export function sampleHeroClip(id, u, info = {}) {
   // The clip walks the painted attack arms through their pictures (arc).
   ch.paint = clip.tracks.arc || clip.tracks.arc2 ? 1 : 0;
   const tool = u >= (clip.takeProp ?? 0) && u < (clip.releaseProp ?? Infinity) ? info.tool || null : null;
-  return { id, u, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool,
+  return { id, u, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool, hits: clip.hits,
     upright: !!clip.upright, trail: clip.trail || null, trail2: clip.trail2 || null, dust: !!clip.dust, tween: clip.tween ?? 1, guardIn: !!clip.guardIn,
     jobClass: info.jobClass, low: !!info.low, calm: !!info.calm, weapon: info.weapon || null, offhand: info.offhand || null };
 }

@@ -7,9 +7,6 @@ import { finishResumeTask } from '../game/resumetask.js';
 import { firstJourneyGoal } from '../game/firstjourney.js';
 import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
-import { getItem } from '../data/items.js';
-import { compareGear, isUpgrade } from '../game/gear.js';
-import { planCarry } from '../game/carry.js';
 import { refineTag } from '../game/refine.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -121,13 +118,8 @@ export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
     // The starter kit and whatever you carried in a loaded save don't count:
     // only pieces that arrive while you play.
     if (!ui._wnUpReady) return;
-    // A piece that wins only once the worn one's ★ and lines move across says so.
-    // (A Monk's gloves go on the other hand, Game.goesOffhand: weighed, and carried to, there.)
-    const slot = game.goesOffhand?.(s.id) ? 'shield' : getItem(s.id).equip?.slot;
-    const viaCarry = !!slot && !isUpgrade(compareGear(s.id, game.equipment, slot === 'shield' ? 'shield' : null, s.q || null, game.combatMode?.()))
-      && !!planCarry(game.equipment, s.id, slot, s.q || null);
     ui.lane?.push({ kind: 'note', key: `wear:${key}`, tag: 'wear', ttl: 9000, priority: 1,
-      html: `<b>&#9650; Upgrade:</b> ${esc(qualityName(s.id, s.q || null))} beats what you wear${viaCarry ? ' once your ★ and lines carry over' : ''}. <button type="button" class="nl-act" data-act="wearbest">Wear it</button>` });
+      html: `<b>&#9650; Base stats:</b> ${esc(qualityName(s.id, s.q || null))} is stronger. <button type="button" class="nl-act" data-act="wearbest">Wear it</button>` });
   };
   // Equip best, from anywhere (the Gear bar, the quick bar, the tracker, a
   // note's Wear it): notes about pieces now worn are stale, the tracker's gear

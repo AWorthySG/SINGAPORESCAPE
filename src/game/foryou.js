@@ -11,7 +11,7 @@
 //  - Hunting: monsters near your fight level whose race your weapon is strong
 //    against (races.js), and the regions with the most monsters at your level.
 //  - Gear: for each slot, the best piece you could wear now that beats what you
-//    have on (gear.js compareGear: mastery and quality count), and where to get it.
+//    have on by base stats, and where to get it.
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { weaponsFor, raceOf, RACES, weaponTypeName } from '../data/races.js';
@@ -23,6 +23,7 @@ import { gatherSources, recipesFor, recipeLabel, regionsOf, itemSources } from '
 import { makeXp } from './skilling.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { gearBySlot, compareGear } from './gear.js';
+import { baseGearGame } from './gearscore.js';
 import { isObtainable } from './discovery.js';
 import { nearestSource } from './encyclopedia.js';
 import { xpRate } from './xprate.js';
@@ -121,10 +122,11 @@ export function gearUpgrades(game) {
   if (!game?.equipment || !game._canEquipNow) return [];
   const out = [];
   const bySlot = gearBySlot();
+  const base = baseGearGame(game), mode = game.combatMode?.();
   for (const slot of EQUIP_SLOTS) {
     for (const id of bySlot[slot] || []) {
       if (!isObtainable(id) || !game._canEquipNow(id)) continue;
-      const c = compareGear(id, game.equipment, null, null, game.combatMode?.());
+      const c = compareGear(id, base.equipment, null, null, mode);
       if (!c || !(c.verdict === 'upgrade' || c.verdict === 'empty') || !(c.ratingDelta > 0)) continue;
       // Only what you could actually get now: a node, shop or monster near your
       // level (nearestSource), or a recipe you have the level for.

@@ -5,7 +5,7 @@
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { censerPose, censerPoints, censerBackTurn, drawCenserSwing, censerBolt, CENSER_RELEASE } from '../src/render/censerSwing.js';
+import { censerPose, censerPoints, censerBackTurn, drawCenserSwing, censerBolt, trackCenserShot, CENSER_RELEASE } from '../src/render/censerSwing.js';
 import { HERO_CLIPS, WEAPON_CLIP, sampleHeroClip } from '../src/render/heroanim.js';
 import { drawRangedHeroRig } from '../src/render/rangedHeroRig.js';
 
@@ -84,7 +84,7 @@ test('the bolt waits in the censer, leaves from it at the release and lands on t
   const ctx = stubCtx();
   ctx.translate(100, 200);   // the hero somewhere on the canvas
   const game = { jobClass: 'zealot', camera: { dpr: 1, zoom: 1 } };
-  const bolt = { type: 'projectile', kind: 'bolt', el: 'holyfire', x: 5, y: 6, ex: 300, ey: 6, life: 240, maxLife: 240 };
+  const bolt = { type: 'projectile', kind: 'bolt', el: 'holyfire', censer: true, x: 5, y: 6, ex: 300, ey: 6, life: 240, maxLife: 240 };
   let now = 1000;
   // The swing starts as the game throws the bolt: it isn't shown yet.
   assert.ok(drawCenserSwing(ctx, IMG, frame(0.02), SX, SY, W, { time: now, jobClass: 'zealot' }));
@@ -104,13 +104,25 @@ test('the bolt waits in the censer, leaves from it at the release and lands on t
   // Its flight is squeezed into the time left: it arrives just as before.
   assert.equal(censerBolt(bolt, 1, game, now + 100, 0, 0).t, 1);
   assert.ok(Math.abs(censerBolt(bolt, 0.75, game, now + 60, 0, 0).t - 0.5) < 1e-9);
-  // Anyone else's bolts, and the Zealot's arrows, fly as they always have.
-  assert.equal(censerBolt({ ...bolt, _cz: undefined }, 0.1, { ...game, jobClass: 'priest' }, now, 0, 0), null);
+  // An orb's bolt and arrows fly as they always have.
+  assert.equal(censerBolt({ ...bolt, censer: false }, 0.1, game, now, 0, 0), null);
   assert.equal(censerBolt({ kind: 'arrow' }, 0.1, game, now, 0, 0), null);
-  // A bolt with no censer swing drawn (facing away, an orb) is not held back.
+  // A bolt with no censer swing drawn is not held back.
   const late = { ...bolt, _cz: undefined };
   assert.equal(censerBolt(late, 0.1, game, now + 1000, 0, 0), null);
   assert.equal(ctx.depth, 0);
+});
+
+test('a Priest with a censer releases the spell from the equipped lantern', () => {
+  const ctx = stubCtx();
+  ctx.translate(100, 200);
+  const game = { jobClass: 'priest', camera: { dpr: 1, zoom: 1 } };
+  const bolt = { type: 'projectile', kind: 'bolt', censer: true, el: 'grace', x: 20, y: 30, ex: 300, ey: 30 };
+  trackCenserShot(ctx, 0.1, 3800, 7, 10);
+  assert.equal(censerBolt(bolt, 0.1, game, 3800, 0, 0).t, -1);
+  trackCenserShot(ctx, CENSER_RELEASE, 3850, 24, -5);
+  const out = censerBolt(bolt, 0.5, game, 3850, 0, 0);
+  assert.deepEqual([out.e.x, out.e.y, out.t], [124, 195, 0]);
 });
 
 test('low graphics, Reduce motion and the full look all draw headlessly, with no flicker under Reduce motion', () => {

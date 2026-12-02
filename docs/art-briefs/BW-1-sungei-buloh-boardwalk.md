@@ -4,7 +4,7 @@ The raised east–west boardwalk uses a painted deck, timber pilings and a front
 rail. The deck is the walkable surface. The pilings sit under it over the water,
 and the rail can cover part of a character who walks behind it.
 
-Make a square sprite sheet of four equal cells in a 2 × 2 grid. Use the painted
+The 1254 × 1254 source sheet has four equal cells in a 2 × 2 grid. Use the painted
 `assets/world/obj-boardwalk.webp`, `assets/world/obj-boardwalk_corner.webp` and
 `assets/world/obj-fence.webp` for the timber palette and ink weight.
 

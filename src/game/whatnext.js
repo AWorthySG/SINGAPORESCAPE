@@ -22,7 +22,8 @@ import { QUESTS } from '../data/quests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
-import { gearMarker } from './gearmark.js';
+import { gearMarker, offhandGain } from './gearmark.js';
+import { wouldWear } from './bestpick.js';
 import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
@@ -48,9 +49,8 @@ function beatsWorn(game, s, mark = gearMarker(game)) {
   if (game.jobClass && !canWear(game.jobClass, s.id)) return false;
   if (!meetsReq(s.id, game.skills).ok) return false;
   if (game._canEquipNow && !game._canEquipNow(s.id)) return false;
-  // The bag's ▲ (gearmark.js): Equip best's own test, ★ and lines carried over,
-  // and its off-hand pass for dual wielders, so the note and the arrow agree.
-  return mark(s.id, s.q || null) === 'up';
+  // An Equip best suggestion needs a base upgrade and a swap the action can make.
+  return mark(s.id) === 'up' && (wouldWear(game, s) || offhandGain(game, s.id, s.q) > 0);
 }
 
 /** The pieces in the pack that beat what you wear (and that you can wear now). */
@@ -396,7 +396,7 @@ export function whatNext(game) {
     out.push({ key: 'resume', kind: 'resume', icon: '↪', title: 'Pick up where you left off', text: `${place} · ${resumeTaskText(game)}`, go: 'Resume' });
   }
   const up = packUpgrade(game);
-  if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `${getItem(up.id).name} beats what you wear.`, go: 'Equip' });
+  if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `${getItem(up.id).name} has stronger base stats.`, go: 'Equip' });
   const journey = firstJourneyGoal(game);
   if (journey) out.push(journey);
   const q = nextQuest(game);

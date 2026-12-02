@@ -166,6 +166,7 @@ export class AmbientLife {
   update(game, dt, t, ox, oy, vw, vh, night, wx, low) {
     dt = Math.min(100, Math.max(0, dt));
     this.on = !low;
+    this.drawn = 0;
     const rain = wx ? wx.rain || 0 : 0, storm = wx ? wx.storm || 0 : 0;
     this.wind = windAt(t, rain, storm);
     if (!this.on) { this._clear(); return; }
@@ -420,14 +421,12 @@ export class AmbientLife {
     ctx.restore();
   }
 
-  /** On the ground, under everyone: water glints, flock shadows, hawker cats,
-   *  town birds pecking. `objs` are the objects in view. In the depth view
+  /** On the ground, under everyone: flock shadows, hawker cats, town birds
+   *  pecking. `objs` are the objects in view. In the depth view
    *  (`upright`) the cats and birds wait for drawStanding: on the ground
    *  canvas the warp would squash them like the paving under them. */
   drawGround(ctx, objs, ox, oy, t, upright = false) {
-    this.drawn = 0;
     if (!this.on) return;
-    this._glints(ctx, ox, oy, t);
     const f = this.flock;
     if (f.on) {
       // The flock's shadows: well below the birds (they fly high), cast along
@@ -475,7 +474,9 @@ export class AmbientLife {
     }
   }
 
-  _glints(ctx, ox, oy, t) {
+  /** Glints and ripples on the water, below structures like the Buloh boardwalk. */
+  drawWater(ctx, ox, oy, t) {
+    if (!this.on) return;
     const w = this._water, n = w.length >> 1;
     if (!n) return;
     const day = this._day, clear = 1 - clamp01(this._gloom * 1.4);
@@ -597,7 +598,7 @@ export class AmbientLife {
 
   /** In the air (under the light pass, so dusk and night colour them too):
    *  leaves and petals on the breeze, startled town birds, the flock overhead. */
-  drawAir(ctx, ox, oy, t) {
+  drawAir(ctx, ox, oy, t, pj = null) {
     if (!this.on) return;
     ctx.save();
     for (const l of this.leaves) {
@@ -605,6 +606,7 @@ export class AmbientLife {
       // Tumbling: the leaf turns over, so its width swells and shrinks.
       const turn = Math.cos(l.p * 0.004 + l.spin), size = l.art === 'frangipani' ? 9 : 8;
       const x = l.x - ox, y = l.y - oy;
+      if (pj) applyRow(ctx, pj, y);
       ctx.globalAlpha = Math.min(1, l.life / 900);
       // A painted tumble where there is one (its frames do the turning), else the leaf squashed to turn.
       const loop = TUMBLE[l.art] && fxLoop('particle', TUMBLE[l.art], l.p, TUMBLE_MS, l.spin * 300);
@@ -622,6 +624,7 @@ export class AmbientLife {
     if (b.on && b.flee) {
       for (let i = 0; i < b.n; i++) {
         const m = b.m[i], x = b.x + m.dx - ox, y = b.y + m.dy - oy;
+        if (pj) applyRow(ctx, pj, y);
         const up = Math.sin(t * 0.05 + i * 1.7) > 0;
         const img = m.sp === 'sparrow' ? fxImage(`critter-sparrow_${up ? 'up' : 'down'}`) : fxLoop('critter', `${m.sp}_fly`, t, WING_MS, i * 170);
         if (img) drawFx(ctx, img, x, y, m.sp === 'sparrow' ? 13 : 15, m.face < 0);
@@ -634,11 +637,14 @@ export class AmbientLife {
       const q = this._q || (this._q = { x: 0, y: 0 });
       for (let j = 0; j < f.n; j++) {
         this._flockPos(j, q);
+        const x = q.x - ox, y = q.y - oy;
+        // Scale at the row below each bird, with its flight height kept on top.
+        if (pj) applyRow(ctx, pj, y + FLOCK_HEIGHT);
         const up = Math.sin(t * 0.03 + j * 1.9) > 0;
         // Each bird a little out of step with the next, so the flock shimmers.
         const img = fxLoop('critter', f.sp, t, WING_MS * 1.3, j * 210) || fxImage(`critter-myna_${up ? 'up' : 'down'}`);
-        if (img) drawFx(ctx, img, q.x - ox, q.y - oy, f.sp === 'egret_fly' ? 18 : 16, f.dir < 0);
-        else drawWings(ctx, q.x - ox, q.y - oy, up, 7);
+        if (img) drawFx(ctx, img, x, y, f.sp === 'egret_fly' ? 18 : 16, f.dir < 0);
+        else drawWings(ctx, x, y, up, 7);
         this.drawn++;
       }
     }

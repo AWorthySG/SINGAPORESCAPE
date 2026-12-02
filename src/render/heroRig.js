@@ -3,7 +3,8 @@ import { drawHeroArm, drawGripHand, armInFront } from './heroanim.js';
 import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { heroWalk } from './motionkit.js';
-import { drawCosmeticArm } from './appearanceart.js';
+import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
+import { exactWeapons } from './heldWeapons.js';
 
 // Painted hero rigs use separate limbs. Keep loading and animation
 // here so the shared sprite library only needs one optional drawing hook.
@@ -238,6 +239,25 @@ export function drawHeroRig(ctx, opts = {}) {
   const [w, h, spx, spy, guard, guardDirection] = DUELLIST_BLADE[classId] ||
     [defaultW, defaultH, samurai ? 19 : defaultW * 0.83, samurai ? 37 : defaultH * 0.88, GUARD_TURN[classId] || 0];
   const y = shoulderY + pose.breathe;
+  const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
+  const backFront = anim && armInFront(classId);
+  if (exactWeapons(opts)) {
+    // Keep the rig body and its feet, without any baked class weapons.
+    // The shield, palm or free hand remains at its own shoulder.
+    const fx = osh || (brawler ? BRAWLER_SHOULDERS.back : [-10, -9]);
+    const shieldArm = opts.hasShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
+      : opts.hasShield && swordsman ? BUCKLER : null;
+    if (anim && !backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
+    if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    if (shieldArm) {
+      const [sx, sy, sw, sh, px, py] = shieldArm;
+      drawIf('back', sx, sy + pose.breathe, sw, sh, pose.back, px, py, arms);
+    }
+    if (backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
+    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
+    drawEquippedArms(ctx, opts, x, y, fx[0], fx[1] + pose.breathe, arms, !!shieldArm);
+    return true;
+  }
   const sa = pose.sword + guard;
   const reach = pose.reach || 0;
   const kw = dancer ? 52 : polearm ? 55 : broad ? 44 : 37, kh = dancer ? 19 : broad ? 16 : 13;
@@ -266,7 +286,6 @@ export function drawHeroRig(ctx, opts = {}) {
   }
   const hand = grip ? gripPoint(grip, shown, [x, y, w, h, sa, spx, spy], [x + reach, y, kw, kh, ka, 4, 5], -4, -9 + pose.breathe) : null;
   if (hand) drawGripHand(ctx, classId, 'arm', -4, -9 + pose.breathe, hand[0], hand[1], arms);
-  const backFront = anim && armInFront(classId);
   if (anim && !backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
   // A painted off arm (the Corsair's second scimitar, the Rogue's second
   // dagger) stays behind the body, clear of the face, except while it cuts.
@@ -311,7 +330,6 @@ export function drawHeroRig(ctx, opts = {}) {
   // On a two-handed grip the back hand is on the handle instead (drawn below).
   else if (!swordsman && !rogue && !brawler && !knight) draw('back', slim ? -5 : -17, -9 + pose.breathe, shield ? 20 : 15, shield ? 29 : 18, pose.back, shield ? 17 : samurai ? 5 : 10, shield ? 8 : 3, grip ? 0 : arms);
   // The painted body can blink, flinch and cheer (heroAnimArt.js).
-  const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
   if (knight && !bareShieldArm) {
     const [sx, sy, sw, sh, px, py] = KNIGHT_SHIELD;

@@ -1,7 +1,6 @@
 import { getItem } from '../data/items.js';
 import { carrySummary } from '../game/carry.js';
 import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
-import { gearMark } from '../game/gearmark.js';
 import { canDualPair } from '../game/equipment.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
@@ -51,15 +50,13 @@ function equipFromComparison(game, data) {
   return true;
 }
 
-/** The damage line: how much more (or less) you'd deal per second with it on,
- *  the measure Equip best and the ▲ / ▼ go by (gearscore.js). Stats alone
- *  can mislead: a mage's Magic bonus adds little, Magic bonus % and Attack speed % a lot. */
+/** Relative damage per second, with both loadouts using base gear only. */
 export function damageHTML(dmg) {
   if (!dmg || dmg.change == null) return '';
   const pct = dmg.change * 100, a = Math.abs(pct);
-  if (a < 0.05) return '<p class="gc-dps">Damage: about the same as what you wear</p>';
+  if (a < 0.05) return '<p class="gc-dps">Damage with base stats: about the same</p>';
   const text = `${pct > 0 ? '+' : '−'}${a >= 10 ? a.toFixed(0) : a.toFixed(1)}%`;
-  return `<p class="gc-dps ${pct > 0 ? 'gc-gain' : 'gc-loss'}">Damage: <b>${text}</b> per second vs what you wear</p>`;
+  return `<p class="gc-dps ${pct > 0 ? 'gc-gain' : 'gc-loss'}">Damage with base stats: <b>${text}</b> per second</p>`;
 }
 
 function detailsHTML(data, source) {
@@ -86,7 +83,7 @@ function detailsHTML(data, source) {
     const change = delta == null ? '—' : delta === 0 ? '0' : `${delta > 0 ? '+' : '−'}${statValue(Math.abs(delta), unit)}`;
     return `<tr><th scope="row">${esc(label)}</th><td>${statValue(from, unit)}</td><td>${statValue(to, unit)}</td><td class="${tone}">${change}</td></tr>`;
   }).join('');
-  const table = rows ? `<table class="gc-stats"><caption class="gc-caption">${SLOT_NAMES[slot]} gear bonuses</caption>
+  const table = rows ? `<table class="gc-stats"><caption class="gc-caption">Base stats · ${SLOT_NAMES[slot]}</caption>
     <thead><tr><th scope="col">Stat</th><th scope="col">Worn</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${rows}</tbody></table>`
     : '<p class="gc-empty">This slot has no stat bonuses to compare.</p>';
   return items + status + (ready ? table + requirements : requirements + table) + (notes.length ? `<ul class="gc-notes">${notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '');
@@ -157,12 +154,12 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       // comparison used to end in "Back", then a hunt through the bag for it.
       const worn = data.worn === id && (data.wornQuality || null) === (data.quality || null);
       if (data.ready && !worn && packIndex(ui.game, id, data.quality) >= 0) {
-        const mark = gearMark(ui.game, id, data.quality);
+        const mark = data.verdict === 'upgrade' || data.verdict === 'empty' ? 'up' : data.verdict === 'downgrade' ? 'down' : '';
         const equip = document.createElement('button');
         equip.type = 'button';
         equip.className = `gc-equip${mark ? ` ${mark}` : ''}`;
         const hand = data.slots.length > 1 ? ` in ${SLOT_NAMES[data.slot].toLowerCase()}` : '';
-        equip.textContent = `${mark === 'up' ? '▲ ' : ''}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${hand}${mark === 'up' ? ': an upgrade' : ''}`;
+        equip.textContent = `${mark === 'up' ? '▲ ' : ''}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${hand}`;
         equip.onclick = () => {
           if (!equipFromComparison(ui.game, data)) return;
           if (origin) returnToOrigin(); else ui.closeModal();
