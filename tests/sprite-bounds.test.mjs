@@ -170,16 +170,21 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
     };
     return canvas;
   };
+  // An ordinary painted monster that has no parts rig, so it walks as a puppet cut from its
+  // still. The snakes that stood in here have since been rigged one by one, so it is
+  // picked from the data (a serpent first, as before) rather than named.
+  const painted = Object.values(NPCS).filter((d) => !d.boss && d.sprite && S.speciesArt().has(d.family)
+    && !S.rigIds().includes(d.family) && S.creaturePuppetKind(d.sprite, d.family));
+  const ex = painted.find((d) => d.sprite === 'serpent') || painted[0];
   const render = (extra = {}) => {
     const screen = recordingCtx(fakeCanvas());
-    // (A painted snake without a parts rig: the void eel. The other snakes that stood in here now have rigs.)
-    S.drawCreature(screen, 'void_eel', 100, 120, {
-      family: 'void_eel', sprite: 'serpent', moving: true, walk: 0.3, ...extra,
+    S.drawCreature(screen, ex.family, 100, 120, {
+      family: ex.family, sprite: ex.sprite, moving: true, walk: 0.3, ...extra,
     });
     return screen.ops.filter(({ op }) => op === 'drawImage').length;
   };
   try {
-    assert.ok(!S.rigIds().includes('void_eel'), 'the example snake has no parts rig (pick another unrigged one if it gains one)');
+    assert.ok(ex, 'a painted monster without a parts rig is left to draw as a puppet');
     bakeBudget.ms = 1;
     bakeBudget.clock = () => ++now;
     bakeBudget.frame();

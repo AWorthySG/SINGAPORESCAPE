@@ -12,12 +12,12 @@
 // nothing, so the pool and the hit hooks can both use it.
 
 export const ELEMENT_FX = {
-  fire: { col: '#ff8a3d', pieces: [   // embers that float up and wink out
+  fire: { col: '#ff8a3d', art: 'fx-hit-fire', pieces: [   // embers that float up and wink out
     { kind: 'dot', n: 9, speed: 0.08, life: 520, col: '#ffae3a', g: -0.00012, up: -0.03, add: true, size: 1.8 },
     { kind: 'dot', n: 4, speed: 0.05, life: 380, col: '#fff0a0', g: -0.0002, up: -0.04, add: true, size: 1.2 },
     { ring: true, r0: 4, r1: 18, life: 240, col: '#ffcf6a', w: 3 },
   ] },
-  water: { col: '#6fc3ff', pieces: [  // droplets thrown up that fall back, and a flat splash ring
+  water: { col: '#6fc3ff', art: 'fx-hit-water', pieces: [  // droplets thrown up that fall back, and a flat splash ring
     { kind: 'dot', n: 9, speed: 0.11, life: 520, col: '#9fdcff', g: 0.0007, up: -0.12, size: 1.9 },
     { ring: true, r0: 4, r1: 22, life: 320, col: '#bfe8ff', w: 2.5, sq: 0.45, dy: 8 },
   ] },
@@ -31,11 +31,11 @@ export const ELEMENT_FX = {
     { kind: 'spark', n: 6, speed: 0.24, life: 150, col: '#fff27a', add: true, size: 1.4 },
     { ring: true, r0: 2, r1: 16, life: 180, col: '#ffe680', w: 2.5 },
   ] },
-  earth: { col: '#a87b4a', pieces: [  // tumbling chips of stone and a puff of dust
+  earth: { col: '#a87b4a', art: 'fx-hit-earth', pieces: [  // tumbling chips of stone and a puff of dust
     { kind: 'chip', n: 7, speed: 0.12, life: 560, col: '#9a6f40', g: 0.0008, up: -0.12, spin: 0.03, size: 2.6 },
     { kind: 'cloud', n: 3, speed: 0.03, life: 460, col: '#d9c3a0', size: 4, dy: 8 },
   ] },
-  wind: { col: '#a8f0c8', pieces: [   // a gust spiralling out and unwinding, a leaf and dust tossed off it
+  wind: { col: '#a8f0c8', art: 'fx-hit-wind', pieces: [   // a gust spiralling out and unwinding, a leaf and dust tossed off it
     { kind: 'gust', n: 3, life: 480, col: '#8fe0b8', col2: '#e2fff2', size: 21 },
     { kind: 'chip', n: 2, speed: 0.1, life: 600, col: '#8fd18a', g: 0.00012, up: -0.05, spin: 0.05, size: 1.9 },
     { kind: 'dot', n: 3, speed: 0.12, life: 380, col: '#f2fff8', size: 1.4 },
@@ -56,12 +56,12 @@ export const ELEMENT_FX = {
     { kind: 'swirl', n: 2, life: 460, col: '#7a4fb8', col2: '#c7a8f0' },
     { kind: 'cloud', n: 3, speed: 0.03, life: 480, col: '#b49ad8', size: 3.5 },
   ] },
-  chaos: { col: '#d070ff', pieces: [ // a wild spray of sparks and a lopsided ring
+  chaos: { col: '#d070ff', art: 'fx-hit-chaos', pieces: [ // a wild spray of sparks and a lopsided ring
     { kind: 'spark', n: 8, speed: 0.2, life: 260, col: '#f0a0ff', add: true, size: 1.6 },
     { kind: 'swirl', n: 2, life: 420, col: '#b050e0', col2: '#ffd0ff' },
     { ring: true, r0: 3, r1: 20, life: 260, col: '#e070ff', w: 2.5 },
   ] },
-  blood: { col: '#e0304a', pieces: [ // red droplets flung out that fall back
+  blood: { col: '#e0304a', art: 'fx-hit-blood', pieces: [ // red droplets flung out that fall back
     { kind: 'dot', n: 8, speed: 0.1, life: 520, col: '#d0243e', g: 0.0007, up: -0.1, size: 1.9 },
     { ring: true, r0: 3, r1: 16, life: 280, col: '#ff6a7a', w: 2 },
   ] },

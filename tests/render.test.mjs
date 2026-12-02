@@ -603,15 +603,15 @@ test('notification lane never blocks the buttons under it', async () => {
 
 test('fallback icons trace only navy ink and keep white details inside the artwork', async () => {
   const { itemIconImage, itemIconSVG, skillIconSVG, spellIconHTML, tabIconSVG } = await import('../src/render/icons.js');
-  const spell = spellIconHTML('radiance_strike');
-  assert.match(spell, /fill="#ffffff"/, 'the white highlight stays in the spell');
+  // The Priest's and Zealot's spells wear painted medallions now (Dec-Batch-16), not vectors.
+  assert.match(spellIconHTML('radiance_strike'), /assets\/icons\/spell-radiance_strike\.webp/);
 
   const oldImage = globalThis.Image;
   globalThis.Image = class {};
   try {
     const groundItem = itemIconImage('axe');
     assert.match(groundItem.src, /^data:image\/svg\+xml/);
-    const markup = [spell, itemIconSVG('axe'), skillIconSVG('unknown'), tabIconSVG('unknown'),
+    const markup = [itemIconSVG('axe'), skillIconSVG('unknown'), tabIconSVG('unknown'),
       decodeURIComponent(groundItem.src.split(',')[1])];
     for (const icon of markup) {
       assert.deepEqual(Array.from(icon.matchAll(/flood-color="([^"]+)"/g), (match) => match[1]), ['#22304A']);
@@ -725,6 +725,7 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   const { REGION_GIVERS } = await import('../src/data/regionQuests.js');
   const { EVENT_KINDS } = await import('../src/data/worldevents.js');
   const { MECH_KINDS } = await import('../src/data/bossMechanics.js');
+  const { GROUND_MARKER_ART } = await import('../src/render/markerart.js');
   const { ITEMS } = await import('../src/data/items.js');
   const dir = (d) => fileURLToPath(new URL(`../assets/${d}/`, import.meta.url));
   // Items: the endgame goods that used to borrow a tinted sticker now have their own.
@@ -767,7 +768,8 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   // (A new life skill's pet waits in PET_ART_PENDING, wearing its creature's art, until its picture arrives.)
   // Gameplay icons stay in lock-step with assets/icons/{mech,event,quality,ui}-*.webp, and each is used.
   const icons = readdirSync(dir('icons')).filter((f) => /^(mech|event|quality|ui)-/.test(f)).map((f) => f.slice(0, -5))
-    .filter((n) => n !== 'ui-lockon' && n !== 'ui-cancel');   // older HUD art, loaded directly
+    .filter((n) => n !== 'ui-lockon' && n !== 'ui-cancel')   // older HUD art, loaded directly
+    .filter((n) => !GROUND_MARKER_ART.includes(n.slice(3)));   // the ground markers (markerart.js), drawn on the world canvas
   assert.deepEqual(icons.sort(), [...PLAY_ICONS].sort());
   assert.match(playIconHTML('ui-focus', 16), /assets\/icons\/ui-focus\.webp"[^>]*onerror="this\.remove\(\)"/);
   for (const k of Object.keys(EVENT_KINDS)) assert.ok(PLAY_ICONS.includes(EVENT_ICON[k]), `${k} has an event icon`);
@@ -1305,4 +1307,31 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts, so
   const { NPCS } = await import('../src/data/npcs.js');
   const bare = ALL_BOSS_IDS.filter((b) => !rigIds().includes(b) && rigKind(NPCS[b]?.family) !== 'species');
   assert.deepEqual(bare, [], 'every boss moves on parts');
+});
+
+test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { giant_clam: 'float', hawksbill_turtle: 'quad', duyung: 'swim', binturong: 'quad', orangutan: 'biped',
+    great_argus: 'biped', rift_wyvern: 'quad', jenglot: 'biped', rift_toyol: 'biped', void_eel: 'slither' };
+  const ALT = { giant_clam: ['face_attack'], hawksbill_turtle: ['head_open'], duyung: ['head_attack'], binturong: ['head_open'], orangutan: ['head_attack'],
+    great_argus: ['head_attack'], rift_wyvern: ['head_open'], jenglot: ['head_attack'], rift_toyol: ['head_attack'], void_eel: ['head_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 67, 'all 67 delivered parts are used');
 });

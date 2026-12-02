@@ -66,7 +66,7 @@ test('every painted effect is declared for the lock-step check and used by the e
     assert.ok(fxArt().has(`fx-${k}`), `fx-${k} is declared`);
     assert.ok(src.includes(`'fx-${k}'`), `fx-${k} is used`);
   }
-  for (const el of ['ice', 'lightning', 'nature', 'poison', 'holy', 'shadow']) assert.equal(ELEMENT_FX[el].art, `fx-hit-${el}`);
+  for (const el of ['ice', 'lightning', 'nature', 'poison', 'holy', 'shadow', 'fire', 'water', 'earth', 'wind', 'chaos', 'blood']) assert.equal(ELEMENT_FX[el].art, `fx-hit-${el}`);
 });
 
 test('effects draw on the canvas while their pictures load or fail, and the painted ones once loaded', () => {
