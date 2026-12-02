@@ -166,9 +166,11 @@ rules keep that safe:
   04–16); only the lantern moth, puddle wisp and verge boar still glide as a
   single picture.
 - Campfires and farm patches have painted frames (`obj-fire-*`,
-  `obj-farm_patch-*`). What is still drawn in code (festival decorations,
-  fireworks, ground details, ambient cats/birds, combat and spell effects) is
-  listed in README.md under "Art still drawn in code", with the painted sheet
-  that would replace the festival pieces.
+  `obj-farm_patch-*`). December batch 16 painted the boss ground warnings,
+  cast and healer effects (`hazardart.js`), hover/aim/walk markers
+  (`markerart.js`), element hits, the Light and Flame spell medallions, the
+  censer chain and the ground details and rugs. What is still drawn in code
+  (fireworks, the lamp's pool of shade, kampong cats, particle effects) is
+  listed in README.md under "Art still drawn in code".
 - Auto battle and quest auto-travel ("Go" in the quest journal) were reworked
   recently; there are integration tests for both.
