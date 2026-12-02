@@ -57,6 +57,7 @@ import { findPath } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
+import { bossTrackTick } from './bossfinder.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
@@ -1522,6 +1523,8 @@ export class Game {
     if (this.tickCount % 10 === 0) this.checkAchievements();
     syncFieldSites(this);
     updateTripArrival(this);
+    const bossTrackChange = bossTrackTick(this);
+    if (bossTrackChange) this.bus.emit('bosstrack', bossTrackChange);
     this.bus.emit('tick', this.tickCount);
   }
 
