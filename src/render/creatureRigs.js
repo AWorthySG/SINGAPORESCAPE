@@ -155,7 +155,7 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, bunker_bat: 0.026 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, bunker_bat: 0.026, storm_drake: 0.013, garuda_fledgling: 0.016 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
@@ -755,6 +755,45 @@ const RIG_DATA = {
     order: ['wing_far', 'wing_near', 'feet', 'body'],
     acting: { wing_near: NEAR_WING_DOWN },
     piv: { body: [0.5601, 0.7197], wing_near: [0.466, 0.6717], wing_far: [0.6719, 0.6934], feet: [0.458, 0.8338], wing_near_down: [0.466, 0.6717], wing_far_down: [0.6719, 0.6934] } },
+  // Species rigs F10 (December batch 13, RS241–RS250): uncropped 512px canvases, as F1.
+  // The drake's wings both rise behind its back (as the forest drake's do), so they beat
+  // the same way and fold down along its back together; the wings are long, so they swing
+  // through a small angle (a full beat dragged the near tip below its feet).
+  storm_drake: { plan: 'flier', kind: 'species', fit: 1.162, ground: 0.9119, amp: { wing_near: 0.35, wing_far: 0.35 },
+    order: ['wing_far', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.6545, 0.7372], wing_near: [0.6348, 0.6777], wing_far: [0.6523, 0.6543], wing_near_down: [0.6348, 0.6777], wing_far_down: [0.6523, 0.6543] } },
+  coney_island_cow: { plan: 'quad', kind: 'species', fit: 1.081, ground: 0.9344,
+    order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
+    piv: { body: [0.498, 0.6582], head: [0.6035, 0.5859], front_near: [0.5059, 0.7305], front_far: [0.6504, 0.7285], back_near: [0.2695, 0.6992], back_far: [0.3535, 0.7344], tail: [0.2109, 0.6758], head_open: [0.6035, 0.5859] } },
+  celestial_qilin: { plan: 'quad', kind: 'species', fit: 1.167, ground: 0.9333,
+    order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
+    piv: { body: [0.5742, 0.6582], head: [0.7031, 0.6621], front_near: [0.6367, 0.6504], front_far: [0.7266, 0.7012], back_near: [0.3613, 0.6914], back_far: [0.4824, 0.709], tail: [0.3945, 0.6035], head_open: [0.7031, 0.6621] } },
+  jembalang: { plan: 'biped', kind: 'species', fit: 0.943, ground: 0.9365,
+    order: ['leg_far', 'leg_near', 'body', 'head', 'arm_far', 'arm_near'],
+    piv: { body: [0.4531, 0.6777], head: [0.5605, 0.5605], arm_near: [0.6465, 0.6875], arm_far: [0.252, 0.666], leg_near: [0.6191, 0.7363], leg_far: [0.2246, 0.7754], head_attack: [0.5605, 0.5605] } },
+  banded_krait: { plan: 'slither', kind: 'species', fit: 1.068, ground: 0.9345,
+    order: ['tail', 'body', 'head'],
+    piv: { body: [0.4321, 0.8], head: [0.5724, 0.8], tail: [0.2421, 0.6937], head_attack: [0.5724, 0.8] } },
+  spotted_wood_owl: { plan: 'biped', kind: 'species', fit: 0.963, ground: 0.9362,
+    order: ['cape', 'arm_far', 'leg_far', 'leg_near', 'body', 'head', 'arm_near'],
+    piv: { body: [0.5918, 0.6406], head: [0.5898, 0.502], arm_near: [0.4316, 0.5352], arm_far: [0.8066, 0.5645], leg_near: [0.4531, 0.8027], leg_far: [0.6719, 0.791], cape: [0.4336, 0.7734], head_attack: [0.5898, 0.502] } },
+  casuarina_dryad: { plan: 'float', kind: 'species', fit: 1.112, ground: 0.9340,
+    order: ['arm_near', 'arm_far', 'lower', 'body', 'face'],
+    piv: { body: [0.6348, 0.6289], face: [0.6445, 0.4219], arm_near: [0.5879, 0.584], arm_far: [0.6934, 0.5938], lower: [0.6426, 0.6914], face_attack: [0.6445, 0.4219] } },
+  coconut_crab: { plan: 'crawl', kind: 'species', fit: 1.134, ground: 0.9337,
+    order: ['legs_far', 'legs_near', 'body', 'claw_far', 'claw'],
+    piv: { body: [0.5039, 0.6387], claw: [0.4434, 0.6582], claw_far: [0.7246, 0.5742], legs_near: [0.2969, 0.6914], legs_far: [0.6719, 0.7266], claw_open: [0.4434, 0.6582] } },
+  // The ordinary oarfish family (oarfish, elder, ancient). The Abyssal Oarfish boss has its
+  // own picture and no family, so it is not drawn with these parts and keeps its still.
+  oarfish: { plan: 'swim', kind: 'species', fit: 1.150, ground: 0.9335,
+    order: ['body', 'tail', 'arm_near', 'head'],
+    piv: { body: [0.4258, 0.6855], head: [0.7051, 0.3594], tail: [0.5957, 0.7266], arm_near: [0.7129, 0.4121], head_attack: [0.7051, 0.3594] } },
+  // The fledgling's wings spread either side of it: a mirrored pair, as on the bunker bat.
+  garuda_fledgling: { plan: 'flier', kind: 'species', fit: 1.094, ground: 0.8737, amp: { wing_near: 0.7, wing_far: -0.7 },
+    order: ['wing_far', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.6009, 0.623], wing_near: [0.5621, 0.5434], wing_far: [0.7235, 0.5477], wing_near_down: [0.5621, 0.5434], wing_far_down: [0.7235, 0.5477] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },

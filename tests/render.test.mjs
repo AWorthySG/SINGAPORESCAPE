@@ -1192,3 +1192,38 @@ test('December batch 12 species rigs (RS231-RS240): every part ships, on the she
     for (const t of [100, 900, 1700]) assert.ok(near.swing(t, {}) * far.swing(t - 0.4 / speed, {}) <= 1e-12, `${id} wings mirror each other`);
   }
 });
+
+test('December batch 13 species rigs (RS241-RS250): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { storm_drake: 'flier', coney_island_cow: 'quad', celestial_qilin: 'quad', jembalang: 'biped', banded_krait: 'slither',
+    spotted_wood_owl: 'biped', casuarina_dryad: 'float', coconut_crab: 'crawl', oarfish: 'swim', garuda_fledgling: 'flier' };
+  const ALT = { storm_drake: ['wing_far_down', 'wing_near_down'], coney_island_cow: ['head_open'], celestial_qilin: ['head_open'], jembalang: ['head_attack'], banded_krait: ['head_attack'],
+    spotted_wood_owl: ['head_attack'], casuarina_dryad: ['face_attack'], coconut_crab: ['claw_open'], oarfish: ['head_attack'], garuda_fledgling: ['wing_far_down', 'wing_near_down'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.85 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 62, 'all 62 delivered parts are used');
+  // The oarfish rig is the ordinary oarfish family's: the Abyssal Oarfish boss keeps its own still.
+  assert.ok(!rigIds().includes('abyssal_oarfish'), 'the Abyssal Oarfish boss is not drawn with the oarfish parts');
+  // The drake's wings beat together on one side; the fledgling's mirror each other either side.
+  const wings = (id) => CREATURE_RIGS[id].parts;
+  for (const t of [100, 900, 1700]) {
+    assert.ok(wings('storm_drake').wing_near.swing(t, {}) * wings('storm_drake').wing_far.swing(t - 0.4 / 0.013, {}) >= -1e-12, 'storm drake wings beat together');
+    assert.ok(wings('garuda_fledgling').wing_near.swing(t, {}) * wings('garuda_fledgling').wing_far.swing(t - 0.4 / 0.016, {}) <= 1e-12, 'garuda fledgling wings mirror each other');
+  }
+});
