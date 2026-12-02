@@ -1437,8 +1437,7 @@ function bossAura(ctx, time = 0, col = '#ff5a46') {
 const AURA_RING_BOX = { x0: -18, y0: -18, w: 36, h: 36 };
 const AURA_GLOW_BOX = { x0: -30, y0: -30, w: 60, h: 60 };
 const CROWN_BOX = { x0: -10, y0: -31, w: 20, h: 14 };
-// Worn by a boss without a painting of its own (today the starter bosses, in
-// their species' art): set lower, onto the head of a big painted body.
+// Fallback for a boss without its own painting: sit the crown on its painted head.
 function bossCrownOn(ctx, time) { ctx.save(); ctx.translate(0, 6); bossCrown(ctx, time); ctx.restore(); }
 // The boss insignia: rising embers, an ornate jewelled crown, and a soft halo.
 function bossCrown(ctx, time = 0) {

@@ -35,7 +35,6 @@ says which files it produces and how to wire them.
 
 | Brief | What it is | Files it becomes | Wiring |
 |---|---|---|---|
-| `docs/art-briefs/BS-01-starter-bosses.md` | Paintings for the six starter bosses (Jago, Datin Berang, Sergeant Ketam, Kenyalang, Biawak Besar, Ah Gagak) | `assets/creatures/bosses/<npcId>.webp`, 320 px | Steps at the end of the brief: add ids to `BOSS_ART`; the boss stops borrowing its species' rig and drawn crown (`bossCrownOn` in sprites.js); update the starter-boss portrait expectations in `tests/render.test.mjs` and `tests/starterbosses.test.mjs`; re-run `tools/portrait_crops.py` (the portrait-crops test checks it). |
 | `docs/art-briefs/FA-farm-crops/README.md` | Farm patches that show the crop growing (23 crops × stages 2–4, sheets FA-1 to FA-6) | `assets/world/obj-farm_patch-<crop>-<stage>.webp` | "For whoever wires it in" at the end of the README: `WORLD_ART` entries, `worldArtKey` and `readyWorldArtKey` changes (keep generic frames 0 and 1), and a render-test rule that strips the crop id. No save change. |
 | `docs/art-briefs/IC-60-late-signature-weapons.md` | Own stickers for 9 Monk/Priest/Zealot signature weapons (today: recoloured stand-ins) | `assets/icons/item-sig_*_{monk,priest,zealot}.webp`, 160 px | Overwrite the files; no code change. |
 | `docs/art-briefs/IC-61-glyphs-second-circle.md` | Own icons for the 11 newer glyph kinds (99 icons; today: recoloured stand-ins) | `assets/icons/item-<kind>_glyph_<1-6>.webp`, `item-<kind>_charm_<grade>.webp` | Overwrite the files; no code change. |

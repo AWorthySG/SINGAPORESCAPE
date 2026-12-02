@@ -4,8 +4,11 @@ from PIL import Image
 root = sys.argv[1]
 out = {}
 HEAD_RIGHT = {'wild_arowana'}   # long, low pictures with the head on the right
-# The Wyrm's coiled body takes up most of its picture, so frame the face by hand.
-FACE_FRAMES = {'bosses/eternal_wyrm': (212, 117, 185)}
+# Frame the face when the boss's body or companion would dominate the portrait.
+FACE_FRAMES = {
+    'bosses/eternal_wyrm': (212, 117, 185),
+    'bosses/biawak_besar': (239, 218, 155),
+}
 for sub in ('species', 'bosses'):
     d = os.path.join(root, 'assets/creatures', sub)
     for f in sorted(os.listdir(d)):
