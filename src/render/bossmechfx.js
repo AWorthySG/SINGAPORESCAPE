@@ -5,10 +5,22 @@ import { fxFade, fxGlow, fxProgress, fxRing, fxWave } from './fxdepth.js';
 import { clamp01, easeOut, smooth } from './motionkit.js';
 import { applyScreen, projectFlat } from './projection.js';
 import { drawHazardArt, drawHealBeamArt, drawHealerBeacon, drawInterruptBadge, drawSafeArt } from './hazardart.js';
+import { fxImage } from './fxart.js';
 
 const INK = '#22304A';
 const TAU = Math.PI * 2;
 const BLAST = '#ff9b62';
+const CAST_FRAME_W = 60, CAST_FRAME_H = 12;
+const CAST_FONT = '900 10px Nunito,"Trebuchet MS",sans-serif';
+// The whole cue, including the interrupt badge at its highest point.
+export const BOSS_CAST_EXTENT = { above: 41, below: 11 };
+
+export function bossCastHalfWidth(ctx, text) {
+  ctx.save(); ctx.font = CAST_FONT;
+  const halfWidth = Math.max(CAST_FRAME_W / 2, ctx.measureText(text).width / 2 + 2);
+  ctx.restore();
+  return halfWidth;
+}
 
 /** A triangle means danger on the ground or above a creature. */
 export function drawDangerMark(ctx, x, y, size = 10) {
@@ -30,17 +42,22 @@ export function drawDangerMark(ctx, x, y, size = 10) {
 
 export function drawBossCast(ctx, m, cx, y, timeMs, detail) {
   const k = clamp01((timeMs - m.start) / m.dur);
-  const w = 54, h = 8, x = cx - w / 2;
+  const frame = fxImage('fx-cast-bar');
+  const w = frame ? 50 : 54, h = frame ? 6 : 8;
+  const x = cx - w / 2, fillY = y + (8 - h) / 2;
   ctx.save();
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-  ctx.fillRect(x - 2, y - 2, w + 4, h + 4); ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
-  ctx.fillStyle = k > 0.75 ? '#e04a3a' : '#9a6ae8';
-  ctx.fillRect(x, y, w * k, h);
-  if (detail) {
-    ctx.fillStyle = '#ffffff66'; ctx.fillRect(x, y, w * k, 2);
-    ctx.fillStyle = '#22304a55'; ctx.fillRect(x, y + h - 2, w * k, 2);
+  if (frame) ctx.drawImage(frame, cx - CAST_FRAME_W / 2, y - 2, CAST_FRAME_W, CAST_FRAME_H);
+  else {
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.fillRect(x - 2, y - 2, w + 4, h + 4); ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
   }
-  ctx.font = '900 10px Nunito,"Trebuchet MS",sans-serif';
+  ctx.fillStyle = k > 0.75 ? '#e04a3a' : '#9a6ae8';
+  ctx.fillRect(x, fillY, w * k, h);
+  if (detail) {
+    ctx.fillStyle = '#ffffff66'; ctx.fillRect(x, fillY, w * k, 2);
+    ctx.fillStyle = '#22304a55'; ctx.fillRect(x, fillY + h - 2, w * k, 2);
+  }
+  ctx.font = CAST_FONT;
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = INK;
   ctx.strokeText(m.md.name, cx, y - 3); ctx.fillText(m.md.name, cx, y - 3);

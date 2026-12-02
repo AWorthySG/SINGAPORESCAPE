@@ -2823,8 +2823,8 @@ const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agili
 // Painted world art (assets/world/<key>.webp): trees and their stumps, ore
 // rocks, stations, stalls, agility obstacles, scenery, fishing spots and Hunter
 // traps. Each entry is [max width, max height, feet below the tile centre] in
-// pixels; the picture is fitted inside and stood on that line. Anything
-// without art (fires, farm patches) keeps its drawn sprite.
+// pixels; the picture is fitted inside and stood on that line. The drawn
+// sprites are still used while their pictures load and in headless tests.
 const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree', 'bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu',
   'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree'];
 const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz'].map((o) => `${o}_rock`);
@@ -2835,6 +2835,15 @@ const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garde
   'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace'];
 const DIG_ART = ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig', 'kelong_dig', 'plantation_dig',
   'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'kampong_ruins-1'];
+const FARM_BED_BOX = [42, 36, 15];
+// A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
+// same fit and ground line, so the bed stays put through planting and harvest.
+const FARM_TALL_BOX = [42, 36 * 180 / 155, 15];
+const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
+const FARM_GENERIC_FRAMES = [0, 1, 2, 3, 4].map((stage) => `obj-farm_patch-${stage}`);
+const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
+  ...[2, 3, 4].map((stage) => `obj-farm_patch-${crop}-${stage}`)]]));
+const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
 const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries(ROCK_IDS.map((r) => [`rock-${r}`, [38, 34, 14]])),
@@ -2890,9 +2899,11 @@ const WORLD_ART = {
   'obj-home_portal': [52, 54, 16], 'obj-hawker_counter': [64, 56, 16], 'obj-ferry_landing': [63, 65, 2],
   // A world event's node (worldevents.js): the rare shoal, the meteorite and the ancient tree.
   'obj-event_shoal': [48, 36, 12], 'rock-meteorite': [42, 36, 14], 'tree-ancient': [72, 78, 15],
-  // Animated: a campfire's four flicker frames, and a farm patch's five growth stages.
+  // Animated campfires and farm patches. Sowing and empty soil look the same for every crop.
   ...Object.fromEntries([0, 1, 2, 3].map((i) => [`obj-fire-${i}`, [32, 42, 14]])),
-  ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`obj-farm_patch-${i}`, [42, 36, 15]])),
+  ...Object.fromEntries(FARM_GENERIC_FRAMES.map((frame) => [frame, FARM_BED_BOX])),
+  ...Object.fromEntries([...FARM_CROP_FRAMES].flatMap(([crop, frames]) => frames.slice(2)
+    .map((frame) => [frame, FARM_TALL_CROPS.has(crop) ? FARM_TALL_BOX : FARM_BED_BOX]))),
   // The raincap trail (fieldweather.js), bare and sprouted after rain: the renderer picks the state.
   ...Object.fromEntries([0, 1].map((i) => [`obj-raincap_patch-${i}`, [36, 24, 13]])),
   // Landmarks (landmarks.js): drawn across their footprint, a little wider than it.
@@ -2936,7 +2947,7 @@ const EVENT_KEYS = new Set(Object.values(EVENT_ART));
 function worldArtKey(obj, time = 0) {
   const t = obj.def.type;
   if (t === 'fire') return `obj-fire-${Math.floor(time / FIRE_FRAME_MS + obj.x * 3 + obj.y) % 4}`;   // each fire on its own beat
-  if (t === 'farm') return `obj-farm_patch-${farmStage(obj)}`;
+  if (t === 'farm') return farmArtFrames(obj.crop)[farmStage(obj)];
   if (t === 'hive') return `obj-${obj.objId}-${!obj.frame ? 0 : obj.fillLeft > 0 ? 1 : 2}`;   // empty, filling, full (as drawHive)
   if (t === 'pen') return `obj-${obj.objId}-${!obj.fed ? 0 : obj.readyLeft > 0 ? 1 : 2}`;     // hungry, content, ready (as drawKeepPen)
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
@@ -2976,6 +2987,7 @@ export function bedLook(obj) {
 }
 const _worldImg = {};
 const _worldFrameSets = new Map();
+const _preloadedFarmArt = new Set();
 // Replaced art gets a new URL so the offline cache serves the current sprite.
 const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
   ...ROCK_IDS.map((id) => `rock-${id}`), 'rock-meteorite',
@@ -2994,7 +3006,20 @@ const readyArt = (img) => img?.complete && img.naturalWidth;
 /** Request a loop together and hold an earlier loaded frame while it decodes. */
 function readyWorldArtKey(obj, key) {
   const type = obj.def.type;
-  const count = type === 'fire' ? 4 : type === 'farm' ? 5 : type === 'hive' || type === 'pen' ? 3 : obj.def.frames;
+  if (type === 'farm') {
+    const frames = farmArtFrames(obj.crop);
+    if (!_preloadedFarmArt.has(frames)) {
+      _preloadedFarmArt.add(frames);
+      for (const frame of frames) worldImage(frame);
+    }
+    // Do not wrap around while loading a younger plant or an empty bed.
+    for (let stage = Number(key.at(-1)); stage >= 0; stage--) {
+      const frame = frames[stage];
+      if (readyArt(worldImage(frame))) return frame;
+    }
+    return null;
+  }
+  const count = type === 'fire' ? 4 : type === 'hive' || type === 'pen' ? 3 : obj.def.frames;
   if (!count) return key;
   const split = key.lastIndexOf('-') + 1;
   const prefix = key.slice(0, split);
@@ -3005,8 +3030,7 @@ function readyWorldArtKey(obj, key) {
     for (const frame of keys) worldImage(frame);
   }
   const current = Number(key.slice(split));
-  const steps = type === 'farm' ? current + 1 : count;
-  for (let step = 0; step < steps; step++) {
+  for (let step = 0; step < count; step++) {
     const frame = keys[(current - step + count) % count];
     if (readyArt(worldImage(frame))) return frame;
   }

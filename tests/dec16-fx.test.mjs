@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // Pictures that report themselves loaded (at a size by name) or not, on demand.
 const made = [];
 let loaded = false;
-const SIZES = { 'fx-heal-tether': [512, 512], 'ui-aim-arrow': [160, 65], 'censer-link': [8, 12], 'censer-link_edge': [4, 12],
+const SIZES = { 'fx-heal-tether': [512, 512], 'fx-cast-bar': [300, 60], 'ui-aim-arrow': [160, 65], 'censer-link': [8, 12], 'censer-link_edge': [4, 12],
   'censer-chain': [8, 39], 'censer-hook': [10, 14] };
 globalThis.Image = class {
   constructor() { made.push(this); this.complete = true; }
@@ -132,6 +132,23 @@ test('casts and healers: the glow under the boss, the interrupt badge, the beaco
     assert.equal(ctx.drawn.includes('assets/fx/fx-heal-pulse.webp'), ok);
   }
   delete globalThis.document;
+});
+
+test('the painted cast bar keeps its live progress and a drawn frame when the art is missing', () => {
+  const cast = { type: 'cast', start: at, dur: 1000, md: { name: 'Doom' } };
+  for (const ok of [false, true]) {
+    loaded = ok;
+    for (const progress of [0.25, 0.9]) {
+      const ctx = recCtx();
+      drawBossCast(ctx, cast, 100, 40, at + 1000 * progress, false);
+      assert.equal(ctx.drawn.includes('assets/fx/fx-cast-bar.webp'), ok);
+      assert.equal(ctx.calls.some((c) => c[0] === 'strokeRect'), !ok);
+      const width = (ok ? 50 : 54) * progress, height = ok ? 6 : 8;
+      assert.ok(ctx.calls.some((c) => c[0] === 'fillRect' && c[3] === width && c[4] === height));
+      assert.ok(ctx.calls.some((c) => c[0] === 'fillText' && c[1] === 'Doom'));
+    }
+  }
+  loaded = false;
 });
 
 test('ground markers and the aim arrow draw painted once loaded, and report false while loading', () => {

@@ -33,12 +33,6 @@ says which files it produces and how to wire them.
 - Look at it in the browser on the iPhone 13 preset (Playwright, `npm start`)
   next to something already done, with the depth view on and off.
 
-| Brief | What it is | Files it becomes | Wiring |
-|---|---|---|---|
-| `docs/art-briefs/FA-farm-crops/README.md` | Farm patches that show the crop growing (23 crops × stages 2–4, sheets FA-1 to FA-6) | `assets/world/obj-farm_patch-<crop>-<stage>.webp` | "For whoever wires it in" at the end of the README: `WORLD_ART` entries, `worldArtKey` and `readyWorldArtKey` changes (keep generic frames 0 and 1), and a render-test rule that strips the crop id. No save change. |
-| `docs/art-briefs/IC-60-late-signature-weapons.md` | Own stickers for 9 Monk/Priest/Zealot signature weapons (today: recoloured stand-ins) | `assets/icons/item-sig_*_{monk,priest,zealot}.webp`, 160 px | Overwrite the files; no code change. |
-| `docs/art-briefs/IC-61-glyphs-second-circle.md` | Own icons for the 11 newer glyph kinds (99 icons; today: recoloured stand-ins) | `assets/icons/item-<kind>_glyph_<1-6>.webp`, `item-<kind>_charm_<grade>.webp` | Overwrite the files; no code change. |
-
 **Monster rig batches (Part F).** Deliveries RS151–RS271 (December batches
 04–16) are all wired; each batch is one block in `src/render/creatureRigs.js`
 ("Species rigs F1" … "F13") and one test in `tests/render.test.mjs`. If more
@@ -86,12 +80,9 @@ Known gaps, none urgent. Each should be its own small PR with a test.
    rift, temasek) stand a little shorter than the others (their box is fitted by
    width); the painted windsock doesn't flap; painted hives lost the drifting
    code bees. Optional polish.
-6. **Cast bar** is still drawn in code, and name pills often cover it in fights.
-7. **Priest and Zealot elements** have no hit sticker of their own except
-   Radiance, which borrows the holy hit (`EFFECT_ART`, `ELEMENT_FX`).
-8. **Phones:** the XP pill can overlap damage numbers; some icons render about
+6. **Phones:** the XP pill can overlap damage numbers; some icons render about
    8% small because of margins baked into the files. Check on the iPhone 13 preset.
-9. **Tests run on the legacy map.** `new Game()` in tests builds the old
+7. **Tests run on the legacy map.** `new Game()` in tests builds the old
    540×380 map; the live game is the 1032×680 Singapore map. Tests that care
    about real geography should build the Singapore map with
    `new Game({ layout: 'singapore' })` (see `tests/wildtrees.test.mjs`).

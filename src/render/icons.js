@@ -815,12 +815,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'ui-close', 'ui-more', 'ui-edit', 'ui-settings', 'ui-photo', 'ui-compass', 'ui-day', 'ui-night', 'ui-collapse', 'ui-sort', 'ui-target',
     'ui-faith-cross', 'ui-auto-gather', 'ui-auto-battle', 'ui-auto-quest',
     'ui-attack', 'ui-mrt', 'ui-kampong-home', 'ui-hawker-stall', 'ui-endless-gate', 'ui-monster-journal',
+    'ui-story-ch1', 'ui-story-ch2', 'ui-story-ch3', 'ui-story-ch4', 'ui-story-ch5', 'ui-story-ch6',
+    'ui-story-ch7', 'ui-story-ch8', 'ui-story-ch9', 'ui-story-ch10', 'ui-story-ch11', 'ui-story-ch12',
     ...['fine', 'superior', 'epic', 'legendary', 'mythic'].map((q) => `quality-${q}`),
   ];
   export const playIconHTML = (name, size, cls = '') => `<img class="ui-ic ${cls}" src="assets/icons/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" onerror="this.remove()" />`;
   /** A small control's painted icon with its old text glyph behind it: the
    *  glyph shows only if the picture fails to load (styles/compact.css, .gl-art). */
   export const glyphArtHTML = (name, glyph, size, cls = '') => `${playIconHTML(name, size, `gl-art ${cls}`)}<span class="gl" aria-hidden="true">${glyph}</span>`;
+  export const storyBadgeHTML = (chapter, size) => glyphArtHTML(`ui-story-${chapter.id}`, chapter.reward.badge, size, 'story-badge-art');
   /** Each world event kind's icon (data/worldevents.js EVENT_KINDS). */
   export const EVENT_ICON = { invasion: 'event-invasion', shoal: 'event-shoal', meteor: 'event-meteor', escort: 'event-escort',
     rampage: 'event-champion', grove: 'event-ancient_tree' };
@@ -1005,7 +1008,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     // The Monk's, Priest's and Zealot's ascended weapons (art pack IC-2 to IC-4).
     'spirit_of_badang_monk', 'jade_moon_hare_priest', 'eternal_wyrm_zealot',
     'harimau_jadian_monk', 'macaque_alpha_monk', 'punggol_lantern_spirit_priest', 'lion_of_light_priest', 'dragon_kiln_wyrm_zealot', 'nian_beast_zealot',
-    // Their second three (bossWeapons.js LATE_SIGS): recoloured copies of the class's earlier stickers until IC-60 is painted.
+    // Their next three each have their own painted sticker (IC-60).
     'tuas_crane_colossus_monk', 'shadow_panther_monk', 'timah_drake_monk', 'drowned_admiral_priest', 'kusu_tortoise_priest', 'buaya_putih_priest',
     'rift_tyrant_zealot', 'hungry_ghost_king_zealot', 'molten_golem_zealot',
     // Dedicated ascended-weapon stickers from the IC-21 art return.

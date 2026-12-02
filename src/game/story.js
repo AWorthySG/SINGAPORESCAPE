@@ -34,6 +34,7 @@ import { findPath } from '../engine/pathfinding.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at each chapter's end
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
+import { storyBadgeHTML } from '../render/icons.js';
 
 const QUEST_NAME = Object.fromEntries(QUESTS.map((q) => [q.id, q.name]));
 const LINE_BY_ID = Object.fromEntries(REGION_LINES.map((l) => [l.id, l]));
@@ -193,7 +194,7 @@ export class Story {
     const what = [r.coins ? `${r.coins.toLocaleString('en-GB')} coins` : '', r.item ? `${r.item[1]} ${getItem(r.item[0]).name}` : '', `the title “${r.title}”`, `the ${r.badge} badge`].filter(Boolean).join(', ');
     if (!silent) {
       g.msg(`Chapter ${n} complete — ${c.title}! Reward: ${what}.`, 'level');
-      g.banner?.(`<span class="big">${r.badge} Chapter ${n} complete!</span>${c.title}`);
+      g.banner?.(`<span class="big">${storyBadgeHTML(c, 20)} Chapter ${n} complete!</span>${c.title}`);
       g.bus.emit('sfx', 'achievement');
       const at = g.player?.renderCenter?.();
       if (at) g.spawnConfetti?.(at.x, at.y - 18, 30);

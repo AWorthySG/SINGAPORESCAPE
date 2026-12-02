@@ -89,6 +89,9 @@ test('40-60 lore pages of 2-5 sentences, every region a set of drop + hidden spo
 test('a new game opens chapter 1; finishing its quests pays the reward, gives its page and opens chapter 2', () => {
   const g = newGame();
   const s = g.story;
+  const banners = [];
+  const banner = g.banner.bind(g);
+  g.banner = (html, tag) => { banners.push(html); banner(html, tag); };
   assert.equal(s.ch, 0);
   ticks(g, 2);
   assert.ok(s.seen.has('ch1:intro'), 'the intro is told (in the chat, headlessly)');
@@ -105,6 +108,7 @@ test('a new game opens chapter 1; finishing its quests pays the reward, gives it
   assert.equal(g.inventory.count('healing_potion') - pots, 3);
   assert.ok(s.pages.has('story_ch1'), 'the chapter page');
   assert.deepEqual(s.titles(), ['Kampong Friend']);
+  assert.match(banners.find((html) => html.includes('Chapter 1 complete!')) || '', /ui-story-ch1\.webp/);
   ticks(g, 1);
   assert.ok(s.seen.has('ch1:outro') && s.seen.has('ch2:intro'), 'outro, then the next intro');
   ticks(g, 3);
@@ -437,7 +441,10 @@ test('the Story view renders headlessly: chapters, next step with Go, lore sets'
   assert.match(html, /Restless Wilds/);
   assert.match(html, /data-quest="rq_macritchie"/, 'Go on the next quest');
   assert.match(html, /data-replay="ch1:outro"/, 'a seen scene can be replayed');
-  assert.match(html, /Kampong Friend/);
+  assert.match(html, /aria-label="Kampong Friend badge earned"[^>]*><img[^>]*ui-story-ch1\.webp/);
+  assert.match(html, /aria-label="Trail Walker badge locked"[^>]*>·<\/span>/);
+  assert.match(html, /class="q-desc story-reward"[^\n]*ui-story-ch2\.webp/);
+  assert.match(html, /class="story-num"><img[^>]*ui-story-ch1\.webp/);
   assert.match(html, /Lore pages/);
   assert.match(html, /A Note under the Signpost/, 'a found page reads');
   assert.equal(speakerArt('guide')?.src, 'assets/creatures/townsfolk/guide.webp?v=3');

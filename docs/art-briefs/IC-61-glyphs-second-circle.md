@@ -45,6 +45,13 @@ Deliver the files at 160 × 160 px, on a transparent background, as lossless Web
 
 Kind ids, in row order: `leech`, `precision`, `sunder`, `gale`, `venom`, `echo`, `bulwark`, `tide`, `swiftfoot`, `riposte`, `quake`.
 
+The installed art uses an alternate 4 × 3 sheet of the eleven marks in the
+same order, with the last cell empty. Paint the marks on their own with navy
+outlines and pastel shading. Cut each mark out to `<kind>.png` on transparency
+and run `python tools/compose_enchanting_icons.py <marks-folder> <output-folder>`
+with Pillow and NumPy. The tool uses the published Ember frames to preserve the
+nine rim styles, cords and pip counts for every kind.
+
 The file names match the stand-ins, so the code needs no change. `ITEM_ART` already registers every Enchanting item via `enchantItems()`. `tests/smoke.test.mjs` checks the size and format.
 
 ## Notes

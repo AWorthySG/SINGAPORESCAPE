@@ -11,7 +11,7 @@ import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 540
 import { TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
-import { drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
+import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
 import { drawGateShrine } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
 import { TERRAIN } from '../data/world.js';
@@ -99,7 +99,7 @@ import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot,
 import { censerBolt } from './censerSwing.js';   // a Zealot's bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { foeThreat } from '../ui/bossbar.js';
-import { applyRow, applyScreen, rowBoxOff } from './projection.js';
+import { applyRow, applyScreen, rowBoxOff, rowTransform } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
@@ -2330,21 +2330,20 @@ export class Renderer {
     return best;
   }
 
-  /** Note a label's spot (centre x, baseline y, half width) for this frame.
+  /** Note a label's spot (centre x and y, half width and height) for this frame.
    *  The list is kept between frames and reset by count, so placing labels
    *  makes no garbage. */
-  _place(x, y, hw) {
-    const r = this._placed[this._nPlaced] || (this._placed[this._nPlaced] = { x: 0, y: 0, hw: 0 });
-    r.x = x; r.y = y; r.hw = hw;
+  _place(x, y, hw, hh = PILL_ROW / 2) {
+    const r = this._placed[this._nPlaced] || (this._placed[this._nPlaced] = {});
+    r.x = x; r.y = y; r.hw = hw; r.hh = hh;
     this._nPlaced++;
   }
 
-  /** True when a label at (x, y) this wide would print over one placed already
-   *  (labels are name pills a PILL_ROW tall, centred on y). */
-  _placeHits(x, y, hw) {
+  /** True when a label at (x, y) would print over one placed already. */
+  _placeHits(x, y, hw, hh = PILL_ROW / 2) {
     for (let i = 0; i < this._nPlaced; i++) {
       const r = this._placed[i];
-      if (Math.abs(r.x - x) < r.hw + hw && Math.abs(r.y - y) < PILL_ROW) return true;
+      if (Math.abs(r.x - x) < r.hw + hw && Math.abs(r.y - y) < r.hh + hh) return true;
     }
     return false;
   }
@@ -2556,28 +2555,24 @@ export class Renderer {
       if (ownName) this._drawOwnName(px, py, status);
     }
     this._drawGatherRing(ox, oy);
+    this._drawBossCasts(visible, ox, oy, vw, vh);
   }
 
   /** Lock-on and mechanic cues sit above the particles, with room reserved for the names. */
   _drawCombatCues(npcs, target, ox, oy, vw, vh, calm) {
     const { ctx, game } = this, pj = this._pj;
-    const time = this._now || 0, detail = !game.lowFx && !game.fxTrim;
+    const time = this._now || 0;
     const next = game.autoBattle && game.autoNextFoe !== target ? game.autoNextFoe : null;   // auto battle's next foe (autoflow.js)
     for (const n of npcs) {
       if (!n.alive) continue;
-      const selected = n === target, healer = n.mechHealer?.alive, cast = n.mech?.type === 'cast';
-      if (!selected && !healer && !cast && n !== next) continue;
+      const selected = n === target, healer = n.mechHealer?.alive;
+      if (!selected && !healer && n !== next) continue;
       const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = n.def.scale || 1;
       if (pj) applyRow(ctx, pj, y + 12);
       if (selected) this._lockOn(x, y + 12 * sc, sc, time, calm);
       else if (n === next) this._nextMark(x, y + 12 * sc, sc);
-      if (cast) {
-        const cy = y - 34 * sc - 10;
-        this._place(x, cy, 29);
-        drawBossCast(ctx, n.mech, x, cy, time, detail);
-      }
       if (healer) {
         let hy = y + targetTagY(sc, -20 * sc - 6, n.def.sprite);
         for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy -= PILL_ROW;
@@ -2588,6 +2583,37 @@ export class Renderer {
         this._place(x, hy, 8);
         drawHealerMark(ctx, x, hy, selected);
       }
+    }
+  }
+
+  /** Place the cast's badge, name and meter together in a gap between the labels. */
+  _drawBossCasts(npcs, ox, oy, vw, vh) {
+    const { ctx, game } = this, pj = this._pj;
+    const time = this._now || 0, detail = !game.lowFx && !game.fxTrim;
+    const { above, below } = BOSS_CAST_EXTENT;
+    const mid = (below - above) / 2, hh = (above + below) / 2;
+    for (const n of npcs) {
+      if (!n.alive || n.mech?.type !== 'cast') continue;
+      const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
+      if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
+      const hw = bossCastHalfWidth(ctx, n.mech.md.name), sc = n.def.scale || 1;
+      // Use this creature's projected row when checking the screen edges.
+      const row = pj && rowTransform(pj, y + 12, 0, this._castRow ||= {});
+      const minY = (row ? (2 - row.f) / row.d : 2) + above;
+      const maxY = (row ? (pj.vh - 2 - row.f) / row.d : vh - 2) - below;
+      const near = Math.min(maxY, y - 34 * sc - 10);
+      let cy = near;
+      while (cy >= minY && this._placeHits(x, cy + mid, hw, hh)) cy -= PILL_ROW;
+      if (cy < minY) {
+        // Near the top, move under the boss's feet rather than off screen.
+        cy = Math.max(minY, y + 16 * sc + above + 12);
+        while (cy <= maxY && this._placeHits(x, cy + mid, hw, hh)) cy += PILL_ROW;
+      }
+      // In a packed fight the interrupt cue takes priority over a label.
+      if (cy > maxY) cy = Math.max(minY, near);
+      this._place(x, cy + mid, hw, hh);
+      if (pj) applyRow(ctx, pj, y + 12);
+      drawBossCast(ctx, n.mech, x, cy, time, detail);
     }
   }
 

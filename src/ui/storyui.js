@@ -9,6 +9,7 @@ import { getNpc, NPCS } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { pageCount, spotTile, guardianKind } from '../game/lore.js';
 import { townPortrait, portraitFor } from '../render/sprites.js';
+import { storyBadgeHTML } from '../render/icons.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // each chapter's Good / Evil choice
 import { keepTabInDialog } from './windowease.js';
@@ -37,8 +38,11 @@ export function storyPanelHTML(game) {
   const pc = pageCount(s);
   let html = `<div class="story-head"><b>${esc(STORY_NAME)}</b><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span>
     <progress class="journal-meter" aria-label="Chapters completed" value="${done}" max="${total}"></progress></div>`;
-  const badges = CHAPTERS.map((c) => `<span class="story-badge${s.done.has(c.id) ? ' got' : ''}" title="${esc(c.reward.title)}">${s.done.has(c.id) ? c.reward.badge : '·'}</span>`).join('');
-  html += `<div class="story-badges" aria-label="Chapter badges">${badges}</div>`;
+  const badges = CHAPTERS.map((c) => {
+    const earned = s.done.has(c.id), title = esc(c.reward.title);
+    return `<span class="story-badge${earned ? ' got' : ''}" role="img" aria-label="${title} badge ${earned ? 'earned' : 'locked'}" title="${title}">${earned ? storyBadgeHTML(c, 20) : '·'}</span>`;
+  }).join('');
+  html += `<div class="story-badges" role="group" aria-label="Chapter badges">${badges}</div>`;
   const titles = s.titles();
   if (titles.length) html += `<div class="story-titles">Titles earned: ${titles.map((t) => `<i>${esc(t)}</i>`).join(', ')}</div>`;
   if (game.autoBattle || game.autoQuest) html += '<div class="modal-hint story-hint">Scenes are told in the chat while auto battle or auto quest is on.</div>';
@@ -56,10 +60,10 @@ export function storyPanelHTML(game) {
         + `<ul class="story-quests">${pr.quests.map((q) => `<li class="${q.state}">${q.state === 'done' ? '✔' : q.state === 'active' ? '➤' : '○'} ${esc(q.name)}${q.region ? ` <small>${esc(q.region)}</small>` : ''}</li>`).join('')}</ul>`
         + (next ? `<div class="q-foot"><span class="q-next">${next.canGo ? '&#10148; ' : ''}${esc(next.text || next.name)}</span>`
           + (next.canGo ? `<button class="q-go" type="button" data-quest="${next.quest}" title="Walk there and start on it">Go</button>` : '') + '</div>' : '')
-        + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${c.reward.badge} badge</span>`
+        + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
         + (replay ? `<div class="story-replays">${replay}</div>` : '') + '</div>';
     } else if (isDone) {
-      html += `<div class="quest-row story-ch done"><div class="q-top"><b><span class="story-num">${c.reward.badge}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('done', 'Done')}</div>`
+      html += `<div class="quest-row story-ch done"><div class="q-top"><b><span class="story-num">${storyBadgeHTML(c, 20)}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('done', 'Done')}</div>`
         + `<span class="q-desc">${esc(c.summary)}</span>${choiceLineHTML(game, c.id)}${replay ? `<div class="story-replays">${replay}</div>` : ''}</div>`;
     } else {
       html += `<div class="quest-row story-ch locked"><div class="q-top"><b><span class="story-num">${i + 1}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('todo', 'Later')}</div>`

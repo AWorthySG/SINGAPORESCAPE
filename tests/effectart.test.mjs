@@ -17,6 +17,7 @@ import { CombatFx, FX_KIND } from '../src/render/combatfx.js';
 import { spawnElement, ELEMENT_FX } from '../src/render/elementfx.js';
 import { drawCritBurst, drawMissPuff, drawLootGlow } from '../src/render/juice.js';
 
+const CLASS_IMPACTS = ['radiance', 'grace', 'judgement', 'sanctuary', 'holyfire', 'wrath', 'ash', 'bloodprice'];
 const read = (f) => readFileSync(fileURLToPath(new URL(`../${f}`, import.meta.url)), 'utf8');
 
 // A canvas that does nothing but note which pictures it was asked to draw.
@@ -67,6 +68,26 @@ test('every painted effect is declared for the lock-step check and used by the e
     assert.ok(src.includes(`'fx-${k}'`), `fx-${k} is used`);
   }
   for (const el of ['ice', 'lightning', 'nature', 'poison', 'holy', 'shadow', 'fire', 'water', 'earth', 'wind', 'chaos', 'blood']) assert.equal(ELEMENT_FX[el].art, `fx-hit-${el}`);
+});
+
+test('each Light and Flame impact has its own painting and keeps its particle fallback', () => {
+  for (const loaded of [false, true]) {
+    setLoaded(loaded);
+    for (const el of CLASS_IMPACTS) {
+      const key = `fx-hit-${el}`;
+      assert.equal(ELEMENT_FX[el].art, key);
+      assert.ok(existsSync(new URL(`../assets/fx/${key}.webp`, import.meta.url)), `${el} painting ships`);
+      const fx = new CombatFx();
+      spawnElement(fx, el, 100, 100);
+      const slots = fx.slots.slice(0, fx.live);
+      assert.ok(slots.some((s) => s.k !== FX_KIND.GLOW && s.k !== FX_KIND.STICKER), `${el} keeps particles`);
+      assert.equal(slots.filter((s) => s.k === FX_KIND.STICKER).length, loaded ? 1 : 0);
+      fx.update(120);
+      const ctx = recCtx();
+      fx.draw(ctx, 0, 0);
+      assert.deepEqual(ctx.drawn, loaded ? [`assets/fx/${key}.webp`] : []);
+    }
+  }
 });
 
 test('effects draw on the canvas while their pictures load or fail, and the painted ones once loaded', () => {

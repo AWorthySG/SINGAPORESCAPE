@@ -12,6 +12,8 @@ import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer, splatSide, SPLAT_SIDE } from '../src/render/renderer.js';
 import { namePill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_ROW, PILL_STYLES } from '../src/render/namepill.js';
+import { BOSS_CAST_EXTENT } from '../src/render/bossmechfx.js';
+import { makeProjection, rowTransform } from '../src/render/projection.js';
 import { MINIMAP_RGB, paintMinimapTerrain, minimapNpcKind } from '../src/render/minimapart.js';
 import { TERRAIN } from '../src/data/world.js';
 
@@ -82,6 +84,37 @@ test('monsters wear their name on a pill and two champions still step apart', ()
   const names = ctx.texts.filter((t) => t.s === `★ ${a.name}`);
   assert.equal(names.length, 2);
   assert.ok(Math.abs(names[0].y - names[1].y) >= PILL_ROW, `a pill's height apart: ${names[0].y} / ${names[1].y}`);
+});
+
+test('a boss cast stays clear of name and target pills in flat and depth views', () => {
+  const g = newGame();
+  const boss = new NPC('goblin_warchief', g.player.x + 2, g.player.y, 0, {});
+  boss.mech = { type: 'cast', start: 0, dur: 1000, md: { name: 'A long interruptible cast' } };
+  g.nearbyNpcs = () => [boss];
+  g.player.target = boss;
+  const { r, ctx } = rendererFor(g);
+  const pos = boss.renderCenter();
+  const { above, below } = BOSS_CAST_EXTENT;
+  for (const pj of [null, makeProjection(1.6, 390, 700)]) {
+    r._pj = pj;
+    r._vw = pj?.fw || 390; r._vh = pj?.fh || 700;
+    for (const y of [24, 300]) {
+      ctx.texts.length = 0;
+      r._drawOverheads(pos.x - r._vw / 2, pos.y - y, []);
+      const label = ctx.texts.find((t) => t.s === boss.mech.md.name);
+      assert.ok(label, 'the cast cue is drawn');
+      const cy = label.y + 3;
+      assert.equal(cy > y, y === 24, 'the cue moves below the boss only near the top');
+      const cue = r._placed[r._nPlaced - 1];
+      for (const pill of r._placed.slice(0, r._nPlaced - 1)) {
+        assert.ok(Math.abs(pill.y - cue.y) >= pill.hh + cue.hh || Math.abs(pill.x - cue.x) >= pill.hw + cue.hw,
+          'the whole cast cue has room beside each label');
+      }
+      const row = pj ? rowTransform(pj, y + 12) : { d: 1, f: 0 };
+      assert.ok((cy - above) * row.d + row.f >= 0);
+      assert.ok((cy + below) * row.d + row.f <= 700);
+    }
+  }
 });
 
 // ---------------- Hit numbers ----------------

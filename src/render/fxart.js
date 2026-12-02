@@ -12,7 +12,7 @@ export const PARTICLE_ART = ['dust_s', 'dust_m', 'dust_l', 'leaf_green', 'leaf_l
 // Four-frame loops (numbered from 0, like the campfire): birds in flight, the
 // hawker cat, a pecking pigeon, a bluebottle, and glows, steam, sparkles,
 // ripples and tumbling leaves and petals.
-export const CRITTER_LOOPS = ['pigeon_fly', 'egret_fly', 'myna_fly', 'sunbird_fly', 'cat_curl', 'cat_tail', 'pigeon_peck', 'bluebottle'];
+export const CRITTER_LOOPS = ['pigeon_fly', 'egret_fly', 'myna_fly', 'sunbird_fly', 'cat_curl', 'cat_tail', 'pigeon_peck', 'bluebottle', 'kingfisher_fly'];
 export const PARTICLE_LOOPS = ['firefly_glow', 'steam', 'sparkle', 'ripple', 'leaf_tumble', 'petal_tumble'];
 const LOOP_FRAMES = 4;
 // The banner and the plaque come in three pieces (two ends and a middle that
@@ -28,12 +28,13 @@ export const DARK_REGIONS = new Set(['The Wilderness', 'Pulau Hantu', 'Tekong Ba
 const BADGE_ALIASES = { 'Transit Road, Nee Soon Camp': 'Kranji Farmlands' };
 export const badgeKey = (region) => `badge-${(BADGE_ALIASES[region] || region).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 // Painted combat effects (assets/fx/fx-<name>.webp): the crit star-burst, the
-// miss puff, confetti, the level-up ribbon, twelve element hits, the loot beam
+// miss puff, confetti, the level-up ribbon, element hits, the loot beam
 // (tinted by rarity) and the ultimate burst. Each caller keeps its canvas
 // drawing as the fallback while the picture loads (and in the tests).
 export const EFFECT_ART = ['crit-burst', 'miss-puff', 'confetti', 'levelup-ribbon', 'hit-ice', 'hit-lightning', 'hit-nature',
   'hit-poison', 'hit-holy', 'hit-shadow', 'loot-beam', 'ultimate-burst', 'hit-fire', 'hit-water', 'hit-earth', 'hit-wind',
-  'hit-chaos', 'hit-blood'];
+  'hit-chaos', 'hit-blood', 'hit-radiance', 'hit-grace', 'hit-judgement', 'hit-sanctuary',
+  'hit-holyfire', 'hit-wrath', 'hit-ash', 'hit-bloodprice'];
 // Boss warnings painted on the ground (assets/fx/fx-hazard-<name>.webp): the
 // danger tile, the lane strip and its end (the strip repeats end to end), the
 // safe circle, the blast circle and the fill that grows inside it, the falling
@@ -42,9 +43,9 @@ export const EFFECT_ART = ['crit-burst', 'miss-puff', 'confetti', 'levelup-ribbo
 export const HAZARD_ART = ['tile', 'lane', 'lane_end', 'safe', 'circle', 'meteor', 'meteor_shadow', 'cross', 'ring', 'quake',
   'fill', 'warning'];
 // A boss's cast glow (charging, then full; pale gold, tinted to the boss) and
-// the interrupt marker over its cast bar, and the healer's beacon, the healing
-// beam (repeats end to end) and the pulse on the boss it mends.
-export const BOSS_CAST_ART = ['cast-glow', 'cast-glow_full', 'cast-interrupt', 'heal-beacon', 'heal-tether', 'heal-pulse'];
+// the cast bar and its interrupt marker. A healer has a beacon, a repeating
+// beam and a pulse on the boss it mends.
+export const BOSS_CAST_ART = ['cast-glow', 'cast-glow_full', 'cast-interrupt', 'heal-beacon', 'heal-tether', 'heal-pulse', 'cast-bar'];
 // The Zealot's censer chain (censerSwing.js), at the rig's own 6 px a unit: a
 // face-on link, an edge-on link, a four-link segment and the swivel hook.
 export const CENSER_CHAIN_ART = ['censer-link', 'censer-link_edge', 'censer-chain', 'censer-hook'];

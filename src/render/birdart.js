@@ -6,6 +6,18 @@
 import { BIRD_BY_ID } from '../data/songbirds.js';
 
 const INK = '#22304A';
+const _birdPictures = new Map();
+
+function birdPicture(id) {
+  if (typeof Image === 'undefined') return null;
+  let picture = _birdPictures.get(id);
+  if (!picture) {
+    picture = new Image();
+    picture.src = `assets/icons/bird-${id}.webp`;
+    _birdPictures.set(id, picture);
+  }
+  return picture.complete && picture.naturalWidth ? picture : null;
+}
 
 function pole(ctx, cx, cy, h) {
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
@@ -42,16 +54,22 @@ export function drawBirdHook(ctx, obj, cx, cy, time = 0) {
 export function drawHookBird(ctx, obj, x, y, time = 0, note = true) {
   const k = BIRD_BY_ID[obj?.bird];
   if (!k) return;
-  ctx.strokeStyle = INK;
   const bob = Math.sin(time / 180) * 0.8;
-  const [body, breast] = k.colours;
-  ctx.fillStyle = body; ctx.lineWidth = 0.8;
-  ctx.beginPath(); ctx.ellipse(x, y + 3 + bob, 3.6, 2.8, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x + 2.6, y + 0.4 + bob, 1.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = breast;
-  ctx.beginPath(); ctx.ellipse(x + 1, y + 4 + bob, 1.8, 1.3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f0b84a';
-  ctx.beginPath(); ctx.moveTo(x + 4.4, y + 0.2 + bob); ctx.lineTo(x + 6, y + 0.8 + bob); ctx.lineTo(x + 4.4, y + 1.2 + bob); ctx.fill();
+  const picture = birdPicture(k.id);
+  if (picture) {
+    // Keep the face below the cage's domed roof and the twig on its perch.
+    ctx.drawImage(picture, x - 3.5, y + 2 + bob, 7, 7);
+  } else {
+    ctx.strokeStyle = INK;
+    const [body, breast] = k.colours;
+    ctx.fillStyle = body; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.ellipse(x, y + 3 + bob, 3.6, 2.8, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 2.6, y + 0.4 + bob, 1.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = breast;
+    ctx.beginPath(); ctx.ellipse(x + 1, y + 4 + bob, 1.8, 1.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f0b84a';
+    ctx.beginPath(); ctx.moveTo(x + 4.4, y + 0.2 + bob); ctx.lineTo(x + 6, y + 0.8 + bob); ctx.lineTo(x + 4.4, y + 1.2 + bob); ctx.fill();
+  }
   if (note) drawHookNote(ctx, obj, x, y, time);
 }
 
