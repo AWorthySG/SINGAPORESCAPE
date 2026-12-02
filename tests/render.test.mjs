@@ -1308,3 +1308,30 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts, so
   const bare = ALL_BOSS_IDS.filter((b) => !rigIds().includes(b) && rigKind(NPCS[b]?.family) !== 'species');
   assert.deepEqual(bare, [], 'every boss moves on parts');
 });
+
+test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const PLAN = { giant_clam: 'float', hawksbill_turtle: 'quad', duyung: 'swim', binturong: 'quad', orangutan: 'biped',
+    great_argus: 'biped', rift_wyvern: 'quad', jenglot: 'biped', rift_toyol: 'biped', void_eel: 'slither' };
+  const ALT = { giant_clam: ['face_attack'], hawksbill_turtle: ['head_open'], duyung: ['head_attack'], binturong: ['head_open'], orangutan: ['head_attack'],
+    great_argus: ['head_attack'], rift_wyvern: ['head_open'], jenglot: ['head_attack'], rift_toyol: ['head_attack'], void_eel: ['head_attack'] };
+  let parts = 0;
+  for (const [id, plan] of Object.entries(PLAN)) {
+    const rig = CREATURE_RIGS[id];
+    assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} is rigged`);
+    assert.ok(speciesArt().has(id), `${id} keeps its painted still (drawn while the parts load, and headless)`);
+    assert.ok(rig.ground > 0.9 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+    for (const n of rig.files) {
+      const url = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
+      assert.ok(existsSync(url), `${id}_${n}.webp ships`);
+      assert.deepEqual(webpSize(readFileSync(fileURLToPath(url))), [512, 512], `${id}_${n} is on the sheet's canvas`);
+      parts++;
+    }
+    assert.deepEqual(rig.order.filter((n) => rig.parts[n].alt).map((n) => rig.parts[n].alt).sort(), [...ALT[id]].sort(), `${id} swaps in its alternates`);
+    for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
+  }
+  assert.equal(parts, 67, 'all 67 delivered parts are used');
+});
