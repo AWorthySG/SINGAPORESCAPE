@@ -116,6 +116,8 @@ src/
   render/renderer.js  # draws the world, entities and combat effects
   ui/ui.js            # panels, chat, minimap, tooltips, context menus, modals
 tests/                # Node test suites
+docs/HANDOVER.md      # the work queue for the next agent (start here)
+docs/art-briefs/      # art briefs: prompts, target files and wiring steps
 ```
 
 ### Architecture in one paragraph

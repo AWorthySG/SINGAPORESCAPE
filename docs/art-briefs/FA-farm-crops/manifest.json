@@ -1,0 +1,2462 @@
+{
+ "pack": "A-Worthy-Farm-Crops-Art",
+ "what": "Per-crop farm patch pictures: each of the 23 crops in its own growing, nearly grown and ripe picture (69 pictures, 6 sheets). Stages 0 (empty) and 1 (just planted) stay the shared obj-farm_patch-0 and -1.",
+ "checked_against": "aworthysg/singaporescape origin/main 2da85f1 (1 December 2026)",
+ "owner_request": "I want the gardening artwork to be updated. The plants growing out should be based on the type of seed that was planted.",
+ "shared_unchanged": [
+  {
+   "stage": 0,
+   "file": "assets/world/obj-farm_patch-0.webp",
+   "role": "empty patch; also the base every new picture is painted on"
+  },
+  {
+   "stage": 1,
+   "file": "assets/world/obj-farm_patch-1.webp",
+   "role": "just planted (under 15% grown): seed holes, the same for every crop"
+  }
+ ],
+ "geometry": {
+  "cell": [
+   320,
+   320
+  ],
+  "bed_in_cell": {
+   "width": 268,
+   "height": 231,
+   "left": 26,
+   "top": 63,
+   "ground_line_y": 294
+  },
+  "safe_margin": 26,
+  "tree_crown_may_rise_to_y": 26,
+  "native_picture": [
+   180,
+   155
+  ],
+  "native_picture_tall_crops": [
+   180,
+   180
+  ]
+ },
+ "sheets": [
+  {
+   "sheet": "FA-1",
+   "title": "Farm patches by crop: Chilli, Kangkong, Pandan leaves, Lemongrass",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-1.png",
+   "layout_guide": "reference/layouts/FA-1-layout.png",
+   "prompt_md": "prompts/FA-1.md",
+   "prompt_txt": "prompts/FA-1.txt",
+   "empty_cells": [],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-chilli-2",
+     "crop": "chilli",
+     "crop_name": "Chilli",
+     "level": 1,
+     "colour": "#E04A2A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-chilli-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "describe": "Chilli (Farming level 1), GROWING: nine small young chilli plants in the 3 x 3 planting spots, each a short green stem with four to six glossy oval leaves; no flowers yet. The crop: Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "references": [
+      "reference/crops/item-chilli.png",
+      "reference/crops/item-chilli_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/chilli-2.txt",
+     "single_returns_as": "obj-farm_patch-chilli-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-chilli-3",
+     "crop": "chilli",
+     "crop_name": "Chilli",
+     "level": 1,
+     "colour": "#E04A2A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-chilli-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "describe": "Chilli (Farming level 1), NEARLY GROWN: nine knee-high leafy chilli bushes, dotted with small white star-shaped flowers and a few slim green chillies. The crop: Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "references": [
+      "reference/crops/item-chilli.png",
+      "reference/crops/item-chilli_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/chilli-3.txt",
+     "single_returns_as": "obj-farm_patch-chilli-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-chilli-4",
+     "crop": "chilli",
+     "crop_name": "Chilli",
+     "level": 1,
+     "colour": "#E04A2A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-chilli-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "describe": "Chilli (Farming level 1), RIPE: nine full, bushy chilli plants hung with glossy, slender, pointed bright red chillies (#E04A2A), a few still green, exactly like the item icon. The crop: Bushy little chilli plants with glossy oval mid-green leaves; white star flowers, then slim pointed chillies that ripen glossy red (#E04A2A).",
+     "references": [
+      "reference/crops/item-chilli.png",
+      "reference/crops/item-chilli_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/chilli-4.txt",
+     "single_returns_as": "obj-farm_patch-chilli-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-kangkong-2",
+     "crop": "kangkong",
+     "crop_name": "Kangkong",
+     "level": 5,
+     "colour": "#4AA04A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-kangkong-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "describe": "Kangkong (Farming level 5), GROWING: small tufts of kangkong in the 3 x 3 spots, each three or four long arrow-shaped leaves on short hollow stems; the soil dark and damp. The crop: Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "references": [
+      "reference/crops/item-kangkong.png",
+      "reference/crops/item-kangkong_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/kangkong-2.txt",
+     "single_returns_as": "obj-farm_patch-kangkong-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-kangkong-3",
+     "crop": "kangkong",
+     "crop_name": "Kangkong",
+     "level": 5,
+     "colour": "#4AA04A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-kangkong-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "describe": "Kangkong (Farming level 5), NEARLY GROWN: bigger kangkong clumps, hollow stems starting to sprawl across the soil, arrow-shaped leaves fuller. The crop: Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "references": [
+      "reference/crops/item-kangkong.png",
+      "reference/crops/item-kangkong_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/kangkong-3.txt",
+     "single_returns_as": "obj-farm_patch-kangkong-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-kangkong-4",
+     "crop": "kangkong",
+     "crop_name": "Kangkong",
+     "level": 5,
+     "colour": "#4AA04A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-kangkong-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "describe": "Kangkong (Farming level 5), RIPE: a lush, glossy carpet of tender kangkong (#4AA04A) filling the bed and spilling a little over the boards, long arrow-shaped leaves on hollow pale-green stems, one or two small pale lilac trumpet flowers; ready to cut. The crop: Kangkong (water spinach): low, lush, sprawling hollow green stems with long arrow-shaped leaves (#4AA04A) on dark, damp soil.",
+     "references": [
+      "reference/crops/item-kangkong.png",
+      "reference/crops/item-kangkong_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/kangkong-4.txt",
+     "single_returns_as": "obj-farm_patch-kangkong-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-pandan_leaves-2",
+     "crop": "pandan_leaves",
+     "crop_name": "Pandan leaves",
+     "level": 8,
+     "colour": "#3AA060",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-pandan_leaves-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "describe": "Pandan leaves (Farming level 8), GROWING: small pandan fans in the 3 x 3 spots, each three or four short, stiff strap-shaped leaves. The crop: Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "references": [
+      "reference/crops/item-pandan_leaves.png",
+      "reference/crops/item-pandan_leaves_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/pandan_leaves-2.txt",
+     "single_returns_as": "obj-farm_patch-pandan_leaves-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-pandan_leaves-3",
+     "crop": "pandan_leaves",
+     "crop_name": "Pandan leaves",
+     "level": 8,
+     "colour": "#3AA060",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-pandan_leaves-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "describe": "Pandan leaves (Farming level 8), NEARLY GROWN: half-grown pandan fans, the strap leaves longer and starting to arch outward. The crop: Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "references": [
+      "reference/crops/item-pandan_leaves.png",
+      "reference/crops/item-pandan_leaves_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/pandan_leaves-3.txt",
+     "single_returns_as": "obj-farm_patch-pandan_leaves-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-pandan_leaves-4",
+     "crop": "pandan_leaves",
+     "crop_name": "Pandan leaves",
+     "level": 8,
+     "colour": "#3AA060",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-pandan_leaves-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "describe": "Pandan leaves (Farming level 8), RIPE: five big, glossy pandan clumps (one in the middle, four round it) of long strap-like bright green leaves (#3AA060) spiralling from short stems, the tips arching over the boards, like the item icon. The crop: Pandan: fans of long, glossy, strap-like leaves (#3AA060) spiralling up from a short stem, tips arching outward.",
+     "references": [
+      "reference/crops/item-pandan_leaves.png",
+      "reference/crops/item-pandan_leaves_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/pandan_leaves-4.txt",
+     "single_returns_as": "obj-farm_patch-pandan_leaves-4.png"
+    },
+    {
+     "cell": 10,
+     "row": 4,
+     "column": 1,
+     "id": "obj-farm_patch-lemongrass-2",
+     "crop": "lemongrass",
+     "crop_name": "Lemongrass",
+     "level": 12,
+     "colour": "#A8C860",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-lemongrass-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "describe": "Lemongrass (Farming level 12), GROWING: small tufts of thin yellow-green grass blades in the 3 x 3 spots. The crop: Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "references": [
+      "reference/crops/item-lemongrass.png",
+      "reference/crops/item-lemongrass_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lemongrass-2.txt",
+     "single_returns_as": "obj-farm_patch-lemongrass-2.png"
+    },
+    {
+     "cell": 11,
+     "row": 4,
+     "column": 2,
+     "id": "obj-farm_patch-lemongrass-3",
+     "crop": "lemongrass",
+     "crop_name": "Lemongrass",
+     "level": 12,
+     "colour": "#A8C860",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-lemongrass-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "describe": "Lemongrass (Farming level 12), NEARLY GROWN: taller lemongrass clumps of slim arching blades, the pale stalk bases starting to thicken. The crop: Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "references": [
+      "reference/crops/item-lemongrass.png",
+      "reference/crops/item-lemongrass_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lemongrass-3.txt",
+     "single_returns_as": "obj-farm_patch-lemongrass-3.png"
+    },
+    {
+     "cell": 12,
+     "row": 4,
+     "column": 3,
+     "id": "obj-farm_patch-lemongrass-4",
+     "crop": "lemongrass",
+     "crop_name": "Lemongrass",
+     "level": 12,
+     "colour": "#A8C860",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-lemongrass-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "describe": "Lemongrass (Farming level 12), RIPE: dense, full lemongrass clumps of slim arching yellow-green blades (#A8C860), each showing plump pale cream-green stalk bases at the soil, like the bundled stalks of the item icon. The crop: Lemongrass: dense clumps of slim, arching yellow-green grass blades (#A8C860) with plump pale cream-green stalk bases.",
+     "references": [
+      "reference/crops/item-lemongrass.png",
+      "reference/crops/item-lemongrass_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lemongrass-4.txt",
+     "single_returns_as": "obj-farm_patch-lemongrass-4.png"
+    }
+   ]
+  },
+  {
+   "sheet": "FA-2",
+   "title": "Farm patches by crop: Sweet potato, Sireh leaf, Tongkat ali, Misai kucing",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-2.png",
+   "layout_guide": "reference/layouts/FA-2-layout.png",
+   "prompt_md": "prompts/FA-2.md",
+   "prompt_txt": "prompts/FA-2.txt",
+   "empty_cells": [],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-sweet_potato-2",
+     "crop": "sweet_potato",
+     "crop_name": "Sweet potato",
+     "level": 18,
+     "colour": "#C06A8A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-sweet_potato-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "describe": "Sweet potato (Farming level 18), GROWING: young sweet potato vine cuttings in the 3 x 3 spots, each with three or four small heart-shaped leaves, the soil drawn up into low mounds. The crop: Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "references": [
+      "reference/crops/item-sweet_potato.png",
+      "reference/crops/item-sweet_potato_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sweet_potato-2.txt",
+     "single_returns_as": "obj-farm_patch-sweet_potato-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-sweet_potato-3",
+     "crop": "sweet_potato",
+     "crop_name": "Sweet potato",
+     "level": 18,
+     "colour": "#C06A8A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-sweet_potato-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "describe": "Sweet potato (Farming level 18), NEARLY GROWN: leafy vines spreading over the soil mounds, heart-shaped leaves with purple-tinted stems; no tubers showing yet. The crop: Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "references": [
+      "reference/crops/item-sweet_potato.png",
+      "reference/crops/item-sweet_potato_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sweet_potato-3.txt",
+     "single_returns_as": "obj-farm_patch-sweet_potato-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-sweet_potato-4",
+     "crop": "sweet_potato",
+     "crop_name": "Sweet potato",
+     "level": 18,
+     "colour": "#C06A8A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-sweet_potato-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "describe": "Sweet potato (Farming level 18), RIPE: a full leafy carpet of heart-shaped sweet potato leaves, with plump rosy-purple sweet potatoes (#C06A8A) peeking out of the soil mounds and two lying on top, ready to lift, like the item icon. The crop: Sweet potato: trailing vines with heart-shaped leaves over mounded soil; plump rosy-purple tubers (#C06A8A) peek out when ripe.",
+     "references": [
+      "reference/crops/item-sweet_potato.png",
+      "reference/crops/item-sweet_potato_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sweet_potato-4.txt",
+     "single_returns_as": "obj-farm_patch-sweet_potato-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-sireh_leaf-2",
+     "crop": "sireh_leaf",
+     "crop_name": "Sireh leaf",
+     "level": 22,
+     "colour": "#3A8A3A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-sireh_leaf-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "describe": "Sireh leaf (Farming level 22), GROWING: four short bamboo stakes in the bed (the same stakes in all three pictures), small sireh shoots with a few heart-shaped leaves at their feet. The crop: Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "references": [
+      "reference/crops/item-sireh_leaf.png",
+      "reference/crops/item-sireh_leaf_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sireh_leaf-2.txt",
+     "single_returns_as": "obj-farm_patch-sireh_leaf-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-sireh_leaf-3",
+     "crop": "sireh_leaf",
+     "crop_name": "Sireh leaf",
+     "level": 22,
+     "colour": "#3A8A3A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-sireh_leaf-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "describe": "Sireh leaf (Farming level 22), NEARLY GROWN: sireh vines climbing halfway up the four bamboo stakes, heart-shaped leaves bigger. The crop: Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "references": [
+      "reference/crops/item-sireh_leaf.png",
+      "reference/crops/item-sireh_leaf_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sireh_leaf-3.txt",
+     "single_returns_as": "obj-farm_patch-sireh_leaf-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-sireh_leaf-4",
+     "crop": "sireh_leaf",
+     "crop_name": "Sireh leaf",
+     "level": 22,
+     "colour": "#3A8A3A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-sireh_leaf-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "describe": "Sireh leaf (Farming level 22), RIPE: the four bamboo stakes covered in lush, glossy heart-shaped deep green sireh leaves (#3A8A3A) with pointed tips, like the leaf of the item icon. The crop: Sireh (betel): a climbing vine with big glossy heart-shaped deep green leaves (#3A8A3A) with pointed tips, on short bamboo stakes.",
+     "references": [
+      "reference/crops/item-sireh_leaf.png",
+      "reference/crops/item-sireh_leaf_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/sireh_leaf-4.txt",
+     "single_returns_as": "obj-farm_patch-sireh_leaf-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-tongkat_ali-2",
+     "crop": "tongkat_ali",
+     "crop_name": "Tongkat ali",
+     "level": 30,
+     "colour": "#A86A3A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-tongkat_ali-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "describe": "Tongkat ali (Farming level 30), GROWING: young tongkat ali seedlings in the 3 x 3 spots, slim reddish-brown stems with one or two feathery compound leaves (rows of small leaflets). The crop: Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "references": [
+      "reference/crops/item-tongkat_ali.png",
+      "reference/crops/item-tongkat_ali_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/tongkat_ali-2.txt",
+     "single_returns_as": "obj-farm_patch-tongkat_ali-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-tongkat_ali-3",
+     "crop": "tongkat_ali",
+     "crop_name": "Tongkat ali",
+     "level": 30,
+     "colour": "#A86A3A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-tongkat_ali-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "describe": "Tongkat ali (Farming level 30), NEARLY GROWN: slim little shrubs with long feathery leaves and rusty-red new leaves at the tips. The crop: Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "references": [
+      "reference/crops/item-tongkat_ali.png",
+      "reference/crops/item-tongkat_ali_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/tongkat_ali-3.txt",
+     "single_returns_as": "obj-farm_patch-tongkat_ali-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-tongkat_ali-4",
+     "crop": "tongkat_ali",
+     "crop_name": "Tongkat ali",
+     "level": 30,
+     "colour": "#A86A3A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-tongkat_ali-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "describe": "Tongkat ali (Farming level 30), RIPE: five full, slim tongkat ali shrubs with long feathery leaves and small clusters of rusty red-brown fruit; at their feet thick, gnarled tan-brown roots (#A86A3A) push out of the loosened soil, like the root of the item icon. The crop: Tongkat ali: slim shrubs with long feathery leaves (rows of small leaflets) and rusty-red new leaves; thick gnarled tan-brown roots (#A86A3A) push out of the soil when ripe.",
+     "references": [
+      "reference/crops/item-tongkat_ali.png",
+      "reference/crops/item-tongkat_ali_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/tongkat_ali-4.txt",
+     "single_returns_as": "obj-farm_patch-tongkat_ali-4.png"
+    },
+    {
+     "cell": 10,
+     "row": 4,
+     "column": 1,
+     "id": "obj-farm_patch-misai_kucing-2",
+     "crop": "misai_kucing",
+     "crop_name": "Misai kucing",
+     "level": 38,
+     "colour": "#B8A0E0",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-misai_kucing-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "describe": "Misai kucing (Farming level 38), GROWING: small upright misai kucing seedlings in the 3 x 3 spots, square stems with pairs of toothed leaves. The crop: Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "references": [
+      "reference/crops/item-misai_kucing.png",
+      "reference/crops/item-misai_kucing_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/misai_kucing-2.txt",
+     "single_returns_as": "obj-farm_patch-misai_kucing-2.png"
+    },
+    {
+     "cell": 11,
+     "row": 4,
+     "column": 2,
+     "id": "obj-farm_patch-misai_kucing-3",
+     "crop": "misai_kucing",
+     "crop_name": "Misai kucing",
+     "level": 38,
+     "colour": "#B8A0E0",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-misai_kucing-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "describe": "Misai kucing (Farming level 38), NEARLY GROWN: bushy upright herbs with toothed leaves, green flower spikes just budding at the tops. The crop: Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "references": [
+      "reference/crops/item-misai_kucing.png",
+      "reference/crops/item-misai_kucing_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/misai_kucing-3.txt",
+     "single_returns_as": "obj-farm_patch-misai_kucing-3.png"
+    },
+    {
+     "cell": 12,
+     "row": 4,
+     "column": 3,
+     "id": "obj-farm_patch-misai_kucing-4",
+     "crop": "misai_kucing",
+     "crop_name": "Misai kucing",
+     "level": 38,
+     "colour": "#B8A0E0",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-misai_kucing-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "describe": "Misai kucing (Farming level 38), RIPE: bushy upright misai kucing herbs topped with spikes of white-to-lilac flowers (#B8A0E0), each flower with long, fine, curving stamens sticking out like cat's whiskers, like the item icon. The crop: Misai kucing (cat's whiskers): upright herbs with toothed paired leaves, topped with spikes of white-to-lilac flowers (#B8A0E0) whose long fine stamens stick out like whiskers.",
+     "references": [
+      "reference/crops/item-misai_kucing.png",
+      "reference/crops/item-misai_kucing_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/misai_kucing-4.txt",
+     "single_returns_as": "obj-farm_patch-misai_kucing-4.png"
+    }
+   ]
+  },
+  {
+   "sheet": "FA-3",
+   "title": "Farm patches by crop: Hempedu bumi, Butterfly pea, Rambutan, Ginseng",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-3.png",
+   "layout_guide": "reference/layouts/FA-3-layout.png",
+   "prompt_md": "prompts/FA-3.md",
+   "prompt_txt": "prompts/FA-3.txt",
+   "empty_cells": [],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-hempedu_bumi-2",
+     "crop": "hempedu_bumi",
+     "crop_name": "Hempedu bumi",
+     "level": 46,
+     "colour": "#5A9A4A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-hempedu_bumi-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "describe": "Hempedu bumi (Farming level 46), GROWING: tiny hempedu bumi seedlings in the 3 x 3 spots, slim square stems with pairs of narrow pointed leaves. The crop: Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "references": [
+      "reference/crops/item-hempedu_bumi.png",
+      "reference/crops/item-hempedu_bumi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/hempedu_bumi-2.txt",
+     "single_returns_as": "obj-farm_patch-hempedu_bumi-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-hempedu_bumi-3",
+     "crop": "hempedu_bumi",
+     "crop_name": "Hempedu bumi",
+     "level": 46,
+     "colour": "#5A9A4A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-hempedu_bumi-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "describe": "Hempedu bumi (Farming level 46), NEARLY GROWN: slender upright herbs with pairs of lance-shaped leaves, starting to branch. The crop: Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "references": [
+      "reference/crops/item-hempedu_bumi.png",
+      "reference/crops/item-hempedu_bumi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/hempedu_bumi-3.txt",
+     "single_returns_as": "obj-farm_patch-hempedu_bumi-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-hempedu_bumi-4",
+     "crop": "hempedu_bumi",
+     "crop_name": "Hempedu bumi",
+     "level": 46,
+     "colour": "#5A9A4A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-hempedu_bumi-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "describe": "Hempedu bumi (Farming level 46), RIPE: bushy clumps of slender branching stems thick with small lance-shaped mid-green leaves (#5A9A4A), dotted with tiny white flowers with purple spots, like the leafy bunch of the item icon. The crop: Hempedu bumi: slender, branching upright herbs thick with small lance-shaped leaves (#5A9A4A), dotted with tiny white flowers with purple spots.",
+     "references": [
+      "reference/crops/item-hempedu_bumi.png",
+      "reference/crops/item-hempedu_bumi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/hempedu_bumi-4.txt",
+     "single_returns_as": "obj-farm_patch-hempedu_bumi-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-butterfly_pea-2",
+     "crop": "butterfly_pea",
+     "crop_name": "Butterfly pea",
+     "level": 54,
+     "colour": "#3A5AD8",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-butterfly_pea-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "describe": "Butterfly pea (Farming level 54), GROWING: a low bamboo trellis (two short hoops or a little A-frame, the same in all three pictures) with small butterfly pea vines and oval leaflets at its foot. The crop: Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "references": [
+      "reference/crops/item-butterfly_pea.png",
+      "reference/crops/item-butterfly_pea_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/butterfly_pea-2.txt",
+     "single_returns_as": "obj-farm_patch-butterfly_pea-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-butterfly_pea-3",
+     "crop": "butterfly_pea",
+     "crop_name": "Butterfly pea",
+     "level": 54,
+     "colour": "#3A5AD8",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-butterfly_pea-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "describe": "Butterfly pea (Farming level 54), NEARLY GROWN: vines twining halfway up the trellis, leaves fuller, a few closed green buds. The crop: Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "references": [
+      "reference/crops/item-butterfly_pea.png",
+      "reference/crops/item-butterfly_pea_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/butterfly_pea-3.txt",
+     "single_returns_as": "obj-farm_patch-butterfly_pea-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-butterfly_pea-4",
+     "crop": "butterfly_pea",
+     "crop_name": "Butterfly pea",
+     "level": 54,
+     "colour": "#3A5AD8",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-butterfly_pea-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "describe": "Butterfly pea (Farming level 54), RIPE: the trellis covered with leafy vines and many deep blue butterfly pea flowers (#3A5AD8) with small white-and-yellow centres, like the item icon. The crop: Butterfly pea: a twining vine on a low bamboo trellis, small oval leaflets and deep blue flowers (#3A5AD8) with white-and-yellow centres.",
+     "references": [
+      "reference/crops/item-butterfly_pea.png",
+      "reference/crops/item-butterfly_pea_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/butterfly_pea-4.txt",
+     "single_returns_as": "obj-farm_patch-butterfly_pea-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-rambutan-2",
+     "crop": "rambutan",
+     "crop_name": "Rambutan",
+     "level": 60,
+     "colour": "#E0402A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-rambutan-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "describe": "Rambutan (Farming level 60), GROWING: one young rambutan sapling in the middle of the bed: a slim trunk and a small round crown of glossy oblong leaves. The crop: Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "references": [
+      "reference/crops/item-rambutan.png",
+      "reference/crops/item-rambutan_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/rambutan-2.txt",
+     "single_returns_as": "obj-farm_patch-rambutan-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-rambutan-3",
+     "crop": "rambutan",
+     "crop_name": "Rambutan",
+     "level": 60,
+     "colour": "#E0402A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-rambutan-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "describe": "Rambutan (Farming level 60), NEARLY GROWN: the same tree grown bigger, a rounder leafy crown with a few clusters of small green fruits. The crop: Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "references": [
+      "reference/crops/item-rambutan.png",
+      "reference/crops/item-rambutan_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/rambutan-3.txt",
+     "single_returns_as": "obj-farm_patch-rambutan-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-rambutan-4",
+     "crop": "rambutan",
+     "crop_name": "Rambutan",
+     "level": 60,
+     "colour": "#E0402A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-rambutan-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "describe": "Rambutan (Farming level 60), RIPE: the full small tree hung with clusters of bright red rambutans (#E0402A) covered in soft hair-like spines, a few with yellow-green tips, like the item icon. The crop: Rambutan: one small fruit tree with glossy oblong leaves, hung with clusters of red fruit (#E0402A) covered in soft hair-like spines.",
+     "references": [
+      "reference/crops/item-rambutan.png",
+      "reference/crops/item-rambutan_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/rambutan-4.txt",
+     "single_returns_as": "obj-farm_patch-rambutan-4.png"
+    },
+    {
+     "cell": 10,
+     "row": 4,
+     "column": 1,
+     "id": "obj-farm_patch-ginseng-2",
+     "crop": "ginseng",
+     "crop_name": "Ginseng",
+     "level": 70,
+     "colour": "#E0C080",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-ginseng-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "describe": "Ginseng (Farming level 70), GROWING: small ginseng seedlings in the 3 x 3 spots, each one small leaf of three to five toothed leaflets on a slim stem. The crop: Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "references": [
+      "reference/crops/item-ginseng.png",
+      "reference/crops/item-ginseng_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/ginseng-2.txt",
+     "single_returns_as": "obj-farm_patch-ginseng-2.png"
+    },
+    {
+     "cell": 11,
+     "row": 4,
+     "column": 2,
+     "id": "obj-farm_patch-ginseng-3",
+     "crop": "ginseng",
+     "crop_name": "Ginseng",
+     "level": 70,
+     "colour": "#E0C080",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-ginseng-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "describe": "Ginseng (Farming level 70), NEARLY GROWN: ginseng plants with whorls of hand-shaped leaves of five toothed leaflets, a small green berry cluster forming in the middle. The crop: Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "references": [
+      "reference/crops/item-ginseng.png",
+      "reference/crops/item-ginseng_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/ginseng-3.txt",
+     "single_returns_as": "obj-farm_patch-ginseng-3.png"
+    },
+    {
+     "cell": 12,
+     "row": 4,
+     "column": 3,
+     "id": "obj-farm_patch-ginseng-4",
+     "crop": "ginseng",
+     "crop_name": "Ginseng",
+     "level": 70,
+     "colour": "#E0C080",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-ginseng-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "describe": "Ginseng (Farming level 70), RIPE: full ginseng plants with whorls of five-leaflet leaves and a bright red berry cluster at the centre of each; pale golden-tan ginseng roots (#E0C080), forked like little legs, peeking out of the loosened soil, like the item icon. The crop: Ginseng: low plants with whorls of hand-shaped leaves (five toothed leaflets) and a bright red berry cluster in the middle; pale golden-tan forked roots (#E0C080).",
+     "references": [
+      "reference/crops/item-ginseng.png",
+      "reference/crops/item-ginseng_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/ginseng-4.txt",
+     "single_returns_as": "obj-farm_patch-ginseng-4.png"
+    }
+   ]
+  },
+  {
+   "sheet": "FA-4",
+   "title": "Farm patches by crop: Mangosteen, Durian, Torch ginger, Lingzhi",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-4.png",
+   "layout_guide": "reference/layouts/FA-4-layout.png",
+   "prompt_md": "prompts/FA-4.md",
+   "prompt_txt": "prompts/FA-4.txt",
+   "empty_cells": [],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-mangosteen-2",
+     "crop": "mangosteen",
+     "crop_name": "Mangosteen",
+     "level": 80,
+     "colour": "#7A2A5A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-mangosteen-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "describe": "Mangosteen (Farming level 80), GROWING: one young mangosteen sapling in the middle of the bed, with pairs of large, glossy, dark-green leathery leaves. The crop: Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "references": [
+      "reference/crops/item-mangosteen.png",
+      "reference/crops/item-mangosteen_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/mangosteen-2.txt",
+     "single_returns_as": "obj-farm_patch-mangosteen-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-mangosteen-3",
+     "crop": "mangosteen",
+     "crop_name": "Mangosteen",
+     "level": 80,
+     "colour": "#7A2A5A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-mangosteen-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "describe": "Mangosteen (Farming level 80), NEARLY GROWN: the same tree grown bigger, a small cone-shaped crown of dense dark glossy leaves with a few small green fruits. The crop: Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "references": [
+      "reference/crops/item-mangosteen.png",
+      "reference/crops/item-mangosteen_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/mangosteen-3.txt",
+     "single_returns_as": "obj-farm_patch-mangosteen-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-mangosteen-4",
+     "crop": "mangosteen",
+     "crop_name": "Mangosteen",
+     "level": 80,
+     "colour": "#7A2A5A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-mangosteen-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "describe": "Mangosteen (Farming level 80), RIPE: the full small tree hung with round, deep purple mangosteens (#7A2A5A) wearing thick green four-lobed caps, like the item icon. The crop: Mangosteen: one small cone-shaped tree with large glossy dark-green leathery leaves, hung with round deep purple fruit (#7A2A5A) wearing thick green caps.",
+     "references": [
+      "reference/crops/item-mangosteen.png",
+      "reference/crops/item-mangosteen_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/mangosteen-4.txt",
+     "single_returns_as": "obj-farm_patch-mangosteen-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-durian-2",
+     "crop": "durian",
+     "crop_name": "Durian",
+     "level": 95,
+     "colour": "#B8A83A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-durian-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "describe": "Durian (Farming level 95), GROWING: one young durian sapling in the middle of the bed: a slim trunk and long narrow leaves with bronze-gold undersides. The crop: Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "references": [
+      "reference/crops/item-durian.png",
+      "reference/crops/item-durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/durian-2.txt",
+     "single_returns_as": "obj-farm_patch-durian-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-durian-3",
+     "crop": "durian",
+     "crop_name": "Durian",
+     "level": 95,
+     "colour": "#B8A83A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-durian-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "describe": "Durian (Farming level 95), NEARLY GROWN: the same tree grown bigger, a rounder crown, a couple of small green spiky fruits on short stalks. The crop: Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "references": [
+      "reference/crops/item-durian.png",
+      "reference/crops/item-durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/durian-3.txt",
+     "single_returns_as": "obj-farm_patch-durian-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-durian-4",
+     "crop": "durian",
+     "crop_name": "Durian",
+     "level": 95,
+     "colour": "#B8A83A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-durian-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "describe": "Durian (Farming level 95), RIPE: the full small tree with big spiky olive-green-gold durians (#B8A83A) hanging on short stalks from the branches, chunky rounded spikes (cute, never menacing), one cracked open on the soil showing pale yellow flesh, like the item icon. The crop: Durian: one small tree with long narrow leaves (bronze-gold undersides), hung with big chunky spiky olive-green-gold fruit (#B8A83A).",
+     "references": [
+      "reference/crops/item-durian.png",
+      "reference/crops/item-durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/durian-4.txt",
+     "single_returns_as": "obj-farm_patch-durian-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-torch_ginger-2",
+     "crop": "torch_ginger",
+     "crop_name": "Torch ginger",
+     "level": 100,
+     "colour": "#E8405A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-torch_ginger-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "describe": "Torch ginger (Farming level 100), GROWING: short clumps of leafy torch ginger shoots with long narrow leaves, at the back half of the bed. The crop: Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "references": [
+      "reference/crops/item-torch_ginger.png",
+      "reference/crops/item-torch_ginger_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/torch_ginger-2.txt",
+     "single_returns_as": "obj-farm_patch-torch_ginger-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-torch_ginger-3",
+     "crop": "torch_ginger",
+     "crop_name": "Torch ginger",
+     "level": 100,
+     "colour": "#E8405A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-torch_ginger-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "describe": "Torch ginger (Farming level 100), NEARLY GROWN: taller leafy shoots fanning out at the back, two or three tight red buds on short stalks rising from the soil at the front. The crop: Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "references": [
+      "reference/crops/item-torch_ginger.png",
+      "reference/crops/item-torch_ginger_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/torch_ginger-3.txt",
+     "single_returns_as": "obj-farm_patch-torch_ginger-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-torch_ginger-4",
+     "crop": "torch_ginger",
+     "crop_name": "Torch ginger",
+     "level": 100,
+     "colour": "#E8405A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-torch_ginger-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "describe": "Torch ginger (Farming level 100), RIPE: tall leafy shoots fanning out at the back, with three or four waxy red-pink torch ginger flowers (#E8405A), layered like the item icon, on their own stalks at the front; a tiny soft sparkle (an endgame crop). The crop: Torch ginger: tall leafy shoots with long banana-like leaves fanning at the back, and waxy red-pink torch flowers (#E8405A) on their own stalks rising from the soil.",
+     "references": [
+      "reference/crops/item-torch_ginger.png",
+      "reference/crops/item-torch_ginger_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/torch_ginger-4.txt",
+     "single_returns_as": "obj-farm_patch-torch_ginger-4.png"
+    },
+    {
+     "cell": 10,
+     "row": 4,
+     "column": 1,
+     "id": "obj-farm_patch-lingzhi-2",
+     "crop": "lingzhi",
+     "crop_name": "Lingzhi",
+     "level": 120,
+     "colour": "#A0402A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-lingzhi-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "describe": "Lingzhi (Farming level 120), GROWING: three short hardwood log sections laid in the soil (the same logs in all three pictures), tiny knobs of pale orange-cream mushroom budding from the bark. The crop: Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "references": [
+      "reference/crops/item-lingzhi.png",
+      "reference/crops/item-lingzhi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lingzhi-2.txt",
+     "single_returns_as": "obj-farm_patch-lingzhi-2.png"
+    },
+    {
+     "cell": 11,
+     "row": 4,
+     "column": 2,
+     "id": "obj-farm_patch-lingzhi-3",
+     "crop": "lingzhi",
+     "crop_name": "Lingzhi",
+     "level": 120,
+     "colour": "#A0402A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-lingzhi-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "describe": "Lingzhi (Farming level 120), NEARLY GROWN: small glossy lingzhi fans with pale yellow rims growing out of the logs. The crop: Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "references": [
+      "reference/crops/item-lingzhi.png",
+      "reference/crops/item-lingzhi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lingzhi-3.txt",
+     "single_returns_as": "obj-farm_patch-lingzhi-3.png"
+    },
+    {
+     "cell": 12,
+     "row": 4,
+     "column": 3,
+     "id": "obj-farm_patch-lingzhi-4",
+     "crop": "lingzhi",
+     "crop_name": "Lingzhi",
+     "level": 120,
+     "colour": "#A0402A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-lingzhi-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "describe": "Lingzhi (Farming level 120), RIPE: big, glossy, lacquered kidney-shaped lingzhi caps (#A0402A, deep red-brown with a creamy yellow rim and concentric growth rings) stacked on the logs, like the item icon; a faint warm shimmer (an endgame crop). The crop: Lingzhi: glossy, lacquered kidney-shaped mushroom caps (#A0402A, red-brown with a creamy yellow rim and growth rings) growing from short hardwood logs laid in the soil.",
+     "references": [
+      "reference/crops/item-lingzhi.png",
+      "reference/crops/item-lingzhi_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/lingzhi-4.txt",
+     "single_returns_as": "obj-farm_patch-lingzhi-4.png"
+    }
+   ]
+  },
+  {
+   "sheet": "FA-5",
+   "title": "Farm patches by crop: Black nutmeg, Snow lotus, Golden durian, Starbloom",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-5.png",
+   "layout_guide": "reference/layouts/FA-5-layout.png",
+   "prompt_md": "prompts/FA-5.md",
+   "prompt_txt": "prompts/FA-5.txt",
+   "empty_cells": [],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-black_nutmeg-2",
+     "crop": "black_nutmeg",
+     "crop_name": "Black nutmeg",
+     "level": 130,
+     "colour": "#4A3A3A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-black_nutmeg-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "describe": "Black nutmeg (Farming level 130), GROWING: one young black nutmeg sapling in the middle of the bed, glossy dark-green leaves with a hint of plum. The crop: Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "references": [
+      "reference/crops/item-black_nutmeg.png",
+      "reference/crops/item-black_nutmeg_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/black_nutmeg-2.txt",
+     "single_returns_as": "obj-farm_patch-black_nutmeg-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-black_nutmeg-3",
+     "crop": "black_nutmeg",
+     "crop_name": "Black nutmeg",
+     "level": 130,
+     "colour": "#4A3A3A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-black_nutmeg-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "describe": "Black nutmeg (Farming level 130), NEARLY GROWN: the same tree grown bigger, a small cone-shaped crown of dark glossy leaves with a few round pale yellow-green fruits. The crop: Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "references": [
+      "reference/crops/item-black_nutmeg.png",
+      "reference/crops/item-black_nutmeg_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/black_nutmeg-3.txt",
+     "single_returns_as": "obj-farm_patch-black_nutmeg-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-black_nutmeg-4",
+     "crop": "black_nutmeg",
+     "crop_name": "Black nutmeg",
+     "level": 130,
+     "colour": "#4A3A3A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-black_nutmeg-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "describe": "Black nutmeg (Farming level 130), RIPE: the full small tree hung with pale apricot fruits split open to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace, a few red berries as on the item icon; a faint violet shimmer and one small sparkle (an endgame crop). The crop: Black nutmeg: one small dark-leaved nutmeg tree whose pale apricot fruit split to show glossy near-black nutmegs (#4A3A3A) wrapped in lacy crimson mace.",
+     "references": [
+      "reference/crops/item-black_nutmeg.png",
+      "reference/crops/item-black_nutmeg_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/black_nutmeg-4.txt",
+     "single_returns_as": "obj-farm_patch-black_nutmeg-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-snow_lotus-2",
+     "crop": "snow_lotus",
+     "crop_name": "Snow lotus",
+     "level": 160,
+     "colour": "#F0F0FF",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-snow_lotus-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "describe": "Snow lotus (Farming level 160), GROWING: low silvery-green rosettes of fuzzy leaves in the 3 x 3 spots, a light dusting of frost on the soil. The crop: Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "references": [
+      "reference/crops/item-snow_lotus.png",
+      "reference/crops/item-snow_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/snow_lotus-2.txt",
+     "single_returns_as": "obj-farm_patch-snow_lotus-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-snow_lotus-3",
+     "crop": "snow_lotus",
+     "crop_name": "Snow lotus",
+     "level": 160,
+     "colour": "#F0F0FF",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-snow_lotus-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "describe": "Snow lotus (Farming level 160), NEARLY GROWN: bigger frosted rosettes, each holding a fat closed pearly bud wrapped in pale green bracts. The crop: Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "references": [
+      "reference/crops/item-snow_lotus.png",
+      "reference/crops/item-snow_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/snow_lotus-3.txt",
+     "single_returns_as": "obj-farm_patch-snow_lotus-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-snow_lotus-4",
+     "crop": "snow_lotus",
+     "crop_name": "Snow lotus",
+     "level": 160,
+     "colour": "#F0F0FF",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-snow_lotus-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "describe": "Snow lotus (Farming level 160), RIPE: open snow lotus flowers, layered pointed petals in pearly lilac-white (#F0F0FF, shaded with pale blue-lilac; never pure white) with pale yellow centres, sitting on frosted silver-green rosettes, little ice glints and a cool soft glow, like the item icon (an endgame crop). The crop: Snow lotus (fantasy): low frosted silver-green rosettes opening into layered pearly lilac-white flowers (#F0F0FF) with pale yellow centres, on frost-dusted soil.",
+     "references": [
+      "reference/crops/item-snow_lotus.png",
+      "reference/crops/item-snow_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/snow_lotus-4.txt",
+     "single_returns_as": "obj-farm_patch-snow_lotus-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-golden_durian-2",
+     "crop": "golden_durian",
+     "crop_name": "Golden durian",
+     "level": 160,
+     "colour": "#F0C030",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-golden_durian-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "describe": "Golden durian (Farming level 160), GROWING: one young golden durian sapling in the middle of the bed, golden-green leaves with a few gold flecks. The crop: Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "references": [
+      "reference/crops/item-golden_durian.png",
+      "reference/crops/item-golden_durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/golden_durian-2.txt",
+     "single_returns_as": "obj-farm_patch-golden_durian-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-golden_durian-3",
+     "crop": "golden_durian",
+     "crop_name": "Golden durian",
+     "level": 160,
+     "colour": "#F0C030",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-golden_durian-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "describe": "Golden durian (Farming level 160), NEARLY GROWN: the same tree grown bigger, glossy leaves edged in gold, a couple of small gold-green spiky fruits. The crop: Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "references": [
+      "reference/crops/item-golden_durian.png",
+      "reference/crops/item-golden_durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/golden_durian-3.txt",
+     "single_returns_as": "obj-farm_patch-golden_durian-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-golden_durian-4",
+     "crop": "golden_durian",
+     "crop_name": "Golden durian",
+     "level": 160,
+     "colour": "#F0C030",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-golden_durian-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "describe": "Golden durian (Farming level 160), RIPE: the full small tree with big, shining golden durians (#F0C030) with chunky rounded gold spikes, one split on the soil showing rich custard-yellow flesh, a warm golden glow and two small sparkles, like the item icon; clearly brighter and more golden than the plain durian (an endgame crop). The crop: Golden durian (fantasy): one small tree with gold-edged leaves, hung with big shining golden spiky durians (#F0C030) and a warm golden glow.",
+     "references": [
+      "reference/crops/item-golden_durian.png",
+      "reference/crops/item-golden_durian_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/golden_durian-4.txt",
+     "single_returns_as": "obj-farm_patch-golden_durian-4.png"
+    },
+    {
+     "cell": 10,
+     "row": 4,
+     "column": 1,
+     "id": "obj-farm_patch-starbloom-2",
+     "crop": "starbloom",
+     "crop_name": "Starbloom",
+     "level": 200,
+     "colour": "#7A8AF0",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-starbloom-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "describe": "Starbloom (Farming level 200), GROWING: little silvery-blue starbloom sprouts in the 3 x 3 spots, their leaf tips shaped like tiny star points, one faint twinkle. The crop: Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "references": [
+      "reference/crops/item-starbloom.png",
+      "reference/crops/item-starbloom_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/starbloom-2.txt",
+     "single_returns_as": "obj-farm_patch-starbloom-2.png"
+    },
+    {
+     "cell": 11,
+     "row": 4,
+     "column": 2,
+     "id": "obj-farm_patch-starbloom-3",
+     "crop": "starbloom",
+     "crop_name": "Starbloom",
+     "level": 200,
+     "colour": "#7A8AF0",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-starbloom-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "describe": "Starbloom (Farming level 200), NEARLY GROWN: slender silvery stems with closed periwinkle-blue (#7A8AF0) buds shaped like five-pointed stars, a faint periwinkle glow. The crop: Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "references": [
+      "reference/crops/item-starbloom.png",
+      "reference/crops/item-starbloom_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/starbloom-3.txt",
+     "single_returns_as": "obj-farm_patch-starbloom-3.png"
+    },
+    {
+     "cell": 12,
+     "row": 4,
+     "column": 3,
+     "id": "obj-farm_patch-starbloom-4",
+     "crop": "starbloom",
+     "crop_name": "Starbloom",
+     "level": 200,
+     "colour": "#7A8AF0",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-starbloom-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "describe": "Starbloom (Farming level 200), RIPE: open five-pointed star-shaped starbloom flowers with golden-yellow petals (as the item icon) and periwinkle-blue centres (#7A8AF0), a soft periwinkle glow round them and tiny five-pointed twinkles floating above (an endgame crop). The crop: Starbloom (fantasy): slender silvery stems topped with five-pointed star-shaped flowers, golden petals (as the icon) with periwinkle-blue centres and a periwinkle glow (#7A8AF0).",
+     "references": [
+      "reference/crops/item-starbloom.png",
+      "reference/crops/item-starbloom_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/starbloom-4.txt",
+     "single_returns_as": "obj-farm_patch-starbloom-4.png"
+    }
+   ]
+  },
+  {
+   "sheet": "FA-6",
+   "title": "Farm patches by crop: Peach of immortality, Moon orchid, Eternal lotus",
+   "canvas": [
+    960,
+    1280
+   ],
+   "grid": [
+    3,
+    4
+   ],
+   "cell": [
+    320,
+    320
+   ],
+   "deliver_as": "FA-6.png",
+   "layout_guide": "reference/layouts/FA-6-layout.png",
+   "prompt_md": "prompts/FA-6.md",
+   "prompt_txt": "prompts/FA-6.txt",
+   "empty_cells": [
+    10,
+    11,
+    12
+   ],
+   "cells": [
+    {
+     "cell": 1,
+     "row": 1,
+     "column": 1,
+     "id": "obj-farm_patch-peach_of_immortality-2",
+     "crop": "peach_of_immortality",
+     "crop_name": "Peach of immortality",
+     "level": 220,
+     "colour": "#F8A0A0",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-peach_of_immortality-2.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "describe": "Peach of immortality (Farming level 220), GROWING: one young peach sapling in the middle of the bed, with long slender willowy leaves. The crop: Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "references": [
+      "reference/crops/item-peach_of_immortality.png",
+      "reference/crops/item-peach_of_immortality_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/peach_of_immortality-2.txt",
+     "single_returns_as": "obj-farm_patch-peach_of_immortality-2.png"
+    },
+    {
+     "cell": 2,
+     "row": 1,
+     "column": 2,
+     "id": "obj-farm_patch-peach_of_immortality-3",
+     "crop": "peach_of_immortality",
+     "crop_name": "Peach of immortality",
+     "level": 220,
+     "colour": "#F8A0A0",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-peach_of_immortality-3.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "describe": "Peach of immortality (Farming level 220), NEARLY GROWN: the same tree grown bigger, its branches covered in soft pink peach blossom among the leaves. The crop: Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "references": [
+      "reference/crops/item-peach_of_immortality.png",
+      "reference/crops/item-peach_of_immortality_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/peach_of_immortality-3.txt",
+     "single_returns_as": "obj-farm_patch-peach_of_immortality-3.png"
+    },
+    {
+     "cell": 3,
+     "row": 1,
+     "column": 3,
+     "id": "obj-farm_patch-peach_of_immortality-4",
+     "crop": "peach_of_immortality",
+     "crop_name": "Peach of immortality",
+     "level": 220,
+     "colour": "#F8A0A0",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-peach_of_immortality-4.webp",
+     "size": "180 x 180 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      42,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": true,
+     "one_line": "Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "describe": "Peach of immortality (Farming level 220), RIPE: the full small tree heavy with big round blushing pink peaches (#F8A0A0) with a soft cleft and paired leaves at the stalks, like the item icon, a soft warm shimmer and one sparkle (an endgame crop). The crop: Peach of immortality (fantasy): one small peach tree with slender willowy leaves, pink blossom, then big round blushing pink peaches (#F8A0A0) with a soft cleft and a warm shimmer.",
+     "references": [
+      "reference/crops/item-peach_of_immortality.png",
+      "reference/crops/item-peach_of_immortality_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/peach_of_immortality-4.txt",
+     "single_returns_as": "obj-farm_patch-peach_of_immortality-4.png"
+    },
+    {
+     "cell": 4,
+     "row": 2,
+     "column": 1,
+     "id": "obj-farm_patch-moon_orchid-2",
+     "crop": "moon_orchid",
+     "crop_name": "Moon orchid",
+     "level": 250,
+     "colour": "#D8D0F8",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-moon_orchid-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "describe": "Moon orchid (Farming level 250), GROWING: small moon orchid plants on mounds of moss and bark chips in the bed, each a fan of three broad, fleshy, glossy leaves. The crop: Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "references": [
+      "reference/crops/item-moon_orchid.png",
+      "reference/crops/item-moon_orchid_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/moon_orchid-2.txt",
+     "single_returns_as": "obj-farm_patch-moon_orchid-2.png"
+    },
+    {
+     "cell": 5,
+     "row": 2,
+     "column": 2,
+     "id": "obj-farm_patch-moon_orchid-3",
+     "crop": "moon_orchid",
+     "crop_name": "Moon orchid",
+     "level": 250,
+     "colour": "#D8D0F8",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-moon_orchid-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "describe": "Moon orchid (Farming level 250), NEARLY GROWN: arching green flower spikes with round pale buds over the broad leaves, a faint silvery glow. The crop: Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "references": [
+      "reference/crops/item-moon_orchid.png",
+      "reference/crops/item-moon_orchid_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/moon_orchid-3.txt",
+     "single_returns_as": "obj-farm_patch-moon_orchid-3.png"
+    },
+    {
+     "cell": 6,
+     "row": 2,
+     "column": 3,
+     "id": "obj-farm_patch-moon_orchid-4",
+     "crop": "moon_orchid",
+     "crop_name": "Moon orchid",
+     "level": 250,
+     "colour": "#D8D0F8",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-moon_orchid-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "describe": "Moon orchid (Farming level 250), RIPE: arching sprays of round, flat orchid flowers in pale silvery lilac-white (#D8D0F8; never pure white) with small pink-and-yellow lips, glowing softly like moonlight, tiny round glints, like the item icon (an endgame crop; no moon is drawn). The crop: Moon orchid (fantasy): broad, glossy orchid leaves on mossy bark chips, with arching sprays of round flat silvery lilac-white flowers (#D8D0F8) glowing softly like moonlight.",
+     "references": [
+      "reference/crops/item-moon_orchid.png",
+      "reference/crops/item-moon_orchid_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/moon_orchid-4.txt",
+     "single_returns_as": "obj-farm_patch-moon_orchid-4.png"
+    },
+    {
+     "cell": 7,
+     "row": 3,
+     "column": 1,
+     "id": "obj-farm_patch-eternal_lotus-2",
+     "crop": "eternal_lotus",
+     "crop_name": "Eternal lotus",
+     "level": 300,
+     "colour": "#F5C84A",
+     "stage": 2,
+     "stage_name": "growing",
+     "shown_when": "from 15% to 50% grown",
+     "file": "assets/world/obj-farm_patch-eternal_lotus-2.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-2.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "describe": "Eternal lotus (Farming level 300), GROWING: the soil in the bed holds a shallow sheen of water (the same in all three pictures), a few small round leaves unfurling on it. The crop: Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "references": [
+      "reference/crops/item-eternal_lotus.png",
+      "reference/crops/item-eternal_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/eternal_lotus-2.txt",
+     "single_returns_as": "obj-farm_patch-eternal_lotus-2.png"
+    },
+    {
+     "cell": 8,
+     "row": 3,
+     "column": 2,
+     "id": "obj-farm_patch-eternal_lotus-3",
+     "crop": "eternal_lotus",
+     "crop_name": "Eternal lotus",
+     "level": 300,
+     "colour": "#F5C84A",
+     "stage": 3,
+     "stage_name": "nearly grown",
+     "shown_when": "from 50% to just before ripe",
+     "file": "assets/world/obj-farm_patch-eternal_lotus-3.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-3.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "describe": "Eternal lotus (Farming level 300), NEARLY GROWN: round lotus leaves on stalks above the water sheen, three fat pink buds rising. The crop: Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "references": [
+      "reference/crops/item-eternal_lotus.png",
+      "reference/crops/item-eternal_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/eternal_lotus-3.txt",
+     "single_returns_as": "obj-farm_patch-eternal_lotus-3.png"
+    },
+    {
+     "cell": 9,
+     "row": 3,
+     "column": 3,
+     "id": "obj-farm_patch-eternal_lotus-4",
+     "crop": "eternal_lotus",
+     "crop_name": "Eternal lotus",
+     "level": 300,
+     "colour": "#F5C84A",
+     "stage": 4,
+     "stage_name": "ripe",
+     "shown_when": "ready to harvest",
+     "file": "assets/world/obj-farm_patch-eternal_lotus-4.webp",
+     "size": "180 x 155 px (cut with one shared box for the crop's three pictures; the bed exactly where obj-farm_patch-0 has it)",
+     "world_art_box_suggested": [
+      42,
+      36,
+      15
+     ],
+     "format": "WebP cut-out, transparent, no sticker border, at most 200 px on the longest side",
+     "today": "assets/world/obj-farm_patch-4.webp (generic, every crop)",
+     "registry": "WORLD_ART (src/render/sprites.js); worldArtKey picks obj-farm_patch-<crop>-<stage> when registered, else obj-farm_patch-<stage>",
+     "tall": false,
+     "one_line": "Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "describe": "Eternal lotus (Farming level 300), RIPE: open pink lotus flowers (as the item icon) with golden seed-head centres and gold-tipped petals, among big round green leaves, a warm golden glow (#F5C84A) and two small sparkles (the top crop of the game). Living flowers at different heights and angles, never a flat symmetrical emblem, no halo, nothing sitting on them. The crop: Eternal lotus (fantasy): big round green leaves over a shallow sheen of water in the bed, pink lotus flowers (as the icon) with golden centres, gold-tipped petals and a warm golden glow (#F5C84A).",
+     "references": [
+      "reference/crops/item-eternal_lotus.png",
+      "reference/crops/item-eternal_lotus_seed.png",
+      "reference/base/base-in-cell-640.png"
+     ],
+     "single_prompt": "prompts/single/eternal_lotus-4.txt",
+     "single_returns_as": "obj-farm_patch-eternal_lotus-4.png"
+    }
+   ]
+  }
+ ]
+}
