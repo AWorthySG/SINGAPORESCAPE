@@ -6,6 +6,8 @@
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
@@ -94,7 +96,8 @@ test('the eight new elements: matchups with real races, an effect, hit numbers, 
     assert.equal(sp.element, el);
     assert.equal(elementForTint(sp.tint), el, `${el}: its tint gives its hit effect`);
     assert.ok(ELEMENT_FX[el] && elementFx(el) !== ELEMENT_FX.arcane, `${el} has its own hit effect`);
-    assert.ok(SPELL_SVG[sp.id], `${el} has a vector icon until its art arrives`);
+    // Painted medallion (Dec-Batch-16 SP-3), so the vector stand-in is gone.
+    assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/spell-${sp.id}.webp`, import.meta.url))) && !SPELL_SVG[sp.id], `${el} has its painted icon`);
     // Only existing runes.
     for (const r of Object.keys(sp.runes)) assert.ok(SPELLS.some((s) => !s.cls && s.runes[r]) || r === 'nature_rune', `${el}: ${r}`);
   }

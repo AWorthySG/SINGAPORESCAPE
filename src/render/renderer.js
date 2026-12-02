@@ -9,7 +9,9 @@ import { waveK } from '../game/townlife.js';
 import { buildingSun, isDepthShop } from './streetdepth.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
-import { drawBossBlastSparks, drawBossCast, drawBossShockwave, drawBossTelegraph, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
+import { drawBossGlow } from './hazardart.js';
+import { drawAimArrow, drawMarker } from './markerart.js';
+import { drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
 import { drawGateShrine } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
 import { TERRAIN } from '../data/world.js';
@@ -669,6 +671,7 @@ export class Renderer {
       const cast = worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1));
       drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
+      if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
@@ -2093,12 +2096,14 @@ export class Renderer {
       if (x < -r || x > vw + r || y < -r || y > vh + r) continue;
       drawBossShockwave(ctx, e, ox, oy, detail && e.primary !== false);
     }
-    for (const h of game.hazards || []) drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm);
+    // (Painted where the art has loaded; the badges stand back up in the depth view.)
+    if (game.hazards?.length) drawBossHazards(ctx, game.hazards, ox, oy, timeMs, detail, calm, this._pj ? 1 / this._pj.c : 1);
   }
 
   /** A faint dashed ring under the foe auto battle will turn to next. */
   _nextMark(cx, cy, sc) {
     const ctx = this.ctx;
+    if (drawMarker(ctx, 'next-target', cx, cy, 34 * sc)) return;   // painted (markerart.js); the dashes until it loads
     ctx.save();
     ctx.globalAlpha = 0.55; ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 2;
     ctx.setLineDash?.([4, 4]);
@@ -2125,23 +2130,29 @@ export class Renderer {
       const sx = c.x - ox, sy = c.y - oy + 8;
       const len = Math.min(10, Math.max(4, game.attackRange())) * TILE;
       const ex = sx + aim.dir.x * len, ey = sy + aim.dir.y * len * 0.8;
+      const foe = aim.foe && aim.foe.alive ? aim.foe : null;
       ctx.save();
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(34,48,74,0.35)'; ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,214,120,0.9)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-      const a = Math.atan2(ey - sy, ex - sx);
-      ctx.fillStyle = 'rgba(255,214,120,0.95)';
-      ctx.beginPath();
-      ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
-      ctx.lineTo(ex + Math.cos(a + 2.4) * 12, ey + Math.sin(a + 2.4) * 12);
-      ctx.lineTo(ex + Math.cos(a - 2.4) * 12, ey + Math.sin(a - 2.4) * 12);
-      ctx.closePath(); ctx.fill();
-      if (aim.foe && aim.foe.alive) {
-        const f = aim.foe.renderCenter(), sc = aim.foe.def.scale || 1;
-        ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(f.x - ox, f.y - oy + 12 * sc, 15 * sc, 6.5 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+      // Painted once loaded (markerart.js): the arrow, and the red ring on its foe.
+      const fc = foe && foe.renderCenter(), fsc = foe ? foe.def.scale || 1 : 1;
+      const painted = drawAimArrow(ctx, sx, sy, ex + aim.dir.x * 10, ey + aim.dir.y * 8, 22)
+        && (!foe || drawMarker(ctx, 'aim-ring', fc.x - ox, fc.y - oy + 12 * fsc, 38 * fsc));
+      if (!painted) {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(34,48,74,0.35)'; ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,214,120,0.9)'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        const a = Math.atan2(ey - sy, ex - sx);
+        ctx.fillStyle = 'rgba(255,214,120,0.95)';
+        ctx.beginPath();
+        ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
+        ctx.lineTo(ex + Math.cos(a + 2.4) * 12, ey + Math.sin(a + 2.4) * 12);
+        ctx.lineTo(ex + Math.cos(a - 2.4) * 12, ey + Math.sin(a - 2.4) * 12);
+        ctx.closePath(); ctx.fill();
+        if (foe) {
+          ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(fc.x - ox, fc.y - oy + 12 * fsc, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -2170,6 +2181,9 @@ export class Renderer {
         cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy - tileLift(game.world?.relief, hv.obj.x, hv.obj.y);
         rx = 12 * pulse; col = 'rgba(255,215,115,0.8)';
       }
+      // Painted rings (markerart.js), the plain ones while they load.
+      const mark = hv.npc ? (hv.npc.attackable ? 'hover-foe' : 'hover-friend') : 'hover-object';
+      if (col && drawMarker(ctx, mark, cx, cy, rx * 2.5)) col = null;
       if (col) {
         ctx.strokeStyle = col; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
@@ -2183,11 +2197,13 @@ export class Renderer {
       const dest = p.path[p.path.length - 1];
       const cx = dest.x * TILE + TILE / 2 - ox, cy = dest.y * TILE + TILE / 2 - oy;
       const pulse = 4 + Math.sin(performance.now() * 0.012) * 1.5;
-      ctx.strokeStyle = '#ffe66a'; ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - pulse, cy - pulse); ctx.lineTo(cx + pulse, cy + pulse);
-      ctx.moveTo(cx + pulse, cy - pulse); ctx.lineTo(cx - pulse, cy + pulse);
-      ctx.stroke();
+      if (!drawMarker(ctx, 'move-target', cx, cy, 26 + pulse * 2)) {
+        ctx.strokeStyle = '#ffe66a'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - pulse, cy - pulse); ctx.lineTo(cx + pulse, cy + pulse);
+        ctx.moveTo(cx + pulse, cy - pulse); ctx.lineTo(cx - pulse, cy + pulse);
+        ctx.stroke();
+      }
     }
     // The boss you set off for (Go in the Boss Finder): a gold ring under it,
     // or on its lair while it is coming back, so an empty lair is still easy
