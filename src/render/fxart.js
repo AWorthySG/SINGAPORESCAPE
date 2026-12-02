@@ -28,18 +28,34 @@ export const DARK_REGIONS = new Set(['The Wilderness', 'Pulau Hantu', 'Tekong Ba
 const BADGE_ALIASES = { 'Transit Road, Nee Soon Camp': 'Kranji Farmlands' };
 export const badgeKey = (region) => `badge-${(BADGE_ALIASES[region] || region).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 // Painted combat effects (assets/fx/fx-<name>.webp): the crit star-burst, the
-// miss puff, confetti, the level-up ribbon, six element hits, the loot beam
+// miss puff, confetti, the level-up ribbon, twelve element hits, the loot beam
 // (tinted by rarity) and the ultimate burst. Each caller keeps its canvas
 // drawing as the fallback while the picture loads (and in the tests).
 export const EFFECT_ART = ['crit-burst', 'miss-puff', 'confetti', 'levelup-ribbon', 'hit-ice', 'hit-lightning', 'hit-nature',
-  'hit-poison', 'hit-holy', 'hit-shadow', 'loot-beam', 'ultimate-burst'];
+  'hit-poison', 'hit-holy', 'hit-shadow', 'loot-beam', 'ultimate-burst', 'hit-fire', 'hit-water', 'hit-earth', 'hit-wind',
+  'hit-chaos', 'hit-blood'];
+// Boss warnings painted on the ground (assets/fx/fx-hazard-<name>.webp): the
+// danger tile, the lane strip and its end (the strip repeats end to end), the
+// safe circle, the blast circle and the fill that grows inside it, the falling
+// meteor and its shadow, the cross, the ring (donut), the quake cracks and the
+// '!' badge. Drawn by bossmarks.js; the canvas squares stay as the fallback.
+export const HAZARD_ART = ['tile', 'lane', 'lane_end', 'safe', 'circle', 'meteor', 'meteor_shadow', 'cross', 'ring', 'quake',
+  'fill', 'warning'];
+// A boss's cast glow (charging, then full; pale gold, tinted to the boss) and
+// the interrupt marker over its cast bar, and the healer's beacon, the healing
+// beam (repeats end to end) and the pulse on the boss it mends.
+export const BOSS_CAST_ART = ['cast-glow', 'cast-glow_full', 'cast-interrupt', 'heal-beacon', 'heal-tether', 'heal-pulse'];
+// The Zealot's censer chain (censerSwing.js), at the rig's own 6 px a unit: a
+// face-on link, an edge-on link, a four-link segment and the swivel hook.
+export const CENSER_CHAIN_ART = ['censer-link', 'censer-link_edge', 'censer-chain', 'censer-hook'];
 
 /** Every file name (without .webp) in assets/fx/, for the lock-step test. */
 export const fxArt = () => new Set([
   ...CRITTER_ART.map((k) => `critter-${k}`), ...PARTICLE_ART.map((k) => `particle-${k}`),
   ...CRITTER_LOOPS.flatMap((k) => [0, 1, 2, 3].map((i) => `critter-${k}-${i}`)), ...PARTICLE_LOOPS.flatMap((k) => [0, 1, 2, 3].map((i) => `particle-${k}-${i}`)),
   ...PIECES.flatMap((p) => [`banner-${p}`, `plaque-${p}`]), 'banner-crest', ...REGION_BADGES.map(badgeKey),
-  ...EFFECT_ART.map((k) => `fx-${k}`),
+  ...EFFECT_ART.map((k) => `fx-${k}`), ...HAZARD_ART.map((k) => `fx-hazard-${k}`), ...BOSS_CAST_ART.map((k) => `fx-${k}`),
+  ...CENSER_CHAIN_ART,
 ]);
 
 /**

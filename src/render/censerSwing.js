@@ -22,6 +22,7 @@ import { HERO_CLIPS } from './heroanim.js';
 import { heroLit } from './herolight.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { classSpell } from '../data/magic.js';
+import { fxImage } from './fxart.js';
 
 const TAU = Math.PI * 2;
 const INK = '#22304A';
@@ -132,6 +133,42 @@ export function censerPoints(u, sx, sy, w, calm = false, out = _pts) {
 }
 const _p2 = { arm: 0, chain: 0, reach: 1 };
 
+// ---------------- The painted chain (CL-2, assets/fx/censer-*.webp) ----------------
+// The links are painted at the rig's own scale (6 px a unit, like the weapon
+// picture: S units a pixel), long side vertical: a face-on link (8 x 12), an
+// edge-on one (4 x 12), a four-link segment (8 x 39) and the swivel hook (10 x
+// 14). Links sit 9 px apart (each overlaps the next by a quarter); a chain of
+// length L takes n = max(3, round(L / 9 px)) of them, each stretched by
+// (L / n) / 9 px so the overlap holds as the chain pays out and draws back.
+// Low graphics stretches the one segment from fist to knob instead.
+const LINK_GAP = 9;
+function paintedChain(ctx, fx, fy, cang, clen, low) {
+  const face = fxImage('censer-link'), edge = fxImage('censer-link_edge'), hook = fxImage('censer-hook');
+  const seg = low ? fxImage('censer-chain') : null;
+  if (!face || !edge || !hook || (low && !seg)) return false;
+  ctx.save();
+  ctx.translate(fx, fy); ctx.rotate(cang - Math.PI / 2);   // the pictures' long side along the chain
+  if (low) ctx.drawImage(seg, -seg.naturalWidth * S / 2, 0, seg.naturalWidth * S, clen);
+  else {
+    const n = Math.max(3, Math.round(clen / (LINK_GAP * S))), step = clen / n, k = step / (LINK_GAP * S);
+    for (let i = 0; i < n; i++) {
+      const img = i % 2 ? edge : face, lw = img.naturalWidth * S, lh = img.naturalHeight * S * k;
+      ctx.drawImage(img, -lw / 2, (i + 0.5) * step - lh / 2, lw, lh);
+    }
+  }
+  ctx.restore();
+  return true;
+}
+/** The swivel hook over the censer's knob at (ax, ay), turned with the censer: drawn after it, hiding the join. */
+function paintedHook(ctx, ax, ay, chain) {
+  const hook = fxImage('censer-hook');
+  ctx.save();
+  ctx.translate(ax, ay); ctx.rotate(-chain);
+  const hw = hook.naturalWidth * S, hh = hook.naturalHeight * S;
+  ctx.drawImage(hook, -hw / 2, -hh * 0.6, hw, hh);
+  ctx.restore();
+}
+
 // ---------------- Colours by the spell's element ----------------
 // [glow, core, smoke, ember]: Holy Fire white-gold, Wrath red-gold, Ash
 // grey-orange, Blood deep red. Anything else burns plain gold. (Blood's halo
@@ -217,12 +254,15 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
   // The chain: gold links on navy ink, alternately face-on and edge-on, more
   // of them as it pays out.
   const cang = Math.atan2(ay - fy, ax - fx), clen = Math.hypot(ax - fx, ay - fy);
-  const links = Math.max(4, Math.round(clen / 1.25));
-  ctx.lineWidth = 0.4; ctx.strokeStyle = INK;
-  for (let i = 0; i < links; i++) {
-    const k = (i + 0.5) / links, lx = fx + (ax - fx) * k, ly = fy + (ay - fy) * k;
-    ctx.fillStyle = i % 2 ? '#d99a2b' : '#f3c04a';
-    ctx.beginPath(); ctx.ellipse(lx, ly, clen / links * 0.6, i % 2 ? 0.32 : 0.62, cang, 0, TAU); ctx.fill(); ctx.stroke();
+  const painted = paintedChain(ctx, fx, fy, cang, clen, low);
+  if (!painted) {
+    const links = Math.max(4, Math.round(clen / 1.25));
+    ctx.lineWidth = 0.4; ctx.strokeStyle = INK;
+    for (let i = 0; i < links; i++) {
+      const k = (i + 0.5) / links, lx = fx + (ax - fx) * k, ly = fy + (ay - fy) * k;
+      ctx.fillStyle = i % 2 ? '#d99a2b' : '#f3c04a';
+      ctx.beginPath(); ctx.ellipse(lx, ly, clen / links * 0.6, i % 2 ? 0.32 : 0.62, cang, 0, TAU); ctx.fill(); ctx.stroke();
+    }
   }
   // The censer, hanging along the chain from its knob.
   ctx.save();
@@ -232,6 +272,7 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
   ctx.clip();
   ctx.drawImage(pic, 0, 0, PIC_W, PIC_H);
   ctx.restore();
+  if (painted) paintedHook(ctx, ax, ay, chain);
   // The sleeve and fist over the chain's top, turned about the shoulder.
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(arm); ctx.scale(S, S); ctx.translate(-PIV[0], -PIV[1]);

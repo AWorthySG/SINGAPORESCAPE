@@ -142,12 +142,24 @@ would be better.
 | What | Where | Notes |
 |---|---|---|
 | Festival fireworks | `src/render/festivalfx.js` (`drawSky`) | Particles; fine as code |
-| Ground details (tufts, pebbles, shells, lily pads, reeds, drains, petals) | `src/render/terrainfx.js` (`drawDetail`) | Baked into the terrain chunks |
+| The lamp post's pool of shade on the paving | `src/render/terrainfx.js` (`drawDetail`, `lamp_pool`) | A soft gradient with no shape; fine as code |
 | Kampong cats, and the bird fallbacks while art loads | `src/render/ambient.js` | `drawCat`, `drawBirdShape`, `drawWings` |
 | Combat and spell effects | `src/render/renderer.js`, `src/render/juice.js` | Particles and rings; fine as code |
 
 (Campfires and farm patches used to be procedural; they now have painted
 frames, `assets/world/obj-fire-*` and `obj-farm_patch-*`.)
+
+**Painted in Dec-Batch-16:** every other ground detail (tufts, flowers, leaves,
+pebbles, stones, shells, lily pads, reeds, drains, petals and the four
+Peranakan tile rugs: `assets/world/detail-*.webp`, `DETAIL_ART` in
+`terrainfx.js`); the boss warnings on the ground, cast glows, interrupt badge
+and healer beacon, beam and pulse (`assets/fx/fx-hazard-*`, `fx-cast-*`,
+`fx-heal-*`, drawn by `src/render/hazardart.js`); the hover, next-foe, aim and
+walk-to markers (`assets/icons/ui-*`, `src/render/markerart.js`); the fire,
+water, earth, wind, chaos and blood hits (`fx-hit-*`); the eight Light and
+Flame spell medallions (`assets/icons/spell-*_strike.webp`); and the Zealot's
+censer chain (`assets/fx/censer-*`). The canvas versions stay as the fallback
+while each picture loads and in the headless tests.
 
 **The festival decorations are painted now** (December batch 01): 26 stickers
 in `assets/world/fest-<name>.webp`, cut at 5x their world size and registered

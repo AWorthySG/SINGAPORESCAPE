@@ -645,8 +645,11 @@ export const GROUND_DETAILS = {
 const RUGS = { bloom: ['#F9DCE3', '#E9809E'], sky: ['#DCEAF6', '#6FA9DA'], sun: ['#F8EBCB', '#E9AE34'], mint: ['#DDEFE2', '#5FB27A'] };
 const RUG_IDS = Object.keys(RUGS).map((c) => `rug_${c}`);
 for (const id of RUG_IDS) GROUND_DETAILS[id] = [60, 60];
-/** Ground details that have painted art on disk (assets/world/detail-<id>.webp). */
-export const DETAIL_ART = {};
+/** Ground details that have painted art on disk (assets/world/detail-<id>.webp):
+ *  every one but the lamp's pool of shade, a soft gradient with no shape to paint. */
+export const DETAIL_ART = Object.fromEntries(['tuft', 'tuft_dark', 'flower_pink', 'flower_yellow', 'flower_white', 'flower_lilac',
+  'leaf_green', 'leaf_brown', 'pebble', 'stone', 'shell', 'shell_spiral', 'lily_pad', 'lily_flower', 'reed', 'drain', 'petals',
+  ...RUG_IDS].map((id) => [id, 1]));
 export const groundDetailArt = () => new Set(Object.keys(DETAIL_ART).map((id) => `detail-${id}`));
 
 export const FOREST = new Set(['Bukit Timah', 'Jurong Forest', 'Mandai Rainforest', 'Coney Island', 'Sungei Buloh Wetlands']);
@@ -1121,6 +1124,8 @@ export class TerrainFx {
       const [w, h] = GROUND_DETAILS[d.id];
       const s = d.s * Math.min(w / art.naturalWidth, h / art.naturalHeight) * 1.0;
       const dw = art.naturalWidth * s, dh = art.naturalHeight * s;
+      // A painted rug lies a touch see-through, as the drawn ones do, so the paving shows through.
+      if (d.id.startsWith('rug_')) { g.globalAlpha = 0.9; g.drawImage(art, x - dw / 2, y - dh, dw, dh); g.globalAlpha = 1; return; }
       if (d.flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(art, -dw / 2, -dh, dw, dh); g.restore(); }
       else g.drawImage(art, x - dw / 2, y - dh, dw, dh);
       return;

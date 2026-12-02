@@ -4,6 +4,7 @@ import { hazardIn, hazardPulse } from './creatureanim.js';
 import { fxFade, fxGlow, fxProgress, fxRing, fxWave } from './fxdepth.js';
 import { clamp01, easeOut, smooth } from './motionkit.js';
 import { applyScreen, projectFlat } from './projection.js';
+import { drawHazardArt, drawHealBeamArt, drawHealerBeacon, drawInterruptBadge, drawSafeArt } from './hazardart.js';
 
 const INK = '#22304A';
 const TAU = Math.PI * 2;
@@ -43,6 +44,8 @@ export function drawBossCast(ctx, m, cx, y, timeMs, detail) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = INK;
   ctx.strokeText(m.md.name, cx, y - 3); ctx.fillText(m.md.name, cx, y - 3);
+  // The painted interrupt badge over the name: hit it now with a skill.
+  if (m.type === 'cast') drawInterruptBadge(ctx, cx, y - 15, timeMs, !detail);
   ctx.restore();
 }
 
@@ -62,6 +65,12 @@ export function drawHealingBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm
     bx = end.x; by = end.y + (by - toRow) * end.s;
     applyScreen(ctx, pj);
   }
+  // The painted beam once it has loaded (hazardart.js); the drawn one until then.
+  if (drawHealBeamArt(ctx, x, y, bx, by, timeMs, detail, calm)) {
+    if (detail) fxGlow(ctx, bx, by, 19, 15, '#72ffb1', 0.57);
+    ctx.restore();
+    return;
+  }
   const dx = bx - x, dy = by - y, len = Math.hypot(dx, dy) || 1;
   const bend = detail && !calm ? Math.sin(timeMs * 0.012) * Math.min(7, len * 0.09) : 0;
   ctx.lineCap = 'round';
@@ -78,6 +87,7 @@ export function drawHealingBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm
 
 /** Keep a healer identifiable when the tether crosses another creature. */
 export function drawHealerMark(ctx, x, y, selected = false) {
+  if (drawHealerBeacon(ctx, x, y, selected)) return;
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, 7, 0, TAU);
@@ -94,6 +104,7 @@ export function drawHealerMark(ctx, x, y, selected = false) {
 export function drawSafeZone(ctx, h, ox, oy, timeMs, tile, detail = true, calm = false) {
   const s = h.safe;
   const cx = (s.cx + 0.5) * tile - ox, cy = (s.cy + 0.5) * tile - oy, r = (s.r + 0.5) * tile;
+  if (drawSafeArt(ctx, h, ox, oy, timeMs, tile, calm)) return;   // painted, with its tick (hazardart.js)
   const pulse = calm ? 0.5 : 0.5 + Math.sin(timeMs * 0.008) * 0.5;
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -141,6 +152,25 @@ export function drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm) {
   const centreSafe = h.safe && Math.hypot(h.cx - h.safe.cx, h.cy - h.safe.cy) <= h.safe.r + 0.5;
   if (h.sign !== false && !centreSafe) drawDangerMark(ctx, cx, cy, 8 + pulse);
   ctx.restore();
+}
+
+/**
+ * Every pending boss warning: each attack's pieces (pushed together, so they
+ * sit side by side in the list, sharing boss, kind and start) painted as one
+ * marking where the art has loaded (hazardart.js: a lane, a cross, a ring, or
+ * circles and tiles), else square by square on the canvas. `up` stretches the
+ * upright badges back up in the depth view (1 / the ground's squash).
+ */
+export function drawBossHazards(ctx, list, ox, oy, timeMs, detail, calm, up = 1) {
+  for (let i = 0; i < list.length;) {
+    const h = list[i];
+    let j = i + 1;
+    while (j < list.length && list[j].npc === h.npc && list[j].kind === h.kind && list[j].start === h.start) j++;
+    if (drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up)) {
+      for (let q = i; q < j; q++) if (list[q].safe) drawSafeZone(ctx, list[q], ox, oy, timeMs, TILE, detail, calm);
+    } else for (let q = i; q < j; q++) drawBossTelegraph(ctx, list[q], ox, oy, timeMs, detail, calm);
+    i = j;
+  }
 }
 
 /** The shockwave is painted into the terrain, so the camera tilts it with the floor. */
