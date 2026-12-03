@@ -11,9 +11,10 @@ export const ISLAND_TRADES = [
 ];
 
 export const TRADE_WORKSHOPS = {
-  pottery: { objId: 'pottery_wheel', name: 'Pottery wheel', verb: 'Fire', x: 59, y: 63 },
+  // The wheel sits at the east edge by the pond's clay banks.
+  pottery: { objId: 'pottery_wheel', name: 'Pottery wheel', verb: 'Fire', x: 69, y: 62 },
   tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 65, y: 48 },
-  papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 56, y: 63 },
+  papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 53, y: 52 },
 };
 
 export const FORAGE_PATCHES = [
