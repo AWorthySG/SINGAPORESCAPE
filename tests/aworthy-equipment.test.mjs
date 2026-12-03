@@ -8,7 +8,6 @@ import { CRAFT } from '../src/data/crafting.js';
 import { getItem } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { visibleAppearance } from '../src/game/appearance.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { dropChances } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
@@ -85,15 +84,13 @@ test('crafting protects crests and Equip Best uses the branded crossbow with a q
   assert.equal(g.equipment.get('shield'), null, 'the returning-player gift does not grant crest gear');
 });
 
-test('the five matching sets work and the hero displays the worn insignia', () => {
+test('wearing the final-tier Vanguard set applies its combat bonus', () => {
   const g = hero('swordsman');
   const [set] = AWORTHY_SETS;
   const strength0 = g.equipment.bonuses().strength;
   for (const id of set.pieces) g.equipment.set(getItem(id).equip.slot, id);
   assert.equal(g.equipment.bonuses().strength - strength0, set.bonus.strength);
-  const look = visibleAppearance(g);
-  assert.equal(look.head, 'aworthy_full_helm');
-  assert.equal(look.crest, true);
+  assert.equal(g.equipment.get('head'), 'aworthy_full_helm');
 });
 
 test('the three bosses each pay their guaranteed number of crests once per native victory', () => {

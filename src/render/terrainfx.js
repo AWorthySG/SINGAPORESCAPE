@@ -16,7 +16,7 @@
 
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
-import { visibleAppearance } from '../game/appearance.js';
+import { equippedWeaponAppearance } from '../game/appearance.js';
 import { drawCreature, drawPlayer, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
@@ -1491,11 +1491,8 @@ export class TerrainFx {
       const sc = (p.def && p.def.scale) || 1;
       this._reflect(ctx, tiles, ox, oy, cx, cy + 12 * sc, surfaceTime, p.x, () => {
         if (p === game.player) {
-          const weaponId = game.equipment?.get('weapon') ?? null;
-          const offhandWeaponId = game.equipment?.isDualWielding?.() ? game.equipment.get('shield') : null;
           drawPlayer(ctx, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
-            hasWeapon: !!weaponId, weaponType: game.combatMode ? game.combatMode() : 'melee', weaponId, offhandWeaponId,
-            appearance: visibleAppearance(game) });
+            ...equippedWeaponAppearance(game.equipment), weaponType: game.combatMode?.() || 'melee' });
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, low: true });
