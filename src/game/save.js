@@ -2,6 +2,7 @@ import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
+import { readDestinations } from './destinations.js';
 import { readAppearance } from './appearance.js';
 import { readTrophyExchange } from './bossexchange.js';
 import { readFieldRecords } from './fieldrecords.js';
@@ -65,6 +66,7 @@ export function snapshot(game) {
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
+    destinations: game.destinations ? readDestinations(game.world, game.destinations) : undefined,
     appearance: game.appearance,
     trophyExchange: game.trophyExchange,
     fieldRecords: game.fieldRecords,
@@ -628,6 +630,7 @@ function loadFields(game, data) {
     ? data.combatPotionShortcut : null;
   game.craftingProject = readCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
+  game.destinations = readDestinations(game.world, data.destinations);
   game.tripTarget = null;
   game.appearance = data.appearance == null ? undefined : readAppearance(data.appearance);
   game.trophyExchange = data.trophyExchange == null ? undefined : readTrophyExchange(data.trophyExchange);
