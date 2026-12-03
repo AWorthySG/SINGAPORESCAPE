@@ -12,6 +12,7 @@ import { knownBossMove } from '../game/bosspractice.js';
 import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
+import { signatureAbilitiesHTML } from './signatureui.js';
 import { getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
@@ -176,16 +177,12 @@ export function codexEntryHTML(game, id) {
   const strong = `<div class="cx-sec"><h4>Strong against it</h4><div class="cx-weapons">${e.strongWeapons.map((w) => `<span class="cx-weapon">${esc(w)}</span>`).join('') || '<i>No weapon type in particular.</i>'}</div>` +
     (els ? `<div class="cx-weapons cx-elements">${els}</div>` : '') + '</div>';
   let boss = '';
-  if (e.signature) {
-    const mine = e.signature.classId === game?.jobClass;
-    boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>Signature weapon</h4>${itemIconSVG(e.signature.item, 28)}` +
-      `<span><b>${esc(getItem(e.signature.item).name)}</b> for ${esc(e.signature.className)}${mine ? ' (your class!)' : ''} · ${chanceText(e.signature.chance)} per boss loot roll</span>${gearCompareButtonHTML(e.signature.item)}</div>`;
-  }
-  for (const a of e.ascended || []) {
-    // Only the weapons from the strongest bosses are ascended.
-    const mine = a.classId === game?.jobClass, asc = getItem(a.item).signature?.ascended;
-    boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(a.item, 28)}` +
-      `<span><b>${esc(getItem(a.item).name)}</b> for ${esc(a.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${chanceText(a.chance)} per boss loot roll</span>${gearCompareButtonHTML(a.item)}</div>`;
+  for (const signature of [e.signature, ...(e.ascended || [])].filter(Boolean)) {
+    const it = getItem(signature.item);
+    const mine = signature.classId === game?.jobClass, asc = it.signature?.ascended;
+    boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(it.id, 28)}` +
+      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${chanceText(signature.chance)} per boss loot roll</span>` +
+      gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
   }
   if (e.ability) {
     boss += `<div class="cx-sec"><h4>Signature move</h4><div class="cx-ability"><b>${esc(e.ability.name)}:</b> ${esc(e.ability.desc)}</div>` +

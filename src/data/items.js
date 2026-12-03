@@ -16,6 +16,8 @@ import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
 import { signatureWeapons } from './bossWeapons.js';
+import { signatureActiveFor } from './signatureActives.js';
+import { signaturePassiveFor } from './signaturePassives.js';
 import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
@@ -1096,10 +1098,13 @@ function classifyWeapon(id, eq) {
   if (/_cane$/.test(id)) return 'cane';
   return MELEE_FAMILIES.find((f) => id.endsWith('_' + f)) || null;
 }
-// Boss signature weapons (see bossWeapons.js): one per boss, each a stronger
-// copy of its class's plain weapon at the boss's tier. Added before the weapons
-// are classified, so they get their type's usual stat and attack speed too.
+// Signature weapons keep their class's usual attack type and speed, with a
+// passive and Special tied to the exact weapon rather than its base item.
 const _SIG = signatureWeapons(RAW, classifyWeapon, new Set(Object.keys(UNIQUE_TYPE)));
+for (const [id, item] of Object.entries(_SIG.items)) {
+  item.signature.passive = signaturePassiveFor(id);
+  item.spec = signatureActiveFor(id);
+}
 Object.assign(RAW, _SIG.items);
 const TROPHY_ICONS = { ring: '💍', amulet: '📿', body: '🛡️', weapon: '⚔️' };
 for (const [bossId, rewards] of Object.entries(BOSS_REWARDS)) {

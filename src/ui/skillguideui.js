@@ -25,6 +25,7 @@ import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
+import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, nearestSpawn } from '../game/codex.js';
 import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
@@ -385,6 +386,7 @@ export function itemPageHTML(game, id, st = {}) {
   const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
   let html = `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b><span class="cx-examine">${esc(it.examine || '')}</span>`
     + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
+  html += signatureAbilitiesHTML(it);
   // ---- Where it comes from ----
   const by = (k) => e.sources.filter((s) => s.kind === k);
   let from = '';

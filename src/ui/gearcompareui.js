@@ -4,6 +4,7 @@ import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
 import { canDualPair } from '../game/equipment.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
+import { signatureAbilitiesHTML } from './signatureui.js';
 
 const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
@@ -86,7 +87,8 @@ function detailsHTML(data, source) {
   const table = rows ? `<table class="gc-stats"><caption class="gc-caption">Base stats · ${SLOT_NAMES[slot]}</caption>
     <thead><tr><th scope="col">Stat</th><th scope="col">Worn</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${rows}</tbody></table>`
     : '<p class="gc-empty">This slot has no stat bonuses to compare.</p>';
-  return items + status + (ready ? table + requirements : requirements + table) + (notes.length ? `<ul class="gc-notes">${notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '');
+  return items + status + signatureAbilitiesHTML(getItem(data.id)) + (ready ? table + requirements : requirements + table)
+    + (notes.length ? `<ul class="gc-notes">${notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '');
 }
 
 export function openGearComparison(ui, id, { quality = null, source = '', trigger = null } = {}) {

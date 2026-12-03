@@ -169,7 +169,7 @@
 #combat-panel .cb-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; margin: 0; }
 #combat-panel .cb-card-head h3 { margin: 0; color: var(--combat-ink); font-size: var(--fs-lead); font-weight: 900; letter-spacing: 0; text-transform: none; }
 #combat-panel .cb-card-head > span { color: var(--combat-muted); font-size: var(--fs-xs); font-weight: 800; }
-#combat-panel :is(.cb-utility, .cb-contracts, .cb-matchups, .cb-spellbook) { display: grid; gap: 7px; }
+#combat-panel :is(.cb-utility, .cb-contracts, .cb-matchups, .cb-spellbook, .cb-specials) { display: grid; gap: 7px; }
 
 #combat-panel .cb-control-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; }
 #combat-panel .auto-retal {
@@ -268,6 +268,32 @@
 #combat-panel .cb-spell-status { align-self: flex-start; padding: 2px 6px; border-radius: 4px; background: #e9f2e5; color: #22493a; font-size: var(--fs-xs); font-weight: 900; }
 #combat-panel .cb-spell[data-ready="false"] .cb-spell-status { background: var(--combat-locked-bg); color: var(--combat-locked-ink); }
 #combat-panel .cb-spell:disabled .cb-spell-status { background: #d2dad6; color: var(--combat-locked-ink); }
+
+#combat-panel .cb-spec-list { display: grid; gap: 6px; }
+#combat-panel .cb-spec-choice {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--combat-control-edge);
+  border-radius: 8px;
+  background: var(--combat-control-bg);
+  color: var(--combat-control-ink);
+  text-align: left;
+  font-size: var(--fs-sm);
+}
+#combat-panel .cb-spec-choice[aria-pressed="true"] { border-color: var(--combat-selected-bg); background: var(--combat-selected-bg); color: var(--combat-selected-ink); }
+#combat-panel .cb-spec-choice[aria-disabled="true"] { border-color: var(--combat-locked-edge); background: var(--combat-locked-bg); color: var(--combat-locked-ink); cursor: var(--cur-default); }
+#combat-panel .cb-spec-copy { display: grid; gap: 2px; overflow-wrap: anywhere; line-height: 1.35; }
+#combat-panel .cb-spec-copy strong { font-size: var(--fs-md); font-weight: 900; }
+#combat-panel .cb-spec-state { font-weight: 850; }
+
+@media (hover: hover) {
+  #combat-panel .cb-spec-choice[aria-pressed="false"][aria-disabled="false"]:hover { background: var(--combat-control-hover); }
+  #combat-panel .cb-spec-choice[aria-pressed="true"]:hover { background: var(--combat-selected-hover); }
+}
 
 #combat-panel .merc-hire, #combat-panel .st-all {
   width: fit-content;

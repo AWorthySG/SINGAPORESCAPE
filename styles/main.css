@@ -2339,7 +2339,13 @@ body.boss-on #tip-toast { top: 132px; }
 .cx-dist { flex: 1 1 auto; font-size: var(--fs-sm); color: var(--aw-text-sec); }
 .cx-sig { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cx-sig h4 { flex-basis: 100%; }
+.cx-sig-label { flex: 1 1 170px; }
 .cx-sig.mine span b { color: var(--aw-grass-deep); }
+.sig-abilities { margin-block: 6px; font-size: var(--fs-sm); }
+.cx-sig > .sig-abilities { flex-basis: 100%; margin: 0; }
+.sig-abilities summary { padding-block: 8px; cursor: var(--cur-pointer); font-weight: 800; }
+.sig-effects { display: grid; gap: 6px; line-height: 1.35; }
+.sig-abilities[open] .sig-effects { margin-block: 2px 4px; }
 .cx-ability { font-size: var(--fs-sm); }
 .cx-hazards { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; font-size: var(--fs-sm); align-items: center; }
 .cx-hazard { padding: 2px 8px; border-radius: 999px; background: var(--aw-accent-bg); border: 1.5px solid var(--aw-ink); }

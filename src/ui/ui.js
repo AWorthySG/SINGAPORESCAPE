@@ -21,6 +21,7 @@ import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { openGearComparison } from './gearcompareui.js';
+import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
@@ -1820,14 +1821,15 @@ export class UI {
    *  how it compares with what's worn. `copy` 'off': the worn off-hand copy of
    *  a twin pair, which has its own refine and enchant lines. */
   _gearTip(id, copy = 'main', q = null) {
-    const eq = getItem(id).equip;
+    const item = getItem(id), eq = item.equip;
     const t = tierOf(id);
     const req = meetsReq(id, this.game.skills);
     const reqTxt = Object.entries(eq.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
     // A boss's signature weapon: whose it is and which class it's made for.
-    const sig = getItem(id).signature;
+    const sig = item.signature;
     let html = (sig ? `<div class="gt-sig">Signature weapon of ${escapeHtml(getNpc(sig.boss).name)} · for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}</div>` : '')
+      + signatureAbilitiesHTML(item)
       + (QUALITY[q] ? `<div class="gt-qual">${qualityLine(q)}</div>` : '')
       + `<div class="gt-up">${masteryLine(masteryTypeName(id), this.game.equipment.masteryXp(id))}</div>`
       + (copy === 'off' ? '<div class="gt-up">Off-hand copy: its own refine and enchantments</div>' : '')
@@ -3068,6 +3070,10 @@ export class UI {
       </div>
       <p class="style-note"></p>
     </section>
+    <section class="cb-specials combat-card" hidden aria-labelledby="combat-specials-title">
+      <div class="cb-card-head"><h3 id="combat-specials-title">Weapon specials</h3><span class="cb-spec-energy"></span></div>
+      <div class="cb-spec-list"></div>
+    </section>
     <section class="cb-matchups race-hint combat-card"></section>
     <section class="cb-spellbook combat-card" hidden aria-labelledby="combat-spellbook-title">
       <div class="cb-card-head"><h3 id="combat-spellbook-title">Spellbook</h3></div>
@@ -3081,6 +3087,13 @@ export class UI {
     </section>`;
     this._styleRow = panel.querySelector('.style-row');
     this._raceHint = panel.querySelector('.race-hint');
+    this._specialPanel = panel.querySelector('.cb-specials');
+    this._specialList = this._specialPanel.querySelector('.cb-spec-list');
+    this._specialEnergy = this._specialPanel.querySelector('.cb-spec-energy');
+    this._specialList.addEventListener('click', (e) => {
+      const option = e.target.closest('button[data-weapon-special]');
+      if (option && option.getAttribute('aria-disabled') !== 'true') this.game.toggleSpec(option.dataset.weaponSpecial);
+    });
     const cb = panel.querySelector('#auto-retal-cb');
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-perks').addEventListener('click', () => this.openClassPerks());
@@ -3925,19 +3938,55 @@ export class UI {
   }
 
   renderSpec() {
-    if (!this.el.specOrb) return;
-    const e = Math.round(this.game.specEnergy);
-    setText(this.el.specOrbVal, e);
-    const id = this.game.equipment.get('weapon');
-    let hasSpec = false;
-    try { hasSpec = !!(id && getItem(id).spec); } catch { hasSpec = false; }
-    this.el.specOrb.classList.toggle('armed', this.game.specArmed);
-    this.el.specOrb.setAttribute('aria-pressed', String(this.game.specArmed));
-    this.el.specOrb.classList.toggle('disabled', !hasSpec);
-    this.el.specOrb.style.setProperty('--fill', Math.max(0, Math.min(1, e / 100)).toFixed(3));
-    this.el.specOrb.title = hasSpec
-      ? `Special: ${getItem(id).spec.name} (${getItem(id).spec.cost}%) — click to arm`
-      : 'Special attack (needs a spec weapon)';
+    const { game, el } = this, orb = el.specOrb;
+    if (!orb) return;
+    const selected = game.selectedWeaponSpecial(), specials = game.weaponSpecials();
+    const energy = Math.round(game.specEnergy), spec = selected?.spec;
+    const armed = !!(spec && game.specArmed);
+    setText(el.specOrbVal, energy);
+    orb.classList.toggle('armed', armed);
+    orb.classList.toggle('disabled', !spec);
+    orb.style.setProperty('--fill', Math.max(0, Math.min(1, energy / 100)).toFixed(3));
+    orb.setAttribute('aria-pressed', String(armed));
+    const name = spec ? `Special · ${spec.name} (${spec.cost}% energy)` : 'Special attack';
+    const action = armed ? 'Tap or press Q to disarm.' : 'Tap or press Q to arm for your next attack.';
+    const choice = specials.length > 1 ? ' Choose a different special in the Combat panel.' : '';
+    orb.setAttribute('aria-label', spec ? `${name}, ${energy}% available` : name);
+    orb.title = spec ? [name, spec.desc || spec.description, action + choice].filter(Boolean).join('\n')
+      : 'Equip a weapon with a special attack';
+    this._renderCombatSpecials(specials, selected?.weaponId, armed, energy);
+  }
+
+  _renderCombatSpecials(specials, selectedId, isArmed, energy) {
+    if (!this._specialPanel) return;
+    this._specialPanel.hidden = !specials.length;
+    setText(this._specialEnergy, `${energy}% energy`);
+    // Energy charges during combat. Replace the buttons only when the weapons change.
+    const key = specials.map(({ weaponId, hand }) => `${hand}/${weaponId}`).join(' ');
+    if (this._specialKey !== key) {
+      this._specialKey = key;
+      this._specialList.innerHTML = specials.map(({ weaponId, hand, spec }) => {
+        const weapon = getItem(weaponId).name, side = hand === 'off' ? 'Off hand' : 'Main hand';
+        const desc = spec.desc || spec.description || 'Empowers your next attack.';
+        return `<button type="button" class="cb-spec-choice" data-weapon-special="${escapeHtml(weaponId)}" aria-pressed="false">
+          <span class="cb-spec-icon" aria-hidden="true">${itemIconSVG(weaponId, 30)}</span>
+          <span class="cb-spec-copy"><strong>${escapeHtml(spec.name)}</strong>
+            <span>${escapeHtml(weapon)} · ${side} · ${spec.cost}% energy</span>
+            <span>${escapeHtml(desc)}</span><span class="cb-spec-state"></span>
+          </span>
+        </button>`;
+      }).join('');
+      this._specialChoices = [...this._specialList.querySelectorAll('button')];
+    }
+    for (const [i, { weaponId, spec }] of specials.entries()) {
+      const button = this._specialChoices[i], selected = selectedId === weaponId;
+      const armed = selected && isArmed;
+      const ready = this.game.specEnergy >= spec.cost;
+      button.setAttribute('aria-pressed', String(armed));
+      button.setAttribute('aria-disabled', String(!armed && !ready));
+      const state = armed ? 'Armed' : ready ? 'Arm special' : 'Not enough energy';
+      setText(button.querySelector('.cb-spec-state'), !armed && selected && specials.length > 1 ? `${state} · Selected` : state);
+    }
   }
 
   // ---------------- Prayer: Blessings and Faith (blessingsui.js) ----------------
