@@ -74,6 +74,7 @@ export class CompactHud {
     // Out of a fight: an empty adrenaline bar has nothing to say.
     const fighting = typeof g._inCombat === 'function' ? g._inCombat() : !!g.cine?.inFight;
     root.classList.toggle('calm', !fighting);
+    this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
 
     const btn = this._auto || (this._auto = document.getElementById('auto-menu-btn'));
@@ -100,7 +101,7 @@ export class CompactHud {
     const chat = this._chat || (this._chat = document.getElementById('chatbox'));
     if (chat) {
       const peek = this._peek();
-      const loot = t - this._lootAt < LOOT_PEEK_MS ? this._lootText : '';
+      const loot = !this.ui._combatHud && t - this._lootAt < LOOT_PEEK_MS ? this._lootText : '';
       if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
     }
 

@@ -81,7 +81,7 @@ import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, tierOf, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
-import { paintMinimapTerrain, minimapNpcKind, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
+import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
@@ -201,6 +201,8 @@ export class UI {
       region: id('region-label'),
       xpDrops: id('xp-drops'),
       chatLog: id('chat-log'),
+      chatTitle: id('chat-title'),
+      chatPin: id('chat-pin'),
       inventory: id('inventory-grid'),
       equipLayout: id('equipment-layout'),
       equipBonuses: id('equipment-bonuses'),
@@ -864,6 +866,7 @@ export class UI {
       if (key === 'panel') this.xpHud?.closeTip();
       const focusMenu = key === 'panel' && collapsed && this._touchLayout?.matches
         && panel.contains(panel.ownerDocument?.activeElement);
+      const focusLog = key === 'chat' && collapsed && panel.ownerDocument?.activeElement && panel.contains(panel.ownerDocument.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
       if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
       panel.classList.toggle('collapsed', collapsed);
@@ -871,13 +874,15 @@ export class UI {
       if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
       if (key === 'panel' && !collapsed) this._catchUpPanels();   // and so did the Gear, Combat, Journal and Awards views
-      if (key === 'chat' && !collapsed) this._drawChat(false);   // the folded chat drew none of its new lines
+      if (key === 'chat' && collapsed && this.el?.chatTitle) this._renderChatTitle();
+      if (key === 'chat' && !collapsed) this._drawChat(!!this._combatHud);
       btn.innerHTML = glyphArtHTML('ui-collapse', collapsed ? '&#9656;' : '&#9662;', 16); // ▸ collapsed / ▾ expanded (the painted chevron turns, styles/compact.css)
       const action = `${collapsed ? 'Expand' : 'Collapse'} ${label}`;
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
       if (focusMenu) this.el.panelMenu?.focus({ preventScroll: true });
+      if (focusLog) btn.focus({ preventScroll: true });
       this.lane?.placeSoon?.();
     };
     // Start with the activity log closed. Small windows fold the side panel too.
@@ -887,12 +892,31 @@ export class UI {
     wired = true;
     this._collapseApply = this._collapseApply || {};
     this._collapseApply[key] = (c) => { this._collapse[key] = c; apply(c); this._saveCollapse(); };
+    if (key === 'chat') {
+      this._applyChatFold = apply;
+      const pin = this.el?.chatPin;
+      pin?.setAttribute('aria-pressed', String(!!this._collapse.chatPinned));
+      this._setChatPinned = (pinned) => {
+        this._collapse.chatPinned = pinned;
+        if (pinned) this._collapse.chat = false;
+        pin?.setAttribute('aria-pressed', String(pinned));
+        this._saveCollapse();
+      };
+      pin?.addEventListener('click', () => this._setChatPinned(!this._collapse.chatPinned));
+    }
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      this._collapse[key] = !panel.classList.contains('collapsed');
-      apply(this._collapse[key]);
-      this._saveCollapse();
+      const collapsed = !panel.classList.contains('collapsed');
+      if (key === 'chat' && collapsed && this._collapse.chatPinned) this._setChatPinned(false);
+      if (key === 'chat' && this._combatHud) apply(collapsed);
+      else this._collapseApply[key](collapsed);
     });
+  }
+
+  setCombatHud(active) {
+    if (!!this._combatHud === active) return;
+    this._combatHud = active;
+    if (this._applyChatFold && !this._collapse.chatPinned) this._applyChatFold(active || !!this._collapse.chat);
   }
 
   // Fold the Battle / Gather / Quest switches into one "Auto" button
@@ -1276,6 +1300,11 @@ export class UI {
 
   // ---------------- Hover text ----------------
   setHoverText(verb, target = '', extra = '') {
+    const foe = this.game?.interactTarget?.ref;
+    if (verb === 'Attack' && foe && (foe === this._battleCardFoe || foe === this._battleCardTarget)) {
+      target = '';
+      extra = '· E';
+    }
     // Kept to one short line ("Attack Sambar deer (Lv 25)"): a foe's race,
     // weakness, armour and wounds are on the target card, and spelt out here
     // they ran into the region name and the target card at the top.
@@ -1305,8 +1334,8 @@ export class UI {
     if (!el) return;
     this._hoverCheckedAt = now();
     if (!verb) { el.innerHTML = ''; return; }   // (an empty line can't tell: it is hidden either way)
-    el.innerHTML =
-      `${escapeHtml(verb)} <span class="target">${escapeHtml(target)}</span>` +
+    el.innerHTML = escapeHtml(verb) +
+      (target ? ` <span class="target">${escapeHtml(target)}</span>` : '') +
       (extra ? ` <span class="extra">${escapeHtml(extra)}</span>` : '');
     // Once this frame is painted (its styles are worked out by then, so the
     // check costs nothing), see whether the stylesheets hide the line.
@@ -1328,7 +1357,17 @@ export class UI {
     this.chatMessages.push({ text, cls });
     if (this.chatMessages.length > CHAT_LINES) this.chatMessages.shift();
     this._chatSeq = (this._chatSeq || 0) + 1;   // lines ever added (the log has drawn up to _chatDrawn)
-    this._coalesce('chat', () => this._drawChat());
+    if (this.el.chatLog?.parentElement?.classList.contains('collapsed')) {
+      if (this.el.chatTitle) this._soon('chat-summary', () => this._renderChatTitle(), 600);
+    } else this._coalesce('chat', () => this._drawChat());
+  }
+
+  _renderChatTitle() {
+    const title = this.el.chatTitle;
+    if (!title) return;
+    const unread = this.el.chatLog.parentElement.classList.contains('collapsed')
+      ? (this._chatSeq || 0) - (this._chatDrawn || 0) : 0;
+    setText(title, unread > 0 ? `Log · ${unread > 99 ? '99+' : unread} new` : 'Log');
   }
 
   /** Draw the lines added since the log was last drawn (the newest CHAT_LINES
@@ -1336,6 +1375,7 @@ export class UI {
   _drawChat(follow = true) {
     const log = this.el.chatLog;
     const n = Math.min(this.chatMessages.length, (this._chatSeq || 0) - (this._chatDrawn || 0));
+    this._renderChatTitle();
     if (!log || n <= 0 || log.parentElement?.classList.contains('collapsed')) return;
     this._chatDrawn = this._chatSeq;
     const frag = document.createDocumentFragment();
@@ -3968,6 +4008,9 @@ export class UI {
   updateBossBar() {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
+    const selected = this.game.player.target;
+    this._battleCardFoe = boss;
+    this._battleCardTarget = boss && selected !== boss && selected?.attackable ? selected : null;
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); return; }
@@ -4160,7 +4203,7 @@ export class UI {
     const q = this._levelUps || (this._levelUps = new Map());
     const e = q.get(skill);
     q.set(skill, { from: e ? e.from : level - 1, to: level });
-    this._soon('levelups', () => this._flushLevelUps());
+    this._soon('levelups', () => this._flushLevelUps(), this._combatHud ? 1600 : 0);
     this._soon('skills', () => this.renderSkills());
     this.scheduleInventory();   // a new level can unlock gear (green upgrade arrows)
   }
@@ -5055,16 +5098,15 @@ export class UI {
       ctx.fillStyle = MINIMAP_DOT.ink; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#F28CB1'; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill();
     }
-    // NPCs (only nearby ones can be on the minimap): two kinds of dot, red
-    // for anything you can fight and cream for everyone else, each on a navy
-    // ink edge; bosses and shopkeepers wear a badge instead; people a quest
-    // sends you to are kept back and drawn last, bigger, as gold markers on
-    // top of the crowd (minimapart.js). Colour-blind friendly: foes get a
-    // white ring as well, so they never rely on red against green.
+    // Idle enemies recede at wide zoom. Attackers, badges, objectives and the
+    // selected foe stay separate so their positions are easy to pick out.
     const quest = this._mmQuest || (this._mmQuest = []);
     quest.length = 0;
     const dots = this._mmDots || (this._mmDots = []);
     dots.length = 0;
+    const idle = this._mmIdle || (this._mmIdle = []);
+    idle.length = 0;
+    const target = game.player.target;
     const cb = !!game.colourBlind;
     ctx.fillStyle = MINIMAP_DOT.ink;
     for (const n of (game.nearbyNpcs ? game.nearbyNpcs() : game.npcs)) {
@@ -5076,9 +5118,20 @@ export class UI {
       const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
       const nb = minimapNpcBadge(n);
       if (nb) { landmark(nb, x, y); continue; }
+      if (kind === 'foe' && n !== target && n.target !== game.player) { idle.push(n); continue; }
       dots.push(x, y, kind === 'foe' ? 1 : 0);
       ctx.beginPath(); ctx.arc(x, y, cb && kind === 'foe' ? 3.3 : 2.5, 0, Math.PI * 2); ctx.fill();
     }
+    for (const n of minimapFoeClusters(idle, zoom)) {
+      const x = W / 2 + (n.x - px) * scale, y = H / 2 + (n.y - py) * scale;
+      const r = n.count > 1 ? 2.6 : 1.65;
+      ctx.globalAlpha = cb ? 0.8 : 0.6;
+      ctx.fillStyle = MINIMAP_DOT.ink;
+      ctx.beginPath(); ctx.arc(x, y, r + 0.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cb ? '#fff' : MINIMAP_DOT.foe;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     if (cb) {
       ctx.fillStyle = '#fff';
       for (let i = 0; i < dots.length; i += 3) if (dots[i + 2] === 1) { ctx.beginPath(); ctx.arc(dots[i], dots[i + 1], 2.6, 0, Math.PI * 2); ctx.fill(); }
@@ -5148,6 +5201,9 @@ export class UI {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = MINIMAP_DOT.ink; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(0, -5.5); ctx.lineTo(4.6, 5.2); ctx.lineTo(0, 2.6); ctx.lineTo(-4.6, 5.2); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+    if (target?.alive && inView(target.x - px, target.y - py)) {
+      drawMinimapTarget(ctx, W / 2 + (target.x - px) * scale, H / 2 + (target.y - py) * scale);
+    }
     ctx.restore();
     // The sticker ring and its compass, painted once.
     if (this._mmRing === undefined) this._mmRing = minimapRing(W, MR, dpr);

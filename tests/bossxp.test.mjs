@@ -13,6 +13,7 @@ import { SAVE_KEY } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
 import { startMechanic } from '../src/game/bossmech.js';
 import { lifeText, bossBarModel, bossBarOpponent, foeThreat, mechBadge } from '../src/ui/bossbar.js';
+import { XpDisplay } from '../src/ui/xpdisplay.js';
 import {
   XpTracker, XP_IDLE_MS, XP_RATE_WINDOW_MS, XP_RATE_MIN_SPAN_MS, XP_RUN_SKILLS,
   crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_MODES,
@@ -195,6 +196,22 @@ test('milestone levels: every tenth and 99 get the big celebration; the rest a t
   assert.equal(crossesMilestone(99, 100), true);
   assert.equal(crossesMilestone(101, 105), false);
   assert.equal(crossesMilestone(101, 125), true, 'a big jump always holds one');
+});
+
+test('the combat XP display queues per-skill gains while keeping the full XP total', () => {
+  const delays = [];
+  const pills = [];
+  const ui = { game: { xpDisplay: 'skill' }, _combatHud: true, _soon: (_key, _render, delay) => delays.push(delay) };
+  const display = new XpDisplay(ui);
+  display._root = () => ({});
+  display._pill = (skill, amount) => pills.push([skill, amount]);
+  display.onXp({ skill: 'attack', amount: 12 });
+  display.onXp({ skill: 'attack', amount: 8 });
+  display.onXp({ skill: 'defence', amount: 10 });
+  assert.deepEqual([...display._combatGains], [['attack', 20], ['defence', 10]]);
+  assert.equal(display.track.run.total, 30);
+  assert.deepEqual(pills, []);
+  assert.ok(delays.every((ms) => ms >= 1000));
 });
 
 test('XP display setting: Combined by default, cycles, and is saved (older saves: Combined)', () => {

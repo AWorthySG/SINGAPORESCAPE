@@ -104,6 +104,7 @@ export class NPC extends Character {
     // Holy Fire's brands, struck by Ash until, and the blow that felled it (Cinders).
     this.dazzleUntil = 0; this.brand = null; this.ashUntil = 0; this.lastHit = 0;
     this._lastSplat = undefined; this._splatN = undefined; this._splatRow = undefined; this._raceSaid = undefined;
+    this._splashSplat = undefined; this._periodicSplat = undefined;
     this._weakTag = undefined;    // the one hit number on it that wears "weak!" (renderer.js)
     this.stopFrom = undefined; this.stopUntil = undefined; this.squashK = undefined; this.squashDir = undefined;
     this.deathT = undefined; this.spawnT = undefined; this.castT = undefined; this.castCol = undefined;
@@ -381,6 +382,7 @@ export class NPC extends Character {
     this.moving = false;
     this.attackCooldown = 0;
     this.combatLatch = 0;
+    this._splashSplat = this._periodicSplat = undefined;
     this.enraged = false;
     this.specialCooldown = this.def.specialEvery || 9;
     this.windup = 0;

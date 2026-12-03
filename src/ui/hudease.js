@@ -107,14 +107,15 @@ export class QuickSlot {
 
   _button() {
     if (this.el || typeof document === 'undefined') return this.el;
-    const atk = document.getElementById('attack-btn');
-    if (!atk) return null;
+    const dock = document.getElementById('quickbar') || document.getElementById('ability-bar');
+    if (!dock) return null;
     const b = document.createElement('button');
     b.id = 'quick-slot';
     b.type = 'button';
     b.className = 'hidden';
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); quickUse(this.game); this.render(); });
-    atk.after(b);
+    b.setAttribute('aria-keyshortcuts', 'F');
+    b.addEventListener('click', () => { quickUse(this.game); this.render(); });
+    dock.before(b);
     this.el = b;
     return b;
   }

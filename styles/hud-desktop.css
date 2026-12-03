@@ -39,7 +39,7 @@
     box-shadow: var(--hud-shadow);
     pointer-events: none;
   }
-  #game-root #centre-hud:has(#ability-bar.auto-open) { z-index: 65; }
+  #game-root #centre-hud:has(#ability-bar.auto-open, #quickbar.open) { z-index: 65; }
   #game-root #centre-hud > :is(#hp-bar, #quickbar, #ability-bar) {
     position: static;
     inset: auto;
@@ -56,8 +56,21 @@
     white-space: nowrap;
   }
   #game-root #centre-hud > #quickbar {
+    position: relative;
     gap: 4px;
     justify-content: end;
+  }
+  #game-root #centre-hud > #quick-slot {
+    display: grid; place-items: center; position: relative; inset: auto;
+    flex: none; width: 32px; height: 32px; padding: 0;
+    border: 1px solid var(--hud-line); border-radius: 8px; background: var(--hud-paper);
+    color: var(--aw-ink); pointer-events: auto;
+  }
+  #game-root #centre-hud > #quick-slot.hidden { visibility: hidden; display: grid !important; }
+  #quick-slot :is(img, svg) { width: 23px; height: 23px; }
+  #quick-slot .qs-n {
+    position: absolute; inset: auto 1px 0 auto; font-size: var(--fs-badge);
+    line-height: 1; font-weight: 900; background: var(--hud-paper); border-radius: 4px;
   }
   #quickbar .qb-btn:not(.qb-edit) { width: 30px; height: 30px; }
   #quickbar .qb-btn :is(.ui-ic, svg) { width: 21px; height: 21px; }
@@ -145,6 +158,32 @@
   #game-root #boss-bar { width: min(400px, calc(100vw - 432px)); box-sizing: border-box; }
   #game-root #boss-bar.normal { width: min(300px, calc(100vw - 432px)); }
   body.boss-on #game-root #quest-tracker { max-width: min(270px, calc((100vw - 400px) / 2 - 22px)); }
+}
+
+@media (pointer: fine) {
+  #quickbar.open .qb-pop {
+    position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 66;
+    display: grid; grid-template-columns: repeat(3, 76px); gap: 5px;
+    padding: 6px; border: 1px solid var(--hud-line); border-radius: 12px;
+    max-height: calc(100dvh - 120px); overflow: auto;
+    background: var(--hud-shell); box-shadow: var(--hud-shadow);
+  }
+  #quickbar.open .qb-pop .qb-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; width: 100%; height: 60px; padding: 4px; border-radius: 7px;
+  }
+  #quickbar.open .qb-lbl {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    flex: none; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+    text-align: center; font-weight: 800;
+    font-size: var(--fs-cap); line-height: 1.1;
+  }
+  #quickbar.open .qb-key { inset: 1px 1px auto auto; font-size: 8px; }
+  #quickbar.open .qb-more { background: var(--aw-sun-bg); }
+}
+
+@media (max-width: 540px) and (pointer: fine) {
+  #quickbar.open .qb-pop { left: 0; right: auto; }
 }
 
 @media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine),

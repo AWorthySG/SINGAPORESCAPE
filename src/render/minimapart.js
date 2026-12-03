@@ -47,6 +47,35 @@ export function minimapNpcKind(game, n) {
   return 'friend';
 }
 
+/** Distant crowds share a dot per two-tile cell. Cells stay fixed to the
+ *  world so the dots don't regroup as the player walks. */
+export function minimapFoeClusters(idle, zoom) {
+  if (zoom > 1) return idle;
+  const cells = new Map();
+  for (const n of idle) {
+    const k = `${Math.floor(n.x / 2)},${Math.floor(n.y / 2)}`;
+    const c = cells.get(k);
+    if (c) { c.x += n.x; c.y += n.y; c.count++; }
+    else cells.set(k, { x: n.x, y: n.y, count: 1 });
+  }
+  for (const c of cells.values()) { c.x /= c.count; c.y /= c.count; }
+  return cells.values();
+}
+
+/** A white square reticle reads separately from boss badges and quest diamonds. */
+export function drawMinimapTarget(ctx, x, y) {
+  const r = 6.5, short = 2.5;
+  ctx.beginPath();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    ctx.moveTo(x + sx * short, y + sy * r);
+    ctx.lineTo(x + sx * r, y + sy * r);
+    ctx.lineTo(x + sx * r, y + sy * short);
+  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = MINIMAP_DOT.ink; ctx.lineWidth = 3.5; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.75; ctx.stroke();
+}
+
 // ======================= The sticker map =======================
 // The minimap and the world map are drawn as a hand-painted sticker map
 // rather than one flat pixel per tile: rounded shapes, a navy ink coastline

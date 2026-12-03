@@ -196,6 +196,26 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   assert.equal(battleBarFoe(g), null, 'a fainted champion clears even if it was in focus');
 });
 
+test('collateral and ongoing damage share summaries while direct hits keep their own numbers', () => {
+  const g = freshGame();
+  const p = g.player;
+  const [target, left, right] = [1, 2, 3].map((dx) => new NPC('goblin', p.x + dx, p.y, 0, {}));
+  p.setAction({ type: 'attack', npc: target });
+  g.addHitsplat(target, 100, { critX: 2 });
+  g.addHitsplat(left, 16, { aoe: true, noMerge: true });
+  g.addHitsplat(right, 9, { aoe: true, critX: 2 });
+  g.addHitsplat(target, 3, { periodic: true });
+  g.addHitsplat(left, 5, { periodic: true, aoe: true });
+  g.addHitsplat(p, 11, { crit: true });
+  const hits = g.effects.filter((fx) => fx.type === 'hitsplat');
+  assert.deepEqual(hits.map((fx) => [fx.entity === p ? 'player' : 'target', fx.secondary || '', fx.dmg, fx.hits]), [
+    ['target', '', 100, 1], ['target', 'splash', 25, 2], ['target', 'periodic', 8, 2], ['player', '', 11, 1],
+  ]);
+  assert.equal(hits[1].critX, 2, 'the summary keeps the strongest crit indicator');
+  assert.equal(left.hurt, 200);
+  assert.equal(right.hurt, 200, 'merged splash still flashes on the struck foe');
+});
+
 test('the world labels setting is saved and loaded (older saves: Smart)', () => {
   const g = freshGame();
   g.worldLabels = 'off';

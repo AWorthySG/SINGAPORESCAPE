@@ -145,6 +145,22 @@ test('the Journal has no Compendium button of its own (the Codex and Settings ke
 });
 
 // ---------------- Overheads ----------------
+test('Smart labels use the battle card for the locked boss and mark it in the field while targeting another foe', () => {
+  const g = newGame();
+  const p = g.player;
+  const boss = new NPC('chilli_crab', p.x + 3, p.y, 0, {});
+  const other = new NPC('goblin', p.x + 3, p.y + 2, 0, {});
+  g.npcs = [boss, other];
+  g.ui = { _battleCardFoe: boss };
+  p.target = boss;
+  const { r, ctx, ox, oy } = rendererFor(g);
+  r._drawOverheads(ox, oy, []);
+  assert.ok(!ctx.texts.some((t) => t.s === boss.name));
+  p.target = other;
+  r._drawOverheads(ox, oy, []);
+  assert.ok(ctx.texts.some((t) => t.s === boss.name));
+});
+
 test('your own name is off in Smart mode, on in All and in postcard mode', () => {
   const g = newGame();
   const { r, ctx, ox, oy } = rendererFor(g);

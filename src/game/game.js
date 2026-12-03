@@ -1097,11 +1097,16 @@ export class Game {
     if (dmg > 0 && !opts.text && (entity === this.player || opts.critX)) {
       this.bus.emit('hit', { player: entity === this.player, dmg, maxHp: entity === this.player ? this.maxHp() : entity?.maxHp, critX: opts.critX || 0 });
     }
-    // Very fast attacks: hits landing on the same foe within 120ms of its last
-    // number add into that number instead of each drawing its own, so a flurry
-    // stays readable and cheap to draw. Text splats and crits keep their own.
-    // Area and splash hits (opts.aoe) are drawn apart from the main hit and
-    // never fold into it; a shortbow's three arrows (opts.noMerge) each show.
+    // A sweep across the crowd shares a single number beside the locked foe.
+    // Ongoing damage has its own number, away from direct hits and incoming blows.
+    const target = this.player.target;
+    if (dmg > 0 && !opts.text && entity !== this.player && (opts.periodic || (opts.aoe && entity !== target))) {
+      this._addSecondarySplat(target || entity, dmg, opts);
+      juiceHit(this, entity, dmg, opts.aoe ? opts : { ...opts, aoe: true });
+      return;
+    }
+    // Very fast attacks on the same foe share a number. Text, crits and
+    // explicit volleys keep their own treatment.
     const last = entity._lastSplat;
     // Same source = same tint and kind; crits never merge with plain hits, so
     // they keep their own look. Tiny hits get the longer window (see above).
@@ -1119,7 +1124,7 @@ export class Game {
     // hit adds into the newest number of its kind (which pops again) rather
     // than stacking another over the foe's name and bar; anything else (a
     // word, a crit, a shortbow's own arrow) shows, and the oldest fades early.
-    const mine = this.effects.filter((e) => e.type === 'hitsplat' && e.entity === entity && e.life > 120);
+    const mine = this.effects.filter((e) => e.type === 'hitsplat' && !e.secondary && e.entity === entity && e.life > 120);
     if (mine.length >= SPLAT_MAX_PER && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
       for (let i = mine.length - 1; i >= 0; i--) {
         const e = mine[i];
@@ -1142,6 +1147,25 @@ export class Game {
     this.effects.push(fx);
     hitsplatFx(this, entity, dmg, opts);   // crit stars and the screen-edge pulse on big hits
     juiceHit(this, entity, dmg, opts);     // a shake scaled to the hit, the struck sprite's hit-stop and squash
+  }
+
+  _addSecondarySplat(entity, dmg, opts) {
+    const periodic = opts.periodic;
+    const slot = periodic ? '_periodicSplat' : '_splashSplat';
+    const last = entity[slot];
+    const mergeMs = periodic ? 520 : SPLAT_MERGE_MS;
+    const hits = opts.hits || 1;
+    const critX = opts.critX || 0;
+    if (last && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
+      last.dmg += dmg;
+      last.hits += hits;
+      last.critX = Math.max(last.critX, critX);
+      return;
+    }
+    const fx = { type: 'hitsplat', entity, dmg, hits, critX, secondary: periodic ? 'periodic' : 'splash',
+      aoe: !!opts.aoe, life: 700, maxLife: 700, fan: periodic ? -1.6 : 1.6 };
+    entity[slot] = fx;
+    this.effects.push(fx);
   }
 
   /** Kick off a decaying screen shake (kept subtle; the strongest is a boss kill). */
@@ -3625,7 +3649,7 @@ export class Game {
         n.ignite = null; n.takeDamage(d); n.ignite = ig;   // a flare-up doesn't set the burns off again
         // Drawn apart from your blows like splash damage (an orange tag), and with no
         // shake or hit-stop: burns go off several times a second.
-        this.addHitsplat(n, d, { tint: '#ff8a3d', critX, aoe: true });
+        this.addHitsplat(n, d, { tint: '#ff8a3d', critX, aoe: true, periodic: true });
         this.spawnSparkle(n, '#ff9a4a', 2);
         xp += d;
         if (!n.target) n.target = p;
@@ -3713,7 +3737,7 @@ export class Game {
           w[kind] = list.filter((s) => s.left > 0);
           if (d <= 0) continue;
           n.takeDamage(d);
-          this.addHitsplat(n, d, { tint: WOUNDS[kind].color });
+          this.addHitsplat(n, d, { tint: WOUNDS[kind].color, periodic: true });
           this.spawnSparkle(n, WOUNDS[kind].color, 2);
           if (WOUNDS[kind].magic) mxp += d; else xp += d;
           if (!n.target) n.target = p;
