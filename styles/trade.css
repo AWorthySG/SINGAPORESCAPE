@@ -3,6 +3,53 @@
   width: min(880px, 94vw);
 }
 
+/* Illustrated labels share one piece of paper, so the art reads with its name. */
+.item-plate {
+  --item-plate-rule: #d8c6a0;
+  --item-plate-field: #f0e5cb;
+  --item-plate-paper: #fffaf0;
+  --item-plate-radius: var(--r1);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--item-plate-rule);
+  border-radius: var(--item-plate-radius);
+  background: var(--paper-grain), var(--item-plate-paper);
+  box-shadow: inset 0 1px #fff;
+}
+.item-plate-art {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding: 6px 8px;
+  border-inline-end: 1px solid var(--item-plate-rule);
+  border-start-start-radius: var(--item-plate-radius);
+  border-end-start-radius: var(--item-plate-radius);
+  background: radial-gradient(ellipse at 50% 42%, #fffaf0, transparent 74%), var(--item-plate-field);
+}
+.item-plate-art :is(img, svg) { display: block; }
+.item-plate-copy { min-width: 0; padding: 6px 9px; }
+.item-plate-title {
+  color: var(--aw-ink);
+  font-family: var(--font-display);
+  font-weight: var(--fw-title);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+#tooltip .item-tip-title { margin-bottom: 5px; }
+#tooltip .item-tip-title .item-plate-art { padding: 4px 6px; }
+#tooltip .item-tip-title .tt-name { font-size: var(--fs-lead); }
+#tooltip .item-tip-title .gm-tag { margin: 1px 0 0 4px; vertical-align: baseline; }
+#tooltip .item-tip-examine { color: var(--aw-text-sec); }
+
+#equipment-bonuses .eq-row summary.item-plate { display: grid; padding: 0; gap: 0; border: 0; }
+#equipment-bonuses .eq-ic { padding: 4px 6px; }
+#equipment-bonuses .eq-slot { text-transform: none; font-size: var(--fs-xs); color: #465853; }
+#equipment-bonuses .eq-name { font-size: var(--fs-md); }
+#equipment-bonuses .eq-detail { padding: 5px 8px 7px; line-height: 1.35; }
+
 .trade-view, .recipe-view {
   --trade-muted: #465853;
   --trade-card: linear-gradient(155deg, #fffdf6, #fcf3e2);
@@ -144,7 +191,7 @@
   height: 38px;
   border-radius: 8px;
   border: 1px solid #d7c3a2;
-  background: #f4e9d4;
+  background: radial-gradient(ellipse at 50% 42%, #fffaf0, transparent 74%), #f0e5cb;
 }
 .trade-icon :is(img, svg) { display: block; max-width: 32px; max-height: 32px; }
 #game-root #modal-body .trade-item > .trade-icon { display: grid; }
@@ -156,7 +203,7 @@
   gap: 2px;
   overflow-wrap: anywhere;
 }
-.trade-name b, .recipe-head h4 { color: var(--menu-ink); font-size: var(--fs-lg); }
+.trade-name b, .recipe-head h4 { color: var(--aw-ink); font: var(--fw-title) var(--fs-lg) / 1.2 var(--font-display); }
 .trade-item small { font-size: var(--fs-md); }
 .trade-name small, .recipe-yield, .recipe-materials dd, .recipe-footer span { color: var(--trade-muted); }
 .trade-action {
@@ -224,9 +271,7 @@
   box-shadow: inset 0 1px #fff;
   overflow-wrap: anywhere;
 }
-.recipe-head { display: flex; align-items: center; gap: 8px; }
-.recipe-head .trade-icon { flex: none; }
-.recipe-head h4 { margin: 0; line-height: 1.15; font-weight: 900; }
+.recipe-head h4 { margin: 0; }
 .recipe-yield, .recipe-requirements, .recipe-footer { font-size: var(--fs-md); line-height: 1.25; }
 .recipe-yield { margin-top: 2px; }
 .recipe-requirements {
@@ -251,21 +296,20 @@
   align-content: start;
   padding: 5px 6px;
   margin: 0;
-  background: #f4ecdc;
+  background: #f6eddb;
   border-radius: 7px;
 }
 .recipe-materials > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 8px;
-  padding: 3px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(51%);
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
   border-radius: 5px;
   font-size: var(--fs-md);
 }
-.recipe-materials dt { font-weight: 800; }
-.recipe-materials dd { margin: 0; }
+.recipe-materials dt { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 5px; font-weight: var(--fw-label); }
+.recipe-materials dd { margin: 0; text-align: end; }
 .recipe-requirements .recipe-missing, .recipe-materials .recipe-missing {
   background: #f3dfd2;
   color: var(--trade-short);
@@ -328,8 +372,7 @@
   font: 800 var(--fs-md) / 1.2 var(--font);
   cursor: var(--cur-pointer);
 }
-#modal-body .recipe-pin { flex: none; margin-inline-start: auto; }
-.recipe-head > div { min-width: 0; }
+#modal-body .recipe-pin { flex: none; }
 #modal-body :is(.recipe-pinned, .craft-plan-material button, .craft-plan-amount button) {
   background: var(--menu-action);
   color: #fffaf0;

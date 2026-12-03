@@ -100,17 +100,24 @@
 .atlas-strait {
   position: absolute;
   bottom: 10%; right: 28%;
-  color: #254c48;
+  color: #274c51;
   font-size: 22px;
-  font-weight: 900;
-  letter-spacing: .09em;
+  font-weight: var(--fw-label);
+  letter-spacing: .075em;
+  text-shadow: 0 1px #e7f1e0bd;
 }
 #modal-body .atlas-pin[hidden], .atlas-inset[hidden] { display: none; }
 .atlas-pin span {
   visibility: hidden;
   padding: 2px 6px;
-  background: #fff5d9f5;
-  font-size: 12px;
+  background: var(--paper-grain), #fff3db;
+  border-color: var(--letter-rule);
+  border-radius: 6px;
+  box-shadow: 0 1px #233e3d26;
+  color: var(--letter-ink);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-label);
+  line-height: 1.2;
 }
 .atlas-pin:is(.atlas-pin-named, [aria-pressed="true"], :focus-visible, :hover) span { visibility: visible; }
 .atlas-pin:focus-visible { outline: 2px solid #fff5d9; outline-offset: 1px; }
@@ -122,9 +129,10 @@
   grid-column: 1 / -1;
   min-width: 0;
   margin: 0;
-  color: #24413f;
+  color: var(--letter-ink);
   font-size: var(--fs-xs);
   font-weight: 800;
+  line-height: 1.42;
 }
 .atlas-inset > img {
   width: clamp(58px, 42%, 100px);

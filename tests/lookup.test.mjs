@@ -152,7 +152,7 @@ test('the Items list reads a typo as the nearest known word', () => {
 test('an item\'s page shows it as gear: stats, rank, can you wear it, against what you wear, Compare', () => {
   const g = newGame();
   const box = gearFactsHTML(g, 'rattan_whip');
-  assert.match(box, /As gear[\s\S]*\+12 Dance[\s\S]*s a swing/);
+  assert.match(box, /As gear[\s\S]*<b>\+12<\/b> Dance[\s\S]*s<\/b> a swing/);
   assert.match(box, /#\d+ of \d+ dance weapons/);
   assert.match(box, /Needs Agility 10 \(you have \d+\)/);
   assert.match(box, /data-gear-compare="rattan_whip"/);

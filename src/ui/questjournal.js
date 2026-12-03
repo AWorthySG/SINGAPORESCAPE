@@ -7,6 +7,7 @@ import { pathJournalHTML, choiceBadgeHTML, choiceLineHTML } from './pathui.js';
 import { eventsPanelHTML, wireEventsPanel } from './worldeventsui.js';
 import { whatNextHTML, wireWhatNext } from './whatnextui.js';
 import { linkHTML } from './links.js';
+import { districtArtwork } from '../data/districtVisuals.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
@@ -35,12 +36,14 @@ function questCard(game, d, state, guide, open) {
   const meter = amount ? `<progress class="journal-meter" aria-label="Current objective for ${esc(d.name)}" value="${amount.have}" max="${amount.need}"></progress>` : '';
   const first = state === 'active';
   const status = state === 'done' ? 'Done' : ready ? 'Hand in' : first ? 'Active' : canGo ? 'Available' : 'Locked';
+  const district = game.zonesVisited?.has(d.region) ? districtArtwork(d.region) : null;
+  const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>` : '';
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
   return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}">
-    <div class="q-top"><b>${esc(d.name)}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${state === 'done' ? 'done' : first ? 'active' : 'todo'}">${status}</span></div>
+    <div class="q-top">${stamp}<b>${esc(d.name)}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${state === 'done' ? 'done' : first ? 'active' : 'todo'}">${status}</span></div>
     ${first ? '' : brief}
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
     ${next}

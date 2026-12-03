@@ -39,7 +39,10 @@
   white-space: normal;
   overflow-wrap: break-word;
   font-size: max(12px, var(--fs-xs));
+  font-weight: 850;
+  letter-spacing: .01em;
   line-height: 1.16;
+  text-wrap: balance;
   color: inherit;
   background: none;
   border: 0;

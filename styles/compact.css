@@ -506,32 +506,6 @@ body.reduce-motion #quickbar.open .qb-pop { animation: none; }
 #modal-body .cp-list .cp-row { align-items: center; padding-left: 12px; }
 #modal-body .cp-list .cp-row > b { flex: none; }
 
-/* ---------- Dialogue (ui.js openDialogue) ----------
-   The speaker's portrait (the story scenes' round sticker) beside their
-   words, and the farewell as a small secondary button under the choices. */
-.dialogue.has-portrait { display: flex; align-items: flex-start; gap: 12px; }
-.dialogue .dlg-words { flex: 1; min-width: 0; }
-.dlg-portrait {
-  flex: none; width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: var(--aw-sun-bg);
-  border: 2px solid var(--aw-ink); box-shadow: 0 0 0 3px var(--rim), var(--shadow-sticker-sm);
-}
-.dlg-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
-/* It stays in sight at the window's foot while a long list of choices scrolls. */
-.dlg-foot {
-  position: sticky; bottom: -12px; z-index: 1; display: flex; justify-content: flex-end; margin: 6px -4px -4px; padding: 8px 4px 6px;
-  background: linear-gradient(to bottom, transparent, var(--paper-deep) 40%);
-}
-.dlg-bye {
-  min-height: 32px; padding: 4px 16px; cursor: var(--cur-pointer); font: inherit; font-size: var(--fs-sm); font-weight: 800;
-  color: var(--aw-text-sec); background: var(--aw-card); border: 2px solid var(--aw-ink); border-radius: 999px;
-  box-shadow: var(--shadow-btn);
-}
-@media (hover: hover) { .dlg-bye:hover { color: var(--aw-text); background: var(--aw-hover); } }
-.dlg-bye:active { translate: 0 2px; box-shadow: var(--shadow-btn-down); }
-.dlg-bye:focus-visible { outline: 3px solid var(--aw-sun); outline-offset: 2px; }
-@media (max-width: 540px) { .dlg-portrait { width: 56px; height: 56px; } }
-@media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px) { .dlg-bye { min-height: 44px; } }
-
 /* ---------- Bank: the kept-item pin (src/ui/bankkeepui.js) ----------
    A small navy pin on a white sticker dot, worn by the items you chose to
    keep; tools and coins (kept anyway) show theirs only on hover or focus. */
@@ -1059,20 +1033,35 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
   background-color: var(--district-paper, var(--paper));
   border-color: var(--district-ink, var(--aw-ink));
 }
+#region-label {
+  max-inline-size: min(calc(100vw - 24px), 21rem);
+  padding: 4px 11px 4px 5px;
+  border-radius: 13px;
+  background-image: var(--paper-grain);
+}
 #minimap-panel #minimap-region:not(.wild)::before,
 #minimap-panel #minimap-region:not(.wild)::after {
   background-color: var(--district-ink, #F2C14E);
 }
-#region-label .district-art {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-  vertical-align: middle;
-  margin-inline-end: 6px;
+#region-label .district-caption { display: flex; align-items: center; gap: 8px; text-align: start; }
+#region-label .district-medallion {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border: 1px solid var(--district-ink, var(--letter-rule)); border-radius: 9px;
+  background: radial-gradient(ellipse at 42% 32%, #fff8e8, var(--district-paper, #e9dcc1));
+  box-shadow: inset 0 0 0 1px #fff8e8;
 }
-#region-label .district-text { display: inline-grid; vertical-align: middle; line-height: 1.15; }
-#region-label .district-text small { font-size: var(--fs-xs); color: var(--district-ink, var(--aw-text)); }
+#region-label .district-art { width: 30px; height: 30px; object-fit: contain; }
+#region-label .district-text { min-width: 0; display: grid; gap: 1px; line-height: 1.2; }
+#region-label .district-name { color: inherit; font-weight: var(--fw-display); overflow-wrap: anywhere; }
+#region-label .district-text small { color: var(--letter-secondary); font-size: var(--fs-xs); font-weight: 700; }
+#region-label .wild-lvl { white-space: nowrap; color: var(--aw-accent-dk); font-weight: var(--fw-label); }
+@media (max-width: 540px) {
+  #region-label { padding-inline: 4px; }
+  #region-label .district-caption { gap: 4px; }
+  #region-label .district-medallion { width: 24px; height: 24px; border-radius: 6px; }
+  #region-label .district-art { width: 20px; height: 20px; }
+  #region-label .district-text small { display: none; }
+}
 
 .boss-practice { max-width: 460px; margin-inline: auto; }
 .boss-practice .drill-start { margin-inline-start: 8px; }
@@ -1180,11 +1169,16 @@ body.reduce-motion :is(.island-voyage .steering, .island-chart .island-note, .is
 }
 
 #chat-head,
-#panel-head,
-#modal-window #modal-title {
+#panel-head {
   background: linear-gradient(110deg, var(--hud-warm), var(--hud-ivory) 78%);
   box-shadow: inset 0 -1px var(--hud-gold);
   color: var(--hud-enamel-deep);
+}
+#modal-window #modal-title {
+  background: var(--paper-grain), linear-gradient(115deg, var(--hud-warm), var(--hud-ivory) 72%);
+  border-bottom: 1px solid var(--letter-rule);
+  box-shadow: inset 0 -3px rgba(125, 93, 48, .09);
+  color: var(--letter-ink);
 }
 
 #sidepanel #panel-tabs {

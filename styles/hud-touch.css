@@ -63,7 +63,7 @@
   #game-root #hover-text { display: none; }
   #game-root:has(#minimap-panel:not(.collapsed)) #region-label { display: none; }
   #game-root:has(#minimap-panel.collapsed) #region-label {
-    top: var(--hud-top); right: calc(var(--hud-right) + 50px); left: auto;
+    display: block; top: var(--hud-top); right: calc(var(--hud-right) + 50px); left: auto;
     max-width: calc(var(--hud-nav-width) - 54px); margin: 0; transform: none;
     overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs);
   }
@@ -257,7 +257,7 @@
   #game-root #hp-bar { top: 8px; left: 8px; bottom: auto; transform: none; width: var(--hud-strip-width); }
   #game-root #minimap-panel { top: 8px; right: 8px; transform: none; }
   #game-root:has(#minimap-panel:not(.collapsed)) #region-label { display: none; }
-  #game-root:has(#minimap-panel.collapsed) #region-label { top: 8px; left: auto; right: 44px; max-width: 100px; margin: 0; transform: none; }
+  #game-root:has(#minimap-panel.collapsed) #region-label { display: block; top: 8px; left: auto; right: 44px; max-width: 100px; margin: 0; transform: none; }
   body #game-root #boss-bar { top: 40px; left: 8px; width: var(--hud-strip-width); height: 48px; transform: none; }
   #game-root #wave-hud { top: calc(40px + var(--hud-boss-row)); left: 8px; width: var(--hud-strip-width); min-width: 0; height: 48px; }
   body #game-root #quest-tracker { top: calc(40px + var(--hud-boss-row) + var(--hud-wave-row)); left: 8px; max-width: var(--hud-strip-width); }

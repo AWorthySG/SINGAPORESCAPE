@@ -82,6 +82,9 @@
   --paper-warm: #FFF5E1;   /* headers and raised strips */
   --paper-deep: #F8F1E2;   /* the well a window's contents sit in */
   --paper-grain: url("../assets/ui/paper.webp");   /* the painted paper's fibre, see-through so each paper colour shows (240px tile) */
+  --letter-ink: #233e3d;
+  --letter-secondary: #565344;
+  --letter-rule: #b18f58;
   --rim: #FFFFFF;          /* the die-cut white border round a floating sticker */
   /* Radii by role: windows, panels, cards and buttons, slots, chips. */
   --r-window: var(--r4); --r-panel: var(--r3); --r-card: var(--r2); --r-slot: var(--r1); --r-chip: var(--r-pill);
@@ -3318,7 +3321,8 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
   flex: 1; min-width: 0; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
-.nl-card .big { font-weight: 900; color: var(--aw-accent); margin-right: 5px; }
+.nl-card .big { font-weight: var(--fw-display); color: var(--aw-accent); margin-inline-end: .4em; }
+.nl-card .big img { vertical-align: middle; }
 .nl-count {
   flex: none; font-size: var(--fs-xs); font-weight: 900; color: var(--aw-white); background: var(--aw-ink);
   border-radius: 999px; padding: 1px 6px;
@@ -3637,13 +3641,14 @@ body.reduce-motion #boss-bar.warn { animation: none; }
 }
 #chat-head, #panel-head { border-bottom: 2px solid var(--aw-ink-faint); }
 
-/* ---- Type: display headings in heavy Nunito; labels stay small caps ---- */
+/* Display lettering is printed into its surface, with a separate reading size for section labels. */
 #modal-title, #panel-head, #chat-head, .splash-title, .class-spot-name b, #banner .big, #boss-bar-name {
   font-family: var(--font-display);
 }
-#modal-title { font-weight: var(--fw-display); font-size: var(--fs-xl); letter-spacing: -0.01em; text-shadow: 0 2px 0 var(--rim); }
+#modal-title { font-weight: var(--fw-display); font-size: var(--fs-xl); letter-spacing: -0.016em; line-height: 1.2; text-wrap: balance; }
 #panel-head, #chat-head { font-weight: var(--fw-display); font-size: var(--fs-md); letter-spacing: 0; }
 .modal-section-title { font-size: var(--fs-xs); font-weight: var(--fw-label); text-transform: uppercase; letter-spacing: .06em; color: var(--aw-text-sec); }
+:is(.set-section, .ach-cat) { font-size: var(--fs-sm); font-weight: var(--fw-label); letter-spacing: .015em; text-transform: none; color: var(--letter-ink); }
 
 /* ---- Buttons ---- */
 /* Secondary: paper stickers. */

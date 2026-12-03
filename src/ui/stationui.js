@@ -51,9 +51,9 @@ function renderCard(ui, details, skill, verb, onMake) {
   const card = document.createElement('article');
   card.className = 'recipe-card';
   const head = document.createElement('div');
-  head.className = 'recipe-head';
-  head.innerHTML = `<span class="trade-icon">${lazyIcon(itemIconSVG(details.result, 32))}</span>
-    <div><h4></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
+  head.className = 'recipe-head item-plate';
+  head.innerHTML = `<span class="item-plate-art">${lazyIcon(itemIconSVG(details.result, 42))}</span>
+    <div class="item-plate-copy"><h4 class="item-plate-title"></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
   head.querySelector('h4').textContent = details.label;
   const key = craftingRecipeKey(skill, details.result, details.inputs);
   const pin = action('', () => {
@@ -66,7 +66,6 @@ function renderCard(ui, details, skill, verb, onMake) {
     openCraftingTracker(ui);
   });
   pin.className = 'recipe-pin';
-  head.append(pin);
 
   const req = document.createElement('ul');
   req.className = 'recipe-requirements';
@@ -88,7 +87,10 @@ function renderCard(ui, details, skill, verb, onMake) {
     const part = document.createElement('div');
     part.classList.toggle('recipe-missing', available < qty);
     const name = document.createElement('dt');
-    name.textContent = getItem(id).name;
+    name.innerHTML = lazyIcon(itemIconSVG(id, 18));
+    const label = document.createElement('span');
+    label.textContent = getItem(id).name;
+    name.append(label);
     const amount = document.createElement('dd');
     amount.textContent = `Need ${format(qty)} · ${format(available)} in pack`;
     part.append(name, amount);
@@ -103,6 +105,7 @@ function renderCard(ui, details, skill, verb, onMake) {
   make.disabled = !details.ready;
   const buttons = document.createElement('div');
   buttons.className = 'recipe-card-actions';
+  buttons.append(pin);
   if (canCompareGear(details.result)) buttons.append(gearCompareButton(ui, details.result, 'recipe'));
   buttons.append(make);
   footer.append(count, buttons);
