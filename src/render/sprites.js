@@ -20,7 +20,7 @@ import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
-import { CREATURE_RIGS, TOWN_IDLE, bossRig, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
+import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { RIG_INK, rigSize, inkPart, inkRig, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
@@ -469,7 +469,7 @@ const RIGS = {
     kind: 'species', fit: 0.86,
     order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
     parts: {
-      tail: { piv: [0.1938, 0.6502], swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.005, 0.012)) * (0.1 + 0.06 * (o.move ?? (o.moving ? 1 : 0))) },
+      tail: { piv: [0.1938, 0.6502], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012)) * (.10 + .06 * (o.move ?? (o.moving ? 1 : 0))) + followThrough(o, .20) },
       back_far: { piv: [0.3322, 0.4148], swing: leg(1) },
       front_far: { piv: [0.609, 0.6054], swing: leg(0) },
       back_near: { piv: [0.361, 0.426], swing: leg(0) },
@@ -484,7 +484,7 @@ const RIGS = {
   eternal_wyrm: {
     order: ['tail', 'claw', 'base', 'head'],
     parts: {
-      tail: { piv: [0.4152, 0.7822], swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.0045, 0.009)) * 0.12 },
+      tail: { piv: [0.4152, 0.7822], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .0045, .009)) * .12 + followThrough(o, .19) },
       claw: { piv: [0.6989, 0.6441], swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0035 + 1) * 0.05, -0.14, 0.12) },
       head: { piv: [0.4571, 0.3255], swing: (t, o) => {
         const roar = (-.10 * bossRelease(o.castK) + .05 * bossRecoil(o.castK) + .045 * bossBrace(o.windAge)) * (o.calm ? .48 : 1);
@@ -677,6 +677,7 @@ const _rigPose = { img: [], k: [], m: new Float64Array(6 * 12), gr: new Float64A
 export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1) {
   const order = rig.order, n = order.length, P = _rigPose;
   if (n > P.a.length) { P.m = new Float64Array(n * 6); P.gr = new Float64Array(n); P.a = new Float64Array(n); P.shift = new Float64Array(n); }
+  const carry = beginCreatureRigCarry(rig, opts, t);
   const M = P.m;
   // The matrix the monster stands in. (A context that can't say, as some
   // tools' stand-ins can't, gets each part's own matrix applied over it.)
@@ -685,7 +686,8 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
   for (let i = 0; i < n; i++) {
     const name = order[i], part = rig.parts[name];
     // Some parts swap to another picture for a moment (a mouth opening to bite, a claw opening).
-    const img = part && part.alt && part.swap(opts, t) ? imgs[part.alt] : imgs[name];
+    const alternate = part?.alt && part.swap(opts, t);
+    const img = alternate ? imgs[part.alt] : imgs[name];
     P.img[i] = img; P.k[i] = res > 0 ? inkPart(img, w, h, res) : null;
     // The part turned by `a` and grown by `gr` about its joint (px, py):
     // translate(px, py) rotate(a) scale(gr) translate(-px, -py), after B.
@@ -695,6 +697,14 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
       gr = part.grow ? part.grow(t, opts) : 1;   // a crown or gem pulsing
       a = part.swing ? part.swing(t, opts) : 0;
       shift = part.shift ? part.shift(t, opts) : 0;
+      if (carry) {
+        // Carry the visible angle between the alternate drawing and the
+        // resting drawing. A few wide boss swings have a measured join.
+        const join = alternate ? part.strikeJoin || 0 : 0;
+        a = carryCreatureJoint(carry, i * 3, a - join) + join;
+        gr = carryCreatureJoint(carry, i * 3 + 1, gr);
+        shift = carryCreatureJoint(carry, i * 3 + 2, shift);
+      }
       const co = part.swing ? Math.cos(a) : 1, si = part.swing ? Math.sin(a) : 0;
       la = co * gr; lb = si * gr; lc = -si * gr; ld = co * gr;
       le = px - la * px - lc * py; lf = py - lb * px - ld * py + shift;

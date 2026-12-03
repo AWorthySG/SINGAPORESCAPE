@@ -120,11 +120,16 @@ export function supportPoint(id, hx, hy, motion) {
   const type = weaponTypeOf(id);
   if (!TWO_HANDED_TYPES.has(type) || type === 'claws') return null;
   if (BOWS.has(type)) {
-    const [, , [x, y]] = bowString(id, type, hx, hy, motion);
-    // The pulling hand follows through toward the cheek as the string snaps.
+    // The string springs forward on release, while the drawing hand travels
+    // back along the cheek, then eases forward to the bow again.
+    const [, , [x, y]] = bowString(id, type, hx, hy, motion.angle, motion.handDraw ?? motion.draw);
     return [x - 1.2 - motion.recoil * 4, y + 1.4];
   }
-  if (type === 'crossbow') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.46, .57] : [.58, .48]);
+  if (type === 'crossbow') {
+    const cock = motion.cock || 0;
+    const [fx, fy, lx, ly] = aworthy(id) ? [.46, .57, .67, .49] : [.58, .48, .38, .65];
+    return heldArtPoint(id, hx, hy, motion.angle, fx + (lx - fx) * cock, fy + (ly - fy) * cock);
+  }
   if (type === 'rifle') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.61, .31] : [.59, .43]);
   return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
 }
@@ -181,21 +186,33 @@ export function heldMotion(id, opts, hand = 'main') {
     // The trigger hand extends the stock, holds its aim, then kicks back.
     // No drawn bowstring on a crossbow, even on an Archer's rig.
     const kick = type === 'rifle' ? 3.7 : type === 'crossbow' ? 2.8 : 2.1;
+    const cock = type === 'crossbow' ? ch?.cock || 0 : 0;
+    const load = type === 'crossbow' ? eased((raised - .36) / .36) : eased((raised - .18) / .32);
     return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + carry * (1 - raised)),
-      length: 10 + raised * 3.2 - recoil * kick, angle: -0.22 * (1 - raised) - recoil * (.18 + kick * .04),
-      raised, recoil, loaded: !(since >= 0) && recoil < .08 ? eased((raised - .18) / .32) : 0 };
+      length: 10 + raised * 3.2 - recoil * kick, angle: -0.22 * (1 - raised) - recoil * (.18 + kick * .04) + cock * .4,
+      raised, recoil, cock, loaded: !(since >= 0) && recoil < .08 ? load : 0 };
   }
   if (BOWS.has(type)) {
     const draw = since >= 0 ? 0 : raised;
+    const handDraw = since >= 0 ? 1 - eased((since - .07) / .24) : draw;
     const twang = !calm && since > 0 ? Math.sin(since * 43) * 2.3 * clamp(1 - since / .22) : 0;
     return { turn: side * (0.47 + raised * 0.95 + carry * (1 - raised)), length: 10 + raised * 3,
-      angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil, draw, twang,
+      angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil, draw, handDraw, twang,
       string: draw > .14 || Math.abs(twang) > .12, loaded: eased((draw - .18) / .32) };
   }
   if (CASTERS.has(type)) {
     const cast = ch?.cast ?? swing, charge = ch?.charge || 0;
     return { turn: side * (0.54 - charge * 0.25 + cast * 0.98 + carry * (1 - cast)),
       length: 9 - charge * 1.3 + cast * 4.5, angle: cast * 0.65 - charge * 0.42, raised: cast, recoil: 0 };
+  }
+  const casting = opts.anim?.weapon;
+  if (off && !id && (casting === 'wand' || casting === 'orb') && opts.anim.kind === 'combat') {
+    // The free hand cups the charge, then opens away from the cast. Once
+    // released, the fading charge must not pull the empty hand in again.
+    const cast = ch.cast || 0;
+    const charge = opts.anim.u < opts.anim.hits?.[0] ? (ch.charge || 0) * (1 - cast) : 0;
+    return { turn: -.5 - carry + charge * 1.85 - cast * .36,
+      length: 9 + charge * 2 + cast * 1.1, angle: 0, raised: charge, recoil: 0 };
   }
   const strike = (off ? ch?.strike2 : ch?.strike) ?? swing;
   const sweep = off ? -(ch?.back || 0) : (ch?.sword || swing * 1.2);
@@ -247,12 +264,12 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
 
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
 
-function bowString(id, type, hx, hy, motion) {
+function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {
   const [u, v, u2, v2] = bowTips(id, type);
-  const top = heldArtPoint(id, hx, hy, motion.angle, u, v);
-  const bottom = heldArtPoint(id, hx, hy, motion.angle, u2, v2);
-  const pull = (motion.draw || 0) * (type === 'longbow' ? 9 : 7) + (motion.twang || 0);
-  return [top, bottom, [(top[0] + bottom[0]) / 2 - pull, (top[1] + bottom[1]) / 2 + (motion.draw || 0) * 1.6]];
+  const top = heldArtPoint(id, hx, hy, angle, u, v);
+  const bottom = heldArtPoint(id, hx, hy, angle, u2, v2);
+  const pull = draw * (type === 'longbow' ? 9 : 7) + twang;
+  return [top, bottom, [(top[0] + bottom[0]) / 2 - pull, (top[1] + bottom[1]) / 2 + draw * 1.6]];
 }
 
 // Leave both limb tips intact. The thin cut removes the sticker's painted
@@ -288,7 +305,7 @@ function paintAmmo(ctx, from, tip, alpha) {
 export function drawHeldCue(ctx, id, hx, hy, motion) {
   const type = weaponTypeOf(id), { recoil, angle, facing = 1, loaded } = motion;
   if (BOWS.has(type) && motion.string) {
-    const [top, bottom, nock] = bowString(id, type, hx, hy, motion);
+    const [top, bottom, nock] = bowString(id, type, hx, hy, angle, motion.draw, motion.twang);
     ctx.save();
     ctx.strokeStyle = '#efe4c5'; ctx.lineWidth = .72;
     ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...nock); ctx.lineTo(...bottom); ctx.stroke();

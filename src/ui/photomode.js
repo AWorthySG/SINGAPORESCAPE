@@ -16,8 +16,10 @@ import { activePhotoWalk, photoDusk, recordPhotoStop, rememberPhotoThumbnail } f
 import { TILE } from '../config.js';
 import { keyboardBlocked } from './keyboard.js';
 import { typing } from './quickbar.js';
+import { motionOff } from './motion.js';
 import { composePostcard, photoPostcardSize } from '../render/postcard.js';
 import { compactPhoto } from '../render/photothumb.js';
+import { PHOTO_SHUTTER_MS } from '../render/skillMotions.js';
 import { fxImage, badgeKey } from '../render/fxart.js';
 import { postcardLine, SITE_URL, TAGLINE } from '../data/postcards.js';
 import { glyphArtHTML } from '../render/icons.js';
@@ -72,6 +74,8 @@ export class PhotoMode {
     this.capture = null;
     this.logo = null;   // the mascot for the postcard's corner: asked for when postcard mode first opens, not at start-up
     this.walkMode = false;
+    this.poseProp = null;
+    this.poseTarget = null;
     this._build();
   }
 
@@ -150,6 +154,7 @@ export class PhotoMode {
   updateHint() {
     const active = this.walkMode ? activePhotoWalk(this.game) : null;
     const near = active && atIslandSite(this.game, active.stop, active.stop.range);
+    this.poseTarget = near ? islandSiteTile(this.game.world, active.stop) : null;
     const text = photoWalkHint(active, { near, framed: near && this.framed(active.stop), dusk: active && photoDusk(this.game) });
     const node = this.el.querySelector('.pm-hint');
     if (node.textContent !== text) node.textContent = text;
@@ -158,6 +163,7 @@ export class PhotoMode {
   frame() {
     if (!this.logo && typeof Image === 'function') { this.logo = new Image(); this.logo.src = 'assets/mascot-login.webp'; }
     this.capture = null;
+    this.poseProp = this.game.tinkering?.gadgetFor?.('photography')?.id || 'basic_camera_rig';
     this.state = 'framing';
     this.game.photoMode = true;   // your own name shows over your head for the picture (renderer.js)
     document.body.classList.add('photo-on');
@@ -187,14 +193,24 @@ export class PhotoMode {
     const active = this.walkMode ? activePhotoWalk(this.game) : null;
     const walkShot = active ? recordPhotoStop(this.game, { framed: this.framed(active.stop) }) : null;
     const subject = active ? null : recordIslandPhoto(this.game);
+    this.game.bus?.emit('skillpose', { id: 'photo_snap', prop: this.poseProp, target: this.poseTarget });
     const print = subject?.id ?? (walkShot?.complete ? walkShot.walk.id : null);
     if (print) rememberPhotoThumbnail(this.game, print, compactPhoto(this.canvas, make));
-    this.el.classList.remove('flashing'); void this.el.offsetWidth; this.el.classList.add('flashing');
-    this.game.audio?.play?.('pickup');   // a little shutter click
-    const done = (blob) => {
+    // The postcard keeps the exact frame tapped. Let the sprite press the
+    // shutter before covering the viewfinder with that already captured image.
+    const { player } = this.game;
+    const showPose = this.poseProp && player?.alive && !player.isMoving && !player.target && !player.action
+      && !this.game.playerStun && !motionOff(this.game);
+    const revealAt = showPose ? performance.now() + PHOTO_SHUTTER_MS + 75 : 0;
+    const flash = () => {
+      if (this.capture !== cv) return;
+      this.el.classList.remove('flashing'); void this.el.offsetWidth; this.el.classList.add('flashing');
+      this.game.audio?.play?.('pickup');   // a little shutter click
+    };
+    if (showPose) setTimeout(flash, PHOTO_SHUTTER_MS); else flash();
+    const reveal = (blob) => {
       if (this.capture !== cv) return;
       this.capture = null;
-      if (!blob) return;
       this.blob = blob;
       if (this.url) URL.revokeObjectURL(this.url);
       this.url = URL.createObjectURL(blob);
@@ -212,6 +228,13 @@ export class PhotoMode {
       this.el.classList.add('previewing');
       const share = this.el.querySelector('.pm-share');
       share.classList.toggle('hidden', !this._canShare());
+    };
+    const done = (blob) => {
+      if (this.capture !== cv) return;
+      if (!blob) { this.capture = null; return; }
+      const wait = revealAt - performance.now();
+      if (wait > 0 && !motionOff(this.game)) setTimeout(() => reveal(blob), wait);
+      else reveal(blob);
     };
     if (cv.toBlob) cv.toBlob(done, 'image/png'); else done(null);
   }

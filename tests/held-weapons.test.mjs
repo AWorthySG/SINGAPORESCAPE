@@ -100,6 +100,45 @@ test('bow tension and loaded bolts follow the equipped art and clear on the actu
   }
 });
 
+test('the drawing hand follows through as the bowstring releases', () => {
+  for (const [id, clip] of [['shortbow', 'bow_quick'], ['starmetal_longbow', 'bow'], ['aworthy_longbow', 'bow']]) {
+    const [release] = sampleHeroClip(clip, 0).hits;
+    const motion = (u) => heldMotion(id, { anim: sampleHeroClip(clip, u) });
+    const hand = (u) => supportPoint(id, 0, 0, motion(u));
+    const before = hand(release - .001), onRelease = hand(release), follow = hand(release + .06);
+    assert.ok(Math.hypot(onRelease[0] - before[0], onRelease[1] - before[1]) < .1, `${id} hand stays at the cheek`);
+    assert.equal(motion(release).draw, 0, `${id} string springs away on release`);
+    assert.ok(follow[0] < onRelease[0] - 3, `${id} pulling hand follows backward`);
+    assert.deepEqual(hand(1), hand(0), `${id} returns to the original guard`);
+  }
+});
+
+test('crossbows cock at the stock before the second hand braces to shoot', () => {
+  for (const id of ['bronze_crossbow', 'aworthy_crossbow']) {
+    const motion = (u) => heldMotion(id, { anim: sampleHeroClip('crossbow', u) });
+    const loading = motion(.22), aim = motion(.41);
+    const [lx, ly] = supportPoint(id, 0, 0, loading), [fx, fy] = supportPoint(id, 0, 0, { ...loading, cock: 0 });
+    assert.ok(Math.hypot(lx, ly) < Math.hypot(fx, fy) - 3, `${id} support hand draws back to the stock`);
+    assert.ok(loading.angle > aim.angle + .2, `${id} dips below the aim to cock`);
+    assert.equal(loading.loaded, 0);
+    assert.ok(aim.loaded > .9);
+    assert.equal(motion(.6).loaded, 0);
+  }
+});
+
+test('wand and orb casters gather and counterbalance with their free hand', () => {
+  for (const [weapon, clip, gather] of [['wand', 'flick', .34], ['orb', 'orb', .4]]) {
+    const pose = (u) => sampleHeroClip(clip, u, { weapon });
+    const [release] = pose(0).hits;
+    const hand = (u) => heldMotion(null, { anim: pose(u) }, 'off');
+    const guard = hand(0);
+    assert.ok(hand(gather).turn > guard.turn + 1, `${weapon} free hand comes in for the charge`);
+    assert.ok(hand(release).turn < guard.turn - .2, `${weapon} free hand counterbalances the release`);
+    assert.equal(hand(release + .1).raised, 0, 'the hand does not gather again as the charge fades');
+    assert.deepEqual(hand(1), guard);
+  }
+});
+
 test('heavy weapons carry through the blow without adding motion in quiet modes', () => {
   const anim = { ch: { sword: .8, whip: .26 } };
   const motion = (id, calm) => heldMotion(id, { anim, calm });

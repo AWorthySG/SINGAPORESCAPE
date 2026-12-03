@@ -239,7 +239,8 @@ test('postcard shutters and reveals respect the in-game motion setting', () => {
 
 test('a postcard shutter waits for its image and closing cancels a pending preview', (t) => {
   const g = freshGame(), callbacks = [];
-  const classList = { add() {}, remove() {}, toggle() {} };
+  g.reduceMotion = true;
+  const classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   const oldDocument = globalThis.document, oldWindow = globalThis.window;
   globalThis.document = { body: { classList }, createElement: () => ({ getContext: recordingCtx, toBlob: (done) => callbacks.push(done) }) };
   globalThis.window = { innerWidth: 390, innerHeight: 844 };
@@ -261,6 +262,16 @@ test('a postcard shutter waits for its image and closing cancels a pending previ
   assert.equal(camera.state, 'preview');
   camera.close();
   assert.equal(camera.url, null);
+
+  g.reduceMotion = false;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  camera.frame();
+  camera.snap();
+  callbacks[2](new Blob());
+  assert.equal(camera.state, 'framing', 'normal motion gives the shutter gesture room before previewing');
+  t.mock.timers.tick(350);
+  assert.equal(camera.state, 'preview');
+  camera.close();
 });
 
 // ---------------- The title ----------------

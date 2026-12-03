@@ -63,7 +63,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
-  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade'];
+  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock'];
 
 /** Value of one channel's keys at time u (0..1). */
 function sampleTrack(keys, u, smoothContact = false) {
@@ -158,9 +158,9 @@ const CLIPS = {
     bend: [[0, 0], [0.08, 0.8, 'snap'], [0.18, 0.7], [0.26, 1, 'snap'], [0.45, 0.8], [0.55, 0.15, 'out'], [0.7, 0], [1, 0]],
     off: [[0, 1.1], [0.08, 1.0], [0.26, 1.7, 'snap'], [0.36, 1.3], [0.42, 1.6], [0.5, 1.3], [0.62, 1.5], [1, 1.1]],
     lean: [[0, 0], [0.08, 0.14, 'snap'], [0.18, 0.1], [0.26, -0.16, 'snap'], [0.55, -0.1], [1, 0]],
-    bx: [[0, 0], [0.08, 1.5, 'snap'], [0.26, -2, 'snap'], [0.55, -1], [1, 0]],
-    crouch: [[0, 0], [0.08, 1.5], [0.26, -0.5, 'snap'], [0.6, 0], [1, 0]],
-    liftF: [[0, 0], [0.22, 0], [0.3, 2, 'snap'], [0.45, 0], [1, 0]],
+    bx: [[0, 0], [0.08, 1.1, 'snap'], [0.18, .75], [0.26, -1.9, 'snap'], [0.42, -1.55], [0.64, -.5], [1, 0]],
+    crouch: [[0, 0], [0.10, 1.45], [0.18, 1.7], [0.26, -.35, 'snap'], [0.42, .45], [0.64, .18], [1, 0]],
+    liftF: [[0, 0], [0.22, 0], [0.34, 1.4, 'out'], [0.51, 0], [1, 0]],
   }, { dur: 1000, loop: false }),
   // Net: swung back low and flung out (it leaves the hand at 0.5, opening in
   // the air, and lands spread on the water at 0.8)...
@@ -183,8 +183,9 @@ const CLIPS = {
     hand: [[0, 1.4], [0.12, 1.0, 'snap'], [0.2, 1.6], [0.3, 1.0, 'snap'], [0.38, 1.6], [0.48, 2.4, 'snap'], [0.62, 2.2], [0.8, 1.6], [1, 1.4]],
     off: [[0, 1.1], [0.12, 1.6], [0.2, 0.9, 'snap'], [0.3, 1.6], [0.38, 0.9, 'snap'], [0.48, 2.1, 'snap'], [0.8, 1.3], [1, 1.1]],
     lean: [[0, 0.02], [0.12, -0.1, 'snap'], [0.38, -0.08], [0.48, -0.16, 'snap'], [0.7, -0.05], [1, 0]],
-    crouch: [[0, 1], [0.38, 2], [0.48, -1, 'snap'], [0.75, 0.5], [1, 0]],
-    by: [[0, 0], [0.45, 0], [0.52, -1.5, 'out'], [0.65, 0, 'in'], [1, 0]],
+    crouch: [[0, 1], [0.25, 2], [0.40, 3.35], [0.48, .65, 'snap'], [0.58, .4], [0.78, .8], [1, 0]],
+    bx: [[0, 0], [0.16, -.4], [0.40, .95], [0.48, -1.8, 'snap'], [0.65, -1.15], [1, 0]],
+    by: [[0, 0], [0.43, 0], [0.53, -1.3, 'out'], [0.77, 0], [1, 0]],
   }, { dur: 1000, loop: false }),
   // Lobster pot: swung out on its rope (it leaves the hands at 0.42, hits the
   // water at 0.62) and let down...
@@ -205,9 +206,10 @@ const CLIPS = {
   fish_cage_raise: skill(0.62, null, {
     hand: [[0, 1.05], [0.1, 1.9, 'snap'], [0.2, 1.0], [0.3, 1.9, 'snap'], [0.4, 1.0], [0.5, 1.9, 'snap'], [0.62, 2.3], [0.78, 1.5], [1, 1.3]],
     off: [[0, 0.9], [0.1, 1.0], [0.2, 1.9, 'snap'], [0.3, 1.0], [0.4, 1.9, 'snap'], [0.5, 1.1], [0.62, 2.1], [0.78, 1.4], [1, 1.2]],
-    crouch: [[0, 2], [0.5, 1], [0.62, -1, 'snap'], [0.8, 0], [1, 0]],
-    lean: [[0, 0.08], [0.5, -0.06], [0.62, -0.14, 'snap'], [1, 0]],
-    by: [[0, 0], [0.58, 0], [0.65, -1.5, 'out'], [0.78, 0, 'in'], [1, 0]],
+    crouch: [[0, 2], [0.32, 2.8], [0.51, 3.7], [0.62, .45, 'snap'], [0.75, .75], [1, 0]],
+    lean: [[0, 0.08], [0.41, .12], [0.51, .14], [0.62, -.17, 'snap'], [0.76, -.12], [1, 0]],
+    bx: [[0, 0], [0.51, .85], [0.64, -2.15, 'out'], [0.81, -1.35], [1, 0]],
+    by: [[0, 0], [0.57, 0], [0.67, -1.3, 'out'], [0.84, 0], [1, 0]],
   }, { dur: 1000, loop: false }),
   // Harpoon: raised high and aimed down at the water, swaying with the swell...
   fish_harpoon: skill(0.5, null, {
@@ -227,25 +229,25 @@ const CLIPS = {
     liftF: [[0, 0], [0.2, 2.5], [0.3, 0, 'in'], [1, 0]],
     liftB: [[0, 0], [0.28, 0], [0.34, 2, 'snap'], [0.5, 0], [1, 0]],
   }, { dur: 1000, loop: false }),
-  // Food held out over the flames, given a little shake, then tossed up and
-  // flipped right over as it cooks (the turn wraps a full circle, so it lands
-  // the right way up).
-  cook: skill(0.7, 'puff', {
-    hand: [[0, 1.4], [0.2, 1.45], [0.3, 1.35], [0.4, 1.45], [0.6, 1.25], [0.7, 1.75, 'snap'], [0.8, 1.55], [0.9, 1.4], [1, 1.4]],
-    prop: [[0, 0], [0.2, 0.15], [0.3, -0.1], [0.4, 0.15], [0.6, 0.25], [0.7, -1.2, 'snap'], [0.82, -3.1, 'out'], [0.95, -TAU], [1, -TAU]],
-    off: [[0, 0.8], [1, 0.8]],
-    crouch: [[0, 2], [0.6, 2.5], [0.7, 1.2, 'snap'], [0.85, 2], [1, 2]],
-    by: [[0, 0], [0.65, 0], [0.72, -1, 'out'], [0.85, 0, 'in'], [1, 0]],
-    lean: [[0, 0.08], [1, 0.08]],
-  }, { upright: true }),
-  // A dish stirred round the pot.
+  // Lower the food to the heat, place it flat, then draw the empty hand back.
+  cook: skill(.66, 'puff', {
+    hand: [[0, .68], [.24, 1.26], [.44, 1.40], [.66, 1.07, 'out'], [.73, 1.16], [.86, 1.47], [1, .68]],
+    prop: [[0, .10], [.44, -.15], [.66, .13, 'out'], [.70, .13], [1, .10]],
+    off: [[0, .42], [.34, .82], [.61, .74], [.78, .41], [1, .42]],
+    crouch: [[0, .55], [.32, 1.70], [.65, 3.6], [.73, 3.4], [1, .55]],
+    bx: [[0, 0], [.36, .62], [.66, 1.6], [.78, .71], [1, 0]],
+    lean: [[0, .02], [.35, .096], [.66, .18], [.74, .14], [1, .02]],
+  }, { dur: 860, loop: false, upright: true, releaseProp: .69 }),
+  // Support the pot near the chest. The other hand makes two strokes, with
+  // a slight tilt to fold the ingredients back down before the pot settles.
   stir: skill(0.7, 'puff', {
-    hand: [[0, 1.1], [0.25, 1.35], [0.5, 1.1], [0.75, 1.35], [1, 1.1]],
-    bx: [[0, 0], [0.25, 0.8], [0.5, 0], [0.75, -0.8], [1, 0]],
-    off: [[0, 1.0], [1, 1.0]],
-    crouch: [[0, 1], [1, 1]],
-    lean: [[0, 0.08], [1, 0.08]],
-  }),
+    hand: [[0, .77], [.25, 1.20], [.41, 1.28], [.56, 1.25], [.70, 1.33], [.81, 1.19], [1, .77]],
+    off: [[0, .59], [.23, 1.32], [.34, 1.96], [.43, 1.10], [.58, 1.94], [.70, 1.14], [.82, .94], [1, .59]],
+    prop: [[0, 0], [.36, -.13], [.50, .065], [.64, -.12], [.72, .16], [.82, -.035], [1, 0]],
+    bx: [[0, 0], [.32, .43], [.51, .1], [.70, .72], [1, 0]],
+    crouch: [[0, .45], [.36, 1.4], [.58, 1.36], [.72, 1.83], [1, .45]],
+    lean: [[0, .04], [.33, .13], [.48, .11], [.70, .16], [.82, .05], [1, .04]],
+  }, { dur: 940, loop: false, upright: true }),
   // The smith's rhythm on the anvil: a light tap to set the piece, then the
   // heavy blow on the tick, each throwing sparks off the hot metal.
   smith: skill(0.72, 'anvil', {
@@ -276,12 +278,13 @@ const CLIPS = {
   }),
   // A knife drawn along the stave, shavings curling off.
   fletch: skill(0.7, 'shavings', {
-    hand: [[0, 1.5], [0.5, 1.65], [0.7, 0.95, 'snap'], [1, 1.5]],
-    prop: [[0, 0.4], [0.7, 0.9, 'snap'], [1, 0.4]],
-    off: [[0, 1.2], [1, 1.2]],
-    crouch: [[0, 1], [1, 1]],
-    lean: [[0, 0.06], [1, 0.06]],
-  }),
+    hand: [[0, .73], [.22, 1.37], [.45, 1.83], [.57, 1.78], [.70, .92, 'snap'], [.82, 1.13, 'out'], [1, .73]],
+    prop: [[0, .22], [.32, .46], [.56, .04], [.70, .76, 'snap'], [.82, .51], [1, .22]],
+    off: [[0, .69], [.26, 1.41], [.56, 1.44], [.70, 1.33], [.85, 1.42], [1, .69]],
+    crouch: [[0, .40], [.37, 1.30], [.59, 1.55], [.70, 2.45], [.86, .92], [1, .40]],
+    lean: [[0, .04], [.42, .12], [.56, .105], [.70, .17], [.82, .11], [1, .04]],
+    bx: [[0, 0], [.57, .8], [.70, -.50, 'out'], [1, 0]],
+  }, { dur: 860, loop: false }),
   // Crouched low over the logs, striking the tinderbox twice (a spark each
   // time; the second catches), then leaning in to blow the flame up.
   firemake: skill(0.7, 'embers', {
@@ -293,14 +296,15 @@ const CLIPS = {
     squash: [[0, 0], [0.75, 0], [0.82, -0.05], [0.92, 0.03], [1, 0]],
     impact: sparkAt([0.28, 0.6], [0.7]),
   }, { upright: true }),
-  // Herbs ground round the mortar, then a tip of the vial.
-  herb: skill(0.7, 'leafbits', {
-    hand: [[0, 1.1], [0.2, 1.35], [0.4, 1.1], [0.55, 1.35], [0.7, 1.7, 'snap'], [1, 1.1]],
-    bx: [[0, 0], [0.2, 0.8], [0.4, 0], [0.55, 0.8], [0.7, 0], [1, 0]],
-    prop: [[0, 0], [0.55, 0], [0.7, 0.9, 'snap'], [1, 0]],
-    off: [[0, 1.0], [1, 1.0]],
-    crouch: [[0, 1], [1, 1]],
-  }, { upright: true }),
+  // Grind the herbs and tip the mortar just past level so the mixture pours.
+  herb: skill(.74, 'leafbits', {
+    hand: [[0, .76], [.24, 1.12], [.36, 1.25], [.49, 1.16], [.61, 1.38], [.74, 1.45], [.86, 1.34], [1, .76]],
+    off: [[0, .52], [.25, 1.40], [.36, 1.72], [.49, 1.08], [.60, 1.66], [.74, 1.07], [.83, .77], [1, .52]],
+    bx: [[0, 0], [.27, .65], [.42, .19], [.60, .58], [.74, 1.20], [1, 0]],
+    prop: [[0, 0], [.28, -.10], [.42, .036], [.58, -.18], [.74, .86, 'out'], [.80, .88], [.93, .05], [1, 0]],
+    crouch: [[0, .38], [.30, 2.0], [.58, 2.31], [.75, 2.95], [.85, 1.79], [1, .38]],
+    lean: [[0, .03], [.35, .14], [.60, .12], [.74, .187], [1, .03]],
+  }, { dur: 970, loop: false, upright: true }),
   // Crouched by a trap, edging in on tiptoe, a hand lifted for quiet, then
   // reaching in to check the snare.
   hunt: skill(0.7, 'grass', {
@@ -341,19 +345,24 @@ const CLIPS = {
     crouch: [[0, 4.5], [0.32, 5.1], [0.72, 5.8, 'snap'], [1, 4.5]],
     lean: [[0, 0.15], [0.32, 0.24], [0.54, 0.16], [0.72, 0.28, 'snap'], [1, 0.15]],
   }),
-  // Feed a log into a stationary saw, then draw back for the next cut.
-  saw: skill(0.72, 'shavings', {
-    hand: [[0, 1.02], [0.18, 1.35], [0.4, 1.05], [0.72, 1.72, 'out'], [1, 1.02]],
-    off: [[0, 0.92], [0.18, 1.24], [0.4, 0.95], [0.72, 1.56, 'out'], [1, 0.92]],
-    bx: [[0, 0], [0.4, -1], [0.72, 2.5, 'out'], [1, 0]],
-    lean: [[0, 0.06], [0.4, -0.06], [0.72, 0.17, 'out'], [1, 0.06]],
-  }, { upright: true }),
-  kiln: skill(0.72, 'puff', {
-    hand: [[0, 0.55], [0.32, 1.1], [0.72, 1.6, 'out'], [1, 0.55]],
-    off: [[0, 0.45], [0.32, 0.95], [0.72, 1.48, 'out'], [1, 0.45]],
-    crouch: [[0, 0], [0.4, 2], [0.72, 3.5], [1, 0]],
-    lean: [[0, 0.02], [0.45, 0.14], [0.72, 0.2], [1, 0.02]],
-  }, { upright: true }),
+  // Shift the log onto the saw bed, then lean into the feed on settled feet.
+  saw: skill(.67, 'shavings', {
+    hand: [[0, .79], [.27, 1.42], [.42, 1.43], [.67, 1.66, 'out'], [.76, 1.60], [.89, 1.04], [1, .79]],
+    off: [[0, .61], [.31, 1.36], [.46, 1.40], [.67, 1.53, 'out'], [.77, 1.52], [1, .61]],
+    prop: [[0, .19], [.34, .75], [.59, .66], [.72, .66], [1, .19]],
+    bx: [[0, 0], [.32, -.76], [.49, .6], [.67, 2.4, 'out'], [.76, 1.8], [1, 0]],
+    lean: [[0, .035], [.32, -.065], [.47, .112], [.67, .19], [.78, .12], [1, .035]],
+    crouch: [[0, .55], [.29, 1.65], [.46, .87], [.67, 2.2], [.82, 1.35], [1, .55]],
+  }, { dur: 925, loop: false, upright: true, releaseProp: .74 }),
+  // Set the clay low at the kiln mouth and retreat from the heat.
+  kiln: skill(.66, 'puff', {
+    hand: [[0, .55], [.31, 1.27], [.47, 1.36], [.66, 1.12, 'out'], [.75, 1.24], [1, .55]],
+    off: [[0, .45], [.36, 1.16], [.64, 1.10], [.70, .90], [1, .45]],
+    prop: [[0, .03], [.36, -.09], [.65, .10], [.76, .09], [1, .03]],
+    crouch: [[0, .25], [.40, 2.7], [.66, 4.15], [.73, 3.9], [1, .25]],
+    lean: [[0, .02], [.43, .14], [.66, .21], [.76, .10], [1, .02]],
+    bx: [[0, 0], [.42, .7], [.66, 1.55], [.79, -.28], [1, 0]],
+  }, { dur: 880, loop: false, upright: true, releaseProp: .70 }),
   build: skill(0.72, 'shavings', {
     hand: [[0, 1.05], [0.26, 1.43], [0.36, 1.05, 'snap'], [0.58, 1.84], [0.72, 0.95, 'snap'], [1, 1.05]],
     off: [[0, 1.28], [0.36, 1.28], [0.72, 1.13], [1, 1.28]],
@@ -701,9 +710,10 @@ function gunTracks(up, aim, shot, { kick = 0.3, push = 3.5, lean = 0.14, hold = 
 const gunKick = (shot, rest) => T([[0, 0], [shot, 0], [shot + 0.06, 1, 'io'], [rest, 0], [1, 0]]);
 const SLASH_ARC = { kind: 'arc', cx: 12, cy: -16, r: 27, a0: -2.2, a1: 1.0 };
 Object.assign(CLIPS, {
-  slash: swingClip({ w: 0.37, h: 0.47, wind: 0.65, swing: 1.75, arc: SLASH_ARC }),
+  // Let the front boot take the weight of the sword and parang cuts at contact.
+  slash: swingClip({ w: 0.37, h: 0.47, wind: 0.65, swing: 1.75, hop: 0, arc: SLASH_ARC }),
   slash_quick: swingClip({ w: 0.34, h: 0.43, wind: 0.45, swing: 1.5, lunge: 4, hop: 2, hold: 0.05, arc: SLASH_ARC }),
-  chop: swingClip({ w: 0.39, h: 0.49, wind: 0.8, swing: 1.6, reach: 2, arc: { kind: 'arc', cx: 12, cy: -16, r: 24, a0: -2.5, a1: 0.8 } }),
+  chop: swingClip({ w: 0.39, h: 0.49, wind: 0.8, swing: 1.6, reach: 2, hop: 0, arc: { kind: 'arc', cx: 12, cy: -16, r: 24, a0: -2.5, a1: 0.8 } }),
   // The katana's draw-cut: a low, still coil, then one long horizontal cut and a lunge.
   iai: swingClip({ w: 0.43, h: 0.52, wind: 0.95, swing: 1.5, lunge: 10, hop: 1, hold: 0.08, over: 0.2, arc: { kind: 'arc', cx: 10, cy: -14, r: 30, a0: -1.6, a1: 1.3 } }),
   stab: swingClip({ w: 0.35, h: 0.43, wind: 0.3, swing: 1.2, reach: 5, lunge: 5, hop: 1, hold: 0.05, over: 0.06, arc: { kind: 'line', x0: 16, x1: 42, y: -12 } }),
@@ -871,12 +881,13 @@ Object.assign(CLIPS, {
     crouch: T([[0, 0], [0.4, 2.5], [0.6, 2.5], [0.69, 1], [1, 0]]),
     liftF: T([[0, 0], [0.6, 0], [0.69, 2.5], [0.85, 0], [1, 0]]),
   } },
-  // The crossbow: crank it quickly, settle the aim, then loose with a sharp kick.
+  // The crossbow dips for the loading hand, then levels into its held aim.
   crossbow: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.18, 0.36, 0.6, { kick: 0.25, push: 4.5, lean: 0.22, hold: 0.2 }),
-    draw: T([[0, 0], [0.18, 1], [0.6, 1], [0.7, 0.82], [1, 0]]),
+    cock: T([[0, 0], [0.11, 0.46], [0.22, 1], [0.38, 0], [1, 0]]),
+    draw: T([[0, 0], [0.12, 0.23], [0.22, 0.36], [0.38, 1], [0.6, 1], [0.7, 0.82], [1, 0]]),
     release: gunKick(0.6, 0.88),
-    crouch: T([[0, 0], [0.18, -1], [0.3, 1], [0.6, 1], [0.7, 0], [1, 0]]),
+    crouch: T([[0, 0], [0.22, 1.6], [0.38, 1], [0.6, 1], [0.7, 0], [1, 0]]),
   } },
   // Monk knuckles and gloves, A: a quick knuckle jab, then the gloved palm driven
   // home from the other hand, the hips turning into it (the palm is the heavier blow).
@@ -964,11 +975,13 @@ export function actionClipId(a) {
     case 'cookdish': return 'stir';
     case 'smelt': return 'smelt';
     case 'smith': return 'smith';
-    case 'craft': return 'craft';
+    case 'craft': return a.recipe?.inputs?.[0]?.id === 'clay' ? 'throw_pot' : 'craft';
     case 'hunt': return 'hunt';
     case 'dive': return 'dive';
-    case 'recipe': return a.skill === 'construction' ? constructionClip(a)
-      : RECIPE_CLIPS[a.skill] || (a.recipe?.tool === 'knife' ? 'fletch' : 'craft');
+    case 'recipe':
+      if (a.skill === 'construction') return constructionClip(a);
+      if (a.skill === 'fletching') return a.recipe?.tool === 'knife' ? 'fletch' : 'fletch_bind';
+      return RECIPE_CLIPS[a.skill] || (a.recipe?.tool === 'knife' ? 'fletch' : 'craft');
     case 'excavate': return 'excavate';
     case 'firemake': return 'firemake';
     case 'farm': {
@@ -1022,6 +1035,7 @@ export function actionPropId(game, a) {
     case 'hunt': return itemWithTool(game, 'snare');
     case 'recipe': {
       if (a.skill === 'hawkering') return 'pot';
+      if (a.skill === 'herblore') return 'herb_mortar';
       if (a.skill === 'tea_blending') {
         const vessel = a.recipe?.inputs?.find((input) => /(?:cup|teapot|jar)$/.test(ingredient(input)));
         return ingredient(vessel) || first(a.recipe);
@@ -1055,8 +1069,9 @@ export function sampleHeroClip(id, u, info = {}) {
   // rock and arm travel smaller when the player asks for less motion.
   if (clip.hands && info.calm) {
     for (const name of SOFTEN_SKILL) ch[name] *= .35;
+    const restClip = id === 'photo_snap' ? CLIPS.photo_frame : clip;
     for (const name of ['hand', 'off']) {
-      const rest = clip.tracks[name]?.[0]?.[1] || 0;
+      const rest = restClip.tracks[name]?.[0]?.[1] || 0;
       ch[name] = rest + (ch[name] - rest) * .72;
     }
   }
@@ -1084,7 +1099,7 @@ function stateOf(p) {
   if (!st) {
     st = { id: null, u: 0, t0: 0, from: null, out: null, lastTool: null, lastUpright: false, one: null, pending: null,
       prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, workClock: null, kite: null,
-      swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null,
+      swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null, photoStarted: null,
       blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, firstHitAt: 0, stopMs: 0, hitTimes: [] };
     _states.set(p, st);
   }
@@ -1204,7 +1219,12 @@ export function heroAnimFrame(game, now) {
     st.pending = null;
   }
   // Remember what the action was (and whether the hero had got to it).
-  if (a !== st.prevAction) { st.prevAction = a; st.prevAt = false; st.fish = null; }
+  if (a !== st.prevAction) {
+    st.prevAction = a;
+    st.prevAt = false;
+    st.fish = null;
+    if (!catchFor(st.caught, a)) st.caught = null;
+  }
   // "Do all" swaps recipes inside the same action object.
   if (a?.recipe !== st.prevRecipe || a?.rawId !== st.prevRaw) {
     st.prevRecipe = a?.recipe;
@@ -1252,6 +1272,9 @@ export function heroAnimFrame(game, now) {
   const working = bu < 0 && !crossing && !cuePlaying && a && a.type !== 'agility' && st.prevClip
     && !ARRIVAL.has(a.type) && !(game.playerStun > 0) && atWork(p, a);
   if (!working) st.workClock = null;
+  const photo = game.photoCamera;
+  const framing = photo?.state === 'framing' && p.alive !== false && !p.isMoving && !p.target && !a && !(game.playerStun > 0);
+  if (!framing) st.photoStarted = null;
   let frame;
   if (bu >= 0) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held });
@@ -1295,6 +1318,12 @@ export function heroAnimFrame(game, now) {
     const clip = CLIPS[st.one.id];
     faceWork(p, st.one.target);
     frame = sampleHeroClip(st.one.id, (now - st.one.start) / dur(clip), { kind: clip.hands ? 'skill' : 'pose', tool: st.one.prop, ...held });
+  } else if (framing) {
+    st.one = null;
+    st.photoStarted ??= now;
+    faceWork(p, photo.poseTarget);
+    const u = Math.min(1, (now - st.photoStarted) / dur(CLIPS.photo_frame));
+    frame = sampleHeroClip('photo_frame', u, { kind: 'skill', tool: photo.poseProp, ...held });
   } else {
     st.one = null;
     const still = !p.isMoving && !(p.animMove > 0.05);
@@ -1394,17 +1423,21 @@ export function projectileRelease(game, effect) {
  *  be shown, so the wait lasts at least waitMin and the first catch after
  *  that starts the haul, with that catch's own fish on the line; the catches
  *  in between still pop up over the hero as usual. */
+const catchFor = (catchCue, action) => catchCue && action?.type === 'fish'
+  && (catchCue.action ? catchCue.action === action : !catchCue.objId || catchCue.objId === action.obj?.objId);
+
 function fishFrame(p, st, a, now, held) {
   const tool = a.obj?.def?.tool || 'net', P = FISHING[tool];
   let f = st.fish;
-  if (!f || f.obj !== a.obj) { f = st.fish = { obj: a.obj, phase: P.cast ? 'cast' : 'wait', t0: now, id: null, n: 0 }; st.caught = null; }
+  if (!f || f.obj !== a.obj) f = st.fish = { obj: a.obj, phase: P.cast ? 'cast' : 'wait', t0: now, id: null, n: 0 };
   for (let i = 0; i < 4; i++) {
     const el = now - f.t0;
-    if (f.phase === 'cast' && el >= dur(CLIPS[P.cast])) { f.phase = 'wait'; f.t0 += dur(CLIPS[P.cast]); st.caught = null; }
+    if (f.phase === 'cast' && el >= dur(CLIPS[P.cast])) { f.phase = 'wait'; f.t0 += dur(CLIPS[P.cast]); }
     else if (f.phase === 'haul' && el >= dur(CLIPS[P.haul])) {
-      f.phase = P.cast ? 'cast' : 'wait'; f.t0 += dur(CLIPS[P.haul]); f.n++; f.id = null; st.caught = null;
-    } else if (f.phase === 'wait' && el < P.waitMin) { st.caught = null; break; }   // too soon: let it bob a while
-    else if (f.phase === 'wait' && st.caught && (!st.caught.objId || st.caught.objId === f.obj?.objId)) {
+      f.phase = P.cast ? 'cast' : 'wait'; f.t0 += dur(CLIPS[P.haul]); f.n++; f.id = null;
+    // Keep one result while the gear goes out or settles. Fast rolls can
+    // replace that result, so the next haul never falls behind the game.
+    } else if (f.phase === 'wait' && el >= P.waitMin && catchFor(st.caught, a)) {
       f.phase = 'haul'; f.t0 = now; f.id = st.caught.id; st.caught = null;
     }
     else break;
@@ -1568,8 +1601,58 @@ export function propPoint(id, fx, fy, want) {
   return [x1 * c2 - y1 * s2, x1 * s2 + y1 * c2];
 }
 
+// Use the painted lens and camera body without the tripod underneath them.
+// The lens in the sticker looks left; the hand prop points along the hero's face.
+function drawHandCamera(c, id, wrist) {
+  const img = itemIconImage(id);
+  c.save(); c.rotate(wrist);
+  if (img?.complete && img.naturalWidth && img.naturalHeight) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    c.scale(-1, 1);
+    c.drawImage(img, w * .16, h * .075, w * .68, h * .475, -8.2, -8.3, 15.4, 11.1);
+  } else {
+    c.lineWidth = 1;
+    c.strokeStyle = INK; c.fillStyle = '#7390a7';
+    c.beginPath(); c.rect(-6, -7, 12, 8); c.fill(); c.stroke();
+    c.fillStyle = '#99dcff';
+    c.beginPath(); c.arc(4, -3.4, 3.2, 0, TAU); c.fill(); c.stroke();
+  }
+  c.restore();
+}
+
+function drawBatikProp(c, id, wrist) {
+  c.save(); c.rotate(wrist);
+  c.strokeStyle = INK; c.lineWidth = 1;
+  if (id === 'batik_stamp') {
+    c.fillStyle = '#c9965f';
+    c.beginPath(); c.rect(-2.2, -4, 4.4, 7); c.fill(); c.stroke();
+    c.fillStyle = '#a56c50';
+    c.beginPath(); c.moveTo(-7, 2); c.lineTo(6, 2); c.lineTo(7.5, 5); c.lineTo(-5.5, 5); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#d99c67';
+    c.beginPath(); c.rect(-5.5, 5, 13, 2.6); c.fill(); c.stroke();
+  } else if (id === 'batik_cloth') {
+    c.fillStyle = '#4c9094';
+    c.beginPath(); c.moveTo(-5, -1); c.lineTo(4, -1); c.quadraticCurveTo(1, 5, 7, 11);
+    c.quadraticCurveTo(2, 10, -2, 12); c.quadraticCurveTo(-7, 6, -5, -1); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#efd3a0';
+    c.beginPath(); c.moveTo(-4, 3.2); c.quadraticCurveTo(-1, 2, 3, 3.1);
+    c.moveTo(-2, 8.9); c.quadraticCurveTo(1.5, 7.5, 5, 8.8); c.stroke();
+  } else {
+    // A canting is a little copper wax cup with a curved, narrow spout.
+    c.lineCap = 'round'; c.lineWidth = 2.9;
+    c.beginPath(); c.moveTo(-5.6, 2.5); c.lineTo(3, -1.5); c.stroke();
+    c.strokeStyle = '#a97147'; c.lineWidth = 1.6; c.stroke();
+    c.strokeStyle = INK; c.fillStyle = '#da9664'; c.lineWidth = .85;
+    c.beginPath(); c.ellipse(4, -2.2, 3.2, 2.1, -.35, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(6.7, -2.2); c.quadraticCurveTo(9.9, -2.1, 9.6, .8); c.stroke();
+  }
+  c.restore();
+}
+
 /** Draw the tool in hand. The hand is at the origin; `dir` is the arm's direction. */
 function drawProp(c, id, dir, wrist, upright) {
+  if (id?.endsWith('_camera_rig')) { drawHandCamera(c, id, wrist); return; }
+  if (id === 'batik_stamp' || id === 'batik_cloth' || id === 'batik_canting') { drawBatikProp(c, id, wrist); return; }
   const img = id ? itemIconImage(id) : null;
   if (!img || !img.complete || !img.naturalWidth) return;
   const P = propOf(id) || HELD;
@@ -1623,6 +1706,7 @@ function toolInHand(c, anim, tool, hx, hy, phi, wrist, upright) {
   c.restore();
   const k = anim?.ch?.impact;
   if (k > 0.05 && !anim.low && !anim.calm) {
+    if (anim.id === 'photo_snap') { star(c, hx + 4.6, hy - 3.4, 1.4 + k * 2.4, k); return; }
     // The head is where the sticker's tip lies from the grip, along the turn drawProp gave it.
     const P = propOf(tool) || HELD;
     const want = (upright || !propOf(tool) ? -Math.PI / 2 : dir) + wrist;

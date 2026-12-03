@@ -36,6 +36,10 @@ test('equipped Swordsman blades cut out of a raised guard at their own impact be
     const weapon = weaponTypeOf(weaponId), clip = weaponClipId(weapon);
     const opts = { jobClass: 'swordsman', weapon, weaponId };
     const [hit] = sampleHeroClip(clip, 0, opts).hits;
+    const { ch } = sampleHeroClip(clip, hit, opts);
+    assert.equal(ch.by, 0, `${weaponId} keeps the root down at contact`);
+    assert.equal(ch.liftF, 0, `${weaponId} plants the front boot at contact`);
+    assert.ok(sampleHeroClip(clip, hit - .035, opts).ch.liftF > 0, `${weaponId} steps into the cut`);
     for (const facing of [1, -1]) {
       const [sx, sy] = facing === 1 ? [2.1, -10] : ANIM_ART.swordsman.back.weaponShoulder;
       const sample = (u) => {

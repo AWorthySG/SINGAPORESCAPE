@@ -6,7 +6,7 @@
 // `piv` is each part's joint as a fraction of that canvas. The tables below
 // are measured from the sheets; the motions are shared by body plan.
 import { TICK_MS } from '../config.js';
-import { HOLD_END, STRIKE_AT, WIND_END, swingBeats, travelPhase } from './motionkit.js';
+import { HOLD_END, STRIKE_AT, WIND_END, seg, smooth, swingBeats, travelPhase } from './motionkit.js';
 import { bossBrace, bossRecoil, bossRelease, lionTell } from './creatureanim.js';
 
 const ease = (x) => 1 - (1 - x) * (1 - x);
@@ -37,7 +37,8 @@ export const stride = (pair, amp, spd = 0.022) => (t, o) => {
   const plant = a * (.76 + .24 * Math.abs(a));
   return plant * amp * m * (o.calm ? .64 : 1) + (o.calm ? 0 : Math.sin(t * 0.003 + pair) * 0.03 * (1 - m));
 };
-const sway = (amp, spd, ph = 0) => (t, o) => Math.sin(travelPhase(t, o.walk, spd, spd * 1.8) + ph) * amp;
+const sway = (amp, spd, ph = 0, drag = 0) => (t, o) =>
+  Math.sin(travelPhase(t, o.walk, spd, spd * 1.8) + ph) * amp + (drag ? followThrough(o, drag) : 0);
 // Start the wind-up from the pose on screen. Leave the full wind-up and hit
 // angles on their original beats, then give the limb back to its normal motion.
 export const strikeFrom = (a, rest, wind, hit) => a ? rest * (1 - a.wind - a.hit) + wind * a.wind + hit * a.hit : rest;
@@ -45,12 +46,23 @@ const strike = (back, fwd, idle = 0.04, ph = 0) => (t, o) =>
   strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0032 + ph) * idle, -back, fwd);
 const farArmStride = stride(0, 0.16, 0.02);
 const nearArmStride = stride(1, 0.14, 0.02);
+
+// Light trailing parts are drawn back by the strike, then rebound once.
+// The primary part has already reached the contact pose on STRIKE_AT.
+export function followThrough(o, amount) {
+  const k = o.attackK;
+  if (!(k > STRIKE_AT && k < 1) || o.calm || o.still || o.low || o.trim) return 0;
+  const drag = smooth(seg(k, STRIKE_AT, .62)) * (1 - smooth(seg(k, .64, .84)));
+  const settle = smooth(seg(k, .76, .88)) * (1 - smooth(seg(k, .88, 1)));
+  return amount * (drag - .32 * settle);
+}
+
 const wingBeat = (t, o, speed, phase = 0) => {
   const a = atkPhase(o.attackK ?? -1);
   const flap = Math.sin(t * (speed || .02) + phase) * (o.calm ? .55 : 1);
   // Gather the wings on approach and open them through the hit. The wings
   // are still hinged to the original pose, so a dive keeps its silhouette.
-  return a ? flap * (1 - a.wind * .64 - a.hit * .40) - a.wind * .32 + a.hit * .48 : flap;
+  return a ? flap * (1 - a.wind * .64 - a.hit * .40) - a.wind * .32 + a.hit * .48 + followThrough(o, .26) : flap;
 };
 
 const BOSS_STRIKE_RECOVERY = 0.9;
@@ -82,7 +94,7 @@ const PLANS = {
   quad: {
     back_far: { swing: stride(1, 0.38) }, front_far: { swing: stride(0, 0.38) },
     back_near: { swing: stride(0, 0.38) }, front_near: { swing: stride(1, 0.38) },
-    tail: { swing: sway(0.14, 0.006) },
+    tail: { swing: sway(.14, .006, 0, .20) },
     head: {
       swing: (t, o) => {
         const m = walking(o);
@@ -105,12 +117,12 @@ const PLANS = {
     arm_far: { swing: (t, o) => farArmStride(t, o) - cast(o) * 0.3 },
     arm_near: { swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), nearArmStride(t, o) - cast(o) * 0.3, -0.4, 0.35) },
     head: { swing: (t, o) => Math.sin(t * 0.0035) * 0.04 - cast(o) * 0.06, swap: ['head_attack', fierce] },
-    cape: { swing: sway(0.1, 0.005, 1) },
-    tail: { swing: sway(0.14, 0.006, 2) },
+    cape: { swing: sway(.10, .005, 1, .14) },
+    tail: { swing: sway(.14, .006, 2, .20) },
   },
   // Ghosts, jellyfish: trailing parts ripple, arms drift and reach out to strike, the face turns angry.
   float: {
-    lower: { swing: sway(0.1, 0.0045) },
+    lower: { swing: sway(.10, .0045, 0, .17) },
     arm_far: { swing: strike(0.15, 0.2, 0.12, 1.5) },
     arm_near: { swing: (t, o) => strike(0.45, 0.5, 0.14)(t, o) - cast(o) * 0.4 },
     face: { swap: ['face_attack', fierce] },
@@ -126,7 +138,7 @@ const PLANS = {
   },
   // Bosses: idle sway, a lunge with the main limb, and a roar with the crown or gem flaring on a signature move.
   boss: {
-    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .0045, .0081)) * (o.calm ? .06 : .12) + recoil(o) * .085 },
+    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .0045, .0081)) * (o.calm ? .06 : .12) + recoil(o) * .085 + followThrough(o, .19) },
     limb2: { swing: (t, o) => Math.sin(t * .003 + 2) * .05 - release(o) * .24 + recoil(o) * .08 - brace(o) * .05 },
     limb: { swing: bossLimbSwing, swap: ['limb_strike', bossStrikeLimb] },
     head: {
@@ -138,9 +150,9 @@ const PLANS = {
   },
   // --- Part E plans: snakes, swimmers and the pitcher plant ---
   // Snakes: the head sways, rears back on the wind-up and strikes with its fangs out; the tail tip flicks
-  // (and rattles as it coils to strike). The coils themselves move with the whole body (BODY below).
+  // after the head moves. The coils themselves move with the whole body (BODY below).
   slither: {
-    tail: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 1.2) * 0.16 + (a ? Math.sin(t * 0.05) * 0.1 * a.wind : 0); } },
+    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012) + 1.2) * .16 + followThrough(o, .24) },
     head: {
       swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0032) * 0.05 + Math.sin(t * 0.0011) * 0.03, -0.28, 0.3),
       swap: ['head_attack', fierce],
@@ -148,9 +160,9 @@ const PLANS = {
   },
   // Sharks and dolphins: the tail fin sweeps (faster when swimming), the fins paddle, the head nods and opens its jaws to bite.
   swim: {
-    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.006, 0.016)) * 0.2 },
-    arm_far: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 2.2) * 0.16 },
-    arm_near: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 0.6) * 0.2 },
+    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .006, .016)) * .2 + followThrough(o, .22) },
+    arm_far: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012) + 2.2) * .16 + followThrough(o, -.09) },
+    arm_near: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012) + .6) * .20 + followThrough(o, .12) },
     head: { swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.003) * 0.035, 0.08, -0.14), swap: ['head_attack', fierce] },
   },
   // The pitcher plant: the leaves wave, the trap head bobs, rears back on the wind-up, then snaps forward wide open.
@@ -189,6 +201,45 @@ const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, o, speed) < -.8] };
+
+const rigHistory = new WeakMap();
+const RIG_CARRY_MS = 94, RIG_STALE_MS = 220;
+
+/** Remember only recently attacking rigs. When a cast or a second swing cuts
+ * through the previous clip, keep the visible joint poses and ease from them.
+ * A normal clip stays entirely on its authored curve. */
+export function beginCreatureRigCarry(rig, opts, partTime) {
+  const entity = opts.entity;
+  if (!entity || typeof entity !== 'object') return null;
+  if (opts.calm || opts.still || opts.low || opts.trim) { rigHistory.delete(entity); return null; }
+  const now = opts.time ?? partTime;
+  const action = opts.castK > 0 ? 'cast' : opts.attackK >= 0 ? 'attack' : null;
+  const progress = action === 'cast' ? opts.castK : opts.attackK ?? -1;
+  let state = rigHistory.get(entity);
+  if (!state || state.rig !== rig || now < state.now || now - state.now > RIG_STALE_MS) {
+    if (!action) { if (state) rigHistory.delete(entity); return null; }
+    const n = rig.order.length * 3;   // rotation, growth and vertical shift per joint
+    state = { rig, action: null, progress: -1, now, cutAt: -Infinity, values: new Float64Array(n), offsets: new Float64Array(n) };
+    rigHistory.set(entity, state);
+  }
+  const stillMoving = state.action && state.progress < .94;
+  state.cut = !!stillMoving && (state.action !== action || progress < state.progress - .035);
+  if (state.cut) state.cutAt = now;
+  const timeLeft = 1 - smooth(seg(now - state.cutAt, 0, RIG_CARRY_MS));
+  if (!action && !timeLeft) { rigHistory.delete(entity); return null; }
+  const beforeBeat = action === 'cast' ? 1 - smooth(seg(progress, .025, .14))
+    : action === 'attack' ? 1 - smooth(seg(progress, .14, STRIKE_AT)) : 1;
+  state.weight = Math.min(timeLeft, beforeBeat);   // carry can never move the new impact pose
+  state.action = action; state.progress = progress; state.now = now;
+  return state;
+}
+
+export function carryCreatureJoint(state, i, value) {
+  if (state.cut) state.offsets[i] = state.values[i] - value;
+  const posed = value + state.offsets[i] * state.weight;
+  state.values[i] = posed;
+  return posed;
+}
 
 // --- measured from the sheets (tools: cut, fit against the assembled picture, bake) ---
 const RIG_DATA = {
@@ -933,6 +984,7 @@ function build(id, d) {
     const sw = p.swing ? (motion ? (t, o) => p.swing(t, o, motion) : p.swing) : null;
     parts[n] = {
       piv: d.piv[n],
+      strikeJoin: n === 'limb' ? d.strikeJoin : undefined,
       swing: sw && amp !== 1 ? (t, o) => sw(t, o) * amp : sw,
       grow: p.grow || null,
       shift: p.shift || null,
