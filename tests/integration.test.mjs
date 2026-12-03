@@ -6663,11 +6663,10 @@ test('Equip best puts offensive stats first: a harder-hitting piece beats a stur
 test('boss signature weapons: fixed primary assignments and additional class drops', async () => {
   const { ASCENDED, EXPANDED_SIGS, LATE_SIGS, LATE_CLASSES, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } = await import('../src/data/bossWeapons.js');
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
-  const { NPCS, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
-  // The lists in bossWeapons.js (kept there to avoid an import cycle) match npcs.js and classes.js.
-  // The starter bosses (levels 10-59) came after the deal and drop none: dealing them in would move every class's weapons.
-  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id));
-  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'every boss but the starter bosses is listed exactly once');
+  const { NPCS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS } = await import('../src/data/npcs.js');
+  // The starter and regional wildlife bosses use tiered drops outside the fixed weapon deal.
+  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id) && !WILDLIFE_BOSS_IDS.includes(id));
+  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'each boss in the fixed deal is listed once');
   for (const [id, lvl, , full] of SIG_BOSSES) {
     assert.equal(lvl, NPCS[id].tierLevel, `${id}'s level matches npcs.js`);
     assert.equal(full, NPCS[id].name, `${id}'s name matches npcs.js`);

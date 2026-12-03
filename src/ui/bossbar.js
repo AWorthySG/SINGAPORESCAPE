@@ -46,11 +46,11 @@ export function foeThreat(game, n) {
  *  { kind, icon, art, text, color, title, cast?: { start, dur } } (`art`: its painted icon, if any) */
 export function mechBadge(game, boss) {
   const m = boss?.mech;
-  if (!m) return null;
-  const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
   const title = mechLabel(game, boss);
+  if (!m) return title ? { kind: 'exposed', icon: '✦', text: title, color: '#85ecc2', title } : null;
+  const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
   switch (m.type) {
-    case 'circle': return { kind: 'circle', icon: '◎', art: mechIcon('circle'), text: 'Safe spot!', color: null, title };
+    case 'circle': return { kind: 'circle', icon: '◎', art: mechIcon('circle'), text: m.waves ? `Refuge ${m.wave}/${m.waves}` : 'Safe spot!', color: null, title };
     case 'adds': {
       const k = (m.adds || []).filter((a) => a.alive && a.hp > 0).length;
       return { kind: 'adds', icon: '✚', art: mechIcon('adds'), text: `Healers ×${k}`, color: null, title };
@@ -98,7 +98,7 @@ export function bossBarModel(game, boss) {
 // ---- DOM ----
 
 const THREATS = ['easy', 'even', 'danger'];
-const KINDS = ['circle', 'adds', 'cast'];
+const KINDS = ['circle', 'adds', 'cast', 'exposed'];
 
 /** Build the bar's inner parts once (index.html holds the shell). */
 function parts(ui) {

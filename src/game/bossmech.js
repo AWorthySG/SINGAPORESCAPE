@@ -9,6 +9,7 @@
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { chebyshev } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
+import { findPath } from '../engine/pathfinding.js';
 
 export const MECH_FIRST_TICKS = 10;   // ~6s into a fight before the first one
 export const MECH_EVERY_TICKS = 26;   // then one every ~15s (counted from when the last one ends)
@@ -80,6 +81,7 @@ export function clearMechanic(game, n, why = 'done') {
   active(game).delete(n);
   if (!m) return;
   n.mech = null;
+  if (why === 'left' || why === 'dead') n.mechOpeningUntil = 0;
   n._mechCd = why === 'left' ? MECH_FIRST_TICKS : MECH_EVERY_TICKS;
   if (m.hz) game.hazards = game.hazards.filter((h) => h !== m.hz);
   if (m.adds) {
@@ -96,26 +98,27 @@ export function clearMechanic(game, n, why = 'done') {
 // ---------------- Starting each kind ----------------
 const START = {
   circle(game, n, md) {
-    const at = game.playerTile();
-    const safe = safeSpot(game, at, n);
-    if (!safe) return null;
-    const hz = { cx: at.x, cy: at.y, r: CIRCLE_R, npc: n, kind: 'circle', sign: false, mech: true,
-      safe: { cx: safe.x, cy: safe.y, r: CIRCLE_SAFE_R },
-      fireTick: game.tickCount + CIRCLE_TICKS, start: performance.now(), dur: CIRCLE_TICKS * TICK_MS };
-    game.hazards.push(hz);
+    const waves = n.hp * 2 <= n.maxHp ? md.finalWaves || md.waves : md.waves;
+    const hz = circleWave(game, n, null, !!waves);
+    if (!hz) return null;
+    if (waves) {
+      n.aoeCooldown = Math.max(n.aoeCooldown, waves * CIRCLE_TICKS + 2);
+      n.specialCooldown = Math.max(n.specialCooldown, waves * CIRCLE_TICKS + 2);
+    }
     game.addHitsplat(n, 0, { text: md.name });
     game.addHitsplat(game.player, 0, { text: 'Into the green!' });
     game.spawnSparkle(n, '#ff5a5a', 14);
     game.addShake?.(2, 200);
-    msg(game, `${n.name} unleashes ${md.name}! Everything round you is about to be hit: get into the green circle!`);
-    return { hz, until: hz.fireTick };
+    msg(game, `${n.name} unleashes ${md.name}! ${waves ? 'Follow the moving green refuge.' : 'Get into the green circle!'}`);
+    return { hz, until: hz.fireTick, wave: 1, waves };
   },
   adds(game, n, md) {
     const adds = [];
     for (let i = 0; i < (md.n || 2); i++) {
       const t = game._nearestFree(n.x + [-2, 2, 0][i % 3], n.y + (i === 2 ? 2 : 1));
       if (!t || (t.x === game.player.x && t.y === game.player.y)) continue;
-      const a = game.spawnNpc(md.id, t.x, t.y, { temporary: true, wander: 0 });
+      if (adds.some((a) => a.x === t.x && a.y === t.y)) continue;
+      const a = game.spawnNpc(md.id, t.x, t.y, { temporary: true, wander: 0, statMul: md.addScale });
       if (!a) continue;
       // Healers keep to their work: weak, never the first to strike, no higher level than their boss.
       a.def = { ...a.def, name: `${a.def.name} healer`, aggressive: false, maxHit: 1, level: Math.min(a.def.level || 1, n.def.level || 1) };
@@ -130,6 +133,10 @@ const START = {
   },
   cast(game, n, md) {
     n.attackCooldown = Math.max(n.attackCooldown || 0, CAST_TICKS + 1);   // it stands and channels
+    if (md.opening) {
+      n.specialCooldown = Math.max(n.specialCooldown, CAST_TICKS + 1);
+      n.aoeCooldown = Math.max(n.aoeCooldown, CAST_TICKS + 1);
+    }
     n.castT = 700; n.castCol = '#b48aff';
     game.addHitsplat(n, 0, { text: `Casting ${md.name}!` });
     game.spawnSparkle(n, '#b48aff', 14);
@@ -138,9 +145,20 @@ const START = {
   },
 };
 
+function circleWave(game, boss, previous, relay) {
+  const at = game.playerTile();
+  const safe = safeSpot(game, at, boss, previous, relay);
+  if (!safe) return null;
+  const hz = { cx: at.x, cy: at.y, r: CIRCLE_R, npc: boss, kind: 'circle', sign: false, mech: true,
+    safe: { cx: safe.x, cy: safe.y, r: CIRCLE_SAFE_R },
+    fireTick: game.tickCount + CIRCLE_TICKS, start: performance.now(), dur: CIRCLE_TICKS * TICK_MS };
+  game.hazards.push(hz);
+  return hz;
+}
+
 /** A walkable spot 3 tiles from you for the green circle, as near the boss as
  *  can be (so a melee fighter can often keep swinging from inside it). */
-function safeSpot(game, at, boss) {
+function safeSpot(game, at, boss, previous, relay) {
   const w = game.world;
   for (const d of [3, 2, 4]) {
     const opts = [];
@@ -148,9 +166,15 @@ function safeSpot(game, at, boss) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
       const x = at.x + dx, y = at.y + dy;
       if (!w.inBounds(x, y) || w.isBlocked(x, y)) continue;
+      if (previous && chebyshev(x, y, previous.cx, previous.cy) < 3) continue;
       opts.push({ x, y, k: chebyshev(x, y, boss.x, boss.y) + Math.random() * 2 });
     }
-    if (opts.length) return opts.sort((a, b) => a.k - b.k)[0];
+    opts.sort((a, b) => a.k - b.k);
+    if (!relay && opts.length) return opts[0];
+    for (const spot of opts) {
+      const path = findPath(game.pathCfg(), at, spot, { maxNodes: 80 });
+      if (path.length && path.length <= 5 && path.at(-1).x === spot.x && path.at(-1).y === spot.y) return spot;
+    }
   }
   return null;
 }
@@ -158,7 +182,13 @@ function safeSpot(game, at, boss) {
 // ---------------- Each tick of a mechanic ----------------
 const STEP = {
   circle(game, n, m) {
-    if (game.tickCount >= m.until) clearMechanic(game, n);   // the hazard itself hit or missed you
+    if (game.tickCount < m.until) return;
+    const next = m.wave < m.waves ? circleWave(game, n, m.hz.safe, true) : null;
+    if (!next) { clearMechanic(game, n); return; }
+    m.hz = next;
+    m.until = next.fireTick;
+    m.wave++;
+    game.bus.emit('sfx', 'ability:windup');
   },
   adds(game, n, m) {
     const alive = m.adds.filter((a) => a.alive && a.hp > 0);
@@ -166,6 +196,7 @@ const STEP = {
       game.addHitsplat(n, 0, { text: 'Healers down!' });
       game._gainAdrenaline?.(10);
       msg(game, `You cut down ${n.name}'s healers!`);
+      openBoss(game, n, m.md.opening);
       clearMechanic(game, n);
       return;
     }
@@ -193,6 +224,14 @@ const STEP = {
     clearMechanic(game, n);
   },
 };
+
+function openBoss(game, boss, opening) {
+  if (!opening) return;
+  boss.mechOpeningUntil = game.tickCount + opening.ticks;
+  boss.mechOpeningDamage = opening.damage;
+  game.spawnSparkle(boss, '#7fd8ff', 14);
+  msg(game, `${boss.name} is exposed. Your attacks deal ${Math.round((opening.damage - 1) * 100)}% extra damage!`);
+}
 
 /** A mechanic's blow on you: a share of your life, softened by protection,
  *  bracing and perks like any boss blow. */
@@ -228,6 +267,7 @@ export function mechAbilityUsed(game) {
     game.spawnSparkle(n, '#7fd8ff', 16);
     game._gainAdrenaline?.(10);
     msg(game, `You interrupt ${n.name}'s ${m.md.name}!`);
+    openBoss(game, n, m.md.opening);
     clearMechanic(game, n);
   }
 }
@@ -256,10 +296,11 @@ export function mechAutoFight(game, tgt, fight) {
 /** The boss bar's prompt while a mechanic is under way ('' when none). */
 export function mechLabel(game, boss) {
   const m = boss?.mech;
-  if (!m) return '';
+  if (!m) return boss?.mechOpeningUntil > game.tickCount
+    ? `Exposed · +${Math.round((boss.mechOpeningDamage - 1) * 100)}% damage` : '';
   const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
   switch (m.type) {
-    case 'circle': return '◎ Get into the green circle!';
+    case 'circle': return m.waves ? `◎ Follow the green refuge · Wave ${m.wave}/${m.waves}` : '◎ Get into the green circle!';
     case 'adds': return `✚ Kill the healers! (${m.adds.filter((a) => a.alive && a.hp > 0).length} left)`;
     case 'cast': return `⏳ ${m.md.name}: use a skill to interrupt! ${left}s`;
     default: return '';

@@ -410,6 +410,7 @@ const _slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/
  *  species. Read against its family, so a species whose own name starts with a
  *  rank word ("Wild boar") isn't mistaken for a ranked form. */
 export function monsterRank(def) {
+  if (typeof def?.lootRank === 'string') return def.lootRank;
   if (!def?.family || !def.name || _slug(def.name) === def.family) return '';
   return def.name.split(' ')[0];
 }
@@ -2896,6 +2897,7 @@ export class Game {
   }
 
   _applyPlayerHit(npc, dmg, opts = {}) {
+    if (dmg > 0 && npc.mechOpeningUntil > this.tickCount) dmg = Math.max(1, Math.round(dmg * npc.mechOpeningDamage));
     // An evasive boss slips your blows: slow swings do less to it than quick
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
     // with no roll and no "Grazed" label: it used to roll a graze on 15-45% of
@@ -5081,8 +5083,8 @@ export class Game {
   }
 
   // ---------------- Boss mechanics ----------------
-  spawnNpc(npcId, x, y, { temporary = false, wander = 3 } = {}) {
-    const n = new NPC(npcId, x, y, wander);
+  spawnNpc(npcId, x, y, { temporary = false, wander = 3, statMul } = {}) {
+    const n = new NPC(npcId, x, y, wander, statMul ? { statMul } : null);
     n.wander = wander;          // an explicit 0 means "stay put" (the constructor would fall back to the default)
     n.temporary = temporary;
     if (temporary) this.hasTemps = true;
@@ -5367,6 +5369,19 @@ export class Game {
     this.msg(HAZARD_TEXT[pattern]?.(npc.name) || `${npc.name} marks the ground. Move out of the red!`, 'combat');
   }
 
+  monsterHazard(npc) {
+    const move = npc.def.groundMove, at = this.playerTile();
+    const nova = move.pattern === 'nova';
+    const { x, y } = nova ? npc : at;
+    this.hazards.push({ cx: x, cy: y, r: move.pattern === 'single' ? 0 : 1, npc, kind: nova ? 'nova' : 'blast',
+      monsterMove: move, follow: move.pattern === 'tracking', fireTick: this.tickCount + move.delay,
+      start: performance.now(), dur: move.delay * TICK_MS });
+    npc.castT = 650;
+    npc.castCol = npc.def.color;
+    this.bus.emit('sfx', 'ability:windup');
+    this.msg(`${npc.name} prepares ${move.name}. ${move.pattern === 'tracking' ? 'Dodge after it re-aims!' : 'Move out of the red!'}`, 'combat');
+  }
+
   /** Squares ({cx, cy, r}) covered by a ground-attack pattern. */
   _hazardSquares(pattern, npc, at, random = Math.random) {
     const out = [];
@@ -5530,6 +5545,7 @@ export class Game {
     const keep = [];
     for (const h of this.hazards) {
       if (!h.npc.alive || !p.alive) continue;               // the boss fell: its attack fizzles
+      if (h.monsterMove && h.npc.target !== p) continue;
       if (chebyshev(p.x, p.y, h.cx, h.cy) > 15) continue;   // you've left (teleported away)
       // Follow-up blasts (the "chase" pattern) re-aim at you just before they land.
       if (h.follow && !h.aimed && this.tickCount >= h.fireTick - 2) {
@@ -5537,12 +5553,12 @@ export class Game {
       }
       if (this.tickCount < h.fireTick) { keep.push(h); continue; }
       this.effects.push({ type: 'blast', x: h.cx * TILE + TILE / 2, y: h.cy * TILE + TILE / 2, r: (h.r + 0.5) * TILE,
-        color: h.npc.def.ability?.color, primary: h.sign !== false || !!h.safe, safe: h.safe, life: 380, maxLife: 380 });
-      this.addShake(3.5, 260);
+        color: h.monsterMove ? h.npc.def.color : h.npc.def.ability?.color, primary: h.sign !== false || !!h.safe, safe: h.safe, life: 380, maxLife: 380 });
+      this.addShake(h.monsterMove ? 1.6 : 3.5, 260);
       const t = this.playerTile();
       if (inHazard(h, t.x, t.y)) {   // (a safe circle's green hole is safe)
         const { max } = npcAttackVsPlayer(h.npc.def, this.skills, this.equipment, p.style);
-        let dmg = Math.min(Math.round(max * 1.8) + 2, Math.ceil(this.maxHp() * 0.45));  // hurts, never one-shots
+        let dmg = Math.min(Math.round(max * (h.monsterMove ? 1.35 : 1.8)) + 2, Math.ceil(this.maxHp() * (h.monsterMove ? 0.24 : 0.45)));
         const prot = this.protectFactor();
         if (prot) dmg = Math.floor(dmg * (1 - prot));
         if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5);
@@ -5550,11 +5566,11 @@ export class Game {
         p.takeDamage(dmg); this.addHitsplat(p, dmg, { crit: true }); this.spawnHitSparks(p, '#ff5a3a');
         this.bus.emit('sfx', 'hurt:hazard'); this.bus.emit('hp');
         this.msg(`${h.npc.name}'s attack hits you for ${dmg}!`, 'combat');
-        if (p.hp <= 0) { this.playerDeath({ boss: h.npc.npcId, pattern: h.kind }); break; }
+        if (p.hp <= 0) { this.playerDeath(h.monsterMove ? null : { boss: h.npc.npcId, pattern: h.kind }); break; }
       } else {
         this.addHitsplat(p, 0, { text: 'Dodged!' });
-        this._gainAdrenaline(8);                              // a clean dodge pays out
-        this._dodgeXp(h.npc, HAZARD_DODGE_MULT);
+        this._gainAdrenaline(h.monsterMove ? 4 : 8);           // a clean dodge pays out
+        this._dodgeXp(h.npc, h.monsterMove ? 1 : HAZARD_DODGE_MULT);
         this.msg(`You dodge ${h.npc.name}'s attack!`, 'combat');
       }
     }

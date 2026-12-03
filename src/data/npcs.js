@@ -6,6 +6,7 @@ import { boneForTier, bossBoneQty } from './bones.js';
 import { REGION_GIVER_DEFS } from './regionQuests.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
+import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
 import { AOrAn } from '../core/utils.js';
 // 169-strong bestiary (scaled stats + level-tiered drops), plus 15 hand-authored
@@ -613,9 +614,33 @@ const STARTER_BOSS_IDS = Object.keys(STARTER_BOSS_DEFS);
 for (const id of STARTER_BOSS_IDS) if (BOSS_DEFS[id] || _mobs[id]) throw new Error(`boss id clash: ${id}`);
 Object.assign(BOSS_DEFS, STARTER_BOSS_DEFS);
 
+export const WILDLIFE_MONSTER_IDS = [];
+for (const w of WILDLIFE) {
+  for (const [id, name, level] of w.forms) {
+    const mob = makeMob(id, name, w.sprite, w.color, level, w.zone, false, w.family);
+    mob.noDice = true;   // adding authored spawns leaves existing boot-time rolls in place
+    mob.lootRank = id === w.family ? '' : 'Feral';   // authored names need no rank prefix
+    mob.groundMove = w.move;
+    mob.scale = id === w.family ? 0.95 : 1.19;
+    mob.examine = `${w.lore} (level ${level})`;
+    mob.dropTable.push({ id: w.drop, min: 1, max: 4, weight: 16 });
+    _mobs[id] = mob;
+    WILDLIFE_MONSTER_IDS.push(id);
+  }
+}
+export const WILDLIFE_BOSS_IDS = WILDLIFE_BOSSES.map((b) => b.id);
+for (const b of WILDLIFE_BOSSES) {
+  const boss = makeBoss(b.id, b.name, b.sprite, b.color, b.level, b.zone, b.scale, [...tierGear(b.level, 1), ...b.drops]);
+  boss.noDice = true;
+  boss.maxHp = Math.round(boss.maxHp * b.lifeShare);
+  boss.examine = `${b.lore} (level ${b.level})`;
+  BOSS_DEFS[b.id] = boss;
+}
+const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS];
+
 // Give every boss a special mechanic (cycled) + a special-attack cadence.
 const MECHANICS = ['slam', 'heal', 'summon', 'enrage', 'frenzy'];
-[...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS].forEach((id, i) => {
+ALL_BOSS_IDS.forEach((id, i) => {
   BOSS_DEFS[id].mechanic = MECHANICS[i % MECHANICS.length];
   BOSS_DEFS[id].specialEvery = 9;
   // Each boss's own signature move and ground-attack patterns (see bossAbilities.js).
@@ -688,7 +713,7 @@ const TRANSIT_MONSTERS = [
 ];
 
 export const NPCS = {};
-for (const id of [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS]) NPCS[id] = _mobs[id];
+for (const id of [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...WILDLIFE_MONSTER_IDS]) NPCS[id] = _mobs[id];
 for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MONSTERS) {
   const def = makeMob(id, name, sprite, color, level, 'Transit Road, Nee Soon Camp', false, family);
   def.wander = 2;
@@ -699,7 +724,7 @@ for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MO
 }
 // Every boss also drops archery loot: a bow a tier above its level, a big
 // bundle of good arrows, and dragonhide.
-for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS]) {
+for (const id of ALL_BOSS_IDS) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
   const lvl = b.level || 1;
@@ -725,7 +750,7 @@ for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
   ];
 }
-for (const id of [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS]) NPCS[id] = BOSS_DEFS[id];
+for (const id of ALL_BOSS_IDS) NPCS[id] = BOSS_DEFS[id];
 Object.assign(NPCS, TOWNSFOLK);
 Object.assign(NPCS, REGION_GIVER_DEFS);   // the region quest givers (regionQuests.js)
 
@@ -853,8 +878,7 @@ for (const d of Object.values(NPCS)) {
 }
 
 // Everything the bestiary lists, including local encounters outside the procedural pools.
-const ALL_MONSTER_IDS = [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...TRANSIT_MONSTERS.map(([id]) => id)];
-const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS];
+const ALL_MONSTER_IDS = [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...TRANSIT_MONSTERS.map(([id]) => id), ...WILDLIFE_MONSTER_IDS];
 // Each boss's armour type (bossTypes.js), carried into its scaled copies.
 for (const id of ALL_BOSS_IDS) NPCS[id].armourType = bossTypeFor(NPCS[id], id);
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };

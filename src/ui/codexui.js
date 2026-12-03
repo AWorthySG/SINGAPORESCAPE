@@ -154,7 +154,10 @@ export function codexEntryHTML(game, id) {
   const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${where}</div><div class="cx-go-row"></div></div>`;
   // A boss's mechanic (bossMechanics.js): shown from the start, so you can learn it before the fight.
   const m = e.mechanic;
-  const mechHTML = m ? `<div class="cx-sec cx-mech"><h4>Mechanic: ${playIconHTML(mechIcon(m.type), 20)} ${esc(m.kind)}</h4><div class="cx-ability"><b>${esc(m.name)}:</b> ${esc(m.how)}</div></div>` : '';
+  const move = e.groundMove;
+  const mechHTML = m ? `<div class="cx-sec cx-mech"><h4>Mechanic: ${playIconHTML(mechIcon(m.type), 20)} ${esc(m.kind)}</h4><div class="cx-ability"><b>${esc(m.name)}:</b> ${esc(m.how)}</div></div>`
+    : move ? `<div class="cx-sec cx-mech"><h4>Ground attack</h4><div class="cx-ability"><b>${esc(move.name)}</b> · ${move.pattern === 'tracking'
+      ? 'The red marker follows you once. Sidestep after it re-aims.' : 'Move out of the red marker before it lands.'}</div></div>` : '';
   const at = e.armourType;   // a boss's armour type and how to beat it
   const typeHTML = at ? `<div class="cx-sec cx-armour-type"><h4>Armour type: ${esc(at.icon)} ${esc(at.name)}</h4><p>${esc(at.hint)}</p></div>` : '';
   // A real animal's "Did you know?" (flavour.js), shown from the start.

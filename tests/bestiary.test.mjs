@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, ISLAND_BANDS } from '../src/data/bestiary.js';
-import { NPCS, MONSTER_IDS, EXTRA_MONSTER_IDS, MORE_MONSTER_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS, getNpc } from '../src/data/npcs.js';
+import { NPCS, MONSTER_IDS, EXTRA_MONSTER_IDS, MORE_MONSTER_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS, WILDLIFE_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld, MRT_CLEAR } from '../src/data/world.js';
 import { STARTER } from '../src/data/bestiaryPlace.js';
 import { STATIONS } from '../src/data/transport.js';
@@ -45,7 +45,7 @@ test('about 200 new monsters (67 species in three forms) and 20 new bosses, all 
   assert.equal(earlier.size, 536);
   assert.equal(ALL_MONSTER_IDS.filter((id) => earlier.has(id)).length, earlier.size);
   // (The six starter bosses came later, in their own batch: starterbosses.test.mjs.)
-  assert.equal(ALL_BOSS_IDS.length - BESTIARY_BOSS_IDS.length - STARTER_BOSS_IDS.length, 57);
+  assert.equal(ALL_BOSS_IDS.length - BESTIARY_BOSS_IDS.length - STARTER_BOSS_IDS.length - WILDLIFE_BOSS_IDS.length, 57);
   assert.equal(new Set(ALL_MONSTER_IDS).size, ALL_MONSTER_IDS.length, 'no monster id is used twice');
   for (const [id, level] of [['chicken', 1], ['elder_kancil', 16], ['goblin_warchief', 81], ['nian_beast', 194], ['buaya_putih', 227], ['jade_dragon', 9999]]) {
     assert.equal(getNpc(id).level, level, `${id} keeps its level`);
@@ -141,7 +141,8 @@ test('the world places every new monster in its own region, safely, and every ne
 });
 
 test('the expansion preserves the earlier roster and landmarks', () => {
-  const old = world.npcSpawns.filter((s) => !NEW.has(s.npcId) && s.npcId !== 'museum_curator' && !s.npcId.startsWith('transit_') && !STARTER_BOSS_IDS.includes(s.npcId));
+  const added = new Set([...NEW, ...STARTER_BOSS_IDS, ...WILDLIFE_MONSTER_IDS, ...WILDLIFE_BOSS_IDS]);
+  const old = world.npcSpawns.filter((s) => !added.has(s.npcId) && s.npcId !== 'museum_curator' && !s.npcId.startsWith('transit_'));
   assert.equal(old.length, 9516);
   // The expansion's spawns sit in one block near the end.
   const first = world.npcSpawns.findIndex((s) => NEW.has(s.npcId));
