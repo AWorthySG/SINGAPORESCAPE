@@ -7,7 +7,9 @@ import { getItem } from '../src/data/items.js';
 import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { POTIONS, cropFor } from '../src/data/trades.js';
 import { PAPER_WAU_RECIPES } from '../src/data/wau.js';
+import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { recordIslandPhoto } from '../src/game/islandlife.js';
 import { LIFE_SHORTCUTS, startLifeSkill } from '../src/game/quickbar.js';
 import { guideEntries, itemSources, recipesUsing } from '../src/game/skillguide.js';
 import { nextJob } from '../src/game/autoprocess.js';
@@ -117,4 +119,16 @@ test('the new supply chain appears in the resource guide and paper kite recipes 
   g.resolvePlayerAction();
   assert.equal(g.inventory.count(r.result), 1);
   assert.ok(recipesUsing('reed_paper').some((recipe) => recipe.skill === 'wau' && recipe.output.id === r.result));
+});
+
+test('new photo subjects can each earn a print before the nearby older commissions', () => {
+  const g = new Game({ layout: 'singapore', wildTrees: false });
+  level(g, 'photography', 15);
+  for (const id of ['tea_counter', 'coastal_herbs']) {
+    const subject = PHOTO_ASSIGNMENTS.find((p) => p.id === id);
+    const { x, y } = g.world.authoredTile(subject);
+    g.player.x = g.player.tx = x;
+    g.player.y = g.player.ty = y;
+    assert.equal(recordIslandPhoto(g)?.id, id);
+  }
 });
