@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
@@ -136,7 +137,9 @@ test('Equip best can upgrade an off-hand with a bound glyph', () => {
   g.equipment.set('shield', 'bronze_dagger');
   g.inventory.add('rune_dagger', 1);
   assert.deepEqual([...upgradeSlots(g)], ['shield']);
-  g.enchanting.glyphs.bronze_dagger = [{ k: 'gale', t: 1, e: 0 }];
+  const glyph = glyphId('gale', 1);
+  g.inventory.add(glyph, 1);
+  assert.ok(g.enchanting.bind('bronze_dagger', glyph));
   assert.deepEqual([...upgradeSlots(g)], ['shield']);
   assert.ok(packUpgrades(g).some(({ id }) => id === 'rune_dagger'));
   assert.equal(g.equipBest(), 1);
@@ -144,6 +147,24 @@ test('Equip best can upgrade an off-hand with a bound glyph', () => {
   assert.deepEqual(g.enchanting.on('bronze_dagger'), [{ k: 'gale', t: 1, e: 0 }]);
   assert.deepEqual(g.enchanting.on('rune_dagger'), []);
   assert.equal(g.equipBest(), 0);
+});
+
+test('Equip best keeps a weaker base weapon when its bound glyphs give it the higher score', () => {
+  const g = newGame('swordsman');
+  for (const slot of EQUIP_SLOTS) g.equipment.clearSlot(slot);
+  g.inventory.clear();
+  g.equipment.set('weapon', 'bronze_sword');
+  g.inventory.add('iron_sword', 1);
+  const candidate = g.inventory.slots.find((s) => s?.id === 'iron_sword');
+  assert.ok(wouldWear(g, candidate));
+
+  const glyph = glyphId('gale', 5);
+  g.inventory.add(glyph, 2);
+  assert.ok(g.enchanting.bind('bronze_sword', glyph));
+  assert.ok(g.enchanting.bind('bronze_sword', glyph));
+  assert.ok(pickGain(g, candidate).gain < 0);
+  assert.equal(g.equipBest(), 0);
+  assert.equal(g.equipment.get('weapon'), 'bronze_sword');
 });
 
 test('Equip best can replace a skilling tool with the class weapon', () => {
