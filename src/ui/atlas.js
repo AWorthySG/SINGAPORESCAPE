@@ -46,7 +46,7 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
-export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, travelWarning, resolveDestination, still }) {
+export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, travelWarning, resolveDestination, still, makeFavourite }) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
@@ -66,6 +66,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
         <button class="wm-go atlas-go" type="button">Travel here</button>
         <button class="wm-go ride atlas-ride" type="button" hidden></button>
         <button class="wm-go atlas-terrain" type="button">Show on terrain</button>
+        <span class="atlas-favourite"></span>
       </div>
       <p class="wm-warn atlas-warning" hidden></p>
       <p class="wm-warn atlas-status" role="status" hidden></p>
@@ -86,6 +87,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
   const access = atlas.querySelector('.atlas-access');
   const go = atlas.querySelector('.atlas-go'), ride = atlas.querySelector('.atlas-ride');
   const showTerrain = atlas.querySelector('.atlas-terrain');
+  const favourite = atlas.querySelector('.atlas-favourite');
   const warning = atlas.querySelector('.atlas-warning'), status = atlas.querySelector('.atlas-status');
   const inset = atlas.querySelector('.atlas-inset');
   const insetArt = inset.querySelector('img');
@@ -93,6 +95,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
   const pins = new Map();
   let place = GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
   let destination, view;
+  const refreshFavourite = () => favourite.replaceChildren(...(destination && makeFavourite ? [makeFavourite(destination)] : []));
   for (const p of ATLAS_PLACES) {
     const pin = document.createElement('button');
     pin.type = 'button';
@@ -121,6 +124,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
     destination = resolveDestination(place);
+    refreshFavourite();
     go.disabled = showTerrain.disabled = !destination;
     ride.hidden = !destination?.station || !!destination.station.access;
     const caution = destination ? travelWarning(destination) : '';
@@ -190,5 +194,6 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
       }
     },
   });
+  view.refreshFavourite = refreshFavourite;
   return view;
 }

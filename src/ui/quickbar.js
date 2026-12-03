@@ -7,6 +7,7 @@
 // one tap goes and starts it (game/quickbar.js startLifeSkill).
 import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
 import { quickUseChoice } from '../game/quickuse.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
@@ -28,16 +29,11 @@ export function qbIconHTML(icon, size = 26) {
 export const qbLabel = (label) => `<span class="qb-lbl" aria-hidden="true">${esc(label)}</span>`;
 
 /** The slot keys: Shift and the digit (the plain digits pick the panel tabs). */
-export const slotOfKey = (e) => {
-  if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return -1;
-  const m = /^Digit([1-9])$/.exec(e.code || '');
-  const i = m ? Number(m[1]) - 1 : -1;
-  return i < QB_SLOTS ? i : -1;
-};
+export const slotOfKey = (e, key = shortcutChord(e)) => e.ctrlKey || e.metaKey || e.altKey ? -1 : QUICK_SLOT_KEYS.indexOf(key);
 
 /** A slot's key badge: "⇧1" (a bare "1" read as the digit, which picks a
  *  panel tab instead). */
-export const slotKeyLabel = (i) => `⇧${i + 1}`;
+export const slotKeyLabel = (i, bindings) => shortcutLabel(bindings, QUICK_SLOT_KEYS[i]).replace('Shift+', '⇧');
 
 /** True when a key press belongs to a text box, not the game. */
 export const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -52,7 +48,7 @@ export class QuickBar {
     ui.openCompendium ??= (article = null) => openCompendium(ui, article);
     ui.openLifeSkills ??= () => this.openLife();
     quickbarOf(this.game);
-    for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest']) this.game.bus.on(ev, () => this.render());
+    for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest', 'shortcuts']) this.game.bus.on(ev, () => this.render());
     // The bag changes many times a tick in a fight (every drop picked up): the
     // Eat slot, which scans the whole bag, is worked out once per burst.
     this.game.bus.on('inventory', () => (ui._coalesce ? ui._coalesce('quickbar', () => this.render()) : this.render()));
@@ -109,7 +105,9 @@ export class QuickBar {
     const g = this.game, bar = quickbarOf(g);
     // The Eat slot shows the food a tap would use, when you carry any.
     const food = bar.includes('eat') ? quickUseChoice(g)?.id || '' : '';
-    const sig = bar.join(',') + '|' + bar.map((k) => (QB_ACTIONS[k]?.on?.(g) ? 1 : 0)).join('') + '|' + food;
+    const bindings = g.shortcutBindings;
+    const sig = bar.join(',') + '|' + bar.map((k) => (QB_ACTIONS[k]?.on?.(g) ? 1 : 0)).join('') + '|' + food
+      + '|' + [...QUICK_SLOT_KEYS, 'Shift+G'].map((key) => shortcutLabel(bindings, key)).join(',');
     if (sig === this._sig) return;
     this._sig = sig;
     // Search, life skills and saved shortcuts share one menu. The primary
@@ -118,16 +116,18 @@ export class QuickBar {
     let html = `<button type="button" class="qb-btn qb-more${anyOn ? ' has-on' : ''}" title="Your quick actions" aria-label="Quick actions" aria-expanded="${el.classList.contains('open')}" aria-controls="quick-actions">${glyphArtHTML('ui-more', '&#8943;', 24)}</button>`;
     html += '<div class="qb-pop" id="quick-actions">';
     html += `<button type="button" id="qb-search" class="qb-btn" title="Search windows, skills, places, quests, monsters and items (/ or Ctrl+K)" aria-label="Search">${playIconHTML('ui-search', 24)}${qbLabel('Search')}</button>`;
-    html += `<button type="button" id="qb-life" class="qb-btn" title="Life skills (Shift+G)" aria-label="Life skills" aria-keyshortcuts="Shift+G">${tabIconSVG('skills', 24)}${qbLabel('Life skills')}</button>`;
+    const lifeKey = shortcutLabel(bindings, 'Shift+G');
+    html += `<button type="button" id="qb-life" class="qb-btn" title="Life skills (${lifeKey})" aria-label="Life skills" aria-keyshortcuts="${lifeKey}">${tabIconSVG('skills', 24)}${qbLabel('Life skills')}</button>`;
     html += `<button type="button" id="qb-shortcuts" class="qb-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-keyshortcuts="?"><span class="qb-shortcut-mark" aria-hidden="true">?</span>${qbLabel('Shortcuts')}</button>`;
     bar.forEach((key, i) => {
       const a = QB_ACTIONS[key];
       if (!a) return;
       const on = a.on ? a.on(g) : null;
       const icon = key === 'eat' && food ? { item: food } : a.icon;
+      const keyLabel = shortcutLabel(bindings, QUICK_SLOT_KEYS[i]);
       html += `<button type="button" class="qb-btn qb-slot${on ? ' on' : ''}" data-slot="${i}" data-action="${esc(key)}"`
-        + `${on !== null ? ` aria-pressed="${on}"` : ''} title="${esc(a.label)}${on !== null ? (on ? ' (on)' : ' (off)') : ''} (Shift+${i + 1})" aria-label="${esc(a.label)}" aria-keyshortcuts="Shift+${i + 1}">`
-        + `${qbIconHTML(icon)}${qbLabel(a.label)}<kbd class="qb-key" aria-hidden="true">${slotKeyLabel(i)}</kbd></button>`;
+        + `${on !== null ? ` aria-pressed="${on}"` : ''} title="${esc(a.label)}${on !== null ? (on ? ' (on)' : ' (off)') : ''} (${keyLabel})" aria-label="${esc(a.label)}" aria-keyshortcuts="${keyLabel}">`
+        + `${qbIconHTML(icon)}${qbLabel(a.label)}<kbd class="qb-key" aria-hidden="true">${slotKeyLabel(i, bindings)}</kbd></button>`;
     });
     html += `<button type="button" class="qb-btn qb-edit" title="Choose the quick bar's actions" aria-label="Edit quick bar">${glyphArtHTML('ui-edit', '&#9998;', 24)}${qbLabel('Edit')}</button>`;
     html += '</div>';

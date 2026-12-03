@@ -80,7 +80,7 @@ function terrainMarkers(game) {
   return buckets;
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop, makeFavourite }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
@@ -165,6 +165,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
         view?.refresh();
       });
     }
+    if (makeFavourite) actions.append(makeFavourite({ ...sel, label: heading.textContent }));
     info.append(actions, status);
     stageTravel = go;
   }

@@ -14,7 +14,7 @@ export function canCompareGear(id) {
   return !!item?.equip && !item.tool;
 }
 
-function requirements(game, item, slot, main) {
+export function gearRequirements(game, item, slot, main) {
   const { equip: eq, id } = item;
   const cls = CLASS_BY_ID[game.jobClass];
   const checks = [];
@@ -72,7 +72,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const slots = canSelect ? ['weapon', 'shield'] : [baseSlot];
   const slot = slots.includes(wantedSlot) ? wantedSlot : canSelect && game.goesOffhand(id) ? 'shield' : baseSlot;
   const q = validQuality(quality);
-  const checks = requirements(game, item, slot, main);
+  const checks = gearRequirements(game, item, slot, main);
   const ready = checks.every((req) => req.met);
   const worn = eq.get(slot);
   const wornQuality = eq.qualityIn(slot);

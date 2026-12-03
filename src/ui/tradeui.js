@@ -6,6 +6,7 @@ import { BANK_AMOUNT_SHORTCUTS, DEPOSIT_LOOT_SHORTCUT } from '../data/keyboard.j
 import { openEntry } from './encyclopediaui.js';
 import { keyedSlots, placeSlots } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
+import { bankKitPanel } from './bankkitsui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
@@ -167,6 +168,7 @@ export function openBank(ui) {
     const tracker = button('Crafting tracker', () => openCraftingTracker(ui));
     tracker.className = 'craft-plan-launch';
     frame.root.querySelector('.trade-stats').after(tracker);
+    tracker.after(bankKitPanel(game));
     const [stored, pack] = frame.sides;
     const search = document.createElement('input');
     search.type = 'text';

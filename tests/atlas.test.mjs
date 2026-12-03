@@ -63,6 +63,7 @@ test('map travel starts through the route planner and only dismisses the map whe
   let canTravel = false;
   const game = {
     player: { alive: true },
+    world: { inBounds: () => true },
     travelToTile(tile) { calls.push(tile); return canTravel; },
     mrtFromMap(id) { calls.push(id); return canTravel; },
   };
@@ -74,7 +75,9 @@ test('map travel starts through the route planner and only dismisses the map whe
   assert.equal(UI.prototype.startMapTravel.call(ui, st), true);
   ui.modal = {};
   assert.equal(UI.prototype.startMapTravel.call(ui, st, true), true);
-  assert.deepEqual(calls, [{ x: 28, y: 14 }, { x: 28, y: 14 }, 'close', 'chinatown', 'close']);
+  const point = { x: 28, y: 14, label: 'Chinatown' };
+  assert.deepEqual(calls, [point, point, 'close', 'chinatown', 'close']);
+  assert.deepEqual(game.destinations.recents, [point]);
 });
 
 test('the atlas and terrain can warn about Wilderness and high-level monsters', () => {

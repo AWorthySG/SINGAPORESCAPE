@@ -50,6 +50,7 @@ import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } 
 import { findPath } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
+import { rememberDestination, routeLeg } from './destinations.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
@@ -6686,8 +6687,18 @@ export class Game {
     this._manualWalk = null;
     this.bossTrack = null;
     this.tripTarget = null;
+    this.activeRoute = null;
     this.msg('Travel cancelled.', 'system');
+    this.bus.emit('route');
     return true;
+  }
+
+  routeInfo() {
+    const route = this.activeRoute, p = this.player;
+    if (!route || !p.alive || p.stick) return null;
+    const following = route.action ? route.action === p.action
+      : !p.action && route.path === p.path && (p.isMoving || p.path.length);
+    return following ? route : null;
   }
 
   /** The world map snaps a blocked destination to a nearby dry tile. */
@@ -6695,10 +6706,25 @@ export class Game {
     if (!this.player.alive) return false;
     this._autoLife = null; this.autoGatherBest = null;
     const t = this._nearestFree(tile.x, tile.y);
-    const ok = t && this._followTravel(planTravel(this, [t]), (path) => {
+    const trip = t && planTravel(this, [t]);
+    const previous = this.activeRoute;
+    const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
     }, () => this.walkToFar(tile));
+    if (ok && !this._autoTrip) {
+      if (tile.label) rememberDestination(this, tile);
+      // An adjacent ferry can complete inside _followTravel; its continuation
+      // may already have installed the next leg.
+      if (previous === this.activeRoute) {
+        const p = this.player;
+        this.activeRoute = {
+          label: tile.label || this.world.zoneAt(t.x, t.y)?.name || 'Map pin',
+          leg: routeLeg(trip, this.world), path: p.path, action: p.action?.manualTravel ? p.action : null,
+        };
+        this.bus.emit('route');
+      }
+    }
     if (!ok) this.msg("I can't find a path there.");
     return !!ok;
   }

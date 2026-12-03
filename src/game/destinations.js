@@ -6,7 +6,7 @@ export const RECENT_LIMIT = 5;
 export function destinationKey({ x, y, boss }) { return boss ? `boss:${boss}` : `${x},${y}`; }
 
 export function readDestination(world, point) {
-  if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y) || !world.inBounds(point.x, point.y)) return null;
+  if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y) || !world?.inBounds(point.x, point.y)) return null;
   const label = (typeof point.label === 'string' && point.label.trim().slice(0, 80)) || 'Map pin';
   const result = { x: point.x, y: point.y, label };
   if (typeof point.boss === 'string' && Object.hasOwn(NPCS, point.boss) && NPCS[point.boss].boss) result.boss = point.boss;
@@ -47,4 +47,20 @@ export function rememberDestination(game, entry) {
   const saved = game.destinations ??= readDestinations(game.world);
   saved.recents = [point, ...saved.recents.filter((other) => destinationKey(other) !== destinationKey(point))].slice(0, RECENT_LIMIT);
   game.saveSoon = true;
+}
+
+/** Describe the leg the live planner is actually following. A direct MRT
+ *  hop happens before the walk starts, so only pending transfers appear. */
+export function routeLeg(trip, world) {
+  if (trip.boarding) {
+    const access = world.zoneAt(trip.boarding.x, trip.boarding.y)?.name;
+    return `${access ? `Walk to ${access}` : 'Walk to MRT access'} → MRT to ${trip.st.name}`;
+  }
+  if (trip.ferry) {
+    const { x, y, destination } = trip.ferry;
+    const link = world.ferryLinks?.flatMap(({ from, to }) => [from, to]).find((pier) => pier.x === x && pier.y === y);
+    const cross = `Ferry to ${destination.name}`;
+    return trip.path.length ? `Walk to ${link?.name || 'the landing'} → ${cross}` : cross;
+  }
+  return 'Walking';
 }
