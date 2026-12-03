@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { handleGameShortcut, openKeyboardControls } from '../src/ui/keyboard.js';
 import { PANEL_SHORTCUTS } from '../src/data/keyboard.js';
 import { UI } from '../src/ui/ui.js';
+import { Game } from '../src/game/game.js';
 
 function fixture() {
   const calls = [];
@@ -13,6 +14,9 @@ function fixture() {
     goToNearest: record('go'), toggleAutoBattle: record('auto battle'),
     equipBest: record('equip best'),
     toggleSpec: record('special'),
+    cancelManualTravel: record('cancel route'),
+    player: { alive: true }, potions: {}, inventory: { slots: [] },
+    drinkPotion: record('drink potion'), msg: record('message'),
     prayerBurst: record('burst'), questTravel: record('quest'),
     quests: { rq_kampong_glam: { state: 'active' } },
     questGuide: (id) => ({ kind: id === 'rq_kampong_glam' ? 'talk' : 'none' }),
@@ -21,6 +25,8 @@ function fixture() {
   const ui = {
     showPanelView: record('panel'), openLifeSkills: record('life'),
     openGearShortcut: record('gear'),
+    openWorldMap: record('map'), openLocalMap: record('local map'),
+    openBossFinder: record('bosses'), openImproveGear: record('improve'), toggleMenu: record('side panel'),
     quickBar: { tap: record('slot') },
     closeModal() { calls.push(['close']); this.modal = null; },
   };
@@ -111,6 +117,83 @@ test('gear shortcuts preserve the selected copy and use the weapon from the worl
   ]);
 });
 
+test('map, Boss Finder and gear shortcuts preserve the unmodified keys', () => {
+  const { calls, press } = fixture();
+  for (const key of ['M', 'T', 'I']) {
+    assert.equal(press(key, { shiftKey: true }), true);
+    assert.equal(press(key.toLowerCase()), true);
+  }
+  assert.deepEqual(calls, [['local map'], ['map'], ['bosses'], ['auto battle'], ['improve'], ['side panel']]);
+});
+
+test('Shift+F uses only the assigned combat potion, once, if its group is inactive', () => {
+  const { game, calls, press } = fixture();
+  game.inventory.slots = [{ id: 'super_strength' }, { id: 'attack_potion' }];
+  assert.equal(press('F', { shiftKey: true }), true);
+  assert.match(calls.at(-1)[1], /Choose a combat potion/);
+  game.combatPotionShortcut = 'attack_potion';
+  assert.equal(press('F', { shiftKey: true }), true);
+  assert.deepEqual(calls.at(-1), ['drink potion', 1]);
+  assert.equal(press('F', { shiftKey: true, repeat: true }), false);
+  game.potions.super_attack = 60000;
+  press('F', { shiftKey: true });
+  assert.match(calls.at(-1)[1], /already active/);
+  game.inventory.slots.pop();
+  press('F', { shiftKey: true });
+  assert.match(calls.at(-1)[1], /no attack potion in your pack/);
+  assert.deepEqual(calls.filter(([type]) => type === 'drink potion'), [['drink potion', 1]]);
+});
+
+test('bank hotkeys stay inside the bank and leave text, other dialogs and menus alone', () => {
+  const { calls, ui, press } = fixture();
+  const item = { tagName: 'BUTTON' };
+  ui.modal = { kind: 'bank', bankShortcut(key, target) {
+    if (key !== 'shift+l' && (key !== 'x' || target !== item)) return false;
+    calls.push([key, target]);
+    return true;
+  } };
+  assert.equal(press('L', { shiftKey: true }), true);
+  assert.equal(press('x'), false);
+  assert.equal(press('x', { target: item }), true);
+  assert.equal(press('L', { shiftKey: true, target: { tagName: 'INPUT' } }), false);
+  ui._cardOpen = true;
+  assert.equal(press('L', { shiftKey: true }), false);
+  ui._cardOpen = false;
+  ui.modal.kind = 'shop';
+  assert.equal(press('L', { shiftKey: true }), false);
+  assert.deepEqual(calls, [['shift+l', undefined], ['x', item]]);
+});
+
+test('Esc closes a window before cancelling travel and leaves text fields alone', () => {
+  const { calls, ui, press } = fixture();
+  ui.modal = {};
+  assert.equal(press('Escape'), true);
+  assert.deepEqual(calls, [['close']]);
+  assert.equal(press('Escape', { target: { tagName: 'INPUT' } }), false);
+  assert.equal(press('Escape'), true);
+  assert.deepEqual(calls, [['close'], ['cancel route']]);
+});
+
+test('cancelling travel stops manual walking and ferry legs without cancelling combat or auto routes', () => {
+  const game = new Game();
+  const route = [{ x: game.player.x + 1, y: game.player.y }];
+  game._autoRun(() => game._startWalk(route));
+  assert.equal(game.cancelManualTravel(), false, 'auto route');
+  game._startWalk(route);
+  game.player.setAction({ type: 'attack' });
+  assert.equal(game.cancelManualTravel(), false, 'combat');
+  game.player.stopNow();
+  game._startWalk(route);
+  assert.equal(game.cancelManualTravel(), true, 'manual route on its last step');
+  assert.equal(game.player.path.length, 0);
+  assert.equal(game.cancelManualTravel(), false, 'the same route can only be cancelled once');
+  const landing = { x: game.player.x + 3, y: game.player.y };
+  assert.equal(game._followTravel({ ferry: landing, path: [...route, landing] }, () => {}, () => {}), true);
+  assert.equal(game.player.action.type, 'ferry');
+  assert.equal(game.cancelManualTravel(), true, 'manual ferry leg');
+  assert.equal(game.player.action, null);
+});
+
 test('browser modifiers, held keys, text fields and native focus keep their own behaviour', () => {
   const { calls, press } = fixture();
   const control = { closest: (selector) => selector.includes('button') ? {} : null };
@@ -176,5 +259,7 @@ test('the keyboard reference shows the actual panel and action shortcuts', () =>
   assert.match(body.innerHTML, /Open Refine for focused gear or your weapon<\/dt><dd><kbd>Shift\+R<\/kbd>/);
   assert.match(body.innerHTML, /Open Enchant for focused gear or your weapon<\/dt><dd><kbd>Shift\+X<\/kbd>/);
   assert.match(body.innerHTML, /Open Life skills<\/dt><dd><kbd>Shift\+G<\/kbd>/);
+  assert.match(body.innerHTML, /Find a shortcut/);
+  assert.match(body.innerHTML, /Deposit loot.*<kbd>Shift\+L<\/kbd>/);
   assert.match(body.innerHTML, /Custom quick bar slots<\/dt><dd><kbd>Shift\+1–6<\/kbd>/);
 });

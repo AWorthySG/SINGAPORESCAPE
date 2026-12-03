@@ -924,6 +924,22 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
 }
 
 #keyboard-help, .panel-key { display: none; }
+.keyboard-guide-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.keyboard-guide-tools label { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 800; }
+#modal-body .keyboard-guide-tools :is(input, select) {
+  width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box;
+}
+#modal-body .keyboard-guide-tools select {
+  padding: 5px 8px; border: 1px solid var(--aw-ink-faint); border-radius: 8px;
+  background: var(--paper); color: var(--aw-ink); font: inherit;
+}
+.keyboard-guide-empty { margin: 0; }
+.qb-shortcut-mark { font-size: 23px; font-weight: 900; line-height: 1; }
 .keyboard-guide {
   columns: 266px 2;
   column-gap: 10px;
@@ -948,6 +964,7 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
   font-size: var(--fs-sm);
 }
 .keyboard-guide dl > div + div { border-top: 1px solid var(--aw-ink-faint); }
+.keyboard-guide [hidden] { display: none; }
 .keyboard-guide dd { display: flex; flex-wrap: wrap; gap: 4px; }
 :is(.keyboard-guide, #sidepanel) kbd {
   font-family: inherit;
@@ -1251,7 +1268,7 @@ body.reduce-motion :is(.island-voyage .steering, .island-chart .island-note, .is
   color: #fff9e9;
   border-color: var(--hud-gold);
 }
-#quickbar :is(#qb-search, #qb-life) {
+#quickbar :is(#qb-search, #qb-life, #qb-shortcuts) {
   border-color: var(--hud-teal);
 }
 #ability-bar .auto-row {

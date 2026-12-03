@@ -60,3 +60,26 @@ export function quickUse(game) {
   if (c.drink) game.drinkPotion(c.index); else game.eatItem(c.index);
   return c;
 }
+
+/** Only timed potions with a combat effect can be assigned to Shift+F. */
+export function isCombatPotion(id) {
+  const potion = POTIONS[id];
+  return !!(potion?.ms && potion.group && ['crit', 'dmg', 'reduce', 'haste', 'boss', 'lifesteal', 'maxhp'].some((stat) => potion.fx[stat]));
+}
+
+export function useAssignedCombatPotion(game) {
+  if (!game.player.alive) return;
+  const id = game.combatPotionShortcut;
+  if (!isCombatPotion(id)) {
+    game.msg('Choose a combat potion in Keyboard controls (?) first.', 'system');
+    return;
+  }
+  const potion = POTIONS[id];
+  const index = game.inventory.slots.findIndex((slot) => slot?.id === id);
+  if (index < 0) { game.msg(`You have no ${potion.name.toLowerCase()} in your pack.`, 'system'); return; }
+  if (Object.entries(game.potions).some(([active, ms]) => ms > 0 && POTIONS[active]?.group === potion.group)) {
+    game.msg('A potion of that kind is already active.', 'system');
+    return;
+  }
+  game.drinkPotion(index);
+}

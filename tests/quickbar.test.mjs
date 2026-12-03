@@ -49,6 +49,20 @@ test('the bar saves and loads; an older save without it gets the defaults', () =
   assert.deepEqual(loadQuickbar('eat'), QB_DEFAULT);
 });
 
+test('the assigned combat potion survives a save and older saves leave it unset', () => {
+  globalThis.localStorage = fakeStorage();
+  suppressSaves(false);
+  const game = new Game();
+  game.combatPotionShortcut = 'attack_potion';
+  assert.ok(saveGame(game));
+  const reloaded = new Game();
+  assert.ok(loadGame(reloaded));
+  assert.equal(reloaded.combatPotionShortcut, 'attack_potion');
+  assert.ok(saveGame(new Game()));
+  assert.ok(loadGame(reloaded));
+  assert.equal(reloaded.combatPotionShortcut, null);
+});
+
 test('a bar saved before Teleport home was a default gets it once, in its first empty slot', () => {
   globalThis.localStorage = fakeStorage();
   suppressSaves(false);

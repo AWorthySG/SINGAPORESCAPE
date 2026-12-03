@@ -2,13 +2,15 @@
 // button beside Deposit all, the "Always keep" / "Stop keeping" line in an
 // item's menu, and a small pin on kept items. ui.js only calls in here.
 import { depositLoot, isKept, toggleKeep, staysInPack } from '../game/bankkeep.js';
+import { DEPOSIT_LOOT_SHORTCUT } from '../data/keyboard.js';
 
 /** The Deposit loot button, for the inventory column's header. */
 export function depositLootButton(ui) {
   const b = document.createElement('button');
   b.className = 'bank-deposit-all bank-deposit-loot';
   b.textContent = 'Deposit loot';
-  b.title = 'Bank everything except your tools, coins and kept items (set an item to Always keep from its menu)';
+  b.title = `Deposit loot (${DEPOSIT_LOOT_SHORTCUT}). Keeps your tools, coins and items marked Always keep.`;
+  b.setAttribute('aria-keyshortcuts', DEPOSIT_LOOT_SHORTCUT);
   b.addEventListener('click', () => depositLoot(ui.game));
   return b;
 }

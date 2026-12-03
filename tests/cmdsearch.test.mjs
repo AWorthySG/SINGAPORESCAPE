@@ -37,6 +37,7 @@ test('ranking: "smlt" finds Smithing (smelting), "toman" the Toman Tyrant, "bank
   assert.ok(searchCommands(g, 'ench').some((e) => e.id === 'win:mastery'), 'and Gear Mastery\'s enchant lines');
   assert.equal(top(g, 'refine').id, 'win:mastery', 'so does refining');
   assert.equal(top(g, 'improve').id, 'win:improve', 'every safe upgrade on worn gear');
+  assert.equal(top(g, 'hotkeys').id, 'win:keyboard');
   assert.equal(top(g, 'bless').id, 'win:prayer');
   assert.equal(top(g, 'chinat').kind, 'place');
   assert.equal(top(g, 'mini').id, 'mining');

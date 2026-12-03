@@ -2,6 +2,7 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { qualityName } from '../game/loot.js';
 import { getShop } from '../data/shops.js';
+import { BANK_AMOUNT_SHORTCUTS, DEPOSIT_LOOT_SHORTCUT } from '../data/keyboard.js';
 import { openEntry } from './encyclopediaui.js';
 import { keyedSlots, placeSlots } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
@@ -21,7 +22,7 @@ function button(label, select) {
   return el;
 }
 
-function amounts(label, choices, initial, select) {
+function amounts(label, choices, initial, select, shortcuts = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'trade-amounts';
   const caption = document.createElement('b');
@@ -38,6 +39,10 @@ function amounts(label, choices, initial, select) {
       for (const [amount, control] of buttons) control.setAttribute('aria-pressed', String(amount === value));
       select(value);
     });
+    if (shortcuts[value]) {
+      el.setAttribute('aria-keyshortcuts', shortcuts[value]);
+      el.title = `Choose ${text} (${shortcuts[value]} on a focused item)`;
+    }
     el.setAttribute('aria-pressed', String(choice === value));
     group.append(el);
     return [value, el];
@@ -149,6 +154,7 @@ function updateList(list, rows, fallback) {
 }
 
 const presets = [[1, '1'], [5, '5'], [10, '10']];
+const bankAmountKeys = Object.fromEntries(Object.entries(BANK_AMOUNT_SHORTCUTS).map(([key, value]) => [value, key]));
 
 export function openBank(ui) {
   const game = ui.game;
@@ -176,17 +182,18 @@ export function openBank(ui) {
     const searchBox = document.createElement('div');
     searchBox.className = 'bank-search-wrap';
     searchBox.append(search, clear);
-    const withdraw = amounts('Withdraw quantity', [...presets, [Infinity, 'All']], withdrawQty, (n) => { withdrawQty = n; fill(); });
+    const withdraw = amounts('Withdraw quantity', [...presets, [Infinity, 'All']], withdrawQty, (n) => { withdrawQty = n; fill(); }, bankAmountKeys);
     stored.list.before(searchBox, withdraw);
 
     const bulk = document.createElement('div');
     bulk.className = 'trade-bulk';
     const depAll = button('Deposit all', () => game.depositAll());
     depAll.className = 'bank-deposit-all';
-    bulk.append(depositLootButton(ui), depAll);
-    const deposit = amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); });
+    const loot = depositLootButton(ui);
+    bulk.append(loot, depAll);
+    const deposit = amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); }, bankAmountKeys);
     pack.list.before(bulk, deposit);
-    return { ...frame, search, clear, depAll, tracker };
+    return { ...frame, search, clear, depAll, tracker, loot, withdraw, deposit };
   }
 
   function fill() {
@@ -245,6 +252,17 @@ export function openBank(ui) {
     fill();
   });
   ui.modal.kind = 'bank';
+  ui.modal.bankShortcut = (key, target) => {
+    if (key === DEPOSIT_LOOT_SHORTCUT.toLowerCase()) { view.loot.click(); return true; }
+    const amountKey = key.toUpperCase();
+    if (!Object.hasOwn(BANK_AMOUNT_SHORTCUTS, amountKey) || !target?.matches?.('.trade-item:enabled')) return false;
+    const [stored, pack] = view.sides;
+    const amounts = stored.list.contains(target) ? view.withdraw : pack.list.contains(target) ? view.deposit : null;
+    const choice = amounts?.querySelector(`[aria-keyshortcuts="${amountKey}"]`);
+    if (!choice) return false;
+    choice.click();
+    return true;
+  };
 }
 
 export function openShop(ui, shopId) {
