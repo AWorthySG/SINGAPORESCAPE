@@ -7,8 +7,8 @@
 //         mouse or Interact focus, the thing you're working, and, for a few
 //         seconds as you reach them, the nearest few nodes you could work
 //         with the tools you carry; for creatures,
-//         your target, whatever is attacking you, bosses, champions, quest
-//         NPCs and the hovered one.
+//         your target, whatever is attacking you, bosses, quest NPCs and the
+//         hovered one. Champions use their gold ground ring and the HUD.
 //   all:  every label, as before (and every creature's name).
 //   off:  no name labels at all (health bars, hitsplats and warnings stay).
 //
@@ -134,7 +134,8 @@ export function npcNameVisible(game, n, mode = labelMode(game)) {
   if (!n || !n.alive || mode === 'off') return false;
   if (mode === 'all') return true;
   const p = game.player;
-  if (n.def?.boss || n.champion) return true;
+  if (n.def?.boss) return true;
+  if (n.champion) return false;
   if (p?.target === n || n.target === p) return true;
   if (game.hover?.npc === n) return true;
   // Quest givers you still need; monsters never count (a hunt task names a kind, not one foe).
