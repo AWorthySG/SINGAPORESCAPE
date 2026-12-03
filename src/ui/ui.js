@@ -109,7 +109,7 @@ import { upgradeSlots } from '../game/bestpick.js';
 import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
-import { improveCount } from '../game/smartgear.js';
+import { improveCount, wornPieces } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
@@ -1731,6 +1731,7 @@ export class UI {
         const item = getItem(id);
         cell.type = 'button';
         cell.className = 'equip-slot filled';
+        cell.dataset.slot = slot;
         cell.setAttribute('aria-label', `Remove ${item.name} from ${slot === 'shield' ? 'off-hand' : slot}`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
@@ -2151,6 +2152,26 @@ export class UI {
 
   /** "Improve worn gear" (smartgearui.js), for the quick bar and search. */
   openImproveGear() { openImprove(this); }
+
+  /** Open the gear window for the current piece, with the main weapon as a shortcut from the world. */
+  openGearShortcut(kind, control) {
+    const g = this.game;
+    const selectors = ['.inv-slot.filled', '.equip-slot.filled', '.eq-row'];
+    const cell = control?.closest?.(selectors.join(', ')) || (typeof document === 'undefined' ? null
+      : document.querySelector(selectors.map((s) => `${s}:hover`).join(', ')));
+    const slot = cell?.dataset.slot;
+    const bagIndex = this._invCells?.indexOf(cell) ?? -1;
+    const id = slot ? g.equipment.get(slot) : g.inventory.slotAt(bagIndex)?.id;
+    const eligible = (itemId) => {
+      const item = itemId && getItem(itemId);
+      return item?.equip?.bonuses && !item.tool;
+    };
+    const piece = eligible(id) ? { id, copy: slot ? g.equipment.copyIn(slot) : 'main' }
+      : wornPieces(g)[0] || g.inventory.slots.find((s) => eligible(s?.id));
+    if (!piece) { g.msg(`You have no gear to ${kind}.`, 'system'); return; }
+    if (kind === 'refine') this.openRefine(piece.id, piece.copy);
+    else this.openEnchant(piece.id, null, piece.copy);
+  }
 
   /** "Feed materials to worn gear": what it would use and add, then Feed or Back. */
   _openFeedAll() {

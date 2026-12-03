@@ -5,7 +5,7 @@ import { runQuickAction } from '../game/quickbar.js';
 import { slotOfKey, typing } from './quickbar.js';
 import { closeTopWindow, keepTabInDialog } from './windowease.js';
 
-import { ABILITY_KEYS, EQUIP_BEST_SHORTCUT, KEYBOARD_GROUPS, PANEL_SHORTCUTS } from '../data/keyboard.js';
+import { ABILITY_KEYS, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, KEYBOARD_GROUPS, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
 const bank = (g, ui) => runQuickAction(g, 'bank', ui);
@@ -26,6 +26,8 @@ const actions = {
   'shift+q': quest, j: quest,
   'shift+e': bank, n: bank,
   [EQUIP_BEST_SHORTCUT.toLowerCase()]: (g) => g.equipBest(),
+  [REFINE_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('refine', e.target),
+  [ENCHANT_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('enchant', e.target),
   k: (g) => g.teleports?.start('town'),
   r: (g) => g.teleports?.start('grave'),
   m: (_g, ui) => ui.openWorldMap(),
@@ -81,7 +83,7 @@ export function handleGameShortcut(e, game, ui) {
   e.preventDefault();
   if (activePlay.has(shortcut)) handsOn(game);
   if (view) ui.showPanelView(view);
-  else if (run) run(game, ui);
+  else if (run) run(game, ui, e);
   else game.activateAbilityKey(shortcut);
   return true;
 }
