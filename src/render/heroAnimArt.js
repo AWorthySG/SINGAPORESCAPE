@@ -30,12 +30,19 @@ import { heroCarry, heroWalk } from './motionkit.js';
 import { drawGripHand } from './heroanim.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
 import { weaponTypeOf } from '../data/classes.js';
+import { itemIconImage } from './icons.js';
 import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHand, drawAvatarHead, drawAvatarSleeve } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot, drawWornShield } from './wornEquipmentArt.js';
 
 // Centres of the Brawler's visible sleeve openings in the side-on torso.
 // Guard, strike and work arms all turn around these same joints.
 export const BRAWLER_SHOULDERS = { front: [18.5, -9], back: [-8.4, -11.1] };
+// A worn vest replaces the gi, including its wide sleeve openings.
+const BRAWLER_ARMOUR_SHOULDERS = { front: [8.2, -8.5], back: [-7.7, -9.5] };
+export function brawlerShoulders(look) {
+  const body = look?.body && itemIconImage(look.body);
+  return body?.complete && body.naturalWidth ? BRAWLER_ARMOUR_SHOULDERS : BRAWLER_SHOULDERS;
+}
 
 export const ANIM_ART = {
   swordsman: {

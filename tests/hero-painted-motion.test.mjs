@@ -4,6 +4,7 @@ import { ANIM_ART, drawHeroBack, drawSwingArm, heroBackReady } from '../src/rend
 import { sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
 import { drawPlayer } from '../src/render/sprites.js';
+import { drawHeroRig } from '../src/render/heroRig.js';
 
 function withPictures(run) {
   const previous = globalThis.Image;
@@ -221,4 +222,18 @@ test('rear combat poses keep both claws and put thrown items away at each handâ€
   assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.80) }), []);
   assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.99) }),
     ['item-iron_shuriken.webp', 'item-bronze_shuriken.webp']);
+}));
+
+test('the leather Brawler keeps one pair of attached sleeves as both claws fade at their grips', () => withPictures(() => {
+  const opts = { jobClass: 'brawler', weaponId: 'bronze_claws', offhandWeaponId: null, appearance: { body: 'leather_body' } };
+  for (const mix of [0, .4, 1]) {
+    const ctx = recordArt();
+    const anim = sampleHeroClip(mix ? 'stall' : 'idle', .48, { jobClass: 'brawler' });
+    anim.ch.mix = mix;
+    assert.ok(drawHeroRig(ctx, { ...opts, anim }));
+    const sleeves = ctx.draws.filter(d => d.src.endsWith('/item-leather_body.webp') && d.x !== 0);
+    assert.deepEqual(sleeves.map(d => [d.x, d.alpha]), [[-7.7, 1], [8.2, 1]]);
+    const claws = ctx.draws.filter(d => d.src.endsWith('/item-bronze_claws.webp'));
+    assert.deepEqual(claws.map(d => d.alpha), mix < 1 ? [1 - mix, 1 - mix] : []);
+  }
 }));

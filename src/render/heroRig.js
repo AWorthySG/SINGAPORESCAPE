@@ -1,12 +1,13 @@
 import { poseBlender, swapOpacity } from './poseBlend.js';
 import { drawHeroArm, drawGripHand, armInFront } from './heroanim.js';
-import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
+import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS, brawlerShoulders } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
 import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
 import { exactWeapons } from './heldWeapons.js';
+import { weaponTypeOf } from '../data/classes.js';
 
 // Painted hero rigs use separate limbs. Keep loading and animation
 // here so the shared sprite library only needs one optional drawing hook.
@@ -249,7 +250,11 @@ export function drawHeroRig(ctx, opts = {}) {
   if (exactWeapons(opts)) {
     // Keep the rig body and its feet, without any baked class weapons.
     // The shield, palm or free hand remains at its own shoulder.
-    const fx = osh || (swordsman ? BUCKLER : brawler ? BRAWLER_SHOULDERS.back : [-10, -9]);
+    const fitted = brawler ? brawlerShoulders(look) : null;
+    const fx = osh || (swordsman ? BUCKLER : fitted?.back || [-10, -9]);
+    const [frontX, frontY] = fitted?.front || sh;
+    const theft = brawler && anim?.theft && weaponTypeOf(opts.weaponId) === 'claws'
+      && (!opts.offhandWeaponId || weaponTypeOf(opts.offhandWeaponId) === 'claws');
     const paintedShield = opts.hasShield && !look?.shield;
     const shieldArm = paintedShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
       : paintedShield && swordsman ? BUCKLER : null;
@@ -264,9 +269,9 @@ export function drawHeroRig(ctx, opts = {}) {
       const [sx, sy, sw, sh, px, py] = shieldArm;
       drawIf('back', sx, sy + pose.breathe, sw, sh, pose.back, px, py, arms);
     }
-    if (backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
-    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
-    drawEquippedArms(ctx, opts, x, y, fx[0], fx[1] + pose.breathe, arms, !!shieldArm);
+    if (!theft && backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
+    if (!theft && anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
+    drawEquippedArms(ctx, opts, frontX, frontY + pose.breathe, fx[0], fx[1] + pose.breathe, theft ? 1 : arms, !!shieldArm, false, theft);
     drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
     ctx.restore();
     return true;

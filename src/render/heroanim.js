@@ -41,7 +41,7 @@ import { classAccent } from '../data/classColours.js';
 import { agilityClipId } from '../data/objects.js';
 import { itemIconImage, METAL_PAL } from './icons.js';
 import { bestTool } from '../game/tools.js';
-import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
+import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, brawlerShoulders } from './heroAnimArt.js';
 import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
 import { drawAvatarHand, drawAvatarSleeve } from './avatarLook.js';
@@ -370,22 +370,22 @@ const CLIPS = {
     lean: [[0, 0], [0.62, 0.15, 'out'], [0.68, 0.15], [1, 0]],
   }, { dur: 780, loop: false, upright: true, releaseProp: 0.68 }),
   // Reach over the counter and pull the score down towards the waist.
-  stall: skill(.48, 'coin', {
+  stall: skill(.48, null, {
     hand: [[0, .24], [.19, .75], [.48, 1.85], [.54, 1.8], [.79, .32], [1, .24]],
     off: [[0, .16], [.50, .29], [1, .16]],
     lean: [[0, 0], [.48, .13], [.56, .10], [.83, 0], [1, 0]],
     bx: [[0, 0], [.48, 1.5], [.57, 1.3], [.87, 0], [1, 0]],
     impact: sparkAt([.48, .85]),
-  }, { dur: 480, loop: false }),
+  }, { dur: 480, loop: false, theft: true }),
   // Dip to pocket height, take the purse, and tuck it close before straightening.
-  pickpocket: skill(.46, 'coin', {
+  pickpocket: skill(.46, null, {
     hand: [[0, .20], [.19, .34], [.46, 1.23], [.53, 1.27], [.78, .28], [1, .20]],
     off: [[0, .16], [.46, .07], [1, .16]],
     crouch: [[0, 0], [.42, 1.5], [.56, 1.5], [.88, 0], [1, 0]],
     lean: [[0, 0], [.46, .11], [.58, .08], [.86, 0], [1, 0]],
     bx: [[0, 0], [.46, 1.4], [.55, 1.2], [.88, 0], [1, 0]],
     impact: sparkAt([.46, .85]),
-  }, { dur: 430, loop: false }),
+  }, { dur: 430, loop: false, theft: true }),
   // Farming: dig a hole, plant a seed in it, or pull the crop up.
   // (Digging is two scoops, hands taking turns, the soil flung back.)
   farm_dig: skill(0.6, 'clods', {
@@ -1066,7 +1066,7 @@ export function sampleHeroClip(id, u, info = {}) {
   // The clip walks the painted attack arms through their pictures (arc).
   ch.paint = clip.tracks.arc || clip.tracks.arc2 ? 1 : 0;
   const tool = u >= (clip.takeProp ?? 0) && u < (clip.releaseProp ?? Infinity) ? info.tool || null : null;
-  return { id, u, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool, hits: clip.hits,
+  return { id, u, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool, hits: clip.hits, theft: !!clip.theft,
     upright: !!clip.upright, trail: clip.trail || null, trail2: clip.trail2 || null, dust: !!clip.dust, tween: clip.tween ?? 1, guardIn: !!clip.guardIn,
     jobClass: info.jobClass, low: !!info.low, calm: !!info.calm, weapon: info.weapon || null, offhand: info.offhand || null };
 }
@@ -1098,6 +1098,7 @@ export function blendHeroFrame(st, frame, now) {
     && (frame.attackSerial ? frame.attackSerial !== st.frameSerial : frame.u < st.u - 0.05);
   if (frame.id !== st.id || restart) {
     st.from = st.out ? { ...st.out } : null;
+    st.fromTheft = st.theft;
     st.t0 = now; st.id = frame.id;
   }
   st.u = frame.u;
@@ -1117,8 +1118,10 @@ export function blendHeroFrame(st, frame, now) {
       frame.tool = st.lastTool;
       frame.upright = st.lastUpright;
     }
+    if (frame.kind === 'pose' && st.fromTheft && ch.mix > 0.01) frame.theft = true;
   } else st.from = null;
   st.out = frame.ch;
+  st.theft = frame.theft;
   st.lastTool = frame.tool;
   st.lastUpright = frame.upright;
   return frame;
@@ -1622,14 +1625,12 @@ function toolInHand(c, anim, tool, hx, hy, phi, wrist, upright) {
   const dir = Math.atan2(Math.cos(phi), Math.sin(phi));
   if (anim?.fish) { heldGear(c, anim, hx, hy, dir + wrist); return; }
   if (anim?.kite) anim.kite.hand = devicePoint(c, hx, hy);
-  const k = anim?.ch?.impact;
-  if (!tool && k > .05 && !anim.low && !anim.calm && CLIPS[anim.id]?.fx === 'coin') {
-    star(c, hx + 3.4, hy - 3.4, 1.4 + k * 1.6, k);
-  }
+  if (!tool) drawTheftGlint(c, anim, hx, hy);
   if (!tool) return;
   c.save(); c.translate(hx, hy);
   drawProp(c, tool, dir, wrist, upright);
   c.restore();
+  const k = anim?.ch?.impact;
   if (k > 0.05 && !anim.low && !anim.calm) {
     // The head is where the sticker's tip lies from the grip, along the turn drawProp gave it.
     const P = propOf(tool) || HELD;
@@ -1637,6 +1638,12 @@ function toolInHand(c, anim, tool, hx, hy, phi, wrist, upright) {
     const reach = propReach(P);
     star(c, hx + Math.cos(want) * reach, hy + Math.sin(want) * reach, 1.5 + k * 4, k);
   }
+}
+
+const theftGlint = (anim) => anim?.theft && !anim.low && !anim.calm ? anim.ch.impact : 0;
+export function drawTheftGlint(c, anim, hx, hy) {
+  const k = theftGlint(anim);
+  if (k > .05) star(c, hx + 3.4, hy - 3.4, 1.4 + k * 1.6, k);
 }
 
 /** A little four-point spark (an impact), ink-edged so it reads on any ground. */
@@ -1662,7 +1669,7 @@ export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null, look) 
   const sleeve = joint ? joint[2] : SLEEVE[anim.jobClass] || '#C0392B';
   const [fx, bx, dy] = SKILL_SHOULDER[anim.jobClass] || [8, -7, 0];
   const front = side === 'front';
-  const fitted = anim.jobClass === 'brawler' ? BRAWLER_SHOULDERS[side] : null;
+  const fitted = anim.jobClass === 'brawler' ? brawlerShoulders(look)[side] : null;
   const sx = joint?.[0] ?? fitted?.[0] ?? (front ? fx : bx);
   const sy = joint?.[1] ?? (y + (fitted ? fitted[1] - SKILL_ARM_Y : dy));
   const jobClass = joint ? null : anim.jobClass;
@@ -1698,7 +1705,7 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
  *  tool are added, at the picture's front side. */
 export function drawPictureTool(c, anim, look) {
   const ch = anim.ch;
-  const glint = ch.impact > .05 && !anim.low && !anim.calm && CLIPS[anim.id]?.fx === 'coin';
+  const glint = theftGlint(anim) > .05;
   if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish && !anim.kite && !glint)) return;
   const prev = c.globalAlpha;
   c.globalAlpha = prev * Math.min(1, ch.mix);

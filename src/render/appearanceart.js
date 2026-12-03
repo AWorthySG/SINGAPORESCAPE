@@ -1,5 +1,5 @@
 import { itemIconImage } from './icons.js';
-import { drawGripHand } from './heroanim.js';
+import { drawGripHand, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
@@ -34,11 +34,18 @@ export function drawCosmeticArm(ctx, classId, id, sx, sy, turn, alpha = 1) {
 
 /** Exact weapons layer onto the body's near and far sleeves. Old class
  *  paintings never appear in either hand while the actual IDs are known. */
-export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
+export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false, theft = false) {
   if (alpha <= 0.001) return;
   const look = opts.appearance;
   const main = opts.weaponId, off = equippedOffhand(opts, main);
-  const motion = heldMotion(main, opts), { turn, length } = motion;
+  // Both sleeves stay opaque while the claws fade at their moving grips.
+  const work = theft ? opts.anim.ch.mix : 0;
+  const handMotion = (id, hand, channel) => {
+    const m = heldMotion(id, opts, hand);
+    if (work) m.turn = m.turn * (1 - work) + opts.anim.ch[channel];
+    return m;
+  };
+  const motion = handMotion(main, 'main', 'hand'), { turn, length } = motion;
   const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
   const support = !off && !keepShield && !look?.shield && supportPoint(main, hx, hy, motion);
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
@@ -50,18 +57,35 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     }
     return [px, py];
   };
+  const heldItem = (id, px, py, m, hand) => {
+    if (work >= .999 || releasedItem(id, opts, hand)) return false;
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * (1 - work);
+    const offhand = hand === 'off';
+    const shown = drawHeldItem(ctx, id, px, py, m.angle,
+      { off: offhand, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m });
+    if (shown) drawHeldCue(ctx, id, px, py, m);
+    ctx.globalAlpha = prev;
+    return shown;
+  };
+  const workFist = (px, py, side, turn, opacity) => {
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * opacity;
+    drawGripHand(ctx, sleeveClass, 'fist', 0, 0, px, py);
+    drawAvatarHand(ctx, look, px, py, side, -turn);
+    ctx.globalAlpha = prev;
+  };
   ctx.save();
   ctx.globalAlpha *= alpha;
   if (support) {
     if (!drawAvatarSleeve(ctx, look, bx, by, support[0], support[1])) drawGripHand(ctx, sleeveClass, 'arm', bx, by, support[0], support[1]);
   }
   else if (!keepShield || off) {
-    const m = heldMotion(off, opts, 'off');
+    const m = handMotion(off, 'off', 'off');
     const [px, py] = sleeve(bx, by, m);
-    const shown = !releasedItem(off, opts, 'off') && drawHeldItem(ctx, off, px, py, m.angle,
-      { off: true, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m });
-    if (shown) drawHeldCue(ctx, off, px, py, m);
-    if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
+    const shown = heldItem(off, px, py, m, 'off');
+    if (theft) workFist(px, py, -1, m.turn, shown ? work : 1);
+    else if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
       drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
       drawAvatarHand(ctx, look, px, py, -1, -m.turn);
     }
@@ -70,15 +94,16 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const swordsmanArm = sleeveClass === 'swordsman' && !look?.body
     && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
   if (!swordsmanArm) sleeve(sx, sy, motion);
-  const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
-    : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim, motion });
-  if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
-  const visibleFist = !shown || !WEARS_ON_HAND.has(weaponTypeOf(main));
+  const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing) : heldItem(main, hx, hy, motion, 'main');
+  const visibleFist = !theft && (!shown || !WEARS_ON_HAND.has(weaponTypeOf(main)));
   if (swordsmanArm && shown) drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised, false, true);
   else if (visibleFist && !swordsmanArm) {
     drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
   }
-  drawAvatarHand(ctx, look, hx, hy, 1, -turn, visibleFist);
+  if (theft) {
+    workFist(hx, hy, 1, turn, shown ? work : 1);
+    drawTheftGlint(ctx, opts.anim, hx, hy);
+  } else drawAvatarHand(ctx, look, hx, hy, 1, -turn, visibleFist);
   if (support) {
     drawGripHand(ctx, sleeveClass, 'fist', bx, by, support[0], support[1]);
     drawAvatarHand(ctx, look, support[0], support[1], -1, -.85);
