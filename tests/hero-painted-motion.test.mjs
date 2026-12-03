@@ -82,6 +82,22 @@ test('painted arm cuts stay on the shoulder and keep a shared swing direction wi
   }
 }));
 
+test('the Ninja waits for its matching rear outfit instead of drawing the older rig', () => withPictures((images) => {
+  const opts = { jobClass: 'ninja', weaponId: 'bronze_shuriken', hasWeapon: true, facing: { dx: 0, dy: -1 }, calm: true };
+  drawPlayer(recordArt(), 0, 0, opts);
+  const rear = images.get('assets/creatures/hero/puppet/ninja-unarmed-back.webp');
+  assert.ok(rear);
+  rear.complete = false;
+  const loading = recordArt();
+  drawPlayer(loading, 0, 0, opts);
+  assert.ok(loading.draws.some(d => d.src.endsWith('/ninja-work.webp')));
+  assert.ok(!loading.draws.some(d => d.src.endsWith('/ninja_backbody.webp')));
+  rear.complete = true;
+  const ready = recordArt();
+  drawPlayer(ready, 0, 0, opts);
+  assert.ok(ready.draws.some(d => d.src.endsWith('/ninja-unarmed-back.webp')));
+}));
+
 test('rear readiness waits for every part and the view selector can override heading', () => withPictures((images) => {
   assert.equal(heroBackReady('missing'), false);
   assert.equal(heroBackReady('zealot'), false);

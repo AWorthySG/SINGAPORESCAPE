@@ -2630,11 +2630,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const workMix = Math.min(1, anim?.ch?.mix || 0);
       const working = anim?.kind === 'skill' || workMix > 0.01;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
-      const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
+      const back = puppet && (exact || g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
       const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
       const backReady = back?.complete && back.naturalWidth > 0;
       const workReady = work?.complete && work.naturalWidth > 0;
-      const ready = north && (backReady || (!puppet || exact) && heroBackReady(opts.jobClass, opts));
+      // Wait for the matching class plate before turning the Ninja or Sniper.
+      const ready = north && (puppet ? backReady : heroBackReady(opts.jobClass, opts));
       // Turn through the edge before showing the side-on work pose. A work
       // pose already in progress and tethered props need their front hand now.
       const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
@@ -2647,7 +2648,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || himg;
-      const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
+      const layered = !puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
