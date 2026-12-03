@@ -907,8 +907,8 @@ export const CHAPTERS = [
         body: [
           'When you put a better piece into a slot, the old piece\'s refine and enchantments move across, so outgrowing a piece never wastes what you spent on it:',
           { list: [
-            '**Refine** levels swap, but at most ★10 goes across; anything above stays on the old piece.',
-            '**Enchantments** move when the new piece has none or theirs are worth less. Lines it can\'t roll stay behind.',
+            `**Refine** levels swap when the old piece has more stars. The full level carries over, up to ★${MAX_REFINE}.`,
+            '**Enchantments** fill open slots on the new piece and replace weaker lines. Each line can only move to a piece that can roll it.',
             '**Mastery** never needs moving: it belongs to the gear type.',
           ] },
           'A weapon keeps its style (a staff never takes a sword\'s upgrades). Nothing is ever copied, only moved, so swapping back and forth can\'t make more of anything.',

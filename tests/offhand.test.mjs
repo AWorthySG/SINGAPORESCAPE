@@ -14,7 +14,7 @@ import { maxHitNow } from '../src/game/statsheet.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { Game } from '../src/game/game.js';
-import { SCROLL } from '../src/game/refine.js';
+import { MAX_REFINE, SCROLL } from '../src/game/refine.js';
 import { STONE } from '../src/game/mastery.js';
 
 const SCIM = 'rune_scimitar';
@@ -193,17 +193,17 @@ test('carrying over works per hand', () => {
   // off-hand record; the main copy's record is untouched.
   const g = corsair(SCIM, 'adamant_scimitar');
   const e = g.equipment;
-  e.refines[SCIM] = 9; e.refines.adamant_scimitar = 6; e.enchants.adamant_scimitar = [{ ...CRIT }];
+  e.refines[SCIM] = 9; e.refines.adamant_scimitar = MAX_REFINE; e.enchants.adamant_scimitar = [{ ...CRIT }];
   equip(g, SCIM, { offhand: true });
   assert.ok(e.twinWorn(SCIM));
   assert.equal(e.refineLevel(SCIM), 9, 'the main copy keeps its own');
-  assert.equal(e.refineLevel(SCIM, 'off'), 6);
+  assert.equal(e.refineLevel(SCIM, 'off'), MAX_REFINE);
   assert.deepEqual(e.enchantLines(SCIM, 'off'), [CRIT]);
   assert.equal(e.refineLevel('adamant_scimitar'), 0);
   // Replacing the off-hand copy of a twin carries from the off-hand record...
   equip(g, 'dragon_scimitar', { offhand: true });
   assert.equal(e.get('shield'), 'dragon_scimitar');
-  assert.equal(e.refineLevel('dragon_scimitar'), 6);
+  assert.equal(e.refineLevel('dragon_scimitar'), MAX_REFINE);
   assert.deepEqual(e.enchantLines('dragon_scimitar'), [CRIT]);
   assert.equal(e.refineLevel(SCIM, 'off'), 0, 'moved, not copied');
   assert.equal(e.refineLevel(SCIM), 9, 'the main hand\'s record stays');

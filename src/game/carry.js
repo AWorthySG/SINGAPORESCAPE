@@ -1,7 +1,7 @@
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { MAX_ENCHANTS, ENCHANT_STEP, enchantPool, enchantLabel } from './mastery.js';
-import { MAX_REFINE, refineTag } from './refine.js';
+import { refineTag } from './refine.js';
 import { compareGear, gearRating, weaponStyle } from './gear.js';
 
 // Carrying upgrades over. When you put a better piece into a slot that already
@@ -17,18 +17,12 @@ import { aOrAn } from '../core/utils.js';
 //              comparison. A weapon must keep its style
 //              (a staff never takes a sword's upgrades), and an off-hand
 //              weapon only takes over from an off-hand weapon, not a shield.
-//   refine     the two pieces swap refine levels, but at most ★10 goes across:
-//              anything above ★10 stays behind on the old piece. A ★12 sword
-//              replaced by a plain one leaves the new sword ★10 and the old ★2;
-//              replaced by a ★3 one, the new sword is ★10 and the old ★5. The
-//              total number of levels never changes. Nothing moves when the
-//              new piece is already refined as high as what would arrive.
-//   enchants   the old lines move across when the new piece has none, or when
-//              they are worth more (lines are weighed by size against each
-//              stat's base step, so a +6% crit beats a +3% crit damage). A line
-//              the new piece can't roll (a Magic bonus line on a sword) stays
-//              behind, and the new piece's own lines go to the old one: a swap
-//              again. At most three lines on either piece.
+//   refine     the two pieces swap their full refine levels when the old
+//              piece has more stars. A ★15 sword upgraded to one at ★3 leaves
+//              the new sword at ★15 and the old at ★3.
+//   enchants   compatible lines fill free slots and replace weaker lines.
+//              Displaced lines go to the old piece if it can roll them.
+//              Both pieces keep at most three lines.
 //   not moved  mastery belongs to the gear type (every sword shares Sword
 //              mastery, see mastery.js), so a new piece of the same type
 //              already has it and there is nothing to move; quality belongs to
@@ -42,9 +36,6 @@ import { aOrAn } from '../core/utils.js';
 // Replacing the main copy of a twin carries nothing, since the copy left in the
 // off-hand goes on reading the main record (see Equipment.copyIn).
 
-/** The most refine levels that move to a new piece. */
-export const CARRY_CAP = 10;
-
 /** Is `newId` (a copy of quality `q`) a better piece than `oldId` worn in `slot`, so it should take its upgrades? */
 export function isBetterPiece(newId, oldId, equipment, slot, q = null, upgrade = false) {
   if (!newId || !oldId || newId === oldId) return false;
@@ -56,12 +47,39 @@ export function isBetterPiece(newId, oldId, equipment, slot, q = null, upgrade =
   return compareGear(newId, equipment, slot, q)?.verdict === 'upgrade';
 }
 
-// How much a set of enchant lines is worth: each line as a multiple of its stat's base step.
-const linesWorth = (lines) => lines.reduce((s, l) => s + l.value / (ENCHANT_STEP[l.stat] || 1), 0);
+// Compare each line in units of its stat's base step. Equal lines on the new
+// piece get priority, so a tie never moves an enchant for no gain.
+function planEnchantCarry(oldId, newId, oldLines, newLines) {
+  if (!oldLines.length) return null;
+  const oldPool = new Set(enchantPool(oldId)), newPool = new Set(enchantPool(newId));
+  const ranked = [];
+  let locked = 0;
+  newLines.forEach((line, index) => {
+    if (oldPool.has(line.stat)) ranked.push({ line, index, worn: false });
+    else locked++;
+  });
+  oldLines.forEach((line, index) => {
+    if (newPool.has(line.stat)) ranked.push({ line, index, worn: true });
+  });
+  const worth = ({ line }) => line.value / (ENCHANT_STEP[line.stat] || 1);
+  ranked.sort((a, b) => worth(b) - worth(a));
+  const slots = MAX_ENCHANTS - locked;
+  const moving = new Set(ranked.slice(0, slots).filter((pick) => pick.worn).map(({ index }) => index));
+  if (!moving.size) return null;
+  const returning = new Set(ranked.slice(slots).filter((pick) => !pick.worn).map(({ index }) => index));
+  const skipped = oldLines.filter((line) => !newPool.has(line.stat));
+  return {
+    moved: oldLines.filter((_, index) => moving.has(index)),
+    kept: newLines.filter((_, index) => !returning.has(index)),
+    skipped,
+    oldLeft: [...skipped, ...oldLines.filter((line, index) => newPool.has(line.stat) && !moving.has(index)),
+      ...newLines.filter((_, index) => returning.has(index))],
+  };
+}
 
 /** What would move if `newId` (a copy of quality `q`) went into `slot` now (call it before the swap).
  *  Returns null when nothing would, or { from, to, slot, refine, enchants }:
- *  refine { carried, oldLeft } and enchants { moved, skipped, oldLeft }, each
+ *  refine { carried, oldLeft } and enchants { moved, kept, skipped, oldLeft }, each
  *  null when that part doesn't move. `upgrade` is a swap that won Equip best's comparison. */
 export function planCarry(equipment, newId, slot, q = null, { upgrade = false } = {}) {
   const oldId = equipment.get(slot);
@@ -70,16 +88,9 @@ export function planCarry(equipment, newId, slot, q = null, { upgrade = false } 
   const fromCopy = equipment.copyIn?.(slot) || 'main', toCopy = equipment.copyFor?.(newId, slot) || 'main';
   // The main record stays in use while the type is worn in the other hand.
   if (fromCopy === 'main' && EQUIP_SLOTS.some((s) => s !== slot && equipment.get(s) === oldId)) return null;
-  let refine = null, enchants = null;
   const from = equipment.refineLevel(oldId, fromCopy), own = equipment.refineLevel(newId, toCopy);
-  const carried = Math.min(from, CARRY_CAP);
-  if (carried > own) refine = { carried, oldLeft: Math.min(MAX_REFINE, own + from - carried) };
-  const oldLines = equipment.enchantLines(oldId, fromCopy), newLines = equipment.enchantLines(newId, toCopy);
-  const pool = new Set(enchantPool(newId));
-  const fit = oldLines.filter((l) => pool.has(l.stat)), skipped = oldLines.filter((l) => !pool.has(l.stat));
-  if (fit.length && (!newLines.length || linesWorth(fit) > linesWorth(newLines))) {
-    enchants = { moved: fit.slice(0, MAX_ENCHANTS), skipped, oldLeft: [...skipped, ...newLines].slice(0, MAX_ENCHANTS) };
-  }
+  const refine = from > own ? { carried: from, oldLeft: own } : null;
+  const enchants = planEnchantCarry(oldId, newId, equipment.enchantLines(oldId, fromCopy), equipment.enchantLines(newId, toCopy));
   if (!refine && !enchants) return null;
   return { from: oldId, to: newId, slot, fromCopy, toCopy, refine, enchants };
 }
@@ -111,7 +122,7 @@ export function applyCarry(equipment, plan, { quiet = false } = {}) {
   }
   if (enchants) {
     const et = map('enchant', plan.toCopy), ef = map('enchant', plan.fromCopy);
-    et[to] = enchants.moved.map((l) => ({ ...l }));
+    et[to] = [...enchants.kept, ...enchants.moved].map((l) => ({ ...l }));
     if (enchants.oldLeft.length) ef[from] = enchants.oldLeft.map((l) => ({ ...l })); else delete ef[from];
   }
   if (!quiet) equipment._changed();

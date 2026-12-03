@@ -168,8 +168,8 @@ test('Equip Best can pick a plain Dragon sword for its potential while only tran
   assert.equal(g.equipBest(), 1);
   assert.equal(eq.get('weapon'), candidate);
   assert.equal(eq.qualityIn('weapon'), null);
-  assert.equal(eq.refineLevel(candidate), 10, 'only the actual carry cap transfers');
-  assert.equal(eq.refineLevel(worn), 5);
+  assert.equal(eq.refineLevel(candidate), MAX_REFINE, 'the full refine transfers');
+  assert.equal(eq.refineLevel(worn), 0);
   assert.deepEqual(eq.enchantLines(candidate), lines, 'the actual lines transfer, at their actual magnitudes');
   assert.equal(g.inventory.slots.find((slot) => slot?.id === worn)?.q, 'mythic');
   assert.equal(g.equipBest(), 0);
