@@ -59,7 +59,7 @@ import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, targetTag, ta
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
-import { visibleAppearance } from '../game/appearance.js';
+import { equippedWeaponAppearance } from '../game/appearance.js';
 import { fieldForecast } from '../game/fieldweather.js';
 import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart.js';
 import { petDrawable } from './petsprite.js';
@@ -761,20 +761,13 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = game.player.swingProgress();
         if (sk >= 0 && style === 'magic') this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
-        const weaponId = game.equipment.get('weapon');
-        const offhand = game.equipment.get('shield'), dualWield = game.equipment.isDualWielding();
-        const offhandWeapon = !!offhand && !!getItem(offhand).equip?.weaponType;
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-          anim, calm, light: characterLight, low: game.lowFx, appearance: visibleAppearance(game),
+          anim, calm, light: characterLight, low: game.lowFx,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
-          hasBody: !!game.equipment.get('body'), hasWeapon: !!weaponId, weaponType: style,
-          weaponId, offhandWeaponId: offhandWeapon ? offhand : null,
-          hasCape: !!game.equipment.get('cape'), hasHelm: !!game.equipment.get('head'),
-          hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand),
-          offhandWeapon,
-          dualWield, prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
+          ...equippedWeaponAppearance(game.equipment), weaponType: style,
+          prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
           gait: { phase: game.player.walkPhase, move: game.player.animMove, run: game.player.running,
             turn: game.player.turnT / TURN_MS },
         });

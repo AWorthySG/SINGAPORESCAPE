@@ -1,63 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readAppearance, visibleAppearance } from '../src/game/appearance.js';
+import { equippedWeaponAppearance, readAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
 
-test('the visible look follows actual armour and accessories as gear is swapped and removed', () => {
+test('the class portrait receives the exact weapon and ignores armour and accessories', () => {
   const equipment = new Equipment();
-  const game = { equipment };
-  assert.equal(visibleAppearance(game), null);
+  const empty = { weaponId: null, offhandWeaponId: null, hasWeapon: false, dualWield: false };
+  assert.deepEqual(equippedWeaponAppearance(), empty);
+  assert.deepEqual(equippedWeaponAppearance(equipment), empty);
 
-  const set = { head: 'bronze_helm', cape: 'batik_cape', body: 'bronze_platebody', legs: 'bronze_platelegs',
-    hands: 'bronze_gauntlets', feet: 'bronze_boots', shield: 'bronze_kiteshield', amulet: 'gold_amulet', ring: 'gold_ring' };
+  const set = { head: 'aworthy_full_helm', cape: 'aworthy_cape', body: 'aworthy_platebody', legs: 'aworthy_platelegs',
+    hands: 'aworthy_gauntlets', feet: 'aworthy_boots', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
   for (const [slot, id] of Object.entries(set)) equipment.set(slot, id);
-  for (const [slot, id] of Object.entries(set)) assert.equal(visibleAppearance(game)[slot], id);
-
-  equipment.set('body', 'aworthy_platebody');
-  equipment.set('feet', 'aworthy_boots');
-  equipment.clearSlot('head');
-  const look = visibleAppearance(game);
-  assert.equal(look.body, 'aworthy_platebody');
-  assert.equal(look.feet, 'aworthy_boots');
-  assert.equal(look.crest, true);
-  assert.equal(look.head, null);
-
-  equipment.clearSlot('body');
-  assert.equal(visibleAppearance(game).crest, undefined);
-  for (const slot of Object.keys(set)) equipment.clearSlot(slot);
-  assert.equal(visibleAppearance(game), null);
+  equipment.set('weapon', 'aworthy_crossbow');
+  const crossbow = { ...empty, weaponId: 'aworthy_crossbow', hasWeapon: true };
+  for (const id of ['aworthy_quiver', 'aworthy_tome', 'aworthy_kiteshield']) {
+    equipment.set('shield', id);
+    assert.deepEqual(equippedWeaponAppearance(equipment), crossbow);
+  }
+  equipment.set('weapon', 'bronze_crossbow');
+  assert.deepEqual(equippedWeaponAppearance(equipment), { ...crossbow, weaponId: 'bronze_crossbow' });
 });
 
-test('shields and tomes are held, quivers are worn, and second weapons use their own renderer', () => {
+test('a lone off-hand weapon and both members of a dual pair are shown', () => {
   const equipment = new Equipment();
-  const game = { equipment };
-  equipment.set('shield', 'aworthy_tome');
-  assert.equal(visibleAppearance(game).shield, 'aworthy_tome');
-  assert.equal(visibleAppearance(game).quiver, null);
-  equipment.set('shield', 'aworthy_quiver');
-  assert.equal(visibleAppearance(game).quiver, 'aworthy_quiver');
-  assert.equal(visibleAppearance(game).shield, null);
-  equipment.set('shield', 'bronze_dagger');
   equipment.set('weapon', 'bronze_dagger');
-  assert.equal(visibleAppearance(game), null);
+  equipment.set('shield', 'iron_dagger');
+  assert.deepEqual(equippedWeaponAppearance(equipment), {
+    weaponId: 'bronze_dagger', offhandWeaponId: 'iron_dagger', hasWeapon: true, dualWield: true,
+  });
+  equipment.clearSlot('weapon');
+  assert.deepEqual(equippedWeaponAppearance(equipment), {
+    weaponId: null, offhandWeaponId: 'iron_dagger', hasWeapon: false, dualWield: false,
+  });
 });
 
-test('wardrobe selections and saved dyes override the equipped look only where selected', () => {
-  const equipment = new Equipment();
-  equipment.set('head', 'aworthy_full_helm');
-  equipment.set('cape', 'aworthy_cape');
-  equipment.set('body', 'aworthy_platebody');
-  const game = { equipment, appearance: readAppearance({ head: 'bronze_helm', cape: 'equipped', weapon: 'bronze_dagger', dye: 'pandan' }) };
-  const look = visibleAppearance(game);
-  assert.equal(look.head, 'bronze_helm');
-  assert.equal(look.cape, 'aworthy_cape');
-  assert.equal(look.body, 'aworthy_platebody');
-  assert.equal(look.dye.id, 'pandan');
-  assert.equal(look.weapon, undefined);
-
-  game.appearance = readAppearance({ head: 'class', cape: 'class', weapon: 'class' });
-  assert.deepEqual(game.appearance, { head: 'class', cape: 'class' });
-  assert.equal(visibleAppearance(game).head, null);
-  assert.equal(visibleAppearance(game).cape, null);
-  assert.equal(visibleAppearance(game).crest, true);
+test('old cosmetic choices still load with their existing values', () => {
+  const itemLooks = { head: 'bronze_helm', cape: 'batik_cape', weapon: 'bronze_dagger', dye: 'pandan' };
+  assert.deepEqual(readAppearance(itemLooks), itemLooks);
+  assert.deepEqual(readAppearance({ head: 'equipped', cape: 'class', weapon: 'class', dye: 'unknown' }),
+    { head: 'equipped', cape: 'class' });
 });

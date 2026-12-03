@@ -17,7 +17,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { TURN_MS } from '../game/character.js';
-import { visibleAppearance } from '../game/appearance.js';
+import { equippedWeaponAppearance } from '../game/appearance.js';
 import { drawCreature, drawPlayer, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
@@ -1494,17 +1494,13 @@ export class TerrainFx {
       const sc = (p.def && p.def.scale) || 1;
       this._reflect(ctx, tiles, ox, oy, cx, cy + 12 * sc, surfaceTime, p.x, () => {
         if (hero) {
-          const weaponId = game.equipment?.get('weapon') ?? null;
-          const offhandWeaponId = game.equipment?.isDualWielding?.() ? game.equipment.get('shield') : null;
-          // Fishing and kite hands write canvas coordinates as they draw.
-          // The reflected hands must never overwrite the visible tethers.
+          // The reflected hands must never overwrite the visible fishing and kite tethers.
           const anim = heroAnim && { ...heroAnim, low: true, trail: null, trail2: null, kite: null,
             fish: heroAnim.fish && { ...heroAnim.fish } };
           drawPlayer(ctx, cx, cy - 2, { time: timeMs, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
             anim, gait: { phase: p.walkPhase, move: p.animMove, run: p.running, turn: p.turnT / TURN_MS },
             hurt: p.strikeWait > 0 ? 0 : p.hurt,
-            hasWeapon: !!weaponId, weaponType: game.combatMode ? game.combatMode() : 'melee', weaponId, offhandWeaponId,
-            appearance: visibleAppearance(game) });
+            ...equippedWeaponAppearance(game.equipment), weaponType: game.combatMode?.() || 'melee' });
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, low: true });
