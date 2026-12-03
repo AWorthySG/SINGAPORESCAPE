@@ -137,7 +137,8 @@ function ensureFoe(game, l, st) {
 export function regionGuide(game, id) {
   const l = LINE_BY_ID[id], q = game.quests[id];
   if (!l || !q) return { text: '', kind: 'none' };
-  const talk = (npcId, text) => ({ kind: 'npc', npcId, text });
+  const local = l.townErrand ? { zone: l.region } : {};
+  const talk = (npcId, text) => ({ kind: 'npc', npcId, ...local, text });
   if (q.state === 'done') return { text: 'Complete', kind: 'none' };
   if (q.state !== 'active') {
     if (game.fightLevel() < l.level) return { text: `Reach fight level ${l.level} to start`, kind: 'none' };
@@ -155,7 +156,6 @@ export function regionGuide(game, id) {
       const recipient = st.to || l.giver;
       if (l.townErrand && (left <= 0 || alternativeReady(game, st.alternative))) return talk(recipient, `Hand in to ${getNpc(recipient).name}`);
       if (left <= 0) return talk(recipient, `${st.text} (${st.qty}/${st.qty})`);
-      const local = l.townErrand ? { zone: l.region } : {};
       for (const v of st.via) {
         if (v.need) {
           const needed = v.qty ?? left;
@@ -164,7 +164,7 @@ export function regionGuide(game, id) {
           continue;
         }
         if (v.shop) return { kind: 'npc', npcId: v.shop, ...local, buy: { item: st.item, qty: st.qty }, text: `${st.text} (${have}/${st.qty})` };
-        return { kind: 'obj', objId: v.obj, ...local, ...(v.make ? { make: st.item } : {}), text: `${st.text} (${have}/${st.qty})` };
+        return { kind: 'obj', objId: v.obj, ...local, ...(v.make ? { make: st.item, makeNeeded: left } : {}), text: `${st.text} (${have}/${st.qty})` };
       }
       return talk(st.to || l.giver, st.text);
     }
@@ -319,7 +319,9 @@ export function regionAction(game, action) {
     case 'auto': {
       if (q.state === 'notStarted') return startLine(game, l);
       const st = l.steps[q.step];
-      return stepAtNpc(game, l, !!(l.townErrand && st?.kind === 'give' && game.inventory.count(st.item) < st.qty && alternativeReady(game, st.alternative)));
+      const useAlternative = l.townErrand && st?.kind === 'give' && game.inventory.count(st.item) < st.qty
+        && alternativeReady(game, st.alternative);
+      return stepAtNpc(game, l, useAlternative);
     }
     case 'tp': return regionTeleport(game, id);
     case 'shop':

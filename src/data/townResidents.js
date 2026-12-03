@@ -37,7 +37,7 @@ export const TOWN_RESIDENTS = {
     question: 'What are the packets for?', answer: 'Some are for the kitchen and some are for tea. I started tying them with different strings after my brother put the wrong bundle in his soup.',
   },
   town_chinatown_aifong: {
-    name: 'Aifong', at: [90, 67], art: 'life_auntie_kim', tint: 'hue-rotate(-30deg) saturate(0.86)', routine: 'villager',
+    name: 'Aifong', at: [89, 66], art: 'life_auntie_kim', tint: 'hue-rotate(-30deg) saturate(0.86)', routine: 'villager',
     examine: 'Aifong counts the market takings for her family’s stall.',
     remark: 'Ah, that’s where the last coin went.',
     greeting: 'I can add up a day’s takings in my head, unless someone asks me what’s for lunch halfway through.',
@@ -73,7 +73,7 @@ export const TOWN_RESIDENTS = {
     question: 'What happens on the promenade?', answer: 'Sketchers come down early. By evening the walkers have the whole sunset to themselves.',
   },
   town_marina_jolene: {
-    name: 'Jolene Ng', at: [176, 141], art: 'rq_nadia', tint: 'hue-rotate(-38deg) saturate(0.85)', contact: true,
+    name: 'Jolene Ng', at: [177, 141], art: 'rq_nadia', tint: 'hue-rotate(-38deg) saturate(0.85)', contact: true,
     examine: 'Jolene carries stock between the market tables.',
     greeting: 'If you see a crate of bowls with a blue ribbon, it’s mine. I’ve already been back to the wrong stall twice.',
     question: 'When do the hawkers open?', answer: 'You can still get a bite after dark. The shutters come partway down, but the hawkers keep the lamps on.',

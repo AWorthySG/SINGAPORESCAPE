@@ -3,8 +3,9 @@
 export const TOWN_DISTRICTS = {
   kampong_glam: {
     name: 'Kampong Glam', region: 'Kampong Glam', square: [46, 46, 70, 64],
-    lanes: [[44, 49, 46, 59, 'STONE'], [70, 55, 72, 62, 'STONE'], [67, 61, 72, 66, 'STONE'], [63, 44, 68, 47, 'STONE']],
-    props: [['shophouse_row_mint', 65, 45], ['heritage_lamp', 44, 49], ['bicycle', 44, 57],
+    lanes: [[44, 49, 46, 56, 'STONE'], [45, 57, 46, 59, 'STONE'], [70, 55, 72, 62, 'STONE'],
+      [67, 61, 72, 66, 'STONE'], [63, 44, 68, 47, 'STONE']],
+    props: [['shophouse_row_mint', 65, 45], ['heritage_lamp', 44, 49], ['bicycle', 45, 57],
       ['kopitiam_table', 72, 63], ['lantern_post', 72, 65], ['tiled_planter', 71, 61]],
   },
   chinatown: {
@@ -15,15 +16,15 @@ export const TOWN_DISTRICTS = {
   },
   pulau_ubin: {
     name: 'Pulau Ubin kampong', region: 'Pulau Ubin', square: [182, 40, 198, 49],
-    lanes: [[196, 40, 201, 49, 'WOOD'], [197, 38, 201, 41, 'WOOD']],
-    props: [['stilt_house', 199, 40], ['rattan_chair', 197, 41], ['laundry_pole', 201, 48],
+    lanes: [[196, 40, 201, 47, 'WOOD'], [196, 48, 200, 49, 'WOOD'], [197, 38, 201, 41, 'WOOD']],
+    props: [['stilt_house', 199, 40], ['rattan_chair', 197, 41], ['laundry_pole', 200, 48],
       ['bicycle', 199, 42], ['kelong_net', 200, 47], ['heritage_lamp', 201, 41]],
   },
   marina_bay: {
     name: 'Marina Bay', region: 'Marina Bay', square: [178, 128, 206, 147],
-    lanes: [[174, 132, 179, 145, 'STONE']],
-    props: [['shophouse_row_peach', 174, 136], ['orchid_planter', 174, 138], ['push_cart', 177, 139],
-      ['bay_bench', 175, 141], ['fountain_small', 177, 143], ['promenade_rail_corner', 174, 144]],
+    lanes: [[175, 132, 179, 141, 'STONE'], [176, 142, 179, 145, 'STONE']],
+    props: [['shophouse_row_peach', 175, 137], ['orchid_planter', 175, 138], ['push_cart', 177, 139],
+      ['bay_bench', 175, 141], ['fountain_small', 177, 143], ['promenade_rail_corner', 176, 144]],
   },
   changi: {
     name: 'Changi Village', region: 'Changi Coast', square: [257, 52, 259, 54],
@@ -52,8 +53,8 @@ export const TOWN_DISTRICTS = {
   rift_outpost: {
     name: 'Rift Outpost', region: 'The Shadow Rift', square: [250, 208, 274, 222],
     lanes: [[252, 204, 259, 211, 'STONE']],
-    props: [['rift_obelisk', 257, 205], ['void_brazier', 255, 204], ['ghost_lantern', 253, 207],
-      ['sandbag_wall', 253, 208], ['offering_table', 256, 208], ['bay_bench', 259, 209]],
+    props: [['rift_obelisk', 257, 205], ['void_brazier', 259, 211], ['ghost_lantern', 253, 207],
+      ['sandbag_wall', 258, 210], ['offering_table', 256, 208], ['bay_bench', 259, 209]],
   },
   transit_road: {
     name: 'Transit Road, Nee Soon Camp', region: 'Transit Road, Nee Soon Camp', square: [434, 149, 454, 157],

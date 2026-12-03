@@ -170,6 +170,7 @@ const QUEST_FOR_DIALOGUE = new Map(Object.entries({
 // Stations whose menu auto quest runs with "make everything" (autoprocess.js kinds).
 const AUTO_QUEST_STATION = { furnace: 'smelt', range: 'cook', fire: 'cook', anvil: 'smith', craft: 'craft', fletch: 'fletching', herblore: 'herblore',
   saw: 'saw', kiln: 'kiln', build: 'build', homebench: 'homebench', papermaking: 'papermaking' };
+const TOWN_ERRAND_WALK_LIMIT = 30;   // Walk across town before paying for a shortcut.
 
 // The hunting snare joined the kit late: traps did nothing without one, and new
 // players took the trap for broken. (Anyone without one gets it from the Kampong Guide.)
@@ -2178,11 +2179,11 @@ export class Game {
     if (chebyshev(end.x, end.y, target.x, target.y) <= range) return plan.path;
   }
 
-  _objectTravel(objects) {
+  _objectTravel(objects, { walkLimit = 0 } = {}) {
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
-      return gatheringTravel(this, objects);
+      return gatheringTravel(this, objects, { walkLimit });
     }
-    return planTravel(this, objects, { range: 1 });
+    return planTravel(this, objects, { range: 1, walkLimit });
   }
 
   travelToTile(tile, destination = null) {
@@ -7898,7 +7899,7 @@ export class Game {
       const trip = this._questNpcTravel(g.npcId, g.zone);
       ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc), resume);
     } else if (g.kind === 'obj') {
-      const trip = this._objectTravel(this._questObjects(g));
+      const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
       ok = this._travelAction(trip, () => this.defaultObjectAction(trip.goal), resume);
     } else if (g.kind === 'light') {
       if (this.burnableLogs().length) ok = this.startFiremaking() !== false;
@@ -7940,7 +7941,7 @@ export class Game {
       && (!zone || this.world.zoneAt(n.spawnX, n.spawnY)?.name === zone)).map((npc) => ({
       npc, x: npc.isMoving ? npc.tx : npc.x, y: npc.isMoving ? npc.ty : npc.y,
     }));
-    return planTravel(this, targets, { range: 1 });
+    return planTravel(this, targets, { range: 1, walkLimit: zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
   }
 
   _questObjects(guide) {
@@ -8084,17 +8085,18 @@ export class Game {
     } else if (g.kind === 'obj') {
       // A farm patch has to be one you can use now: ripe, or empty with a seed to plant.
       const seed = this.inventory.slots.some((sl) => sl && CROP_BY_SEED[sl.id]);
-      const trip = this._objectTravel(this._questObjects(g).filter((o) =>
-        o.def.type !== 'farm' || (o.crop ? !(o.growLeft > 0) : seed)));
+      const objects = this._questObjects(g).filter((o) => o.def.type !== 'farm' || (o.crop ? !(o.growLeft > 0) : seed));
+      const trip = this._objectTravel(objects, { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
       if (!trip) { this.toggleAutoQuest(false, `I can't find anywhere reachable to "${g.text}".`); return; }
-      const o = trip.goal, make = AUTO_QUEST_STATION[o.def.type];
+      const o = trip.goal, make = AUTO_QUEST_STATION[o.def.type === 'islandworkshop' ? o.def.skill : o.def.type];
       if (make) {
         // A step that names what it wants makes just that, so a spare
         // ore from a lucky swing isn't smelted into a lesser bar.
         let job = nextJob(this, make);
         for (const skip = new Set(); g.make && job && job.recipe?.result !== g.make; job = nextJob(this, make, skip)) skip.add(jobKey(job));
         if (!job) { this.toggleAutoQuest(false, `you don't have what you need to "${g.text}".`); return; }
-        this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o }, o, true) : this.startAll(make, o), resume);
+        const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
+        this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
       } else {
         if (this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or drop something and switch it back on.'); return; }
         this._travelAction(trip, () => this.defaultObjectAction(o), resume);
@@ -8119,7 +8121,8 @@ export class Game {
     // A lesson step that sends you shopping (a vial, a knife, seeds): buy it.
     const g = this.questGuide(id);
     if (g.buy && npc.def.role === 'shop') {
-      if (this.inventory.count(g.buy.item) < g.buy.qty) this.buyItem(npc.def.shop, g.buy.item, g.buy.qty);
+      const missing = g.buy.qty - this.inventory.count(g.buy.item);
+      if (missing > 0) this.buyItem(npc.def.shop, g.buy.item, g.zone ? missing : g.buy.qty);
       return;
     }
     if (id === 'mystic_trial' && q.state === 'active' && npc.def.role === 'shop') {

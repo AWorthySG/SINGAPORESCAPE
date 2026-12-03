@@ -50,8 +50,9 @@ function getSupplies(game, errand, step) {
       assert.equal(trip?.goal.npc.npcId, source.shop);
       assert.equal(game.world.zoneAt(trip.goal.x, trip.goal.y)?.name, errand.region);
       game._placePlayer(trip.goal.x, trip.goal.y);
+      game.inventory.add(step.item, 1);
       game._autoQuestTalk(errand.id, trip.goal.npc);
-      assert.ok(game.inventory.count(step.item) >= step.qty, 'the local shop has the requested stock');
+      assert.equal(game.inventory.count(step.item), step.qty, 'auto quest buys only the missing supplies at the local shop');
     } else {
       assert.equal(guide.objId, source.obj);
       assert.ok(game.questTravel(errand.id), `${errand.name} can walk to ${source.obj} with Go`);
@@ -121,4 +122,29 @@ test('a town errand can resume after saving, and auto quest accepts the Kranji c
   assert.equal(resumed.quests[errand.id].step, 1);
   assert.ok(!questNeeds(resumed).has(step.alternative.item));
   assert.ok(regionDialogue(resumed, contact).start.text, 'the contact still offers ordinary conversation');
+});
+
+test('auto quest walks between local errands, and makes only the requested batches', () => {
+  const game = townGame('singapore');
+  game.checkAchievements = () => {};
+  const orders = [
+    ['town_tags_for_arab_street', [['paper_reed', 8, 6]]],
+    ['town_ubin_jetty_hinge', [['copper_ore', 12, 10], ['tin_ore', 12, 10]]],
+  ];
+  for (const [id, ingredients] of orders) {
+    const errand = TOWN_ERRANDS.find((entry) => entry.id === id);
+    accept(game, errand);
+    for (const [item, qty] of ingredients) game.inventory.add(item, qty);
+    const coins = game.inventory.count('coins');
+    const off = game.bus.on('quest', () => {
+      if (game.quests[id].state === 'done') game.toggleAutoQuest(false);
+    });
+    game.autoQuestId = id;
+    game.toggleAutoQuest(true);
+    for (let n = 0; game.quests[id].state !== 'done' && n < 220; n++) game.update(600);
+    off();
+    assert.equal(game.quests[id].state, 'done', `${errand.name} finishes without opening a crafting menu`);
+    assert.equal(game.inventory.count('coins'), coins + errand.coins, `${errand.name} does not charge for nearby travel`);
+    for (const [item, , left] of ingredients) assert.ok(game.inventory.count(item) >= left, `keep spare ${item}`);
+  }
 });

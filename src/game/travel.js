@@ -14,12 +14,17 @@ export function legalMrtDeparture(world, x, y) {
 
 /** Build the network from the current map. Transit uses its real arrival
  *  tiles, including the dry fallback if an entrance has become blocked. */
-export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true, details = false } = {}) {
+export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true, details = false, walkLimit = 0 } = {}) {
   // Auto battle and auto quest's own trips never go to, or ride into, a region
   // far above you (autoflow.js deadlyZone); one you tap for yourself still can.
   const guard = game._autoTrip && (game.autoBattle || game.autoQuest);
   if (guard) goals = goals.filter((o) => !deadlyAt(game, o.x, o.y));
   if (!goals.length) return null;
+  if (walkLimit > 0) {
+    const nearby = goals.filter((o) => Math.max(Math.abs(o.x - from.x), Math.abs(o.y - from.y)) <= walkLimit + range);
+    const walk = findTravelRoute(cfg, from, nearby, { range, details });
+    if (walk && walk.path.length <= walkLimit) return walk;
+  }
   const { world } = game;
   const arrivalAt = ({ x, y }) => game._nearestFree(x, y);
   const stations = fare && hasMrtFareAndClearance(game)
