@@ -28,6 +28,12 @@ export const DOT_KINDS = {
 };
 
 export const BOSS_ABILITIES = {
+  bellroot_warden: { name: 'Brass Knell', desc: 'The Warden sounds its bell and strikes with a heavy root.', color: '#e0b66a',
+    fx: [{ t: 'strike', mul: 1.25 }], hazards: ['line', 'nova'] },
+  porcelain_tide_queen: { name: 'Cobalt Undercurrent', desc: 'The Queen sends cold water swirling across the reef.', color: '#86cbf4',
+    fx: [{ t: 'dot', kind: 'chill', per: 0.2, ticks: 3 }], hazards: ['ring', 'twin'] },
+  monsoon_weaver: { name: 'Thread the Storm', desc: 'The Weaver pulls thunder through both wings and strikes twice.', color: '#b48aff',
+    fx: [{ t: 'strike', mul: 0.7, hits: 2 }], hazards: ['chase', 'cross'] },
   boar_king: { name: 'Tusk Charge', desc: 'Charges you down, gores you and leaves you reeling.', color: '#a8743a',
     fx: [{ t: 'blink' }, { t: 'strike', mul: 1.8 }, { t: 'knock', dist: 3 }], hazards: ['line', 'blast'] },
   goblin_warchief: { name: 'Rally the Horde', desc: 'Calls three goblins to the fight.', color: '#4f9a3f',

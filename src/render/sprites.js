@@ -28,6 +28,7 @@ import { REGION_GIVERS } from '../data/regionQuests.js';
 import { RESIDENTS } from '../data/consequences.js';
 import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
+import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
@@ -174,6 +175,7 @@ export const creaturePngs = () => new Set(CREATURE_PNGS);
 // Every rank of a species (Young, Wild, Feral...) and its champions share it, and
 // it takes priority over the archetype art above.
 const SPECIES_ART = new Set([
+  ...WILDLIFE.map((w) => w.family),
   'bandit', 'box_jellyfish', 'chicken', 'civet', 'forest_drake', 'fruit_bat', 'giant_crab', 'goblin',
   'hornbill', 'imp', 'jungle_spider', 'king_cobra', 'macaque', 'monitor_lizard', 'mosquito',
   'mud_crab', 'outlaw', 'pangolin', 'rat', 'reef_shark', 'saltwater_crocodile', 'sambar_deer',
@@ -234,6 +236,7 @@ export const speciesArt = () => new Set(SPECIES_ART);
 // Painted art for individual bosses (assets/creatures/bosses/<npcId>.webp).
 // It already wears its own crown, so the drawn crown insignia is skipped.
 const BOSS_ART = new Set([
+  ...WILDLIFE_BOSSES.map((b) => b.id),
   'bone_colossus', 'chilli_crab', 'demon_lord', 'durian_behemoth', 'lion_of_light', 'molten_golem',
   'orang_minyak', 'sand_scorpion_king', 'sentosa_kraken', 'shadow_sovereign', 'wilderness_warlord', 'kusu_tortoise', 'rift_tyrant', 'coney_behemoth', 'supertree_guardian', 'eternal_wyrm', 'kranji_buffalo_king',
   'merlion', 'the_garuda', 'ancient_tembusu', 'reservoir_serpent', 'boar_king', 'tualang_treant', 'night_safari_tiger',

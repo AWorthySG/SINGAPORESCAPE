@@ -12,6 +12,7 @@ import { assignFishSpots } from './fishspots.js';
 import { placeDiveSpots } from './divereefs.js';
 import { placeDigSites } from './digsites.js';
 import { placeBestiary } from './bestiaryPlace.js';
+import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 
 // How many of each monster kind populate the world.
 export const MONSTER_COPIES = 5;
@@ -1625,7 +1626,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   {
     const taken = new Set(npcSpawns.map((sp) => key(sp.x, sp.y)));
     const nodes = objects.filter((o) => OBJECTS[o.objId]?.skill);
-    const clear = (x, y) => !nodes.some((o) => Math.abs(o.x - x) <= STARTER_LAIR_GAP && Math.abs(o.y - y) <= STARTER_LAIR_GAP);
+    const clear = (x, y, gap = STARTER_LAIR_GAP) => !nodes.some((o) => Math.abs(o.x - x) <= gap && Math.abs(o.y - y) <= gap);
     for (const id of STARTER_BOSS_IDS) {
       const [lx, ly] = NPCS[id].lair, z = zoneByName(NPCS[id].zone);
       let at = null;
@@ -1635,6 +1636,29 @@ export function buildWorld({ groves: withGroves = true } = {}) {
         if (LANDABLE.includes(get(x, y)) && isFree(x, y) && !taken.has(key(x, y)) && !inTown(x, y) && !inNewTown(x, y) && clear(x, y)) at = [x, y];
       }
       if (at) { placeNpc(id, at[0], at[1], 3); taken.add(key(at[0], at[1])); }
+    }
+    // Authored sites are placed after the seeded world so they do not move
+    // existing spawns or resources. Fight sites stay clear of gathering nodes.
+    const standable = (x, y) => isFree(x, y) && LANDABLE.includes(get(x, y));
+    function placeWildlife(id, site, zone, boss) {
+      const [sx, sy] = site, z = zoneByName(zone);
+      for (let r = 0; r <= 28; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = sx + dx, y = sy + dy;
+        if (x < z.x0 || x > z.x1 || y < z.y0 || y > z.y1 || !standable(x, y)
+          || taken.has(key(x, y)) || inTown(x, y) || inNewTown(x, y)
+          || STATIONS.some((s) => gapTo(x, y, s) < MRT_CLEAR)) continue;
+        if (boss && (!clear(x, y, 4) || ![[-2, 0], [2, 0], [0, -2], [0, 2]].every(([a, b]) => standable(x + a, y + b)))) continue;
+        placeNpc(id, x, y, boss ? 3 : 2);
+        taken.add(key(x, y));
+        return;
+      }
+    }
+    for (const b of WILDLIFE_BOSSES) placeWildlife(b.id, b.site, b.zone, true);
+    for (const w of WILDLIFE) {
+      for (const [i, [id]] of w.forms.entries()) {
+        for (const side of [-1, 1]) placeWildlife(id, [w.site[0] + i * 6, w.site[1] + side * 4], w.zone, false);
+      }
     }
   }
 

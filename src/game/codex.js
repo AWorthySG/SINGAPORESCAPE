@@ -192,6 +192,7 @@ export function codexEntry(game, id) {
     race: { id: rid, name: race.name, icon: race.icon, desc: race.desc },
     championCapable: championCapable(d),
   };
+  if (d.groundMove) e.groundMove = d.groundMove;
   // A boss's armour type, like its mechanic, is shown from the start: it says who should take it on.
   const bt = bossTypeOf(d);
   if (bt) e.armourType = { id: d.armourType, name: bt.name, icon: bt.icon, hint: bt.hint };

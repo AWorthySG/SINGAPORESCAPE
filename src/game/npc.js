@@ -84,6 +84,7 @@ export class NPC extends Character {
     this.heavyEvery = (!this.def.boss && (this.def.level || 0) >= 12) ? (this.def.noDice ? 4 : randInt(3, 6)) : 0;
     this.heavyCount = 0;
     this.windup = 0;              // 1 while a heavy blow is charging
+    this.groundMoveUntil = 0;
     this.telegraph = 0;          // ticks the "!" warning is shown
     // Bosses mark the ground before a big area attack; step out of the red to dodge.
     this.aoeCooldown = this.def.boss ? 5 : 0;
@@ -114,6 +115,7 @@ export class NPC extends Character {
     this.wounds = undefined; this.slowTicks = undefined; this._baseStepMul = undefined; this._runesSpent = undefined;
     this._bossBase = undefined; this._bossScaledDef = undefined; this._bossScale = undefined;
     this.mech = undefined; this.mechHealer = undefined; this._mechCd = undefined; this._mechN = undefined;
+    this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
     if (!this.def.noDice) this.maybeChampion(false);
@@ -234,6 +236,7 @@ export class NPC extends Character {
         return;
       }
       const t = this.target;
+      if (this.groundMoveUntil > game.tickCount) return;
       if (this.def.boss && this.aoeCooldown <= 0 && chebyshev(this.x, this.y, t.x, t.y) <= 8) {
         game.bossHazard(this);
         this.aoeCooldown = this.def.aoeEvery || 8;
@@ -253,6 +256,12 @@ export class NPC extends Character {
             this.attackCooldown = speed;
           } else if (this.heavyEvery > 0 && ++this.heavyCount >= this.heavyEvery) {
             this.heavyCount = 0;                  // wind up: warn this tick, strike next
+            if (this.def.groundMove && !this.temporary) {
+              game.monsterHazard(this);
+              this.groundMoveUntil = game.tickCount + this.def.groundMove.delay + 1;
+              this.attackCooldown = this.def.groundMove.delay + speed;
+              return;
+            }
             this.windup = 1;
             this.telegraph = 2;
             game.npcTelegraph(this);
@@ -377,6 +386,8 @@ export class NPC extends Character {
     this.windup = 0;
     this.telegraph = 0;
     this.heavyCount = 0;
+    this.groundMoveUntil = 0;
+    this.mechOpeningUntil = 0;
     this.aoeCooldown = this.def.boss ? 5 : 0;
     this.chatter = this.def.chatter || null;
     this.chatText = '';

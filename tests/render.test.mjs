@@ -1389,7 +1389,7 @@ test('December batch 16 RS271: the phoenix chick walks on its own parts, standin
 test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', async () => {
   const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
   const { rigIds, rigKind, rigParts, rigPivot } = await import('../src/render/sprites.js');
-  const { ALL_BOSS_IDS, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
+  const { ALL_BOSS_IDS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS } = await import('../src/data/npcs.js');
   const { readFileSync, existsSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const id = 'abyssal_oarfish';
@@ -1410,9 +1410,9 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', a
   assert.equal(rig.parts.limb.alt, 'limb_strike', 'its fin strikes');
   assert.ok(rig.body && rig.ground > 0.9 && rig.ground < 1, 'the eel body bobs as a whole and stands on its foot line');
   assert.ok(rig.body(1000, {}).dy !== rig.body(1400, {}).dy, 'it bobs while it idles');
-  // The starter bosses move as single paintings until they get their own parts.
+  // The starter and wildlife bosses use animated paintings without bespoke parts.
   const bare = ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
-  assert.deepEqual(bare, STARTER_BOSS_IDS, 'only the starter bosses have no boss rig');
+  assert.deepEqual(bare, [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]);
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {

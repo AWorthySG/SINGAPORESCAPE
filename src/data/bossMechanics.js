@@ -102,6 +102,9 @@ export const BOSS_MECHANICS = {
   kenyalang_ubin: { type: 'cast', name: 'Drumming Call' },
   biawak_besar: { type: 'circle', name: 'Boardwalk Splash' },
   gagak_hawker_boss: { type: 'adds', name: 'Tray Snatchers', id: 'house_crow', n: 2 },
+  bellroot_warden: { type: 'adds', name: 'Bell Keepers', id: 'mangrove_fiddler_shrimp', n: 2, addScale: 0.35, opening: { ticks: 9, damage: 1.35 } },
+  porcelain_tide_queen: { type: 'circle', name: 'Shattering Tide', waves: 2, finalWaves: 3 },
+  monsoon_weaver: { type: 'cast', name: 'Gathering Thunder', opening: { ticks: 10, damage: 1.4 } },
 };
 
 /** How the mechanic plays, in plain words for the Monster Codex. */
@@ -109,14 +112,18 @@ export function mechanicHowTo(m) {
   if (!m) return '';
   switch (m.type) {
     case 'circle':
+      if (m.waves) return 'Follow the green refuge as it moves after each wave. There are two waves at first and three below half life. '
+        + 'Auto battle follows the refuges with Dodge boss attacks on.';
       return 'It marks the whole ground round you in red with one small green circle. Stand in the green circle before it lands '
         + '(auto battle\'s "Dodge boss attacks" walks you there). Anywhere else in the red takes a heavy hit.';
     case 'adds':
       return `It calls ${m.n} small healers that link to it with a green beam and mend it every few seconds. `
-        + 'Kill them quickly (auto battle switches to them) or the boss wins back part of its life.';
+        + 'Kill them quickly (auto battle switches to them) or the boss wins back part of its life.'
+        + (m.opening ? ' Defeating both opens a short window to deal extra damage.' : '');
     case 'cast':
       return 'It stops attacking to charge a long cast, shown by a bar over its head. Use any skill or a special attack '
-        + 'before the bar fills to interrupt it and stagger the boss; otherwise a heavy blow lands (it never takes more than about a third of your life).';
+        + 'before the bar fills to interrupt it and stagger the boss; otherwise a heavy blow lands (it never takes more than about a third of your life).'
+        + (m.opening ? ' An interrupt also opens a short window to deal extra damage.' : '');
     default: return '';
   }
 }
