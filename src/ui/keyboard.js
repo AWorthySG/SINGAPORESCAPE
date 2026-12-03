@@ -51,7 +51,7 @@ export function showShortcutHint(control, game, key) {
   control.dataset.shortcutDefault = key;
   control.dataset.shortcutTitle ??= control.title || '';
   const label = shortcutLabel(game?.shortcutBindings, key);
-  control.setAttribute('aria-keyshortcuts', label);
+  control.setAttribute?.('aria-keyshortcuts', label);
   if (control.dataset.shortcutTitle) control.title = control.dataset.shortcutTitle
     .replace(`(${key})`, `(${label})`).replace(`(${key} or `, `(${label} or `);
   const badge = control.querySelector?.('.panel-key, .ab-key');
