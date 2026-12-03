@@ -89,7 +89,7 @@ export function isEssential(n) {
   const d = n?.def;
   if (!d || d.attackable || n.ally || d.role === 'mark') return false;
   if (d.shop || d.role === 'shop' || d.role === 'bank') return true;
-  return !!d.dialogue && d.dialogue !== 'villager';
+  return !!d.dialogue && d.dialogue !== 'villager' && !d.townRoutine;
 }
 
 // ---------------- State, kept off the NPCs ----------------

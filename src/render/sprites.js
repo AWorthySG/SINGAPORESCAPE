@@ -26,6 +26,7 @@ import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
 import { RESIDENTS } from '../data/consequences.js';
+import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
@@ -307,6 +308,7 @@ const TOWN_TINT = {};
 for (const [id, g] of Object.entries(REGION_GIVERS)) if (!TOWN_ART.has(id)) { TOWN_ALIAS[id] = g.art; TOWN_TINT[id] = g.tint; }
 // A living-world resident without a picture of their own wears the one they borrow (`art`).
 for (const [id, r] of Object.entries(RESIDENTS)) if (!TOWN_ART.has(id) && TOWN_ART.has(r.art)) TOWN_ALIAS[id] = r.art;
+for (const [id, r] of Object.entries(TOWN_RESIDENTS)) if (!TOWN_ART.has(id)) { TOWN_ALIAS[id] = r.art; TOWN_TINT[id] = r.tint; }
 const townFile = (id) => (TOWN_ART.has(id) ? id : TOWN_ALIAS[id] || null);
 // Keep a resident's new portrait and idle layers together in the offline cache.
 const REPAINTED_TOWN_ART = new Set(['banker', 'guide', 'hawker', 'pest_officer', 'shopkeeper', 'skills_tutor']);

@@ -13,6 +13,8 @@ import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
+import { installTownDistricts } from './townDistricts.js';
+import { installTownResidents } from './townResidents.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -167,7 +169,8 @@ const QUEST_FOR_DIALOGUE = new Map(Object.entries({
 }).flatMap(([id, actions]) => actions.filter((action) => action && !action.startsWith('rq:')).map((action) => [action, id])));
 // Stations whose menu auto quest runs with "make everything" (autoprocess.js kinds).
 const AUTO_QUEST_STATION = { furnace: 'smelt', range: 'cook', fire: 'cook', anvil: 'smith', craft: 'craft', fletch: 'fletching', herblore: 'herblore',
-  saw: 'saw', kiln: 'kiln', build: 'build', homebench: 'homebench' };
+  saw: 'saw', kiln: 'kiln', build: 'build', homebench: 'homebench', papermaking: 'papermaking' };
+const TOWN_ERRAND_WALK_LIMIT = 30;   // Walk across town before paying for a shortcut.
 
 // The hunting snare joined the kit late: traps did nothing without one, and new
 // players took the trap for broken. (Anyone without one gets it from the Kampong Guide.)
@@ -792,6 +795,9 @@ export class Game {
     // Real trees across the whole Singapore map, after every site above has
     // found its ground (wildtrees.js); `wildTrees: false` leaves them out (tests compare).
     if (isGeographic && wildTrees) growWildTrees(this);
+    // The town additions use free tiles after gathering and scenery generation.
+    installTownDistricts(this);
+    installTownResidents(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -2173,11 +2179,11 @@ export class Game {
     if (chebyshev(end.x, end.y, target.x, target.y) <= range) return plan.path;
   }
 
-  _objectTravel(objects) {
+  _objectTravel(objects, { walkLimit = 0 } = {}) {
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
-      return gatheringTravel(this, objects);
+      return gatheringTravel(this, objects, { walkLimit });
     }
-    return planTravel(this, objects, { range: 1 });
+    return planTravel(this, objects, { range: 1, walkLimit });
   }
 
   travelToTile(tile, destination = null) {
@@ -5169,7 +5175,7 @@ export class Game {
     // hunt them down again and again (the same check auto battle uses).
     if (!this._worldBossFair()) return;
     // Nor for new players (a couple of quests and some levels first), nor in town.
-    const done = QUESTS.filter((def) => this.quests[def.id]?.state === 'done').length;
+    const done = QUESTS.filter((def) => !def.townErrand && this.quests[def.id]?.state === 'done').length;
     if (done < WORLD_BOSS_MIN_QUESTS || this.fightLevel() < WORLD_BOSS_MIN_LEVEL) return;
     if (this._worldBossTooNearTown(this.player.x, this.player.y)) return;
     return this.spawnWorldBoss();
@@ -7890,10 +7896,10 @@ export class Game {
     const resume = () => this.questTravel(id);
     let ok = false, tooStrong = false, wildOnly = false;
     if (g.kind === 'npc') {
-      const trip = this._questNpcTravel(g.npcId);
+      const trip = this._questNpcTravel(g.npcId, g.zone);
       ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc), resume);
     } else if (g.kind === 'obj') {
-      const trip = this._objectTravel(this.world.objects.filter((o) => o.objId === g.objId && !o.depleted));
+      const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
       ok = this._travelAction(trip, () => this.defaultObjectAction(trip.goal), resume);
     } else if (g.kind === 'light') {
       if (this.burnableLogs().length) ok = this.startFiremaking() !== false;
@@ -7930,11 +7936,17 @@ export class Game {
     return ok;
   }
 
-  _questNpcTravel(npcId) {
-    const targets = this.npcs.filter((n) => n.alive && n.npcId === npcId).map((npc) => ({
+  _questNpcTravel(npcId, zone) {
+    const targets = this.npcs.filter((n) => n.alive && n.npcId === npcId
+      && (!zone || this.world.zoneAt(n.spawnX, n.spawnY)?.name === zone)).map((npc) => ({
       npc, x: npc.isMoving ? npc.tx : npc.x, y: npc.isMoving ? npc.ty : npc.y,
     }));
-    return planTravel(this, targets, { range: 1 });
+    return planTravel(this, targets, { range: 1, walkLimit: zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
+  }
+
+  _questObjects(guide) {
+    return this.world.objects.filter((o) => o.objId === guide.objId && !o.depleted
+      && (!guide.zone || this.world.zoneAt(o.x, o.y)?.name === guide.zone));
   }
 
   // ---------------- Auto quest ----------------
@@ -7948,7 +7960,7 @@ export class Game {
     if (this.autoQuestId && can(this.autoQuestId)) return this.autoQuestId;
     // Finish what you have already started before taking on anything new.
     return QUESTS.find((d) => this.quests[d.id]?.state === 'active' && can(d.id))?.id
-      || QUESTS.find((d) => can(d.id))?.id || null;
+      || QUESTS.find((d) => !d.townErrand && can(d.id))?.id || null;
   }
 
   /** Put auto quest on Slayer: fetch a task, hunt it down, fetch the next. */
@@ -8066,24 +8078,25 @@ export class Game {
     this._autoQuestMark = mark;
     const resume = () => this._autoQuestTick();
     if (g.kind === 'npc') {
-      const trip = this._questNpcTravel(g.npcId);
+      const trip = this._questNpcTravel(g.npcId, g.zone);
       if (!trip) { this.toggleAutoQuest(false, `I can't reach ${getNpc(g.npcId).name}.`); return; }
       const { npc, x, y } = trip.goal, target = { x, y };
       this._travelAction(trip, () => this.beginAction({ type: 'questtalk', npc, quest: id, target }, target, true), resume);
     } else if (g.kind === 'obj') {
       // A farm patch has to be one you can use now: ripe, or empty with a seed to plant.
       const seed = this.inventory.slots.some((sl) => sl && CROP_BY_SEED[sl.id]);
-      const trip = this._objectTravel(this.world.objects.filter((o) => o.objId === g.objId && !o.depleted
-        && (o.def.type !== 'farm' || (o.crop ? !(o.growLeft > 0) : seed))));
+      const objects = this._questObjects(g).filter((o) => o.def.type !== 'farm' || (o.crop ? !(o.growLeft > 0) : seed));
+      const trip = this._objectTravel(objects, { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
       if (!trip) { this.toggleAutoQuest(false, `I can't find anywhere reachable to "${g.text}".`); return; }
-      const o = trip.goal, make = AUTO_QUEST_STATION[o.def.type];
+      const o = trip.goal, make = AUTO_QUEST_STATION[o.def.type === 'islandworkshop' ? o.def.skill : o.def.type];
       if (make) {
         // A step that names what it wants makes just that, so a spare
         // ore from a lucky swing isn't smelted into a lesser bar.
         let job = nextJob(this, make);
         for (const skip = new Set(); g.make && job && job.recipe?.result !== g.make; job = nextJob(this, make, skip)) skip.add(jobKey(job));
         if (!job) { this.toggleAutoQuest(false, `you don't have what you need to "${g.text}".`); return; }
-        this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o }, o, true) : this.startAll(make, o), resume);
+        const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
+        this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
       } else {
         if (this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or drop something and switch it back on.'); return; }
         this._travelAction(trip, () => this.defaultObjectAction(o), resume);
@@ -8108,7 +8121,8 @@ export class Game {
     // A lesson step that sends you shopping (a vial, a knife, seeds): buy it.
     const g = this.questGuide(id);
     if (g.buy && npc.def.role === 'shop') {
-      if (this.inventory.count(g.buy.item) < g.buy.qty) this.buyItem(npc.def.shop, g.buy.item, g.buy.qty);
+      const missing = g.buy.qty - this.inventory.count(g.buy.item);
+      if (missing > 0) this.buyItem(npc.def.shop, g.buy.item, g.zone ? missing : g.buy.qty);
       return;
     }
     if (id === 'mystic_trial' && q.state === 'active' && npc.def.role === 'shop') {

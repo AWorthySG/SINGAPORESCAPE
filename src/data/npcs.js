@@ -5,6 +5,7 @@ import { accessoriesFor, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
 import { boneForTier, bossBoneQty } from './bones.js';
 import { REGION_GIVER_DEFS } from './regionQuests.js';
+import { TOWN_RESIDENTS } from './townResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
@@ -756,6 +757,10 @@ for (const id of ALL_BOSS_IDS) {
 for (const id of ALL_BOSS_IDS) NPCS[id] = BOSS_DEFS[id];
 Object.assign(NPCS, TOWNSFOLK);
 Object.assign(NPCS, REGION_GIVER_DEFS);   // the region quest givers (regionQuests.js)
+for (const [id, r] of Object.entries(TOWN_RESIDENTS)) {
+  NPCS[id] = { name: r.name, level: 0, attackable: false, role: 'dialogue', noDice: true, examine: r.examine,
+    dialogue: r.contact ? 'region' : id, localDialogue: r.contact ? id : undefined, townRoutine: r.routine, townRemark: r.remark };
+}
 
 // Stretched levels: the old ladder (1 to ~450) packed neighbouring areas only a
 // few levels apart. Above level 15 a monster's level now climbs much faster,
