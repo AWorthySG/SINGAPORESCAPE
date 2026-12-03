@@ -369,21 +369,23 @@ const CLIPS = {
     bx: [[0, 0], [0.62, 1.7, 'out'], [0.68, 1.7], [1, 0]],
     lean: [[0, 0], [0.62, 0.15, 'out'], [0.68, 0.15], [1, 0]],
   }, { dur: 780, loop: false, upright: true, releaseProp: 0.68 }),
-  // A quick dart of the hand at the stall, then tucked away.
-  stall: skill(0.7, 'coin', {
-    hand: [[0, 0.5], [0.55, 1.2], [0.7, 2.0, 'snap'], [0.85, 0.4, 'snap'], [1, 0.5]],
-    off: [[0, 0.3], [1, 0.3]],
-    lean: [[0, 0.02], [0.7, 0.1, 'snap'], [1, 0.02]],
-    liftB: [[0, 0], [0.6, 2], [0.8, 0], [1, 0]],
-  }),
-  // Pickpocketing: a sly lean in, a dart of the hand, straight back out.
-  pickpocket: skill(0.45, 'coin', {
-    hand: [[0, 0.3], [0.3, 0.6], [0.45, 1.6, 'snap'], [0.65, 0.2, 'snap'], [1, 0.3]],
-    off: [[0, 0.2], [1, 0.2]],
-    crouch: [[0, 0], [0.3, 2], [0.8, 2], [1, 0]],
-    lean: [[0, 0], [0.3, 0.12], [0.8, 0.12], [1, 0]],
-    bx: [[0, 0], [0.45, 2.5, 'snap'], [0.7, 0], [1, 0]],
-  }, { dur: 800, loop: false }),
+  // Reach over the counter and pull the score down towards the waist.
+  stall: skill(.48, 'coin', {
+    hand: [[0, .24], [.19, .75], [.48, 1.85], [.54, 1.8], [.79, .32], [1, .24]],
+    off: [[0, .16], [.50, .29], [1, .16]],
+    lean: [[0, 0], [.48, .13], [.56, .10], [.83, 0], [1, 0]],
+    bx: [[0, 0], [.48, 1.5], [.57, 1.3], [.87, 0], [1, 0]],
+    impact: sparkAt([.48, .85]),
+  }, { dur: 480, loop: false }),
+  // Dip to pocket height, take the purse, and tuck it close before straightening.
+  pickpocket: skill(.46, 'coin', {
+    hand: [[0, .20], [.19, .34], [.46, 1.23], [.53, 1.27], [.78, .28], [1, .20]],
+    off: [[0, .16], [.46, .07], [1, .16]],
+    crouch: [[0, 0], [.42, 1.5], [.56, 1.5], [.88, 0], [1, 0]],
+    lean: [[0, 0], [.46, .11], [.58, .08], [.86, 0], [1, 0]],
+    bx: [[0, 0], [.46, 1.4], [.55, 1.2], [.88, 0], [1, 0]],
+    impact: sparkAt([.46, .85]),
+  }, { dur: 430, loop: false }),
   // Farming: dig a hole, plant a seed in it, or pull the crop up.
   // (Digging is two scoops, hands taking turns, the soil flung back.)
   farm_dig: skill(0.6, 'clods', {
@@ -990,8 +992,8 @@ export function actionClipId(a) {
     default: return null;
   }
 }
-// Actions the game resolves on arrival in one go; their clip plays once after.
-const ARRIVAL = new Set(['farm', 'hive', 'pen', 'orchid', 'thieve', 'pray', 'rest', 'bury', 'offer']);
+// Actions that play a clip when they report a result, including each successful steal at a stall.
+const ARRIVAL = new Set(['farm', 'hive', 'pen', 'orchid', 'thieve', 'stall', 'pray', 'rest', 'bury', 'offer']);
 
 /** The item drawn in the hero's hand for an action: their own tool where one
  *  is needed (the one wielded, else the one in the pack), else what they work. */
@@ -1127,7 +1129,6 @@ function atWork(p, a) {
   if (p.isMoving) return false;
   if (a.type === 'firemake') return a.tile && p.x === a.tile.x && p.y === a.tile.y;
   const o = a.obj;
-  if (a.type === 'stall' && o?.depleted) return false;
   return !!o && Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) <= 1;
 }
 
@@ -1443,7 +1444,7 @@ function faceWork(p, o) {
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
   fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers',
-  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
+  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;
@@ -1503,7 +1504,6 @@ export function spawnBeatFx(game, kind, x, y, stone) {
     case 'shavings': spray(4, ['#e8c98a', '#caa15a'], { up: 0.07, spread: 0.05, life: 450, size: 1.3 }); break;
     case 'glint': spray(3, ['#ffffff', '#9adcff'], { up: 0.05, spread: 0.04, add: true, life: 400, size: 1.5 }); break;
     case 'grass': spray(4, ['#6fbf4a', '#4f9a3a'], { up: 0.07, spread: 0.05, dy: 6, life: 400 }); break;
-    case 'coin': spray(2, ['#ffe24a', '#f5b82e'], { up: 0.1, spread: 0.03, add: true, life: 400, size: 1.6 }); break;
     case 'holy': spray(4, ['#cfeaff', '#ffffff'], { up: 0.05, spread: 0.03, g: -0.00002, add: true, life: 700, size: 1.6, dy: -8 }); break;
     default: break;
   }
@@ -1622,11 +1622,14 @@ function toolInHand(c, anim, tool, hx, hy, phi, wrist, upright) {
   const dir = Math.atan2(Math.cos(phi), Math.sin(phi));
   if (anim?.fish) { heldGear(c, anim, hx, hy, dir + wrist); return; }
   if (anim?.kite) anim.kite.hand = devicePoint(c, hx, hy);
+  const k = anim?.ch?.impact;
+  if (!tool && k > .05 && !anim.low && !anim.calm && CLIPS[anim.id]?.fx === 'coin') {
+    star(c, hx + 3.4, hy - 3.4, 1.4 + k * 1.6, k);
+  }
   if (!tool) return;
   c.save(); c.translate(hx, hy);
   drawProp(c, tool, dir, wrist, upright);
   c.restore();
-  const k = anim?.ch?.impact;
   if (k > 0.05 && !anim.low && !anim.calm) {
     // The head is where the sticker's tip lies from the grip, along the turn drawProp gave it.
     const P = propOf(tool) || HELD;
@@ -1695,7 +1698,8 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
  *  tool are added, at the picture's front side. */
 export function drawPictureTool(c, anim, look) {
   const ch = anim.ch;
-  if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish && !anim.kite)) return;
+  const glint = ch.impact > .05 && !anim.low && !anim.calm && CLIPS[anim.id]?.fx === 'coin';
+  if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish && !anim.kite && !glint)) return;
   const prev = c.globalAlpha;
   c.globalAlpha = prev * Math.min(1, ch.mix);
   const phi = ch.hand, hx = 10 + Math.sin(phi) * 6, hy = -6 + Math.cos(phi) * 6;
