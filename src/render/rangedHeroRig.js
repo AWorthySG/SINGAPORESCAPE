@@ -1,12 +1,10 @@
 import { poseBlender, swapOpacity } from './poseBlend.js';
 import { drawHeroArm, drawGripHand, HERO_CLIPS } from './heroanim.js';
-import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase } from './heroAnimArt.js';
+import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
 import { heroCarry, heroWalk } from './motionkit.js';
-import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
-import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
-import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
+import { drawEquippedArms } from './appearanceart.js';
 import { exactWeapons } from './heldWeapons.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
@@ -14,6 +12,7 @@ import { exactWeapons } from './heldWeapons.js';
 // The Sniper borrows the Pistoler's parts until its own art arrives (same file names, sniper-*).
 export const RANGED_HERO_CLASSES = ['ranger', 'archer', 'sorcerer', 'wizard', 'pistoler', 'sniper', 'priest', 'zealot'];
 export const RANGED_HERO_PARTS = ['body', 'weapon', 'back', 'left', 'right', 'action'];
+const BODY_PARTS = ['body', 'left', 'right'];
 export const rangedHeroSrc = (classId, part) => `assets/creatures/hero/rig/${classId}-${part}.webp`;
 // The weapon arm's shoulder, where the painted attack arms (heroAnimArt.js) hang.
 const SHOULDER = { archer: [4, -11], ranger: [4, -11], pistoler: [10, -10], sniper: [6, -10], wizard: [9, -11], sorcerer: [9, -11], priest: [13, -8.1], zealot: [14.7, -7.1] };
@@ -81,7 +80,9 @@ export function rangedAnimPose(classId, opts, ch) {
 export function drawRangedHeroRig(ctx, opts = {}) {
   const classId = opts.jobClass;
   if (!RANGED_HERO_CLASSES.includes(classId) || typeof Image === 'undefined') return false;
-  for (const part of RANGED_HERO_PARTS) {
+  const exact = exactWeapons(opts);
+  const parts = exact ? BODY_PARTS : RANGED_HERO_PARTS;
+  for (const part of parts) {
     const key = `${classId}-${part}`;
     if (!images.has(key)) {
       const img = new Image();
@@ -90,7 +91,7 @@ export function drawRangedHeroRig(ctx, opts = {}) {
     }
   }
   const image = (part) => images.get(`${classId}-${part}`);
-  if (RANGED_HERO_PARTS.some((part) => !image(part).complete || !image(part).naturalWidth)) return false;
+  if (parts.some((part) => !image(part).complete || !image(part).naturalWidth)) return false;
   const anim = opts.anim;
   const pose = anim ? rangedAnimPose(classId, opts, anim.ch)
     : blendRanged(opts.entity, rangedHeroPose(classId, opts.gait, opts.time || 0, opts.swingK ?? -1, opts.calm), opts.time || 0, opts.swingK ?? -1, RANGED_BLEND);
@@ -110,23 +111,19 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const [lx, ly, lw, lh] = placed ? placed.left : [-10, bootY, 13, 15 - bootY];
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
   const left = lx + pose.backX - (pose.plantB || 0), right = rx + pose.frontX - (pose.plantF || 0);
-  const look = opts.appearance;
-  if (!drawWornBoot(ctx, look?.feet, left + lw / 2, ly + lh - pose.liftB, -1)) draw('left', left, ly - pose.liftB, lw, lh);
-  if (!drawWornBoot(ctx, look?.feet, right + rw / 2, ry + rh - pose.liftF, 1)) draw('right', right, ry - pose.liftF, rw, rh);
+  draw('left', left, ly - pose.liftB, lw, lh);
+  draw('right', right, ry - pose.liftF, rw, rh);
   const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   const sh = SHOULDER[classId];
-  if (exactWeapons(opts)) {
+  if (exact) {
+    const theft = anim?.theft;
     ctx.save();
     heroCarry(ctx, pose);
-    if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
-    drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
-      if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
-    }, false, faceState(opts));
-    drawAvatarClothing(ctx, look, 0, pose.breathe, false, opts.finish);
-    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
+    if (!theft && anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
+    if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    if (!theft && anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
     const off = placed?.back || [-10, -9];
-    drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, arms);
-    drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
+    drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, theft ? 1 : arms);
     ctx.restore();
     return true;
   }
@@ -153,9 +150,7 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const kind = bow ? 'bow' : guns || classId === 'sniper' ? 'gun' : 'staff';
   const painted = anim?.kind === 'combat' && hasSwingArt(classId);
   const frame = painted ? swingPhase(anim.ch, 'main', kind) : null;
-  if (opts.appearance?.weapon) drawCosmeticArm(ctx, classId, opts.appearance.weapon, sh[0], sh[1] + pose.breathe,
-    0.44 + pose.step * 0.15 + pose.draw * 0.45 + pose.cast * 0.7);
-  else if (censer && drawCenserSwing(ctx, image('weapon'), anim, placed.weapon[0], placed.weapon[1] + pose.breathe, placed.weapon[2], opts)) { /* drawn */ }
+  if (censer && drawCenserSwing(ctx, image('weapon'), anim, placed.weapon[0], placed.weapon[1] + pose.breathe, placed.weapon[2], opts)) { /* drawn */ }
   else if (frame && !guns) drawSwingArm(ctx, classId, anim, 'main', kind, sh[0], sh[1] + pose.breathe);
   // With no weapon equipped the hand is empty: the painted bare arm.
   else if (opts.hasWeapon === false && drawEmptyArm(ctx, classId, 8, -12 + pose.breathe, 0.25 + pose.step * 0.3, 12)) { /* drawn */ }

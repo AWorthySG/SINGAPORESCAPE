@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { findPath, findTravelRoute } from '../src/engine/pathfinding.js';
-import { readAppearance, visibleAppearance } from '../src/game/appearance.js';
+import { equippedWeaponAppearance, readAppearance } from '../src/game/appearance.js';
 import { claimTrophy, selectTrophy, spareTrophies, trophyPool, trophyState, turnInTrophy } from '../src/game/bossexchange.js';
 import { hasFieldRecord, recordAgilityLap, recordFishHaul, toggleRecordDisplay } from '../src/game/fieldrecords.js';
 import { fieldForecast, gatherRaincaps, syncFieldSites } from '../src/game/fieldweather.js';
@@ -38,12 +38,11 @@ test('visited stops, cosmetic gear, boss credits and personal records survive a 
   assert.equal(game.tripStops[0].done, true);
 
   const before = { ...game.equipment.slots };
-  game.appearance = readAppearance({ head: 'bronze_helm', cape: 'batik_cape', weapon: 'bronze_dagger', dye: 'pandan' });
+  const savedLook = { head: 'bronze_helm', cape: 'batik_cape', weapon: 'iron_dagger', dye: 'pandan' };
+  game.appearance = readAppearance(savedLook);
   assert.deepEqual({ ...game.equipment.slots }, before);
-  assert.equal(game.appearance.weapon, 'bronze_dagger', 'legacy weapon looks remain valid save data');
-  assert.equal(visibleAppearance(game).weapon, undefined, 'the held item comes from equipment');
-  assert.deepEqual([visibleAppearance(game).head, visibleAppearance(game).cape, visibleAppearance(game).dye.id],
-    ['bronze_helm', 'batik_cape', 'pandan']);
+  assert.deepEqual(game.appearance, savedLook);
+  assert.equal(equippedWeaponAppearance(game.equipment).weaponId, before.weapon);
 
   const boss = 'kelong_king_crab', [duplicate, reward] = trophyPool(boss);
   assert.ok(duplicate && reward);
@@ -78,6 +77,7 @@ test('visited stops, cosmetic gear, boss credits and personal records survive a 
     assert.ok(loadGame(loaded));
     assert.deepEqual(loaded.tripStops, [{ ...tile, label: 'Town Bank', done: true }]);
     assert.deepEqual(loaded.appearance, game.appearance);
+    assert.deepEqual(equippedWeaponAppearance(loaded.equipment), equippedWeaponAppearance(game.equipment));
     assert.deepEqual(trophyState(loaded, boss), { credit: 1, target: reward });
     assert.equal(loaded.fieldRecords.fish.qty, 11);
     assert.equal(loaded.fieldRecords.laps['3,4'].ms, Math.round(9 * TICK_MS));

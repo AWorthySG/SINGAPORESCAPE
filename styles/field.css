@@ -1,4 +1,4 @@
-/* Trip, field notes and wardrobe use the bank and crafting panels' palette. */
+/* Trip, field notes and the character preview use the bank and crafting panels' palette. */
 .field-panel { display: grid; gap: 9px; color: var(--menu-ink); overflow-wrap: anywhere; }
 .field-panel p { margin: 0; font-size: var(--fs-md); }
 .field-panel h3 { margin: 0; font: 900 var(--fs-lg) / 1.2 var(--font-display); }
@@ -38,10 +38,9 @@
 .trophy-spare { justify-content: space-between; }
 .field-record-title { display: flex; align-items: center; gap: 7px; }
 .field-records p { margin: 0; white-space: pre-line; }
-.wardrobe { grid-template-columns: minmax(115px, 1fr) minmax(0, 1.5fr); }
-.wardrobe > p { grid-column: 1 / -1; }
+.wardrobe { justify-items: center; }
 .wardrobe canvas {
-  display: block; width: 100%; aspect-ratio: 1;
+  display: block; width: min(100%, 240px); aspect-ratio: 1;
   border: 1px solid var(--menu-line); border-radius: 14px;
   background: radial-gradient(ellipse at 50% 65%, #fff9e8, #e1eadd);
 }
@@ -68,10 +67,6 @@
 
 @media (pointer: coarse), (max-width: 620px) {
   #modal-body :is(.field-panel button, .field-actions button, .field-form select, .field-records button) { min-height: 44px; }
-}
-@media (max-width: 420px) {
-  .wardrobe { grid-template-columns: minmax(0, 1fr); }
-  .wardrobe canvas { width: min(50%, 170px); margin-inline: auto; }
 }
 @media (pointer: coarse) {
   #game-root.custom-touch-layout #joystick {

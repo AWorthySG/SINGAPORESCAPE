@@ -4898,7 +4898,6 @@ export class Game {
       this.collection.onGather('thieve', pick.id, qty);
       const purse = payTheft(this, t.xp, lvl);   // XP and Light fingers' coins (thieving.js)
       this.addEvil(1); // theft tips you toward evil
-      this.spawnSparkle(this.player, '#ffe24a', 6);
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
       this.msg(`You pick the ${npc.name}'s pocket and steal ${qty > 1 ? qty + ' x ' : ''}${getItem(pick.id).name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
       this.bus.emit('sfx', 'interact:thieve');
@@ -4913,7 +4912,6 @@ export class Game {
       // Thieving's own multiple and Light fingers' coins: thieving.js.
       coins += payTheft(this, pickpocketXp(lvl), lvl);
       this.addEvil(1); // theft tips you toward evil
-      this.spawnSparkle(this.player, '#ffe24a', 6);
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
       this.msg(`You pick the ${npc.name}'s pocket and steal ${coins} coins.`, 'system');
       this.bus.emit('sfx', 'interact:thieve');
@@ -5039,12 +5037,11 @@ export class Game {
       const purse = payTheft(this, d.xp || 16, lvl);   // XP and Light fingers' coins (thieving.js)
       if (a) a.purse = purse;   // (an unlock's double copies the loot, not these)
       this.addEvil(1); // stealing from stalls is an evil deed
-      this.spawnSparkle(this.player, '#ffe24a', 6);
       const name = getItem(pick.id).name;
       this.msg(`You steal ${qty > 1 ? qty + ' x ' : ''}${name} from the ${d.name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
       obj.depleted = true; obj.respawnTimer = d.respawn || 5; // the stall is emptied briefly
       this.bus.emit('sfx', 'interact:stall');
-      this.bus.emit('skillpose', { action: a || { type: 'stall', obj }, target: obj });
+      this.bus.emit('skillpose', { id: 'stall', target: obj });
       if (a) { a.stealing = true; return true; }
     } else {
       // A clip round the ear, never a knock-out: a new thief at the food stall

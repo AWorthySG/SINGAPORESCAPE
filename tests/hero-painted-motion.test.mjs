@@ -4,6 +4,9 @@ import { ANIM_ART, drawHeroBack, drawSwingArm, heroBackReady } from '../src/rend
 import { sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
 import { drawPlayer } from '../src/render/sprites.js';
+import { drawHeroRig } from '../src/render/heroRig.js';
+import { ARMOUR_FAMILY, CLASSES, starterWeapon } from '../src/data/classes.js';
+import { canDualWield, starterOffhand } from '../src/game/equipment.js';
 
 function withPictures(run) {
   const previous = globalThis.Image;
@@ -77,6 +80,22 @@ test('painted arm cuts stay on the shoulder and keep a shared swing direction wi
       if (id === 'swordsman') assert.ok(Math.abs(a.reach - b.reach) < 0.2, 'the blade keeps a continuous reach');
     }
   }
+}));
+
+test('the Ninja waits for its matching rear outfit instead of drawing the older rig', () => withPictures((images) => {
+  const opts = { jobClass: 'ninja', weaponId: 'bronze_shuriken', hasWeapon: true, facing: { dx: 0, dy: -1 }, calm: true };
+  drawPlayer(recordArt(), 0, 0, opts);
+  const rear = images.get('assets/creatures/hero/puppet/ninja-unarmed-back.webp');
+  assert.ok(rear);
+  rear.complete = false;
+  const loading = recordArt();
+  drawPlayer(loading, 0, 0, opts);
+  assert.ok(loading.draws.some(d => d.src.endsWith('/ninja-work.webp')));
+  assert.ok(!loading.draws.some(d => d.src.endsWith('/ninja_backbody.webp')));
+  rear.complete = true;
+  const ready = recordArt();
+  drawPlayer(ready, 0, 0, opts);
+  assert.ok(ready.draws.some(d => d.src.endsWith('/ninja-unarmed-back.webp')));
 }));
 
 test('rear readiness waits for every part and the view selector can override heading', () => withPictures((images) => {
@@ -221,4 +240,41 @@ test('rear combat poses keep both claws and put thrown items away at each handâ€
   assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.80) }), []);
   assert.deepEqual(items({ ...ninja, anim: sampleHeroClip('throw_dual', 0.99) }),
     ['item-iron_shuriken.webp', 'item-bronze_shuriken.webp']);
+}));
+
+test('the Brawler keeps both original gi sleeves as the claws fade at their grips', () => withPictures(() => {
+  const opts = { jobClass: 'brawler', weaponId: 'bronze_claws', offhandWeaponId: null, appearance: { body: 'leather_body' } };
+  for (const mix of [0, .4, 1]) {
+    const ctx = recordArt();
+    const anim = sampleHeroClip(mix ? 'stall' : 'idle', .48, { jobClass: 'brawler' });
+    anim.ch.mix = mix;
+    assert.ok(drawHeroRig(ctx, { ...opts, anim }));
+    const sleeves = ctx.draws.filter(d => d.src.endsWith('/brawler_hand.webp'));
+    assert.deepEqual(sleeves.map(d => [d.x, d.alpha]), [[-8.4, 1], [18.5, 1]]);
+    assert.ok(!ctx.draws.some(d => d.src.endsWith('/item-leather_body.webp')));
+    const claws = ctx.draws.filter(d => d.src.endsWith('/item-bronze_claws.webp'));
+    assert.deepEqual(claws.map(d => d.alpha), mix < 1 ? [1 - mix, 1 - mix] : []);
+  }
+}));
+
+test('all classes keep the original outfit as their equipped weapons fade for theft', () => withPictures(() => {
+  const outfits = { plate: 'bronze_chainbody', leather: 'leather_body', hide: 'studded_body', robes: 'wizard_robe_top', dancewear: 'silk_dancer_top' };
+  for (const { id, style } of CLASSES) {
+    const weaponId = starterWeapon(id), offhandWeaponId = canDualWield(weaponId) ? starterOffhand(id) : null;
+    const body = outfits[ARMOUR_FAMILY[id]];
+    const gear = [weaponId];
+    if (offhandWeaponId) gear.push(offhandWeaponId);
+    else if (id === 'brawler') gear.push(weaponId);
+    for (const mix of [.4, 1]) {
+      const ctx = recordArt();
+      const anim = sampleHeroClip('stall', .48, { jobClass: id });
+      anim.ch.mix = mix;
+      drawPlayer(ctx, 0, 0, { jobClass: id, weaponId, offhandWeaponId, hasWeapon: true,
+        weaponType: style, appearance: { body }, anim, facing: { dx: 1, dy: 0 }, time: 800 });
+      assert.ok(ctx.draws.some(d => d.alpha === 1 && /[-_](?:body|work)\.webp$/.test(d.src)), `${id} has its painted outfit`);
+      const items = ctx.draws.filter(d => d.src.includes('/item-'));
+      assert.deepEqual(items.map(d => [d.src.split('/').at(-1), d.alpha]).sort(),
+        mix < 1 ? gear.map(item => [`item-${item}.webp`, 1 - mix]).sort() : [], `${id} puts away its weapons at ${mix} mix`);
+    }
+  }
 }));

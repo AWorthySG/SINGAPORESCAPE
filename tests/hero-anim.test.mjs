@@ -364,17 +364,37 @@ test('the songbird trainer listens and whistles on a successful answer', () => {
   assert.equal(heroAnimFrame(game, 3250).id, 'bird_listen');
 });
 
-test('stall thieving completes the reach once and waits while the stall restocks', () => {
-  const obj = { x: 11, y: 10, depleted: false }, action = { type: 'stall', obj };
-  const game = actingHero(action);
-  assert.equal(heroAnimFrame(game, 0).id, 'stall');
-  obj.depleted = true;
-  game.bus.emit('skillpose', { action });
-  assert.equal(heroAnimFrame(game, 16).id, 'stall');
-  assert.equal(heroAnimFrame(game, 1000).id, 'idle');
-  assert.equal(heroAnimFrame(game, 1400).id, 'idle');
-  obj.depleted = false;
-  assert.equal(heroAnimFrame(game, 1500).id, 'stall');
+test('theft plays one reach per success and leaves the hero idle while waiting for stock', () => {
+  for (const [type, id] of [['thieve', 'pickpocket'], ['stall', 'stall']]) {
+    const target = { x: 9, y: 10, depleted: false };
+    const game = actingHero({ type, obj: target });
+    const particles = [];
+    game._pushParticle = p => particles.push(p);
+    const clip = HERO_CLIPS[id];
+    assert.equal(heroAnimFrame(game, 0).id, 'idle', 'waiting for the result');
+    game.bus.emit('xp', { skill: 'thieving', amount: 10 });
+    assert.equal(particles.length, 0, 'no world spark before the hand reaches');
+    game.bus.emit('skillpose', { id, target });
+    target.depleted = true;
+    const start = heroAnimFrame(game, 16);
+    assert.equal(start.id, id);
+    assert.equal(start.ch.impact, 0);
+    assert.equal(game.player.faceX, -1);
+    const contact = heroAnimFrame(game, 16 + clip.dur * clip.beat);
+    assert.ok(contact.ch.hand > start.ch.hand && contact.ch.impact > .8, 'reach and glint coincide');
+    assert.equal(contact.ch.liftB, 0);
+    assert.equal(heroAnimFrame(game, 16 + clip.dur - 10).ch.impact, 0);
+    const settling = heroAnimFrame(game, 16 + clip.dur);
+    assert.equal(settling.id, 'idle');
+    assert.ok(settling.theft, 'the arms can stay aligned while returning to guard');
+    assert.equal(heroAnimFrame(game, 1000).theft, false);
+    target.depleted = false;
+    assert.equal(heroAnimFrame(game, 1500).id, 'idle', 'restocking is not a success cue');
+    game.bus.emit('skillpose', { id, target });
+    assert.equal(heroAnimFrame(game, 1516).u, 0, 'the next success starts a fresh reach');
+    game.player.isMoving = true;
+    assert.equal(heroAnimFrame(game, 1532).id, 'walk');
+  }
 });
 
 test('diving switches to breathing at the surface and returns to reef work', () => {
