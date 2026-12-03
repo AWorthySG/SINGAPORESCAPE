@@ -999,7 +999,8 @@ function itemWithTool(game, tag) {
 }
 export function actionPropId(game, a) {
   if (!a) return null;
-  const first = (r) => (Array.isArray(r?.inputs?.[0]) ? r.inputs[0][0] : r?.inputs?.[0]?.id) || null;
+  const ingredient = (input) => Array.isArray(input) ? input[0] : input?.id;
+  const first = (r) => ingredient(r?.inputs?.[0]) || null;
   switch (a.type) {
     case 'woodcut': return itemWithTool(game, 'axe');
     case 'mine': return itemWithTool(game, 'pickaxe');
@@ -1013,7 +1014,10 @@ export function actionPropId(game, a) {
     case 'hunt': return itemWithTool(game, 'snare');
     case 'recipe': {
       if (a.skill === 'hawkering') return 'pot';
-      if (a.skill === 'tea_blending') return a.recipe?.inputs?.find(([id]) => /(?:cup|teapot|jar)$/.test(id))?.[0] || first(a.recipe);
+      if (a.skill === 'tea_blending') {
+        const vessel = a.recipe?.inputs?.find((input) => /(?:cup|teapot|jar)$/.test(ingredient(input)));
+        return ingredient(vessel) || first(a.recipe);
+      }
       if (a.skill === 'papermaking') return a.recipe?.result || null;
       const tool = a.recipe?.tool || (a.skill === 'archaeology' ? 'brush' : null);
       return tool ? itemWithTool(game, tool) : first(a.recipe);

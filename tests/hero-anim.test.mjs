@@ -263,6 +263,10 @@ test('workshops use their own movements and the materials they work with', () =>
     motions.add(JSON.stringify(sampleHeroClip(id, HERO_CLIPS[id].beat).ch));
   }
   assert.equal(motions.size, cases.length);
+  const structuredTea = { type: 'recipe', skill: 'tea_blending', recipe: {
+    inputs: [{ id: 'wild_mint', qty: 2 }, { id: 'terracotta_teacup', qty: 1 }],
+  } };
+  assert.equal(actionPropId(game, structuredTea), 'terracotta_teacup');
 });
 
 test('tending clips run once and show the smoker before the frame lift', () => {
