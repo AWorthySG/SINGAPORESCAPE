@@ -1,28 +1,31 @@
 // Equip best's rule, shared with the Gear bar's count and salvage protection.
-// It weighs each copy as it would be worn, including carried upgrades.
-// Read-only base comparisons apply the same slot rules to clean gear copies.
+// Equip best weighs the potential of each copy at maximum upgrades.
+// Base comparisons and salvage's current-stat check use the same slot rules.
 import { getItem } from '../data/items.js';
 import { EventBus } from '../core/events.js';
 import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
 import { Inventory } from './inventory.js';
 import { gearRating, weaponStyle } from './gear.js';
-import { gearEffectsKey, gearScore } from './gearscore.js';
+import { fullyUpgradedScore, gearEffectsKey, gearScore } from './gearscore.js';
 import { scoreAfterCarry } from './carry.js';
 import { currentSpell } from './statsheet.js';
 import { isGunId, loadBestRounds } from './rounds.js';
 
-function slotGain(game, s, slot) {
+function slotGain(game, s, slot, basis) {
   const eqp = game.equipment, worn = eqp.get(slot), q = s.q || null;
   // Glyphs stay bound to a piece when its refine and lines carry over.
   if (worn && game.enchanting?.has(worn) && !game.enchanting.has(s.id)) return null;
-  const score = (id) => gearScore(game, slot, id, q);
-  return scoreAfterCarry(eqp, s.id, slot, score, q) - gearScore(game, slot, worn, eqp.qualityIn(slot));
+  const score = basis === 'potential' ? fullyUpgradedScore : gearScore;
+  const candidate = basis === 'current'
+    ? scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q)
+    : score(game, slot, s.id, q);
+  return candidate - score(game, slot, worn, eqp.qualityIn(slot));
 }
 
 /** Equip best's test of one copy (a pack slot `s`, { id, q }): null when it
  *  would never go on, else { slot, gain, rank }. Equip best puts on the copy
  *  with the highest rank > 0, one at a time (Game.equipBest). */
-export function pickGain(game, s) {
+export function pickGain(game, s, basis = 'potential') {
   if (!s || !game._canEquipNow?.(s.id)) return null;
   const eqp = game.equipment, eq = getItem(s.id).equip;
   // Dual wielders keep their off-hand for a second weapon, not a shield.
@@ -41,25 +44,25 @@ export function pickGain(game, s) {
     || (weaponStyle(s.id) === weaponStyle(worn) && (sameType || (!pair && !game.jobClass)));
   let primary = null;
   if (fits) {
-    const gain = slotGain(game, s, eq.slot);
+    const gain = slotGain(game, s, eq.slot, basis);
     if (gain != null) {
       const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
-      // Prioritise a higher tier in the same line once it is strong enough to wear.
+      // A higher tier in the same line breaks a tie in the projected score.
       const tierUp = sameLine && gain >= 0 && gearRating(s.id) > gearRating(worn);
-      const rank = first || tierUp ? 1e15 + gearRating(s.id) : Math.max(0, gain);
+      const rank = first ? 1e15 + gain : Math.max(tierUp ? 1 : 0, gain);
       primary = { slot: eq.slot, gain, rank };
       if (rank > 0) return primary;
     }
   }
   if (pair && !first) {
-    const gain = slotGain(game, s, 'shield');
+    const gain = slotGain(game, s, 'shield', basis);
     if (gain != null && (gain > 0 || !primary)) return { slot: 'shield', gain, rank: Math.max(0, gain), offhand: true };
   }
   return primary;
 }
 
-/** Would Equip best put this copy on with its actual bonuses? */
-export const wouldWear = (game, s) => (pickGain(game, s)?.rank || 0) > 0;
+/** Does this copy win in a compatible slot? */
+export const wouldWear = (game, s, basis) => (pickGain(game, s, basis)?.rank || 0) > 0;
 
 /** Put on one improvement at a time, with both hands scored as worn.
  *  Main-hand and armour picks go first so their swaps can free up a new off-hand choice. */

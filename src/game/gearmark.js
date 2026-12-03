@@ -31,7 +31,7 @@ export function offhandGain(game, id, q = null) {
 function markBaseGear(game, id) {
   const it = getItem(id);
   if (!it?.equip || it.tool || !game._canEquipNow?.(id)) return null;
-  const p = pickGain(game, { id });
+  const p = pickGain(game, { id }, 'base');
   if (p && (!game.equipment.get(p.slot) || p.gain > 0)) return 'up';
   // If neither hand improves, an equal off-hand is still a sidegrade.
   const off = p?.slot === 'shield' ? null : offhandGain(game, id);

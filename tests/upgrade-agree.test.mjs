@@ -1,6 +1,5 @@
-// The green arrow / "Upgrade" note and Equip best ("Wear it") agree: whatever
-// the game calls an upgrade, Wear it puts on, and once it has, nothing in the
-// pack is still called one (the owner saw it say an item beat theirs when it didn't).
+// Wear it notes point to gear that wins both the base comparison and the
+// Equip best check. Equip best settles on the strongest potential upgrades.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +8,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { packUpgrades } from '../src/game/whatnext.js';
+import { upgradeSlots, wouldWear } from '../src/game/bestpick.js';
 import { compareGear, isUpgrade } from '../src/game/gear.js';
 
 function newGame(cls) {
@@ -40,8 +40,9 @@ for (const cls of ['swordsman', 'sniper', 'wizard']) {
     }
     g.equipBest();
     assert.deepEqual(packUpgrades(g).map((s) => s.id), [], 'nothing left called an upgrade');
+    assert.equal(upgradeSlots(g).size, 0, 'the Gear badge agrees with Equip best');
     for (const s of g.inventory.slots) if (s && ITEMS[s.id].equip) {
-      assert.ok(!isUpgrade(compareGear(s.id, g.equipment, null, s.q || null, g.combatMode())), `${s.id} still shows the green arrow`);
+      assert.ok(!wouldWear(g, s), `${s.id} is now weaker at full upgrades`);
     }
   });
 }

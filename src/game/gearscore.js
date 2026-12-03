@@ -30,6 +30,8 @@ import { chiStacks } from './monk.js';
 import { armourMult } from './combat.js';
 import { AVG_CRIT_MULT, refBossArmour } from './statworth.js';
 import { effectiveParts } from './gear.js';
+import { MAX_REFINE } from './refine.js';
+import { enchantPool, enchantValue, MAX_ENCHANTS } from './mastery.js';
 
 /** The same loadout in plain, fresh copies for a player-facing comparison.
  *  Keep the character and weapon behaviour. The compared numbers come from
@@ -89,24 +91,32 @@ export function currentDps(game) {
   return v;
 }
 
-function measureDps(game) {
-  const eq = game.equipment, mode = game.combatMode();
+function damageContext(game, mode) {
   const armour = refBossArmour(game.fightLevel());
   const pierce = (game.buffMod('pierce') || 0) + glyphMod(game, 'sunder');
   const perk = game.perkMods(mode), dmg = 1 + (perk.dmg || 0) + game.learning.perks().dmg;
-  // One hand's blow (each hand reads its own weapon, see Equipment.bonuses),
-  // with its crits and armour pierce, on an ordinary monster and on a boss
-  // alike. A boss swaps the monster damage term for the boss one (statsheet.js
-  // damageMult), so one max hit serves for both: half the work of asking twice.
-  const blow = (hand, max) => {
-    const b = eq.bonuses(hand), c = Math.max(0, Math.min(1, critNow(game, mode, hand).total));
-    const foes = (1 + (dmg + (perk.boss || 0) + (b.bossDmg || 0) / 100) / (dmg + (b.mobDmg || 0) / 100)) / 2;
-    return max * foes * (1 + c * (AVG_CRIT_MULT - 1 + (b.critDmg || 0) / 100)) * armourMult(armour, (b.pierce || 0) + pierce);
-  };
-  const mh = maxHitNow(game);
-  const sum = blow('main', mh.max * (mh.arrows || 1)) + (mh.off ? blow('off', mh.off) : 0);
+  return { armour, pierce, dmg, boss: perk.boss || 0 };
+}
+
+// One hand's blow against normal monsters and bosses, weighted alike. A
+// boss swaps the monster damage term for the boss term in damageMult.
+function weightedBlow(max, hand, context, lines) {
+  const { b, crit } = hand, { armour, pierce, dmg, boss } = context;
+  const critGain = Math.min(1 - crit.base, (lines?.crit || 0) / 100);
+  const c = Math.max(0, Math.min(1, crit.total + critGain));
+  const foes = (1 + (dmg + boss + ((b.bossDmg || 0) + (lines?.bossDmg || 0)) / 100) / (dmg + (b.mobDmg || 0) / 100)) / 2;
+  const critDmg = ((b.critDmg || 0) + (lines?.critDmg || 0)) / 100;
+  return max * foes * (1 + c * (AVG_CRIT_MULT - 1 + critDmg)) * armourMult(armour, (b.pierce || 0) + (lines?.pierce || 0) + pierce);
+}
+
+const handStats = (game, mode, hand) => ({ b: game.equipment.bonuses(hand), crit: critNow(game, mode, hand) });
+
+function measureDps(game) {
+  const mode = game.combatMode(), context = damageContext(game, mode), mh = maxHitNow(game);
+  const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main'), context);
+  const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off'), context) : 0;
   const beats = game.attackInterval(mh.spell);
-  return beats > 0 ? sum / beats : 0;
+  return beats > 0 ? (main + off) / beats : 0;
 }
 
 /** Does putting `id` in hand put the off-hand piece `off` away (Game.equipItem):
@@ -155,13 +165,95 @@ export function dpsWith(game, slot, id, q = null) {
  *  of damage gained and the number keeps its precision at any level.
  *  Comparable only with other scores for the same slot and moment. */
 export function gearScore(game, slot, id, q = null) {
+  return tryOn(game, slot, id, q, () => scoreWorn(game, slot, id, q));
+}
+
+const damageScore = (dps) => Math.round((dps > 0 ? Math.log(dps) : -100) * 1e5) * 1e8;
+const supportScore = (b, leech = 0) => Math.round(Math.min(999999, (b.defence || 0) + (b.hp || 0) + (b.lifesteal || 0) + leech)) * 100;
+
+function itemTieScore(game, slot, id, q) {
   const eq = game.equipment;
+  const own = id ? Math.max(0, effectiveParts(id, eq, game.combatMode(), eq.copyIn(slot), q).offence) : 0;
+  return Math.round(99 * own / (own + 100));
+}
+
+function scoreWorn(game, slot, id, q) {
+  const eq = game.equipment;
+  const w = eq.slots.weapon;
+  const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game);
+  return damageScore(dps) + supportScore(eq.bonuses()) + itemTieScore(game, slot, id, q);
+}
+
+const enchantSets = new Map();
+function legalEnchantSets(id) {
+  const pool = enchantPool(id).map((stat) => ({ stat, value: enchantValue(id, stat) }));
+  const key = pool.map(({ stat, value }) => `${stat}${value}`).join(',');
+  if (enchantSets.has(key)) return enchantSets.get(key);
+  const sets = [];
+  function choose(start, lines, bonus, powerLines) {
+    if (lines.length === MAX_ENCHANTS) { sets.push({ lines, bonus, powerLines }); return; }
+    for (let i = start; i < pool.length; i++) {
+      const line = pool[i];
+      const totals = { ...bonus, [line.stat]: (bonus[line.stat] || 0) + line.value };
+      choose(i, [...lines, line], totals, powerLines + Number(line.stat === 'atkPct' || line.stat === 'magPct'));
+    }
+  }
+  choose(0, [], {}, 0);  // each multiset once, including repeats
+  enchantSets.set(key, sets);
+  return sets;
+}
+
+const potentialMemo = new WeakMap();
+
+function bestEnchantScore(game, slot, id, q, enchants) {
+  const eq = game.equipment;
+  if (!eq.styleFits(id)) return scoreWorn(game, slot, id, q);
+  const mode = game.combatMode(), context = damageContext(game, mode);
+  const main = handStats(game, mode, 'main'), dual = eq.isDualWielding();
+  const off = dual ? handStats(game, mode, 'off') : null;
+  const total = eq.bonuses();
+  const hits = [maxHitNow(game)];
+  const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100;
+  let best = -Infinity;
+  for (const { lines, bonus, powerLines } of legalEnchantSets(id)) {
+    // Only the physical/magic damage lines change the uncritical max hit.
+    // Every count gets the combat code's actual rounded hit once.
+    if (!hits[powerLines]) { enchants[id] = lines; hits[powerLines] = maxHitNow(game); }
+    const mh = hits[powerLines];
+    const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? bonus : null);
+    const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? bonus : null) : 0;
+    // Both hands share haste, even when only one gets the other lines.
+    const dps = beats > 0 ? (mainHit + offHit) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
+    const score = damageScore(dps) + supportScore(total, bonus.lifesteal);
+    if (score + 99 <= best) continue;
+    enchants[id] = lines;
+    best = Math.max(best, score + itemTieScore(game, slot, id, q));
+  }
+  return best;
+}
+
+/** Score one copy at ★15 with its strongest legal three lines. Other gear
+ *  supplies the combat context. The try-on uses the item's own mastery,
+ *  quality and glyphs, then restores the real refinement and enchantments. */
+export function fullyUpgradedScore(game, slot, id, q = null) {
+  if (!id || getItem(id).tool || !getItem(id).equip?.bonuses) return gearScore(game, slot, id, q);
   return tryOn(game, slot, id, q, () => {
-    const w = eq.slots.weapon;
-    const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game);
-    const b = eq.bonuses();
-    const own = id ? Math.max(0, effectiveParts(id, eq, game.combatMode(), eq.copyIn(slot), q).offence) : 0;
-    return Math.round((dps > 0 ? Math.log(dps) : -100) * 1e5) * 1e8
-      + Math.round(Math.min(999999, (b.defence || 0) + (b.hp || 0) + (b.lifesteal || 0))) * 100 + Math.round(99 * own / (own + 100));
+    const eq = game.equipment, copy = eq.copyIn(slot);
+    const refs = eq.refineMap(copy), enchants = eq.enchantMap(copy);
+    const ref = refs[id], lines = enchants[id];
+    refs[id] = MAX_REFINE;
+    enchants[id] = undefined;
+    try {
+      let scores = potentialMemo.get(game);
+      if (!scores || scores.size >= 2048) potentialMemo.set(game, scores = new Map());
+      const key = `${slot}|${stateKey(game)}`;
+      if (scores.has(key)) return scores.get(key);
+      const score = bestEnchantScore(game, slot, id, q, enchants);
+      scores.set(key, score);
+      return score;
+    } finally {
+      if (ref === undefined) delete refs[id]; else refs[id] = ref;
+      if (lines === undefined) delete enchants[id]; else enchants[id] = lines;
+    }
   });
 }

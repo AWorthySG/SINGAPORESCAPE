@@ -17,6 +17,7 @@ import {
 } from '../src/ui/compendiumui.js';
 import { openCompendium } from '../src/ui/codexui.js';
 import { MASTERY_RANKS } from '../src/game/mastery.js';
+import { MAX_REFINE } from '../src/game/refine.js';
 import { QUALITY_ORDER, QUALITY, QUALITY_RULES, rollQualityStep, qualityKey } from '../src/game/loot.js';
 import { PRAYERS } from '../src/data/prayers.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
@@ -151,6 +152,12 @@ test('the keyboard article matches the in-game shortcut reference', () => {
   for (const [, rows] of KEYBOARD_GROUPS.slice(0, -1)) {
     for (const [label, ...shortcuts] of rows) assert.equal(labels.get(label), shortcuts.join(' / '), label);
   }
+});
+
+test('the Equip best article explains upgrade potential and links to actual carry-over', () => {
+  const html = compendiumArticleHTML('equip-best');
+  assert.match(html, new RegExp(`as if each piece were refined to <b>★${MAX_REFINE}</b> with the best enchantments`));
+  assert.match(html, /Swapping uses your actual upgrades and the usual.*data-article="carry-over"/);
 });
 
 test('every article renders to HTML without a DOM', () => {

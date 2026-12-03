@@ -6805,9 +6805,8 @@ export class Game {
     return !cls || canWear(cls.id, id);
   }
 
-  /** Best in slot: put on the strongest piece in the backpack for every slot
-   *  (counting mastery and enchantments), keeping to your current weapon style, then fill
-   *  a dual-wield off-hand. Returns how many pieces were changed. */
+  /** Put on gear with the strongest fully upgraded stats, keeping the current
+   *  weapon style. Returns how many pieces were changed. */
   equipBest() {
     const before = wornSnapshot(this.equipment);
     applyBestGear(this);

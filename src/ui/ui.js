@@ -150,6 +150,7 @@ const EQUIP_LAYOUT = [
   'legs', 'hands', 'feet', 'cape',
   'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
 ];
+const EQUIP_BEST_RANKING = `Compares the gear you wear and carry as if each piece were refined to ★${MAX_REFINE} with the best enchantments it can roll for your combat style.`;
 
 export { farewellSplit } from './dialogueui.js';
 
@@ -1782,7 +1783,7 @@ export class UI {
       bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
         + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
         + '<p class="eq-best-result" role="status"></p>';
-      bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})`;
+      bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})\n${EQUIP_BEST_RANKING}`;
       bar.firstChild.setAttribute('aria-keyshortcuts', EQUIP_BEST_SHORTCUT);
       bar.firstChild.addEventListener('click', () => this.game.equipBest());
       bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
@@ -2402,7 +2403,8 @@ export class UI {
       body.innerHTML = '';
       const intro = document.createElement('div');
       intro.className = 'gear-intro';
-      intro.innerHTML = '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. Look for the green <span class="gear-up-inline">▲</span> in your pack. It marks gear that beats what you are wearing.</p>'
+      intro.innerHTML = `<p><b>Equip best in slot</b><br>${EQUIP_BEST_RANKING} Swapping gear uses your actual upgrades and the usual carry-over rules.</p>`
+        + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
         + `<details><summary>What do the stats mean?</summary><ul>${STAT_HELP.map(([k, v]) => `<li><b>${k}</b>: ${v}</li>`).join('')}</ul></details>`;
       body.appendChild(intro);
       const tabs = document.createElement('div');

@@ -154,7 +154,7 @@ test('a kill drop flies into the pack with its quality, named in the loot messag
   assert.ok(g.said.some((m) => /You loot: Mythic Iron sword/.test(m)), g.said.join('\n'));
 });
 
-test('Equip best weighs each copy as it would be worn: quality, type mastery and the carry', () => {
+test('Equip best retains copy quality when ranking at maximum upgrades', () => {
   const g = hero();
   // Two copies of the same sword: the Legendary one goes on, the plain one comes off.
   g.equipment.set('weapon', 'rune_sword');
@@ -163,9 +163,7 @@ test('Equip best weighs each copy as it would be worn: quality, type mastery and
   assert.equal(g.equipment.qualityIn('weapon'), 'legendary');
   assert.deepEqual(g.inventory.qualities('rune_sword'), [null], 'the plain copy went back to the pack');
   assert.equal(g.equipBest(), 0, 'and nothing swaps back');
-  // A higher tier of the same line goes on only if it is at least as strong
-  // as the worn copy: find a lower tier whose Mythic copy beats the next tier up
-  // (by the damage it really deals: gearscore.js tries each on).
+  // A Mythic lower-tier copy can deal more damage today while having a lower ceiling.
   const h = hero();
   const pairs = [['steel_sword', 'mithril_sword'], ['mithril_sword', 'adamant_sword'], ['adamant_sword', 'rune_sword'], ['iron_sword', 'steel_sword']];
   const pick = pairs.find(([lo, hi]) => dpsWith(h, 'weapon', lo, 'mythic') > dpsWith(h, 'weapon', hi));
@@ -174,8 +172,8 @@ test('Equip best weighs each copy as it would be worn: quality, type mastery and
   h.equipment.set('weapon', lo, 'mythic');
   h.inventory.add(hi, 1);
   h.equipBest();
-  assert.equal(h.equipment.get('weapon'), lo, `the Mythic ${lo} stays on over a plain ${hi}`);
-  assert.equal(h.equipment.qualityIn('weapon'), 'mythic');
+  assert.equal(h.equipment.get('weapon'), hi, `a fully upgraded ${hi} outranks Mythic ${lo}`);
+  assert.equal(h.equipment.qualityIn('weapon'), null);
   // A Mythic copy of the higher tier does go on.
   h.inventory.add(hi, 1, 'mythic');
   h.equipBest();

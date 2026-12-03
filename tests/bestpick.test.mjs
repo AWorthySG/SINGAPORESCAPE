@@ -83,6 +83,7 @@ test('Starmetal sword compares base stats while Equip best accounts for carried 
 
 test('the bar counts slots, not pieces: three better square shields are one upgrade', () => {
   const g = lateGame();
+  g.equipment.set('shield', 'bronze_kiteshield');
   g.inventory.remove('starmetal_sword', 1);
   for (const id of ['rune_sq_shield', 'dragon_sq_shield', 'obsidian_sq_shield']) g.inventory.add(id, 1);
   const ups = g.inventory.slots.filter((s) => s && wouldWear(g, s)).map((s) => s.id);
