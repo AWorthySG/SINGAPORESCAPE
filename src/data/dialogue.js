@@ -3,6 +3,8 @@
 // `next` jumps to another node id; omitting it (or 'end') closes the dialogue.
 // `action` strings are handled by the game (e.g. 'giveStarter').
 
+import { TOWN_RESIDENTS } from './townResidents.js';
+
 export const DIALOGUES = {
   guide: {
     start: {
@@ -257,6 +259,13 @@ export const DIALOGUES = {
     },
   },
 };
+
+for (const [id, r] of Object.entries(TOWN_RESIDENTS)) {
+  DIALOGUES[id] = {
+    start: { speaker: r.name, text: r.greeting, options: [{ label: r.question, next: 'answer' }, { label: 'See you around.', next: 'end' }] },
+    answer: { speaker: r.name, text: r.answer, options: [{ label: 'Thanks.', next: 'end' }] },
+  };
+}
 
 export function getDialogue(id) {
   return DIALOGUES[id] || null;

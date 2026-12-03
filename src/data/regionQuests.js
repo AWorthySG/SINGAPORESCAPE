@@ -23,6 +23,8 @@
 //   { type: 'perk', bonus: {...} }        a permanent bonus, counted like gear
 // `text` (what the line says) shows in the journal and the unlock's `label` with it.
 
+import { TOWN_ERRANDS } from './townErrands.js';
+
 export const REGION_LINES = [
   {
     id: 'rq_kampong_glam', region: 'Kampong Glam', name: 'Feathers on Arab Street', giver: 'rq_zainab', level: 1,
@@ -490,10 +492,13 @@ export const REGION_SHOPS = {
   },
 };
 
-// Journal entries for the lines (appended to QUESTS by quests.js).
-export const REGION_QUEST_META = REGION_LINES.map((l) => ({
-  id: l.id, name: l.name, qp: 1, region: l.region,
-  desc: `${l.region}: ${l.desc} (Fight level ${l.level}+) Reward: ${l.unlock.text}.`,
+// The town errands share the journal and dialogue engine without becoming
+// regional story lines, which own the town's story, quest points and perks.
+export const QUEST_LINES = [...REGION_LINES, ...TOWN_ERRANDS];
+export const REGION_QUEST_META = QUEST_LINES.map((l) => ({
+  id: l.id, name: l.name, qp: l.townErrand ? 0 : 1, region: l.region, townErrand: l.townErrand,
+  desc: l.townErrand ? `${l.region}. ${l.desc} Reward ${l.coins} coins.`
+    : `${l.region}: ${l.desc} (Fight level ${l.level}+) Reward: ${l.unlock.text}.`,
   progress: (g) => {
     const q = g.quests[l.id];
     if (!q || q.state !== 'active') return '';

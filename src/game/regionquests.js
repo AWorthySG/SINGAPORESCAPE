@@ -9,16 +9,16 @@
 // quest), dialogue options and auto quest send 'rq:...' actions (regionAction),
 // kills report to onRegionKill, and finished lines' perks join outsideBonuses
 // through regionPerks. The UI asks regionDialogue for a giver's conversation.
-import { REGION_LINES, REGION_GIVERS } from '../data/regionQuests.js';
+import { REGION_LINES, REGION_GIVERS, QUEST_LINES } from '../data/regionQuests.js';
 import { getDialogue } from '../data/dialogue.js';
 import { getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
 
-export const LINE_BY_ID = Object.fromEntries(REGION_LINES.map((l) => [l.id, l]));
+export const LINE_BY_ID = Object.fromEntries(QUEST_LINES.map((l) => [l.id, l]));
 export const isRegionQuest = (id) => !!LINE_BY_ID[id];
-const LINE_BY_GIVER = Object.fromEntries(REGION_LINES.map((l) => [l.giver, l]));
+const LINE_BY_GIVER = Object.fromEntries(QUEST_LINES.map((l) => [l.giver, l]));
 
 // A line's named foe is one of its kind made into a small boss: this much more
 // life, harder hits and a bigger body. It never turns champion and never respawns.
@@ -26,15 +26,15 @@ export const FOE_HP_MULT = 6;
 const FOE_HIT_MULT = 1.25, FOE_SCALE = 1.3;
 
 /** Coins for finishing a line: grows with the fight level it asks for. */
-export const lineCoins = (l) => Math.round(100 + 30 * l.level);
+export const lineCoins = (l) => l.coins ?? Math.round(100 + 30 * l.level);
 
 /** Fresh quest state for every line (spread into game.quests). */
 export function regionQuestState() {
-  return Object.fromEntries(REGION_LINES.map((l) => [l.id, { state: 'notStarted', step: 0, n: 0 }]));
+  return Object.fromEntries(QUEST_LINES.map((l) => [l.id, { state: 'notStarted', step: 0, n: 0 }]));
 }
 
 /** Auto quest's start and hand-in actions: one action does whichever is due. */
-export const REGION_AUTO_ACTIONS = Object.fromEntries(REGION_LINES.map((l) => [l.id, [`rq:auto:${l.id}`, `rq:auto:${l.id}`]]));
+export const REGION_AUTO_ACTIONS = Object.fromEntries(QUEST_LINES.map((l) => [l.id, [`rq:auto:${l.id}`, `rq:auto:${l.id}`]]));
 
 // ---------------- Placing the givers ----------------
 /** Stand each giver on the free tile nearest its spot, inside its region. */
@@ -152,14 +152,19 @@ export function regionGuide(game, id) {
     case 'talk': return talk(st.to || l.giver, st.text);
     case 'give': {
       const have = inv(st.item), left = st.qty - have;
-      if (left <= 0) return talk(st.to || l.giver, `${st.text} (${st.qty}/${st.qty})`);
+      const recipient = st.to || l.giver;
+      if (l.townErrand && (left <= 0 || alternativeReady(game, st.alternative))) return talk(recipient, `Hand in to ${getNpc(recipient).name}`);
+      if (left <= 0) return talk(recipient, `${st.text} (${st.qty}/${st.qty})`);
+      const local = l.townErrand ? { zone: l.region } : {};
       for (const v of st.via) {
         if (v.need) {
-          if (inv(v.need) < left) return { kind: 'obj', objId: v.obj, text: `${st.text}: get ${getItem(v.need).name.toLowerCase()} (${inv(v.need)}/${left})` };
+          const needed = v.qty ?? left;
+          if (inv(v.need) < needed) return { kind: 'obj', objId: v.obj, ...local,
+            text: `${st.text}: get ${getItem(v.need).name.toLowerCase()} (${inv(v.need)}/${needed})` };
           continue;
         }
-        if (v.shop) return { kind: 'npc', npcId: v.shop, buy: { item: st.item, qty: st.qty }, text: `${st.text} (${have}/${st.qty})` };
-        return { kind: 'obj', objId: v.obj, text: `${st.text} (${have}/${st.qty})` };
+        if (v.shop) return { kind: 'npc', npcId: v.shop, ...local, buy: { item: st.item, qty: st.qty }, text: `${st.text} (${have}/${st.qty})` };
+        return { kind: 'obj', objId: v.obj, ...local, ...(v.make ? { make: st.item } : {}), text: `${st.text} (${have}/${st.qty})` };
       }
       return talk(st.to || l.giver, st.text);
     }
@@ -220,7 +225,8 @@ function completeLine(game, l) {
   const coins = lineCoins(l);
   game.inventory.add('coins', coins);
   if (l.unlock.type === 'spot') addSpots(game, l);
-  game.msg(`Quest complete — ${l.name}! ${coins.toLocaleString()} coins. Unlocked: ${l.unlock.text}.`, 'level');
+  const unlockText = l.unlock.text ? ` Unlocked: ${l.unlock.text}.` : '';
+  game.msg(`Quest complete — ${l.name}! ${coins.toLocaleString()} coins.${unlockText}`, 'level');
   game.banner?.(`<span class="big">Quest complete!</span>${l.name}`);
   if (game.player) game.spawnSparkle?.(game.player, '#ffd36b', 16);
   game.bus.emit('equipment');   // a perk shows in the gear totals
@@ -310,7 +316,11 @@ export function regionAction(game, action) {
     case 'start': return startLine(game, l);
     case 'talk': return stepAtNpc(game, l);
     case 'alternative': return stepAtNpc(game, l, true);
-    case 'auto': return q.state === 'notStarted' ? startLine(game, l) : stepAtNpc(game, l);
+    case 'auto': {
+      if (q.state === 'notStarted') return startLine(game, l);
+      const st = l.steps[q.step];
+      return stepAtNpc(game, l, !!(l.townErrand && st?.kind === 'give' && game.inventory.count(st.item) < st.qty && alternativeReady(game, st.alternative)));
+    }
     case 'tp': return regionTeleport(game, id);
     case 'shop':
       if (q.state !== 'done' || l.unlock.type !== 'shop') return false;
@@ -337,29 +347,29 @@ export function regionAction(game, action) {
 export function regionDialogue(game, npc) {
   const id = npc.npcId, speaker = npc.name;
   const l = LINE_BY_GIVER[id];
-  const local = getDialogue(l?.localDialogue);
+  const local = getDialogue(l?.localDialogue || npc.def.localDialogue);
   const localOptions = local?.start.options.filter((option) => option.next !== 'end') || [];
   const node = (text, options = []) => ({ speaker, text, options: [...options, ...localOptions, { label: 'Goodbye.', next: 'end' }] });
   const build = () => {
     // A step from any line that is waiting on this person comes first.
-    for (const l of REGION_LINES) {
+    for (const l of QUEST_LINES) {
       const q = game.quests[l.id];
       const st = q?.state === 'active' && l.steps[q.step];
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
       if (st.kind === 'talk') {
-        const opening = l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || 'Yes?');
+        const opening = l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || local?.start.text || 'Yes?');
         return node(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }]);
       }
       const what = getItem(st.item).name.toLowerCase();
       const options = [];
-      if (game.inventory.count(st.item) >= st.qty) options.push({ label: `Here are ${st.qty} ${what}.`, action: `rq:talk:${l.id}`, next: 'said' });
+      if (game.inventory.count(st.item) >= st.qty) options.push({ label: st.label || `Here are ${st.qty} ${what}.`, action: `rq:talk:${l.id}`, next: 'said' });
       const alt = st.alternative;
       const alternative = alt ? ` I can also use ${alt.qty} ${getItem(alt.item).name.toLowerCase()}.` : '';
       if (alternativeReady(game, alt)) options.push({ label: `Offer ${alt.qty} ${getItem(alt.item).name.toLowerCase()} instead.`, action: `rq:alternative:${l.id}`, next: 'said' });
       return options.length ? node(`Did you bring them?${alternative}`, options)
         : node(`I still need ${st.qty} ${what}.${alternative} ${regionGuide(game, l.id).text}.`);
     }
-    if (!l) return node('Hello there.');
+    if (!l) return local?.start || node('Hello there.');
     const q = game.quests[l.id];
     // A finished line's choice comes first, straight after the hand-in.
     if (q.state === 'done' && QC.choicePending(game, l.id)) return QC.choiceTree(game, l.id).start;

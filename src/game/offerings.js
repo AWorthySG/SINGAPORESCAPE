@@ -1,5 +1,6 @@
 import { getItem } from '../data/items.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
+import { TOWN_ERRANDS } from '../data/townErrands.js';
 import { isBone } from '../data/bones.js';
 import { materialKind, materialPoints } from './materials.js';
 import { isSalvageable } from './salvage.js';
@@ -74,6 +75,13 @@ export function questNeeds(game) {
   for (const [key, stages] of [['life_skills', LIFE_STAGES], ['life_skills_adv', LIFE_STAGES_ADV], ['life_skills_wild', LIFE_STAGES_WILD]]) {
     const st = on(key) && stages[(q[key].stage || 1) - 1];
     if (st?.need?.item) out.add(st.need.item);
+  }
+  for (const errand of TOWN_ERRANDS) {
+    const step = on(errand.id) && errand.steps[q[errand.id].step];
+    if (step?.kind === 'give') {
+      out.add(step.item);
+      if (step.alternative) out.add(step.alternative.item);
+    }
   }
   if (on('bone_collector')) for (const s of game.inventory.slots) if (s && isBone(s.id)) out.add(s.id);
   return out;

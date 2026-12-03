@@ -72,7 +72,8 @@ function setup(game) {
   // Routines: the region quest givers, the villagers the world placed, and residents.
   for (const n of game.npcs) {
     if (n.attackable || n.temporary || n.ally || n.worldEvent || n.def.moral) continue;
-    if (n.def.dialogue === 'region') addRoutine(game, n, GIVER_ROUTINE[n.npcId] || 'stall');
+    if (n.def.townRoutine) addRoutine(game, n, n.def.townRoutine);
+    else if (n.def.dialogue === 'region' && !n.def.localDialogue) addRoutine(game, n, GIVER_ROUTINE[n.npcId] || 'stall');
     else if (n.npcId === 'villager' && !n._spawnOpts) addRoutine(game, n, 'villager');
     else if (n.life?.resident) addRoutine(game, n, RESIDENTS[n.life.resident]?.routine || 'stall');
   }

@@ -142,7 +142,8 @@ export function tickMemory(game) {
   if (!best) return;
   best._remarkAt = game.tickCount;
   const region = game.world.zoneAt(best.x, best.y)?.name || game.currentZoneName;
-  best.chatText = remarkFor(game, region, hash01(game.tickCount * 131 + idHash(best.npcId)));
+  const roll = hash01(game.tickCount * 131 + idHash(best.npcId));
+  best.chatText = best.def.townRemark && roll >= 0.85 ? best.def.townRemark : remarkFor(game, region, roll);
   best.chatTimer = 4;
 }
 
