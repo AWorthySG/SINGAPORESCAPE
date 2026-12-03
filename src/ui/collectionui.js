@@ -32,7 +32,7 @@ function petArt(id, size = 40) {
 export function collectionPageHTML(game, pageId) {
   const c = game.collection, p = PAGE_BY_ID[pageId] || PAGES[0];
   const { got, total } = c.progress(p.id);
-  const cells = p.entries.map((e) => {
+  const cells = c.entries(p.id).map((e) => {
     const have = c.has(p.id, e), n = c.count(p.id, e);
     const name = e.kind === 'pet' ? PET_BY_ID[e.id]?.name : getItem(e.id).name;
     const pic = e.kind === 'pet' ? petArt(e.id, 34) : itemIconSVG(e.id, 34);

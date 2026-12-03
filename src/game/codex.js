@@ -13,6 +13,7 @@ import { armourTierOf, ARMOUR_TIERS, bossTypeOf } from './combat.js';
 import { ELEMENTS, elementMatchup, ELEMENT_MATCHUP, spellsFor } from '../data/magic.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { CHAMPION_HP_MULT } from './npc.js';
 import { NORMAL_GEAR_SKIP } from './loot.js';
@@ -69,6 +70,9 @@ export function championGearDrops(def) {
     id, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, style: getItem(id).championGear.style,
   }));
 }
+
+export const classEquipmentDrops = (bossId, classId) => classEquipmentFrom(bossId, classId)
+  .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CLASS_EQUIPMENT_DROP_CHANCE }));
 
 /** Which regions each creature lives in, read from where the world actually
  *  placed them (the open-world regions borrow creatures from all over, so a
@@ -217,6 +221,7 @@ export function codexEntry(game, id) {
     attack: d.attack, defence: d.defence, maxHit: d.maxHit,
     aggressive: !!d.aggressive,
     drops: dropChances(d),
+    classDrops: d.boss && game?.jobClass ? classEquipmentDrops(id, game.jobClass) : [],
     championDrops: championGearDrops(d),
   });
   const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];

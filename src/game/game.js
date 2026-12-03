@@ -101,6 +101,7 @@ import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -4646,6 +4647,15 @@ export class Game {
       consider(drop, 'Boss trophy', 50);
       this.msg(`Boss trophy! ${getItem(trophy).name}.`, 'level');
     }
+    let classDrop = null;
+    if (!bonusLoot && def.boss && !npc.wave && !npc.temporary && this.jobClass) {
+      const [gear] = classEquipmentFrom(npc.npcId, this.jobClass);
+      if (gear && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
+        classDrop = [gear.id, 1, 'epic'];
+        loot.push(classDrop);
+        consider(classDrop, 'Class equipment', 54);
+      }
+    }
     // World champions roll their own equipment once per defeat, after class
     // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
     let championDrop = null;
@@ -4668,7 +4678,7 @@ export class Game {
       if (!q) continue;
       const rarity = QUALITY[q].rarity;
       if (namedDrop) l[2] = 'legendary';
-      else if (l !== championDrop || RARITY[rarity].rank > RARITY.epic.rank) l[2] = rarity;
+      else if ((l !== championDrop && l !== classDrop) || RARITY[rarity].rank > RARITY.epic.rank) l[2] = rarity;
       l[3] = q;
       this._announceQuality(l[0], q);
       if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);
@@ -6891,6 +6901,10 @@ export class Game {
     }
     // A signature weapon is made for one class, even when its type is yours too.
     if (cls && sigBarred(cls.id, s.id)) { this.msg(`The ${item.name} was made for ${aOrAn(CLASS_BY_ID[item.signature.classId].name)}'s hand: it's a trophy for you, or something to trade.`); return; }
+    if (cls && eq.classId && cls.id !== eq.classId) {
+      this.msg(`${item.name} is reserved for the ${CLASS_BY_ID[eq.classId].name} class.`, 'system');
+      return;
+    }
     // Ninjas hold a shuriken in each hand, never a shield.
     if (cls && shieldBarred(cls.id, s.id)) { this.msg(noShieldMsg(cls.id)); return; }
     // ...and only your class's kind of helm, body and legs armour.
@@ -8217,7 +8231,7 @@ export class Game {
     if (!eq) return false;
     if (eq.weaponType) return !canWield(cls.id, eq.weaponType);
     if (shieldBarred(cls.id, id)) return true;   // a Ninja's shields
-    if (eq.family) return !canWear(cls.id, id);
+    if (eq.family || eq.classId) return !canWear(cls.id, id);
     if (eq.style) return eq.style !== (cls.style === 'dance' ? 'melee' : cls.style);
     return false;
   }

@@ -66,11 +66,12 @@ export function shieldBarred(classId, id) {
   const eq = ITEMS[id]?.equip;
   return NO_SHIELD_CLASSES.has(classId) && eq?.slot === 'shield' && !eq.weaponType;
 }
-/** Can this class wear this item? (Only helm, body and legs armour is restricted, and a Ninja's shields.) */
+/** Can this class wear this item, by armour family and any class restriction? */
 export function canWear(classId, id) {
   if (shieldBarred(classId, id)) return false;
-  const fam = ITEMS[id]?.equip?.family;
-  return !fam || !classId || ARMOUR_FAMILY[classId] === fam;
+  const eq = ITEMS[id]?.equip;
+  if (classId && eq?.classId && eq.classId !== classId) return false;
+  return !eq?.family || !classId || ARMOUR_FAMILY[classId] === eq.family;
 }
 // Each class also wields one secondary weapon type of its own fighting style
 // (its main type stays its identity: starter weapon, perks, abilities).

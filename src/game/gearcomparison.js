@@ -26,6 +26,7 @@ function requirements(game, item, slot, main) {
     const name = CLASS_BY_ID[item.signature.classId].name;
     checks.push({ label: `${name} exclusive`, met: !sigBarred(cls?.id, id) });
   }
+  if (eq.classId) checks.push({ label: `${CLASS_BY_ID[eq.classId].name} exclusive`, met: cls?.id === eq.classId });
   if (eq.weaponType && cls && (!item.signature || !canWield(cls.id, eq.weaponType))) {
     checks.push({ label: `Can wield ${WEAPON_TYPE_NAMES[eq.weaponType] || eq.weaponType}`, met: canWield(cls.id, eq.weaponType) });
   }
