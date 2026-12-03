@@ -76,7 +76,7 @@ export function applyBestGear(game) {
     });
     const pick = best || off;
     if (!pick) break;
-    game.equipItem(pick.index, { offhand: !!pick.offhand, quiet: true });
+    game.equipItem(pick.index, { offhand: !!pick.offhand, quiet: true, carryUpgrade: pick.gain > 0 });
     if (pick.slot === 'weapon' && isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   }
 }

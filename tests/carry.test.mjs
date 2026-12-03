@@ -189,6 +189,23 @@ test('Equip best carries upgrades over too', () => {
   assert.equal(g.equipBest(), 0, 'and it doesn\'t swap back');
 });
 
+test('Equip best carries refines when its winner ranks lower in the gear guide', () => {
+  const g = hero('swordsman', 'starmetal_sword');
+  const e = g.equipment;
+  for (const slot of Object.keys(e.slots)) if (slot !== 'weapon') e.clearSlot(slot);
+  for (const skill of Object.keys(g.skills.xp)) g.skills.xp[skill] = xpForLevel(250);
+  e.refines.starmetal_sword = 12;
+  e.refines.merlion_blade = 3;
+  g.inventory.add('merlion_blade', 1);
+  assert.equal(planCarry(e, 'merlion_blade', 'weapon'), null, 'the manual comparison ranks the blade lower');
+
+  assert.equal(g.equipBest(), 1);
+  assert.equal(e.get('weapon'), 'merlion_blade');
+  assert.equal(e.refineLevel('merlion_blade'), CARRY_CAP);
+  assert.equal(e.refineLevel('starmetal_sword'), 5);
+  assert.equal(g.equipBest(), 0);
+});
+
 test('a save from before carrying loads, and carrying works on it', () => {
   const g = hero('swordsman', 'iron_sword');
   g.equipment.refines.iron_sword = 9;
