@@ -45,7 +45,7 @@ const ACTION_WORDS = {
   'win:journal': 'quests', 'win:awards': 'achievements', 'win:map': 'travel mrt', 'win:codex': 'bestiary monsters', 'win:bossfinder': 'bosses boss lairs hunt respawn world boss',
   'win:compendium': 'guide help how', 'win:mastery': 'enchant refine upgrade dismantle', 'win:shrine': 'offer offering points blessings',
   'win:improve': 'all worn gear safe stars lines feed boost',
-  'win:settings': 'options sound graphics',
+  'win:settings': 'options sound graphics', 'win:keyboard': 'controls hotkeys key bindings',
   'win:purse': 'coins money spend market pasar malam night landmark donate restore kampong title thieving',
 };
 

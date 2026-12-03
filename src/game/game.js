@@ -2137,15 +2137,16 @@ export class Game {
    *  ashore, recalculate with the current map, fare and safety conditions. */
   _followTravel(trip, finish, resume) {
     if (!trip || !this.player.alive) return false;
-    const next = this._autoTrip ? () => this._autoRun(resume) : resume;
+    const manualTravel = !this._autoTrip;
+    const next = manualTravel ? resume : () => this._autoRun(resume);
     if (trip.boarding) {
       const target = trip.boarding;
-      return this.beginAction({ type: 'travelboard', target, resume: next }, target, false, trip.path);
+      return this.beginAction({ type: 'travelboard', target, resume: next, manualTravel }, target, false, trip.path);
     }
     if (trip.st && (!this._mrtCanHop() || !this.travelTo(trip.st.id, true))) return false;
     if (!trip.ferry) return finish(trip.path);
     const landing = trip.ferry;
-    return this.beginAction({ type: 'ferry', obj: landing, target: landing, onLand: next }, landing, true, trip.path);
+    return this.beginAction({ type: 'ferry', obj: landing, target: landing, onLand: next, manualTravel }, landing, true, trip.path);
   }
 
   _travelAction(trip, start, resume) {
@@ -6671,6 +6672,21 @@ export class Game {
   _startWalk(path) {
     this.player.setPath(path, path.length > 0 && this.canRun());
     this.player.clearAction();
+    this._manualWalk = this._autoTrip ? null : this.player.path;
+    return true;
+  }
+
+  /** Esc stops a player-started walk or connection, even on the last step. */
+  cancelManualTravel() {
+    const p = this.player;
+    const walking = !p.action && p.path === this._manualWalk && (p.isMoving || p.path.length);
+    if (!p.alive || p.stick || !(walking || p.action?.manualTravel)) return false;
+    p.stop();
+    p.clearAction();
+    this._manualWalk = null;
+    this.bossTrack = null;
+    this.tripTarget = null;
+    this.msg('Travel cancelled.', 'system');
     return true;
   }
 

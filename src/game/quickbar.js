@@ -288,6 +288,7 @@ const WINDOWS = [
   ['journal', 'Quest journal', { tab: 'quests' }, view('quests')],
   ['awards', 'Awards', { tab: 'achievements' }, view('achievements')],
   ['settings', 'Settings', { tab: 'settings' }, view('settings')],
+  ['keyboard', 'Keyboard shortcuts', { play: 'ui-report' }, (ui) => ui.openKeyboardGuide?.()],
   ['map', 'World map', { play: 'ui-places' }, (ui) => ui.openWorldMap()],
   ['codex', 'Monster Codex', { skill: 'slayer' }, (ui) => ui.openBestiary()],
   ['bossfinder', 'Boss Finder', { play: 'ui-target' }, (ui) => ui.openBossFinder?.()],   // every boss, where and how it suits you (src/ui/bossfinderui.js)

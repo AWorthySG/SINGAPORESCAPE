@@ -124,7 +124,7 @@ import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTracker
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls } from './keyboard.js';
 import { districtVisual } from '../data/districtVisuals.js';
-import { ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
+import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -258,7 +258,7 @@ export class UI {
       b.title = `${b.title} (${key})`;
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
-    document.getElementById('keyboard-help')?.addEventListener('click', () => openKeyboardControls(this));
+    document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
     // A new size or a turned phone may show the hover line again (setHoverText).
     window.addEventListener('resize', () => { if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); } });
     this.el.panelHead = document.getElementById('panel-head');
@@ -3948,7 +3948,7 @@ export class UI {
     // ---- Help ----
     sec('Help');
     mk('Opening quest', () => this.openFirstJourney());
-    mk('Keyboard controls (?)', () => openKeyboardControls(this));
+    mk('Keyboard shortcuts (?)', () => this.openKeyboardGuide());
     mk('Touch layout', () => this.openTouchLayout());
     mk('Compendium: how the game works', () => openCompendium(this));
     const hint = document.createElement('div');
@@ -3956,6 +3956,8 @@ export class UI {
     hint.textContent = 'Build Adrenaline in combat to use abilities. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
   }
+
+  openKeyboardGuide() { openKeyboardControls(this); }
 
   /** The save as a code to copy out. Buttons and a plain textarea, so it works
    *  the same with a mouse or a finger. */
@@ -5013,6 +5015,7 @@ export class UI {
       bosses.type = 'button';
       bosses.className = 'wm-bossfinder';
       bosses.textContent = 'Boss Finder';
+      bosses.title = `Open Boss Finder (${BOSS_FINDER_SHORTCUT})`;
       bosses.onclick = () => this.openBossFinder?.();
       tools.append(trips, weather, bosses);
       if (mode === 'atlas') {

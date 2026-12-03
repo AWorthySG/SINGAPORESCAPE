@@ -8,6 +8,7 @@ import { readFieldRecords } from './fieldrecords.js';
 import { syncFieldSites } from './fieldweather.js';
 import { captureResumeTask, readResumeTask } from './resumetask.js';
 import { POTIONS, CROP_BY_ID } from '../data/trades.js';
+import { isCombatPotion } from './quickuse.js';
 import { SAVE_KEY } from '../config.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { inArena, GATE_MODS } from './waves.js';
@@ -147,6 +148,7 @@ export function snapshot(game) {
     economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
     quickbarSeen: Array.isArray(game.quickbarSeen) ? [...game.quickbarSeen] : undefined,   // later defaults it was given
+    combatPotionShortcut: isCombatPotion(game.combatPotionShortcut) ? game.combatPotionShortcut : undefined,
   };
 }
 
@@ -622,6 +624,8 @@ function loadFields(game, data) {
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
   game.quickbarSeen = Array.isArray(data.quickbarSeen) ? data.quickbarSeen.filter((k) => typeof k === 'string') : null;
+  game.combatPotionShortcut = typeof data.combatPotionShortcut === 'string' && isCombatPotion(data.combatPotionShortcut)
+    ? data.combatPotionShortcut : null;
   game.craftingProject = readCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
   game.tripTarget = null;
