@@ -1,0 +1,43 @@
+// Authored encounters. Levels and sites use the world generator's unstretched
+// tiers and coordinates, then get the same map and combat scaling as other foes.
+export const WILDLIFE = [
+  { family: 'banded_palm_civet', sprite: 'beast', color: '#bb795a', zone: 'Pulau Ubin', site: [182, 57],
+    forms: [['banded_palm_civet', 'Banded Palm Civet', 14], ['dusktail_civet', 'Dusktail Civet', 33]],
+    move: { name: 'Pouncing Dash', pattern: 'blast', delay: 4 }, drop: 'raw_chicken',
+    lore: 'A striped night hunter from the old fruit groves. It crouches before springing onto your marked spot.' },
+  { family: 'mangrove_fiddler_shrimp', sprite: 'crab', color: '#826ad2', zone: 'Sungei Buloh Wetlands', site: [30, 133],
+    forms: [['mangrove_fiddler_shrimp', 'Mangrove Fiddler Shrimp', 19], ['violet_snapper_shrimp', 'Violet Snapper Shrimp', 39]],
+    move: { name: 'Claw Pop', pattern: 'single', delay: 3 }, drop: 'raw_shrimp',
+    lore: 'Its raised claw sends a water jet straight into the tile it has marked. One step is enough to dodge it.' },
+  { family: 'mosaic_shield_bug', sprite: 'insect', color: '#81a840', zone: 'Kranji Farmlands', site: [485, 123],
+    forms: [['mosaic_shield_bug', 'Mosaic Shield Bug', 25], ['orchard_stinkguard', 'Orchard Stinkguard', 51]],
+    move: { name: 'Bitter Cloud', pattern: 'nova', delay: 4 }, drop: 'pandan_leaves',
+    lore: 'The warning scent comes first. Back away from its shell before the bitter cloud spreads.' },
+  { family: 'scarlet_darter', sprite: 'insect', color: '#e16b59', zone: 'Punggol Waterway', site: [476, 38],
+    forms: [['scarlet_darter', 'Scarlet Darter', 53], ['emberwing_darter', 'Emberwing Darter', 86]],
+    move: { name: 'Ember Dive', pattern: 'tracking', delay: 5 }, drop: 'fire_rune',
+    lore: 'Its red wings pause before diving. The warning follows you once, so save your last sidestep for the re-aim.' },
+  { family: 'copperback_horseshoe', sprite: 'crab', color: '#699d88', zone: 'Southern Islands', site: [98, 235],
+    forms: [['copperback_horseshoe', 'Copperback Horseshoe Crab', 130], ['reef_plateback', 'Reef Plateback', 185]],
+    move: { name: 'Reef Rattle', pattern: 'nova', delay: 4 }, drop: 'raw_mackerel',
+    lore: 'It rattles its copper shell before the reef around it erupts. Step outside the red before it lands.' },
+  { family: 'rainwindow_spirit', sprite: 'wisp', color: '#7383d6', zone: 'The Shadow Rift', site: [306, 235],
+    forms: [['rainwindow_spirit', 'Rainwindow Spirit', 218], ['thunderwindow_spirit', 'Thunderwindow Spirit', 283]],
+    move: { name: 'Seeking Rain', pattern: 'tracking', delay: 5 }, drop: 'water_rune',
+    lore: 'Its glowing eyes track moving prey. Keep one more step in reserve after its lightning marker shifts.' },
+];
+
+export const WILDLIFE_BOSSES = [
+  { id: 'bellroot_warden', name: 'Bellroot Warden', sprite: 'plant', color: '#ad7846', level: 48,
+    zone: 'Sungei Buloh Wetlands', site: [53, 162], scale: 1.85, lifeShare: 0.22,
+    drops: [{ id: 'nature_rune', min: 24, max: 55, weight: 19 }, { id: 'prayer_potion', weight: 8 }],
+    lore: 'A walking mangrove whose brass heart draws the tide into its roots. Its attendant shrimps keep the bell ringing. Silence them and the heart is exposed.' },
+  { id: 'porcelain_tide_queen', name: 'Porcelain Tide Queen', sprite: 'crab', color: '#97c9f1', level: 148,
+    zone: 'Southern Islands', site: [143, 236], scale: 2.05, lifeShare: 0.22,
+    drops: [{ id: 'raw_lobster', min: 4, max: 10, weight: 16 }, { id: 'diamond', min: 1, max: 2, weight: 9 }],
+    lore: 'A porcelain monarch sewn together by the tides. Each break in her shell frees another wave, forcing challengers to keep moving between refuges.' },
+  { id: 'monsoon_weaver', name: 'Monsoon Weaver', sprite: 'wisp', color: '#796cc8', level: 266,
+    zone: 'The Shadow Rift', site: [336, 252], scale: 2.2, lifeShare: 0.22,
+    drops: [{ id: 'air_rune', min: 95, max: 215, weight: 17 }, { id: 'upgrade_ward', weight: 6 }],
+    lore: 'A storm that learned to sail on manta wings. Cut its gathering thunder short and the storm unravels, leaving its heart open to a counterattack.' },
+];
