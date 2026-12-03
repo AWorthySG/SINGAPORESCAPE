@@ -1,6 +1,6 @@
 import { itemIconImage } from './icons.js';
 import { drawGripHand } from './heroanim.js';
-import { drawEmptyArm } from './heroAnimArt.js';
+import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
 import { weaponTypeOf } from '../data/classes.js';
@@ -67,12 +67,15 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     }
     if (!off) drawWornShield(ctx, look?.shield, px, py, .22 - m.turn * .3, opts.finish);
   }
-  sleeve(sx, sy, motion);
+  const swordsmanArm = sleeveClass === 'swordsman' && !look?.body
+    && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
+  if (!swordsmanArm) sleeve(sx, sy, motion);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
     : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim, motion });
   if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
   const visibleFist = !shown || !WEARS_ON_HAND.has(weaponTypeOf(main));
-  if (visibleFist) {
+  if (swordsmanArm && shown) drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised, false, true);
+  else if (visibleFist && !swordsmanArm) {
     drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
   }
   drawAvatarHand(ctx, look, hx, hy, 1, -turn, visibleFist);

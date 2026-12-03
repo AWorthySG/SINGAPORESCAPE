@@ -47,6 +47,7 @@ import { ORCHID_BY_ID } from '../data/orchids.js';
 import { drawAvatarHand, drawAvatarSleeve } from './avatarLook.js';
 import { motionOK } from './juice.js';
 import { skill, skillMotions, WAU_RELEASE } from './skillMotions.js';
+import { swordsmanBladePhase } from './heldWeapons.js';
 
 const EASE = {
   lin: (x) => x,
@@ -63,7 +64,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
-  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash'];
+  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade'];
 
 /** Value of one channel's keys at time u (0..1). */
 function sampleTrack(keys, u, smoothContact = false) {
@@ -1046,6 +1047,9 @@ export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
   for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u, clip.hands && name !== 'impact');
+  if (info.jobClass === 'swordsman' && (id === 'slash' || id === 'chop')) {
+    ch.blade = swordsmanBladePhase(u, clip.hits[0]);
+  }
   // Retain the work, its tool and the instant of contact, but make the body
   // rock and arm travel smaller when the player asks for less motion.
   if (clip.hands && info.calm) {

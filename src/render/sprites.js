@@ -2697,8 +2697,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       if (layered || pic) {
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
+        const rearSword = exact && rear && opts.jobClass === 'swordsman';
+        if (rearSword) { c.save(); c.scale(-1, 1); }
         if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
         else if (fancy && pose?.front) pose.front(c, k, t);
+        if (rearSword) c.restore();
         return;
       }
     }
