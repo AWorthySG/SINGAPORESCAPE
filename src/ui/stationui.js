@@ -4,6 +4,7 @@ import { SMELT, SMITH, smithToolRows } from '../data/smithing.js';
 import { CRAFT } from '../data/crafting.js';
 import { conRecipes } from '../data/construction.js';
 import { DISHES } from '../data/cooking.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST } from '../data/aworthyEquipment.js';
 import { COOKING, makeXp } from '../game/skilling.js';
 import { makeCap, nextJob, tradeRecipes } from '../game/autoprocess.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
@@ -145,6 +146,14 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
       if (group.name) {
         const title = document.createElement('h3');
         title.textContent = group.name;
+        if (group.brand) {
+          const mark = document.createElement('img');
+          mark.src = 'assets/logo-mark.svg';
+          mark.alt = '';
+          mark.width = mark.height = 23;
+          mark.style.verticalAlign = 'middle';
+          title.prepend(mark);
+        }
         section.append(title);
       }
       const cards = group.recipes.map((recipe) => {
@@ -222,13 +231,19 @@ export function openSmelting(ui, object) {
 }
 
 export function openCrafting(ui, object) {
-  const make = (r) => ui.game.startCraft(r, object);
+  const game = ui.game;
+  const make = (r) => game.startCraft(r, object);
+  const pinnacle = { name: 'A-Worthy equipment', brand: true,
+    recipes: CRAFT.filter((r) => getItem(r.result).aworthy && !game.unrelatedToClass(r.result)), make };
+  const groups = [
+    { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === game.jobClass && getItem(r.result).classEquipment), make },
+    { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment && !getItem(r.result).aworthy), make },
+  ];
+  if (game.skills.level('crafting') >= AWORTHY_CRAFT_LEVEL || game.inventory.has(AWORTHY_CREST)) groups.unshift(pinnacle);
+  else groups.push(pinnacle);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
-    groups: [
-      { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === ui.game.jobClass && getItem(r.result).classEquipment), make },
-      { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment), make },
-    ],
+    groups,
   });
 }
 

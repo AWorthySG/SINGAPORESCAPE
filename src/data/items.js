@@ -31,6 +31,7 @@ import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { TRADE_ITEMS } from './islandTrades.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses } from './aworthyEquipment.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -1427,6 +1428,23 @@ for (const it of Object.values(RAW)) {
   const scale = (keys, m) => { for (const k of keys) if (b[k]) b[k] = Math.max(1, Math.round(b[k] * m)); };
   scale(JEWEL_FIGHT, JEWELLERY_MULT); scale(JEWEL_GUARD, JEWELLERY_GUARD_MULT); scale(JEWEL_EXTRA, JEWELLERY_EXTRA_MULT);
   eq.bonuses = b;
+}
+
+// Work from the finished equipment records so style, hands, speed and range
+// carry over. The grip in each two-handed weapon is already in the base stats.
+RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
+  examine: 'Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment.' };
+for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
+  const { equip, icon, value, spec } = RAW[base];
+  const req = group === 'cape' ? { defence: AWORTHY_WEAR_LEVEL }
+    : Object.fromEntries(Object.keys(equip.req).map((skill) => [skill, AWORTHY_WEAR_LEVEL]));
+  const bonuses = aworthyBonuses(group, equip.bonuses);
+  if (equip.family) Object.assign(bonuses, FAMILY_STAT[equip.family](AWORTHY_WEAR_LEVEL));
+  const grip = equip.grip && { ...aworthyBonuses(group, equip.grip), tier: 'aworthy' };
+  RAW[id] = { name, icon, value: Math.max(7000000, 3 * value), aworthy: true,
+    examine: 'Pinnacle equipment made with an A-Worthy crest and finished in pearl enamel.',
+    ...(spec ? { spec } : {}),
+    equip: { ...equip, req, bonuses, ...(grip ? { grip } : {}), ...(group === 'tome' ? { style: 'magic' } : {}) } };
 }
 
 export const ITEMS = Object.fromEntries(

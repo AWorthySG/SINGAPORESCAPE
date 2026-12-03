@@ -1,0 +1,67 @@
+// The pinnacle workshop uses late-boss crests and the island's existing materials.
+export const AWORTHY_WEAR_LEVEL = 450;
+export const AWORTHY_CRAFT_LEVEL = 425;
+export const AWORTHY_CREST = 'aworthy_crest';
+export const AWORTHY_CREST_REWARDS = Object.freeze({ eternal_wyrm: 1, singa_of_temasek: 2, jade_dragon: 3 });
+
+const weapon = [
+  ['dagger', 'Dawnpoint dagger'], ['sword', 'Oathkeeper sword'], ['scimitar', 'Tidecrest scimitar'], ['mace', 'Sunwarden mace'],
+  ['longsword', 'Vigil longsword'], ['battleaxe', 'Stormcleaver battleaxe'], ['warhammer', 'Citadel warhammer'], ['2h_sword', 'Horizon greatsword'],
+  ['spear', 'Skylance spear'], ['claws', 'Silverclaw gauntlets'], ['katana', 'Moonwake katana'], ['halberd', 'Gatewatch halberd'],
+  ['knuckles', 'Stillwater knuckles'], ['cane', 'Goldleaf cane'], ['bow', 'Swiftwing shortbow'], ['longbow', 'Farreach longbow'],
+  ['pistol', 'Brightspark pistol'], ['rifle', 'Farwatch rifle'], ['shuriken', 'Nightstar shuriken'], ['staff', 'Beacon staff'],
+  ['wand', 'Firstlight wand'], ['orb', 'Daybreak orb'], ['censer', 'Vigilfire censer'], ['whip', 'Ribbonlight whip'],
+  ['parang', 'Rainforest parang'], ['kerambit', 'Crescent kerambit'], ['toya', 'Wayfarer toya'], ['crossbow', 'Windlass crossbow'],
+  ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
+];
+const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip']);
+const armour = [
+  ['full_helm', 'Vanguard full helm'], ['platebody', 'Vanguard platebody'], ['platelegs', 'Vanguard platelegs'],
+  ['gauntlets', 'Vanguard gauntlets'], ['boots', 'Vanguard boots'],
+  ['scout_hood', 'Pathfinder hood'], ['scout_jerkin', 'Pathfinder jerkin'], ['scout_breeches', 'Pathfinder breeches'],
+  ['scout_gloves', 'Pathfinder gloves'], ['scout_boots', 'Pathfinder boots'],
+  ['hide_coif', 'Windrunner coif', 'eternalhide_coif'], ['hide_body', 'Windrunner hide vest', 'eternalhide_body'], ['hide_chaps', 'Windrunner chaps', 'eternalhide_chaps'],
+  ['hide_vambraces', 'Windrunner vambraces'], ['hide_boots', 'Windrunner boots'],
+  ['hat', 'Luminary hat'], ['robe_top', 'Luminary robe top'], ['robe_bottom', 'Luminary robe skirt'],
+  ['mage_gloves', 'Luminary gloves'], ['mage_boots', 'Luminary boots'],
+  ['headdress', 'Moonstep diadem'], ['dancer_top', 'Moonstep bolero'], ['dancer_skirt', 'Moonstep skirt'],
+  ['bangles', 'Moonstep bangles'], ['slippers', 'Moonstep slippers'],
+];
+const castArmour = new Set(['hat', 'robe_top', 'robe_bottom', 'mage_gloves', 'mage_boots', 'headdress', 'dancer_top', 'dancer_skirt', 'bangles', 'slippers']);
+
+const gear = (key, name, base, group, crests, inputs) => ({
+  id: `aworthy_${key}`, name: `A-Worthy ${name}`, base, group,
+  inputs: [[AWORTHY_CREST, crests], ...inputs],
+});
+export const AWORTHY_EQUIPMENT = [
+  ...weapon.map(([key, name]) => gear(key, name, `eternal_${key}`, 'weapon', 3,
+    woodWeapons.has(key) ? [['eternal_heartwood', 4], ['eternal_bar', 2]] : [['eternal_bar', 5], ['eternal_heartwood', 1]])),
+  ...armour.map(([key, name, base = `eternal_${key}`]) => gear(key, name, base, 'armour', 2,
+    castArmour.has(key) ? [['gilt_paper', 3], ['wool', 6], ['eternal_bar', 2]]
+      : key.startsWith('scout_') || key.startsWith('hide_') ? [['naga_scale', 6], ['eternal_bar', 3]] : [['eternal_bar', 5]])),
+  gear('kiteshield', 'Bastion kite shield', 'eternal_kiteshield', 'guard', 2, [['eternal_bar', 5]]),
+  gear('buckler', 'Duelcrest buckler', 'eternal_buckler', 'guard', 2, [['eternal_bar', 4], ['eternal_heartwood', 2]]),
+  gear('quiver', 'Windrunner quiver', 'eternal_quiver', 'guard', 2, [['naga_scale', 5], ['eternal_heartwood', 3]]),
+  gear('tome', 'Beacon tome', 'merlion_tome', 'tome', 2, [['gilt_paper', 8], ['eternal_bar', 2]]),
+  gear('ring', 'Founders’ signet', 'celestial_ring', 'jewel', 2, [['eternal_bar', 3], ['diamond', 2]]),
+  gear('amulet', 'Daystar amulet', 'eternal_amulet', 'jewel', 2, [['eternal_bar', 3], ['celestial_crystal', 2]]),
+  gear('cape', 'Island Champion cape', 'eternal_sash', 'cape', 2, [['gilt_paper', 4], ['wool', 8], ['eternal_bar', 2]]),
+];
+
+const SCALING_STATS = new Set(['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance', 'defence', 'hp']);
+const STAT_MULT = { weapon: 1.85, armour: 1.65, guard: 1.65, jewel: 1.65 };
+export function aworthyBonuses(group, base) {
+  if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };
+  if (group === 'cape') return { attack: 50, strength: 58, ranged: 70, magic: 55, magicStr: 12, dance: 88, defence: 42, crit: 6, bossDmg: 10, lifesteal: 4 };
+  return Object.fromEntries(Object.entries(base).map(([stat, amount]) => [
+    stat, SCALING_STATS.has(stat) ? Math.round(amount * STAT_MULT[group]) : amount,
+  ]));
+}
+
+export const AWORTHY_SETS = [
+  ['vanguard', 'Vanguard', ['full_helm', 'platebody', 'platelegs'], { defence: 120, attack: 45, strength: 60 }],
+  ['pathfinder', 'Pathfinder', ['scout_hood', 'scout_jerkin', 'scout_breeches'], { attack: 55, strength: 45, critDmg: 12 }],
+  ['windrunner', 'Windrunner', ['hide_coif', 'hide_body', 'hide_chaps'], { ranged: 105, defence: 30 }],
+  ['luminary', 'Luminary', ['hat', 'robe_top', 'robe_bottom'], { magic: 105, magicStr: 20 }],
+  ['moonstep', 'Moonstep', ['headdress', 'dancer_top', 'dancer_skirt'], { dance: 135, defence: 45 }],
+].map(([id, name, keys, bonus]) => ({ id: `aworthy_${id}`, name: `A-Worthy ${name}`, pieces: keys.map((key) => `aworthy_${key}`), bonus }));

@@ -1,0 +1,114 @@
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
+import { CLASSES, SECONDARY_WEAPON, canWear, canWield } from '../src/data/classes.js';
+import { CRAFT } from '../src/data/crafting.js';
+import { getItem } from '../src/data/items.js';
+import { getNpc } from '../src/data/npcs.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { visibleAppearance } from '../src/game/appearance.js';
+import { nextJob } from '../src/game/autoprocess.js';
+import { dropChances } from '../src/game/codex.js';
+import { Game } from '../src/game/game.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
+import { bulkPicks } from '../src/game/salvage.js';
+import { itemSources } from '../src/game/skillguide.js';
+import { resolveCraft } from '../src/game/skilling.js';
+import { hasIcon, itemArtSrc } from '../src/render/icons.js';
+
+function hero(id) {
+  const g = new Game({ wildTrees: false });
+  g.chooseClass(id);
+  g.inventory.clear();
+  return g;
+}
+const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
+const entry = (id) => AWORTHY_EQUIPMENT.find((gear) => gear.id === id);
+
+test('every class has both final-tier weapon types and five compatible armour pieces with their painted art', () => {
+  const gear = AWORTHY_EQUIPMENT.map(({ id }) => getItem(id));
+  for (const cls of CLASSES) {
+    const usableWeapons = gear.filter(({ equip }) => equip.weaponType && canWield(cls.id, equip.weaponType));
+    assert.deepEqual(new Set(usableWeapons.map(({ equip }) => equip.weaponType)), new Set([cls.weapon, SECONDARY_WEAPON[cls.id]]));
+    const wearable = gear.filter(({ id, equip }) => equip.family && canWear(cls.id, id));
+    assert.deepEqual(new Set(wearable.map(({ equip }) => equip.slot)), new Set(['head', 'body', 'legs', 'hands', 'feet']));
+  }
+  for (const { id, name, equip } of gear) {
+    assert.match(name, /^A-Worthy /);
+    assert.ok(Object.values(equip.req).every((lvl) => lvl === AWORTHY_WEAR_LEVEL));
+    assert.ok(hasIcon(id));
+    const art = itemArtSrc(id);
+    assert.equal(art, `assets/icons/item-${id}.webp`);
+    assert.ok(existsSync(new URL(`../${art}`, import.meta.url)));
+    const { base, group } = entry(id), old = getItem(base).equip;
+    if (group === 'weapon') {
+      assert.equal(equip.bonuses.speed, old.bonuses.speed);
+      assert.equal(equip.weaponType, old.weaponType);
+      assert.equal(equip.range, old.range);
+    }
+    const recipe = CRAFT.find((r) => r.result === id);
+    assert.ok(recipe.upgrade && recipe.inputs.every((i) => getItem(i.id) && i.qty > 0));
+    assert.ok(itemSources(id).some((s) => s.kind === 'recipe' && s.recipe.level === AWORTHY_CRAFT_LEVEL));
+  }
+  assert.equal(AWORTHY_SETS.length, 5);
+});
+
+test('crafting protects crests and Equip Best uses the branded crossbow with a quiver', () => {
+  const g = hero('archer');
+  const r = CRAFT.find((x) => x.result === 'aworthy_crossbow');
+  g.inventory.add('chisel', 1);
+  for (const { id, qty } of r.inputs) g.inventory.add(id, qty);
+  level(g, 'crafting', AWORTHY_CRAFT_LEVEL - 1);
+  assert.equal(resolveCraft(g, { recipe: r }), false);
+  assert.equal(g.inventory.count(AWORTHY_CREST), 3);
+  level(g, 'crafting', AWORTHY_CRAFT_LEVEL);
+  assert.ok(!getItem(nextJob(g, 'craft')?.recipe?.result || 'coins').aworthy);
+  resolveCraft(g, { recipe: r });
+  assert.equal(g.inventory.count(r.result), 1);
+  assert.equal(g.inventory.count(AWORTHY_CREST), 0);
+  g.inventory.add('aworthy_quiver', 1);
+  g.inventory.add('eternal_crossbow', 1);
+  level(g, 'ranged', AWORTHY_WEAR_LEVEL);
+  g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'eternal_crossbow'));
+  assert.ok(gearComparison(g, r.result).ready);
+  g.equipBest();
+  assert.equal(g.equipment.get('weapon'), 'aworthy_crossbow');
+  assert.equal(g.equipment.get('shield'), 'aworthy_quiver');
+  g.inventory.add('aworthy_bow', 1);
+  assert.ok(!bulkPicks(g, { below: 'any' }).some((s) => s.id === 'aworthy_bow'));
+  g.equipment.clearSlot('shield');
+  g.inventory.remove('aworthy_quiver', g.inventory.count('aworthy_quiver'));
+  g.bowQuiverGiven = false;
+  g._giveBowQuiver();
+  assert.equal(g.equipment.get('shield'), null, 'the returning-player gift does not grant crest gear');
+});
+
+test('the five matching sets work and the hero displays the worn insignia', () => {
+  const g = hero('swordsman');
+  const [set] = AWORTHY_SETS;
+  const strength0 = g.equipment.bonuses().strength;
+  for (const id of set.pieces) g.equipment.set(getItem(id).equip.slot, id);
+  assert.equal(g.equipment.bonuses().strength - strength0, set.bonus.strength);
+  const look = visibleAppearance(g);
+  assert.equal(look.head, 'aworthy_full_helm');
+  assert.equal(look.crest, true);
+});
+
+test('the three bosses each pay their guaranteed number of crests once per native victory', () => {
+  const g = hero('archer');
+  let drops;
+  g._autoLoot = (loot) => { drops = loot; };
+  for (const [npcId, qty] of Object.entries(AWORTHY_CREST_REWARDS)) {
+    const def = getNpc(npcId), npc = { def, npcId, x: 0, y: 0 };
+    g.rollDrops(npc, true);
+    assert.deepEqual(drops.filter(([id]) => id === AWORTHY_CREST), [[AWORTHY_CREST, qty, 'legendary']]);
+    assert.ok(g.collection.entries(`boss:${npcId}`).some((e) => e.id === AWORTHY_CREST));
+    assert.ok(dropChances(def).some((d) => d.id === AWORTHY_CREST && d.chance === 1 && d.min === qty && d.max === qty));
+    g.rollDrops(npc, true, { bonusLoot: true });
+    assert.ok(!drops.some(([id]) => id === AWORTHY_CREST));
+    g.rollDrops({ ...npc, wave: true }, true);
+    assert.ok(!drops.some(([id]) => id === AWORTHY_CREST));
+  }
+});

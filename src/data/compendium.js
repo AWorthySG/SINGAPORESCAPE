@@ -19,6 +19,7 @@
 import { KEYBOARD_GROUPS } from './keyboard.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from './items.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
 import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
@@ -125,13 +126,13 @@ export function classRows() {
     ARMOUR_FAMILIES[ARMOUR_FAMILY[c.id]]?.name || '-']);
 }
 
-/** Gear tiers, from the platebodies of each metal: metal and the level it needs. */
+/** Gear tiers and their wear levels, read from each tier's platebody. */
 export function gearTierRows() {
   return Object.entries(ITEMS)
     .filter(([id, it]) => /^[a-z]+_platebody$/.test(id) && it.equip?.family === 'plate')
-    .map(([, it]) => ({ metal: it.name.replace(/ platebody$/, ''), lvl: Math.max(1, ...Object.values(it.equip.req || {})) }))
+    .map(([, it]) => ({ name: it.aworthy ? 'A-Worthy' : it.name.replace(/ platebody$/, ''), lvl: Math.max(1, ...Object.values(it.equip.req || {})) }))
     .sort((a, b) => a.lvl - b.lvl)
-    .map((t) => [t.metal, num(t.lvl)]);
+    .map((t) => [t.name, num(t.lvl)]);
 }
 
 /** Mastery ranks: name, XP, the share of base stats it adds (world-boss ranks marked). */
@@ -810,12 +811,13 @@ export const CHAPTERS = [
     articles: [
       {
         id: 'gear-tiers', title: 'Gear tiers',
-        summary: 'Bronze to Eternal: the level each metal needs.',
+        summary: 'Equipment levels from Bronze through A-Worthy.',
         body: [
           'Weapons and armour come in metal tiers. Each needs a level in the skill it uses (Defence for armour, your fighting skill for weapons):',
           () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ in your bag marks gear better than what you wear.',
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table. Bellroot Warden can drop your first piece, and Porcelain Tide Queen or Monsoon Weaver can drop its Gilded version.',
+          `The **A-Worthy** tier requires level ${AWORTHY_WEAR_LEVEL} in the relevant skill. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. At Crafting level ${AWORTHY_CRAFT_LEVEL}, bring the crests and the listed materials to the **A-Worthy equipment** section of a crafting table.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],
       },

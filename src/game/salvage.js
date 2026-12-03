@@ -166,6 +166,7 @@ export function salvageWarning(game, id, q = 'plain') {
   if (isUniqueGear(id)) out.push(getItem(id).signature ? 'it is a boss\'s signature weapon' : 'it is a boss unique');
   if (getItem(id).championGear) out.push('it is Champion equipment');
   if (getItem(id).classEquipment) out.push('it is class equipment');
+  if (getItem(id).aworthy) out.push('it is A-Worthy equipment');
   if (QUALITY_KEYS.indexOf(q) >= QUALITY_KEYS.indexOf('epic')) out.push(`it is ${QUALITY[q].label} quality`);
   return out.join(', ');
 }
@@ -312,7 +313,7 @@ export function bulkPicks(game, filters = {}, exclude = null) {
   for (const s of game.inventory.slots) {
     if (!s || s.id === exclude || !isSalvageable(s.id) || out.some((o) => o.id === s.id)) continue;
     if (exclude && !sameKind(exclude, s.id)) continue;
-    if (isUniqueGear(s.id) || getItem(s.id).championGear || getItem(s.id).classEquipment) continue;
+    if (isUniqueGear(s.id) || getItem(s.id).championGear || getItem(s.id).classEquipment || getItem(s.id).aworthy) continue;
     if ((oc || bt) && !((oc && offClass(game, s.id)) || (bt && belowWornTier(game, s.id)))) continue;
     // Never a copy better than what you wear: each copy is weighed with its
     // own quality, and only the plainest copies up to the first such one are

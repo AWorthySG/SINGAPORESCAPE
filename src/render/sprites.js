@@ -11,10 +11,12 @@ import { classAccent } from '../data/classColours.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
-import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
+import { drawHeroBack, drawRearHand, faceState, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
-import { drawCapeLook, drawEquippedArms, drawFrontLook, drawWeaponLook } from './appearanceart.js';
+import { drawEquippedArms, drawWeaponLook } from './appearanceart.js';
+import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
+import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2537,7 +2539,7 @@ function puppetEquipment(ctx, opts, rear) {
   }
   const main = opts.weaponId;
   const off = equippedOffhand(opts, main);
-  const braceWeapon = !off && supportsGrip(main);
+  const braceWeapon = !off && !opts.appearance?.shield && supportsGrip(main);
   const step = heroWalk(opts.gait, opts.calm || opts.anim?.calm).step;
   if (!braceWeapon) drawRearHand(ctx, opts, off, 'off', -back[0], back[1], 1, step);
   drawRearHand(ctx, opts, main, 'main', -front[0], front[1], -1, step, braceWeapon);
@@ -2555,6 +2557,7 @@ const smoothstep01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3
 export function drawPlayer(ctx, cx, cy, opts = {}) {
   const style = opts.hasWeapon && (opts.weaponType === 'ranged' || opts.weaponType === 'magic' || opts.weaponType === 'dance') ? opts.weaponType : 'melee';
   const anim = opts.anim, calm = opts.calm || anim?.calm;
+  const look = opts.appearance;
   const accent = classAccent(opts.jobClass || anim?.jobClass);
   const exact = exactWeapons(opts);
   const fancy = !opts.low && !anim?.low && !calm;
@@ -2624,33 +2627,39 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (exact ? null : himg);
-      drawCapeLook(c, opts.appearance, g?.move, g?.phase);
+      if (!rear) drawAvatarBackGear(c, look, false, g?.move, g?.phase, opts.finish);
       const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
-        if (g) heroPuppet(c, pic, w, h, g, t, calm);
-        else {
-          // A side-to-side rock while walking, as the monsters do (a gait cue).
-          const mv = g ? g.move : opts.moving ? 1 : 0;
-          if (mv > 0.001 && !calm) c.rotate(Math.sin(t * 0.018 + cx) * 0.06 * mv);
-          c.drawImage(heroLit(pic), -w / 2, HERO_ART_FEET - h, w, h);
-        }
+        const walk = heroWalk(g, calm);
+        drawWornAvatarBase(c, look, 0, -walk.rise, () => {
+          if (g) heroPuppet(c, pic, w, h, g, t, calm);
+          else {
+            // A side-to-side rock while walking, as the monsters do (a gait cue).
+            if (opts.moving && !calm) c.rotate(Math.sin(t * 0.018 + cx) * 0.06);
+            c.drawImage(heroLit(pic), -w / 2, HERO_ART_FEET - h, w, h);
+          }
+        }, rear, faceState(opts), true);
+        drawWornBoot(c, look?.feet, -5 - walk.step * 1.5, HERO_ART_FEET - walk.liftB, -1, rear);
+        drawWornBoot(c, look?.feet, 5 + walk.step * 1.5, HERO_ART_FEET - walk.liftF, 1, rear);
+        drawAvatarClothing(c, look, 0, -walk.rise, rear, opts.finish);
+        if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish, 0, -walk.rise);
         if (working && workReady) {
           const joints = PUPPET_WORK[opts.jobClass];
-          drawHeroArm(c, anim, 'back', -11, joints.back);
-          drawHeroArm(c, anim, 'front', -11, joints.front);
+          drawHeroArm(c, anim, 'back', -11, joints.back, look);
+          drawHeroArm(c, anim, 'front', -11, joints.front, look);
         } else if (exact) puppetEquipment(c, opts, rear);
-        else if (anim) drawPictureTool(c, anim);
+        else if (anim) drawPictureTool(c, anim, look);
+        drawAvatarHead(c, look, rear, opts.finish, -23 - walk.rise);
         if (fancy && pose && pose.flash > 0) {
           c.save();
           c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
-          c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
+          if (!look?.body && !look?.head) c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
           c.restore();
         }
       }
-      if (layered || pic) drawFrontLook(c, opts.appearance, { rear });
       c.restore();
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       if (layered || pic) {
@@ -2669,7 +2678,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     const q = strideKey();
     const was = _anim.stride; _anim.stride = q;
     // cape (behind everything), sways with motion
-    if (opts.hasCape && !opts.appearance?.cape) {
+    if (!exact && opts.hasCape && !look?.cape) {
       const sw = Math.sin((opts.time || 0) * 0.012) * 1.4;
       c.fillStyle = '#8a2f44';
       path(c, () => { c.moveTo(-6, -4); c.lineTo(6, -4); c.lineTo(8 + sw, 13); c.lineTo(-8 + sw, 13); });
@@ -2677,11 +2686,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#a83a52'; rr(c, -6, -5, 12, 3, 1); c.fill();
       c.strokeStyle = '#6e2436'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-2, -3); c.lineTo(-3 + sw, 12); c.moveTo(2, -3); c.lineTo(3 + sw, 12); c.stroke();
     }
-    drawCapeLook(c, opts.appearance, opts.gait?.move, opts.gait?.phase);
+    drawAvatarBackGear(c, look, false, opts.gait?.move, opts.gait?.phase, opts.finish);
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
-    const showHelm = opts.hasHelm && !opts.appearance?.head;
-    drawCached(c, `hero|${dancer ? 'd' : opts.hasBody ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
+    const showHelm = !exact && opts.hasHelm && !look?.head;
+    drawWornAvatarBase(c, look, 0, 0, () => drawCached(c, `hero|${dancer ? 'd' : opts.hasBody ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
     mascot(c, { shirt: body, noCross: showHelm && !dancer });
     if (dancer) {
       // A flared silk skirt with a gold waistband, and a feathered headdress.
@@ -2712,14 +2721,17 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#C0392B'; path(c, () => { c.moveTo(-1.4, -21); c.quadraticCurveTo(-5.5, -23.5, -4.5, -28); c.quadraticCurveTo(-1, -24.5, 1.4, -22); }); c.fill(); // plume
       c.fillStyle = 'rgba(255,255,255,0.4)'; rr(c, -5.5, -17.5, 3, 1, 0.5); c.fill();
     }
-    });
+    }), false, 'fallback');
     _anim.stride = was;
-    drawFrontLook(c, opts.appearance, { fallback: true });
+    drawWornBoot(c, look?.feet, -4.6, 15, -1);
+    drawWornBoot(c, look?.feet, 4.6, 15, 1);
+    drawAvatarClothing(c, look, 0, 0, false, opts.finish);
+    drawAvatarHead(c, look, false, opts.finish, -19);
     // weapon, held in the right mitten, animated through each attack
     // (opts.swingK: 0..1 progress of the current swing, or -1 when idle).
     const k = opts.swingK ?? -1;
-    if (exact && anim?.kind === 'skill') drawPictureTool(c, anim);
-    else if (exact) drawEquippedArms(c, opts, 7.5, -5, -7.5, -5, 1, !!opts.hasShield, true);
+    if (exact && anim?.kind === 'skill') drawPictureTool(c, anim, look);
+    else if (exact) drawEquippedArms(c, opts, 7.5, -5, -7.5, -5, 1, !!opts.hasShield && !look?.shield, true);
     else if (opts.appearance?.weapon && anim?.kind !== 'skill') {
       drawWeaponLook(c, opts.appearance.weapon, 10.6, 4.2, k >= 0 ? -0.65 * Math.sin(k * Math.PI) : 0);
     }
@@ -2827,7 +2839,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       circle(c, -10, 4, 1.8); fill(c, '#ffffff'); line(c, M_INK, 1);
     }
     // shield, strapped to the off-hand
-    if (opts.hasShield) {
+    if (opts.hasShield && !look?.shield) {
       const sx = -12, sy = 3;
       path(c, () => {
         c.moveTo(sx, sy - 7); c.lineTo(sx + 4, sy - 5); c.lineTo(sx + 4, sy + 3);

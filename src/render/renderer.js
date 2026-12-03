@@ -765,6 +765,7 @@ export class Renderer {
         const offhandWeapon = !!offhand && !!getItem(offhand).equip?.weaponType;
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx, appearance: visibleAppearance(game),
+          finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
           hasBody: !!game.equipment.get('body'), hasWeapon: !!weaponId, weaponType: style,

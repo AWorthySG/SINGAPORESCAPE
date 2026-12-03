@@ -118,10 +118,10 @@ test('the tables are built from the game\'s own data', () => {
   assert.ok(storyQuestRows().every(([name]) => !REGION_LINES.some((l) => l.name === name)), 'story quests leave out the region lines');
   assert.equal(mechanicRows().reduce((s, r) => s + Number(r[2]), 0), Object.keys(BOSS_MECHANICS).length);
   assert.deepEqual(unlockRows('mining').map((r) => r[1]), SKILL_UNLOCKS.mining.map((u) => u.name));
-  // Gear tiers run Bronze to Eternal, in level order.
+  // The gear table lists the classic tiers and the final crest-crafted tier.
   const tiers = gearTierRows();
   assert.equal(tiers[0][0], 'Bronze');
-  assert.equal(tiers[tiers.length - 1][0], 'Eternal');
+  assert.deepEqual(tiers.slice(-2).map((r) => r[0]), ['Eternal', 'A-Worthy']);
   // Monster ranks: the six common ranks and the three endgame ones.
   assert.deepEqual(monsterRankRows().map((r) => r[0]), ['Young', 'Wild', 'Feral', 'Elder', 'Dire', 'Ancient', 'Mythic', 'Primordial', 'Eternal']);
   // Regions: every region a monster lives in, with its real level range.

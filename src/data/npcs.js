@@ -1,4 +1,5 @@
 import { BOSS_REWARDS } from './bossRewards.js';
+import { AWORTHY_CREST, AWORTHY_CREST_REWARDS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { accessoriesFor, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
@@ -727,6 +728,8 @@ for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MO
 for (const id of ALL_BOSS_IDS) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
+  const crests = AWORTHY_CREST_REWARDS[id];
+  if (crests) b.victoryDrops = [{ id: AWORTHY_CREST, qty: crests }];
   const lvl = b.level || 1;
   const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
   b.dropTable = [...(b.dropTable || []),

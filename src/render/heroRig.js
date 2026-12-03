@@ -1,9 +1,11 @@
 import { poseBlender, swapOpacity } from './poseBlend.js';
 import { drawHeroArm, drawGripHand, armInFront } from './heroanim.js';
-import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
+import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { heroWalk } from './motionkit.js';
 import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
+import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
+import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
 import { exactWeapons } from './heldWeapons.js';
 
 // Painted hero rigs use separate limbs. Keep loading and animation
@@ -228,8 +230,10 @@ export function drawHeroRig(ctx, opts = {}) {
   const bootY = classId === 'merchant' ? -3 : rogue || swordsman ? -1 : 2;
   const [lx, ly, lw, lh] = placed ? placed.left : [-10, bootY, 13, 15 - bootY];
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
-  draw('left', lx - pose.step * 1.5 - (pose.plantB || 0), ly - pose.liftB, lw, lh);
-  draw('right', rx + pose.step * 1.5 - (pose.plantF || 0), ry - pose.liftF, rw, rh);
+  const left = lx - pose.step * 1.5 - (pose.plantB || 0), right = rx + pose.step * 1.5 - (pose.plantF || 0);
+  const look = opts.appearance;
+  if (!drawWornBoot(ctx, look?.feet, left + lw / 2, ly + lh - pose.liftB, -1)) draw('left', left, ly - pose.liftB, lw, lh);
+  if (!drawWornBoot(ctx, look?.feet, right + rw / 2, ry + rh - pose.liftF, 1)) draw('right', right, ry - pose.liftF, rw, rh);
   const slim = classId === 'ninja' || classId === 'merchant';
   // Where the weapon arm's two drawings sit (the generic rigs).
   const sh = SHOULDER[classId] || [11, -10], osh = OFF_SHOULDER[classId];
@@ -245,17 +249,22 @@ export function drawHeroRig(ctx, opts = {}) {
     // Keep the rig body and its feet, without any baked class weapons.
     // The shield, palm or free hand remains at its own shoulder.
     const fx = osh || (brawler ? BRAWLER_SHOULDERS.back : [-10, -9]);
-    const shieldArm = opts.hasShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
-      : opts.hasShield && swordsman ? BUCKLER : null;
-    if (anim && !backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
-    if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    const paintedShield = opts.hasShield && !look?.shield;
+    const shieldArm = paintedShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
+      : paintedShield && swordsman ? BUCKLER : null;
+    if (anim && !backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
+    drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
+      if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    }, false, faceState(opts));
+    drawAvatarClothing(ctx, look, 0, pose.breathe, false, opts.finish);
     if (shieldArm) {
       const [sx, sy, sw, sh, px, py] = shieldArm;
       drawIf('back', sx, sy + pose.breathe, sw, sh, pose.back, px, py, arms);
     }
-    if (backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
-    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
+    if (backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
+    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
     drawEquippedArms(ctx, opts, x, y, fx[0], fx[1] + pose.breathe, arms, !!shieldArm);
+    drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
     return true;
   }
   const sa = pose.sword + guard;

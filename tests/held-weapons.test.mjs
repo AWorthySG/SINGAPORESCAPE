@@ -1,5 +1,9 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
+import { visibleAppearance } from '../src/game/appearance.js';
+import { Equipment } from '../src/game/equipment.js';
+import { drawHeldItem } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { drawPlayer } from '../src/render/sprites.js';
 
@@ -14,7 +18,7 @@ after(() => {
   else globalThis.Image = OriginalImage;
 });
 
-function actor(opts) {
+function actor(opts, reflect = []) {
   const draws = [], stack = [];
   const noop = () => {};
   const ctx = new Proxy({
@@ -24,6 +28,9 @@ function actor(opts) {
     translate(x, y) { this.x += x; this.y += y; },
     rotate(a) { this.angle += a; },
     scale(x) { this.facing *= x; },
+    fill() {
+      if (this.fillStyle === '#fff8dc' || this.fillStyle === '#e5fff9') reflect.push(this.globalAlpha);
+    },
     drawImage(img) { draws.push({ src: img.src, x: this.x, y: this.y, angle: this.angle, facing: this.facing }); },
   }, { get: (target, key) => (key in target ? target[key] : noop) });
   drawPlayer(ctx, 50, 60, { calm: true, facing: { dx: 1, dy: 0 }, ...opts });
@@ -31,9 +38,76 @@ function actor(opts) {
   return draws;
 }
 
+test('every A-Worthy weapon has a highlight tied to its painted grip', () => {
+  const reflections = [];
+  const ctx = {
+    globalAlpha: 1, save() {}, restore() { this.globalAlpha = 1; }, translate() {}, scale() {}, rotate() {}, drawImage() {},
+    beginPath() {}, lineTo() {}, closePath() {}, fill() {}, moveTo(x, y) { reflections.push([x, y]); },
+  };
+  for (const { id, group } of AWORTHY_EQUIPMENT) {
+    if (group !== 'weapon') continue;
+    reflections.length = 0;
+    assert.ok(drawHeldItem(ctx, id, 0, 0, 0, { finish: { time: 420, still: false } }));
+    assert.equal(reflections.length, 1, id);
+    assert.ok(reflections[0].every(Number.isFinite), id);
+  }
+  reflections.length = 0;
+  assert.ok(drawHeldItem(ctx, 'eternal_crossbow', 0, 0, 0, { finish: { time: 420, still: false } }));
+  assert.deepEqual(reflections, []);
+});
+
+test('the held crossbow glints at release and keeps a steady highlight in quiet modes', () => {
+  const opts = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged',
+    weaponId: 'aworthy_crossbow', offhandWeaponId: null, calm: false };
+  const paint = (u, time, still) => {
+    const reflect = [];
+    const anim = sampleHeroClip('crossbow', u, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
+    actor({ ...opts, anim, finish: { time, still } }, reflect);
+    return Math.max(...reflect);
+  };
+  const [release] = sampleHeroClip('crossbow', 0, { kind: 'combat', weapon: 'crossbow' }).hits;
+  assert.ok(paint(release, 1100, false) > paint(0, 1100, false));
+  assert.equal(paint(release, 425, true), paint(0, 1100, true));
+  assert.ok(paint(release, 425, true) > 0);
+});
+
 const icon = (id) => `assets/icons/item-${id}.webp`;
 const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));
 const filenames = (draws) => draws.map((d) => d.src);
+
+test('swapping worn gear changes the rendered front and rear avatar on rigged and painted classes', () => {
+  const equipment = new Equipment();
+  const set = { head: 'aworthy_full_helm', body: 'aworthy_platebody', legs: 'aworthy_platelegs', feet: 'aworthy_boots',
+    hands: 'aworthy_gauntlets', cape: 'aworthy_cape', shield: 'aworthy_kiteshield', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
+  for (const [slot, id] of Object.entries(set)) equipment.set(slot, id);
+  const opts = { hasWeapon: true, hasShield: true, weaponId: 'aworthy_sword', offhandWeaponId: null };
+  for (const jobClass of ['swordsman', 'archer', 'ninja']) {
+    for (const facing of [{ dx: 1, dy: 0 }, { dx: 0, dy: -1 }]) {
+      const render = () => filenames(items(actor({ ...opts, jobClass, facing, appearance: visibleAppearance({ equipment }) })));
+      const first = render();
+      for (const [slot, id] of Object.entries(set)) {
+        if (slot !== 'amulet' || facing.dx) assert.ok(first.includes(icon(id)), `${jobClass}/${facing.dy} wears ${id}`);
+      }
+      assert.ok(first.includes(icon('aworthy_sword')));
+      equipment.set('body', 'bronze_platebody');
+      const swapped = render();
+      assert.ok(swapped.includes(icon('bronze_platebody')));
+      assert.ok(!swapped.includes(icon('aworthy_platebody')));
+      assert.ok(swapped.includes(icon('aworthy_sword')));
+      equipment.set('body', set.body);
+    }
+  }
+});
+
+test('an equipped quiver and glove stay on an Archer during a two-handed crossbow release', () => {
+  const opts = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged', weaponId: 'aworthy_crossbow', offhandWeaponId: null,
+    appearance: { quiver: 'aworthy_quiver', hands: 'aworthy_hide_vambraces', body: 'aworthy_hide_body' } };
+  const release = sampleHeroClip('crossbow', 0.60, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
+  const art = filenames(items(actor({ ...opts, anim: release })));
+  assert.ok(art.includes(icon('aworthy_crossbow')));
+  assert.ok(art.indexOf(icon('aworthy_quiver')) < art.indexOf(icon('aworthy_hide_body')));
+  assert.equal(art.filter((file) => file === icon('aworthy_hide_vambraces')).length, 2);
+});
 
 test('an Archer paints the equipped crossbow through aim and recoil, then the exact bow after a swap', () => {
   const gear = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null };
@@ -50,9 +124,9 @@ test('an Archer paints the equipped crossbow through aim and recoil, then the ex
   assert.deepEqual(filenames(items(bow)), [icon('shortbow')], 'an old same-type skin cannot hide a weapon swap');
 });
 
-test('Starmetal and Eternal longbows draw their own item art at rest and on release', () => {
+test('Starmetal, Eternal and A-Worthy longbows draw their own item art at rest and on release', () => {
   const jobClass = 'ranger';
-  for (const weaponId of ['starmetal_longbow', 'eternal_longbow']) {
+  for (const weaponId of ['starmetal_longbow', 'eternal_longbow', 'aworthy_longbow']) {
     const opts = { jobClass, weaponId, offhandWeaponId: null, weaponType: 'ranged',
       appearance: { weapon: 'starmetal_longbow' } };
     const anim = sampleHeroClip(weaponClipId('longbow'), 0.68, { kind: 'combat', jobClass, weapon: 'longbow' });

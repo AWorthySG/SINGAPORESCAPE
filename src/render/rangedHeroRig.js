@@ -1,10 +1,12 @@
 import { poseBlender, swapOpacity } from './poseBlend.js';
 import { drawHeroArm, drawGripHand, HERO_CLIPS } from './heroanim.js';
-import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase } from './heroAnimArt.js';
+import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
 import { heroWalk } from './motionkit.js';
 import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
+import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
+import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
 import { exactWeapons } from './heldWeapons.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
@@ -107,16 +109,22 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const bootY = guns ? -4 : -1;
   const [lx, ly, lw, lh] = placed ? placed.left : [-10, bootY, 13, 15 - bootY];
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
-  draw('left', lx - pose.step * 1.5 - (pose.plantB || 0), ly - pose.liftB, lw, lh);
-  draw('right', rx + pose.step * 1.5 - (pose.plantF || 0), ry - pose.liftF, rw, rh);
+  const left = lx - pose.step * 1.5 - (pose.plantB || 0), right = rx + pose.step * 1.5 - (pose.plantF || 0);
+  const look = opts.appearance;
+  if (!drawWornBoot(ctx, look?.feet, left + lw / 2, ly + lh - pose.liftB, -1)) draw('left', left, ly - pose.liftB, lw, lh);
+  if (!drawWornBoot(ctx, look?.feet, right + rw / 2, ry + rh - pose.liftF, 1)) draw('right', right, ry - pose.liftF, rw, rh);
   const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   const sh = SHOULDER[classId];
   if (exactWeapons(opts)) {
-    if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
-    if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
-    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
+    if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
+    drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
+      if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    }, false, faceState(opts));
+    drawAvatarClothing(ctx, look, 0, pose.breathe, false, opts.finish);
+    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
     const off = placed?.back || [-10, -9];
     drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, arms);
+    drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
     return true;
   }
   if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);

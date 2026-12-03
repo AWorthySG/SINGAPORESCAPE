@@ -125,7 +125,7 @@ export function equivalentArmour(id, family) {
 const _familyPieces = new Map();
 const familyPieces = (family) => {
   let list = _familyPieces.get(family);
-  if (!list) _familyPieces.set(family, (list = Object.keys(ITEMS).filter((x) => !ITEMS[x].bossReward && ITEMS[x].equip?.family === family)));
+  if (!list) _familyPieces.set(family, (list = Object.keys(ITEMS).filter((x) => !ITEMS[x].bossReward && !ITEMS[x].aworthy && ITEMS[x].equip?.family === family)));
   return list;
 };
 function findEquivalentArmour(id, family) {
@@ -193,4 +193,4 @@ export function equivalentWeapon(id, type) {
 }
 // Boss uniques and boss signature weapons (bossWeapons.js) only come from their own boss, never as stand-in loot.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang',
-  ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature || ITEMS[id].bossReward)]);
+  ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature || ITEMS[id].bossReward || ITEMS[id].aworthy)]);

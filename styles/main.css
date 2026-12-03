@@ -3264,6 +3264,35 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
 .inv-slot:has(> .q-legendary), .item-cell:has(> .q-legendary), .equip-slot:has(> .q-legendary) { --qc: var(--q-legendary); }
 .inv-slot:has(> .q-mythic), .item-cell:has(> .q-mythic), .equip-slot:has(> .q-mythic) { --qc: var(--q-mythic); }
 
+/* A-Worthy pearl enamel and gilt. The rim stays still; a brief reflection
+   crosses the sticker only while inspecting it. */
+.aworthy-icon { position: relative; display: inline-grid; vertical-align: middle; flex: none; }
+.aworthy-icon > img { filter: drop-shadow(0 0 1px #ffe3a4d9) drop-shadow(0 0 2.5px #cb872d95); }
+.ency-sil .aworthy-icon > img { filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .aworthy-icon:not(.ency-sil *)::after {
+    content: var(--aworthy-glint, none);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 43%, #ffe4ab 48%, #fffef2 50%, #c9eff4 52%, transparent 57%) 100% 0 / 300% 100%;
+    mask: var(--aworthy-sticker) center / contain no-repeat;
+    animation: aworthy-icon-glint .72s ease-out both;
+  }
+  :where(button, [role="button"], summary):focus-visible .aworthy-icon,
+  .recipe-card:has(:focus-visible) .aworthy-icon,
+  .gc-piece .aworthy-icon { --aworthy-glint: ''; }
+  @media (hover: hover) {
+    :where(.inv-slot, .equip-slot, .item-cell, .recipe-card, .trade-item):hover .aworthy-icon,
+    .aworthy-icon:hover { --aworthy-glint: ''; }
+  }
+  @keyframes aworthy-icon-glint {
+    0% { opacity: 0; background-position: 100% 0; }
+    25%, 65% { opacity: .72; }
+    100% { opacity: 0; background-position: 0 0; }
+  }
+}
+
 /* ---- Gear pages: switch between Enchant and Refine on the same piece; flash the piece's row on Back ---- */
 .ench-switch { font-weight: 800; }
 .mastery-row.focus-flash { animation: focusflash 1.4s ease-out 1; }
