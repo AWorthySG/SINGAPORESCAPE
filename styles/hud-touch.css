@@ -9,7 +9,7 @@
     --hud-map-size: clamp(98px, 23dvw, 144px);
     --hud-nav-width: max(154px, var(--hud-map-size));
     --hud-map-bottom: calc(var(--hud-map-size) + 72px);
-    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + 8px);
+    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + 8px);
     --hud-res-top: calc(var(--hud-nav-top) + 60px);
     --hud-strip-width: min(320px, calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px));
     --hud-boss-top: calc(var(--hud-top) + 36px);
@@ -30,6 +30,10 @@
   /* A long area name ("MacRitchie Reservoir") takes two lines in the dock
      under the map; the row below steps down so the dock doesn't sit on it. */
   #game-root:has(#minimap-panel:not(.collapsed) #minimap-region.long) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
+  #game-root:has(#active-route:not([hidden])) {
+    --hud-route-space: 60px;
+    --hud-nav-width: max(170px, var(--hud-map-size));
+  }
 
   #game-root #hp-bar {
     top: var(--hud-top); left: var(--hud-left); bottom: auto;

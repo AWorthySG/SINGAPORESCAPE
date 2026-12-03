@@ -50,6 +50,7 @@ import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } 
 import { findPath } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
+import { rememberDestination, routeLeg } from './destinations.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
@@ -2091,7 +2092,9 @@ export class Game {
     const safe = this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj);
     trip ??= safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 });
     const modal = this.ui?.modal;
+    const previous = this.activeRoute;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start));
+    if (ok) this._showManualRoute(obj.def.name, trip, previous);
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
@@ -2174,7 +2177,9 @@ export class Game {
     return planTravel(this, objects, { range: 1 });
   }
 
-  travelToTile(tile) { return this.walkToFar(tile); }
+  travelToTile(tile, destination = null) {
+    return this.walkToFar(destination ? { ...tile, label: destination.label, boss: destination.boss } : tile);
+  }
 
   /** One-shot action: approach, then fire `onArrive` and clear. */
   _tickArrival(a, target, adjacent, onArrive, cue) {
@@ -6680,14 +6685,33 @@ export class Game {
   cancelManualTravel() {
     const p = this.player;
     const walking = !p.action && p.path === this._manualWalk && (p.isMoving || p.path.length);
-    if (!p.alive || p.stick || !(walking || p.action?.manualTravel)) return false;
+    if (!p.alive || p.stick || !(walking || p.action?.manualTravel || this.routeInfo())) return false;
     p.stop();
     p.clearAction();
     this._manualWalk = null;
     this.bossTrack = null;
     this.tripTarget = null;
+    this.activeRoute = null;
     this.msg('Travel cancelled.', 'system');
+    this.bus.emit('route');
     return true;
+  }
+
+  routeInfo() {
+    const route = this.activeRoute, p = this.player;
+    if (!route || !p.alive || p.stick) return null;
+    const following = route.action ? route.action === p.action && (p.action.manualTravel || p.isMoving || p.path.length)
+      : !p.action && route.path === p.path && (p.isMoving || p.path.length);
+    return following ? route : null;
+  }
+
+  _showManualRoute(label, trip, previous) {
+    // An adjacent ferry can complete inside _followTravel and its continuation
+    // can already have installed the next leg.
+    if (this._autoTrip || previous !== this.activeRoute) return;
+    const p = this.player;
+    this.activeRoute = { label, leg: routeLeg(trip, this.world), path: p.path, action: p.action };
+    this.bus.emit('route');
   }
 
   /** The world map snaps a blocked destination to a nearby dry tile. */
@@ -6695,10 +6719,16 @@ export class Game {
     if (!this.player.alive) return false;
     this._autoLife = null; this.autoGatherBest = null;
     const t = this._nearestFree(tile.x, tile.y);
-    const ok = t && this._followTravel(planTravel(this, [t]), (path) => {
+    const trip = t && planTravel(this, [t]);
+    const previous = this.activeRoute;
+    const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
     }, () => this.walkToFar(tile));
+    if (ok && !this._autoTrip) {
+      if (tile.label) rememberDestination(this, tile);
+      this._showManualRoute(tile.label || this.world.zoneAt(t.x, t.y)?.name || 'Map pin', trip, previous);
+    }
     if (!ok) this.msg("I can't find a path there.");
     return !!ok;
   }

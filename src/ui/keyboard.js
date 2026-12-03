@@ -8,7 +8,8 @@ import { closeTopWindow, keepTabInDialog } from './windowease.js';
 
 import {
   ABILITY_KEYS, BOSS_FINDER_SHORTCUT, COMBAT_POTION_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, IMPROVE_GEAR_SHORTCUT,
-  KEYBOARD_GROUPS, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT,
+  DEPOSIT_LOOT_SHORTCUT, KEYBOARD_GROUPS, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, QUICK_SLOT_KEYS, REBINDABLE_KEYS, REFINE_SHORTCUT,
+  keyOwner, resetShortcutBindings, setShortcutBinding, shortcutChord, shortcutLabel,
 } from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
@@ -45,6 +46,18 @@ const actions = {
 const actionByKey = new Map(Object.entries(actions));
 const activePlay = new Set([...ABILITY_KEYS, 'f', 'g', 'q', 'l', 'e', 'p', COMBAT_POTION_SHORTCUT.toLowerCase()]);
 
+export function showShortcutHint(control, game, key) {
+  if (!control?.dataset) return;
+  control.dataset.shortcutDefault = key;
+  control.dataset.shortcutTitle ??= control.title || '';
+  const label = shortcutLabel(game?.shortcutBindings, key);
+  control.setAttribute?.('aria-keyshortcuts', label);
+  if (control.dataset.shortcutTitle) control.title = control.dataset.shortcutTitle
+    .replace(`(${key})`, `(${label})`).replace(`(${key} or `, `(${label} or `);
+  const badge = control.querySelector?.('.panel-key, .ab-key');
+  if (badge) badge.textContent = label;
+}
+
 export function keyboardBlocked(ui, game, allowModal = false) {
   const menu = ui?.el?.contextMenu;
   return !!((ui?.modal && (!allowModal || ui.modal.locked)) || ui?._cardOpen || ui?.cmdSearch?.isOpen?.() || game.story?.scene ||
@@ -70,19 +83,24 @@ export function handleGameShortcut(e, game, ui) {
     return true;
   }
   const key = e.key.toLowerCase();
-  const shortcut = key === ' ' ? 'e' : e.shiftKey && key !== '?' ? `shift+${key}` : key;
+  const chord = shortcutChord(e);
+  const bound = keyOwner(game.shortcutBindings, chord);
+  const shortcut = key === ' ' ? 'e' : bound?.toLowerCase() || '';
   const gearShortcut = shortcut === REFINE_SHORTCUT.toLowerCase() || shortcut === ENCHANT_SHORTCUT.toLowerCase();
   const dialog = ui.modal;
   const bankShortcut = dialog?.kind === 'bank' && dialog.bankShortcut;
   const gearSwitch = gearShortcut && (dialog?.gearUpgrade || dialog?.gearOverview);
   if (typing(e.target) || keyboardBlocked(ui, game, bankShortcut || gearSwitch) || game.photoMode) return false;
   if (bankShortcut) {
-    if (!bankShortcut(shortcut, e.target)) return false;
+    const deposit = DEPOSIT_LOOT_SHORTCUT.toLowerCase();
+    const raw = chord.toLowerCase();
+    const scoped = shortcut === deposit ? deposit : raw === deposit ? '' : raw;
+    if (!bankShortcut(scoped, e.target)) return false;
     e.preventDefault();
     return true;
   }
 
-  const slot = slotOfKey(e);
+  const slot = slotOfKey(e, bound);
   if (slot >= 0) {
     e.preventDefault();
     ui.quickBar.tap(slot);
@@ -109,18 +127,23 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
   ui.openModal('Keyboard controls', (body) => {
     const game = ui.game;
     const groups = [...KEYBOARD_GROUPS];
-    const slots = game && quickbarOf(game).flatMap((id, index) => id ? [[QB_ACTIONS[id].label, `Shift+${index + 1}`]] : []);
+    const slots = game && quickbarOf(game).flatMap((id, index) => id ? [[QB_ACTIONS[id].label, QUICK_SLOT_KEYS[index]]] : []);
     if (slots?.length) groups.push(['Your quick actions', slots]);
     body.innerHTML = `<div class="keyboard-guide-tools">
       <label class="keyboard-guide-search">Find a shortcut <input type="search" placeholder="Try bank, refine or Shift+M" autocomplete="off"></label>
-      <label class="keyboard-guide-potion"><span id="keyboard-potion-label">Combat potion (${COMBAT_POTION_SHORTCUT})</span><select aria-labelledby="keyboard-potion-label">
+      <label class="keyboard-guide-potion"><span id="keyboard-potion-label">Combat potion (<span data-binding="${COMBAT_POTION_SHORTCUT}">${shortcutLabel(game?.shortcutBindings, COMBAT_POTION_SHORTCUT)}</span>)</span><select aria-labelledby="keyboard-potion-label">
         <option value="">Choose a potion</option>
         ${POTION_IDS.filter(isCombatPotion).map((id) => `<option value="${id}">${POTIONS[id].name}</option>`).join('')}
       </select></label>
+      <details class="key-settings"><summary>Change hotkeys</summary><div class="key-settings-controls">
+        <label>Action <select>${[...REBINDABLE_KEYS].map(([key, label]) => `<option value="${key}">${label} (${key})</option>`).join('')}</select></label>
+        <button type="button" class="key-settings-capture">Change key</button>
+        <button type="button" class="key-settings-reset">Reset defaults</button>
+      </div><p class="key-settings-status" role="status" hidden></p></details>
     </div><p class="keyboard-guide-empty" role="status" hidden>No matching shortcuts.</p>`
       + '<div class="keyboard-guide">' + groups.map(([heading, rows]) =>
       `<section><h3>${heading}</h3><dl>${rows.map(([label, ...keys]) =>
-        `<div><dt>${label}</dt><dd>${keys.map((key) => `<kbd>${key}</kbd>`).join('')}</dd></div>`
+        `<div><dt>${label}</dt><dd>${keys.map((key) => `<kbd${REBINDABLE_KEYS.has(key) && (heading !== 'Bank' && heading !== 'Shop and Offering Shrine' || key === DEPOSIT_LOOT_SHORTCUT) && game ? ` data-binding="${key}"` : ''}>${key}</kbd>`).join('')}</dd></div>`
       ).join('')}</dl></section>`
     ).join('') + '</div>';
 
@@ -128,7 +151,7 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
     if (!search) return;
     const sections = [...body.querySelectorAll('.keyboard-guide section')];
     const empty = body.querySelector('.keyboard-guide-empty');
-    search.addEventListener('input', () => {
+    const filter = () => {
       const words = search.value.toLowerCase().trim().replace(/\s*\+\s*/g, '+').split(/\s+/);
       let found = false;
       for (const section of sections) {
@@ -144,13 +167,43 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
         if (matches) found = true;
       }
       empty.hidden = found;
-    });
+    };
+    search.addEventListener('input', filter);
     const potion = body.querySelector('.keyboard-guide-potion select');
     potion.value = game.combatPotionShortcut || '';
     potion.addEventListener('change', () => {
       game.combatPotionShortcut = isCombatPotion(potion.value) ? potion.value : null;
       game.saveSoon = true;
     });
+    const editor = body.querySelector('.key-settings');
+    const choose = editor.querySelector('select');
+    const capture = editor.querySelector('.key-settings-capture');
+    const reset = editor.querySelector('.key-settings-reset');
+    const status = editor.querySelector('.key-settings-status');
+    const tell = (message) => { status.textContent = message; status.hidden = !message; };
+    let listening = false;
+    const refresh = () => {
+      for (const node of body.querySelectorAll('[data-binding]')) node.textContent = shortcutLabel(game.shortcutBindings, node.dataset.binding);
+      for (const option of choose.options) option.textContent = `${REBINDABLE_KEYS.get(option.value)} (${shortcutLabel(game.shortcutBindings, option.value)})`;
+      capture.textContent = listening ? 'Press a key…' : `Change ${shortcutLabel(game.shortcutBindings, choose.value)}`;
+      filter();
+    };
+    capture.addEventListener('click', () => { listening = true; tell('Press a letter or digit, with Shift if you like.'); refresh(); });
+    capture.addEventListener('blur', () => { if (listening) { listening = false; tell(''); refresh(); } });
+    capture.addEventListener('keydown', (event) => {
+      if (!listening || event.key === 'Tab' || event.isComposing || event.repeat) return;
+      event.preventDefault(); event.stopPropagation();
+      if (event.key === 'Escape') { listening = false; tell(''); refresh(); return; }
+      if (event.key === 'Shift') return;
+      const key = shortcutChord(event);
+      const error = event.ctrlKey || event.metaKey || event.altKey
+        ? 'Use a letter or digit with Shift only.' : setShortcutBinding(game, choose.value, key);
+      listening = !!error;
+      tell(error || `Assigned ${key}.`); refresh();
+    });
+    choose.addEventListener('change', () => { tell(''); refresh(); });
+    reset.addEventListener('click', () => { resetShortcutBindings(game); tell('Default hotkeys restored.'); refresh(); });
+    refresh();
     if (focusSearch) search.focus({ preventScroll: true });
   });
 }

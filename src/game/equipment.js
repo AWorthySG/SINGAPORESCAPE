@@ -193,6 +193,16 @@ export class Equipment {
     this._changed();
   }
 
+  /** Apply a checked outfit and notify listeners once, after both hands fit. */
+  setOutfit(gear) {
+    for (const slot of EQUIP_SLOTS) {
+      const piece = gear[slot];
+      this.slots[slot] = piece?.id || null;
+      if (piece?.q) this.slotQuality[slot] = piece.q; else delete this.slotQuality[slot];
+    }
+    this._changed();
+  }
+
   /** Empty a slot; returns the item id that was there (read qualityIn(slot) first to keep its quality). */
   clearSlot(slot) {
     const prev = this.slots[slot];

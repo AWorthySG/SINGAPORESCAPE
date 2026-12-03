@@ -140,6 +140,7 @@
     'src/engine/pathfinding.js',
     'src/game/travel.js',
     'src/game/tripplanner.js',
+    'src/game/destinations.js',
     'src/game/fieldrecords.js',
     'src/game/fieldweather.js',
     'src/game/combat.js',
@@ -223,6 +224,7 @@
     'src/game/tools.js',
     'src/ui/bossfinderui.js',
     'src/game/bossfinder.js',
+    'src/ui/destinationui.js',
     'src/data/classColours.js',
     'src/ui/homeui.js',
     'src/ui/hawkerui.js',
@@ -238,6 +240,7 @@
     'src/ui/stationui.js',
     'src/ui/craftingtrackerui.js',
     'src/ui/gearcompareui.js',
+    'src/ui/loadoutui.js',
     'src/ui/signatureui.js',
     'src/game/craftingtracker.js',
     'src/ui/pathui.js',
@@ -362,6 +365,8 @@
     'src/audio/musicThemes.js',
     'src/audio/piano.js',
     'src/render/worldcutout.js',
+    'src/game/bankkits.js',
+    'src/game/loadouts.js',
     'src/game/bossexchange.js',
     'src/game/quickuse.js',
     'src/game/quality.js',
@@ -435,6 +440,7 @@
     'src/ui/islandprogressui.js',
     'src/ui/slotgrid.js',
     'src/ui/bankkeepui.js',
+    'src/ui/bankkitsui.js',
     'src/game/gearcomparison.js',
     'src/ui/makeqty.js',
     'src/ui/tinkerui.js',
@@ -535,6 +541,10 @@
         <nav class="hud-map-actions" aria-label="Travel">
           <button type="button" id="map-btn" title="Open world map (M)" aria-keyshortcuts="M"><img class="ui-ic" src="assets/icons/ui-compass.webp" width="18" height="18" alt="" draggable="false" />Map</button>
         </nav>
+        <div id="active-route" hidden>
+          <div role="status"><strong></strong><small></small></div>
+          <button type="button" id="route-cancel" aria-label="Cancel route" title="Cancel route (Esc)">×</button>
+        </div>
       </div>
     </div>
 

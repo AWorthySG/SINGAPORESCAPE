@@ -2,6 +2,10 @@ import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
+import { readDestinations } from './destinations.js';
+import { readBankKits } from './bankkits.js';
+import { readLoadouts } from './loadouts.js';
+import { readShortcutBindings } from '../data/keyboard.js';
 import { readAppearance } from './appearance.js';
 import { readTrophyExchange } from './bossexchange.js';
 import { readFieldRecords } from './fieldrecords.js';
@@ -65,6 +69,8 @@ export function snapshot(game) {
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
+    destinations: game.destinations?.favourites?.length || game.destinations?.recents?.length
+      ? readDestinations(game.world, game.destinations) : undefined,
     appearance: game.appearance,
     trophyExchange: game.trophyExchange,
     fieldRecords: game.fieldRecords,
@@ -145,10 +151,13 @@ export function snapshot(game) {
     festivals: game.festivals?.serialize(),   // which festivals have greeted you and given their treat (festivals.js)
     snareGiven: !!game.snareGiven,  // the one-off Hunter snare for older saves (onboarding.js)
     bankKeep: serializeKeep(game),  // what the bank's Deposit loot leaves in the pack (bankkeep.js)
+    bankKits: game.bankKits?.length ? readBankKits(game.bankKits) : undefined,
+    loadouts: game.loadouts?.length ? readLoadouts(game.loadouts) : undefined,
     economy: game.economy?.serialize(),   // the coin purse: landmarks restored, the Pasar malam's day (economy.js)
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
     quickbarSeen: Array.isArray(game.quickbarSeen) ? [...game.quickbarSeen] : undefined,   // later defaults it was given
     combatPotionShortcut: isCombatPotion(game.combatPotionShortcut) ? game.combatPotionShortcut : undefined,
+    shortcutBindings: Object.keys(game.shortcutBindings || {}).length ? readShortcutBindings(game.shortcutBindings) : undefined,
   };
 }
 
@@ -621,13 +630,17 @@ function loadFields(game, data) {
   game.snareGiven = data.snareGiven === true;
   ensureHunterSnare(game);
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
+  game.bankKits = readBankKits(data.bankKits);
+  game.loadouts = readLoadouts(data.loadouts);
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
   game.quickbarSeen = Array.isArray(data.quickbarSeen) ? data.quickbarSeen.filter((k) => typeof k === 'string') : null;
   game.combatPotionShortcut = typeof data.combatPotionShortcut === 'string' && isCombatPotion(data.combatPotionShortcut)
     ? data.combatPotionShortcut : null;
+  game.shortcutBindings = readShortcutBindings(data.shortcutBindings);
   game.craftingProject = readCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
+  game.destinations = readDestinations(game.world, data.destinations);
   game.tripTarget = null;
   game.appearance = data.appearance == null ? undefined : readAppearance(data.appearance);
   game.trophyExchange = data.trophyExchange == null ? undefined : readTrophyExchange(data.trophyExchange);

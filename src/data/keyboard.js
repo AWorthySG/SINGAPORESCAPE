@@ -54,3 +54,79 @@ export const KEYBOARD_GROUPS = [
     ['Point at an item to select a quantity', '1', '5', 'X (10)', 'A (all)'],
   ]],
 ];
+
+const chordPattern = /^(?:Shift\+)?([A-Z0-9])$/;
+// Movement, browser shortcuts, dialog focus, the camera and opening this
+// guide keep their own bindings. Bank amount keys belong to the bank window.
+const reserved = new Set(['W', 'A', 'S', 'D', 'O']);
+export const QUICK_SLOT_KEYS = Array.from({ length: 6 }, (_, index) => `Shift+${index + 1}`);
+export const REBINDABLE_KEYS = new Map();
+for (const [group, rows] of KEYBOARD_GROUPS) {
+  if (group === 'Bank' || group === 'Shop and Offering Shrine') continue;
+  for (const [label, ...keys] of rows) for (const key of keys) {
+    const match = key.match(chordPattern);
+    if (!match || reserved.has(match[1])) continue;
+    REBINDABLE_KEYS.set(key, label === 'Abilities' ? `Ability ${keys.indexOf(key) + 1}` : label);
+  }
+}
+REBINDABLE_KEYS.set(DEPOSIT_LOOT_SHORTCUT, 'Deposit loot (bank)');
+QUICK_SLOT_KEYS.forEach((key, i) => REBINDABLE_KEYS.set(key, `Quick action ${i + 1}`));
+
+export const shortcutLabel = (bindings, key) => bindings?.[key] || key;
+
+export function shortcutChord(event) {
+  const shiftDigit = event.shiftKey && /^Digit([0-9])$/.exec(event.code || '');
+  const key = (shiftDigit ? shiftDigit[1] : event.key || '').toUpperCase();
+  return event.shiftKey && key !== '?' ? `Shift+${key}` : key;
+}
+
+export function keyOwner(bindings, key) {
+  return Object.keys(bindings || {}).find((action) => bindings[action] === key)
+    || (bindings?.[key] ? null : key);
+}
+
+export function validShortcutChord(key) {
+  const match = typeof key === 'string' && key.match(chordPattern);
+  return !!match && !reserved.has(match[1]);
+}
+
+export function readShortcutBindings(value) {
+  const bindings = {};
+  for (const key of REBINDABLE_KEYS.keys()) {
+    const assigned = value?.[key];
+    if (validShortcutChord(assigned) && assigned !== key
+      && !(key === DEPOSIT_LOOT_SHORTCUT && Object.hasOwn(BANK_AMOUNT_SHORTCUTS, assigned))) bindings[key] = assigned;
+  }
+  // Validate the final set together, so moving one action out of the way and
+  // then using its former key survives a reload regardless of input order.
+  let conflicts;
+  do {
+    const byChord = new Map();
+    conflicts = new Set();
+    for (const key of REBINDABLE_KEYS.keys()) {
+      const chord = shortcutLabel(bindings, key), other = byChord.get(chord);
+      if (other) { if (bindings[other]) conflicts.add(other); if (bindings[key]) conflicts.add(key); }
+      else byChord.set(chord, key);
+    }
+    for (const key of conflicts) delete bindings[key];
+  } while (conflicts.size);
+  return bindings;
+}
+
+export function setShortcutBinding(game, action, key) {
+  if (!REBINDABLE_KEYS.has(action) || !validShortcutChord(key)) return 'Choose a letter or digit, optionally with Shift. Movement and camera keys are reserved.';
+  if (action === DEPOSIT_LOOT_SHORTCUT && Object.hasOwn(BANK_AMOUNT_SHORTCUTS, key)) return `${key} selects a quantity in the bank.`;
+  const owner = keyOwner(game.shortcutBindings, key);
+  if (owner !== action && REBINDABLE_KEYS.has(owner)) return `${key} is already assigned to ${REBINDABLE_KEYS.get(owner)}.`;
+  const bindings = game.shortcutBindings ??= {};
+  if (key === action) delete bindings[action]; else bindings[action] = key;
+  game.saveSoon = true;
+  game.bus?.emit('shortcuts');
+  return '';
+}
+
+export function resetShortcutBindings(game) {
+  game.shortcutBindings = {};
+  game.saveSoon = true;
+  game.bus?.emit('shortcuts');
+}

@@ -1,6 +1,8 @@
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, drawBossLairs } from './bossfinderui.js';
 import { goToBoss } from '../game/bossfinder.js';
+import { rememberDestination } from '../game/destinations.js';
+import { favouriteControl, mountSavedDestinations } from './destinationui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
@@ -21,6 +23,7 @@ import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { openGearComparison } from './gearcompareui.js';
+import { openLoadouts } from './loadoutui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
@@ -122,7 +125,7 @@ export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this i
 import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
 import { QuickBar, typing } from './quickbar.js';
-import { openKeyboardControls } from './keyboard.js';
+import { openKeyboardControls, showShortcutHint } from './keyboard.js';
 import { districtVisual } from '../data/districtVisuals.js';
 import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
@@ -254,8 +257,17 @@ export class UI {
       b.innerHTML = tabIconSVG(view, 32) + `<span class="tab-label">${TAB_LABELS[view] || ''}</span>`
         + `<kbd class="panel-key" aria-hidden="true">${key}</kbd>`;
       b.setAttribute('aria-label', TAB_LABELS[view] || view);
-      b.setAttribute('aria-keyshortcuts', key);
       b.title = `${b.title} (${key})`;
+      showShortcutHint(b, this.game, key);
+    });
+    for (const [id, key] of Object.entries({ 'map-btn': 'M', 'attack-btn': 'G', 'interact-btn': 'E',
+      'auto-battle-btn': 'T', 'auto-gather-btn': 'Y', 'auto-quest-btn': 'U' })) {
+      showShortcutHint(document.getElementById(id), this.game, key);
+    }
+    this.bus.on('shortcuts', () => {
+      for (const control of document.querySelectorAll('[data-shortcut-default]')) {
+        showShortcutHint(control, this.game, control.dataset.shortcutDefault);
+      }
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
@@ -329,7 +341,7 @@ export class UI {
       const open = () => this.openLocalMap();
       map.style.cursor = 'var(--cur-pointer)'; map.title = `Open local map (${LOCAL_MAP_SHORTCUT})`;
       map.setAttribute('role', 'button'); map.setAttribute('aria-label', 'Open local map'); map.tabIndex = 0;
-      map.setAttribute('aria-keyshortcuts', LOCAL_MAP_SHORTCUT);
+      showShortcutHint(map, this.game, LOCAL_MAP_SHORTCUT);
       map.addEventListener('click', open);
       map.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -372,6 +384,9 @@ export class UI {
 
     // Bus subscriptions.
     this.bus.on('tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
+    this.bus.on('tick', () => this.renderRouteCard());
+    this.bus.on('route', () => this.renderRouteCard());
+    document.getElementById('route-cancel')?.addEventListener('click', () => this.game.cancelManualTravel());
     this._initMinimalHud();
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
     this.playHud = new PlayHud(this);   // Focus, Rested and the Grave button (playhud.js)
@@ -519,6 +534,7 @@ export class UI {
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
         `<span class="ab-cd"></span>`;
+      showShortcutHint(btn, this.game, ab.key.toUpperCase());
       this._bindSkillAim(btn, ab);
       wrap.appendChild(btn);
       this._abilityBtns[ab.id] = btn;
@@ -1226,6 +1242,8 @@ export class UI {
       };
       const buttons = [...row.querySelectorAll('.subtab-btn')];
       buttons.forEach((button, index) => {
+        const key = PANEL_SHORTCUTS[button.dataset.view];
+        if (key) showShortcutHint(button, this.game, key);
         button.addEventListener('click', () => select(button.dataset.view));
         if (combat) button.addEventListener('keydown', (event) => {
           const steps = { ArrowLeft: -1, ArrowRight: 1 };
@@ -1861,11 +1879,13 @@ export class UI {
       // Beside it, every safe upgrade on what you wear in one go (smartgearui.js).
       bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
         + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
+        + '<button type="button" class="bestiary-open gear-guide-open eq-loadouts">Loadouts</button>'
         + '<p class="eq-best-result" role="status"></p>';
       bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})\n${EQUIP_BEST_RANKING}`;
-      bar.firstChild.setAttribute('aria-keyshortcuts', EQUIP_BEST_SHORTCUT);
+      showShortcutHint(bar.firstChild, this.game, EQUIP_BEST_SHORTCUT);
       bar.firstChild.addEventListener('click', () => this.game.equipBest());
       bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
+      bar.querySelector('.eq-loadouts').addEventListener('click', () => openLoadouts(this));
       layout.parentNode?.insertBefore(bar, layout);
     }
     this._updateEquipBestBar(bar);
@@ -2117,7 +2137,7 @@ export class UI {
         b.className = 'gear-tab ench-open' + (okS && okC ? ' active' : '');
         b.innerHTML = `${lines.length >= MAX_ENCHANTS ? 'Replace a line' : 'Enchant'}<br><span class="${okS ? '' : 'short'}">${c.stones} stones</span>, <span class="${okC ? '' : 'short'}">${formatNumber(c.coins)} coins</span>`;
         b.addEventListener('click', () => this.openEnchant(id));
-        b.setAttribute?.('aria-keyshortcuts', ENCHANT_SHORTCUT);
+        showShortcutHint(b, g, ENCHANT_SHORTCUT);
         // Refine sits next to Enchant: the next ★ and its scroll cost.
         const btns = document.createElement('div');
         btns.className = 'gear-btns';
@@ -2133,7 +2153,7 @@ export class UI {
           rb.innerHTML = `Refine ${refineTag(rl + 1)}<br><span class="${okR ? '' : 'short'}">${rc.scrolls} scroll${rc.scrolls > 1 ? 's' : ''}</span>`;
         }
         rb.addEventListener('click', () => this.openRefine(id));
-        rb.setAttribute?.('aria-keyshortcuts', REFINE_SHORTCUT);
+        showShortcutHint(rb, g, REFINE_SHORTCUT);
         btns.appendChild(rb);
         // Feed sits below: life-skill materials for mastery points, up to Master.
         const fb = document.createElement('button');
@@ -4949,13 +4969,27 @@ export class UI {
   // ---------------- World map ----------------
   openLocalMap() { this.openWorldMap(null, { view: 'terrain', local: true }); }
 
+  renderRouteCard() {
+    const card = document.getElementById('active-route');
+    if (!card) return;
+    const route = this.game.routeInfo();
+    card.hidden = !route;
+    if (!route || this._shownRoute === route) return;
+    this._shownRoute = route;
+    card.querySelector('strong').textContent = route.label;
+    card.querySelector('small').textContent = route.leg;
+  }
+
   startMapTravel(target, ride = false) {
     const game = this.game;
     if (!target || !game.player.alive || (ride && !target.station)) return false;
     const modal = this.modal;
     const started = ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
-      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y });
-    if (started && this.modal === modal) this.closeModal();
+      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target);
+    if (started) {
+      if (ride || target.obj) rememberDestination(game, target);
+      if (this.modal === modal) this.closeModal();
+    }
     return !!started;
   }
 
@@ -5019,8 +5053,11 @@ export class UI {
       bosses.onclick = () => this.openBossFinder?.();
       tools.append(trips, weather, bosses);
       if (mode === 'atlas') {
+        const refreshSaved = mountSavedDestinations(body, game, onTravel, (target) => mapTravelWarning(game, target),
+          () => this._mapViewport?.refreshFavourite?.());
         this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, {
           onTravel, travelWarning: (target) => mapTravelWarning(game, target),
+          makeFavourite: (target) => favouriteControl(game, target, refreshSaved),
           resolveDestination: (place) => atlasDestination(place, world), still: () => motionOff(game, true),
           onTerrain: (target) => {
             selected = target;
@@ -5032,6 +5069,7 @@ export class UI {
       } else {
         this._mapViewport = renderTerrainMap(body, {
           game, filters, terrain: terrain(), selected, local,
+          makeFavourite: (target) => favouriteControl(game, target),
           onSelect: (target) => { selected = target; },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
           onTravel,

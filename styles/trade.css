@@ -487,3 +487,22 @@
   #modal-body :is(.recipe-pin, .craft-plan button, .craft-plan input, .craft-plan-launch, .wm-back-to-plan),
   #game-root #quest-tracker .trk-craft-plan { min-height: 44px; }
 }
+.saved-setup { margin-block: 8px; padding: 8px; border: 1px solid var(--hud-line); border-radius: 9px; }
+.saved-setup summary { font-weight: 850; cursor: var(--cur-pointer); }
+.saved-setup-actions, .saved-setup-list, .saved-setup-row, .kit-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
+}
+.saved-setup-list, .kit-items { margin-block: 6px; }
+.bank-kits .saved-setup-list { display: grid; justify-items: start; }
+.saved-setup-row strong { flex: 1 1 100px; overflow-wrap: anywhere; }
+.saved-setup-actions label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#modal-body .saved-setup button { margin: 0; }
+#modal-body .saved-setup button[aria-pressed="true"] { background: var(--hud-teal); color: var(--hud-ivory); }
+#modal-body .saved-setup :is(input, select) { min-width: 0; max-width: 100%; }
+.kit-item select { flex: 1 1 150px; }
+.kit-item input { width: 6em; }
+.kit-items { display: grid; gap: 5px; }
+.loadout-pieces { list-style: none; padding: 0; }
+.loadout-pieces li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0; border-bottom: 1px solid var(--hud-line); }
+.setup-warning { color: #8b301b; }
+@media (pointer: coarse) { #modal-body .saved-setup :is(button, input, select) { min-height: 44px; } }

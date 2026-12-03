@@ -939,6 +939,12 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
   background: var(--paper); color: var(--aw-ink); font: inherit;
 }
 .keyboard-guide-empty { margin: 0; }
+.key-settings { grid-column: 1 / -1; border: 1px solid var(--hud-line); border-radius: 8px; padding: 6px 8px; }
+.key-settings summary { cursor: var(--cur-pointer); font-weight: 850; }
+.key-settings-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 5px 8px; margin: 5px 0; }
+.key-settings-controls label { flex: 1 1 200px; min-width: 0; }
+#modal-body .key-settings-controls button { margin: 0; }
+.key-settings-status { margin: 0; }
 .qb-shortcut-mark { font-size: 23px; font-weight: 900; line-height: 1; }
 .keyboard-guide {
   columns: 266px 2;
