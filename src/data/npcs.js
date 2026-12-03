@@ -619,6 +619,7 @@ for (const w of WILDLIFE) {
   for (const [id, name, level] of w.forms) {
     const mob = makeMob(id, name, w.sprite, w.color, level, w.zone, false, w.family);
     mob.noDice = true;   // adding authored spawns leaves existing boot-time rolls in place
+    mob.lootRank = id === w.family ? '' : 'Feral';   // authored names need no rank prefix
     mob.groundMove = w.move;
     mob.scale = id === w.family ? 0.95 : 1.19;
     mob.examine = `${w.lore} (level ${level})`;

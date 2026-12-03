@@ -2,7 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { Game } from '../src/game/game.js';
+import { Game, rankLootRolls } from '../src/game/game.js';
 import { getNpc, WILDLIFE_MONSTER_IDS, WILDLIFE_BOSS_IDS } from '../src/data/npcs.js';
 import { ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
@@ -46,7 +46,10 @@ test('new wildlife is placed on the live map and discoverable with artwork and r
     }
     assert.ok(CODEX_IDS.includes(id), id);
     if (def.boss) assert.ok(BOSS_FINDER_IDS.includes(id) && codexEntry(game, id).mechanic, id);
-    else assert.equal(codexEntry(game, id).groundMove.name, def.groundMove.name);
+    else {
+      assert.equal(codexEntry(game, id).groundMove.name, def.groundMove.name);
+      assert.equal(rankLootRolls(def), id === def.family ? 1 : 2);
+    }
     assert.ok(def.dropTable.length > 0, id);
     for (const e of [...def.dropTable, ...def.alwaysDrop]) if (e.id) assert.ok(getItem(e.id));
     const picture = portraitFor(id, def).src.split('?')[0];

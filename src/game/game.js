@@ -410,6 +410,7 @@ const _slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/
  *  species. Read against its family, so a species whose own name starts with a
  *  rank word ("Wild boar") isn't mistaken for a ranked form. */
 export function monsterRank(def) {
+  if (typeof def?.lootRank === 'string') return def.lootRank;
   if (!def?.family || !def.name || _slug(def.name) === def.family) return '';
   return def.name.split(' ')[0];
 }
