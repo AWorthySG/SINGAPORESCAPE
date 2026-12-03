@@ -1,5 +1,5 @@
 // Carrying upgrades over (src/game/carry.js): putting a better piece into a
-// slot moves the old piece's refine (up to ★10) and enchantments onto it.
+// slot moves the old piece's full refine and compatible enchantments onto it.
 // Moved, not copied, so swapping back and forth never makes more of anything.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { freshGame } from '../tools/balance/common.mjs';
 import { xpForLevel } from '../src/data/xp.js';
 import { Equipment } from '../src/game/equipment.js';
-import { planCarry, applyCarry, carrySummary, CARRY_CAP } from '../src/game/carry.js';
+import { planCarry, applyCarry, carrySummary } from '../src/game/carry.js';
+import { MAX_REFINE } from '../src/game/refine.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { Game } from '../src/game/game.js';
 
@@ -48,20 +49,20 @@ test('a better weapon takes the old one\'s refine and enchant, and says so', () 
   assert.equal(g.inventory.count('iron_sword'), 1, 'the old sword is back in the pack');
 });
 
-test('at most ★10 moves; the rest stays behind, and a refined new piece trades levels', () => {
+test('the full refine moves up to ★15 and a refined new piece trades levels', () => {
   const g = hero('swordsman', 'iron_sword');
-  g.equipment.refines.iron_sword = 12;
+  g.equipment.refines.iron_sword = MAX_REFINE;
   equip(g, 'rune_sword');
-  assert.equal(g.equipment.refineLevel('rune_sword'), CARRY_CAP);
-  assert.equal(g.equipment.refineLevel('iron_sword'), 2, 'the two levels above ★10 stay on the old piece');
-  assert.ok(g.said.includes('Your iron sword keeps ★2.'), g.said.join(' | '));
+  assert.equal(g.equipment.refineLevel('rune_sword'), MAX_REFINE);
+  assert.equal(g.equipment.refineLevel('iron_sword'), 0);
+  assert.ok(g.said.includes('Your ★15 refine carries over to your rune sword.'), g.said.join(' | '));
 
   const h = hero('swordsman', 'iron_sword');
   h.equipment.refines.iron_sword = 12;
   h.equipment.refines.rune_sword = 3;
   equip(h, 'rune_sword');
-  assert.equal(h.equipment.refineLevel('rune_sword'), 10);
-  assert.equal(h.equipment.refineLevel('iron_sword'), 5, 'its own ★3 plus the ★2 left over');
+  assert.equal(h.equipment.refineLevel('rune_sword'), 12);
+  assert.equal(h.equipment.refineLevel('iron_sword'), 3);
 
   // Nothing moves when the new piece is already refined as high.
   const k = hero('swordsman', 'iron_sword');
@@ -108,8 +109,8 @@ test('swapping back and forth never multiplies refines or enchants', () => {
     assert.equal(totalLines(e), lines, `enchant lines after swap ${i + 1}`);
     assert.ok(e.refineLevel('rune_sword') <= 12 && e.refineLevel('iron_sword') <= 12);
   }
-  assert.equal(e.refineLevel('rune_sword'), 10);
-  assert.equal(e.refineLevel('iron_sword'), 6);
+  assert.equal(e.refineLevel('rune_sword'), 12);
+  assert.equal(e.refineLevel('iron_sword'), 4);
 });
 
 test('enchant lines the new piece can\'t roll stay behind, and the move is named in chat', () => {
@@ -123,16 +124,14 @@ test('enchant lines the new piece can\'t roll stay behind, and the move is named
   applyCarry(e, plan);
   assert.deepEqual(e.enchantLines('ruby_amulet'), [CRIT]);
   assert.deepEqual(e.enchantLines('sapphire_amulet'), [{ stat: 'magPct', value: 3 }]);
-  // Better lines on the new piece are kept (nothing moves); weaker ones are traded.
+  // Stronger lines on the new piece stay while old lines fill its open slots.
   const f = new Equipment();
   f.slots.amulet = 'sapphire_amulet';
   f.enchants.sapphire_amulet = [{ stat: 'crit', value: 1 }];
   f.enchants.ruby_amulet = [{ stat: 'crit', value: 5 }];
-  assert.equal(planCarry(f, 'ruby_amulet', 'amulet'), null);
-  f.enchants.sapphire_amulet = [{ stat: 'crit', value: 9 }];
   applyCarry(f, planCarry(f, 'ruby_amulet', 'amulet'));
-  assert.deepEqual(f.enchantLines('ruby_amulet'), [{ stat: 'crit', value: 9 }]);
-  assert.deepEqual(f.enchantLines('sapphire_amulet'), [{ stat: 'crit', value: 5 }]);
+  assert.deepEqual(f.enchantLines('ruby_amulet'), [{ stat: 'crit', value: 5 }, { stat: 'crit', value: 1 }]);
+  assert.deepEqual(f.enchantLines('sapphire_amulet'), []);
   // Mastery belongs to the gear type (every amulet shares Amulet mastery), so
   // there is nothing to move; quality stays with its own copy.
   const m = new Equipment();
@@ -143,6 +142,24 @@ test('enchant lines the new piece can\'t roll stay behind, and the move is named
   assert.equal(m.masteryPoints('ruby_amulet'), 9000, 'one Amulet mastery for both');
   assert.equal(m.masteryPoints('sapphire_amulet'), 9000);
   assert.equal(m.qualityIn('amulet'), 'epic', 'the carry never moves quality');
+});
+
+test('enchant transfer replaces weaker lines on full gear and keeps both sets of incompatible lines', () => {
+  const e = new Equipment();
+  const oldId = 'sapphire_amulet', newId = 'ruby_amulet';
+  e.set('amulet', oldId);
+  const magic = { stat: 'magPct', value: 5 }, physical = { stat: 'atkPct', value: 2 };
+  const weakHaste = { stat: 'haste', value: 2 }, weakCrit = { stat: 'crit', value: 5 }, pierce = { stat: 'pierce', value: 9 };
+  e.enchants[oldId] = [magic, CRIT, weakHaste];
+  e.enchants[newId] = [physical, weakCrit, pierce];
+
+  const plan = planCarry(e, newId, 'amulet');
+  assert.deepEqual(plan.enchants.moved, [CRIT]);
+  assert.deepEqual(e.enchantLines(newId), [physical, weakCrit, pierce], 'preview leaves lines in place');
+  applyCarry(e, plan);
+  assert.deepEqual(e.enchantLines(newId), [physical, pierce, CRIT]);
+  assert.deepEqual(e.enchantLines(oldId), [magic, weakHaste, weakCrit]);
+  assert.equal(totalLines(e), 6);
 });
 
 test('the tooltip preview names what would carry over', () => {
@@ -189,20 +206,24 @@ test('Equip best carries upgrades over too', () => {
   assert.equal(g.equipBest(), 0, 'and it doesn\'t swap back');
 });
 
-test('Equip best carries refines when its winner ranks lower in the gear guide', () => {
+test('Equip best carries the full refine and enchant lines when its winner ranks lower in the gear guide', () => {
   const g = hero('swordsman', 'starmetal_sword');
   const e = g.equipment;
   for (const slot of Object.keys(e.slots)) if (slot !== 'weapon') e.clearSlot(slot);
   for (const skill of Object.keys(g.skills.xp)) g.skills.xp[skill] = xpForLevel(250);
-  e.refines.starmetal_sword = 12;
+  e.refines.starmetal_sword = MAX_REFINE;
   e.refines.merlion_blade = 3;
+  e.enchants.starmetal_sword = [CRIT];
+  e.enchants.merlion_blade = [{ stat: 'haste', value: 7 }];
   g.inventory.add('merlion_blade', 1);
   assert.equal(planCarry(e, 'merlion_blade', 'weapon'), null, 'the manual comparison ranks the blade lower');
 
   assert.equal(g.equipBest(), 1);
   assert.equal(e.get('weapon'), 'merlion_blade');
-  assert.equal(e.refineLevel('merlion_blade'), CARRY_CAP);
-  assert.equal(e.refineLevel('starmetal_sword'), 5);
+  assert.equal(e.refineLevel('merlion_blade'), MAX_REFINE);
+  assert.equal(e.refineLevel('starmetal_sword'), 3);
+  assert.deepEqual(e.enchantLines('merlion_blade'), [{ stat: 'haste', value: 7 }, CRIT]);
+  assert.deepEqual(e.enchantLines('starmetal_sword'), []);
   assert.equal(g.equipBest(), 0);
 });
 

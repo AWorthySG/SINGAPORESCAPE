@@ -4635,7 +4635,8 @@ test('Equip best in slot counts mastery and enchantments, and only the stats you
   h.inventory.add('mithril_sword', 1); h.inventory.add('steel_sword', 1);
   h.equipBest();
   assert.equal(h.equipment.get('weapon'), 'mithril_sword', 'the highest tier, straight away');
-  assert.equal(h.equipment.refineLevel('mithril_sword'), 10, 'carrying up to ★10');
+  assert.equal(h.equipment.refineLevel('mithril_sword'), 12, 'all 12 stars carry over');
+  assert.equal(h.equipment.refineLevel('iron_sword'), 0);
   assert.equal(h.equipment.enchantLines('mithril_sword').length, 2, 'and the enchantments');
   assert.equal(h.equipBest(), 0, 'and nothing swaps back');
   // An archer's amulet slot ignores a melee amulet's attack stats.

@@ -168,8 +168,8 @@ test('Equip Best can pick a plain Dragon sword for its potential while only tran
   assert.equal(g.equipBest(), 1);
   assert.equal(eq.get('weapon'), candidate);
   assert.equal(eq.qualityIn('weapon'), null);
-  assert.equal(eq.refineLevel(candidate), 10, 'only the actual carry cap transfers');
-  assert.equal(eq.refineLevel(worn), 5);
+  assert.equal(eq.refineLevel(candidate), MAX_REFINE, 'the full refine transfers');
+  assert.equal(eq.refineLevel(worn), 0);
   assert.deepEqual(eq.enchantLines(candidate), lines, 'the actual lines transfer, at their actual magnitudes');
   assert.equal(g.inventory.slots.find((slot) => slot?.id === worn)?.q, 'mythic');
   assert.equal(g.equipBest(), 0);
@@ -234,8 +234,8 @@ test('the Compare window and inventory arrows weigh two clean loadouts', async (
   g.enchanting.glyphs[worn] = [{ k: 'gale', t: 6, e: 3 }];
   g.enchanting._fx = null;
   assert.ok(currentDps(g) > plainDps, 'the real worn loadout still benefits from its upgrades');
-  assert.equal((pickGain(g, { id: candidate, q: 'epic' }, 'current')?.rank || 0) > 0, false, 'the worn copy is stronger with its actual upgrades');
   const before = eq.serialize();
+  assert.ok(pickGain(g, { id: candidate, q: 'epic' }, 'current')?.gain > 0, 'the candidate deals more damage after the full transfer');
   const compared = gearComparison(g, candidate, 'epic');
   assert.deepEqual(compared.stats, clean.stats);
   assert.deepEqual(compared.damage, clean.damage);
