@@ -874,10 +874,8 @@ export class UI {
       if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
       if (key === 'panel' && !collapsed) this._catchUpPanels();   // and so did the Gear, Combat, Journal and Awards views
-      if (key === 'chat') {
-        if (collapsed) this._renderChatTitle();
-        else this._drawChat(!!this._combatHud);
-      }
+      if (key === 'chat' && collapsed && this.el?.chatTitle) this._renderChatTitle();
+      if (key === 'chat' && !collapsed) this._drawChat(!!this._combatHud);
       btn.innerHTML = glyphArtHTML('ui-collapse', collapsed ? '&#9656;' : '&#9662;', 16); // ▸ collapsed / ▾ expanded (the painted chevron turns, styles/compact.css)
       const action = `${collapsed ? 'Expand' : 'Collapse'} ${label}`;
       btn.title = action + (key === 'panel' ? ' (I)' : '');
@@ -896,7 +894,7 @@ export class UI {
     this._collapseApply[key] = (c) => { this._collapse[key] = c; apply(c); this._saveCollapse(); };
     if (key === 'chat') {
       this._applyChatFold = apply;
-      const pin = this.el.chatPin;
+      const pin = this.el?.chatPin;
       pin?.setAttribute('aria-pressed', String(!!this._collapse.chatPinned));
       this._setChatPinned = (pinned) => {
         this._collapse.chatPinned = pinned;
