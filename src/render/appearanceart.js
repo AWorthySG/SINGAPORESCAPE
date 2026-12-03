@@ -100,7 +100,7 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
   if (shown && opts.entity) {
     const [u, v] = id === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
-    trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY);
+    trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
   }
   return shown;
 }

@@ -57,6 +57,7 @@ export function gatherRaincaps(game) {
   game.lastRaincapSlot = slot;
   game.skills.addXp('herblore', 18);
   game.spawnSparkle(game.player, '#edc18b', 6);
+  game.bus.emit('skillpose', { id: 'forage', prop: 'raincap_mushroom', target: game.world.raincapPatch });
   game.msg('You gather three raincap mushrooms.', 'gather');
   game.saveSoon = true;
   return true;

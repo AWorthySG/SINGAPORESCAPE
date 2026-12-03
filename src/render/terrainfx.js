@@ -16,6 +16,7 @@
 
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
+import { TURN_MS } from '../game/character.js';
 import { visibleAppearance } from '../game/appearance.js';
 import { drawCreature, drawPlayer, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
@@ -1445,7 +1446,7 @@ export class TerrainFx {
    * above it appear upside down below them, faded and gently rippling,
    * clipped to the water tiles. Skipped in low graphics.
    */
-  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false) {
+  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null) {
     if (game.lowFx || game.fxTrim || !ctx.clip) return;   // also left out while frames run slow (governor.js)
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
@@ -1484,16 +1485,24 @@ export class TerrainFx {
     }
     for (const p of people) {
       const c = p.renderCenter();
-      const cx = c.x - ox, cy = c.y - oy;
+      const hero = p === game.player;
+      const off = hero ? p.renderOffset?.() : null;
+      const cx = c.x - ox + (off?.x || 0), cy = c.y - oy + (off?.y || 0);
       if (cx < -40 || cx > vw + 40 || cy < -40 || cy > vh + 80) continue;
       const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round(c.y / TILE - 0.5));
       if (!tiles.length) continue;
       const sc = (p.def && p.def.scale) || 1;
       this._reflect(ctx, tiles, ox, oy, cx, cy + 12 * sc, surfaceTime, p.x, () => {
-        if (p === game.player) {
+        if (hero) {
           const weaponId = game.equipment?.get('weapon') ?? null;
           const offhandWeaponId = game.equipment?.isDualWielding?.() ? game.equipment.get('shield') : null;
-          drawPlayer(ctx, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
+          // Fishing and kite hands write canvas coordinates as they draw.
+          // The reflected hands must never overwrite the visible tethers.
+          const anim = heroAnim && { ...heroAnim, low: true, trail: null, trail2: null, kite: null,
+            fish: heroAnim.fish && { ...heroAnim.fish } };
+          drawPlayer(ctx, cx, cy - 2, { time: timeMs, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
+            anim, gait: { phase: p.walkPhase, move: p.animMove, run: p.running, turn: p.turnT / TURN_MS },
+            hurt: p.strikeWait > 0 ? 0 : p.hurt,
             hasWeapon: !!weaponId, weaponType: game.combatMode ? game.combatMode() : 'melee', weaponId, offhandWeaponId,
             appearance: visibleAppearance(game) });
         } else {

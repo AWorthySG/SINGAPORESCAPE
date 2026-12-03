@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawPlayer, PUPPET_HEROES, CLASS_HERO_ART } from '../src/render/sprites.js';
-import { sampleHeroClip } from '../src/render/heroanim.js';
+import { blendHeroFrame, sampleHeroClip } from '../src/render/heroanim.js';
 
 // The Ninja and Sniper have repainted full figures for both facings.
 const REDRAWN = ['ninja', 'sniper'];
@@ -77,5 +77,58 @@ test('the redrawn classes draw as the portrait puppet; the others keep their rig
     const working = drawn('swordsman', 'melee', { entity, facing, anim, time: 1016 });
     assert.ok(working.some((s) => s.includes('item-bronze_axe.webp')), 'a rear-facing rig can show its tool as work begins');
     assert.ok(working.every((s) => !s.includes('_backbody')), 'work switches out of the rear view');
+  } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
+});
+
+test('rear-facing Ninja and Sniper turn into work and blend between their weapon and tool', () => {
+  const previous = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 100; naturalHeight = 100; };
+  try {
+    for (const [jobClass, weaponId] of [['ninja', 'bronze_shuriken'], ['sniper', 'aworthy_rifle']]) {
+      const entity = {}, blend = {}, draws = [], stack = [];
+      const noop = () => {};
+      const ctx = new Proxy({
+        globalAlpha: 1,
+        width: 1,
+        save() { stack.push([this.globalAlpha, this.width]); },
+        restore() { [this.globalAlpha, this.width] = stack.pop(); },
+        scale(x) { this.width *= Math.abs(x); },
+        drawImage(img) { draws.push({ src: img.src, alpha: this.globalAlpha, width: this.width }); },
+      }, { get: (o, k) => (k in o ? o[k] : noop) });
+      const draw = (time, id = 'idle') => {
+        draws.length = 0;
+        const tool = id === 'mine' ? 'bronze_pickaxe' : null;
+        const anim = blendHeroFrame(blend, sampleHeroClip(id, 0.12, { jobClass, kind: tool ? 'skill' : 'pose', tool }), time);
+        drawPlayer(ctx, 50, 50, { jobClass, weaponId, offhandWeaponId: null, entity, anim, time,
+          hasWeapon: true, weaponType: 'ranged', facing: { dx: 0, dy: -1 }, gait: { phase: 0, move: 0, turn: 0 } });
+        assert.equal(stack.length, 0);
+        return {
+          back: draws.find(({ src }) => src?.endsWith(`/${jobClass}-unarmed-back.webp`)),
+          front: draws.find(({ src }) => src?.endsWith(`/${jobClass}-work.webp`)),
+          weapon: draws.find(({ src }) => src?.endsWith(`/item-${weaponId}.webp`)),
+          tool: draws.find(({ src }) => src?.endsWith('/item-bronze_pickaxe.webp')),
+        };
+      };
+      const resting = draw(1000);
+      assert.ok(resting.back && resting.weapon?.alpha === 1, jobClass);
+      const start = draw(1016, 'mine');
+      assert.ok(start.back && start.weapon?.alpha === 1 && !start.tool, jobClass);
+      const turning = draw(1056, 'mine');
+      assert.ok(turning.back?.width < resting.back.width && !turning.front, jobClass);
+      const blendIn = draw(1106, 'mine');
+      assert.ok(blendIn.front?.width < 0.7, jobClass);
+      assert.ok(blendIn.tool?.alpha > 0 && blendIn.weapon?.alpha > 0, jobClass);
+      assert.ok(Math.abs(blendIn.tool.alpha + blendIn.weapon.alpha - 1) < 1e-9, jobClass);
+      const working = draw(1180, 'mine');
+      assert.ok(working.front && working.tool?.alpha === 1 && !working.weapon, jobClass);
+      assert.ok(draw(1196).tool?.alpha === 1, jobClass);
+      const blendOut = draw(1276);
+      assert.equal(blendOut.tool?.alpha, 0.5, jobClass);
+      assert.equal(blendOut.weapon?.alpha, 0.5, jobClass);
+      const finished = draw(1360);
+      assert.ok(finished.front && finished.weapon?.alpha === 1 && !finished.tool, jobClass);
+      const backAgain = draw(1510);
+      assert.ok(backAgain.back && backAgain.weapon?.alpha === 1, jobClass);
+    }
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
 });

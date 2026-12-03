@@ -58,6 +58,10 @@ test('working mascots have their own gestures and walking weight', () => {
   assert.ok(hawker.work && banker.work && hawker.arm > banker.arm);
   assert.ok(townGesture('hawker', 230, 0, .5, 1).lift > townGesture('banker', 230, 0, .5, 1).lift);
   assert.equal(townGesture('hawker', 230, 0, .5, 1).arm, 0, 'work stops as the mascot walks');
+
+  const arm = (move) => townGesture('hawker', 255, 0, .5, move).arm;
+  assert.ok(Math.abs(arm(.0599) - arm(.0601)) < .001, 'taking a first step does not cut off an active stroke');
+  assert.ok(arm(.18) > arm(.32) && arm(.32) > arm(.55) && arm(.55) > 0);
 });
 
 // ---------------- Its own rhythm ----------------

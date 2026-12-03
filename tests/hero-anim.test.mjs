@@ -156,11 +156,42 @@ test('a life-skill strike lands on the game tick that pays out', async () => {
   assert.equal(end.tool, null);
 });
 
+test('work strokes accelerate smoothly from a wind-up and reach the same contact key', () => {
+  for (const id of ['woodcut', 'mine', 'farm_harvest']) {
+    const clip = HERO_CLIPS[id], hand = clip.tracks.hand;
+    const strike = hand.findIndex(([u]) => u === clip.beat);
+    const [at, angle] = hand[strike], [liftEnd] = hand[strike - 1];
+    const lifted = sampleHeroClip(id, liftEnd).ch;
+    const following = sampleHeroClip(id, liftEnd + (at - liftEnd) * .03).ch;
+    const contact = sampleHeroClip(id, at).ch;
+    assert.ok(Math.abs(following.hand - lifted.hand) < Math.abs(contact.hand - lifted.hand) * .01,
+      `${id} accelerates through the first few milliseconds`);
+    assert.ok(Math.abs(contact.hand - angle) < 1e-9, `${id} reaches its authored contact angle`);
+  }
+  assert.equal(sampleHeroClip('mine', HERO_CLIPS.mine.beat).ch.impact, 1, 'the impact spark still fires on the mining tick');
+});
+
 function actingHero(action) {
   const player = { x: 10, y: 10, faceX: 1, isMoving: false, action, swingProgress: () => -1,
     noteFacing() { this.faceX = this.facing.dx; } };
   return { player, bus: new EventBus(), attackInterval: () => 1 };
 }
+
+test('timed work begins on arrival, stops at the last pose, and starts afresh for the next job', () => {
+  const obj = { x: 11, y: 10 };
+  const game = actingHero({ type: 'recipe', skill: 'pottery', recipe: { inputs: [['clay', 1]] }, obj });
+  assert.equal(heroAnimFrame(game, 14517).u, 0, 'a pot does not start in the middle of the wall clock');
+  assert.equal(heroAnimFrame(game, 14997).u, 0.5);
+  assert.equal(heroAnimFrame(game, 16200).u, 1, 'a one-off pot does not wrap back to the wind-up');
+  game.player.action = { type: 'songbird', t: 2, obj };
+  assert.equal(heroAnimFrame(game, 16233).u, 0);
+  assert.equal(heroAnimFrame(game, 17733).u, 0.5);
+  assert.equal(heroAnimFrame(game, 19233).u, 0, 'a sustained listening pose can repeat');
+  game.player.isMoving = true;
+  assert.equal(heroAnimFrame(game, 19600).id, 'walk');
+  game.player.isMoving = false;
+  assert.equal(heroAnimFrame(game, 20100).u, 0, 'coming back into range starts the pose again');
+});
 
 test('gathering keeps the tool visible and a real attack still takes over immediately', () => {
   const game = actingHero({ type: 'woodcut', obj: { x: 11, y: 10 } });
@@ -249,6 +280,7 @@ test('workshops use their own movements and the materials they work with', () =>
     ['papermaking', 'press_paper', { result: 'reed_paper', inputs: [['paper_reed', 2]] }, 'reed_paper'],
     ['enchanting', 'weave_glyph', { inputs: [['air_rune', 1]] }, 'air_rune'],
     ['tinkering', 'tune_gear', { inputs: [['bronze_bar', 1]] }, 'bronze_bar'],
+    ['wau', 'wau_frame', { inputs: [['logs', 2], ['feather', 4]], tool: 'knife' }, 'knife'],
   ];
   const game = actingHero(null), target = { x: 11, y: 10 };
   heroAnimFrame(game, 0);
@@ -623,6 +655,31 @@ test('fishing tethers meet the same endpoint on either side of a cast transition
   }
   assert.deepEqual(endpoint('lobster_pot', 0.42), [55, 24], 'the pot leaves from its held centre');
   assert.deepEqual(endpoint('rod', 0.9), endpoint('rod', 0.9, 43, 60), 'the water stays put if the hero is knocked');
+});
+
+test('released fishing gear follows the water while its tether follows the recoiling hand', () => {
+  const draw = (tool, phase, k, flight, shift = 0, recoil = 0) => {
+    const ctx = stubCtx(), points = [];
+    ctx.getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    ctx.moveTo = (x, y) => { points.push([x, y]); };
+    ctx.quadraticCurveTo = (_cx, _cy, x, y) => { points.push([x, y]); };
+    const anim = attachFishing(sampleHeroClip(FISHING[tool][phase], k, { low: true }),
+      { tool, phase, k, tx: 40, ty: 0, flight });
+    anim.fish.hand = [40 + shift + recoil, 46];
+    anim.fish.tip = [56 + shift + recoil, 30 - recoil];
+    drawFishingGear(ctx, anim, 30 + shift + recoil, 52, 30 + shift, 52);
+    return points;
+  };
+  for (const [tool, phase, release] of [['rod', 'cast', 0.47], ['net', 'cast', 0.5],
+    ['lobster_pot', 'cast', 0.42], ['harpoon', 'haul', 0.3]]) {
+    const flight = {};
+    draw(tool, phase, release - .01, flight, 0, -2);
+    draw(tool, phase, release + .01, flight, 0, 2);
+    const [hand, gear] = draw(tool, phase, release + .06, flight);
+    const [movedHand, movedGear] = draw(tool, phase, release + .06, flight, -13, 9);
+    assert.ok(Math.abs(movedHand[0] - hand[0] + 4) < .001, `${tool} follows the hand`);
+    assert.ok(Math.hypot(movedGear[0] - gear[0] + 13, movedGear[1] - gear[1]) < .001, `${tool} stays on its path`);
+  }
 });
 
 test('a fishing session waits for a real catch from its own spot', () => {

@@ -66,7 +66,7 @@ export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', '
   'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash'];
 
 /** Value of one channel's keys at time u (0..1). */
-function sampleTrack(keys, u) {
+function sampleTrack(keys, u, smoothContact = false) {
   if (!keys || !keys.length) return 0;
   if (u <= keys[0][0]) return keys[0][1];
   for (let i = 1; i < keys.length; i++) {
@@ -74,7 +74,10 @@ function sampleTrack(keys, u) {
     if (u <= b[0]) {
       const a = keys[i - 1], span = b[0] - a[0];
       const x = span > 0 ? (u - a[0]) / span : 1;
-      return a[1] + (b[1] - a[1]) * (EASE[b[2]] || EASE.io)(x);
+      // A work stroke accelerates out of its wind-up instead of jumping to
+      // full speed as soon as it leaves a held pose.
+      const ease = smoothContact && b[2] === 'snap' ? EASE.io : EASE[b[2]] || EASE.io;
+      return a[1] + (b[1] - a[1]) * ease(x);
     }
   }
   return keys[keys.length - 1][1];
@@ -98,13 +101,13 @@ const CLIPS = {
   // toes, a beat held at the top, the snap down, and a jolt back off the wood
   // as it bites (the spark marks the bite; the tree shakes on the tick).
   woodcut: skill(0.72, 'chips', {
-    hand: [[0, 1.3], [0.48, 2.75], [0.62, 2.9, 'out'], [0.72, 1.4, 'snap'], [0.78, 1.62, 'out'], [0.88, 1.3], [1, 1.3]],
-    prop: [[0, 0.2], [0.5, -0.5], [0.62, -0.6], [0.72, 0.35, 'snap'], [0.8, 0.1], [1, 0.2]],
-    off: [[0, 1.0], [0.44, 1.76], [0.62, 2.25], [0.72, 1.16, 'snap'], [0.79, 1.35, 'out'], [1, 1.0]],
-    lean: [[0, 0.02], [0.55, -0.13], [0.62, -0.16], [0.72, 0.17, 'snap'], [0.8, 0.065], [1, 0.02]],
-    bx: [[0, 0], [0.55, -1.6], [0.62, -1.8], [0.72, 2.1, 'snap'], [0.79, 0.6, 'out'], [1, 0]],
-    by: [[0, 0], [0.5, -1], [0.62, -1.4], [0.72, 0, 'in'], [1, 0]],
-    squash: [[0, 0], [0.6, -0.06], [0.73, 0.085, 'snap'], [0.81, .016], [1, 0]],
+    hand: [[0, 1.3], [0.44, 2.75], [0.56, 2.9, 'out'], [0.72, 1.4, 'snap'], [0.78, 1.62, 'out'], [0.88, 1.3], [1, 1.3]],
+    prop: [[0, 0.2], [0.46, -0.5], [0.56, -0.6], [0.72, 0.35, 'snap'], [0.8, 0.1], [1, 0.2]],
+    off: [[0, 1.0], [0.44, 1.76], [0.56, 2.25], [0.72, 1.16, 'snap'], [0.79, 1.35, 'out'], [1, 1.0]],
+    lean: [[0, 0.02], [0.48, -0.13], [0.56, -0.16], [0.72, 0.17, 'snap'], [0.8, 0.065], [1, 0.02]],
+    bx: [[0, 0], [0.48, -1.6], [0.56, -1.8], [0.72, 2.1, 'snap'], [0.79, 0.6, 'out'], [1, 0]],
+    by: [[0, 0], [0.5, -1], [0.56, -1.4], [0.72, 0, 'in'], [1, 0]],
+    squash: [[0, 0], [0.56, -0.06], [0.73, 0.085, 'snap'], [0.81, .016], [1, 0]],
     liftF: [[0, 0], [0.49, 2.5], [0.7, 0, 'in'], [1, 0]],
     liftB: [[0, 0], [0.70, 0], [0.78, 1.1, 'out'], [0.92, 0, 'in'], [1, 0]],
     impact: sparkAt([0.72]),
@@ -112,13 +115,13 @@ const CLIPS = {
   // A pickaxe brought right over the head and down into the rock, the body
   // following it through; the pick rings off the stone with a jolt.
   mine: skill(0.72, 'sparks', {
-    hand: [[0, 1.1], [0.5, 3.0], [0.62, 3.15, 'out'], [0.72, 1.05, 'snap'], [0.77, 1.3, 'out'], [0.86, 1.05], [1, 1.1]],
-    prop: [[0, 0.3], [0.52, -0.3], [0.72, 0.5, 'snap'], [0.765, 0.32, 'out'], [0.81, 0.4], [1, 0.3]],
-    off: [[0, 0.7], [0.52, 2.4], [0.72, 0.8, 'snap'], [1, 0.7]],
-    lean: [[0, 0.06], [0.55, -0.15], [0.62, -0.16], [0.72, 0.22, 'snap'], [0.8, 0.12], [1, 0.06]],
-    crouch: [[0, 1], [0.55, -1.5], [0.62, -1.8], [0.72, 3.3, 'snap'], [0.78, 2.65, 'out'], [0.89, 1.36], [1, 1]],
-    squash: [[0, 0], [0.6, -0.05], [0.74, 0.1, 'snap'], [0.9, 0], [1, 0]],
-    bx: [[0, 0], [0.62, -1], [0.72, 1.2, 'snap'], [0.78, 0.4], [1, 0]],
+    hand: [[0, 1.1], [0.45, 3.0], [0.55, 3.15, 'out'], [0.72, 1.05, 'snap'], [0.77, 1.3, 'out'], [0.86, 1.05], [1, 1.1]],
+    prop: [[0, 0.3], [0.55, -0.3], [0.72, 0.5, 'snap'], [0.765, 0.32, 'out'], [0.81, 0.4], [1, 0.3]],
+    off: [[0, 0.7], [0.55, 2.4], [0.72, 0.8, 'snap'], [1, 0.7]],
+    lean: [[0, 0.06], [0.48, -0.15], [0.55, -0.16], [0.72, 0.22, 'snap'], [0.8, 0.12], [1, 0.06]],
+    crouch: [[0, 1], [0.48, -1.5], [0.55, -1.8], [0.72, 3.3, 'snap'], [0.78, 2.65, 'out'], [0.89, 1.36], [1, 1]],
+    squash: [[0, 0], [0.55, -0.05], [0.74, 0.1, 'snap'], [0.9, 0], [1, 0]],
+    bx: [[0, 0], [0.55, -1], [0.72, 1.2, 'snap'], [0.78, 0.4], [1, 0]],
     liftF: [[0, 0], [0.5, 2], [0.7, 0, 'in'], [1, 0]],
     impact: sparkAt([0.72]),
   }),
@@ -162,11 +165,11 @@ const CLIPS = {
   // Net: swung back low and flung out (it leaves the hand at 0.5, opening in
   // the air, and lands spread on the water at 0.8)...
   fish_net_cast: skill(0.5, null, {
-    hand: [[0, 1.4], [0.38, -0.5], [0.42, -0.55], [0.52, 2.1, 'snap'], [0.62, 1.9, 'out'], [1, 1.4]],
-    off: [[0, 1.1], [0.38, 0.6], [0.52, 1.7, 'snap'], [1, 1.1]],
-    lean: [[0, 0], [0.38, -0.14], [0.52, 0.16, 'snap'], [0.65, 0.08], [1, 0.02]],
-    bx: [[0, 0], [0.38, -2], [0.52, 2, 'snap'], [1, 0]],
-    crouch: [[0, 0], [0.38, 2], [0.52, -0.5, 'snap'], [1, 1]],
+    hand: [[0, 1.4], [0.36, -0.5], [0.38, -0.55], [0.5, 2.1, 'snap'], [0.62, 1.9, 'out'], [1, 1.4]],
+    off: [[0, 1.1], [0.36, 0.6], [0.5, 1.7, 'snap'], [1, 1.1]],
+    lean: [[0, 0], [0.36, -0.14], [0.5, 0.16, 'snap'], [0.65, 0.08], [1, 0.02]],
+    bx: [[0, 0], [0.36, -2], [0.5, 2, 'snap'], [1, 0]],
+    crouch: [[0, 0], [0.36, 2], [0.5, -0.5, 'snap'], [1, 1]],
     liftB: [[0, 0], [0.45, 0], [0.55, 2.5, 'snap'], [0.7, 0], [1, 0]],
   }, { dur: 900, loop: false }),
   // ...the wait, holding the rope while it sinks...
@@ -442,7 +445,7 @@ const CLIPS = {
     off: [[0, 0.4], [0.4, 0.1], [0.6, 2.4, 'snap'], [0.9, 0.5], [1, 0.4]],
     // A deep crouch, a spring off both feet, feet tucked at the top of the
     // arc, and a squash on landing.
-    crouch: [[0, 0], [0.4, 5], [0.55, -2, 'snap'], [0.86, -1], [0.9, 3, 'snap'], [1, 0]],
+    crouch: [[0, 0], [0.4, 5], [0.55, -2, 'snap'], [0.83, -1], [0.94, 3, 'snap'], [1, 1.1]],
     by: [[0, 0], [0.55, 0], [0.71, -11, 'out'], [0.88, 0, 'in'], [1, 0]],
     squash: [[0, 0], [0.4, 0.08], [0.55, -0.1, 'snap'], [0.7, 0], [0.9, 0.12, 'snap'], [1, 0]],
     lean: [[0, 0], [0.4, 0.12], [0.55, -0.05], [0.72, 0.08], [0.9, 0.12], [1, 0]],
@@ -624,16 +627,17 @@ function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07
 /** A bow: the back hand draws to full and holds the aim, looses with a snap
  *  (the bow arm shivers with the string), and the body is kicked back. */
 function bowClip({ full, loose }) {
+  const follow = loose + 0.06;
   return { shot: true, tween: 0.15, hits: [loose], tracks: {
-    arc: T([[0, 0], [0.05, 0.6, 'lin'], [full * 0.5, 1, 'out'], [full, 2, 'io'], [loose, 2], [loose + 0.02, 3, 'snap'], [loose + 0.2, 3], [0.9, 4, 'io'], [0.902, 0, 'step'], [1, 0]]),
-    draw: T([[0, 0], [0.08, 0.1, 'in'], [full, 1, 'out'], [loose - 0.005, 1], [loose + 0.02, 0, 'snap'], [1, 0]]),
-    release: T([[0, 0], [loose - 0.005, 0, 'lin'], [loose + 0.02, 1, 'snap'], [loose + 0.3, 0], [1, 0]]),
+    arc: T([[0, 0], [0.05, 0.6, 'lin'], [full * 0.5, 1, 'out'], [full, 2, 'io'], [loose, 2], [follow, 3], [loose + 0.2, 3], [0.9, 4, 'io'], [0.902, 0, 'step'], [1, 0]]),
+    draw: T([[0, 0], [0.08, 0.1, 'in'], [full, 1, 'out'], [loose, 1], [follow, 0.86], [0.94, 0], [1, 0]]),
+    release: T([[0, 0], [loose, 0], [follow, 1], [loose + 0.3, 0], [1, 0]]),
     // The string snap: a quick decaying shiver of the bow arm.
     whip: T([[0, 0], [loose, 0, 'lin'], [loose + 0.03, -0.12, 'snap'], [loose + 0.07, 0.08], [loose + 0.11, -0.05], [loose + 0.16, 0.02], [loose + 0.22, 0], [1, 0]]),
-    lean: T([[0, 0], [full, -0.08, 'io'], [loose, -0.08], [loose + 0.03, -0.2, 'snap'], [1, 0, 'io']]),
-    bx: T([[0, 0], [full, -1], [loose, -1], [loose + 0.03, -3.5, 'snap'], [1, 0, 'io']]),
+    lean: T([[0, 0], [full, -0.08, 'io'], [loose, -0.08], [follow, -0.2], [1, 0, 'io']]),
+    bx: T([[0, 0], [full, -1], [loose, -1], [follow, -3.5], [1, 0, 'io']]),
     crouch: T([[0, 0], [full, 1.2], [loose, 1.2], [loose + 0.12, 0], [1, 0]]),
-    squash: T([[0, 0], [full, 0.03], [loose + 0.03, -0.05, 'snap'], [0.85, 0], [1, 0]]),
+    squash: T([[0, 0], [full, 0.03], [loose, 0.03], [follow, -0.05], [0.85, 0], [1, 0]]),
   } };
 }
 /** A thrown star or ring: wind back and hold, whip the arm through, let go, follow through. */
@@ -680,15 +684,19 @@ function castClip({ gather, fling, rise = 8, settle = 1 }) {
  *  the body, a muzzle flash on the shot frame, and back down. */
 function gunTracks(up, aim, shot, { kick = 0.3, push = 3.5, lean = 0.14, hold = 0.2 } = {}) {
   const r = Math.min(0.93, shot + hold + 0.2);
+  const recoil = shot + 0.065;
   return {
-    arc: T([[0, 0], [up, 1, 'out'], [aim, 2, 'io'], [shot - 0.005, 2], [shot + 0.01, 3, 'snap'], [shot + hold, 3], [r, 4, 'io'], [r + 0.002, 0, 'step'], [1, 0]]),
-    whip: T([[0, 0], [shot, 0, 'lin'], [shot + 0.02, -kick, 'snap'], [shot + hold, 0, 'io'], [1, 0]]),
+    arc: T([[0, 0], [up, 1, 'out'], [aim, 2, 'io'], [shot, 2], [recoil, 3, 'io'], [shot + hold, 3], [r, 4, 'io'], [r + 0.002, 0, 'step'], [1, 0]]),
+    whip: T([[0, 0], [shot, 0, 'lin'], [recoil, -kick, 'io'], [shot + hold, 0, 'io'], [1, 0]]),
     flash: T([[0, 0], [shot - 0.005, 0, 'lin'], [shot, 1, 'snap'], [shot + 0.05, 0.7], [shot + 0.12, 0], [1, 0]]),
-    bx: T([[0, 0], [shot, 0], [shot + 0.03, -push, 'snap'], [shot + hold + 0.1, 0, 'io'], [1, 0]]),
-    lean: T([[0, 0], [aim, 0.04, 'io'], [shot, 0.04], [shot + 0.03, -lean, 'snap'], [shot + hold + 0.1, 0, 'io'], [1, 0]]),
-    squash: T([[0, 0], [shot, 0], [shot + 0.03, 0.05, 'snap'], [shot + hold, 0], [1, 0]]),
+    bx: T([[0, 0], [shot, 0], [recoil, -push, 'io'], [shot + hold + 0.1, 0, 'io'], [1, 0]]),
+    lean: T([[0, 0], [aim, 0.04, 'io'], [shot, 0.04], [recoil, -lean, 'io'], [shot + hold + 0.1, 0, 'io'], [1, 0]]),
+    squash: T([[0, 0], [shot, 0], [recoil, 0.05, 'io'], [shot + hold, 0], [1, 0]]),
   };
 }
+// The flash and projectile leave on the marker. The hand then absorbs the
+// kick before lowering the weapon, giving the stock a continuous path.
+const gunKick = (shot, rest) => T([[0, 0], [shot, 0], [shot + 0.06, 1, 'io'], [rest, 0], [1, 0]]);
 const SLASH_ARC = { kind: 'arc', cx: 12, cy: -16, r: 27, a0: -2.2, a1: 1.0 };
 Object.assign(CLIPS, {
   slash: swingClip({ w: 0.37, h: 0.47, wind: 0.65, swing: 1.75, arc: SLASH_ARC }),
@@ -833,8 +841,7 @@ Object.assign(CLIPS, {
   pistols: { shot: true, tween: 0.2, hits: [0.32, 0.62], tracks: {
     ...gunTracks(0.1, 0.22, 0.32, { hold: 0.45 }),
     draw: T([[0, 0], [0.12, 1, 'out'], [0.78, 1], [1, 0]]),
-    release: T([[0, 0], [0.3, 0, 'lin'], [0.32, 1, 'snap'], [0.38, 1], [0.54, 0], [1, 0]]),
-    kick2: T([[0, 0], [0.6, 0, 'lin'], [0.62, 1, 'snap'], [0.68, 1], [0.84, 0], [1, 0]]),
+    release: gunKick(0.32, 0.54), kick2: gunKick(0.62, 0.84),
     bx: T([[0, 0], [0.32, 0], [0.35, -2.5, 'snap'], [0.5, -0.5], [0.62, -0.5], [0.65, -3, 'snap'], [0.85, 0, 'io'], [1, 0]]),
     lean: T([[0, 0], [0.22, 0.04], [0.35, -0.1, 'snap'], [0.5, 0], [0.65, -0.1, 'snap'], [0.85, 0, 'io'], [1, 0]]),
     squash: T([[0, 0], [0.32, 0], [0.35, 0.04, 'snap'], [0.5, 0], [0.65, 0.04, 'snap'], [0.85, 0], [1, 0]]),
@@ -843,8 +850,7 @@ Object.assign(CLIPS, {
   pistols_b: { shot: true, tween: 0.2, hits: [0.6, 0.3], tracks: {
     ...gunTracks(0.36, 0.5, 0.6, { hold: 0.18 }),
     draw: T([[0, 0], [0.36, 0.2], [0.5, 1, 'out'], [0.84, 1], [1, 0]]),
-    kick2: T([[0, 0], [0.28, 0, 'lin'], [0.3, 1, 'snap'], [0.36, 1], [0.52, 0], [1, 0]]),
-    release: T([[0, 0], [0.58, 0, 'lin'], [0.6, 1, 'snap'], [0.66, 1], [0.82, 0], [1, 0]]),
+    kick2: gunKick(0.3, 0.52), release: gunKick(0.6, 0.82),
     bx: T([[0, 0], [0.3, 0], [0.33, -2.5, 'snap'], [0.48, 0], [0.6, 0], [0.63, -3, 'snap'], [0.85, 0, 'io'], [1, 0]]),
     lean: T([[0, 0], [0.33, -0.1, 'snap'], [0.48, 0.04], [0.63, -0.12, 'snap'], [0.85, 0, 'io'], [1, 0]]),
     squash: T([[0, 0], [0.3, 0], [0.33, 0.04, 'snap'], [0.48, 0], [0.63, 0.04, 'snap'], [0.85, 0], [1, 0]]),
@@ -853,21 +859,21 @@ Object.assign(CLIPS, {
   pistol_one: { shot: true, tween: 0.2, hits: [0.42], tracks: {
     ...gunTracks(0.14, 0.28, 0.42, { push: 3.5, lean: 0.14 }),
     draw: T([[0, 0], [0.18, 1, 'out'], [0.7, 1], [1, 0]]),
-    release: T([[0, 0], [0.4, 0, 'lin'], [0.42, 1, 'snap'], [0.48, 1], [0.65, 0], [1, 0]]),
+    release: gunKick(0.42, 0.66),
   } },
   // The rifle: crouch and brace, a long still aim, one heavy kick that rocks the body.
   rifle: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.25, 0.42, 0.6, { kick: 0.25, push: 5, lean: 0.16, hold: 0.18 }),
-    draw: T([[0, 0], [0.42, 1, 'out'], [0.6, 1], [0.64, 0.7, 'snap'], [0.85, 1], [1, 0]]),
-    release: T([[0, 0], [0.59, 0, 'lin'], [0.61, 1, 'snap'], [0.68, 1], [0.8, 0], [1, 0]]),
-    crouch: T([[0, 0], [0.4, 2.5, 'io'], [0.6, 2.5], [0.64, 1, 'snap'], [1, 0, 'io']]),
-    liftF: T([[0, 0], [0.6, 0], [0.64, 2.5, 'snap'], [0.85, 0], [1, 0]]),
+    draw: T([[0, 0], [0.42, 1, 'out'], [0.6, 1], [0.72, 0.82], [1, 0]]),
+    release: gunKick(0.6, 0.84),
+    crouch: T([[0, 0], [0.4, 2.5], [0.6, 2.5], [0.69, 1], [1, 0]]),
+    liftF: T([[0, 0], [0.6, 0], [0.69, 2.5], [0.85, 0], [1, 0]]),
   } },
   // The crossbow: crank it quickly, settle the aim, then loose with a sharp kick.
   crossbow: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.18, 0.36, 0.6, { kick: 0.25, push: 4.5, lean: 0.22, hold: 0.2 }),
-    draw: T([[0, 0], [0.18, 1], [0.6, 1], [0.63, 0, 'snap'], [1, 0]]),
-    release: T([[0, 0], [0.6, 0, 'lin'], [0.63, 1, 'snap'], [0.95, 0], [1, 0]]),
+    draw: T([[0, 0], [0.18, 1], [0.6, 1], [0.7, 0.82], [1, 0]]),
+    release: gunKick(0.6, 0.88),
     crouch: T([[0, 0], [0.18, -1], [0.3, 1], [0.6, 1], [0.7, 0], [1, 0]]),
   } },
   // Monk knuckles and gloves, A: a quick knuckle jab, then the gloved palm driven
@@ -936,7 +942,7 @@ export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'cook', 
   'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'songbird', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 const RECIPE_CLIPS = {
   herblore: 'herb', hawkering: 'stir', archaeology: 'restore', pottery: 'throw_pot', tea_blending: 'blend_tea',
-  papermaking: 'press_paper', enchanting: 'weave_glyph', tinkering: 'tune_gear',
+  papermaking: 'press_paper', enchanting: 'weave_glyph', tinkering: 'tune_gear', wau: 'wau_frame',
 };
 const ORCHID_CLIPS = { pot: 'orchid_pot', cut: 'orchid_cut', cross: 'orchid_cross' };
 
@@ -1039,7 +1045,7 @@ const SOFTEN_SKILL = ['bx', 'by', 'lean', 'squash', 'liftF', 'liftB'];
 export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
-  for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u);
+  for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u, clip.hands && name !== 'impact');
   // Retain the work, its tool and the instant of contact, but make the body
   // rock and arm travel smaller when the player asks for less motion.
   if (clip.hands && info.calm) {
@@ -1072,9 +1078,9 @@ function stateOf(p) {
   let st = _states.get(p);
   if (!st) {
     st = { id: null, u: 0, t0: 0, from: null, out: null, lastTool: null, lastUpright: false, one: null, pending: null,
-      prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, kite: null,
-      swings: 0, lastSk: -1, skillSwing: false, fish: null, caught: null, crossing: null,
-      blowAt: -1, blowId: null, blowMs: 0, blowShot: false, stopMs: 0, hitTimes: [] };
+      prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, workClock: null, kite: null,
+      swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null,
+      blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, firstHitAt: 0, stopMs: 0, hitTimes: [] };
     _states.set(p, st);
   }
   return st;
@@ -1082,12 +1088,14 @@ function stateOf(p) {
 
 /** Blend a sampled frame against the hero's last one (mutates and returns it). */
 export function blendHeroFrame(st, frame, now) {
-  const restart = frame.id === st.id && !CLIPS[frame.id]?.loop && frame.u < st.u - 0.05;
+  const restart = frame.id === st.id && !CLIPS[frame.id]?.loop
+    && (frame.attackSerial ? frame.attackSerial !== st.frameSerial : frame.u < st.u - 0.05);
   if (frame.id !== st.id || restart) {
     st.from = st.out ? { ...st.out } : null;
     st.t0 = now; st.id = frame.id;
   }
   st.u = frame.u;
+  st.frameSerial = frame.attackSerial || 0;
   const ms = frame.kind === 'combat' ? COMBAT_BLEND_MS : CLIP_BLEND_MS;
   const k = st.from ? Math.min(1, Math.max(0, (now - st.t0) / ms)) : 1;
   if (k < 1) {
@@ -1200,6 +1208,7 @@ export function heroAnimFrame(game, now) {
   st.prevClip = actionClipId(a);
   if (a && a !== st.propFor) { st.propFor = a; st.prop = actionPropId(game, a); }
   const sk = p.swingProgress ? p.swingProgress() : -1;
+  const serial = p.attackSerial || 0;
   // What's in each hand: the rigs draw the off-hand weapon and a second hand
   // on two-handed grips from these, whatever the clip.
   const w = game.equipment?.get?.('weapon');
@@ -1211,10 +1220,12 @@ export function heroAnimFrame(game, now) {
   // Only a targeted swing or an attack already in progress replaces the
   // work pose with a weapon. The life-skill channels act on their own clock.
   const skillSwing = !!st.prevClip && !p.target;
-  if (!skillSwing && sk >= 0 && (st.lastSk < 0 || sk < st.lastSk - 0.05 || (st.skillSwing && p.target))) {
+  const newAttack = serial ? serial !== st.attackSerial : st.lastSk < 0 || sk < st.lastSk - 0.05 || (st.skillSwing && p.target);
+  if (!skillSwing && sk >= 0 && newAttack) {
     st.swings++;
-    startBlow(game, st, weaponClipId(type, dual, st.swings - 1), now);
+    startBlow(game, st, weaponClipId(type, dual, st.swings - 1), now, serial);
   }
+  st.attackSerial = serial;
   st.lastSk = sk;
   st.skillSwing = skillSwing && sk >= 0;
   const bu = blowU(game, st, now);
@@ -1231,9 +1242,13 @@ export function heroAnimFrame(game, now) {
   const cuePlaying = workClip && bu < 0 && p.alive !== false && !p.isMoving && !(game.playerStun > 0)
     && (!a || a === workCue.action) && workAge < dur(workClip);
   if (workCue && !cuePlaying) st.workCue = null;
+  const working = bu < 0 && !crossing && !cuePlaying && a && a.type !== 'agility' && st.prevClip
+    && !ARRIVAL.has(a.type) && !(game.playerStun > 0) && atWork(p, a);
+  if (!working) st.workClock = null;
   let frame;
   if (bu >= 0) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held });
+    frame.attackSerial = st.blowSerial;
     st.one = null;
   } else if (crossing) {
     if (cross.start === null) {
@@ -1247,14 +1262,25 @@ export function heroAnimFrame(game, now) {
     faceWork(p, workCue.target);
     frame = sampleHeroClip(workCue.id, workAge / dur(workClip), { kind: 'skill', tool: workCue.prop, ...held });
     st.one = null;
-  } else if (a && a.type !== 'agility' && st.prevClip && atWork(p, a) && !ARRIVAL.has(a.type) && !(game.playerStun > 0)) {
+  } else if (working) {
     st.prevAt = true;
     faceWork(p, a.obj);
     if (a.type === 'fish' && FISHING[a.obj?.def?.tool || 'net']) frame = fishFrame(p, st, a, now, held);
     else {
       const id = a.type === 'dive' && a.surface > 0 ? 'dive_surface' : st.prevClip;
       const clip = CLIPS[id];
-      const u = clip.dur === 'tick' ? ((game.tickAcc || 0) / TICK_MS + clip.beat) % 1 : (now % clip.dur) / clip.dur;
+      let u;
+      if (clip.dur === 'tick') {
+        st.workClock = null;
+        u = ((game.tickAcc || 0) / TICK_MS + clip.beat) % 1;
+      } else {
+        // The gesture begins on arrival, even if the game has been open for
+        // hours. A held pose can loop, while a batch finishes its one stroke.
+        const clock = st.workClock;
+        if (clock?.action !== a || clock.id !== id || clock.recipe !== a.recipe) st.workClock = { action: a, id, recipe: a.recipe, start: now };
+        const phase = Math.max(0, now - st.workClock.start) / dur(clip);
+        u = clip.loop ? phase % 1 : Math.min(1, phase);
+      }
       frame = sampleHeroClip(id, u, { kind: 'skill', tool: st.prop, ...held });
     }
     st.one = null;
@@ -1288,8 +1314,8 @@ const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
 // flash back to the clip's strike (strikeClock). The game's hit-stop, which
 // fires as the damage is dealt, is played at the strike instead: the clip all
 // but freezes there for as long. Damage and attack speed are untouched.
-// Ranged and magic clips (`shot`) keep the game's swing time, as their
-// arrows, bullets and spells leave as it starts.
+// Ranged and magic clips (`shot`) keep the game's swing time. Their shots
+// start visually at the release marker for the hand that launched them.
 const BLOW_MAX_MS = 520;
 /** How long this attack's clip lasts (ms). */
 export function blowMs(game, clip) {
@@ -1299,23 +1325,33 @@ export function blowMs(game, clip) {
   if (!(iv > 0)) return base;
   return Math.max(base, Math.min(BLOW_MAX_MS, Math.max(1, iv) * COMBAT_BEAT_MS * 0.9));
 }
-function startBlow(game, st, id, now) {
+function startBlow(game, st, id, now, serial) {
   const clip = CLIPS[id] || CLIPS.punch;
   st.blowAt = now; st.blowId = id; st.blowShot = !!clip.shot;
+  st.blowFrom = st.attackSerial + 1;
+  st.blowSerial = serial;
   st.blowMs = blowMs(game, clip);
   st.stopMs = 0;
   st.hitTimes.length = 0;
   for (const h of clip.hits || []) st.hitTimes.push(now + h * st.blowMs);
+  st.firstHitAt = st.hitTimes.length ? Math.min(...st.hitTimes) : now + st.blowMs * 0.5;
 }
 /** How far through its clip the current attack is (0..1), or -1 with none. */
 function blowU(game, st, now) {
   if (st.blowAt < 0) return -1;
   const clip = CLIPS[st.blowId];
-  const e = now - st.blowAt, s = (clip.hits?.[0] ?? 0.5) * st.blowMs;
+  const e = now - st.blowAt, s = st.firstHitAt - st.blowAt;
   // A hit-stop that starts during the wind-up is saved for the strike.
   if (!st.blowShot && e < s && game.hitStop > st.stopMs) {
     st.stopMs = Math.min(250, game.hitStop);
-    for (let i = 1; i < st.hitTimes.length; i++) st.hitTimes[i] = st.blowAt + clip.hits[i] * st.blowMs + st.stopMs * 0.88;
+    for (let i = 0; i < st.hitTimes.length; i++) {
+      const hit = clip.hits[i] * st.blowMs;
+      if (hit <= s + 1e-9) continue;
+      // Invert the slowed pose clock so near-simultaneous strikes still
+      // land within the pause, while later ones get the full extension.
+      const wait = Math.min(st.stopMs * 0.88, Math.max(0, hit - s) * (0.88 / 0.12));
+      st.hitTimes[i] = st.blowAt + hit + wait;
+    }
   }
   const F = st.stopMs;
   const t = e <= s || !F ? e : e < s + F ? s + (e - s) * 0.12 : e - F * 0.88;
@@ -1333,7 +1369,17 @@ export function strikeClock(game) {
 /** Ms since the current blow's first strike landed, or -1 before it (or with no blow). */
 export function strikeGate(game, now) {
   const st = strikeClock(game);
-  return st ? (now >= st.hitTimes[0] ? now - st.hitTimes[0] : -1) : -1;
+  return st ? (now >= st.firstHitAt ? now - st.firstHitAt : -1) : -1;
+}
+
+/** The on-screen release for this player shot. Shots produced in the same
+ *  frame share the visible swing, including rapid attacks grouped in one beat. */
+export function projectileRelease(game, effect) {
+  const st = game?.player && _states.get(game.player);
+  const serial = effect.attackSerial;
+  if (!st || !st.blowShot || st.blowAt < 0 || !(serial > 0) || serial < st.blowFrom || serial > st.blowSerial) return null;
+  const time = st.hitTimes[effect.shotHand === 'off' ? 1 : 0] ?? st.firstHitAt;
+  return { time, serial: st.blowSerial };
 }
 
 /** Fishing at a spot: cast, wait, then haul in each fish the game lands.
@@ -1361,7 +1407,8 @@ function fishFrame(p, st, a, now, held) {
   const u = clip.loop ? (el % dur(clip)) / dur(clip) : Math.min(1, el / dur(clip));
   const frame = sampleHeroClip(id, u, { kind: 'skill', tool: st.prop, ...held });
   const o = a.obj, pc = p.renderCenter ? p.renderCenter() : { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
-  return attachFishing(frame, { tool, phase: f.phase, k: u, t: now, n: f.n, id: f.id, face: p.faceX || 1,
+  if (f.flight?.phase !== f.phase) f.flight = { phase: f.phase };
+  return attachFishing(frame, { tool, phase: f.phase, k: u, t: now, n: f.n, id: f.id, face: p.faceX || 1, flight: f.flight,
     tx: o.x * TILE + TILE / 2 - pc.x, ty: o.y * TILE + TILE / 2 - pc.y, oy: o.y });
 }
 
@@ -1373,7 +1420,7 @@ export function attachFishing(anim, o) {
   const n = o.n || 0;
   anim.fish = { tool: o.tool, phase: o.phase, k: o.k, t: o.t || 0, id: o.id || null, n,
     face: o.face || (o.tx < 0 ? -1 : 1), tx: o.tx, ty: o.ty, oy: o.oy ?? null,
-    jx: ((n * 37) % 9 - 4) * 0.8, jy: ((n * 53) % 7 - 3) * 0.5, hand: null, tip: null };
+    jx: ((n * 37) % 9 - 4) * 0.8, jy: ((n * 53) % 7 - 3) * 0.5, hand: null, tip: null, flight: o.flight || {} };
   return anim;
 }
 
@@ -1763,7 +1810,25 @@ export function kiteHand(game, c) {
 }
 const lerp2 = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
 /** A point thrown from a to b, s of the way, rising h px at the middle. */
-const arc2 = (a, b, s, h) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s - Math.sin(Math.PI * s) * h];
+const arc2 = (a, b, s, h) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s - 4 * h * s * (1 - s)];
+
+/** Record the launch relative to the water target. The tether can follow the
+ *  hand and the camera can pan while the released gear continues in flight. */
+function fishingLaunch(f, water, tip, aim, release) {
+  const flight = f.flight;
+  if (!flight.origin) {
+    const offset = [tip[0] - water[0], tip[1] - water[1]];
+    if (f.k < release) {
+      flight.last = { k: f.k, offset, aim };
+      return { tip, aim };
+    }
+    const last = flight.last;
+    const s = last ? (release - last.k) / (f.k - last.k) : 1;
+    flight.origin = last ? lerp2(last.offset, offset, s) : offset;
+    flight.aim = last ? last.aim + wrapWrist(aim - last.aim) * s : aim;
+  }
+  return { tip: [water[0] + flight.origin[0], water[1] + flight.origin[1]], aim: flight.aim };
+}
 
 // Is the gear in the hand (rather than out on the water) at this point?
 const netInHand = (f) => (f.phase === 'cast' && f.k < 0.5) || (f.phase === 'haul' && f.k >= 0.78);
@@ -2048,9 +2113,10 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
   const sparkle = (s) => { if (fx && s > 0 && s < 1) star(c, chest[0], chest[1] - 8, 1.5 + 4 * (1 - s), 1 - s); };
   if (f.tool === 'rod') {
     if (f.phase === 'cast') {
-      if (k < 0.47) { const B = [tip[0], tip[1] + 6]; line(c, tip, B, 0); bobber(c, B[0], B[1]); }
+      const origin = fishingLaunch(f, W, [tip[0], tip[1] + 6], 0, 0.47).tip;
+      if (k < 0.47) { line(c, tip, origin, 0); bobber(c, origin[0], origin[1]); }
       else if (k < 0.8) {
-        const s = (k - 0.47) / 0.33, B = arc2([tip[0], tip[1] + 6], W, s, 18);
+        const s = (k - 0.47) / 0.33, B = arc2(origin, W, s, 18);
         line(c, tip, B, 3 * Math.sin(Math.PI * s)); bobber(c, B[0], B[1]);
       }
       else {
@@ -2085,9 +2151,10 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
     const rim = (p, radius) => [p[0] - face * radius * (11 / 13), p[1]], out = lerp2(W, tip, 0.25);
     const tool = ITEMS[anim.tool], thread = tool?.toolTier ? METAL_PAL[tool.toolMetal]?.[1] || '#c8dcea' : '#e9f1ee';
     if (f.phase === 'cast') {
+      const origin = fishingLaunch(f, W, tip, 0, 0.5).tip;
       if (k >= 0.5 && k < 0.8) {
         // Flung out, the net spins open in the air and flattens as it lands.
-        const s = (k - 0.5) / 0.3, C = arc2(tip, W, s, 16), r = 3 + 10 * EASE.out(s);
+        const s = (k - 0.5) / 0.3, C = arc2(origin, W, s, 16), r = 3 + 10 * EASE.out(s);
         line(c, hand, rim(C, r), 2 * Math.sin(Math.PI * s), true); drawNet(c, C[0], C[1], r, r * (0.85 - 0.45 * s), 1, low, thread);
       } else if (k >= 0.8) {
         const s = (k - 0.8) / 0.2;
@@ -2120,8 +2187,9 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
     const surface = [W[0], W[1] - 3];
     const sunkKnot = (depth) => [W[0], Math.min(W[1] + 2, surface[1] - 6 + depth)];
     if (f.phase === 'cast') {
+      const origin = fishingLaunch(f, W, tip, 0, 0.42).tip;
       if (k >= 0.42 && k < 0.62) {
-        const s = (k - 0.42) / 0.2, C = arc2(tip, surface, s, 12);
+        const s = (k - 0.42) / 0.2, C = arc2(origin, surface, s, 12);
         line(c, hand, [C[0], C[1] - 6], 2 * Math.sin(Math.PI * s), true); drawIcon(c, pot, C[0], C[1], 15);
       }
       else if (k >= 0.62) {
@@ -2152,18 +2220,20 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
     }
   } else {
     // The harpoon: a fish's shadow circles below while the hero takes aim.
-    const id = anim.tool || 'harpoon', aim = Math.atan2(W[1] - hand[1], W[0] - hand[0]);
+    const id = anim.tool || 'harpoon';
     if (f.phase !== 'haul' || k < 0.4) {
       const a = t * 0.003, sx = W[0] + Math.cos(a) * 5, sy = W[1] + Math.sin(a) * 2;
       c.fillStyle = 'rgba(20,40,60,0.3)'; c.beginPath(); c.ellipse(sx, sy, 5, 1.8, Math.cos(a) * 0.3, 0, Math.PI * 2); c.fill();
     }
     if (f.phase === 'haul') {
       const reach = propReach(propOf(id) || PROPS.harpoon);
-      const heldAim = f.tip ? Math.atan2(tip[1] - hand[1], tip[0] - hand[0]) : aim;
-      const knot = (p, angle) => [p[0] - Math.cos(angle) * reach, p[1] - Math.sin(angle) * reach];
       const sunk = [W[0], W[1] + 4];
+      const heldAim = f.tip ? Math.atan2(tip[1] - hand[1], tip[0] - hand[0]) : Math.atan2(sunk[1] - tip[1], sunk[0] - tip[0]);
+      const origin = fishingLaunch(f, W, tip, heldAim, 0.3);
+      const aim = Math.atan2(sunk[1] - origin.tip[1], sunk[0] - origin.tip[0]);
+      const knot = (p, angle) => [p[0] - Math.cos(angle) * reach, p[1] - Math.sin(angle) * reach];
       if (k >= 0.3 && k < 0.4) {
-        const s = (k - 0.3) / 0.1, P = arc2(tip, sunk, s, 6), angle = heldAim + wrapWrist(aim - heldAim) * s;
+        const s = (k - 0.3) / 0.1, P = arc2(origin.tip, sunk, s, 6), angle = origin.aim + wrapWrist(aim - origin.aim) * s;
         line(c, hand, knot(P, angle), 2 * Math.sin(Math.PI * s), true); flyingHarpoon(c, id, P[0], P[1], angle);
       } else if (k >= 0.4 && k < 0.62) {
         // Struck home: it stands quivering in the water.

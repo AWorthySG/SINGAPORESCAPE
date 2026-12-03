@@ -191,13 +191,13 @@ function elementOf(opts) {
 // ---------------- The bolt's hand-off (read by censerBolt) ----------------
 // Each swing drawn bumps `swing`; `rel` is where the censer let go, in canvas
 // pixels, once it has (null before). `at` is when the swing was last drawn.
-const SHOT = { swing: 0, u: 1, at: -1e9, rel: false, rx: 0, ry: 0 };
+const SHOT = { swing: 0, serial: 0, u: 1, at: -1e9, rel: false, rx: 0, ry: 0 };
 const _rp = { fx: 0, fy: 0, ax: 0, ay: 0, cx: 0, cy: 0 };
 const _release = { x: 0, y: 0 };
 
-function beginCenserFrame(u, time) {
-  if (u < SHOT.u - 0.05 || time - SHOT.at > 150) { SHOT.swing++; SHOT.rel = false; }
-  SHOT.u = u; SHOT.at = time;
+function beginCenserFrame(u, time, serial = 0) {
+  if (serial !== SHOT.serial || u < SHOT.u - 0.05 || time - SHOT.at > 150) { SHOT.swing++; SHOT.rel = false; }
+  SHOT.u = u; SHOT.at = time; SHOT.serial = serial;
 }
 
 function rememberCenserRelease(ctx, x, y) {
@@ -208,8 +208,8 @@ function rememberCenserRelease(ctx, x, y) {
 }
 
 /** Track a cast from the flame on an equipped censer. */
-export function trackCenserShot(ctx, u, time, x, y) {
-  beginCenserFrame(u, time);
+export function trackCenserShot(ctx, u, time, x, y, serial) {
+  beginCenserFrame(u, time, serial);
   if (!SHOT.rel && u >= CENSER_RELEASE) rememberCenserRelease(ctx, x, y);
 }
 
@@ -222,7 +222,7 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
   const u = Math.max(0, Math.min(1, anim.u || 0));
   const low = !!anim.low, calm = !!anim.calm;
   const time = opts.time || 0;
-  beginCenserFrame(u, time);
+  beginCenserFrame(u, time, anim.attackSerial);
   const pic = heroLit(img);
   const p = censerPoints(u, sx, sy, w, calm, _pts);
   // (Kept now: the trail's look-ups below reuse the scratch pose.)
@@ -328,22 +328,23 @@ export function drawCenserSwing(ctx, img, anim, sx, sy, w, opts = {}) {
 
 // A scratch copy of a bolt, flying from the censer (reused: nothing per frame).
 const _bolt = { e: {}, t: 0 };
-/** A censer's bolt, seen by the renderer's projectile pass (`t` 0..1 through
- *  its flight, `now` the frame's time): null when it isn't one thrown from a
- *  censer swing (drawn as it is), { t: -1 } while it waits in the censer, else
- *  { e, t }: the bolt starting from where the censer let it go, its flight
- *  squeezed into the time left, so it still lands when the game says. */
+/** Locate the bolt at the flame of its own swing. World shots already wait
+ *  for release in the renderer, and legacy previews use the local clock. */
 export function censerBolt(e, t, game, now, ox, oy) {
   if (e.kind !== 'bolt' || !e.censer) return null;
+  const staged = !!e._launchSerial;
   // First seen: thrown from the swing being drawn right now, or not ours.
-  if (e._cz === undefined) e._cz = now - SHOT.at < 120 && !SHOT.rel ? SHOT.swing : 0;
+  if (e._cz === undefined) {
+    const fromSwing = staged ? e._launchSerial === SHOT.serial && SHOT.rel : !SHOT.rel;
+    e._cz = now - SHOT.at < 120 && fromSwing ? SHOT.swing : 0;
+  }
   if (!e._cz) return null;
   if (e._czT === undefined) {
     // Still in the censer (a late frame lets it go anyway, so it always shows).
-    if (e._cz === SHOT.swing && !SHOT.rel && t < 0.7 && now - SHOT.at < 120) { _bolt.t = -1; return _bolt; }
+    if (!staged && e._cz === SHOT.swing && !SHOT.rel && t < 0.7 && now - SHOT.at < 120) { _bolt.t = -1; return _bolt; }
     const k = game.camera ? game.camera.dpr * game.camera.zoom : 1;
     const from = e._cz === SHOT.swing && SHOT.rel && k > 0;
-    e._czT = Math.min(0.9, t);
+    e._czT = staged ? 0 : Math.min(0.9, t);
     e._czX = from ? SHOT.rx / k + ox : e.x; e._czY = from ? SHOT.ry / k + oy : e.y;
     if (from && game.camera.tilt > 0) {   // the depth view: back through its projection (projection.js)
       const w = game.camera.screenToWorld(SHOT.rx / game.camera.dpr, SHOT.ry / game.camera.dpr);

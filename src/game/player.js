@@ -37,6 +37,7 @@ export class Player extends Character {
 
     this.target = null;        // NPC being attacked
     this.attackCooldown = 0;   // combat beats (300ms) until next swing
+    this.attackSerial = 0;     // renderer: a new attack can start between two frame samples
     this.action = null;        // pending interaction (resolved on arrival / each tick)
 
     // There are no combat stances any more (see STYLES in combat.js); these

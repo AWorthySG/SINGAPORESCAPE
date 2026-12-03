@@ -58,7 +58,7 @@ const ARROW_LOOK = {
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
-import { heroAnimFrame, drawFishingGear, strikeClock, SERVE_RELEASE_MS } from './heroanim.js';
+import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { visibleAppearance } from '../game/appearance.js';
 import { fieldForecast } from '../game/fieldweather.js';
 import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart.js';
@@ -347,6 +347,8 @@ export class Renderer {
     const trim = !!(game.lowFx || game.fxTrim);
     const calm = !motionOK(game);
     const stillWater = trim || calm;
+    // Sample once so the hero and the reflection act on the same clock.
+    const heroAnim = game.player.alive ? heroAnimFrame(game, timeMs) : null;
 
     // Opaque canvas: paint, don't clear (one fill: a second, paler one under it was never seen).
     // Tilted, the ground is drawn flat into the depth view's canvas first (warped on below).
@@ -368,7 +370,7 @@ export class Renderer {
       this._drawTerrainChunks(ox, oy, vw, vh);
       // (The animated water layer carries the shoreline foam when it can.)
       if (this.tfx && this._visChunks) {
-        this.tfx.drawReflections(ctx, game, this._visChunks, ox, oy, vw, vh, timeMs, stillWater);
+        this.tfx.drawReflections(ctx, game, this._visChunks, ox, oy, vw, vh, timeMs, stillWater, heroAnim);
       }
       // Brushstrokes, foam and water plants stay above the reflections.
       const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater);
@@ -737,8 +739,7 @@ export class Renderer {
       const cx = c.x - ox, cy = c.y - oy;
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
       const al = game.alignmentStyle ? game.alignmentStyle() : null;
-      // The hero's clip this frame (life skill, weapon swing, idle), blended.
-      const anim = heroAnimFrame(game, timeMs);
+      const anim = heroAnim;
       const face = calm ? player.faceX : turnFacing(player.faceX, player.turnT / TURN_MS);
       const lift = Math.max(0, -(anim?.ch.by ?? 0));
       const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
@@ -785,7 +786,7 @@ export class Renderer {
     { const pet = petDrawable(game, main, ox, oy, vw, vh, timeMs); if (pet) drawables.push(pet); }   // your pet (petsprite.js)
     this._holdForStrike(timeMs);
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
-    { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.hitTimes[0] - timeMs : this._foeWait); }
+    { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.firstHitAt - timeMs : this._foeWait); }
     this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // flock shadows, cats, town birds (ambient.js)
     this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
     if (ground) {
@@ -1275,13 +1276,19 @@ export class Renderer {
     for (const e of game.effects) {
       if (e._showAt === undefined) {
         e._showAt = 0;
-        if (fresh && (e.type === 'hitsplat' ? e.entity !== game.player : HELD_FX.has(e.type))) {
+        const shot = e.type === 'projectile' && projectileRelease(game, e);
+        if (shot) {
+          e._showAt = shot.time + (e.shotDelay || 0);
+          e._life0 = e.maxLife;
+          e._launchSerial = shot.serial;
+        } else if (fresh && (e.type === 'hitsplat' ? e.entity !== game.player : HELD_FX.has(e.type))) {
           const n = e.type === 'hitsplat' ? this._splatN++ : e.type === 'slash' ? this._slashN++ : 0;
           e._showAt = hits[Math.min(n, last)];
           e._life0 = e.life;
         } else if (foeAt && e.entity === pl) { e._showAt = foeAt; e._life0 = e.life; }
       }
       if (e._showAt > now) e.life = e._life0;   // held: it doesn't age until shown
+      else if (e._launchSerial && !e._launched) { e._launched = true; e.life = e._life0; }
       // A blow folded into a number already up (game.js addHitsplat) pops it
       // again on its own strike: otherwise the swing showed no number of its
       // own, which read as a miss.
@@ -1292,7 +1299,7 @@ export class Renderer {
     }
     for (const p of game.particles) {
       if (p._showAt === undefined) {
-        p._showAt = fresh ? hits[0] : foeAt;
+        p._showAt = fresh ? clock.firstHitAt : foeAt;
         if (p._showAt) { p._life0 = p.life; p._x0 = p.x; p._y0 = p.y; p._vy0 = p.vy; }
       }
       if (p._showAt > now) { p.life = p._life0; p.x = p._x0; p.y = p._y0; p.vy = p._vy0; }
@@ -1302,7 +1309,7 @@ export class Renderer {
   _heldHurt(n, now) {
     const clock = n.hurt > 0 && n === this.game.player.action?.npc ? strikeClock(this.game) : null;
     if (!clock) return n.hurt;
-    const t = clock.hitTimes[0];
+    const t = clock.firstHitAt;
     return now < t ? 0 : Math.min(200, n.hurt + (t - clock.blowAt));
   }
 
