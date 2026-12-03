@@ -136,7 +136,7 @@ import { installDepthNote } from './depthnote.js';
 import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
-import { bossBarOpponent, renderBossBar } from './bossbar.js';
+import { battleBarFoe, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
@@ -3942,9 +3942,8 @@ export class UI {
 
   // ---------------- Boss battle bar ----------------
   updateBossBar() {
-    const g = this.game;
     if (!this.el.bossBar) return;
-    const boss = g.player.alive ? bossBarOpponent(g) : null;
+    const boss = battleBarFoe(this.game);
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); return; }

@@ -71,8 +71,9 @@ test('name pills are cached by words, style and scale, and the cache stays bound
   assert.equal(pillRes({ dpr: 3, zoom: 2 }), 4, 'capped');
 });
 
-test('monsters wear their name on a pill and two champions still step apart', () => {
+test('two champion name pills step apart in All mode', () => {
   const g = newGame();
+  g.worldLabels = 'all';
   const p = g.player;
   const a = new NPC('goblin', p.x + 3, p.y, 0, {});
   const b = new NPC('goblin', p.x + 3, p.y, 0, {});
@@ -171,6 +172,7 @@ test('a quest giver keeps her name while chatter and resource labels yield to he
 // ---------------- Hit numbers ----------------
 test('hit numbers draw before the names, so a name is never covered', () => {
   const g = newGame();
+  g.worldLabels = 'all';
   const p = g.player;
   const foe = new NPC('goblin', p.x + 2, p.y, 0, {});
   foe.champion = true; foe.hp = foe.maxHp = 1e6;

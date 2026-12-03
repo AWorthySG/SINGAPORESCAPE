@@ -75,10 +75,20 @@ export function bossBarOpponent(game) {
     || near.find(n => n.target === p && engaged(n) && n.attackable);
 }
 
+/** Identify the champion at Interact focus before combat, using the same card. */
+export function battleBarFoe(game) {
+  if (!game.player.alive) return null;
+  const opponent = bossBarOpponent(game);
+  if (opponent) return opponent;
+  const focus = game.interactTarget;
+  return focus?.kind === 'npc' && focus.ref.alive && focus.ref.attackable && focus.ref.champion ? focus.ref : null;
+}
+
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss) {
   const def = boss.def || {};
-  const target = game.player?.target;
+  const selected = game.player?.target;
+  const target = selected !== boss && selected?.attackable ? selected : null;
   return {
     kind: boss.champion ? 'champion' : def.boss ? 'boss' : 'normal',
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
@@ -88,7 +98,8 @@ export function bossBarModel(game, boss) {
     threat: foeThreat(game, boss),
     mech: mechBadge(game, boss),
     hazard: !!game.hazards?.some((h) => h.npc === boss && !h.safe),
-    target: target !== boss && target?.attackable ? target.name : null,
+    target: target?.name ?? null,
+    targetChampion: !!target?.champion,
     enraged: !!boss.enraged,
     // Its armour type and the one-line hint on how to beat it (bossTypes.js).
     armourType: bossTypeOf(def) ? { name: bossTypeOf(def).name, icon: bossTypeOf(def).icon, hint: bossTypeOf(def).hint } : null,
@@ -136,6 +147,7 @@ export function renderBossBar(ui, boss) {
   const m = bossBarModel(g, boss);
   m.threat = b.threat;
   bar.classList.toggle('champion', m.kind === 'champion');
+  bar.classList.toggle('target-champion', m.targetChampion);
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);

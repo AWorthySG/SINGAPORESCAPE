@@ -281,6 +281,7 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
   color: var(--hud-ivory);
 }
 #boss-bar #boss-bar-name { color: var(--hud-ivory); text-shadow: none; }
+#boss-bar.champion #boss-bar-name, #boss-bar.target-champion #boss-bar-target { color: var(--hud-gold); }
 #boss-bar #boss-bar-name .bb-lvl, #boss-bar #boss-bar-info { color: #ebdbbd; }
 #boss-bar #boss-bar-track { border: 1px solid #a37e66; background: #351f23; }
 #boss-bar #boss-bar-fill { background: linear-gradient(180deg, #ab5250, #773635); }

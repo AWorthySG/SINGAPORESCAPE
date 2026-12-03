@@ -1231,7 +1231,6 @@ button:focus:not(:focus-visible) { outline: none; }
 #boss-bar-track { background: var(--aw-muted); border: 2px solid var(--aw-ink); height: 13px; }
 #boss-bar-fill { background: linear-gradient(90deg, var(--aw-accent), var(--aw-bloom)); box-shadow: none; }
 #boss-bar.champion #boss-bar-fill { background: linear-gradient(90deg, var(--aw-sun-deep), var(--aw-sun)); }
-#boss-bar.champion #boss-bar-name { color: var(--aw-sun-deep); }
 #boss-bar.warn { border-color: var(--aw-accent); animation: bossWarn .5s ease-in-out infinite alternate; }
 #boss-bar.warn #boss-bar-name { color: var(--aw-accent); }
 @keyframes bossWarn { from { box-shadow: var(--shadow-sticker); } to { box-shadow: 0 0 0 4px rgba(192,57,43,0.35), var(--shadow-sticker); } }
@@ -3420,6 +3419,13 @@ body #boss-bar.normal #boss-bar-name { font-size: var(--fs-xs); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
 }
 #boss-bar-target:empty, #boss-bar-target:not(:empty) + #boss-bar-info { display: none; }
+/* Long champion names move here from the playfield. Let them use a second
+   line when the minimap or a boss warning leaves a narrow strip. */
+body #boss-bar.champion #boss-bar-name, #boss-bar.target-champion #boss-bar-target {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; overflow-wrap: anywhere;
+}
+#boss-bar.champion .bb-lvl { white-space: nowrap; }
 body #boss-bar #boss-bar-track { height: 14px; border-radius: 7px; }
 body #boss-bar.normal #boss-bar-track { height: 12px; }
 #boss-bar-life {
@@ -3443,8 +3449,10 @@ body.reduce-motion #boss-bar.warn { animation: none; }
   #boss-bar-mech, #boss-bar-hazard { font-size: var(--fs-cap); padding: 0 5px 0 4px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
-  #game-root:has(#boss-bar.dual-warn:not(.hidden)) { --hud-boss-row: 72px; }
-  body #game-root #boss-bar.dual-warn { height: 64px; }
+  #game-root:has(#boss-bar:is(.dual-warn, .target-champion):not(.hidden)) { --hud-boss-row: 72px; }
+  body #game-root #boss-bar:is(.dual-warn, .target-champion) { height: 64px; }
+  #game-root:has(#boss-bar.dual-warn.target-champion:not(.hidden)) { --hud-boss-row: 96px; }
+  body #game-root #boss-bar.dual-warn.target-champion { height: 88px; }
   #boss-bar.dual-warn #boss-bar-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; }
   #boss-bar.dual-warn #boss-bar-name { grid-column: 1 / -1; }
   #boss-bar.dual-warn #boss-bar-mech { justify-self: start; }

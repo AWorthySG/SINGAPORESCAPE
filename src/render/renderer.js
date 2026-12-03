@@ -2465,18 +2465,16 @@ export class Renderer {
       const targeted = n === target;
       const incidental = fight && !targeted && n.attackable && !boss && nearBoss(n, fight);
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
-      // Name over the head (Settings > World labels): bosses, champions, your
-      // target, whatever is attacking you, quest NPCs and the hovered one.
+      // Smart world labels leave champion names to the hover hint and battle bar.
       const named = !incidental && npcNameVisible(game, n, mode);
-      if (!boss && !n.champion && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
+      if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
-      // Labels and bars for monsters off screen were the biggest drawing cost
-      // (every champion and boss in range drew its name each frame): skip them.
+      // A lifted or lunging sprite can still draw outside the view.
       if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60) continue;
       const sc = n.def.scale || 1;
       const yo = -(20 * sc) - 6;
       const focusedTown = smart && !n.attackable && game.hover?.npc === n;
-      const required = boss || n.champion || targeted || focusedTown || moral || (!n.attackable && named && questNpcIds(game).has(n.npcId));
+      const required = boss || (n.champion && named) || targeted || focusedTown || moral || (!n.attackable && named && questNpcIds(game).has(n.npcId));
       const a = actors[count] ||= {};
       count++;
       a.n = n; a.c = c; a.sc = sc; a.yo = yo; a.boss = boss;
