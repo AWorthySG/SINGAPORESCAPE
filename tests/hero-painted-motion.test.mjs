@@ -5,6 +5,8 @@ import { sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
 import { drawPlayer } from '../src/render/sprites.js';
 import { drawHeroRig } from '../src/render/heroRig.js';
+import { ARMOUR_FAMILY, CLASSES, starterWeapon } from '../src/data/classes.js';
+import { canDualWield, starterOffhand } from '../src/game/equipment.js';
 
 function withPictures(run) {
   const previous = globalThis.Image;
@@ -35,7 +37,9 @@ function recordArt() {
       x += scale * (Math.cos(angle) * dx - Math.sin(angle) * dy);
       y += scale * (Math.sin(angle) * dx + Math.cos(angle) * dy);
     },
-    drawImage(img, dx, dy, w, h) { draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha }); },
+    drawImage(img, dx, dy, w, h, ...dest) {
+      draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha, cropped: dest.length > 0 });
+    },
     beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, clip() {},
     arc(cx, cy, radius) {
       fists.push([cx, cy]);
@@ -235,5 +239,27 @@ test('the leather Brawler keeps one pair of attached sleeves as both claws fade 
     assert.deepEqual(sleeves.map(d => [d.x, d.alpha]), [[-7.7, 1], [8.2, 1]]);
     const claws = ctx.draws.filter(d => d.src.endsWith('/item-bronze_claws.webp'));
     assert.deepEqual(claws.map(d => d.alpha), mix < 1 ? [1 - mix, 1 - mix] : []);
+  }
+}));
+
+test('every equipped class keeps two opaque sleeves while its gear goes away for theft', () => withPictures(() => {
+  const outfits = { plate: 'bronze_chainbody', leather: 'leather_body', hide: 'studded_body', robes: 'wizard_robe_top', dancewear: 'silk_dancer_top' };
+  for (const { id, style } of CLASSES) {
+    const weaponId = starterWeapon(id), offhandWeaponId = canDualWield(weaponId) ? starterOffhand(id) : null;
+    const body = outfits[ARMOUR_FAMILY[id]], shield = id === 'paladin' ? 'wooden_shield' : null;
+    const gear = [weaponId];
+    if (shield || offhandWeaponId) gear.push(shield || offhandWeaponId);
+    else if (id === 'brawler') gear.push(weaponId);
+    for (const mix of [.4, 1]) {
+      const ctx = recordArt();
+      const anim = sampleHeroClip('stall', .48, { jobClass: id });
+      anim.ch.mix = mix;
+      drawPlayer(ctx, 0, 0, { jobClass: id, weaponId, offhandWeaponId, hasShield: !!shield, hasWeapon: true,
+        weaponType: style, appearance: { body, shield }, anim, facing: { dx: 1, dy: 0 }, time: 800 });
+      const sleeves = ctx.draws.filter(d => d.src.endsWith(`/item-${body}.webp`) && d.cropped);
+      assert.deepEqual(sleeves.map(d => d.alpha), [1, 1], `${id} has two sleeves at ${mix} mix`);
+      const held = ctx.draws.filter(d => gear.some(item => d.src.endsWith(`/item-${item}.webp`)));
+      assert.deepEqual(held.map(d => d.alpha), mix < 1 ? gear.map(() => 1 - mix) : [], `${id} puts away its gear at ${mix} mix`);
+    }
   }
 }));

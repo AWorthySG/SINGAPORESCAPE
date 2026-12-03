@@ -34,12 +34,20 @@ export function drawCosmeticArm(ctx, classId, id, sx, sy, turn, alpha = 1) {
 
 /** Exact weapons layer onto the body's near and far sleeves. Old class
  *  paintings never appear in either hand while the actual IDs are known. */
-export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false, theft = false) {
+export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
   if (alpha <= 0.001) return;
   const look = opts.appearance;
   const main = opts.weaponId, off = equippedOffhand(opts, main);
-  // Both sleeves stay opaque while the claws fade at their moving grips.
-  const work = theft ? opts.anim.ch.mix : 0;
+  const body = look?.body && itemIconImage(look.body);
+  if (body?.complete && body.naturalWidth) {
+    // Equipped robes and armour are narrower than some painted class outfits.
+    const robe = /(?:robe|mystic_top)/.test(look.body);
+    const left = robe ? -6.5 : -7.7, right = robe ? 6.8 : 8.2;
+    sx = Math.max(left, Math.min(right, sx));
+    bx = Math.max(left, Math.min(right, bx));
+  }
+  // Both sleeves stay opaque while the equipment fades at the moving grips.
+  const work = opts.anim?.theft ? Math.min(1, opts.anim.ch.mix) : 0;
   const handMotion = (id, hand, channel) => {
     const m = heldMotion(id, opts, hand);
     if (work) m.turn = m.turn * (1 - work) + opts.anim.ch[channel];
@@ -50,8 +58,15 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const support = !off && !keepShield && !look?.shield && supportPoint(main, hx, hy, motion);
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
-  const sleeve = (x, y, m) => {
-    const px = x + Math.sin(m.turn) * m.length, py = y + Math.cos(m.turn) * m.length;
+  const sleeve = (x, y, m, support) => {
+    let px = x + Math.sin(m.turn) * m.length, py = y + Math.cos(m.turn) * m.length;
+    if (support) {
+      // The far hand slides off a two-handed grip before following the reach.
+      px = support[0] * (1 - work) + px * work;
+      py = support[1] * (1 - work) + py * work;
+      m.turn = Math.atan2(px - x, py - y);
+      m.length = Math.hypot(px - x, py - y);
+    }
     if (!drawAvatarSleeve(ctx, look, x, y, px, py) && (puppet || !drawEmptyArm(ctx, sleeveClass, x, y, m.turn, m.length))) {
       drawGripHand(ctx, sleeveClass, 'arm', x, y, px, py);
     }
@@ -77,34 +92,40 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   };
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (support) {
+  if (support && !work) {
     if (!drawAvatarSleeve(ctx, look, bx, by, support[0], support[1])) drawGripHand(ctx, sleeveClass, 'arm', bx, by, support[0], support[1]);
   }
   else if (!keepShield || off) {
     const m = handMotion(off, 'off', 'off');
-    const [px, py] = sleeve(bx, by, m);
+    const [px, py] = sleeve(bx, by, m, support);
     const shown = heldItem(off, px, py, m, 'off');
-    if (theft) workFist(px, py, -1, m.turn, shown ? work : 1);
+    if (work) workFist(px, py, -1, m.turn, shown && WEARS_ON_HAND.has(weaponTypeOf(off)) ? work : 1);
     else if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
       drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
       drawAvatarHand(ctx, look, px, py, -1, -m.turn);
     }
-    if (!off) drawWornShield(ctx, look?.shield, px, py, .22 - m.turn * .3, opts.finish);
+    if (!off && look?.shield && work < .999) {
+      const prev = ctx.globalAlpha;
+      ctx.globalAlpha = prev * (1 - work);
+      drawWornShield(ctx, look.shield, px, py, .22 - m.turn * .3, opts.finish);
+      ctx.globalAlpha = prev;
+    }
   }
   const swordsmanArm = sleeveClass === 'swordsman' && !look?.body
     && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
   if (!swordsmanArm) sleeve(sx, sy, motion);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing) : heldItem(main, hx, hy, motion, 'main');
-  const visibleFist = !theft && (!shown || !WEARS_ON_HAND.has(weaponTypeOf(main)));
+  const visibleFist = !shown || !WEARS_ON_HAND.has(weaponTypeOf(main));
   if (swordsmanArm && shown) drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised, false, true);
-  else if (visibleFist && !swordsmanArm) {
+  else if (!work && visibleFist && !swordsmanArm) {
     drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
   }
-  if (theft) {
-    workFist(hx, hy, 1, turn, shown ? work : 1);
+  if (work) {
+    if (swordsmanArm) drawAvatarHand(ctx, look, hx, hy, 1, -turn);
+    else workFist(hx, hy, 1, turn, visibleFist ? 1 : work);
     drawTheftGlint(ctx, opts.anim, hx, hy);
   } else drawAvatarHand(ctx, look, hx, hy, 1, -turn, visibleFist);
-  if (support) {
+  if (support && !work) {
     drawGripHand(ctx, sleeveClass, 'fist', bx, by, support[0], support[1]);
     drawAvatarHand(ctx, look, support[0], support[1], -1, -.85);
   }

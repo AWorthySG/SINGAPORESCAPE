@@ -2675,8 +2675,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           }
           drawAvatarClothing(c, look, 0, 0, rear, opts.finish);
           if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish);
-          if (exact) puppetEquipment(c, opts, rear, rear ? 1 : 1 - workMix);
-          if (!rear && working && workReady && (!exact || workMix > 0.01)) {
+          if (exact) puppetEquipment(c, opts, rear, rear || anim?.theft ? 1 : 1 - workMix);
+          if (!rear && working && workReady && (!exact || (!anim.theft && workMix > 0.01))) {
             const joints = PUPPET_WORK[opts.jobClass];
             c.save();
             if (exact) c.globalAlpha *= workMix;

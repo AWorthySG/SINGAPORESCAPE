@@ -116,16 +116,17 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   const sh = SHOULDER[classId];
   if (exactWeapons(opts)) {
+    const theft = anim?.theft;
     ctx.save();
     heroCarry(ctx, pose);
-    if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
+    if (!theft && anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
     drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
       if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
     }, false, faceState(opts));
     drawAvatarClothing(ctx, look, 0, pose.breathe, false, opts.finish);
-    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
+    if (!theft && anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
     const off = placed?.back || [-10, -9];
-    drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, arms);
+    drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, theft ? 1 : arms);
     drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
     ctx.restore();
     return true;
