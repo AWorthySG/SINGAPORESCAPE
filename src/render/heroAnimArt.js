@@ -29,8 +29,6 @@ import { heroLit } from './herolight.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 import { drawGripHand } from './heroanim.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
-import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHand, drawAvatarHead, drawAvatarSleeve } from './avatarLook.js';
-import { drawWornAvatarBase, drawWornBoot, drawWornShield } from './wornEquipmentArt.js';
 
 // Centres of the Brawler's visible sleeve openings in the side-on torso.
 // Guard, strike and work arms all turn around these same joints.
@@ -458,8 +456,7 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
   const off = hand === 'off';
   const turn = side * (off ? -motion.turn : motion.turn) + step * (off ? 0.22 : -0.22);
   const hx = sx + Math.sin(turn) * motion.length, hy = sy + Math.cos(turn) * motion.length;
-  const dressed = drawAvatarSleeve(ctx, opts.appearance, sx, sy, hx, hy);
-  const grip = dressed || drawEmptyArm(ctx, opts.jobClass, sx, sy, turn, motion.length);
+  const grip = drawEmptyArm(ctx, opts.jobClass, sx, sy, turn, motion.length);
   if (!grip) drawGripHand(ctx, opts.jobClass, 'arm', sx, sy, hx, hy);
   const brace = braceWeapon && supportPoint(id, 0, 0, motion);
   if (id && !releasedItem(id, opts, hand)) {
@@ -472,14 +469,11 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
     }
     ctx.restore();
   }
-  if (id || dressed || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
-  drawAvatarHand(ctx, opts.appearance, hx, hy, off ? -1 : 1, -turn);
-  if (off && !id) drawWornShield(ctx, opts.appearance?.shield, hx, hy, -.16 - turn * .3, opts.finish);
+  if (id || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
   // From behind, the torso masks the supporting sleeve across the chest.
   if (brace) {
     const x = hx + side * brace[0], y = hy + brace[1];
     drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, x, y);
-    drawAvatarHand(ctx, opts.appearance, x, y, -1, -.85);
   }
 }
 
@@ -509,14 +503,12 @@ export function drawHeroBack(ctx, opts = {}) {
   // Feet where the front view has them, the soles showing as each lifts
   // (a wide stance, the Monk's, says where: [left x, right x, width]).
   const [flx, frx, fw] = a.backFeet || BACK_FEET;
-  const look = opts.appearance;
-  const foot = (img, x, lift, side) => {
-    if (drawWornBoot(ctx, look?.feet, x + fw / 2, 15 - lift, side, true)) return;
+  const foot = (img, x, lift) => {
     const w = fw, h = w * img.naturalHeight / img.naturalWidth;
     ctx.drawImage(heroLit(img), x, 15 - h - lift, w, h);
   };
-  foot(footL, flx + walk.backX * 0.45, liftB + (ch?.liftB || 0), -1);
-  foot(footR, frx + walk.frontX * 0.45, liftF + (ch?.liftF || 0), 1);
+  foot(footL, flx + walk.backX * 0.45, liftB + (ch?.liftB || 0));
+  foot(footR, frx + walk.frontX * 0.45, liftF + (ch?.liftF || 0));
 
   // The two rear arm paintings do not all share one shoulder pivot. Keep
   // their original attachment to the torso and turn that whole assembly over
@@ -531,21 +523,19 @@ export function drawHeroBack(ctx, opts = {}) {
   }
   const put = (img, r, dy = 0) => ctx.drawImage(heroLit(img), r[0], r[1] + breathe + dy, r[2], r[3]);
   const center = b.body[0] + b.body[2] / 2;
-  drawWornAvatarBase(ctx, look, center, breathe, () => put(body, b.body), true);
-  drawAvatarClothing(ctx, look, center, breathe, true, opts.finish);
-  drawAvatarBackGear(ctx, look, true, move, opts.gait?.phase, opts.finish, center, breathe);
-  const shield = exact ? opts.hasShield === true : opts.hasShield !== false;
-  const buckler = b.buckler && shield && !look?.shield ? image(`${classId}_backbuckler`) : null;
+  put(body, b.body);
+  const mainId = exact ? opts.weaponId : null;
+  const offId = exact && equippedOffhand(opts, mainId);
+  const braceWeapon = exact && !offId && supportsGrip(mainId);
+  const shield = exact ? !offId && !braceWeapon : opts.hasShield !== false;
+  const buckler = b.buckler && shield ? image(`${classId}_backbuckler`) : null;
   const other = exact && b.other ? image(`${classId}_backother`) : paintedOther;
   const held = loaded(buckler) ? buckler : loaded(other) && other;
   const joint = b.weaponShoulder || b.joint;
   const side = Math.sign(joint ? joint[0] - center : center - (b.other?.[0] ?? center + 1)) || 1;
   const offset = side * b.body[2] * 0.34;
-  const mainId = exact ? opts.weaponId : null;
-  const offId = exact && equippedOffhand(opts, mainId);
-  const braceWeapon = exact && !offId && !shield && !look?.shield && supportsGrip(mainId);
   if (!braceWeapon) {
-    if (offId || look?.shield || (exact && look?.hands && !shield)) {
+    if (offId) {
       drawRearHand(ctx, opts, offId, 'off', center - offset, -11 + breathe, -side, step);
     } else if (classId === 'knight' && !shield) {
       const [sx, sy] = b.other;
@@ -588,7 +578,6 @@ export function drawHeroBack(ctx, opts = {}) {
     const [sx, sy] = b.joint;
     drawEmptyArm(ctx, classId, sx, sy + breathe, 0.35 - step * 0.25 + (ch?.strike || 0) * 0.8, 10);
   } else put(hit ? strike : arm, hit ? b.strike : b.arm, step * 0.6);
-  drawAvatarHead(ctx, look, true, opts.finish, -23 + breathe, center);
   ctx.restore();
   return true;
 }

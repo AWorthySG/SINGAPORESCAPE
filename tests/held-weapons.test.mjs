@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
-import { visibleAppearance } from '../src/game/appearance.js';
+import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
 import { drawHeldCue, drawHeldItem, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
@@ -112,38 +112,36 @@ const icon = (id) => `assets/icons/item-${id}.webp`;
 const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));
 const filenames = (draws) => draws.map((d) => d.src);
 
-test('swapping worn gear changes the rendered front and rear avatar on rigged and painted classes', () => {
-  const equipment = new Equipment();
+test('armour and accessories leave original front and rear class paintings unchanged', () => {
   const set = { head: 'aworthy_full_helm', body: 'aworthy_platebody', legs: 'aworthy_platelegs', feet: 'aworthy_boots',
     hands: 'aworthy_gauntlets', cape: 'aworthy_cape', shield: 'aworthy_kiteshield', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
-  for (const [slot, id] of Object.entries(set)) equipment.set(slot, id);
-  const opts = { hasWeapon: true, hasShield: true, weaponId: 'aworthy_sword', offhandWeaponId: null };
-  for (const jobClass of ['swordsman', 'archer', 'ninja']) {
+  for (const [jobClass, weaponId, weaponType] of [
+    ['swordsman', 'aworthy_sword', 'melee'], ['archer', 'aworthy_crossbow', 'ranged'], ['ninja', 'aworthy_chakram', 'ranged'],
+  ]) {
     for (const facing of [{ dx: 1, dy: 0 }, { dx: 0, dy: -1 }]) {
-      const render = () => filenames(items(actor({ ...opts, jobClass, facing, appearance: visibleAppearance({ equipment }) })));
-      const first = render();
-      for (const [slot, id] of Object.entries(set)) {
-        if (slot !== 'amulet' || facing.dx) assert.ok(first.includes(icon(id)), `${jobClass}/${facing.dy} wears ${id}`);
-      }
-      assert.ok(first.includes(icon('aworthy_sword')));
-      equipment.set('body', 'bronze_platebody');
-      const swapped = render();
-      assert.ok(swapped.includes(icon('bronze_platebody')));
-      assert.ok(!swapped.includes(icon('aworthy_platebody')));
-      assert.ok(swapped.includes(icon('aworthy_sword')));
-      equipment.set('body', set.body);
+      const equipment = new Equipment();
+      equipment.set('weapon', weaponId);
+      const render = () => actor({ jobClass, facing, weaponType, ...equippedWeaponAppearance(equipment) });
+      const original = render();
+      assert.ok(original.some(({ src }) => src?.startsWith('assets/creatures/hero/') && src.includes(jobClass)), jobClass);
+      assert.deepEqual(filenames(items(original)), [icon(weaponId)]);
+
+      for (const [slot, id] of Object.entries(set)) equipment.set(slot, id);
+      assert.deepEqual(render(), original, `${jobClass} keeps its own painted face, clothes and boots`);
     }
   }
 });
 
-test('an equipped quiver and glove stay on an Archer during a two-handed crossbow release', () => {
-  const opts = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged', weaponId: 'aworthy_crossbow', offhandWeaponId: null,
-    appearance: { quiver: 'aworthy_quiver', hands: 'aworthy_hide_vambraces', body: 'aworthy_hide_body' } };
+test('equipping a quiver or vambraces does not change an Archer’s crossbow release artwork', () => {
+  const equipment = new Equipment();
+  equipment.set('weapon', 'aworthy_crossbow');
   const release = sampleHeroClip('crossbow', 0.60, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
-  const art = filenames(items(actor({ ...opts, anim: release })));
-  assert.ok(art.includes(icon('aworthy_crossbow')));
-  assert.ok(art.indexOf(icon('aworthy_quiver')) < art.indexOf(icon('aworthy_hide_body')));
-  assert.equal(art.filter((file) => file === icon('aworthy_hide_vambraces')).length, 2);
+  const render = () => actor({ jobClass: 'archer', weaponType: 'ranged', anim: release, ...equippedWeaponAppearance(equipment) });
+  const original = render();
+  equipment.set('shield', 'aworthy_quiver');
+  equipment.set('hands', 'aworthy_hide_vambraces');
+  assert.deepEqual(render(), original);
+  assert.deepEqual(filenames(items(original)), [icon('aworthy_crossbow')]);
 });
 
 test('an Archer paints the equipped crossbow through aim and recoil, then the exact bow after a swap', () => {
@@ -243,8 +241,14 @@ test('Sniper’s side pose uses the modern unarmed plate with the exact weapon p
 
 test('a temporarily missing rig or weapon image never shows an old class weapon', () => {
   const gear = { jobClass: 'ranger', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null };
-  blocked.add('assets/creatures/hero/rig/ranger-body.webp');
+  blocked.add('assets/creatures/hero/ranger.webp');
+  blocked.add('assets/creatures/hero/rig/ranger-weapon.webp');
   try {
+    const native = filenames(actor(gear));
+    assert.ok(native.some((src) => /ranger(?:-body|_normal|_blink)\.webp$/.test(src)), native.join(', '));
+    assert.ok(native.includes('assets/creatures/hero/rig/ranger-left.webp'));
+    assert.ok(native.includes(icon('bronze_crossbow')));
+    blocked.add('assets/creatures/hero/rig/ranger-body.webp');
     assert.deepEqual(filenames(items(actor(gear))), [icon('bronze_crossbow')], 'loading the body keeps the correct stock');
     blocked.add(icon('bronze_crossbow'));
     const partial = actor(gear);

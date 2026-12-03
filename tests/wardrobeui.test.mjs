@@ -1,52 +1,41 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Equipment } from '../src/game/equipment.js';
 import { openWardrobe } from '../src/ui/wardrobeui.js';
 
-test('the wardrobe defaults to equipped gear, while class and item looks are explicit overrides', (t) => {
-  const node = () => ({ children: [], options: [],
-    setAttribute() {}, getContext() { return null; },
+test('the character preview names the actual weapons and offers no cosmetic changes', (t) => {
+  const node = (tag) => ({ tag, children: [], attrs: {}, isConnected: true,
+    setAttribute(key, value) { this.attrs[key] = value; }, getContext() { return null; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
-    add(option) { this.options.push(option); },
   });
   t.mock.method(globalThis, 'setTimeout', () => { throw Error('No artwork loads without a canvas context'); });
-  const original = { document: globalThis.document, Option: globalThis.Option };
+  const original = globalThis.document;
   globalThis.document = { createElement: node };
-  globalThis.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
   t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
   });
 
-  const slots = { head: 'iron_helm', cape: 'batik_cape' };
-  const game = {
-    equipment: { slots }, inventory: { slots: [{ id: 'bronze_helm' }] }, bank: { items: [] },
-    appearance: { head: 'equipped' }, saveSoon: false,
-  };
-  const body = node();
-  const ui = { game, modal: {}, openModal(_title, fill) { fill(body); } };
+  const equipment = new Equipment();
+  equipment.set('head', 'aworthy_full_helm');
+  equipment.set('weapon', 'bronze_dagger');
+  equipment.set('shield', 'iron_dagger');
+  const appearance = { head: 'equipped', weapon: 'aworthy_dagger', dye: 'pandan' };
+  const game = { jobClass: 'rogue', equipment, appearance, saveSoon: false };
+  const body = node('div');
+  const ui = { game, modal: {}, openModal(title, fill) { assert.equal(title, 'Character preview'); fill(body); } };
   openWardrobe(ui);
-  const [, choices] = body.children[0].children;
-  const [[head], [cape]] = choices.children.map((row) => row.children);
   assert.equal(ui.modal.kind, 'wardrobe');
-  assert.deepEqual(head.options.slice(0, 2).map(({ text, value }) => [value, text]), [
-    ['', 'Show equipped gear'], ['class', 'Class look'],
-  ]);
-  assert.equal(head.value, '', 'a legacy equipped preference selects the default');
-  assert.equal(cape.value, '', 'a new cape preference also defaults to equipped');
-  assert.ok(head.options.some(({ value }) => value === 'bronze_helm'));
-
-  head.value = 'class';
-  head.onchange();
-  assert.equal(game.appearance.head, 'class');
-  assert.equal(game.saveSoon, true);
-  head.value = 'bronze_helm';
-  head.onchange();
-  assert.equal(game.appearance.head, 'bronze_helm');
-  head.value = '';
-  head.onchange();
-  assert.equal(game.appearance.head, undefined);
-  assert.deepEqual(slots, { head: 'iron_helm', cape: 'batik_cape' });
+  const [wrap] = body.children;
+  const [canvas] = wrap.children;
+  assert.deepEqual(wrap.children.map((child) => child.tag), ['canvas']);
+  assert.equal(canvas.attrs.role, 'img');
+  assert.equal(canvas.attrs['aria-label'], 'Rogue wielding Bronze dagger and Iron dagger');
+  equipment.clearSlot('weapon');
+  openWardrobe(ui);
+  assert.equal(body.children[0].children[0].attrs['aria-label'], 'Rogue wielding Iron dagger');
+  assert.equal(game.appearance, appearance);
+  assert.equal(game.saveSoon, false);
+  assert.equal(equipment.get('head'), 'aworthy_full_helm');
 });

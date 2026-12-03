@@ -11,12 +11,10 @@ import { classAccent } from '../data/classColours.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
-import { drawHeroBack, drawRearHand, faceState, heroBackReady } from './heroAnimArt.js';
+import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
-import { drawEquippedArms, drawWeaponLook } from './appearanceart.js';
-import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
-import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
+import { drawEquippedArms } from './appearanceart.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2389,7 +2387,7 @@ function heroRig(img) {
   _puppets.set(img, rig);
   return rig;
 }
-function heroPuppet(c, img, w, h, g = {}, t, calm, look, rear, drawPose) {
+function heroPuppet(c, img, w, h, g = {}, t, calm, rear, drawPose) {
   const m = g.move || 0;
   const rig = m > 0.001 && typeof document !== 'undefined' ? heroRig(img) : null;
   const top = HERO_ART_FEET - h, k = w / (rig ? rig.W : img.naturalWidth);
@@ -2400,12 +2398,8 @@ function heroPuppet(c, img, w, h, g = {}, t, calm, look, rear, drawPose) {
   const sway = calm ? 0 : (1 - m) * (Math.sin(t * 0.0011) * 0.014 + Math.sin(t * 0.0029 + 1.3) * 0.005);
   if (rig) {
     const fy = top + rig.cut * k, fh = (rig.H - rig.cut) * k, bw = rig.split * k;
-    if (!drawWornBoot(c, look?.feet, -5 + walk.backX, HERO_ART_FEET - walk.liftB, -1, rear)) {
-      c.drawImage(rig.back, -w / 2 + walk.backX, fy - walk.liftB, bw, fh);
-    }
-    if (!drawWornBoot(c, look?.feet, 5 + walk.frontX, HERO_ART_FEET - walk.liftF, 1, rear)) {
-      c.drawImage(rig.front, -w / 2 + bw + walk.frontX, fy - walk.liftF, w - bw, fh);
-    }
+    c.drawImage(rig.back, -w / 2 + walk.backX, fy - walk.liftB, bw, fh);
+    c.drawImage(rig.front, -w / 2 + bw + walk.frontX, fy - walk.liftF, w - bw, fh);
   }
   c.save();
   // The painted face and the moving equipment share one body transform.
@@ -2414,10 +2408,9 @@ function heroPuppet(c, img, w, h, g = {}, t, calm, look, rear, drawPose) {
   c.rotate(sway);
   c.scale(1 - breathe * 0.5, 1 + breathe);
   c.translate(0, -HERO_ART_FEET);
-  drawPose(() => {
-    if (rig) c.drawImage(rig.body, -w / 2, top, w, (rig.cut + rig.overlap) * k);
-    else c.drawImage(heroLit(img), -w / 2, top, w, h);
-  }, !!rig);
+  if (rig) c.drawImage(rig.body, -w / 2, top, w, (rig.cut + rig.overlap) * k);
+  else c.drawImage(heroLit(img), -w / 2, top, w, h);
+  drawPose();
   c.restore();
 }
 
@@ -2566,7 +2559,7 @@ function puppetEquipment(ctx, opts, rear) {
   }
   const main = opts.weaponId;
   const off = equippedOffhand(opts, main);
-  const braceWeapon = !off && !opts.appearance?.shield && supportsGrip(main);
+  const braceWeapon = !off && supportsGrip(main);
   const step = heroWalk(opts.gait, opts.calm || opts.anim?.calm).step;
   if (!braceWeapon) drawRearHand(ctx, opts, off, 'off', -back[0], back[1], 1, step);
   drawRearHand(ctx, opts, main, 'main', -front[0], front[1], -1, step, braceWeapon);
@@ -2584,12 +2577,12 @@ const smoothstep01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3
 export function drawPlayer(ctx, cx, cy, opts = {}) {
   const style = opts.hasWeapon && (opts.weaponType === 'ranged' || opts.weaponType === 'magic' || opts.weaponType === 'dance') ? opts.weaponType : 'melee';
   const anim = opts.anim, calm = opts.calm || anim?.calm;
-  const look = opts.appearance;
   const accent = classAccent(opts.jobClass || anim?.jobClass);
   const exact = exactWeapons(opts);
   const fancy = !opts.low && !anim?.low && !calm;
-  const himg = heroBodyImage(opts.jobClass, style);
-  const painted = himg && himg.complete && himg.naturalWidth;
+  const himg = exact ? null : heroBodyImage(opts.jobClass, style);
+  const canPaint = exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
+    : himg?.complete && himg.naturalWidth;
   staged(ctx, cx, cy, opts, (c, face) => {
     // A soft golden halo while any prayer is active — the only in-world sign
     // of it otherwise living entirely in the HUD's prayer orb/panel.
@@ -2605,9 +2598,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = g; c.beginPath(); c.arc(0, -2, 15 * pulse, 0, Math.PI * 2); c.fill();
       c.restore();
     }
-    if (painted) {
-      // The painted hero carries its own weapon, so each attack is acted out with
-      // the whole body: a wind-up, a strike and a recovery, plus a style effect.
+    if (canPaint) {
+      // Each attack moves the whole hero through a wind-up, strike and recovery.
       const clip = accent && anim?.kind === 'combat' && Number.isFinite(anim.u) ? anim : null;
       const k = clip?.u ?? opts.swingK ?? -1;
       const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits) : null;
@@ -2635,7 +2627,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
       }
       const g = opts.gait;
-      const puppet = PUPPET_HEROES.has(opts.jobClass) && (exact || !opts.appearance?.weapon);
+      const puppet = PUPPET_HEROES.has(opts.jobClass);
       const working = anim?.kind === 'skill' || anim?.ch?.mix > 0.05;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
       const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
@@ -2653,35 +2645,21 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
-      const pic = puppetPlate || (exact ? null : himg);
-      if (!rear && (look?.quiver || look?.cape)) {
-        const walk = heroWalk(g, calm);
-        c.save(); heroCarry(c, walk);
-        drawAvatarBackGear(c, look, false, g?.move, g?.phase, opts.finish, 0, -walk.rise);
-        c.restore();
-      }
+      const pic = puppetPlate || himg;
       const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
-        heroPuppet(c, pic, w, h, gait, t, calm, look, rear, (drawBase, separatedFeet) => {
-          drawWornAvatarBase(c, look, 0, 0, drawBase, rear, faceState(opts), !separatedFeet);
-          if (!separatedFeet) {
-            drawWornBoot(c, look?.feet, -5, HERO_ART_FEET, -1, rear);
-            drawWornBoot(c, look?.feet, 5, HERO_ART_FEET, 1, rear);
-          }
-          drawAvatarClothing(c, look, 0, 0, rear, opts.finish);
-          if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish);
+        heroPuppet(c, pic, w, h, gait, t, calm, rear, () => {
           if (working && workReady) {
             const joints = PUPPET_WORK[opts.jobClass];
-            drawHeroArm(c, anim, 'back', -11, joints.back, look);
-            drawHeroArm(c, anim, 'front', -11, joints.front, look);
+            drawHeroArm(c, anim, 'back', -11, joints.back);
+            drawHeroArm(c, anim, 'front', -11, joints.front);
           } else if (exact) puppetEquipment(c, opts, rear);
-          else if (anim) drawPictureTool(c, anim, look);
-          drawAvatarHead(c, look, rear, opts.finish);
-          if (fancy && pose?.flash > 0 && !look?.body && !look?.head) {
+          else if (anim) drawPictureTool(c, anim);
+          if (fancy && pose?.flash > 0) {
             c.save();
             c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
             c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
@@ -2698,16 +2676,16 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         return;
       }
     }
-    // The hero is the A-Worthy mascot. Unarmoured, it wears a tunic in the
-    // brand's one action colour (rust); a platebody swaps it for steel.
+    // While class art loads, the A-Worthy mascot wears its rust tunic.
     const dancer = style === 'dance';
     // Drawn at the painted heroes' size: the mascot is scaled up from the feet.
     if (dancer) { c.translate(0, 13); c.scale(1.3, 1.3); c.translate(0, -13); }
-    const body = dancer ? '#EF8AB4' : opts.hasBody ? '#b9c2cc' : '#C0392B';
+    const showArmour = !exact && opts.hasBody;
+    const body = dancer ? '#EF8AB4' : showArmour ? '#b9c2cc' : '#C0392B';
     const q = strideKey();
     const was = _anim.stride; _anim.stride = q;
     // cape (behind everything), sways with motion
-    if (!exact && opts.hasCape && !look?.cape) {
+    if (!exact && opts.hasCape) {
       const sw = Math.sin((opts.time || 0) * 0.012) * 1.4;
       c.fillStyle = '#8a2f44';
       path(c, () => { c.moveTo(-6, -4); c.lineTo(6, -4); c.lineTo(8 + sw, 13); c.lineTo(-8 + sw, 13); });
@@ -2715,11 +2693,10 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#a83a52'; rr(c, -6, -5, 12, 3, 1); c.fill();
       c.strokeStyle = '#6e2436'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-2, -3); c.lineTo(-3 + sw, 12); c.moveTo(2, -3); c.lineTo(3 + sw, 12); c.stroke();
     }
-    drawAvatarBackGear(c, look, false, opts.gait?.move, opts.gait?.phase, opts.finish);
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
-    const showHelm = !exact && opts.hasHelm && !look?.head;
-    drawWornAvatarBase(c, look, 0, 0, () => drawCached(c, `hero|${dancer ? 'd' : opts.hasBody ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
+    const showHelm = !exact && opts.hasHelm;
+    drawCached(c, `hero|${dancer ? 'd' : showArmour ? 1 : 0}|${showHelm ? 1 : 0}|${q}`, MASCOT_BOX, (c) => {
     mascot(c, { shirt: body, noCross: showHelm && !dancer });
     if (dancer) {
       // A flared silk skirt with a gold waistband, and a feathered headdress.
@@ -2734,7 +2711,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         for (const [fx, ang] of [[-4, -0.85], [-1.6, -0.3], [1.6, 0.3], [4, 0.85]]) { c.save(); c.translate(fx, -16.4); c.rotate(ang); c.beginPath(); c.ellipse(0, -2, 1.3, 2.4, 0, 0, Math.PI * 2); c.fill(); line(c, M_INK, 0.7); c.restore(); }
         c.fillStyle = '#9adcff'; circle(c, 0, -15.6, 1); c.fill();
       }
-    } else if (opts.hasBody) {
+    } else if (showArmour) {
       // plated armour over the capsule: pauldrons, chest seam + rivets
       c.fillStyle = shade(body, 0.08); circle(c, -6.2, -2.2, 2.6); c.fill(); line(c, M_INK, 1); circle(c, 6.2, -2.2, 2.6); c.fill(); line(c, M_INK, 1);
       c.strokeStyle = shade(body, -0.3); c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, -1); c.lineTo(0, 10); c.stroke();
@@ -2750,21 +2727,14 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#C0392B'; path(c, () => { c.moveTo(-1.4, -21); c.quadraticCurveTo(-5.5, -23.5, -4.5, -28); c.quadraticCurveTo(-1, -24.5, 1.4, -22); }); c.fill(); // plume
       c.fillStyle = 'rgba(255,255,255,0.4)'; rr(c, -5.5, -17.5, 3, 1, 0.5); c.fill();
     }
-    }), false, 'fallback');
+    });
     _anim.stride = was;
-    drawWornBoot(c, look?.feet, -4.6, 15, -1);
-    drawWornBoot(c, look?.feet, 4.6, 15, 1);
-    drawAvatarClothing(c, look, 0, 0, false, opts.finish);
-    drawAvatarHead(c, look, false, opts.finish, -19);
     // weapon, held in the right mitten, animated through each attack
     // (opts.swingK: 0..1 progress of the current swing, or -1 when idle).
     const k = opts.swingK ?? -1;
-    if (exact && anim?.kind === 'skill') drawPictureTool(c, anim, look);
-    else if (exact) drawEquippedArms(c, opts, 7.5, -5, -7.5, -5, 1, !!opts.hasShield && !look?.shield, true);
-    else if (opts.appearance?.weapon && anim?.kind !== 'skill') {
-      drawWeaponLook(c, opts.appearance.weapon, 10.6, 4.2, k >= 0 ? -0.65 * Math.sin(k * Math.PI) : 0);
-    }
-    const showWeapon = !exact && opts.hasWeapon && !opts.appearance?.weapon;
+    if (exact && anim?.kind === 'skill') drawPictureTool(c, anim);
+    else if (exact) drawEquippedArms(c, opts, 7.5, -5, -7.5, -5, 1, false, true);
+    const showWeapon = !exact && opts.hasWeapon;
     if (showWeapon && opts.weaponType === 'ranged') {
       // Bow: the string draws back with an arrow nocked, then snaps on release.
       const draw = k < 0 ? 0 : k < 0.55 ? Math.sin((k / 0.55) * Math.PI / 2) : 0;
@@ -2868,7 +2838,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       circle(c, -10, 4, 1.8); fill(c, '#ffffff'); line(c, M_INK, 1);
     }
     // shield, strapped to the off-hand
-    if (opts.hasShield && !look?.shield) {
+    if (!exact && opts.hasShield) {
       const sx = -12, sy = 3;
       path(c, () => {
         c.moveTo(sx, sy - 7); c.lineTo(sx + 4, sy - 5); c.lineTo(sx + 4, sy + 3);
@@ -2881,7 +2851,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#e6b34a'; circle(c, sx, sy, 1.7); c.fill(); // boss/emblem
       c.fillStyle = '#fff3c0'; circle(c, sx - 0.5, sy - 0.7, 0.6); c.fill();
     }
-  }, painted && !!opts.gait);
+  }, canPaint && !!opts.gait);
 }
 
 // ================= OBJECTS =================
