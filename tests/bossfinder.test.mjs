@@ -161,15 +161,16 @@ test('Go heads for the nearest lair, or a roaming World Boss where it is', () =>
     assert.deepEqual(t, { x: s.x, y: s.y }, `${id}: the codex's nearest spawn`);
   }
   const id = 'boar_king';   // one of the bosses with two lairs
-  let went = null;
-  game.travelToTile = (tile) => { went = tile; return true; };
+  let went = null, destination = null;
+  game.travelToTile = (tile, details) => { went = tile; destination = details; return true; };
   assert.equal(goToBoss(game, id), true);
   const s = nearestSpawn(game, id);
-  assert.deepEqual(went, { x: s.x, y: s.y, boss: id, label: 'The Boar King' });
+  assert.deepEqual(went, { x: s.x, y: s.y });
+  assert.deepEqual(destination, { boss: id, label: 'The Boar King' });
   // A World Boss of the same kind roaming: Go goes to it instead.
   game._worldBoss = { alive: true, npcId: id, x: game.player.x + 9, y: game.player.y, name: 'World Boss The Boar King' };
   goToBoss(game, id);
-  assert.deepEqual(went, { x: game.player.x + 9, y: game.player.y, boss: id, label: 'The Boar King' });
+  assert.deepEqual(went, { x: game.player.x + 9, y: game.player.y });
   assert.equal(bossFinderList(game).find((e) => e.id === id).status.state, 'roaming');
   assert.equal(bossFinderList(game)[0].id, id, 'a roaming World Boss leads the suggestions');
   delete game.travelToTile;

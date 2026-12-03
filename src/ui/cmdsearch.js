@@ -64,7 +64,7 @@ export function runEntry(ui, e, other = false) {
       if (!info) return false;
       if (verb === 'Map') return ui.openWorldMap({ x: info.go.x, y: info.go.y, label: e.label });
       game.msg(`You set off for ${e.label}.`, 'system');
-      return game.travelToTile({ ...info.go, label: e.label });
+      return game.travelToTile(info.go, { label: e.label });
     }
     case 'monster': return ui.openBestiary(e.id);
     case 'shop': {

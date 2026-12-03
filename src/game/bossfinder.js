@@ -192,7 +192,7 @@ export function goToBoss(game, id) {
   const t = bossTarget(game, id);
   if (!t) { game.msg?.("I can't find that boss's lair anywhere.", 'system'); return false; }
   trackBoss(game, id, t);
-  const ok = game.travelToTile({ ...t, boss: id, label: getNpc(id).name });
+  const ok = game.travelToTile(t, { boss: id, label: getNpc(id).name });
   if (!ok) game.bossTrack = null;
   return ok;
 }

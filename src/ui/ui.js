@@ -4985,7 +4985,7 @@ export class UI {
     if (!target || !game.player.alive || (ride && !target.station)) return false;
     const modal = this.modal;
     const started = ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
-      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y, label: target.label });
+      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target);
     if (started) {
       if (ride || target.obj) rememberDestination(game, target);
       if (this.modal === modal) this.closeModal();

@@ -64,7 +64,7 @@ test('map travel starts through the route planner and only dismisses the map whe
   const game = {
     player: { alive: true },
     world: { inBounds: () => true },
-    travelToTile(tile) { calls.push(tile); return canTravel; },
+    travelToTile(tile, destination) { calls.push({ ...tile, label: destination.label }); return canTravel; },
     mrtFromMap(id) { calls.push(id); return canTravel; },
   };
   const ui = { game, modal: {}, closeModal() { this.modal = null; calls.push('close'); } };

@@ -2177,7 +2177,9 @@ export class Game {
     return planTravel(this, objects, { range: 1 });
   }
 
-  travelToTile(tile) { return this.walkToFar(tile); }
+  travelToTile(tile, destination = null) {
+    return this.walkToFar(destination ? { ...tile, label: destination.label, boss: destination.boss } : tile);
+  }
 
   /** One-shot action: approach, then fire `onArrive` and clear. */
   _tickArrival(a, target, adjacent, onArrive, cue) {
