@@ -455,8 +455,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const rewardGear = [
     ...[...CRAFTED_ACCESSORIES, ...RESTORED_ACCESSORIES, ...TEXTILE_ACCESSORIES].map(([id, , slot]) => [id, slot]),
     ...Object.values(BOSS_REWARDS).flat().map(({ id, equip }) => [id, equip.slot]),
+    ...CHAMPION_GEAR.map(({ id, slot }) => [id, slot]),
   ];
-  const rewardFallback = { ring: I.gold_ring, amulet: I.amulet_of_power, body: plate(C.steel, C.steelHi), weapon: blade(C.steel, C.steelHi) };
+  const rewardFallback = {
+    ring: I.gold_ring, amulet: I.amulet_of_power, cape: capeIcon(C.coral, C.gold),
+    body: plate(C.steel, C.steelHi), weapon: blade(C.steel, C.steelHi),
+  };
   for (const [id, slot] of rewardGear) {
     I[id] = rewardFallback[slot];
   }
