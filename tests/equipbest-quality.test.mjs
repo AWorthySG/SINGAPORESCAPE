@@ -1,10 +1,6 @@
-// Equip best weighs a piece by the damage you'd really deal with it on
-// (src/game/gearscore.js), not a hand-weighted sum of its stats. The owner
-// found it keeping a Mythic wand of a lower tier over a plain Eternal wand that
-// the stats plainly favoured: the sum counted a mage's Magic bonus (which
-// Mythic quality multiplies) far above what it adds to a spell, and the Magic
-// bonus % and Attack speed % a higher tier brings far below. Equip best uses
-// real damage. The player-facing arrows and Compare window use clean gear.
+// Gear scoring uses the damage a piece contributes to the combat loadout.
+// Equip Best scores at maximum refinement and enchantments, current scoring
+// uses invested upgrades, and inventory comparisons use base stats.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,10 +9,12 @@ import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear } from '../src/game/gear.js';
-import { pickGain } from '../src/game/bestpick.js';
+import { pickGain, upgradeSlots } from '../src/game/bestpick.js';
 import { gearMarkOf } from '../src/game/gearmark.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
 import { currentDps, gearScore, tryOn } from '../src/game/gearscore.js';
+import { enchantPool, enchantValue } from '../src/game/mastery.js';
+import { MAX_REFINE } from '../src/game/refine.js';
 import { maxHitNow } from '../src/game/statsheet.js';
 
 function newGame(cls, level = 300) {
@@ -40,37 +38,46 @@ function dpsOf(g, id, q) {
   return { d, max };
 }
 
-/** Wear `worn` (quality `wq`), carry `pack` (quality `pq`) plus `extra` pack
- *  items, then check and press Equip best. */
-function duel(g, worn, wq, pack, pq, extra = []) {
-  g.inventory.clear();
-  for (const [id, n] of extra) g.inventory.add(id, n);
-  g.equipment.set('weapon', worn, wq);
-  g.inventory.add(pack, 1, pq);
-  const s = g.inventory.slots.find((x) => x?.id === pack);
-  const p = pickGain(g, s);
-  const out = {
-    wears: (p?.rank || 0) > 0,
-    verdict: compareGear(pack, g.equipment, null, pq, g.combatMode()).verdict,
-  };
-  g.equipBest();
-  out.after = `${g.equipment.get('weapon')}/${g.equipment.qualityIn('weapon')}`;
-  return out;
+// Reference: actually try each legal set of three lines at +15 and read DPS.
+function maximumDps(g, id, q) {
+  const eq = g.equipment;
+  const before = eq.serialize();
+  const dps = tryOn(g, 'weapon', id, q, () => {
+    const lines = enchantPool(id).map((stat) => ({ stat, value: enchantValue(id, stat) }));
+    const refine = eq.refines[id], enchants = eq.enchants[id];
+    eq.refines[id] = MAX_REFINE;
+    let highest = 0;
+    try {
+      for (let i = 0; i < lines.length; i++) {
+        for (let j = i; j < lines.length; j++) {
+          for (let k = j; k < lines.length; k++) {
+            eq.enchants[id] = [lines[i], lines[j], lines[k]];
+            highest = Math.max(highest, currentDps(g));
+          }
+        }
+      }
+    } finally {
+      if (refine == null) delete eq.refines[id]; else eq.refines[id] = refine;
+      if (enchants == null) delete eq.enchants[id]; else eq.enchants[id] = enchants;
+    }
+    return highest;
+  });
+  assert.deepEqual(eq.serialize(), before);
+  return dps;
 }
 
-/** Equip best sides with the higher real damage, both ways round. */
-function assertAgrees(g, a, qa, b, qb, extra = []) {
+/** Current comparisons side with the higher actual damage, both ways round. */
+function assertCurrentAgrees(g, a, qa, b, qb, extra = []) {
   g.inventory.clear();
   for (const [id, n] of extra) g.inventory.add(id, n);   // (rounds and arrows count, as in a fight)
   const A = dpsOf(g, a, qa), B = dpsOf(g, b, qb);
   assert.ok(Math.abs(B.d / A.d - 1) > 1e-3, `${a}/${qa} and ${b}/${qb} deal different damage`);
-  const better = B.d > A.d ? [b, qb] : [a, qa], worse = better[0] === b ? [a, qa] : [b, qb];
-  const up = duel(g, worse[0], worse[1], better[0], better[1], extra);
-  assert.deepEqual([up.wears, up.verdict, up.after], [true, 'upgrade', `${better[0]}/${better[1]}`],
-    `wearing ${worse[0]}/${worse[1]}, ${better[0]}/${better[1]} is the upgrade (${A.d.toFixed(0)} vs ${B.d.toFixed(0)} dmg/beat)`);
-  const down = duel(g, better[0], better[1], worse[0], worse[1], extra);
-  assert.deepEqual([down.wears, down.verdict, down.after], [false, 'downgrade', `${better[0]}/${better[1]}`],
-    `wearing ${better[0]}/${better[1]}, ${worse[0]}/${worse[1]} is the downgrade`);
+  for (const [worn, wq, pack, pq, improves] of [[a, qa, b, qb, B.d > A.d], [b, qb, a, qa, A.d > B.d]]) {
+    g.equipment.set('weapon', worn, wq);
+    assert.equal(pickGain(g, { id: pack, q: pq }, 'current').rank > 0, improves,
+      `wearing ${worn}/${wq}, ${pack}/${pq} (${A.d.toFixed(0)} vs ${B.d.toFixed(0)} damage per beat)`);
+    assert.equal(compareGear(pack, g.equipment, null, pq, g.combatMode()).verdict, improves ? 'upgrade' : 'downgrade');
+  }
   return { A, B };
 }
 
@@ -79,26 +86,26 @@ test('the owner\'s wands: a Mythic lower wand never beats a plain Eternal wand t
   // A Mythic Celestial wand has the bigger max hit (660 to 657) but casts more
   // slowly, with a smaller Magic bonus %: the plain Eternal wand deals ~3.5%
   // more. The old sum kept the Celestial (692 to 618) and even swapped it back in.
-  const { A, B } = assertAgrees(g, 'celestial_wand', 'mythic', 'eternal_wand', null);
+  const { A, B } = assertCurrentAgrees(g, 'celestial_wand', 'mythic', 'eternal_wand', null);
   assert.ok(A.max > B.max && B.d > A.d * 1.03, `the Celestial's max hit is bigger (${A.max} vs ${B.max}), the Eternal's damage is bigger`);
   // The Apprentice wand: Mythic quality makes its Magic bonus 8, which adds no spell damage at all.
   const ap = dpsOf(g, 'apprentice_wand', 'mythic');
   assert.equal(ap.d, dpsOf(g, 'apprentice_wand', null).d, 'a Mythic Apprentice wand hits no harder than a plain one');
-  assertAgrees(g, 'apprentice_wand', 'mythic', 'eternal_wand', null);
+  assertCurrentAgrees(g, 'apprentice_wand', 'mythic', 'eternal_wand', null);
   // Any quality of the Eternal wand beats any of the Apprentice wand.
-  for (const qe of [null, 'fine', 'epic']) assertAgrees(g, 'apprentice_wand', 'mythic', 'eternal_wand', qe);
+  for (const qe of [null, 'fine', 'epic']) assertCurrentAgrees(g, 'apprentice_wand', 'mythic', 'eternal_wand', qe);
 });
 
 test('melee and ranged: a Mythic lower tier against a plain higher tier goes by real damage', () => {
   // A Mythic adamant sword against a plain rune sword (the old sum kept the adamant one).
-  assertAgrees(newGame('swordsman'), 'adamant_sword', 'mythic', 'rune_sword', null);
-  assertAgrees(newGame('swordsman'), 'jade_sword', 'mythic', 'starmetal_sword', null);
+  assertCurrentAgrees(newGame('swordsman'), 'adamant_sword', 'mythic', 'rune_sword', null);
+  assertCurrentAgrees(newGame('swordsman'), 'jade_sword', 'mythic', 'starmetal_sword', null);
   // A Mythic willow shortbow against a plain maple one, with rune arrows in the pack.
-  assertAgrees(newGame('archer'), 'willow_shortbow', 'mythic', 'maple_shortbow', null, [['rune_arrow', 500]]);
-  assertAgrees(newGame('archer'), 'yew_shortbow', 'mythic', 'magic_shortbow', null, [['rune_arrow', 500]]);
+  assertCurrentAgrees(newGame('archer'), 'willow_shortbow', 'mythic', 'maple_shortbow', null, [['rune_arrow', 500]]);
+  assertCurrentAgrees(newGame('archer'), 'yew_shortbow', 'mythic', 'magic_shortbow', null, [['rune_arrow', 500]]);
 });
 
-test('sanity grid: Equip best\'s pick is the one with the higher real damage, tier by quality', () => {
+test('current gear scoring follows actual damage across tiers and qualities', () => {
   const grids = [
     ['sorcerer', ['mystic_wand', 'master_wand', 'obsidian_wand', 'orichalcum_wand', 'jade_wand', 'starmetal_wand', 'celestial_wand', 'eternal_wand'], []],
     ['swordsman', ['mithril_sword', 'adamant_sword', 'rune_sword', 'dragon_sword', 'jade_sword', 'starmetal_sword', 'celestial_sword', 'eternal_sword'], []],
@@ -117,12 +124,55 @@ test('sanity grid: Equip best\'s pick is the one with the higher real damage, ti
       if (Math.abs(db / da - 1) < 1e-4) continue;   // the same damage: Defence and the stats break the tie
       g.equipment.set('weapon', a, qa);
       const s = { id: b, q: qb };
-      const wears = (pickGain(g, s)?.rank || 0) > 0;
+      const wears = (pickGain(g, s, 'current')?.rank || 0) > 0;
       assert.equal(wears, db > da, `${cls}: wearing ${a}/${qa} (${da.toFixed(0)}), ${b}/${qb} (${db.toFixed(0)}) ${db > da ? 'should' : 'should not'} go on`);
       pairs++;
     }
     assert.ok(pairs > 300, `${cls}: ${pairs} pairs weighed`);
   }
+});
+
+test('Equip Best follows maximum-upgrade damage from every legal set of enchantments', () => {
+  const cases = [
+    ['sorcerer', 'celestial_wand', 'eternal_wand'],
+    ['swordsman', 'rune_sword', 'dragon_sword'],
+    ['archer', 'willow_shortbow', 'maple_shortbow'],
+  ];
+  for (const [cls, lower, higher] of cases) {
+    const g = newGame(cls);
+    if (cls === 'archer') g.inventory.add('rune_arrow', 500);
+    const oldDps = maximumDps(g, lower, 'mythic');
+    const newDps = maximumDps(g, higher, null);
+    assert.ok(newDps > oldDps, `${higher} has higher potential (${newDps} vs ${oldDps})`);
+    g.equipment.set('weapon', lower, 'mythic');
+    assert.ok(pickGain(g, { id: higher }).rank > 0);
+    g.equipment.set('weapon', higher);
+    assert.equal(pickGain(g, { id: lower, q: 'mythic' }).rank, 0);
+  }
+});
+
+test('Equip Best can pick a plain Dragon sword for its potential while only transferring real upgrades', () => {
+  const g = newGame('swordsman');
+  const eq = g.equipment, worn = 'rune_sword', candidate = 'dragon_sword';
+  eq.set('weapon', worn, 'mythic');
+  eq.refines[worn] = MAX_REFINE;
+  const lines = Array.from({ length: 3 }, () => ({ stat: 'atkPct', value: enchantValue(worn, 'atkPct') }));
+  eq.enchants[worn] = lines;
+  g.inventory.add(candidate, 1);
+  const before = eq.serialize(), pack = g.inventory.serialize();
+  assert.ok(dpsOf(g, worn, 'mythic').d > dpsOf(g, candidate, null).d, 'the Rune sword hits harder with the upgrades it already has');
+  assert.deepEqual([...upgradeSlots(g)], ['weapon']);
+  assert.deepEqual(eq.serialize(), before);
+  assert.deepEqual(g.inventory.serialize(), pack);
+
+  assert.equal(g.equipBest(), 1);
+  assert.equal(eq.get('weapon'), candidate);
+  assert.equal(eq.qualityIn('weapon'), null);
+  assert.equal(eq.refineLevel(candidate), 10, 'only the actual carry cap transfers');
+  assert.equal(eq.refineLevel(worn), 5);
+  assert.deepEqual(eq.enchantLines(candidate), lines, 'the actual lines transfer, at their actual magnitudes');
+  assert.equal(g.inventory.slots.find((slot) => slot?.id === worn)?.q, 'mythic');
+  assert.equal(g.equipBest(), 0);
 });
 
 test('trying a piece on leaves no trace: the slots, qualities and totals are as they were', () => {
@@ -184,7 +234,7 @@ test('the Compare window and inventory arrows weigh two clean loadouts', async (
   g.enchanting.glyphs[worn] = [{ k: 'gale', t: 6, e: 3 }];
   g.enchanting._fx = null;
   assert.ok(currentDps(g) > plainDps, 'the real worn loadout still benefits from its upgrades');
-  assert.equal((pickGain(g, { id: candidate, q: 'epic' })?.rank || 0) > 0, false, 'Equip best keeps the stronger actual copy');
+  assert.equal((pickGain(g, { id: candidate, q: 'epic' }, 'current')?.rank || 0) > 0, false, 'the worn copy is stronger with its actual upgrades');
   const before = eq.serialize();
   const compared = gearComparison(g, candidate, 'epic');
   assert.deepEqual(compared.stats, clean.stats);

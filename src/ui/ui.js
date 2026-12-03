@@ -21,6 +21,7 @@ import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { openGearComparison } from './gearcompareui.js';
+import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
@@ -105,7 +106,7 @@ import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
 import { upgradeSlots } from '../game/bestpick.js';
-import { baseGearGame } from '../game/gearscore.js';
+import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
 import { improveCount } from '../game/smartgear.js';
@@ -149,6 +150,7 @@ const EQUIP_LAYOUT = [
   'legs', 'hands', 'feet', 'cape',
   'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
 ];
+const EQUIP_BEST_RANKING = `Compares the gear you wear and carry as if each piece were refined to ★${MAX_REFINE} with the best enchantments it can roll for your combat style.`;
 
 export { farewellSplit } from './dialogueui.js';
 
@@ -422,10 +424,19 @@ export class UI {
     this.bus.on('worldevents', () => this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000));   // world events (worldeventsui.js)
     this.bus.on('xpbonus', () => this._trackerSoon());
     this.bus.on('spell', () => this.renderCombatPanel());
+    for (const ev of ['stats', 'spell', 'potions']) this.bus.on(ev, () => {
+      this._equipBestStale = true;
+      if (this._eqBestBar && !this._panelHidden(this._eqBestBar)) this._soon('equipBestBar', () => this._refreshEquipBestBar());
+    });
     this.bus.on('mercs', () => this.renderCombatPanel());
     this.bus.on('inventory', () => this._soon('combatStock', () => this._updateCombatAvailability()));
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
     this.bus.on('tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
+    // Ability and potion effects can expire with no bag or gear event.
+    this.bus.on('tick', () => {
+      const bar = this._eqBestBar;
+      if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
+    });
     this.bus.on('achievement', () => this._soon('achievements', () => this.renderAchievementPanel()));
     // The Stats tab: anything that changes a final stat redraws it (a few times a second at most),
     // and the tick keeps its potion and buff timers counting down.
@@ -1137,6 +1148,7 @@ export class UI {
   _catchUpPanels() {
     const draw = (name) => (this._unheld?.[name] || this[name]).call(this);
     if (this._equipStale) draw('renderEquipment');
+    else if (this._equipBestStale) this._refreshEquipBestBar();
     if (this._combatStale) draw('renderCombatPanel');
     if (this._questStale) draw('renderQuestPanel');
     if (this._achStale) draw('renderAchievementPanel');
@@ -1406,9 +1418,15 @@ export class UI {
   /** Coalesce bursts of inventory changes (auto-loot can add several items in
    *  one tick) into a single repaint on the next frame. */
   scheduleInventory() {
+    this._equipBestStale = true;
     if (this._invQueued) return;
     this._invQueued = true;
-    const run = () => { this._invQueued = false; this.renderInventory(); this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']); };
+    const run = () => {
+      this._invQueued = false;
+      this.renderInventory();
+      this._refreshEquipBestBar();
+      this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
+    };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
   }
 
@@ -1689,7 +1707,7 @@ export class UI {
       (b.crit ? `<div class="row"><span>Crit chance</span><span>+${b.crit}%</span></div>` : '') +
       (b.hp ? `<div class="row"><span>Bonus HP</span><span>+${b.hp}</span></div>` : '') +
       // The extra offensive stats, from armour families and gear.
-      [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Attack speed'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage']]
+      [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Attack speed'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage'], ['mobDmg', 'Monster damage']]
         .map(([k, l]) => (b[k] ? `<div class="row off-stat"><span>${l}</span><span>+${b[k]}%</span></div>` : '')).join('') +
       // What your fighting levels add on top of your gear (see levelBonuses).
       (() => { const lb = levelBonuses({ attack: this.game.skills.attack, ranged: this.game.skills.ranged, magic: this.game.skills.magic, agility: this.game.skills.agility, dance: this.game.skills.danceLevel() });
@@ -1762,23 +1780,16 @@ export class UI {
       bar = this._eqBestBar = document.createElement('div');
       bar.className = 'eq-bestbar';
       // Beside it, every safe upgrade on what you wear in one go (smartgearui.js).
-      bar.innerHTML = '<button type="button" class="bestiary-open gear-guide-open eq-best"></button><button type="button" class="bestiary-open gear-guide-open eq-improve"></button>';
-      bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})`;
+      bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
+        + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
+        + '<p class="eq-best-result" role="status"></p>';
+      bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})\n${EQUIP_BEST_RANKING}`;
       bar.firstChild.setAttribute('aria-keyshortcuts', EQUIP_BEST_SHORTCUT);
       bar.firstChild.addEventListener('click', () => this.game.equipBest());
-      bar.lastChild.addEventListener('click', () => openImprove(this));
+      bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
       layout.parentNode?.insertBefore(bar, layout);
     }
-    // Slots, not pieces: three better shields are one upgrade (bestpick.js).
-    const n = upgradeSlots(this.game).size;
-    const html = `${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot${n ? ` <span class="eq-best-n">${n} upgrade${n > 1 ? 's' : ''}</span>` : ''}`;
-    if (bar.firstChild.innerHTML !== html) bar.firstChild.innerHTML = html;
-    bar.firstChild.classList.toggle('has-up', n > 0);
-    const k = improveCount(this.game), imp = bar.lastChild;
-    const ih = `&#10022; Improve${k ? ` <span class="eq-best-n">${k}</span>` : ''}`;
-    if (imp._html !== ih) { imp._html = ih; imp.innerHTML = ih; }
-    imp.classList.toggle('none', !k);
-    imp.title = k ? `${k} worn piece${k > 1 ? 's' : ''} can be improved safely` : 'Nothing safe to improve right now';
+    this._updateEquipBestBar(bar);
     // It pins just under the Bag / Gear switch, which is pinned too: measured
     // after the browser's own layout (next frame), so this forces none.
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
@@ -1788,6 +1799,36 @@ export class UI {
       const under = st && st.offsetParent && getComputedStyle(st).position === 'sticky' ? st.getBoundingClientRect().bottom - pb.getBoundingClientRect().top : 0;
       bar.style.top = `${Math.round(under - pad)}px`;
     });
+  }
+
+  _refreshEquipBestBar() {
+    const bar = this._eqBestBar;
+    if (bar && this._equipBestStale && !this._panelHidden(bar)) this._updateEquipBestBar(bar);
+  }
+
+  _updateEquipBestBar(bar) {
+    this._equipBestStale = false;
+    this._equipBestEffects = gearEffectsKey(this.game);
+    // Several candidates for the same slot still count as one upgrade.
+    const n = upgradeSlots(this.game).size;
+    const best = bar.firstChild, badge = best.querySelector('.eq-best-n');
+    setText(badge, n ? `${n} upgrade${n > 1 ? 's' : ''}` : '');
+    badge.classList.toggle('hidden', !n);
+    best.classList.toggle('has-up', n > 0);
+    const k = improveCount(this.game), imp = bar.querySelector('.eq-improve');
+    const ih = `&#10022; Improve${k ? ` <span class="eq-best-n">${k}</span>` : ''}`;
+    if (imp._html !== ih) { imp._html = ih; imp.innerHTML = ih; }
+    imp.classList.toggle('none', !k);
+    imp.title = k ? `${k} worn piece${k > 1 ? 's' : ''} can be improved safely` : 'Nothing safe to improve right now';
+  }
+
+  showEquipBestResult(html) {
+    const result = this._eqBestBar?.querySelector('.eq-best-result');
+    if (!result || this.modal || this._panelHidden(result)) return false;
+    result.innerHTML = html;
+    clearTimeout(this._equipBestResultTimer);
+    this._equipBestResultTimer = setTimeout(() => { result.textContent = ''; }, 6000);
+    return true;
   }
 
   /** The little corner badge on a gear icon: its mastery rank and refine level ("M★7"). */
@@ -1820,14 +1861,15 @@ export class UI {
    *  how it compares with what's worn. `copy` 'off': the worn off-hand copy of
    *  a twin pair, which has its own refine and enchant lines. */
   _gearTip(id, copy = 'main', q = null) {
-    const eq = getItem(id).equip;
+    const item = getItem(id), eq = item.equip;
     const t = tierOf(id);
     const req = meetsReq(id, this.game.skills);
     const reqTxt = Object.entries(eq.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
     // A boss's signature weapon: whose it is and which class it's made for.
-    const sig = getItem(id).signature;
+    const sig = item.signature;
     let html = (sig ? `<div class="gt-sig">Signature weapon of ${escapeHtml(getNpc(sig.boss).name)} · for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}</div>` : '')
+      + signatureAbilitiesHTML(item)
       + (QUALITY[q] ? `<div class="gt-qual">${qualityLine(q)}</div>` : '')
       + `<div class="gt-up">${masteryLine(masteryTypeName(id), this.game.equipment.masteryXp(id))}</div>`
       + (copy === 'off' ? '<div class="gt-up">Off-hand copy: its own refine and enchantments</div>' : '')
@@ -2361,7 +2403,8 @@ export class UI {
       body.innerHTML = '';
       const intro = document.createElement('div');
       intro.className = 'gear-intro';
-      intro.innerHTML = '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. Look for the green <span class="gear-up-inline">▲</span> in your pack. It marks gear that beats what you are wearing.</p>'
+      intro.innerHTML = `<p><b>Equip best in slot</b><br>${EQUIP_BEST_RANKING} Swapping gear uses your actual upgrades and the usual carry-over rules.</p>`
+        + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
         + `<details><summary>What do the stats mean?</summary><ul>${STAT_HELP.map(([k, v]) => `<li><b>${k}</b>: ${v}</li>`).join('')}</ul></details>`;
       body.appendChild(intro);
       const tabs = document.createElement('div');
@@ -3068,6 +3111,10 @@ export class UI {
       </div>
       <p class="style-note"></p>
     </section>
+    <section class="cb-specials combat-card" hidden aria-labelledby="combat-specials-title">
+      <div class="cb-card-head"><h3 id="combat-specials-title">Weapon specials</h3><span class="cb-spec-energy"></span></div>
+      <div class="cb-spec-list"></div>
+    </section>
     <section class="cb-matchups race-hint combat-card"></section>
     <section class="cb-spellbook combat-card" hidden aria-labelledby="combat-spellbook-title">
       <div class="cb-card-head"><h3 id="combat-spellbook-title">Spellbook</h3></div>
@@ -3081,6 +3128,13 @@ export class UI {
     </section>`;
     this._styleRow = panel.querySelector('.style-row');
     this._raceHint = panel.querySelector('.race-hint');
+    this._specialPanel = panel.querySelector('.cb-specials');
+    this._specialList = this._specialPanel.querySelector('.cb-spec-list');
+    this._specialEnergy = this._specialPanel.querySelector('.cb-spec-energy');
+    this._specialList.addEventListener('click', (e) => {
+      const option = e.target.closest('button[data-weapon-special]');
+      if (option && option.getAttribute('aria-disabled') !== 'true') this.game.toggleSpec(option.dataset.weaponSpecial);
+    });
     const cb = panel.querySelector('#auto-retal-cb');
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-perks').addEventListener('click', () => this.openClassPerks());
@@ -3097,7 +3151,7 @@ export class UI {
       const p = this.game.player;
       p.spellAuto = id === 'auto';
       if (!p.spellAuto) p.spell = id;
-      this.renderCombatPanel();
+      this.bus.emit('spell');
     });
   }
 
@@ -3925,19 +3979,55 @@ export class UI {
   }
 
   renderSpec() {
-    if (!this.el.specOrb) return;
-    const e = Math.round(this.game.specEnergy);
-    setText(this.el.specOrbVal, e);
-    const id = this.game.equipment.get('weapon');
-    let hasSpec = false;
-    try { hasSpec = !!(id && getItem(id).spec); } catch { hasSpec = false; }
-    this.el.specOrb.classList.toggle('armed', this.game.specArmed);
-    this.el.specOrb.setAttribute('aria-pressed', String(this.game.specArmed));
-    this.el.specOrb.classList.toggle('disabled', !hasSpec);
-    this.el.specOrb.style.setProperty('--fill', Math.max(0, Math.min(1, e / 100)).toFixed(3));
-    this.el.specOrb.title = hasSpec
-      ? `Special: ${getItem(id).spec.name} (${getItem(id).spec.cost}%) — click to arm`
-      : 'Special attack (needs a spec weapon)';
+    const { game, el } = this, orb = el.specOrb;
+    if (!orb) return;
+    const selected = game.selectedWeaponSpecial(), specials = game.weaponSpecials();
+    const energy = Math.round(game.specEnergy), spec = selected?.spec;
+    const armed = !!(spec && game.specArmed);
+    setText(el.specOrbVal, energy);
+    orb.classList.toggle('armed', armed);
+    orb.classList.toggle('disabled', !spec);
+    orb.style.setProperty('--fill', Math.max(0, Math.min(1, energy / 100)).toFixed(3));
+    orb.setAttribute('aria-pressed', String(armed));
+    const name = spec ? `Special · ${spec.name} (${spec.cost}% energy)` : 'Special attack';
+    const action = armed ? 'Tap or press Q to disarm.' : 'Tap or press Q to arm for your next attack.';
+    const choice = specials.length > 1 ? ' Choose a different special in the Combat panel.' : '';
+    orb.setAttribute('aria-label', spec ? `${name}, ${energy}% available` : name);
+    orb.title = spec ? [name, spec.desc || spec.description, action + choice].filter(Boolean).join('\n')
+      : 'Equip a weapon with a special attack';
+    this._renderCombatSpecials(specials, selected?.weaponId, armed, energy);
+  }
+
+  _renderCombatSpecials(specials, selectedId, isArmed, energy) {
+    if (!this._specialPanel) return;
+    this._specialPanel.hidden = !specials.length;
+    setText(this._specialEnergy, `${energy}% energy`);
+    // Energy charges during combat. Replace the buttons only when the weapons change.
+    const key = specials.map(({ weaponId, hand }) => `${hand}/${weaponId}`).join(' ');
+    if (this._specialKey !== key) {
+      this._specialKey = key;
+      this._specialList.innerHTML = specials.map(({ weaponId, hand, spec }) => {
+        const weapon = getItem(weaponId).name, side = hand === 'off' ? 'Off hand' : 'Main hand';
+        const desc = spec.desc || spec.description || 'Empowers your next attack.';
+        return `<button type="button" class="cb-spec-choice" data-weapon-special="${escapeHtml(weaponId)}" aria-pressed="false">
+          <span class="cb-spec-icon" aria-hidden="true">${itemIconSVG(weaponId, 30)}</span>
+          <span class="cb-spec-copy"><strong>${escapeHtml(spec.name)}</strong>
+            <span>${escapeHtml(weapon)} · ${side} · ${spec.cost}% energy</span>
+            <span>${escapeHtml(desc)}</span><span class="cb-spec-state"></span>
+          </span>
+        </button>`;
+      }).join('');
+      this._specialChoices = [...this._specialList.querySelectorAll('button')];
+    }
+    for (const [i, { weaponId, spec }] of specials.entries()) {
+      const button = this._specialChoices[i], selected = selectedId === weaponId;
+      const armed = selected && isArmed;
+      const ready = this.game.specEnergy >= spec.cost;
+      button.setAttribute('aria-pressed', String(armed));
+      button.setAttribute('aria-disabled', String(!armed && !ready));
+      const state = armed ? 'Armed' : ready ? 'Arm special' : 'Not enough energy';
+      setText(button.querySelector('.cb-spec-state'), !armed && selected && specials.length > 1 ? `${state} · Selected` : state);
+    }
   }
 
   // ---------------- Prayer: Blessings and Faith (blessingsui.js) ----------------

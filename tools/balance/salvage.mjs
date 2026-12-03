@@ -25,7 +25,7 @@ import { FEED_CAP } from '../../src/game/materials.js';
 import { previewSacrificeAll, dismantleAll, bulkPicks } from '../../src/game/salvage.js';
 
 /** One hour of drops at level L; returns the totals. */
-export function salvageHour(L, { kills = 1800, cls = 'swordsman', seed = 20261112 } = {}) {
+export function salvageHour(L, { kills = 1800, cls = 'swordsman', seed = 20261112, includeChampionGear = true } = {}) {
   const g = setupClass(cls, L, seed);
   seedRandom(seed + L);
   const mons = ALL_MONSTER_IDS.filter((id) => {
@@ -41,12 +41,15 @@ export function salvageHour(L, { kills = 1800, cls = 'swordsman', seed = 2026111
       if (getItem(id).equip) { got.gear += qty; g.inventory.add(id, qty, q); }
     }
   };
+  // The regular salvage benchmark can suppress the separate champion gear
+  // roll. Bonus loot already skips that roll while using the same loot tables.
+  const lootOptions = includeChampionGear ? undefined : { bonusLoot: true };
   let mastery = 0, champs = 0;
   for (let k = 0; k < kills; k++) {
     const n = new NPC(mons[k % mons.length], 10, 10, 0);
     if (n.champion) champs++;
     mastery += killMastery(n);
-    g.rollDrops(n);
+    g.rollDrops(n, false, lootOptions);
   }
   // Sacrifice all the spare weapons of its type into the weapon (from no mastery: only the
   // same gear type can be sacrificed), then dismantle it all instead.

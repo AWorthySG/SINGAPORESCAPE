@@ -5,6 +5,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { UI } from '../src/ui/ui.js';
 
 const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
@@ -22,4 +23,54 @@ test('it stays pinned while the Gear view scrolls, just under the Bag / Gear swi
   // one (panelsize.js), so the gap under the switch is already in the panel's px.
   assert.match(ui, /bar\.style\.top = `\$\{Math\.round\(under - pad\)\}px`/);
   assert.doesNotMatch(ui, /currentCSSZoom/);
+});
+
+test('pack and level refreshes update the visible Gear bar once without rebuilding worn gear', () => {
+  const hud = Object.create(UI.prototype);
+  const raf = [], calls = [];
+  let hidden = false;
+  hud._eqBestBar = {};
+  hud._panelHidden = () => hidden;
+  hud.renderInventory = () => calls.push('bag');
+  hud.renderEquipment = () => calls.push('worn gear');
+  hud._refreshModalIfOpen = () => {};
+  hud._updateEquipBestBar = () => { calls.push('gear counts'); hud._equipBestStale = false; };
+  const before = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (fn) => raf.push(fn);
+  try {
+    hud.scheduleInventory();
+    hud.scheduleInventory();
+    assert.equal(raf.length, 1);
+    raf.shift()();
+    assert.deepEqual(calls, ['bag', 'gear counts']);
+
+    hidden = true;
+    hud.scheduleInventory();
+    raf.shift()();
+    assert.deepEqual(calls, ['bag', 'gear counts', 'bag']);
+    assert.equal(hud._equipBestStale, true);
+    hidden = false;
+    hud._catchUpPanels();
+    assert.deepEqual(calls, ['bag', 'gear counts', 'bag', 'gear counts']);
+    assert.equal(hud._equipBestStale, false);
+  } finally {
+    if (before) globalThis.requestAnimationFrame = before;
+    else delete globalThis.requestAnimationFrame;
+  }
+});
+
+test('the Gear bar reports the equip result while visible', () => {
+  const hud = Object.create(UI.prototype), result = { innerHTML: '' };
+  hud._eqBestBar = { querySelector: () => result };
+  hud._panelHidden = () => false;
+  try {
+    assert.equal(hud.showEquipBestResult('Your ring is equipped.'), true);
+    assert.equal(result.innerHTML, 'Your ring is equipped.');
+    hud.modal = {};
+    assert.equal(hud.showEquipBestResult('A different result'), false);
+    hud.modal = null;
+    hud._panelHidden = () => true;
+    assert.equal(hud.showEquipBestResult('Another result'), false);
+    assert.equal(result.innerHTML, 'Your ring is equipped.');
+  } finally { clearTimeout(hud._equipBestResultTimer); }
 });

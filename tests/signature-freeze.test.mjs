@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
-import { ASCENDED, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
+import { ASCENDED, ASCENDED_LEVEL, EXPANDED_SIGS, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
 
 const DEAL = {
   wizard: ['jade_dragon', 'bukit_brown_revenant', 'kranji_buffalo_king', 'duyung_queen'],
@@ -68,4 +68,32 @@ test('the ascended weapons stay as they were, and late classes only add drops of
     assert.ok(sigDropsFor(a.boss).some((s) => s.id === a.id), `${a.boss} drops ${a.id} too`);
   }
   assert.equal(new Set(LATE_SIGS.map((a) => a.id)).size, LATE_SIGS.length, 'each late weapon once');
+});
+
+test('every class gets a new signature weapon tier from one additional boss', () => {
+  const level = new Map(SIG_BOSSES.map(([boss, tier]) => [boss, tier]));
+  const weapon = new Map(SIG_CLASSES.map(([id, , type]) => [id, type]));
+  assert.deepEqual(EXPANDED_SIGS.map((s) => s.classId).sort(), [...weapon.keys()].sort());
+
+  const oldExtras = [...ASCENDED, ...LATE_SIGS];
+  const oldDrops = SIG_BOSSES.flatMap(([boss]) => [sigIdFor(boss), ...oldExtras.filter((s) => s.boss === boss).map((s) => s.id)]);
+  const allDrops = SIG_BOSSES.flatMap(([boss]) => sigDropsFor(boss).map((s) => s.id));
+  assert.equal(new Set(allDrops).size, oldDrops.length + EXPANDED_SIGS.length);
+
+  for (const [boss] of SIG_BOSSES) {
+    const before = [sigIdFor(boss), ...oldExtras.filter((s) => s.boss === boss).map((s) => s.id)];
+    const after = sigDropsFor(boss).map((s) => s.id);
+    assert.deepEqual(after.slice(0, before.length), before, boss);
+    assert.ok(after.length <= 3, `${boss} carries at most two extra weapons`);
+  }
+  for (const { boss, classId, id } of EXPANDED_SIGS) {
+    const item = ITEMS[id];
+    assert.ok(allDrops.includes(id), `${id} drops from an existing boss`);
+    assert.ok(level.get(boss) < ASCENDED_LEVEL, `${id} fills an earlier stage of progression`);
+    assert.equal(item.signature.boss, boss);
+    assert.equal(item.signature.classId, classId);
+    assert.equal(item.equip.weaponType, weapon.get(classId));
+    assert.ok(!oldDrops.some((old) => ITEMS[old].signature.classId === classId && ITEMS[old].signature.base === item.signature.base),
+      `${id} uses a tier this class's existing signatures did not cover`);
+  }
 });

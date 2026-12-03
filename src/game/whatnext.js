@@ -22,7 +22,7 @@ import { QUESTS } from '../data/quests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
-import { gearMarker, offhandGain } from './gearmark.js';
+import { gearMarker } from './gearmark.js';
 import { wouldWear } from './bestpick.js';
 import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
@@ -50,7 +50,7 @@ function beatsWorn(game, s, mark = gearMarker(game)) {
   if (!meetsReq(s.id, game.skills).ok) return false;
   if (game._canEquipNow && !game._canEquipNow(s.id)) return false;
   // An Equip best suggestion needs a base upgrade and a swap the action can make.
-  return mark(s.id) === 'up' && (wouldWear(game, s) || offhandGain(game, s.id, s.q) > 0);
+  return mark(s.id) === 'up' && wouldWear(game, s);
 }
 
 /** The pieces in the pack that beat what you wear (and that you can wear now). */

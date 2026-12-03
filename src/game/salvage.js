@@ -153,15 +153,18 @@ export function packQualities(game, id) {
   return game.inventory.qualities(id).map((q) => q || 'plain');
 }
 
+const isGearUpgrade = (game, copy) => wouldWear(game, copy, 'current') || wouldWear(game, copy);
+
 /** Why `id` should be thought about twice before it goes ('' if not):
  *  it is better than what you wear, a boss unique, or of high quality. */
 export function salvageWarning(game, id, q = 'plain') {
   const out = [];
   const cmp = compareGear(id, game.equipment, null, q === 'plain' ? null : q);
-  // ...or Equip best would wear it, its worn piece's ★ and lines carried over (bestpick.js).
+  // Protect the better copy both today and at maximum upgrades.
   if ((cmp && (cmp.verdict === 'upgrade' || cmp.verdict === 'empty') && game._canEquipNow?.(id))
-    || wouldWear(game, { id, q: q === 'plain' ? null : q })) out.push('it is better than what you wear');
+    || isGearUpgrade(game, { id, q: q === 'plain' ? null : q })) out.push('it is better than what you wear');
   if (isUniqueGear(id)) out.push(getItem(id).signature ? 'it is a boss\'s signature weapon' : 'it is a boss unique');
+  if (getItem(id).championGear) out.push('it is Champion equipment');
   if (QUALITY_KEYS.indexOf(q) >= QUALITY_KEYS.indexOf('epic')) out.push(`it is ${QUALITY[q].label} quality`);
   return out.join(', ');
 }
@@ -308,12 +311,12 @@ export function bulkPicks(game, filters = {}, exclude = null) {
   for (const s of game.inventory.slots) {
     if (!s || s.id === exclude || !isSalvageable(s.id) || out.some((o) => o.id === s.id)) continue;
     if (exclude && !sameKind(exclude, s.id)) continue;
-    if (isUniqueGear(s.id)) continue;
+    if (isUniqueGear(s.id) || getItem(s.id).championGear) continue;
     if ((oc || bt) && !((oc && offClass(game, s.id)) || (bt && belowWornTier(game, s.id)))) continue;
     // Never a copy better than what you wear: each copy is weighed with its
     // own quality, and only the plainest copies up to the first such one are
-    // picked (copies always go plainest first). Nor one Equip best would wear
-    // once the worn piece's ★ and lines carried over to it (bestpick.js).
+    // picked (copies always go plainest first). This includes potential
+    // upgrades Equip best would wear and gains from carried stars and lines.
     // (Copies of one quality weigh the same, so each quality is weighed once.)
     const qs = [];
     let seenQ = null;
@@ -323,7 +326,7 @@ export function bulkPicks(game, filters = {}, exclude = null) {
         seenQ = q;
         const cmp = game._canEquipNow?.(s.id) && compareGear(s.id, game.equipment, null, q === 'plain' ? null : q);
         if (cmp && (cmp.verdict === 'upgrade' || cmp.verdict === 'empty')) break;
-        if (wouldWear(game, { id: s.id, q: q === 'plain' ? null : q })) break;
+        if (isGearUpgrade(game, { id: s.id, q: q === 'plain' ? null : q })) break;
       }
       qs.push(q);
     }

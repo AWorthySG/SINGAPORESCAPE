@@ -15,8 +15,8 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
-import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';
-import { baseGearGame, gearScore } from './gearscore.js';
+import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
+import { baseGearGame } from './gearscore.js';
 import { RARITY, dropRarity, lootDelay, rollQuality, QUALITY, NORMAL_GEAR_SKIP, qualityName } from './loot.js';
 import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
@@ -99,6 +99,8 @@ import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
 import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, leaveDeadly } from './autoflow.js';
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
+import { signaturePassiveBonus } from '../data/signaturePassives.js';
+import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -660,6 +662,14 @@ export class Game {
     // Special-attack energy (spec bar).
     this.specEnergy = 100;
     this.specArmed = false;
+    this._armedSpec = null;
+    this._preferredSpecId = null;
+    this.bus.on('equipment', () => {
+      if (!this._armedSpec && !this._preferredSpecId) return;
+      const specials = this.weaponSpecials();
+      if (!specials.some(({ weaponId }) => weaponId === this._preferredSpecId)) this._preferredSpecId = null;
+      if (this._armedSpec && !this._armedWeaponSpecial(specials)) this._disarmSpec();
+    });
 
     // Active-combat layer: adrenaline fuels abilities; brace mitigates heavy hits.
     this.adrenaline = 0;
@@ -2244,6 +2254,7 @@ export class Game {
       if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#fff2b0'); for (const x of combatXp(this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
       total += dmg;
     }
+    const primaryRaw = raw;
     // Dual wielding: the off-hand weapon follows up with its own strike.
     if (mods.off && npc.hp > 0) {
       const max = playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'off').max * pm.str;
@@ -2254,7 +2265,7 @@ export class Game {
     // Cleave: every melee weapon but the quick ones (scimitars, claws) sweeps
     // through the foes crowding the target, heavy weapons hardest.
     if (total > 0) this._cleave(npc, raw);
-    this._abilityAoe(npc, raw, 'melee');
+    this._abilityAoe(npc, raw, 'melee', primaryRaw);
     if (mods.heal && total > 0) {
       this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.round(total * mods.heal * (npc.def?.hpScale || 1)));
       this.bus.emit('hp');
@@ -2301,26 +2312,62 @@ export class Game {
     return { main: Math.round(one('weapon', 'main')), off: Math.max(1, Math.round(one('shield', 'off') * OFFHAND_SHARE)) };
   }
 
-  /** If a melee special is armed and affordable, consume the energy and return it. */
+  /** Specials available from the weapons actually held. Matching copies share a choice. */
+  weaponSpecials() {
+    const specials = [];
+    const main = this.equipment.get('weapon');
+    const off = this.equipment.isDualWielding() ? this.equipment.get('shield') : null;
+    for (const [hand, weaponId] of [['main', main], ['off', off]]) {
+      if (!weaponId || (hand === 'off' && weaponId === main)) continue;
+      const item = ITEMS[weaponId];
+      if (!item?.spec || (hand === 'off' && !item.signature)) continue;
+      if (item.signature && item.signature.classId !== this.jobClass) continue;
+      specials.push({ weaponId, hand, spec: item.spec });
+    }
+    return specials;
+  }
+
+  _armedWeaponSpecial(specials) {
+    const armed = this._armedSpec;
+    if (!this.specArmed || !armed || armed.main !== this.equipment.get('weapon') || armed.off !== this.equipment.get('shield')) return null;
+    return (specials ?? this.weaponSpecials()).find(({ weaponId, hand }) => weaponId === armed.weaponId && hand === armed.hand) ?? null;
+  }
+
+  selectedWeaponSpecial() {
+    const specials = this.weaponSpecials();
+    return this._armedWeaponSpecial(specials) ?? specials.find(({ weaponId }) => weaponId === this._preferredSpecId) ?? specials[0] ?? null;
+  }
+
+  _disarmSpec() {
+    this.specArmed = false;
+    this._armedSpec = null;
+    this.bus.emit('spec');
+  }
+
+  /** Commit the armed weapon's special to the attack that is about to land. */
   _takeSpec() {
     if (!this.specArmed) return null;
-    const id = this.equipment.get('weapon');
-    const spec = id && getItem(id).spec;
-    if (!spec || this.specEnergy < spec.cost) { this.specArmed = false; this.bus.emit('spec'); return null; }
+    const main = ITEMS[this.equipment.get('weapon')];
+    // Legacy callers can arm an ordinary main-hand special via the boolean.
+    const spec = this._armedSpec ? this._armedWeaponSpecial()?.spec : !main?.signature && main?.spec;
+    if (!spec || this.specEnergy < spec.cost) { this._disarmSpec(); return null; }
     this.specEnergy -= spec.cost;
-    this.specArmed = false;
-    this.bus.emit('spec');
+    this._disarmSpec();
     mechAbilityUsed(this);   // a special interrupts a boss's cast
     return spec;
   }
 
-  toggleSpec() {
-    const id = this.equipment.get('weapon');
-    const spec = id && getItem(id).spec;
-    if (!spec) { this.msg('This weapon has no special attack.'); return; }
+  toggleSpec(weaponId) {
+    const choice = weaponId == null ? this.selectedWeaponSpecial() : this.weaponSpecials().find((entry) => entry.weaponId === weaponId);
+    if (!choice) { this.msg('This weapon has no special attack.'); return; }
+    if (choice.weaponId === this._armedWeaponSpecial()?.weaponId) { this._disarmSpec(); return; }
+    const { spec, hand } = choice;
     if (this.specEnergy < spec.cost) { this.msg(`You need ${spec.cost}% special energy for ${spec.name}.`); return; }
-    this.specArmed = !this.specArmed;
-    if (this.specArmed) { this.msg(`${spec.name} armed — your next hit is special.`, 'system'); this.bus.emit('sfx', 'ability:ready'); }
+    this._armedSpec = { weaponId: choice.weaponId, hand, main: this.equipment.get('weapon'), off: this.equipment.get('shield') };
+    this._preferredSpecId = choice.weaponId;
+    this.specArmed = true;
+    this.msg(`${spec.name} armed. Your next attack uses it.`, 'system');
+    this.bus.emit('sfx', 'ability:ready');
     this.bus.emit('spec');
   }
 
@@ -2590,9 +2637,28 @@ export class Game {
     return ab;
   }
 
+  /** The attack bonus from one signature, evaluated against this target. */
+  signatureBonus(npc, hand = 'main', armour = null, weak = null) {
+    if (!npc?.def || (hand === 'off' && !this.equipment.isDualWielding())) return null;
+    const item = ITEMS[this.equipment.get(hand === 'off' ? 'shield' : 'weapon')];
+    const signature = item?.signature;
+    if (!signature?.passive || signature.classId !== this.jobClass) return null;
+    const p = this.player, mode = this.combatMode();
+    return signaturePassiveBonus(signature.passive, {
+      foeHp: npc.hp / Math.max(1, npc.maxHp || 1), playerHp: p.hp / Math.max(1, this.maxHp()),
+      distance: chebyshev(p.x, p.y, npc.x, npc.y),
+      armour: armour ?? armourOf(npc.def, { champion: npc.champion, fightLevel: this.fightLevel() }),
+      boss: !!npc.def.boss, champion: !!npc.champion,
+      weakness: weak ?? (weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode)),
+      engaged: npc.target === p, sundered: npc.sunderUntil > this.tickCount || shatterPierce(npc, this.tickCount) > 0,
+      race: raceOf(npc.def, npc.npcId),
+    });
+  }
+
   /** Combined offensive modifiers from an armed special + ability + weakness. */
   _offensiveMods(npc, mode) {
     const spec = this._takeSpec();
+    const signature = spec?.signature ? spec : null;
     const ab = this._takeAbility();
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
     this._hitMode = mode === 'dance' ? 'melee' : mode;   // tags each blow that hits a weakness (_applyPlayerHit)
@@ -2601,7 +2667,7 @@ export class Game {
     let abM = (spec ? spec.dmg || 1 : 1) * (ab ? ab.dmgMul || 1 : 1);
     let dmgM = weak ? WEAKNESS_BONUS.dmg : 1;
     // Finishers: more damage against a foe already under EXECUTE_BELOW life.
-    if (ab?.execute && npc.hp < npc.maxHp * EXECUTE_BELOW) abM *= 1 + ab.execute;
+    if (npc.hp < npc.maxHp * EXECUTE_BELOW) abM *= 1 + (ab?.execute || 0) + (signature?.execute || 0);
     // A skill that smites the unholy hits undead, spirits and demons harder.
     if (ab?.unholy && UNHOLY_RACES.has(raceOf(npc.def, npc.npcId))) abM *= 1 + ab.unholy;
     // Race: the weapon in hand bites harder into some races and is shrugged off by others.
@@ -2624,7 +2690,7 @@ export class Game {
     // Equipment.bonuses), so the gear-driven part is worked out per hand.
     const armour = armourOf(npc.def, { champion: npc.champion, fightLevel: this.fightLevel() });
     const cracks = shatterPierce(npc, this.tickCount) * bossBreakMult(npc.def);   // Earth's Shatter: cracked armour, for every style (deeper on a thick hide)
-    const gearM = (g) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce') + Ench.glyphMod(this, 'sunder'), weak)   // Sunder glyphs pierce too
+    const gearM = (g, pierce = 0) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce') + Ench.glyphMod(this, 'sunder') + pierce, weak)
       * (1 + (perk.dmg || 0) + this.learning.perks().dmg +   // English mastery: Eloquence
         ((npc.def.boss || npc.champion) ? (perk.boss || 0) + g.bossDmg / 100 : (g.mobDmg || 0) / 100))   // Cooking's perk: normal monsters
       // Physical damage bonus % (atkPct) boosts melee, ranged and whips; Magic bonus % boosts spells.
@@ -2645,17 +2711,20 @@ export class Game {
     dmgM *= bossTypeDmgMult(npc.def, { mode, weaponType: this.weaponType(), interval: this.attackInterval() });
     dmgM *= CLASS_POWER;   // every class 20% stronger
     const sharedM = dmgM;   // what both hands share
-    dmgM *= abM * gearM(gb);
+    const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
+    dmgM *= abM * gearM(gb, (mainPassive?.pierce || 0) + (signature?.pierce || 0)) * (1 + (mainPassive?.damage || 0));
     const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
     perk._echo = mode === 'magic' && bonusHit;
     const hits = Math.min(maxHits, Math.max(spec ? spec.hits || 1 : 1, ab ? ab.hits || 1 : 1)) + (bonusHit && mode !== 'magic' ? 1 : 0);
-    const guaranteed = !!(ab && ab.guaranteed);
+    const guaranteed = !!(ab?.guaranteed || signature?.guaranteed);
     const heal = (spec ? spec.heal || 0 : 0) || (ab ? ab.lifesteal || 0 : 0);
     // Class ability extras: a wider cleave, a stun once the hit
     // lands, a brace afterwards, and (Merchant) A-Worthlings called up.
     this._abCleave = ab?.cleave || 1;
     this._abStun = ab?.stun && mode !== 'dance' ? ab.stun : 0;   // the Dancer's whip handles its own stun
     this._abRider = ab && (ab.bleed || ab.sunder || ab.holyfire) ? ab : null;   // a bleed, armour break or holy fire once the blow lands
+    this._signatureHit = signature && (signature.bleed || signature.sunder || signature.holyfire || (mode !== 'dance' && signature.stun))
+      ? { target: npc, rider: signature, stun: mode === 'dance' ? 0 : signature.stun || 0 } : null;
     if (ab?.guard) { if (!(this.braceTicks > 0)) this.braceCounter = 0; this.braceTicks = Math.max(this.braceTicks || 0, ab.guard); }
     if (ab?.summon && this.jobClass === 'merchant') for (let k = 0; k < ab.summon; k++) Mercs.spawnFollower(this);
     if (spec) {
@@ -2682,9 +2751,10 @@ export class Game {
     const critRest = (perk.crit || 0) + this.learning.perks().crit + this.buffMod('crit') + this.prayerCrit() + Ench.glyphMod(this, 'precision')   // Precision glyphs
       + (mode === 'magic' ? (this.attrs.int || 0) * CRIT_PER_INT : 0)   // Intelligence
       + (this._castElement ? ELEMENTS[this._castElement].crit || 0 : 0);   // Wind's Gale
-    const critCh = ab?.crit ? 1 : critChance(lvl, gb.crit) + critRest;
+    const critCh = ab?.crit || signature?.crit ? 1 : critChance(lvl, gb.crit) + critRest + (mainPassive?.crit || 0);
     this._abAoe = ab?.aoe || 0;   // an ultimate's area: everything this close to the target is hit too
-    noteAbility(this, ab);   // its swoosh (or an ultimate's flourish) over the first foe it hits (juice.js)
+    this._sigAoe = signature?.aoe || 0;
+    noteAbility(this, ab || signature);   // a flourish over the first foe it hits (juice.js)
     // A dual wielder's off-hand blow: its own weapon's damage stats and crit
     // chance, everything shared, but none of the special attack's or ability's boosts.
     let off = null;
@@ -2693,7 +2763,9 @@ export class Game {
       // ...and its own weapon's race match-up when it is another type (a Monk's gloves drive out spirits and demons).
       const offType = weaponTypeOf(this.equipment.get('shield'));
       const offRace = this._castElement || offType === this.weaponType() ? race : matchup(offType, raceOf(npc.def, npc.npcId));
-      off = { dmgM: sharedM * (raceM(offRace) / raceM(race)) * gearM(go), critCh: critChance(lvl, go.crit) + critRest };
+      const offPassive = this.signatureBonus(npc, 'off', armour, weak);
+      off = { dmgM: sharedM * (raceM(offRace) / raceM(race)) * gearM(go, offPassive?.pierce) * (1 + (offPassive?.damage || 0)),
+        critCh: critChance(lvl, go.crit) + critRest + (offPassive?.crit || 0) };
     }
     return { dmgM, hits, guaranteed, heal, spec, ability: ab, weak, race, critCh, off };
   }
@@ -2840,13 +2912,25 @@ export class Game {
       if (n % 10 === 0 && npc._openWoundsSaid !== n) { npc._openWoundsSaid = n; this.addHitsplat(npc, 0, { text: `Open wounds ×${n}` }); }
     }
     if (dmg > 0 && !opts.aoe) Monk.onHit(this);   // a Monk's blows build Chi (monk.js)
-    // A stunning class ability: the foe reels once the blow lands.
-    if (this._abStun && dmg > 0) {
-      const t = this._abStun; this._abStun = 0;
-      npc.windup = 0; npc.attackCooldown = Math.max(npc.attackCooldown || 0, t * 2);
-      this.addHitsplat(npc, 0, { text: 'Stunned!' });
+    if (dmg > 0) {
+      // A signature rider is earned once by a direct hit on the primary target.
+      const signature = !opts.aoe && this._hand !== 'off' && this._signatureHit?.target === npc ? this._signatureHit : null;
+      if (signature) this._signatureHit = null;
+      const stun = Math.max(this._abStun || 0, signature?.stun || 0);
+      if (stun) { this._abStun = 0; this._stunFoe(npc, stun); }
+      if (!opts.aoe && (this._abRider || signature)) {
+        const ab = this._abRider, spec = signature?.rider;
+        this._abRider = null;
+        // A class ability and a signature can trigger together. A shared
+        // condition takes the stronger rider, using one stack for the blow.
+        const rider = ab && spec ? {
+          bleed: Math.max(ab.bleed || 0, spec.bleed || 0),
+          holyfire: Math.max(ab.holyfire || 0, spec.holyfire || 0),
+          sunder: Math.max(ab.sunder || 0, spec.sunder || 0),
+        } : ab || spec;
+        this._applyRider(npc, dmg, rider);
+      }
     }
-    if (this._abRider && dmg > 0 && !opts.aoe) this._applyRider(npc, dmg);
     // A crit rolled just before this hit: show it as a big red ×2 / ×4 number.
     if (this._pendingCrit && dmg > 0) {
       opts = { ...opts, critX: this._pendingCrit };
@@ -2908,6 +2992,7 @@ export class Game {
     }
     this._lastHitDmg = 0;
     this._perkCtx = null;
+    this._signatureHit = null;
     if (!npc.target) npc.target = this.player; // provoke retaliation
     if (npc.hp <= 0) { this.killNpc(npc); this.player.clearAction(); }
   }
@@ -2960,16 +3045,16 @@ export class Game {
         } else if (t === npc) this.danceRhythm = 0;
         total += dmg;
       }
-      if (mods.ability?.stun && t.hp > 0) {   // Crack: the monster reels and can't strike back for a moment
-        t.windup = 0; t.attackCooldown = Math.max(t.attackCooldown || 0, mods.ability.stun * 2);
-        this.addHitsplat(t, 0, { text: 'Stunned!' });
-      }
+      const signatureStun = t === npc && raw > 0 && mods.spec?.signature ? mods.spec.stun || 0 : 0;
+      const stun = Math.max(mods.ability?.stun || 0, signatureStun);
+      if (stun && t.hp > 0) this._stunFoe(t, stun);
       if (!t.target) t.target = p;
       if (t !== npc && t.hp <= 0) this.killNpc(t);
     }
     // A whip that lands ricochets on from the target to the monsters near it
     // (a sweep already lashes everyone in reach, so it doesn't bounce).
     if (raw > 0 && !mods.ability?.sweep) this._whipRicochet(npc, raw, mods.ability?.chain, mods.ability?.stun);
+    this._abilityAoe(npc, raw, 'dance', raw, mods.ability?.sweep ? targets : null);
     if (mods.ability?.rhythm) this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + mods.ability.rhythm);
     this._danceHitTick = this.tickCount;
     if (this.danceRhythm >= RHYTHM_MAX && total > 0) this.spawnSparkle(p, '#ff8ac0', 4);
@@ -3088,17 +3173,22 @@ export class Game {
     }
   }
 
-  /** An ultimate's area: every other monster within `radius` tiles of the target
-   *  takes the same damage (before crits; each rolls its own), with XP. */
-  _abilityAoe(target, raw, mode) {
-    const r = this._abAoe; this._abAoe = 0;
-    if (!r || raw <= 0) return;
+  /** Area abilities deal full damage. Signature areas spread 45% of the
+   *  main hand's pre-crit damage wherever the class ability did not hit. */
+  _abilityAoe(target, raw, mode, signatureRaw = raw, swept = null) {
+    const ability = this._abAoe, signature = this._sigAoe;
+    this._abAoe = this._sigAoe = 0;
+    const radius = Math.max(ability || 0, signature || 0);
+    if (!radius || raw <= 0) return;
     const p = this.player, m = this.combatXpMult();
     for (const o of this.nearbyNpcs()) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
-      if (chebyshev(o.x, o.y, target.x, target.y) > r) continue;
+      const distance = chebyshev(o.x, o.y, target.x, target.y);
+      if (distance > radius || swept?.includes(o)) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
-      const c = this._aoeCrit(this._aoeShare(raw, target, o));
+      const damage = ability && distance <= ability ? raw : signatureRaw * 0.45;
+      if (!(damage > 0)) continue;
+      const c = this._aoeCrit(this._aoeShare(damage, target, o));
       const d = Math.min(o.hp, c.dmg);
       o.takeDamage(d);
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
@@ -3138,7 +3228,7 @@ export class Game {
       this.addHitsplat(next, d, { aoe: true, tint: '#ff8ac0', critX: c.critX });
       this.spawnHitSparks(next, '#ffb0d8');
       for (const x of combatXpDance(p.danceStyle, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
-      if (stun && next.hp > 0) { next.windup = 0; next.attackCooldown = Math.max(next.attackCooldown || 0, stun * 2); this.addHitsplat(next, 0, { text: 'Stunned!' }); }
+      if (stun && next.hp > 0) this._stunFoe(next, stun);
       if (!next.target) next.target = p;
       if (next.hp <= 0) this.killNpc(next);
       prev = next;
@@ -3543,12 +3633,17 @@ export class Game {
     if (xp) { const m = this.combatXpMult(); for (const x of magicXp(xp)) this.skills.addXp(x.skill, x.xp * m); }
   }
 
+  _stunFoe(npc, beats) {
+    npc.windup = 0;
+    npc.attackCooldown = Math.max(npc.attackCooldown || 0, beats * 2);
+    this.addHitsplat(npc, 0, { text: 'Stunned!' });
+  }
+
   /** A skill's rider on the first blow that lands: a sure bleeding wound
    *  (`bleed` of the blow a second, like a claw's), a holy fire (`holyfire` of
    *  it a second, WOUNDS.holyfire) and/or broken armour (the foe takes `sunder`
    *  more damage from you for SUNDER_TICKS ticks). */
-  _applyRider(npc, hit) {
-    const ab = this._abRider; this._abRider = null;
+  _applyRider(npc, hit, ab) {
     if (!npc.alive) return;
     if (ab.bleed) {
       const w = npc.wounds || (npc.wounds = {}), list = w.bleed || (w.bleed = []);
@@ -4198,7 +4293,7 @@ export class Game {
     this._deathBurst(npc);
     let highlight = this.rollDrops(npc, true);
     const extraLoot = () => {
-      const extra = this.rollDrops(npc, true);
+      const extra = this.rollDrops(npc, true, { bonusLoot: true });
       if (extra && (!highlight || extra.score > highlight.score)) highlight = extra;
     };
     this.pets.onKill(npc);   // a boss's very rare pet (pets.js)
@@ -4398,7 +4493,7 @@ export class Game {
     this.ui?.setRegion?.(name, lvl);
   }
 
-  rollDrops(npc, deferHighlight = false) {
+  rollDrops(npc, deferHighlight = false, { bonusLoot = false } = {}) {
     const def = npc.def;
     const loot = [];
     let highlight = null;
@@ -4468,9 +4563,7 @@ export class Game {
         if (g) loot.push([g, 1, 'epic', 'boss']);
       }
     }
-    // A boss's signature weapon (bossWeapons.js), 1 kill in 5 whatever your class:
-    // it is made for one class, so for the rest it's a trophy or something to trade.
-    // The strongest bosses also carry an ascended one for another class, rolled on its own.
+    // Each signature weapon rolls separately, whoever lands the kill.
     if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) if (Math.random() < SIGNATURE_DROP_CHANCE) {
       const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
       const drop = [sid, 1, 'legendary', 'sig'];
@@ -4551,6 +4644,19 @@ export class Game {
       consider(drop, 'Boss trophy', 50);
       this.msg(`Boss trophy! ${getItem(trophy).name}.`, 'level');
     }
+    // World champions roll their own equipment once per defeat, after class
+    // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
+    let championDrop = null;
+    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts
+      && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
+      const [id] = championGearFor(def.tierLevel || def.level || 1, this.combatMode());
+      if (id) {
+        championDrop = [id, 1, 'epic'];
+        loot.push(championDrop);
+        consider(championDrop, 'Champion equipment', 55);
+        this.msg(`Champion equipment! ${getItem(id).name}.`, 'level');
+      }
+    }
     // Gear quality: the copy that drops keeps it (loot.js), and it multiplies that copy's stats.
     for (const l of loot) {
       if (!getItem(l[0]).equip) continue;
@@ -4558,7 +4664,9 @@ export class Game {
       const namedDrop = l[3] === 'sig' || l[0] === trophy;
       l.length = 3;
       if (!q) continue;
-      l[2] = namedDrop ? 'legendary' : QUALITY[q].rarity;
+      const rarity = QUALITY[q].rarity;
+      if (namedDrop) l[2] = 'legendary';
+      else if (l !== championDrop || RARITY[rarity].rank > RARITY.epic.rank) l[2] = rarity;
       l[3] = q;
       this._announceQuality(l[0], q);
       if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);
@@ -6697,45 +6805,15 @@ export class Game {
     return !cls || canWear(cls.id, id);
   }
 
-  /** Best in slot: put on the strongest piece in the backpack for every slot
-   *  (counting mastery and enchantments), keeping to your current weapon style, then fill
-   *  a dual-wield off-hand. Returns how many pieces were changed. */
+  /** Put on gear with the strongest fully upgraded stats, keeping the current
+   *  weapon style. Returns how many pieces were changed. */
   equipBest() {
-    let changed = 0;
-    const before = wornSnapshot(this.equipment);   // what changed is told to the UI at the end
-    // Scores include each piece's mastery and enchant lines and count only the
-    // stats your fighting style uses, so a Legendary iron sword can beat a plain mithril one.
-    const mode = this.combatMode();
-    for (let guard = 0; guard < 30; guard++) {
-      let best = null;
-      // Ask the same question as the Equip best bar, including upgrades and carry.
-      this.inventory.slots.forEach((s, i) => {
-        const p = pickGain(this, s, mode);
-        if (p && p.rank > 0 && (!best || p.rank > best.gain)) best = { i, gain: p.rank };
-      });
-      if (!best) break;
-      this.equipItem(best.i, { quiet: true });
-      changed++;
-    }
-    // Dual wielders: the best matching weapon left in the pack goes in the off-hand.
-    const main = this.equipment.get('weapon');
-    if (canDualWield(main)) {
-      const off = this.equipment.get('shield');
-      // Each candidate tried on there (gearscore.js): a twin of the main weapon reads its off-hand copy's
-      // upgrades, and every one strikes on the main hand's beat (a Monk's gloves keep up with its knuckles).
-      const offScore = (id, q = null) => gearScore(this, 'shield', id, q);
-      let bi = -1, br = canDualPair(off, main) ? offScore(off, this.equipment.qualityIn('shield')) : -1;
-      this.inventory.slots.forEach((s, i) => {
-        if (s && canDualPair(s.id, main) && this._canEquipNow(s.id) && offScore(s.id, s.q || null) > br) { bi = i; br = offScore(s.id, s.q || null); }
-      });
-      if (bi >= 0) { this.equipItem(bi, { offhand: true, quiet: true }); changed++; }
-    }
-    // Guns: load the strongest rounds in the pack (rounds.js).
-    if (Rounds.isGunId(this.equipment.get('weapon')) && Rounds.loadBestRounds(this)) changed++;
-    // What went on, for the note on screen (whatnextui.js): the chat line below is out of sight on a phone.
+    const before = wornSnapshot(this.equipment);
+    applyBestGear(this);
     const changes = wornChanges(before, wornSnapshot(this.equipment));
     this.bus.emit('equipBest', changes);
-    if (changes.some((piece) => piece.to)) this.bus.emit('sfx', 'interact:equip');
+    const changed = changes.filter((piece) => piece.to).length;
+    if (changed) this.bus.emit('sfx', 'interact:equip');
     this.msg(changed ? `Best in slot: you put on ${changed} better piece${changed > 1 ? 's' : ''} of gear.` : 'You are already wearing your best gear.', changed ? 'level' : 'system');
     return changed;
   }

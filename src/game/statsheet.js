@@ -129,7 +129,10 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
     if (kc.side === 'holy' && UNHOLY_RACES.has(race)) mul(1 + kc.holyDmg, 'Holy path vs unholy');
   }
   const gb = game.equipment.bonuses(hand);
-  if (def) mul(armourMult(armourOf(def, { champion: npc.champion, fightLevel: game.fightLevel() }), gb.pierce + shatterPierce(npc, game.tickCount), weak), 'Monster armour / pierce');
+  const armour = def ? armourOf(def, { champion: npc.champion, fightLevel: game.fightLevel() }) : null;
+  const signature = def && game.signatureBonus?.(npc, hand, armour, weak);
+  if (def) mul(armourMult(armour, gb.pierce + shatterPierce(npc, game.tickCount) + (signature?.pierce || 0), weak), 'Monster armour / pierce');
+  mul(1 + (signature?.damage || 0), 'Signature passive');
   if (def) mul(bossTypeDmgMult(def, { mode, weaponType: game.weaponType(), interval: game.attackInterval() }), 'Boss armour type');
   const attr = attrForMode(mode);
   mul(1 + (game.attrs?.[attr] || 0) * DMG_PER_POINT, ATTR_NAMES[attr]);

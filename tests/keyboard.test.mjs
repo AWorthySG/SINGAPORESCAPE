@@ -11,6 +11,7 @@ function fixture() {
     interact: record('interact'), activateAbilityKey: record('ability'),
     goToNearest: record('go'), toggleAutoBattle: record('auto battle'),
     equipBest: record('equip best'),
+    toggleSpec: record('special'),
     prayerBurst: record('burst'), questTravel: record('quest'),
     quests: { rq_kampong_glam: { state: 'active' } },
     questGuide: (id) => ({ kind: id === 'rq_kampong_glam' ? 'talk' : 'none' }),
@@ -44,6 +45,7 @@ test('quick actions, combat and Shift slots route to the same actions as the HUD
   press('E', { shiftKey: true });
   press('Q', { shiftKey: true });
   press('G', { shiftKey: true });
+  press('Q');
   press('l');
   press('Tab');
   press(' ');
@@ -51,7 +53,7 @@ test('quick actions, combat and Shift slots route to the same actions as the HUD
   press('^', { code: 'Digit6', shiftKey: true });
   assert.deepEqual(calls, [
     ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'],
-    ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'], ['life'], ['burst'], ['target'], ['interact'], ['ability', 'z'], ['slot', 5],
+    ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'], ['life'], ['special'], ['burst'], ['target'], ['interact'], ['ability', 'z'], ['slot', 5],
   ]);
   assert.equal(game.play.handsOnTick, 10);
 });

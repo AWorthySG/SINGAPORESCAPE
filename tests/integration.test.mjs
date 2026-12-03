@@ -6660,8 +6660,8 @@ test('Equip best puts offensive stats first: a harder-hitting piece beats a stur
   } finally { delete ITEMS.test_tank_ring; delete ITEMS.test_hit_ring; }
 });
 
-test('boss signature weapons: one per boss, for one class, dealt fairly and fixed', async () => {
-  const { SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigIdFor } = await import('../src/data/bossWeapons.js');
+test('boss signature weapons: fixed primary assignments and additional class drops', async () => {
+  const { ASCENDED, EXPANDED_SIGS, LATE_SIGS, LATE_CLASSES, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } = await import('../src/data/bossWeapons.js');
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
   const { NPCS, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
   // The lists in bossWeapons.js (kept there to avoid an import cycle) match npcs.js and classes.js.
@@ -6673,11 +6673,9 @@ test('boss signature weapons: one per boss, for one class, dealt fairly and fixe
     assert.equal(full, NPCS[id].name, `${id}'s name matches npcs.js`);
   }
   assert.deepEqual(SIG_CLASSES, CLASSES.map((c) => [c.id, c.name, c.weapon]), 'the class list matches classes.js');
-  // One weapon per boss (plus the strongest bosses' ascended ones and the late classes' extra
-  // ones), each id unique, for a real class.
-  const { ASCENDED, LATE_SIGS, LATE_CLASSES } = await import('../src/data/bossWeapons.js');
+  // Each boss's primary weapon and all additions have a unique id.
   const sigs = Object.values(ITEMS).filter((it) => it.signature);
-  assert.equal(sigs.length, SIG_BOSS_IDS.length + ASCENDED.length + LATE_SIGS.length);
+  assert.equal(sigs.length, SIG_BOSS_IDS.length + ASCENDED.length + LATE_SIGS.length + EXPANDED_SIGS.length);
   assert.equal(new Set(sigs.map((it) => it.id)).size, sigs.length);
   for (const boss of SIG_BOSS_IDS) {
     const it = ITEMS[sigIdFor(boss)], cls = CLASS_BY_ID[SIGNATURE_CLASS[boss]];
@@ -6689,13 +6687,11 @@ test('boss signature weapons: one per boss, for one class, dealt fairly and fixe
     assert.ok(canWield(cls.id, it.equip.weaponType), `${cls.name} can wield ${it.name}`);
     assert.ok(it.examine.startsWith('Signature weapon of') && it.examine.includes(cls.name), it.examine);
   }
-  // Every class gets two to six, spread across early and late bosses (a class added
-  // after the deal, LATE_CLASSES, counts its extra weapons, LATE_SIGS).
+  // Every class has signatures across early and late bosses.
   const level = (boss) => SIG_BOSSES.find((b) => b[0] === boss)[1];
   for (const c of CLASSES) {
-    const mine = LATE_CLASSES.includes(c.id) ? LATE_SIGS.filter((a) => a.classId === c.id).map((a) => level(a.boss))
-      : SIG_BOSSES.filter(([id]) => SIGNATURE_CLASS[id] === c.id).map((b) => b[1]);
-    assert.ok(mine.length >= 2 && mine.length <= 6, `${c.name} has ${mine.length} signature weapons`);
+    const mine = SIG_BOSSES.filter(([id]) => sigDropsFor(id).some((s) => s.classId === c.id)).map((b) => b[1]);
+    assert.ok(mine.length >= 4, `${c.name} has ${mine.length} signature weapons`);
     assert.ok(Math.max(...mine) - Math.min(...mine) >= 50, `${c.name}'s are spread out (${mine.join(', ')})`);
   }
   // The classes are dealt from the strongest boss down: each dealt class has one of the
@@ -6740,7 +6736,7 @@ test('boss signature weapons: stronger than the plain weapon they are built on, 
 });
 
 test('boss signature weapons: drop 1 kill in 5, for any class, and are never swapped for your own', async () => {
-  const { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } = await import('../src/data/bossWeapons.js');
+  const { SIGNATURE_DROP_CHANCE, sigDropsFor } = await import('../src/data/bossWeapons.js');
   const { canWield } = await import('../src/data/classes.js');
   assert.equal(SIGNATURE_DROP_CHANCE, 0.2);
   globalThis.localStorage = fakeStorage();
@@ -6753,25 +6749,32 @@ test('boss signature weapons: drop 1 kill in 5, for any class, and are never swa
   game._autoLoot = (loot) => { got = loot; };
   const chat = [];
   game.bus.on('chat', (m) => chat.push(m.text));
-  // A boss whose weapon is for another class (one a Corsair can't wield).
-  const boss = game.npcs.find((n) => n.def.boss && SIGNATURE_CLASS[n.npcId] && !canWield('corsair', ITEMS[sigIdFor(n.npcId)].equip.weaponType));
-  assert.ok(boss, 'found a boss whose signature weapon is for another class');
-  const sid = sigIdFor(boss.npcId);
-  // Force every roll low: the drop always happens, and any other class's weapon would be converted.
+  // The Stone Frog drops Brawler and Archer signatures, neither usable by a Corsair.
+  const boss = game.npcs.find((n) => n.npcId === 'ubin_stone_frog');
+  const signatures = sigDropsFor(boss.npcId);
+  assert.equal(signatures.length, 2);
+  assert.ok(signatures.every(({ id }) => !canWield('corsair', ITEMS[id].equip.weaponType)));
+  // Force a drop of both signatures. Other classes' ordinary weapons would be converted.
   const rnd = Math.random;
   try {
     Math.random = () => 0.001;
     game.rollDrops(boss);
   } finally { Math.random = rnd; }
-  const sig = got.find((l) => l[0] === sid);
-  assert.ok(sig, `the boss drops ${sid} (${got.map((l) => l[0]).join(', ')})`);
-  assert.equal(sig[2], 'legendary');
-  assert.ok(chat.some((t) => t.startsWith(`Signature drop! ${ITEMS[sid].name} (for `)), 'with a chat line');
-  assert.ok(sig[3] && sig[3] !== 'fine', 'and a quality roll like other boss gear (kept on the copy)');
-  // With ordinary (seeded) luck it drops about 1 kill in 5 (60 of 300, sd ~7).
-  let n = 0;
-  for (let i = 0; i < 300; i++) { game.rollDrops(boss); if (got.some((l) => l[0] === sid)) n++; }
-  assert.ok(n >= 35 && n <= 90, `dropped ${n} times in 300 kills`);
+  const counts = new Map();
+  for (const { id } of signatures) {
+    const sig = got.find((l) => l[0] === id);
+    assert.ok(sig, `the boss drops ${id}`);
+    assert.equal(sig[2], 'legendary');
+    assert.ok(chat.some((t) => t.startsWith(`Signature drop! ${ITEMS[id].name} (for `)), 'with a chat line');
+    assert.ok(sig[3] && sig[3] !== 'fine', 'and a quality roll like other boss gear (kept on the copy)');
+    counts.set(id, 0);
+  }
+  // Each signature should drop about 1 kill in 5 (60 of 300, sd ~7).
+  for (let i = 0; i < 300; i++) {
+    game.rollDrops(boss);
+    for (const [id, count] of counts) if (got.some((l) => l[0] === id)) counts.set(id, count + 1);
+  }
+  for (const [id, count] of counts) assert.ok(count >= 35 && count <= 90, `${id} dropped ${count} times in 300 kills`);
 });
 
 test('a save handed over from a-worthy.com in the link is imported once (asking first if there is a game here)', async () => {

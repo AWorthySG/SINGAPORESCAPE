@@ -12,7 +12,7 @@ import { ITEMS, getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { SKILLS } from '../data/skills.js';
 import { chebyshev } from '../core/utils.js';
-import { CODEX_IDS } from './codex.js';
+import { CODEX_IDS, championSpawn } from './codex.js';
 import { RESOURCE_CATS, resourceCat, itemSources } from './skillguide.js';
 import { searchArticles } from '../data/compendium.js';
 import { SHOPS } from '../data/shops.js';
@@ -92,7 +92,7 @@ function nearestNpcOf(game, pred) {
 /** The nearest place you can get this item now, for the Go button:
  *  { kind: 'node'|'shop'|'drop', label, x, y, dist, objIds? } or null.
  *  A node needs your skill level; a monster drop counts if it comes at least
- *  1 kill in 100 from a monster no more than 20 levels above your fight
+ *  1 kill in 100 (conditional for a champion) from a monster no more than 20 levels above your fight
  *  level (so Go never sends a beginner to a boss for its rare). */
 export function nearestSource(game, id, { includeLocked = false } = {}) {
   const p = game?.player;
@@ -119,10 +119,17 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
     const shop = s && SHOPS[getNpc(s.npcId).shop];
     if (s) cands.push({ kind: 'shop', label: shop ? `${shop.name} (${getNpc(s.npcId).name})` : getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
   }
-  const drops = new Set(srcs.filter((s) => s.kind === 'drop' && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => s.npcId));
+  const drops = new Map(srcs.filter((s) => s.kind === 'drop' && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => [s.npcId, s]));
   if (drops.size) {
-    const s = nearestNpcOf(game, (n) => drops.has(n.npcId));
-    if (s) cands.push({ kind: 'drop', label: getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist, npcId: s.npcId });
+    const s = nearestNpcOf(game, (n) => {
+      const drop = drops.get(n.npcId);
+      return drop && (!drop.championStyle || championSpawn(n));
+    });
+    if (s) {
+      const name = getNpc(s.npcId).name;
+      const champion = !!drops.get(s.npcId).championStyle;
+      cands.push({ kind: 'drop', label: champion ? `Champion ${name} habitat` : name, ...s });
+    }
   }
   // Hunting for a drop takes a few kills, so a node or shop wins unless the
   // monster is much nearer.

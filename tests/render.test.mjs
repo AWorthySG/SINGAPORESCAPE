@@ -727,6 +727,25 @@ test('Part F: the tiered gathering tools stay in lock-step with their item-*.web
   for (const id of ids) assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, `${id} uses its own sticker`);
 });
 
+test('each additional signature weapon and champion accessory uses dedicated loot art', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFileSync } = await import('node:fs');
+  const { EXPANDED_SIGS } = await import('../src/data/bossWeapons.js');
+  const { CHAMPION_GEAR } = await import('../src/data/championGear.js');
+  const { itemArtSrc, itemIconSVG } = await import('../src/render/icons.js');
+  const ids = [...EXPANDED_SIGS, ...CHAMPION_GEAR].map(({ id }) => id);
+  const fingerprints = new Set();
+  for (const id of ids) {
+    const path = `assets/icons/item-${id}.webp`;
+    assert.equal(itemArtSrc(id), path);
+    assert.ok(itemIconSVG(id, 32).includes(path));
+    const picture = readFileSync(new URL(`../${path}`, import.meta.url));
+    assert.equal(picture.toString('ascii', 8, 12), 'WEBP');
+    fingerprints.add(createHash('sha256').update(picture).digest('hex'));
+  }
+  assert.equal(fingerprints.size, ids.length, 'every new drop has a different sticker');
+});
+
 test('art batch 1: weapon and armour types, signature weapons, bones and trinkets use their own stickers', async () => {
   const { itemIconSVG } = await import('../src/render/icons.js');
   const { ITEMS } = await import('../src/data/items.js');

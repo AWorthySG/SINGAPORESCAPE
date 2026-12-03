@@ -16,8 +16,8 @@ import { EQUIP_SLOTS, canDualPair, canDualWield } from './equipment.js';
 import { baseGearGame, gearScore } from './gearscore.js';
 import { pickGain } from './bestpick.js';
 
-/** How a dual wielder's spare weapon would do in the off-hand, as Equip best's
- *  off-hand pass weighs it (each strikes on the main hand's beat): > 0 better
+/** How a dual wielder's spare weapon compares in the off-hand on the main
+ *  hand's beat: > 0 better
  *  than the off-hand's, < 0 worse, null when it can't go there. An empty
  *  off-hand takes any matching weapon. */
 export function offhandGain(game, id, q = null) {
@@ -25,17 +25,15 @@ export function offhandGain(game, id, q = null) {
   if (!main || !canDualWield(main) || !canDualPair(id, main)) return null;
   const off = eqp.get('shield');
   if (!canDualPair(off, main)) return 1;
-  // Each tried on in the off-hand, as Equip best's off-hand pass weighs it (gearscore.js).
   return gearScore(game, 'shield', id, q || null) - gearScore(game, 'shield', off, eqp.qualityIn('shield'));
 }
 
 function markBaseGear(game, id) {
   const it = getItem(id);
   if (!it?.equip || it.tool || !game._canEquipNow?.(id)) return null;
-  const p = pickGain(game, { id });
+  const p = pickGain(game, { id }, 'base');
   if (p && (!game.equipment.get(p.slot) || p.gain > 0)) return 'up';
-  // A second weapon of the kind in hand: the off-hand pass may still want it.
-  // (pickGain already weighed a different type against the off-hand.)
+  // If neither hand improves, an equal off-hand is still a sidegrade.
   const off = p?.slot === 'shield' ? null : offhandGain(game, id);
   if (off != null && off > 0) return 'up';
   if (!p || p.gain >= 0 || (off != null && off >= 0)) return null;

@@ -16,6 +16,8 @@ import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
 import { signatureWeapons } from './bossWeapons.js';
+import { signatureActiveFor } from './signatureActives.js';
+import { signaturePassiveFor } from './signaturePassives.js';
 import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
@@ -26,6 +28,7 @@ import { tinkerItems } from './tinkering.js';
 import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
+import { CHAMPION_GEAR } from './championGear.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -1095,10 +1098,13 @@ function classifyWeapon(id, eq) {
   if (/_cane$/.test(id)) return 'cane';
   return MELEE_FAMILIES.find((f) => id.endsWith('_' + f)) || null;
 }
-// Boss signature weapons (see bossWeapons.js): one per boss, each a stronger
-// copy of its class's plain weapon at the boss's tier. Added before the weapons
-// are classified, so they get their type's usual stat and attack speed too.
+// Signature weapons keep their class's usual attack type and speed, with a
+// passive and Special tied to the exact weapon rather than its base item.
 const _SIG = signatureWeapons(RAW, classifyWeapon, new Set(Object.keys(UNIQUE_TYPE)));
+for (const [id, item] of Object.entries(_SIG.items)) {
+  item.signature.passive = signaturePassiveFor(id);
+  item.spec = signatureActiveFor(id);
+}
 Object.assign(RAW, _SIG.items);
 const TROPHY_ICONS = { ring: '💍', amulet: '📿', body: '🛡️', weapon: '⚔️' };
 for (const [bossId, rewards] of Object.entries(BOSS_REWARDS)) {
@@ -1273,6 +1279,14 @@ for (const [id, [style, P]] of Object.entries(ACCESSORY_STYLE)) {
   for (const k of FIGHT_KEYS) delete b[k];
   eq.bonuses = { ...b, ...accessoryStats(style, P) };
   eq.style = style;
+}
+
+// Champion drops live outside the shared accessory ladder.
+for (const { id, name, slot, style, minLevel, defenceLevel, power, mobDmg, value, examine } of CHAMPION_GEAR) {
+  RAW[id] = { name, icon: slot === 'ring' ? '💍' : slot === 'cape' ? '🧣' : '📿', value,
+    examine: `${examine} A champion’s trophy that deals extra damage to ordinary monsters.`,
+    championGear: { minLevel, style },
+    equip: { slot, style, req: { defence: defenceLevel }, bonuses: { ...accessoryStats(style, power), mobDmg } } };
 }
 
 // ---- Endgame jewellery (Crafting 100-300) ----

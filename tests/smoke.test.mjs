@@ -683,7 +683,7 @@ test('standard amulets, rings and capes each suit one style, with equal ladders'
   const { PEARL_JEWELLERY } = await import('../src/data/diving.js');
   const CRAFTED = Object.fromEntries(PEARL_JEWELLERY.map(([id, , , P]) => [id, ['magic', P]]));
   const { CRAFTED_ACCESSORIES } = await import('../src/data/accessories.js');
-  // Crafted endgame and specialised pieces have separate stat progressions.
+  // Crafted endgame and specialised reward pieces have separate stat progressions.
   const separateLadders = new Set([...ENDGAME_JEWELLERY, ...CRAFTED_ACCESSORIES].map(([id]) => id));
   for (const [id, , , , , , , , , , style] of CRAFTED_ACCESSORIES) {
     assert.equal(ACCESSORY_STYLE[id], undefined, `${id} stays out of the drop ladder`);
@@ -691,7 +691,7 @@ test('standard amulets, rings and capes each suit one style, with equal ladders'
   }
   for (const [id, it] of Object.entries(ITEMS)) {
     const eq = it.equip;
-    if (!eq || !ACCESSORY_SLOTS.includes(eq.slot) || /_sash$/.test(id) || separateLadders.has(id) || it.bossReward) continue;
+    if (!eq || !ACCESSORY_SLOTS.includes(eq.slot) || /_sash$/.test(id) || separateLadders.has(id) || it.bossReward || it.championGear) continue;
     const b = eq.bonuses || {};
     if (!['attack', 'strength', 'ranged', 'magic', 'dance'].some((k) => b[k])) continue;
     assert.ok(ACCESSORY_STYLE[id] || CRAFTED[id], `${id} has a style`);

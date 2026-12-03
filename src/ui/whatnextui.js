@@ -128,7 +128,8 @@ export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
     ui.lane?.dismissTag?.('wear');
     ui.lane?.dismissTag?.('equipbest');
     ui._wnTrack = null;
-    ui.lane?.push({ kind: 'note', key: 'equipbest', tag: 'equipbest', ttl: 6000, priority: 1, html: equipBestNoteHTML(changes, game) });
+    const html = equipBestNoteHTML(changes, game);
+    if (!ui.showEquipBestResult?.(html)) ui.lane?.push({ kind: 'note', key: 'equipbest', tag: 'equipbest', ttl: 6000, priority: 1, html });
   });
   game.bus.on('inventory', () => {
     if (pending) return;
