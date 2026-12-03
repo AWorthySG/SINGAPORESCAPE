@@ -585,6 +585,25 @@ function webpSize(buf) {
   return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)];
 }
 
+test('Zealot, Priest and Swordsman expressions share their padded rig canvases', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { FACE_PAD } = await import('../src/render/heroAnimArt.js');
+  const art = (file) => readFileSync(new URL(`../assets/creatures/hero/${file}.webp`, import.meta.url));
+  for (const id of ['zealot', 'priest', 'swordsman']) {
+    assert.equal(webpSize(art(id))[1], 256, `${id} class portrait height`);
+    const [width, height] = webpSize(art(`rig/${id}-body`));
+    const neutral = art(`anim/${id}_body`);
+    const [paddedWidth, paddedHeight] = webpSize(neutral);
+    assert.ok(Math.abs(paddedWidth - width * (1 + 2 * FACE_PAD)) <= 1, `${id} front rig width`);
+    assert.ok(Math.abs(paddedHeight - height * (1 + 2 * FACE_PAD)) <= 1, `${id} front rig height`);
+    for (const face of ['hurt', 'blink', 'victory']) {
+      const frame = art(`anim/${id}_${face}`);
+      assert.deepEqual(webpSize(frame), [paddedWidth, paddedHeight], `${id} ${face} keeps the neutral anchors`);
+      assert.ok(!frame.equals(neutral), `${id} ${face} is a distinct expression`);
+    }
+  }
+});
+
 test('Part E species rigs: real monsters with their still art, layers on one canvas, joints on the picture', async () => {
   const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
   const { speciesArt } = await import('../src/render/sprites.js');
