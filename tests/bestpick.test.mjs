@@ -129,7 +129,7 @@ test('a better off-hand carrying stars and lines is shown and protected from bul
   assert.equal(g.equipBest(), 0);
 });
 
-test('Equip best respects bound glyphs in the off-hand', () => {
+test('Equip best can upgrade an off-hand with a bound glyph', () => {
   const g = newGame('rogue');
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_dagger');
@@ -137,10 +137,13 @@ test('Equip best respects bound glyphs in the off-hand', () => {
   g.inventory.add('rune_dagger', 1);
   assert.deepEqual([...upgradeSlots(g)], ['shield']);
   g.enchanting.glyphs.bronze_dagger = [{ k: 'gale', t: 1, e: 0 }];
-  assert.equal(upgradeSlots(g).size, 0);
-  assert.equal(packUpgrades(g).length, 0, 'Wear it does not point at the protected hand');
+  assert.deepEqual([...upgradeSlots(g)], ['shield']);
+  assert.ok(packUpgrades(g).some(({ id }) => id === 'rune_dagger'));
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('shield'), 'rune_dagger');
+  assert.deepEqual(g.enchanting.on('bronze_dagger'), [{ k: 'gale', t: 1, e: 0 }]);
+  assert.deepEqual(g.enchanting.on('rune_dagger'), []);
   assert.equal(g.equipBest(), 0);
-  assert.equal(g.equipment.get('shield'), 'bronze_dagger');
 });
 
 test('Equip best can replace a skilling tool with the class weapon', () => {

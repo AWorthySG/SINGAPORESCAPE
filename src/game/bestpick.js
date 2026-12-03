@@ -13,8 +13,7 @@ import { isGunId, loadBestRounds } from './rounds.js';
 
 function slotGain(game, s, slot, basis) {
   const eqp = game.equipment, worn = eqp.get(slot), q = s.q || null;
-  // Glyphs stay bound to a piece when its refine and lines carry over.
-  if (worn && game.enchanting?.has(worn) && !game.enchanting.has(s.id)) return null;
+  // Each loadout gets the glyphs on the pieces it would wear.
   const score = basis === 'potential' ? fullyUpgradedScore : gearScore;
   const candidate = basis === 'current'
     ? scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q)
@@ -45,18 +44,16 @@ export function pickGain(game, s, basis = 'potential') {
   let primary = null;
   if (fits) {
     const gain = slotGain(game, s, eq.slot, basis);
-    if (gain != null) {
-      const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
-      // A higher tier in the same line breaks a tie in the projected score.
-      const tierUp = sameLine && gain >= 0 && gearRating(s.id) > gearRating(worn);
-      const rank = first ? 1e15 + gain : Math.max(tierUp ? 1 : 0, gain);
-      primary = { slot: eq.slot, gain, rank };
-      if (rank > 0) return primary;
-    }
+    const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
+    // A higher tier in the same line breaks a tie in the projected score.
+    const tierUp = sameLine && gain >= 0 && gearRating(s.id) > gearRating(worn);
+    const rank = first ? 1e15 + gain : Math.max(tierUp ? 1 : 0, gain);
+    primary = { slot: eq.slot, gain, rank };
+    if (rank > 0) return primary;
   }
   if (pair && !first) {
     const gain = slotGain(game, s, 'shield', basis);
-    if (gain != null && (gain > 0 || !primary)) return { slot: 'shield', gain, rank: Math.max(0, gain), offhand: true };
+    if (gain > 0 || !primary) return { slot: 'shield', gain, rank: Math.max(0, gain), offhand: true };
   }
   return primary;
 }
