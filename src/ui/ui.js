@@ -106,7 +106,7 @@ import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
 import { upgradeSlots } from '../game/bestpick.js';
-import { baseGearGame } from '../game/gearscore.js';
+import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
 import { improveCount } from '../game/smartgear.js';
@@ -423,10 +423,19 @@ export class UI {
     this.bus.on('worldevents', () => this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000));   // world events (worldeventsui.js)
     this.bus.on('xpbonus', () => this._trackerSoon());
     this.bus.on('spell', () => this.renderCombatPanel());
+    for (const ev of ['stats', 'spell', 'potions']) this.bus.on(ev, () => {
+      this._equipBestStale = true;
+      if (this._eqBestBar && !this._panelHidden(this._eqBestBar)) this._soon('equipBestBar', () => this._refreshEquipBestBar());
+    });
     this.bus.on('mercs', () => this.renderCombatPanel());
     this.bus.on('inventory', () => this._soon('combatStock', () => this._updateCombatAvailability()));
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
     this.bus.on('tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
+    // Ability and potion effects can expire with no bag or gear event.
+    this.bus.on('tick', () => {
+      const bar = this._eqBestBar;
+      if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
+    });
     this.bus.on('achievement', () => this._soon('achievements', () => this.renderAchievementPanel()));
     // The Stats tab: anything that changes a final stat redraws it (a few times a second at most),
     // and the tick keeps its potion and buff timers counting down.
@@ -1138,6 +1147,7 @@ export class UI {
   _catchUpPanels() {
     const draw = (name) => (this._unheld?.[name] || this[name]).call(this);
     if (this._equipStale) draw('renderEquipment');
+    else if (this._equipBestStale) this._refreshEquipBestBar();
     if (this._combatStale) draw('renderCombatPanel');
     if (this._questStale) draw('renderQuestPanel');
     if (this._achStale) draw('renderAchievementPanel');
@@ -1407,9 +1417,15 @@ export class UI {
   /** Coalesce bursts of inventory changes (auto-loot can add several items in
    *  one tick) into a single repaint on the next frame. */
   scheduleInventory() {
+    this._equipBestStale = true;
     if (this._invQueued) return;
     this._invQueued = true;
-    const run = () => { this._invQueued = false; this.renderInventory(); this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']); };
+    const run = () => {
+      this._invQueued = false;
+      this.renderInventory();
+      this._refreshEquipBestBar();
+      this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
+    };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
   }
 
@@ -1763,23 +1779,16 @@ export class UI {
       bar = this._eqBestBar = document.createElement('div');
       bar.className = 'eq-bestbar';
       // Beside it, every safe upgrade on what you wear in one go (smartgearui.js).
-      bar.innerHTML = '<button type="button" class="bestiary-open gear-guide-open eq-best"></button><button type="button" class="bestiary-open gear-guide-open eq-improve"></button>';
+      bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
+        + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
+        + '<p class="eq-best-result" role="status"></p>';
       bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})`;
       bar.firstChild.setAttribute('aria-keyshortcuts', EQUIP_BEST_SHORTCUT);
       bar.firstChild.addEventListener('click', () => this.game.equipBest());
-      bar.lastChild.addEventListener('click', () => openImprove(this));
+      bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
       layout.parentNode?.insertBefore(bar, layout);
     }
-    // Slots, not pieces: three better shields are one upgrade (bestpick.js).
-    const n = upgradeSlots(this.game).size;
-    const html = `${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot${n ? ` <span class="eq-best-n">${n} upgrade${n > 1 ? 's' : ''}</span>` : ''}`;
-    if (bar.firstChild.innerHTML !== html) bar.firstChild.innerHTML = html;
-    bar.firstChild.classList.toggle('has-up', n > 0);
-    const k = improveCount(this.game), imp = bar.lastChild;
-    const ih = `&#10022; Improve${k ? ` <span class="eq-best-n">${k}</span>` : ''}`;
-    if (imp._html !== ih) { imp._html = ih; imp.innerHTML = ih; }
-    imp.classList.toggle('none', !k);
-    imp.title = k ? `${k} worn piece${k > 1 ? 's' : ''} can be improved safely` : 'Nothing safe to improve right now';
+    this._updateEquipBestBar(bar);
     // It pins just under the Bag / Gear switch, which is pinned too: measured
     // after the browser's own layout (next frame), so this forces none.
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
@@ -1789,6 +1798,36 @@ export class UI {
       const under = st && st.offsetParent && getComputedStyle(st).position === 'sticky' ? st.getBoundingClientRect().bottom - pb.getBoundingClientRect().top : 0;
       bar.style.top = `${Math.round(under - pad)}px`;
     });
+  }
+
+  _refreshEquipBestBar() {
+    const bar = this._eqBestBar;
+    if (bar && this._equipBestStale && !this._panelHidden(bar)) this._updateEquipBestBar(bar);
+  }
+
+  _updateEquipBestBar(bar) {
+    this._equipBestStale = false;
+    this._equipBestEffects = gearEffectsKey(this.game);
+    // Several candidates for the same slot still count as one upgrade.
+    const n = upgradeSlots(this.game).size;
+    const best = bar.firstChild, badge = best.querySelector('.eq-best-n');
+    setText(badge, n ? `${n} upgrade${n > 1 ? 's' : ''}` : '');
+    badge.classList.toggle('hidden', !n);
+    best.classList.toggle('has-up', n > 0);
+    const k = improveCount(this.game), imp = bar.querySelector('.eq-improve');
+    const ih = `&#10022; Improve${k ? ` <span class="eq-best-n">${k}</span>` : ''}`;
+    if (imp._html !== ih) { imp._html = ih; imp.innerHTML = ih; }
+    imp.classList.toggle('none', !k);
+    imp.title = k ? `${k} worn piece${k > 1 ? 's' : ''} can be improved safely` : 'Nothing safe to improve right now';
+  }
+
+  showEquipBestResult(html) {
+    const result = this._eqBestBar?.querySelector('.eq-best-result');
+    if (!result || this.modal || this._panelHidden(result)) return false;
+    result.innerHTML = html;
+    clearTimeout(this._equipBestResultTimer);
+    this._equipBestResultTimer = setTimeout(() => { result.textContent = ''; }, 6000);
+    return true;
   }
 
   /** The little corner badge on a gear icon: its mastery rank and refine level ("M★7"). */
@@ -3110,7 +3149,7 @@ export class UI {
       const p = this.game.player;
       p.spellAuto = id === 'auto';
       if (!p.spellAuto) p.spell = id;
-      this.renderCombatPanel();
+      this.bus.emit('spell');
     });
   }
 

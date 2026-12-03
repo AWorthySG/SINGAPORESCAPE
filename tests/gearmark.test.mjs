@@ -65,7 +65,7 @@ test('dual wielders: a dagger weaker than the main hand but better than the off-
   assert.equal(gearMark(g, 'mithril_dagger'), 'up', 'Equip best puts it in the off-hand');
   assert.equal(gearMark(g, 'dragon_dagger'), 'up', 'dragon beats the main hand');
   // The "Wear it" note and the tracker (whatnext.js) agree with the ▲, off-hand case included.
-  assert.ok(!wouldWear(g, g.inventory.slots[slotOf(g, 'mithril_dagger')]), 'the main-hand test alone misses it');
+  assert.ok(wouldWear(g, g.inventory.slots[slotOf(g, 'mithril_dagger')]), 'Equip best recognises the off-hand upgrade');
   assert.deepEqual(packUpgrades(g).map((s) => s.id).sort(), ['dragon_dagger', 'mithril_dagger']);
   g.inventory.remove('dragon_dagger', 1);
   assert.equal(packUpgrade(g)?.id, 'mithril_dagger', 'the note offers the off-hand dagger');

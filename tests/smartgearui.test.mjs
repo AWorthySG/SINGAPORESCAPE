@@ -359,6 +359,12 @@ test('Equip best says what went on, and puts away stale "Wear it" notes', async 
   assert.match(note.html, /Best in slot:<\/b> Starmetal sword ★9/);
   assert.match(note.html, /your ★ and lines carried over/);
   assert.equal(equipBestNoteHTML([]), '&#10003; You already wear your best gear.');
+  let inline = '';
+  ui.showEquipBestResult = (html) => { inline = html; return true; };
+  const notices = pushed.length;
+  assert.equal(g.equipBest(), 0);
+  assert.match(inline, /You already wear your best gear/);
+  assert.equal(pushed.length, notices, 'the visible Gear bar gets a single result');
   const four = ['weapon', 'head', 'body', 'legs'].map((slot, i) => ({ slot, from: null, to: ['jade_sword', 'jade_full_helm', 'jade_platebody', 'jade_platelegs'][i], q: null, carried: false }));
   assert.match(equipBestNoteHTML(four), /Jade sword, Jade full helm and 2 more$/);
 });

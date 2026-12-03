@@ -24,7 +24,9 @@
 // Math.random.
 import { getItem } from '../data/items.js';
 import { Equipment, EQUIP_SLOTS, canDualPair, canDualWield, offhandBlocked } from './equipment.js';
-import { maxHitNow, critNow } from './statsheet.js';
+import { maxHitNow, critNow, currentSpell } from './statsheet.js';
+import { glyphMod } from './enchanting.js';
+import { chiStacks } from './monk.js';
 import { armourMult } from './combat.js';
 import { AVG_CRIT_MULT, refBossArmour } from './statworth.js';
 import { effectiveParts } from './gear.js';
@@ -48,14 +50,31 @@ export function baseGearGame(game) {
 // worn one), and a bag, bank or shop weighs hundreds of pieces
 // against the same worn gear. So each answer is kept for the rest of the tick,
 // under everything it is worked out from that can change between ticks
-// without one passing: your gear with its ★, lines, quality and mastery, your
-// levels, class, attributes and the arrows you carry. (Buffs and potions run
-// out on the tick.)
+// without one passing: your gear with its ★, lines, quality, mastery and glyph
+// power, your levels, class, attributes, combat style and usable ammunition.
 const memo = new WeakMap();
+
+/** Live effects that may change the score without a gear or level change. */
+export function gearEffectsKey(game) {
+  const p = game.player, charm = game.enchanting?.charm;
+  return JSON.stringify([
+    game.buffMod('crit'), game.buffMod('dmg'), game.buffMod('haste'), game.buffMod('pierce'),
+    game.prayerMult(), game.prayerCrit(), Object.keys(game.potions), game.meal?.fx,
+    game.equipment.extra?.(), game.learning.perks(), chiStacks(game),
+    game.jobClass === 'zealot' ? [p.hp, p.wrath] : null, charm?.kind, charm?.tier,
+  ]);
+}
+
 function stateKey(game) {
   const eq = game.equipment, j = JSON.stringify;
+  const mode = game.combatMode(), p = game.player, glyphs = game.enchanting?.power();
+  const rounds = eq.ammo?.qty > 0 ? eq.ammo.id : '';
+  const arrowIndex = mode === 'ranged' ? game._bestAmmoIdx() : -1;
+  const arrow = arrowIndex >= 0 ? game.inventory.slotAt(arrowIndex)?.id || '' : '';
+  const spell = mode === 'magic' ? currentSpell(game).id : '';
   return `${game.jobClass}|${j(eq.slots)}|${j(eq.slotQuality)}|${j(eq.refines)}|${j(eq.offRefines)}|${j(eq.enchants)}|${j(eq.offEnchants)}`
-    + `|${j(eq.mastery)}|${eq.ammo?.id || ''}|${j(game.skills.xp)}|${j(game.attrs || null)}|${game.player?.spell || ''}|${game._bestAmmoIdx?.() ?? ''}`;
+    + `|${j(eq.mastery)}|${rounds}|${arrow}|${spell}|${j(game.skills.xp)}|${j(game.attrs || null)}`
+    + `|${p.style}|${p.rangedStyle}|${p.danceStyle}|${glyphs?.gale || 0}|${glyphs?.precision || 0}|${glyphs?.sunder || 0}|${gearEffectsKey(game)}`;
 }
 
 /** Expected damage per attack beat with what you wear now (relative: an
@@ -72,7 +91,8 @@ export function currentDps(game) {
 
 function measureDps(game) {
   const eq = game.equipment, mode = game.combatMode();
-  const armour = refBossArmour(game.fightLevel()), pierceBuff = game.buffMod('pierce') || 0;
+  const armour = refBossArmour(game.fightLevel());
+  const pierce = (game.buffMod('pierce') || 0) + glyphMod(game, 'sunder');
   const perk = game.perkMods(mode), dmg = 1 + (perk.dmg || 0) + game.learning.perks().dmg;
   // One hand's blow (each hand reads its own weapon, see Equipment.bonuses),
   // with its crits and armour pierce, on an ordinary monster and on a boss
@@ -81,11 +101,11 @@ function measureDps(game) {
   const blow = (hand, max) => {
     const b = eq.bonuses(hand), c = Math.max(0, Math.min(1, critNow(game, mode, hand).total));
     const foes = (1 + (dmg + (perk.boss || 0) + (b.bossDmg || 0) / 100) / (dmg + (b.mobDmg || 0) / 100)) / 2;
-    return max * foes * (1 + c * (AVG_CRIT_MULT - 1 + (b.critDmg || 0) / 100)) * armourMult(armour, (b.pierce || 0) + pierceBuff);
+    return max * foes * (1 + c * (AVG_CRIT_MULT - 1 + (b.critDmg || 0) / 100)) * armourMult(armour, (b.pierce || 0) + pierce);
   };
   const mh = maxHitNow(game);
   const sum = blow('main', mh.max * (mh.arrows || 1)) + (mh.off ? blow('off', mh.off) : 0);
-  const beats = game.attackInterval();
+  const beats = game.attackInterval(mh.spell);
   return beats > 0 ? sum / beats : 0;
 }
 
@@ -99,14 +119,19 @@ const stows = (id, off) => !!off && (offhandBlocked(id, off) || (canDualWield(of
 export function tryOn(game, slot, id, q, fn) {
   const eq = game.equipment, slots = eq.slots, qs = eq.slotQuality;
   if ((slots[slot] || null) === (id || null) && (eq.qualityIn(slot) || null) === (q || null)) return fn();
-  const keep = { w: slots[slot], wq: qs[slot], sh: slots.shield, shq: qs.shield };
+  const enchanting = game.enchanting;
+  const keep = { w: slots[slot], wq: qs[slot], sh: slots.shield, shq: qs.shield, fx: enchanting?._fx };
   slots[slot] = id || null;
   if (id && q) qs[slot] = q; else delete qs[slot];
   if (slot === 'weapon' && id && stows(id, keep.sh)) { slots.shield = null; delete qs.shield; }
+  // A real swap invalidates glyph power via the equipment event. Recalculate
+  // it for this view without emitting the event or replacing the worn cache.
+  if (enchanting) enchanting._fx = null;
   try { return fn(); } finally {
     slots[slot] = keep.w;
     if (keep.wq) qs[slot] = keep.wq; else delete qs[slot];
     if (slot === 'weapon') { slots.shield = keep.sh; if (keep.shq) qs.shield = keep.shq; else delete qs.shield; }
+    if (enchanting) enchanting._fx = keep.fx;
   }
 }
 

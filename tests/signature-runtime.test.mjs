@@ -5,6 +5,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { getItem } from '../src/data/items.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { upgradeSlots } from '../src/game/bestpick.js';
 
 function ready(classId, weapon) {
   const game = new Game();
@@ -19,6 +20,20 @@ function foe(game, dx = 1, id = 'rat') {
   npc.maxHp = npc.hp = 200;
   return npc;
 }
+
+test('Equip best can wear a class signature off-hand and make its Special available', () => {
+  const id = 'sig_spider_queen';
+  const game = ready('corsair', 'eternal_scimitar');
+  game.skills.xp.attack = xpForLevel(200);
+  game.equipment.set('shield', 'bronze_scimitar');
+  game.inventory.add(id, 1);
+  assert.deepEqual([...upgradeSlots(game)], ['shield']);
+  assert.equal(game.equipBest(), 1);
+  assert.equal(game.equipment.get('weapon'), 'eternal_scimitar');
+  assert.equal(game.equipment.get('shield'), id);
+  assert.ok(game.weaponSpecials().some((spec) => spec.weaponId === id && spec.hand === 'off'));
+  assert.equal(game.equipBest(), 0);
+});
 
 test('an off-hand signature can be reused from Q and cancels when its weapon is changed', () => {
   const id = 'sig_spider_queen';

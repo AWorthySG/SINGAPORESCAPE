@@ -15,8 +15,8 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
-import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';
-import { baseGearGame, gearScore } from './gearscore.js';
+import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
+import { baseGearGame } from './gearscore.js';
 import { RARITY, dropRarity, lootDelay, rollQuality, QUALITY, NORMAL_GEAR_SKIP, qualityName } from './loot.js';
 import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
@@ -6809,41 +6809,12 @@ export class Game {
    *  (counting mastery and enchantments), keeping to your current weapon style, then fill
    *  a dual-wield off-hand. Returns how many pieces were changed. */
   equipBest() {
-    let changed = 0;
-    const before = wornSnapshot(this.equipment);   // what changed is told to the UI at the end
-    // Scores include each piece's mastery and enchant lines and count only the
-    // stats your fighting style uses, so a Legendary iron sword can beat a plain mithril one.
-    const mode = this.combatMode();
-    for (let guard = 0; guard < 30; guard++) {
-      let best = null;
-      // Ask the same question as the Equip best bar, including upgrades and carry.
-      this.inventory.slots.forEach((s, i) => {
-        const p = pickGain(this, s, mode);
-        if (p && p.rank > 0 && (!best || p.rank > best.gain)) best = { i, gain: p.rank };
-      });
-      if (!best) break;
-      this.equipItem(best.i, { quiet: true });
-      changed++;
-    }
-    // Dual wielders: the best matching weapon left in the pack goes in the off-hand.
-    const main = this.equipment.get('weapon');
-    if (canDualWield(main)) {
-      const off = this.equipment.get('shield');
-      // Each candidate tried on there (gearscore.js): a twin of the main weapon reads its off-hand copy's
-      // upgrades, and every one strikes on the main hand's beat (a Monk's gloves keep up with its knuckles).
-      const offScore = (id, q = null) => gearScore(this, 'shield', id, q);
-      let bi = -1, br = canDualPair(off, main) ? offScore(off, this.equipment.qualityIn('shield')) : -1;
-      this.inventory.slots.forEach((s, i) => {
-        if (s && canDualPair(s.id, main) && this._canEquipNow(s.id) && offScore(s.id, s.q || null) > br) { bi = i; br = offScore(s.id, s.q || null); }
-      });
-      if (bi >= 0) { this.equipItem(bi, { offhand: true, quiet: true }); changed++; }
-    }
-    // Guns: load the strongest rounds in the pack (rounds.js).
-    if (Rounds.isGunId(this.equipment.get('weapon')) && Rounds.loadBestRounds(this)) changed++;
-    // What went on, for the note on screen (whatnextui.js): the chat line below is out of sight on a phone.
+    const before = wornSnapshot(this.equipment);
+    applyBestGear(this);
     const changes = wornChanges(before, wornSnapshot(this.equipment));
     this.bus.emit('equipBest', changes);
-    if (changes.some((piece) => piece.to)) this.bus.emit('sfx', 'interact:equip');
+    const changed = changes.filter((piece) => piece.to).length;
+    if (changed) this.bus.emit('sfx', 'interact:equip');
     this.msg(changed ? `Best in slot: you put on ${changed} better piece${changed > 1 ? 's' : ''} of gear.` : 'You are already wearing your best gear.', changed ? 'level' : 'system');
     return changed;
   }

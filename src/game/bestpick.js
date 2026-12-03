@@ -2,90 +2,126 @@
 // It weighs each copy as it would be worn, including carried upgrades.
 // Read-only base comparisons apply the same slot rules to clean gear copies.
 import { getItem } from '../data/items.js';
-import { EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
+import { EventBus } from '../core/events.js';
+import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
+import { Inventory } from './inventory.js';
 import { gearRating, weaponStyle } from './gear.js';
-import { gearScore } from './gearscore.js';
+import { gearEffectsKey, gearScore } from './gearscore.js';
 import { scoreAfterCarry } from './carry.js';
-import { betterRoundsInPack } from './rounds.js';
+import { currentSpell } from './statsheet.js';
+import { isGunId, loadBestRounds } from './rounds.js';
+
+function slotGain(game, s, slot) {
+  const eqp = game.equipment, worn = eqp.get(slot), q = s.q || null;
+  // Glyphs stay bound to a piece when its refine and lines carry over.
+  if (worn && game.enchanting?.has(worn) && !game.enchanting.has(s.id)) return null;
+  const score = (id) => gearScore(game, slot, id, q);
+  return scoreAfterCarry(eqp, s.id, slot, score, q) - gearScore(game, slot, worn, eqp.qualityIn(slot));
+}
 
 /** Equip best's test of one copy (a pack slot `s`, { id, q }): null when it
  *  would never go on, else { slot, gain, rank }. Equip best puts on the copy
  *  with the highest rank > 0, one at a time (Game.equipBest). */
-export function pickGain(game, s, mode = game.combatMode()) {
+export function pickGain(game, s) {
   if (!s || !game._canEquipNow?.(s.id)) return null;
   const eqp = game.equipment, eq = getItem(s.id).equip;
   // Dual wielders keep their off-hand for a second weapon, not a shield.
   if (eq.slot === 'shield' && canDualWield(eqp.get('weapon'))) return null;
   // ...and a two-handed weapon leaves no hand for a shield at all (a bow still takes a quiver).
   if (eq.slot === 'shield' && offhandBlocked(eqp.get('weapon'), s.id)) return null;
-  // A weapon of another type that pairs with the one in hand goes on the other hand
-  // (a Monk's monk gloves beside its knuckles, Game.goesOffhand): it is weighed
-  // against the off-hand's, striking on the main hand's beat, as Equip best's
-  // off-hand pass weighs it.
   const main = eqp.get('weapon');
-  // ...but a Monk's knuckles take the main hand back from its gloves (Game.goesOffhand), the
-  // strongest first: knuckles first and gloves second hit hardest, and the off-hand pass
-  // then puts the gloves beside them.
-  if (eq.slot === 'weapon' && takesMainHand(game.jobClass, s.id, main)) {
-    const gain = gearScore(game, 'weapon', s.id, s.q || null) - gearScore(game, 'weapon', main, eqp.qualityIn('weapon'));
-    return { slot: 'weapon', gain, rank: 1e15 + gearRating(s.id) };
-  }
-  if (eq.slot === 'weapon' && main && canDualPair(s.id, main) && eq.weaponType !== getItem(main).equip.weaponType) {
-    const gain = gearScore(game, 'shield', s.id, s.q || null) - gearScore(game, 'shield', eqp.get('shield'), eqp.qualityIn('shield'));
-    return { slot: 'shield', gain, rank: gain > 0 ? gain : 0 };
-  }
   const worn = eqp.get(eq.slot);
-  // A piece with glyphs bound to it (Enchanting) stays on: glyphs belong to the
-  // item and don't carry over, so swapping it is your call (lift them out at a table first).
-  if (worn && game.enchanting?.has(worn) && !game.enchanting.has(s.id)) return null;
-  // Keep to the weapon style you fight with (a staff won't replace a sword).
-  if (eq.slot === 'weapon' && worn && weaponStyle(s.id) !== weaponStyle(worn)) return null;
-  // Keep to the weapon type in hand: ratings can't compare a main and a secondary type fairly.
-  // (A tool in hand, such as an axe, has no type and is always swapped for a weapon.)
   const wornType = worn && getItem(worn).equip.weaponType;
-  if (eq.slot === 'weapon' && wornType && game.jobClass && eq.weaponType !== wornType) return null;
-  // The damage you would really deal decides, Defence and HP only break a tie
-  // (gearscore.js: each copy is tried on with its own quality `q`, the worn
-  // piece weighed as it is). It used to be a hand-weighted sum of stats, which
-  // kept a Mythic Celestial wand over a plain Eternal one that deals 3.5% more.
-  const score = (id, q = null) => gearScore(game, eq.slot, id, q);
-  // Refine and enchantments carry over to a better piece (carry.js), and
-  // mastery belongs to the gear type, so a higher tier of the same line
-  // (the same weapon type, or the same armour family) goes on first, the
-  // highest tier first, as long as it is at least as strong as the worn
-  // piece once the carry is done (a plain higher tier won't replace a
-  // Mythic copy that is still stronger). Anything else is weighed as it
-  // will be worn, after the carry, and must be stronger.
-  const q = s.q || null, wornQ = worn ? eqp.qualityIn(eq.slot) : null;
-  const gain = (worn ? scoreAfterCarry(eqp, s.id, eq.slot, (id) => score(id, q), q) : score(s.id, q)) - score(worn || null, wornQ);
-  const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
-  let rank = gain > 0 ? gain : 0;
-  if (sameLine && gearRating(s.id) > gearRating(worn)) rank = gain >= 0 ? 1e15 + gearRating(s.id) : 0;
-  return { slot: eq.slot, gain, rank };
+  const pair = eq.slot === 'weapon' && canDualPair(s.id, main);
+  const first = pair && takesMainHand(game.jobClass, s.id, main);
+  // Keep the active weapon type (a tool has none). Monk knuckles can take
+  // back the main hand from gloves, and other mixed pairs go in the off-hand.
+  const sameType = eq.weaponType === wornType;
+  const fits = first || eq.slot !== 'weapon' || !wornType
+    || (weaponStyle(s.id) === weaponStyle(worn) && (sameType || (!pair && !game.jobClass)));
+  let primary = null;
+  if (fits) {
+    const gain = slotGain(game, s, eq.slot);
+    if (gain != null) {
+      const sameLine = !!worn && (eq.slot === 'weapon' ? !!wornType : !!eq.family && eq.family === getItem(worn).equip.family);
+      // Prioritise a higher tier in the same line once it is strong enough to wear.
+      const tierUp = sameLine && gain >= 0 && gearRating(s.id) > gearRating(worn);
+      const rank = first || tierUp ? 1e15 + gearRating(s.id) : Math.max(0, gain);
+      primary = { slot: eq.slot, gain, rank };
+      if (rank > 0) return primary;
+    }
+  }
+  if (pair && !first) {
+    const gain = slotGain(game, s, 'shield');
+    if (gain != null && (gain > 0 || !primary)) return { slot: 'shield', gain, rank: Math.max(0, gain), offhand: true };
+  }
+  return primary;
 }
 
 /** Would Equip best put this copy on with its actual bonuses? */
-export const wouldWear = (game, s, mode) => (pickGain(game, s, mode)?.rank || 0) > 0;
+export const wouldWear = (game, s) => (pickGain(game, s)?.rank || 0) > 0;
 
-/** What upgradeSlots' answer was worked out from: the pack's copies, what
- *  you wear (with each piece's ★, lines and mastery rank), your levels, class
- *  and style. Cheap next to weighing hundreds of pieces, which the Gear view
- *  would otherwise do on every redraw (and it redraws with every kill). */
+/** Put on one improvement at a time, with both hands scored as worn.
+ *  Main-hand and armour picks go first so their swaps can free up a new off-hand choice. */
+export function applyBestGear(game) {
+  if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  for (let guard = 0; guard < 30; guard++) {
+    let best = null, off = null;
+    game.inventory.slots.forEach((s, index) => {
+      const p = pickGain(game, s);
+      if (!p || p.rank <= 0) return;
+      if (p.offhand) {
+        if (!off || p.rank > off.rank) off = { ...p, index };
+      } else if (!best || p.rank > best.rank) best = { ...p, index };
+    });
+    const pick = best || off;
+    if (!pick) break;
+    game.equipItem(pick.index, { offhand: !!pick.offhand, quiet: true });
+    if (pick.slot === 'weapon' && isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  }
+}
+
+// Remember the preview while the pack's usable copies and the player's gear
+// and combat inputs stay the same. The Gear view redraws with every pickup.
 function upgradeKey(game) {
-  const eqp = game.equipment, sk = game.skills;
+  const eqp = game.equipment, sk = game.skills, p = game.player, mode = game.combatMode();
   const lines = (id, copy) => eqp.enchantLines(id, copy).map((l) => l.stat + l.value).join('+');
-  let key = `${game.jobClass}|${game.combatMode()}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}|${sk.danceLevel?.() ?? ''}|${eqp.ammo?.id || ''}#`;
+  const arrow = mode === 'ranged' ? game.inventory.slotAt(game._bestAmmoIdx())?.id : '';
+  const spell = mode === 'magic' ? currentSpell(game).id : '';
+  let key = `${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}|${sk.danceLevel?.() ?? ''}`
+    + `|${eqp.ammo?.id || ''}|${arrow || ''}|${spell}|${p.style}|${p.rangedStyle}|${p.danceStyle}|${JSON.stringify(game.attrs)}|${gearEffectsKey(game)}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);
-    key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)}${game.enchanting?.has(w) ? ':g' : ''},` : ',';
+    key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)},` : ',';
   }
   key += '#';
   for (const s of game.inventory.slots) {
     if (!s) continue;
     const it = getItem(s.id);
-    key += it.equip ? `${s.id}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}${game.enchanting?.has(s.id) ? ':g' : ''},` : it.roundStr != null ? `${s.id}*,` : '';
+    key += it.equip ? `${s.id}:${Math.min(2, s.qty)}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}:${eqp.refineLevel(s.id, 'off')}:${lines(s.id, 'off')},`
+      : it.roundStr != null ? `${s.id}*,` : '';
   }
-  return key;
+  return key + JSON.stringify(game.enchanting?.glyphs || {});
+}
+
+// Run the real selection on a private copy of the worn gear and bag. A main
+// hand swap can return the very weapon that fills the off-hand next.
+function previewBestGear(game) {
+  const view = Object.create(game), bus = new EventBus();
+  view.bus = bus;
+  view.msg = () => {};
+  view.equipment = new Equipment(bus);
+  view.equipment.load(game.equipment.serialize());
+  view.equipment.extra = game.equipment.extra;
+  Object.defineProperty(view.equipment, 'game', { value: view });
+  view.inventory = new Inventory(bus, game.inventory.minSize);
+  view.inventory.slots = game.inventory.serialize();
+  if (game.enchanting) {
+    view.enchanting = Object.assign(Object.create(game.enchanting), { game: view, _fx: null });
+    bus.on('equipment', () => { view.enchanting._fx = null; });
+  }
+  applyBestGear(view);
+  return view.equipment;
 }
 
 /** The slots Equip best would change: a Set of slot names ('ammo' for
@@ -93,15 +129,8 @@ function upgradeKey(game) {
 export function upgradeSlots(game) {
   const key = upgradeKey(game), c = game._upSlots;
   if (c && c.key === key) return new Set(c.set);
-  const out = new Set();
-  const mode = game.combatMode();
-  for (const s of game.inventory.slots) {
-    const eq = s && getItem(s.id).equip;
-    if (!eq || out.has(eq.slot)) continue;
-    const p = pickGain(game, s, mode);
-    if (p && p.rank > 0) out.add(p.slot);
-  }
-  if (betterRoundsInPack(game)) out.add('ammo');
+  const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(previewBestGear(game)));
+  const out = new Set(changes.filter((c) => c.to).map((c) => c.slot));
   game._upSlots = { key, set: new Set(out) };
   return out;
 }

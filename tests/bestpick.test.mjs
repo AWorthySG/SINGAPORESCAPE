@@ -91,6 +91,86 @@ test('the bar counts slots, not pieces: three better square shields are one upgr
   assert.equal(upgradeSlots(g).size, 1, 'the same answer again (from its memo)');
 });
 
+test('Equip best puts the strongest copy in the main hand and previews both changed slots', () => {
+  const g = newGame('rogue');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'bronze_dagger');
+  g.equipment.clearSlot('shield');
+  g.inventory.add('rune_dagger', 1, 'mythic');
+  const pocket = g.inventory.serialize();
+  const worn = g.equipment.serialize();
+  assert.deepEqual([...upgradeSlots(g)], ['weapon', 'shield']);
+  assert.deepEqual(g.equipment.serialize(), worn, 'preview never equips the items');
+  assert.deepEqual(g.inventory.serialize(), pocket, 'preview leaves the pack alone');
+  assert.equal(g.equipBest(), 2);
+  assert.equal(g.equipment.get('weapon'), 'rune_dagger');
+  assert.equal(g.equipment.qualityIn('weapon'), 'mythic');
+  assert.equal(g.equipment.get('shield'), 'bronze_dagger');
+  assert.equal(upgradeSlots(g).size, 0);
+  assert.equal(g.equipBest(), 0);
+});
+
+test('a better off-hand carrying stars and lines is shown and protected from bulk salvage', () => {
+  const g = newGame('corsair');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'eternal_scimitar');
+  g.equipment.set('shield', 'rune_scimitar');
+  g.equipment.refines.rune_scimitar = 10;
+  g.equipment.enchants.rune_scimitar = [{ stat: 'atkPct', value: 6 }];
+  g.inventory.add('dragon_scimitar', 1);
+  assert.deepEqual([...upgradeSlots(g)], ['shield']);
+  assert.ok(!bulkPicks(g, { offClass: false, belowTier: false, below: 'any' }).some((p) => p.id === 'dragon_scimitar'));
+  assert.equal(g.equipment.refineLevel('rune_scimitar'), 10, 'preview leaves stars on the equipped piece');
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('shield'), 'dragon_scimitar');
+  assert.equal(g.equipment.refineLevel('dragon_scimitar'), 10);
+  assert.deepEqual(g.equipment.enchantLines('dragon_scimitar'), [{ stat: 'atkPct', value: 6 }]);
+  assert.equal(g.equipBest(), 0);
+});
+
+test('Equip best respects bound glyphs in the off-hand', () => {
+  const g = newGame('rogue');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'eternal_dagger');
+  g.equipment.set('shield', 'bronze_dagger');
+  g.inventory.add('rune_dagger', 1);
+  assert.deepEqual([...upgradeSlots(g)], ['shield']);
+  g.enchanting.glyphs.bronze_dagger = [{ k: 'gale', t: 1, e: 0 }];
+  assert.equal(upgradeSlots(g).size, 0);
+  assert.equal(packUpgrades(g).length, 0, 'Wear it does not point at the protected hand');
+  assert.equal(g.equipBest(), 0);
+  assert.equal(g.equipment.get('shield'), 'bronze_dagger');
+});
+
+test('Equip best can replace a skilling tool with the class weapon', () => {
+  const g = newGame('wizard');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'rune_axe');
+  g.inventory.add('obsidian_staff', 1);
+  assert.deepEqual([...upgradeSlots(g)], ['weapon']);
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('weapon'), 'obsidian_staff');
+  assert.ok(g.inventory.has('rune_axe'));
+});
+
+test('the preview and action agree when Bushido changes which ring scores higher', () => {
+  const g = newGame('samurai');
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(250);
+  g.inventory.clear();
+  g.equipment.set('weapon', 'rune_katana');
+  g.equipment.set('ring', 'gold_ring');
+  g.inventory.add('batik_bloom_ring', 1);
+  assert.deepEqual([...upgradeSlots(g)], ['ring']);
+  g.adrenaline = 100;
+  g.activateAbility('bushido');
+  assert.ok(g.buffMod('crit') > 0);
+  assert.equal(upgradeSlots(g).size, 0, 'the preview refreshes within the same tick');
+  assert.equal(g.equipBest(), 0);
+  g.tickCount = g.buff.until;
+  assert.deepEqual([...upgradeSlots(g)], ['ring']);
+  assert.equal(g.equipBest(), 1);
+});
+
 test('bulk salvage never takes a copy Equip best would wear, even with every filter off', () => {
   const g = lateGame();
   g.inventory.add('rune_sword', 3);
