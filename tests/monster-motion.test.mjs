@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CREATURE_RIGS } from '../src/render/creatureRigs.js';
-import { STRIKE_AT, travelPhase, turnFacing } from '../src/render/motionkit.js';
+import { STRIKE_AT, WIND_END, travelPhase, turnFacing } from '../src/render/motionkit.js';
 import { creatureFloats, creaturePuppetKind } from '../src/render/sprites.js';
 
 test('tails and fins keep the same phase as a creature starts or stops moving', () => {
@@ -33,6 +33,24 @@ test('the legs settle with the walk weight when a path ends', () => {
   const { front_near } = CREATURE_RIGS.wild_boar.parts;
   const pose = { walk: 1.21, move: 0.4 };
   assert.equal(front_near.swing(1789, { ...pose, moving: true }), front_near.swing(1789, { ...pose, moving: false }));
+});
+
+test('creature rig parts ease into and out of an attack from the current pose', () => {
+  for (const [id, rig] of Object.entries(CREATURE_RIGS)) {
+    for (const [name, part] of Object.entries(rig.parts)) {
+      if (!part.swing) continue;
+      for (const move of [0, 0.75]) {
+        const angle = (attackK) => part.swing(460, { walk: 0.62, move, castK: 0.48, attackK });
+        const rest = angle(-1);
+        assert.ok(Number.isFinite(rest), `${id} ${name} has a finite angle`);
+        assert.ok(Math.abs(angle(0) - rest) < 1e-9, `${id} ${name} starts from its current pose`);
+        assert.ok(Math.abs(angle(1) - rest) < 1e-9, `${id} ${name} returns to its current pose`);
+      }
+    }
+  }
+  const arm = CREATURE_RIGS.imp.parts.arm_near;
+  assert.equal(arm.swing(460, { move: 0.75, castK: 0.48, attackK: WIND_END }), -0.4);
+  assert.equal(arm.swing(460, { move: 0.75, castK: 0.48, attackK: STRIKE_AT }), 0.35);
 });
 
 test('a turning body and its ground shadow still face the old way until edge-on', () => {

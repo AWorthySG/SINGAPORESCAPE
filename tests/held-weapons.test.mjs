@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { visibleAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
-import { drawHeldCue, drawHeldItem, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
+import { drawHeldCue, drawHeldItem, heldArtPoint, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { drawPlayer } from '../src/render/sprites.js';
 
@@ -106,6 +106,43 @@ test('heavy weapons carry through the blow without adding motion in quiet modes'
   const heavy = 'bronze_warhammer', light = 'bronze_dagger';
   assert.ok(motion(heavy).angle > motion(light).angle);
   assert.equal(motion(heavy, true).angle, motion(light, true).angle);
+});
+
+test('different sword paintings pivot at their own handles, including point-down art', () => {
+  const grip = [12, -19];
+  for (const [id, handle, tip] of [
+    ['bronze_sword', [.26, .68], [.81, .26]],
+    ['merlion_blade', [.20, .73], [.91, .16]],
+    ['dragon_sword', [.19, .73], [.92, .18]],
+    ['sig_molten_golem', [.74, .21], [.14, .9]],
+    ['aworthy_sword', [.71, .22], [.12, .95]],
+    ['eternal_parang', [.28, .75], [.9, .1]],
+  ]) {
+    for (const facing of [1, -1]) {
+      const [x, y] = heldArtPoint(id, ...grip, 0, ...handle, facing);
+      assert.ok(Math.hypot(x - grip[0], y - grip[1]) < .7, `${id} sits in the palm`);
+      const [edgeX, edgeY] = heldArtPoint(id, ...grip, 0, ...tip, facing);
+      assert.ok(facing * (edgeX - grip[0]) > 10 && edgeY < grip[1] - 7, `${id} points out and up`);
+    }
+  }
+});
+
+test('bows and launchers release their ammo before easing through recoil', () => {
+  for (const [id, clip] of [['starmetal_longbow', 'bow'], ['bronze_crossbow', 'crossbow'],
+    ['bronze_rifle', 'rifle'], ['bronze_pistol', 'pistol_one']]) {
+    const [release] = sampleHeroClip(clip, 0).hits;
+    const pose = (u) => {
+      const anim = sampleHeroClip(clip, u);
+      const { length, turn, angle, loaded } = heldMotion(id, { anim });
+      return { x: anim.ch.bx + Math.sin(turn) * length, y: anim.ch.by + Math.cos(turn) * length, angle, loaded };
+    };
+    const mark = pose(release), next = pose(release + 0.0125);
+    assert.ok(pose(release - 0.01).loaded > 0.9, id);
+    assert.equal(mark.loaded, 0, id);
+    const travel = Math.hypot(next.x - mark.x, next.y - mark.y);
+    assert.ok(travel > 0 && travel < 2, `${id} moves into recoil without jumping`);
+    assert.ok(Math.abs(next.angle - mark.angle) < 0.09, `${id} turns smoothly on the release`);
+  }
 });
 
 const icon = (id) => `assets/icons/item-${id}.webp`;

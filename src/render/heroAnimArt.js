@@ -29,6 +29,7 @@ import { heroLit } from './herolight.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 import { drawGripHand } from './heroanim.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
+import { weaponTypeOf } from '../data/classes.js';
 import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHand, drawAvatarHead, drawAvatarSleeve } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot, drawWornShield } from './wornEquipmentArt.js';
 
@@ -459,7 +460,9 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
   const turn = side * (off ? -motion.turn : motion.turn) + step * (off ? 0.22 : -0.22);
   const hx = sx + Math.sin(turn) * motion.length, hy = sy + Math.cos(turn) * motion.length;
   const dressed = drawAvatarSleeve(ctx, opts.appearance, sx, sy, hx, hy);
-  const grip = dressed || drawEmptyArm(ctx, opts.jobClass, sx, sy, turn, motion.length);
+  const swordArm = !dressed && !off && opts.jobClass === 'swordsman'
+    && drawSwordsmanBladeArm(ctx, id, sx, sy, turn, motion.length, motion.raised, true);
+  const grip = dressed || swordArm || drawEmptyArm(ctx, opts.jobClass, sx, sy, turn, motion.length);
   if (!grip) drawGripHand(ctx, opts.jobClass, 'arm', sx, sy, hx, hy);
   const brace = braceWeapon && supportPoint(id, 0, 0, motion);
   if (id && !releasedItem(id, opts, hand)) {
@@ -472,7 +475,8 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
     }
     ctx.restore();
   }
-  if (id || dressed || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
+  if (swordArm) drawSwordsmanBladeArm(ctx, id, sx, sy, turn, motion.length, motion.raised, true, true);
+  else if (id || dressed || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
   drawAvatarHand(ctx, opts.appearance, hx, hy, off ? -1 : 1, -turn);
   if (off && !id) drawWornShield(ctx, opts.appearance?.shield, hx, hy, -.16 - turn * .3, opts.finish);
   // From behind, the torso masks the supporting sleeve across the chest.
@@ -546,7 +550,8 @@ export function drawHeroBack(ctx, opts = {}) {
   const braceWeapon = exact && !offId && !shield && !look?.shield && supportsGrip(mainId);
   if (!braceWeapon) {
     if (offId || look?.shield || (exact && look?.hands && !shield)) {
-      drawRearHand(ctx, opts, offId, 'off', center - offset, -11 + breathe, -side, step);
+      const [sx, sy] = b.buckler || [center - offset, -11];
+      drawRearHand(ctx, opts, offId, 'off', sx, sy + breathe, -side, step);
     } else if (classId === 'knight' && !shield) {
       const [sx, sy] = b.other;
       drawEmptyArm(ctx, classId, sx, sy + breathe, -0.65 + step * 0.25, 10);
@@ -554,7 +559,8 @@ export function drawHeroBack(ctx, opts = {}) {
       // The off arm hangs from its shoulder, a little out from the body, and swings as the hero walks.
       const [sx, sy, w, h, px, py, fx, fy] = held === buckler ? b.buckler : b.other;
       const natural = Math.atan2(fy - py, fx - px);
-      const want = Math.PI / 2 + (sx < center ? 0.2 : -0.2) + step * 0.25;
+      const shieldSwing = exact && held === buckler ? -(ch?.back || 0) : 0;
+      const want = Math.PI / 2 + (sx < center ? 0.2 : -0.2) + step * 0.25 + shieldSwing;
       ctx.save(); ctx.translate(sx, sy + breathe); ctx.rotate(want - natural);
       ctx.drawImage(heroLit(held), -px, -py, w, h);
       ctx.restore();
@@ -616,4 +622,55 @@ export function drawEmptyArm(ctx, classId, sx, sy, phi, len = 10) {
 export function hasEmptyArm(classId) {
   const a = ANIM_ART[classId];
   return !!(a && a.hand && loaded(image(`${classId}_hand`)));
+}
+
+// Original Swordsman arm paintings, measured in source pixels. Where an
+// arm was painted with a blade, the cut keeps only its sleeve and hand.
+const SWORDSMAN_ARMS = {
+  front: [
+    { name: 'swordsman_hand', size: [66, 72], shoulder: [52, 10], fist: [12, 62] },
+    { name: 'swordsman_follow', size: [246, 146], shoulder: [29, 34], fist: [94, 78],
+      clip: [[0, 0], [105, 0], [105, 64], [112, 68], [111, 78], [108, 86], [100, 92], [91, 98], [91, 146], [0, 146]] },
+  ],
+  rear: [
+    { name: 'swordsman_backarm', size: [170, 230], shoulder: [40, 189], fist: [106, 135],
+      clip: [[0, 121], [95, 121], [111, 123], [119, 127], [127, 131], [127, 230], [0, 230]] },
+    { name: 'swordsman_backstrike', size: [247, 139], shoulder: [45, 105], fist: [119, 84],
+      clip: [[0, 0], [112, 0], [112, 57], [121, 61], [129, 68], [134, 76], [133, 84], [127, 92], [115, 104], [115, 139], [0, 139]] },
+  ],
+};
+
+export function drawSwordsmanBladeArm(ctx, id, sx, sy, turn, length, strike, rear = false, fistOnly = false) {
+  const type = weaponTypeOf(id);
+  if ((type !== 'sword' && type !== 'parang') || !ctx.rect || !ctx.clip) return false;
+  const [guard, reach] = rear ? SWORDSMAN_ARMS.rear : SWORDSMAN_ARMS.front;
+  const guardArt = image(guard.name), reachArt = image(reach.name);
+  if (!loaded(guardArt) || !loaded(reachArt)) return false;
+  const mix = clamp(strike || 0, 0, 1);
+  const angle = Math.PI / 2 - turn;
+  const paint = ({ size, shoulder: [ax, ay], fist: [fx, fy], clip }, art, alpha) => {
+    if (!(alpha > 0.001)) return;
+    // Stretch along the reach only. The pauldron and bracer retain their
+    // painted width while both arm paintings meet the same equipped grip.
+    const dx = fx - ax, dy = fy - ay, natural = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(sx, sy); ctx.rotate(angle);
+    ctx.scale(length / Math.hypot(dx, dy), 1 / 6);
+    ctx.rotate(-natural);
+    if (clip) {
+      ctx.beginPath();
+      ctx.moveTo(clip[0][0] - ax, clip[0][1] - ay);
+      for (let i = 1; i < clip.length; i++) ctx.lineTo(clip[i][0] - ax, clip[i][1] - ay);
+      ctx.closePath(); ctx.clip();
+    }
+    if (fistOnly) {
+      ctx.beginPath(); ctx.rect(dx - 15, dy - 14, 30, 28); ctx.clip();
+    }
+    ctx.drawImage(heroLit(art), -ax, -ay, ...size);
+    ctx.restore();
+  };
+  paint(guard, guardArt, 1 - mix);
+  paint(reach, reachArt, mix);
+  return true;
 }

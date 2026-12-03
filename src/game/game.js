@@ -1210,7 +1210,10 @@ export class Game {
     // Your swing lasts about as long as the gap between your attacks (within
     // 120-300ms), so each one finishes as the next begins instead of being cut
     // off and restarted mid-lunge (fast attackers looked jittery).
-    if (attacker === this.player) attacker.swingDur = Math.max(120, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
+    if (attacker === this.player) {
+      attacker.swingDur = Math.max(120, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
+      attacker.attackSerial++;
+    }
     attacker.swing = attacker.swingDur || 240;
     // Turn to face the foe so the sprite isn't swinging backwards.
     if (Math.abs(dx) > 2) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
@@ -3104,7 +3107,7 @@ export class Game {
   /** A sniper round goes straight through: every monster on the line from you
    *  through the target, up to RIFLE_PIERCE_TILES tiles past it, takes the same
    *  hit (rolling its own crit), with Ranged XP. */
-  _riflePierce(target, raw, style) {
+  _riflePierce(target, raw, style, shotDelay = 0) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
@@ -3131,13 +3134,14 @@ export class Game {
     const from = target.renderCenter();
     const life = 160;
     this.effects.push({ type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
+      attackSerial: p.attackSerial, shotDelay,
       ex: from.x + ux * RIFLE_PIERCE_TILES * TILE, ey: from.y - 8 + uy * RIFLE_PIERCE_TILES * TILE, color: '#fff2b0', life, maxLife: life, arc: 0 });
   }
 
   /** A longbow arrow passes through its target into up to longbowPierceFoes()
    *  monsters lined up behind it (nearest first), each taking LONGBOW_PIERCE_SHARE
    *  of the shot (rolling its own crit, at least 1), with Ranged XP. */
-  _longbowPierce(target, raw, style) {
+  _longbowPierce(target, raw, style, shotDelay = 0) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
@@ -3171,6 +3175,7 @@ export class Game {
     const from = target.renderCenter(), to = hits[hits.length - 1][1].renderCenter();
     const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8;
     this.effects.push({ type: 'projectile', kind: 'arrow', jobClass: this.jobClass, x: from.x, y: from.y - 8, ex: to.x, ey: to.y - 8,
+      attackSerial: p.attackSerial, shotDelay,
       color: '#d9c45a', life, maxLife: life, arc: 0, ammo: this._shotAmmo || null, crit: false, gun: null });
   }
 
@@ -3433,7 +3438,7 @@ export class Game {
     // The spread also flings an extra arrow into each of the nearest other foes
     // around the target (see _shortbowFan); the target still takes all three.
     const fan = spread > 1 ? this._shortbowFan(npc, SHORTBOW_FAN_FOES) : [];
-    let spreads = 0;
+    let spreads = 0, firstFlight;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
       // spreads: paying for all three ran a new Archer's 999 arrows dry within
@@ -3452,7 +3457,8 @@ export class Game {
         : rollHit(effMax);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
-      this._projectile(npc, (c.crit || fancy) ? '#ffd24a' : tint, shot, shots > 1 ? (i % (spread > 1 ? spread : shots)) - ((spread > 1 ? spread : shots) - 1) / 2 : 0);
+      const flight = this._projectile(npc, (c.crit || fancy) ? '#ffd24a' : tint, shot, shots > 1 ? (i % (spread > 1 ? spread : shots)) - ((spread > 1 ? spread : shots) - 1) / 2 : 0);
+      firstFlight ??= flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1 });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0'); for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
@@ -3496,8 +3502,8 @@ export class Game {
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
     if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw);
     this._abilityAoe(npc, raw, 'ranged');
-    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style);
-    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style);
+    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
+    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, firstFlight);
     // Shots come as fast as the weapon and attack speed % allow (no floor).
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
@@ -3901,6 +3907,7 @@ export class Game {
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : 240 + Math.abs(spread) * 40;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6, color, life, maxLife: life,
+      attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
       arc: kind === 'arrow' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
@@ -3908,6 +3915,7 @@ export class Game {
       thrown,
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...extra });
+    return life;
   }
 
   /** Dodging a monster's attack trains Agility, more for tougher foes: a share

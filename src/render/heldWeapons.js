@@ -7,6 +7,19 @@ import { drawGearFinish } from './gearFinish.js';
 // puts the art in its guard pose. Aiming straight along a crossbow's stock
 // uses a different baseline from raising the vertical limb of a bow.
 const STANDARD = [32, 0.28, 0.75, 0.19];
+const SHORT_HILT = [32, 0.265, 0.689, 0.19];
+// A few sword paintings don't put the handle at the standard lower corner.
+// The Molten Golem blade also points the opposite way in its inventory art.
+const SWORD_POSE = {
+  bronze_sword: SHORT_HILT,
+  iron_sword: SHORT_HILT,
+  steel_sword: SHORT_HILT,
+  mithril_sword: SHORT_HILT,
+  merlion_blade: [32, 0.202, 0.732, 0.19],
+  dragon_sword: [32, 0.194, 0.726, 0.19],
+  sig_kopitiam_roach_queen: [32, 0.223, 0.741, 0.19],
+  sig_molten_golem: [32, 0.739, 0.213, Math.PI + 0.19],
+};
 const POSE = {
   dagger: [24, 0.29, 0.70, 0.17],
   kerambit: [22, 0.30, 0.68, 0.05],
@@ -35,7 +48,7 @@ const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
   dagger: [24, .72, .25, Math.PI + .17],
-  sword: [32, .73, .25, Math.PI + .19],
+  sword: [32, .715, .224, Math.PI + .19],
   scimitar: [32, .73, .23, Math.PI + .15],
   longsword: [34, .71, .23, Math.PI + .19],
   '2h_sword': [38, .72, .23, Math.PI + .14],
@@ -84,7 +97,7 @@ const AWORTHY_HIGHLIGHT = {
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
 const aworthy = (id) => id?.startsWith('aworthy_');
-const paintPose = (id, type) => (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+const paintPose = (id, type) => SWORD_POSE[id] || (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 
@@ -116,6 +129,33 @@ export function supportPoint(id, hx, hy, motion) {
   return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
 }
 
+/** Guard is zero, the fully raised blade is -1, and contact is +1. */
+export function swordsmanBladePhase(u, hit) {
+  const wind = hit - .21;
+  if (u < wind) return -eased(u / wind);
+  if (u < hit) return 2 * eased((u - wind) / (hit - wind)) - 1;
+  return 1 - eased((u - hit - .065) / (1 - hit - .065));
+}
+
+// Fit one curve through the wind-up, guard and contact so the wrist travels
+// through guard during the cut without a break in its velocity.
+const bladeArc = (phase, guard, wind, contact) => guard
+  + phase * (contact - wind + phase * (contact + wind - 2 * guard)) / 2;
+
+function swordsmanBladeMotion(type, ch, carry, swing) {
+  const parang = type === 'parang', hit = parang ? .49 : .47;
+  const phase = ch?.blade ?? swordsmanBladePhase(swing, hit);
+  const follow = ch ? clamp((ch.whip ?? 0) / .16)
+    : eased((swing - hit - .06) / .10) * (1 - eased((swing - hit - .16) / .2));
+  // Keep the hilt beside the cheek as it lifts, then reach down and out.
+  const sway = carry * (1 - Math.max(0, phase));
+  const x = bladeArc(phase, 11.8, 11, 17.7) - 4.5 * follow + 3 * sway;
+  const y = bladeArc(phase, -8.25, parang ? -13.45 : -11.65, -1.05) + (parang ? 4.5 : 3.4) * follow;
+  const angle = bladeArc(phase, -.4, parang ? -.8 : -.73, parang ? .89 : .72)
+    + (parang ? .45 : .38) * follow - .4 * sway;
+  return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: ch?.strike ?? 0, recoil: 0 };
+}
+
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
   const type = weaponTypeOf(id), ch = opts.anim?.ch;
@@ -123,6 +163,9 @@ export function heldMotion(id, opts, hand = 'main') {
   const walk = opts.gait?.move || 0, step = Math.sin((opts.gait?.phase || 0) * Math.PI) * walk;
   const calm = opts.calm || opts.anim?.calm || opts.low;
   const carry = calm ? 0 : step * (opts.gait?.run ? 0.23 : 0.13);
+  if (!off && opts.jobClass === 'swordsman' && (type === 'sword' || type === 'parang')) {
+    return swordsmanBladeMotion(type, ch, carry, opts.swingK ?? -1);
+  }
   const swing = opts.swingK >= 0 ? Math.sin(Math.PI * Math.min(opts.swingK, 1)) : 0;
   let raised = ch?.draw ?? swing;
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;

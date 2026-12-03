@@ -22,7 +22,7 @@ import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
-import { CREATURE_RIGS, TOWN_IDLE, bossRig, stride, gaitPhase } from './creatureRigs.js';
+import { CREATURE_RIGS, TOWN_IDLE, bossRig, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { RIG_INK, rigSize, inkPart, inkRig, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
@@ -475,9 +475,9 @@ const RIGS = {
       back_near: { piv: [0.361, 0.426], swing: leg(0) },
       front_near: { piv: [0.6378, 0.6166], swing: leg(1) },
       head: { piv: [0.6436, 0.5538], swing: (t, o) => {
-        const a = atkPhase(o.attackK ?? -1);
         const m = o.move ?? (o.moving ? 1 : 0);   // a sniffing nod, in step when walking; a snap forward to bite
-        return a ? 0.12 * a.wind - 0.16 * a.hit : Math.sin(gaitPhase(t, o, 0.022)) * 0.05 * m + Math.sin(t * 0.004) * 0.035 * (1 - m);
+        const rest = Math.sin(gaitPhase(t, o, 0.022)) * 0.05 * m + Math.sin(t * 0.004) * 0.035 * (1 - m);
+        return strikeFrom(atkPhase(o.attackK ?? -1), rest, 0.12, -0.16);
       } },
     },
   },
@@ -485,11 +485,10 @@ const RIGS = {
     order: ['tail', 'claw', 'base', 'head'],
     parts: {
       tail: { piv: [0.4152, 0.7822], swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.0045, 0.009)) * 0.12 },
-      claw: { piv: [0.6989, 0.6441], swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? -0.14 * a.wind + 0.12 * a.hit : Math.sin(t * 0.0035 + 1) * 0.05; } },
+      claw: { piv: [0.6989, 0.6441], swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0035 + 1) * 0.05, -0.14, 0.12) },
       head: { piv: [0.4571, 0.3255], swing: (t, o) => {
-        const a = atkPhase(o.attackK ?? -1);
         const roar = (-.10 * bossRelease(o.castK) + .05 * bossRecoil(o.castK) + .045 * bossBrace(o.windAge)) * (o.calm ? .48 : 1);
-        return (a ? -.06 * a.wind + .07 * a.hit : Math.sin(t * .0021) * .035) + roar;
+        return strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * .0021) * .035, -.06, .07) + roar;
       } },
     },
   },
@@ -2558,10 +2557,10 @@ function heroAttackPose(style, k, accent, beats) {
 const blendHero = poseBlender();
 const HERO_BLEND = ['dx', 'dy', 'rot', 'sx', 'sy'];
 const _heroBody = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
-function puppetEquipment(ctx, opts, rear) {
+function puppetEquipment(ctx, opts, rear, alpha) {
   const { front, back } = PUPPET_WORK[opts.jobClass];
   if (!rear) {
-    drawEquippedArms(ctx, opts, front[0], front[1], back[0], back[1], 1, false, true);
+    drawEquippedArms(ctx, opts, front[0], front[1], back[0], back[1], alpha, false, true);
     return;
   }
   const main = opts.weaponId;
@@ -2636,18 +2635,20 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const g = opts.gait;
       const puppet = PUPPET_HEROES.has(opts.jobClass) && (exact || !opts.appearance?.weapon);
-      const working = anim?.kind === 'skill' || anim?.ch?.mix > 0.05;
+      const workMix = Math.min(1, anim?.ch?.mix || 0);
+      const working = anim?.kind === 'skill' || workMix > 0.01;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
       const back = puppet && (g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
       const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
       const backReady = back?.complete && back.naturalWidth > 0;
       const workReady = work?.complete && work.naturalWidth > 0;
       const ready = north && (backReady || (!puppet || exact) && heroBackReady(opts.jobClass, opts));
-      const view = heroView(g ? opts.entity : null, ready, t, calm);
-      // Work poses are side-on. A previous rear view must not hide the tool
-      // or leave loose fishing gear while its normal turn catches up.
-      const rear = view.rear && !working;
-      if (view.width < 1 && !working) {
+      // Turn through the edge before showing the side-on work pose. A work
+      // pose already in progress and tethered props need their front hand now.
+      const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
+      const view = heroView(g ? opts.entity : null, ready, t, calm || frontNow);
+      const rear = view.rear;
+      if (view.width < 1) {
         const turn = g?.turn ?? opts.turn;
         c.translate(0, -Math.max(0, view.rise - turnHop(turn)));
         c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
@@ -2674,12 +2675,15 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           }
           drawAvatarClothing(c, look, 0, 0, rear, opts.finish);
           if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish);
-          if (working && workReady) {
+          if (exact) puppetEquipment(c, opts, rear, rear ? 1 : 1 - workMix);
+          if (!rear && working && workReady && (!exact || workMix > 0.01)) {
             const joints = PUPPET_WORK[opts.jobClass];
+            c.save();
+            if (exact) c.globalAlpha *= workMix;
             drawHeroArm(c, anim, 'back', -11, joints.back, look);
             drawHeroArm(c, anim, 'front', -11, joints.front, look);
-          } else if (exact) puppetEquipment(c, opts, rear);
-          else if (anim) drawPictureTool(c, anim, look);
+            c.restore();
+          } else if (!rear && !exact && anim) drawPictureTool(c, anim, look);
           drawAvatarHead(c, look, rear, opts.finish);
           if (fancy && pose?.flash > 0 && !look?.body && !look?.head) {
             c.save();
@@ -2693,8 +2697,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       if (layered || pic) {
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
+        const rearSword = exact && rear && opts.jobClass === 'swordsman';
+        if (rearSword) { c.save(); c.scale(-1, 1); }
         if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
         else if (fancy && pose?.front) pose.front(c, k, t);
+        if (rearSword) c.restore();
         return;
       }
     }

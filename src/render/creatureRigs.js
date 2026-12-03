@@ -38,11 +38,13 @@ export const stride = (pair, amp, spd = 0.022) => (t, o) => {
   return plant * amp * m * (o.calm ? .64 : 1) + (o.calm ? 0 : Math.sin(t * 0.003 + pair) * 0.03 * (1 - m));
 };
 const sway = (amp, spd, ph = 0) => (t, o) => Math.sin(travelPhase(t, o.walk, spd, spd * 1.8) + ph) * amp;
-// The striking limb: drawn back on the wind-up, thrown forward on the blow.
-const strike = (back, fwd, idle = 0.04, ph = 0) => (t, o) => {
-  const a = atkPhase(o.attackK ?? -1);
-  return a ? -back * a.wind + fwd * a.hit : Math.sin(t * 0.0032 + ph) * idle;
-};
+// Start the wind-up from the pose on screen. Leave the full wind-up and hit
+// angles on their original beats, then give the limb back to its normal motion.
+export const strikeFrom = (a, rest, wind, hit) => a ? rest * (1 - a.wind - a.hit) + wind * a.wind + hit * a.hit : rest;
+const strike = (back, fwd, idle = 0.04, ph = 0) => (t, o) =>
+  strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0032 + ph) * idle, -back, fwd);
+const farArmStride = stride(0, 0.16, 0.02);
+const nearArmStride = stride(1, 0.14, 0.02);
 const wingBeat = (t, o, speed, phase = 0) => {
   const a = atkPhase(o.attackK ?? -1);
   const flap = Math.sin(t * (speed || .02) + phase) * (o.calm ? .55 : 1);
@@ -61,7 +63,7 @@ function bossStrikeLimb(o, t, strikeJoin = 0) {
 function bossLimbSwing(t, o, strikeJoin = 0) {
   const attackK = o.attackK ?? -1;
   const a = atkPhase(attackK);
-  const angle = a ? -0.32 * a.wind + 0.3 * a.hit : Math.sin(t * 0.0032) * 0.05;
+  const angle = strikeFrom(a, Math.sin(t * 0.0032) * 0.05, -0.32, 0.3);
   // A few alternate limbs are already drawn well into the strike. Line them
   // up at the swaps, then ease out the correction by the time the blow lands.
   let join = 0;
@@ -81,7 +83,14 @@ const PLANS = {
     back_far: { swing: stride(1, 0.38) }, front_far: { swing: stride(0, 0.38) },
     back_near: { swing: stride(0, 0.38) }, front_near: { swing: stride(1, 0.38) },
     tail: { swing: sway(0.14, 0.006) },
-    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1), m = walking(o); return a ? 0.1 * a.wind - 0.14 * a.hit : Math.sin(gaitPhase(t, o, 0.022)) * 0.045 * m + Math.sin(t * 0.004) * 0.03 * (1 - m); }, swap: ['head_open', fierce] },
+    head: {
+      swing: (t, o) => {
+        const m = walking(o);
+        const rest = Math.sin(gaitPhase(t, o, 0.022)) * 0.045 * m + Math.sin(t * 0.004) * 0.03 * (1 - m);
+        return strikeFrom(atkPhase(o.attackK ?? -1), rest, 0.1, -0.14);
+      },
+      swap: ['head_open', fierce],
+    },
   },
   // Spiders, scorpions and crabs: the leg rows scuttle, the near claw opens on the wind-up and snaps shut.
   crawl: {
@@ -93,8 +102,8 @@ const PLANS = {
   // Upright fighters: legs march, arms swing against them, the weapon arm winds back and cuts.
   biped: {
     leg_far: { swing: stride(1, 0.32, 0.02) }, leg_near: { swing: stride(0, 0.32, 0.02) },
-    arm_far: { swing: (t, o) => stride(0, 0.16, 0.02)(t, o) + cast(o) * -0.3 },
-    arm_near: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? -0.4 * a.wind + 0.35 * a.hit : stride(1, 0.14, 0.02)(t, o) - cast(o) * 0.3; } },
+    arm_far: { swing: (t, o) => farArmStride(t, o) - cast(o) * 0.3 },
+    arm_near: { swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), nearArmStride(t, o) - cast(o) * 0.3, -0.4, 0.35) },
     head: { swing: (t, o) => Math.sin(t * 0.0035) * 0.04 - cast(o) * 0.06, swap: ['head_attack', fierce] },
     cape: { swing: sway(0.1, 0.005, 1) },
     tail: { swing: sway(0.14, 0.006, 2) },
@@ -120,7 +129,11 @@ const PLANS = {
     tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .0045, .0081)) * (o.calm ? .06 : .12) + recoil(o) * .085 },
     limb2: { swing: (t, o) => Math.sin(t * .003 + 2) * .05 - release(o) * .24 + recoil(o) * .08 - brace(o) * .05 },
     limb: { swing: bossLimbSwing, swap: ['limb_strike', bossStrikeLimb] },
-    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return (a ? -.06 * a.wind + .08 * a.hit : Math.sin(t * .0021) * .035) - release(o) * .105 + recoil(o) * .045 + brace(o) * .064; }, swap: ['head_roar', bossRoars] },
+    head: {
+      swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * .0021) * .035, -.06, .08)
+        - release(o) * .105 + recoil(o) * .045 + brace(o) * .064,
+      swap: ['head_roar', bossRoars],
+    },
     gem: { grow: (t, o) => 1 + (o.calm ? 0 : Math.sin(t * .004) * .04) + release(o) * .26 + brace(o) * .1 },
   },
   // --- Part E plans: snakes, swimmers and the pitcher plant ---
@@ -128,21 +141,24 @@ const PLANS = {
   // (and rattles as it coils to strike). The coils themselves move with the whole body (BODY below).
   slither: {
     tail: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 1.2) * 0.16 + (a ? Math.sin(t * 0.05) * 0.1 * a.wind : 0); } },
-    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? -0.28 * a.wind + 0.3 * a.hit : Math.sin(t * 0.0032) * 0.05 + Math.sin(t * 0.0011) * 0.03; }, swap: ['head_attack', fierce] },
+    head: {
+      swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0032) * 0.05 + Math.sin(t * 0.0011) * 0.03, -0.28, 0.3),
+      swap: ['head_attack', fierce],
+    },
   },
   // Sharks and dolphins: the tail fin sweeps (faster when swimming), the fins paddle, the head nods and opens its jaws to bite.
   swim: {
     tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.006, 0.016)) * 0.2 },
     arm_far: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 2.2) * 0.16 },
     arm_near: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, 0.005, 0.012) + 0.6) * 0.2 },
-    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? 0.08 * a.wind - 0.14 * a.hit : Math.sin(t * 0.003) * 0.035; }, swap: ['head_attack', fierce] },
+    head: { swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.003) * 0.035, 0.08, -0.14), swap: ['head_attack', fierce] },
   },
   // The pitcher plant: the leaves wave, the trap head bobs, rears back on the wind-up, then snaps forward wide open.
   plant: {
     arm_far: { swing: (t, o) => sway(0.1, 0.0035, 2)(t, o) - 0.18 * (atkPhase(o.attackK ?? -1)?.wind || 0) },
     arm_near: { swing: (t, o) => sway(0.12, 0.004, 0.5)(t, o) + 0.22 * (atkPhase(o.attackK ?? -1)?.wind || 0) },
     head: {
-      swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? -0.32 * a.wind + 0.36 * a.hit : Math.sin(t * 0.0028) * 0.06; },
+      swing: (t, o) => strikeFrom(atkPhase(o.attackK ?? -1), Math.sin(t * 0.0028) * 0.06, -0.32, 0.36),
       grow: (t, o) => 1 + 0.12 * (atkPhase(o.attackK ?? -1)?.hit || 0),   // the lunge: the trap swells towards its target
       swap: ['head_attack', fierce],
     },

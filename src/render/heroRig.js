@@ -249,7 +249,7 @@ export function drawHeroRig(ctx, opts = {}) {
   if (exactWeapons(opts)) {
     // Keep the rig body and its feet, without any baked class weapons.
     // The shield, palm or free hand remains at its own shoulder.
-    const fx = osh || (brawler ? BRAWLER_SHOULDERS.back : [-10, -9]);
+    const fx = osh || (swordsman ? BUCKLER : brawler ? BRAWLER_SHOULDERS.back : [-10, -9]);
     const paintedShield = opts.hasShield && !look?.shield;
     const shieldArm = paintedShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
       : paintedShield && swordsman ? BUCKLER : null;

@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { HERO_RIG_PARTS, HERO_RIG_CLASSES, heroRigSrc, swordsmanPose, heroRigPose, drawHeroRig } from '../src/render/heroRig.js';
-import { sampleHeroClip } from '../src/render/heroanim.js';
+import { blendHeroFrame, CLIP_BLEND_MS, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { ANIM_ART, drawHeroBack } from '../src/render/heroAnimArt.js';
+import { heldArtPoint, heldMotion } from '../src/render/heldWeapons.js';
+import { weaponTypeOf } from '../src/data/classes.js';
 
 test('Swordsman rig artwork is complete', () => {
   for (const part of HERO_RIG_PARTS) assert.ok(existsSync(new URL('../' + heroRigSrc(part), import.meta.url)), part);
@@ -24,6 +26,60 @@ test('Swordsman strike winds up, reaches forward and recovers to idle', () => {
   assert.equal(swordsmanPose({}, 0, 0.55).strike, 1);
   assert.deepEqual(swordsmanPose({}, 0, 0), idle);
   assert.deepEqual(swordsmanPose({}, 0, 1), idle);
+});
+
+test('equipped Swordsman blades cut out of a raised guard at their own impact beat', () => {
+  for (const [weaponId, tip] of [
+    ['bronze_sword', [.81, .26]], ['aworthy_sword', [.12, .95]],
+    ['sig_molten_golem', [.14, .90]], ['eternal_parang', [.90, .10]],
+  ]) {
+    const weapon = weaponTypeOf(weaponId), clip = weaponClipId(weapon);
+    const opts = { jobClass: 'swordsman', weapon, weaponId };
+    const [hit] = sampleHeroClip(clip, 0, opts).hits;
+    for (const facing of [1, -1]) {
+      const [sx, sy] = facing === 1 ? [2.1, -10] : ANIM_ART.swordsman.back.weaponShoulder;
+      const sample = (u) => {
+        const motion = heldMotion(weaponId, { ...opts, anim: sampleHeroClip(clip, u, opts) });
+        const wrist = [sx + facing * Math.sin(motion.turn) * motion.length, sy + Math.cos(motion.turn) * motion.length];
+        return { wrist, edge: heldArtPoint(weaponId, ...wrist, motion.angle, ...tip, facing) };
+      };
+      const guard = sample(0), wind = sample(hit - .21), contact = sample(hit), follow = sample(hit + .16);
+      const [hx, hy] = guard.wrist;
+      assert.ok(facing * (hx - sx) > 10 && hy < sy - 7, `${weaponId} holds its wrist beside the cheek`);
+      assert.ok(facing * (guard.edge[0] - hx) > 9 && guard.edge[1] < hy - 12, `${weaponId} points up and out in guard`);
+      assert.ok(wind.wrist[1] < hy - 3 && wind.edge[1] < guard.edge[1] - 5, `${weaponId} lifts for the cut`);
+      assert.ok(facing * (contact.wrist[0] - hx) > 5 && contact.wrist[1] > hy + 6, `${weaponId} reaches down and out at contact`);
+      assert.ok(facing * (contact.edge[0] - wind.edge[0]) > 17 && contact.edge[1] > wind.edge[1] + 22, `${weaponId} sweeps through the contact point`);
+      assert.ok(follow.edge[1] > contact.edge[1] + 6, `${weaponId} finishes below contact`);
+      assert.deepEqual(sample(1), guard, `${weaponId} leaves the clip in the same guard`);
+      let previous = guard.edge;
+      for (let i = 1; i <= 160; i++) {
+        const { edge } = sample(i / 160);
+        assert.ok(Math.hypot(edge[0] - previous[0], edge[1] - previous[1]) < 4.5, `${weaponId} blade continuity at ${i / 160}`);
+        previous = edge;
+      }
+    }
+    const direct = heldMotion(weaponId, { ...opts, swingK: hit });
+    const animated = heldMotion(weaponId, { ...opts, anim: sampleHeroClip(clip, hit, opts) });
+    assert.equal(direct.angle, animated.angle, `${weaponId} preview uses the same cut`);
+    assert.equal(direct.turn, animated.turn);
+  }
+});
+
+test('the equipped blade eases back to guard when a tool action interrupts a cut', () => {
+  const opts = { jobClass: 'swordsman', weapon: 'sword', weaponId: 'bronze_sword' };
+  const state = {};
+  const motion = (id, u, now, info = opts) => heldMotion(opts.weaponId, {
+    ...opts, anim: blendHeroFrame(state, sampleHeroClip(id, u, info), now),
+  });
+  const [hit] = sampleHeroClip('slash', 0, opts).hits;
+  const contact = motion('slash', hit, 0);
+  assert.deepEqual(motion('woodcut', 0, 16), contact);
+  const halfway = motion('woodcut', .1, 16 + CLIP_BLEND_MS / 2);
+  const guard = motion('woodcut', .2, 16 + CLIP_BLEND_MS);
+  assert.ok(guard.angle < halfway.angle && halfway.angle < contact.angle);
+  assert.deepEqual(motion('idle', 0, 200), guard);
+  assert.deepEqual(motion('walk', 0, 400, { jobClass: 'rogue' }), guard);
 });
 
 test('rig falls back headlessly and waits for every part before drawing', () => {

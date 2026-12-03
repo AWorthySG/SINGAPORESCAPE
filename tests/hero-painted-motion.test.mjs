@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { ANIM_ART, drawHeroBack, drawSwingArm, heroBackReady } from '../src/render/heroAnimArt.js';
 import { sampleHeroClip } from '../src/render/heroanim.js';
 import { heroWalk } from '../src/render/motionkit.js';
+import { drawPlayer } from '../src/render/sprites.js';
 
 function withPictures(run) {
   const previous = globalThis.Image;
@@ -21,10 +22,10 @@ function withPictures(run) {
 }
 
 function recordArt() {
-  const draws = [], stack = [], fists = [];
+  const draws = [], stack = [], fists = [], trails = [];
   let angle = 0, scale = 1, x = 0, y = 0;
   return {
-    globalAlpha: 1, draws, fists,
+    globalAlpha: 1, draws, fists, trails,
     save() { stack.push([angle, scale, x, y, this.globalAlpha]); },
     restore() { [angle, scale, x, y, this.globalAlpha] = stack.pop(); },
     rotate(turn) { angle += turn; },
@@ -34,7 +35,12 @@ function recordArt() {
       y += scale * (Math.sin(angle) * dx + Math.cos(angle) * dy);
     },
     drawImage(img, dx, dy, w, h) { draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha }); },
-    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, arc(x, y) { fists.push([x, y]); }, fill() {}, stroke() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, clip() {},
+    arc(cx, cy, radius) {
+      fists.push([cx, cy]);
+      if (radius >= 12) trails.push(x + scale * (Math.cos(angle) * cx - Math.sin(angle) * cy));
+    },
+    fill() {}, stroke() {},
   };
 }
 
@@ -125,6 +131,40 @@ test('the Swordsman carries a buckler in the rear view while a shield is equippe
     const ctx = recordArt();
     assert.ok(drawHeroBack(ctx, { jobClass: 'swordsman', backView: true, hasShield }));
     assert.ok(ctx.draws.some(({ src }) => src.endsWith(hasShield ? '_backbuckler.webp' : '_backother.webp')));
+  }
+}));
+
+test('the exact Swordsman uses painted hands and the same rear buckler socket through a cut', () => withPictures(() => {
+  const swordsman = { jobClass: 'swordsman', backView: true, hasShield: true, weaponId: 'bronze_sword' };
+  const rearAt = (u, arm) => {
+    const ctx = recordArt();
+    const anim = u === null ? undefined : sampleHeroClip('slash', u, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' });
+    assert.ok(drawHeroBack(ctx, { ...swordsman, anim }));
+    const sleeve = ctx.draws.filter(({ src }) => src.endsWith(`/swordsman_${arm}.webp`));
+    assert.equal(sleeve.length, 2, 'the clipped arm and fingertips frame the equipped blade');
+    assert.ok(sleeve.every(({ x, y }) => x < 0 && y < 0), 'the arm stays on the rear weapon shoulder');
+    assert.equal(ctx.fists.length, 0, 'no round placeholder fist sits over the painted hand');
+    assert.deepEqual(ctx.draws.filter(({ src }) => src.includes('/item-')).map(({ src }) => src.split('/').at(-1)), ['item-bronze_sword.webp']);
+    const shield = ctx.draws.filter(({ src }) => src.endsWith('/swordsman_backbuckler.webp'));
+    assert.equal(shield.length, 1, 'one painted buckler remains on the opposite shoulder');
+    assert.ok(shield[0].x > 0 && shield[0].y < 0);
+    return shield[0].angle;
+  };
+  assert.notEqual(rearAt(null, 'backarm'), rearAt(0.47, 'backstrike'), 'the shield reacts as the cut lands');
+}));
+
+test('the Swordsman’s rear slash trail follows the sword to the other side', () => withPictures(() => {
+  const north = { dx: 0, dy: -1 };
+  for (const [facing, weaponId, direction] of [
+    [{ dx: 1, dy: 0 }, 'bronze_sword', 1],
+    [north, 'bronze_sword', -1],
+    [north, undefined, 1],
+  ]) {
+    const ctx = new Proxy(recordArt(), { get: (obj, key) => key in obj ? obj[key] : () => {} });
+    const anim = sampleHeroClip('slash', 0.48, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' });
+    drawPlayer(ctx, 0, 0, { jobClass: 'swordsman', weaponId, hasWeapon: true, facing, calm: true, anim });
+    assert.ok(ctx.trails.length > 0, 'the rendered swing leaves a trail');
+    assert.ok(ctx.trails.every(x => x * direction > 0), 'the trail is on the sword side only');
   }
 }));
 

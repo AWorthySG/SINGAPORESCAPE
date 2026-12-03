@@ -171,8 +171,9 @@ export function townGesture(id, t, offset, walk, move) {
   const g = TOWN_GESTURES[id];
   if (!g) return null;
   const time = ((t + offset) % g.period) / g.workMs;
-  const work = move < .06 && time < 1;
-  const sweep = work ? Math.sin(time * Math.PI * g.strokes) ** 2 : 0;
+  const weight = 1 - smooth(seg(move, .03, .64));
+  const work = weight > 0 && time < 1;
+  const sweep = work ? Math.sin(time * Math.PI * g.strokes) ** 2 * weight : 0;
   return { work, arm: g.arm * sweep, rock: g.rock * stepRock(walk) * move + g.nod * sweep,
     lift: g.lift * stepLift(walk) * move };
 }

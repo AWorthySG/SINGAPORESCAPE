@@ -91,6 +91,8 @@ test('visited stops, cosmetic gear, boss credits and personal records survive a 
 test('raincaps grow for one harvest after rain and the tide changes the walking route', () => {
   const game = new Game({ layout: 'singapore' });
   const { raincapPatch, tidalRoute: route } = game.world;
+  const poses = [];
+  game.bus.on('skillpose', (event) => poses.push(event));
   assert.ok(raincapPatch);
   assert.ok(gatherSources().some((source) => source.gives.some(({ id }) => id === 'raincap_mushroom')));
   assert.equal(gatherRaincaps(game), false);
@@ -100,6 +102,7 @@ test('raincaps grow for one harvest after rain and the tide changes the walking 
   assert.ok(gatherRaincaps(game));
   assert.equal(gatherRaincaps(game), false);
   assert.equal(game.inventory.count('raincap_mushroom'), 3);
+  assert.deepEqual(poses, [{ id: 'forage', prop: 'raincap_mushroom', target: raincapPatch }]);
 
   syncFieldSites(game, 0);
   assert.equal(route.open, true);
