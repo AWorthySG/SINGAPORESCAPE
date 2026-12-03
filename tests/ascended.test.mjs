@@ -84,9 +84,10 @@ test('the Sniper\'s ascended rifle drops from its boss, and the Codex lists it',
 const SIG_LVL = Object.fromEntries(SIG_BOSSES.map((b) => [b[0], b[1]]));
 const topSigsOf = (classId) => Object.values(ITEMS).filter((it) => it.signature?.classId === classId && SIG_LVL[it.signature.boss] >= ASCENDED_LEVEL);
 const reqOf = (it) => Math.max(1, ...Object.values(it.equip.req || {}));
-/** The class's eternal weapon: the plain weapon of its type with the highest requirement. */
+/** The class's highest weapon of its type through the Eternal tier. */
 function eternalFor(type) {
-  const plain = Object.values(ITEMS).filter((it) => it.equip?.slot === 'weapon' && it.equip.weaponType === type && !it.signature && !it.tool);
+  const plain = Object.values(ITEMS).filter((it) => it.equip?.slot === 'weapon' && it.equip.weaponType === type
+    && !it.signature && !it.tool && !it.aworthy);
   const top = Math.max(...plain.map(reqOf));
   return plain.filter((it) => reqOf(it) === top);
 }

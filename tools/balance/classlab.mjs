@@ -9,7 +9,7 @@
 //    stat points spent with spendAllStats();
 //  - per slot, the best piece the class can wear at L by the game's own
 //    Equip-best score (offenceFirstScore), weapon of the class's main type; boss
-//    uniques and signature weapons left out; dual wielders hold two of the weapon
+//    uniques, signature weapons and boss-crest equipment left out; dual wielders hold two of the weapon
 //    (a Monk its best monk gloves in the off-hand, as Equip best would);
 //  - plenty of matching arrows and of every rune, and (Merchant) a billion coins;
 //  - XP gain frozen, so a long fight doesn't level the character up mid-run.
@@ -30,9 +30,9 @@ import * as Mercs from '../../src/game/mercenary.js';
 
 export const CLASS_IDS = CLASSES.map((c) => c.id);
 
-// Boss uniques and signature weapons drop only from their own boss: left out.
+// Baseline builds leave out gear that depends on specific boss victories.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang']);
-const isUnique = (id) => UNIQUES.has(id) || !!ITEMS[id].signature;
+const isBossGear = (id) => UNIQUES.has(id) || ITEMS[id].signature || ITEMS[id].aworthy;
 
 const MONS = ALL_MONSTER_IDS.map((id) => ({ id, d: getNpc(id) })).filter((m) => m.d.attackable && !m.d.boss && !m.d.fixed);
 /** Three monsters near the level: one weak to melee, one to ranged, one to magic. */
@@ -88,7 +88,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   const cands = {}, seconds = [];
   for (const [id, it] of Object.entries(ITEMS)) {
     const e = it.equip;
-    if (!e || it.tool || isUnique(id) || !g._canEquipNow(id)) continue;
+    if (!e || it.tool || isBossGear(id) || !g._canEquipNow(id)) continue;
     if (e.slot === 'weapon' && e.weaponType === SECONDARY_WEAPON[cls]) seconds.push(id);
     if (e.slot === 'weapon' && e.weaponType !== C.weapon) continue;
     (cands[e.slot] ||= []).push(id);
