@@ -49,12 +49,12 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
-function newGame() {
+function newGame(classId = 'corsair') {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game();
   g.start();
-  g.chooseStartingStyle('melee');
+  g.chooseClass(classId);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the work
   return g;
@@ -482,18 +482,22 @@ test('a save from before Enchanting loads at level 1 with no glyphs; a new save 
   assert.equal(g3.enchanting.charm.ms, 123000);
 });
 
-test('Equip best leaves a glyphed piece on rather than swap it for a plain one (glyphs stay on their item)', async () => {
-  const { pickGain } = await import('../src/game/bestpick.js');
-  const g = newGame(), sword = g.equipment.get('weapon');
-  // A stronger sword of the same line that the player can wield.
-  const better = Object.keys(ITEMS).find((id) => ITEMS[id].equip?.weaponType === ITEMS[sword].equip.weaponType && id !== sword && g._canEquipNow(id)
-    && (ITEMS[id].equip.bonuses?.attack || 0) > (ITEMS[sword].equip.bonuses?.attack || 0));
-  assert.ok(better, 'a better sword to test with');
-  g.inventory.add(better, 1);
-  const s = g.inventory.slots.find((x) => x?.id === better);
-  assert.ok((pickGain(g, s)?.rank || 0) > 0, 'plain: Equip best would wear it');
-  g.enchanting.glyphs[sword] = [{ k: 'ember', t: 1, e: 0 }]; g.enchanting._fx = null;
-  assert.equal(pickGain(g, s), null, 'glyphed: Equip best keeps it on');
+test('Equip best upgrades a glyphed main-hand weapon and leaves the glyph on the old item', () => {
+  const g = newGame('swordsman');
+  const sword = g.equipment.get('weapon'), replacement = 'rune_sword', glyph = glyphId('ember', 1);
+  setLevel(g, 'attack', 200);
+  setLevel(g, 'enchanting', 10);
+  g.inventory.add(replacement, 1);
+  g.inventory.add(glyph, 1);
+  assert.ok(g.enchanting.bind(sword, glyph));
+  assert.ok(g.enchanting.power().ember);
+
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('weapon'), replacement);
+  assert.ok(g.inventory.has(sword));
+  assert.deepEqual(g.enchanting.on(sword), [{ k: 'ember', t: 1, e: 0 }]);
+  assert.deepEqual(g.enchanting.on(replacement), []);
+  assert.equal(g.enchanting.power().ember, undefined);
 });
 
 // ---------------- The second circle and the chance kinds ----------------

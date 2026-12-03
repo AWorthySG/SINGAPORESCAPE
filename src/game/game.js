@@ -7021,7 +7021,7 @@ export class Game {
       ? compareGear(s.id, base.equipment, slot, null, mode) : null;
     // A better piece takes over the old one's refine and enchantments (carry.js),
     // worked out before the swap while the old piece is still the one worn.
-    const carry = planCarry(this.equipment, s.id, slot, q);
+    const carry = planCarry(this.equipment, s.id, slot, q, { upgrade: opts.carryUpgrade });
     this.inventory.removeAt(index, 1);
     const prev = this.equipment.get(slot), prevQ = this.equipment.qualityIn(slot);
     this.equipment.set(slot, s.id, q);

@@ -13,7 +13,8 @@ import { aOrAn } from '../core/utils.js';
 // forth can never make more of anything):
 //   better     a higher tier (a bigger base rating, the measure the gear guide
 //              ranks a slot by) or an upgrade by compareGear, the same verdict
-//              the tooltip and the chat give. A weapon must keep its style
+//              the tooltip and the chat give, or a swap that wins Equip best's
+//              comparison. A weapon must keep its style
 //              (a staff never takes a sword's upgrades), and an off-hand
 //              weapon only takes over from an off-hand weapon, not a shield.
 //   refine     the two pieces swap refine levels, but at most ★10 goes across:
@@ -45,13 +46,13 @@ import { aOrAn } from '../core/utils.js';
 export const CARRY_CAP = 10;
 
 /** Is `newId` (a copy of quality `q`) a better piece than `oldId` worn in `slot`, so it should take its upgrades? */
-export function isBetterPiece(newId, oldId, equipment, slot, q = null) {
+export function isBetterPiece(newId, oldId, equipment, slot, q = null, upgrade = false) {
   if (!newId || !oldId || newId === oldId) return false;
   const a = getItem(newId).equip, b = getItem(oldId).equip;
   if (!a?.bonuses || !b?.bonuses) return false;
   if ((a.slot === 'weapon' || b.slot === 'weapon') && (a.slot !== b.slot || weaponStyle(newId) !== weaponStyle(oldId))) return false;
   if (a.slot !== 'weapon' && a.slot !== b.slot) return false;
-  if (gearRating(newId) > gearRating(oldId)) return true;   // a higher tier
+  if (upgrade || gearRating(newId) > gearRating(oldId)) return true;
   return compareGear(newId, equipment, slot, q)?.verdict === 'upgrade';
 }
 
@@ -61,10 +62,10 @@ const linesWorth = (lines) => lines.reduce((s, l) => s + l.value / (ENCHANT_STEP
 /** What would move if `newId` (a copy of quality `q`) went into `slot` now (call it before the swap).
  *  Returns null when nothing would, or { from, to, slot, refine, enchants }:
  *  refine { carried, oldLeft } and enchants { moved, skipped, oldLeft }, each
- *  null when that part doesn't move. */
-export function planCarry(equipment, newId, slot, q = null) {
+ *  null when that part doesn't move. `upgrade` is a swap that won Equip best's comparison. */
+export function planCarry(equipment, newId, slot, q = null, { upgrade = false } = {}) {
   const oldId = equipment.get(slot);
-  if (!isBetterPiece(newId, oldId, equipment, slot, q)) return null;
+  if (!isBetterPiece(newId, oldId, equipment, slot, q, upgrade)) return null;
   // Which record each side reads: the old piece as worn now, the new one once worn there.
   const fromCopy = equipment.copyIn?.(slot) || 'main', toCopy = equipment.copyFor?.(newId, slot) || 'main';
   // The main record stays in use while the type is worn in the other hand.
