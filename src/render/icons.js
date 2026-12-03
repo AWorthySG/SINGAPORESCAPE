@@ -1028,7 +1028,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
-  for (const { id, baseId } of CLASS_EQUIPMENT) if (id === baseId) ITEM_ART.add(id);
+  const classGearFallback = {
+    ...rewardFallback, hands: I.kampong_gauntlets, feet: I.bronze_boots,
+  };
+  for (const { id, slot } of CLASS_EQUIPMENT) {
+    ITEM_ART.add(id);
+    I[id] = classGearFallback[slot];
+  }
   // Gameplay art pack: endgame fish and dishes, crops and seeds, brews, Hunter
   // catches and lures, jewellery, the casino chip and Pest Control's goods.
   for (const id of ['raw_dorado', 'grilled_dorado', 'raw_bluefin_tuna', 'tuna_sashimi', 'raw_sailfish', 'sambal_sailfish',

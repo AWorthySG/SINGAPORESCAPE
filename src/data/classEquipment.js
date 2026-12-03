@@ -4,7 +4,7 @@
 const designs = [
   ['rogue', 'Smokeweave gloves', 'hands', 'melee', { crit: 4, lifesteal: 2 }],
   ['swordsman', 'Guardline signet', 'ring', 'melee', { atkPct: 3, defence: 7 }],
-  ['corsair', 'Tidemark boots', 'feet', 'melee', { haste: 4, lifesteal: 1 }],
+  ['corsair', 'Tidemark boots', 'feet', 'melee', { haste: 4, lifesteal: 1, atkPct: 6 }],
   ['paladin', 'Sunward amulet', 'amulet', 'melee', { prayer: 8, pierce: 3 }],
   ['knight', 'Bastion mantle', 'cape', 'melee', { defence: 13, hp: 8 }],
   ['berserker', 'Roarband', 'ring', 'melee', { critDmg: 10, atkPct: 2 }],
@@ -38,9 +38,8 @@ const bases = {
 };
 
 export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits]) => {
-  const baseId = `class_gear_${classId}`;
   return {
-    id: tier.prefix + baseId, baseId, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style,
+    id: `${tier.prefix}class_gear_${classId}`, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style,
     power: bases[slot][index], defence: ['hands', 'feet'].includes(slot) ? (index ? 23 : 11) : (index ? 7 : 3),
     traits: Object.fromEntries(Object.entries(traits).map(([stat, value]) => [stat, Math.round(value * (index ? 1.8 : 1))])),
     wear: tier.wear, value: tier.value, bosses: tier.bosses,

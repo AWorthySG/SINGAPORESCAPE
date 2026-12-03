@@ -1291,13 +1291,12 @@ for (const { id, name, slot, style, minLevel, defenceLevel, power, mobDmg, value
 }
 
 for (const gear of CLASS_EQUIPMENT) {
-  const { id, baseId, name, slot, classId, style, wear, power, traits, defence, value } = gear;
+  const { id, name, slot, classId, style, wear, power, traits, defence, value } = gear;
   const fightStyle = style === 'dance' ? 'melee' : style;
   const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[style];
   const icon = { ring: '💍', amulet: '📿', cape: '🧣', hands: '🧤', feet: '🥾' }[slot];
   RAW[id] = { name, icon, value, classEquipment: true,
     examine: `Made for the ${classId[0].toUpperCase() + classId.slice(1)}'s fighting style.`,
-    ...(id !== baseId ? { artFrom: [baseId, 'sepia(.8) saturate(1.45) brightness(1.15)'] } : {}),
     equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
       bonuses: { ...accessoryStats(fightStyle, power), ...traits, defence: defence + (traits.defence || 0) } } };
 }
