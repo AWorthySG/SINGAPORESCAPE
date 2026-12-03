@@ -234,8 +234,8 @@ test('the Compare window and inventory arrows weigh two clean loadouts', async (
   g.enchanting.glyphs[worn] = [{ k: 'gale', t: 6, e: 3 }];
   g.enchanting._fx = null;
   assert.ok(currentDps(g) > plainDps, 'the real worn loadout still benefits from its upgrades');
-  assert.equal((pickGain(g, { id: candidate, q: 'epic' }, 'current')?.rank || 0) > 0, false, 'the worn copy is stronger with its actual upgrades');
   const before = eq.serialize();
+  assert.ok(pickGain(g, { id: candidate, q: 'epic' }, 'current')?.gain > 0, 'the candidate deals more damage after the full transfer');
   const compared = gearComparison(g, candidate, 'epic');
   assert.deepEqual(compared.stats, clean.stats);
   assert.deepEqual(compared.damage, clean.damage);

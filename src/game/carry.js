@@ -145,9 +145,9 @@ export function carryMessages(plan) {
   const out = [`Your ${carrySummary(plan)} ${n > 1 ? 'carry' : 'carries'} over to your ${to}.`];
   const left = [];
   if (plan.refine?.oldLeft) left.push(refineTag(plan.refine.oldLeft));
-  // (Lines that couldn't move are named on their own below.)
-  const traded = plan.enchants ? plan.enchants.oldLeft.slice(plan.enchants.skipped.length) : [];
-  if (traded.length) left.push(traded.map(enchantLabel).join(', '));
+  // Incompatible lines are listed separately below.
+  const remaining = plan.enchants ? plan.enchants.oldLeft.slice(plan.enchants.skipped.length) : [];
+  if (remaining.length) left.push(remaining.map(enchantLabel).join(', '));
   if (left.length) out.push(`Your ${from} keeps ${left.join(' and ')}.`);
   if (plan.enchants?.skipped.length) {
     out.push(`${plan.enchants.skipped.map(enchantLabel).join(', ')} can't go on ${aOrAn(to)}, so ${plan.enchants.skipped.length > 1 ? 'they stay' : 'it stays'} on your ${from}.`);
