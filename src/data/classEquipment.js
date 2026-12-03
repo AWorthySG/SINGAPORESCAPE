@@ -1,0 +1,55 @@
+// Each class has two ranks of its own piece. The slot and secondary stats
+// follow its fighting style, and both ranks can be crafted or won in combat.
+// Kept independent of the item and class registries so both can read the table.
+const designs = [
+  ['rogue', 'Smokeweave gloves', 'hands', 'melee', { crit: 4, lifesteal: 2 }],
+  ['swordsman', 'Guardline signet', 'ring', 'melee', { atkPct: 3, defence: 7 }],
+  ['corsair', 'Tidemark boots', 'feet', 'melee', { haste: 4, lifesteal: 1 }],
+  ['paladin', 'Sunward amulet', 'amulet', 'melee', { prayer: 8, pierce: 3 }],
+  ['knight', 'Bastion mantle', 'cape', 'melee', { defence: 13, hp: 8 }],
+  ['berserker', 'Roarband', 'ring', 'melee', { critDmg: 10, atkPct: 2 }],
+  ['juggernaut', 'Granite tread boots', 'feet', 'melee', { defence: 9, pierce: 5 }],
+  ['gladiator', 'Arena handwraps', 'hands', 'melee', { bossDmg: 6, haste: 2 }],
+  ['lancer', 'Pennant cape', 'cape', 'melee', { pierce: 4, haste: 2 }],
+  ['brawler', 'Knockout wraps', 'hands', 'melee', { crit: 3, critDmg: 6 }],
+  ['samurai', 'Crane crest pendant', 'amulet', 'melee', { crit: 4, critDmg: 5 }],
+  ['halberdier', 'Gatebreaker signet', 'ring', 'melee', { bossDmg: 5, pierce: 4 }],
+  ['monk', 'Stillwater wraps', 'hands', 'melee', { lifesteal: 3, hp: 10 }],
+  ['merchant', 'Ledger charm', 'amulet', 'ranged', { mobDmg: 6, hp: 6 }],
+  ['archer', 'Fletchguard bracers', 'hands', 'ranged', { haste: 3, mobDmg: 4 }],
+  ['ranger', 'Trailwind cloak', 'cape', 'ranged', { pierce: 4, lifesteal: 2 }],
+  ['pistoler', 'Twinshot gloves', 'hands', 'ranged', { haste: 4, crit: 2 }],
+  ['sniper', 'Farwatch signet', 'ring', 'ranged', { critDmg: 8, bossDmg: 4 }],
+  ['ninja', 'Nightstep tabi', 'feet', 'ranged', { crit: 4, haste: 2 }],
+  ['wizard', 'Stormscript pendant', 'amulet', 'magic', { magPct: 3, pierce: 3 }],
+  ['sorcerer', 'Quickweave gloves', 'hands', 'magic', { haste: 4, magPct: 2 }],
+  ['priest', 'Dawnbell pendant', 'amulet', 'magic', { prayer: 10, lifesteal: 2 }],
+  ['zealot', 'Ashen vow mantle', 'cape', 'magic', { magPct: 4, bossDmg: 3 }],
+  ['dancer', 'Ribbonstep anklets', 'feet', 'dance', { haste: 3, lifesteal: 3 }],
+];
+
+export const CLASS_EQUIPMENT_DROP_CHANCE = 0.16;
+const tiers = [
+  { prefix: '', wear: 60, craft: 55, gem: 'emerald', bar: 'mithril_bar', barQty: 3, xp: 180, value: 18000, bosses: ['bellroot_warden'] },
+  { prefix: 'gilded_', wear: 165, craft: 155, gem: 'diamond', bar: 'orichalcum_bar', barQty: 4, xp: 660, value: 440000, bosses: ['porcelain_tide_queen', 'monsoon_weaver'] },
+];
+const bases = {
+  hands: [7, 19], feet: [6, 16], amulet: [15, 33], cape: [8, 18], ring: [7, 15],
+};
+
+export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits]) => {
+  const baseId = `class_gear_${classId}`;
+  return {
+    id: tier.prefix + baseId, baseId, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style,
+    power: bases[slot][index], defence: ['hands', 'feet'].includes(slot) ? (index ? 23 : 11) : (index ? 7 : 3),
+    traits: Object.fromEntries(Object.entries(traits).map(([stat, value]) => [stat, Math.round(value * (index ? 1.8 : 1))])),
+    wear: tier.wear, value: tier.value, bosses: tier.bosses,
+    recipe: {
+      level: tier.craft, xp: tier.xp,
+      inputs: [{ id: tier.bar, qty: tier.barQty }, { id: tier.gem, qty: index ? 2 : 1 }, { id: 'wool', qty: slot === 'cape' ? 3 : 1 }],
+    },
+  };
+}));
+
+export const classEquipmentFrom = (bossId, classId) =>
+  CLASS_EQUIPMENT.filter((gear) => (!classId || gear.classId === classId) && gear.bosses.includes(bossId));
