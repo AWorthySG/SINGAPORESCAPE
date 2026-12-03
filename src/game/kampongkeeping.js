@@ -153,7 +153,7 @@ export class KampongKeeping {
       if (why) { g.msg(why); g.player.clearAction(); this._autoNext(o); return; }
       act.mode = this.state(o) === 'ready' ? 'collect' : 'feed';
       act.left = act.mode === 'collect' ? COLLECT_TICKS : FEED_TICKS;
-      g.bus.emit('skillpose', { id: act.mode === 'collect' ? 'farm_harvest' : 'farm_plant', prop: act.mode === 'collect' ? this.farmOf(o).produce : this.feedFor(o), target: o });
+      g.bus.emit('skillpose', { action: act, duringWork: true, prop: act.mode === 'collect' ? this.farmOf(o).produce : this.feedFor(o), target: o });
     }
     if (--act.left > 0) return;
     const done = act.mode === 'collect' ? this.collect(o) : this.feed(o);

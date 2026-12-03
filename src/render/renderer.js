@@ -378,7 +378,7 @@ export class Renderer {
     }
     this.weather.update(game, fdt);
     const wx = this.weather.state;
-    this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim);
+    this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim, calm);
     this.amb.drawWater(ctx, ox, oy, timeMs);
     drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
     drawMarinaSkyline(ctx, W, ox, oy, vw, vh);
@@ -415,7 +415,7 @@ export class Renderer {
     this.react.update(game, fdt);
     {
       const env = this._critEnv, pc = game.player.renderCenter();
-      env.world = game.world; env.zone = game.currentZoneName; env.night = night; env.px = pc.x; env.py = pc.y; env.low = trim;
+      env.world = game.world; env.zone = game.currentZoneName; env.night = night; env.px = pc.x; env.py = pc.y; env.low = trim; env.calm = calm;
       this.critters.update(fdt, env, ox, oy, vw, vh);
       const mo = this._moteOpts || (this._moteOpts = {});
       mo.low = !!game.lowFx; mo.trim = !!game.fxTrim; mo.calm = calm;
@@ -504,7 +504,7 @@ export class Renderer {
         if (lit) {
           // A warm light pool blooms outward after dark — fires, furnaces,
           // ranges and street lamps become the island's night-time glow.
-          const flick = 0.85 + Math.sin(timeMs * 0.01 + o.x * 3.1 + o.y) * 0.15;
+          const flick = trim || calm ? 0.85 : 0.85 + Math.sin(timeMs * 0.01 + o.x * 3.1 + o.y) * 0.15;
           const r = (20 + night * 12) * flick;
           this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
         }
@@ -679,7 +679,7 @@ export class Renderer {
       const cast = worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1), posing);
       drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
-      if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm);   // cast glow, heal pulse (hazardart.js)
+      if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm || trim);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
@@ -774,7 +774,7 @@ export class Renderer {
           hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand),
           offhandWeapon,
           dualWield, prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
-          gait: { phase: game.player.walkPhase, move: game.player.animMove, run: game.player.running && game.player.isMoving,
+          gait: { phase: game.player.walkPhase, move: game.player.animMove, run: game.player.running,
             turn: game.player.turnT / TURN_MS },
         });
         if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, game.player.faceX);
@@ -1350,7 +1350,7 @@ export class Renderer {
         const t = 1 - e.life / e.maxLife;
         ctx.save();
         ctx.translate(e.x - ox, e.y - oy);
-        ctx.rotate(e.ang + e.dir * (t - 0.5) * 2.1);
+        ctx.rotate(e.ang + (calm ? 0 : e.dir * (t - 0.5) * 2.1));
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
         if (accent) {
@@ -1454,9 +1454,9 @@ export class Renderer {
         const pc = game.player.renderCenter();
         const ex = pc.x, ey = pc.y - 10;
         const x = e.x + (ex - e.x) * ease - ox;
-        const y = e.y + (ey - e.y) * ease - oy - arcUp(t) * 26;
+        const y = e.y + (ey - e.y) * ease - oy - (calm ? 0 : arcUp(t) * 26);
         const img = itemIconImage(e.id);
-        const s = 20 * (1 + 0.22 * arcUp(t / 0.36) - 0.55 * seg(t, 0.18, 1));
+        const s = 20 * (1 + (calm ? 0 : 0.22 * arcUp(t / 0.36)) - 0.55 * seg(t, 0.18, 1));
         const rar = RARITY[e.rarity];
         if (rar && rar.rank > 0) {
           ctx.save();
@@ -1489,7 +1489,8 @@ export class Renderer {
         // streak
         ctx.save();
         ctx.lineCap = 'round';
-        for (let i = 1; i <= 4; i++) {
+        const streaks = calm ? 0 : accents ? 4 : 1;
+        for (let i = 1; i <= streaks; i++) {
           const a = at(Math.max(0, t - i * 0.05)), b = at(Math.max(0, t - (i - 1) * 0.05));
           const fade = Math.max(0, 0.55 - i * 0.12) / 0.55, w = (3.2 - i * 0.55) * (look.glow ? 1.5 : 1);
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
@@ -1555,7 +1556,7 @@ export class Renderer {
       }
       if (e.kind === 'coin') {
         // A Merchant's thrown coin: a gold disc flipping end over end.
-        const flip = Math.abs(Math.cos(t * 30));
+        const flip = calm ? 1 : Math.abs(Math.cos(t * 30));
         ctx.save(); ctx.translate(x, y - shotLift(e, t));   // lobbed on a shallow arc (airdepth.js)
         ctx.beginPath(); ctx.ellipse(0, 0, 4.5 * Math.max(0.25, flip), 4.5, 0, 0, Math.PI * 2);
         if (accent) strokeAccent(ctx, accent, 3.6, 0.46);
@@ -1570,7 +1571,7 @@ export class Renderer {
         // The weapon leaves the hand, spinning as it flies.
         const img = e.thrown && itemIconImage(e.thrown);
         const ring = e.thrown && getItem(e.thrown).equip?.weaponType === 'chakram';
-        ctx.save(); ctx.translate(x, y - shotLift(e, t)); ctx.rotate(t * 28); ctx.scale(1.3, 1.3);
+        ctx.save(); ctx.translate(x, y - shotLift(e, t)); ctx.rotate(calm ? 0 : t * 28); ctx.scale(1.3, 1.3);
         ctx.beginPath();
         if (ring) {
           ctx.arc(0, 0, 6, 0, Math.PI * 2);
@@ -1600,7 +1601,7 @@ export class Renderer {
       if (drawClassShot(ctx, shot, phase, ox, oy, game, accent, pose)) continue;
       // Wind: curling streaks of air (windfx.js), its class accent worn under the lead streak.
       if (shot.el === 'wind') { drawWindShot(ctx, shot, phase, ox, oy, accents, calm, accent); continue; }
-      drawSpellBolt(ctx, shot, pose, phase, ox, oy, accents);
+      drawSpellBolt(ctx, shot, pose, phase, ox, oy, accents, calm);
       if (accent) {
         const r = shot.crit ? 9.3 : 6.2;
         fxRing(ctx, pose.x - ox, pose.y - oy, r, r * 0.9, accent.colour, 1.35, 0.56, false);
@@ -2109,7 +2110,7 @@ export class Renderer {
       if (e.type !== 'blast' || e._showAt > timeMs) continue;
       const r = e.r * 1.2 + 6, x = e.x - ox, y = e.y - oy;
       if (x < -r || x > vw + r || y < -r || y > vh + r) continue;
-      drawBossShockwave(ctx, e, ox, oy, detail && e.primary !== false);
+      drawBossShockwave(ctx, e, ox, oy, detail && e.primary !== false, calm);
     }
     // (Painted where the art has loaded; the badges stand back up in the depth view.)
     if (game.hazards?.length) drawBossHazards(ctx, game.hazards, ox, oy, timeMs, detail, calm, this._pj ? 1 / this._pj.c : 1);
@@ -2642,7 +2643,7 @@ export class Renderer {
   /** Place the cast's badge, name and meter together in a gap between the labels. */
   _drawBossCasts(npcs, ox, oy, vw, vh) {
     const { ctx, game } = this, pj = this._pj;
-    const time = this._now || 0, detail = !game.lowFx && !game.fxTrim;
+    const time = this._now || 0, detail = !game.lowFx && !game.fxTrim, calm = !motionOK(game);
     const { above, below } = BOSS_CAST_EXTENT;
     const mid = (below - above) / 2, hh = (above + below) / 2;
     for (const n of npcs) {
@@ -2666,7 +2667,7 @@ export class Renderer {
       // In a packed fight the interrupt cue takes priority over a label.
       if (cy > maxY) cy = Math.max(minY, near);
       this._place(x, cy + mid, hw, hh);
-      drawBossCast(ctx, n.mech, x, cy, time, detail);
+      drawBossCast(ctx, n.mech, x, cy, time, detail, calm);
     }
   }
 

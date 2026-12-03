@@ -115,26 +115,82 @@ export function fxOrb(ctx, x, y, r, colour, detail) {
   ctx.restore();
 }
 
-const _tail = {};
-export function drawSpellBolt(ctx, shot, pose, phase, ox, oy, detail) {
-  const col = shot.color || '#c890f0', k = shot.crit ? 1.5 : 1;
+// Travel cues are keyed by element as well as colour. A frost shard and a
+// thunder bolt should still be distinguishable at a glance on pale ground.
+const ORB = { form: 'orb', size: 4, stretch: 1.18, wake: .24 };
+const BOLT = {
+  fire: { form: 'orb', size: 4.6, stretch: 1.62, wake: .32 },
+  ice: { form: 'shard', size: 4.8, stretch: 1.55, wake: .21 },
+  lightning: { form: 'fork', size: 4, stretch: 1.9, wake: .19 },
+  water: { form: 'orb', size: 4.6, stretch: 1.32, wake: .28 },
+  earth: { form: 'stone', size: 5.1, stretch: 1.12, wake: .16 },
+  nature: { form: 'leaf', size: 4.6, stretch: 1.45, wake: .22 },
+  holy: { form: 'shard', size: 4.2, stretch: 1.35, wake: .24 },
+  shadow: { form: 'orb', size: 4.2, stretch: 1.55, wake: .31 },
+  poison: { form: 'orb', size: 4.4, stretch: 1.05, wake: .22 },
+  chaos: { form: 'fork', size: 4.6, stretch: 1.42, wake: .27 },
+  blood: { form: 'orb', size: 4.3, stretch: 1.26, wake: .23 },
+};
+
+function boltHead(ctx, r, col, form, detail) {
+  if (form === 'orb') { fxOrb(ctx, 0, 0, r, col, detail); return; }
+  if (detail) fxGlow(ctx, 0, 0, r * 2.4, r * 2.3, col, .52);
+  ctx.fillStyle = col; ctx.strokeStyle = INK; ctx.lineWidth = .85;
+  ctx.beginPath(); ctx.moveTo(r, 0);
+  if (form === 'fork') {
+    ctx.lineTo(-r * .05, -r); ctx.lineTo(r * .04, -r * .25);
+    ctx.lineTo(-r, -r * .53); ctx.lineTo(-r * .32, r); ctx.lineTo(r * .12, r * .35);
+  } else if (form === 'stone') {
+    ctx.lineTo(r * .24, -r * .78); ctx.lineTo(-r * .72, -r * .59);
+    ctx.lineTo(-r, r * .17); ctx.lineTo(-r * .16, r * .77); ctx.lineTo(r * .52, r * .55);
+  } else if (form === 'leaf') {
+    ctx.quadraticCurveTo(-r * .28, -r * 1.45, -r, 0);
+    ctx.quadraticCurveTo(-r * .38, r, r, 0);
+  } else {
+    ctx.lineTo(-r * .26, -r * .78); ctx.lineTo(-r, 0); ctx.lineTo(-r * .25, r * .7);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = MOTE; ctx.lineWidth = .95; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-r * .5, -r * .12);
+  ctx.lineTo(-r * .15, -r * .36); ctx.lineTo(r * .46, -r * .08); ctx.stroke();
+}
+
+const _tail = {}, _edge = {};
+export function drawSpellBolt(ctx, shot, pose, phase, ox, oy, detail, calm = false) {
+  const col = shot.color || '#c890f0', k = shot.crit ? 1.3 : 1;
+  const style = Object.hasOwn(BOLT, shot.el) ? BOLT[shot.el] : ORB;
   const x = pose.x - ox, y = pose.y - oy;
   ctx.save();
-  if (detail && phase > 0) {
-    const tail = spellPose(shot, Math.max(0, phase - 0.25), _tail);
+  if (detail && !calm && phase > 0) {
+    const tail = spellPose(shot, Math.max(0, phase - style.wake), _tail);
     const tx = tail.x - ox, ty = tail.y - oy, dx = x - tx, dy = y - ty;
-    const d = Math.hypot(dx, dy) || 1, w = 3.5 * k;
+    const d = Math.hypot(dx, dy) || 1, w = style.size * .72 * k;
     const nx = -dy / d, ny = dx / d;
     const alpha = ctx.globalAlpha;
-    ctx.globalAlpha = alpha * 0.62;
+    ctx.globalAlpha = alpha * .54;
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx + dx * 0.56 + nx * w * 0.7, ty + dy * 0.56 + ny * w * 0.7, x + nx * w, y + ny * w);
-    ctx.lineTo(x - nx * w, y - ny * w);
-    ctx.quadraticCurveTo(tx + dx * 0.62 - nx * w * 0.4, ty + dy * 0.62 - ny * w * 0.4, tx, ty);
-    ctx.closePath(); ctx.fill();
+    if (style.form === 'fork') {
+      ctx.lineTo(tx + dx * .37 + nx * w, ty + dy * .37 + ny * w);
+      ctx.lineTo(tx + dx * .71 - nx * w, ty + dy * .71 - ny * w);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = col; ctx.lineWidth = w * .82; ctx.stroke();
+    } else {
+      ctx.quadraticCurveTo(tx + dx * .55 + nx * w * .55, ty + dy * .55 + ny * w * .55, x + nx * w, y + ny * w);
+      ctx.lineTo(x - nx * w, y - ny * w);
+      ctx.quadraticCurveTo(tx + dx * .64 - nx * w * .32, ty + dy * .64 - ny * w * .32, tx, ty);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.globalAlpha = alpha;
   }
-  fxOrb(ctx, x, y, 3.9 * k, col, detail);
+  // Take the tangent from the same flight used by shadows and lighting. Ease
+  // the squash at launch and landing without changing the hit frame.
+  const next = phase < .94;
+  const edge = spellPose(shot, clamp01(phase + (next ? .06 : -.06)), _edge);
+  ctx.translate(x, y);
+  ctx.rotate(next ? Math.atan2(edge.y - pose.y, edge.x - pose.x) : Math.atan2(pose.y - edge.y, pose.x - edge.x));
+  const stretch = calm ? style.stretch : style.stretch + .35 * (1 - smooth(phase / .24)) - .24 * smooth((phase - .78) / .22);
+  ctx.scale(stretch, 1 / Math.sqrt(stretch));
+  boltHead(ctx, style.size * k, col, style.form, detail);
   ctx.restore();
 }

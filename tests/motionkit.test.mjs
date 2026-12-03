@@ -85,6 +85,20 @@ test('hero walking lifts one foot at a time and settles as movement fades', () =
   assert.equal(still.rise + still.liftB + still.liftF, 0);
 });
 
+test('hero steps transfer weight smoothly while the supporting foot moves at a steady rate', () => {
+  const stride = (phase, extras = {}, calm = false) => heroWalk({ phase, move: 1, ...extras }, calm);
+  const at = [0.1, 0.3, 0.5].map((phase) => stride(phase));
+  assert.ok(Math.abs(at[0].frontX - 2 * at[1].frontX + at[2].frontX) < 1e-12);
+  assert.ok(at.every((pose) => pose.liftF === 0));
+  for (const contact of [1, 2]) for (const key of ['backX', 'frontX', 'liftB', 'liftF', 'rise', 'shift', 'lean']) {
+    assert.ok(Math.abs(stride(contact - 1e-6)[key] - stride(contact + 1e-6)[key]) < 1e-4, `${key} is continuous at ${contact}`);
+  }
+  assert.ok(Math.abs(stride(0, { run: true }).backX) > Math.abs(stride(0).backX));
+  assert.ok(stride(.5, { run: true }).lean > stride(.5).lean);
+  assert.equal(stride(.5, { run: true }, true).lean, 0);
+  assert.equal(stride(.5, { run: true }, true).shift, 0);
+});
+
 test('a hero turns at the narrow midpoint and can reverse without jumping', () => {
   const player = {};
   assert.deepEqual(heroView(player, false, 0), { rear: false, width: 1, rise: 0 });

@@ -106,12 +106,17 @@ export function playCloseGhost(overlay) {
   // The trimmed copy must look just like the whole one: if anything it kept
   // sits differently (a row laid out against the ones left out), copy it whole.
   if (cut.trimmed && !ghostMatches(body, ghost, cut.checks)) { ghost.remove(); ghost = show(ghostCopy(overlay, null).copy); }
+  const scroll = body?.scrollTop || 0;
+  if (scroll) {
+    const copyBody = ghost.querySelector?.('#modal-body');
+    if (copyBody) copyBody.scrollTop = scroll;
+  }
   ghost.addEventListener('animationend', (e) => { if (e.target === ghost) ghost.remove(); });
   setTimeout(() => ghost.remove(), 400);   // in case the animation never runs
 }
 
-// A copy shows its scroller at the top (cloneNode keeps no scroll), and a long
-// list's rows below that are never seen as it fades. Copying, styling, laying
+// cloneNode keeps no scroll, so restore it before the first painted frame.
+// Long list rows below the scroller are never seen as it fades. Copying, styling, laying
 // out and painting all of them (a full bank, a skill guide's every spot) made
 // closing a big window cost more than opening it on a phone, so the copy
 // leaves out the rows at the end of a list that would start below the
@@ -130,8 +135,8 @@ export function ghostCopy(el, body) {
     copyCanvases(el, all);
     return { copy: all, trimmed: false, checks: [] };
   }
-  // The copy's scroller is at its top: what lies below its bottom edge is out of sight.
-  const bottom = body.getBoundingClientRect().bottom - (body.scrollTop || 0) + 1;
+  // The children already report their scrolled positions.
+  const bottom = body.getBoundingClientRect().bottom + 1;
   const st = { bottom, scrolled: !!body.scrollTop, pairs: [], checks: [], trimmed: false };
   const copy = copyTowards(el, body, st);
   let n = 0;

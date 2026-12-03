@@ -168,7 +168,6 @@ export class Songbirds {
       if (!(Math.random() < (unlockFx(g, SKILL).feed || 0))) g.inventory.remove(this.kindOf(b).feed, 1);
       hook.bird = b.kind;
       g.player.stop();
-      g.bus.emit('skillpose', { id: 'songbird', target: hook });
     }
     a.t++;
     if (g.autoGather) { const i = this.pauseOpen(a); if (i >= 0 && i < AUTO_ANSWERS && !a.answered.includes(i)) this.whistle(); }

@@ -42,13 +42,16 @@ export function renderHpBar(ui, hp, max, alive = true, ward = 0) {
   if (key === ui._hpBarKey) return;
   ui._hpBarKey = key;
   const { fill, trail, num } = ui._hpBarParts;
-  const w = `${(frac * 100).toFixed(1)}%`;
   // The trail eases down after the fill (its CSS transition), so a loss
-  // shows; a heal moves both at once.
-  el.classList.toggle('heal', frac >= (ui._hpBarFrac ?? 1));
-  ui._hpBarFrac = frac;
-  fill.style.width = w;
-  trail.style.width = w;
+  // shows; a heal moves both at once. Ward-only changes leave the trail alone.
+  const previous = ui._hpBarFrac;
+  if (frac !== previous) {
+    el.classList.toggle('heal', previous === undefined || frac > previous);
+    ui._hpBarFrac = frac;
+    const scale = `scaleX(${frac.toFixed(3)})`;
+    fill.style.transform = scale;
+    trail.style.transform = scale;
+  }
   num.textContent = hpText(hp, max);
   const wd = ui._hpBarParts.ward;
   wd.textContent = ward > 0 ? `+${formatNumber(Math.round(ward))}` : '';

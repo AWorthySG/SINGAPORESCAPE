@@ -2,7 +2,7 @@ import { poseBlender, swapOpacity } from './poseBlend.js';
 import { drawHeroArm, drawGripHand, armInFront } from './heroanim.js';
 import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase, offArmInFront, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
-import { heroWalk } from './motionkit.js';
+import { heroCarry, heroWalk } from './motionkit.js';
 import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
 import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
@@ -78,7 +78,8 @@ export const heroRigSrc = (part, classId = 'swordsman') => `assets/creatures/her
 
 export function swordsmanPose(gait = {}, time = 0, swing = -1, calm = false) {
   const move = Math.max(0, Math.min(1, gait.move || 0));
-  const { step, liftB, liftF, rise } = heroWalk(gait, calm);
+  const { rise, ...walk } = heroWalk(gait, calm);
+  const { step } = walk;
   const attacking = swing >= 0 && swing <= 1;
   const k = Math.max(0, Math.min(1, swing));
   // Ease through wind-up, contact and recovery without snapping at the ends.
@@ -87,7 +88,7 @@ export function swordsmanPose(gait = {}, time = 0, swing = -1, calm = false) {
   const hit = attacking ? smooth((k - 0.3) / 0.22) : 0;
   const recover = attacking ? smooth((k - 0.55) / 0.45) : 0;
   return {
-    step, liftB, liftF,
+    ...walk,
     breathe: Math.sin(time * 0.0032) * (calm ? 0.12 : 0.35) * (1 - move) - rise,
     sword: -wind * 0.55 + hit * 1.8 - recover * 1.25 + step * 0.12,
     back: -step * 0.28 - (wind - recover) * 0.15,
@@ -230,7 +231,7 @@ export function drawHeroRig(ctx, opts = {}) {
   const bootY = classId === 'merchant' ? -3 : rogue || swordsman ? -1 : 2;
   const [lx, ly, lw, lh] = placed ? placed.left : [-10, bootY, 13, 15 - bootY];
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
-  const left = lx - pose.step * 1.5 - (pose.plantB || 0), right = rx + pose.step * 1.5 - (pose.plantF || 0);
+  const left = lx + pose.backX - (pose.plantB || 0), right = rx + pose.frontX - (pose.plantF || 0);
   const look = opts.appearance;
   if (!drawWornBoot(ctx, look?.feet, left + lw / 2, ly + lh - pose.liftB, -1)) draw('left', left, ly - pose.liftB, lw, lh);
   if (!drawWornBoot(ctx, look?.feet, right + rw / 2, ry + rh - pose.liftF, 1)) draw('right', right, ry - pose.liftF, rw, rh);
@@ -252,6 +253,8 @@ export function drawHeroRig(ctx, opts = {}) {
     const paintedShield = opts.hasShield && !look?.shield;
     const shieldArm = paintedShield && shield ? (knight ? KNIGHT_SHIELD : [-17, -9, 20, 29, 17, 8])
       : paintedShield && swordsman ? BUCKLER : null;
+    ctx.save();
+    heroCarry(ctx, pose);
     if (anim && !backFront) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
     drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
       if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
@@ -265,6 +268,7 @@ export function drawHeroRig(ctx, opts = {}) {
     if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe, null, look);
     drawEquippedArms(ctx, opts, x, y, fx[0], fx[1] + pose.breathe, arms, !!shieldArm);
     drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
+    ctx.restore();
     return true;
   }
   const sa = pose.sword + guard;

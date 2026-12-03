@@ -28,7 +28,7 @@ const hasDom = () => typeof document !== 'undefined' && !!document.body;
 
 /** True when the extras should stay still. `costly`: also in low graphics. */
 export function motionOff(game, costly = false) {
-  if (!hasDom() || motionReduced()) return true;
+  if (!hasDom() || game?.reduceMotion || motionReduced()) return true;
   return costly && !!game?.lowFx;
 }
 
@@ -46,24 +46,46 @@ export function installPressStates() {
  *  change (the next line of a dialogue) glides rather than jumping. The
  *  contents are already final; only the box's height moves, briefly. */
 export function easeHeight(el, mutate, game) {
-  if (motionOff(game) || !el?.getBoundingClientRect || typeof el.animate !== 'function') { mutate(); return; }
+  if (motionOff(game) || !el?.getBoundingClientRect || typeof el.animate !== 'function') {
+    el?._easeAnim?.cancel();
+    mutate();
+    return;
+  }
   // The window still sliding or popping open: let that play, just redraw.
   if (!el._easeAnim && el.getAnimations?.().some((a) => a.playState === 'running')) { mutate(); return; }
   const from = el.getBoundingClientRect().height;
   el._easeAnim?.cancel();
+  el._easeAnim = null;
   mutate();
   const to = el.getBoundingClientRect().height;
   if (!from || !to || Math.abs(to - from) < 6) return;
-  el._easeAnim = el.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }],
+  const animation = el.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }],
     { duration: DUR.med, easing: EASE.std });
-  el._easeAnim.onfinish = el._easeAnim.oncancel = () => { el._easeAnim = null; };
+  el._easeAnim = animation;
+  animation.onfinish = animation.oncancel = () => { if (el._easeAnim === animation) el._easeAnim = null; };
 }
 
-/** Fade new contents in over a quick rise (a window opened from another one,
- *  so the shared window doesn't just snap from one page to the next). */
-export function swapIn(el, game) {
+const entrances = new WeakMap();
+
+/** Start the new page at readable opacity. Side-panel tabs follow their order;
+ *  modal contents rise a little inside the existing window. */
+export function swapIn(el, game, direction = 0) {
+  entrances.get(el)?.cancel();
+  entrances.delete(el);
   if (motionOff(game) || typeof el?.animate !== 'function') return;
-  el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.med, easing: EASE.std });
+  const transform = direction ? `translateX(${Math.sign(direction) * 6}px)` : 'translateY(4px)';
+  const animation = el.animate([{ opacity: .72, transform }, { opacity: 1, transform: 'none' }],
+    { duration: direction ? DUR.fast : DUR.med, easing: EASE.std });
+  entrances.set(el, animation);
+  animation.onfinish = animation.oncancel = () => { if (entrances.get(el) === animation) entrances.delete(el); };
+}
+
+/** Settle a newly worn icon in its slot. The button and its markers stay put. */
+export function equipIn(icon, game) {
+  if (motionOff(game) || typeof icon?.animate !== 'function') return;
+  icon.animate([{ opacity: .72, transform: 'translateY(-3px) scale(.91)' },
+    { opacity: 1, transform: 'scale(1.07)', offset: .6 }, { opacity: 1, transform: 'none' }],
+    { duration: DUR.med, easing: EASE.std });
 }
 
 /** The first rows of a window that has just opened rise in one after another.
@@ -72,8 +94,8 @@ export function staggerIn(container, game) {
   if (motionOff(game) || !container?.children) return;
   [...container.children].slice(0, STAGGER_MAX).forEach((row, i) => {
     if (typeof row.animate !== 'function') return;
-    row.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-      { duration: DUR.slow, delay: i * STAGGER_STEP_MS, easing: EASE.std, fill: 'backwards' });
+    row.animate([{ opacity: .75, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+      { duration: DUR.med, delay: i * STAGGER_STEP_MS, easing: EASE.std, fill: 'backwards' });
   });
 }
 

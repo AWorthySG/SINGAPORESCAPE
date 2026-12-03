@@ -59,7 +59,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const m = heldMotion(off, opts, 'off');
     const [px, py] = sleeve(bx, by, m);
     const shown = !releasedItem(off, opts, 'off') && drawHeldItem(ctx, off, px, py, m.angle,
-      { off: true, facing: m.facing, finish: opts.finish, anim: opts.anim });
+      { off: true, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m });
     if (shown) drawHeldCue(ctx, off, px, py, m);
     if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
       drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
@@ -69,7 +69,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   }
   sleeve(sx, sy, motion);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
-    : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim });
+    : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim, motion });
   if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
   const visibleFist = !shown || !WEARS_ON_HAND.has(weaponTypeOf(main));
   if (visibleFist) {

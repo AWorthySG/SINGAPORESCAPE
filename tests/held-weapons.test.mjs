@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { visibleAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
-import { drawHeldItem } from '../src/render/heldWeapons.js';
+import { drawHeldCue, drawHeldItem, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { drawPlayer } from '../src/render/sprites.js';
 
@@ -69,6 +69,43 @@ test('the held crossbow glints at release and keeps a steady highlight in quiet 
   assert.ok(paint(release, 1100, false) > paint(0, 1100, false));
   assert.equal(paint(release, 425, true), paint(0, 1100, true));
   assert.ok(paint(release, 425, true) > 0);
+});
+
+test('bow tension and loaded bolts follow the equipped art and clear on the actual shot beat', () => {
+  for (const [id, clip] of [['aworthy_longbow', 'bow'], ['oak_shortbow', 'bow_quick'], ['aworthy_crossbow', 'crossbow']]) {
+    const sample = (u, calm = false) => heldMotion(id, { anim: sampleHeroClip(clip, u), calm });
+    const [release] = sampleHeroClip(clip, 0).hits;
+    const aim = sample(release - .02), loose = sample(release), follow = sample(release + .035);
+    assert.ok(aim.loaded > .4, `${id} loads as the arm aims`);
+    assert.equal(loose.loaded, 0);
+    assert.equal(follow.loaded, 0);
+    const [x, y] = supportPoint(id, 0, 0, aim);
+    assert.ok(Number.isFinite(x) && Number.isFinite(y), `${id} braces against its own art`);
+    if (clip === 'crossbow') {
+      const rotations = [];
+      const noop = () => {};
+      const ctx = { globalAlpha: 1, rotate(angle) { rotations.push(angle); }, translate: noop,
+        save: noop, restore: noop, beginPath: noop, moveTo: noop, lineTo: noop, closePath: noop, fill: noop, stroke: noop };
+      drawHeldCue(ctx, id, 0, 0, aim);
+      drawHeldCue(ctx, id, 0, 0, { ...aim, angle: aim.angle + .3 });
+      drawHeldCue(ctx, id, 0, 0, loose);
+      assert.equal(rotations.length, 2, 'the bolt is already gone at release');
+      assert.ok(Math.abs(rotations[1] - rotations[0] - .3) < 1e-12, 'the bolt rotates with the stock');
+    } else {
+      assert.ok(aim.string && aim.draw > 0);
+      assert.equal(loose.draw, 0);
+      assert.ok(follow.twang > 0);
+      assert.equal(sample(release + .035, true).twang, 0);
+    }
+  }
+});
+
+test('heavy weapons carry through the blow without adding motion in quiet modes', () => {
+  const anim = { ch: { sword: .8, whip: .26 } };
+  const motion = (id, calm) => heldMotion(id, { anim, calm });
+  const heavy = 'bronze_warhammer', light = 'bronze_dagger';
+  assert.ok(motion(heavy).angle > motion(light).angle);
+  assert.equal(motion(heavy, true).angle, motion(light, true).angle);
 });
 
 const icon = (id) => `assets/icons/item-${id}.webp`;
