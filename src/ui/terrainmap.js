@@ -31,6 +31,14 @@ const OVERVIEW_ZONES = new Set(['Kampong Glam', 'Bukit Timah', 'MacRitchie Reser
 const ferryMarker = (point, crossing) => ({ f: 'ferry', x: point.x, y: point.y, label: point.name, crossing });
 const tooHigh = (rec, you) => rec > 0 && rec > you * 1.25 + 5;
 
+/** The same destination warning applies in the atlas and the terrain view. */
+export function mapTravelWarning(game, { x, y }) {
+  const region = game.world.zoneAt(x, y);
+  if (region?.wilderness) return 'Wilderness';
+  const rec = zoneLevel(region);
+  return tooHigh(rec, game.fightLevel()) ? `Monsters ${rec}+ · you: combat ${game.skills.combatLevel()}` : '';
+}
+
 function terrainMarkers(game) {
   const buckets = Object.fromEntries(FILTERS.map((f) => [f.id, []]));
   for (const station of game.world.stations) {
@@ -72,23 +80,23 @@ function terrainMarkers(game) {
   return buckets;
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, onSelect, onTravel, onAddStop }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
   map.className = 'wm-terrain';
   map.innerHTML = `
     <div class="wm-map-stage">
-      <div class="map-viewport wm-viewport" tabindex="0" role="region" aria-label="Playable terrain. Use arrow keys to pan, plus or minus to zoom.">
+      <div class="map-viewport wm-viewport" tabindex="0" role="region" aria-label="Playable terrain. Arrow keys pan, plus or minus zoom, Enter starts travel to the selected point.">
         <canvas class="worldmap-canvas" aria-hidden="true"></canvas>
         <span class="map-north" aria-hidden="true">N</span>
       </div>
     </div>
     <div class="wm-map-side">
+      <div class="wm-info"></div>
       <div class="wm-chips" role="group" aria-label="Map landmarks"></div>
       <label class="wm-find">Find a landmark <select></select></label>
       <details class="wm-filters"><summary>Gathering &amp; crafting</summary><div class="wm-chips"></div></details>
-      <div class="wm-info"></div>
     </div>`;
   parent.appendChild(map);
   const stage = map.querySelector('.wm-viewport');
@@ -118,31 +126,35 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
     info.appendChild(heading);
     const detail = document.createElement('p');
     const dist = Math.round(Math.max(Math.abs(sel.x - player.x), Math.abs(sel.y - player.y)));
-    const region = world.zoneAt(sel.x, sel.y);
-    const rec = zoneLevel(region), danger = tooHigh(rec, game.fightLevel());
+    const caution = mapTravelWarning(game, sel);
     detail.textContent = [`${dist} tiles away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
     info.appendChild(detail);
-    if (danger || region?.wilderness) {
+    if (caution) {
       const warning = document.createElement('p');
       warning.className = 'wm-warn';
-      warning.textContent = region.wilderness ? 'Wilderness' : `Monsters ${rec}+ · you: combat ${game.skills.combatLevel()}`;
+      warning.textContent = caution;
       info.appendChild(warning);
     }
     const actions = document.createElement('div');
     actions.className = 'wm-route-actions';
+    const status = document.createElement('p');
+    status.className = 'wm-warn'; status.setAttribute('role', 'status'); status.hidden = true;
+    const go = (ride = false) => {
+      status.hidden = onTravel(sel, ride);
+      status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
+    };
     const button = (text, action, extra = '') => {
       const b = document.createElement('button'); b.type = 'button'; b.className = `wm-go ${extra}`;
       b.textContent = text; b.addEventListener('click', action); actions.appendChild(b);
     };
-    if (sel.station) button(`Ride MRT${danger ? ' anyway' : ''} (${MRT_FARE} coins)`,
-      () => game.mrtFromMap(sel.station.id), danger ? 'ride danger' : 'ride');
+    if (sel.station && !sel.station.access) button(`Ride MRT${caution ? ' anyway' : ''} (${MRT_FARE} coins)`,
+      () => go(true), caution ? 'ride danger' : 'ride');
     if (sel.ferry) button(`Show ${sel.ferry.from.name}`, () => {
       select(ferryMarker(sel.ferry.from, sel.ferry.to), true);
       info.querySelector('button')?.focus({ preventScroll: true });
     });
-    if (sel.obj) button('Go', () => game.goToObject(sel.obj));
-    else if (sel.boss) button('Go', () => onTravel(sel), sel.fit === 'hard' ? 'danger' : '');   // tracked there (bossfinder.js)
-    else button(sel.crossing ? 'Go to landing' : 'Travel here', () => onTravel(sel));
+    button(sel.obj || sel.boss ? 'Go' : sel.crossing ? 'Go to landing' : 'Travel here', () => go(),
+      sel.boss && sel.fit === 'hard' ? 'danger' : '');
     if (onAddStop) {
       const at = sel;
       button('Add stop', () => {
@@ -153,8 +165,16 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
         view?.refresh();
       });
     }
-    info.appendChild(actions);
+    info.append(actions, status);
+    stageTravel = go;
   }
+
+  let stageTravel;
+  stage.addEventListener('keydown', (e) => {
+    if (e.target !== stage || e.key !== 'Enter' || !sel || e.repeat) return;
+    e.preventDefault();
+    stageTravel?.();
+  });
 
   function select(marker, centre = false) {
     sel = marker;
@@ -240,6 +260,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, onS
   });
   select(sel);
   if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
+  else if (local) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, 2.25, false);
   return view;
 
   function draw(f) {

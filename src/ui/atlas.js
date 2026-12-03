@@ -1,5 +1,5 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
-import { STATION_BY_ID } from '../data/transport.js';
+import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 
 export const ATLAS_PLACES = GEOGRAPHIC_PLACES.filter((place) => place.kind !== 'fictional');
@@ -46,7 +46,7 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
-export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDestination = atlasDestination, still = () => false) {
+export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, travelWarning, resolveDestination, still }) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
@@ -62,7 +62,13 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
     </div>
     <div class="atlas-destination">
       <label>Destination <select></select></label>
-      <button class="wm-go" type="button">Show on terrain</button>
+      <div class="wm-route-actions">
+        <button class="wm-go atlas-go" type="button">Travel here</button>
+        <button class="wm-go ride atlas-ride" type="button" hidden></button>
+        <button class="wm-go atlas-terrain" type="button">Show on terrain</button>
+      </div>
+      <p class="wm-warn atlas-warning" hidden></p>
+      <p class="wm-warn atlas-status" role="status" hidden></p>
       <p class="atlas-access" aria-live="polite"></p>
       <figure class="atlas-inset" hidden>
         <img alt="" width="144" height="72" />
@@ -78,7 +84,9 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
   const paint = atlas.querySelector('.atlas-paint');
   const select = atlas.querySelector('select');
   const access = atlas.querySelector('.atlas-access');
-  const showTerrain = atlas.querySelector('.wm-go');
+  const go = atlas.querySelector('.atlas-go'), ride = atlas.querySelector('.atlas-ride');
+  const showTerrain = atlas.querySelector('.atlas-terrain');
+  const warning = atlas.querySelector('.atlas-warning'), status = atlas.querySelector('.atlas-status');
   const inset = atlas.querySelector('.atlas-inset');
   const insetArt = inset.querySelector('img');
   const insetCaption = inset.querySelector('figcaption');
@@ -113,7 +121,15 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
     destination = resolveDestination(place);
-    showTerrain.disabled = !destination;
+    go.disabled = showTerrain.disabled = !destination;
+    ride.hidden = !destination?.station || !!destination.station.access;
+    const caution = destination ? travelWarning(destination) : '';
+    ride.textContent = `Ride MRT${caution ? ' anyway' : ''} (${MRT_FARE} coins)`;
+    ride.classList.toggle('danger', !!caution);
+    warning.textContent = caution;
+    warning.hidden = !caution;
+    status.hidden = true;
+    status.textContent = '';
     const origin = destination?.ferry?.from.name || GEOGRAPHIC_PLACE_BY_ID[place.ferryFrom]?.label;
     const route = accessOf(place) === 'ferry' ? (origin ? `In-game ferry from ${origin}` : 'In-game ferry crossing')
       : accessOf(place) === 'mrt' ? 'In-game MRT and walking' : 'Walking route';
@@ -139,6 +155,12 @@ export function renderSingaporeAtlas(parent, currentZone, onTerrain, resolveDest
   choose(place);
   select.addEventListener('change', () => choose(GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
+  const travel = (byMrt) => {
+    status.hidden = onTravel(destination, byMrt);
+    status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
+  };
+  go.addEventListener('click', () => travel(false));
+  ride.addEventListener('click', () => travel(true));
   parent.appendChild(atlas);
   view = new MapViewport(map, ATLAS_WIDTH, ATLAS_HEIGHT, {
     still, focusLabel: 'Centre destination', focus: () => pins.get(place.id),

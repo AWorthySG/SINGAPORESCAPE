@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleGameShortcut, openKeyboardControls } from '../src/ui/keyboard.js';
 import { PANEL_SHORTCUTS } from '../src/data/keyboard.js';
+import { UI } from '../src/ui/ui.js';
 
 function fixture() {
   const calls = [];
@@ -19,6 +20,7 @@ function fixture() {
   };
   const ui = {
     showPanelView: record('panel'), openLifeSkills: record('life'),
+    openGearShortcut: record('gear'),
     quickBar: { tap: record('slot') },
     closeModal() { calls.push(['close']); this.modal = null; },
   };
@@ -66,6 +68,47 @@ test('Shift+B equips the best gear once per press and plain B still uses the fif
   assert.equal(press('B', { shiftKey: true, ctrlKey: true }), false);
   assert.equal(press('b'), true);
   assert.deepEqual(calls, [['equip best'], ['ability', 'b']]);
+});
+
+test('gear shortcuts open the two gear windows and can switch between them', () => {
+  const { calls, press, ui } = fixture();
+  const target = { tagName: 'BUTTON' };
+  assert.equal(press('R', { shiftKey: true, target }), true);
+  ui.modal = { gearUpgrade() {} };
+  assert.equal(press('X', { shiftKey: true, target }), true);
+  assert.equal(press('x'), false, 'abilities stay blocked by a gear window');
+  assert.equal(press('X', { shiftKey: true, target: { tagName: 'INPUT' } }), false);
+  ui.modal = { kind: 'shop' };
+  assert.equal(press('R', { shiftKey: true }), false);
+  assert.deepEqual(calls, [['gear', 'refine', target], ['gear', 'enchant', target]]);
+});
+
+test('gear shortcuts preserve the selected copy and use the weapon from the world', () => {
+  const calls = [];
+  const cell = (slot) => ({ closest: () => ({ dataset: { slot } }) });
+  const bag = { dataset: {} };
+  const ui = {
+    _invCells: [bag],
+    game: {
+      inventory: { slotAt: (i) => i === 0 ? { id: 'bronze_helm' } : null },
+      equipment: {
+        get: (slot) => ['weapon', 'shield'].includes(slot) ? 'bronze_dagger' : null,
+        copyIn: (slot) => slot === 'shield' ? 'off' : 'main', twinWorn: () => true,
+      },
+    },
+    openRefine: (...args) => calls.push(['refine', ...args]),
+    openEnchant: (...args) => calls.push(['enchant', ...args]),
+  };
+  const open = UI.prototype.openGearShortcut.bind(ui);
+  open('enchant', cell('shield'));
+  open('refine', { closest: () => bag });
+  open('refine');
+  ui.modal = { gearUpgrade: () => ({ kind: 'enchant', id: 'bronze_dagger', copy: 'off' }) };
+  open('refine');
+  assert.deepEqual(calls, [
+    ['enchant', 'bronze_dagger', null, 'off'], ['refine', 'bronze_helm', 'main'],
+    ['refine', 'bronze_dagger', 'main'], ['refine', 'bronze_dagger', 'off'],
+  ]);
 });
 
 test('browser modifiers, held keys, text fields and native focus keep their own behaviour', () => {
@@ -130,6 +173,8 @@ test('the keyboard reference shows the actual panel and action shortcuts', () =>
   openKeyboardControls(ui);
   assert.match(body.innerHTML, /Worn Equipment<\/dt><dd><kbd>6<\/kbd>/);
   assert.match(body.innerHTML, /Equip best in slot<\/dt><dd><kbd>Shift\+B<\/kbd>/);
+  assert.match(body.innerHTML, /Open Refine for focused gear or your weapon<\/dt><dd><kbd>Shift\+R<\/kbd>/);
+  assert.match(body.innerHTML, /Open Enchant for focused gear or your weapon<\/dt><dd><kbd>Shift\+X<\/kbd>/);
   assert.match(body.innerHTML, /Open Life skills<\/dt><dd><kbd>Shift\+G<\/kbd>/);
   assert.match(body.innerHTML, /Custom quick bar slots<\/dt><dd><kbd>Shift\+1–6<\/kbd>/);
 });

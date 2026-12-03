@@ -5,6 +5,8 @@ import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint } from '../src
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography.js';
 import { buildWorld } from '../src/data/world.js';
 import { World } from '../src/game/world.js';
+import { UI } from '../src/ui/ui.js';
+import { mapTravelWarning } from '../src/ui/terrainmap.js';
 
 test('the Singapore atlas is north-up and places its islands on the right sides of the mainland', () => {
   const named = (id) => atlasPoint(ATLAS_PLACES.find((place) => place.id === id));
@@ -54,4 +56,30 @@ test('ferry destinations show the arrival pier and boarding point instead of an 
   };
   const world = { zones: [], station: () => ({ x: 5, y: 8 }), ferryLinks: [link] };
   assert.deepEqual(atlasDestination(ubin, world), { x: 240, y: 42, label: 'Pulau Ubin', ferry: link });
+});
+
+test('map travel starts through the route planner and only dismisses the map when it succeeds', () => {
+  const calls = [];
+  let canTravel = false;
+  const game = {
+    player: { alive: true },
+    travelToTile(tile) { calls.push(tile); return canTravel; },
+    mrtFromMap(id) { calls.push(id); return canTravel; },
+  };
+  const ui = { game, modal: {}, closeModal() { this.modal = null; calls.push('close'); } };
+  const st = { x: 28, y: 14, station: { id: 'chinatown' }, label: 'Chinatown' };
+  assert.equal(UI.prototype.startMapTravel.call(ui, st), false);
+  assert.notEqual(ui.modal, null);
+  canTravel = true;
+  assert.equal(UI.prototype.startMapTravel.call(ui, st), true);
+  ui.modal = {};
+  assert.equal(UI.prototype.startMapTravel.call(ui, st, true), true);
+  assert.deepEqual(calls, [{ x: 28, y: 14 }, { x: 28, y: 14 }, 'close', 'chinatown', 'close']);
+});
+
+test('the atlas and terrain can warn about Wilderness and high-level monsters', () => {
+  const game = { world: { zoneAt: (x) => x === 1 ? { wilderness: true } : { lo: 100 } },
+    fightLevel: () => 10, skills: { combatLevel: () => 9 } };
+  assert.equal(mapTravelWarning(game, { x: 1, y: 2 }), 'Wilderness');
+  assert.match(mapTravelWarning(game, { x: 2, y: 2 }), /^Monsters .*you: combat 9$/);
 });

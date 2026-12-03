@@ -16,6 +16,7 @@ export const KEYBOARD_GROUPS = [
   ['Navigation', [
     ['Move', 'W A S D', 'Arrow keys'], ['Search commands', '/', 'Ctrl / ⌘ + K'],
     ['Open or fold the side panel', 'I'], ['Open world map', 'M'],
+    ['Travel to the selected point on the terrain map', 'Enter'],
     ['Close the top window', 'Esc'], ['Take a postcard', 'O'],
   ]],
   ['Panels', panels.map(([key, , label]) => [label, key])],
