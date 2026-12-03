@@ -56,6 +56,8 @@ test('themes preserve the authored melody, leave its rests and sustain common ch
   const common = notes.filter((note) => note.voice === 'pad' && note.midi === 55);
   assert.equal(common.filter((note) => note.time < 6).length, 1);
   assert.ok(common[0].duration > 5.5, 'one held note connects the first two chords');
+  const returningBass = notes.find((note) => note.voice === 'bass' && note.time === 9);
+  assert.ok(returningBass.duration > 5.5, 'the bass sustains through the turnaround on a shared root');
   assert.ok(notes.every((note, index) => index === 0 || note.time >= notes[index - 1].time));
   assert.notDeepEqual(notes.filter((note) => note.voice === 'backing'), compileTheme(city).notes.filter((note) => note.voice === 'backing'));
 });

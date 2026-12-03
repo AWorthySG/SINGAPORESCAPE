@@ -18,17 +18,19 @@ test('the playable map and arenas each have their own soundtrack', () => {
 test('each theme compiles to an original loop with valid notes at a gentle tempo', () => {
   const loops = new Set();
   for (const [region, score] of Object.entries(MUSIC_THEMES)) {
-    assert.ok(score.bpm >= 56 && score.bpm <= 84, region);
+    assert.ok(score.bpm >= 48 && score.bpm <= 56, region);
     assert.equal(score.melody.length, score.chords.length, region);
     assert.ok(score.chords.length === 4 || score.chords.length === 8, region);
+    assert.ok(score.melody.some((bar) => !bar.length), `${region} leaves space between phrases`);
     for (const chord of score.chords) {
       assert.ok(chord.length >= 3 && chord.every((pitch) => Number.isInteger(pitch)), region);
     }
     for (const bar of score.melody) {
+      assert.ok(bar.length <= 2, `${region} keeps its melody spacious`);
       for (const [beat, pitch, length, velocity = 1] of bar) {
         assert.ok(beat >= 0 && beat < 4 && length > 0, region);
         assert.ok(Number.isInteger(pitch) && pitch >= 48 && pitch <= 88, region);
-        assert.ok(velocity > 0 && velocity <= 1, region);
+        assert.ok(velocity > 0 && velocity <= 0.62, region);
       }
     }
     const loop = compileTheme(score);

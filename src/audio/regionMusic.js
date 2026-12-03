@@ -1,10 +1,10 @@
-// The score supplies the melody and chord voicings. Soft sustained tones keep
-// neighbouring chords connected, with a little picking pattern below the lead.
-const ACCOMPANIMENT = {
-  still: { bass: [[0, 3.7]], picks: [[2.5], [1.5]] },
-  tide: { bass: [[0, 2.05], [2.5, 1.15]], picks: [[1, 3], [0.75, 2]] },
-  rolling: { bass: [[0, 1.8], [2, 1.65]], picks: [[0.5, 1.5, 2.75], [0.75, 1.75, 3]] },
-  gentle: { bass: [[0, 3.6]], picks: [[1, 2.75], [0.75, 2.5]] },
+// Soft sustained tones connect the chords. The few picked notes sit in
+// different places in each arrangement rather than marking a steady beat.
+const PICKS = {
+  still: [[], [1.5]],
+  tide: [[2.65], [1.5]],
+  rolling: [[0.9, 2.75], [1.65]],
+  gentle: [[2.35], []],
 };
 
 /** Arrange a score into a loop of note events. Times are in seconds. */
@@ -14,7 +14,8 @@ export function compileTheme(score) {
   const phraseDuration = bars * 4 * beat;
   const notes = [];
   let held = new Map();
-  const backing = ACCOMPANIMENT[score.pattern] || ACCOMPANIMENT.gentle;
+  let heldBass;
+  const picks = PICKS[score.pattern] || PICKS.gentle;
   const add = (time, midi, duration, velocity, voice) => {
     const note = { time: time * beat, midi, duration: duration * beat, velocity, voice };
     notes.push(note);
@@ -26,26 +27,24 @@ export function compileTheme(score) {
     const [bass, ...upper] = score.chords[bar];
     const start = measure * 4;
     const cadence = bar === bars - 1;
-    for (const [index, [offset, length]] of backing.bass.entries()) {
-      if (index === 0 || !cadence) add(start + offset, bass, length, index === 0 ? 0.64 : 0.45, 'bass');
-    }
+    if (heldBass?.midi === bass) heldBass.duration = (start + 3.92) * beat - heldBass.time;
+    else heldBass = add(start, bass, 3.92, 0.45, 'bass');
     // Carry common tones across the bar line. The remaining notes ease into
     // their new pitch in order, like players settling into the new chord.
     const next = new Map();
     for (const [index, midi] of upper.entries()) {
-      const offset = 0.095 * index;
+      const offset = 0.16 * index;
       const previous = held.get(midi);
-      if (previous) previous.duration = (start + 3.86) * beat - previous.time;
-      next.set(midi, previous || add(start + offset, midi, 3.86 - offset, 0.48 - index * 0.055, 'pad'));
+      if (previous) previous.duration = (start + 3.92) * beat - previous.time;
+      next.set(midi, previous || add(start + offset, midi, 3.92 - offset, 0.43 - index * 0.035, 'pad'));
     }
     held = next;
-    if (upper.length) {
+    if (upper.length && !cadence) {
       const step = bar + Number(variation);
-      const picks = backing.picks[step % backing.picks.length];
-      const count = cadence ? Math.min(1, picks.length) : picks.length;
-      for (let i = 0; i < count; i++) {
+      const barPicks = picks[step % picks.length];
+      for (let i = 0; i < barPicks.length; i++) {
         const slot = (step + i) % upper.length;
-        add(start + picks[i], upper[slot], 0.65, i === 0 ? 0.43 : 0.34, 'backing');
+        add(start + barPicks[i], upper[slot], 1.05, i === 0 ? 0.30 : 0.22, 'backing');
       }
     }
     const melody = score.melody[bar] || [];
@@ -65,29 +64,29 @@ export function compileTheme(score) {
 // its own rate. Keeping upper partials quiet leaves room for effects and beds.
 // Partial fields are oscillator type, frequency ratio, peak gain, decay seconds.
 const VOICES = {
-  keys: { attack: 0.022, sustain: 0.28, release: 0.33, parts: [
-    ['sine', 1, 0.195, 0.49], ['triangle', 2.005, 0.039, 0.17], ['sine', 3.008, 0.014, 0.12],
+  keys: { attack: 0.083, sustain: 0.26, release: 1.18, parts: [
+    ['sine', 1, 0.178, 0.72], ['sine', 2.002, 0.026, 0.26], ['sine', 3.007, 0.008, 0.15],
   ] },
-  mallet: { attack: 0.012, sustain: 0.14, release: 0.26, parts: [
-    ['sine', 1, 0.208, 0.37], ['sine', 3.01, 0.038, 0.11], ['sine', 4.07, 0.014, 0.075],
+  mallet: { attack: 0.061, sustain: 0.23, release: 0.94, parts: [
+    ['sine', 1, 0.164, 0.64], ['sine', 3.01, 0.019, 0.21],
   ] },
-  pluck: { attack: 0.009, sustain: 0.16, release: 0.22, parts: [
-    ['triangle', 1, 0.17, 0.34], ['sine', 2, 0.071, 0.125], ['sine', 3.007, 0.037, 0.069],
+  pluck: { attack: 0.058, sustain: 0.22, release: 0.99, parts: [
+    ['sine', 1, 0.159, 0.59], ['sine', 2, 0.038, 0.25], ['sine', 3.007, 0.012, 0.16],
   ] },
-  flute: { attack: 0.094, sustain: 0.68, release: 0.24, vibrato: true, parts: [
-    ['sine', 1, 0.162, 0.53], ['sine', 2, 0.039, 0.2], ['sine', 3, 0.011, 0.2],
+  flute: { attack: 0.24, sustain: 0.66, release: 0.89, vibrato: true, parts: [
+    ['sine', 1, 0.142, 0.65], ['sine', 2, 0.022, 0.34], ['sine', 3, 0.008, 0.24],
   ] },
-  bell: { attack: 0.014, sustain: 0.24, release: 0.48, parts: [
-    ['sine', 1, 0.152, 0.47], ['sine', 2.4, 0.041, 0.28], ['sine', 3.02, 0.024, 0.14],
+  bell: { attack: 0.074, sustain: 0.30, release: 1.32, parts: [
+    ['sine', 1, 0.152, 1.04], ['sine', 2.008, 0.024, 0.48], ['sine', 3.02, 0.009, 0.28],
   ] },
-  pad: { attack: 0.35, sustain: 0.83, release: 0.49, parts: [
-    ['sine', 1, 0.048, 1.3], ['sine', 1.004, 0.018, 1.3],
+  pad: { attack: 0.82, sustain: 0.86, release: 1.6, parts: [
+    ['sine', 1, 0.057, 1.4], ['sine', 1.003, 0.022, 1.4], ['sine', 2, 0.009, 0.95],
   ] },
-  bass: { attack: 0.12, sustain: 0.74, release: 0.33, parts: [
-    ['sine', 1, 0.109, 0.63], ['sine', 2, 0.026, 0.39],
+  bass: { attack: 0.65, sustain: 0.73, release: 1.32, parts: [
+    ['sine', 1, 0.093, 1.06], ['sine', 2, 0.019, 0.63],
   ] },
-  backing: { attack: 0.024, sustain: 0.18, release: 0.21, parts: [
-    ['triangle', 1, 0.086, 0.29], ['sine', 2, 0.026, 0.11],
+  backing: { attack: 0.10, sustain: 0.20, release: 1.04, parts: [
+    ['sine', 1, 0.075, 0.62], ['sine', 2, 0.011, 0.24],
   ] },
 };
 const FLOOR = 0.0001;
@@ -108,7 +107,7 @@ function addFluteVibrato(ctx, pitch, frequency, at, duration, end, voices) {
   oscillator.type = 'sine';
   oscillator.frequency.value = 5.1;
   depth.gain.setValueAtTime(0, at);
-  depth.gain.linearRampToValueAtTime(pitch * 0.004, at + Math.min(0.44, duration * 0.72));
+  depth.gain.linearRampToValueAtTime(pitch * 0.0024, at + Math.min(0.75, duration * 0.72));
   depth.gain.linearRampToValueAtTime(0, end);
   oscillator.connect(depth);
   depth.connect(frequency);
@@ -140,7 +139,7 @@ function scheduleNote(ctx, dest, note, at, voices) {
     level.linearRampToValueAtTime(peak, at + attack);
     level.exponentialRampToValueAtTime(sustain, decayAt);
     level.setValueAtTime(sustain, releaseAt);
-    level.exponentialRampToValueAtTime(FLOOR, end);
+    level.linearRampToValueAtTime(FLOOR, end);
     osc.connect(envelope);
     envelope.connect(dest);
     releaseVoice(osc, envelope, voices);
@@ -150,13 +149,43 @@ function scheduleNote(ctx, dest, note, at, voices) {
   }
 }
 
-/** Render a compiled phrase into an AudioContext or OfflineAudioContext. */
+// A quiet, diffuse stereo tail for the score. The damped impulse uses a
+// fixed seed, so a region switch or a fresh session never changes the room.
+function roomSend(ctx, output) {
+  if (typeof ctx.createConvolver !== 'function') return null;
+  const frames = Math.ceil(ctx.sampleRate * 1.9);
+  const impulse = ctx.createBuffer(2, frames, ctx.sampleRate);
+  const damping = 1 - Math.exp(-2 * Math.PI * 1350 / ctx.sampleRate);
+  let seed = 71;
+  for (let channel = 0; channel < 2; channel++) {
+    const data = impulse.getChannelData(channel);
+    let filtered = 0;
+    for (let i = 0; i < frames; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      filtered += damping * (seed / 2147483648 - 1 - filtered);
+      const bloom = Math.min(1, 22 * i / ctx.sampleRate);
+      data[i] = filtered * bloom * (1 - i / frames) ** 2.5;
+    }
+  }
+  const room = ctx.createConvolver();
+  room.buffer = impulse;
+  const returnGain = ctx.createGain();
+  returnGain.gain.value = 0.24;
+  room.connect(returnGain);
+  returnGain.connect(output);
+  return room;
+}
+
+/** Render a compiled phrase with the same room used in the game. */
 export function scheduleMusicNotes(ctx, dest, notes, at = 0) {
-  for (const note of notes) scheduleNote(ctx, dest, note, at + note.time);
+  const room = roomSend(ctx, dest);
+  const input = room ? ctx.createGain() : dest;
+  if (room) { input.connect(dest); input.connect(room); }
+  for (const note of notes) scheduleNote(ctx, input, note, at + note.time);
 }
 
 export const REGION_DWELL_SECONDS = 0.72;
-export const REGION_FADE_SECONDS = 2.5;
+export const REGION_FADE_SECONDS = 4.6;
 // A little over a second covers ordinary background-tab timer throttling.
 // A longer stall skips missed onsets rather than playing a backlog on resume.
 const LOOKAHEAD = 1.25;
@@ -166,6 +195,7 @@ export class RegionMusic {
   constructor(ctx, output, getTheme) {
     this.ctx = ctx;
     this.output = output;
+    this.room = roomSend(ctx, output);
     this.getTheme = getTheme;
     this.cache = new WeakMap();
     this.active = null;
@@ -221,10 +251,11 @@ export class RegionMusic {
     const music = this.cache.get(score) || compileTheme(score);
     this.cache.set(score, music);
     const gain = this.ctx.createGain();
-    const fadeEnd = now + (crossfade ? REGION_FADE_SECONDS : 0.85);
+    const fadeEnd = now + (crossfade ? REGION_FADE_SECONDS : 1.65);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, fadeEnd);
     gain.connect(this.output);
+    if (this.room) gain.connect(this.room);
     this.active = { score, music, gain, voices: new Set(), start: now + START_DELAY, loop: 0, index: 0, fadeStart: now, fadeEnd };
     this.candidate = null;
   }
