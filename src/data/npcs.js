@@ -618,6 +618,7 @@ export const WILDLIFE_MONSTER_IDS = [];
 for (const w of WILDLIFE) {
   for (const [id, name, level] of w.forms) {
     const mob = makeMob(id, name, w.sprite, w.color, level, w.zone, false, w.family);
+    mob.noDice = true;   // adding authored spawns leaves existing boot-time rolls in place
     mob.groundMove = w.move;
     mob.scale = id === w.family ? 0.95 : 1.19;
     mob.examine = `${w.lore} (level ${level})`;
@@ -629,6 +630,7 @@ for (const w of WILDLIFE) {
 export const WILDLIFE_BOSS_IDS = WILDLIFE_BOSSES.map((b) => b.id);
 for (const b of WILDLIFE_BOSSES) {
   const boss = makeBoss(b.id, b.name, b.sprite, b.color, b.level, b.zone, b.scale, [...tierGear(b.level, 1), ...b.drops]);
+  boss.noDice = true;
   boss.maxHp = Math.round(boss.maxHp * b.lifeShare);
   boss.examine = `${b.lore} (level ${b.level})`;
   BOSS_DEFS[b.id] = boss;

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { NPCS, ALL_BOSS_IDS, STARTER_BOSS_IDS, STARTER_LIFE, starterLifeShare, getNpc, bossSiegeScale } from '../src/data/npcs.js';
+import { NPCS, ALL_BOSS_IDS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS, WILDLIFE_MONSTER_IDS, STARTER_LIFE, starterLifeShare, getNpc, bossSiegeScale } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
@@ -138,9 +138,9 @@ test('each has one lair near Kampong Glam or in a gentle region, reachable on fo
 
 test('the starter bosses leave the rest of the world where it was', () => {
   // Placed last, with no random draws: everything else keeps its spot.
-  const rest = world.npcSpawns.filter((s) => !STARTER_BOSS_IDS.includes(s.npcId));
-  assert.equal(world.npcSpawns.length - rest.length, 6);
-  assert.deepEqual(world.npcSpawns.slice(-6).map((s) => s.npcId).sort(), [...STARTER_BOSS_IDS].sort(), 'appended at the end');
+  const later = new Set([...WILDLIFE_BOSS_IDS, ...WILDLIFE_MONSTER_IDS]);
+  const beforeWildlife = world.npcSpawns.filter((s) => !later.has(s.npcId));
+  assert.deepEqual(beforeWildlife.slice(-6).map((s) => s.npcId).sort(), [...STARTER_BOSS_IDS].sort(), 'appended before the later wildlife');
   const at = (id) => world.npcSpawns.filter((s) => s.npcId === id).map((s) => [s.x, s.y]);
   assert.deepEqual(at('boar_king'), [[56, 17], [186, 94]]);
   assert.deepEqual(at('ubin_stone_frog'), [[202, 65]]);

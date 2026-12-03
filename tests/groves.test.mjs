@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildWorld, TERRAIN } from '../src/data/world.js';
+import { WILDLIFE_BOSS_IDS, WILDLIFE_MONSTER_IDS } from '../src/data/npcs.js';
 import { GROVE_PLAN, QUARRY_PLAN } from '../src/data/groves.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { Game } from '../src/game/game.js';
@@ -119,8 +120,10 @@ test('the groves cut nothing off: every tile you could walk to still can be, and
 
 test('nothing placed before the groves moved: the world without them is the same, bar the trees', () => {
   assert.deepEqual(data.terrain, bare.terrain);
-  // (Archaeology's museum curator comes after the groves too: digsites.js.)
-  assert.deepEqual(data.npcSpawns.filter((s) => s.npcId !== 'museum_curator'), bare.npcSpawns);
+  // The museum curator and the wildlife lairs are placed after the groves.
+  const afterGroves = new Set(['museum_curator', ...WILDLIFE_BOSS_IDS, ...WILDLIFE_MONSTER_IDS]);
+  const early = (w) => w.npcSpawns.filter((s) => !afterGroves.has(s.npcId));
+  assert.deepEqual(early(data), early(bare));
   assert.deepEqual(data.landmarks, bare.landmarks);
   assert.deepEqual(data.resourceZones, bare.resourceZones);
   // Transit Road is hand-built after the seeded passes in both versions.
