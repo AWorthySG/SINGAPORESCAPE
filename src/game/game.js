@@ -1155,12 +1155,14 @@ export class Game {
     const last = entity[slot];
     const mergeMs = periodic ? 520 : SPLAT_MERGE_MS;
     const hits = opts.hits || 1;
+    const critX = opts.critX || 0;
     if (last && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.hits += hits;
+      last.critX = Math.max(last.critX, critX);
       return;
     }
-    const fx = { type: 'hitsplat', entity, dmg, hits, secondary: periodic ? 'periodic' : 'splash',
+    const fx = { type: 'hitsplat', entity, dmg, hits, critX, secondary: periodic ? 'periodic' : 'splash',
       aoe: !!opts.aoe, life: 700, maxLife: 700, fan: periodic ? -1.6 : 1.6 };
     entity[slot] = fx;
     this.effects.push(fx);

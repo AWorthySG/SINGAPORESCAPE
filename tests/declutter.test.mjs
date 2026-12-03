@@ -211,6 +211,7 @@ test('collateral and ongoing damage share summaries while direct hits keep their
   assert.deepEqual(hits.map((fx) => [fx.entity === p ? 'player' : 'target', fx.secondary || '', fx.dmg, fx.hits]), [
     ['target', '', 100, 1], ['target', 'splash', 25, 2], ['target', 'periodic', 8, 2], ['player', '', 11, 1],
   ]);
+  assert.equal(hits[1].critX, 2, 'the summary keeps the strongest crit indicator');
   assert.equal(left.hurt, 200);
   assert.equal(right.hurt, 200, 'merged splash still flashes on the struck foe');
 });

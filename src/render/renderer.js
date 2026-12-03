@@ -2695,7 +2695,8 @@ export class Renderer {
       ctx.translate(px, py); ctx.scale(pop * SPLAT_SCALE, pop * SPLAT_SCALE);
       if (m.rot) ctx.rotate(m.rot);
       if (e.secondary) {
-        const label = e.secondary === 'splash' && e.hits > 1 ? `Splash ${splatNum(e.dmg)}` : splatNum(e.dmg);
+        const damage = (e.critX ? '✦ ' : '') + splatNum(e.dmg);
+        const label = e.secondary === 'splash' && e.hits > 1 ? `Splash ${damage}` : damage;
         ctx.translate(0, 16);
         ctx.globalAlpha *= 0.85;
         ctx.font = '800 9px Nunito,"Trebuchet MS",sans-serif';
