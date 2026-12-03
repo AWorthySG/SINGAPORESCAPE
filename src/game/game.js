@@ -4652,12 +4652,19 @@ export class Game {
       this.msg(`Boss trophy! ${getItem(trophy).name}.`, 'level');
     }
     let classDrop = null;
-    if (!bonusLoot && def.boss && !npc.wave && !npc.temporary && this.jobClass) {
-      const [gear] = classEquipmentFrom(npc.npcId, this.jobClass);
-      if (gear && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
-        classDrop = [gear.id, 1, 'epic'];
-        loot.push(classDrop);
-        consider(classDrop, 'Class equipment', 54);
+    if (!bonusLoot && def.boss && !npc.wave && !npc.temporary) {
+      for (const { id, qty } of def.victoryDrops || []) {
+        const drop = [id, qty, 'legendary'];
+        loot.push(drop);
+        consider(drop, 'Victory reward', 53);
+      }
+      if (this.jobClass) {
+        const [gear] = classEquipmentFrom(npc.npcId, this.jobClass);
+        if (gear && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
+          classDrop = [gear.id, 1, 'epic'];
+          loot.push(classDrop);
+          consider(classDrop, 'Class equipment', 54);
+        }
       }
     }
     // World champions roll their own equipment once per defeat, after class
@@ -6800,6 +6807,7 @@ export class Game {
     const owns = (id) => this.inventory.has(id) || this.bank?.count?.(id) > 0;
     if (Object.keys(ITEMS).some((id) => /_quiver$/.test(id) && owns(id))) return;
     const tier = getItem(w).equip.grip?.tier || 'bronze';
+    if (tier === 'aworthy') return;   // The pinnacle quiver is crafted with a boss crest.
     const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
     this.equipment.set('shield', q);
     this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');

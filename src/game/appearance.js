@@ -28,8 +28,14 @@ export function dyeChoices(known) {
 }
 
 export function visibleAppearance(game) {
-  const look = game.appearance;
-  if (!look || !Object.keys(look).length) return null;
-  const resolve = (slot) => look[slot] === 'equipped' ? game.equipment.get(slot) : look[slot];
-  return { head: resolve('head'), cape: resolve('cape'), dye: colours.get(look.dye) };
+  const look = game.appearance || {};
+  const resolve = (slot) => {
+    const equipped = game.equipment.get(slot);
+    if (look[slot] === 'equipped' || (!look[slot] && ITEMS[equipped]?.aworthy)) return equipped;
+    return look[slot];
+  };
+  const head = resolve('head'), cape = resolve('cape');
+  const crest = !!ITEMS[game.equipment.get('body')]?.aworthy;
+  if (!head && !cape && !crest && !Object.keys(look).length) return null;
+  return { head, cape, dye: colours.get(look.dye), ...(crest ? { crest } : {}) };
 }

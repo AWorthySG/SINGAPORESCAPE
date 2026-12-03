@@ -6,6 +6,21 @@ import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, r
 import { weaponTypeOf } from '../data/classes.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
+let brandMark;
+
+function drawCrest(ctx) {
+  if (typeof Image === 'undefined') return;
+  brandMark ||= Object.assign(new Image(), { src: 'assets/logo-mark.svg' });
+  if (!brandMark.complete || !brandMark.naturalWidth) return;
+  ctx.save();
+  ctx.translate(0, -4);
+  ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 4.8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#182944'; ctx.fill();
+  ctx.strokeStyle = '#edc878'; ctx.lineWidth = .8; ctx.stroke();
+  // The original logo is centered in a generous square. Crop off its side padding.
+  ctx.drawImage(brandMark, 50, 5, 61, 150, -1.6, -3.6, 3.2, 7.2);
+  ctx.restore();
+}
 
 function picture(ctx, id, x, y, size, angle = 0) {
   if (!id) return;
@@ -34,6 +49,7 @@ export function drawFrontLook(ctx, appearance, { rear = false, fallback = false 
     ctx.strokeStyle = edge; ctx.beginPath(); ctx.moveTo(-7, -5); ctx.quadraticCurveTo(1, -2, 7, -5); ctx.stroke();
     ctx.restore();
   }
+  if (!rear && appearance.crest) drawCrest(ctx);
 }
 
 export function drawWeaponLook(ctx, id, hx, hy, angle) {
@@ -112,7 +128,8 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
   }
   const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle);
   if (shown && opts.entity) {
-    const [fireX, fireY] = heldArtPoint(id, x, y, angle, 0.48, 0.67);
+    const [u, v] = id === 'aworthy_censer' ? [.43, .57] : [.48, .67];
+    const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
     trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY);
   }
   return shown;

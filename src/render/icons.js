@@ -19,6 +19,7 @@ import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT } from '../data/aworthyEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1029,6 +1030,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
+  ITEM_ART.add(AWORTHY_CREST);
+  I[AWORTHY_CREST] = I.merdeka_medallion;
+  for (const { id, base } of AWORTHY_EQUIPMENT) {
+    ITEM_ART.add(id);
+    I[id] = I[base] || I.coins;
+  }
   for (const id of TRADE_ITEM_ART) {
     ITEM_ART.add(id);
     I[id] ||= ITEMS[id].heal ? I.bowl : ITEMS[id].potion ? I.vial : I.pandan_leaves;

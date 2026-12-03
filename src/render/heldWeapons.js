@@ -31,10 +31,42 @@ const POSE = {
   fan: [24, 0.55, 0.68, 0.1],
 };
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol']);
+// Grips on the final-tier paintings. Point-down blades turn at their hilts.
+const AWORTHY_POSE = {
+  dagger: [24, .72, .25, Math.PI + .17],
+  sword: [32, .73, .25, Math.PI + .19],
+  scimitar: [32, .73, .23, Math.PI + .15],
+  longsword: [34, .71, .23, Math.PI + .19],
+  '2h_sword': [38, .72, .23, Math.PI + .14],
+  katana: [35, .78, .18, Math.PI + .19],
+  kerambit: [22, .84, .51, Math.PI - .08],
+  claws: [22, .50, .39, Math.PI + .10],
+  mace: [32, .27, .77, .19],
+  battleaxe: [34, .32, .76, .19],
+  halberd: [42, .36, .67, .14],
+  knuckles: [21, .51, .52, .10],
+  cane: [32, .52, .40, .19],
+  shortbow: [34, .30, .53, .65],
+  longbow: [37, .39, .52, .43],
+  pistol: [27, .23, .65, .32],
+  rifle: [42, .37, .49, .74],
+  staff: [36, .38, .68, .19],
+  wand: [27, .20, .76, .11],
+  orb: [24, .51, .78, 0],
+  censer: [29, .88, .82, -.79],
+  whip: [29, .20, .68, .23],
+  parang: [32, .23, .73, .19],
+  toya: [39, .36, .64, .07],
+  crossbow: [34, .75, .43, Math.PI + .50],
+  fan: [24, .51, .74, .10],
+};
 const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer']);
 const THROWN = new Set(['shuriken', 'chakram']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
+const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07] };
+const aworthy = (id) => id?.startsWith('aworthy_');
+const paintPose = (id, type) => (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 
@@ -105,7 +137,7 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   if (!id) return false;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return false;
-  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = POSE[type] || STANDARD;
+  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = paintPose(id, type);
   ctx.save();
   ctx.translate(hx, hy);
   if (facing !== 1) ctx.scale(facing, 1);
@@ -120,7 +152,7 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
 
 /** A point on the item sticker in the same coordinates as its grip. */
 export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
-  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = POSE[type] || STANDARD;
+  const type = weaponTypeOf(id), [size, gripX, gripY, rest] = paintPose(id, type);
   const dx = (u - gripX) * size * (BOWS.has(type) ? -1 : 1), dy = (v - gripY) * size;
   const c = Math.cos(rest + angle), s = Math.sin(rest + angle);
   return [hx + facing * (dx * c - dy * s), hy + dx * s + dy * c];
@@ -140,7 +172,7 @@ export function drawHeldCue(ctx, id, hx, hy, motion) {
     ctx.lineTo(x + length - 4, y + 1.7); ctx.closePath(); ctx.fill();
     ctx.restore();
   } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
-    const [u, v] = MOUTH[type];
+    const [u, v] = aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type];
     const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
     ctx.save();
     ctx.translate(x, y);

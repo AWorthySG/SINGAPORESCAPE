@@ -145,6 +145,14 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
       if (group.name) {
         const title = document.createElement('h3');
         title.textContent = group.name;
+        if (group.brand) {
+          const mark = document.createElement('img');
+          mark.src = 'assets/logo-mark.svg';
+          mark.alt = '';
+          mark.width = mark.height = 23;
+          mark.style.verticalAlign = 'middle';
+          title.prepend(mark);
+        }
         section.append(title);
       }
       const cards = group.recipes.map((recipe) => {
@@ -222,12 +230,14 @@ export function openSmelting(ui, object) {
 }
 
 export function openCrafting(ui, object) {
-  const make = (r) => ui.game.startCraft(r, object);
+  const game = ui.game;
+  const make = (r) => game.startCraft(r, object);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups: [
-      { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === ui.game.jobClass && getItem(r.result).classEquipment), make },
-      { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment), make },
+      { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === game.jobClass && getItem(r.result).classEquipment), make },
+      { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment && !getItem(r.result).aworthy), make },
+      { name: 'A-Worthy equipment', brand: true, recipes: CRAFT.filter((r) => getItem(r.result).aworthy && !game.unrelatedToClass(r.result)), make },
     ],
   });
 }

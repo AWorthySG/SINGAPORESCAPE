@@ -50,9 +50,9 @@ test('an Archer paints the equipped crossbow through aim and recoil, then the ex
   assert.deepEqual(filenames(items(bow)), [icon('shortbow')], 'an old same-type skin cannot hide a weapon swap');
 });
 
-test('Starmetal and Eternal longbows draw their own item art at rest and on release', () => {
+test('Starmetal, Eternal and A-Worthy longbows draw their own item art at rest and on release', () => {
   const jobClass = 'ranger';
-  for (const weaponId of ['starmetal_longbow', 'eternal_longbow']) {
+  for (const weaponId of ['starmetal_longbow', 'eternal_longbow', 'aworthy_longbow']) {
     const opts = { jobClass, weaponId, offhandWeaponId: null, weaponType: 'ranged',
       appearance: { weapon: 'starmetal_longbow' } };
     const anim = sampleHeroClip(weaponClipId('longbow'), 0.68, { kind: 'combat', jobClass, weapon: 'longbow' });
