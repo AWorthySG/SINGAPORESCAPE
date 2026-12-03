@@ -23,6 +23,7 @@ import { FARMS } from '../data/kampongkeeping.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
 import { sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
+import { classEquipmentFrom } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
 import { GATE_LOOT } from './waves.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID } from './pets.js';
@@ -88,7 +89,8 @@ for (const id of ALL_BOSS_IDS) {
   const d = getNpc(id);
   if (!d.attackable || !d.boss) continue;
   PAGES.push({ id: `boss:${id}`, npcId: id, name: d.name, group: 'Bosses', title: `Bane of ${lowerThe(d.name)}`,
-    entries: [...bossItems(id).map(item), ...(BOSS_PETS[id] ? [pet(BOSS_PETS[id].id)] : [])] });
+    entries: [...bossItems(id).map(item), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
+      ...(BOSS_PETS[id] ? [pet(BOSS_PETS[id].id)] : [])] });
 }
 const rareTable = uniq(RARE_DROP_TABLE.map((e) => e.id).filter((x) => x !== 'coins'));
 PAGES.push(
@@ -137,11 +139,13 @@ export class Collection {
     return (this.log[pageId]?.[e.id] || 0) > 0;
   }
   count(pageId, e) { return e.kind === 'pet' ? (this.game.pets?.owned[e.id] || 0) : (this.log[pageId]?.[e.id] || 0); }
+  entries(pageId) {
+    return (PAGE_BY_ID[pageId]?.entries || []).filter((e) => !e.classId || e.classId === this.game.jobClass);
+  }
   /** { got, total } for a page. */
   progress(pageId) {
-    const p = PAGE_BY_ID[pageId];
-    if (!p) return { got: 0, total: 0 };
-    return { got: p.entries.filter((e) => this.has(pageId, e)).length, total: p.entries.length };
+    const entries = this.entries(pageId);
+    return { got: entries.filter((e) => this.has(pageId, e)).length, total: entries.length };
   }
   isComplete(pageId) { const { got, total } = this.progress(pageId); return total > 0 && got >= total; }
   /** Every entry on every page: { got, total }. */

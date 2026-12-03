@@ -815,6 +815,7 @@ export const CHAPTERS = [
           'Weapons and armour come in metal tiers. Each needs a level in the skill it uses (Defence for armour, your fighting skill for weapons):',
           () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ in your bag marks gear better than what you wear.',
+          'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table. Bellroot Warden can drop your first piece, and Porcelain Tide Queen or Monsoon Weaver can drop its Gilded version.',
         ],
         see: ['equip-best', 'quality', 'mastery'],
       },

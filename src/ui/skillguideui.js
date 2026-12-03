@@ -27,6 +27,7 @@ import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, nearestSpawn } from '../game/codex.js';
+import { CLASS_BY_ID } from '../data/classes.js';
 import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
@@ -415,8 +416,12 @@ export function itemPageHTML(game, id, st = {}) {
   };
   const drops = by('drop');
   from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle), 'allDrops', 8);
-  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature), 'allBoss', 4);
+  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId), 'allBoss', 4);
   from += dropList('Boss signature drops', drops.filter((d) => d.signature), 'allSignatures', 4, 'per boss loot roll');
+  const classDrops = drops.filter((d) => d.classId);
+  if (classDrops.length) {
+    from += dropList('Class equipment drops', classDrops, 'allClassDrops', 4, `per defeat for the ${CLASS_BY_ID[classDrops[0].classId].name} class`);
+  }
   const champions = drops.filter((d) => d.championStyle);
   if (champions.length) {
     from += dropList('Champion drops', champions, 'allChampions', 8, `per world champion kill using ${CHAMPION_STYLE_NAME[champions[0].championStyle]}`);

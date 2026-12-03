@@ -17,6 +17,7 @@ import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '
 import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
+import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1027,6 +1028,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
+  const classGearFallback = {
+    ...rewardFallback, hands: I.kampong_gauntlets, feet: I.bronze_boots,
+  };
+  for (const { id, slot } of CLASS_EQUIPMENT) {
+    ITEM_ART.add(id);
+    I[id] = classGearFallback[slot];
+  }
   // Gameplay art pack: endgame fish and dishes, crops and seeds, brews, Hunter
   // catches and lures, jewellery, the casino chip and Pest Control's goods.
   for (const id of ['raw_dorado', 'grilled_dorado', 'raw_bluefin_tuna', 'tuna_sashimi', 'raw_sailfish', 'sambal_sailfish',

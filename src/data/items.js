@@ -29,6 +29,7 @@ import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
+import { CLASS_EQUIPMENT } from './classEquipment.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -1287,6 +1288,17 @@ for (const { id, name, slot, style, minLevel, defenceLevel, power, mobDmg, value
     examine: `${examine} A champion’s trophy that deals extra damage to ordinary monsters.`,
     championGear: { minLevel, style },
     equip: { slot, style, req: { defence: defenceLevel }, bonuses: { ...accessoryStats(style, power), mobDmg } } };
+}
+
+for (const gear of CLASS_EQUIPMENT) {
+  const { id, name, slot, classId, style, wear, power, traits, defence, value } = gear;
+  const fightStyle = style === 'dance' ? 'melee' : style;
+  const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[style];
+  const icon = { ring: '💍', amulet: '📿', cape: '🧣', hands: '🧤', feet: '🥾' }[slot];
+  RAW[id] = { name, icon, value, classEquipment: true,
+    examine: `Made for the ${classId[0].toUpperCase() + classId.slice(1)}'s fighting style.`,
+    equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
+      bonuses: { ...accessoryStats(fightStyle, power), ...traits, defence: defence + (traits.defence || 0) } } };
 }
 
 // ---- Endgame jewellery (Crafting 100-300) ----

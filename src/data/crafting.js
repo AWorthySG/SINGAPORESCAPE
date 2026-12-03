@@ -4,6 +4,7 @@ import { trowelCraftRecipes } from './archaeology.js';
 import { BEE_CRAFT } from './beekeeping.js';
 import { CRAFTED_ACCESSORIES } from './accessories.js';
 import { KEEP_CRAFT } from './kampongkeeping.js';
+import { CLASS_EQUIPMENT } from './classEquipment.js';
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
@@ -46,6 +47,8 @@ export const CRAFT = [
   ...CRAFTED_ACCESSORIES.map(([result, , , , , , level, xp, materials]) => ({
     result, level, xp, tool: 'chisel', inputs: materials.map(([id, qty]) => ({ id, qty })),
   })),
+  // Player-selected gear crafts, kept out of bulk material processing.
+  ...CLASS_EQUIPMENT.map(({ id, recipe }) => ({ ...recipe, result: id, tool: 'chisel', upgrade: true })),
 
   // ---- Granite armour ----
   { result: 'granite_helm', inputs: [{ id: 'granite', qty: 1 }], level: 45, xp: 90 },

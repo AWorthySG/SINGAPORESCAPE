@@ -222,9 +222,13 @@ export function openSmelting(ui, object) {
 }
 
 export function openCrafting(ui, object) {
+  const make = (r) => ui.game.startCraft(r, object);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
-    groups: [{ recipes: CRAFT, make: (r) => ui.game.startCraft(r, object) }],
+    groups: [
+      { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === ui.game.jobClass && getItem(r.result).classEquipment), make },
+      { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment), make },
+    ],
   });
 }
 

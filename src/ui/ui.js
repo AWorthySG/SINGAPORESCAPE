@@ -1880,6 +1880,11 @@ export class UI {
       + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : eq.slot + ' items'}</div>`;
     if (reqTxt) html += `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>`;
     if (sig && sigBarred(this.game.jobClass, id)) return html + `<div class="gt-req no">Made for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}s only: a trophy for you</div>`;
+    if (eq.classId) {
+      const own = this.game.jobClass === eq.classId;
+      html += `<div class="gt-req ${own ? 'ok' : 'no'}">${escapeHtml(CLASS_BY_ID[eq.classId].name)} exclusive</div>`;
+      if (!own) return html;
+    }
     if (isTwoHanded(id)) {
       html += `<div class="gt-req">Two-handed: no shield${takesQuiver(id) ? ' (a quiver fits)' : ''}</div>`;
       // The grip bonus that stands in for the off-hand (already counted in the stats above).
@@ -1888,8 +1893,8 @@ export class UI {
     }
     else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id)) html += `<div class="gt-req no">Your weapon is two-handed: no shield</div>`;
     else if (shieldBarred(this.game.jobClass, id)) { html += `<div class="gt-req no">${noShieldMsg(this.game.jobClass)}</div>`; return html; }
-    // Accessories suit one fighting style: say which, and whether it's yours.
-    if (eq.style) {
+    // Accessories suit one fighting style. Class equipment already says who can wear it.
+    if (eq.style && !eq.classId) {
       const mine = this.game.combatMode() === 'dance' ? 'melee' : this.game.combatMode();
       html += `<div class="gt-req ${eq.style === mine ? 'ok' : 'no'}">For ${eq.style} fighters${eq.style === mine ? ' ✓' : ''}</div>`;
     }
@@ -2421,6 +2426,7 @@ export class UI {
       body.appendChild(tabs);
       let ids = bySlot[slot] || [];
       const myCls = CLASS_BY_ID[g.jobClass];
+      if (myCls) ids = ids.filter((id) => !getItem(id).equip.classId || getItem(id).equip.classId === myCls.id);
       if (slot === 'weapon' && myCls) {
         // A job class can only wield its own weapon type, so list just those.
         const note = document.createElement('div');
