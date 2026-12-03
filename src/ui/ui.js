@@ -1276,6 +1276,11 @@ export class UI {
 
   // ---------------- Hover text ----------------
   setHoverText(verb, target = '', extra = '') {
+    const foe = this.game.interactTarget?.ref;
+    if (verb === 'Attack' && foe && (foe === this._battleCardFoe || foe === this._battleCardTarget)) {
+      target = '';
+      extra = '· E';
+    }
     // Kept to one short line ("Attack Sambar deer (Lv 25)"): a foe's race,
     // weakness, armour and wounds are on the target card, and spelt out here
     // they ran into the region name and the target card at the top.
@@ -1305,8 +1310,8 @@ export class UI {
     if (!el) return;
     this._hoverCheckedAt = now();
     if (!verb) { el.innerHTML = ''; return; }   // (an empty line can't tell: it is hidden either way)
-    el.innerHTML =
-      `${escapeHtml(verb)} <span class="target">${escapeHtml(target)}</span>` +
+    el.innerHTML = escapeHtml(verb) +
+      (target ? ` <span class="target">${escapeHtml(target)}</span>` : '') +
       (extra ? ` <span class="extra">${escapeHtml(extra)}</span>` : '');
     // Once this frame is painted (its styles are worked out by then, so the
     // check costs nothing), see whether the stylesheets hide the line.
@@ -3968,6 +3973,9 @@ export class UI {
   updateBossBar() {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
+    const selected = this.game.player.target;
+    this._battleCardFoe = boss;
+    this._battleCardTarget = boss && selected !== boss && selected?.attackable ? selected : null;
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); return; }
