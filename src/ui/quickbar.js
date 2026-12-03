@@ -1,8 +1,8 @@
 // The quick bar on screen: a magnifier (command search), the player's
 // favourite actions (one tap each; Shift+1 to Shift+6 on a keyboard, since 1-5
 // already pick the panel tabs) and a small pencil that opens the edit window.
-// On a desktop it is a row above the action bar; on a phone a column under the
-// Bag button (styles/qol.css). The actions themselves live in game/quickbar.js.
+// The buttons live in Quick actions, opened from the combat dock on desktop
+// and beside the minimap on touch. The actions live in game/quickbar.js.
 // Beside the search, the Life skills button opens a grid of every life skill:
 // one tap goes and starts it (game/quickbar.js startLifeSkill).
 import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
@@ -24,7 +24,7 @@ export function qbIconHTML(icon, size = 26) {
   return '';
 }
 
-/** A button's name under its icon (shown only in the phone's grid). */
+/** A button's name under its icon in the quick actions grid. */
 export const qbLabel = (label) => `<span class="qb-lbl" aria-hidden="true">${esc(label)}</span>`;
 
 /** The slot keys: Shift and the digit (the plain digits pick the panel tabs). */
@@ -73,19 +73,29 @@ export class QuickBar {
     el.id = 'quickbar';
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Quick bar');
+    this._setOpen = (open, restoreFocus = false) => {
+      el.classList.toggle('open', open);
+      const more = el.querySelector('.qb-more');
+      more?.setAttribute('aria-expanded', String(open));
+      if (restoreFocus) more?.focus({ preventScroll: true });
+    };
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.classList.contains('qb-more')) { this._setOpen(!el.classList.contains('open')); return; }
+      this._setOpen(false, true);
       if (b.id === 'qb-search') this.ui.cmdSearch?.open();
-      else if (b.id === 'qb-life') { el.classList.remove('open'); this.openLife(); }
-      else if (b.classList.contains('qb-more')) el.classList.toggle('open');
-      else if (b.classList.contains('qb-edit')) { el.classList.remove('open'); this.openEdit(); }
-      else if (b.dataset.slot) { this.tap(Number(b.dataset.slot)); el.classList.remove('open'); }
+      else if (b.id === 'qb-life') this.openLife();
+      else if (b.classList.contains('qb-edit')) this.openEdit();
+      else if (b.dataset.slot) this.tap(Number(b.dataset.slot));
     });
-    // A tap anywhere else folds the phone's quick actions grid (the tap still
-    // does its own thing: walking, a button).
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !el.classList.contains('open')) return;
+      e.preventDefault();
+      this._setOpen(false, true);
+    });
     document.addEventListener('pointerdown', (e) => {
-      if (el.classList.contains('open') && !el.contains(e.target)) el.classList.remove('open');
+      if (el.classList.contains('open') && !el.contains(e.target)) this._setOpen(false);
     }, true);
     root.querySelector('#ability-bar').before(el);
     this.el = el;
@@ -101,16 +111,12 @@ export class QuickBar {
     const sig = bar.join(',') + '|' + bar.map((k) => (QB_ACTIONS[k]?.on?.(g) ? 1 : 0)).join('') + '|' + food;
     if (sig === this._sig) return;
     this._sig = sig;
-    let html = `<button type="button" id="qb-search" class="qb-btn" title="Search windows, skills, places, quests, monsters and items (/ or Ctrl+K)" aria-label="Search">${playIconHTML('ui-search', 24)}</button>`;
-    // Phones fold the favourites behind this (styles/qol.css): a 2 x 3 block of
-    // buttons sat beside your hero in the middle of the screen. A dot shows while
-    // one of them (auto battle, say) is on.
+    // Search, life skills and saved shortcuts share one menu. The primary
+    // actions (including Auto and quick food) have fixed buttons of their own.
     const anyOn = bar.some((k) => QB_ACTIONS[k]?.on?.(g));
-    html += `<button type="button" class="qb-btn qb-more${anyOn ? ' has-on' : ''}" title="Your quick actions" aria-label="Quick actions" aria-haspopup="true">${glyphArtHTML('ui-more', '&#8943;', 24)}</button>`;
-    // The rest sit in one box: on a desktop it is no box at all (display:
-    // contents, the same row as before); on a phone it is the grid the more
-    // button opens, under it and clear of your hero, each with its name.
-    html += '<div class="qb-pop">';
+    let html = `<button type="button" class="qb-btn qb-more${anyOn ? ' has-on' : ''}" title="Your quick actions" aria-label="Quick actions" aria-expanded="${el.classList.contains('open')}" aria-controls="quick-actions">${glyphArtHTML('ui-more', '&#8943;', 24)}</button>`;
+    html += '<div class="qb-pop" id="quick-actions">';
+    html += `<button type="button" id="qb-search" class="qb-btn" title="Search windows, skills, places, quests, monsters and items (/ or Ctrl+K)" aria-label="Search">${playIconHTML('ui-search', 24)}${qbLabel('Search')}</button>`;
     html += `<button type="button" id="qb-life" class="qb-btn" title="Life skills (Shift+G)" aria-label="Life skills" aria-keyshortcuts="Shift+G">${tabIconSVG('skills', 24)}${qbLabel('Life skills')}</button>`;
     bar.forEach((key, i) => {
       const a = QB_ACTIONS[key];
@@ -123,7 +129,9 @@ export class QuickBar {
     });
     html += `<button type="button" class="qb-btn qb-edit" title="Choose the quick bar's actions" aria-label="Edit quick bar">${glyphArtHTML('ui-edit', '&#9998;', 24)}${qbLabel('Edit')}</button>`;
     html += '</div>';
+    const focused = el.contains(document.activeElement) ? [...el.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     el.innerHTML = html;
+    if (focused >= 0) (el.querySelectorAll('button')[focused] || el.querySelector('.qb-more'))?.focus({ preventScroll: true });
   }
 
   /** The Life skills grid: every life skill, with what a tap would do now. */

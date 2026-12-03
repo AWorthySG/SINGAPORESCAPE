@@ -25,6 +25,7 @@ import { sheetBounds } from './noticelane.js';
 const RING_C = 2 * Math.PI * 15;       // the ring's circumference (r = 15 in a 36 box)
 const RING_LINGER_MS = 60 * 1000;      // the ring stays (dimmed) this long after the last gain
 const PILL_MERGE_MS = 800;
+const COMBAT_XP_MS = 1200;
 const skillName = (id) => SKILLS.find((s) => s.id === id)?.name || id;
 const fmtXp = (n) => (n < 1e6 ? Math.round(n).toLocaleString('en-GB') : hudNumber(n));
 
@@ -39,6 +40,7 @@ export class XpDisplay {
     this._skillsSig = '';
     this._ringSkill = null;
     this._pills = {};
+    this._combatGains = new Map();
   }
 
   _now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
@@ -111,9 +113,13 @@ export class XpDisplay {
     const mode = xpDisplayMode(this.game);
     if (mode === 'off' || !this._root()) return;
     if (!wasActive) this._shown = 0;
-    if (mode === 'skill') this._pill(skill, amount, now);
+    const combat = this.ui._combatHud;
+    if (mode === 'skill') {
+      if (combat || this._combatGains.size) this._combatGains.set(skill, (this._combatGains.get(skill) || 0) + amount);
+      else this._pill(skill, amount, now);
+    }
     this._dirty = true;
-    this.ui._soon('xp-hud', () => this._flush());
+    this.ui._soon('xp-hud', () => this._flush(), combat ? COMBAT_XP_MS : 0);
   }
 
   /** Redraw after a burst of gains (once a frame at most). */
@@ -122,9 +128,12 @@ export class XpDisplay {
     this._dirty = false;
     const now = this._now();
     const mode = xpDisplayMode(this.game);
+    if (mode === 'off') return;
     const el = this.el, P = this.parts, run = this.track.run;
     el.classList.toggle('per-skill', mode === 'skill');
     el.classList.remove('idle', 'no-ring', 'ring-only');
+    if (mode === 'skill') for (const [skill, amount] of this._combatGains) this._pill(skill, amount, now);
+    this._combatGains.clear();
     if (mode === 'combined' && run) {
       const sig = run.skills.join(',');
       if (sig !== this._skillsSig) {
@@ -132,8 +141,8 @@ export class XpDisplay {
         P.skills.innerHTML = run.skills.map((s) => hudSkillIcon(s, 16)).join('');
       }
       const to = Math.round(run.total);
-      countUp(P.amt, 'xp-hud', to, (n) => `+${fmtXp(n)} XP`, this._shown);
-      if (to > this._shown) bump(P.amt.parentNode, 'ui-bump', this.game);   // each new gain gives the counter a small hop
+      countUp(P.amt, 'xp-hud', to, (n) => `+${fmtXp(n)} XP`, this.ui._combatHud ? to : this._shown);
+      if (!this.ui._combatHud && to > this._shown) bump(P.amt.parentNode, 'ui-bump', this.game);
       this._shown = to;
     }
     this._renderRing();
@@ -221,6 +230,7 @@ export class XpDisplay {
   refresh() {
     if (!this.el) return;
     const mode = xpDisplayMode(this.game);
+    this._combatGains.clear();
     this.el.classList.toggle('per-skill', mode === 'skill');
     if (mode === 'off') { this.closeTip(); this.el.classList.add('idle', 'no-ring'); }
     if (mode !== 'skill') this.parts.pills.innerHTML = '';

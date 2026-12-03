@@ -228,6 +228,12 @@
 }
 
 #game-root #chatbox #chat-title { flex: none; }
+#game-root #chat-pin {
+  min-height: 28px; padding-inline: 8px; color: var(--hud-ivory);
+  border: 1px solid transparent; border-radius: 5px; background: none;
+}
+#game-root #chat-pin[aria-pressed="true"] { color: var(--hud-gold); border-color: var(--hud-gold); }
+#game-root #chatbox.collapsed #chat-pin { display: none; }
 #game-root #chatbox.collapsed #chat-head {
   position: relative;
   border-block-end: 0;
@@ -341,6 +347,7 @@
   }
   #game-root #chatbox.collapsed #chat-head { min-height: 44px; gap: 2px; }
   #game-root #chatbox #chat-collapse { min-width: 44px; min-height: 44px; }
+  #game-root #chatbox #chat-pin { min-width: 44px; min-height: 44px; }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-head {
     display: grid;
     grid-template: "label control" 22px "preview control" 22px / minmax(0, 1fr) auto;

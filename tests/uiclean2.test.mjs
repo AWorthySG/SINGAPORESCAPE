@@ -261,13 +261,14 @@ test('item actions open inside the viewport and return keyboard focus to the Bag
 });
 
 // ---------------- Quick actions ----------------
-test('quick actions: one box that is no box on a desktop and a labelled grid on a phone', () => {
+test('quick actions open a labelled grid on desktop and phone', () => {
   assert.equal(qbLabel('Eat <best>'), '<span class="qb-lbl" aria-hidden="true">Eat &lt;best&gt;</span>');
   const src = read('src/ui/quickbar.js');
-  assert.match(src, /html \+= '<div class="qb-pop">';/);
-  assert.match(src, /document\.addEventListener\('pointerdown', \(e\) => \{\s*if \(el\.classList\.contains\('open'\) && !el\.contains\(e\.target\)\) el\.classList\.remove\('open'\);/, 'a tap elsewhere folds it');
+  assert.match(src, /aria-controls="quick-actions"/);
+  assert.match(src, /!el\.contains\(e\.target\)\) this\._setOpen\(false\)/, 'a tap elsewhere folds it');
   const css = strip(read('styles/compact.css'));
-  assert.match(css, /#quickbar \.qb-pop \{ display: contents; \}/, 'desktop: the row as it was');
+  assert.match(css, /#quickbar \.qb-pop \{ display: none; \}/, 'the shortcuts are folded by default');
+  assert.match(read('styles/hud-desktop.css'), /#quickbar\.open \.qb-pop \{[^}]*bottom: calc\(100% \+ 8px\);[^}]*display: grid/, 'desktop: the grid opens above the dock');
   assert.match(css, /#quickbar\.open \.qb-pop \{[^}]*position: absolute; top: calc\(100% \+ 8px\); right: -4px;[^}]*grid-template-columns: repeat\(2, 60px\)/, 'phone: two columns under the button, at the right edge');
 });
 

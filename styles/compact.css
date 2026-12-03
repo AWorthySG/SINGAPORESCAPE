@@ -405,8 +405,7 @@ body.cb-safe #hp-bar.low::after {
    Desktop: the box around the actions is no box (the row is as it was).
    Touch: the "⋯" button opens a labelled two-column sticker grid at the
    right edge; a tap anywhere else folds it. */
-#quickbar .qb-pop { display: contents; }
-#quickbar .qb-lbl { display: none; }
+#quickbar .qb-pop { display: none; }
 @media (pointer: coarse) {
   #quickbar .qb-pop { display: none; }
   #quickbar.open { z-index: 66; }   /* over the action buttons and the open Auto card (65), under the sheets (70) */

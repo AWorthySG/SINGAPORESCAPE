@@ -2465,10 +2465,12 @@ export class Renderer {
       if ((lx < -90 && mx < -90) || (lx > vw + 90 && mx > vw + 90) || (ly < -90 && my < -90) || (ly > vh + 60 && my > vh + 60)) continue;
       const boss = n.def.boss;
       const targeted = n === target;
+      // The lock-on ring already locates the boss named in the battle card.
+      const bossInCard = boss && targeted && smart && !game.photoMode && game.ui?._battleCardFoe === n;
       const incidental = fight && !targeted && n.attackable && !boss && nearBoss(n, fight);
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
       // Smart world labels leave champion names to the hover hint and battle bar.
-      const named = !incidental && npcNameVisible(game, n, mode);
+      const named = !bossInCard && !incidental && npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
       // A lifted or lunging sprite can still draw outside the view.
@@ -2486,7 +2488,7 @@ export class Renderer {
 
       // These cues must keep their space even when another creature is drawn first.
       const x = c.x - ox, y = c.y - oy;
-      if (boss || targeted || (!incidental && n.combatLatch > 0)) {
+      if (!bossInCard && (boss || targeted || (!incidental && n.combatLatch > 0))) {
         this._overheadRow(y + 12);
         this._place(x, y + yo + 3, boss ? 31 : 16, 4);
         this._healthBar(x, y + yo, n.hp / n.maxHp, boss);
@@ -2692,6 +2694,21 @@ export class Renderer {
       ctx.globalAlpha = m.alpha;
       ctx.translate(px, py); ctx.scale(pop * SPLAT_SCALE, pop * SPLAT_SCALE);
       if (m.rot) ctx.rotate(m.rot);
+      if (e.secondary) {
+        const label = e.secondary === 'splash' && e.hits > 1 ? `Splash ${splatNum(e.dmg)}` : splatNum(e.dmg);
+        ctx.translate(0, 16);
+        ctx.globalAlpha *= 0.85;
+        ctx.font = '800 9px Nunito,"Trebuchet MS",sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        const edge = ctx.measureText(label).width / 2;
+        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3;
+        ctx.strokeText(label, 0, 0);
+        ctx.fillStyle = '#FFF0C8'; ctx.fillText(label, 0, 0);
+        ctx.textBaseline = 'alphabetic';
+        this._hitBadge(e, edge, 2);
+        ctx.restore(); ctx.globalAlpha = 1;
+        continue;
+      }
       if (!hit && !e.text) {
         // A blow that didn't land: a soft "miss" puff rather than a zero.
         drawMissPuff(ctx, age);

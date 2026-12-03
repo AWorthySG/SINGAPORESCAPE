@@ -11,7 +11,7 @@ import { TERRAIN as T } from '../src/data/world.js';
 import {
   ART_RGB, ART_INK, paintMinimapArt, minimapObjectBadge, minimapNpcBadge, BADGE, BADGE_ESSENTIAL,
   rimPoint, MinimapChunks, MM_CHUNK_CAP, MM_BAKES_PER_DRAW, bakeMinimapPatch, badgeSprite, minimapRing,
-  MINIMAP_ZOOMS, minimapZoomAt,
+  MINIMAP_ZOOMS, minimapZoomAt, minimapFoeClusters,
   startMapBake, MAP_BAND_ROWS,
 } from '../src/render/minimapart.js';
 
@@ -22,6 +22,14 @@ function gridWorld(rows) {
 }
 const px = (d, w, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
 const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+
+test('wide minimap zoom groups idle foes in world cells and close zoom separates them', () => {
+  const foes = [{ x: 10, y: 14 }, { x: 11, y: 15 }, { x: 12, y: 14 }];
+  assert.deepEqual([...minimapFoeClusters(foes, 0.75)], [
+    { x: 10.5, y: 14.5, count: 2 }, { x: 12, y: 14, count: 1 },
+  ]);
+  assert.deepEqual([...minimapFoeClusters(foes, 1.5)], foes);
+});
 
 test('the sticker map inks the coast on the land side and foams the water side', () => {
   const G = T.GRASS, Wt = T.WATER;

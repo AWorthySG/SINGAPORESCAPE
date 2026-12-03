@@ -51,6 +51,42 @@ test('setText edits the one text node in place, and only when the text changes',
   setText(null, 'x');   // no element: no throw
 });
 
+test('combat folds the log with an unread count, and a pin survives another fight', () => {
+  const classes = new Set();
+  const events = {};
+  const pinEvents = {};
+  const pin = { addEventListener: (name, run) => { pinEvents[name] = run; }, setAttribute() {} };
+  const collapse = { addEventListener: (name, run) => { events[name] = run; }, setAttribute() {} };
+  const panel = {
+    classList: { contains: (k) => classes.has(k), toggle: (k, on) => on ? classes.add(k) : classes.delete(k), remove: (k) => classes.delete(k) },
+    contains: () => false, querySelector: () => pin,
+  };
+  const title = elem('Log');
+  const ui = Object.assign(Object.create(UI.prototype), {
+    el: { chatLog: { parentElement: panel }, chatTitle: title, chatPin: pin },
+    _collapse: { chat: false }, _saveCollapse() {},
+    _drawChat() { this._chatDrawn = this._chatSeq; this._renderChatTitle(); },
+  });
+  ui._wireCollapse('chat', panel, collapse, 'log');
+  ui.setCombatHud(true);
+  assert.ok(classes.has('collapsed'));
+  ui._chatSeq = 3;
+  ui._renderChatTitle();
+  assert.equal(title.textContent, 'Log · 3 new');
+  events.click({ stopPropagation() {} });
+  assert.equal(title.textContent, 'Log');
+  pinEvents.click();
+  assert.equal(ui._collapse.chatPinned, true);
+  ui.setCombatHud(false);
+  ui.setCombatHud(true);
+  assert.ok(!classes.has('collapsed'));
+  events.click({ stopPropagation() {} });
+  assert.equal(ui._collapse.chatPinned, false);
+  assert.ok(classes.has('collapsed'));
+  ui.setCombatHud(false);
+  assert.ok(!classes.has('collapsed'), 'combat folding preserves the exploration preference');
+});
+
 test('a counting number edits its text in place frame by frame', () => {
   globalThis.document = { body: { classList: { contains: () => false } } };
   globalThis.matchMedia = () => ({ matches: false });
