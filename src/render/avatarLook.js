@@ -68,7 +68,9 @@ export function drawAvatarSleeve(ctx, look, sx, sy, hx, hy) {
   const w = image.naturalWidth, h = image.naturalHeight || w;
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
-  ctx.beginPath(); ctx.roundRect(-3.35, -2.4, 6.7, length + 3.4, 3);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-3.35, -2.4, 6.7, length + 3.4, 3);
+  else ctx.rect(-3.35, -2.4, 6.7, length + 3.4);
   ctx.fillStyle = '#283449'; ctx.fill();
   ctx.clip();
   ctx.drawImage(image, w * .22, h * .40, w * .34, h * .38, -2.6, -1.6, 5.2, length + 2.2);
