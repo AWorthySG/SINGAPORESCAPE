@@ -3,7 +3,7 @@ import { NPCS } from './npcs.js';
 import { findPath } from '../engine/pathfinding.js';
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const SOURCES = new Set(['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig']);
+const SOURCES = new Set(['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig', 'forage']);
 const FACILITIES = new Set(['farm', 'agility', 'stall', 'range', 'furnace', 'anvil', 'craft', 'fletch', 'herblore', 'restore']);
 
 export function gatheringSource(def) {
@@ -37,7 +37,7 @@ function addSquare(sum, w, h, x, y, r) {
   sum[y1 * row + x0]--; sum[y1 * row + x1]++;
 }
 
-function spawnDanger(w, h, spawns) {
+export function spawnDanger(w, h, spawns) {
   const row = w + 1, sum = new Int32Array(row * (h + 1)), cols = new Int32Array(row);
   for (const s of spawns) {
     const r = spawnReach(s);
@@ -55,7 +55,7 @@ function spawnDanger(w, h, spawns) {
   return danger;
 }
 
-function reachableFrom(w, h, origins, canWalk) {
+export function reachableFrom(w, h, origins, canWalk) {
   const seen = new Uint16Array(w * h), queue = new Int32Array(w * h);
   let read = 0, write = 0, group = 0;
   const visit = (i) => { if (!seen[i] && canWalk(i)) { seen[i] = group; queue[write++] = i; } };

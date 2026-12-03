@@ -10,6 +10,7 @@ import { PET_BY_ID } from '../game/pets.js';
 import { drawCreature, drawShadow } from './sprites.js';
 import { motionOK } from './juice.js';
 import { liftPx } from '../game/relief.js';
+import { ISLAND_TRADES } from '../data/islandTrades.js';
 
 export const PET_SCALE = 0.45;
 const PET_ART_PX = 28;   // a pet picture's box on the map (its 256px canvas, shrunk)
@@ -19,7 +20,8 @@ export const PET_ART = new Set(['pet_mining', 'pet_smithing', 'pet_crafting', 'p
   'pet_woodcutting', 'pet_thieving', 'pet_agility', 'pet_farming', 'pet_hunter', 'pet_herblore', 'pet_fletching',
   'pet_diving', 'pet_construction', 'pet_hawkering', 'pet_archaeology',
   'pet_sailing', 'pet_photography', 'pet_textile_arts', 'pet_music',
-  'pet_beekeeping', 'pet_enchanting', 'pet_kampong_keeping', 'pet_tinkering', 'pet_orchids', 'pet_wau', 'pet_songbirds']);
+  'pet_beekeeping', 'pet_enchanting', 'pet_kampong_keeping', 'pet_tinkering', 'pet_orchids', 'pet_wau', 'pet_songbirds',
+  ...ISLAND_TRADES.map(({ id }) => `pet_${id}`)]);
 // Pets still waiting on a painted picture of their own: they wear their
 // creature's art until it arrives (then the id goes, as the file comes in:
 // tests/render.test.mjs keeps the two in step).

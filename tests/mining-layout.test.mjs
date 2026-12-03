@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { getObject } from '../src/data/objects.js';
+import { TRADE_MINERALS } from '../src/data/islandTrades.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { geographicTile } from '../src/data/worldlayout.js';
 import { loadGame, snapshot } from '../src/game/save.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock']);
+const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock', ...TRADE_MINERALS.map(({ objId }) => objId)]);
 const NO_ROCK = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const point = ({ x, y }) => ({ x, y });
 const key = ({ x, y }) => `${x},${y}`;
@@ -64,7 +65,7 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
     const hubs = w.resourceZones.filter((z) => z.skill === 'mining');
     for (const site of [...quarries, ...hubs]) {
       const nodes = rocks.filter((r) => within(r, site));
-      assert.equal(allRocks.filter((r) => within(r, site)).length, site.count, site.id);
+      assert.equal(allRocks.filter((r) => within(r, site) && !TRADE_MINERALS.some(({ objId }) => r.objId === objId)).length, site.count, site.id);
       if (site !== outcrop) assert.ok(nodes.filter((r) => r.miningOrigin).length >= nodes.length / 2, site.id);
     }
     for (const site of hubs) assert.equal(w.objectAt(site.cx, site.cy)?.sign, site.name);

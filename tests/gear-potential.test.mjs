@@ -6,6 +6,7 @@ import { Equipment, EQUIP_SLOTS } from '../src/game/equipment.js';
 import { currentDps, fullyUpgradedScore, gearScore } from '../src/game/gearscore.js';
 import { enchantPool, enchantValue, MAX_ENCHANTS } from '../src/game/mastery.js';
 import { MAX_REFINE } from '../src/game/refine.js';
+import { ISLAND_TRADES } from '../src/data/islandTrades.js';
 
 function hero(cls, level, weapon, quality = null) {
   const game = freshGame(cls);
@@ -46,6 +47,8 @@ function exhaustiveScore(game, slot, id, q, copy = 'main') {
 
 test('fully upgraded score finds a mixed enchant configuration for a shortbow', () => {
   const game = hero('archer', 60, 'willow_shortbow', 'epic');
+  // Keep this fixture's training bonuses fixed so it still exercises a mixed allocation.
+  for (const { id } of ISLAND_TRADES) game.skills.xp[id] = xpForLevel(1);
   game.inventory.add('iron_arrow', 20);
   const candidate = 'oak_shortbow', q = 'fine';
   const worn = game.equipment.serialize();

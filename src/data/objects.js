@@ -14,6 +14,7 @@ import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
+import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 
 export const OBJECTS = {
   // ---------------- Trees ----------------
@@ -1105,6 +1106,22 @@ OBJECTS.bird_corner = { name: 'Bird corner board', label: 'Bird corner', type: '
   skill: 'songbirds', examine: 'The bird-singing corner\'s board: the keeper\'s hand-reared fledglings, and the Sunday singing contest.' };
 OBJECTS.bird_hook = { name: 'Cage hook', label: 'Hook', type: 'birdhook', verb: 'Train', emoji: '🐦', blocking: true,
   skill: 'songbirds', examine: 'A tall pole with a hook at the top, for hanging a songbird\'s cage while it sings.' };
+
+for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
+  OBJECTS[objId] = { ...patch, type: 'forage', skill: 'foraging', verb: 'Forage', emoji: '🌿', blocking: false,
+    examine: 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
+}
+for (const { objId, sites, ...seam } of TRADE_MINERALS) {
+  OBJECTS[objId] = { ...OBJECTS.clay_rock, ...seam, label: seam.name.split(' ').slice(0, -1).join(' '),
+    respawn: 8,
+    examine: 'A bed of clay for the pottery wheel.' };
+}
+OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry', borrow: 'oak',
+  gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
+for (const [skill, { objId, name, verb }] of Object.entries(TRADE_WORKSHOPS)) {
+  OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false,
+    examine: `A public workshop for ${name.toLowerCase()} recipes.` };
+}
 
 // XP audit (Nov 2026): XP an hour at each node, at its own level, by auto gather.
 // Mining paid about a sixth of Woodcutting or Fishing at the same level, so every

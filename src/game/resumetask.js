@@ -1,5 +1,5 @@
 // Save a destination, not an in-flight action or a reference to a creature.
-const WORK = new Set(['tree', 'rock', 'fishing', 'farm', 'dive', 'dig']);
+const WORK = new Set(['tree', 'rock', 'fishing', 'farm', 'dive', 'dig', 'forage']);
 
 export function captureResumeTask(game) {
   const p = game.player;

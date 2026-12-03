@@ -28,12 +28,13 @@ import { isObtainable } from './discovery.js';
 import { nearestSource } from './encyclopedia.js';
 import { xpRate } from './xprate.js';
 import { ISLAND_LIFE } from '../data/islandlife.js';
+import { ISLAND_TRADES } from '../data/islandTrades.js';
 import { islandMethods } from './islandxp.js';
 
 // The life skills For you suggests training spots for (Farming grows on its
 // own clock, so an hourly rate means little there), the island skills last.
 const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
-export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS];
+export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
 export const ACTIONS_PER_HOUR = Math.round((3600000 / TICK_MS) * GATHER_SPEED);
 
 /** Rough XP an hour from `xp` an action in `skill` at your level. */

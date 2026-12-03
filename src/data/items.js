@@ -30,6 +30,7 @@ import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '
 import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
+import { TRADE_ITEMS } from './islandTrades.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -860,6 +861,11 @@ const WEAPON_SPECS = {
 for (const [id, spec] of Object.entries(WEAPON_SPECS)) { if (RAW[id]) RAW[id].spec = spec; }
 
 // ---- Farming, Herblore, Fletching and Hunter (see trades.js) ----
+for (const [id, [name, icon, value, heal, healPct]] of Object.entries(TRADE_ITEMS)) {
+  RAW[id] = { name, icon, value, stackable: true, ...(heal ? { heal } : {}), ...(healPct ? { healPct } : {}),
+    ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
+}
+Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],
     examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Farming ${lvl})` };

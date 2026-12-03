@@ -18,6 +18,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
+import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1028,6 +1029,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
+  for (const id of TRADE_ITEM_ART) {
+    ITEM_ART.add(id);
+    I[id] ||= ITEMS[id].heal ? I.bowl : ITEMS[id].potion ? I.vial : I.pandan_leaves;
+  }
   const classGearFallback = {
     ...rewardFallback, hands: I.kampong_gauntlets, feet: I.bronze_boots,
   };
@@ -1214,7 +1219,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
     'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music',
     // The seven island life skills (December batch 01, SK-3).
-    'beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds']);
+    'beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds',
+    ...ISLAND_TRADES.map(({ id }) => id)]);
   // Songbird Keeping's painted portraits (assets/icons/bird-<kind>.webp, CR-5); a kind without one keeps its vector.
   const BIRD_ART = new Set(['zebra_dove', 'white_eye', 'red_whiskered_bulbul', 'common_iora', 'magpie_robin', 'white_rumped_shama',
     'hill_myna', 'leafbird', 'moonlit_shama', 'starsong_lark', 'jade_warbler', 'rift_nightingale', 'eternal_songbird']);

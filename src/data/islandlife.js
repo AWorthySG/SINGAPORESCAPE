@@ -1,3 +1,5 @@
+import { TRADE_WORKSHOPS } from './islandTrades.js';
+
 export const ISLAND_LIFE = [
   { id: 'sailing', name: 'Sailing', icon: '⛵', color: '#276c80', group: 'other', desc: 'Read wind and tide, practise at the docks and chart new landings.' },
   { id: 'photography', name: 'Photography', icon: '📷', color: '#785366', group: 'other', desc: 'Follow photo walks and collect your own island pictures for the home album.' },
@@ -43,6 +45,8 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'orchids', name: 'Orchids in bloom', detail: 'Photograph the Botanic orchid house, west of Bukit Timah MRT, while an orchid there is in bloom.', x: 49, y: 22, range: 5, bloom: true, level: 5, xp: 60, art: 'obj-orchid_planter', worldArt: true },
   // Songbird Keeping's bird corner (src/game/songbirds.js): only on contest Sunday.
   { id: 'birdcorner', name: 'Sunday at the bird corner', detail: 'Photograph the Kampong Glam bird corner on a Sunday, when the singing contest is on.', x: 52, y: 58, range: 5, sunday: true, level: 4, xp: 48, art: 'obj-birdcage_pole', worldArt: true },
+  { id: 'tea_counter', name: 'Tea in Kampong Glam', detail: 'Frame a postcard near the public tea counter north of the market.', x: TRADE_WORKSHOPS.tea_blending.x, y: TRADE_WORKSHOPS.tea_blending.y, range: 3, level: 3, xp: 42, art: 'obj-tea_counter', worldArt: true },
+  { id: 'coastal_herbs', name: 'Leaves by the boardwalk', detail: 'Frame the coastal herbs from just east of the Sungei Buloh boardwalk entrance.', x: 48, y: 150, range: 1, level: 11, xp: 103, art: 'obj-coastal_herb_bank', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [
@@ -54,6 +58,8 @@ export const PATTERNS = [
   { id: 'mangosteen', name: 'Mangosteen night', level: 22, xp: 158, dye: 'mangosteen', reward: 'batik_night_amulet', art: 'sireh', hue: 58, colours: ['#604961', '#dcc3a5'] },
   // Dyed with Orchid Breeding's dancing lady sprays (orchids.js).
   { id: 'orchid', name: 'Dancing lady orchid', level: 12, xp: 100, dye: 'dancing_lady_spray', art: 'chilli', hue: 40, colours: ['#c8941a', '#f8e8a0'] },
+  { id: 'roselle', name: 'Roselle crimson', level: 9, xp: 82, dye: 'roselle_calyx', art: 'chilli', hue: -14, colours: ['#8b2e53', '#fbcaaf'] },
+  { id: 'cloudleaf', name: 'Cloudleaf silver', level: 18, xp: 139, dye: 'cloudleaf', art: 'pandan', hue: 52, colours: ['#518b93', '#dcebe7'] },
 ];
 export const TUNES = [
   { id: 'kopi', name: 'Kopi Waltz', notes: [0, 1, 2, 1], level: 1, xp: 17, tip: 12 },
@@ -64,4 +70,6 @@ export const TUNES = [
   { id: 'lanterns', name: 'Lantern Procession', notes: [2, 0, 1, 2, 2, 0, 1, 0, 2], level: 18, xp: 133, tip: 106, stage: 'marina' },
   // Taught by a songbird with its full song (Songbird Keeping, src/game/songbirds.js).
   { id: 'merbok', name: 'Merbok\'s Call', notes: [0, 2, 0, 2, 1, 0], level: 6, xp: 56, tip: 45, songbird: true },
+  { id: 'tea_lane', name: 'Tea Lane Jig', notes: [0, 1, 1, 2, 1, 0], level: 7, xp: 63, tip: 48, stage: 'kampong' },
+  { id: 'moon_moths', name: 'Moon Moths', notes: [1, 2, 1, 0, 2, 2, 1, 0], level: 16, xp: 119, tip: 94, stage: 'sentosa' },
 ];

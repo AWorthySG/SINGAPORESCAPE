@@ -43,7 +43,7 @@ import {
 export const PAGE = 30;
 // Mining, Woodcutting and Fishing: tick the kinds you want and auto gather
 // works through exactly those, taking turns between them.
-const PICK_SKILLS = new Set(['mining', 'woodcutting', 'fishing', 'diving', 'archaeology']);
+const PICK_SKILLS = new Set(['mining', 'woodcutting', 'fishing', 'diving', 'archaeology', 'foraging']);
 const AUTO_TEXT = {
   woodcutting: 'when a tree, rock or spot runs dry, move on to the next one nearby. Gather more than one kind (say copper and tin) and it takes turns between them',
   mining: 'when a tree, rock or spot runs dry, move on to the next one nearby. Gather more than one kind (say copper and tin) and it takes turns between them',

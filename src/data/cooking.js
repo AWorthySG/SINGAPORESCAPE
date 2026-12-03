@@ -4,6 +4,7 @@ import { BEE_DISHES } from './beekeeping.js';
 // hearty meals at a fire or range. Unlike single-item cooking these never burn —
 // they're prepared, not just grilled. inputs -> result, gated by Cooking level.
 import { KEEP_DISHES } from './kampongkeeping.js';
+import { TRADE_DISHES } from './islandTrades.js';
 
 export const DISHES = [
   // Local hawker dishes, unlocked by gathering aromatic herbs.
@@ -23,4 +24,5 @@ export const DISHES = [
   ...BEE_DISHES,
   // Kampong Keeping's egg and milk dishes (kampongkeeping.js).
   ...KEEP_DISHES,
+  ...TRADE_DISHES,
 ];

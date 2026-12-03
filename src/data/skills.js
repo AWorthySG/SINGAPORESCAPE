@@ -1,5 +1,6 @@
 // Skill definitions. Order here drives the Skills tab layout (RS-style grid).
 import { ISLAND_LIFE } from './islandlife.js';
+import { ISLAND_TRADES } from './islandTrades.js';
 
 export const SKILLS = [
   // Melee is one skill, like Ranged: it drives your damage. It keeps
@@ -70,6 +71,7 @@ export const SKILLS = [
   { id: 'songbirds', name: 'Songbird Keeping', icon: '🐦', color: '#3a9ab0',
     group: 'other', desc: 'Keep songbirds, train their songs at the bird corner and enter the Sunday contest.' },
   ...ISLAND_LIFE,
+  ...ISLAND_TRADES,
 ];
 
 // Skills panel sections, in display order.

@@ -10,6 +10,7 @@
 // lists the later defaults (QB_LATER) a bar has already been given.
 import { POTIONS, CROP_BY_SEED, cropFor } from '../data/trades.js';
 import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
+import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { SKILL_GUIDES } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
@@ -77,11 +78,13 @@ export function goSkill(game, skill) {
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
 export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'orchids', 'cooking', 'smithing',
-  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'thieving', 'agility', 'slayer', ...ISLAND_LIFE.map((s) => s.id)];
-const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
+  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'thieving', 'agility', 'slayer',
+  ...[...ISLAND_LIFE, ...ISLAND_TRADES].map((s) => s.id)];
+const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
 const MAKING = {
+  ...Object.fromEntries(Object.entries(TRADE_WORKSHOPS).map(([skill, { objId }]) => [skill, [[skill, [objId]]]])),
   cooking: [['cook', ['range', 'fire']]],
   smithing: [['smelt', ['furnace']], ['smith', ['anvil']]],
   crafting: [['craft', ['crafting_table']]],
@@ -96,6 +99,9 @@ const MAKING = {
   enchanting: [['enchanting', ['enchanting_table']]],
 };
 const NOTHING_TO_MAKE = {
+  pottery: 'Bring clay from a mine to the pottery wheel. The recipes show which clay you need.',
+  tea_blending: 'Bring herbs and a pottery vessel to the tea counter. The recipes show what each blend needs.',
+  papermaking: 'Gather reeds from the mint patches for your first paper at the press.',
   cooking: 'You have nothing you can cook: catch some fish or buy something raw first.',
   smithing: 'You have nothing to smelt or smith: mine some ore first (and carry a hammer for the anvil).',
   crafting: 'You have nothing you can craft yet: gather its materials (gems, bars, hides or clay) first.',

@@ -54,6 +54,14 @@ export const WAU_KITES = KITES.map(([id, name, level, inputs, xp, flyXp, wind, v
 export const KITE_BY_ID = Object.fromEntries(WAU_KITES.map((k) => [k.id, k]));
 /** The kite recipes, in the trades.js shape: { result, qty, inputs: [[id, n]], level, xp, tool }. */
 export const WAU_RECIPES = WAU_KITES.map((k) => ({ result: k.id, qty: 1, inputs: k.inputs, level: k.level, xp: k.xp, tool: WAU_TOOL }));
+const PAPER_SKINS = {
+  wau_kucing: 'reed_paper', wau_daun: 'mulberry_paper', wau_bulan: 'indigo_paper', wau_bayan: 'gilt_paper',
+};
+export const PAPER_WAU_RECIPES = WAU_RECIPES.filter((r) => PAPER_SKINS[r.result]).map((r) => ({
+  ...r, label: `${KITE_BY_ID[r.result].name} (handmade paper)`,
+  inputs: [[r.inputs[0][0], 1], ['feather', Math.ceil(r.inputs[1][1] / 2)], ...r.inputs.slice(2), [PAPER_SKINS[r.result], 2]],
+  choice: true,   // reserve handmade paper for a recipe the player chooses
+}));
 
 // ---------------- Flying ----------------
 // A flight: FLIGHT_TICKS ticks (0.6s each) from launch to landing. The gusts

@@ -32,7 +32,7 @@ export function recipeDetails(game, skill, kind, recipe) {
   const tool = toolId ? { name: getItem(toolId === 'brush' ? 'soft_brush' : toolId).name, ready: game.hasTool(toolId) } : null;
   const batches = Math.min(...inputs.map(({ qty, available }) => Math.floor(available / qty)));
   return {
-    result: r.result, yield: r.qty || 1, level, requiredLevel: r.level, tool, inputs, batches,
+    result: r.result, label: r.label || getItem(r.result).name, yield: r.qty || 1, level, requiredLevel: r.level, tool, inputs, batches,
     xp: Math.round(game.skills.xpAtLevel(skill, makeXp(game, skill, r.xp))),
     ready: level >= r.level && (!tool || tool.ready) && batches > 0,
   };
@@ -53,7 +53,7 @@ function renderCard(ui, details, skill, verb, onMake) {
   head.className = 'recipe-head';
   head.innerHTML = `<span class="trade-icon">${lazyIcon(itemIconSVG(details.result, 32))}</span>
     <div><h4></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
-  head.querySelector('h4').textContent = getItem(details.result).name;
+  head.querySelector('h4').textContent = details.label;
   const key = craftingRecipeKey(skill, details.result, details.inputs);
   const pin = action('', () => {
     const game = ui.game;
@@ -113,14 +113,14 @@ function renderCard(ui, details, skill, verb, onMake) {
     update(game) {
       const tracked = game.craftingProject?.key === key;
       pin.textContent = tracked ? 'View tracker' : 'Pin recipe';
-      pin.setAttribute('aria-label', tracked ? `View tracker for ${getItem(details.result).name}` : `Pin recipe for ${getItem(details.result).name}`);
+      pin.setAttribute('aria-label', tracked ? `View tracker for ${details.label}` : `Pin recipe for ${details.label}`);
       pin.classList.toggle('recipe-pinned', tracked);
       const n = Math.min(makeCap({ limit: makeQtyOf(game) }), details.batches);
       count.textContent = details.ready
         ? `${format(n)} ${n === 1 ? 'batch' : 'batches'} with your materials`
         : details.batches === 0 ? 'Missing materials' : 'Requirements unmet';
       make.textContent = makeLabel(game, details.ready ? details.batches : 0, verb);
-      make.setAttribute('aria-label', `${make.textContent} · ${getItem(details.result).name}`);
+      make.setAttribute('aria-label', `${make.textContent} · ${details.label}`);
     },
   };
 }
@@ -245,6 +245,9 @@ export function openSmithing(ui, object) {
 }
 
 const stationActions = {
+  pottery: ['Pottery', 'Fire'],
+  tea_blending: ['Tea Blending', 'Blend'],
+  papermaking: ['Papermaking', 'Press'],
   saw: ['Sawmill', 'Saw'],
   kiln: ['Kiln', 'Fire'],
   build: ['Workbench', 'Build'],

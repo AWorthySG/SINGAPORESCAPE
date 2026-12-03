@@ -8,6 +8,7 @@
 import { TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { towardTop } from './xp.js';
 import { BEE_POTIONS } from './beekeeping.js';
+import { TRADE_CROPS } from './islandTrades.js';
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
@@ -18,10 +19,12 @@ export const CROPS = [
   ['kangkong', 'Kangkong', 5, 60, 10, 8, [3, 6], 4, 10, '#4aa04a'],
   ['pandan_leaves', 'Pandan leaves', 8, 70, 12, 9, [3, 6], 0, 7, '#3aa060'],
   ['lemongrass', 'Lemongrass', 12, 80, 14, 11, [3, 6], 0, 9, '#a8c860'],
+  TRADE_CROPS[0],
   ['sweet_potato', 'Sweet potato', 18, 100, 18, 14, [3, 6], 7, 16, '#c06a8a'],
   ['sireh_leaf', 'Sireh leaf', 22, 110, 22, 17, [2, 5], 0, 24, '#3a8a3a'],
   ['tongkat_ali', 'Tongkat ali', 30, 130, 28, 22, [2, 5], 0, 36, '#a86a3a'],
   ['misai_kucing', 'Misai kucing', 38, 150, 35, 28, [2, 5], 0, 50, '#b8a0e0'],
+  TRADE_CROPS[1],
   ['hempedu_bumi', 'Hempedu bumi', 46, 170, 44, 34, [2, 5], 0, 64, '#5a9a4a'],
   ['butterfly_pea', 'Butterfly pea', 54, 190, 52, 40, [2, 5], 0, 80, '#3a5ad8'],
   ['rambutan', 'Rambutan', 60, 210, 60, 46, [3, 7], 14, 70, '#e0402a'],
@@ -99,6 +102,9 @@ export const greenFingersChance = (lvl, cropLevel) => Math.min(1, Math.min(GREEN
 // `style` limits it to one fighting style.
 const MIN = 60000;
 export const POTIONS = {
+  foragers_tonic: { name: "Forager's tonic", level: 32, xp: 78, inputs: [['lemon_balm', 1], ['wild_mint', 2], ['vial', 1]],
+    group: 'forager', fx: { forageYield: .15 }, ms: 10 * MIN, color: '#ac96cd',
+    desc: '+15% chance of an extra main pick when foraging, for 10 minutes.' },
   attack_potion: { name: 'Attack potion', level: 1, xp: 25, inputs: [['chilli', 1], ['vial', 1]], group: 'attack', fx: { crit: 0.04 }, ms: 5 * MIN, color: '#d8402a' },
   strength_potion: { name: 'Strength potion', level: 10, xp: 40, inputs: [['lemongrass', 1], ['vial', 1]], group: 'strength', fx: { dmg: 0.08 }, ms: 5 * MIN, color: '#3aa04a' },
   defence_potion: { name: 'Defence potion', level: 20, xp: 55, inputs: [['sireh_leaf', 1], ['vial', 1]], group: 'defence', fx: { reduce: 0.06 }, ms: 5 * MIN, color: '#3a7ad8' },

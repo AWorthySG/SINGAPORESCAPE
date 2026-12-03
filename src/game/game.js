@@ -84,6 +84,7 @@ import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
+import { placeIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -262,7 +263,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // many times their own level.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall', 'pen']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall', 'pen']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -471,8 +472,8 @@ export const BONE_PRAYER_XP = getItem('bones').prayerXp;   // plain bones; every
 const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 
 // Actions that can fire the instant you press (no random roll to exploit by spamming).
-const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu']);
-const GATHER_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'stall']);
+const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop']);
+const GATHER_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'stall', 'forage']);
 // Gathering (woodcutting, mining, fishing, Hunter) goes this much faster: every
 // 1/(GATHER_SPEED-1) ticks an extra roll, so each action takes about 20% less
 // time. (Smelting and making, MAKE_FAST, are a whole batch at once, see makeBatch
@@ -786,6 +787,7 @@ export class Game {
     this._savedTick = -Infinity;  // the tick doTick last saved on
     this.starterGiven = false;
     installFieldSites(this);
+    placeIslandTrades(this.world);
     // Real trees across the whole Singapore map, after every site above has
     // found its ground (wildtrees.js); `wildTrees: false` leaves them out (tests compare).
     if (isGeographic && wildTrees) growWildTrees(this);
@@ -1602,6 +1604,7 @@ export class Game {
       case 'mine': return this._tickContinuous(a, a.obj, () => resolveMine(this, a));
       case 'raincap': return this._tickArrival(a, a.obj, true, () => gatherRaincaps(this), 'gather:forage');
       case 'fish': return this._tickContinuous(a, a.obj, () => resolveFish(this, a));
+      case 'forage': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
       // Making is instant too, like smelting: the whole batch (and with "Do all"
       // every recipe after it) at once, each item still its own roll (autoprocess.js).
       case 'cook': case 'cookdish': case 'smith': case 'craft': case 'recipe':
@@ -1694,6 +1697,7 @@ export class Game {
       });
       case 'openbank': return this._tickArrival(a, a.target, true, () => this.ui?.openBank(), 'interact:bank');
       case 'islandmenu': return this._tickArrival(a, a.target, true, () => this.ui?.openSkillGuide?.(a.obj.def.skill));
+      case 'islandworkshop': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu(a.obj.def.skill, a.obj), 'interact:workbench');
       case 'homemenu': return this._tickArrival(a, a.target, true, () => this.bus.emit('homeopen', a.obj.def.room ? `${a.obj.def.homeTab}:${a.obj.def.room}` : a.obj.def.homeTab), 'interact:home');   // homeui.js (a piece of furniture opens its room)
       case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop), 'interact:shop');
       case 'talk': return this._tickArrival(a, a.target, true, () => this.ui?.openDialogue(a.npc), 'interact:talk');
@@ -6687,6 +6691,7 @@ export class Game {
       case 'rock': return this.beginAction({ type: 'mine', obj }, tgt, true);
       case 'fishing': return this.beginAction({ type: 'fish', obj }, tgt, true);
       case 'raincap': return this.beginAction({ type: 'raincap', obj }, tgt, true);
+      case 'forage': return this.beginAction({ type: 'forage', obj }, tgt, true);
       case 'fire': case 'range': return this.beginAction({ type: 'cookmenu', obj, target: tgt }, tgt, true);
       case 'furnace': return this.beginAction({ type: 'smeltmenu', obj, target: tgt }, tgt, true);
       case 'anvil': return this.beginAction({ type: 'smithmenu', obj, target: tgt }, tgt, true);
@@ -6708,6 +6713,7 @@ export class Game {
       case 'birdcorner': return this.beginAction({ type: 'birdmenu', obj, target: tgt }, tgt, true);
       case 'birdhook': return this.songbirds.train(obj);
       case 'islandsite': return this.beginAction({ type: 'islandmenu', obj, target: tgt }, tgt, true);
+      case 'islandworkshop': return this.beginAction({ type: 'islandworkshop', obj, target: tgt }, tgt, true);
       case 'farm': return this.beginAction({ type: 'farm', obj, target: tgt }, tgt, true);
       case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)
       case 'pen': return this.keeping.tend(obj);   // feed or collect from an animal pen (kampongkeeping.js)
@@ -6767,7 +6773,7 @@ export class Game {
     // (Stewardship's food perk adds a share on top, see culling.js.)
     const heal = Math.round((item.healPct ? Math.max(item.heal, Math.round(this.maxHp() * item.healPct)) : item.heal) * Culling.foodMult(this));
     this.player.hp = Math.min(this.maxHp(), this.player.hp + heal);
-    this.msg(`You eat the ${item.name.toLowerCase()}.`);
+    this.msg(`You ${item.drink ? 'drink' : 'eat'} the ${item.name.toLowerCase()}.`);
     if (item.meal) this._eatMeal(item);
     this.bus.emit('sfx', 'eat');
     this.bus.emit('hp');

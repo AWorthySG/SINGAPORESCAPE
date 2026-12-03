@@ -42,6 +42,10 @@ export const SKILL_HOURS = {
   tinkering:   { from: 13, to: 1,  when: 'Afternoon', why: 'the radio plays the oldies and the springs behave' },
   wau:         { from: 14, to: 2,  when: 'Afternoon', why: 'the sea breeze comes up after lunch' },
   songbirds:   { from: 5,  to: 17,  when: 'Morning',   why: 'the birds sing best in the cool of the morning, as at the old bird corners' },
+  foraging:    { from: 4,  to: 16, when: 'Dawn',      why: 'leaves are fresh with morning dew' },
+  pottery:     { from: 11, to: 23, when: 'Afternoon', why: 'clay dries evenly in the warmer air' },
+  tea_blending: { from: 17, to: 5, when: 'Evening',  why: 'the market settles down for a cup' },
+  papermaking: { from: 12, to: 24, when: 'Afternoon', why: 'the afternoon breeze dries the pressed sheets' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */
