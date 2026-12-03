@@ -1052,9 +1052,16 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
 }
 #region-label .district-art { width: 30px; height: 30px; object-fit: contain; }
 #region-label .district-text { min-width: 0; display: grid; gap: 1px; line-height: 1.2; }
-#region-label .district-name { color: var(--district-ink, var(--letter-ink)); font-weight: var(--fw-display); overflow-wrap: anywhere; }
+#region-label .district-name { color: inherit; font-weight: var(--fw-display); overflow-wrap: anywhere; }
 #region-label .district-text small { color: var(--letter-secondary); font-size: var(--fs-xs); font-weight: 700; }
 #region-label .wild-lvl { white-space: nowrap; color: var(--aw-accent-dk); font-weight: var(--fw-label); }
+@media (max-width: 540px) {
+  #region-label { padding-inline: 4px; }
+  #region-label .district-caption { gap: 4px; }
+  #region-label .district-medallion { width: 24px; height: 24px; border-radius: 6px; }
+  #region-label .district-art { width: 20px; height: 20px; }
+  #region-label .district-text small { display: none; }
+}
 
 .boss-practice { max-width: 460px; margin-inline: auto; }
 .boss-practice .drill-start { margin-inline-start: 8px; }
