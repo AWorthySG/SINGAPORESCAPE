@@ -2469,8 +2469,7 @@ export class Renderer {
       const named = !incidental && npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
-      // Labels and bars for monsters off screen were the biggest drawing cost
-      // (every champion and boss in range drew its name each frame): skip them.
+      // A lifted or lunging sprite can still draw outside the view.
       if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60) continue;
       const sc = n.def.scale || 1;
       const yo = -(20 * sc) - 6;

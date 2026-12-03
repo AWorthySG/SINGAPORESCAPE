@@ -172,6 +172,12 @@ test('two champions side by side, and your target tag, are kept apart', () => {
   g._near = null; g._around = null;
   p.target = a;
   const { r, ctx, ox, oy } = rendererFor(g);
+  g.worldLabels = 'smart';
+  r._drawOverheads(ox, oy, []);
+  assert.ok(ctx.texts.every((t) => t.s !== `★ ${a.name}`), 'Smart draws no champion name pills');
+  assert.ok(r._overhead.count >= 2, 'the target health bar and tag still reserve space');
+  ctx.texts.length = 0;
+  g.worldLabels = 'all';
   r._drawOverheads(ox, oy, []);
   const names = ctx.texts.filter((t) => t.s === `★ ${a.name}`);
   assert.equal(names.length, 2, 'both champions are named');

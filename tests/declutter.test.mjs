@@ -15,6 +15,7 @@ import {
   targetTag, foeDetails, NEAR_LABEL_TILES, NEAR_LABEL_MAX, NEAR_LABEL_MS, objectLabelAlpha,
 } from '../src/render/worldlabels.js';
 import { TIPS, nextTip, markTipSeen, markAllTipsSeen } from '../src/ui/tips.js';
+import { battleBarFoe, bossBarModel, bossBarOpponent } from '../src/ui/bossbar.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -113,7 +114,7 @@ test('world labels: All shows every node and creature name, Off shows none', () 
   assert.equal(labelMode(g), 'smart', 'an unknown value falls back to Smart');
 });
 
-test('world labels: Smart names only your target, attackers, bosses, champions, quest NPCs and the hovered one', () => {
+test('world labels: Smart names bosses, quest NPCs and foes you are interacting with', () => {
   const g = freshGame();
   const p = g.player;
   const plain = new NPC('goblin', p.x + 3, p.y, 0, {});
@@ -129,9 +130,6 @@ test('world labels: Smart names only your target, attackers, bosses, champions, 
   g.hover = { npc: plain };
   assert.equal(npcNameVisible(g, plain), true, 'the hovered creature is named');
   g.hover = null;
-  plain.champion = true;
-  assert.equal(npcNameVisible(g, plain), true, 'champions are named');
-  plain.champion = false;
   const boss = g.npcs.find((n) => n.def.boss && n.alive);
   assert.equal(npcNameVisible(g, boss), true, 'bosses are named');
   // A townsperson only when a quest in progress sends you to them.
@@ -156,6 +154,46 @@ test('world labels: Smart names only your target, attackers, bosses, champions, 
   g.tickCount++;
   assert.equal(npcNameVisible(g, named), true, 'the quest NPC is named');
   assert.ok(folk.filter((n) => npcNameVisible(g, n)).length < folk.length / 2, 'most townsfolk stay unnamed');
+});
+
+test('crowded champions show one name in the battle HUD on focus or attack', () => {
+  const g = freshGame();
+  const p = g.player;
+  const crowd = Array.from({ length: 12 }, (_, i) => {
+    const n = new NPC('goblin', p.x + 1 + i % 4, p.y + Math.floor(i / 4), 0, {});
+    n.makeChampion();
+    return n;
+  });
+  const [near, selected] = crowd;
+  g.npcs = crowd;
+  assert.equal(battleBarFoe(g), null, 'idle champions do not put a name in the HUD');
+
+  g.updateHover();
+  assert.equal(g.interactTarget.ref, near);
+  assert.equal(bossBarOpponent(g), undefined, 'Interact focus is a preview and leaves combat detection alone');
+  assert.equal(battleBarFoe(g), near);
+  assert.equal(bossBarModel(g, near).name, `★ ${near.name}`);
+
+  g.attackNpc(selected);
+  near.target = p;
+  assert.ok(crowd.every((n) => !npcNameVisible(g, n)), 'Smart keeps even focused, attacking and selected champions off the playfield');
+  assert.equal(battleBarFoe(g), selected, 'the selected champion takes over from the preview');
+  assert.ok(crowd.every((n) => npcNameVisible(g, n, 'all')), 'All opts into champion nameplates');
+  assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'off')));
+
+  const boss = new NPC('goblin_warchief', p.x, p.y + 2, 0, {});
+  boss.target = p;
+  crowd.push(boss);
+  assert.equal(battleBarFoe(g), boss, 'an engaged boss keeps its main bar');
+  const card = bossBarModel(g, boss);
+  assert.equal(card.target, selected.name, 'the boss card also names the selected champion');
+  assert.equal(card.targetChampion, true);
+
+  p.clearAction();
+  near.alive = false;
+  selected.alive = false;
+  boss.alive = false;
+  assert.equal(battleBarFoe(g), null, 'a fainted champion clears even if it was in focus');
 });
 
 test('the world labels setting is saved and loaded (older saves: Smart)', () => {
