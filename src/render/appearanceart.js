@@ -4,11 +4,12 @@ import { drawEmptyArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
 import { weaponTypeOf } from '../data/classes.js';
+import { drawGearFinish } from './gearFinish.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
 let brandMark;
 
-function drawCrest(ctx) {
+function drawCrest(ctx, finish) {
   if (typeof Image === 'undefined') return;
   brandMark ||= Object.assign(new Image(), { src: 'assets/logo-mark.svg' });
   if (!brandMark.complete || !brandMark.naturalWidth) return;
@@ -19,10 +20,11 @@ function drawCrest(ctx) {
   ctx.strokeStyle = '#edc878'; ctx.lineWidth = .8; ctx.stroke();
   // The original logo is centered in a generous square. Crop off its side padding.
   ctx.drawImage(brandMark, 50, 5, 61, 150, -1.6, -3.6, 3.2, 7.2);
+  if (finish) drawGearFinish(ctx, finish, 2.5, -2.6, 4.8, 2250, true);
   ctx.restore();
 }
 
-function picture(ctx, id, x, y, size, angle = 0) {
+function picture(ctx, id, x, y, size, angle = 0, finish, phase = 0) {
   if (!id) return;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return;
@@ -30,16 +32,17 @@ function picture(ctx, id, x, y, size, angle = 0) {
   ctx.translate(x, y);
   if (angle) ctx.rotate(angle);
   ctx.drawImage(image, -size / 2, -size / 2, size, size);
+  if (finish && id.startsWith('aworthy_')) drawGearFinish(ctx, finish, -size * .10, -size * .23, size * .18, phase);
   ctx.restore();
 }
 
-export function drawCapeLook(ctx, appearance, moving = 0, phase = 0) {
-  picture(ctx, appearance?.cape, -17, -6, 34, -0.13 + Math.sin(phase) * moving * 0.06);
+export function drawCapeLook(ctx, appearance, moving = 0, phase = 0, finish) {
+  picture(ctx, appearance?.cape, -17, -6, 34, -0.13 + Math.sin(phase) * moving * 0.06, finish, 3350);
 }
 
-export function drawFrontLook(ctx, appearance, { rear = false, fallback = false } = {}) {
+export function drawFrontLook(ctx, appearance, { rear = false, fallback = false, finish } = {}) {
   if (!appearance) return;
-  picture(ctx, appearance.head, 0, fallback ? -18 : -27, 24);
+  picture(ctx, appearance.head, 0, fallback ? -18 : -27, 24, 0, finish, 1050);
   if (!rear && appearance.dye) {
     const [base, edge] = appearance.dye.colours;
     ctx.save();
@@ -49,7 +52,7 @@ export function drawFrontLook(ctx, appearance, { rear = false, fallback = false 
     ctx.strokeStyle = edge; ctx.beginPath(); ctx.moveTo(-7, -5); ctx.quadraticCurveTo(1, -2, 7, -5); ctx.stroke();
     ctx.restore();
   }
-  if (!rear && appearance.crest) drawCrest(ctx);
+  if (!rear && appearance.crest) drawCrest(ctx, finish);
 }
 
 export function drawWeaponLook(ctx, id, hx, hy, angle) {
@@ -96,7 +99,8 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   else if (!keepShield || off) {
     const m = heldMotion(off, opts, 'off');
     const [px, py] = sleeve(bx, by, m);
-    const shown = !releasedItem(off, opts, 'off') && drawHeldItem(ctx, off, px, py, m.angle, { off: true, facing: m.facing });
+    const shown = !releasedItem(off, opts, 'off') && drawHeldItem(ctx, off, px, py, m.angle,
+      { off: true, facing: m.facing, finish: opts.finish, anim: opts.anim });
     if (shown) drawHeldCue(ctx, off, px, py, m);
     if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
       drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
@@ -104,7 +108,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   }
   sleeve(sx, sy, motion);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
-    : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle);
+    : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim });
   if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
   if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(main))) {
     drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
@@ -126,7 +130,7 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
     ctx.strokeStyle = '#e8bd76'; ctx.lineWidth = 1.15; ctx.setLineDash([1.7, 0.65]); ctx.stroke();
     ctx.restore();
   }
-  const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle);
+  const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim });
   if (shown && opts.entity) {
     const [u, v] = id === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);

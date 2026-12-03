@@ -1,6 +1,7 @@
 import { weaponTypeOf } from '../data/classes.js';
 import { TWO_HANDED_TYPES } from '../data/items.js';
 import { itemIconImage } from './icons.js';
+import { drawGearFinish } from './gearFinish.js';
 
 // Size and grip point of the painted item sticker, then the rotation that
 // puts the art in its guard pose. Aiming straight along a crossbow's stock
@@ -65,6 +66,15 @@ const CASTERS = new Set(['staff', 'wand', 'orb', 'censer']);
 const THROWN = new Set(['shuriken', 'chakram']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
 const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07] };
+// Where the finish catches each painting: a blade bevel, inlaid gem, cap or tip.
+const AWORTHY_HIGHLIGHT = {
+  dagger: [.29, .75], sword: [.31, .72], scimitar: [.35, .86], mace: [.68, .17], longsword: [.33, .70],
+  battleaxe: [.29, .21], warhammer: [.55, .07], '2h_sword': [.30, .77], spear: [.73, .16], claws: [.26, .71],
+  katana: [.29, .81], halberd: [.66, .25], knuckles: [.48, .77], cane: [.70, .18], shortbow: [.40, .28], longbow: [.46, .31],
+  pistol: AWORTHY_MOUTH.pistol, rifle: AWORTHY_MOUTH.rifle, shuriken: [.50, .25], staff: [.72, .23],
+  wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
+  kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
+};
 const aworthy = (id) => id?.startsWith('aworthy_');
 const paintPose = (id, type) => (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 
@@ -133,7 +143,7 @@ export function heldMotion(id, opts, hand = 'main') {
 
 /** Paint with the sticker's grip on the actual mitten. An unloaded image
  *  leaves the mitten empty until it decodes. */
-export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1 } = {}) {
+export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim } = {}) {
   if (!id) return false;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return false;
@@ -146,6 +156,13 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   // towards the foe and the string is drawn back on the player's side.
   if (BOWS.has(type)) ctx.scale(-1, 1);
   ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+  const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
+  if (highlight) {
+    const beat = anim?.hits?.[off ? 1 : 0];
+    const strike = anim?.kind === 'combat' && Number.isFinite(beat) ? Math.max(0, 1 - Math.abs(anim.u - beat) * 9) : 0;
+    drawGearFinish(ctx, finish, (highlight[0] - gripX) * size, (highlight[1] - gripY) * size,
+      size * 0.20, off ? 1400 : 0, CASTERS.has(type) || BOWS.has(type) || type === 'crossbow', strike);
+  }
   ctx.restore();
   return true;
 }

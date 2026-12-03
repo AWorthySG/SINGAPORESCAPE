@@ -1,5 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
+import { drawHeldItem } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { drawPlayer } from '../src/render/sprites.js';
 
@@ -14,7 +16,7 @@ after(() => {
   else globalThis.Image = OriginalImage;
 });
 
-function actor(opts) {
+function actor(opts, reflect = []) {
   const draws = [], stack = [];
   const noop = () => {};
   const ctx = new Proxy({
@@ -24,12 +26,48 @@ function actor(opts) {
     translate(x, y) { this.x += x; this.y += y; },
     rotate(a) { this.angle += a; },
     scale(x) { this.facing *= x; },
+    fill() {
+      if (this.fillStyle === '#fff8dc' || this.fillStyle === '#e5fff9') reflect.push(this.globalAlpha);
+    },
     drawImage(img) { draws.push({ src: img.src, x: this.x, y: this.y, angle: this.angle, facing: this.facing }); },
   }, { get: (target, key) => (key in target ? target[key] : noop) });
   drawPlayer(ctx, 50, 60, { calm: true, facing: { dx: 1, dy: 0 }, ...opts });
   assert.equal(stack.length, 0, 'the next sprite gets an untouched context');
   return draws;
 }
+
+test('every A-Worthy weapon has a highlight tied to its painted grip', () => {
+  const reflections = [];
+  const ctx = {
+    globalAlpha: 1, save() {}, restore() { this.globalAlpha = 1; }, translate() {}, scale() {}, rotate() {}, drawImage() {},
+    beginPath() {}, lineTo() {}, closePath() {}, fill() {}, moveTo(x, y) { reflections.push([x, y]); },
+  };
+  for (const { id, group } of AWORTHY_EQUIPMENT) {
+    if (group !== 'weapon') continue;
+    reflections.length = 0;
+    assert.ok(drawHeldItem(ctx, id, 0, 0, 0, { finish: { time: 420, still: false } }));
+    assert.equal(reflections.length, 1, id);
+    assert.ok(reflections[0].every(Number.isFinite), id);
+  }
+  reflections.length = 0;
+  assert.ok(drawHeldItem(ctx, 'eternal_crossbow', 0, 0, 0, { finish: { time: 420, still: false } }));
+  assert.deepEqual(reflections, []);
+});
+
+test('the held crossbow glints at release and keeps a steady highlight in quiet modes', () => {
+  const opts = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged',
+    weaponId: 'aworthy_crossbow', offhandWeaponId: null, calm: false };
+  const paint = (u, time, still) => {
+    const reflect = [];
+    const anim = sampleHeroClip('crossbow', u, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
+    actor({ ...opts, anim, finish: { time, still } }, reflect);
+    return Math.max(...reflect);
+  };
+  const [release] = sampleHeroClip('crossbow', 0, { kind: 'combat', weapon: 'crossbow' }).hits;
+  assert.ok(paint(release, 1100, false) > paint(0, 1100, false));
+  assert.equal(paint(release, 425, true), paint(0, 1100, true));
+  assert.ok(paint(release, 425, true) > 0);
+});
 
 const icon = (id) => `assets/icons/item-${id}.webp`;
 const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));

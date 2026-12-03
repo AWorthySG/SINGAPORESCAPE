@@ -746,6 +746,23 @@ test('each additional signature weapon and champion accessory uses dedicated loo
   assert.equal(fingerprints.size, ids.length, 'every new drop has a different sticker');
 });
 
+test('A-Worthy equipment icons use their own sticker as a glint mask and still lazy-load', async () => {
+  const { AWORTHY_CREST, AWORTHY_EQUIPMENT } = await import('../src/data/aworthyEquipment.js');
+  const { itemArtSrc, itemIconSVG, lazyIcon } = await import('../src/render/icons.js');
+  for (const { id } of AWORTHY_EQUIPMENT) {
+    const markup = lazyIcon(itemIconSVG(id, 32, 'test-icon'));
+    assert.match(markup, /^<span class="aworthy-icon" style="--aworthy-sticker:url\('/);
+    assert.ok(markup.includes(`/${itemArtSrc(id)}')`), `${id} uses its own silhouette`);
+    assert.match(markup, /<img loading="lazy" decoding="async" class="test-icon" width="32" height="32"/);
+    assert.ok(markup.includes(`src="${itemArtSrc(id)}" alt=""`));
+  }
+  for (const id of [AWORTHY_CREST, 'eternal_crossbow']) {
+    const markup = lazyIcon(itemIconSVG(id));
+    assert.match(markup, /^<img loading="lazy" decoding="async"/);
+    assert.doesNotMatch(markup, /aworthy-icon/);
+  }
+});
+
 test('art batch 1: weapon and armour types, signature weapons, bones and trinkets use their own stickers', async () => {
   const { itemIconSVG } = await import('../src/render/icons.js');
   const { ITEMS } = await import('../src/data/items.js');

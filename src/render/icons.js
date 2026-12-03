@@ -858,11 +858,16 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
 
   // SVG markup helpers (DOM use: inventory, equipment, skills, shops, tabs).
   // Items with sticker art render as an <img>; the rest stay inline vectors.
-  export const itemIconSVG = (id, size = 28, cls) => (
-    ITEM_ART.has(id) ? artImg(`item-${id}`, size, cls)
-    : borrowedArt(id) ? artImg(`item-${borrowedArt(id).file}`, size, cls, borrowedArt(id).tint)
-    : svg(I[id] || I.coins, size, cls)
-  );
+  const stickerRoot = new URL('../../assets/icons/', import.meta.url).href;
+  export function itemIconSVG(id, size = 28, cls) {
+    if (ITEM_ART.has(id)) {
+      const image = artImg(`item-${id}`, size, cls);
+      // Reuse the sticker as the mask so the glint follows its silhouette.
+      return ITEMS[id]?.aworthy ? `<span class="aworthy-icon" style="--aworthy-sticker:url('${stickerRoot}item-${id}.webp')">${image}</span>` : image;
+    }
+    const borrowed = borrowedArt(id);
+    return borrowed ? artImg(`item-${borrowed.file}`, size, cls, borrowed.tint) : svg(I[id] || I.coins, size, cls);
+  }
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
@@ -1116,7 +1121,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
-  export const lazyIcon = (html) => html.replace(/^<img /, '<img loading="lazy" decoding="async" ');
+  export const lazyIcon = (html) => html.replace(/^(<span class="aworthy-icon"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
   // Metal-tier items without stickers of their own can borrow another sticker,
   // tinted towards their metal's colour (BORROW), and single items can borrow
   // one as-is (BORROW_ID) until their art arrives.

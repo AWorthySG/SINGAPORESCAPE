@@ -2624,7 +2624,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (exact ? null : himg);
-      drawCapeLook(c, opts.appearance, g?.move, g?.phase);
+      drawCapeLook(c, opts.appearance, g?.move, g?.phase, opts.finish);
       const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
       if (!layered && pic) {
@@ -2650,7 +2650,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
           c.restore();
         }
       }
-      if (layered || pic) drawFrontLook(c, opts.appearance, { rear });
+      if (layered || pic) drawFrontLook(c, opts.appearance, { rear, finish: opts.finish });
       c.restore();
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       if (layered || pic) {
@@ -2677,7 +2677,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       c.fillStyle = '#a83a52'; rr(c, -6, -5, 12, 3, 1); c.fill();
       c.strokeStyle = '#6e2436'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-2, -3); c.lineTo(-3 + sw, 12); c.moveTo(2, -3); c.lineTo(3 + sw, 12); c.stroke();
     }
-    drawCapeLook(c, opts.appearance, opts.gait?.move, opts.gait?.phase);
+    drawCapeLook(c, opts.appearance, opts.gait?.move, opts.gait?.phase, opts.finish);
     // The hero's body (capsule, armour, helm) is cached per look and walk pose;
     // the cape, weapon and halo stay live because they animate continuously.
     const showHelm = opts.hasHelm && !opts.appearance?.head;
@@ -2714,7 +2714,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     }
     });
     _anim.stride = was;
-    drawFrontLook(c, opts.appearance, { fallback: true });
+    drawFrontLook(c, opts.appearance, { fallback: true, finish: opts.finish });
     // weapon, held in the right mitten, animated through each attack
     // (opts.swingK: 0..1 progress of the current swing, or -1 when idle).
     const k = opts.swingK ?? -1;

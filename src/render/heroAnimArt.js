@@ -464,7 +464,7 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
     ctx.save();
     ctx.translate(hx, hy);
     ctx.scale(side, 1);
-    drawHeldItem(ctx, id, 0, 0, motion.angle);
+    drawHeldItem(ctx, id, 0, 0, motion.angle, { off, facing: 1, finish: opts.finish, anim: opts.anim });
     ctx.restore();
   }
   if (id || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
