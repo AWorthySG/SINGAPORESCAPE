@@ -5,7 +5,10 @@ import { runQuickAction } from '../game/quickbar.js';
 import { slotOfKey, typing } from './quickbar.js';
 import { closeTopWindow, keepTabInDialog } from './windowease.js';
 
-import { ABILITY_KEYS, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, KEYBOARD_GROUPS, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
+import {
+  ABILITY_KEYS, BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, IMPROVE_GEAR_SHORTCUT,
+  KEYBOARD_GROUPS, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT,
+} from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
 const bank = (g, ui) => runQuickAction(g, 'bank', ui);
@@ -28,9 +31,12 @@ const actions = {
   [EQUIP_BEST_SHORTCUT.toLowerCase()]: (g) => g.equipBest(),
   [REFINE_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('refine', e.target),
   [ENCHANT_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('enchant', e.target),
+  [IMPROVE_GEAR_SHORTCUT.toLowerCase()]: (_g, ui) => ui.openImproveGear(),
+  [BOSS_FINDER_SHORTCUT.toLowerCase()]: (_g, ui) => ui.openBossFinder?.(),
   k: (g) => g.teleports?.start('town'),
   r: (g) => g.teleports?.start('grave'),
   m: (_g, ui) => ui.openWorldMap(),
+  [LOCAL_MAP_SHORTCUT.toLowerCase()]: (_g, ui) => ui.openLocalMap(),
   i: (_g, ui) => ui.toggleMenu(),
   '?': (_g, ui) => openKeyboardControls(ui),
 };

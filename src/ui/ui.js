@@ -124,7 +124,7 @@ import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTracker
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls } from './keyboard.js';
 import { districtVisual } from '../data/districtVisuals.js';
-import { ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
+import { ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -326,9 +326,10 @@ export class UI {
     this.el.specOrb.addEventListener('click', () => this.game.toggleSpec());
     if (this.el.minimap) {
       const map = this.el.minimap;
-      const open = () => this.openWorldMap(null, { view: 'terrain', local: true });
-      map.style.cursor = 'var(--cur-pointer)'; map.title = 'Open local map';
+      const open = () => this.openLocalMap();
+      map.style.cursor = 'var(--cur-pointer)'; map.title = `Open local map (${LOCAL_MAP_SHORTCUT})`;
       map.setAttribute('role', 'button'); map.setAttribute('aria-label', 'Open local map'); map.tabIndex = 0;
+      map.setAttribute('aria-keyshortcuts', LOCAL_MAP_SHORTCUT);
       map.addEventListener('click', open);
       map.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -4944,6 +4945,8 @@ export class UI {
   }
 
   // ---------------- World map ----------------
+  openLocalMap() { this.openWorldMap(null, { view: 'terrain', local: true }); }
+
   startMapTravel(target, ride = false) {
     const game = this.game;
     if (!target || !game.player.alive || (ride && !target.station)) return false;
