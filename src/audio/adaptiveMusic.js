@@ -2,14 +2,11 @@
 // playing; this adds synthesised layers under it in the tune's own key and
 // tempo, and shapes it:
 //   calm     the tune as written
-//   combat   a soft kick and shaker on the beat and a driving bass on the
-//            chord roots, in within a second or two of the first blow and
-//            gone over about four seconds once nobody has struck for six
-//   boss     the combat layers plus a low drone and timpani-like hits, with a
-//            rising roll at the end of every fourth bar
-//   victory  a beaten boss: the layers fall away under a short major sting
+//   combat   a low pulse, quiet brush and long bass notes on the chord tones
+//   boss     the combat layers plus a low drone and sparse timpani
+//   victory  a beaten boss: the layers fall away under a soft major arpeggio
 // A boss's entrance (its banner, game/cinematics.js) gets a sting of its own:
-// a timpani roll into a dark minor chord, the opposite of the victory sting.
+// a soft timpani swell into a minor chord.
 // and, over any of those, a few "moments": a muffled, quieter tune with a
 // soft heartbeat while your life is very low, a brief dip under the level-up
 // chime and quest-complete sting, a gentle dip while a conversation is open,
@@ -28,9 +25,9 @@ export const BOSS_GRACE = 2;         // a boss out of sight this long hands back
 export const VICTORY_SECONDS = 3.5;  // the sting's moment, before the tune settles
 export const LOW_HP_IN = 0.25;       // life fraction that brings in the heartbeat...
 export const LOW_HP_OUT = 0.35;      // ...and the higher one that lets it go (no flicker at the edge)
-export const LAYER_RISE_TC = 0.4;    // setTargetAtTime constants: ~95% in 1.2s...
-export const LAYER_FALL_TC = 1.1;    // ...and ~97% in 4s
-export const DUCK = { dialogue: 0.6, sting: 0.45, lowHp: 0.7, night: 0.78 };
+export const LAYER_RISE_TC = 0.48;   // setTargetAtTime constants: ~95% in 1.4s...
+export const LAYER_FALL_TC = 1.3;    // ...and ~95% in 4s
+export const DUCK = { dialogue: 0.6, sting: 0.72, lowHp: 0.82, night: 0.78 };
 export const OPEN_CUTOFF = 18000;
 const LOW_HP_CUTOFF = 750;
 const NIGHT_CUTOFF = 3400;
@@ -116,18 +113,18 @@ export function moodMix(s, input, now, out = {}) {
   return out;
 }
 
-/** Which way a level is moving decides how fast: layers come in quicker than
- *  they leave, so a fight builds briskly and settles slowly. */
+/** Fade the layers in gently and give them a longer decay. */
 export const rampFor = (from, to) => (to > from ? LAYER_RISE_TC : LAYER_FALL_TC);
 
 // ---------------------------------------------------------------- Web Audio
 const LOOKAHEAD = 0.4;     // seconds of layer notes scheduled ahead (the mixer ticks every 120ms)
 const AWAKE = 5;           // a layer keeps scheduling this long after its level falls to nothing
-const HEART_GAP = 0.95;    // seconds between heartbeats
+const HEART_GAP = 1.15;    // seconds between heartbeats
+const NOISE_SECONDS = 0.5;
 const FLOOR = 0.0001;
 const midiHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-// Peak levels of each layer's bus. The tune's voices peak around 0.2.
-const LEVEL = { pulse: 0.9, bass: 0.85, boss: 0.9, heart: 0.8 };
+// Keep the fight texture under the regional melody.
+const LEVEL = { pulse: 0.34, bass: 0.43, boss: 0.37, heart: 0.34 };
 
 /** The layers and shaping between the region tune and the music volume. */
 export class MoodLayers {
@@ -159,10 +156,10 @@ export class MoodLayers {
     for (const name of ['pulse', 'bass', 'boss']) this.bus[name] = this._gain(this.input);
     this.bus.heart = this._gain(output);
     this.stingBus = ctx.createGain();
-    this.stingBus.gain.value = 0.9;
+    this.stingBus.gain.value = 0.78;
     this.stingBus.connect(output);
-    // Half a second of noise, made once, for the shaker and the drums' skins.
-    const sr = ctx.sampleRate, n = Math.floor(sr * 0.5);
+    // Shared noise for the quiet brush and the timpani skin.
+    const sr = ctx.sampleRate, n = Math.floor(sr * NOISE_SECONDS);
     this.noise = ctx.createBuffer(1, n, sr);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = random() * 2 - 1;
@@ -186,7 +183,7 @@ export class MoodLayers {
       if (level > 0) this._awake[name] = now + AWAKE;
       this._glide(name, this.bus[name].gain, level, now);
     }
-    this._glide('duck', this.duck.gain, mix.duck, now, mix.duck < this._target.duck ? 0.12 : 0.6);
+    this._glide('duck', this.duck.gain, mix.duck, now, mix.duck < this._target.duck ? 0.21 : 0.85);
     if (this.filter) this._glide('cutoff', this.filter.frequency, mix.cutoff, now, mix.cutoff < this._target.cutoff ? 0.25 : 0.8);
     if (!audible) return;
     this._fill(track, now);
@@ -229,19 +226,16 @@ export class MoodLayers {
     while (root > 47) root -= 12;
     while (root < 33) root += 12;
     if (this._awake.pulse > now) {
-      if (s === 0 || s === 4) this._kick(at, s === 0 ? 1 : 0.8);
-      this._shaker(at, s % 2 ? 0.05 : 0.028);
+      if (s === 0 || s === 4) this._kick(at, s === 0 ? 1 : 0.66);
+      if (s === 6 && bar % 2 === 0) this._hiss(this.bus.pulse, at, 0.045, 0.2, 1400);
     }
     if (this._awake.bass > now) {
-      // Root on the beat, a push on the "and" of two, the fifth on three and
-      // a lift to the octave: it drives without stepping on the tune's bass.
-      const line = [[0, 0, 0.9], [3, 0, 0.4], [4, 7, 0.8], [6, 12, 0.35]];
-      for (const [slot, interval, length] of line) if (slot === s) this._bass(at, root + interval, beat * length);
+      if (s === 0) this._bass(at, root, beat * 2);
+      if (s === 4) this._bass(at, root + 7, beat * 1.65);
     }
     if (this._awake.boss > now) {
-      if (s === 0) this._droneOn(root - 12, at);
-      if (s === 0) this._timpani(at, root - 12, 1);
-      else if (bar % 4 === 3 && s >= 4) this._timpani(at, root - 12 + (s - 4) * 2, 0.45 + (s - 4) * 0.15);
+      if (s === 0) this._droneOn(root, at);
+      if (s === 0 && bar % 2 === 0) this._timpani(at, root - 12, 0.55);
     }
   }
 
@@ -262,48 +256,47 @@ export class MoodLayers {
     o.start(at); o.stop(at + attack + release + 0.02);
   }
 
-  _hiss(dest, at, peak, length, hz, type = 'highpass') {
+  _hiss(dest, at, peak, length, hz) {
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = this.noise;
     let tail = g;
     if (this.filter) {
       const f = this.ctx.createBiquadFilter();
-      f.type = type; f.frequency.value = hz;
+      f.type = 'lowpass'; f.frequency.value = hz;
       g.connect(f); tail = f;
     }
-    this._env(g.gain, at, peak, 0.004, length);
+    this._env(g.gain, at, peak, 0.024, length);
     src.connect(g); tail.connect(dest);
     src.onended = () => { src.disconnect?.(); g.disconnect?.(); if (tail !== g) tail.disconnect?.(); };
-    src.start(at, ((at * 7.3) % 0.4) || 0, length + 0.05);
+    const duration = length + 0.05;
+    src.start(at, (at * 7.3) % (NOISE_SECONDS - duration), duration);
   }
 
-  _kick(at, v) { this._tone(this.bus.pulse, 'sine', 120, at, 0.32 * v, 0.004, 0.2, 44); }
-  _shaker(at, v) { this._hiss(this.bus.pulse, at, v, 0.05, 6500); }
+  _kick(at, v) { this._tone(this.bus.pulse, 'sine', 84, at, 0.14 * v, 0.045, 0.40, 56); }
   _bass(at, midi, length) {
-    this._tone(this.bus.bass, 'triangle', midiHz(midi), at, 0.15, 0.012, Math.max(0.12, length));
-    this._tone(this.bus.bass, 'sine', midiHz(midi + 12), at, 0.035, 0.012, Math.max(0.08, length * 0.6));
+    this._tone(this.bus.bass, 'triangle', midiHz(midi), at, 0.105, 0.18, length);
+    this._tone(this.bus.bass, 'sine', midiHz(midi + 12), at, 0.022, 0.18, length * 0.7);
   }
   _timpani(at, midi, v, dest = this.bus.boss) {
     const hz = midiHz(Math.max(28, midi));
-    this._tone(dest, 'sine', hz * 1.06, at, 0.34 * v, 0.006, 0.75, hz);
-    this._hiss(dest, at, 0.08 * v, 0.06, 500, 'lowpass');
+    this._tone(dest, 'sine', hz * 1.04, at, 0.15 * v, 0.045, 0.82, hz);
+    this._hiss(dest, at, 0.037 * v, 0.10, 470);
   }
 
-  /** The boss drone: two low saws on the bar's root and fifth, softened by a
+  /** The boss drone: two soft tones on the bar's root and fifth, joined by a
    *  low-pass. Made when a boss fight begins and stopped once it has faded. */
   _droneOn(midi, at) {
     const hz = midiHz(Math.max(26, midi));
     if (this._drone) {
-      this._drone.a.frequency.setTargetAtTime(hz, at, 0.15);
-      this._drone.b.frequency.setTargetAtTime(hz * 1.4983, at, 0.15);
+      this._drone.a.frequency.setTargetAtTime(hz, at, 0.35);
+      this._drone.b.frequency.setTargetAtTime(hz * 1.4983, at, 0.35);
       return;
     }
     const a = this.ctx.createOscillator(), b = this.ctx.createOscillator(), g = this.ctx.createGain();
-    a.type = b.type = 'sawtooth';
+    a.type = 'sine'; b.type = 'triangle';
     a.frequency.value = hz; b.frequency.value = hz * 1.4983;
-    if (b.detune) b.detune.value = 6;   // a slight beat between the two keeps it alive
     g.gain.value = 0;
-    g.gain.setTargetAtTime(0.05, at, 0.8);
+    g.gain.setTargetAtTime(0.045, at, 1.25);
     let out = g;
     if (this.filter) {
       out = this.ctx.createBiquadFilter();
@@ -331,8 +324,8 @@ export class MoodLayers {
     if (this._heartAt < now) this._heartAt = now + 0.05;
     while (this._heartAt < now + LOOKAHEAD) {
       const at = this._heartAt;
-      this._tone(this.bus.heart, 'sine', 62, at, 0.3, 0.008, 0.16, 40);
-      this._tone(this.bus.heart, 'sine', 55, at + 0.2, 0.2, 0.008, 0.14, 38);
+      this._tone(this.bus.heart, 'sine', 78, at, 0.13, 0.064, 0.26, 57);
+      this._tone(this.bus.heart, 'sine', 67, at + 0.25, 0.075, 0.054, 0.24, 50);
       this._heartAt += HEART_GAP;
     }
   }
@@ -345,34 +338,32 @@ export class MoodLayers {
     let tonic = 60 + ((score?.chords?.[0]?.[0] ?? 48) % 12);
     if (tonic > 66) tonic -= 12;
     if (kind === 'boss') { this._bossSting(tonic, now); return; }
-    const notes = kind === 'victory'
-      ? [[0, 0, 0.3], [0.11, 4, 0.3], [0.22, 7, 0.3], [0.36, 12, 1.3], [0.36, 4, 1.2], [0.36, 7, 1.2]]
-      : [[0, 7, 0.32], [0.12, 12, 0.32], [0.26, 16, 0.9]];
+    const victory = kind === 'victory';
+    const notes = victory
+      ? [[0, 0, 0.65], [0.17, 4, 0.8], [0.34, 7, 0.95], [0.55, 12, 1.55], [0.55, 4, 1.3], [0.55, 7, 1.3]]
+      : [[0, 7, 0.55], [0.15, 12, 0.65], [0.32, 16, 1.1]];
+    const level = victory ? 0.075 : 0.057;
     for (const [t, interval, length] of notes) {
       const hz = midiHz(tonic + interval);
-      this._tone(this.stingBus, 'triangle', hz, now + t, 0.1, 0.01, length);
-      this._tone(this.stingBus, 'sine', hz * 2, now + t, 0.03, 0.01, length * 0.6);
+      this._tone(this.stingBus, 'sine', hz, now + t, level, 0.095, length);
+      this._tone(this.stingBus, 'triangle', hz * 2, now + t, level * 0.14, 0.095, length * 0.6);
     }
-    if (kind === 'victory') this._timpani(now, tonic - 24, 0.8, this.stingBus);
   }
 
-  /** A boss's entrance, timed to its banner (about a second and a half): a
-   *  timpani roll swelling on the low tonic, then a dark minor chord with a
-   *  semitone lean in the top voice that settles back down. Minor and low on
-   *  purpose, so it reads as a threat where the victory sting reads as relief.
-   *  About as loud as the victory sting at its peak (checked by rendering both). */
+  /** The boss banner's soft drum swell into a low minor chord. The top
+   *  voice settles by a semitone over the chord. */
   _bossSting(tonic, now) {
     const low = tonic - 24;
-    for (let i = 0; i < 7; i++) this._timpani(now + i * 0.09, low, 0.16 + i * 0.06, this.stingBus);
+    for (let i = 0; i < 4; i++) this._timpani(now + i * 0.15, low, 0.14 + i * 0.075, this.stingBus);
     const hit = now + 0.7;
-    this._timpani(hit, low, 0.65, this.stingBus);
+    this._timpani(hit, low, 0.48, this.stingBus);
     for (const interval of [-12, 0, 3, 7]) {
       const hz = midiHz(tonic + interval);
-      this._tone(this.stingBus, 'sawtooth', hz, hit, 0.03, 0.02, 1.4);
-      this._tone(this.stingBus, 'triangle', hz, hit, 0.045, 0.02, 1.5);
+      this._tone(this.stingBus, 'sawtooth', hz, hit, 0.004, 0.14, 1.3);
+      this._tone(this.stingBus, 'triangle', hz, hit, 0.038, 0.18, 1.45);
     }
     // The lean: the minor sixth falling to the fifth, over the held chord.
-    this._tone(this.stingBus, 'triangle', midiHz(tonic + 20), hit + 0.05, 0.055, 0.02, 0.45);
-    this._tone(this.stingBus, 'triangle', midiHz(tonic + 19), hit + 0.5, 0.055, 0.02, 0.9);
+    this._tone(this.stingBus, 'triangle', midiHz(tonic + 20), hit + 0.05, 0.025, 0.13, 0.55);
+    this._tone(this.stingBus, 'triangle', midiHz(tonic + 19), hit + 0.5, 0.025, 0.13, 0.90);
   }
 }
