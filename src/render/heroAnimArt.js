@@ -585,9 +585,9 @@ export function drawHeroBack(ctx, opts = {}) {
 // ---------------- Empty-hand arms ----------------
 /** Draw the class's painted empty-hand arm from the shoulder (sx, sy), turned
  *  to angle phi (0 hanging down, + swinging forward), `len` units from
- *  shoulder to fist. Returns the fist's position, or null when the class has
- *  no hand picture (or it hasn't loaded yet). */
-export function drawEmptyArm(ctx, classId, sx, sy, phi, len = 10) {
+ *  shoulder to fist. The fist can be drawn alone to close over an item.
+ *  Returns the fist's position, or null while the arm art is unavailable. */
+export function drawEmptyArm(ctx, classId, sx, sy, phi, len = 10, fistOnly = false) {
   const a = ANIM_ART[classId];
   if (!a || !a.hand) return null;
   const img = image(`${classId}_hand`);
@@ -598,6 +598,14 @@ export function drawEmptyArm(ctx, classId, sx, sy, phi, len = 10) {
   const k = len / (Math.hypot(fx - ax, fy - ay) || 1);
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(want - natural); ctx.scale(k, k);
+  if (fistOnly) {
+    // Clip just past the cuff along the shoulder-to-fist axis.
+    ctx.save();
+    ctx.translate(fx, fy); ctx.rotate(natural);
+    ctx.beginPath(); ctx.rect(-2.5, -6, 10, 12);
+    ctx.restore();
+    ctx.clip();
+  }
   ctx.drawImage(heroLit(img), -ax, -ay, w, h);
   ctx.restore();
   return [sx + Math.sin(phi) * len, sy + Math.cos(phi) * len];

@@ -5,6 +5,7 @@ import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, r
 import { weaponTypeOf } from '../data/classes.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
+const SUPPORT_FOREARM_LENGTH = 12;
 
 /** Exact weapons layer onto the body's near and far sleeves. Old class
  *  paintings never appear in either hand while the actual IDs are known. */
@@ -16,32 +17,38 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const support = !off && !keepShield && supportPoint(main, hx, hy, motion);
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
-  const sleeve = (x, y, m) => {
-    const painted = !puppet && drawEmptyArm(ctx, sleeveClass, x, y, m.turn, m.length);
-    const px = painted?.[0] ?? x + Math.sin(m.turn) * m.length;
-    const py = painted?.[1] ?? y + Math.cos(m.turn) * m.length;
-    if (!painted) drawGripHand(ctx, sleeveClass, 'arm', x, y, px, py);
-    return [px, py];
+  const arm = (part, x, y, px, py, supporting = false) => {
+    const dx = px - x, dy = py - y, length = Math.hypot(dx, dy);
+    // The torso hides the far upper arm when it reaches across the chest.
+    // Keep the painted forearm at its usual size and put it next to the grip.
+    const visible = supporting ? Math.min(length, SUPPORT_FOREARM_LENGTH) : length;
+    const hidden = 1 - visible / (length || 1);
+    const painted = !puppet && drawEmptyArm(ctx, sleeveClass, x + dx * hidden, y + dy * hidden,
+      Math.atan2(dx, dy), visible, part === 'fist');
+    if (!painted) drawGripHand(ctx, sleeveClass, part, x, y, px, py);
+    return painted;
+  };
+  const closeGrip = (shown, id, painted, x, y, px, py) => {
+    if (shown ? !WEARS_ON_HAND.has(weaponTypeOf(id)) : !painted) arm('fist', x, y, px, py);
   };
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (support) drawGripHand(ctx, sleeveClass, 'arm', bx, by, support[0], support[1]);
-  else if (!keepShield || off) {
+  const paintedSupport = support && arm('arm', bx, by, support[0], support[1], true);
+  if (!support && (!keepShield || off)) {
     const m = heldMotion(off, opts, 'off');
-    const [px, py] = sleeve(bx, by, m);
+    const px = bx + Math.sin(m.turn) * m.length, py = by + Math.cos(m.turn) * m.length;
+    const painted = arm('arm', bx, by, px, py);
     const shown = !releasedItem(off, opts, 'off') && drawHeldItem(ctx, off, px, py, m.angle,
       { off: true, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m });
     if (shown) drawHeldCue(ctx, off, px, py, m);
-    if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
+    closeGrip(shown, off, painted, bx, by, px, py);
   }
-  sleeve(sx, sy, motion);
+  const paintedMain = arm('arm', sx, sy, hx, hy);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
     : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim, motion });
   if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
-  if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(main))) {
-    drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
-  }
-  if (support) drawGripHand(ctx, sleeveClass, 'fist', bx, by, support[0], support[1]);
+  closeGrip(shown, main, paintedMain, sx, sy, hx, hy);
+  if (support && (shown || !paintedSupport)) arm('fist', bx, by, support[0], support[1], true);
   ctx.restore();
 }
 

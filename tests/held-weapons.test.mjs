@@ -150,6 +150,10 @@ test('an Archer paints the equipped crossbow through aim and recoil, then the ex
     const anim = sampleHeroClip('crossbow', u, { kind: 'combat', jobClass: 'archer', weapon: 'crossbow' });
     const painted = actor({ ...gear, anim, appearance: { weapon: 'oak_shortbow' } });
     assert.deepEqual(filenames(items(painted)), [icon('bronze_crossbow')]);
+    const stock = painted.findIndex(({ src }) => src === icon('bronze_crossbow'));
+    const nativeHand = ({ src }) => src === 'assets/creatures/hero/anim/archer_hand.webp';
+    assert.equal(painted.slice(0, stock).filter(nativeHand).length, 2, 'both painted sleeves sit behind the stock');
+    assert.equal(painted.slice(stock + 1).filter(nativeHand).length, 2, 'both painted hands grip over the stock');
     assert.ok(painted.every((d) => !/archer-(?:weapon|action)\.webp|archer_(?:wind|mid|follow)\.webp/.test(d.src)));
     return items(painted)[0];
   });
