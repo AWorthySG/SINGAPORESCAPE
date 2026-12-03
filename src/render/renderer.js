@@ -2277,7 +2277,6 @@ export class Renderer {
     const { ctx, game } = this;
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH;
     this._drawWayfindingLabels(ox, oy, objs, vw, vh);
-    ctx.font = '10px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     // Settings > World labels: in Smart mode only the hovered, worked and
     // nearest workable nodes get a pill (see worldlabels.js); Off draws none.
     const mode = labelMode(game);
@@ -2293,21 +2292,14 @@ export class Renderer {
       if (alpha <= 0) continue;
       this._overheadRow(cy + (rock?.foot ?? 13));
       const yy = cy + (rock?.labelY ?? (t === 'tree' ? -30 : -16));
-      const label = o.def.label;
-      const wpx = ctx.measureText(label).width + 8;
       const focused = game.hover?.obj === o || game.player.action?.obj === o;
-      const y = this._openLabelY(cx, yy - 3.5, wpx / 2 + 1, 7, -1, focused ? 2 : 0);
+      const pill = namePill(ctx, o.def.label, focused ? `${t}Focus` : t, this._pillRes);
+      const hw = pill.w / 2 + 1, hh = (pill.h + 1) / 2;
+      const y = this._openLabelY(cx, yy - 3.5, hw, hh, -1, focused ? 2 : 0);
       if (y == null) continue;
-      this._place(cx, y, wpx / 2 + 1, 7);
-      // Little white sticker pills, matching the HUD.
+      this._place(cx, y, hw, hh);
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, y - 6.5, wpx, 13, 6.5); ctx.fill(); }
-      else ctx.fillRect(cx - wpx / 2, y - 6.5, wpx, 13);
-      ctx.strokeStyle = 'rgba(34,48,74,0.35)'; ctx.lineWidth = 1;
-      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(cx - wpx / 2, y - 6.5, wpx, 13, 6.5); ctx.stroke(); }
-      ctx.fillStyle = t === 'tree' ? '#1F7A3D' : t === 'fishing' ? '#1F6FA8' : '#5E594F';
-      ctx.fillText(label, cx, y + 3.5);
+      drawPill(ctx, pill, cx, y);
       ctx.globalAlpha = 1;
     }
   }
@@ -2520,7 +2512,7 @@ export class Renderer {
       let talking = false;
       if (!incidental && (!named || !required) && n.chatTimer > 0 && n.chatText && (!ambient || ambientBubbles < 2)) {
         const px = c.x - ox, py = c.y - oy + yo - 18.5;
-        const bubble = namePill(ctx, n.chatText, 'town', this._pillRes);
+        const bubble = namePill(ctx, n.chatText, 'speech', this._pillRes);
         const hw = bubble.w / 2;
         const overHero = pc && pillOverHero(bubble, c.x - pc.x, py + oy - pc.y);
         if ((!ambient || !overHero) && !this._placeHits(px, py, hw, PILL_ROW / 2, true)) {

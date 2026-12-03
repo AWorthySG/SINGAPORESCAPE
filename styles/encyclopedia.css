@@ -40,9 +40,12 @@
 .ency-chip small { font-weight: 600; color: var(--aw-text-sec); }
 
 /* ---------- An item's page ---------- */
-.ency-item-top { display: flex; gap: 12px; align-items: center; }
-.ency-item-top > svg, .ency-item-top > img, .ency-item-top > .ency-sil { flex: none; }
-.ency-item-id { min-width: 0; }
+.ency-item-top .item-plate-art { border-end-start-radius: 0; }
+.ency-item-top .cx-entry-name { font-size: var(--fs-xl); }
+.ency-item-top .cx-entry-lvl { color: #465853; font-weight: var(--fw-label); }
+.ency-item-copy { grid-column: 1 / -1; min-width: 0; padding: 7px 10px 8px; border-top: 1px solid var(--item-plate-rule); overflow-wrap: anywhere; }
+.ency-item-copy .cx-examine { margin: 0 0 3px; }
+.ency-item-copy .cx-note { margin: 0; color: var(--aw-text-sec); }
 .ency-go-row { padding: 8px 10px; border-radius: var(--r1); background: var(--aw-sky-bg); border: 2px solid var(--aw-ink); }
 .ency-go-row .wm-go { min-height: 40px; min-width: 56px; }
 
@@ -168,9 +171,12 @@
 .ency-fixed { margin: -4px 0 8px; }
 .ency-hits + .ency-hits { margin-top: 6px; }
 /* An item's "As gear" box: its stats as chips, rank, can you wear it, against what you wear. */
-.ency-gearbox { margin: 10px 0 4px; }
+.ency-gearbox { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid #d8c6a0; border-radius: var(--r1); background: var(--paper-grain), var(--paper); }
+.ency-gearbox > .ency-h4 { margin-top: 0; color: #234e47; }
 .ency-stats { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
-.ency-stat { padding: 3px 9px; border: 2px solid var(--aw-ink); border-radius: 999px; background: var(--aw-card); font-size: var(--fs-sm); font-weight: 800; }
+.ency-stat { padding: 3px 7px; border: 1px solid #d8c6a0; border-radius: 7px; background: #f6eddb; color: var(--aw-ink); font-size: var(--fs-sm); }
+.ency-stat b { font-weight: var(--fw-title); font-variant-numeric: tabular-nums; }
 .ency-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ency-vs span { flex: 1 1 14em; }
 .ency-upgrade { color: #1f8a4c; }
 .ency-downgrade { color: #c0392b; }

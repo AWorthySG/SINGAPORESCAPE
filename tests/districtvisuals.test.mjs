@@ -31,13 +31,15 @@ test('arrival card displays a landmark, and unthemed areas clear the old palette
   const ui = { el: { region: label(), minimapRegion: label() } };
   const show = (name, level) => UI.prototype.setRegion.call(ui, name, level);
   show('Kampong Glam');
-  assert.match(ui.el.region.innerHTML, /obj-golden_dome_hall\.webp/);
+  assert.match(ui.el.region.innerHTML, /class="district-medallion" aria-hidden="true"><img[^>]*alt=""[^>]*obj-golden_dome_hall\.webp/);
+  assert.match(ui.el.region.innerHTML, /class="district-name">Kampong Glam<\/b>/);
   assert.match(ui.el.region.innerHTML, /Golden-domed hall/);
   assert.equal(ui.el.minimapRegion.props.get('--district-paper'), districtVisual('Kampong Glam')[1]);
   show('The Wilderness', 3);
   assert.equal(ui.el.region.flags.get('wild'), true);
   assert.match(ui.el.region.innerHTML, /Lvl 3/);
-  show('An unthemed instance');
+  show('An unthemed <instance>');
+  assert.match(ui.el.region.innerHTML, /class="district-name">An unthemed &lt;instance&gt;<\/b>/);
   assert.equal(ui.el.region.props.size, 0);
   assert.equal(ui.el.minimapRegion.props.size, 0);
   assert.equal(ui.el.region.flags.get('wild'), false);

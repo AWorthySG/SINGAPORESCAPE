@@ -112,8 +112,9 @@ export function itemEntryHTML(game, id, st = {}) {
   const src = nearestSource(game, id);
   const shops = shopsFor(id);
   const goText = src ? { node: 'Gather at', shop: 'Buy from', drop: 'Hunt' }[src.kind] : '';
-  let html = `<div class="ency-item-top">${itemIcon(id, 64, seen)}<div class="ency-item-id"><div class="cx-entry-name">${esc(it.name)}</div>` +
-    `<div class="cx-entry-lvl">${esc(itemKind(id))}</div>` +
+  let html = `<div class="ency-item-top item-plate"><span class="item-plate-art">${itemIcon(id, 64, seen)}</span>` +
+    `<div class="ency-item-id item-plate-copy"><div class="cx-entry-name item-plate-title">${esc(it.name)}</div>` +
+    `<div class="cx-entry-lvl">${esc(itemKind(id))}</div></div><div class="ency-item-copy">` +
     (seen ? `<div class="cx-examine">${esc(it.examine || '')}</div>` : '<div class="cx-entry-kc">Not found yet: get one to tick it off.</div>') +
     `<div class="cx-note">${it.value ? `Worth ${formatNumber(it.value)} coins` : 'No shop value'}` +
     (shops.length ? ` · sold at ${shops.slice(0, 2).map((s) => `${esc(s.name)} (${formatNumber(s.price)} gp)`).join(', ')}` : '') + '</div></div></div>';
@@ -135,8 +136,9 @@ const STYLE_NAME = { melee: 'melee', ranged: 'ranged', magic: 'magic', dance: 'd
 export function gearFactsHTML(game, id) {
   const it = getItem(id), eq = it.equip;
   if (!eq || it.tool) return '';
-  const stats = Object.entries(eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k]).map(([k, v]) => `${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))} ${STAT_LABELS[k]}`);
-  if (eq.slot === 'weapon') stats.push(`${(swingBeats(id) * 0.3).toFixed(1).replace(/\.0$/, '')}s a swing`);
+  const stats = Object.entries(eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k])
+    .map(([k, v]) => [`${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))}`, STAT_LABELS[k]]);
+  if (eq.slot === 'weapon') stats.push([`${(swingBeats(id) * 0.3).toFixed(1).replace(/\.0$/, '')}s`, 'a swing']);
   const t = tierOf(id);
   const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : `${eq.slot} pieces`}` : '';
   let wear = '';
@@ -157,9 +159,9 @@ export function gearFactsHTML(game, id) {
           : `Against your ${esc(worn)}: <b class="ency-${cmp.verdict}">${{ upgrade: '▲ better', downgrade: '▼ weaker', same: 'about the same' }[cmp.verdict]}</b>${cmp.otherType ? ' (another weapon type)' : ''}${esc(d)}.`;
   }
   return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
-    `<div class="ency-stats">${stats.map((x) => `<span class="ency-stat">${esc(x)}</span>`).join('')}</div>` +
+    `<div class="ency-stats">${stats.map(([value, label]) => `<span class="ency-stat"><b>${esc(value)}</b> ${esc(label)}</span>`).join('')}</div>` +
     `<div class="cx-note">${[rank, wear].filter(Boolean).map(esc).join(' · ')}</div>` +
-    (vs ? `<div class="cx-note ency-vs">${cmp.verdict === 'worn' ? '' : 'Base stats: '}${vs}${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
+    (vs ? `<div class="cx-note ency-vs"><span>${cmp.verdict === 'worn' ? '' : 'Base stats: '}${vs}</span>${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }
 
 // ---------------- Search tab's discoveries ----------------

@@ -12,16 +12,20 @@ export function farewellSplit(options = []) {
 
 /** Present the NPC's existing dialogue tree through native reply buttons. */
 export function openConversation(ui, npc, tree) {
-  const art = speakerArt(npc.artId || npc.npcId);
+  const portrait = speakerArt(npc.artId || npc.npcId);
   const show = (id, reply) => {
     const node = tree[id];
     if (!node || id === 'end') { ui.closeModal(); return; }
+    // The modal title already identifies the NPC. A different voice gets
+    // its own credit beside the line, without borrowing the host's face.
+    const guest = node.speaker && node.speaker !== npc.name;
+    const art = guest ? null : portrait;
     const render = (body) => {
-      const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" src="${esc(art.src)}"></span>` : '';
+      const pic = art ? `<span class="dlg-portrait" aria-hidden="true"><img alt="" width="72" height="72" src="${esc(art.src)}"></span>` : '';
       body.innerHTML = `<section class="talk">
-        ${reply ? `<p class="talk-echo"><b>You</b> ${esc(reply)}</p>` : ''}
+        ${reply ? `<p class="talk-echo"><b>You</b> <span>${esc(reply)}</span></p>` : ''}
         <div class="dialogue talk-line${art ? ' has-portrait' : ''}">
-          ${pic}<div class="dlg-words" tabindex="-1"><div class="speaker">${esc(node.speaker || npc.name)}</div><p>${esc(node.text)}</p></div>
+          ${pic}<div class="dlg-words" tabindex="-1">${guest ? `<p class="talk-speaker">${esc(node.speaker)}</p>` : ''}<p class="talk-copy">${esc(node.text)}</p></div>
         </div>
         <div class="dialogue-options talk-options" role="group" aria-label="Replies"></div>
       </section>`;
@@ -58,6 +62,7 @@ export function openConversation(ui, npc, tree) {
         const input = search.querySelector('input'), empty = document.createElement('p');
         empty.className = 'talk-no-replies';
         empty.textContent = 'No matching replies.';
+        empty.setAttribute('role', 'status');
         empty.hidden = true;
         input.addEventListener('input', () => {
           const query = input.value.trim().toLocaleLowerCase();

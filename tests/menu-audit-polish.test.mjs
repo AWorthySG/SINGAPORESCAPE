@@ -44,6 +44,7 @@ test('active quest cards are rendered once above the optional Journal details', 
   const game = new Game();
   const target = 'rq_kampong_glam';
   game.quests[target] = { state: 'active', step: 1, n: 0 };
+  game.zonesVisited.delete('Kampong Glam');
   const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
   const ui = { game, el: { questPanel }, _panelHidden: () => false };
   UI.prototype.renderQuestPanel.call(ui);
@@ -54,6 +55,10 @@ test('active quest cards are rendered once above the optional Journal details', 
   assert.match(html, /<details class="path-card [^"]+" data-tier="neutral"><summary/);
   assert.match(html, /<details class="quest-row cross-card"><summary/);
   assert.match(html, /data-journal-view="active"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(html, /class="journal-art"/);
+  game.zonesVisited.add('Kampong Glam');
+  UI.prototype.renderQuestPanel.call(ui);
+  assert.match(questPanel.innerHTML, /class="journal-art"[^>]*><img src="assets\/world\/obj-golden_dome_hall\.webp" alt=""/);
   assert.doesNotMatch(html, /class="quest-row journal-card" data-quest="life_skills"/);
   ui._journalView = 'notStarted';
   UI.prototype.renderQuestPanel.call(ui);

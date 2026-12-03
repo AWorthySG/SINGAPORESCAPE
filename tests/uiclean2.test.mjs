@@ -346,6 +346,41 @@ test('the Crying kid opens his dialogue and accepts a choice with his borrowed p
   }
 });
 
+test('a dialogue prints the host name once and credits a different speaker beside their words', async () => {
+  const { openConversation } = await import('../src/ui/dialogueui.js');
+  const body = el(), talk = body.querySelector('.talk');
+  talk.querySelector('img').style = {};
+  const options = talk.querySelector('.talk-options');
+  options.append = (...children) => { options.children = children; };
+  let focused = false;
+  body.querySelector('.dlg-words').focus = (opts) => { focused = opts.preventScroll; };
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = { createElement: el };
+  const ui = {
+    el: { modalBody: body },
+    openModal(title, render) { this.modal = { title, render }; render(body); },
+  };
+  try {
+    openConversation(ui, { npcId: 'guide', name: 'Kampong Guide' }, {
+      start: { speaker: 'Kampong Guide', text: 'Come and meet your neighbour.', options: [{ label: 'Hello & welcome', next: 'guest' }] },
+      guest: { speaker: 'Neighbour <Ming>', text: 'That is kind of you.' },
+    });
+    assert.equal(ui.modal.title, 'Kampong Guide');
+    assert.match(body.innerHTML, /class="dlg-portrait" aria-hidden="true"/);
+    assert.match(body.innerHTML, /class="talk-copy">Come and meet your neighbour\./);
+    assert.doesNotMatch(body.innerHTML, /Kampong Guide/);
+    options.children[0].click();
+    assert.match(body.innerHTML, /class="talk-speaker">Neighbour &lt;Ming&gt;/);
+    assert.match(body.innerHTML, /Hello &amp; welcome/);
+    assert.doesNotMatch(body.innerHTML, /dlg-portrait/, 'the guide does not appear to deliver the neighbour’s words');
+    assert.equal(focused, true);
+    assert.equal(body.scrollTop, 0);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had);
+    else delete globalThis.document;
+  }
+});
+
 // ---------------- Bank pins ----------------
 test('bank pins: always on the items you chose to keep, on hover for tools and coins', () => {
   const g = newGame();

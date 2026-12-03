@@ -11,7 +11,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer, splatSide, SPLAT_SIDE } from '../src/render/renderer.js';
-import { namePill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_ROW, PILL_STYLES } from '../src/render/namepill.js';
+import { namePill, drawPill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_ROW, PILL_STYLES } from '../src/render/namepill.js';
 import { BOSS_CAST_EXTENT } from '../src/render/bossmechfx.js';
 import { makeProjection, rowTransform } from '../src/render/projection.js';
 import { OverheadLayout } from '../src/render/overheadlayout.js';
@@ -69,6 +69,36 @@ test('name pills are cached by words, style and scale, and the cache stays bound
   assert.equal(pillRes({ dpr: 2, zoom: 1.2 }), 2.5);
   assert.equal(pillRes({ dpr: 1, zoom: 1 }), 1);
   assert.equal(pillRes({ dpr: 3, zoom: 2 }), 4, 'capped');
+});
+
+test('painted worksite labels keep their compact bounds when a player focuses them', () => {
+  const ctx = textCtx();
+  ctx.measureText = () => ({ width: 30.25 });
+  for (const type of ['tree', 'rock', 'fishing']) {
+    const word = `Busy ${type}`;
+    const rest = namePill(ctx, word, type), focus = namePill(ctx, word, `${type}Focus`);
+    assert.equal(rest.w, 38.25);
+    assert.equal(rest.h, 13);
+    assert.equal(focus.w, rest.w);
+    assert.equal(focus.h, rest.h);
+    assert.notEqual(focus.st.rim, rest.st.rim, 'the active worksite has a distinct edge');
+    drawPill(ctx, focus, 100, 200);
+    assert.deepEqual(ctx.texts.at(-1), { s: word, x: 100, y: 203.5 });
+  }
+});
+
+test('world lettering stays readable at both ends of each painted face', () => {
+  const lum = (hex) => hex.slice(1).match(/../g).reduce((sum, pair, i) => {
+    const channel = parseInt(pair, 16) / 255;
+    const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+  for (const [role, { text, fill, shade }] of Object.entries(PILL_STYLES)) {
+    for (const background of [fill, shade ?? fill]) {
+      const a = lum(text), b = lum(background);
+      assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, `${role} text`);
+    }
+  }
 });
 
 test('two champion name pills step apart in All mode', () => {

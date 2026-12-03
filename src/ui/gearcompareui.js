@@ -31,9 +31,9 @@ export function gearCompareButton(ui, id, source) {
 }
 
 function gearCard(label, id, q, suffix = '') {
-  const art = id ? `<span class="trade-icon">${lazyIcon(itemIconSVG(id, 40))}</span>` : '';
-  return `<div class="gc-piece">${art}<div><span class="gc-piece-label">${label}</span>
-    <strong>${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
+  const art = id ? `<span class="item-plate-art">${lazyIcon(itemIconSVG(id, 42))}</span>` : '';
+  return `<div class="gc-piece item-plate">${art}<div class="item-plate-copy"><span class="gc-piece-label">${label}</span>
+    <strong class="item-plate-title">${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
 }
 
 /** The pack slot holding this copy (id and quality), or -1. */

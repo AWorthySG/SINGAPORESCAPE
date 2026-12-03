@@ -19,9 +19,10 @@
 
 /* The area name: a ribbon tucked over the bottom of the ring. */
 #minimap-panel #minimap-region {
-  margin-top: -14px; padding: 2px 12px; font-weight: 900; letter-spacing: .2px;
+  margin-top: -14px; padding: 2px 12px; font-weight: 850; letter-spacing: .01em;
   background: #FFF8EA; border: 2px solid var(--aw-ink);
-  box-shadow: 0 3px 0 rgba(34,48,74,0.18); overflow: visible;
+  background-image: var(--paper-grain);
+  box-shadow: inset 0 1px #fff8eb, 0 3px 0 rgba(34,48,74,0.18); overflow: visible;
 }
 #minimap-panel #minimap-region::before,
 #minimap-panel #minimap-region::after {

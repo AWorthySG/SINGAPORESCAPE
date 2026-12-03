@@ -1284,9 +1284,10 @@ export class UI {
     if (this.el.region) {
       const [, , feature, art] = visual || [];
       const badge = art ? `<img class="district-art" alt="" src="assets/world/${art}">` : '<span class="loc-pin" aria-hidden="true">&#128205;</span>';
-      this.el.region.innerHTML = badge + `<span class="district-text"><span>${escapeHtml(name)}` +
-        (wild ? ` <span class="wild-lvl">Lvl ${wildLevel}</span>` : '') + '</span>' +
-        (feature ? `<small>${escapeHtml(feature)}</small>` : '') + '</span>';
+      this.el.region.innerHTML = `<span class="district-caption"><span class="district-medallion" aria-hidden="true">${badge}</span>` +
+        `<span class="district-text"><b class="district-name">${escapeHtml(name)}` +
+        (wild ? ` <span class="wild-lvl">Lvl ${wildLevel}</span>` : '') + '</b>' +
+        (feature ? `<small>${escapeHtml(feature)}</small>` : '') + '</span></span>';
       this.el.region.classList.toggle('wild', wild);
     }
     if (this.el.minimapRegion) {
@@ -1518,7 +1519,8 @@ export class UI {
         const sl = this.game.inventory.slotAt(i);
         if (!sl) return '';
         const item = getItem(sl.id);
-        return `<b>${qualityNameHTML(sl.id, sl.q)}</b>${gearMarkTag(gearMarker(this.game)(sl.id))}<br><span style="opacity:.8">${item.examine}</span>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
+        return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id)))
+          + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
       cell._sig = null;
       grid.appendChild(cell);
@@ -1741,7 +1743,7 @@ export class UI {
         const acts = () => [{ label: 'Remove', target: item.name, fn: () => this.game.unequip(slot) },
           ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy) }] : [])];
         cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, acts()); });
-        this._tip(cell, () => `<b>${qualityNameHTML(id, q)}</b>${this._gearTip(id, copy, q)}<br><span style="opacity:.8">${gear ? 'Tap to remove · hold or right-click to refine or enchant' : 'Tap to remove'}</span>`, acts);
+        this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">${gear ? 'Tap to remove · hold or right-click to refine or enchant' : 'Tap to remove'}</span>`, acts);
       } else {
         cell.className = 'equip-slot empty';
         cell.textContent = capitalize(slot);
@@ -1798,9 +1800,9 @@ export class UI {
       row.className = 'eq-row';
       row.dataset.slot = slot;
       row.open = openDetails.has(slot);
-      row.innerHTML = `<summary><span class="eq-ic">${itemIconSVG(id, 26)}</span>`
-        + `<span class="eq-txt"><span class="eq-slot">${slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot)}</span>`
-        + `<b class="eq-name">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
+      row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 26)}</span>`
+        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot)}</span>`
+        + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
         + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
       const off = document.createElement('button');
@@ -4892,7 +4894,8 @@ export class UI {
     if (menu) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, menu()); });
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
     // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
-    this._tip(cell, tooltip || (() => `<b>${qualityNameHTML(id, q)}</b>${item.equip ? gearMarkTag(gearMarker(this.game)(id)) : ''}<br><span style="opacity:.8">${item.examine || ''}</span>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
+    this._tip(cell, tooltip || (() => itemTipTitle(id, q, item.equip ? gearMarkTag(gearMarker(this.game)(id)) : '')
+      + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
     return cell;
   }
 
@@ -5229,6 +5232,11 @@ export class UI {
       ctx.restore();
     }
   }
+}
+
+function itemTipTitle(id, q, mark = '') {
+  return `<div class="item-tip-title item-plate"><span class="item-plate-art">${itemIconSVG(id, 28)}</span>`
+    + `<div class="item-plate-copy"><b class="tt-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}</b>${mark}</div></div>`;
 }
 
 function escapeHtml(s) {

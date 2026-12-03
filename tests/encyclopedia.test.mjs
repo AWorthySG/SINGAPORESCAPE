@@ -148,6 +148,17 @@ test('every item has an encyclopedia page that renders without a DOM', () => {
   }
 });
 
+test('item pages keep the illustration with its label and preserve undiscovered silhouettes', () => {
+  const g = newGame(), id = 'aworthy_dagger';
+  const unseen = itemEntryHTML(g, id);
+  assert.match(unseen, /class="ency-item-top item-plate"[\s\S]*?class="item-plate-art"><span class="ency-sil">/);
+  g.inventory.add(id, 1);
+  const seen = itemEntryHTML(g, id);
+  assert.match(seen, /class="item-plate-art">[\s\S]*?item-aworthy_dagger\.webp[\s\S]*?class="cx-entry-name item-plate-title">A-Worthy Dawnpoint dagger/);
+  assert.doesNotMatch(seen, /class="ency-sil"/);
+  assert.match(seen, /class="ency-item-copy">[\s\S]*?class="cx-examine"/);
+});
+
 test('the item list searches by name, shelf and found, and hides unfound names until searched for', () => {
   const g = newGame();
   const ore = searchItems(g, { cat: 'ore' });
