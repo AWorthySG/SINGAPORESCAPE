@@ -1,19 +1,38 @@
 import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
+import { gatheringFits, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
+import { OBJECTS } from '../data/objects.js';
+import { TERRAIN } from '../data/world.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 // The same placed objects serve the map, direct interactions and the skill guide.
 export function placeIslandTrades(world) {
+  const { width, mapHeight } = world;
+  const geographic = world.layout === 'singapore';
+  const danger = geographic ? spawnDanger(width, mapHeight, world.npcSpawns) : null;
+  const canWalk = (i) => !world.baseBlocked[i] && !danger?.[i];
+  const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+  const reach = geographic ? reachableFrom(width, mapHeight, origins, canWalk) : null;
+  const occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
   const site = (id, sx, sy) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
-    for (let ring = 0; ring <= 5; ring++) {
+    const def = OBJECTS[id], room = def.type === 'rock' ? 2 : 1;
+    for (let ring = 0; ring <= 20; ring++) {
       for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
         const x = at.x + dx, y = at.y + dy;
         if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || world.isBlocked(x, y) || world.objectAt(x, y)) continue;
-        if (!approaches.some(([ox, oy]) => !world.isBlocked(x + ox, y + oy))) continue;
+        const i = world.idx(x, y);
+        if (occupied.has(i) || danger?.[i] || (geographic && !gatheringFits(def, zone))) continue;
+        const terrain = world.terrainAt(x, y);
+        if (def.blocking && (terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || (reach && !keepsLane(x, y, width, canWalk)))) continue;
+        const standing = approaches.filter(([dx, dy]) => {
+          const nx = x + dx, ny = y + dy;
+          return !world.isBlocked(nx, ny) && (!reach || reach[world.idx(nx, ny)]);
+        });
+        if (standing.length < room) continue;
         return world.addObject(id, x, y);
       }
     }

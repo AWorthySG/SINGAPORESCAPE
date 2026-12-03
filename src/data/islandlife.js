@@ -1,3 +1,5 @@
+import { TRADE_WORKSHOPS } from './islandTrades.js';
+
 export const ISLAND_LIFE = [
   { id: 'sailing', name: 'Sailing', icon: '⛵', color: '#276c80', group: 'other', desc: 'Read wind and tide, practise at the docks and chart new landings.' },
   { id: 'photography', name: 'Photography', icon: '📷', color: '#785366', group: 'other', desc: 'Follow photo walks and collect your own island pictures for the home album.' },
@@ -43,8 +45,8 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'orchids', name: 'Orchids in bloom', detail: 'Photograph the Botanic orchid house, west of Bukit Timah MRT, while an orchid there is in bloom.', x: 49, y: 22, range: 5, bloom: true, level: 5, xp: 60, art: 'obj-orchid_planter', worldArt: true },
   // Songbird Keeping's bird corner (src/game/songbirds.js): only on contest Sunday.
   { id: 'birdcorner', name: 'Sunday at the bird corner', detail: 'Photograph the Kampong Glam bird corner on a Sunday, when the singing contest is on.', x: 52, y: 58, range: 5, sunday: true, level: 4, xp: 48, art: 'obj-birdcage_pole', worldArt: true },
-  { id: 'tea_counter', name: 'Tea at the market', detail: 'Frame a postcard near the public tea counter in Kampong Glam.', x: 64, y: 61, range: 5, level: 3, xp: 42, art: 'obj-tea_counter', worldArt: true },
-  { id: 'coastal_herbs', name: 'Leaves by the boardwalk', detail: 'Frame the coastal herbs beside the Sungei Buloh boardwalk.', x: 44, y: 150, range: 6, level: 11, xp: 103, art: 'obj-coastal_herb_bank', worldArt: true },
+  { id: 'tea_counter', name: 'Tea in Kampong Glam', detail: 'Frame a postcard near the public tea counter north of the market.', x: TRADE_WORKSHOPS.tea_blending.x, y: TRADE_WORKSHOPS.tea_blending.y, range: 3, level: 3, xp: 42, art: 'obj-tea_counter', worldArt: true },
+  { id: 'coastal_herbs', name: 'Leaves by the boardwalk', detail: 'Frame the coastal herbs east of the Sungei Buloh boardwalk entrance.', x: 46, y: 149, range: 3, level: 11, xp: 103, art: 'obj-coastal_herb_bank', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [

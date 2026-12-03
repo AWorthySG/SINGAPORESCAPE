@@ -18,6 +18,8 @@ export const TEXTILE_SWATCHES = {
   ginger: { ...brush, clue: 'Keep the wide flower petals clear of the darker dye.' },
   mangosteen: { ...canting, clue: 'Preserve a fine outline around the fruit.' },
   orchid: { ...stamp, clue: 'Repeat the same wax orchid along the scarf.' },
+  roselle: { ...dip, clue: 'Fill the spaces around the waxed roselle petals with crimson dye.' },
+  cloudleaf: { ...canting, clue: 'Trace the fine cloudleaf veins before the dye bath.' },
 };
 
 // The market supplies one practice cloth. Chinatown has room for larger pieces and several dye baths.

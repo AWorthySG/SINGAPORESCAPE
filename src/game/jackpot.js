@@ -124,7 +124,7 @@ const count = (n) => n.toLocaleString('en-GB');   // "1,120 feathers", as the XP
 // leaves", "70 peaches of immortality" and "140 eternal lotuses", but "75 raw
 // venison", "140 pangolin scales" and "840 kangkong" (meat, fur and the herbs
 // are counted as they are).
-const AS_IS = /(s|meat|venison|fur|kangkong|ali|kucing|bumi|ginseng|lingzhi)$/;
+const AS_IS = /(s|meat|venison|fur|kangkong|ali|kucing|bumi|ginseng|lingzhi|calamansi)$/;
 export function many(name) {
   const of = name.indexOf(' of ');
   if (of > 0) return many(name.slice(0, of)) + name.slice(of);

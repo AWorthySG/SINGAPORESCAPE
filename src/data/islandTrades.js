@@ -12,7 +12,7 @@ export const ISLAND_TRADES = [
 
 export const TRADE_WORKSHOPS = {
   pottery: { objId: 'pottery_wheel', name: 'Pottery wheel', verb: 'Fire', x: 59, y: 63 },
-  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 64, y: 61 },
+  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 65, y: 48 },
   papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 56, y: 63 },
 };
 

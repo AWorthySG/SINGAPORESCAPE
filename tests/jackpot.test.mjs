@@ -247,6 +247,7 @@ test('the chat counts a whole flock or a record harvest in plurals, with commas 
     chilli: 'chillies', 'pandan leaves': 'pandan leaves', kangkong: 'kangkong', lemongrass: 'lemongrass', 'sweet potato': 'sweet potatoes',
     'sireh leaf': 'sireh leaves', 'tongkat ali': 'tongkat ali', 'misai kucing': 'misai kucing', 'hempedu bumi': 'hempedu bumi', ginseng: 'ginseng',
     lingzhi: 'lingzhi', 'snow lotus': 'snow lotuses', 'peach of immortality': 'peaches of immortality', 'eternal lotus': 'eternal lotuses',
+    calamansi: 'calamansi',
     'raw venison': 'raw venison', 'raw boar meat': 'raw boar meat', 'pangolin scales': 'pangolin scales', 'colugo fur': 'colugo fur',
   };
   const names = [...CROPS.map((c) => c[1]), ...Object.keys(HUNT).map((id) => getItem(OBJECTS[id].gives[0].id).name)].map((n) => n.toLowerCase());
