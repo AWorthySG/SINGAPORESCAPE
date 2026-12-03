@@ -4,62 +4,18 @@ import { drawEmptyArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
 import { weaponTypeOf } from '../data/classes.js';
-import { drawGearFinish } from './gearFinish.js';
+import { drawAvatarHand, drawAvatarSleeve } from './avatarLook.js';
+import { drawWornShield } from './wornEquipmentArt.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
-let brandMark;
 
-function drawCrest(ctx, finish) {
-  if (typeof Image === 'undefined') return;
-  brandMark ||= Object.assign(new Image(), { src: 'assets/logo-mark.svg' });
-  if (!brandMark.complete || !brandMark.naturalWidth) return;
-  ctx.save();
-  ctx.translate(0, -4);
-  ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 4.8, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#182944'; ctx.fill();
-  ctx.strokeStyle = '#edc878'; ctx.lineWidth = .8; ctx.stroke();
-  // The original logo is centered in a generous square. Crop off its side padding.
-  ctx.drawImage(brandMark, 50, 5, 61, 150, -1.6, -3.6, 3.2, 7.2);
-  if (finish) drawGearFinish(ctx, finish, 2.5, -2.6, 4.8, 2250, true);
-  ctx.restore();
-}
-
-function picture(ctx, id, x, y, size, angle = 0, finish, phase = 0) {
-  if (!id) return;
+export function drawWeaponLook(ctx, id, hx, hy, angle) {
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return;
   ctx.save();
-  ctx.translate(x, y);
-  if (angle) ctx.rotate(angle);
-  ctx.drawImage(image, -size / 2, -size / 2, size, size);
-  if (finish && id.startsWith('aworthy_')) drawGearFinish(ctx, finish, -size * .10, -size * .23, size * .18, phase);
-  ctx.restore();
-}
-
-export function drawCapeLook(ctx, appearance, moving = 0, phase = 0, finish) {
-  picture(ctx, appearance?.cape, -17, -6, 34, -0.13 + Math.sin(phase) * moving * 0.06, finish, 3350);
-}
-
-export function drawFrontLook(ctx, appearance, { rear = false, fallback = false, finish } = {}) {
-  if (!appearance) return;
-  picture(ctx, appearance.head, 0, fallback ? -18 : -27, 24, 0, finish, 1050);
-  if (!rear && appearance.dye) {
-    const [base, edge] = appearance.dye.colours;
-    ctx.save();
-    ctx.fillStyle = base; ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-10, -9); ctx.quadraticCurveTo(0, -4, 10, -9);
-    ctx.lineTo(8, -3); ctx.quadraticCurveTo(1, 1, -10, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = edge; ctx.beginPath(); ctx.moveTo(-7, -5); ctx.quadraticCurveTo(1, -2, 7, -5); ctx.stroke();
-    ctx.restore();
-  }
-  if (!rear && appearance.crest) drawCrest(ctx, finish);
-}
-
-export function drawWeaponLook(ctx, id, hx, hy, angle) {
-  ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(angle);
-  picture(ctx, id, 6, -7, 29);
+  ctx.drawImage(image, -8.5, -21.5, 29, 29);
   ctx.restore();
 }
 
@@ -80,22 +36,25 @@ export function drawCosmeticArm(ctx, classId, id, sx, sy, turn, alpha = 1) {
  *  paintings never appear in either hand while the actual IDs are known. */
 export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
   if (alpha <= 0.001) return;
+  const look = opts.appearance;
   const main = opts.weaponId, off = equippedOffhand(opts, main);
   const motion = heldMotion(main, opts), { turn, length } = motion;
   const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
-  const support = !off && !keepShield && supportPoint(main, hx, hy, motion);
+  const support = !off && !keepShield && !look?.shield && supportPoint(main, hx, hy, motion);
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const sleeve = (x, y, m) => {
-    const painted = !puppet && drawEmptyArm(ctx, sleeveClass, x, y, m.turn, m.length);
-    const px = painted?.[0] ?? x + Math.sin(m.turn) * m.length;
-    const py = painted?.[1] ?? y + Math.cos(m.turn) * m.length;
-    if (!painted) drawGripHand(ctx, sleeveClass, 'arm', x, y, px, py);
+    const px = x + Math.sin(m.turn) * m.length, py = y + Math.cos(m.turn) * m.length;
+    if (!drawAvatarSleeve(ctx, look, x, y, px, py) && (puppet || !drawEmptyArm(ctx, sleeveClass, x, y, m.turn, m.length))) {
+      drawGripHand(ctx, sleeveClass, 'arm', x, y, px, py);
+    }
     return [px, py];
   };
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (support) drawGripHand(ctx, sleeveClass, 'arm', bx, by, support[0], support[1]);
+  if (support) {
+    if (!drawAvatarSleeve(ctx, look, bx, by, support[0], support[1])) drawGripHand(ctx, sleeveClass, 'arm', bx, by, support[0], support[1]);
+  }
   else if (!keepShield || off) {
     const m = heldMotion(off, opts, 'off');
     const [px, py] = sleeve(bx, by, m);
@@ -104,16 +63,23 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     if (shown) drawHeldCue(ctx, off, px, py, m);
     if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(off))) {
       drawGripHand(ctx, sleeveClass, 'fist', bx, by, px, py);
+      drawAvatarHand(ctx, look, px, py, -1, -m.turn);
     }
+    if (!off) drawWornShield(ctx, look?.shield, px, py, .22 - m.turn * .3, opts.finish);
   }
   sleeve(sx, sy, motion);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
     : !releasedItem(main, opts) && drawHeldItem(ctx, main, hx, hy, motion.angle, { finish: opts.finish, anim: opts.anim });
   if (shown && !swing) drawHeldCue(ctx, main, hx, hy, motion);
-  if (!shown || !WEARS_ON_HAND.has(weaponTypeOf(main))) {
+  const visibleFist = !shown || !WEARS_ON_HAND.has(weaponTypeOf(main));
+  if (visibleFist) {
     drawGripHand(ctx, sleeveClass, 'fist', sx, sy, hx, hy);
   }
-  if (support) drawGripHand(ctx, sleeveClass, 'fist', bx, by, support[0], support[1]);
+  drawAvatarHand(ctx, look, hx, hy, 1, -turn, visibleFist);
+  if (support) {
+    drawGripHand(ctx, sleeveClass, 'fist', bx, by, support[0], support[1]);
+    drawAvatarHand(ctx, look, support[0], support[1], -1, -.85);
+  }
   ctx.restore();
 }
 

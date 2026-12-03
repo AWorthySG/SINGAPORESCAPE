@@ -27,6 +27,7 @@ export function openWardrobe(ui) {
         weaponId, offhandWeaponId: offhandWeapon ? offhand : null,
         hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand), offhandWeapon,
         calm: true, appearance: visibleAppearance(game),
+        finish: { time: 0, still: true },
       });
       context.restore();
     };
@@ -37,7 +38,8 @@ export function openWardrobe(ui) {
       const picker = document.createElement('select');
       picker.setAttribute('aria-label', label);
       for (const [value, text] of options) picker.add(new Option(text, value));
-      picker.value = game.appearance?.[key] || '';
+      const selected = game.appearance?.[key];
+      picker.value = selected === 'equipped' ? '' : selected || '';
       picker.onchange = () => {
         game.appearance = readAppearance({ ...game.appearance, [key]: picker.value });
         game.saveSoon = true;
@@ -51,17 +53,17 @@ export function openWardrobe(ui) {
     for (const [slot, label] of LOOK_SLOTS) {
       const options = [...known].filter((id) => ITEMS[id]?.equip?.slot === slot && !ITEMS[id].tool)
         .map((id) => [id, getItem(id).name]).sort((a, b) => a[1].localeCompare(b[1]));
-      choices.append(choose(label, slot, [['', 'Class look'], ['equipped', 'Show equipped gear'], ...options]));
+      choices.append(choose(label, slot, [['', 'Show equipped gear'], ['class', 'Class look'], ...options]));
     }
     choices.append(choose('Batik dye', 'dye', [['', 'Original colours'],
       ...dyeChoices(known).map((pattern) => [pattern.id, pattern.name])]));
     const note = document.createElement('p');
-    note.textContent = 'Collect gear and natural dyes to add looks. The preview shows your equipped weapon.';
+    note.textContent = 'The preview follows your equipped gear. Choose a hat, cape or batik dye to customise it.';
     wrap.append(canvas, choices, note);
     body.replaceChildren(wrap);
     draw();
     // Icons and body art can be loading the first time the preview opens.
-    for (const ms of [100, 400, 1000]) setTimeout(draw, ms);
+    if (context) for (const ms of [100, 400, 1000]) setTimeout(draw, ms);
   });
   ui.modal.kind = 'wardrobe';
 }

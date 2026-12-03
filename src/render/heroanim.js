@@ -44,6 +44,7 @@ import { bestTool } from '../game/tools.js';
 import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
+import { drawAvatarHand, drawAvatarSleeve } from './avatarLook.js';
 
 const EASE = {
   lin: (x) => x,
@@ -1478,17 +1479,24 @@ function drawProp(c, id, dir, wrist, upright) {
 /** One stubby mitten arm from a shoulder, at angle phi (0 down, + forward).
  *  With `anim` (the front arm), fishing gear replaces the tool, and a tool's
  *  impact spark is drawn at its head. */
-function mittenArm(c, sx, sy, phi, sleeve, tool, wrist, upright, anim = null, jobClass = null) {
-  // The class's painted empty-hand arm when it has one, the tool in its fist.
-  // The tool goes first, so the fist closes over its handle as the mitten does.
-  if (jobClass && hasEmptyArm(jobClass)) {
-    const len = anim ? 10 : 9;
-    toolInHand(c, anim, tool, sx + Math.sin(phi) * len, sy + Math.cos(phi) * len, phi, wrist, upright);
-    drawEmptyArm(c, jobClass, sx, sy, phi, len);
+function mittenArm(c, sx, sy, phi, sleeve, tool, wrist, upright, anim, jobClass, look, side) {
+  const painted = jobClass && hasEmptyArm(jobClass);
+  const len = painted ? (anim ? 10 : 9) : 8.5;
+  const hx = sx + Math.sin(phi) * len, hy = sy + Math.cos(phi) * len;
+  if (drawAvatarSleeve(c, look, sx, sy, hx, hy)) {
+    toolInHand(c, anim, tool, hx, hy, phi, wrist, upright);
+    drawGripHand(c, jobClass, 'fist', sx, sy, hx, hy);
+    drawAvatarHand(c, look, hx, hy, side, -phi);
     return;
   }
-  const L = 8.5;
-  const hx = sx + Math.sin(phi) * L, hy = sy + Math.cos(phi) * L;
+  // The class's painted empty-hand arm when it has one, the tool in its fist.
+  // The tool goes first, so the fist closes over its handle as the mitten does.
+  if (painted) {
+    toolInHand(c, anim, tool, hx, hy, phi, wrist, upright);
+    drawEmptyArm(c, jobClass, sx, sy, phi, len);
+    drawAvatarHand(c, look, hx, hy, side, -phi);
+    return;
+  }
   c.lineCap = 'round';
   c.strokeStyle = INK; c.lineWidth = 7.4;
   c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
@@ -1497,6 +1505,7 @@ function mittenArm(c, sx, sy, phi, sleeve, tool, wrist, upright, anim = null, jo
   toolInHand(c, anim, tool, hx, hy, phi, wrist, upright);
   c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 1.1;
   c.beginPath(); c.arc(hx, hy, 3.1, 0, Math.PI * 2); c.fill(); c.stroke();
+  drawAvatarHand(c, look, hx, hy, side, -phi);
 }
 
 /** The tool in the front hand at (hx, hy): fishing gear while fishing, else
@@ -1535,7 +1544,7 @@ export const armInFront = (jobClass) => jobClass === 'brawler' || !!SKILL_SHOULD
  *  it where armInFront says so), the front one (with the tool) after it. `y`
  *  is the shoulder height. A work-only body passes its fitted [x, y, sleeve]
  *  and keeps its arms visible as the pose blends. */
-export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null) {
+export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null, look) {
   const ch = anim.ch, a = joint ? 1 : ch.mix;
   if (!(a > 0.01)) return;
   const sleeve = joint ? joint[2] : SLEEVE[anim.jobClass] || '#C0392B';
@@ -1547,8 +1556,8 @@ export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null) {
   const jobClass = joint ? null : anim.jobClass;
   const prev = c.globalAlpha;
   c.globalAlpha = prev * Math.min(1, a);
-  if (front) mittenArm(c, sx, sy, ch.hand, sleeve, anim.tool, ch.prop, anim.upright, anim, jobClass);
-  else mittenArm(c, sx, sy, ch.off, sleeve, null, 0, false, null, jobClass);
+  if (front) mittenArm(c, sx, sy, ch.hand, sleeve, anim.tool, ch.prop, anim.upright, anim, jobClass, look, 1);
+  else mittenArm(c, sx, sy, ch.off, sleeve, null, 0, false, null, jobClass, look, -1);
   c.globalAlpha = prev;
 }
 
@@ -1575,7 +1584,7 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
 
 /** Single-picture heroes have their arms painted on, so only a fist and the
  *  tool are added, at the picture's front side. */
-export function drawPictureTool(c, anim) {
+export function drawPictureTool(c, anim, look) {
   const ch = anim.ch;
   if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish)) return;
   const prev = c.globalAlpha;
@@ -1584,6 +1593,7 @@ export function drawPictureTool(c, anim) {
   toolInHand(c, anim, anim.tool, hx, hy, phi, ch.prop, anim.upright);
   c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 1.1;
   c.beginPath(); c.arc(hx, hy, 3.1, 0, Math.PI * 2); c.fill(); c.stroke();
+  drawAvatarHand(c, look, hx, hy, 1, -phi);
   c.globalAlpha = prev;
 }
 
