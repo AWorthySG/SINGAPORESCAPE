@@ -1231,7 +1231,6 @@ button:focus:not(:focus-visible) { outline: none; }
 #boss-bar-track { background: var(--aw-muted); border: 2px solid var(--aw-ink); height: 13px; }
 #boss-bar-fill { background: linear-gradient(90deg, var(--aw-accent), var(--aw-bloom)); box-shadow: none; }
 #boss-bar.champion #boss-bar-fill { background: linear-gradient(90deg, var(--aw-sun-deep), var(--aw-sun)); }
-#boss-bar.champion #boss-bar-name { color: var(--aw-sun-deep); }
 #boss-bar.warn { border-color: var(--aw-accent); animation: bossWarn .5s ease-in-out infinite alternate; }
 #boss-bar.warn #boss-bar-name { color: var(--aw-accent); }
 @keyframes bossWarn { from { box-shadow: var(--shadow-sticker); } to { box-shadow: 0 0 0 4px rgba(192,57,43,0.35), var(--shadow-sticker); } }
@@ -3427,7 +3426,6 @@ body #boss-bar.champion #boss-bar-name, #boss-bar.target-champion #boss-bar-targ
   white-space: normal; overflow-wrap: anywhere;
 }
 #boss-bar.champion .bb-lvl { white-space: nowrap; }
-#boss-bar.target-champion #boss-bar-target { color: var(--hud-gold); }
 body #boss-bar #boss-bar-track { height: 14px; border-radius: 7px; }
 body #boss-bar.normal #boss-bar-track { height: 12px; }
 #boss-bar-life {
