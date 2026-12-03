@@ -1189,22 +1189,19 @@ for (const [id, extra] of Object.entries(OFFENCE_EXTRA)) {
 }
 
 // ---- The two-handed grip ----
-// Two-handed weapons need both hands, so their wielders can never hold a shield,
-// buckler or quiver (see isTwoHanded in equipment.js). To make up for the empty
-// off-hand, each one carries what a same-tier off-hand would give: the
-// kiteshield's Defence and bonus life, plus the buckler's offensive extras
-// (melee) or the quiver's (bows, crossbows and rifles). The tier is the
+// Two-handed weapons have a grip to replace the shield they cannot carry.
+// The grip gives a same-tier kiteshield's Defence and bonus life. Weapons
+// that cannot equip a quiver also get the buckler's offensive extras (melee)
+// or the quiver's (ranged). The tier is the
 // weapon's metal; wooden bows, boss uniques and signature weapons take the
 // metal whose level is closest to theirs. Read straight from those shield-slot
 // items, so the grip keeps in step if they are retuned. The grip is part of the
 // weapon's bonuses (tooltips, Equip best and the Stats tab all see it) and is
 // also kept as `grip` so the tooltip can name it.
 export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'crossbow', 'rifle', 'katana', 'warhammer', '2h_sword', 'halberd', 'claws']);
-// The Archer's shortbow and the Ranger's longbow are drawn from a quiver at the
-// hip, so a quiver (and nothing else) may sit in the off-hand with them. Their
-// grip keeps only the kiteshield's share (Defence and life): the quiver's share
-// now comes from a real quiver instead of being built in.
-export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow']);
+// These weapons take a real quiver in the off-hand. Their grip supplies
+// Defence and life while the worn quiver supplies its own offensive bonuses.
+export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow', 'crossbow']);
 const _metalOf = (id, eq) => _METALS.find((M) => id.startsWith(M.k + '_'))
   || _METALS.reduce((best, M) => (Math.abs(M.rd - reqOf(eq)) < Math.abs(best.rd - reqOf(eq)) ? M : best));
 /** The grip bonus a two-handed weapon of metal tier M gets. */

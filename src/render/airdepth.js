@@ -19,8 +19,10 @@
 
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
+import { tileLift } from '../game/relief.js';
 import { drawShadow } from './sprites.js';
 import { clamp01, smooth } from './motionkit.js';
+import { applyRow } from './projection.js';
 
 const TAU = Math.PI * 2;
 const SHADE = '#22304a';   // the sticker ink, as every shadow in the game
@@ -39,11 +41,11 @@ export function throwArc(dist) {
 }
 
 /** Whether a game effect is a shot that should cast a shadow while it flies. */
-export function airborne(e, jobClass) {
+export function airborne(e) {
   if (!e || e.type !== 'projectile' || FLAT_SHOTS.has(e.kind)) return false;
   if (PLAIN.has(e.kind)) return true;
-  // A Zealot's bolt waits in the censer before it flies (censerSwing.js): no shadow to get ahead of it.
-  if (e.kind === 'bolt' && jobClass === 'zealot') return false;
+  // The bolt waits in the censer before it flies: no shadow to get ahead of it.
+  if (e.kind === 'bolt' && e.censer) return false;
   return !GROUNDED_SPELLS.has(e.el);
 }
 
@@ -55,7 +57,7 @@ export function airborne(e, jobClass) {
  */
 export function shotLift(e, t, spellLift = 0) {
   const k = Math.sin(clamp01(t) * Math.PI);
-  if (e.kind === 'arrow') return (e.arc || 0) * k;
+  if (e.kind === 'arrow') return (e.arc || 0) * (e.crossbow ? 0.45 : 1) * k;
   if (e.kind === 'shuriken' || e.kind === 'coin') return throwArc(Math.hypot(e.ex - e.x, e.ey - e.y)) * k;
   return spellLift;
 }
@@ -140,7 +142,7 @@ export class AirDepth {
     const a0 = ctx.globalAlpha;
     ctx.fillStyle = SHADE;
     for (const e of game.effects) {
-      if (e._showAt > now || !airborne(e, game.jobClass)) continue;
+      if (e._showAt > now || !airborne(e)) continue;
       const t = clamp01(1 - e.life / e.maxLife);
       let lift = 0, gx, gy;
       if (PLAIN.has(e.kind)) {
@@ -169,7 +171,7 @@ export class AirDepth {
    * wisps rising and fading, at `strength` (heatShimmer). Drawn with the
    * things in the air (over the sprites). No allocation.
    */
-  drawShimmer(ctx, game, ox, oy, t, strength) {
+  drawShimmer(ctx, game, ox, oy, t, strength, pj = null) {
     if (!(strength > 0.02)) return;
     const w = game.world, p = game.player;
     const px = Math.round(p.x), py = Math.round(p.y);
@@ -185,8 +187,10 @@ export class AirDepth {
       const ty = py + Math.floor((hash(i, cyc, 5) * 2 - 1) * SHIMMER_REACH * 0.7);
       if (!HOT.has(w.terrainAt(tx, ty)) || w.objectAt?.(tx, ty)) continue;
       n++;
-      const x = tx * TILE + hash(tx, ty, 7) * TILE - ox, base = ty * TILE + TILE * 0.8 - oy;
+      const x = tx * TILE + hash(tx, ty, 7) * TILE - ox;
+      const base = ty * TILE + TILE * 0.8 - oy - tileLift(w.relief, tx, ty);
       const rise = f * 22, y = base - rise;
+      if (pj) applyRow(ctx, pj, base);
       ctx.globalAlpha = strength * 0.22 * Math.sin(f * Math.PI);
       ctx.beginPath();
       ctx.moveTo(x - 7, y);

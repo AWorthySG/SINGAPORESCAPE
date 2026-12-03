@@ -70,19 +70,13 @@ Known gaps, none urgent. Each should be its own small PR with a test.
 3. **Glyph bind window is crowded on phones.** The Enchanting bind window lists
    one "Into <kind>" button per transmute target (eight or more). Replace with a
    single "Transmute…" button that opens a picker.
-4. **Depth view leftovers.** Drifting leaves, petals, flocks, sand/spray motes
-   and heat shimmer are positioned as if on the player's row (a leaf near the
-   top of the screen sits slightly high), and sitting birds/geckos from the
-   critters module are drawn with the ground layer. Give each its own row via
-   the projection helpers, like the butterflies (see `src/render/depthview.js`,
-   `projection.js`).
-5. **Painted life-skill objects:** the four widest hives (southern, celestial,
+4. **Painted life-skill objects:** the four widest hives (southern, celestial,
    rift, temasek) stand a little shorter than the others (their box is fitted by
    width); the painted windsock doesn't flap; painted hives lost the drifting
    code bees. Optional polish.
-6. **Phones:** the XP pill can overlap damage numbers; some icons render about
+5. **Phones:** the XP pill can overlap damage numbers; some icons render about
    8% small because of margins baked into the files. Check on the iPhone 13 preset.
-7. **Tests run on the legacy map.** `new Game()` in tests builds the old
+6. **Tests run on the legacy map.** `new Game()` in tests builds the old
    540×380 map; the live game is the 1032×680 Singapore map. Tests that care
    about real geography should build the Singapore map with
    `new Game({ layout: 'singapore' })` (see `tests/wildtrees.test.mjs`).

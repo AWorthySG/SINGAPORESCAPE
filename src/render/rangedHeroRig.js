@@ -4,7 +4,8 @@ import { drawAnimBody, drawSwingArm, drawEmptyArm, hasSwingArt, swingPhase } fro
 import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
 import { heroWalk } from './motionkit.js';
-import { drawCosmeticArm } from './appearanceart.js';
+import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
+import { exactWeapons } from './heldWeapons.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
 // be reviewed independently. All parts must load before replacing a portrait.
@@ -108,6 +109,16 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
   draw('left', lx - pose.step * 1.5 - (pose.plantB || 0), ly - pose.liftB, lw, lh);
   draw('right', rx + pose.step * 1.5 - (pose.plantF || 0), ry - pose.liftF, rw, rh);
+  const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
+  const sh = SHOULDER[classId];
+  if (exactWeapons(opts)) {
+    if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
+    if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
+    if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
+    const off = placed?.back || [-10, -9];
+    drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, arms);
+    return true;
+  }
   if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);
   // With one pistol the off hand rests at the hip, clear of its firing arm.
   if (guns && (opts.dualWield === false || opts.hasWeapon === false) && arms > 0.001) {
@@ -122,7 +133,6 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   if (placed) { const b = placed.back; draw('back', b[0], b[1] + pose.breathe, b[2], b[3], -pose.step * 0.2 - pose.charge * 0.35 + (censer ? censerBackTurn(anim.u, anim.calm) : 0), b[4], b[5], arms); }
   else if (!bow && !guns && !rifle) draw('back', -15, -10 + pose.breathe, 16, 12, -pose.step * 0.2 - pose.charge * 0.35, 12, 3, arms);
   // The painted body can blink, flinch and cheer (heroAnimArt.js).
-  const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
   if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
   if (arms <= 0.001) return true;
@@ -132,7 +142,6 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const kind = bow ? 'bow' : guns || classId === 'sniper' ? 'gun' : 'staff';
   const painted = anim?.kind === 'combat' && hasSwingArt(classId);
   const frame = painted ? swingPhase(anim.ch, 'main', kind) : null;
-  const sh = SHOULDER[classId];
   if (opts.appearance?.weapon) drawCosmeticArm(ctx, classId, opts.appearance.weapon, sh[0], sh[1] + pose.breathe,
     0.44 + pose.step * 0.15 + pose.draw * 0.45 + pose.cast * 0.7);
   else if (censer && drawCenserSwing(ctx, image('weapon'), anim, placed.weapon[0], placed.weapon[1] + pose.breathe, placed.weapon[2], opts)) { /* drawn */ }

@@ -390,6 +390,27 @@ test('a dual wielder alternates clips from one attack to the next', () => {
   assert.equal(idle.weapon, 'scimitar');
 });
 
+test('blended dual-pistol frames share the current clip’s hit times in hand order', () => {
+  let progress = -1;
+  const game = {
+    player: { swingProgress: () => progress, swingDur: 180 },
+    equipment: { get: () => 'iron_pistol', isDualWielding: () => true },
+    jobClass: 'pistoler',
+  };
+  heroAnimFrame(game, 0);
+  progress = 0;
+  const mainFirst = heroAnimFrame(game, 20);
+  assert.equal(mainFirst.hits, HERO_CLIPS.pistols.hits);
+  assert.ok(mainFirst.hits[0] < mainFirst.hits[1]);
+  progress = 0.8;
+  heroAnimFrame(game, 164);
+  progress = 0;
+  const offFirst = heroAnimFrame(game, 210);
+  assert.equal(offFirst.hits, HERO_CLIPS.pistols_b.hits);
+  assert.ok(offFirst.hits[1] < offFirst.hits[0]);
+  assert.ok(Object.isFrozen(offFirst.hits));
+});
+
 test('two-handed weapons are gripped by the back hand too', () => {
   const previous = globalThis.Image;
   globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 100; this.naturalHeight = 100; } };

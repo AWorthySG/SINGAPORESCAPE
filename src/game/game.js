@@ -15,8 +15,8 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
-import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';   // Equip best's rule, shared with every "upgrade" signal
-import { gearScore } from './gearscore.js';   // ...which tries each piece on and weighs the damage you'd deal
+import { pickGain, wornSnapshot, wornChanges } from './bestpick.js';
+import { baseGearGame, gearScore } from './gearscore.js';
 import { RARITY, dropRarity, lootDelay, rollQuality, QUALITY, NORMAL_GEAR_SKIP, qualityName } from './loot.js';
 import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
@@ -3443,7 +3443,7 @@ export class Game {
     this._swingToward(this.player, npc);
     // (`el` lets the renderer draw a Priest's beam, falling blade or ground circle, a stored Wrath's swell: render/classfx.js.)
     this._projectile(npc, (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint, 'bolt', 0, !!(c.crit || fancy),   // the element's colour, brighter and bigger for a crit
-      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0 });
+      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: this.weaponType() === 'censer' });
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -3747,8 +3747,8 @@ export class Game {
     victim.knockDX = dx / m; victim.knockDY = dy / m; victim.knock = 160;
   }
 
-  /** What a ranged weapon fires: only bows loose arrows; pistols fire bullets
-   *  and Ninjas throw spinning shurikens. */
+  /** What a ranged weapon fires: bow arrows and crossbow bolts share a flight
+   *  clock, while bullets and thrown weapons have their own effects. */
   _shotKind(wpn) {
     return wpn?.coins ? 'coin' : wpn?.weaponType === 'pistol' || wpn?.weaponType === 'rifle' ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
@@ -3762,6 +3762,7 @@ export class Game {
     // take visibly longer; bolts stay quick.
     const fx = kind === 'arrow' ? from.x + (to.x >= from.x ? 9 : -9) : from.x;
     const dist = Math.hypot(to.x - fx, to.y - from.y);
+    const thrown = kind === 'shuriken' ? this.equipment.get(this._hand === 'off' ? 'shield' : 'weapon') : null;
     // Bullets are the quickest of all; shurikens spin across a little slower than arrows.
     const life = kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
@@ -3771,6 +3772,8 @@ export class Game {
       arc: kind === 'arrow' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
+      crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
+      thrown,
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...extra });
   }
@@ -6648,10 +6651,8 @@ export class Game {
   }
 
   /** Can this piece be worn right now (levels, class weapon and class armour)? Silent. */
-  /** Bows used to carry a quiver's bonus built into their grip; now the quiver is
-   *  a real off-hand. An Archer or Ranger from before that, holding a bow with an
-   *  empty off-hand and no quiver anywhere, is handed one of the bow's own tier
-   *  (once), so nobody comes back weaker. */
+  /** Give a returning player a quiver of their weapon's tier if they can use
+   *  one, their off-hand is empty and they have never received this grant. */
   _giveBowQuiver() {
     const w = this.equipment.get('weapon');
     if (!takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
@@ -6661,7 +6662,7 @@ export class Game {
     const tier = getItem(w).equip.grip?.tier || 'bronze';
     const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
     this.equipment.set('shield', q);
-    this.msg(`Bows now take a real quiver in the off-hand: you sling on ${aOrAn(getItem(q).name.toLowerCase())}.`, 'level');
+    this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');
   }
 
   /** Take off the shield (a two-handed weapon is in hand) and put it in the pack. */
@@ -6707,8 +6708,7 @@ export class Game {
     const mode = this.combatMode();
     for (let guard = 0; guard < 30; guard++) {
       let best = null;
-      // Each copy's test lives in bestpick.js (pickGain), so the green arrow,
-      // the bar's count and the "Wear it" note ask the very same question.
+      // Ask the same question as the Equip best bar, including upgrades and carry.
       this.inventory.slots.forEach((s, i) => {
         const p = pickGain(this, s, mode);
         if (p && p.rank > 0 && (!best || p.rank > best.gain)) best = { i, gain: p.rank };
@@ -6819,9 +6819,9 @@ export class Game {
     // An off-hand weapon is weighed against the one already in the off-hand (each
     // hand hits with its own weapon's stats), not against a shield.
     const q = s.q || null;   // this copy's quality goes on with it
-    const mode = this.combatMode();   // weighed by Equip best's rule, as the tooltip and the arrow are
-    const cmp = !offhand ? compareGear(s.id, this.equipment, null, q, mode)
-      : canDualPair(this.equipment.get('shield'), main) ? compareGear(s.id, this.equipment, 'shield', q, mode) : null;
+    const base = baseGearGame(this), mode = this.combatMode();
+    const cmp = !offhand || canDualPair(this.equipment.get('shield'), main)
+      ? compareGear(s.id, base.equipment, slot, null, mode) : null;
     // A better piece takes over the old one's refine and enchantments (carry.js),
     // worked out before the swap while the old piece is still the one worn.
     const carry = planCarry(this.equipment, s.id, slot, q);
@@ -6831,13 +6831,11 @@ export class Game {
     if (prev) this.inventory.add(prev, 1, prevQ);
     if (carry) applyCarry(this.equipment, carry);
     if (!opts.quiet) this.bus.emit('sfx', 'interact:equip');
-    // Say plainly whether that was a step up, so players learn which gear is better.
-    // (Not when ★ or lines came across: the carry lines below say what happened,
-    // and the bare piece's numbers called a better sword a "Downgrade".)
+    // Show the base changes or explain a transfer of upgrades.
     const verdict = () => {
       if (cmp && prev && !carry && cmp.verdict !== 'same' && cmp.verdict !== 'worn' && cmp.deltas.length) {
         const head = { upgrade: 'Upgrade!', downgrade: 'Downgrade:', style: 'New style:' }[cmp.verdict];
-        this.msg(`${head} ${deltaText(cmp.deltas)} vs your ${offhand ? 'off-hand ' : ''}${getItem(prev).name.toLowerCase()}.`, cmp.verdict === 'upgrade' ? 'level' : 'system');
+        this.msg(`${head} Base stats: ${deltaText(cmp.deltas)} vs your ${offhand ? 'off-hand ' : ''}${getItem(prev).name.toLowerCase()}.`, cmp.verdict === 'upgrade' ? 'level' : 'system');
       }
       for (const m of carryMessages(carry)) this.msg(m, 'level');   // what came across from the old piece
     };

@@ -3,10 +3,8 @@
 // found it keeping a Mythic wand of a lower tier over a plain Eternal wand that
 // the stats plainly favoured: the sum counted a mage's Magic bonus (which
 // Mythic quality multiplies) far above what it adds to a spell, and the Magic
-// bonus % and Attack speed % a higher tier brings far below. Here every signal
-// (Equip best, pickGain, the ▲ / ▼, the tooltip's verdict, the Compare window's
-// damage line) must side with the higher real damage, for magic, melee and
-// ranged, across a grid of tiers and qualities.
+// bonus % and Attack speed % a higher tier brings far below. Equip best uses
+// real damage. The player-facing arrows and Compare window use clean gear.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,7 +41,7 @@ function dpsOf(g, id, q) {
 }
 
 /** Wear `worn` (quality `wq`), carry `pack` (quality `pq`) plus `extra` pack
- *  items, and ask every signal; then press Equip best. */
+ *  items, then check and press Equip best. */
 function duel(g, worn, wq, pack, pq, extra = []) {
   g.inventory.clear();
   for (const [id, n] of extra) g.inventory.add(id, n);
@@ -53,16 +51,14 @@ function duel(g, worn, wq, pack, pq, extra = []) {
   const p = pickGain(g, s);
   const out = {
     wears: (p?.rank || 0) > 0,
-    mark: gearMarkOf(g, pack, pq),
     verdict: compareGear(pack, g.equipment, null, pq, g.combatMode()).verdict,
-    change: gearComparison(g, pack, pq).damage?.change,
   };
   g.equipBest();
   out.after = `${g.equipment.get('weapon')}/${g.equipment.qualityIn('weapon')}`;
   return out;
 }
 
-/** Every signal sides with the higher real damage, both ways round. */
+/** Equip best sides with the higher real damage, both ways round. */
 function assertAgrees(g, a, qa, b, qb, extra = []) {
   g.inventory.clear();
   for (const [id, n] of extra) g.inventory.add(id, n);   // (rounds and arrows count, as in a fight)
@@ -70,10 +66,10 @@ function assertAgrees(g, a, qa, b, qb, extra = []) {
   assert.ok(Math.abs(B.d / A.d - 1) > 1e-3, `${a}/${qa} and ${b}/${qb} deal different damage`);
   const better = B.d > A.d ? [b, qb] : [a, qa], worse = better[0] === b ? [a, qa] : [b, qb];
   const up = duel(g, worse[0], worse[1], better[0], better[1], extra);
-  assert.deepEqual([up.wears, up.mark, up.verdict, up.change > 0, up.after], [true, 'up', 'upgrade', true, `${better[0]}/${better[1]}`],
+  assert.deepEqual([up.wears, up.verdict, up.after], [true, 'upgrade', `${better[0]}/${better[1]}`],
     `wearing ${worse[0]}/${worse[1]}, ${better[0]}/${better[1]} is the upgrade (${A.d.toFixed(0)} vs ${B.d.toFixed(0)} dmg/beat)`);
   const down = duel(g, better[0], better[1], worse[0], worse[1], extra);
-  assert.deepEqual([down.wears, down.mark, down.verdict, down.change < 0, down.after], [false, 'down', 'downgrade', true, `${better[0]}/${better[1]}`],
+  assert.deepEqual([down.wears, down.verdict, down.after], [false, 'downgrade', `${better[0]}/${better[1]}`],
     `wearing ${better[0]}/${better[1]}, ${worse[0]}/${worse[1]} is the downgrade`);
   return { A, B };
 }
@@ -167,14 +163,35 @@ test('a boss\'s share is the Stats tab\'s: one max hit, scaled by the boss damag
   }
 });
 
-test('the Compare window says how much more damage the piece deals, the way Equip best weighs it', async () => {
+test('the Compare window and inventory arrows weigh two clean loadouts', async () => {
   const { damageHTML } = await import('../src/ui/gearcompareui.js');
   const g = newGame('sorcerer');
-  g.equipment.set('weapon', 'eternal_wand');
-  g.inventory.add('celestial_wand', 1, 'mythic');
-  const d = gearComparison(g, 'celestial_wand', 'mythic').damage;
-  assert.ok(d.change < -0.03 && d.change > -0.05, `about 3.5% less damage (${(d.change * 100).toFixed(2)}%)`);
-  assert.match(damageHTML(d), /gc-loss.*Damage: <b>−3\.\d%<\/b> per second vs what you wear/);
+  const eq = g.equipment, worn = 'celestial_wand', candidate = 'eternal_wand';
+  eq.set('weapon', worn);
+  eq.set('ring', 'jade_ring');
+  const clean = gearComparison(g, candidate), plainDps = currentDps(g);
+  assert.ok(clean.damage.change > 0, 'the higher tier wins on base stats');
+  assert.match(damageHTML(clean.damage), /gc-gain.*Damage with base stats: <b>\+[\d.]+%<\/b> per second/);
+
+  eq.set('weapon', worn, 'mythic');
+  eq.set('ring', 'jade_ring', 'mythic');
+  eq.setMastery(worn, 1e9);
+  eq.refines[worn] = 15;
+  eq.refines[candidate] = 7;
+  eq.enchants[worn] = [{ stat: 'haste', value: 300 }];
+  eq.enchants[candidate] = [{ stat: 'crit', value: 13 }];
+  eq.enchants.jade_ring = [{ stat: 'magPct', value: 90 }];
+  g.enchanting.glyphs[worn] = [{ k: 'gale', t: 6, e: 3 }];
+  g.enchanting._fx = null;
+  assert.ok(currentDps(g) > plainDps, 'the real worn loadout still benefits from its upgrades');
+  assert.equal((pickGain(g, { id: candidate, q: 'epic' })?.rank || 0) > 0, false, 'Equip best keeps the stronger actual copy');
+  const before = eq.serialize();
+  const compared = gearComparison(g, candidate, 'epic');
+  assert.deepEqual(compared.stats, clean.stats);
+  assert.deepEqual(compared.damage, clean.damage);
+  assert.equal(compared.verdict, 'upgrade');
+  assert.equal(gearMarkOf(g, candidate), 'up');
+  assert.deepEqual(eq.serialize(), before);
   assert.match(damageHTML({ from: 10, to: 10, change: 0 }), /about the same/);
   assert.equal(damageHTML(null), '');
   // Requirements not met: no damage line (it couldn't go on).

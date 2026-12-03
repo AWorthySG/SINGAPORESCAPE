@@ -63,7 +63,7 @@ test('only flying shots cast shadows: no bullets, beams or ground circles', () =
   assert.ok(airborne({ type: 'projectile', kind: 'bolt', el: 'fire' }));
   assert.ok(!airborne({ type: 'projectile', kind: 'bullet' }));
   for (const el of ['grace', 'holyfire', 'judgement', 'sanctuary', 'radiance']) assert.ok(!airborne({ type: 'projectile', kind: 'bolt', el }), el);
-  assert.ok(!airborne({ type: 'projectile', kind: 'bolt' }, 'zealot'), 'a censer bolt waits in the censer first');
+  assert.ok(!airborne({ type: 'projectile', kind: 'bolt', censer: true }), 'a censer bolt waits in the censer first');
   assert.ok(!airborne({ type: 'slash' }));
 });
 

@@ -135,7 +135,10 @@ export class Camera {
    *  drawn higher up the screen than the flat tile under the same point. */
   screenToTile(sx, sy, relief = null) {
     const w = this.screenToWorld(sx, sy);
-    if (relief) return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
+    if (relief) {
+      const column = w.x / TILE, fractionX = column - Math.floor(column);
+      return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o, fractionX), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
+    }
     return { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
   }
 }

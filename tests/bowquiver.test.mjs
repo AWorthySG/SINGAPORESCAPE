@@ -1,4 +1,4 @@
-// Archers' and Rangers' bows take a quiver in the off-hand (but still no shield).
+// Shortbows, longbows and crossbows take a quiver in the off-hand.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +6,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave, saveGame } from '../src/game/save.js';
 import { getItem } from '../src/data/items.js';
 import { offhandBlocked, takesQuiver } from '../src/game/equipment.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
 function game(cls) {
@@ -15,14 +16,17 @@ function game(cls) {
   return g;
 }
 
-test('a shortbow or longbow takes a quiver, but not a shield; other two-handers take neither', () => {
-  assert.ok(takesQuiver('shortbow') && takesQuiver('longbow'));
-  assert.ok(!offhandBlocked('shortbow', 'iron_quiver'));
-  assert.ok(offhandBlocked('shortbow', 'bronze_kiteshield'), 'still no shield');
+test('shortbows, longbows and crossbows take a quiver in their shield slot', () => {
+  for (const id of ['shortbow', 'longbow', 'bronze_crossbow']) {
+    assert.ok(takesQuiver(id), id);
+    assert.ok(!offhandBlocked(id, 'iron_quiver'), id);
+    assert.ok(offhandBlocked(id, 'bronze_kiteshield'), id);
+    const { defence, hp, tier, ...offence } = getItem(id).equip.grip;
+    assert.ok(defence > 0 && hp > 0 && tier, id);
+    assert.deepEqual(offence, {}, `${id} reads offensive bonuses from the actual quiver`);
+  }
   assert.ok(offhandBlocked('bronze_halberd', 'iron_quiver'), 'a halberd takes no quiver');
-  // The bow's grip no longer counts a quiver's share (the quiver gives it now).
-  const g = getItem('shortbow').equip.grip;
-  assert.ok(g.defence > 0 && g.atkPct === undefined && g.haste === undefined);
+  assert.ok(offhandBlocked('bronze_rifle', 'iron_quiver'), 'a rifle takes no quiver');
 });
 
 for (const cls of ['archer', 'ranger']) {
@@ -51,4 +55,44 @@ test('an Archer from before quivers is handed one of the bow\'s tier, once', () 
   const again = new Game(); again.start();
   assert.ok(/_quiver$/.test(again.equipment.get('shield') || ''), 'a quiver is slung on at load');
   assert.equal(again.bowQuiverGiven, true);
+});
+
+test('a Sniper can compare and equip quivers with a crossbow and stows them for a rifle', () => {
+  const g = game('sniper'), eq = g.equipment, rifle = eq.get('weapon');
+  const equip = (id) => g.equipItem(g.inventory.slots.findIndex((s) => s?.id === id));
+  const crossbow = 'bronze_crossbow', quiver = 'bronze_quiver';
+  g.inventory.add(quiver, 1);
+  g.inventory.add(crossbow, 1);
+  assert.ok(!gearComparison(g, quiver).ready, 'the rifle blocks the off-hand preview');
+  equip(crossbow);
+  const before = eq.bonuses();
+  assert.equal(eq.get('weapon'), crossbow);
+  assert.ok(getItem(crossbow).equip.noAmmo, 'crossbows still fire without ammo');
+  assert.ok(gearComparison(g, quiver).ready, 'the crossbow accepts the quiver');
+  assert.ok(!gearComparison(g, 'bronze_kiteshield').ready, 'the crossbow still blocks a shield');
+  assert.equal(g.equipBest(), 1, 'Equip best fills the compatible slot');
+  assert.equal(eq.get('shield'), quiver);
+  const after = eq.bonuses();
+  for (const [key, value] of Object.entries(getItem(quiver).equip.bonuses)) {
+    assert.equal(after[key] - before[key], value, `one quiver adds ${key} once`);
+  }
+  assert.equal(gearComparison(g, rifle).stowed, quiver, 'the rifle preview shows the stow');
+  equip(rifle);
+  assert.equal(eq.get('shield'), null);
+  assert.equal(g.inventory.count(quiver), 1);
+});
+
+test('a returning crossbow wielder gets one same-tier quiver and can keep it equipped across saves', () => {
+  const g = game('sniper');
+  g.equipment.set('weapon', 'iron_crossbow');
+  saveGame(g);
+  const again = new Game(); again.start();
+  assert.equal(again.equipment.get('shield'), 'iron_quiver');
+  assert.equal(again.bowQuiverGiven, true);
+  again.equipment.set('shield', 'iron_quiver', 'fine');
+  saveGame(again);
+  const third = new Game(); third.start();
+  assert.equal(third.equipment.get('shield'), 'iron_quiver');
+  assert.equal(third.equipment.qualityIn('shield'), 'fine');
+  assert.equal(third.inventory.count('iron_quiver'), 0, 'no duplicate quiver in the pack');
 });

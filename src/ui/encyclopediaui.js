@@ -32,6 +32,7 @@ import { forYouHTML } from './foryouui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
 import { correctQuery } from '../game/lookup.js';
 import { STAT_LABELS, swingBeats, tierOf, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
+import { baseGearGame } from '../game/gearscore.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 
@@ -146,7 +147,7 @@ export function gearFactsHTML(game, id) {
     else wear = 'You can wear it';
   }
   let vs = '';
-  const cmp = game?.equipment ? compareGear(id, game.equipment, null, null, game.combatMode?.() || null) : null;
+  const cmp = game?.equipment ? compareGear(id, baseGearGame(game).equipment, null, null, game.combatMode?.() || null) : null;
   if (cmp) {
     const worn = cmp.worn ? getItem(cmp.worn).name : '';
     const d = cmp.deltas.length ? ` · ${deltaText(cmp.deltas)}` : '';
@@ -158,7 +159,7 @@ export function gearFactsHTML(game, id) {
   return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
     `<div class="ency-stats">${stats.map((x) => `<span class="ency-stat">${esc(x)}</span>`).join('')}</div>` +
     `<div class="cx-note">${[rank, wear].filter(Boolean).map(esc).join(' · ')}</div>` +
-    (vs ? `<div class="cx-note ency-vs">${vs}${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
+    (vs ? `<div class="cx-note ency-vs">${cmp.verdict === 'worn' ? '' : 'Base stats: '}${vs}${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }
 
 // ---------------- Search tab's discoveries ----------------

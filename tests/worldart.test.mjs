@@ -270,6 +270,7 @@ test('ambient life draws the painted cats, steam, sparkles, ripples and tumbling
   for (let i = 0; i < 400; i++) {
     const t = i * 40;
     amb.update(game, 40, t, 0, 0, 640, 400, 0.1, { rain: 0, storm: 0, gloom: 0 }, false);
+    amb.drawWater(ctx, 0, 0, t);
     amb.drawGround(ctx, [stall], 0, 0, t);
     amb.drawOver(ctx, [stall], 0, 0, t);
     amb.drawAir(ctx, 0, 0, t);
@@ -284,6 +285,6 @@ test('ambient life draws the painted cats, steam, sparkles, ripples and tumbling
   assert.ok(drawn.some((d) => /critter-cat_curl-[23]/.test(d.src)), 'curled up, breathing');
   drawn.length = 0;
   amb.update(game, 40, 0, 0, 0, 640, 400, 0.1, null, true);
-  amb.drawGround(ctx, [stall], 0, 0, 0); amb.drawOver(ctx, [stall], 0, 0, 0); amb.drawAir(ctx, 0, 0, 0);
+  amb.drawWater(ctx, 0, 0, 0); amb.drawGround(ctx, [stall], 0, 0, 0); amb.drawOver(ctx, [stall], 0, 0, 0); amb.drawAir(ctx, 0, 0, 0);
   assert.equal(drawn.length, 0, 'low graphics: off');
 });

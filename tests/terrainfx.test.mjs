@@ -298,15 +298,23 @@ test('lily pads and reeds float in fresh water only, never on a fishing spot', (
   assert.deepEqual(waterDetailPlan(w, 0, 44, 44, 83), mac, 'deterministic');
 });
 
-test('contact shadows go under static objects, not fires, crops or fishing spots', () => {
+test('contact shadows ground static objects and crop beds', () => {
   const w = world();
   const sh = shadowPlan(w, 0, 0, w.width, w.height);
   assert.ok(sh.length > 3000);
   for (const s of sh) {
     const o = w.objectAt(s.x, s.y);
-    assert.ok(o && !['fire', 'farm', 'fishing'].includes(o.def.type), o?.objId);
+    assert.ok(o && !['fire', 'fishing'].includes(o.def.type), o?.objId);
   }
   assert.ok(sh.some((s) => s.kind === 'tree') && sh.some((s) => s.ao), 'trees cast shadows; walls darken the ground');
+  const bed = sh.find((s) => s.kind === 'farm');
+  assert.ok(bed && bed.rx >= 20 && bed.ry < 7 && !bed.ao, 'a broad, low footprint for the painted bed');
+  const farm = { ...w.objectAt(bed.x, bed.y) };
+  const farmWorld = { objectAt: (x, y) => x === bed.x && y === bed.y ? farm : null };
+  const footprint = () => shadowPlan(farmWorld, bed.x, bed.y, bed.x + 1, bed.y + 1);
+  const before = footprint();
+  farm.crop = 'rambutan'; farm.growLeft = 1;
+  assert.deepEqual(footprint(), before, 'planting leaves the baked footprint in place');
   assert.ok(tileHash(3, 4) === tileHash(3, 4) && tileHash(3, 4) !== tileHash(4, 3));
 });
 

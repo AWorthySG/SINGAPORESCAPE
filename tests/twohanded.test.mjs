@@ -1,6 +1,5 @@
-// The two-handed grip: a two-handed weapon can't share the hands with a shield,
-// buckler or quiver, so it carries what a same-tier off-hand would give (the
-// kiteshield's Defence and life, the buckler's or quiver's offensive extras).
+// The two-handed grip provides a kiteshield's Defence and life. If the
+// weapon cannot hold a quiver, the grip also supplies offensive extras.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +22,7 @@ test('every two-handed weapon of tier T has at least the tier-T kiteshield\'s De
       assert.ok((it.equip.bonuses.hp || 0) >= kite(t).hp, `${it.id}: ${it.equip.bonuses.hp} life < ${kite(t).hp}`);
       assert.equal(it.equip.grip.tier, t);
     }
-    // Melee two-handers take the buckler's offence, ranged ones the quiver's.
+    // Halberds take the buckler's offence and rifles take the quiver's.
     const buck = ITEMS[`${t}_buckler`].equip.bonuses, quiv = ITEMS[`${t}_quiver`].equip.bonuses;
     assert.deepEqual({ ...ITEMS[`${t}_halberd`].equip.grip, tier: undefined }, { defence: kite(t).defence, hp: kite(t).hp, atkPct: buck.atkPct, haste: buck.haste, tier: undefined });
     assert.equal(ITEMS[`${t}_rifle`].equip.grip.ranged, quiv.ranged);
@@ -70,8 +69,8 @@ test('the item tooltip names the two-handed grip', () => {
   const ui = { game: g, _gearStats: UI.prototype._gearStats };
   const html = UI.prototype._gearTip.call(ui, 'rune_crossbow');
   const gr = ITEMS.rune_crossbow.equip.grip;
-  assert.ok(html.includes(`Two-handed grip: +${gr.defence} Defence, +${gr.hp} life, +${gr.ranged} Ranged, +${gr.atkPct}% damage, +${gr.haste}% attack speed`), html);
-  assert.ok(html.includes('makes up for having no off-hand'));
+  assert.ok(html.includes('Two-handed: no shield (a quiver fits)'), html);
+  assert.ok(html.includes(`Two-handed grip: +${gr.defence} Defence, +${gr.hp} life (makes up for having no shield)`), html);
   assert.ok(!UI.prototype._gearTip.call(ui, 'rune_kiteshield').includes('Two-handed grip'));
   assert.ok(!/NaN|undefined/.test(html));
 });

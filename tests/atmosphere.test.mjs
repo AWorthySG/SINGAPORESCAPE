@@ -264,6 +264,7 @@ function runAmbient(game, frames, { low = false, ctx = recordingCtx(), night = 0
   for (let i = 0; i < frames; i++) {
     const t = i * 16;
     amb.update(game, 16, t, ox, oy, 800, 600, night, wx, low);
+    amb.drawWater(ctx, ox, oy, t);
     amb.drawGround(ctx, objs, ox, oy, t);
     amb.drawOver(ctx, objs, ox, oy, t);
     amb.drawAir(ctx, ox, oy, t);
@@ -346,7 +347,7 @@ test('water glints wink on the sea in view, capped', () => {
     const ctx = recordingCtx();
     let most = 0;
     amb.drawn = 0;
-    for (let t = 0; t < 4000; t += 50) { amb._glints(ctx, g.player.x * TILE - 400, g.player.y * TILE - 300, t); most = Math.max(most, amb.drawn); amb.drawn = 0; }
+    for (let t = 0; t < 4000; t += 50) { amb.drawWater(ctx, g.player.x * TILE - 400, g.player.y * TILE - 300, t); most = Math.max(most, amb.drawn); amb.drawn = 0; }
     assert.ok(most > 0 && most <= GLINT_CAP, `up to ${GLINT_CAP} glints at once (saw ${most})`);
   });
 });

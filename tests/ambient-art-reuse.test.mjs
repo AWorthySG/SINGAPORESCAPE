@@ -68,7 +68,10 @@ test('a kingfisher perches on its still and cycles four painted frames when it t
   assert.ok(bird.on && bird.sp === 'kingfisher' && !bird.flee);
   const drawing = drawingContext(), still = 'assets/fx/critter-kingfisher.webp';
   loaded.add(still);
-  critters.drawGround(drawing.ctx, 0, 0);
+  const standing = [];
+  critters.collectStanding(drawing.ctx, world, 0, 0, standing);
+  assert.equal(standing.length, 1);
+  standing[0].draw();
   assert.deepEqual(drawing.drawn, [still]);
   critters.update(16, { ...env, px: bird.x, py: bird.y }, 0, 0, 800, 600);
   assert.equal(bird.flee, true);

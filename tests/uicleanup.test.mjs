@@ -176,12 +176,12 @@ test('two champions side by side, and your target tag, are kept apart', () => {
   const names = ctx.texts.filter((t) => t.s === `★ ${a.name}`);
   assert.equal(names.length, 2, 'both champions are named');
   assert.ok(Math.abs(names[0].y - names[1].y) >= 11, `on different lines: ${names[0].y} / ${names[1].y}`);
-  assert.equal(r._nPlaced >= 3, true, 'the names and the target tag are all placed');
+  assert.ok(r._overhead.count >= 3, 'the names and the target tag are all placed');
   // Drawing again places afresh (the list is reused, not grown).
-  const n = r._nPlaced, len = r._placed.length;
+  const { count, boxes } = r._overhead, len = boxes.length;
   r._drawOverheads(ox, oy, []);
-  assert.equal(r._nPlaced, n);
-  assert.equal(r._placed.length, len, 'no new spots made on the next frame');
+  assert.equal(r._overhead.count, count);
+  assert.equal(boxes.length, len, 'no new spots made on the next frame');
 });
 
 test('"weak!" shows on the first weak hit on a foe, not on every one', () => {

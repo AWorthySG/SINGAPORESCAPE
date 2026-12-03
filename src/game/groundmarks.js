@@ -108,6 +108,7 @@ const SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]];
  */
 export function stepMarks(world, marks, who, fromX, fromY, now, opts = {}) {
   const x = who.x, y = who.y;
+  if (world.boardwalkAt?.(x, y)) return false;   // the step lands on the deck above the water
   let dx = x - fromX, dy = y - fromY;
   if ((!dx && !dy) || Math.abs(dx) > 1 || Math.abs(dy) > 1) { dx = who.facing?.dx || 0; dy = who.facing?.dy || 1; }
   const t = world.terrainAt(x, y);
@@ -145,7 +146,8 @@ export function stepMarks(world, marks, who, fromX, fromY, now, opts = {}) {
     } else {
       // Walking the shore: the first water beside you takes a ring at the edge.
       for (const [ox, oy] of SIDES) {
-        if (world.terrainAt(x + ox, y + oy) !== TERRAIN.WATER || world.inBounds?.(x + ox, y + oy) === false) continue;
+        const tx = x + ox, ty = y + oy;
+        if (world.terrainAt(tx, ty) !== TERRAIN.WATER || world.inBounds?.(tx, ty) === false || world.boardwalkAt?.(tx, ty)) continue;
         marks.addRipple(mx + ox * TILE * 0.78, my + oy * TILE * 0.8, 0.9 * scale, now);
         wet = true;
         break;

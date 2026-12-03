@@ -375,5 +375,8 @@ test('critters by the water are dragonflies and kingfishers; drawing them is saf
   assert.ok(seen.has('dragonfly') && seen.has('kingfisher'), `by the water (${[...seen]})`);
   // No Image in the tests: the canvas-stroke versions draw instead.
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-  c.drawGround(ctx, 0, 0); c.drawAir(ctx, 0, 0, 1000);
+  const standing = [];
+  c.collectStanding(ctx, bank, 0, 0, standing);
+  for (const drawable of standing) drawable.draw();
+  c.drawAir(ctx, 0, 0, 1000);
 });

@@ -1,4 +1,6 @@
 import { creatureFloats, drawShadow } from './sprites.js';
+import { telegraphCrouch } from './creatureanim.js';
+import { swingBeats } from './motionkit.js';
 
 // Shadows that follow the sun. game.dayPhase() runs 0..1 from midnight, with
 // sunrise near 0.25, noon at 0.5 and sunset near 0.75. Through the day each
@@ -35,6 +37,34 @@ export function sunShadow(phase, out = {}) {
 export function footfall(walkPhase, moving) {
   if (!moving) return 0;
   return Math.cos(walkPhase * Math.PI) ** 6;
+}
+
+/** The hero's body channels, applied about its feet to the cached silhouette. */
+export function heroShadowPose(ch, out) {
+  const lean = ch?.lean || 0, squash = ch?.squash || 0;
+  if (!lean && !squash) return null;
+  out.lean = lean;
+  out.sx = 1 + squash * 0.6;
+  out.sy = 1 - squash;
+  return out;
+}
+
+/** The targeted boss gathers, strikes and settles on the same beats as its body. */
+export function bossShadowPose(attack, windAge, cast, out) {
+  const beats = swingBeats(attack);
+  const crouch = windAge >= 0 ? telegraphCrouch(null, true, windAge) : 0;
+  const swell = cast > 0 ? Math.sin(cast * Math.PI) : 0;
+  if (!beats && !crouch && !swell) return null;
+  const wind = beats?.wind || 0, hit = beats?.hit || 0, settle = beats?.settle || 0;
+  out.lean = -0.11 * wind + 0.13 * hit - 0.07 * crouch;
+  out.sx = (1 + 0.08 * wind - 0.08 * hit + 0.04 * settle + 0.06 * crouch) * (1 + 0.08 * swell);
+  out.sy = (1 - 0.12 * wind + 0.12 * hit - 0.05 * settle - 0.09 * crouch) * (1 + 0.12 * swell);
+  return out;
+}
+
+/** Soft contact where a boardwalk piling enters the water. */
+export function drawBoardwalkContact(ctx, x, y, scale = 1) {
+  drawShadow(ctx, x, y, 5.5 * scale, 2.2 * scale);
 }
 
 /**

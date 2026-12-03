@@ -40,8 +40,10 @@ test('visited stops, cosmetic gear, boss credits and personal records survive a 
   const before = { ...game.equipment.slots };
   game.appearance = readAppearance({ head: 'bronze_helm', cape: 'batik_cape', weapon: 'bronze_dagger', dye: 'pandan' });
   assert.deepEqual({ ...game.equipment.slots }, before);
-  assert.deepEqual([visibleAppearance(game).head, visibleAppearance(game).weapon, visibleAppearance(game).dye.id],
-    ['bronze_helm', 'bronze_dagger', 'pandan']);
+  assert.equal(game.appearance.weapon, 'bronze_dagger', 'legacy weapon looks remain valid save data');
+  assert.equal(visibleAppearance(game).weapon, undefined, 'the held item comes from equipment');
+  assert.deepEqual([visibleAppearance(game).head, visibleAppearance(game).cape, visibleAppearance(game).dye.id],
+    ['bronze_helm', 'batik_cape', 'pandan']);
 
   const boss = 'kelong_king_crab', [duplicate, reward] = trophyPool(boss);
   assert.ok(duplicate && reward);

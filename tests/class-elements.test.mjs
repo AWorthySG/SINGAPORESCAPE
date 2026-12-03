@@ -61,6 +61,20 @@ function withRandom(v, fn) {
 }
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
+test('a spell remembers whether its caster used a censer after a weapon swap', () => {
+  const { g, t } = mk('priest');
+  g.equipment.set('weapon', 'bronze_censer');
+  cast(g, t, 'grace_strike');
+  const projectiles = () => g.effects.filter((e) => e.type === 'projectile');
+  const thrown = projectiles().at(-1);
+  g.equipment.set('weapon', 'bronze_orb');
+  cast(g, t, 'grace_strike');
+  assert.equal(thrown.censer, true);
+  assert.equal(thrown.el, 'grace');
+  assert.equal(projectiles().at(-1).censer, false);
+  assert.equal(projectiles().at(-1).el, thrown.el);
+});
+
 test('each class casts only its own elements: the Priest the Light path, the Zealot the Flame path, the rest the seven', () => {
   assert.deepEqual(spellsFor('priest').map((s) => s.element), LIGHT);
   assert.deepEqual(spellsFor('zealot').map((s) => s.element), FLAME);

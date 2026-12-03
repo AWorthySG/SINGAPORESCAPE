@@ -352,6 +352,44 @@ test('the renderer: tilted, the ground goes through the warp; low graphics and h
   assert.equal(new DepthView().ok, false);
 });
 
+test('the renderer follows the hero and only the selected boss with pose shadows', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const g = newGame(), p = g.player;
+    g.depthView = false;
+    g.dayPhase = () => 0.35;
+    g.camera.resize(390, 844, 1.76, 2);
+    const c = p.renderCenter();
+    g.camera.follow(c.x, c.y, 1, g.world);
+    const r = new Renderer(g, { width: 780, height: 1688 }, recordingCtx());
+    r.terrainCanvas = null;   // this test only records the actor shadow pass
+    const target = g.spawnNpc('jago_rooster_king', p.x + 1, p.y, { temporary: true });
+    const other = g.spawnNpc('boar_king', p.x - 1, p.y, { temporary: true });
+    const foe = g.spawnNpc('goblin', p.x, p.y - 1, { temporary: true });
+    g.nearbyNpcs = () => [target, other, foe];
+    p.target = target;
+    p.swingDur = p.swing = 240;
+    for (const n of [target, other, foe]) n.windup = 12;
+    const shadows = new Map();
+    r.depth.castCreatureShadow = (_ctx, id, ...args) => shadows.set(id, args.at(-1));
+    r.depth.castHeroShadow = (...args) => shadows.set('hero', args.at(-1));
+    r.render(1000); r.render(1100);
+    assert.ok(shadows.get('hero'), 'the hero follows its swing');
+    assert.ok(shadows.get(target.npcId)?.lean < 0, 'the selected boss gathers into its wind-up');
+    assert.equal(shadows.get(other.npcId), null, 'another winding boss keeps the rest silhouette');
+    assert.equal(shadows.get(foe.npcId), null, 'ordinary monsters keep the rest silhouette');
+
+    g.reduceMotion = true;
+    shadows.clear(); r.render(1150);
+    assert.equal(shadows.size, 4);
+    assert.ok([...shadows.values()].every((pose) => pose === null), 'Reduce motion keeps the rest silhouettes');
+
+    g.lowFx = true;
+    shadows.clear(); r.render(1200);
+    assert.equal(shadows.size, 0, 'low graphics keeps the simpler contact shadows');
+  } finally { delete globalThis.document; }
+});
+
 test('the renderer: cats, town birds and critters stand upright, and only a truly slow device pauses the tilt', () => {
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
   try {
@@ -362,18 +400,36 @@ test('the renderer: cats, town birds and critters stand upright, and only a trul
     const main = recordingCtx();
     const r = new Renderer(g, { width: Math.ceil(g.camera.viewW), height: Math.ceil(g.camera.viewH) }, main);
     const seen = {};
+    r.amb.drawWater = (ctx) => { seen.waterCtx = ctx; };
     const groundOf = r.amb.drawGround.bind(r.amb);
     r.amb.drawGround = (ctx, objs, ox, oy, t, upright) => { seen.groundCtx = ctx; seen.upright = upright; return groundOf(ctx, objs, ox, oy, t, upright); };
     r.amb.drawStanding = (ctx, objs, ox, oy, t, pj) => { seen.standCtx = ctx; seen.standPj = pj; };
+    r.critters.collectStanding = (ctx, world, ox, oy, list) => {
+      list.push({ sortY: (oy + 140 - 12) / TILE, z: 1.5, draw: () => {
+        seen.perchedCtx = ctx; seen.perchedRow = main.calls.at(-1);
+      } });
+    };
     r.critters.drawAir = (ctx, ox, oy, t, pj) => { seen.airPj = pj; };
+    r.amb.drawAir = (ctx, ox, oy, t, pj) => { seen.ambientPj = pj; };
+    r.motes.drawLow = (ctx, ox, oy, pj) => { seen.lowPj = pj; };
+    r.motes.drawGlow = (ctx, ox, oy, t, pj) => { seen.glowPj = pj; };
+    r.air.drawShimmer = () => { seen.shimmer = true; };
     g.reduceMotion = true;
     r.render(1000);
     assert.ok(r._pj, 'tilted');
-    assert.equal(seen.groundCtx, r.depth.g, 'glints and flock shadows go on the ground canvas');
+    assert.equal(seen.waterCtx, r.depth.g, 'glints go on the ground canvas');
+    assert.equal(seen.groundCtx, r.depth.g, 'flock shadows also go on the ground canvas');
     assert.equal(seen.upright, true, '...but not the cats and birds (the warp would squash them)');
     assert.equal(seen.standCtx, main, 'they are drawn after the warp, on the screen');
     assert.equal(seen.standPj, r._pj, '...through the projection');
+    assert.equal(seen.perchedCtx, main, 'perched critters join the sorted sprite pass');
+    const { a, d, e, f } = rowTransform(r._pj, 140), D = r._pj.D;
+    assert.deepEqual(seen.perchedRow, ['setTransform', [a * D, 0, 0, d * D, e * D, f * D]]);
     assert.equal(seen.airPj, r._pj, 'butterflies and fireflies each at their own row');
+    assert.equal(seen.ambientPj, r._pj, 'leaves, petals and flocks project individually too');
+    assert.equal(seen.lowPj, r._pj, 'sand and spray project individually');
+    assert.equal(seen.glowPj, r._pj, 'glow-flies and motes project individually');
+    assert.equal(seen.shimmer, undefined, 'Reduce motion keeps heat shimmer off');
     // The lair label waits for the warp, then stands upright at the ring's row.
     main.calls.length = 0;
     r._drawLairLabel('Boss lair · back in 9s', 100, 200);

@@ -201,7 +201,7 @@ export function openBank(ui) {
     // ▲ / ▼ on gear against what you wear (gearmark.js keeps each piece's mark until your gear changes).
     const markOf = gearMarker(game);
     const bankRows = shown.map(({ id, qty, q = null }) => {
-      const amount = Math.min(withdrawQty, qty), mark = markOf(id, q);
+      const amount = Math.min(withdrawQty, qty), mark = markOf(id);
       return slots.get(`${id}|${q || ''}|${qty}|${amount}|${mark || ''}`, () => itemRow(ui, id, qty, {
         q, mark,
         detail: `${number.format(qty)} banked`,
@@ -224,7 +224,7 @@ export function openBank(ui) {
     const packRows = game.inventory.slots.filter(Boolean).map(({ id, qty, q = null }) => {
       const amount = Math.min(depositQty, qty);
       return markKept(ui, itemRow(ui, id, qty, {
-        q, mark: markOf(id, q),
+        q, mark: markOf(id),
         detail: `${number.format(qty)} in this stack`,
         label: `Deposit ${number.format(amount)}`,
         onClick: () => game.deposit(id, amount, q),

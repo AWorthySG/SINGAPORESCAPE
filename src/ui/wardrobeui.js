@@ -18,11 +18,13 @@ export function openWardrobe(ui) {
       context.clearRect(0, 0, 240, 240);
       context.save();
       context.scale(3, 3);
+      const weaponId = game.equipment.get('weapon');
       const offhand = game.equipment.get('shield');
       const offhandWeapon = !!ITEMS[offhand]?.equip?.weaponType;
       drawPlayer(context, 40, 48, {
         jobClass: game.jobClass, weaponType: game.combatMode(), fx: 1,
-        hasWeapon: !!game.equipment.get('weapon'), dualWield: game.equipment.isDualWielding(),
+        hasWeapon: !!weaponId, dualWield: game.equipment.isDualWielding(),
+        weaponId, offhandWeaponId: offhandWeapon ? offhand : null,
         hasShield: !!offhand && !offhandWeapon && !/_quiver$/.test(offhand), offhandWeapon,
         calm: true, appearance: visibleAppearance(game),
       });
@@ -54,7 +56,7 @@ export function openWardrobe(ui) {
     choices.append(choose('Batik dye', 'dye', [['', 'Original colours'],
       ...dyeChoices(known).map((pattern) => [pattern.id, pattern.name])]));
     const note = document.createElement('p');
-    note.textContent = 'Collect gear and natural dyes to add looks. Your equipped gear supplies your bonuses.';
+    note.textContent = 'Collect gear and natural dyes to add looks. The preview shows your equipped weapon.';
     wrap.append(canvas, choices, note);
     body.replaceChildren(wrap);
     draw();

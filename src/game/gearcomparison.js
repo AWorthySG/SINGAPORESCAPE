@@ -2,10 +2,10 @@ import { COMBAT_BEAT_MS } from '../config.js';
 import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noShieldMsg, shieldBarred, sigBarred } from '../data/classes.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { applyCarry, planCarry, scoreAfterCarry } from './carry.js';
-import { Equipment, canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
-import { STAT_LABELS, reqLevel, swingBeats, weaponStyle } from './gear.js';
-import { dpsWith } from './gearscore.js';
+import { planCarry } from './carry.js';
+import { canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
+import { STAT_LABELS, compareGear, reqLevel, swingBeats, weaponStyle } from './gear.js';
+import { baseGearGame, dpsWith } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
 
@@ -58,8 +58,8 @@ function compareStats(id, worn, next, current, slot) {
   return stats;
 }
 
-/** Compare individual pieces, including the copy's quality and the upgrades
- *  that would carry over. Run the swap on a private Equipment instance. */
+/** Compare base stats in fresh copies of the loadout. Keep actions and notes
+ *  about what happens on equip tied to the real copy. */
 export function gearComparison(game, id, quality = null, wantedSlot = null) {
   if (!canCompareGear(id)) return null;
   const item = getItem(id);
@@ -75,33 +75,31 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const ready = checks.every((req) => req.met);
   const worn = eq.get(slot);
   const wornQuality = eq.qualityIn(slot);
-  const current = worn ? eq.itemBonuses(worn, eq.copyIn(slot), wornQuality) : {};
+  const current = worn ? getItem(worn).equip?.bonuses || {} : {};
   const carry = ready ? planCarry(eq, id, slot, q) : null;
 
-  const preview = new Equipment();
-  preview.load(eq.serialize());
-  preview.set(slot, id, q);
-  if (carry) applyCarry(preview, carry, { quiet: true });
+  const base = baseGearGame(game), preview = base.equipment;
+  const { verdict } = compareGear(id, preview, slot, null, game.combatMode?.());
   const off = eq.get('shield');
   const stowed = slot === 'weapon' && off && (offhandBlocked(id, off)
     || (canDualWield(off) && !canDualPair(id, off))) ? off : null;
-  if (stowed) preview.clearSlot('shield');
-  const beforeSets = eq.activeSets(), afterSets = preview.activeSets();
-  // The damage you'd deal before and after, each piece tried on as it would be
-  // worn (★ and lines carried over): the very sum Equip best and the ▲ / ▼ go by
-  // (gearscore.js), so the window can't tell a different story from them.
-  // Only for a piece you can wear, of the style you fight with.
+  // Damage follows the combat rules for the two clean loadouts. Only show
+  // it for a piece you can wear, of the style you fight with.
   const sameStyle = baseSlot !== 'weapon' || !worn || getItem(worn).equip.slot !== 'weapon' || weaponStyle(worn) === weaponStyle(id);
   let damage = null;
   if (ready && sameStyle && game.combatMode) {
-    const from = dpsWith(game, slot, worn, wornQuality);
-    const to = scoreAfterCarry(eq, id, slot, (x) => dpsWith(game, slot, x, q), q);
+    const from = dpsWith(base, slot, worn);
+    const to = dpsWith(base, slot, id);
     damage = { from, to, change: from > 0 ? to / from - 1 : null };
   }
+  const beforeSets = eq.activeSets();
+  preview.set(slot, id);
+  if (stowed) preview.clearSlot('shield');
+  const afterSets = preview.activeSets();
 
   return {
-    id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage,
-    stats: compareStats(id, worn, preview.itemBonuses(id, preview.copyIn(slot), q), current, slot),
+    id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage, verdict,
+    stats: compareStats(id, worn, item.equip.bonuses || {}, current, slot),
     gainedSets: afterSets.filter((set) => !beforeSets.includes(set)),
     lostSets: beforeSets.filter((set) => !afterSets.includes(set)),
     twoHanded: isTwoHanded(id),

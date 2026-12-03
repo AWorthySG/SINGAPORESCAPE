@@ -40,7 +40,8 @@ export function footFx(game, st) {
   if (p.alive && stepped) {
     // The ground decides the step (spatial.js); rain, where the sky has any, makes it wet.
     const rain = typeof game.playMs === 'number' ? regionWeather(game.currentZoneName, weatherAt(game.playMs, SKY)).rain : 0;
-    const cue = footstepCue(game.world.terrainAt(p.x, p.y), rain);
+    const terrain = game.world.boardwalkAt?.(p.x, p.y) ? TERRAIN.WOOD : game.world.terrainAt(p.x, p.y);
+    const cue = footstepCue(terrain, rain);
     if (cue) game.bus.emit('sfx', cue);
     const wet = stepMarks(game.world, marks, p, st.fx ?? p.x, st.fy ?? p.y, game.playMs || 0, { ripples: !game.lowFx });
     if (wet && !game.lowFx) splash(game, p);
