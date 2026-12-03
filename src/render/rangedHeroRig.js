@@ -3,7 +3,7 @@ import { drawHeroArm, drawGripHand, HERO_CLIPS } from './heroanim.js';
 import { drawAnimBody, drawSwingArm, drawEmptyArm, faceState, hasSwingArt, swingPhase } from './heroAnimArt.js';
 import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
-import { heroWalk } from './motionkit.js';
+import { heroCarry, heroWalk } from './motionkit.js';
 import { drawCosmeticArm, drawEquippedArms } from './appearanceart.js';
 import { drawAvatarClothing, drawAvatarHead } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
@@ -35,7 +35,7 @@ const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 *
 
 export function rangedHeroPose(classId, gait = {}, time = 0, swing = -1, calm = false) {
   const move = Math.max(0, Math.min(1, gait.move || 0));
-  const { step, liftB, liftF, rise } = heroWalk(gait, calm);
+  const { rise, ...walk } = heroWalk(gait, calm);
   const active = swing >= 0 && swing <= 1;
   let draw = 0, release = 0, charge = 0, cast = 0;
   if (active && classId === 'pistoler') {
@@ -53,7 +53,7 @@ export function rangedHeroPose(classId, gait = {}, time = 0, swing = -1, calm = 
     charge = smooth(swing / 0.6) * (1 - smooth((swing - 0.72) / 0.28));
     cast = smooth((swing - 0.6) / 0.14) * (1 - smooth((swing - 0.74) / 0.26));
   }
-  return { step, liftB, liftF, breathe: Math.sin(time * 0.0032) * (calm ? 0.12 : 0.35) * (1 - move) - rise, draw, release, charge, cast };
+  return { ...walk, breathe: Math.sin(time * 0.0032) * (calm ? 0.12 : 0.35) * (1 - move) - rise, draw, release, charge, cast };
 }
 
 /** The class at rest with an animation clip's channels added (heroanim.js):
@@ -109,13 +109,15 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   const bootY = guns ? -4 : -1;
   const [lx, ly, lw, lh] = placed ? placed.left : [-10, bootY, 13, 15 - bootY];
   const [rx, ry, rw, rh] = placed ? placed.right : [1, bootY, 13, 15 - bootY];
-  const left = lx - pose.step * 1.5 - (pose.plantB || 0), right = rx + pose.step * 1.5 - (pose.plantF || 0);
+  const left = lx + pose.backX - (pose.plantB || 0), right = rx + pose.frontX - (pose.plantF || 0);
   const look = opts.appearance;
   if (!drawWornBoot(ctx, look?.feet, left + lw / 2, ly + lh - pose.liftB, -1)) draw('left', left, ly - pose.liftB, lw, lh);
   if (!drawWornBoot(ctx, look?.feet, right + rw / 2, ry + rh - pose.liftF, 1)) draw('right', right, ry - pose.liftF, rw, rh);
   const [bx, by, bw, bh] = placed ? placed.body : [-21, -38, 42, 44];
   const sh = SHOULDER[classId];
   if (exactWeapons(opts)) {
+    ctx.save();
+    heroCarry(ctx, pose);
     if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe, null, look);
     drawWornAvatarBase(ctx, look, 0, pose.breathe, () => {
       if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
@@ -125,6 +127,7 @@ export function drawRangedHeroRig(ctx, opts = {}) {
     const off = placed?.back || [-10, -9];
     drawEquippedArms(ctx, opts, sh[0], sh[1] + pose.breathe, off[0], off[1] + pose.breathe, arms);
     drawAvatarHead(ctx, look, false, opts.finish, -23 + pose.breathe);
+    ctx.restore();
     return true;
   }
   if (anim) drawHeroArm(ctx, anim, 'back', -11 + pose.breathe);

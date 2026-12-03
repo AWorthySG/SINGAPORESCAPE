@@ -281,10 +281,12 @@ body.boss-on #rep-pill { display: none; }
   box-shadow: var(--shadow-sticker-sm);
 }
 #hp-bar .hpb-track { position: absolute; inset: 3px; border-radius: 999px; overflow: hidden; background: #EFE3DF; }
-#hp-bar .hpb-fill, #hp-bar .hpb-trail { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 999px; }
+#hp-bar .hpb-fill, #hp-bar .hpb-trail { position: absolute; inset: 0; border-radius: 999px; transform-origin: left; }
 /* The chunk just lost: pale, easing away after the fill drops. */
-#hp-bar .hpb-trail { background: #FFD9B0; transition: width .4s ease .12s; }
+#hp-bar .hpb-trail { background: #FFD9B0; transition: transform .36s ease-out .09s; }
 #hp-bar.heal .hpb-trail { transition: none; }
+body.reduce-motion #hp-bar .hpb-trail { transition: none; }
+@media (prefers-reduced-motion: reduce) { #hp-bar .hpb-trail { transition: none; } }
 #hp-bar .hpb-fill { background: var(--aw-grass); box-shadow: inset 0 2px 0 rgba(255,255,255,0.35); }
 #hp-bar.mid .hpb-fill { background: var(--aw-sun); }
 #hp-bar.low .hpb-fill { background: var(--danger); }
@@ -707,17 +709,15 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
 }
 @keyframes uiSheetOut { to { transform: translateX(100%); } }
 
-/* Dialogue: each line of talk eases in, the speaker's picture pops, and the
-   answers follow one after another (each answer draws a new line, so this
-   plays per line; motion.js glides the sheet's height to fit). */
-#modal-body .dialogue .dlg-words { animation: uiRise var(--dur-3) var(--ease-std) backwards; }
-#modal-body .dialogue .dlg-portrait { animation: uiPop var(--dur-3) var(--ease-pop) backwards; }
-#modal-body .dialogue-options .dialogue-option { animation: uiRise var(--dur-3) var(--ease-std) 60ms backwards; }
-#modal-body .dialogue-options .dialogue-option:nth-child(2) { animation-delay: 85ms; }
-#modal-body .dialogue-options .dialogue-option:nth-child(3) { animation-delay: 110ms; }
-#modal-body .dialogue-options .dialogue-option:nth-child(4) { animation-delay: 135ms; }
-#modal-body .dialogue-options .dialogue-option:nth-child(n+5) { animation-delay: 160ms; }
-#modal-body .dlg-foot { animation: uiFadeIn var(--dur-3) ease-out 160ms backwards; }
+/* Dialogue draws its full reply immediately. Ease in the line and the reply
+   group once, keeping their targets steady when filtering the existing list. */
+#modal-body :is(.talk-echo, .talk-line .dlg-words) { animation: uiTalkLine var(--dur-2) var(--ease-std); }
+#modal-body :is(.talk-options, .talk .dlg-foot) { animation: uiTalkReplies var(--dur-1) ease-out; }
+#modal-body .talk:first-child:not(:has(.talk-echo)) .dlg-portrait { animation: uiTalkLine var(--dur-2) var(--ease-std); }
+#modal-body .dialogue:not(.talk-line) .dlg-words { animation: uiRise var(--dur-2) var(--ease-std); }
+#modal-body .dialogue:not(.talk-line) .dlg-portrait { animation: uiPop var(--dur-2) var(--ease-pop); }
+@keyframes uiTalkLine { from { opacity: .7; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes uiTalkReplies { from { opacity: .78; } to { opacity: 1; } }
 @keyframes uiRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes uiPop { from { opacity: 0; transform: scale(.7) rotate(-6deg); } to { opacity: 1; transform: none; } }
 @keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -748,11 +748,11 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
 /* Stillness: the system's reduced motion and Settings > Reduce motion (the
    blanket rules in main.css cut durations; these drop the extras outright). */
 @media (prefers-reduced-motion: reduce) {
-  :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .dialogue-option, #modal-body .dlg-foot,
+  :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .talk-echo, #modal-body .talk-options, #modal-body .dlg-foot,
     #cmd-search, #cmd-search .cs-box, .ui-bump, .ui-bump-big) { animation: none; }
   .ui-ghost { display: none !important; }
 }
-body.reduce-motion :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .dialogue-option, #modal-body .dlg-foot,
+body.reduce-motion :is(#modal-body .dialogue .dlg-words, #modal-body .dialogue .dlg-portrait, #modal-body .talk-echo, #modal-body .talk-options, #modal-body .dlg-foot,
   #cmd-search, #cmd-search .cs-box, .ui-bump, .ui-bump-big) { animation: none; }
 body.reduce-motion .ui-ghost { display: none !important; }
 

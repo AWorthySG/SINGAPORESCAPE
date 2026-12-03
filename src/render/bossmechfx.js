@@ -40,7 +40,7 @@ export function drawDangerMark(ctx, x, y, size = 10) {
   ctx.restore();
 }
 
-export function drawBossCast(ctx, m, cx, y, timeMs, detail) {
+export function drawBossCast(ctx, m, cx, y, timeMs, detail, calm = !detail) {
   const k = clamp01((timeMs - m.start) / m.dur);
   const frame = fxImage('fx-cast-bar');
   const w = frame ? 50 : 54, h = frame ? 6 : 8;
@@ -56,13 +56,15 @@ export function drawBossCast(ctx, m, cx, y, timeMs, detail) {
   if (detail) {
     ctx.fillStyle = '#ffffff66'; ctx.fillRect(x, fillY, w * k, 2);
     ctx.fillStyle = '#22304a55'; ctx.fillRect(x, fillY + h - 2, w * k, 2);
+    const edge = Math.min(2.5, w * k);
+    ctx.fillStyle = '#fff4cb'; ctx.fillRect(x + w * k - edge, fillY + 1, edge, h - 2);
   }
   ctx.font = CAST_FONT;
   ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = INK;
   ctx.strokeText(m.md.name, cx, y - 3); ctx.fillText(m.md.name, cx, y - 3);
   // The painted interrupt badge over the name: hit it now with a skill.
-  if (m.type === 'cast') drawInterruptBadge(ctx, cx, y - 15, timeMs, !detail);
+  if (m.type === 'cast') drawInterruptBadge(ctx, cx, y - 15, timeMs, calm || !detail);
   ctx.restore();
 }
 
@@ -121,7 +123,7 @@ export function drawHealerMark(ctx, x, y, selected = false) {
 export function drawSafeZone(ctx, h, ox, oy, timeMs, tile, detail = true, calm = false) {
   const s = h.safe;
   const cx = (s.cx + 0.5) * tile - ox, cy = (s.cy + 0.5) * tile - oy, r = (s.r + 0.5) * tile;
-  if (drawSafeArt(ctx, h, ox, oy, timeMs, tile, calm)) return;   // painted, with its tick (hazardart.js)
+  if (drawSafeArt(ctx, h, ox, oy, tile)) return;   // painted, with its tick (hazardart.js)
   const pulse = calm ? 0.5 : 0.5 + Math.sin(timeMs * 0.008) * 0.5;
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -183,7 +185,7 @@ export function drawBossHazards(ctx, list, ox, oy, timeMs, detail, calm, up = 1)
     const h = list[i];
     let j = i + 1;
     while (j < list.length && list[j].npc === h.npc && list[j].kind === h.kind && list[j].start === h.start) j++;
-    if (drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up)) {
+    if (drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up, detail)) {
       for (let q = i; q < j; q++) if (list[q].safe) drawSafeZone(ctx, list[q], ox, oy, timeMs, TILE, detail, calm);
     } else for (let q = i; q < j; q++) drawBossTelegraph(ctx, list[q], ox, oy, timeMs, detail, calm);
     i = j;
@@ -191,7 +193,7 @@ export function drawBossHazards(ctx, list, ox, oy, timeMs, detail, calm, up = 1)
 }
 
 /** The shockwave is painted into the terrain, so the camera tilts it with the floor. */
-export function drawBossShockwave(ctx, e, ox, oy, detail) {
+export function drawBossShockwave(ctx, e, ox, oy, detail, calm = false) {
   const x = e.x - ox, y = e.y - oy, t = fxProgress(e);
   ctx.save();
   if (e.safe) {
@@ -201,14 +203,16 @@ export function drawBossShockwave(ctx, e, ox, oy, detail) {
     ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, TAU);
     ctx.clip('evenodd');
   }
-  fxWave(ctx, x, y, e.r, 1, e.color || BLAST, t, detail);
+  if (calm) fxRing(ctx, x, y, e.r, e.r, e.color || BLAST, 2.3, fxFade(t) * .72, false);
+  else fxWave(ctx, x, y, e.r, 1, e.color || BLAST, t, detail);
   ctx.restore();
 }
 
 /** Short airborne shards sit above the wave, on the same depth as their base. */
 export function drawBossBlastSparks(ctx, e, ox, oy, pj, calm) {
+  if (calm) return;   // the steady rim already shows the area in Reduce Motion
   const t = fxProgress(e), spread = easeOut(t), a = fxFade(t);
-  const n = e.r <= TILE ? 4 : 7, h = (calm ? 8 : 24) * Math.sin(Math.PI * t);
+  const n = e.r <= TILE ? 4 : 7, h = 24 * Math.sin(Math.PI * t);
   const col = e.color || BLAST;
   ctx.save();
   for (let i = 0; i < n; i++) {

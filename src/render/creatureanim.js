@@ -3,6 +3,8 @@
 // fall and come back. Kept apart from sprites.js so they can be tested on their
 // own; every one is cheap math with no allocation (the `out` objects are reused).
 
+import { clamp01, seg, smooth, travelPhase } from './motionkit.js';
+
 // ---------------- A rhythm of its own ----------------
 // Each creature breathes, bobs and fidgets on its own phase and tempo, so a
 // pack never moves in lock-step. The phase belongs to the creature itself
@@ -32,6 +34,61 @@ export const animTempo = (seed) => 0.85 + ((seed * 7.31) % 1) * 0.3;
 export const stepLift = (walk) => Math.sin(walk * Math.PI) ** 2;
 /** The side-to-side rock of a step: one way on one foot, the other way on the next. */
 export const stepRock = (walk) => Math.sin(walk * Math.PI);
+
+// Plant and lift describe a step; flex is how far the material compresses.
+// Attack reach is visual stretch at the existing combat beat, in game pixels.
+const TROT = { cadence: 1, plant: .06, lift: 2.15, flex: .048, bank: .047, draw: 3, reach: 6.5 };
+const SKITTER = { cadence: 2, plant: .08, lift: .82, flex: .024, bank: .033, draw: 2.3, reach: 5.8 };
+const HEAVY = { cadence: 1, plant: .26, lift: 1.15, flex: .025, bank: .029, draw: 4, reach: 5.8 };
+const HOVER = { cadence: 1, plant: 0, lift: 0, flex: .014, bank: .064, draw: 2.4, reach: 7.1 };
+const GLIDE = { cadence: 1, plant: 0, lift: .55, flex: .013, bank: .052, draw: 3.4, reach: 7.5 };
+const COIL = { cadence: 1, plant: .08, lift: .42, flex: .036, bank: .047, draw: 3.7, reach: 8.15 };
+const SPRING = { cadence: 1, plant: .15, lift: 3.15, flex: .088, bank: .046, draw: 2.8, reach: 6.5 };
+const ROOTED = { cadence: 1, plant: .2, lift: .3, flex: .033, bank: .032, draw: 2.7, reach: 5.8 };
+const BODY_PLANS = { crawl: SKITTER, float: HOVER, flier: HOVER, swim: GLIDE, slither: COIL, plant: ROOTED };
+const ARCHETYPES = {
+  crab: SKITTER, spider: SKITTER, scorpion: SKITTER, mantis: SKITTER,
+  bat: HOVER, insect: HOVER, ghost: HOVER, wisp: HOVER, jellyfish: HOVER,
+  golem: HEAVY, turtle: HEAVY, seacreature: GLIDE, serpent: COIL, slime: SPRING, plant: ROOTED,
+};
+
+/** Keep a creature's locomotion readable even with the one-picture fallback. */
+export function creatureKinetics(sprite, family, bodyPlan, boss) {
+  if (family === 'colugo') return GLIDE;
+  if (family === 'giant_clam') return ROOTED;
+  if (family === 'weaver_ant' || family === 'paddy_locust' || family === 'kopitiam_cockroach') return SKITTER;
+  const plan = BODY_PLANS[bodyPlan] || ARCHETYPES[sprite] || TROT;
+  return boss && (plan === TROT || plan === SKITTER) ? HEAVY : plan;
+}
+
+/** Grounded steps plant, lift and settle; swimmers and fliers bank continuously.
+ *  The travel phase comes from distance covered, so a turn or camera pan can't
+ *  restart it. `out` is the renderer's shared pose, used immediately. */
+export function creatureGait(opts, time, seed, motion, floats, out) {
+  const move = clamp01(opts.move ?? (opts.moving ? 1 : 0));
+  const quiet = !!(opts.calm || opts.still);
+  const step = typeof opts.walk === 'number' ? opts.walk : time * .004 + seed;
+  const cadence = step * motion.cadence;
+  const stride = cadence - Math.floor(cadence);
+  const lift = Math.sin(Math.PI * seg(stride, motion.plant, .92)) ** 2;
+  const plant = Math.cos(stride * Math.PI * 2);
+  const breath = quiet ? 0 : Math.sin(time * .0028 * animTempo(seed) + seed * .37) * (1 - move);
+  const bank = motion === GLIDE || motion === HOVER ? Math.sin(travelPhase(time, opts.walk, .0032, .006) + seed) : stepRock(step);
+  const flex = move * (quiet ? .28 : 1) * motion.flex * -plant;
+  out.dx = 0;
+  out.dy = -lift * move * motion.lift * (quiet ? .34 : 1);
+  if (floats) out.dy -= 2 + (quiet ? 0 : Math.sin(time * .0032 + seed * .37) * (2 - move));
+  out.rot = quiet ? 0 : bank * motion.bank * move;
+  out.sx = 1 - flex * .76 - breath * .014;
+  out.sy = 1 + flex + breath * .026;
+  return out;
+}
+
+/** Signature moves are already active at the beginning of castK. The body
+ *  opens quickly, holds the silhouette, recoils, then eases back to rest. */
+export const bossRelease = (k) => smooth(seg(k || 0, 0, .14)) * (1 - smooth(seg(k || 0, .24, .62)));
+export const bossRecoil = (k) => Math.sin(Math.PI * seg(k || 0, .32, .91)) ** 2;
+export const bossBrace = (age) => smooth(seg(age || 0, 0, 530));
 
 // ---------------- Idle fidget ----------------
 /** Now and then (every five to eight seconds, its own interval) a creature

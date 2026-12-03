@@ -174,7 +174,7 @@ export class WauKites {
       }
       a.said = null;
       g.player.stop();
-      g.bus.emit('skillpose', { id: 'wau', prop: a.kite, target: obj });
+      g.bus.emit('skillpose', { id: 'wau_launch', action: a, duringWork: true, prop: a.kite, target: obj });
     }
     a.t++;
     // Auto fly tugs at the first AUTO_GUSTS gusts as they come.

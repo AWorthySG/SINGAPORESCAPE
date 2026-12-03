@@ -64,8 +64,16 @@ const AWORTHY_POSE = {
 const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer']);
 const THROWN = new Set(['shuriken', 'chakram']);
+const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace']);
+const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
 const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07] };
+// The nocks on the painted silhouette, in sticker coordinates. The stock
+// and the foregrip are also sampled in this space so they turn with the art.
+const BOW_TIPS = { shortbow: [.83, .22, .24, .87], longbow: [.75, .13, .27, .9] };
+const AWORTHY_BOW_TIPS = { shortbow: [.79, .09, .33, .90], longbow: [.71, .06, .34, .94] };
+const bowTips = (id, type) => id === 'supertree_canopy_longbow' ? [.91, .14, .22, .89]
+  : aworthy(id) ? AWORTHY_BOW_TIPS[type] : BOW_TIPS[type];
 // Where the finish catches each painting: a blade bevel, inlaid gem, cap or tip.
 const AWORTHY_HIGHLIGHT = {
   dagger: [.29, .75], sword: [.31, .72], scimitar: [.35, .86], mace: [.68, .17], longsword: [.33, .70],
@@ -98,9 +106,14 @@ export function releasedItem(id, opts, hand = 'main') {
 export function supportPoint(id, hx, hy, motion) {
   const type = weaponTypeOf(id);
   if (!TWO_HANDED_TYPES.has(type) || type === 'claws') return null;
-  if (BOWS.has(type)) return [hx - 3 - motion.raised * 9, hy - 3];
-  if (LAUNCHERS.has(type)) return [hx + 9 + motion.raised * 3, hy - 2];
-  return [hx - 4, hy + 4];
+  if (BOWS.has(type)) {
+    const [, , [x, y]] = bowString(id, type, hx, hy, motion);
+    // The pulling hand follows through toward the cheek as the string snaps.
+    return [x - 1.2 - motion.recoil * 4, y + 1.4];
+  }
+  if (type === 'crossbow') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.46, .57] : [.58, .48]);
+  if (type === 'rifle') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.61, .31] : [.59, .43]);
+  return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
 }
 
 /** The arm and pictured item respond to the actual weapon's animation clip. */
@@ -108,42 +121,53 @@ export function heldMotion(id, opts, hand = 'main') {
   const type = weaponTypeOf(id), ch = opts.anim?.ch;
   const off = hand === 'off', side = off ? -1 : 1;
   const walk = opts.gait?.move || 0, step = Math.sin((opts.gait?.phase || 0) * Math.PI) * walk;
+  const calm = opts.calm || opts.anim?.calm || opts.low;
+  const carry = calm ? 0 : step * (opts.gait?.run ? 0.23 : 0.13);
   const swing = opts.swingK >= 0 ? Math.sin(Math.PI * Math.min(opts.swingK, 1)) : 0;
   let raised = ch?.draw ?? swing;
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
+  const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
   if (off && type === 'pistol') {
     // The far pistol turns independently, starting to aim before its own
     // shot. The sticker passes through edge-on as it turns towards the foe.
-    const delta = opts.anim?.u - opts.anim?.hits?.[1];
-    raised = Number.isFinite(delta) ? eased((delta + 0.2) / 0.2) * (1 - eased((delta - 0.08) / 0.2)) : recoil;
+    raised = Number.isFinite(since) ? eased((since + 0.2) / 0.2) * (1 - eased((since - 0.08) / 0.2)) : recoil;
     return { turn: -0.6 + raised * 2 - recoil * 0.18, length: 9 + raised * 4 - recoil * 1.6,
       angle: -0.28 * (1 - raised) - recoil * 0.3, raised, recoil, facing: raised * 2 - 1 };
   }
   if (LAUNCHERS.has(type)) {
     // The trigger hand extends the stock, holds its aim, then kicks back.
     // No drawn bowstring on a crossbow, even on an Archer's rig.
-    return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + step * 0.12),
-      length: 10 + raised * 3.2 - recoil * 2.6, angle: -0.22 * (1 - raised) - recoil * 0.29, raised, recoil };
+    const kick = type === 'rifle' ? 3.7 : type === 'crossbow' ? 2.8 : 2.1;
+    return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + carry * (1 - raised)),
+      length: 10 + raised * 3.2 - recoil * kick, angle: -0.22 * (1 - raised) - recoil * (.18 + kick * .04),
+      raised, recoil, loaded: !(since >= 0) && recoil < .08 ? eased((raised - .18) / .32) : 0 };
   }
   if (BOWS.has(type)) {
-    return { turn: side * (0.47 + raised * 0.95 + step * 0.12), length: 10 + raised * 3,
-      angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil };
+    const draw = since >= 0 ? 0 : raised;
+    const twang = !calm && since > 0 ? Math.sin(since * 43) * 2.3 * clamp(1 - since / .22) : 0;
+    return { turn: side * (0.47 + raised * 0.95 + carry * (1 - raised)), length: 10 + raised * 3,
+      angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil, draw, twang,
+      string: draw > .14 || Math.abs(twang) > .12, loaded: eased((draw - .18) / .32) };
   }
   if (CASTERS.has(type)) {
     const cast = ch?.cast ?? swing, charge = ch?.charge || 0;
-    return { turn: side * (0.54 - charge * 0.2 + cast * 0.98 + step * 0.16),
-      length: 9 + cast * 4, angle: cast * 0.65 - charge * 0.36, raised: cast, recoil: 0 };
+    return { turn: side * (0.54 - charge * 0.25 + cast * 0.98 + carry * (1 - cast)),
+      length: 9 - charge * 1.3 + cast * 4.5, angle: cast * 0.65 - charge * 0.42, raised: cast, recoil: 0 };
   }
   const strike = (off ? ch?.strike2 : ch?.strike) ?? swing;
   const sweep = off ? -(ch?.back || 0) : (ch?.sword || swing * 1.2);
   const reach = (off ? ch?.reach2 : ch?.reach) || 0;
-  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + step * 0.14),
-    length: 9 + Math.max(-1, Math.min(7, reach * 0.63)), angle: sweep * 0.76, raised: strike, recoil: 0 };
+  const heavy = HEAVY.has(type), weight = heavy ? .78 : THRUST.has(type) ? .14 : .49;
+  const over = calm ? 0 : (off ? ch?.whip2 : ch?.whip) || 0;
+  const coil = Math.max(0, -sweep);
+  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + carry * (1 - strike)),
+    length: 9 + Math.max(-2.2, Math.min(7, reach * 0.63 - coil * (heavy ? 1.2 : .5))),
+    angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
 }
 
 /** Paint with the sticker's grip on the actual mitten. An unloaded image
  *  leaves the mitten empty until it decodes. */
-export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim } = {}) {
+export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion } = {}) {
   if (!id) return false;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return false;
@@ -154,7 +178,10 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   ctx.rotate(rest + angle);
   // The inventory bows' string is on the right. In hand, the stave is
   // towards the foe and the string is drawn back on the player's side.
-  if (BOWS.has(type)) ctx.scale(-1, 1);
+  if (BOWS.has(type)) {
+    ctx.scale(-1, 1);
+    if (motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
+  }
   ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
@@ -175,25 +202,66 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
   return [hx + facing * (dx * c - dy * s), hy + dx * s + dy * c];
 }
 
+const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
+
+function bowString(id, type, hx, hy, motion) {
+  const [u, v, u2, v2] = bowTips(id, type);
+  const top = heldArtPoint(id, hx, hy, motion.angle, u, v);
+  const bottom = heldArtPoint(id, hx, hy, motion.angle, u2, v2);
+  const pull = (motion.draw || 0) * (type === 'longbow' ? 9 : 7) + (motion.twang || 0);
+  return [top, bottom, [(top[0] + bottom[0]) / 2 - pull, (top[1] + bottom[1]) / 2 + (motion.draw || 0) * 1.6]];
+}
+
+// Leave both limb tips intact. The thin cut removes the sticker's painted
+// resting string as the animated one bows back and springs into place.
+function clipPaintedString(ctx, id, type, size, gripX, gripY) {
+  const [u, v, u2, v2] = bowTips(id, type);
+  const dx = (u2 - u) * size, dy = (v2 - v) * size;
+  const x = (u - gripX) * size + dx * .06, y = (v - gripY) * size + dy * .06;
+  const bx = x + dx * .88, by = y + dy * .88;
+  const width = .85 / Math.hypot(dx, dy), nx = -dy * width, ny = dx * width;
+  ctx.beginPath();
+  ctx.rect(-gripX * size, -gripY * size, size, size);
+  ctx.moveTo(x + nx, y + ny); ctx.lineTo(bx + nx, by + ny);
+  ctx.lineTo(bx - nx, by - ny); ctx.lineTo(x - nx, y - ny); ctx.closePath();
+  ctx.clip('evenodd');
+}
+
+function paintAmmo(ctx, from, tip, alpha) {
+  if (!(alpha > .02)) return;
+  const dx = tip[0] - from[0], dy = tip[1] - from[1];
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.translate(from[0], from[1]); ctx.rotate(Math.atan2(dy, dx));
+  const length = Math.hypot(dx, dy);
+  ctx.strokeStyle = '#a06e40'; ctx.fillStyle = '#ffedbb'; ctx.lineWidth = 0.95;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(length + 2.7, 0); ctx.lineTo(length - 1.5, -1.6);
+  ctx.lineTo(length - 1.5, 1.6); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 /** Loaded ammunition and muzzle light follow the actual weapon's hand. */
 export function drawHeldCue(ctx, id, hx, hy, motion) {
-  const type = weaponTypeOf(id), { raised, recoil, angle, facing = 1 } = motion;
-  if ((BOWS.has(type) || type === 'crossbow') && raised > 0.24 && recoil < 0.08) {
-    const crossbow = type === 'crossbow';
-    const x = hx + (crossbow ? 4 : -3 - raised * 9), y = hy - (crossbow ? 4 : 3);
-    const length = crossbow ? 13 : 23;
+  const type = weaponTypeOf(id), { recoil, angle, facing = 1, loaded } = motion;
+  if (BOWS.has(type) && motion.string) {
+    const [top, bottom, nock] = bowString(id, type, hx, hy, motion);
     ctx.save();
-    ctx.strokeStyle = '#8b6442'; ctx.fillStyle = '#f1e2b8'; ctx.lineWidth = 0.95;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + length - 3, y); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + length, y); ctx.lineTo(x + length - 4, y - 1.7);
-    ctx.lineTo(x + length - 4, y + 1.7); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#efe4c5'; ctx.lineWidth = .72;
+    ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...nock); ctx.lineTo(...bottom); ctx.stroke();
     ctx.restore();
+    paintAmmo(ctx, nock, [hx + 9, hy - 3], loaded);
+  } else if (type === 'crossbow' && loaded > .02) {
+    const branded = aworthy(id);
+    const start = aimPoint(id, hx, hy, angle, branded ? [.66, .48] : [.41, .64]);
+    const tip = aimPoint(id, hx, hy, angle, branded ? [.2, .65] : [.77, .32]);
+    paintAmmo(ctx, start, tip, loaded);
   } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
     const [u, v] = aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type];
     const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle);
+    ctx.rotate(Math.atan2(y - hy, x - hx));
     ctx.globalAlpha *= recoil;
     ctx.fillStyle = '#f7bd60';
     ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(6, -3.5); ctx.lineTo(10, -0.5);

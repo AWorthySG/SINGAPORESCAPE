@@ -42,7 +42,7 @@ test('a landmark’s reflection spans its full frontage and belongs to the chunk
 });
 
 test('a cached reflection is flipped, fades out and draws as one still or three rippling bands', () => {
-  const stops = [], transforms = [], draws = [], pivots = [];
+  const stops = [], transforms = [], draws = [], pivots = [], bends = [];
   let baked = 0;
   const water = new WaterDepth((width, height) => {
     baked++;
@@ -52,17 +52,26 @@ test('a cached reflection is flipped, fades out and draws as one still or three 
       createLinearGradient() { return { addColorStop: (...args) => stops.push(args) }; },
     } };
   });
-  const ctx = { save() {}, restore() {}, translate: (...args) => pivots.push(args), scale() {}, drawImage: (...args) => draws.push(args) };
+  const ctx = { save() {}, restore() {}, translate: (...args) => pivots.push(args), scale() {},
+    transform: (...args) => bends.push(args), drawImage: (...args) => draws.push(args) };
   const art = { img: { naturalWidth: 100, naturalHeight: 120 }, w: 45, h: 64 };
   water.drawMirror(ctx, art, 50, 90, 0, 1);
   assert.deepEqual(transforms[0], [1, 0, 0, -1, 0, 120]);
   assert.equal(stops[0][1], '#fff');
   assert.equal(stops.at(-1)[1], 'rgba(255,255,255,0)');
   assert.equal(draws.length, 1);
+  assert.equal(bends.length, 0, 'still water does not bend');
   water.drawMirror(ctx, art, 50, 90, 1000, 1);
   assert.equal(baked, 1);
   assert.equal(draws.length, 4);
   assert.equal(draws.slice(1).reduce((rows, d) => rows + d[4], 0), 120);
+  const shiftAt = (matrix, y) => matrix[2] * y + matrix[4];
+  assert.equal(shiftAt(bends[0], 0), 0, 'the reflected feet stay on the waterline');
+  assert.ok(bends.some((matrix) => matrix[2] !== 0), 'the lower picture bends as waves travel through it');
+  for (let i = 1; i < bends.length; i++) {
+    const edge = draws[i + 1][6];
+    assert.ok(Math.abs(shiftAt(bends[i - 1], edge) - shiftAt(bends[i], edge)) < 1e-9, 'bands meet without a cut');
+  }
 
   const rooted = { ...art, submerged: 0.17 };
   water.drawMirror(ctx, rooted, 50, 90, 0, 1);

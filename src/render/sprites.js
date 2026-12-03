@@ -20,8 +20,8 @@ import { drawWornAvatarBase, drawWornBoot } from './wornEquipmentArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
-import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
-import { animSeed, animTempo, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
+import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
+import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, bossRig, stride, gaitPhase } from './creatureRigs.js';
 import { RIG_INK, rigSize, inkPart, inkRig, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
@@ -339,8 +339,8 @@ const FAMILY_MOTION = {
   weaver_ant: { puppet: 'scuttle', grounded: true },
   kopitiam_cockroach: { puppet: 'legs', grounded: true },
   paddy_locust: { puppet: 'legs', grounded: true },
-  colugo: { puppet: null, posture: 'glide' },
-  giant_clam: { puppet: null, posture: 'shell' },
+  colugo: { puppet: null },
+  giant_clam: { puppet: null },
 };
 export const creatureFloats = (sprite, family) => FLOATERS.has(sprite) && !FAMILY_MOTION[family]?.grounded;
 const FEET = 13;
@@ -348,28 +348,21 @@ const FEET = 13;
 const blendCreature = poseBlender();
 const CREATURE_BLEND = ['dx', 'rot', 'sx', 'sy'];
 const _lunge = { dx: 0, rot: 0, sx: 0, sy: 0 };
+const _creatureGait = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
 function creaturePose(c, opts, t, seed) {
-  const ph = seed * 0.37;                       // every creature on its own rhythm (and tempo)
   const ak = opts.attackK ?? -1;
-  let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1;
   const floats = creatureFloats(opts.sprite, opts.family);
-  if (floats) dy -= 2 + Math.sin(t * 0.0032 + ph) * 2.2;   // ghosts and fliers hover
-  // A springy hop while walking (squash as the feet land, stretch at the top
-  // of the stride) and breathing at rest, crossfaded by the eased walk weight
-  // so starting and stopping never jolt. An attack plays on top of either.
+  const motion = creatureKinetics(opts.sprite, opts.family, CREATURE_RIGS[opts.family]?.plan, opts.boss);
+  let { dx, dy, rot, sx, sy } = creatureGait(opts, t, seed, motion, floats, _creatureGait);
   const m = opts.move ?? (opts.moving ? 1 : 0);
-  const posture = FAMILY_MOTION[opts.family]?.posture;
-  if (posture === 'glide') rot += Math.sin(travelPhase(t, opts.walk, 0.0025, 0.005) + ph) * 0.07;
-  if (posture === 'shell') rot += Math.sin((opts.walk ?? 0) * Math.PI) * 0.05 * m;
-  // In step with its feet when it has a walk phase: squashed as a foot plants,
-  // stretched mid-stride.
-  const hop = (typeof opts.walk === 'number' ? stepLift(opts.walk) : Math.abs(Math.sin(t * 0.018 + seed))) * 0.06 - 0.03;
-  const br = Math.sin(t * 0.0028 * animTempo(seed) + ph);
-  sy = 1 + hop * m + br * 0.035 * (1 - m); sx = 1 - hop * m - br * 0.018 * (1 - m);
-  // Standing about, now and then a little hop of its own (fliers already bob).
-  const fg = !floats && ak < 0 && !opts.calm ? fidget(t, seed) * (1 - m) : 0;
-  if (fg > 0) { dy -= fg * 1.8; sy += fg * 0.045; sx -= fg * 0.03; }
-  else if (!floats && ak < 0 && !opts.calm && m < 0.99) { const ld = fidgetLand(t, seed) * (1 - m); sy -= ld * 0.05; sx += ld * 0.035; }   // and squashes as it lands
+  const quiet = opts.calm || opts.still;
+  // Light bodies hop. Heavy ones get a small shift in the shoulders, and
+  // things rooted in place don't spring away from their feet.
+  if (!floats && ak < 0 && !quiet && !opts.low && !opts.trim && !opts.windup && !(opts.castK > 0) && m < .99) {
+    const idle = (1 - m) * Math.min(1, motion.lift / 2);
+    const hop = fidget(t, seed) * idle, land = fidgetLand(t, seed) * idle;
+    dy -= hop * 1.8; sy += hop * .045 - land * .05; sx += land * .035 - hop * .03;
+  }
   // Asleep, or a little idle habit of its own (sniffing, grazing, basking: creaturelife.js).
   const lp = ak < 0 && opts.entity ? lifePose(opts.entity, t) : null;
   if (lp) { dx += lp.dx; dy += lp.dy; rot += lp.rot; sx *= lp.sx; sy *= lp.sy; }
@@ -381,32 +374,57 @@ function creaturePose(c, opts, t, seed) {
     // long toward the foe), hold it a beat, then settle with a little bump.
     // The strike peaks on the shared beat (motionkit.js), with the body's
     // slide and the hero's flinch.
-    a.dx = -3 * b.wind + 6 * b.hit; a.rot = -0.11 * b.wind + 0.13 * b.hit;
-    a.sy = -0.12 * b.wind + 0.12 * b.hit - 0.05 * b.settle; a.sx = 0.08 * b.wind - 0.08 * b.hit + 0.04 * b.settle;
+    const weight = quiet ? .57 : 1;
+    const squash = .064 + motion.flex;
+    a.dx = weight * (-motion.draw * b.wind + motion.reach * b.hit);
+    a.rot = weight * (-.11 * b.wind + .13 * b.hit);
+    a.sy = weight * squash * (-b.wind + b.hit - .42 * b.settle);
+    a.sx = -a.sy * .68;
   }
   blendCreature(opts.entity, a, t, ak, CREATURE_BLEND);
   dx += a.dx; rot += a.rot; sx += a.sx; sy += a.sy;
   // Trembling as a heavy blow charges, harder as it nears, and sinking back
   // into a crouch, gathering itself (eased back out as the blow is let go).
-  if (opts.windup) dx += Math.sin(t * 0.09) * 0.9 * (opts.windAge >= 0 ? telegraphShake(opts.windAge) : 1);
+  if (opts.windup && !quiet && !opts.low && !opts.trim) dx += Math.sin(t * 0.06) * 0.8 * (opts.windAge >= 0 ? telegraphShake(opts.windAge) : 1);
   const cr = telegraphCrouch(opts.entity, !!opts.windup, opts.windAge, t);
-  if (cr > 0) { dx -= 2.2 * cr; rot -= 0.07 * cr; sy -= 0.09 * cr; sx += 0.06 * cr; }
-  if (opts.hurt > 0) {   // flinch when struck: a shudder and a stagger back, easing out
-    const hk = flinch(opts.hurt);
-    dx += Math.sin(t * 0.11) * hk * (opts.calm ? 0 : 2.6) - hk * 1.5; rot -= hk * 0.08;
+  if (cr > 0) {
+    const brace = cr * (quiet ? .68 : 1);
+    dx -= 2.2 * brace; rot -= .07 * brace; sy -= .10 * brace; sx += .063 * brace;
   }
-  if (opts.castK > 0) { const k = Math.sin(opts.castK * Math.PI); sy *= 1 + k * 0.12; sx *= 1 + k * 0.08; }
+  if (opts.hurt > 0) {   // flinch when struck: a shudder and a stagger back, easing out
+    const hk = flinch(opts.hurt) * (opts.boss ? .7 : 1);
+    dx += Math.sin(t * 0.11) * hk * (quiet || opts.low || opts.trim ? 0 : 1.8) - hk * 1.5;
+    rot -= hk * (quiet ? .032 : .075);
+  }
+  if (opts.castK > 0) {
+    if (opts.boss) {
+      const gain = quiet ? .42 : 1;
+      const release = bossRelease(opts.castK) * gain, recoil = bossRecoil(opts.castK) * gain;
+      dx += release * 2.3 - recoil * 1.65;
+      dy -= release * 1.9;
+      rot -= release * .066 - recoil * .033;
+      sy *= 1 + release * .11 - recoil * .037;
+      sx *= 1 - release * .045 + recoil * .025;
+    } else {
+      // For ground-attacking monsters this timer marks preparation; tile
+      // warnings carry the actual release. Pull up and gather over the feet.
+      const gather = Math.sin(opts.castK * Math.PI) * (quiet ? .53 : 1);
+      dx -= 1.2 * gather; rot -= .056 * gather; sy *= 1 + .057 * gather;
+    }
+  }
   c.translate(dx, dy + FEET); c.rotate(rot); c.scale(sx, sy); c.translate(0, -FEET);
 }
 // A boss's signature move: a burst of its ability colour from the ground up.
-function castBurst(c, k, col, detail, calm) {
-  const a = Math.sin(k * Math.PI), r = 9 + (1 - (1 - k) ** 2) * 22;
+function castBurst(c, k, col, detail, calm, boss) {
+  const glow = Math.sin(k * Math.PI);
+  const a = boss ? bossRelease(k) * .76 + glow * .24 : glow;
+  const r = calm ? 20 : 9 + (1 - (1 - k) ** 2) * 22;
   c.save();
-  if (detail) {
+  if (detail && !calm) {
     fxGlow(c, 0, FEET, r * 1.16, r * 0.51, col, a * 0.58);
     fxGlow(c, 0, FEET - r * 0.9, r * 0.65, r * 1.23, col, a * 0.46);
   }
-  fxRing(c, 0, FEET, r, r * 0.37, col, 2.5, a * 0.88, detail);
+  fxRing(c, 0, FEET, r, r * 0.37, col, 2.5, a * 0.88, detail && !calm);
   if (detail && !calm) {
     c.globalAlpha *= a * 0.65;
     c.strokeStyle = '#fff1ca'; c.lineWidth = 1.3; c.lineCap = 'round';
@@ -470,8 +488,8 @@ const RIGS = {
       claw: { piv: [0.6989, 0.6441], swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return a ? -0.14 * a.wind + 0.12 * a.hit : Math.sin(t * 0.0035 + 1) * 0.05; } },
       head: { piv: [0.4571, 0.3255], swing: (t, o) => {
         const a = atkPhase(o.attackK ?? -1);
-        const roar = o.castK > 0 ? -0.06 * Math.sin(o.castK * Math.PI) : 0;   // rears up to roar on its signature move
-        return (a ? -0.06 * a.wind + 0.07 * a.hit : Math.sin(t * 0.0021) * 0.035) + roar;
+        const roar = (-.10 * bossRelease(o.castK) + .05 * bossRecoil(o.castK) + .045 * bossBrace(o.windAge)) * (o.calm ? .48 : 1);
+        return (a ? -.06 * a.wind + .07 * a.hit : Math.sin(t * .0021) * .035) + roar;
       } },
     },
   },
@@ -1172,15 +1190,17 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
     const simg = bimg || speciesImage(opts.family);
     const pimg = simg || creatureImage(opts.sprite);
     const col = opts.color || '#8a8a8a';
-    opts.rock = !FAMILY_MOTION[opts.family]?.posture; // a gait cue for creatures that step
     return staged(ctx, cx, cy, opts, (c, face) => {
-      if (opts.boss && !opts.pet) bossAura(c, opts.time || 0, col);   // a pet (pets.js) is a boss in miniature, without the menace
       const t = opts.time || 0;
-      if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, opts.calm);
       const sd = animSeed(opts.entity, cx);
+      const quiet = opts.calm || opts.still;
+      const partTime = quiet ? sd * 7 : opts.boss ? t : t + sd * 7;
+      if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
+      if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
       creaturePose(c, opts, t, sd);
       // A crisp white flash as a blow lands; a slow red pulse building while a heavy blow charges.
-      let flash = Math.max(hitFlash(opts.hurt), opts.windup ? (opts.windAge >= 0 ? telegraphGlow(opts.windAge) : 0.18 + Math.sin(t * 0.03) * 0.12) : 0);
+      const charge = opts.windup ? (quiet ? .24 : opts.windAge >= 0 ? telegraphGlow(opts.windAge) : .18 + Math.sin(t * .03) * .12) : 0;
+      let flash = Math.max(hitFlash(opts.hurt), charge);
       let flashCol = opts.windup && !(opts.hurt > 0) ? '#ff5040' : '#ffffff';
       // An element's effect (opts.status: burning, chilled...) washes the body in its colour between flashes.
       if (opts.status && flash < opts.status.a) { flash = opts.status.a; flashCol = opts.status.col; }
@@ -1195,8 +1215,8 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // A species rig's parts run on the clock, so each member of a pack runs a few
       // seconds apart from the next and they never swing in lock-step.
       if (rig) {
-        drawRig(c, rigId, rig, opts, opts.boss ? t : t + sd * 7, flash, flashCol, face);
-        if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, opts.time || 0);   // a species' parts have no crown of their own
+        drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
+        if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
         return;
       }
       const painted = pimg?.complete && pimg.naturalWidth;
@@ -1228,7 +1248,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
         // Packs keep their body bob and lunges in low graphics with a single sticker.
         const kind = (bimg || simg) && !opts.still && (opts.boss || fullParts) ? creaturePuppetKind(opts.sprite, opts.family) : null;
         const inf = kind ? puppetInfo(key, sticker) : null;
-        const put = (img) => (inf ? drawPuppet(c, img, kind, inf, opts, t, sd) : c.drawImage(img, ST_X0, ST_Y0, ST_W, ST_H));
+        const put = (img) => (inf ? drawPuppet(c, img, kind, inf, opts, quiet ? 0 : t, sd) : c.drawImage(img, ST_X0, ST_Y0, ST_W, ST_H));
         put(litActor(sticker, opts.light, face));
         // A white flash over the body when struck, a red pulse while a heavy blow charges.
         if (flash > 0.01) {
@@ -1241,8 +1261,8 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
           }
         }
       } else drawBody(c);   // use the painted picture while its outline waits for a frame's bake allowance
-      if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, opts.time || 0);  // insignia unless the boss art has its own crown
-    });
+      if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown
+    }, true);   // creaturePose owns the body lift above its plant line
   }
   // Townsfolk are all A-Worthy mascots; shirts come from the design system's
   // marker pops and subject accents so each role reads at a glance.
@@ -2369,28 +2389,35 @@ function heroRig(img) {
   _puppets.set(img, rig);
   return rig;
 }
-function heroPuppet(c, img, w, h, g, t, calm) {
-  const rig = typeof document !== 'undefined' ? heroRig(img) : null;
+function heroPuppet(c, img, w, h, g = {}, t, calm, look, rear, drawPose) {
+  const m = g.move || 0;
+  const rig = m > 0.001 && typeof document !== 'undefined' ? heroRig(img) : null;
   const top = HERO_ART_FEET - h, k = w / (rig ? rig.W : img.naturalWidth);
-  const m = g.move;
   const walk = heroWalk(g, calm);
   const breathe = calm ? 0 : (1 - m) * Math.sin(t * 0.0032) * 0.013;
   // Standing, the weight shifts slowly from foot to foot (a sway about the
   // feet, out of step with the breath), so a one-picture hero never stands frozen.
   const sway = calm ? 0 : (1 - m) * (Math.sin(t * 0.0011) * 0.014 + Math.sin(t * 0.0029 + 1.3) * 0.005);
-  if (rig && m > 0.001) {
+  if (rig) {
     const fy = top + rig.cut * k, fh = (rig.H - rig.cut) * k, bw = rig.split * k;
-    c.drawImage(rig.back, -w / 2 + walk.step * 1.6, fy - walk.liftB, bw, fh);
-    c.drawImage(rig.front, -w / 2 + bw - walk.step * 1.6, fy - walk.liftF, w - bw, fh);
+    if (!drawWornBoot(c, look?.feet, -5 + walk.backX, HERO_ART_FEET - walk.liftB, -1, rear)) {
+      c.drawImage(rig.back, -w / 2 + walk.backX, fy - walk.liftB, bw, fh);
+    }
+    if (!drawWornBoot(c, look?.feet, 5 + walk.frontX, HERO_ART_FEET - walk.liftF, 1, rear)) {
+      c.drawImage(rig.front, -w / 2 + bw + walk.frontX, fy - walk.liftF, w - bw, fh);
+    }
   }
   c.save();
-  // Let the coat and shoulders rise with the step above the planted boot.
-  c.translate(0, HERO_ART_FEET);
-  c.rotate(m * (calm ? 0.025 : g.run ? 0.08 : 0.05) + sway);
+  // The painted face and the moving equipment share one body transform.
+  heroCarry(c, walk, rear);
+  c.translate(0, HERO_ART_FEET - walk.rise);
+  c.rotate(sway);
   c.scale(1 - breathe * 0.5, 1 + breathe);
   c.translate(0, -HERO_ART_FEET);
-  if (rig && m > 0.001) c.drawImage(rig.body, -w / 2, top - walk.rise, w, (rig.cut + rig.overlap) * k);
-  else c.drawImage(heroLit(img), -w / 2, top, w, h);
+  drawPose(() => {
+    if (rig) c.drawImage(rig.body, -w / 2, top, w, (rig.cut + rig.overlap) * k);
+    else c.drawImage(heroLit(img), -w / 2, top, w, h);
+  }, !!rig);
   c.restore();
 }
 
@@ -2627,38 +2654,40 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (exact ? null : himg);
-      if (!rear) drawAvatarBackGear(c, look, false, g?.move, g?.phase, opts.finish);
+      if (!rear && (look?.quiver || look?.cape)) {
+        const walk = heroWalk(g, calm);
+        c.save(); heroCarry(c, walk);
+        drawAvatarBackGear(c, look, false, g?.move, g?.phase, opts.finish, 0, -walk.rise);
+        c.restore();
+      }
       const layered = !puppetPlate && ((rear && (!puppet || exact) && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
-        const walk = heroWalk(g, calm);
-        drawWornAvatarBase(c, look, 0, -walk.rise, () => {
-          if (g) heroPuppet(c, pic, w, h, g, t, calm);
-          else {
-            // A side-to-side rock while walking, as the monsters do (a gait cue).
-            if (opts.moving && !calm) c.rotate(Math.sin(t * 0.018 + cx) * 0.06);
-            c.drawImage(heroLit(pic), -w / 2, HERO_ART_FEET - h, w, h);
+        const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
+        heroPuppet(c, pic, w, h, gait, t, calm, look, rear, (drawBase, separatedFeet) => {
+          drawWornAvatarBase(c, look, 0, 0, drawBase, rear, faceState(opts), !separatedFeet);
+          if (!separatedFeet) {
+            drawWornBoot(c, look?.feet, -5, HERO_ART_FEET, -1, rear);
+            drawWornBoot(c, look?.feet, 5, HERO_ART_FEET, 1, rear);
           }
-        }, rear, faceState(opts), true);
-        drawWornBoot(c, look?.feet, -5 - walk.step * 1.5, HERO_ART_FEET - walk.liftB, -1, rear);
-        drawWornBoot(c, look?.feet, 5 + walk.step * 1.5, HERO_ART_FEET - walk.liftF, 1, rear);
-        drawAvatarClothing(c, look, 0, -walk.rise, rear, opts.finish);
-        if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish, 0, -walk.rise);
-        if (working && workReady) {
-          const joints = PUPPET_WORK[opts.jobClass];
-          drawHeroArm(c, anim, 'back', -11, joints.back, look);
-          drawHeroArm(c, anim, 'front', -11, joints.front, look);
-        } else if (exact) puppetEquipment(c, opts, rear);
-        else if (anim) drawPictureTool(c, anim, look);
-        drawAvatarHead(c, look, rear, opts.finish, -23 - walk.rise);
-        if (fancy && pose && pose.flash > 0) {
-          c.save();
-          c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
-          if (!look?.body && !look?.head) c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
-          c.restore();
-        }
+          drawAvatarClothing(c, look, 0, 0, rear, opts.finish);
+          if (rear) drawAvatarBackGear(c, look, true, g?.move, g?.phase, opts.finish);
+          if (working && workReady) {
+            const joints = PUPPET_WORK[opts.jobClass];
+            drawHeroArm(c, anim, 'back', -11, joints.back, look);
+            drawHeroArm(c, anim, 'front', -11, joints.front, look);
+          } else if (exact) puppetEquipment(c, opts, rear);
+          else if (anim) drawPictureTool(c, anim, look);
+          drawAvatarHead(c, look, rear, opts.finish);
+          if (fancy && pose?.flash > 0 && !look?.body && !look?.head) {
+            c.save();
+            c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
+            c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
+            c.restore();
+          }
+        });
       }
       c.restore();
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }

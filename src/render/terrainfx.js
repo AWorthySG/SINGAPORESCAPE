@@ -22,7 +22,7 @@ import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
 import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
-import { shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
+import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
 export function tileHash(x, y, s = 0) {
@@ -1389,15 +1389,19 @@ export class TerrainFx {
       for (const d of fx.water) {
         const x = d.px - ox, y = d.py - oy;
         if (x < -20 || y < -24 || x > vw + 20 || y > vh + 24) continue;
-        const drift = low ? 0 : Math.sin(timeMs * 0.0018 + d.ph);
-        if (d.id === 'reed' && drift) {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.transform(1, 0, drift * 0.085, 1, 0, 0);
-          this._stamp(ctx, d, 0, 0);
-          ctx.restore();
+        const swell = low ? 0 : Math.sin(timeMs * 0.0018 - d.px * 0.04 - d.py * 0.06);
+        const drift = low ? 0 : Math.sin(timeMs * 0.0026 + d.ph);
+        if (d.id === 'reed') {
+          const lean = drift * 0.055 + swell * 0.042;
+          if (lean) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.transform(1, 0, lean, 1, 0, 0);
+            this._stamp(ctx, d, 0, 0);
+            ctx.restore();
+          } else this._stamp(ctx, d, x, y);
         } else {
-          this._stamp(ctx, d, x + drift * 0.7, y + drift * 0.44);
+          this._stamp(ctx, d, x + drift * 0.6, y + swell * 1.1);
         }
       }
     }
@@ -1454,7 +1458,7 @@ export class TerrainFx {
         const cx = (o.x + width / 2) * TILE - ox, cy = (o.y + 0.5) * TILE - oy;
         const margin = width * TILE * 0.7 + TILE;
         if (cx < -margin || cx > vw + margin || cy < -5 * TILE || cy > vh) continue;
-        const art = worldArtBox(o, timeMs, this._reflectedArt);
+        const art = worldArtBox(o, surfaceTime, this._reflectedArt);
         if (!art || art.h < 14) continue;
         ctx.save();
         this._clipWater(ctx, tiles, ox, oy);
@@ -1489,11 +1493,11 @@ export class TerrainFx {
         if (p === game.player) {
           const weaponId = game.equipment?.get('weapon') ?? null;
           const offhandWeaponId = game.equipment?.isDualWielding?.() ? game.equipment.get('shield') : null;
-          drawPlayer(ctx, cx, cy - 2, { time: timeMs, facing: p.facing, fx: p.faceX, entity: p, moving: p.isMoving, jobClass: game.jobClass,
+          drawPlayer(ctx, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
             hasWeapon: !!weaponId, weaponType: game.combatMode ? game.combatMode() : 'melee', weaponId, offhandWeaponId,
             appearance: visibleAppearance(game) });
         } else {
-          drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: timeMs, facing: p.facing, fx: p.faceX, moving: p.isMoving,
+          drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, low: true });
         }
       });
@@ -1513,11 +1517,12 @@ export class TerrainFx {
     this._clipWater(ctx, tiles, ox, oy);
     const alpha = ctx.globalAlpha, BANDS = timeMs ? 2 : 1, BH = 28;
     for (let b = 0; b < BANDS; b++) {
+      const from = b * BH, height = b === BANDS - 1 ? 200 : BH;
       ctx.save();
-      ctx.beginPath(); ctx.rect(cx - 90, fy + b * BH, 180, b === BANDS - 1 ? 200 : BH); ctx.clip();
-      ctx.globalAlpha = alpha * (0.27 - b * 0.13);
-      const sway = timeMs ? Math.sin(timeMs * 0.0024 + b * 1.7 + seed) * (0.6 + b * 1.1) : 0;
-      ctx.translate(cx + sway, fy);
+      ctx.beginPath(); ctx.rect(cx - 90, fy + from, 180, height); ctx.clip();
+      ctx.globalAlpha = alpha * (0.25 - b * 0.08);
+      ctx.translate(cx, fy);
+      if (timeMs) bendReflection(ctx, from, from + height, timeMs, seed);
       ctx.scale(1, -0.72);
       ctx.translate(-cx, -fy);
       try { draw(); } catch { /* a reflection is never worth a broken frame */ }

@@ -11,7 +11,7 @@ import { FLETCH } from '../src/data/trades.js';
 import {
   HERO_CLIPS, HERO_CHANNELS, SKILL_ACTION_TYPES, WEAPON_CLIP, DUAL_CLIPS, actionClipId, actionPropId, weaponClipId,
   sampleHeroClip, heroAnimFrame, blendHeroFrame, CLIP_BLEND_MS, FISHING, attachFishing, drawFishingGear, blowMs, strikeClock,
-  drawHeroArm, armInFront, propPoint,
+  drawHeroArm, drawPictureTool, kiteHand, armInFront, propPoint,
 } from '../src/render/heroanim.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { EventBus } from '../src/core/events.js';
@@ -22,7 +22,7 @@ import { COMBAT_BEAT_MS } from '../src/config.js';
 
 // One representative action of each kind (and each variant a clip depends on).
 const ACTIONS = [
-  { type: 'woodcut', obj: {} }, { type: 'mine', obj: {} },
+  { type: 'woodcut', obj: {} }, { type: 'mine', obj: {} }, { type: 'forage', obj: {} }, { type: 'songbird', t: 2 },
   ...['net', 'rod', 'lobster_pot', 'harpoon'].map((tool) => ({ type: 'fish', obj: { def: { tool } } })),
   { type: 'cook', rawId: 'raw_barramundi' }, { type: 'cookdish' }, { type: 'smelt', recipe: { inputs: [{ id: 'copper_ore', qty: 1 }] } },
   { type: 'smith' }, { type: 'craft', recipe: { tool: 'chisel' } }, { type: 'hunt' }, { type: 'dive' }, { type: 'excavate' },
@@ -240,6 +240,96 @@ test('hawkering stays idle between sales and leaves the sold dish on the counter
   assert.equal(handedOver.id, 'serve');
   assert.equal(handedOver.tool, null);
   assert.equal(heroAnimFrame(game, 1000).id, 'idle');
+});
+
+test('workshops use their own movements and the materials they work with', () => {
+  const cases = [
+    ['pottery', 'throw_pot', { inputs: [['clay', 1]] }, 'clay'],
+    ['tea_blending', 'blend_tea', { inputs: [['wild_mint', 2], ['terracotta_teacup', 1]] }, 'terracotta_teacup'],
+    ['papermaking', 'press_paper', { result: 'reed_paper', inputs: [['paper_reed', 2]] }, 'reed_paper'],
+    ['enchanting', 'weave_glyph', { inputs: [['air_rune', 1]] }, 'air_rune'],
+    ['tinkering', 'tune_gear', { inputs: [['bronze_bar', 1]] }, 'bronze_bar'],
+  ];
+  const game = actingHero(null), target = { x: 11, y: 10 };
+  heroAnimFrame(game, 0);
+  const motions = new Set();
+  for (const [i, [skill, id, recipe, prop]] of cases.entries()) {
+    const action = { type: 'recipe', skill, recipe, obj: target }, now = (i + 1) * 1500;
+    assert.equal(actionPropId(game, action), prop);
+    game.bus.emit('skillpose', { action, target });
+    assert.equal(heroAnimFrame(game, now).id, id);
+    const later = heroAnimFrame(game, now + HERO_CLIPS[id].dur * .85);
+    assert.equal(later.tool, prop);
+    motions.add(JSON.stringify(sampleHeroClip(id, HERO_CLIPS[id].beat).ch));
+  }
+  assert.equal(motions.size, cases.length);
+  const structuredTea = { type: 'recipe', skill: 'tea_blending', recipe: {
+    inputs: [{ id: 'wild_mint', qty: 2 }, { id: 'terracotta_teacup', qty: 1 }],
+  } };
+  assert.equal(actionPropId(game, structuredTea), 'terracotta_teacup');
+});
+
+test('tending clips run once and show the smoker before the frame lift', () => {
+  const target = { x: 11, y: 10 }, action = { type: 'hive', obj: target }, game = actingHero(action);
+  assert.equal(heroAnimFrame(game, 0).id, 'idle');
+  action.mode = 'harvest';
+  game.bus.emit('skillpose', { action, duringWork: true, prop: 'bee_smoker', target });
+  assert.equal(heroAnimFrame(game, 20).id, 'hive_smoke');
+  assert.equal(heroAnimFrame(game, 500).tool, 'bee_smoker');
+  assert.equal(heroAnimFrame(game, 1250).tool, null);
+  assert.equal(heroAnimFrame(game, 2200).id, 'idle');
+  assert.equal(actionClipId({ type: 'pen', mode: 'feed' }), 'pen_feed');
+  assert.equal(actionClipId({ type: 'pen', mode: 'collect' }), 'pen_collect');
+  assert.equal(actionClipId({ type: 'orchid', job: 'cross' }), 'orchid_cross');
+});
+
+test('foraging contacts on the gathering tick and keeps a gentler pose in Reduce motion', () => {
+  const patch = { x: 11, y: 10, def: { gives: 'wild_mint' } };
+  const a = { type: 'forage', obj: patch };
+  const regular = heroAnimFrame(actingHero(a), 50);
+  const quietGame = actingHero(a);
+  quietGame.reduceMotion = true;
+  const quiet = heroAnimFrame(quietGame, 50);
+  assert.equal(regular.u, HERO_CLIPS.forage.beat);
+  assert.equal(quiet.u, regular.u);
+  assert.equal(quiet.tool, 'wild_mint');
+  assert.ok(Math.abs(quiet.ch.bx) < Math.abs(regular.ch.bx));
+  assert.ok(quiet.ch.hand < regular.ch.hand);
+});
+
+test('flight strings follow the launch hand and only a caught gust changes the gesture', () => {
+  const target = { x: 11, y: 10 }, action = { type: 'wau', t: 0, kite: 'wau_kucing', obj: target }, game = actingHero(action);
+  assert.equal(heroAnimFrame(game, 0).id, 'idle');
+  game.bus.emit('skillpose', { id: 'wau_launch', action, duringWork: true, prop: action.kite });
+  action.t = 1;
+  const start = heroAnimFrame(game, 20);
+  assert.equal(start.id, 'wau_launch');
+  const c = stubCtx();
+  c.getTransform = () => ({ a: 2, b: 0, c: 0, d: 2, e: 5, f: 9 });
+  assert.equal(kiteHand(game, c).lift, 0);
+  const launch = heroAnimFrame(game, 540);
+  assert.equal(launch.tool, null);
+  drawPictureTool(c, launch);
+  const hand = kiteHand(game, c);
+  assert.ok(hand.lift > 0 && hand.lift < 1);
+  assert.ok(hand.grip.every(Number.isFinite));
+  game.bus.emit('wau', 'gustin');
+  assert.equal(heroAnimFrame(game, 1000).id, 'wau_fly');
+  game.bus.emit('wau', 'gust');
+  assert.equal(heroAnimFrame(game, 1016).id, 'wau_tug');
+  assert.equal(heroAnimFrame(game, 2000).id, 'wau_fly');
+});
+
+test('the songbird trainer listens and whistles on a successful answer', () => {
+  const action = { type: 'songbird', t: 0, obj: { x: 11, y: 10 } }, game = actingHero(action);
+  assert.equal(heroAnimFrame(game, 0).id, 'idle');
+  action.t = 1;
+  assert.equal(heroAnimFrame(game, 16).id, 'bird_listen');
+  game.bus.emit('songbirds', 'pause');
+  assert.equal(heroAnimFrame(game, 2400).id, 'bird_listen');
+  game.bus.emit('songbirds', 'answer');
+  assert.equal(heroAnimFrame(game, 2416).id, 'bird_whistle');
+  assert.equal(heroAnimFrame(game, 3250).id, 'bird_listen');
 });
 
 test('stall thieving completes the reach once and waits while the stall restocks', () => {

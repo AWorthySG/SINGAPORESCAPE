@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CombatFx, FX_KIND } from '../src/render/combatfx.js';
-import { drawBossShockwave, drawBossTelegraph, drawHealerMark, drawHealingBeam } from '../src/render/bossmechfx.js';
-import { spellPose } from '../src/render/fxdepth.js';
+import { drawBossBlastSparks, drawBossShockwave, drawBossTelegraph, drawHealerMark, drawHealingBeam } from '../src/render/bossmechfx.js';
+import { drawSpellBolt, spellPose } from '../src/render/fxdepth.js';
 import { LightPass } from '../src/render/lighting.js';
 import { makeProjection, projectFlat } from '../src/render/projection.js';
 
@@ -53,6 +53,24 @@ function recorder() {
   return { ctx, calls };
 }
 
+test('elemental bolt heads stay on their floor path and retain a steady outline with Reduce Motion', () => {
+  const shot = { x: 10, y: 10, ex: 110, ey: 70, el: 'lightning', color: '#ffe475' };
+  const paint = (time, calm, el = 'lightning') => {
+    const { ctx, calls } = recorder(), e = { ...shot, el };
+    const pose = spellPose(e, time);
+    drawSpellBolt(ctx, e, pose, time, 10, 20, true, calm);
+    assert.deepEqual(calls.find(c => c[0] === 'translate'), ['translate', pose.x - 10, pose.y - 20]);
+    return calls;
+  };
+  const animated = paint(.18, false), quiet = paint(.18, true), later = paint(.88, true);
+  assert.ok(animated.findIndex(c => c[0] === 'lineTo') < animated.findIndex(c => c[0] === 'translate'), 'the thunder wake trails the head');
+  assert.ok(quiet.findIndex(c => c[0] === 'lineTo') > quiet.findIndex(c => c[0] === 'translate'), 'the shape still renders without its wake');
+  assert.deepEqual(quiet.find(c => c[0] === 'scale'), later.find(c => c[0] === 'scale'));
+  assert.notDeepEqual(quiet.find(c => c[0] === 'scale'), animated.find(c => c[0] === 'scale'));
+  const ice = paint(.18, true, 'ice');
+  assert.notEqual(ice.filter(c => c[0] === 'lineTo').length, quiet.filter(c => c[0] === 'lineTo').length);
+});
+
 test('boss warnings retain their tile bounds and the blast leaves the safe circle clear', () => {
   const { ctx, calls } = recorder();
   const h = { cx: 4, cy: 5, r: 2, safe: { cx: 3, cy: 5, r: 1 }, start: 1000, dur: 1000 };
@@ -67,6 +85,20 @@ test('boss warnings retain their tile bounds and the blast leaves the safe circl
   drawBossShockwave(ctx, { x: 144, y: 176, r: 80, life: 150, maxLife: 380, safe: h.safe }, 64, 64, true);
   assert.ok(calls.some(c => c[0] === 'clip' && c[1] === 'evenodd'));
   assert.ok(calls.some(c => c[0] === 'ellipse'));
+});
+
+test('the reduced-motion boss blast fades on its footprint with no flying fragments', () => {
+  const { ctx, calls } = recorder();
+  const effect = { x: 160, y: 128, r: 80, life: 240, maxLife: 400 };
+  drawBossShockwave(ctx, effect, 0, 0, true, true);
+  const ring = calls.find(c => c[0] === 'ellipse');
+  assert.deepEqual(ring.slice(1, 5), [160, 128, 80, 80]);
+  calls.length = 0;
+  drawBossShockwave(ctx, { ...effect, life: 80 }, 0, 0, true, true);
+  assert.deepEqual(calls.find(c => c[0] === 'ellipse'), ring);
+  calls.length = 0;
+  drawBossBlastSparks(ctx, effect, 0, 0, null, true);
+  assert.equal(calls.length, 0);
 });
 
 test('healing beams remain attached to both figures at different depths', () => {

@@ -134,7 +134,7 @@ import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../rend
 import { keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
 import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
-import { installPressStates, easeHeight, swapIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
+import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { battleBarFoe, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
@@ -170,6 +170,7 @@ export const PANEL_TABS = {
 const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Combat', prayer: 'Blessings', stats: 'Stats', quests: 'Quests', achievements: 'Awards', story: 'Story' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
+const PANEL_VIEW_ORDER = Object.values(PANEL_TABS).flat();
 
 const PRESSABLE = 'button, a, input, select, textarea, label, summary, [role="button"], '
   + '.tab-btn, .inv-slot, .equip-slot, .item-cell, .prayer-cell, .quest-row, .ctx-item, .dialogue-option';
@@ -1103,11 +1104,17 @@ export class UI {
   _showPanelView(view) {
     this.xpHud?.closeTip();
     const tab = tabOfView(view) || view;
+    const previous = this._panelView;
     const previousScroll = this.winMem ? this.winMem.panelTop() : document.getElementById('panel-body')?.scrollTop;
     this._panelView = view;
     this._fullForBag();
     this._setPanelTitle(view);
-    document.querySelectorAll('#panel-body .panel-view').forEach((v) => v.classList.toggle('hidden', v.dataset.view !== view));
+    let active;
+    document.querySelectorAll('#panel-body .panel-view').forEach((v) => {
+      const shown = v.dataset.view === view;
+      v.classList.toggle('hidden', !shown);
+      if (shown) active = v;
+    });
     if (this._subView) {
       this._subView[tab] = view;
       try { localStorage.setItem('ss_ui_subtab', JSON.stringify(this._subView)); } catch {}
@@ -1121,6 +1128,9 @@ export class UI {
     // The skills list carries a name + description per row, so it gets more room.
     document.getElementById('sidepanel')?.classList.toggle('wide', view === 'skills');
     this.winMem?.panelShown(tab, view, previousScroll);   // restore after the new content has a height
+    if (previous && view !== previous && active && !this._panelHidden(active)) {
+      swapIn(active, this.game, PANEL_VIEW_ORDER.indexOf(view) - PANEL_VIEW_ORDER.indexOf(previous));
+    }
   }
 
   /** Phones: the Bag, Gear and Skills open at the sheet's full height. At
@@ -1657,6 +1667,11 @@ export class UI {
     // out of date: every kill's gear mastery rebuilt it unseen. It catches up
     // when it shows (_catchUpPanels).
     if (this._equipDrawn && this._panelHidden(layout)) { this._equipStale = true; return; }
+    const shown = this._equipShown || (this._equipShown = new Map());
+    const animate = this._equipDrawn && !this._equipStale;
+    const lastFocus = document.activeElement;
+    const focusSlot = layout.contains(lastFocus) ? lastFocus.dataset.slot : null;
+    let receiptCount = 0;
     this._equipDrawn = true;
     this._equipStale = false;
     this._equipBestBar(layout);
@@ -1664,7 +1679,12 @@ export class UI {
     for (const slot of EQUIP_LAYOUT) {
       const id = this.game.equipment.get(slot);
       const cell = document.createElement(id && slot !== 'ammo' ? 'button' : 'div');
+      cell.dataset.slot = slot;
       if (slot === 'ammo') { this._ammoCell(cell); layout.appendChild(cell); continue; }
+      const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
+      const previous = shown.get(slot);
+      const key = id ? `${id}|${q || ''}` : '';
+      shown.set(slot, key);
       if (id) {
         const item = getItem(id);
         cell.type = 'button';
@@ -1672,7 +1692,6 @@ export class UI {
         cell.setAttribute('aria-label', `Remove ${item.name} from ${slot === 'shield' ? 'off-hand' : slot}`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
-        const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
         if (this.game.equipment.masteryRank(id) || this.game.equipment.refineLevel(id, copy)) cell.insertAdjacentHTML('beforeend', this._gearBadge(id, copy));
         if (q) cell.insertAdjacentHTML('beforeend', this._qualityPip(q));
         cell.insertAdjacentHTML('beforeend', glyphMark(this.game, id));   // glyphs bound on it (enchantui.js)
@@ -1688,6 +1707,11 @@ export class UI {
         cell.textContent = capitalize(slot);
       }
       layout.appendChild(cell);
+      if (animate && key && previous !== key && receiptCount < 4) {
+        equipIn(cell.firstElementChild, this.game);
+        receiptCount++;
+      }
+      if (focusSlot === slot && id) cell.focus({ preventScroll: true });
     }
     const b = this.game.equipment.bonuses();
     const speed = this.game.attackInterval();   // what you really get, spells and attack speed % included

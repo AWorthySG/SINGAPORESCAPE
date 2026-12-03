@@ -172,7 +172,7 @@ export class Beekeeping {
       if (why) { g.msg(why); g.player.clearAction(); this._autoNext(o); return; }
       act.mode = this.state(o) === 'full' ? 'harvest' : 'stock';
       act.left = act.mode === 'harvest' ? HARVEST_TICKS : STOCK_TICKS;
-      g.bus.emit('skillpose', { id: act.mode === 'harvest' ? 'farm_harvest' : 'farm_plant', prop: act.mode === 'harvest' ? 'bee_smoker' : FRAME, target: o });
+      g.bus.emit('skillpose', { action: act, duringWork: true, prop: act.mode === 'harvest' ? 'bee_smoker' : FRAME, target: o });
       if (act.mode === 'harvest') g.spawnPoof?.(o.x * 32 + 16, o.y * 32 + 8, '#d8d8d0');   // a puff of the smoker
     }
     if (--act.left > 0) return;

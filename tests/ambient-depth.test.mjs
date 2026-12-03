@@ -123,3 +123,55 @@ test('perched critters join the upright sprite pass, with the gecko in front of 
   assert.deepEqual(next, [standing[0]], 'the departing bird uses the air pass');
   assert.equal(next[0], standing[0], 'no reallocation of the perched drawable');
 });
+
+test('birds push off in succession and an individual hop eases between safe positions', () => {
+  const world = { inBounds: () => true, terrainAt: () => TERRAIN.STONE, objectAt: () => null, isBlocked: () => false };
+  const env = { world, zone: 'Kampong Glam', night: 0, px: -900, py: -900 };
+  const critters = new Critters(1);
+  critters.rnd = () => 0.2;
+  const bird = critters._trySpawn(env, 0, 0, 640, 480), start = bird.x;
+  critters.update(16, env, 0, 0, 640, 480);
+  assert.equal(bird.x, start, 'the hop starts at the planted foot');
+  assert.ok(bird.hopTo < start);
+  critters.update(100, env, 0, 0, 640, 480);
+  assert.ok(bird.x < start && bird.x > bird.hopTo, 'the hop is visibly in flight');
+  const midHop = bird.x;
+  critters.update(100, { ...env, calm: true }, 0, 0, 640, 480);
+  assert.equal(bird.x, midHop, 'reduced motion does not advance hops');
+  critters.update(100, env, 0, 0, 640, 480);
+  critters.update(20, env, 0, 0, 640, 480);
+  assert.equal(bird.x, bird.hopTo);
+
+  const amb = new AmbientLife();
+  Object.assign(amb.birds, { on: true, x: 120, y: 120, n: 2 });
+  const game = { player: { renderCenter: () => ({ x: 105, y: 120 }) } };
+  amb._updateBirds(game, 16, env.zone, 0, 0, 0, 640, 480);
+  const [first, second] = amb.birds.m;
+  assert.equal(first.dy, 0);
+  assert.ok(first.launch < second.launch);
+  amb._updateBirds(game, 60, env.zone, 0, 0, 0, 640, 480);
+  assert.ok(first.dy < 0);
+  assert.equal(second.dy, 0, 'the second bird still has its feet on the ground');
+});
+
+test('water rings expand and drift while quiet mode keeps the water glints still', (t) => {
+  const saved = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 32; naturalHeight = 32; };
+  t.after(() => { globalThis.Image = saved; });
+  const amb = new AmbientLife();
+  amb.on = true;
+  amb._water = [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0];
+  const frame = (time) => {
+    const shot = record();
+    amb.drawWater(shot.ctx, 0, 0, time);
+    return shot.stamps;
+  };
+  const a = frame(320)[0], b = frame(1320)[0];
+  assert.match(a.img.src, /particle-ripple/);
+  assert.ok(b.w > a.w && b.h > a.h, 'the surface ring expands');
+  assert.ok(b.x + b.w / 2 > a.x + a.w / 2, 'its centre drifts downwind');
+  amb.calm = true;
+  const quiet = frame(320);
+  assert.ok(quiet.length && quiet.every((d) => d.img.src.includes('particle-sparkle')));
+  assert.deepEqual(quiet, frame(1320));
+});

@@ -127,6 +127,7 @@ export function swayLean(o, t, wind, k = foliageKind(o)) {
 export class AmbientLife {
   constructor() {
     this.on = false;          // false in low graphics / while frames run slow: draw nothing
+    this.calm = false;        // keep grounded details still and leave airborne extras out
     this.wind = 0.4;
     this._seed = 0x6d2b79f5;  // its own random source
     this._gloom = 0; this._day = 1; this._night = 0; this._zone = '';
@@ -139,7 +140,7 @@ export class AmbientLife {
     this.flock = { on: false, x: 0, y: 0, vx: 0, vy: 0, n: 0, dir: 1, t: 0, sp: 'myna_fly' };
     this._flockIn = 9000;
     this.birds = { on: false, flee: false, x: 0, y: 0, t: 0, n: 0, m: [] };
-    for (let i = 0; i < BIRD_CAP; i++) this.birds.m.push({ dx: 0, dy: 0, vx: 0, vy: 0, face: 1, p: 0, sp: 'myna', hop: 0, hx: 0, hy: 0 });
+    for (let i = 0; i < BIRD_CAP; i++) this.birds.m.push({ dx: 0, dy: 0, vx: 0, vy: 0, face: 1, p: 0, sp: 'myna', hop: 0, hx: 0, hy: 0, launch: 0 });
     this._birdsIn = 1500;
     this._sprites = {};       // baked sprites by name
     this.drawn = 0;           // things drawn last frame (tests and tuning)
@@ -161,24 +162,26 @@ export class AmbientLife {
   /**
    * Per frame: the breeze, and moving the leaves, flock and town birds on.
    * The view is (ox, oy, vw, vh) in world px; `night` 0 noon .. 1 midnight;
-   * `wx` the weather's state; `low` turns it all off.
+   * `wx` the weather's state; `low` turns it all off. `calm` stills grounded details.
    */
-  update(game, dt, t, ox, oy, vw, vh, night, wx, low) {
+  update(game, dt, t, ox, oy, vw, vh, night, wx, low, calm = false) {
     dt = Math.min(100, Math.max(0, dt));
     this.on = !low;
+    this.calm = calm;
     this.drawn = 0;
     const rain = wx ? wx.rain || 0 : 0, storm = wx ? wx.storm || 0 : 0;
-    this.wind = windAt(t, rain, storm);
+    this.wind = windAt(calm ? 0 : t, rain, storm);
     if (!this.on) { this._clear(); return; }
     this._gloom = wx ? wx.gloom || 0 : 0;
     this._night = night; this._day = clamp01(1 - (night - 0.3) / 0.35);
     const zone = (this._zone = game.currentZoneName || '');
     this._px = game.player ? game.player.x : 0; this._py = game.player ? game.player.y : 0;
-    this._t = t;
+    this._t = calm ? 0 : t;
     this._world = game.world;
     this._scanWater(game.world, ox, oy, vw, vh);
-    this._updateLeaves(dt, zone, rain, ox, oy, vw, vh);
     this._roofed = !!(wx && wx.roofed);
+    if (calm) return;
+    this._updateLeaves(dt, zone, rain, ox, oy, vw, vh);
     shadowVec(game.dayPhase ? game.dayPhase() : 0.5, this._sun || (this._sun = {}));
     this._updateFlock(dt, rain, ox, oy, vw, vh);
     this._updateBirds(game, dt, zone, rain, ox, oy, vw, vh);
@@ -267,12 +270,20 @@ export class AmbientLife {
         b.flee = true; b.t = 0;
         for (let i = 0; i < b.n; i++) {
           const m = b.m[i], away = Math.sign(b.x + m.dx - p.x) || 1;
-          m.dy -= 2 * arc(m.hop / BIRD_HOP_MS); m.hop = 0;
+          // A bird already mid-hop continues straight into flight. The
+          // others push off a few frames apart rather than lifting in sync.
+          m.launch = m.hop > 0 ? 0 : i * 56 + 24;
+          if (!m.launch) m.dy -= 2 * arc(m.hop / BIRD_HOP_MS);
+          m.hop = 0;
           m.vx = away * (0.07 + this.rnd() * 0.06); m.vy = -0.09 - this.rnd() * 0.05; m.face = away;
         }
       }
       if (b.flee) {
-        for (let i = 0; i < b.n; i++) { const m = b.m[i]; m.dx += m.vx * dt; m.dy += m.vy * dt; }
+        for (let i = 0; i < b.n; i++) {
+          const m = b.m[i], step = Math.min(dt, Math.max(0, b.t - m.launch));
+          m.vy += (-0.045 - m.vy) * Math.min(1, step * 0.0024);
+          m.dx += m.vx * step; m.dy += m.vy * step;
+        }
         if (b.t > 2200) { b.on = false; this._birdsIn = 14000; }
       } else {
         // Pecking about: now and then one hops a little way and turns round.
@@ -312,7 +323,7 @@ export class AmbientLife {
       m.dx = (this.rnd() - 0.5) * 34; m.dy = (this.rnd() - 0.5) * 16; m.face = this.rnd() < 0.5 ? -1 : 1;
       const bx = Math.floor((x + m.dx) / TILE), by = Math.floor((y + m.dy) / TILE);
       if (!birdGround(w, bx, by)) { m.dx = 0; m.dy = 0; }
-      m.p = this.rnd() * 2400; m.vx = 0; m.vy = 0; m.hop = 0;
+      m.p = this.rnd() * 2400; m.vx = 0; m.vy = 0; m.hop = 0; m.launch = 0;
       const r = this.rnd(); m.sp = r < 0.4 ? 'pigeon' : r < 0.8 ? 'myna' : 'sparrow';
     }
   }
@@ -320,7 +331,7 @@ export class AmbientLife {
   /** How far a plant leans in the breeze right now (0 when switched off; the
    *  low plants only within SWAY_NEAR tiles of you). */
   lean(o, t) {
-    if (!this.on) return 0;
+    if (!this.on || this.calm) return 0;
     const k = foliageKind(o);
     if (LOW_PLANTS.has(k) && (Math.abs(o.x - this._px) > SWAY_NEAR || Math.abs(o.y - this._py) > SWAY_NEAR)) return 0;
     return swayLean(o, t, this.wind, k);
@@ -413,8 +424,11 @@ export class AmbientLife {
         const size = 100 + h * 68, foot = y + TILE / 2;
         ctx.globalAlpha = canopy.shade * daylight;
         ctx.drawImage(shade, x - size * 0.45, foot - size * 0.31, size, size * 0.63);
-        ctx.globalAlpha = canopy.light * daylight;
-        ctx.drawImage(sun, x + 3, foot - size * 0.19, size * 0.8, size * 0.53);
+        // Light catches the gaps as a gust moves through the same canopy.
+        const breeze = this.calm ? 0 : localWind(o.x * TILE, o.y * TILE, this._t, this.wind);
+        const drift = breeze * Math.sin(this._t * 0.0019 + h * 12);
+        ctx.globalAlpha = canopy.light * daylight * (1 + drift * 0.13);
+        ctx.drawImage(sun, x + 3 + drift * 5, foot - size * 0.19, size * 0.8, size * 0.53);
       }
       if (++n >= GROUND_ACCENT_CAP) break;
     }
@@ -428,7 +442,7 @@ export class AmbientLife {
   drawGround(ctx, objs, ox, oy, t, upright = false) {
     if (!this.on) return;
     const f = this.flock;
-    if (f.on) {
+    if (f.on && !this.calm) {
       // The flock's shadows: well below the birds (they fly high), cast along
       // the sun's line, so they slide over the ground off to one side (airdepth.js).
       const sh = flockShadow(FLOCK_HEIGHT, this._sun, f.dir, this._fsh || (this._fsh = {}));
@@ -455,16 +469,18 @@ export class AmbientLife {
   }
 
   _standing(ctx, objs, ox, oy, t, pj) {
+    if (this.calm) t = 0;
     this._cats(ctx, objs, ox, oy, t, pj);
     const b = this.birds;
-    if (b.on && !b.flee) {
+    if (b.on) {
       for (let i = 0; i < b.n; i++) {
         const m = b.m[i], x = b.x + m.dx - ox, y = b.y + m.dy - oy;
+        if (b.flee && b.t >= m.launch) continue;
         if (pj) applyRow(ctx, pj, y + 2.5);
-        const lift = 2 * arc(m.hop / BIRD_HOP_MS);
-        const peck = Math.sin(m.p * 0.006 + i) > 0.6;
+        const lift = this.calm ? 0 : 2 * arc(m.hop / BIRD_HOP_MS);
+        const peck = !b.flee && !this.calm && Math.sin(m.p * 0.006 + i) > 0.6;
         // A pigeon bobs through its painted pecking loop; mynas and sparrows peck now and then.
-        const img = m.sp === 'pigeon' ? fxLoop('critter', 'pigeon_peck', t, PECK_MS, i * 397) : fxImage(`critter-${m.sp}${peck ? '_peck' : ''}`);
+        const img = m.sp === 'pigeon' && !b.flee && !this.calm ? fxLoop('critter', 'pigeon_peck', t, PECK_MS, i * 397) : fxImage(`critter-${m.sp}${peck ? '_peck' : ''}`);
         ctx.fillStyle = 'rgba(34,48,74,0.18)';
         ctx.beginPath(); ctx.ellipse(x, y + 2.5, 4, 1.3, 0, 0, Math.PI * 2); ctx.fill();
         if (img) drawFx(ctx, img, x, y - 3 - lift, m.sp === 'pigeon' ? 13 : 12, m.face < 0);
@@ -477,6 +493,7 @@ export class AmbientLife {
   /** Glints and ripples on the water, below structures like the Buloh boardwalk. */
   drawWater(ctx, ox, oy, t) {
     if (!this.on) return;
+    if (this.calm) t = 0;
     const w = this._water, n = w.length >> 1;
     if (!n) return;
     const day = this._day, clear = 1 - clamp01(this._gloom * 1.4);
@@ -488,13 +505,16 @@ export class AmbientLife {
     if (!img && !fxLoop('particle', 'sparkle', 0, 0, 0, 0)) return;
     // A few rings spreading on the water too (the painted ripple loop), by day and night.
     ctx.save();
-    for (let i = 0; i < RIPPLE_CAP; i++) {
+    for (let i = 0; i < RIPPLE_CAP && !this.calm; i++) {
       const ph = (t + i * 1231) / 2600, cyc = Math.floor(ph), f = ph - cyc;
       const k = Math.floor(tileHash(i, cyc, 21) * n) * 2;
       const rip = fxLoop('particle', 'ripple', 0, 0, 0, f);
       if (!rip) break;
-      ctx.globalAlpha = Math.sin(f * Math.PI) * 0.75 * (0.4 + 0.6 * clear) * water;
-      ctx.drawImage(rip, w[k] * TILE + 3 - ox, w[k + 1] * TILE + 12 - oy, 26, 10);
+      // A disturbance spreads in place while the surface carries the
+      // centre slightly downwind. It fades at the edge of its water tile.
+      const r = 4 + f * 8;
+      ctx.globalAlpha = Math.sin(f * Math.PI) * (1 - f * 0.33) * 0.75 * (0.4 + 0.6 * clear) * water;
+      ctx.drawImage(rip, w[k] * TILE + 16 + f * this.wind * 3 - r - ox, w[k + 1] * TILE + 17 - r * 0.4 - oy, 2 * r, 0.8 * r);
       this.drawn++;
     }
     const count = Math.min(GLINT_CAP, Math.ceil(n / 5));
@@ -504,7 +524,8 @@ export class AmbientLife {
       const ph = (t + i * 397) / period, cyc = Math.floor(ph), f = ph - cyc;
       const h = tileHash(i, cyc, 7);
       const k = Math.floor(h * n) * 2;
-      const x = w[k] * TILE + 4 + tileHash(i, cyc, 8) * (TILE - 8) - ox, y = w[k + 1] * TILE + 4 + tileHash(i, cyc, 9) * (TILE - 8) - oy;
+      const x = w[k] * TILE + 6 + tileHash(i, cyc, 8) * (TILE - 14) + f * this.wind * 3 - ox;
+      const y = w[k + 1] * TILE + 6 + tileHash(i, cyc, 9) * (TILE - 12) - oy;
       const s = Math.sin(f * Math.PI), a = s * s * strength;
       if (a < 0.03) continue;
       const r = (3 + h * 4) * (0.6 + 0.4 * s);
@@ -565,6 +586,7 @@ export class AmbientLife {
   /** Over the objects they belong to: steam rising off hawker stalls and ranges. */
   drawOver(ctx, objs, ox, oy, t, pj = null) {
     if (!this.on || !objs) return;
+    if (this.calm) t = 0;
     let img = null;
     ctx.save();
     for (const o of objs) {
@@ -599,7 +621,7 @@ export class AmbientLife {
   /** In the air (under the light pass, so dusk and night colour them too):
    *  leaves and petals on the breeze, startled town birds, the flock overhead. */
   drawAir(ctx, ox, oy, t, pj = null) {
-    if (!this.on) return;
+    if (!this.on || this.calm) return;
     ctx.save();
     for (const l of this.leaves) {
       if (!l.on) continue;
@@ -624,6 +646,7 @@ export class AmbientLife {
     if (b.on && b.flee) {
       for (let i = 0; i < b.n; i++) {
         const m = b.m[i], x = b.x + m.dx - ox, y = b.y + m.dy - oy;
+        if (b.t < m.launch) continue;
         if (pj) applyRow(ctx, pj, y);
         const up = Math.sin(t * 0.05 + i * 1.7) > 0;
         const img = m.sp === 'sparrow' ? fxImage(`critter-sparrow_${up ? 'up' : 'down'}`) : fxLoop('critter', `${m.sp}_fly`, t, WING_MS, i * 170);

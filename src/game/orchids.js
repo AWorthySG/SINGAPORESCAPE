@@ -207,7 +207,7 @@ export class OrchidHouse {
     if (this.whyNot(pot, a.job, a.kind, a.father)) { this._after(a); return; }   // (someone else's cut, a seedling gone)
     g.player.stop();
     a.t = (a.t || 0) + 1;
-    if (a.t === 1) g.bus.emit('skillpose', { id: a.job === 'pot' ? 'farm_plant' : 'farm_harvest', prop: a.job === 'pot' ? ORCHID_BY_ID[a.kind]?.seedling : null, target: pot });
+    if (a.t === 1) g.bus.emit('skillpose', { action: a, duringWork: true, target: pot });
     if (a.t < ORCHID_TICKS[a.job]) return;
     if (a.job === 'pot') this._pot(pot, a.kind);
     else if (a.job === 'cut') this._cut(pot);

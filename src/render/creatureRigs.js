@@ -7,7 +7,7 @@
 // are measured from the sheets; the motions are shared by body plan.
 import { TICK_MS } from '../config.js';
 import { HOLD_END, STRIKE_AT, WIND_END, swingBeats, travelPhase } from './motionkit.js';
-import { lionTell } from './creatureanim.js';
+import { bossBrace, bossRecoil, bossRelease, lionTell } from './creatureanim.js';
 
 const ease = (x) => 1 - (1 - x) * (1 - x);
 // Wind-up, strike, hold and recovery of an attack swing (attackK runs 0..1),
@@ -15,8 +15,14 @@ const ease = (x) => 1 - (1 - x) * (1 - x);
 const atkPhase = swingBeats;
 const walking = (o) => o.move ?? (o.moving ? 1 : 0);
 const cast = (o) => (o.castK > 0 ? Math.sin(o.castK * Math.PI) : 0);
+const motionWeight = (o) => o.calm ? .48 : 1;
+const release = (o) => bossRelease(o.castK) * motionWeight(o);
+const recoil = (o) => bossRecoil(o.castK) * motionWeight(o);
+const brace = (o) => bossBrace(o.windAge) * motionWeight(o);
 // Snarling, roaring or angry faces show while a blow lands or a signature move plays.
 const fierce = (o) => { const a = atkPhase(o.attackK ?? -1); return (a && (a.hit > 0.15 || a.wind > 0.6)) || o.castK > 0; };
+// Bosses hold the roar through the main release, close on the recoil.
+const bossRoars = (o) => (o.castK > 0 ? o.castK >= .045 && o.castK < .54 : fierce(o)) || o.windAge >= 430;
 // How far through its stride a walker is, in radians. It follows the ground
 // covered (o.walk counts tiles walked, as for the hero), not the clock, so the
 // legs never pace on the spot or slide along: `spd` is the swing's speed at an
@@ -27,7 +33,9 @@ export const gaitPhase = (t, o, spd) => (typeof o.walk === 'number' ? o.walk * s
 // A limb swinging with the walk (opposite pairs on opposite beats), barely stirring at rest.
 export const stride = (pair, amp, spd = 0.022) => (t, o) => {
   const m = walking(o);
-  return Math.sin(gaitPhase(t, o, spd) + (pair ? Math.PI : 0)) * amp * m + Math.sin(t * 0.003 + pair) * 0.03 * (1 - m);
+  const a = Math.sin(gaitPhase(t, o, spd) + (pair ? Math.PI : 0));
+  const plant = a * (.76 + .24 * Math.abs(a));
+  return plant * amp * m * (o.calm ? .64 : 1) + (o.calm ? 0 : Math.sin(t * 0.003 + pair) * 0.03 * (1 - m));
 };
 const sway = (amp, spd, ph = 0) => (t, o) => Math.sin(travelPhase(t, o.walk, spd, spd * 1.8) + ph) * amp;
 // The striking limb: drawn back on the wind-up, thrown forward on the blow.
@@ -35,7 +43,13 @@ const strike = (back, fwd, idle = 0.04, ph = 0) => (t, o) => {
   const a = atkPhase(o.attackK ?? -1);
   return a ? -back * a.wind + fwd * a.hit : Math.sin(t * 0.0032 + ph) * idle;
 };
-const wingBeat = (t, speed, phase = 0) => Math.sin(t * (speed || 0.02) + phase);
+const wingBeat = (t, o, speed, phase = 0) => {
+  const a = atkPhase(o.attackK ?? -1);
+  const flap = Math.sin(t * (speed || .02) + phase) * (o.calm ? .55 : 1);
+  // Gather the wings on approach and open them through the hit. The wings
+  // are still hinged to the original pose, so a dive keeps its silhouette.
+  return a ? flap * (1 - a.wind * .64 - a.hit * .40) - a.wind * .32 + a.hit * .48 : flap;
+};
 
 const BOSS_STRIKE_RECOVERY = 0.9;
 const joinedStrike = (attackK) => attackK >= WIND_END && attackK < BOSS_STRIKE_RECOVERY;
@@ -57,7 +71,7 @@ function bossLimbSwing(t, o, strikeJoin = 0) {
       : Math.max(0, (attackK - HOLD_END) / (BOSS_STRIKE_RECOVERY - HOLD_END));
     join = strikeJoin * k * k * (3 - 2 * k);
   }
-  return angle + join - cast(o) * 0.3;
+  return angle + join - release(o) * .31 + recoil(o) * .092 - brace(o) * .085;
 }
 
 // Motions by body plan: part name -> { swing, swap (alternate picture), grow }.
@@ -97,17 +111,17 @@ const PLANS = {
   flier: {
     // The folded far wings keep their shoulder joins. The near-wing drafts
     // either separate from the body or jump too far when the pose changes.
-    wing_far: { swing: (t, o, speed) => wingBeat(t, speed, 0.4) * 0.38, swap: ['wing_far_down', (o, t, speed) => wingBeat(t, speed, 0.4) < -0.8] },
-    wing_near: { swing: (t, o, speed) => wingBeat(t, speed) * 0.45 },
+    wing_far: { swing: (t, o, speed) => wingBeat(t, o, speed, 0.4) * .38, swap: ['wing_far_down', (o, t, speed) => wingBeat(t, o, speed, 0.4) < -.8] },
+    wing_near: { swing: (t, o, speed) => wingBeat(t, o, speed) * .45 },
     feet: { swing: (t, o) => { const m = walking(o); return Math.sin(gaitPhase(t, o, 0.0072)) * 0.08 * m + Math.sin(t * 0.004) * 0.08 * (1 - m); } },
   },
   // Bosses: idle sway, a lunge with the main limb, and a roar with the crown or gem flaring on a signature move.
   boss: {
-    tail: { swing: sway(0.12, 0.0045) },
-    limb2: { swing: (t, o) => Math.sin(t * 0.003 + 2) * 0.05 - cast(o) * 0.22 },
+    tail: { swing: (t, o) => Math.sin(travelPhase(t, o.walk, .0045, .0081)) * (o.calm ? .06 : .12) + recoil(o) * .085 },
+    limb2: { swing: (t, o) => Math.sin(t * .003 + 2) * .05 - release(o) * .24 + recoil(o) * .08 - brace(o) * .05 },
     limb: { swing: bossLimbSwing, swap: ['limb_strike', bossStrikeLimb] },
-    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return (a ? -0.06 * a.wind + 0.08 * a.hit : Math.sin(t * 0.0021) * 0.035) - cast(o) * 0.08; }, swap: ['head_roar', fierce] },
-    gem: { grow: (t, o) => 1 + Math.sin(t * 0.004) * 0.04 + cast(o) * 0.3 },
+    head: { swing: (t, o) => { const a = atkPhase(o.attackK ?? -1); return (a ? -.06 * a.wind + .08 * a.hit : Math.sin(t * .0021) * .035) - release(o) * .105 + recoil(o) * .045 + brace(o) * .064; }, swap: ['head_roar', bossRoars] },
+    gem: { grow: (t, o) => 1 + (o.calm ? 0 : Math.sin(t * .004) * .04) + release(o) * .26 + brace(o) * .1 },
   },
   // --- Part E plans: snakes, swimmers and the pitcher plant ---
   // Snakes: the head sways, rears back on the wind-up and strikes with its fangs out; the tail tip flicks
@@ -158,7 +172,7 @@ const BODY = {
 const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, bunker_bat: 0.026, storm_drake: 0.013, garuda_fledgling: 0.016 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
-const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, speed) < -0.8] };
+const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, o, speed) < -.8] };
 
 // --- measured from the sheets (tools: cut, fit against the assembled picture, bake) ---
 const RIG_DATA = {
@@ -911,7 +925,7 @@ function build(id, d) {
       swap: p.swap ? (motion ? (o, t) => p.swap[1](o, t, motion) : p.swap[1]) : null,
     };
   }
-  return { kind: d.kind, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.body || d.plan] || null };
+  return { kind: d.kind, plan: d.body || d.plan, fit: d.fit, ground: d.ground || 1, order: d.order, files, parts, body: BODY[d.body || d.plan] || null };
 }
 // The body plans that move the whole picture as well as its parts (for tests).
 export const bodyPlans = () => Object.keys(BODY);

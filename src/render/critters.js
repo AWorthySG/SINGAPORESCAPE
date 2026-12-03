@@ -3,6 +3,7 @@ import { TERRAIN } from '../data/world.js';
 import { tileLift } from '../game/relief.js';
 import { fxImage, fxTinted, fxLoop, drawFx } from './fxart.js';
 import { applyRow } from './projection.js';
+import { arc } from './motionkit.js';
 
 // Ambient critters: butterflies over grass and flowers by day, fireflies near
 // water and jungle at night, birds that sit on the ground and flutter off when
@@ -29,17 +30,20 @@ const PERCH = new Set(['wall', 'bank', 'stall', 'transport', 'lamp', 'shrine']);
 const BLUEBOTTLE = new Set(['Kampong Glam', 'Chinatown', 'Marina Bay', 'Gardens by the Bay', 'Pulau Ubin', 'Kranji Farmlands']);
 const FLAP_MS = 90;     // a butterfly's or sunbird's wingbeat frame
 const GLOW_MS = 260;    // a firefly's glow frame
+const HOP_MS = 210;
+const birdLift = (c) => 3.2 * arc(c.hop / HOP_MS);
 
 export class Critters {
   constructor(cap = CRITTER_CAP) {
     this.pool = [];
     for (let i = 0; i < cap; i++) {
       const c = { on: false, kind: 0, x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, max: 1,
-        phase: 0, flee: false, col: '', sp: '', ax: 0, ay: 0, next: 0, perch: null };
+        phase: 0, flee: false, col: '', sp: '', ax: 0, ay: 0, next: 0, perch: null, hop: 0, hopFrom: 0, hopTo: 0 };
       c.standing = { sortY: 0, lift: 0, z: 1.5, draw: () => this._drawStanding(c) };
       this.pool.push(c);
     }
     this._spawnIn = 0;
+    this.calm = false;
     // Its own random source, so critters never shift the game's Math.random rolls.
     this._seed = 0x2545f491;
   }
@@ -56,18 +60,20 @@ export class Critters {
   /**
    * Move them on, drop any that left the view (ox, oy, vw, vh: the view in
    * world px), and now and then spawn one somewhere fitting inside it.
-   * `env`: { world, zone, night (0..1), px, py (the player's centre), low }.
+   * `env`: { world, zone, night (0..1), px, py (the player's centre), low, calm }.
    */
   update(dt, env, ox, oy, vw, vh) {
     dt = Math.min(100, Math.max(0, dt));
+    this.calm = !!env.calm;
     const cap = env.low ? CRITTER_CAP_LOW : CRITTER_CAP;
     let live = 0;
     for (const c of this.pool) {
       if (!c.on) continue;
-      this._move(c, dt, env);
+      if (!this.calm) this._move(c, dt, env);
       if (c.x < ox - MARGIN || c.y < oy - MARGIN || c.x > ox + vw + MARGIN || c.y > oy + vh + MARGIN || c.life <= 0) c.on = false;
       else live++;
     }
+    if (this.calm) return;
     this._spawnIn -= dt;
     if (this._spawnIn <= 0) {
       this._spawnIn = 220 + this.rnd() * 300;
@@ -106,7 +112,7 @@ export class Critters {
     if (kind < 0) return null;
     const c = this._free();
     if (!c) return null;
-    c.on = true; c.kind = kind; c.t = 0; c.flee = false; c.phase = this.rnd() * 6.28; c.next = 0;
+    c.on = true; c.kind = kind; c.t = 0; c.flee = false; c.phase = this.rnd() * 6.28; c.next = 0; c.hop = 0;
     c.vx = 0; c.vy = 0; c.sp = ''; c.perch = kind === GECKO ? o : null;
     if (kind === BUTTERFLY) {
       c.x = wx + (this.rnd() - 0.5) * 16; c.y = wy - 10; c.max = c.life = 9000 + this.rnd() * 6000;
@@ -153,15 +159,29 @@ export class Critters {
       c.y += Math.cos(c.t * 0.0009 + c.phase * 1.3) * 0.004 * dt;
     } else if (c.kind === BIRD) {
       if (!c.flee && (d < BIRD_FLEE || c.life < 1500)) {
-        // Off it goes: up and away from you.
-        c.flee = true; c.vx = (dx / d) * 0.1 + (dx >= 0 ? 0.03 : -0.03); c.vy = -0.07;
+        // Continue from the height of a hop into a quick climb, then glide.
+        c.y -= birdLift(c); c.hop = 0;
+        c.flee = true; c.vx = (dx / d) * 0.1 + (dx >= 0 ? 0.03 : -0.03); c.vy = -0.16;
         c.ax = c.vx < 0 ? -1 : 1; c.life = Math.max(c.life, 2500);
       }
-      if (c.flee) { c.vy -= 0.00012 * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
-      else if (c.t > c.next) {
+      if (c.flee) {
+        c.vy += (-0.06 - c.vy) * Math.min(1, dt * 0.0028);
+        c.x += c.vx * dt; c.y += c.vy * dt;
+      } else if (c.hop > 0) {
+        c.hop = Math.max(0, c.hop - dt);
+        const p = 1 - c.hop / HOP_MS;
+        c.x = c.hopFrom + (c.hopTo - c.hopFrom) * p * p * (3 - 2 * p);
+      } else if (c.t > c.next) {
         // Now and then a little hop, or a turn to look the other way.
         c.next = c.t + 600 + this.rnd() * 1400;
-        if (this.rnd() < 0.5) c.x += (this.rnd() - 0.5) * 8; else c.ax = -c.ax;
+        if (this.rnd() < 0.5) {
+          const delta = (4 + this.rnd() * 6) * c.ax;
+          const x = Math.floor((c.x + delta) / TILE), y = Math.floor(c.y / TILE);
+          const w = env.world;
+          if (w && w.inBounds(x, y) && !w.isBlocked(x, y) && w.terrainAt(x, y) !== TERRAIN.WATER) {
+            c.hopFrom = c.x; c.hopTo = c.x + delta; c.hop = HOP_MS;
+          } else c.ax = -c.ax;
+        } else c.ax = -c.ax;
       }
     } else {
       if (!c.flee && d < GECKO_FLEE) { c.flee = true; c.life = Math.min(c.life, 320); }
@@ -193,7 +213,7 @@ export class Critters {
     const ctx = this._standingCtx, a = ctx.globalAlpha;
     ctx.globalAlpha = this._alpha(c);
     const x = c.x - this._standingOx, y = c.y - this._standingOy - c.standing.lift;
-    if (c.kind === BIRD) drawSitting(ctx, c, x, y);
+    if (c.kind === BIRD) drawSitting(ctx, c, x, y, this.calm ? 0 : birdLift(c));
     else if (!artGecko(ctx, c, x, y)) drawGecko(ctx, c, x, y);
     ctx.globalAlpha = a;
   }
@@ -202,6 +222,7 @@ export class Critters {
    *  everything. In the depth view (`pj`) each at its own row's place and
    *  scale (projection.js), as the ground under it is drawn. */
   drawAir(ctx, ox, oy, timeMs, pj = null) {
+    if (this.calm) return;
     let glow = false;
     for (const c of this.pool) {
       if (!c.on || c.kind === GECKO || (c.kind === BIRD && !c.flee)) continue;
@@ -290,13 +311,13 @@ function artButterfly(ctx, c, x, y, t) {
   return true;
 }
 
-function artSitting(ctx, c, x, y) {
-  const peck = c.sp !== 'kingfisher' && Math.max(0, Math.sin(c.t * 0.008 + c.phase)) > 0.92;
+function artSitting(ctx, c, x, y, lift) {
+  const peck = !lift && c.sp !== 'kingfisher' && Math.max(0, Math.sin(c.t * 0.008 + c.phase)) > 0.92;
   const img = fxImage(`critter-${c.sp}${peck ? '_peck' : ''}`);
   if (!img) return false;
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
   ctx.beginPath(); ctx.ellipse(x, y + 2.5, 4, 1.3, 0, 0, 6.283); ctx.fill();
-  drawFx(ctx, img, x, y - 3, c.sp === 'kingfisher' ? 14 : 12, c.ax < 0);   // painted facing right
+  drawFx(ctx, img, x, y - 3 - lift, c.sp === 'kingfisher' ? 14 : 12, c.ax < 0);   // painted facing right
   return true;
 }
 
@@ -320,13 +341,14 @@ function artGecko(ctx, c, x, y) {
   return true;
 }
 
-function drawSitting(ctx, c, x, y) {
-  if (artSitting(ctx, c, x, y)) return;
+function drawSitting(ctx, c, x, y, lift) {
+  if (artSitting(ctx, c, x, y, lift)) return;
   // A plump little bird pecking about: body, head, a beak and a tail.
-  const peck = Math.max(0, Math.sin(c.t * 0.008 + c.phase)) > 0.92 ? 1.2 : 0;
+  const peck = !lift && Math.max(0, Math.sin(c.t * 0.008 + c.phase)) > 0.92 ? 1.2 : 0;
   const f = c.ax;
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
   ctx.beginPath(); ctx.ellipse(x, y + 2.5, 3.5, 1.2, 0, 0, 6.283); ctx.fill();
+  y -= lift;
   ctx.fillStyle = c.col; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
   ctx.beginPath(); ctx.moveTo(x - f * 3, y - 1); ctx.lineTo(x - f * 6, y - 3); ctx.lineTo(x - f * 5.5, y); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.ellipse(x, y - 1, 3.6, 2.6, 0, 0, 6.283); ctx.fill(); ctx.stroke();

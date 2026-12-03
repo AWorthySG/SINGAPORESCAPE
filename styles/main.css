@@ -2910,10 +2910,7 @@ button .ui-ic { margin-right: 2px; }
 #context-menu .ctx-item .ctx-target { font-weight: var(--fw-label); }
 
 /* ---------- Motion ---------- */
-/* Tab switches cross-fade with a short slide; windows pop in and, through a
-   still copy made by uifx.js, sink and fade away when closed. */
-.panel-view { animation: uiViewIn var(--ui-med) var(--ui-ease-out); }
-@keyframes uiViewIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+/* Windows use a still copy made by uifx.js to sink and fade away when closed. */
 .modal-ghost {
   position: absolute; inset: 0; z-index: 81; display: flex; align-items: center; justify-content: center;
   background: rgba(28,27,25,0.35); pointer-events: none; animation: uiFadeOut .18s ease-in forwards;
@@ -3763,10 +3760,9 @@ button:focus-visible, .tab-btn:focus-visible, [role="button"]:focus-visible, [ro
   box-shadow: inset 0 2px 0 rgba(34,48,74,0.1);
 }
 
-/* ---- Gentle opening: windows pop, panels and pages fade up ---- */
+/* ---- Gentle opening: windows pop and tooltips fade in ---- */
 @media (prefers-reduced-motion: no-preference) {
   #modal-overlay:not(.hidden) { animation: kitFade .18s ease-out both; }
-  #sidepanel:not(.collapsed) .panel-view:not(.hidden) { animation: kitRise .2s var(--ease-out) both; }
   #context-menu:not(.hidden) { animation: kitPop .14s var(--ease-pop) both; transform-origin: 0 0; }
   #tooltip:not(.hidden) { animation: kitFade .12s ease-out both; }
 }
@@ -3776,7 +3772,6 @@ button:focus-visible, .tab-btn:focus-visible, [role="button"]:focus-visible, [ro
 }
 @keyframes kitFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes kitPop { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes kitRise { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* Desktops blur the world a touch behind a window (phones skip the cost). */
 @media (hover: hover) and (pointer: fine) {
   #modal-overlay { -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }

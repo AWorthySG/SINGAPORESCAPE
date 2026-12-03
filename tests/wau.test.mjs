@@ -140,7 +140,7 @@ test('a flight takes its ticks however you tap; a tug in a gust\'s window carrie
   // A flight with no gusts caught pays less (but still pays), all three half as much again.
   assert.ok(g.wau.flightXp('wau_kucing', 0) > 0 && g.wau.flightXp('wau_kucing', 3) / g.wau.flightXp('wau_kucing', 0) > 1.6);
   assert.equal(g.wau.wear.wau_kucing, 1);
-  assert.equal(actionClipId({ type: 'wau', t: 3 }), 'fish_rod');
+  assert.equal(actionClipId({ type: 'wau', t: 3 }), 'wau_fly');
 });
 
 test('auto fly launches again as each kite lands, catches two gusts of three, and wears kites out after their flights', () => {

@@ -13,6 +13,7 @@ import { drawCreature } from '../src/render/sprites.js';
 import { CREATURE_RIGS } from '../src/render/creatureRigs.js';
 import {
   animSeed, animTempo, stepLift, stepRock, fidget, FIDGET_MS, hitFlash, flinch, HURT_MS,
+  bossBrace, bossRelease, bossRecoil, creatureGait, creatureKinetics,
   windupAge, telegraphGlow, telegraphShake, spawnPose, deathPose, hazardPulse, hazardIn, lionTell, townGesture,
 } from '../src/render/creatureanim.js';
 
@@ -82,6 +83,41 @@ test('a walker lifts mid-stride and plants on each tile, rocking one way then th
   let worst = 0;
   for (let i = 1; i < 200; i++) worst = Math.max(worst, Math.abs(stepLift(i * 0.0278) - stepLift((i - 1) * 0.0278)));
   assert.ok(worst < 0.1, `no jumps between frames (${worst})`);
+});
+
+test('heavy steps stay planted longer, skitterers take short double steps, and slimes spring', () => {
+  const frame = (sprite, walk, calm = false, move = 1) => creatureGait({ walk, move, calm }, 700, 19,
+    creatureKinetics(sprite), false, {});
+  assert.ok(frame('golem', .18).dy >= 0 && frame('beast', .18).dy < -.2);
+  assert.ok(frame('slime', .53).dy < frame('beast', .53).dy - .7);
+  assert.ok(frame('slime', 0).sy < frame('golem', 0).sy, 'gelatin compresses more than stone');
+  assert.ok(Math.abs(frame('spider', .24).dy - frame('spider', .74).dy) < 1e-9);
+  assert.ok(Math.abs(frame('spider', .5).dy) < 1e-9, 'the second set of feet plants halfway through the tile');
+  assert.ok(Math.abs(frame('beast', .48, true).dy) < Math.abs(frame('beast', .48).dy) * .4);
+  assert.equal(frame('beast', .48, true).rot, 0);
+  assert.ok(Math.abs(frame('beast', .48, false, .1).dy) < .3, 'eases down as movement weight falls');
+  const glide = creatureKinetics('beast', null, 'swim');
+  const opts = { walk: .46, move: 1 };
+  const out = {};
+  assert.equal(creatureGait(opts, 900, 19, glide, false, out), out);
+  assert.ok(Math.abs(out.dy) < .6, 'a swimmer glides rather than hopping');
+});
+
+test('a boss braces before the blow and opens quickly at release, then recoils to rest', () => {
+  assert.equal(bossBrace(-1), 0);
+  assert.ok(bossBrace(300) > .5);
+  assert.equal(bossBrace(550), 1);
+  assert.equal(bossRelease(0), 0);
+  assert.equal(bossRelease(.14), 1);
+  assert.equal(bossRecoil(.14), 0);
+  assert.ok(bossRelease(.5) < .32 && bossRecoil(.5) > .6);
+  assert.ok(bossRelease(1) < 1e-9 && bossRecoil(1) < 1e-9);
+  const { head, limb } = CREATURE_RIGS.durian_behemoth.parts;
+  assert.ok(head.swing(0, { windAge: 500 }) > .05);
+  assert.ok(head.swing(0, { castK: .14 }) < -.1);
+  assert.ok(Math.abs(head.swing(0, { castK: .14, calm: true })) < .054);
+  assert.ok(head.swap({ castK: .22 }) && !head.swap({ castK: .6 }));
+  assert.ok(limb.swing(0, { castK: .14 }) < -.3 && limb.swing(0, { castK: .64 }) > 0);
 });
 
 test('idle fidgets come now and then, on each creature\'s own clock', () => {

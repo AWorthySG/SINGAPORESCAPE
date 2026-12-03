@@ -26,9 +26,9 @@
 import { clamp, lerp } from '../core/utils.js';
 import { classAccent } from '../data/classColours.js';
 import { heroLit } from './herolight.js';
-import { heroWalk } from './motionkit.js';
+import { heroCarry, heroWalk } from './motionkit.js';
 import { drawGripHand } from './heroanim.js';
-import { drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, exactWeapons, heldMotion, releasedItem, supportPoint, supportsGrip } from './heldWeapons.js';
 import { drawAvatarBackGear, drawAvatarClothing, drawAvatarHand, drawAvatarHead, drawAvatarSleeve } from './avatarLook.js';
 import { drawWornAvatarBase, drawWornBoot, drawWornShield } from './wornEquipmentArt.js';
 
@@ -466,7 +466,10 @@ export function drawRearHand(ctx, opts, id, hand, sx, sy, side, step = 0, braceW
     ctx.save();
     ctx.translate(hx, hy);
     ctx.scale(side, 1);
-    drawHeldItem(ctx, id, 0, 0, motion.angle, { off, facing: 1, finish: opts.finish, anim: opts.anim });
+    const facing = motion.facing ?? 1;
+    if (drawHeldItem(ctx, id, 0, 0, motion.angle, { off, facing, finish: opts.finish, anim: opts.anim, motion })) {
+      drawHeldCue(ctx, id, 0, 0, motion);
+    }
     ctx.restore();
   }
   if (id || dressed || !grip) drawGripHand(ctx, opts.jobClass, 'fist', sx, sy, hx, hy);
@@ -500,7 +503,8 @@ export function drawHeroBack(ctx, opts = {}) {
   const [body, footL, footR, arm, strike, paintedOther] = pics;
   const calm = opts.calm || opts.anim?.calm;
   const move = clamp(opts.gait?.move || 0, 0, 1);
-  const { step, liftB, liftF, rise } = heroWalk(opts.gait, calm);
+  const walk = heroWalk(opts.gait, calm);
+  const { step, liftB, liftF, rise } = walk;
   const breathe = Math.sin((opts.time || 0) * 0.0032) * (calm ? 0.12 : 0.35) * (1 - move) + (ch?.crouch || 0) - rise;
   // Feet where the front view has them, the soles showing as each lifts
   // (a wide stance, the Monk's, says where: [left x, right x, width]).
@@ -511,8 +515,8 @@ export function drawHeroBack(ctx, opts = {}) {
     const w = fw, h = w * img.naturalHeight / img.naturalWidth;
     ctx.drawImage(heroLit(img), x, 15 - h - lift, w, h);
   };
-  foot(footL, flx - step * 1.5, liftB + (ch?.liftB || 0), -1);
-  foot(footR, frx + step * 1.5, liftF + (ch?.liftF || 0), 1);
+  foot(footL, flx + walk.backX * 0.45, liftB + (ch?.liftB || 0), -1);
+  foot(footR, frx + walk.frontX * 0.45, liftF + (ch?.liftF || 0), 1);
 
   // The two rear arm paintings do not all share one shoulder pivot. Keep
   // their original attachment to the torso and turn that whole assembly over
@@ -520,6 +524,7 @@ export function drawHeroBack(ctx, opts = {}) {
   const turn = clamp((ch?.sword || 0) * 0.065 - (ch?.back || 0) * 0.035
     + ((ch?.draw || 0) - (ch?.release || 0)) * 0.07, -0.17, 0.17);
   ctx.save();
+  heroCarry(ctx, walk, true);
   if (turn) {
     const x = b.body[0] + b.body[2] / 2, y = b.body[1] + b.body[3];
     ctx.translate(x, y); ctx.rotate(turn); ctx.translate(-x, -y);

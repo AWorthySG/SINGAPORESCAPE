@@ -45,6 +45,8 @@ import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } fro
 import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
 import { drawAvatarHand, drawAvatarSleeve } from './avatarLook.js';
+import { motionOK } from './juice.js';
+import { skill, skillMotions, WAU_RELEASE } from './skillMotions.js';
 
 const EASE = {
   lin: (x) => x,
@@ -81,7 +83,6 @@ function sampleTrack(keys, u) {
 // ---------------- Life-skill clips ----------------
 // Mitten-arm angles: 0 hangs down, ~1.5 points at the target, ~3 is overhead.
 // Looping clips end where they start; the strike is the 'snap' key at `beat`.
-const skill = (beat, fx, tracks, more = {}) => ({ dur: 'tick', loop: true, beat, hands: true, fx, tracks, ...more });
 // One crossing lasts less than the 600 ms skill tick, including on chained laps.
 const obstacle = (tracks, beat = 0.5) => skill(beat, null, tracks, { dur: 520, loop: false });
 /** A tool's impact spark: a pulse at each beat (strength 0..1), drawn at the tool's head. */
@@ -92,28 +93,30 @@ function sparkAt(...hits) {
   return keys;
 }
 const CLIPS = {
+  ...skillMotions,
   // An overhead axe chop into the trunk at chest height: a lift onto the
   // toes, a beat held at the top, the snap down, and a jolt back off the wood
   // as it bites (the spark marks the bite; the tree shakes on the tick).
   woodcut: skill(0.72, 'chips', {
     hand: [[0, 1.3], [0.48, 2.75], [0.62, 2.9, 'out'], [0.72, 1.4, 'snap'], [0.78, 1.62, 'out'], [0.88, 1.3], [1, 1.3]],
     prop: [[0, 0.2], [0.5, -0.5], [0.62, -0.6], [0.72, 0.35, 'snap'], [0.8, 0.1], [1, 0.2]],
-    off: [[0, 1.0], [0.5, 2.2], [0.72, 1.2, 'snap'], [1, 1.0]],
-    lean: [[0, 0.02], [0.55, -0.12], [0.62, -0.13], [0.72, 0.14, 'snap'], [0.8, 0.06], [1, 0.02]],
-    bx: [[0, 0], [0.55, -1.4], [0.72, 1.6, 'snap'], [0.8, 0.6], [1, 0]],
-    by: [[0, 0], [0.5, -1], [0.62, -1.2], [0.72, 0, 'in'], [1, 0]],
-    squash: [[0, 0], [0.6, -0.05], [0.73, 0.08, 'snap'], [0.86, 0], [1, 0]],
-    liftF: [[0, 0], [0.5, 2.5], [0.7, 0, 'in'], [1, 0]],
+    off: [[0, 1.0], [0.44, 1.76], [0.62, 2.25], [0.72, 1.16, 'snap'], [0.79, 1.35, 'out'], [1, 1.0]],
+    lean: [[0, 0.02], [0.55, -0.13], [0.62, -0.16], [0.72, 0.17, 'snap'], [0.8, 0.065], [1, 0.02]],
+    bx: [[0, 0], [0.55, -1.6], [0.62, -1.8], [0.72, 2.1, 'snap'], [0.79, 0.6, 'out'], [1, 0]],
+    by: [[0, 0], [0.5, -1], [0.62, -1.4], [0.72, 0, 'in'], [1, 0]],
+    squash: [[0, 0], [0.6, -0.06], [0.73, 0.085, 'snap'], [0.81, .016], [1, 0]],
+    liftF: [[0, 0], [0.49, 2.5], [0.7, 0, 'in'], [1, 0]],
+    liftB: [[0, 0], [0.70, 0], [0.78, 1.1, 'out'], [0.92, 0, 'in'], [1, 0]],
     impact: sparkAt([0.72]),
   }),
   // A pickaxe brought right over the head and down into the rock, the body
   // following it through; the pick rings off the stone with a jolt.
   mine: skill(0.72, 'sparks', {
     hand: [[0, 1.1], [0.5, 3.0], [0.62, 3.15, 'out'], [0.72, 1.05, 'snap'], [0.77, 1.3, 'out'], [0.86, 1.05], [1, 1.1]],
-    prop: [[0, 0.3], [0.52, -0.3], [0.72, 0.5, 'snap'], [0.8, 0.3], [1, 0.3]],
+    prop: [[0, 0.3], [0.52, -0.3], [0.72, 0.5, 'snap'], [0.765, 0.32, 'out'], [0.81, 0.4], [1, 0.3]],
     off: [[0, 0.7], [0.52, 2.4], [0.72, 0.8, 'snap'], [1, 0.7]],
     lean: [[0, 0.06], [0.55, -0.15], [0.62, -0.16], [0.72, 0.22, 'snap'], [0.8, 0.12], [1, 0.06]],
-    crouch: [[0, 1], [0.55, -1.5], [0.62, -1.8], [0.74, 2.8, 'snap'], [0.85, 1.5], [1, 1]],
+    crouch: [[0, 1], [0.55, -1.5], [0.62, -1.8], [0.72, 3.3, 'snap'], [0.78, 2.65, 'out'], [0.89, 1.36], [1, 1]],
     squash: [[0, 0], [0.6, -0.05], [0.74, 0.1, 'snap'], [0.9, 0], [1, 0]],
     bx: [[0, 0], [0.62, -1], [0.72, 1.2, 'snap'], [0.78, 0.4], [1, 0]],
     liftF: [[0, 0], [0.5, 2], [0.7, 0, 'in'], [1, 0]],
@@ -245,8 +248,9 @@ const CLIPS = {
   smith: skill(0.72, 'anvil', {
     hand: [[0, 1.0], [0.18, 1.75], [0.3, 1.0, 'snap'], [0.35, 1.2, 'out'], [0.55, 2.6], [0.6, 2.65], [0.72, 0.95, 'snap'], [0.78, 1.2, 'out'], [1, 1.0]],
     prop: [[0, 0.2], [0.18, -0.1], [0.3, 0.3, 'snap'], [0.55, -0.45], [0.72, 0.4, 'snap'], [1, 0.2]],
-    off: [[0, 1.2], [0.3, 1.15], [0.72, 1.1], [0.78, 1.25], [1, 1.2]],
-    lean: [[0, 0.05], [0.3, 0.08, 'snap'], [0.55, -0.08], [0.72, 0.14, 'snap'], [1, 0.05]],
+    off: [[0, 1.2], [0.17, 1.36], [0.30, 1.12, 'snap'], [0.50, 1.27], [0.72, 1.06, 'snap'], [0.80, 1.31, 'out'], [1, 1.2]],
+    lean: [[0, 0.05], [0.3, 0.08, 'snap'], [0.55, -0.10], [0.72, 0.16, 'snap'], [0.82, 0.085], [1, 0.05]],
+    crouch: [[0, .45], [.30, 1.17, 'snap'], [.55, .05], [.72, 2.18, 'snap'], [.82, 1.2, 'out'], [1, .45]],
     by: [[0, 0], [0.55, -1], [0.72, 0, 'in'], [1, 0]],
     squash: [[0, 0], [0.31, 0.02, 'snap'], [0.4, 0], [0.74, 0.07, 'snap'], [0.88, 0], [1, 0]],
     impact: sparkAt([0.3, 0.5], [0.72]),
@@ -928,8 +932,13 @@ export const FISHING = {
   harpoon: { cast: null, wait: 'fish_harpoon', haul: 'fish_harpoon_throw', waitMin: 500 },
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
-export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
-  'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
+  'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'songbird', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
+const RECIPE_CLIPS = {
+  herblore: 'herb', hawkering: 'stir', archaeology: 'restore', pottery: 'throw_pot', tea_blending: 'blend_tea',
+  papermaking: 'press_paper', enchanting: 'weave_glyph', tinkering: 'tune_gear',
+};
+const ORCHID_CLIPS = { pot: 'orchid_pot', cut: 'orchid_cut', cross: 'orchid_cross' };
 
 function constructionClip(a) {
   const station = a.recipe?.at?.[0] || a.obj?.def?.type;
@@ -941,6 +950,7 @@ export function actionClipId(a) {
   switch (a.type) {
     case 'woodcut': return 'woodcut';
     case 'mine': return 'mine';
+    case 'forage': return 'forage';
     case 'fish': return FISH_CLIP[a.obj?.def?.tool] || 'fish_net';
     case 'cook': return 'cook';
     case 'cookdish': return 'stir';
@@ -949,8 +959,8 @@ export function actionClipId(a) {
     case 'craft': return 'craft';
     case 'hunt': return 'hunt';
     case 'dive': return 'dive';
-    case 'recipe': return a.skill === 'herblore' ? 'herb' : a.skill === 'construction' ? constructionClip(a)
-      : a.skill === 'hawkering' ? 'stir' : a.skill === 'archaeology' ? 'restore' : a.recipe?.tool === 'knife' ? 'fletch' : 'craft';
+    case 'recipe': return a.skill === 'construction' ? constructionClip(a)
+      : RECIPE_CLIPS[a.skill] || (a.recipe?.tool === 'knife' ? 'fletch' : 'craft');
     case 'excavate': return 'excavate';
     case 'firemake': return 'firemake';
     case 'farm': {
@@ -958,12 +968,11 @@ export function actionClipId(a) {
       if (o?.crop) return o.growLeft > 0 ? null : 'farm_harvest';   // just looking at a growing crop
       return a.seed || !o ? 'farm_plant' : 'farm_dig';
     }
-    // Orchid Breeding (orchids.js): potting kneels like planting, cutting and crossing like a harvest; waiting is idle.
-    case 'orchid': return a.job === 'pot' ? 'farm_plant' : a.job === 'wait' ? null : 'farm_harvest';
-    case 'hive': return a.mode === 'harvest' ? 'farm_harvest' : a.mode === 'stock' ? 'farm_plant' : null;   // Beekeeping: lifting a frame out, or sliding one in
-    case 'pen': return a.mode === 'collect' ? 'farm_harvest' : a.mode === 'feed' ? 'farm_plant' : null;   // Kampong Keeping: collecting, or filling the trough
-    // Wau Kite-making (wau.js): holding the kite's string up, as a rod is held; waiting for wind is idle.
-    case 'wau': return a.t > 0 ? 'fish_rod' : null;
+    case 'orchid': return ORCHID_CLIPS[a.job] || null;
+    case 'hive': return a.mode === 'harvest' ? 'hive_smoke' : a.mode === 'stock' ? 'hive_stock' : null;
+    case 'pen': return a.mode === 'collect' ? 'pen_collect' : a.mode === 'feed' ? 'pen_feed' : null;
+    case 'wau': return a.t > 0 ? 'wau_fly' : null;
+    case 'songbird': return a.t > 0 ? 'bird_listen' : null;
     case 'thieve': return 'pickpocket';
     case 'stall': return 'stall';
     case 'agility': return agilityClipId(a.obj);
@@ -975,7 +984,7 @@ export function actionClipId(a) {
   }
 }
 // Actions the game resolves on arrival in one go; their clip plays once after.
-const ARRIVAL = new Set(['farm', 'thieve', 'pray', 'rest', 'bury', 'offer']);
+const ARRIVAL = new Set(['farm', 'hive', 'pen', 'orchid', 'thieve', 'pray', 'rest', 'bury', 'offer']);
 
 /** The item drawn in the hero's hand for an action: their own tool where one
  *  is needed (the one wielded, else the one in the pack), else what they work. */
@@ -990,10 +999,12 @@ function itemWithTool(game, tag) {
 }
 export function actionPropId(game, a) {
   if (!a) return null;
-  const first = (r) => (Array.isArray(r?.inputs?.[0]) ? r.inputs[0][0] : r?.inputs?.[0]?.id) || null;
+  const ingredient = (input) => Array.isArray(input) ? input[0] : input?.id;
+  const first = (r) => ingredient(r?.inputs?.[0]) || null;
   switch (a.type) {
     case 'woodcut': return itemWithTool(game, 'axe');
     case 'mine': return itemWithTool(game, 'pickaxe');
+    case 'forage': return a.obj?.def?.gives || null;
     case 'fish': return itemWithTool(game, a.obj?.def?.tool || 'net');
     case 'cook': return a.rawId || null;
     case 'cookdish': return 'pot';
@@ -1003,13 +1014,18 @@ export function actionPropId(game, a) {
     case 'hunt': return itemWithTool(game, 'snare');
     case 'recipe': {
       if (a.skill === 'hawkering') return 'pot';
+      if (a.skill === 'tea_blending') {
+        const vessel = a.recipe?.inputs?.find((input) => /(?:cup|teapot|jar)$/.test(ingredient(input)));
+        return ingredient(vessel) || first(a.recipe);
+      }
+      if (a.skill === 'papermaking') return a.recipe?.result || null;
       const tool = a.recipe?.tool || (a.skill === 'archaeology' ? 'brush' : null);
       return tool ? itemWithTool(game, tool) : first(a.recipe);
     }
     case 'excavate': return itemWithTool(game, 'trowel');
     case 'firemake': return itemWithTool(game, 'tinderbox');
     case 'farm': return a.seed || null;
-    case 'orchid': return a.job === 'pot' ? ORCHID_BY_ID[a.kind]?.seedling || null : null;
+    case 'orchid': return a.job === 'pot' ? ORCHID_BY_ID[a.kind]?.seedling || null : a.job === 'cut' ? a.obj?.kind || null : a.father?.kind || null;
     case 'hive': return a.mode === 'harvest' ? 'bee_smoker' : a.mode === 'stock' ? 'hive_frame' : null;
     case 'pen': return a.mode === 'feed' ? 'kampong_feed' : a.mode === 'collect' ? (a.obj?.def?.farm === 'hens' ? 'egg' : null) : null;
     case 'bury': case 'offer': return 'bones';
@@ -1018,11 +1034,21 @@ export function actionPropId(game, a) {
 }
 
 // ---------------- Sampling ----------------
+const SOFTEN_SKILL = ['bx', 'by', 'lean', 'squash', 'liftF', 'liftB'];
 /** Sample a clip at u (0..1). Its shared hit times are indexed by hand. */
 export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
   for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u);
+  // Retain the work, its tool and the instant of contact, but make the body
+  // rock and arm travel smaller when the player asks for less motion.
+  if (clip.hands && info.calm) {
+    for (const name of SOFTEN_SKILL) ch[name] *= .35;
+    for (const name of ['hand', 'off']) {
+      const rest = clip.tracks[name]?.[0]?.[1] || 0;
+      ch[name] = rest + (ch[name] - rest) * .72;
+    }
+  }
   ch.prop = wrapWrist(ch.prop);
   ch.mix = clip.hands ? 1 : 0;
   // The clip walks the painted attack arms through their pictures (arc).
@@ -1046,7 +1072,7 @@ function stateOf(p) {
   let st = _states.get(p);
   if (!st) {
     st = { id: null, u: 0, t0: 0, from: null, out: null, lastTool: null, lastUpright: false, one: null, pending: null,
-      prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null,
+      prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, kite: null,
       swings: 0, lastSk: -1, skillSwing: false, fish: null, caught: null, crossing: null,
       blowAt: -1, blowId: null, blowMs: 0, blowShot: false, stopMs: 0, hitTimes: [] };
     _states.set(p, st);
@@ -1106,13 +1132,23 @@ function watch(game) {
   game.bus.on('equipment', retool);
   // A boss falling earns the same cheer (and the painted victory face).
   game.bus.on('sfx', (e) => { if (e === 'bossdie') stateOf(game.player).pending = { id: 'cheer', at: 0 }; });
+  const workingPose = (id, action, prop = null, target = action?.obj) => {
+    stateOf(game.player).workCue = { id, action, start: null, prop, target };
+  };
   game.bus.on('skillpose', (e) => {
     if (!e) return;
     const id = e.id || actionClipId(e.action);
     if (!CLIPS[id]?.hands) return;
     const st = stateOf(game.player);
     if (e.agility) st.crossing = { id, start: null, target: e.target };
+    else if (e.duringWork) workingPose(id, e.action, e.prop ?? actionPropId(game, e.action), e.target);
     else st.pending = { id, at: 0, action: e.action, prop: e.prop ?? actionPropId(game, e.action), target: e.target ?? e.action?.obj };
+  });
+  game.bus.on('wau', (e) => {
+    if (e === 'gust' && game.player.action?.type === 'wau') workingPose('wau_tug', game.player.action);
+  });
+  game.bus.on('songbirds', (e) => {
+    if (e === 'answer' && game.player.action?.type === 'songbird') workingPose('bird_whistle', game.player.action);
   });
   game.bus.on('xp', (e) => {
     const p = game.player, st = stateOf(p);
@@ -1153,14 +1189,15 @@ export function heroAnimFrame(game, now) {
     st.pending = null;
   }
   // Remember what the action was (and whether the hero had got to it).
-  if (a !== st.prevAction) { st.prevAction = a; st.prevClip = actionClipId(a); st.prevAt = false; st.fish = null; }
+  if (a !== st.prevAction) { st.prevAction = a; st.prevAt = false; st.fish = null; }
   // "Do all" swaps recipes inside the same action object.
   if (a?.recipe !== st.prevRecipe || a?.rawId !== st.prevRaw) {
     st.prevRecipe = a?.recipe;
     st.prevRaw = a?.rawId;
-    st.prevClip = actionClipId(a);
     st.propFor = null;
   }
+  // The same action can start flying, or switch from waiting to tending.
+  st.prevClip = actionClipId(a);
   if (a && a !== st.propFor) { st.propFor = a; st.prop = actionPropId(game, a); }
   const sk = p.swingProgress ? p.swingProgress() : -1;
   // What's in each hand: the rigs draw the off-hand weapon and a second hand
@@ -1168,7 +1205,7 @@ export function heroAnimFrame(game, now) {
   const w = game.equipment?.get?.('weapon');
   const type = w ? ITEMS[w]?.equip?.weaponType || null : null;
   const dual = !!game.equipment?.isDualWielding?.();
-  const held = { jobClass, low, calm: !!game.reduceMotion, weapon: type, offhand: dual ? game.equipment.get('shield') : null };
+  const held = { jobClass, low, calm: !motionOK(game), weapon: type, offhand: dual ? game.equipment.get('shield') : null };
   // Count attacks (a new swing starts over from 0), so dual wielders alternate
   // clips; each attack's clip then runs on its own clock (blowU).
   // Only a targeted swing or an attack already in progress replaces the
@@ -1189,6 +1226,11 @@ export function heroAnimFrame(game, now) {
   const crossing = crossClip && bu < 0 && p.alive !== false && !(game.playerStun > 0)
     && (a?.type === 'agility' || (!a && !p.isMoving)) && crossAge < dur(crossClip);
   if (cross && !crossing) st.crossing = null;
+  const workCue = st.workCue, workClip = workCue && CLIPS[workCue.id];
+  const workAge = workCue?.start == null ? 0 : now - workCue.start;
+  const cuePlaying = workClip && bu < 0 && p.alive !== false && !p.isMoving && !(game.playerStun > 0)
+    && (!a || a === workCue.action) && workAge < dur(workClip);
+  if (workCue && !cuePlaying) st.workCue = null;
   let frame;
   if (bu >= 0) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held });
@@ -1199,6 +1241,11 @@ export function heroAnimFrame(game, now) {
       if (!p.isMoving) faceWork(p, cross.target);
     }
     frame = sampleHeroClip(cross.id, crossAge / dur(crossClip), { kind: 'skill', ...held });
+    st.one = null;
+  } else if (cuePlaying) {
+    workCue.start ??= now;
+    faceWork(p, workCue.target);
+    frame = sampleHeroClip(workCue.id, workAge / dur(workClip), { kind: 'skill', tool: workCue.prop, ...held });
     st.one = null;
   } else if (a && a.type !== 'agility' && st.prevClip && atWork(p, a) && !ARRIVAL.has(a.type) && !(game.playerStun > 0)) {
     st.prevAt = true;
@@ -1220,6 +1267,13 @@ export function heroAnimFrame(game, now) {
     const still = !p.isMoving && !(p.animMove > 0.05);
     frame = sampleHeroClip(still ? 'idle' : 'walk', still ? (now % CLIPS.idle.dur) / CLIPS.idle.dur : 0, { kind: 'pose', ...held });
   }
+  if (a?.type === 'wau' && a.t > 0 && frame.kind === 'skill') {
+    const kite = st.kite ||= { hand: null, launch: null, gust: 1 };
+    kite.hand = null;
+    kite.launch = frame.id === 'wau_launch' ? frame.u : null;
+    kite.gust = frame.id === 'wau_tug' ? EASE.out(Math.max(0, (frame.u - .24) / .76)) : 1;
+    frame.kite = kite;
+  } else st.kite = null;
   return blendHeroFrame(st, frame, now);
 }
 const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
@@ -1337,7 +1391,8 @@ function faceWork(p, o) {
 // thins them out in low graphics); in low graphics these extras are skipped.
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
-  fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers', farming: 'clods', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
+  fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers',
+  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', thieving: 'coin', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;
@@ -1355,6 +1410,7 @@ function beatFx(game, skillId, a) {
     spawnBeatFx(game, 'ore', strike.x, strike.y, rockLayout(o).stone);
     return;
   }
+  if (game.fxTrim || !motionOK(game)) return;
   // The spot struck: between the hero and the object, a little up off the ground.
   const x = o ? (o.x * TILE + TILE / 2) * 0.6 + pc.x * 0.4 : pc.x + (p.faceX || 1) * 10;
   const y = o ? (o.y * TILE + TILE / 2) * 0.6 + pc.y * 0.4 - 4 : pc.y + 8;
@@ -1374,7 +1430,7 @@ export function spawnBeatFx(game, kind, x, y, stone) {
       break;
     case 'sparks': spray(3, ['#ffe9a8', '#ffb347'], { up: 0.13, spread: 0.1, add: true, life: 300, size: 1.3 }); spray(3, ['#9a9a9a', '#6f6f6f'], { up: 0.1 }); break;
     case 'ore': {
-      const still = game.reduceMotion, few = game.lowFx || game.fxTrim || still;
+      const still = !motionOK(game), few = game.lowFx || game.fxTrim || still;
       const count = few ? 2 : 5;
       push(count, (i) => ({
         x: x + (still ? (i ? 3 : -3) : 0), y: y - (still ? 3 : 0),
@@ -1389,6 +1445,7 @@ export function spawnBeatFx(game, kind, x, y, stone) {
     case 'anvil': spray(6, ['#fff1b0', '#ffb347', '#ff7a3a'], { up: 0.14, spread: 0.11, add: true, life: 320, size: 1.2 }); break;
     case 'splash': spray(6, ['#bfe3ff', '#ffffff', '#7fc8ff'], { up: 0.12, spread: 0.06, g: 0.0006, life: 450, size: 1.7 }); break;
     case 'puff': spray(3, ['rgba(230,230,230,0.8)', 'rgba(200,200,200,0.7)'], { up: 0.04, spread: 0.02, g: -0.00002, life: 700, size: 3, dy: -6 }); spray(2, ['#ffb347'], { up: 0.08, add: true, life: 300, size: 1.2 }); break;
+    case 'steam': spray(3, ['#f6f3dfb8', '#d4e4d1a8'], { up: .032, spread: .014, g: -.00002, life: 510, size: 2.2, dy: -5 }); break;
     case 'embers': spray(5, ['#ffd27a', '#ff8a3a'], { up: 0.08, spread: 0.04, g: -0.00004, add: true, life: 600, size: 1.3 }); break;
     case 'clods': spray(5, ['#8a5a2b', '#6b4423', '#a87a4a'], { up: 0.1, spread: 0.06, dy: 6 }); break;
     case 'leafbits': spray(4, ['#7ad08a', '#4f9a4a', '#b8e07a'], { up: 0.08, spread: 0.05, life: 500, size: 1.4 }); break;
@@ -1513,12 +1570,13 @@ function mittenArm(c, sx, sy, phi, sleeve, tool, wrist, upright, anim, jobClass,
 function toolInHand(c, anim, tool, hx, hy, phi, wrist, upright) {
   const dir = Math.atan2(Math.cos(phi), Math.sin(phi));
   if (anim?.fish) { heldGear(c, anim, hx, hy, dir + wrist); return; }
+  if (anim?.kite) anim.kite.hand = devicePoint(c, hx, hy);
   if (!tool) return;
   c.save(); c.translate(hx, hy);
   drawProp(c, tool, dir, wrist, upright);
   c.restore();
   const k = anim?.ch?.impact;
-  if (k > 0.05 && !anim.low) {
+  if (k > 0.05 && !anim.low && !anim.calm) {
     // The head is where the sticker's tip lies from the grip, along the turn drawProp gave it.
     const P = propOf(tool) || HELD;
     const want = (upright || !propOf(tool) ? -Math.PI / 2 : dir) + wrist;
@@ -1586,7 +1644,7 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
  *  tool are added, at the picture's front side. */
 export function drawPictureTool(c, anim, look) {
   const ch = anim.ch;
-  if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish)) return;
+  if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish && !anim.kite)) return;
   const prev = c.globalAlpha;
   c.globalAlpha = prev * Math.min(1, ch.mix);
   const phi = ch.hand, hx = 10 + Math.sin(phi) * 6, hy = -6 + Math.cos(phi) * 6;
@@ -1693,6 +1751,15 @@ function toLocal(c, p) {
   if (!det) return null;
   const x = p[0] - m.e, y = p[1] - m.f;
   return [(m.d * x - m.c * y) / det, (-m.b * x + m.a * y) / det];
+}
+
+/** Kite line starts at the drawn mitten, even through the tilted light layer. */
+export function kiteHand(game, c) {
+  const kite = _states.get(game.player)?.kite;
+  if (!kite) return null;
+  const p = toLocal(c, kite.hand);
+  const lift = kite.launch == null ? 1 : Math.max(0, (kite.launch - WAU_RELEASE) / (1 - WAU_RELEASE));
+  return { grip: p, lift: EASE.out(lift), gust: kite.gust };
 }
 const lerp2 = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
 /** A point thrown from a to b, s of the way, rising h px at the middle. */

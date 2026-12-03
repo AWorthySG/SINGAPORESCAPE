@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { playerBarVisible, hpBand, drainTrail, DRAIN_MS } from '../src/render/playerhp.js';
-import { hpText } from '../src/ui/hpbar.js';
+import { hpText, renderHpBar } from '../src/ui/hpbar.js';
 import { placeLane } from '../src/ui/noticelane.js';
 
 function newGame() {
@@ -66,4 +66,25 @@ test('the HUD bar reads "hp / max" and the notice lane goes under it on a phone'
   assert.match(css, /#hp-bar\.low \{ animation: hpBarLow/, 'low life pulses');
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   assert.match(ui, /renderHpBar\(this, hp, max/, 'renderHp draws it');
+});
+
+test('the HUD damage trail settles with transform, using immediate values and retaining the trail through ward changes', () => {
+  const classes = new Set(), attrs = new Map();
+  const style = () => ({ style: {} });
+  const { fill, trail } = { fill: style(), trail: style() };
+  const ui = {
+    _hpBar: { classList: { toggle: (c, on) => on ? classes.add(c) : classes.delete(c) }, setAttribute: (a, v) => attrs.set(a, v) },
+    _hpBarParts: { fill, trail, num: {}, ward: {} },
+  };
+  renderHpBar(ui, 90, 100);
+  assert.ok(classes.has('heal'), 'an injured save does not animate fake damage on opening');
+  renderHpBar(ui, 61, 100);
+  assert.deepEqual(fill.style, { transform: 'scaleX(0.610)' });
+  assert.deepEqual(trail.style, fill.style);
+  assert.equal(attrs.get('aria-valuenow'), '61');
+  assert.ok(!classes.has('heal'));
+  renderHpBar(ui, 61, 100, true, 5);
+  assert.ok(!classes.has('heal'), 'a ward alone does not cut the damage trail short');
+  renderHpBar(ui, 75, 100, true, 5);
+  assert.ok(classes.has('heal'), 'real healing catches both layers up immediately');
 });

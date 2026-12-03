@@ -15,7 +15,7 @@
 import { TILE } from '../config.js';
 import { hazardIn, hazardPulse } from './creatureanim.js';
 import { fxImage, fxTinted } from './fxart.js';
-import { clamp01 } from './motionkit.js';
+import { clamp01, smooth } from './motionkit.js';
 
 const hz = (k) => fxImage(`fx-hazard-${k}`);
 // Each piece's pictures, so a piece is only drawn painted once all have loaded.
@@ -90,7 +90,7 @@ function badge(ctx, cx, cy, pulse, up) {
 }
 
 /** One square piece: a circle (blast, nova, twin, chase, the big circle), a quake, a meteor drop or a single tile. */
-function drawPiece(ctx, h, ox, oy, timeMs, calm, up) {
+function drawPiece(ctx, h, ox, oy, timeMs, calm, up, detail) {
   const kind = h.r === 0 ? 'tile' : h.kind === 'quake' ? 'quake' : h.kind === 'meteors' ? 'meteors' : 'circle';
   if (!ready(kind)) return false;
   const k = clamp01((timeMs - h.start) / h.dur);
@@ -103,6 +103,7 @@ function drawPiece(ctx, h, ox, oy, timeMs, calm, up) {
     const iw = w * 0.9 * k;
     ctx.globalAlpha = a * 0.7;
     if (iw > 1) ctx.drawImage(hz('fill'), cx - iw / 2, cy - iw / 2, iw, iw);
+    if (detail && !calm) advancingRim(ctx, cx, cy, iw, k, true, a);
   } else if (kind === 'meteors') {
     // The shadow grows as the rock comes down, landing as it fills the circle.
     underlay(ctx, x, y, w, pulse);
@@ -125,6 +126,7 @@ function drawPiece(ctx, h, ox, oy, timeMs, calm, up) {
     const iw = w * k;
     ctx.globalAlpha = a * (kind === 'quake' ? 0.6 : 0.85);
     if (iw > 1) ctx.drawImage(hz('fill'), cx - iw / 2, cy - iw / 2, iw, iw);
+    if (detail && !calm && !h.safe) advancingRim(ctx, cx, cy, iw, k, false, a);
     const centreSafe = h.safe && Math.hypot(h.cx - h.safe.cx, h.cy - h.safe.cy) <= h.safe.r + 0.5;
     if (kind === 'circle' && h.sign !== false && !centreSafe) { ctx.globalAlpha = a; badge(ctx, cx, cy, pulse, up); }
   }
@@ -132,8 +134,22 @@ function drawPiece(ctx, h, ox, oy, timeMs, calm, up) {
   return true;
 }
 
+// A thin edge traces the countdown fill. The outer danger marker stays
+// anchored to the affected tiles throughout the warning.
+function advancingRim(ctx, cx, cy, size, k, square, alpha) {
+  if (size < 4 || k >= 1) return;
+  const r = size / 2 - 1.5;
+  ctx.save();
+  ctx.globalAlpha = alpha * (.23 + .48 * smooth(k));
+  ctx.strokeStyle = '#fff4cb'; ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  if (square) ctx.rect(cx - r, cy - r, 2 * r, 2 * r);
+  else ctx.arc(cx, cy, r * .88, 0, Math.PI * 2);
+  ctx.stroke(); ctx.restore();
+}
+
 /** A lane of tiles from list[i] to list[j - 1] (straight or diagonal): the strip repeated, its arrowhead at the far end. */
-function drawLane(ctx, list, i, j, ox, oy, timeMs, calm) {
+function drawLane(ctx, list, i, j, ox, oy, timeMs, calm, detail) {
   if (!ready('lane')) return false;
   const h0 = list[i], h1 = list[j - 1];
   const sx = Math.sign(h1.cx - h0.cx), sy = Math.sign(h1.cy - h0.cy);
@@ -158,6 +174,12 @@ function drawLane(ctx, list, i, j, ox, oy, timeMs, calm) {
   // The strike creeps along the lane: when it reaches the arrowhead, it lands.
   ctx.globalAlpha = a * 0.55;
   drawRibbon(ctx, r, Math.max(0, strip * k), band);
+  if (detail && !calm && k > .05 && k < 1) {
+    const lead = len * k, back = Math.max(0, lead - Math.min(band * .34, len - lead));
+    ctx.beginPath(); ctx.moveTo(back, -band * .26); ctx.lineTo(lead, 0); ctx.lineTo(back, band * .26);
+    ctx.strokeStyle = '#fff4cb'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.globalAlpha = a * (.38 + .46 * smooth(k)); ctx.stroke();
+  }
   ctx.restore();
   ctx.globalAlpha = a0;
   return true;
@@ -193,9 +215,9 @@ function drawShape(ctx, key, list, i, j, ox, oy, timeMs, calm) {
  * kind and start) painted. False if a picture is still loading: then nothing
  * has been drawn and the caller draws them on the canvas.
  */
-export function drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up = 1) {
+export function drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up = 1, detail = true) {
   const h = list[i];
-  if (h.kind === 'line' && j - i > 1) return drawLane(ctx, list, i, j, ox, oy, timeMs, calm);
+  if (h.kind === 'line' && j - i > 1) return drawLane(ctx, list, i, j, ox, oy, timeMs, calm, detail);
   if (h.kind === 'cross' && j - i > 1) return drawShape(ctx, 'cross', list, i, j, ox, oy, timeMs, calm);
   if (h.kind === 'ring' && j - i > 1) return drawShape(ctx, 'ring', list, i, j, ox, oy, timeMs, calm);
   // Scattered pieces: all ready, or all on the canvas (never half and half).
@@ -203,15 +225,15 @@ export function drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up = 1) {
     const p = list[q];
     if (!ready(p.r === 0 ? 'tile' : p.kind === 'quake' ? 'quake' : p.kind === 'meteors' ? 'meteors' : 'circle')) return false;
   }
-  for (let q = i; q < j; q++) drawPiece(ctx, list[q], ox, oy, timeMs, calm, up);
+  for (let q = i; q < j; q++) drawPiece(ctx, list[q], ox, oy, timeMs, calm, up, detail);
   return true;
 }
 
-/** The green safe circle (the circle mechanic's hole): painted, with a gentle breath. */
-export function drawSafeArt(ctx, h, ox, oy, timeMs, tile, calm) {
+/** The green safe circle (the circle mechanic's hole) stays on its exact radius. */
+export function drawSafeArt(ctx, h, ox, oy, tile) {
   const img = hz('safe');
   if (!img) return false;
-  const s = h.safe, d = (s.r * 2 + 1) * tile * (calm ? 1 : 1 + Math.sin(timeMs * 0.008) * 0.025);
+  const s = h.safe, d = (s.r * 2 + 1) * tile;
   const cx = (s.cx + 0.5) * tile - ox, cy = (s.cy + 0.5) * tile - oy;
   ctx.drawImage(img, cx - d / 2, cy - d / 2, d, d);
   return true;
@@ -219,20 +241,31 @@ export function drawSafeArt(ctx, h, ox, oy, timeMs, tile, calm) {
 
 // ---------------- Casts and healers ----------------
 
+function castFrame(ctx, key, col, x, y, w, alpha) {
+  if (alpha <= 0) return;
+  const img = fxTinted(key, col);
+  const h = w * (img.height || img.naturalHeight) / (img.width || img.naturalWidth);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, x - w / 2, y - h * .55, w, h);
+}
+
 /**
  * The glow on the ground under a boss charging a move (its cast mechanic, or
  * the flourish before a signature move): `k` 0..1 through the charge, tinted
- * `col` (baked once per colour), the full glow for the last quarter. Feet at
+ * `col` (baked once per colour), blooming into the full glow. Feet at
  * (x, y), `sc` the boss's scale.
  */
 export function drawCastGlow(ctx, x, y, sc, k, col, timeMs, calm) {
-  const key = k > 0.75 ? 'fx-cast-glow_full' : 'fx-cast-glow';
-  if (!fxImage(key)) return false;
-  const img = fxTinted(key, col || '#b48aff');
-  const w = 76 * sc * (calm ? 1 : 1 + Math.sin(timeMs * 0.01) * 0.03), hgt = w * (img.height || img.naturalHeight) / (img.width || img.naturalWidth);
+  const base = 'fx-cast-glow', full = 'fx-cast-glow_full';
+  const baseReady = fxImage(base), fullReady = fxImage(full);
+  if (!baseReady && !fullReady) return false;
+  const blend = !fullReady ? 0 : !baseReady ? 1 : smooth((k - .62) / .26);
+  const w = 76 * sc * (calm ? 1 : .9 + .1 * smooth(k) + Math.sin(timeMs * .006) * .014);
   const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * Math.min(1, 0.45 + k);
-  ctx.drawImage(img, x - w / 2, y - hgt * 0.55, w, hgt);
+  const a = a0 * Math.min(1, 0.45 + k);
+  const tint = col || '#b48aff';
+  castFrame(ctx, base, tint, x, y, w, a * (1 - blend));
+  castFrame(ctx, full, tint, x, y, w, a * blend);
   ctx.globalAlpha = a0;
   return true;
 }

@@ -55,6 +55,23 @@ export function shoreReflections(world, x0, y0, x1, y1) {
   return entries;
 }
 
+/** Ripples grow below the shore; the object and its reflection meet at y=0. */
+function rippleOffset(y, t, phase) {
+  const distance = Math.min(1, y / 48);
+  const wave = Math.sin(t * 0.0024 - y * 0.09 + phase);
+  const cross = Math.sin(t * 0.00137 + y * 0.13 + phase * 0.7);
+  return distance * (wave * 2.5 + cross * 0.85);
+}
+
+// Adjacent bands share exactly the same displacement along their edge. A
+// shear joins those two ends, avoiding the hard horizontal cuts of separate
+// moving strips without adding any extra image draws.
+export function bendReflection(ctx, from, to, time, phase) {
+  const start = rippleOffset(from, time, phase), end = rippleOffset(to, time, phase);
+  const slope = (end - start) / (to - from);
+  ctx.transform(1, 0, slope, 1, start - from * slope, 0);
+}
+
 export class WaterDepth {
   constructor(makeCanvas) {
     this.makeCanvas = makeCanvas;
@@ -131,13 +148,19 @@ export class WaterDepth {
     const rows = img.height - cut, w = art.w, h = art.h * (1 - submerged) * 0.88;
     ctx.save();
     ctx.translate(cx, fy - art.h * submerged);
-    if (art.flip) ctx.scale(-1, 1);
-    if (!time) ctx.drawImage(img, 0, cut, img.width, rows, -w / 2, 0, w, h);
-    else for (let i = 0, top = cut; i < 3; i++) {
+    const x = -w / 2;
+    if (!time) {
+      if (art.flip) ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, cut, img.width, rows, x, 0, w, h);
+    } else for (let i = 0, top = cut; i < 3; i++) {
       const end = cut + Math.round((i + 1) * rows / 3);
       if (end === top) continue;
-      const ripple = Math.sin(time * 0.0021 + i * 1.85 + seed) * (0.28 + i * 0.88);
-      ctx.drawImage(img, 0, top, img.width, end - top, -w / 2 + ripple, h * (top - cut) / rows, w, h * (end - top) / rows);
+      const from = h * (top - cut) / rows, to = h * (end - cut) / rows;
+      ctx.save();
+      bendReflection(ctx, from, to, time, seed);
+      if (art.flip) ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, top, img.width, end - top, x, from, w, to - from);
+      ctx.restore();
       top = end;
     }
     ctx.restore();

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  DUR, motionOff, easeHeight, swapIn, staggerIn, bump, exitGhost, sheetCloseGhost, installPressStates,
+  DUR, motionOff, easeHeight, swapIn, equipIn, staggerIn, bump, exitGhost, sheetCloseGhost, installPressStates,
   STAGGER_MAX,
 } from '../src/ui/motion.js';
 import { countUp } from '../src/ui/uifx.js';
@@ -35,7 +35,7 @@ function el(h = 100) {
     h, anims,
     getBoundingClientRect: () => ({ height: e.h }),
     getAnimations: () => [],
-    animate(frames, opts) { const a = { frames, opts, cancel() {}, playState: 'running' }; anims.push(a); return a; },
+    animate(frames, opts) { const a = { frames, opts, cancel() { this.playState = 'idle'; }, playState: 'running' }; anims.push(a); return a; },
   };
   return e;
 }
@@ -58,6 +58,7 @@ test('reduced motion (system or Settings) and low graphics turn the extras off',
   assert.equal(motionOff({}), false, 'a page that allows motion');
   assert.equal(motionOff({ lowFx: true }), false, 'cheap moves stay in low graphics');
   assert.equal(motionOff({ lowFx: true }, true), true, 'costly ones go');
+  assert.equal(motionOff({ reduceMotion: true }), true, 'the game flag is read before the document class updates');
   fakePage({ reduce: true });
   assert.equal(motionOff({}), true, 'the system asks for less motion');
   fakePage({ bodyClass: ['reduce-motion'] });
@@ -89,6 +90,49 @@ test('easeHeight leaves a window that is still opening alone', () => {
   easeHeight(box, () => { ran++; box.h = 300; }, {});
   assert.equal(ran, 1);
   assert.equal(box.anims.length, 0);
+});
+
+test('rapid page swaps ease from the currently displayed height and ignore an old cancellation', () => {
+  fakePage();
+  const box = el(480);
+  easeHeight(box, () => { box.h = 250; });
+  const first = box._easeAnim;
+  box.h = 380;   // midway through the first settle
+  easeHeight(box, () => { box.h = 520; });
+  const second = box._easeAnim;
+  assert.equal(first.playState, 'idle');
+  assert.deepEqual(second.frames.map((f) => f.height), ['380px', '520px']);
+  first.oncancel();   // the browser delivers it after starting the next animation
+  assert.equal(box._easeAnim, second);
+  second.onfinish();
+  assert.equal(box._easeAnim, null);
+});
+
+test('interrupting a page switch cancels the old entrance and follows the tab direction', () => {
+  fakePage();
+  const view = el();
+  swapIn(view, {}, 2);
+  const [first] = view.anims;
+  assert.equal(first.frames[0].transform, 'translateX(6px)');
+  assert.ok(first.frames[0].opacity > 0.5, 'controls are legible at the start');
+  swapIn(view, {}, -1);
+  const second = view.anims[1];
+  assert.equal(first.playState, 'idle');
+  assert.equal(second.frames[0].transform, 'translateX(-6px)');
+  first.oncancel();
+  swapIn(view, { reduceMotion: true });
+  assert.equal(second.playState, 'idle');
+  assert.equal(view.anims.length, 2);
+});
+
+test('the equipped-item settle affects only the icon and follows motion settings', () => {
+  fakePage();
+  const icon = el();
+  equipIn(icon, {});
+  assert.equal(icon.anims[0].frames.at(-1).transform, 'none');
+  assert.equal(icon.anims[0].opts.duration, DUR.med);
+  equipIn(icon, { reduceMotion: true });
+  assert.equal(icon.anims.length, 1);
 });
 
 test('rows rise in one after another, capped, and only with motion allowed', () => {

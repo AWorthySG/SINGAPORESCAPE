@@ -78,18 +78,38 @@ export const turnFacing = (face, u) => (u > 0 ? face * turnWidth(u) * (u > 0.5 ?
 /** How high (px) it is lifted part-way through a turn. */
 export const turnHop = (u) => arc(u) * 1.6;
 
-// A tile is one step. Squared half-waves lift and set down each boot gently,
-// with the other boot resting on the ground throughout the step.
+// A tile is one step. The supporting foot travels back at a steady speed
+// while the other lifts early, swings through and reaches out to plant.
 export function heroWalk(gait = {}, calm = false) {
   const move = clamp01(gait.move || 0);
-  const wave = Math.sin((gait.phase || 0) * Math.PI);
-  const lift = move * (calm ? 2.2 : gait.run ? 4.1 : 3.6);
+  const phase = gait.phase || 0, beat = Math.floor(phase), k = phase - beat;
+  const backSwings = beat % 2 === 0;
+  const push = arc(k), lifted = arc(k + 0.22 * k * (1 - k)) ** 2 * move;
+  const run = gait.run && !calm;
+  const lift = (calm ? 2.2 : run ? 5.0 : 3.6) * lifted;
+  const span = move * (calm ? 1.25 : run ? 3.4 : 2.1);
+  const swingX = span * (2 * smooth(k) - 1), plantX = span * (1 - 2 * k);
+  const step = (backSwings ? push : -push) * move;
+  const contact = calm ? 0 : arc(seg(k, 0.72, 1)) ** 2 * move;
   return {
-    step: wave * move,
-    liftB: Math.max(0, wave) ** 2 * lift,
-    liftF: Math.min(0, wave) ** 2 * lift,
-    rise: wave * wave * move * (calm ? 0.35 : gait.run ? 1.2 : 1),
+    step,
+    backX: backSwings ? swingX : plantX,
+    frontX: backSwings ? plantX : swingX,
+    liftB: backSwings ? lift : 0,
+    liftF: backSwings ? 0 : lift,
+    rise: lifted * (calm ? 0.35 : run ? 1.65 : 0.95) - contact * (run ? 0.62 : 0.35),
+    shift: calm ? 0 : step * (run ? 0.9 : 0.52),
+    lean: calm ? 0 : move * (run ? 0.105 : 0.045) + step * 0.018,
   };
+}
+
+/** Tilt the gear and upper body together about the waist above planted feet. */
+export function heroCarry(ctx, gait, rear = false) {
+  const angle = rear ? gait.shift * 0.075 : gait.lean;
+  if (!angle && !gait.shift) return;
+  ctx.translate(gait.shift, 4);
+  ctx.rotate(angle);
+  ctx.translate(0, -4);
 }
 
 // Through a front/rear turn the painted sprite passes through its edge.

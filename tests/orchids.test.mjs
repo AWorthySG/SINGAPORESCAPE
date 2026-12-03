@@ -289,7 +289,7 @@ test('Orchid Breeding is wired in: guide, unlocks and teleport, golden hours, li
   assert.ok(SKILL_HOURS.orchids && LIFE_PERKS.orchids && SKILL_PETS.orchids && PET_ART.has('pet_orchids'));
   assert.ok(skillIconSVG('orchids').includes('assets/icons/skill-orchids.webp'), 'its painted icon');
   assert.ok(JSON.stringify(CHAPTERS).includes('"orchid-house"'), 'a compendium entry');
-  assert.equal(actionClipId({ type: 'orchid', job: 'pot' }), 'farm_plant');
+  assert.equal(actionClipId({ type: 'orchid', job: 'pot' }), 'orchid_pot');
   // The unlocks: faster blooms.
   const g = newGame();
   setLevel(g, 'orchids', 99);

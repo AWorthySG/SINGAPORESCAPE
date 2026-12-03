@@ -1,8 +1,9 @@
 // Wau Kite-making shows each kite's painted sticker in flight and on the home
 // pole. The drawn kite, windsock, bench and pole still appear while art loads.
 import { KITE_BY_ID, FLIGHT_TICKS, GUST_AT } from '../data/wau.js';
-import { TILE } from '../config.js';
+import { TILE, TICK_MS } from '../config.js';
 import { itemIconImage } from './icons.js';
+import { kiteHand } from './heroanim.js';
 
 const INK = '#22304A';
 
@@ -99,14 +100,19 @@ export function drawSkyKite(ctx, game, ox, oy, time = 0) {
   const a = game.player?.action;
   if (a?.type !== 'wau' || !(a.t > 0) || !a.kite) return;
   const p = game.player, pc = p.renderCenter ? p.renderCenter() : { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
-  const hx = pc.x - ox + 6, hy = pc.y - oy - 10;
-  const up = Math.min(1, a.t / (FLIGHT_TICKS * 0.6));   // climbing, then up there
-  const lift = (a.caught || 0) / GUST_AT.length;
+  const hand = kiteHand(game, ctx), release = hand?.lift ?? 1;
+  if (release <= 0) return;   // the avatar is still holding the kite
+  const [hx, hy] = hand?.grip || [pc.x - ox + 6, pc.y - oy - 10];
+  const progress = a.t - 1 + Math.min(1, (game.tickAcc || 0) / TICK_MS);
+  const up = Math.min(1, progress / (FLIGHT_TICKS * .6));
+  const lift = Math.max(0, (a.caught || 0) + (hand?.gust ?? 1) - 1) / GUST_AT.length;
   const sway = Math.sin(time / 700) * 8, bob = Math.sin(time / 430) * 4;
-  const kx = hx + 70 * up + 20 * lift + sway, ky = hy - 70 - 110 * up - 50 * lift + bob;
+  const kx = hx + (70 * up + 20 * lift + sway) * release;
+  const ky = hy - 8 + (-62 - 110 * up - 50 * lift + bob) * release;
   ctx.save();
   ctx.strokeStyle = 'rgba(34,48,74,0.7)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + kx) / 2 + 18, (hy + ky) / 2 + 26, kx, ky + 8); ctx.stroke();
-  drawWau(ctx, a.kite, kx, ky, 22, Math.sin(time / 900) * 0.15);
+  ctx.beginPath(); ctx.moveTo(hx, hy);
+  ctx.quadraticCurveTo((hx + kx) / 2 + 18 * release, (hy + ky) / 2 + 26 * release, kx, ky + 8); ctx.stroke();
+  drawWau(ctx, a.kite, kx, ky, 9 + 13 * release, Math.sin(time / 900) * .15);
   ctx.restore();
 }
