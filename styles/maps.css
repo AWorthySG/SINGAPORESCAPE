@@ -122,6 +122,9 @@
 .atlas-pin:is(.atlas-pin-named, [aria-pressed="true"], :focus-visible, :hover) span { visibility: visible; }
 .atlas-pin:focus-visible { outline: 2px solid #fff5d9; outline-offset: 1px; }
 .atlas-destination { grid-template-columns: minmax(0, 1fr); }
+.atlas-destination .wm-warn { margin: 0; }
+#modal-body .atlas-destination .atlas-terrain { background: #f5e7cb; color: #24413f; }
+#modal-body .atlas-destination button:disabled { opacity: .5; cursor: var(--cur-default); }
 .atlas-inset {
   display: flex;
   align-items: center;
@@ -229,7 +232,6 @@
 @media (max-width: 660px) and (orientation: portrait) {
   #game-root #modal-window:has(.map-viewport) { width: 100%; max-height: calc(100dvh - 10px); }
   .wm-terrain, .atlas { grid-template-columns: minmax(0, 1fr); }
-  .atlas-destination { grid-template-columns: minmax(0, 1fr) auto; }
   .wm-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #modal-body .wm-chip { justify-content: center; }
 }
@@ -264,5 +266,4 @@
 }
 @media (max-width: 375px) and (orientation: portrait) {
   .wm-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .atlas-destination { grid-template-columns: minmax(0, 1fr); }
 }

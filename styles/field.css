@@ -12,7 +12,7 @@
   background: linear-gradient(155deg, #fffdf6, #fcf3e2);
 }
 .field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.map-field-actions { margin-bottom: 8px; }
+.map-field-actions { margin: 8px 0; }
 .field-form { display: grid; gap: 4px; min-width: 0; color: var(--menu-ink); font-weight: 800; }
 #modal-body :is(.field-panel button, .field-actions button, .field-form select, .field-records button) {
   min-height: 36px;

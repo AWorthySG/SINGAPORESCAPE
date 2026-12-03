@@ -5,7 +5,7 @@ import { runQuickAction } from '../game/quickbar.js';
 import { slotOfKey, typing } from './quickbar.js';
 import { closeTopWindow, keepTabInDialog } from './windowease.js';
 
-import { ABILITY_KEYS, EQUIP_BEST_SHORTCUT, KEYBOARD_GROUPS, PANEL_SHORTCUTS } from '../data/keyboard.js';
+import { ABILITY_KEYS, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, KEYBOARD_GROUPS, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
 const bank = (g, ui) => runQuickAction(g, 'bank', ui);
@@ -26,6 +26,8 @@ const actions = {
   'shift+q': quest, j: quest,
   'shift+e': bank, n: bank,
   [EQUIP_BEST_SHORTCUT.toLowerCase()]: (g) => g.equipBest(),
+  [REFINE_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('refine', e.target),
+  [ENCHANT_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('enchant', e.target),
   k: (g) => g.teleports?.start('town'),
   r: (g) => g.teleports?.start('grave'),
   m: (_g, ui) => ui.openWorldMap(),
@@ -35,9 +37,11 @@ const actions = {
 const actionByKey = new Map(Object.entries(actions));
 const activePlay = new Set([...ABILITY_KEYS, 'f', 'g', 'q', 'l', 'e', 'p']);
 
-export function keyboardBlocked(ui, game) {
+export function keyboardBlocked(ui, game, gearShortcut = false) {
   const menu = ui?.el?.contextMenu;
-  return !!(ui?.modal || ui?._cardOpen || ui?.cmdSearch?.isOpen?.() || game.story?.scene ||
+  const dialog = ui?.modal;
+  const gearSwitch = gearShortcut && (dialog?.gearUpgrade || dialog?.gearOverview) && !dialog.locked;
+  return !!((dialog && !gearSwitch) || ui?._cardOpen || ui?.cmdSearch?.isOpen?.() || game.story?.scene ||
     (menu && !menu.classList.contains('hidden')));
 }
 
@@ -59,7 +63,10 @@ export function handleGameShortcut(e, game, ui) {
     e.preventDefault();
     return true;
   }
-  if (typing(e.target) || keyboardBlocked(ui, game) || game.photoMode) return false;
+  const key = e.key.toLowerCase();
+  const shortcut = key === ' ' ? 'e' : e.shiftKey && key !== '?' ? `shift+${key}` : key;
+  const gearShortcut = shortcut === REFINE_SHORTCUT.toLowerCase() || shortcut === ENCHANT_SHORTCUT.toLowerCase();
+  if (typing(e.target) || keyboardBlocked(ui, game, gearShortcut) || game.photoMode) return false;
 
   const slot = slotOfKey(e);
   if (slot >= 0) {
@@ -68,12 +75,10 @@ export function handleGameShortcut(e, game, ui) {
     return true;
   }
 
-  const key = e.key.toLowerCase();
   const control = e.target?.closest?.('button, a, summary, [role="button"], [role="tab"], [tabindex]');
   if ((key === 'tab' && (e.shiftKey || control || e.target?.closest?.('#sidepanel, #chatbox, #ability-bar'))) ||
       (key === ' ' && (e.shiftKey || control))) return false;
 
-  const shortcut = key === ' ' ? 'e' : e.shiftKey && key !== '?' ? `shift+${key}` : key;
   const view = panelKeys[shortcut];
   const run = actionByKey.get(shortcut);
   if (!view && !run && !ABILITY_KEYS.includes(shortcut)) return false;
@@ -81,7 +86,7 @@ export function handleGameShortcut(e, game, ui) {
   e.preventDefault();
   if (activePlay.has(shortcut)) handsOn(game);
   if (view) ui.showPanelView(view);
-  else if (run) run(game, ui);
+  else if (run) run(game, ui, e);
   else game.activateAbilityKey(shortcut);
   return true;
 }

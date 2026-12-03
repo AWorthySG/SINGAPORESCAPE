@@ -9,11 +9,14 @@ const panels = [
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
 export const ABILITY_KEYS = ['z', 'x', 'c', 'v', 'b'];
 export const EQUIP_BEST_SHORTCUT = 'Shift+B';
+export const REFINE_SHORTCUT = 'Shift+R';
+export const ENCHANT_SHORTCUT = 'Shift+X';
 
 export const KEYBOARD_GROUPS = [
   ['Navigation', [
     ['Move', 'W A S D', 'Arrow keys'], ['Search commands', '/', 'Ctrl / ⌘ + K'],
     ['Open or fold the side panel', 'I'], ['Open world map', 'M'],
+    ['Travel to the selected point on the terrain map', 'Enter'],
     ['Close the top window', 'Esc'], ['Take a postcard', 'O'],
   ]],
   ['Panels', panels.map(([key, , label]) => [label, key])],
@@ -26,6 +29,8 @@ export const KEYBOARD_GROUPS = [
     ['Interact with the nearest target', 'E', 'Space'],
     ['Go to the nearest bank', 'Shift+E', 'N'], ['Go to the next quest step', 'Shift+Q', 'J'],
     ['Equip best in slot', EQUIP_BEST_SHORTCUT],
+    ['Open Refine for focused gear or your weapon', REFINE_SHORTCUT],
+    ['Open Enchant for focused gear or your weapon', ENCHANT_SHORTCUT],
     ['Open Life skills', 'Shift+G'], ['Toggle auto battle', 'T'], ['Toggle auto gather', 'Y'],
     ['Toggle auto quest', 'U'], ['Custom quick bar slots', 'Shift+1–6'],
     ['Teleport to Kampong Glam', 'K'], ['Teleport to your gravestone', 'R'],

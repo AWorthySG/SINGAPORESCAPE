@@ -57,7 +57,7 @@ import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
 import { MRT_FARE } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
-import { renderTerrainMap } from './terrainmap.js';
+import { mapTravelWarning, renderTerrainMap } from './terrainmap.js';
 import { openTripPlanner } from './tripui.js';
 import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
@@ -109,7 +109,7 @@ import { upgradeSlots } from '../game/bestpick.js';
 import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
-import { improveCount } from '../game/smartgear.js';
+import { improveCount, wornPieces } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
@@ -124,7 +124,7 @@ import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTracker
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls } from './keyboard.js';
 import { districtVisual } from '../data/districtVisuals.js';
-import { EQUIP_BEST_SHORTCUT, PANEL_SHORTCUTS } from '../data/keyboard.js';
+import { ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -324,7 +324,18 @@ export class UI {
 
     this.el.runOrb?.remove();   // no run energy any more: everyone always runs
     this.el.specOrb.addEventListener('click', () => this.game.toggleSpec());
-    if (this.el.minimap) { this.el.minimap.style.cursor = 'var(--cur-pointer)'; this.el.minimap.title = 'Open world map (M)'; this.el.minimap.addEventListener('click', () => this.openWorldMap()); }
+    if (this.el.minimap) {
+      const map = this.el.minimap;
+      const open = () => this.openWorldMap(null, { view: 'terrain', local: true });
+      map.style.cursor = 'var(--cur-pointer)'; map.title = 'Open local map';
+      map.setAttribute('role', 'button'); map.setAttribute('aria-label', 'Open local map'); map.tabIndex = 0;
+      map.addEventListener('click', open);
+      map.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (!e.repeat) open();
+      });
+    }
     this.el.minimapZoom?.addEventListener('click', () => this._setMinimapZoom(((this._mmZoomIndex ?? 1) + 1) % MINIMAP_ZOOMS.length));
     this.el.minimap?.addEventListener('wheel', (e) => {
       if (!e.deltaY) return;
@@ -1731,6 +1742,7 @@ export class UI {
         const item = getItem(id);
         cell.type = 'button';
         cell.className = 'equip-slot filled';
+        cell.dataset.slot = slot;
         cell.setAttribute('aria-label', `Remove ${item.name} from ${slot === 'shield' ? 'off-hand' : slot}`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
@@ -2104,6 +2116,7 @@ export class UI {
         b.className = 'gear-tab ench-open' + (okS && okC ? ' active' : '');
         b.innerHTML = `${lines.length >= MAX_ENCHANTS ? 'Replace a line' : 'Enchant'}<br><span class="${okS ? '' : 'short'}">${c.stones} stones</span>, <span class="${okC ? '' : 'short'}">${formatNumber(c.coins)} coins</span>`;
         b.addEventListener('click', () => this.openEnchant(id));
+        b.setAttribute?.('aria-keyshortcuts', ENCHANT_SHORTCUT);
         // Refine sits next to Enchant: the next ★ and its scroll cost.
         const btns = document.createElement('div');
         btns.className = 'gear-btns';
@@ -2119,6 +2132,7 @@ export class UI {
           rb.innerHTML = `Refine ${refineTag(rl + 1)}<br><span class="${okR ? '' : 'short'}">${rc.scrolls} scroll${rc.scrolls > 1 ? 's' : ''}</span>`;
         }
         rb.addEventListener('click', () => this.openRefine(id));
+        rb.setAttribute?.('aria-keyshortcuts', REFINE_SHORTCUT);
         btns.appendChild(rb);
         // Feed sits below: life-skill materials for mastery points, up to Master.
         const fb = document.createElement('button');
@@ -2141,6 +2155,7 @@ export class UI {
       body.appendChild(list);
     };
     this.openModal('Gear Mastery', render);
+    if (this.modal) this.modal.gearOverview = true;
     // Back from a piece's Enchant or Refine: scroll that piece's row into view.
     if (focusId && this.el?.modalBody) {
       const row = [...this.el.modalBody.querySelectorAll('.mastery-row')].find((r) => r.dataset.id === focusId);
@@ -2151,6 +2166,33 @@ export class UI {
 
   /** "Improve worn gear" (smartgearui.js), for the quick bar and search. */
   openImproveGear() { openImprove(this); }
+
+  /** Open the gear window for the current piece, with the main weapon as a shortcut from the world. */
+  openGearShortcut(kind, control) {
+    const g = this.game;
+    const current = this.modal?.gearUpgrade?.();
+    if (current) {
+      if (kind === current.kind) return;
+      if (kind === 'refine') this.openRefine(current.id, current.copy);
+      else this.openEnchant(current.id, null, current.copy);
+      return;
+    }
+    const selectors = this.modal?.gearOverview ? ['.mastery-row'] : ['.inv-slot.filled', '.equip-slot.filled', '.eq-row'];
+    const cell = control?.closest?.(selectors.join(', ')) || (typeof document === 'undefined' ? null
+      : document.querySelector(selectors.map((s) => `${s}:hover`).join(', ')));
+    const slot = cell?.dataset.slot;
+    const bagIndex = this._invCells?.indexOf(cell) ?? -1;
+    const id = slot ? g.equipment.get(slot) : cell?.dataset.id || g.inventory.slotAt(bagIndex)?.id;
+    const eligible = (itemId) => {
+      const item = itemId && getItem(itemId);
+      return item?.equip?.bonuses && !item.tool;
+    };
+    const piece = eligible(id) ? { id, copy: slot ? g.equipment.copyIn(slot) : 'main' }
+      : wornPieces(g)[0] || g.inventory.slots.find((s) => eligible(s?.id));
+    if (!piece) { g.msg(`You have no gear to ${kind}.`, 'system'); return; }
+    if (kind === 'refine') this.openRefine(piece.id, piece.copy);
+    else this.openEnchant(piece.id, null, piece.copy);
+  }
 
   /** "Feed materials to worn gear": what it would use and add, then Feed or Back. */
   _openFeedAll() {
@@ -2260,6 +2302,7 @@ export class UI {
       body.appendChild(box);
     };
     this.openModal(`Enchant ${getItem(id).name}`, render);
+    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'enchant', id, copy });
   }
 
   /** Refine one item type: its ★ level, what the next level adds, the odds,
@@ -2338,6 +2381,7 @@ export class UI {
       body.appendChild(box);
     };
     this.openModal(`Refine ${getItem(id).name}`, render);
+    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'refine', id, copy });
   }
 
   /** Feed one item type with materials: the ones in your pack that fit it,
@@ -4900,11 +4944,22 @@ export class UI {
   }
 
   // ---------------- World map ----------------
-  openWorldMap(focus = null, { back } = {}) {
+  startMapTravel(target, ride = false) {
+    const game = this.game;
+    if (!target || !game.player.alive || (ride && !target.station)) return false;
+    const modal = this.modal;
+    const started = ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
+      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y });
+    if (started && this.modal === modal) this.closeModal();
+    return !!started;
+  }
+
+  openWorldMap(focus = null, { back, view, local = false } = {}) {
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
-    let mode = selected ? 'terrain' : this._mapMode || 'atlas';
+    let mode = selected ? 'terrain' : view || this._mapMode || 'atlas';
+    const onTravel = (target, ride) => this.startMapTravel(target, ride);
     const terrain = () => {
       this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
       return this._mapBase || this._minimapTerrain();
@@ -4947,7 +5002,7 @@ export class UI {
       trips.type = weather.type = 'button';
       setTripLabel();
       weather.textContent = 'Weather and tides';
-      const returnToMap = () => this.openWorldMap(selected, { back });
+      const returnToMap = () => this.openWorldMap(selected, { back, view: mode, local });
       trips.onclick = () => openTripPlanner(this, returnToMap);
       weather.onclick = () => openFieldWeather(this, returnToMap);
       // Every boss and where it lives, a tap from the map (bossfinderui.js).
@@ -4957,23 +5012,26 @@ export class UI {
       bosses.textContent = 'Boss Finder';
       bosses.onclick = () => this.openBossFinder?.();
       tools.append(trips, weather, bosses);
-      body.append(tools);
       if (mode === 'atlas') {
-        this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, (target) => {
-          selected = target;
-          mode = 'terrain';
-          render(body);
-          body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
-        }, (place) => atlasDestination(place, world), () => motionOff(game, true));
+        this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, {
+          onTravel, travelWarning: (target) => mapTravelWarning(game, target),
+          resolveDestination: (place) => atlasDestination(place, world), still: () => motionOff(game, true),
+          onTerrain: (target) => {
+            selected = target;
+            mode = 'terrain';
+            render(body);
+            body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
+          },
+        });
       } else {
         this._mapViewport = renderTerrainMap(body, {
-          game, filters, terrain: terrain(), selected,
+          game, filters, terrain: terrain(), selected, local,
           onSelect: (target) => { selected = target; },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
-          // A boss pin's Go tracks the boss there, as the Boss Finder's does.
-          onTravel: (target) => { if (target.boss) goToBoss(game, target.boss); else game.travelToTile({ x: target.x, y: target.y }); this.closeModal(); },
+          onTravel,
         });
       }
+      body.append(tools);
     };
     this.openModal('World Map — Singapore', render);
     this.modal.kind = 'worldmap';
