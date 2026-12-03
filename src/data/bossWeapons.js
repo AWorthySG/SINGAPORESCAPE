@@ -1,6 +1,6 @@
-// Boss signature weapons: every boss has exactly one special weapon, made for
-// one job class. The classes are dealt out across the bosses at random, but
-// from a fixed seed, so the same boss always serves the same class.
+// Each non-starter boss has a primary signature weapon made for one job class.
+// A fixed seeded deal keeps those weapons stable. Additional weapons give
+// classes more places to find a signature as they progress.
 //
 // This file imports nothing on purpose. items.js builds the weapons from it
 // (calling signatureWeapons() before ITEMS is frozen), and npcs.js and
@@ -141,11 +141,26 @@ export const LATE_SIGS = [
   ['priest', 'drowned_admiral'], ['priest', 'kusu_tortoise'], ['priest', 'buaya_putih'],   // 295 the drowned laid to rest, 195 the tortoise that saved the sailors, 60 the sacred white crocodile
   ['zealot', 'rift_tyrant'], ['zealot', 'hungry_ghost_king'], ['zealot', 'molten_golem'],   // 260 the demon of the Rift, 88 the ghosts fed with burnt offerings, 105 molten fire
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
+// One additional signature weapon per class, from a boss in the early or
+// middle tiers. Keep these assignments stable because players can own them.
+export const EXPANDED_SIGS = [
+  ['rogue', 'spider_queen'], ['swordsman', 'kranji_buffalo_king'], ['corsair', 'bakau_mud_lobster'],
+  ['paladin', 'lion_of_light'], ['knight', 'bedok_bandit_lord'], ['berserker', 'hantu_tinggi'],
+  ['juggernaut', 'strangler_fig_mother'], ['gladiator', 'kranji_bullfrog_emperor'], ['lancer', 'nian_beast'],
+  ['brawler', 'kelong_king_crab'], ['samurai', 'bone_colossus'], ['halberdier', 'slag_titan'],
+  ['monk', 'reservoir_serpent'], ['merchant', 'kopitiam_roach_queen'], ['archer', 'ubin_stone_frog'],
+  ['ranger', 'boar_king'], ['pistoler', 'ubin_quarry_python'], ['sniper', 'toman_tyrant'],
+  ['ninja', 'buaya_putih'], ['wizard', 'sea_eagle_sovereign'], ['sorcerer', 'macaque_alpha'],
+  ['priest', 'merlion'], ['zealot', 'chilli_crab'], ['dancer', 'tualang_treant'],
+].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
+
+const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
+
 /** Every signature weapon a boss drops: [{ id, classId }], its own first, then any ascended and late ones. */
 export function sigDropsFor(bossId) {
   if (!SIGNATURE_CLASS[bossId]) return [];
   return [{ id: sigIdFor(bossId), classId: SIGNATURE_CLASS[bossId] },
-    ...[...ASCENDED, ...LATE_SIGS].filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
+    ...EXTRA_SIGS.filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
 }
 
 // A noun for each weapon type: "Nian's Fang", "Kelong King's Longbow".
@@ -198,7 +213,7 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     if (t) (byType[t] = byType[t] || []).push(id);
   }
   const jobs = [...SIG_BOSSES.map(([bossId, level, short, full]) => [bossId, level, short, full, SIGNATURE_CLASS[bossId], sigIdFor(bossId)]),
-    ...[...ASCENDED, ...LATE_SIGS].map(({ boss, classId, id }) => { const [, level, short, full] = SIG_BOSSES.find((b) => b[0] === boss); return [boss, level, short, full, classId, id]; })];
+    ...EXTRA_SIGS.map(({ boss, classId, id }) => { const [, level, short, full] = SIG_BOSSES.find((b) => b[0] === boss); return [boss, level, short, full, classId, id]; })];
   for (const [bossId, level, short, full, sigClass, id] of jobs) {
     const cls = SIG_CLASSES.find((c) => c[0] === sigClass);
     const [classId, className, type] = cls;
