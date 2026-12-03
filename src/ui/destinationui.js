@@ -34,7 +34,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
     for (const [label, points] of [['Favourites', favourites], ['Recent destinations', recents]]) {
       if (!points.length) continue;
       const group = document.createElement('details');
-      group.open = label === 'Favourites' || !favourites.length;
+      group.open = label === 'Favourites' ? points.length <= 3 : !favourites.length;
       const heading = document.createElement('summary');
       heading.textContent = `${label} (${points.length})`;
       group.append(heading);
@@ -46,6 +46,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
           status.hidden = travel(point);
           status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
         });
+        go.classList.add(caution ? 'wm-favourite-caution' : 'wm-favourite-go');
         go.setAttribute('aria-label', `Travel to ${point.label}${caution ? ` (${caution})` : ''}`);
         row.append(name, go);
         if (label === 'Favourites') {
@@ -53,6 +54,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
             setFavourite(game, point); draw(); onChange?.();
             (section.querySelector('summary') || parent.querySelector('[data-map-view="atlas"]'))?.focus({ preventScroll: true });
           });
+          remove.classList.add('wm-favourite-remove');
           remove.setAttribute('aria-label', `Remove ${point.label} from favourites`);
           row.append(remove);
         }

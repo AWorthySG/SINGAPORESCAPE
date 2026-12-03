@@ -69,7 +69,8 @@ export function snapshot(game) {
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
-    destinations: game.destinations ? readDestinations(game.world, game.destinations) : undefined,
+    destinations: game.destinations?.favourites?.length || game.destinations?.recents?.length
+      ? readDestinations(game.world, game.destinations) : undefined,
     appearance: game.appearance,
     trophyExchange: game.trophyExchange,
     fieldRecords: game.fieldRecords,
@@ -156,7 +157,7 @@ export function snapshot(game) {
     quickbar: Array.isArray(game.quickbar) ? [...game.quickbar] : undefined,   // the quick bar's slots (quickbar.js)
     quickbarSeen: Array.isArray(game.quickbarSeen) ? [...game.quickbarSeen] : undefined,   // later defaults it was given
     combatPotionShortcut: isCombatPotion(game.combatPotionShortcut) ? game.combatPotionShortcut : undefined,
-    shortcutBindings: game.shortcutBindings ? readShortcutBindings(game.shortcutBindings) : undefined,
+    shortcutBindings: Object.keys(game.shortcutBindings || {}).length ? readShortcutBindings(game.shortcutBindings) : undefined,
   };
 }
 
