@@ -35,7 +35,8 @@ import { SLAYER_REWARDS, SLAYER_DMG, SLAYER_LOOT, SLAYER_HELM_DMG, SLAYER_FULL_L
 import { EVENT_KINDS, EVENT_GAP, WEEKLY_TASKS } from './worldevents.js';
 import { BOSS_MECHANICS, MECH_KINDS } from './bossMechanics.js';
 import { BOSS_TYPES } from './bossTypes.js';
-import { SIGNATURE_DROP_CHANCE, ASCENDED, ASCENDED_LEVEL, LATE_SIGS } from './bossWeapons.js';
+import { SIGNATURE_DROP_CHANCE, ASCENDED, ASCENDED_LEVEL, LATE_SIGS, EXPANDED_SIGS } from './bossWeapons.js';
+import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
 import { ALTAR_XP_MULT } from './bones.js';
 import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR } from './abilities.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, ENCHANT_LABELS, enchantCost, BATTLE_CAP_RANK, KILL_XP, KILL_MULT } from '../game/mastery.js';
@@ -630,8 +631,9 @@ export const CHAPTERS = [
         id: 'champions', title: 'Champions',
         summary: `A gold-ringed mini-boss with ${CHAMPION_HP_MULT}x the life and far better loot.`,
         body: [
-          `Any ordinary monster has a **${pct(CHAMPION_CHANCE)}** chance to turn up as a **champion**: bigger, ringed in gold, with **${CHAMPION_HP_MULT}x its life**, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
+          `Ordinary monsters from level 3 can turn up as **champions** in the open world (${pct(CHAMPION_CHANCE)} of spawns). They're bigger, ringed in gold, with **${CHAMPION_HP_MULT}x their life**, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
           `A champion drops what ${CHAMPION_HP_MULT} ordinary kills of its kind would, plus champion bones, a 50% chance of an accessory for your style, a 20% chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
+          `Each world champion you defeat also has a **${pct(CHAMPION_GEAR_DROP_CHANCE)}** chance to drop one piece of **champion gear**. The monster's tier decides the slot, and your current combat style decides the item. Melee and Dance share a reward. The Monster Codex lists each creature's champion gear.`,
           'A champion kill is worth 5 gear mastery points to every piece you wear.',
         ],
         see: ['drops', 'auto-battle'],
@@ -643,10 +645,12 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'A boss rolls its drop table ten times and never comes up empty, hits the rare drop table five times, and always drops an accessory and three pieces of gear for your class, Superior quality or better.',
-            `Each boss has a **signature weapon** for one class, which drops ${oneIn(SIGNATURE_DROP_CHANCE)} kills. It is a third stronger than the plain weapon of the boss's level.`,
+            `Most bosses have a **signature weapon** for one class. It is a third stronger than the plain weapon of the boss's level.`,
             `So every class has one stronger than its eternal weapon, the bosses of level ${ASCENDED_LEVEL} and up also carry an **ascended** signature weapon for a class none of them serve (${ASCENDED.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}), which drops just as often.`,
             // Classes added after the weapons were dealt keep the deal as it was and carry extra weapons of their own.
-            ...(LATE_SIGS.length ? [`The newer classes have six signature weapons each, carried by bosses on top of their own and dropping just as often (${LATE_SIGS.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
+            ...(LATE_SIGS.length ? [`Monk, Priest and Zealot also have signature weapons carried as extra drops by bosses (${LATE_SIGS.map((a) => `${getNpc(a.boss).name} for ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
+            ...(EXPANDED_SIGS.length ? ["Every class has an additional signature weapon from an early- or middle-tier boss. Boss Finder's **Drops my signature weapon** filter shows which bosses have yours."] : []),
+            `Each signature weapon has an independent ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot roll.`,
             'It also leaves 20 to 50 upgrade stones and 1 to 3 upgrade wards.',
             'A boss kill is worth 25 gear mastery points to every piece you wear.',
           ] },

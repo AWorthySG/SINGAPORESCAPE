@@ -12,6 +12,7 @@ import { RACES, raceOf, weaponsFor, weaponTypeName } from '../data/races.js';
 import { armourTierOf, ARMOUR_TIERS, bossTypeOf } from './combat.js';
 import { ELEMENTS, elementMatchup, ELEMENT_MATCHUP, spellsFor } from '../data/magic.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '../data/bossWeapons.js';
+import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { CHAMPION_HP_MULT } from './npc.js';
 import { NORMAL_GEAR_SKIP } from './loot.js';
@@ -55,6 +56,19 @@ export const isDiscovered = (game, id) => killsOf(game, id) > 0;
 /** A normal monster of level 3 or more can turn up as a champion (npc.js
  *  maybeChampion); bosses never do. */
 export const championCapable = (def) => !!def.attackable && !def.boss && (def.level || 1) >= 3;
+
+/** The world spawns to hunt for champion gear, whether champion this time or on a later respawn. */
+export const championSpawn = (npc) => !npc.temporary && !npc.wave && !npc._spawnOpts && championCapable(npc.def || getNpc(npc.npcId));
+
+export const CHAMPION_STYLE_NAME = { melee: 'Melee or Dance', ranged: 'Ranged', magic: 'Magic' };
+
+/** One roll per world champion. Each row is conditional on that fighting style. */
+export function championGearDrops(def) {
+  if (!championCapable(def)) return [];
+  return championGearFor(def.tierLevel || def.level).map((id) => ({
+    id, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, style: getItem(id).championGear.style,
+  }));
+}
 
 /** Which regions each creature lives in, read from where the world actually
  *  placed them (the open-world regions borrow creatures from all over, so a
@@ -202,11 +216,11 @@ export function codexEntry(game, id) {
     attack: d.attack, defence: d.defence, maxHit: d.maxHit,
     aggressive: !!d.aggressive,
     drops: dropChances(d),
+    championDrops: championGearDrops(d),
   });
   const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];
   if (sigCls) e.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
-  // Its extra weapons for other classes: the strongest bosses' ascended ones (bossWeapons.js
-  // ASCENDED) and the late classes' (LATE_SIGS; ascended too when the boss is of the eternal tier).
+  // Extra weapons for other classes allow more bosses to offer gear for each class.
   const asc = sigDropsFor(id).slice(1);
   if (asc.length) e.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE }));
   if (d.ability) {
@@ -218,13 +232,15 @@ export function codexEntry(game, id) {
 
 /** The nearest place this creature lives (its nearest world spawn), for the
  *  codex's Go and Show on map buttons; null if it has none. */
-export function nearestSpawn(game, id) {
+export function nearestSpawn(game, id, { region = null, championOnly = false } = {}) {
   const p = game?.player;
   if (!p) return null;
   let best = null, bd = Infinity;
   for (const n of game.npcs || []) {
     if (n.npcId !== id || n.temporary || n.wave) continue;
+    if (championOnly && !championSpawn(n)) continue;
     const x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
+    if (region && game.world?.zoneAt?.(x, y)?.name !== region) continue;
     const dd = chebyshev(p.x, p.y, x, y);
     if (dd < bd) { bd = dd; best = { x, y, dist: dd }; }
   }

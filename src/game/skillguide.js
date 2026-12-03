@@ -8,6 +8,7 @@
 import { OBJECTS } from '../data/objects.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
+import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { DISHES } from '../data/cooking.js';
 import { CRAFT } from '../data/crafting.js';
@@ -30,7 +31,7 @@ import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
 import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX } from './skilling.js';
-import { CODEX_IDS, dropChances, codexHabitats } from './codex.js';
+import { CODEX_IDS, championGearDrops, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS } from '../data/orchids.js';
@@ -422,9 +423,13 @@ function dropIndex() {
   _drops = new Map();
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
-    for (const d of dropChances(def)) {
+    const signatures = sigDropsFor(npcId).map(({ id }) => ({ id, chance: SIGNATURE_DROP_CHANCE, min: 1, max: 1, signature: true }));
+    for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def)]) {
       if (!_drops.has(d.id)) _drops.set(d.id, []);
-      _drops.get(d.id).push({ npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max });
+      const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
+      if (d.style) source.championStyle = d.style;
+      if (d.signature) source.signature = true;
+      _drops.get(d.id).push(source);
     }
   }
   for (const list of _drops.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
@@ -588,7 +593,9 @@ export function resourceIndex() {
   const ids = new Set();
   for (const s of gatherSources()) for (const g of s.gives) ids.add(g.id);
   for (const r of allRecipes()) { for (const i of r.inputs) ids.add(i.id); if (r.output) ids.add(r.output.id); }
-  for (const id of Object.keys(ITEMS)) if (materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
+  for (const [id, it] of Object.entries(ITEMS)) {
+    if (it.signature || it.championGear || materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
+  }
   ids.delete('coins');
   _index = [...ids].filter((id) => ITEMS[id]).map((id) => ({ id, name: name(id), cat: resourceCat(id) })).sort((a, b) => a.name.localeCompare(b.name));
   return _index;

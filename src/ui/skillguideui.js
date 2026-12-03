@@ -25,7 +25,7 @@ import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
-import { chanceText, codexHabitats } from '../game/codex.js';
+import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, nearestSpawn } from '../game/codex.js';
 import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
@@ -160,19 +160,6 @@ function npcRegions(game, npcId) {
   for (const n of game.npcs || []) if (n.npcId === npcId && !n.temporary) { const z = game.world.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name; if (z) zs.add(z); }
   return [...zs];
 }
-function nearestNpc(game, npcId, region = null) {
-  const p = game.player;
-  let best = null, bd = Infinity;
-  for (const n of game.npcs || []) {
-    if (n.npcId !== npcId || n.temporary || n.wave) continue;
-    const x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
-    if (region && game.world.zoneAt?.(x, y)?.name !== region) continue;
-    const d = Math.max(Math.abs(x - p.x), Math.abs(y - p.y));
-    if (d < bd) { bd = d; best = { x, y }; }
-  }
-  return best;
-}
-
 // ---------------- Places: stations, groves, quarries and fishing spots ----------------
 
 /** A section with a header that folds it away: '' when there's nothing in it.
@@ -417,15 +404,21 @@ export function itemPageHTML(game, id, st = {}) {
   // Monsters and bosses apart: a boss's ten rolls a kill would otherwise bury
   // the everyday creatures you can farm.
   const hab = codexHabitats(game);
-  const dropList = (title, list, key, n) => {
+  const dropList = (title, list, key, n, condition = 'rough chance a kill') => {
     if (!list.length) return '';
     const shownN = st[key] ? list.length : n;
-    return `<h4>${title} <small>(${formatNumber(list.length)}; rough chance a kill)</small></h4><div class="sgx-drops">`
-      + list.slice(0, shownN).map((d) => `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)} · ${esc((hab.get(d.npcId) || []).slice(0, 2).join(', '))}</small></span><i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${chanceText(d.chance)}</i><button type="button" class="wm-go" data-npc="${esc(d.npcId)}">Go</button></div>`).join('')
+    return `<h4>${title} <small>(${formatNumber(list.length)} · ${esc(condition)})</small></h4><div class="sgx-drops">`
+      + list.slice(0, shownN).map((d) => `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)} · ${esc((hab.get(d.npcId) || []).slice(0, 2).join(', '))}</small></span><i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${chanceText(d.chance)}</i><button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
-  from += dropList('Monster drops', by('drop').filter((d) => !d.boss), 'allDrops', 8);
-  from += dropList('Boss drops', by('drop').filter((d) => d.boss), 'allBoss', 4);
+  const drops = by('drop');
+  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle), 'allDrops', 8);
+  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature), 'allBoss', 4);
+  from += dropList('Boss signature drops', drops.filter((d) => d.signature), 'allSignatures', 4, 'per boss loot roll');
+  const champions = drops.filter((d) => d.championStyle);
+  if (champions.length) {
+    from += dropList('Champion drops', champions, 'allChampions', 8, `per world champion kill using ${CHAMPION_STYLE_NAME[champions[0].championStyle]}`);
+  }
   const misc = [];
   for (const s of by('raredrop')) misc.push(`The rare drop table: a small chance on any kill (${chanceText(s.chance)} of its rolls)`);
   for (const s of by('shop')) misc.push(`Bought at ${esc(s.name)} for ${formatNumber(s.price)} coins`);
@@ -589,7 +582,8 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     }
     else if (d.map) { const spot = nearestObject(game, d.map.split(',')); if (spot) ui.openWorldMap({ x: spot.x, y: spot.y, label: d.label || '' }); }
     else if (d.npc) {
-      const spot = nearestNpc(game, d.npc, d.region || null) || nearestNpc(game, d.npc);
+      const championOnly = d.champion === '1';
+      const spot = nearestSpawn(game, d.npc, { region: d.region, championOnly }) || nearestSpawn(game, d.npc, { championOnly });
       if (spot) { ui.closeModal(); game.travelToTile({ x: spot.x, y: spot.y }); } else game.msg?.("I can't find one of those anywhere.", 'system');
     }
   };

@@ -99,6 +99,7 @@ import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
 import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, leaveDeadly } from './autoflow.js';
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
+import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -4198,7 +4199,7 @@ export class Game {
     this._deathBurst(npc);
     let highlight = this.rollDrops(npc, true);
     const extraLoot = () => {
-      const extra = this.rollDrops(npc, true);
+      const extra = this.rollDrops(npc, true, { bonusLoot: true });
       if (extra && (!highlight || extra.score > highlight.score)) highlight = extra;
     };
     this.pets.onKill(npc);   // a boss's very rare pet (pets.js)
@@ -4398,7 +4399,7 @@ export class Game {
     this.ui?.setRegion?.(name, lvl);
   }
 
-  rollDrops(npc, deferHighlight = false) {
+  rollDrops(npc, deferHighlight = false, { bonusLoot = false } = {}) {
     const def = npc.def;
     const loot = [];
     let highlight = null;
@@ -4468,9 +4469,7 @@ export class Game {
         if (g) loot.push([g, 1, 'epic', 'boss']);
       }
     }
-    // A boss's signature weapon (bossWeapons.js), 1 kill in 5 whatever your class:
-    // it is made for one class, so for the rest it's a trophy or something to trade.
-    // The strongest bosses also carry an ascended one for another class, rolled on its own.
+    // Each signature weapon rolls separately, whoever lands the kill.
     if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) if (Math.random() < SIGNATURE_DROP_CHANCE) {
       const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
       const drop = [sid, 1, 'legendary', 'sig'];
@@ -4551,6 +4550,19 @@ export class Game {
       consider(drop, 'Boss trophy', 50);
       this.msg(`Boss trophy! ${getItem(trophy).name}.`, 'level');
     }
+    // World champions roll their own equipment once per defeat, after class
+    // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
+    let championDrop = null;
+    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts
+      && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
+      const [id] = championGearFor(def.tierLevel || def.level || 1, this.combatMode());
+      if (id) {
+        championDrop = [id, 1, 'epic'];
+        loot.push(championDrop);
+        consider(championDrop, 'Champion equipment', 55);
+        this.msg(`Champion equipment! ${getItem(id).name}.`, 'level');
+      }
+    }
     // Gear quality: the copy that drops keeps it (loot.js), and it multiplies that copy's stats.
     for (const l of loot) {
       if (!getItem(l[0]).equip) continue;
@@ -4558,7 +4570,9 @@ export class Game {
       const namedDrop = l[3] === 'sig' || l[0] === trophy;
       l.length = 3;
       if (!q) continue;
-      l[2] = namedDrop ? 'legendary' : QUALITY[q].rarity;
+      const rarity = QUALITY[q].rarity;
+      if (namedDrop) l[2] = 'legendary';
+      else if (l !== championDrop || RARITY[rarity].rank > RARITY.epic.rank) l[2] = rarity;
       l[3] = q;
       this._announceQuality(l[0], q);
       if (q === 'mythic') consider(l, 'Mythic drop', def.boss ? 3 : 35);

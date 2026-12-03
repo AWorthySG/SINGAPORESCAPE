@@ -17,10 +17,10 @@ import { ITEMS, getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG } from '../render/icons.js';
-import { CODEX_IDS } from '../game/codex.js';
+import { CODEX_IDS, nearestSpawn } from '../game/codex.js';
 import { nearestObject } from '../game/skillguide.js';
 import {
-  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, goToSource, nearestNpcSpawn, searchAll,
+  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, goToSource, searchAll,
 } from '../game/encyclopedia.js';
 import { discoveryCategories, discoveryTotals, claimDiscovery, obtainableItems } from '../game/discovery.js';
 import { itemPageHTML } from './skillguideui.js';
@@ -220,7 +220,7 @@ export function renderEncyclopedia(ui, body, view, flip) {
     if (d.shop) { st.search.shop = d.shop; noteRecent(ui, 'shop', d.shop); if (view !== 'search') flip?.('search'); else redraw(true); return; }
     if (d.quest) { ui.closeModal?.(); ui.showPanelView?.('quests'); return; }
     if (d.questgo) { ui.closeModal?.(); game.questTravel?.(d.questgo); return; }
-    if (d.item) { if (!its.id) its.listScroll = body.scrollTop; its.id = d.item; its.allDrops = its.allBoss = its.allThen = false; noteRecent(ui, 'item', d.item); if (view !== 'items') flip?.('items'); else redraw(true); return; }
+    if (d.item) { if (!its.id) its.listScroll = body.scrollTop; its.id = d.item; its.allDrops = its.allBoss = its.allChampions = its.allSignatures = its.allThen = false; noteRecent(ui, 'item', d.item); if (view !== 'items') flip?.('items'); else redraw(true); return; }
     if (d.region) { st.places.id = d.region; noteRecent(ui, 'region', d.region); if (view !== 'places') flip?.('places'); else redraw(true); return; }
     if (d.more) { its.shown = (its.shown || ITEM_PAGE) + ITEM_PAGE; refreshList(); return; }
     if (d.cat) { its.cat = d.cat; its.shown = ITEM_PAGE; redraw(); return; }
@@ -242,7 +242,8 @@ export function renderEncyclopedia(ui, body, view, flip) {
     if (d.map) { const s = nearestObject(game, d.map.split(',')); if (s) ui.openWorldMap?.({ x: s.x, y: s.y, label: d.label || '' }); return; }
     if (d.mapxy) { const [x, y] = d.mapxy.split(',').map(Number); ui.openWorldMap?.({ x, y, label: d.label || '' }); return; }
     if (d.npc) {
-      const s = nearestNpcSpawn(game, d.npc, d.region || null) || nearestNpcSpawn(game, d.npc);
+      const championOnly = d.champion === '1';
+      const s = nearestSpawn(game, d.npc, { region: d.region, championOnly }) || nearestSpawn(game, d.npc, { championOnly });
       if (s) { ui.closeModal?.(); game.travelToTile({ x: s.x, y: s.y }); } else game.msg?.("I can't find one of those anywhere.", 'system');
       return;
     }
@@ -269,7 +270,7 @@ export function openEntry(ui, kind, id) {
   if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id); return; }
   if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id); return; }
   if (kind === 'skill') { openSkillGuide(ui, id); return; }
-  if (kind === 'item' && ITEMS[id]) { st.items.id = id; st.items.allDrops = st.items.allBoss = st.items.allThen = false; noteRecent(ui, 'item', id); openCodex(ui, null, { view: 'items' }); return; }
+  if (kind === 'item' && ITEMS[id]) { st.items.id = id; st.items.allDrops = st.items.allBoss = st.items.allChampions = st.items.allSignatures = st.items.allThen = false; noteRecent(ui, 'item', id); openCodex(ui, null, { view: 'items' }); return; }
   if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places' }); return; }
   if (kind === 'shop') { st.search.shop = id; noteRecent(ui, 'shop', id); openCodex(ui, null, { view: 'search' }); }
 }

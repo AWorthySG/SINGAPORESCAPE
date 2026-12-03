@@ -9,7 +9,7 @@ export const STAT_LABELS = {
   attack: 'Attack', strength: 'Melee power', defence: 'Defence', ranged: 'Ranged',
   magic: 'Magic', magicStr: 'Magic dmg', dance: 'Dance', crit: 'Crit %', hp: 'Bonus HP',
   pierce: 'Armour pierce %', critDmg: 'Crit damage %', haste: 'Attack speed %', lifesteal: 'Lifesteal %', bossDmg: 'Boss damage %',
-  atkPct: 'Physical damage bonus %', magPct: 'Magic bonus %', prayer: 'Faith',
+  mobDmg: 'Monster damage %', atkPct: 'Physical damage bonus %', magPct: 'Magic bonus %', prayer: 'Faith',
 };
 const STAT_KEYS = Object.keys(STAT_LABELS);
 
@@ -27,6 +27,7 @@ export const STAT_HELP = [
   ['Magic bonus', 'more damage from spells (staves, wands, robes)'],
   ['Lifesteal', 'heals you by a share of the damage you deal (dancewear)'],
   ['Boss damage', 'extra damage against bosses and champions'],
+  ['Monster damage', 'extra damage against regular monsters'],
   ['Faith', 'your Faith bar fills faster as you fight: +30 doubles it (prayer accessories)'],
 ];
 
@@ -66,7 +67,7 @@ export function effectiveParts(id, equipment, mode = 'melee', copy = 'main', q =
   const offence = mode === 'ranged' ? (b.ranged || 0) : mode === 'magic' ? (b.magic || 0) + (b.magicStr || 0) * 8
     : mode === 'dance' ? (b.dance || 0) * 2 : (b.attack || 0) + (b.strength || 0);
   const styleOk = !eq.style || eq.style === (mode === 'dance' ? 'melee' : mode);
-  const extras = styleOk ? (b.crit || 0) * 2 + (b.pierce || 0) * 2 + (b.critDmg || 0) * 0.5 + (b.haste || 0) * 3 + (b.lifesteal || 0) * 3 + (b.bossDmg || 0) + (b.atkPct || 0) * 2 + (b.magPct || 0) * 2 : 0;
+  const extras = styleOk ? (b.crit || 0) * 2 + (b.pierce || 0) * 2 + (b.critDmg || 0) * 0.5 + (b.haste || 0) * 3 + (b.lifesteal || 0) * 3 + (b.bossDmg || 0) + (b.mobDmg || 0) + (b.atkPct || 0) * 2 + (b.magPct || 0) * 2 : 0;
   const support = (b.defence || 0) + (b.hp || 0);
   if (eq.slot === 'weapon') return { offence: Math.round((offence * 2) / (beats || swingBeats(id))) + extras, support };
   return { offence: offence + extras, support };
@@ -86,7 +87,8 @@ export function gearRating(id, b = getItem(id).equip?.bonuses || {}) {
   if (!eq) return 0;
   const offence = (b.attack || 0) + (b.strength || 0) + (b.ranged || 0) + (b.magic || 0) + (b.magicStr || 0) * 8 + (b.dance || 0) * 2;
   const support = (b.defence || 0) + (b.crit || 0) * 2 + (b.hp || 0)
-    + (b.pierce || 0) * 2 + (b.critDmg || 0) * 0.5 + (b.haste || 0) * 3 + (b.lifesteal || 0) * 3 + (b.bossDmg || 0) + (b.atkPct || 0) * 2 + (b.magPct || 0) * 2;
+    + (b.pierce || 0) * 2 + (b.critDmg || 0) * 0.5 + (b.haste || 0) * 3 + (b.lifesteal || 0) * 3
+    + (b.bossDmg || 0) + (b.mobDmg || 0) + (b.atkPct || 0) * 2 + (b.magPct || 0) * 2;
   if (eq.slot === 'weapon') return Math.round((offence * 2) / swingBeats(id)) + support;
   return offence + support;
 }

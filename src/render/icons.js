@@ -15,6 +15,8 @@ import { WAU_KITES } from '../data/wau.js';
 import { SONGBIRDS } from '../data/songbirds.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '../data/accessories.js';
 import { BOSS_REWARDS } from '../data/bossRewards.js';
+import { EXPANDED_SIGS } from '../data/bossWeapons.js';
+import { CHAMPION_GEAR } from '../data/championGear.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1016,7 +1018,11 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'fenghuang_gladiator', 'celestial_garuda_merchant', 'celestial_garuda_corsair',
     'jade_moon_hare_samurai', 'spirit_of_badang_rogue', 'singa_of_temasek_swordsman',
     'todak_king_brawler', 'eternal_wyrm_berserker', 'jenglot_sovereign_halberdier'].map((b) => `sig_${b}`));
+  // The new boss drops have their own inlaid weapon art (IC-62), as do the
+  // champion rings, amulets and capes from the same art pack.
+  for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
+  for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
   // Gameplay art pack: endgame fish and dishes, crops and seeds, brews, Hunter
   // catches and lures, jewellery, the casino chip and Pest Control's goods.
   for (const id of ['raw_dorado', 'grilled_dorado', 'raw_bluefin_tuna', 'tuna_sashimi', 'raw_sailfish', 'sambal_sailfish',

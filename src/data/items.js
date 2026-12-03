@@ -26,6 +26,7 @@ import { tinkerItems } from './tinkering.js';
 import { wauItems } from './wau.js';
 import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from './accessories.js';
 import { BOSS_REWARDS } from './bossRewards.js';
+import { CHAMPION_GEAR } from './championGear.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -1273,6 +1274,14 @@ for (const [id, [style, P]] of Object.entries(ACCESSORY_STYLE)) {
   for (const k of FIGHT_KEYS) delete b[k];
   eq.bonuses = { ...b, ...accessoryStats(style, P) };
   eq.style = style;
+}
+
+// Champion drops live outside the shared accessory ladder.
+for (const { id, name, slot, style, minLevel, defenceLevel, power, mobDmg, value, examine } of CHAMPION_GEAR) {
+  RAW[id] = { name, icon: slot === 'ring' ? '💍' : slot === 'cape' ? '🧣' : '📿', value,
+    examine: `${examine} A champion’s trophy that deals extra damage to ordinary monsters.`,
+    championGear: { minLevel, style },
+    equip: { slot, style, req: { defence: defenceLevel }, bonuses: { ...accessoryStats(style, power), mobDmg } } };
 }
 
 // ---- Endgame jewellery (Crafting 100-300) ----

@@ -20,7 +20,7 @@ import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
 import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
-  CODEX_IDS, TYPE_FILTERS, SORTS, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
+  CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
   isDiscovered, killsOf, championCapable, chanceText, nearestSpawn,
 } from '../game/codex.js';
 import { masteryProgress, masterySummary, earnedTitles, setTitle, MASTERY_TIERS, RACE_MASTERY_CAP, raceMastery } from '../game/culling.js';
@@ -179,13 +179,13 @@ export function codexEntryHTML(game, id) {
   if (e.signature) {
     const mine = e.signature.classId === game?.jobClass;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>Signature weapon</h4>${itemIconSVG(e.signature.item, 28)}` +
-      `<span><b>${esc(getItem(e.signature.item).name)}</b> for ${esc(e.signature.className)}${mine ? ' (your class!)' : ''} · drops 1 kill in ${Math.round(1 / e.signature.chance)}</span>${gearCompareButtonHTML(e.signature.item)}</div>`;
+      `<span><b>${esc(getItem(e.signature.item).name)}</b> for ${esc(e.signature.className)}${mine ? ' (your class!)' : ''} · ${chanceText(e.signature.chance)} per boss loot roll</span>${gearCompareButtonHTML(e.signature.item)}</div>`;
   }
   for (const a of e.ascended || []) {
-    // Its extra weapons: ascended ones (stronger than eternal), and the late classes' plain ones (bossWeapons.js LATE_SIGS).
+    // Only the weapons from the strongest bosses are ascended.
     const mine = a.classId === game?.jobClass, asc = getItem(a.item).signature?.ascended;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(a.item, 28)}` +
-      `<span><b>${esc(getItem(a.item).name)}</b> for ${esc(a.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · drops 1 kill in ${Math.round(1 / a.chance)}</span>${gearCompareButtonHTML(a.item)}</div>`;
+      `<span><b>${esc(getItem(a.item).name)}</b> for ${esc(a.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${chanceText(a.chance)} per boss loot roll</span>${gearCompareButtonHTML(a.item)}</div>`;
   }
   if (e.ability) {
     boss += `<div class="cx-sec"><h4>Signature move</h4><div class="cx-ability"><b>${esc(e.ability.name)}:</b> ${esc(e.ability.desc)}</div>` +
@@ -193,15 +193,20 @@ export function codexEntryHTML(game, id) {
       '</div>';
   }
   boss += typeHTML + mechHTML;
-  const drops = e.drops.map((dr) => {
+  const dropRow = (dr, canCompare) => {
     const it = getItem(dr.id);
     const qty = dr.max > 1 ? (dr.min === dr.max ? `${formatNumber(dr.min)} × ` : `${formatNumber(dr.min)}–${formatNumber(dr.max)} × `) : '';
-    const row = `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${chanceText(dr.chance)}</span></div>`;
-    const compare = e.boss && gearCompareButtonHTML(dr.id);
+    const detail = CHAMPION_STYLE_NAME[dr.style] || chanceText(dr.chance);
+    const row = `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${detail}</span></div>`;
+    const compare = canCompare && gearCompareButtonHTML(dr.id);
     return compare ? `<div class="cx-reward-compare">${row}${compare}</div>` : row;
-  }).join('');
+  };
+  const drops = e.drops.map((dr) => dropRow(dr, e.boss)).join('');
   const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? '; bosses roll ten times' : ''})</small></h4><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>`;
-  return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + dropsHTML;
+  const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
+    `<div class="cx-note">Each world champion has a ${Math.round(e.championDrops[0].chance * 100)}% chance to drop one piece for your current combat style.</div>` +
+    `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';
+  return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + dropsHTML + championHTML;
 }
 
 /** The entry's mastery section: its tier, progress to the next, and what each tier gives. */

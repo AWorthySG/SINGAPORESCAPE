@@ -156,7 +156,7 @@ export const EXPANDED_SIGS = [
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
 
-/** Every signature weapon a boss drops: [{ id, classId }], its own first, then any ascended and late ones. */
+/** Every signature weapon a boss drops: [{ id, classId }], with its primary weapon first. */
 export function sigDropsFor(bossId) {
   if (!SIGNATURE_CLASS[bossId]) return [];
   return [{ id: sigIdFor(bossId), classId: SIGNATURE_CLASS[bossId] },

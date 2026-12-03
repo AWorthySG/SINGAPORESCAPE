@@ -14,12 +14,17 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
+import { EXPANDED_SIGS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
+import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { DISHES } from '../src/data/cooking.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT } from '../src/data/trades.js';
-import { NPCS } from '../src/data/npcs.js';
+import { NPCS, getNpc } from '../src/data/npcs.js';
+import { nearestSource } from '../src/game/encyclopedia.js';
+import { itemWhere } from '../src/game/lookup.js';
+import { PAGE_BY_ID } from '../src/game/collection.js';
 import { COOKING, resolveWoodcut } from '../src/game/skilling.js';
 import {
   GUIDE_SKILLS, GATHER_SKILLS, MAKE_SKILLS, COMBAT_SKILLS, SKILL_GUIDES, allRecipes, recipesFor, gatherSources, guideEntries,
@@ -120,6 +125,51 @@ test('an item entry: sources, uses one step further, and the "nothing" note', ()
   assert.ok(junk, 'some item has no use');
   const g = newGame();
   assert.match(itemPageHTML(g, junk), /Used in: nothing \(sell it or offer it at the shrine\)/);
+});
+
+test('signature and champion gear keeps its true source in guides and the Collection Log', () => {
+  const g = newGame();
+  const ids = indexIds();
+  for (const { id, boss } of EXPANDED_SIGS) {
+    assert.ok(ids.has(id), `${id} is searchable in Resources`);
+    assert.deepEqual(itemSources(id).map((s) => [s.kind, s.npcId, s.chance]), [['drop', boss, SIGNATURE_DROP_CHANCE]]);
+    assert.ok(PAGE_BY_ID[`boss:${boss}`].entries.some((e) => e.id === id));
+  }
+  const signature = EXPANDED_SIGS[0];
+  assert.match(itemPageHTML(g, signature.id), /Boss signature drops.*per boss loot roll/);
+  assert.match(itemWhere(signature.id), /20% per boss loot roll/);
+
+  const champPage = PAGE_BY_ID.champions;
+  for (const { id, style } of CHAMPION_GEAR) {
+    assert.ok(ids.has(id), `${id} is searchable in Resources`);
+    const sources = itemSources(id);
+    assert.ok(sources.length > 0, `${id} has world sources`);
+    for (const s of sources) {
+      assert.ok(s.kind === 'drop' && !s.boss && s.championStyle === style && s.chance === CHAMPION_GEAR_DROP_CHANCE);
+      const def = getNpc(s.npcId);
+      assert.deepEqual(championGearFor(def.tierLevel || def.level, style), [id]);
+    }
+    assert.ok(champPage.entries.some((e) => e.id === id));
+  }
+  const [ring] = championGearFor(3, 'melee');
+  assert.match(itemPageHTML(g, ring), /Champion drops.*per world champion kill using Melee or Dance/);
+  assert.match(itemWhere(ring), /^Champion drop: .*1 in 25 with Melee or Dance/);
+  const def = getNpc('goblin');
+  const npc = { npcId: 'goblin', def, spawnY: 1 };
+  const nearby = { player: { x: 1, y: 1 }, npcs: [
+    { ...npc, spawnX: 1, _spawnOpts: { tamed: true } },
+    { ...npc, spawnX: 2, wave: true },
+    { ...npc, spawnX: 3, temporary: true },
+    { ...npc, spawnX: 4 },
+  ] };
+  const nearest = nearestSource(nearby, ring, { includeLocked: true });
+  assert.equal(nearest?.x, 4, 'route only to a spawn that can turn champion');
+  assert.match(nearest?.label, /Champion Goblin habitat/);
+
+  g.collection.load({ log: { champions: { champion_bones: 5 } }, done: ['champions'], title: 'champions' });
+  assert.equal(g.collection.titleText(), champPage.title, 'keep a title earned before the new gear');
+  g.collection.onDrops({ champion: true, def }, [[ring, 1]]);
+  assert.equal(g.collection.log.champions[ring], 1);
 });
 
 test('the Resources index searches by name and shelf', () => {

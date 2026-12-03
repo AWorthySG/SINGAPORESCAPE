@@ -9,7 +9,8 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, hpScaleFor } from '../src/data/npcs.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
-import { SIGNATURE_CLASS } from '../src/data/bossWeapons.js';
+import { EXPANDED_SIGS, SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
+import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { getItem } from '../src/data/items.js';
 import {
   CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
@@ -159,6 +160,39 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   const hit = monsterAtScreen({ camera: cam, npcs: [n] }, (n.x + 0.5) * 32, (n.y + 0.5) * 32 - 10, 32);
   assert.equal(hit, n);
   assert.equal(monsterAtScreen({ camera: cam, npcs: [n] }, (n.x + 6) * 32, n.y * 32, 32), null);
+});
+
+test('discovered monsters show one conditional champion roll and compare every style reward', () => {
+  const game = freshGame();
+  const id = 'goblin', def = getNpc(id);
+  assert.equal(codexEntry(game, id).championDrops, undefined);
+  assert.doesNotMatch(codexEntryHTML(game, id), /Champion gear/);
+  game.kills[id] = 1;
+  game.kills.chicken = 1;
+  const e = codexEntry(game, id);
+  assert.deepEqual(e.championDrops.map((d) => d.id), championGearFor(def.tierLevel || def.level));
+  assert.deepEqual(e.championDrops.map((d) => d.style), ['melee', 'ranged', 'magic']);
+  assert.ok(e.championDrops.every((d) => d.chance === CHAMPION_GEAR_DROP_CHANCE && !e.drops.some((base) => base.id === d.id)));
+  assert.deepEqual(codexEntry(game, 'chicken').championDrops, []);
+  const html = codexEntryHTML(game, id);
+  assert.match(html, /Each world champion has a 4% chance to drop one piece for your current combat style/);
+  assert.match(html, /Melee or Dance/);
+  for (const d of e.championDrops) assert.ok(html.includes(`data-gear-compare="${d.id}"`), `${d.id} can be compared`);
+});
+
+test('the new signature weapons have the same Codex chance and comparison as the original drops', () => {
+  const game = freshGame();
+  for (const { boss, id, classId } of EXPANDED_SIGS) {
+    game.kills[boss] = 1;
+    const e = codexEntry(game, boss);
+    const match = e.ascended.find((drop) => drop.item === id);
+    assert.equal(match?.classId, classId);
+    assert.equal(match?.chance, SIGNATURE_DROP_CHANCE);
+    assert.deepEqual(e.championDrops, []);
+    const html = codexEntryHTML(game, boss);
+    assert.ok(html.includes(`data-gear-compare="${id}"`), `${id} can be compared`);
+    assert.match(html, /20% per boss loot roll/);
+  }
 });
 
 test('codex milestones are achievements', () => {

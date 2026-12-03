@@ -70,9 +70,10 @@ export const QUICK_WEAPON_SPEED = 0.7;
 // Extra offensive stats, all in percent, with caps so stacking stays sane:
 // pierce adds that much damage (player hits always land), critDmg adds to critical hits,
 // haste shortens the time between attacks, lifesteal heals you by a share of
-// the damage you deal, and bossDmg adds damage against bosses and champions.
+// the damage you deal, bossDmg adds damage against bosses and champions, and
+// mobDmg adds damage against regular monsters.
 // atkPct / magPct: 'Physical damage bonus %' (melee and ranged) and 'Magic bonus %' (spell damage).
-export const OFFENCE_KEYS = ['pierce', 'critDmg', 'haste', 'lifesteal', 'bossDmg', 'atkPct', 'magPct'];
+export const OFFENCE_KEYS = ['pierce', 'critDmg', 'haste', 'lifesteal', 'bossDmg', 'mobDmg', 'atkPct', 'magPct'];
 // Attack speed (haste) has no cap: see hasteMult().
 // (No caps any more: the owner wants every offensive stat to keep paying off.
 // Crit chance stops at 100%, since a hit can't crit more than every time.)
@@ -226,7 +227,7 @@ export class Equipment {
     const m = memo[skip || ''];
     if (m && m.ex === ex && sameParts(m.parts, parts)) return { ...m.total };
     const total = { attack: 0, strength: 0, defence: 0, ranged: 0, magic: 0, magicStr: 0, dance: 0, crit: 0, hp: 0,
-      pierce: 0, critDmg: 0, haste: 0, lifesteal: 0, bossDmg: 0, atkPct: 0, magPct: 0, prayer: 0 };
+      pierce: 0, critDmg: 0, haste: 0, lifesteal: 0, bossDmg: 0, mobDmg: 0, atkPct: 0, magPct: 0, prayer: 0 };
     for (let i = 0; i < EQUIP_SLOTS.length; i++) {
       const slot = EQUIP_SLOTS[i], id = this.slots[slot];
       if (!id || slot === skip) continue;
