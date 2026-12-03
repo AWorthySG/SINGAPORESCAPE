@@ -165,15 +165,17 @@
     position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 66;
     display: grid; grid-template-columns: repeat(3, 76px); gap: 5px;
     padding: 6px; border: 1px solid var(--hud-line); border-radius: 12px;
+    max-height: calc(100dvh - 120px); overflow: auto;
     background: var(--hud-shell); box-shadow: var(--hud-shadow);
   }
   #quickbar.open .qb-pop .qb-btn {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 3px; width: 100%; height: 53px; padding: 4px; border-radius: 7px;
+    gap: 3px; width: 100%; height: 60px; padding: 4px; border-radius: 7px;
   }
   #quickbar.open .qb-lbl {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    overflow: hidden; text-align: center; font-weight: 800;
+    flex: none; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+    text-align: center; font-weight: 800;
     font-size: var(--fs-cap); line-height: 1.1;
   }
   #quickbar.open .qb-key { inset: 1px 1px auto auto; font-size: 8px; }
