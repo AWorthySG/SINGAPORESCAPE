@@ -1567,7 +1567,7 @@ export class UI {
     if (!s) return [];
     const item = getItem(s.id);
     const opts = [];
-    if (item.heal) opts.push({ label: 'Eat', target: item.name, fn: () => this.game.eatItem(i) });
+    if (item.heal) opts.push({ label: item.drink ? 'Drink' : 'Eat', target: item.name, fn: () => this.game.eatItem(i) });
     if (item.potion) opts.push({ label: 'Drink', target: item.name, fn: () => this.game.drinkPotion(i) });
     if (item.charm) opts.push({ label: 'Snap', target: item.name, fn: () => this.game.enchanting.useCharm(i) });
     if (item.equip) {

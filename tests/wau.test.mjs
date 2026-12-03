@@ -14,7 +14,7 @@ import { xpForLevel } from '../src/data/xp.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
-import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, WAU_RECIPES, FLIGHT_TICKS, GUST_AT, KITE_FLIGHTS, FESTIVAL_EVERY, WEATHER_WIND } from '../src/data/wau.js';
+import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, WAU_RECIPES, PAPER_WAU_RECIPES, FLIGHT_TICKS, GUST_AT, KITE_FLIGHTS, FESTIVAL_EVERY, WEATHER_WIND } from '../src/data/wau.js';
 import { WAU_FLY_MULT, wauFlyMult, windAt, isFestival, festivalIn } from '../src/game/wau.js';
 import { PRODUCTION_XP_MULT, makeXpMult } from '../src/game/skilling.js';
 import { HOME_W, HOME_H } from '../src/game/home.js';
@@ -92,7 +92,7 @@ test('the kites: in level order to 450, each needing more wind, from logs and fe
     assert.ok(k.wind <= best.breeze, `${k.id} flies at the ${best.id} field in any weather but a storm`);
   }
   assert.ok(WAU_KITES.at(-1).level >= 450);
-  assert.deepEqual(tradeRecipes('wau'), WAU_RECIPES);
+  assert.deepEqual(tradeRecipes('wau'), [...WAU_RECIPES, ...PAPER_WAU_RECIPES]);
   assert.ok(AUTO_KINDS.includes('wau'));
 });
 
@@ -232,7 +232,7 @@ test('XP an hour: making kites matches the making skills, and flying the gatheri
 test('Wau Kite-making is wired in: guide, unlocks and teleport, golden hours, life perk, pet, shortcut, For you, icon, compendium', () => {
   assert.ok(SKILL_GUIDES.wau.use && SKILL_GUIDES.wau.where.every((id) => OBJECTS[id]));
   assert.ok(MAKE_SKILLS.includes('wau') && TRAIN_SKILLS.includes('wau'));
-  assert.equal(recipesFor('wau').length, WAU_KITES.length);
+  assert.equal(recipesFor('wau').length, WAU_KITES.length + PAPER_WAU_RECIPES.length);
   assert.ok(itemOtherUses('wau_bulan').some((u) => u.kind === 'fly'));
   assert.deepEqual(SKILL_UNLOCKS.wau.map((u) => u.level), [10, 25, 50, 75, 99]);
   assert.equal(SKILL_UNLOCKS.wau.find((u) => u.teleport).teleport, 'marina_bay');

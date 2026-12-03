@@ -43,7 +43,7 @@ export const CONTRACT_COUNT = 3;
 export const CONTRACT_STREAK_STEP = 0.1;   // each full day in a row: +10% contract pay, up to +100%
 
 // Which skill each gathering action trains.
-export const GATHER_SKILL = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology' };
+export const GATHER_SKILL = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', forage: 'foraging' };
 export const CONTRACT_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'];
 const VERB = { woodcutting: 'Chop', mining: 'Mine', fishing: 'Fish', hunter: 'Check', diving: 'Dive', archaeology: 'Dig' };
 const skillName = (id) => SKILL_BY_ID[id]?.name || id;

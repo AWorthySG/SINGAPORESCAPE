@@ -16,6 +16,7 @@ import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trade
 import { CONSTRUCT } from '../data/construction.js';
 import { HOME_UPGRADES } from './home.js';
 import { ISLAND_LIFE, LANDINGS, PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../data/islandlife.js';
+import { ISLAND_TRADES, TRADE_RECIPES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { MUSIC_PROJECTS, musicTuneChart } from '../data/islandmusic.js';
 import { PHOTO_WALKS } from '../data/photowalks.js';
 import { PIANO_SCORES } from '../data/piano.js';
@@ -39,7 +40,7 @@ import { orchidXpMult } from './orchids.js';
 import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data/enchanting.js';
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
-import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
+import { PAPER_WAU_RECIPES, WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { SONGBIRDS } from '../data/songbirds.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
@@ -54,6 +55,9 @@ const TICK_S = 0.6;
 // One line on why each skill matters, and the objects to walk to.
 export const SKILL_GUIDES = {
   ...Object.fromEntries(ISLAND_LIFE.map((s) => [s.id, { use: s.desc }])),
+  ...Object.fromEntries(ISLAND_TRADES.map((s) => [s.id, { use: s.desc,
+    ...(TRADE_WORKSHOPS[s.id] ? { where: [TRADE_WORKSHOPS[s.id].objId] } : {}),
+  }])),
   woodcutting: { use: 'Logs feed Firemaking and Fletching (bows, arrows, staves). From level 100, groves of rare trees in the far regions give the endgame logs. Each tree holds 10 to 20 logs, and about one swing in 20 brings the whole tree down at once: ten times the logs left in it, with XP for every log.' },
   mining: { use: 'Ore is smelted into bars for Smithing, and gems and gold go to Crafting. From level 100, rare veins in the far regions give the endgame ores. Each rock holds 10 to 20 ores, and about one swing in 20 breaks the whole seam free at once: ten times the ore left in it, with XP for every ore.' },
   fishing: { use: 'Raw fish are cooked into food that heals you in a fight. Each kind of spot holds one fish, so where you fish picks the fish: the list below says where each is. From level 100, rare spots in the far regions give the endgame fish. Now and then a school of fish (a dark swirl on the water) visits a spot near you for half a minute: fish there and you may net the whole school, 250 to 751 fish at once. And at any spot, about one catch in 20 turns out to be a smaller school of the fish you hooked: 10 to 140 at once.' },
@@ -91,12 +95,12 @@ export const SKILL_GUIDES = {
 };
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
-export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
+export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility', 'foraging'];
 // (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
 // Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
 export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
 // (Songbird Keeping trains on a timer, as Farming grows: its guide lists its birds, and what each eats, as recipes.)
-export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds'];
+export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds', ...Object.keys(TRADE_RECIPES)];
 export const COMBAT_SKILLS = ['attack', 'defence', 'ranged', 'magic', 'hitpoints', 'prayer', 'slayer'];
 
 // Tool tags, as the gathering and making code checks them (game.hasTool).
@@ -124,6 +128,9 @@ export function gatherSources() {
       add({ key: id, skill: 'woodcutting', name: d.name, level: d.level, xp: d.xp, tool: 'axe', respawn: d.respawn, lasts: d.depleteChance ? (TREE_LOGS_MIN + TREE_LOGS_MAX) / 2 : 0, objIds: [id],
         gives: [{ id: d.gives, chance: 1 }, { id: 'birds_nest', chance: 0.008, rare: true }, ...HERB_FORAGE.map((h) => ({ id: h, chance: 0.03 / HERB_FORAGE.length, rare: true }))],
         note: d.night ? '+25% XP at night' : '' });
+    } else if (d.type === 'forage') {
+      add({ key: id, skill: 'foraging', name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
+        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: 'Pick by hand' });
     } else if (d.type === 'raincap') {
       add({ key: id, skill: 'herblore', name: d.name, xp: 18, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
@@ -199,6 +206,10 @@ export function allRecipes() {
   for (const r of [...CRAFT, ...HIDE_CRAFT.filter((h) => !CRAFT.includes(h))]) add({ skill: 'crafting', kind: 'craft', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map((i) => ({ id: i.id, qty: i.qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of FLETCH) add({ skill: 'fletching', kind: 'fletch', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
   for (const r of CONSTRUCT) add({ skill: 'construction', kind: r.at[0], output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool || null });
+  for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
+    for (const r of recipes) add({ skill, kind: skill, stations: [TRADE_WORKSHOPS[skill].objId], output: { id: r.result, qty: r.qty },
+      inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp });
+  }
   for (const r of SIGNATURE) add({ skill: 'hawkering', kind: 'wok', output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, note: 'a signature dish, cooked at your stall' });
   // Orchid Breeding: each orchid potted and cut (its XP: a whole cycle at its own level), and each hybrid's cross.
   for (const o of ORCHIDS) add({ skill: 'orchids', kind: 'orchid', output: { id: o.spray, qty: o.sprays[0], max: o.sprays[1] }, inputs: [{ id: o.seedling, qty: 1 }], level: o.level,
@@ -209,7 +220,7 @@ export function allRecipes() {
     note: r.group === 'gadgets' ? 'carry it: a small boost to a life skill' : r.group === 'kits' ? 'patches up a worn-out gadget' : '' });
   for (const r of ENCHANT_RECIPES) add({ skill: 'enchanting', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     note: r.group === 'glyphs' ? 'bind onto gear at the table' : r.group === 'charms' ? 'one use: a glyph for ten minutes' : '' });
-  for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
+  for (const r of [...WAU_RECIPES, ...PAPER_WAU_RECIPES]) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool, label: r.label,
     note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
   for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
     note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins; its song grows to ${b.maxSong}` });
@@ -236,7 +247,7 @@ export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skil
 const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
   wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses', kite: 'Kite-maker\'s bench', bird: 'Songbirds' };
-export const recipeKindTitle = (k) => KIND_TITLE[k] || k;
+export const recipeKindTitle = (k) => KIND_TITLE[k] || TRADE_WORKSHOPS[k]?.name || k;
 
 /** Can the player make it? { levelOk, inputs: [{ id, qty, bag, bank }], ok (level and every input in the bag),
  *  okWithBank (with what's in the bank too), times (how many from the bag) }. */

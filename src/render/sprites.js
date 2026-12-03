@@ -29,6 +29,7 @@ import { RESIDENTS } from '../data/consequences.js';
 import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
+import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
@@ -2873,7 +2874,9 @@ const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAM
 const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
 const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
-  ...Object.fromEntries(ROCK_IDS.map((r) => [`rock-${r}`, [38, 34, 14]])),
+  ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
+  ...Object.fromEntries(FORAGE_PATCHES.map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
+  ...Object.fromEntries(Object.values(TRADE_WORKSHOPS).map(({ objId }) => [`obj-${objId}`, [62, 55, 16]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
@@ -3265,7 +3268,12 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (readyArt(art)) {
     const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
     if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
-    drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
+    if (t === 'forage' && obj.depleted) {
+      ctx.save();
+      ctx.globalAlpha *= .45;
+      drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
+      ctx.restore();
+    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
     if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
     else if (t === 'pen') drawPenLife(ctx, obj, r, time);
     else if (t === 'waupole' && obj.kite) {

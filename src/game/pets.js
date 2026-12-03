@@ -65,6 +65,8 @@ const SKILL_PET_LOOK = {
   orchids: ['Bunga', 'orchid_mantis'],
   sailing: ['Skipper', 'hawksbill_turtle'], photography: ['Shutter', 'kingfisher'],
   textile_arts: ['Bobbin', 'weaver_ant'], music: ['Kicau', 'javan_myna'],
+  foraging: ['Sprig', 'civet'], pottery: ['Glaze', 'hawksbill_turtle'],
+  tea_blending: ['Steam', 'puddle_wisp'], papermaking: ['Fold', 'heron'],
 };
 const FAMILY_NPC = new Map();
 for (const id of ALL_MONSTER_IDS) { const f = getNpc(id).family; if (f && !FAMILY_NPC.has(f)) FAMILY_NPC.set(f, id); }

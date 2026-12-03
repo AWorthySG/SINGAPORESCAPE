@@ -1,4 +1,5 @@
 import { getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { pastSure } from '../data/xp.js';
@@ -660,7 +661,7 @@ export function resolveHunt(game, action) {
 // A recipe worked at a station: `action.recipe` is { result, qty, inputs: [[id, n]...], level, xp, tool? }.
 export function resolveRecipe(game, action) {
   const { recipe: r, skill } = action;
-  const sname = skill[0].toUpperCase() + skill.slice(1);
+  const sname = SKILL_BY_ID[skill]?.name || skill;
   if (r.tool && !game.hasTool(r.tool)) { game.msg(`You need ${aOrAn(getItem({ knife: 'knife', brush: 'soft_brush' }[r.tool] || r.tool).name.toLowerCase())} for this.`); return false; }
   if (game.skills.level(skill) < r.level) { game.msg(`You need ${aOrAn(sname)} level of ${r.level} to make this.`); return false; }
   if (!r.inputs.every(([id, n]) => game.inventory.has(id, n))) { game.msg('You have run out of materials.'); return false; }
@@ -675,7 +676,7 @@ export function resolveRecipe(game, action) {
   game.msg(skill === 'herblore' ? `You brew ${aOrAn(name)}.` : skill === 'hawkering' ? `You cook ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : name} at your stall.` : skill === 'construction' ? `You make ${aOrAn(name)}.` : skill === 'archaeology' ? `You clean and restore ${aOrAn(name)}.`
     : skill === 'tinkering' ? `You make ${(r.qty || 1) > 1 ? `${r.qty} ${name}` : aOrAn(name)}.`
     : skill === 'enchanting' ? `You enchant ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : aOrAn(name)}.`
-    : skill === 'wau' ? `You make ${aOrAn(name)}.`
+    : skill !== 'fletching' ? `You make ${aOrAn(name)}.`
     : `You fletch ${(r.qty || 1) > 1 ? `${r.qty} ${name}s` : `${aOrAn(name)}`}.`);
   return r.inputs.every(([id, n]) => game.inventory.has(id, n));
 }

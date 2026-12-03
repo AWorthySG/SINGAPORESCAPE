@@ -75,6 +75,10 @@ export const LIFE_PERKS = {
   photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
   textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },
   music: { stat: 'haste', max: 8, label: 'attack speed', unit: '%' },
+  foraging: { stat: 'mobDmg', max: 6, label: 'damage vs normal monsters', unit: '%' },
+  pottery: { stat: 'pierce', max: 4, label: 'armour pierce', unit: '%' },
+  tea_blending: { stat: 'lifesteal', max: 3, label: 'lifesteal', unit: '%' },
+  papermaking: { stat: 'crit', max: 4, label: 'crit chance', unit: '%' },
 };
 export const LIFE_PERK_SKILLS = Object.keys(LIFE_PERKS);
 // Life skill level-ups mention the perk on every multiple of this (of 50 past

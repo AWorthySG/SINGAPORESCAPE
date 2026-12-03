@@ -37,11 +37,31 @@ function islandMilestones(reward, station, place) {
   ];
 }
 
+function workshopMilestones(work) {
+  return [
+    { level: 10, name: 'Careful measure', desc: '5% chance to keep making materials', fx: { save: .05 } },
+    { level: 25, name: work, desc: '5% chance to make an extra batch', fx: { quick: .05 } },
+    { level: 50, name: 'Workshop teleport', desc: 'Teleport to Kampong Glam', teleport: 'kampong_glam' },
+    { level: 75, name: 'Less waste', desc: '10% more chances to keep materials', fx: { save: .10 } },
+    { level: 99, name: 'Master of the workshop', desc: '5% more chances to keep materials and 5% more quick batches', fx: { save: .05, quick: .05 } },
+  ];
+}
+
 export const SKILL_UNLOCKS = {
   sailing: islandMilestones('freight', 'changi', 'Changi Coast'),
   photography: islandMilestones('photo commissions', 'sungei_buloh', 'Sungei Buloh'),
   textile_arts: islandMilestones('textile orders', 'chinatown', 'Chinatown'),
   music: islandMilestones('performances', 'marina_bay', 'Marina Bay'),
+  pottery: workshopMilestones('Steady wheel'),
+  tea_blending: workshopMilestones('Quick pour'),
+  papermaking: workshopMilestones('Steady press'),
+  foraging: [
+    { level: 10, name: 'Keen eye', desc: '+5% chance of an extra main pick', fx: { double: .05 } },
+    { level: 25, name: 'Gentle hands', desc: '10% chance a patch stays ready', fx: { keep: .10 } },
+    { level: 50, name: 'Wetland teleport', desc: 'Teleport to Sungei Buloh', teleport: 'sungei_buloh' },
+    { level: 75, name: 'Quick picking', desc: '5% chance to pick twice', fx: { quick: .05 } },
+    { level: 99, name: 'Island forager', desc: '+10% chance of an extra main pick and +10% chance a patch stays ready', fx: { double: .10, keep: .10 } },
+  ],
   woodcutting: [
     { level: 10, name: 'Sturdy swing', desc: '+5% chance of double logs', fx: { double: 0.05 } },
     { level: 25, name: "Feller's rhythm", desc: '5% chance to chop twice in one go', fx: { quick: 0.05 } },
@@ -211,11 +231,11 @@ export const UNLOCK_SKILLS = Object.keys(SKILL_UNLOCKS);
 
 // Which skill each continuous player action trains ('recipe' says itself).
 export const ACTION_SKILL = {
-  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving',
+  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', forage: 'foraging',
   cook: 'cooking', cookdish: 'cooking', smith: 'smithing', smelt: 'smithing', craft: 'crafting', hawk: 'hawkering',
 };
 // Actions that gather (a double yield applies) and actions that make (inputs can be kept).
-export const GATHER_KINDS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'stall']);
+export const GATHER_KINDS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'stall', 'forage']);
 export const MAKE_KINDS = new Set(['cook', 'cookdish', 'smith', 'craft', 'recipe']);
 
 // Consumables carried in the pack that boost a gathering skill: each use of the
@@ -226,4 +246,4 @@ export const GATHER_CONSUMABLES = {
   hunter: { id: 'bamboo_decoy', double: 0.10 },
 };
 // Herblore brews (trades.js POTIONS) whose fx key adds to a skill's double-yield chance.
-export const GATHER_BREW_KEYS = { fishing: 'fishYield', hunter: 'huntYield', mining: 'mineYield' };
+export const GATHER_BREW_KEYS = { fishing: 'fishYield', hunter: 'huntYield', mining: 'mineYield', foraging: 'forageYield' };

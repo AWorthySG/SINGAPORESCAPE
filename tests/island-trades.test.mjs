@@ -1,0 +1,120 @@
+import './seed.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { existsSync } from 'node:fs';
+import { Game } from '../src/game/game.js';
+import { getItem } from '../src/data/items.js';
+import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
+import { POTIONS, cropFor } from '../src/data/trades.js';
+import { PAPER_WAU_RECIPES } from '../src/data/wau.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { LIFE_SHORTCUTS, startLifeSkill } from '../src/game/quickbar.js';
+import { guideEntries, itemSources, recipesUsing } from '../src/game/skillguide.js';
+import { nextJob } from '../src/game/autoprocess.js';
+import { SKILL_PETS } from '../src/game/pets.js';
+import { petArtSrc } from '../src/render/petsprite.js';
+import { skillIconSVG } from '../src/render/icons.js';
+
+const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
+const where = (g, objId) => g.world.objects.find((o) => o.objId === objId);
+
+function beside(g, obj) {
+  assert.ok(obj);
+  const position = [[0, 1], [1, 0], [0, -1], [-1, 0]]
+    .map(([dx, dy]) => ({ x: obj.x + dx, y: obj.y + dy })).find(({ x, y }) => !g.world.isBlocked(x, y));
+  assert.ok(position, obj.objId);
+  g.player.stopNow();
+  g.player.clearAction();
+  g.player.x = g.player.tx = position.x;
+  g.player.y = g.player.ty = position.y;
+}
+
+test('all four life skills have world entry points, guides, shortcuts, and painted pets', () => {
+  for (const layout of ['legacy', 'singapore']) {
+    const g = new Game({ layout, wildTrees: false });
+    for (const { objId } of [...Object.values(TRADE_WORKSHOPS), ...FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]) {
+      const o = where(g, objId);
+      beside(g, o);
+      assert.equal(g.world.objectAt(o.x, o.y), o);
+      assert.ok(g.world.zoneAt(o.x, o.y), objId);
+    }
+    for (const { id } of ISLAND_TRADES) {
+      assert.equal(g.skills.level(id), 1);
+      assert.ok(guideEntries(id).length >= 4);
+      assert.ok(LIFE_SHORTCUTS.includes(id));
+      assert.ok(skillIconSVG(id).includes(`skill-${id}.webp`));
+      assert.ok(existsSync(new URL(`../${petArtSrc(SKILL_PETS[id].id)}`, import.meta.url)));
+    }
+  }
+});
+
+test('foraging gives both listed materials, respects levels, and regrows after eight picks', () => {
+  const g = new Game({ wildTrees: false });
+  const starter = where(g, FORAGE_PATCHES[0].objId), late = where(g, FORAGE_PATCHES.at(-1).objId);
+  beside(g, late);
+  g.defaultObjectAction(late);
+  g.resolvePlayerAction();
+  assert.equal(g.inventory.count(late.def.gives), 0);
+  assert.equal(g.skills.xp.foraging, 0);
+  beside(g, starter);
+  g.defaultObjectAction(starter);
+  for (let i = 0; i < starter.def.picks; i++) g.resolvePlayerAction();
+  assert.equal(g.inventory.count(starter.def.gives), starter.def.picks);
+  assert.equal(g.inventory.count(starter.def.fibre), starter.def.picks);
+  assert.ok(g.skills.level('foraging') > 1);
+  assert.ok(starter.depleted);
+  for (let i = 0; i < starter.def.respawn; i++) g.world.tick();
+  assert.equal(starter.depleted, false);
+  assert.ok(itemSources(starter.def.fibre).some((s) => s.kind === 'node' && s.source.objIds.includes(starter.objId)));
+});
+
+test('the first island workshop chain works from raw ingredients to a usable tea and paper', () => {
+  const g = new Game({ wildTrees: false });
+  g.inventory.add('clay', 2);
+  g.inventory.add('wild_mint', 2);
+  g.inventory.add('paper_reed', 2);
+  const open = [];
+  g.ui = new Proxy({ openRecipeMenu: (skill, obj) => open.push([skill, obj.objId]) }, {
+    get: (ui, key) => ui[key] || (() => {}),
+  });
+  for (const skill of ['pottery', 'tea_blending', 'papermaking']) {
+    const obj = where(g, TRADE_WORKSHOPS[skill].objId);
+    const r = TRADE_RECIPES[skill][0];
+    beside(g, obj);
+    g.defaultObjectAction(obj);
+    assert.deepEqual(open.at(-1), [skill, obj.objId]);
+    assert.ok(nextJob(g, skill));
+    assert.ok(startLifeSkill(g, skill));
+    g.resolvePlayerAction();
+    assert.ok(g.inventory.count(r.result) >= r.qty);
+    assert.ok(g.skills.xp[skill] > 0);
+  }
+  const i = g.inventory.slots.findIndex((s) => s?.id === 'mint_tea');
+  g.player.hp = 1;
+  g.eatItem(i);
+  assert.equal(g.player.hp, 1 + getItem('mint_tea').heal);
+  assert.equal(g.inventory.count('mint_tea'), 1);
+});
+
+test('the new supply chain appears in the resource guide and paper kite recipes are deliberate', () => {
+  const g = new Game({ wildTrees: false });
+  for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
+    for (const r of recipes) {
+      assert.ok(itemSources(r.result).some((s) => s.kind === 'recipe' && s.recipe.skill === skill && s.recipe.level === r.level));
+      for (const [id] of r.inputs) assert.ok(getItem(id));
+    }
+  }
+  for (const [id] of TRADE_CROPS) assert.ok(itemSources(cropFor(id).seed).some((s) => s.kind === 'shop'), id);
+  for (const r of TRADE_DISHES) assert.ok(itemSources(r.result).some((s) => s.kind === 'recipe' && s.recipe.skill === 'cooking'));
+  assert.ok(POTIONS.foragers_tonic.fx.forageYield > 0);
+  const r = PAPER_WAU_RECIPES[0], bench = g.wau.benches[0];
+  level(g, 'wau', r.level);
+  beside(g, bench);
+  g.inventory.add('knife', 1);
+  for (const [id, qty] of r.inputs) g.inventory.add(id, qty);
+  assert.equal(nextJob(g, 'wau'), null, 'Do all leaves the handmade paper in the pack');
+  g.startRecipe('wau', r, bench);
+  g.resolvePlayerAction();
+  assert.equal(g.inventory.count(r.result), 1);
+  assert.ok(recipesUsing('reed_paper').some((recipe) => recipe.skill === 'wau' && recipe.output.id === r.result));
+});
