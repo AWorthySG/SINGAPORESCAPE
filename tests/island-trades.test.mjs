@@ -6,7 +6,6 @@ import { Game } from '../src/game/game.js';
 import { getItem } from '../src/data/items.js';
 import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { POTIONS, cropFor } from '../src/data/trades.js';
-import { PAPER_WAU_RECIPES } from '../src/data/wau.js';
 import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { recordIslandPhoto } from '../src/game/islandlife.js';
@@ -98,8 +97,7 @@ test('the first island workshop chain works from raw ingredients to a usable tea
   assert.equal(g.inventory.count('mint_tea'), 1);
 });
 
-test('the new supply chain appears in the resource guide and paper kite recipes are deliberate', () => {
-  const g = new Game({ wildTrees: false });
+test('the island workshop supply chain appears in the resource guide, including uses for every paper', () => {
   for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
     for (const r of recipes) {
       assert.ok(itemSources(r.result).some((s) => s.kind === 'recipe' && s.recipe.skill === skill && s.recipe.level === r.level));
@@ -109,16 +107,12 @@ test('the new supply chain appears in the resource guide and paper kite recipes 
   for (const [id] of TRADE_CROPS) assert.ok(itemSources(cropFor(id).seed).some((s) => s.kind === 'shop'), id);
   for (const r of TRADE_DISHES) assert.ok(itemSources(r.result).some((s) => s.kind === 'recipe' && s.recipe.skill === 'cooking'));
   assert.ok(POTIONS.foragers_tonic.fx.forageYield > 0);
-  const r = PAPER_WAU_RECIPES[0], bench = g.wau.benches[0];
-  level(g, 'wau', r.level);
-  beside(g, bench);
-  g.inventory.add('knife', 1);
-  for (const [id, qty] of r.inputs) g.inventory.add(id, qty);
-  assert.equal(nextJob(g, 'wau'), null, 'Do all leaves the handmade paper in the pack');
-  g.startRecipe('wau', r, bench);
-  g.resolvePlayerAction();
-  assert.equal(g.inventory.count(r.result), 1);
-  assert.ok(recipesUsing('reed_paper').some((recipe) => recipe.skill === 'wau' && recipe.output.id === r.result));
+  for (const [paper, skill, output] of [
+    ['reed_paper', 'tea_blending', 'roselle_tea'], ['mulberry_paper', 'tea_blending', 'coastal_pandan_tea'],
+    ['indigo_paper', 'papermaking', 'gilt_paper'], ['gilt_paper', 'tea_blending', 'golden_jasmine_tea'],
+  ]) {
+    assert.ok(recipesUsing(paper).some((r) => r.skill === skill && r.output.id === output), `${paper} appears in ${output}`);
+  }
 });
 
 test('new photo subjects can each earn a print before the nearby older commissions', () => {

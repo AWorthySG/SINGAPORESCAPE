@@ -1,6 +1,6 @@
 import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
-import { readCraftingProject } from './craftingtracker.js';
+import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
 import { readDestinations } from './destinations.js';
 import { readBankKits } from './bankkits.js';
@@ -638,7 +638,7 @@ function loadFields(game, data) {
   game.combatPotionShortcut = typeof data.combatPotionShortcut === 'string' && isCombatPotion(data.combatPotionShortcut)
     ? data.combatPotionShortcut : null;
   game.shortcutBindings = readShortcutBindings(data.shortcutBindings);
-  game.craftingProject = readCraftingProject(data.craftingProject);
+  game.craftingProject = readSavedCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
   game.destinations = readDestinations(game.world, data.destinations);
   game.tripTarget = null;

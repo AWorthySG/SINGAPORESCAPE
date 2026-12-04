@@ -40,7 +40,7 @@ import { orchidXpMult } from './orchids.js';
 import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data/enchanting.js';
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
-import { PAPER_WAU_RECIPES, WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
+import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { SONGBIRDS } from '../data/songbirds.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
@@ -220,7 +220,7 @@ export function allRecipes() {
     note: r.group === 'gadgets' ? 'carry it: a small boost to a life skill' : r.group === 'kits' ? 'patches up a worn-out gadget' : '' });
   for (const r of ENCHANT_RECIPES) add({ skill: 'enchanting', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     note: r.group === 'glyphs' ? 'bind onto gear at the table' : r.group === 'charms' ? 'one use: a glyph for ten minutes' : '' });
-  for (const r of [...WAU_RECIPES, ...PAPER_WAU_RECIPES]) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool, label: r.label,
+  for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
     note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
   for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
     note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins; its song grows to ${b.maxSong}` });
