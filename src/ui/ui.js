@@ -2678,7 +2678,7 @@ export class UI {
           body.scrollTop = scrollTop;
           const itemLink = body.querySelector(`[data-guide-item="${CSS.escape(id)}"]`);
           itemLink?.focus({ preventScroll: true });
-          // The modal can reflow after replacing the wider Codex page.
+          // Keep the selected item visible after the modal lays out the guide again.
           const restoreScroll = () => {
             if (!itemLink?.isConnected) return;
             body.scrollTop = scrollTop;

@@ -500,7 +500,7 @@ body.reduce-motion #quickbar.open .qb-pop { animation: none; }
    rows share their padding and keep title and line centred in the row. */
 :root { --modal-w-codex: min(720px, 96vw); }
 @media (min-width: 600px) {
-  #modal-window:is(:has(.cx-switch), :has(.cx-head), :has(.cx-entry), :has(.cp-wrap), :has(.ency-wrap), :has(.codex-grid)) { width: var(--modal-w-codex); }
+  #modal-window:is(:has(.cx-switch), :has(.cx-head), :has(.cx-entry), :has(.cp-wrap), :has(.ency-wrap), :has(.codex-grid), :has(.gear-source-link)) { width: var(--modal-w-codex); }
 }
 #modal-body .cx-row, #modal-body .cp-row { min-height: 52px; padding: 6px 12px 6px 8px; align-items: center; }
 #modal-body .cp-list .cp-row { align-items: center; padding-left: 12px; }
