@@ -3637,7 +3637,7 @@ export class UI {
             + classPassives(cls.id, lvl).map((p) => `<div class="cp-row${p.rank ? '' : ' locked'}"><span class="cp-ic">${p.rank ? tabIconSVG('achievements', 20) : '🔒'}</span><span><b>${escapeHtml(p.name)}${p.rank > 1 ? ` (Rank ${p.rank})` : ''}</b> ${escapeHtml(p.desc)} · <i>${skName} ${p.unlockAt}${p.rank ? '' : ' to unlock'}, ranks up every 300 levels after</i></span></div>`).join('')
             + '</div>';
         })()
-        + '<div class="modal-hint">Every class can use any armour, tools and the learning perks in the Knowledge Codex.</div></div>';
+        + '<div class="modal-hint">Tools and Knowledge Codex learning perks are open to every class.</div></div>';
     });
     this.modal.kind = 'classperks';
   }

@@ -3093,6 +3093,7 @@ export class Game {
   _danceAttack(npc) {
     const p = this.player, style = p.danceStyle;
     const rider = this.jobClass === 'delivery_rider';
+    // Riders use a fixed Dance baseline and spend Momentum on their finishers.
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
