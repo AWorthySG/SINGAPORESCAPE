@@ -185,12 +185,16 @@ export function discoveriesHTML(game) {
 // ---------------- The window ----------------
 
 /** The whole page for a view, switch on top. */
-export function encyclopediaPageHTML(ui, view) {
+export function encyclopediaPageHTML(ui, view, { backToGearGuide } = {}) {
   const game = ui.game, st = encyState(ui);
   let page = '';
   if (view === 'items') {
     const s = st.items;
-    page = s.id ? `<button type="button" class="cx-back" data-back="items">&#8592; All items</button>${itemEntryHTML(game, s.id, s)}` : itemsHomeHTML(game, s);
+    const allItems = s.id ? '<button type="button" class="cx-back" data-back="items">&#8592; All items</button>' : '';
+    const back = backToGearGuide
+      ? `<div class="ency-back-links"><button type="button" class="cx-back" data-back="gear-guide">&#8592; Gear Guide</button>${allItems}</div>`
+      : allItems;
+    page = back + (s.id ? itemEntryHTML(game, s.id, s) : itemsHomeHTML(game, s));
   } else if (view === 'places') {
     const s = st.places;
     page = s.id ? `<button type="button" class="cx-back" data-back="places">&#8592; All places</button>${regionPageHTML(game, s.id)}` : regionListHTML(game);
@@ -202,13 +206,13 @@ export function encyclopediaPageHTML(ui, view) {
 
 /** Draw a view into the modal body and wire it. `flip(view)` switches the
  *  window to another section (Monsters or the Compendium). */
-export function renderEncyclopedia(ui, body, view, flip) {
+export function renderEncyclopedia(ui, body, view, flip, options = {}) {
   if (!body) return;
   const game = ui.game, st = encyState(ui);
-  body.innerHTML = encyclopediaPageHTML(ui, view);
+  body.innerHTML = encyclopediaPageHTML(ui, view, options);
   const wrap = body.querySelector?.('.ency-wrap');
   if (!wrap) return;
-  const redraw = (top = false) => { const sc = body.scrollTop; renderEncyclopedia(ui, body, view, flip); body.scrollTop = top ? 0 : sc; };
+  const redraw = (top = false) => { const sc = body.scrollTop; renderEncyclopedia(ui, body, view, flip, options); body.scrollTop = top ? 0 : sc; };
   wrap.addEventListener('click', (ev) => {
     const t = ev.target.closest?.('button, [data-view]');
     if (!t || t.closest('[data-ency]')) return;   // links are links.js's
@@ -216,13 +220,21 @@ export function renderEncyclopedia(ui, body, view, flip) {
     if (d.gearCompare) { openGearComparison(ui, d.gearCompare, { trigger: t }); return; }
     const its = st.items;
     if (d.view) { if (d.view !== view) flip?.(d.view); return; }
+    if (d.back === 'gear-guide') { options.backToGearGuide?.(); return; }
     if (d.back === 'items') { its.id = null; redraw(); body.scrollTop = its.listScroll || 0; return; }
     if (d.back === 'places') { st.places.id = null; redraw(true); return; }
     if (d.back === 'search') { st.search.shop = null; redraw(true); return; }
     if (d.shop) { st.search.shop = d.shop; noteRecent(ui, 'shop', d.shop); if (view !== 'search') flip?.('search'); else redraw(true); return; }
     if (d.quest) { ui.closeModal?.(); ui.showPanelView?.('quests'); return; }
     if (d.questgo) { ui.closeModal?.(); game.questTravel?.(d.questgo); return; }
-    if (d.item) { if (!its.id) its.listScroll = body.scrollTop; its.id = d.item; its.allDrops = its.allBoss = its.allChampions = its.allSignatures = its.allThen = false; noteRecent(ui, 'item', d.item); if (view !== 'items') flip?.('items'); else redraw(true); return; }
+    if (d.item) {
+      if (!its.id) its.listScroll = body.scrollTop;
+      its.id = d.item;
+      its.allDrops = its.allBoss = its.allChampions = its.allSignatures = its.allClassDrops = its.allMatchedGear = its.allThen = false;
+      noteRecent(ui, 'item', d.item);
+      if (view !== 'items') flip?.('items'); else redraw(true);
+      return;
+    }
     if (d.region) { st.places.id = d.region; noteRecent(ui, 'region', d.region); if (view !== 'places') flip?.('places'); else redraw(true); return; }
     if (d.more) { its.shown = (its.shown || ITEM_PAGE) + ITEM_PAGE; refreshList(); return; }
     if (d.cat) { its.cat = d.cat; its.shown = ITEM_PAGE; redraw(); return; }
@@ -266,13 +278,20 @@ export function renderEncyclopedia(ui, body, view, flip) {
 }
 
 /** Open any entry by kind: 'monster', 'item', 'region', 'skill', 'article' or 'shop'. */
-export function openEntry(ui, kind, id) {
+export function openEntry(ui, kind, id, { backToGearGuide } = {}) {
   if (!ui || !id) return;
   const st = encyState(ui);
   if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id); return; }
   if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id); return; }
   if (kind === 'skill') { openSkillGuide(ui, id); return; }
-  if (kind === 'item' && ITEMS[id]) { st.items.id = id; st.items.allDrops = st.items.allBoss = st.items.allChampions = st.items.allSignatures = st.items.allThen = false; noteRecent(ui, 'item', id); openCodex(ui, null, { view: 'items' }); return; }
+  if (kind === 'item' && ITEMS[id]) {
+    const items = st.items;
+    items.id = id;
+    items.allDrops = items.allBoss = items.allChampions = items.allSignatures = items.allClassDrops = items.allMatchedGear = items.allThen = false;
+    noteRecent(ui, 'item', id);
+    openCodex(ui, null, { view: 'items', backToGearGuide });
+    return;
+  }
   if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places' }); return; }
   if (kind === 'shop') { st.search.shop = id; noteRecent(ui, 'shop', id); openCodex(ui, null, { view: 'search' }); }
 }

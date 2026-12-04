@@ -235,7 +235,7 @@ const VIEW_TITLE = { monsters: 'Monster Codex', compendium: 'Compendium', items:
  *  has two sections, switched at its top: the Monsters list and the
  *  Compendium (compendiumui.js). `view: 'compendium'` opens on the latter, at
  *  `article` if one is named. */
-export function openCodex(ui, id = null, { view, article } = {}) {
+export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}) {
   const game = ui.game;
   const st = ui._codex || (ui._codex = defaultCodexState());
   const cst = ui._compendium || (ui._compendium = defaultCompendiumState());
@@ -370,7 +370,7 @@ export function openCodex(ui, id = null, { view, article } = {}) {
     if (ui.modal) ui.modal.title = title;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title;
     if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v)); return; }
-    if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v)); return; }
+    if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v), { backToGearGuide }); return; }
     if (st.id) { renderEntry(body); return; }
     renderList(body);
     body.insertAdjacentHTML('afterbegin', codexSwitchHTML('monsters'));
@@ -380,6 +380,7 @@ export function openCodex(ui, id = null, { view, article } = {}) {
     });
   };
   ui.openModal(VIEW_TITLE[st.view] || 'Monster Codex', render);
+  if (backToGearGuide && ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;
   if (ui.modal) ui.modal.kind = 'codex';
 }
 

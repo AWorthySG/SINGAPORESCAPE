@@ -16,6 +16,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { EXPANDED_SIGS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
+import { classGearFor, equivalentArmour } from '../src/data/classes.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { DISHES } from '../src/data/cooking.js';
@@ -170,6 +171,42 @@ test('signature and champion gear keeps its true source in guides and the Collec
   assert.equal(g.collection.titleText(), champPage.title, 'keep a title earned before the new gear');
   g.collection.onDrops({ champion: true, def }, [[ring, 1]]);
   assert.equal(g.collection.log.champions[ring], 1);
+});
+
+test('the item guide names bosses that can roll gear for your class', () => {
+  const { sources } = itemEntry('dragon_knuckles');
+  assert.deepEqual(itemSources('dragon_knuckles'), [], 'keeps the discovery checklist based on its existing sources');
+  const source = sources.find((s) => s.npcId === 'boar_king');
+  assert.equal(source.kind, 'matchedGear');
+  assert.deepEqual(source.classIds, ['monk']);
+  const boss = getNpc(source.npcId);
+  const rolls = [0, 0.9];   // choose a weapon and the Monk's primary type
+  assert.equal(classGearFor('monk', boss.tierLevel || boss.level, () => rolls.shift()), 'dragon_knuckles');
+
+  const html = itemPageHTML({ jobClass: 'monk' }, 'dragon_knuckles');
+  assert.match(html, /Class-matched combat drops/);
+  assert.match(html, /The Boar King.*?for your class.*?data-npc="boar_king"/);
+  assert.match(itemPageHTML({ jobClass: 'wizard' }, 'dragon_knuckles'), /The Boar King.*?for Monk/);
+});
+
+test('the item guide identifies named quests and armour conversions as gear sources', () => {
+  for (const [id, questId, name] of [
+    ['kampong_gauntlets', 'smith_apprentice', "A Smith's Apprentice"],
+    ['island_aegis', 'island_defender', 'Island Defender'],
+    ['champions_helm', 'island_defender', 'Island Defender'],
+  ]) {
+    assert.ok(itemEntry(id).sources.some((s) => s.kind === 'quest' && s.questId === questId && s.name === name));
+    const html = itemPageHTML({}, id);
+    assert.ok(html.includes(name));
+    assert.ok(html.includes(`data-questgo="${questId}"`));
+  }
+  const converted = itemEntry('rune_hide_vambraces').sources.find((s) => s.npcId === 'penanggal');
+  assert.equal(converted.kind, 'matchedGear');
+  assert.ok(converted.classIds.includes('archer'));
+  assert.ok(getNpc('penanggal').dropTable.some((d) => d.id === converted.convertedFrom));
+  assert.equal(equivalentArmour(converted.convertedFrom, 'hide'), 'rune_hide_vambraces');
+  assert.match(itemPageHTML({ jobClass: 'archer' }, 'rune_hide_vambraces'), /converts from Rune gauntlets/);
+  assert.match(itemPageHTML({}, 'dragon_sq_shield'), /No acquisition source is listed for this item/);
 });
 
 test('the Resources index searches by name and shelf', () => {

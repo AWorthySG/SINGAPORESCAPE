@@ -2593,6 +2593,7 @@ export class UI {
       intro.className = 'gear-intro';
       intro.innerHTML = `<p><b>Equip best in slot</b><br>${EQUIP_BEST_RANKING} Swapping gear uses your actual upgrades and the usual carry-over rules.</p>`
         + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
+        + '<p>Select an item name to see where to get it in the Codex.</p>'
         + `<details><summary>What do the stats mean?</summary><ul>${STAT_HELP.map(([k, v]) => `<li><b>${k}</b>: ${v}</li>`).join('')}</ul></details>`;
       body.appendChild(intro);
       const tabs = document.createElement('div');
@@ -2659,12 +2660,33 @@ export class UI {
         const row = document.createElement('div');
         row.className = 'gear-row' + (id === worn ? ' is-worn' : '') + (req.ok ? '' : ' locked');
         row.innerHTML = `<span class="gear-rank">#${i + 1}</span><span class="gear-ic">${itemIconSVG(id, 28)}</span>`
-          + `<div class="gear-info"><div class="gear-name"><b>${escapeHtml(it.name)}</b>${tag}</div>`
+          + `<div class="gear-info"><div class="gear-name"><button type="button" class="gear-source-link ency-link" data-guide-item="${escapeHtml(id)}">${escapeHtml(it.name)}</button>${tag}</div>`
           + `<div class="gear-stats">${this._gearStats(id, true)}${reqTxt && req.ok ? ` · <i>req ${reqTxt}</i>` : ''}</div></div>`
           + `<span class="gear-score" title="Gear score for this style">${Math.round(score(id))}</span>`;
         list.appendChild(row);
       });
       body.appendChild(list);
+      list.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-guide-item]');
+        if (!link) return;
+        const id = link.dataset.guideItem;
+        const scrollTop = body.scrollTop;
+        const statsOpen = intro.querySelector('details').open;
+        openEntry(this, 'item', id, { backToGearGuide: () => {
+          this.openModal('Gear Guide', render);
+          body.querySelector('.gear-intro details').open = statsOpen;
+          body.scrollTop = scrollTop;
+          const itemLink = body.querySelector(`[data-guide-item="${CSS.escape(id)}"]`);
+          itemLink?.focus({ preventScroll: true });
+          // Keep the selected item visible after the modal lays out the guide again.
+          const restoreScroll = () => {
+            if (!itemLink?.isConnected) return;
+            body.scrollTop = scrollTop;
+            itemLink.scrollIntoView({ block: 'nearest' });
+          };
+          if (!afterLayout(restoreScroll)) requestAnimationFrame(restoreScroll);
+        } });
+      });
       // Start the list at the piece you're wearing, so the next upgrades sit just above it.
       const mine = list.querySelector('.is-worn');
       if (mine) list.scrollTop = Math.max(0, mine.offsetTop - list.offsetTop - list.clientHeight / 2);
