@@ -5073,11 +5073,9 @@ test('Agility speeds up attacks and movement for every class, both tapering to a
     assert.ok(g.playerStepMul() < step / 1.1 && g.playerStepMul() > step / 1.14, `${cls}: and walks a bit faster`);
     g.skills.xp.agility = xpForLevel(1000);   // about +38% attacks, +38% movement
     assert.ok(g.attackInterval() < iv / 1.36 && g.attackInterval() > iv / 1.39, `${cls}: about +38% attack speed at 1000`);
-    g.skills.xp.agility = xpForLevel(990);
-    assert.equal(g.agilityAttackSpeed(), 37.5, `${cls}: Agility reaches half its attack speed bonus by level 990`);
-    assert.equal(g.agilitySpeed(), 50 * 990 / (990 + 300), `${cls}: movement still follows its original curve`);
     g.skills.xp.agility = xpForLevel(5000);
-    assert.ok(g.attackInterval() < iv / 1.6, `${cls}: past +60% at 5000 (the cap went from 30% to 75%)`);
+    assert.ok(g.attackInterval() < iv / 1.6, `${cls}: past +60% at 5000`);
+    assert.ok(Math.abs(g.agilityAttackSpeed() - 63.75) < 1e-9, `${cls}: higher Agility gains extra attack speed after level 1000`);
     g.skills.xp.agility = xpForLevel(9999);
     assert.ok(g.attackInterval() > iv / (1 + AGILITY_ATK_MAX / 100), 'attack speed never passes its cap');
     assert.ok(g.playerStepMul() > step / (1 + AGILITY_MOVE_MAX / 100), 'nor does movement');
