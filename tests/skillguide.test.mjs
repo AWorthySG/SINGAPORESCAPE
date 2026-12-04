@@ -21,6 +21,7 @@ import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { DISHES } from '../src/data/cooking.js';
 import { CRAFT } from '../src/data/crafting.js';
+import { TROWELS } from '../src/data/archaeology.js';
 import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT } from '../src/data/trades.js';
 import { NPCS, getNpc } from '../src/data/npcs.js';
 import { nearestSource } from '../src/game/encyclopedia.js';
@@ -29,9 +30,9 @@ import { PAGE_BY_ID } from '../src/game/collection.js';
 import { COOKING, resolveWoodcut } from '../src/game/skilling.js';
 import {
   GUIDE_SKILLS, GATHER_SKILLS, MAKE_SKILLS, COMBAT_SKILLS, SKILL_GUIDES, allRecipes, recipesFor, gatherSources, guideEntries,
-  resourceIndex, searchResources, itemEntry, itemSources, recipesUsing, canMake, objectRegions, regionsOf, trainingSpots, bestSpotsFor,
+  resourceIndex, searchResources, itemEntry, itemSources, itemOtherUses, recipeToolsFor, recipesUsing, canMake, objectRegions, regionsOf, trainingSpots, bestSpotsFor,
 } from '../src/game/skillguide.js';
-import { openSkillGuide, skillListHTML, combatGuideHTML, resourcesListHTML, itemPageHTML, PAGE, realXp } from '../src/ui/skillguideui.js';
+import { openSkillGuide, skillListHTML, combatGuideHTML, resourcesListHTML, itemPageHTML, toolLadderHTML, PAGE, realXp } from '../src/ui/skillguideui.js';
 import { SKILLS } from '../src/data/skills.js';
 
 function newGame() {
@@ -66,6 +67,66 @@ test('every recipe in the game appears under its skill, with its level and input
   for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) assert.ok(has('firemaking', (r) => r.inputs[0].id === id && r.level === (it.firemaking || 1)), `burn ${id}`);
   // Crafting's hide recipes are listed once, not twice.
   for (const h of HIDE_CRAFT) assert.equal(recipesFor('crafting').filter((r) => r.output.id === h.result && r.level === h.level).length, 1, `${h.result} once`);
+});
+
+test('recipe tools use the registered item IDs and appear only for skills whose recipes need them', () => {
+  const tools = {
+    archaeology: { id: 'soft_brush', tag: 'brush' },
+    beekeeping: { id: 'bee_smoker', tag: 'smoker' },
+    crafting: { id: 'chisel', tag: 'chisel' },
+    construction: { id: 'hammer', tag: 'hammer' },
+    smithing: { id: 'hammer', tag: 'hammer' },
+    firemaking: { id: 'tinderbox', tag: 'tinderbox' },
+    fletching: { id: 'knife', tag: 'knife' },
+    wau: { id: 'knife', tag: 'knife' },
+  };
+  for (const skill of GUIDE_SKILLS) assert.deepEqual(recipeToolsFor(skill), tools[skill] ? [tools[skill]] : [], skill);
+});
+
+test('tool details show the skill actually using each tool and the correct level or role', () => {
+  const skills = {
+    axe: 'Woodcutting', pickaxe: 'Mining', net: 'Fishing', rod: 'Fishing', harpoon: 'Fishing', lobster_pot: 'Fishing',
+    snare: 'Hunter', divegear: 'Diving', trowel: 'Archaeology', brush: 'Archaeology', smoker: 'Beekeeping',
+    hammer: 'Smithing and Construction', chisel: 'Crafting', knife: 'Fletching and Wau Kite-making', tinderbox: 'Firemaking',
+  };
+  for (const [id, item] of Object.entries(ITEMS)) {
+    if (!item.tool) continue;
+    const details = itemOtherUses(id).find((use) => use.kind === 'tool')?.text;
+    assert.ok(skills[item.tool] && details?.startsWith(`Tool for ${skills[item.tool]}`), id);
+    if (item.toolLevel > 1) assert.ok(details.includes(`level ${item.toolLevel} to use`), id);
+  }
+  const g = newGame();
+  const trowel = TROWELS.at(-1);
+  assert.ok(itemPageHTML(g, trowel.id).includes(`Tool for Archaeology (excavating, level ${trowel.level} to use)`));
+  assert.match(itemPageHTML(g, 'soft_brush'), /Tool for Archaeology \(restoring relics\)/);
+  assert.match(itemPageHTML(g, 'bee_smoker'), /Tool for Beekeeping \(harvesting honey\)/);
+});
+
+test('Tools shows the Archaeology brush with its carried state as well as the trowels', () => {
+  const g = newGame();
+  g.inventory.remove('soft_brush', g.inventory.count('soft_brush'));
+  const before = toolLadderHTML(g, 'archaeology');
+  assert.match(before, /Relic restoration[^]*?data-item="soft_brush"[^]*?>Needed</);
+  assert.match(before, /data-item="trowel"/);
+  g.inventory.add('soft_brush', 1);
+  assert.match(toolLadderHTML(g, 'archaeology'), /data-item="soft_brush"[^]*?>Carried</);
+  assert.match(toolLadderHTML(g, 'firemaking'), /data-item="tinderbox"/);
+  assert.equal(toolLadderHTML(g, 'cooking'), '');
+});
+
+test('the skill guides require a usable tool for ready actions while keeping optional hand digging', () => {
+  const g = newGame();
+  for (const id of ['knife', 'bronze_pickaxe', 'trowel']) g.inventory.remove(id, g.inventory.count(id));
+  g.inventory.add('logs', 1);
+  const shafts = { filter: 'now', search: 'arrow shaft' }, copper = { filter: 'now', search: 'copper rock' };
+  assert.equal(skillListHTML(g, 'fletching', shafts).total, 0);
+  assert.match(skillListHTML(g, 'fletching', { ...shafts, filter: 'all' }).html, /Bring a knife/);
+  assert.equal(skillListHTML(g, 'mining', copper).total, 0);
+  assert.ok(skillListHTML(g, 'archaeology', { filter: 'now' }).total > 0);
+  g.inventory.add('knife', 1);
+  g.inventory.add('bronze_pickaxe', 1);
+  assert.equal(skillListHTML(g, 'fletching', shafts).total, 1);
+  assert.equal(skillListHTML(g, 'mining', copper).total, 1);
 });
 
 test('every gathering node, catch, trap, stall, obstacle and mark is in its guide', () => {

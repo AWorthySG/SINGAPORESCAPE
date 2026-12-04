@@ -39,7 +39,7 @@ import { xpRate, actionXp } from '../game/xprate.js';
 import { FIRE_XP, makeXp } from '../game/skilling.js';
 import {
   SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
-  regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras,
+  regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
@@ -173,7 +173,8 @@ function recipeRowHTML(game, r, { showSkill = false, sourceActions = false } = {
     return `<span class="sgx-in ${enough}">${itemBtn(i.id, `${i.qty} × `)}<i title="In your bag · in the bank">${formatNumber(i.bag)}${i.bank ? ` · ${formatNumber(i.bank)} banked` : ''}</i></span>`;
   }).join('');
   const status = !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
-    : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
+    : !c.tool ? `<span class="sgx-st short">Bring ${esc(TOOL_NAMES[r.tool])}${r.kind === 'hive' ? ' to harvest' : ''}</span>`
+    : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
   const baseXp = r.kind === 'burn' ? Math.round((r.xp || 40) * FIRE_XP) * fireSpecialtyRate(game, r.inputs[0].id, false) : r.xp;
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
@@ -287,20 +288,37 @@ export function unlockLadderHTML(game, skill) {
     + '</div>';
 }
 
-/** A gathering skill's tool ladder (tooltiers.js): each tier's level, its
- *  tools and what they add, the one in use ticked. '' for other skills. */
-export function toolLadderHTML(game, skill) {
-  const rows = toolLadder(game, skill);
-  if (!rows.length) return '';
+const carriesTool = (game, id) => game.inventory?.has?.(id) || game.equipment?.get('weapon') === id;
+
+function toolSummary(game, rows, required) {
+  const active = rows.filter((r) => r.inUse);
+  if (active.length > 1) return `${active.length} tools ready`;
+  if (active.length === 1) return `using ${iname(active[0].id)}`;
+  const locked = rows.find((r) => carriesTool(game, r.id));
+  if (locked) return `${iname(locked.id)} needs level ${locked.level}`;
+  const ready = required.filter((t) => carriesTool(game, t.id));
+  if (ready.length === 1) return `${iname(ready[0].id)} carried`;
+  return ready.length ? `${ready.length} tools carried` : 'no tools carried';
+}
+
+/** Portable requirements and gathering tool tiers, with the selected gear marked. */
+export function toolLadderHTML(game, skill, rows = toolLadder(game, skill), required = recipeToolsFor(skill)) {
+  if (!rows.length && !required.length) return '';
+  const requirements = required.length ? `<div class="sgx-unlock on"><span class="sg-text"><b>${skill === 'archaeology' ? 'Relic restoration' : skill === 'beekeeping' ? 'Honey harvest' : 'Required tools'}</b>`
+    + required.map(({ id }) => `<span class="sgx-gives">${itemBtn(id, '', 18)} <small>${carriesTool(game, id) ? 'Carried' : 'Needed'}</small></span>`).join('') + '</span></div>' : '';
+  if (!rows.length) return `<div class="sgx-unlocks sgx-tools">${requirements}</div>`;
   const tiers = [...new Set(rows.map((r) => r.tier))];
   // Your level's own steady bonus (levelhaul.js): a chance of one more of each haul.
   const lv = game.skills.level(skill), lp = levelHaulPct(lv);
-  const lvLine = `<div class="sgx-unlock on"><span class="sg-lvl">${lv}</span><span><b>Your level</b> <small>${Math.round(lp * 10) / 10}% chance of a bonus one with each haul (+${LEVEL_HAUL_PER}% a level to ${LEVEL_HAUL_CAP}% at level ${LEVEL_HAUL_CAP_LEVEL}, then slowly on to ${LEVEL_HAUL_TOP}% at level ${formatNumber(MAX_LEVEL)} and 100% at ${formatNumber(LEVEL_HAUL_SURE)}); it never uses up the tree or rock</small></span></div>`;
-  return `<div class="sgx-unlocks sgx-tools"><b>Tools <small>(the best one you carry and can use is picked for you)</small></b>${lvLine}${tiers.map((t) => {
+  const lvLine = `<div class="sgx-unlock on"><span class="sg-lvl">${lv}</span><span><b>Your level</b> <small>${Math.round(lp * 10) / 10}% chance of a bonus one with each haul (+${LEVEL_HAUL_PER}% a level to ${LEVEL_HAUL_CAP}% at level ${LEVEL_HAUL_CAP_LEVEL}, then slowly on to ${LEVEL_HAUL_TOP}% at level ${formatNumber(MAX_LEVEL)} and 100% at ${formatNumber(LEVEL_HAUL_SURE)})</small></span></div>`;
+  const useText = skill === 'archaeology' ? 'Trowels speed up digging. You can also dig by hand.'
+    : skill === 'diving' ? 'Dive gear gives you more breath. You can also dive without gear.'
+    : 'The best tool you can use is selected from your gear and pack.';
+  return `<div class="sgx-unlocks sgx-tools">${requirements}<div class="modal-hint">${useText}</div>${tiers.map((t) => {
     const rs = rows.filter((r) => r.tier === t), use = rs.some((r) => r.inUse);
     return `<div class="sgx-unlock${rs[0].usable ? ' on' : ''}"><span class="sg-lvl">${rs[0].level}</span><span><span class="sgx-gives">${rs.map((r) => itemBtn(r.id, r.inUse ? '&#10003; ' : '', 18)).join('')}</span>`
       + `<small>${esc(rs[0].bonus)}${use ? ' (in use)' : ''}</small></span></div>`;
-  }).join('')}</div>`;
+  }).join('')}${lvLine}</div>`;
 }
 
 // How to start Hunter: the snare, where to get another, the first traps and bait.
@@ -342,13 +360,16 @@ export function skillListHTML(game, skill, st) {
   if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
     let list = gatherSources().filter((s) => s.skill === skill);
     if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.gives.some((g) => iname(g.id).toLowerCase().includes(t)) || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
-    if (st.filter === 'now') list = list.filter((s) => s.level <= lvl);
+    if (st.filter === 'now') list = list.filter((s) => s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
     if (st.filter === 'next') list = list.filter((s) => s.level > lvl);
     rows = list.map((s) => () => sourceRowHTML(game, s, st));
   } else {
     let list = recipesFor(skill);   // (Archaeology's Restoring chip: its bench's recipes)
     if (t) list = list.filter((r) => recipeLabel(r).toLowerCase().includes(t) || r.inputs.some((i) => iname(i.id).toLowerCase().includes(t)));
-    if (st.filter === 'now') list = list.filter((r) => canMake(game, r).ok);
+    if (st.filter === 'now') list = list.filter((r) => {
+      const ready = canMake(game, r);
+      return ready.ok && ready.tool;
+    });
     else if (st.filter === 'level') list = list.filter((r) => r.level <= lvl);
     else if (st.filter === 'next') list = list.filter((r) => r.level > lvl);
     else if (st.filter && st.filter.startsWith('kind:')) list = list.filter((r) => r.kind === st.filter.slice(5));
@@ -658,6 +679,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
   let listEl = null;
 
   const titleFor = (v) => (v.view === 'skill' ? `${skillName(v.skill)} guide` : v.view === 'item' ? iname(v.id) : 'Resources');
+  const foldsFor = (skill) => ((ui._sgxFold ||= {})[skill] ||= {});
   const drawList = () => {
     const v = top();
     if (!listEl) return;
@@ -713,7 +735,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
 
   const renderSkill = (body, v) => {
     const sk = v.skill;
-    const fold = ui._sgxFold || (ui._sgxFold = {});   // which sections are folded, kept while the game runs
+    const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
     if (PICK_SKILLS.has(sk)) body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
@@ -723,9 +745,10 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
     // gathering guides a long wall to scroll past before the spots and nodes.
-    const lv = game.skills.level(sk), ul = unlockLadder(sk, lv), inUse = toolLadder(game, sk).find((r) => r.inUse);
+    const lv = game.skills.level(sk), ul = unlockLadder(sk, lv);
+    const tiers = toolLadder(game, sk), required = recipeToolsFor(sk);
     body.insertAdjacentHTML('beforeend', foldHTML(fold, 'unlocks', 'Unlocks', `${ul.filter((u) => u.unlocked).length} of ${ul.length} open`, unlockLadderHTML(game, sk), false));
-    body.insertAdjacentHTML('beforeend', foldHTML(fold, 'tools', 'Tools', inUse ? `using ${iname(inUse.id)}` : 'none carried', toolLadderHTML(game, sk), false));
+    body.insertAdjacentHTML('beforeend', foldHTML(fold, 'tools', 'Tools', toolSummary(game, tiers, required), toolLadderHTML(game, sk, tiers, required), false));
     if (AUTO_TEXT[sk]) {
       body.insertAdjacentHTML('beforeend', `<button type="button" class="sg-auto${game.autoGather ? ' on' : ''}" data-auto="1"><span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Auto gather</b> ${game.autoGather ? 'On' : 'Off'}: ${AUTO_TEXT[sk]}</span></button>`);
     }
@@ -772,7 +795,21 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
     else if (d.allthen) { v.allThen = true; render(body); }
     else if (d.filter) { v.filter = d.filter; v.shown = PAGE; render(body); }
     else if (d.cat) { v.cat = d.cat; v.shown = PAGE; render(body); }
-    else if (d.fold) { (ui._sgxFold || (ui._sgxFold = {}))[d.fold] = d.open !== '1'; const sc = body.scrollTop; render(body); body.scrollTop = sc; }
+    else if (d.fold) {
+      const expanded = d.open !== '1', focused = body.ownerDocument.activeElement === t, scroll = body.scrollTop;
+      foldsFor(v.skill)[d.fold] = expanded;
+      render(body);
+      body.scrollTop = scroll;
+      const header = [...body.querySelectorAll('[data-fold]')].find((button) => button.dataset.fold === d.fold);
+      if (focused) header?.focus({ preventScroll: true });
+      // Revealing a section at the bottom of a phone's sheet should show its contents.
+      if (expanded && header?.nextElementSibling) {
+        const viewport = body.getBoundingClientRect(), content = header.nextElementSibling.getBoundingClientRect();
+        if (content.top + Math.min(content.height, viewport.height / 3) > viewport.bottom) {
+          body.scrollTop += header.getBoundingClientRect().top - viewport.top;
+        }
+      }
+    }
     else if (d.auto) { game.toggleAutoGather(!game.autoGather); render(body); }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.start) {
