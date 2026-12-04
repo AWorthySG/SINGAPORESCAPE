@@ -14,6 +14,7 @@ export const STAGES = [
   { id: 'kampong', x: 60, y: 59, name: 'Kampong Glam hawker lane', level: 1 },
   { id: 'marina', x: 194, y: 144, name: 'Marina Bay hawker centre', level: 3 },
   { id: 'sentosa', x: 58, y: 93, name: 'Sentosa beach stage', level: 10 },
+  { id: 'evening_gardens', x: 169, y: 135, name: 'Marina Bay Evening Gardens', level: 1 },
 ];
 export const LANDINGS = {
   changi: { x: 294, y: 47, name: 'Changi landing' },
