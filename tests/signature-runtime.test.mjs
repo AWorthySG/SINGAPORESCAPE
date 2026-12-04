@@ -6,6 +6,7 @@ import { NPC } from '../src/game/npc.js';
 import { getItem } from '../src/data/items.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { upgradeSlots } from '../src/game/bestpick.js';
+import { startMechanic } from '../src/game/bossmech.js';
 
 function ready(classId, weapon) {
   const game = new Game();
@@ -67,6 +68,88 @@ test('an off-hand signature can be reused from Q and cancels when its weapon is 
   assert.equal(game.weaponSpecials().length, 0);
   assert.equal(game._takeSpec(), null);
   assert.equal(game.specEnergy, 100);
+});
+
+test('Auto Battle uses a signature on a real attack and spends its exact energy cost', () => {
+  const id = 'sig_kranji_buffalo_king_swordsman', { spec } = getItem(id);
+  const game = ready('swordsman', id), target = foe(game, 1, 'demon_lord');
+  target.hp = target.maxHp = 1e5;
+  target.target = game.player;
+  game.nearbyNpcs = () => [target];
+  const used = [];
+  game.bus.on('chat', ({ text }) => { if (text === `Special attack: ${spec.name}!`) used.push(text); });
+  game.attackNpc(target);
+  assert.equal(game.specEnergy, 100, 'manual combat still waits for the player to arm a Special');
+  assert.equal(used.length, 0);
+
+  game.toggleAutoBattle(true);
+  game.specEnergy = spec.cost - 1;
+  game.player.attackCooldown = 0;
+  game._combatBeat();
+  assert.equal(game.specEnergy, spec.cost - 1);
+  assert.equal(used.length, 0);
+
+  startMechanic(game, target);
+  assert.equal(target.mech?.type, 'cast');
+  game.specEnergy++;
+  game.player.attackCooldown = 0;
+  game._combatBeat();
+  assert.equal(game.specEnergy, 0);
+  assert.equal(game.specArmed, false);
+  assert.equal(used.length, 1);
+  assert.equal(target.mech, null, 'the automatic Special interrupts using the normal combat rules');
+});
+
+test('a manually armed Special goes first, then Auto Battle can use an off-hand signature', () => {
+  const off = 'sig_spider_queen', main = 'dragon_scimitar';
+  const game = ready('corsair', main), target = foe(game);
+  target.hp = target.maxHp = 1e5;
+  game.equipment.set('shield', off);
+  game.toggleAutoBattle(true);
+  const used = [];
+  game.bus.on('chat', ({ text }) => { if (text.startsWith('Special attack: ')) used.push(text); });
+  game.toggleSpec(main);
+  game.attackNpc(target);
+  assert.equal(game.specEnergy, 100 - getItem(main).spec.cost);
+  assert.deepEqual(used, [`Special attack: ${getItem(main).spec.name}!`]);
+
+  game.specEnergy = getItem(off).spec.cost;
+  game.player.attackCooldown = 0;
+  game._combatBeat();
+  assert.equal(game.specEnergy, 0);
+  assert.equal(used[1], `Special attack: ${getItem(off).spec.name}!`);
+  assert.equal(game.selectedWeaponSpecial().weaponId, main, 'automation preserves the manual selection');
+
+  game.equipment.set('shield', 'bronze_scimitar');
+  game.specEnergy = 100;
+  game.player.attackCooldown = 0;
+  game._combatBeat();
+  assert.equal(game.specEnergy, 100, 'ordinary weapons remain manual');
+  assert.equal(used.length, 2);
+});
+
+test('ranged and magic signatures save their energy until an automatic attack has ammunition', () => {
+  for (const [cls, id, supplies, projectile] of [
+    ['archer', 'sig_lion_of_light', ['iron_arrow'], 'arrow'],
+    ['wizard', 'sig_kranji_buffalo_king', ['air_rune', 'mind_rune'], 'bolt'],
+  ]) {
+    const game = ready(cls, id), target = foe(game);
+    target.hp = target.maxHp = 1e5;
+    game.skills.xp.magic = xpForLevel(10);
+    game.inventory.slots.fill(null);
+    game.nearbyNpcs = () => [target];
+    game.toggleAutoBattle(true);
+    game.attackNpc(target);
+    assert.equal(game.specEnergy, 100, cls);
+    assert.equal(target.hp, target.maxHp, cls);
+
+    for (const item of supplies) game.inventory.add(item, 20);
+    game.player.attackCooldown = 0;
+    game.attackNpc(target);
+    assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, cls);
+    assert.ok(game.effects.some((e) => e.type === 'projectile' && e.kind === projectile), cls);
+    assert.equal(game.specArmed, false, cls);
+  }
 });
 
 test('the off-hand passive affects that hand only and uses the live target', () => {
@@ -136,6 +219,12 @@ test('a Dancer Signature cracks the primary target without stunning its ricochet
   assert.ok(target.sunder > 0);
   assert.ok(other.hp < other.maxHp, 'the normal ricochet still lands');
   assert.equal(other.windup, 1);
+
+  game.toggleAutoBattle(true);
+  game.specEnergy = 100;
+  game.player.attackCooldown = 0;
+  game.attackNpc(target);
+  assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, 'the lash can also trigger automatically');
 });
 
 test('overlapping class and signature areas hit each foe once with their applicable share', () => {

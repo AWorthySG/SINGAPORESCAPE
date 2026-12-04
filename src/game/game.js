@@ -2389,15 +2389,32 @@ export class Game {
     this.bus.emit('spec');
   }
 
-  /** Commit the armed weapon's special to the attack that is about to land. */
-  _takeSpec() {
-    if (!this.specArmed) return null;
-    const main = ITEMS[this.equipment.get('weapon')];
-    // Legacy callers can arm an ordinary main-hand special via the boolean.
-    const spec = this._armedSpec ? this._armedWeaponSpecial()?.spec : !main?.signature && main?.spec;
-    if (!spec || this.specEnergy < spec.cost) { this._disarmSpec(); return null; }
+  /** Choose an affordable signature Special for the attack Auto Battle is making. */
+  _autoSignatureSpecial(npc) {
+    const action = this.player.action;
+    if (!this.autoBattle || this._driving || this._dodging || !npc?.alive || action?.type !== 'attack' || action.npc !== npc) return null;
+    const main = ITEMS[this.equipment.get('weapon')], off = ITEMS[this.equipment.get('shield')];
+    if (!main?.spec?.signature && !off?.spec?.signature) return null;
+    const ready = this.weaponSpecials().filter(({ spec }) => spec.signature && this.specEnergy >= spec.cost);
+    const choice = ready.find(({ weaponId }) => weaponId === this._preferredSpecId) ?? ready[0];
+    return choice?.spec ?? null;
+  }
+
+  /** Commit a manually armed or automatic signature Special to this attack. */
+  _takeSpec(npc) {
+    const armed = this.specArmed;
+    let spec;
+    if (armed) {
+      const main = ITEMS[this.equipment.get('weapon')];
+      // Legacy callers can arm an ordinary main-hand special via the boolean.
+      spec = this._armedSpec ? this._armedWeaponSpecial()?.spec : !main?.signature && main?.spec;
+    } else spec = this._autoSignatureSpecial(npc);
+    if (!spec || this.specEnergy < spec.cost) {
+      if (armed) this._disarmSpec();
+      return null;
+    }
     this.specEnergy -= spec.cost;
-    this._disarmSpec();
+    if (armed) this._disarmSpec(); else this.bus.emit('spec');
     mechAbilityUsed(this);   // a special interrupts a boss's cast
     return spec;
   }
@@ -2702,7 +2719,7 @@ export class Game {
 
   /** Combined offensive modifiers from an armed special + ability + weakness. */
   _offensiveMods(npc, mode) {
-    const spec = this._takeSpec();
+    const spec = this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
     const ab = this._takeAbility();
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
