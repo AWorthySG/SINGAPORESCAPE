@@ -155,7 +155,14 @@ const SHADOW_BOX = { x0: -12, y0: -12, w: 24, h: 24 };
 
 // ================= CREATURES =================
 // Give the repainted monster art fresh URLs for players with the old art cached.
-const monsterArtRevision = (id) => (id === 'eternal_wyrm' || id === 'strangler_fig_mother' ? '?v=4' : '?v=3');
+const REGIONAL_ART_V5 = new Set([
+  ...WILDLIFE.filter((family) => family.hunt).map(({ family }) => family),
+  ...WILDLIFE_BOSSES.filter((boss) => boss.hunt).map(({ id }) => id),
+]);
+function monsterArtRevision(id) {
+  if (REGIONAL_ART_V5.has(id)) return '?v=5';
+  return id === 'eternal_wyrm' || id === 'strangler_fig_mother' ? '?v=4' : '?v=3';
+}
 
 // Archetypes shipped as painted PNG art (assets/creatures/<sprite>.png). When the
 // image has loaded these replace the vector archetype for every monster of that
@@ -225,11 +232,12 @@ for (const b of BESTIARY_SPECIES) { const f = slugName(b.name); if (!SPECIES_ART
 const speciesFile = (family) => (SPECIES_ART.has(family) ? family : SPECIES_ALIAS[family] || null);
 const _speciesImg = {};
 function speciesImage(family) {
-  if (!family || !speciesFile(family)) return null;
+  const file = family && speciesFile(family);
+  if (!file) return null;
   if (_speciesImg[family] !== undefined) return _speciesImg[family];
   if (typeof Image === 'undefined') { _speciesImg[family] = null; return null; }
   const img = new Image();
-  img.src = `assets/creatures/species/${speciesFile(family)}.webp${monsterArtRevision()}`;
+  img.src = `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`;
   _speciesImg[family] = img;
   return img;
 }
@@ -843,42 +851,52 @@ function drawCreaturePng(c, img) {
 // The lit monster body and its thin navy edge are baked once into a canvas,
 // cached per sprite/colour/stride pose so a still body costs one drawImage.
 const ST_X0 = -40, ST_Y0 = -50, ST_W = 80, ST_H = 76;   // local box monster art fits in
-const ST_RES = 2;                                       // offscreen pixels per local unit
+const ST_RES = 2;                                       // baseline raster and puppet coordinates
+const ST_PIXEL_LIMIT = 700 * ST_W * ST_H * ST_RES ** 2;
 const ST_INK = '#22304A';
 const MONSTER_BOX = { x0: ST_X0, y0: ST_Y0, w: ST_W, h: ST_H, ink: RIG_INK };   // (rigs draw the same line, rigink.js)
 const _stickers = new Map();
+let stickerPixels = 0;
 const _stScratch = {};
-function stCanvas(box) {
+function stickerResolution(ctx, img, opts) {
+  if (!img || opts.low || (opts.trim && !opts.boss) || !ctx.getTransform) return ST_RES;
+  const { a, b, c, d } = ctx.getTransform();
+  // The transform includes backing-store density, camera zoom and creature size.
+  // Use a few tiers so walking through the depth view reuses the same bakes.
+  const wanted = Math.min(opts.trim ? 4 : 8, 1 / creatureArtScale(img), Math.max(Math.hypot(a, b), Math.hypot(c, d)));
+  return wanted > 6 ? 8 : wanted > 4 ? 6 : wanted > 2 ? 4 : ST_RES;
+}
+function stCanvas(box, res) {
   const cv = document.createElement('canvas');
-  cv.width = box.w * ST_RES; cv.height = box.h * ST_RES;
+  cv.width = box.w * res; cv.height = box.h * res;
   return cv;
 }
-function stRing(dst, src, r) {
+function stRing(dst, src, r, res) {
   const n = 16;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    dst.drawImage(src, Math.cos(a) * r * ST_RES, Math.sin(a) * r * ST_RES);
+    dst.drawImage(src, Math.cos(a) * r * res, Math.sin(a) * r * res);
   }
 }
 // Bake `drawBody` (drawn in local units inside `box`) with a navy ink line.
 // Returns an ImageBitmap/canvas to draw at
 // (box.x0, box.y0, box.w, box.h), or null without a DOM.
-function bakeSticker(key, box, drawBody, budget = null) {
+function bakeSticker(key, box, drawBody, res, budget) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const hit = _stickers.get(key);
   if (hit) { _stickers.delete(key); _stickers.set(key, hit); return hit.img; }   // LRU touch
-  if (!budget) return makeSticker(key, box, drawBody);
   if (!budget.ok()) return null;
-  return budget.run(() => makeSticker(key, box, drawBody));
+  return budget.run(() => makeSticker(key, box, drawBody, res));
 }
-function makeSticker(key, box, drawBody) {
-  const sk = `${box.w}x${box.h}`;
-  if (!_stScratch[sk]) _stScratch[sk] = { art: stCanvas(box), ink: stCanvas(box) };
+function makeSticker(key, box, drawBody, res) {
+  const sk = `${box.w}x${box.h}@${res}`;
+  if (!_stScratch[sk]) _stScratch[sk] = { art: stCanvas(box, res), ink: stCanvas(box, res) };
   const { art, ink } = _stScratch[sk];
   const a = art.getContext('2d');
   if (!a) return null;
   a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, art.width, art.height);
-  a.setTransform(ST_RES, 0, 0, ST_RES, -box.x0 * ST_RES, -box.y0 * ST_RES);
+  a.setTransform(res, 0, 0, res, -box.x0 * res, -box.y0 * res);
+  a.imageSmoothingQuality = 'high';
   drawBody(a);
   if (box === MONSTER_BOX) shadeCreatureBody(a, box.x0, box.y0, box.w, box.h, -20.5, 13.5);
   a.setTransform(1, 0, 0, 1, 0, 0);
@@ -887,9 +905,9 @@ function makeSticker(key, box, drawBody) {
   g.drawImage(art, 0, 0);
   g.globalCompositeOperation = 'source-in'; g.fillStyle = ST_INK; g.fillRect(0, 0, ink.width, ink.height);
   g.globalCompositeOperation = 'source-over';
-  const out = stCanvas(box);
+  const out = stCanvas(box, res);
   const o = out.getContext('2d');
-  stRing(o, ink, box.ink);     // navy ink line
+  stRing(o, ink, box.ink, res);     // navy ink line
   o.drawImage(art, 0, 0);
   // Canvas-to-canvas draws are slow on many GPUs/phones; an ImageBitmap is
   // uploaded once and then blits cheaply every frame. Use the canvas until
@@ -902,14 +920,16 @@ function makeSticker(key, box, drawBody) {
     }).catch(() => {});
   }
   _stickers.set(key, entry);
-  if (_stickers.size > 700) {
+  stickerPixels += out.width * out.height;
+  while (stickerPixels > ST_PIXEL_LIMIT) {
     const old = _stickers.keys().next().value;
-    const e = _stickers.get(old); if (e && e.img && e.img.close) e.img.close();
+    const { img } = _stickers.get(old);
+    stickerPixels -= img.width * img.height;
+    img.close?.();
     _stickers.delete(old);
   }
   return entry.img;
 }
-const monsterSticker = (key, drawBody) => bakeSticker(key, MONSTER_BOX, drawBody, bakeBudget);
 
 // ---- Automatic animation for painted monsters ----
 // Species without a hand-made parts rig still move: their sticker is drawn in
@@ -953,10 +973,10 @@ export function creatureCastArt(npcId, def, out) {
  *  in the picture its head is (as a CSS background-position), or null. */
 export function portraitFor(npcId, def) {
   const boss = def.boss && bossFile(npcId);
-  const key = boss ? `bosses/${boss}`
-    : speciesFile(def.family) ? `species/${speciesFile(def.family)}` : null;
-  if (!key) return null;
-  const src = `assets/creatures/${key}.webp${monsterArtRevision(boss)}`;
+  const file = boss || speciesFile(def.family);
+  if (!file) return null;
+  const key = `${boss ? 'bosses' : 'species'}/${file}`;
+  const src = `assets/creatures/${key}.webp${monsterArtRevision(file)}`;
   const tint = artTint(npcId, def);
   return { src, ...portraitFrame(key, def), tint };
 }
@@ -979,8 +999,8 @@ export function portraitFrame(key, def = {}) {
   return { pos: `${at(cx, sw).toFixed(1)}% ${at(cy, sh).toFixed(1)}%`, size: `${(100 / sw).toFixed(1)}% ${(100 / sh).toFixed(1)}%` };
 }
 const _puppetInfo = new Map();
-/** The painted area of a sticker (in its bitmap's pixels) and where its feet
- *  divide front from back. Measured once per look. */
+/** The painted area in baseline raster coordinates. Measure once per look so
+ *  a new raster density keeps the same joints and strip cuts. */
 function puppetInfo(key, sticker) {
   if (_puppetInfo.has(key)) return _puppetInfo.get(key);
   if (!bakeBudget.ok()) return null;
@@ -1043,17 +1063,18 @@ function piece(src, x, y, w, h) {
 }
 function drawPuppet(c, src, kind, inf, opts, t, seed) {
   const R = ST_RES;
+  const res = src.width / ST_W, ratio = res / R;
   // A moving piece, from its own canvas (see piece()).
   const mover = (sx, sy, sw, sh, dx = 0, dy = 0) => {
     if (sw <= 0 || sh <= 0) return;
-    const cv = piece(src, sx, sy, sw, sh);
+    const cv = piece(src, sx * ratio, sy * ratio, sw * ratio, sh * ratio);
     if (!cv) return blit(sx, sy, sw, sh, dx, dy);
-    c.drawImage(cv, ST_X0 + (sx - 2) / R + dx, ST_Y0 + (sy - 2) / R + dy, (sw + 4) / R, (sh + 4) / R);
+    c.drawImage(cv, ST_X0 + sx / R - 2 / res + dx, ST_Y0 + sy / R - 2 / res + dy, cv.width / res, cv.height / res);
   };
   // Copy a pixel rectangle of the sticker to where it normally sits, nudged by (dx, dy) local units.
   const blit = (sx, sy, sw, sh, dx = 0, dy = 0) => {
     if (sw <= 0 || sh <= 0) return;
-    c.drawImage(src, sx, sy, sw, sh, ST_X0 + sx / R + dx, ST_Y0 + sy / R + dy, sw / R, sh / R);
+    c.drawImage(src, sx * ratio, sy * ratio, sw * ratio, sh * ratio, ST_X0 + sx / R + dx, ST_Y0 + sy / R + dy, sw / R, sh / R);
   };
   const { x0, y0, x1, y1, cut, split } = inf;
   const m = opts.move ?? (opts.moving ? 1 : 0);
@@ -1121,7 +1142,8 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
     const hb = Math.round((y1 - y0) * 0.45), yb = y0 + hb;
     blit(x0, yb, x1 - x0, y1 - yb);
     const sy = 1 + Math.sin(flap + ph) * 0.2;
-    c.drawImage(src, x0, y0, x1 - x0, hb, ST_X0 + x0 / R, ST_Y0 + yb / R - (hb / R) * sy, (x1 - x0) / R, (hb / R) * sy);
+    c.drawImage(src, x0 * ratio, y0 * ratio, (x1 - x0) * ratio, hb * ratio,
+      ST_X0 + x0 / R, ST_Y0 + yb / R - (hb / R) * sy, (x1 - x0) / R, (hb / R) * sy);
   } else if (kind === 'slither' || kind === 'swim') {
     // A wave travels head to tail (the tail end, on the left, swings most when swimming).
     // Snakes get finer strips and a gentler wave, so their outline stays smooth.
@@ -1252,7 +1274,8 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
       const look = bimg ? `boss:${npcId}` : simg ? `species:${opts.family}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
       const key = `${look}|${pose}`;
-      const sticker = ready ? monsterSticker(key, drawBody) : null;
+      const res = stickerResolution(c, painted ? pimg : null, opts);
+      const sticker = ready ? bakeSticker(`${key}|${res}`, MONSTER_BOX, drawBody, res, bakeBudget) : null;
       if (sticker) {
         // Packs keep their body bob and lunges in low graphics with a single sticker.
         const kind = (bimg || simg) && !opts.still && (opts.boss || fullParts) ? creaturePuppetKind(opts.sprite, opts.family) : null;

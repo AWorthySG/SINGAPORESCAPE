@@ -29,17 +29,21 @@ def grade(img, tgt_sat=0.52, tgt_val=0.62):
     k_s = np.clip(tgt_sat / max(s, 0.05), 0.8, 1.25); k_v = np.clip(tgt_val / max(v, 0.05), 0.9, 1.12)
     out = ImageEnhance.Color(rgb).enhance(k_s); out = ImageEnhance.Brightness(out).enhance(k_v); out = ImageEnhance.Contrast(out).enhance(1.05)
     o = out.convert('RGBA'); o.putalpha(img.getchannel('A')); return o
-def standardise(src, box=256, mass=0.66):
+def standardise(src, box=None, mass=0.66):
     A = np.array(Image.open(src).convert('RGBA'))
     A = peel(A)
     ys, xs = np.nonzero(A[..., 3]); A = A[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     img = grade(Image.fromarray(A))
     area = (np.asarray(img)[..., 3] > 0).sum()
-    s = mass * box / np.sqrt(area)                         # same opaque area for every creature
-    s = min(s, (box * 0.96) / img.width, (box * 0.96) / img.height)
-    img = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+    if box is None:
+        # Normalise the framing with padding and keep the painted pixels at their source size.
+        box = int(np.ceil(max(np.sqrt(area) / mass, img.width / 0.96, img.height / 0.96, img.height + 4)))
+    else:
+        scale = min(mass * box / np.sqrt(area), box * 0.96 / img.width, box * 0.96 / img.height)
+        img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
     c = Image.new('RGBA', (box, box), (0, 0, 0, 0))
-    c.paste(img, ((box - img.width) // 2, box - img.height - 4), img)   # feet on the bottom edge
+    c.paste(img, ((box - img.width) // 2, box - img.height - 4))   # copy the source alpha with the paint
     return c
 if __name__ == '__main__':
-    standardise(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 else 256).save(sys.argv[2])
+    img = standardise(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 else None)
+    img.save(sys.argv[2], **({'lossless': True} if sys.argv[2].lower().endswith('.webp') else {}))

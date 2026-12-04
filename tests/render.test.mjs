@@ -585,6 +585,24 @@ function webpSize(buf) {
   return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)];
 }
 
+test('the regional hunt art ships at source detail in the current lossless portraits', async () => {
+  const { WILDLIFE, WILDLIFE_BOSSES } = await import('../src/data/wildlife.js');
+  const { getNpc } = await import('../src/data/npcs.js');
+  const { portraitFor } = await import('../src/render/sprites.js');
+  const { readFileSync } = await import('node:fs');
+  const bosses = WILDLIFE_BOSSES.filter((boss) => boss.hunt).map(({ id }) => id);
+  const species = WILDLIFE.filter((entry) => entry.hunt).map(({ family }) => family);
+  for (const id of [...bosses, ...species]) {
+    const { src } = portraitFor(id, getNpc(id));
+    assert.match(src, /\.webp\?v=5$/, id);
+    const art = readFileSync(new URL(`../${src.split('?')[0]}`, import.meta.url));
+    assert.equal(art.toString('ascii', 12, 16), 'VP8L', id);
+    const [w, h] = webpSize(art);
+    assert.equal(w, h, id);
+    assert.ok(w >= (bosses.includes(id) ? 625 : 470), `${id} keeps its painted detail`);
+  }
+});
+
 test('Zealot, Priest and Swordsman expressions share their padded rig canvases', async () => {
   const { readFileSync } = await import('node:fs');
   const { FACE_PAD } = await import('../src/render/heroAnimArt.js');
