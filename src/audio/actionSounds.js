@@ -4,6 +4,15 @@ const tone = (hz, seconds, level, { delay = 0, bend = null, wave = 'sine', attac
   (sfx) => sfx._tone(hz, seconds, wave, delay, level, bend, attack);
 const noise = (seconds, cutoff, level, delay = 0) => (sfx) => sfx._noise(seconds, level, delay, cutoff);
 const cue = (...parts) => (sfx) => { for (const part of parts) part(sfx); };
+const coinJingle = cue(
+  // Two coins strike each other, then a lighter coin drops onto the stack.
+  noise(0.014, 4100, 0.13),
+  tone(1710, 0.080, 0.19, { attack: 0.002 }),
+  tone(2980, 0.048, 0.10, { delay: 0.003, attack: 0.002 }),
+  tone(2140, 0.067, 0.15, { delay: 0.048, attack: 0.002 }),
+  tone(3530, 0.039, 0.07, { delay: 0.051, attack: 0.002 }),
+  tone(1830, 0.052, 0.08, { delay: 0.090, attack: 0.002 }),
+);
 
 export const ACTION_SOUNDS = Object.freeze({
   // Gather on contact. The first sound locates the tool, the quieter tail
@@ -148,8 +157,8 @@ export const ACTION_SOUNDS = Object.freeze({
     noise(0.062, 760, 0.12, 0.046),
   ),
   'interact:agility': cue(noise(0.064, 1540, 0.15), tone(365, 0.072, 0.18, { bend: 560 }), tone(221, 0.078, 0.14, { delay: 0.067, bend: 123, wave: 'triangle' })),
-  'interact:thieve': cue(noise(0.061, 2110, 0.13), tone(750, 0.037, 0.17, { delay: 0.049, bend: 617, attack: 0.003 })),
-  'interact:stall': cue(tone(303, 0.068, 0.17, { bend: 202, wave: 'triangle' }), tone(817, 0.093, 0.17, { delay: 0.057 })),
+  'interact:thieve': coinJingle,
+  'interact:stall': coinJingle,
   'interact:door': cue(noise(0.064, 1040, 0.18), tone(469, 0.055, 0.16, { delay: 0.055, bend: 256, wave: 'triangle' })),
   'interact:workbench': cue(tone(405, 0.063, 0.19, { bend: 280, wave: 'triangle', attack: 0.004 }), noise(0.044, 1840, 0.14, 0.032)),
   'interact:home': cue(tone(218, 0.11, 0.16, { bend: 162, wave: 'triangle' }), tone(437, 0.148, 0.14, { delay: 0.064, attack: 0.015 })),
