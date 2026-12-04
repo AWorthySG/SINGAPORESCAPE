@@ -6,7 +6,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { getNpc } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { Game } from '../src/game/game.js';
-import { setCraftingProject, readCraftingProject, craftingChecklist, craftingRecipeKey, craftingIngredientSource } from '../src/game/craftingtracker.js';
+import { setCraftingProject, readCraftingProject, readSavedCraftingProject, craftingChecklist, craftingRecipeKey, craftingIngredientSource } from '../src/game/craftingtracker.js';
 import { loadGame, saveGame } from '../src/game/save.js';
 
 const keyFor = (skill, result, ids) => craftingRecipeKey(skill, result, ids.map((id) => ({ id })));
@@ -79,9 +79,35 @@ test('the character save restores a pin and accepts an older save without one', 
     assert.equal(loadGame(g), true);
     assert.deepEqual(g.craftingProject, pin);
     const older = JSON.parse(store.get(SAVE_KEY));
+    older.craftingProject = { key: keyFor('wau', 'wau_kucing', ['feather', 'logs', 'reed_paper']), batches: 3 };
+    store.set(SAVE_KEY, JSON.stringify(older));
+    assert.equal(loadGame(g), true);
+    const converted = { key: keyFor('wau', 'wau_kucing', ['feather', 'logs']), batches: 3 };
+    assert.deepEqual(g.craftingProject, converted);
+    assert.deepEqual(craftingChecklist(g).materials.map(({ id, needed }) => [id, needed]), [['logs', 6], ['feather', 12]]);
+    assert.equal(saveGame(g), true);
+    assert.deepEqual(JSON.parse(store.get(SAVE_KEY)).craftingProject, converted);
     delete older.craftingProject;
     store.set(SAVE_KEY, JSON.stringify(older));
     assert.equal(loadGame(g), true);
     assert.equal(g.craftingProject, null);
   } finally { delete globalThis.localStorage; }
+});
+
+test('saved handmade-paper kite pins resolve to their standard recipes and keep their batch counts', () => {
+  const oldRecipes = [
+    ['wau_kucing', 'reed_paper', ['feather', 'logs']],
+    ['wau_daun', 'mulberry_paper', ['feather', 'oak_logs']],
+    ['wau_bulan', 'indigo_paper', ['feather', 'yew_logs']],
+    ['wau_bayan', 'gilt_paper', ['feather', 'rune_bar', 'seraya_logs']],
+  ];
+  for (const [kite, paper, inputs] of oldRecipes) {
+    const legacy = { key: keyFor('wau', kite, [...inputs, paper]), batches: 7 };
+    const standard = { key: keyFor('wau', kite, inputs), batches: 7 };
+    assert.deepEqual(readSavedCraftingProject(legacy), standard);
+    assert.deepEqual(readSavedCraftingProject(standard), standard);
+    assert.equal(readCraftingProject(legacy), null, 'the retired recipe cannot be pinned at a station');
+    assert.equal(readSavedCraftingProject({ ...legacy, batches: 0 }), null, 'migration still validates batch counts');
+  }
+  assert.equal(readSavedCraftingProject({ key: keyFor('wau', 'wau_kucing', ['feather', 'logs', 'gilt_paper']), batches: 7 }), null);
 });

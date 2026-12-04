@@ -25,6 +25,19 @@ export function readCraftingProject(value) {
   return { key: value.key, batches: value.batches };
 }
 
+const OLD_WAU_RECIPE_KEYS = new Map([
+  ['wau:wau_kucing:feather,logs,reed_paper', 'wau:wau_kucing:feather,logs'],
+  ['wau:wau_daun:feather,mulberry_paper,oak_logs', 'wau:wau_daun:feather,oak_logs'],
+  ['wau:wau_bulan:feather,indigo_paper,yew_logs', 'wau:wau_bulan:feather,yew_logs'],
+  ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
+]);
+
+/** Carry saved handmade-paper projects forward to the current kite recipe. */
+export function readSavedCraftingProject(value) {
+  const key = OLD_WAU_RECIPE_KEYS.get(value?.key);
+  return readCraftingProject(key ? { ...value, key } : value);
+}
+
 export function setCraftingProject(game, value) {
   const pin = readCraftingProject(value);
   if (!pin && value !== null) return null;

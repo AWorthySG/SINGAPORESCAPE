@@ -14,7 +14,7 @@ import { SIGNATURE } from '../data/hawkering.js';
 import { restoreRecipes } from '../data/archaeology.js';
 import { TINKER_RECIPES } from '../data/tinkering.js';
 import { ENCHANT_RECIPES } from '../data/enchanting.js';
-import { PAPER_WAU_RECIPES, WAU_RECIPES } from '../data/wau.js';
+import { WAU_RECIPES } from '../data/wau.js';
 import { getItem } from '../data/items.js';
 import { flushUnlockNews } from './skillunlocks.js';
 
@@ -43,7 +43,7 @@ export function tradeRecipes(skill) {
   if (skill === 'hawkering') return SIGNATURE;
   if (skill === 'tinkering') return TINKER_RECIPES;
   if (skill === 'enchanting') return ENCHANT_RECIPES;
-  if (skill === 'wau') return [...WAU_RECIPES, ...PAPER_WAU_RECIPES];
+  if (skill === 'wau') return WAU_RECIPES;
   return skill === 'herblore'
     ? Object.entries(POTIONS).map(([id, p]) => ({ result: id, qty: 1, inputs: p.inputs, level: p.level, xp: p.xp }))
     : skill === 'archaeology' ? RESTORE : FLETCH;
