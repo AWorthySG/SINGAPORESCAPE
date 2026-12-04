@@ -4,12 +4,6 @@ import { nearestSource } from './encyclopedia.js';
 import { allRecipes, itemSources, nearestObject } from './skillguide.js';
 
 const STATION_KINDS = new Set(['cook', 'dish', 'smelt', 'smith', 'craft', 'fletch', 'brew', 'saw', 'kiln', 'build', 'wok', 'restore', 'kite']);
-const OLD_WAU_RECIPE_KEYS = new Map([
-  ['wau:wau_kucing:feather,logs,reed_paper', 'wau:wau_kucing:feather,logs'],
-  ['wau:wau_daun:feather,mulberry_paper,oak_logs', 'wau:wau_daun:feather,oak_logs'],
-  ['wau:wau_bulan:feather,indigo_paper,yew_logs', 'wau:wau_bulan:feather,yew_logs'],
-  ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
-]);
 
 // Keep pins stable when new recipes are inserted or ingredient quantities
 // change. The inputs distinguish recipes such as shafts from different logs.
@@ -30,6 +24,13 @@ export function readCraftingProject(value) {
     || value.batches > makeCap({}) || !recipeIndex().has(value.key)) return null;
   return { key: value.key, batches: value.batches };
 }
+
+const OLD_WAU_RECIPE_KEYS = new Map([
+  ['wau:wau_kucing:feather,logs,reed_paper', 'wau:wau_kucing:feather,logs'],
+  ['wau:wau_daun:feather,mulberry_paper,oak_logs', 'wau:wau_daun:feather,oak_logs'],
+  ['wau:wau_bulan:feather,indigo_paper,yew_logs', 'wau:wau_bulan:feather,yew_logs'],
+  ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
+]);
 
 /** Carry saved handmade-paper projects forward to the current kite recipe. */
 export function readSavedCraftingProject(value) {
