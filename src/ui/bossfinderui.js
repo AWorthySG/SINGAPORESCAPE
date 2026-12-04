@@ -174,6 +174,7 @@ export function openBossFinder(ui, search = null) {
   const tick = () => {
     if (ui.modal?.kind !== 'bossfinder' || !listEl?.isConnected) { clearInterval(timer); return; }
     for (const e of list) {
+      const located = e.x != null;
       refreshEntry(game, e);
       const card = listEl.querySelector(`.bf-card[data-id="${e.id}"]`);
       if (!card) continue;
@@ -182,6 +183,9 @@ export function openBossFinder(ui, search = null) {
       if (s && s.textContent !== txt) { s.textContent = txt; s.className = `bf-tag bf-status ${statusClass(e.status)}`; }
       const d = card.querySelector('.bf-dist');
       if (d) d.textContent = distText(e);
+      if (located !== (e.x != null)) {
+        for (const btn of card.querySelectorAll('[data-act="go"], [data-act="map"]')) btn.disabled = e.x == null;
+      }
     }
   };
 
@@ -209,7 +213,11 @@ export function openBossFinder(ui, search = null) {
         }
         return;
       }
-      case 'map': return ui.openWorldMap({ x: e.x, y: e.y, label });
+      case 'map': {
+        refreshEntry(game, e);
+        if (e.x != null) return ui.openWorldMap({ x: e.x, y: e.y, label });
+        return;
+      }
       case 'codex': return openCodex(ui, id);
       case 'practise': return openBossPractice(ui, id);
       default:

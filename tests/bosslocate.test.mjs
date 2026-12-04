@@ -238,3 +238,46 @@ test('the Boss Finder is on the quick bar by default, and older bars get it once
   assert.ok(QB_DEFAULT.includes('win:bossfinder'));
   assert.ok(QB_LATER.includes('win:bossfinder'));
 });
+
+test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even after an encounter', (t) => {
+  globalThis.localStorage = fakeStorage();
+  clearSave();
+  const game = new Game({ layout: 'singapore' });
+  game.start();
+  game.chooseClass('swordsman');
+  const p = game.player, id = 'goblin_warchief';
+  const attacker = game.npcs.find((n) => n.npcId === 'chicken' && n.alive);
+  const chooseFoe = t.mock.method(game, '_autoPickTarget', () => attacker);
+  const chooseQuest = t.mock.method(game, 'autoQuestPick', () => null);
+  assert.equal(goToBoss(game, id), true);
+  const path = p.path;
+  assert.ok(path.length > 0);
+
+  game.autoBattle = true;
+  game._autoBattleTick();
+  assert.equal(chooseFoe.mock.callCount(), 0);
+  assert.equal(p.path, path);
+  assert.equal(p.action, null);
+  game.autoQuest = true;
+  game._autoQuestTick();
+  assert.equal(chooseQuest.mock.callCount(), 0);
+
+  p.stopNow();
+  p.setAction({ type: 'attack', npc: attacker });
+  bossTrackTick(game);
+  p.clearAction();
+  for (let tick = 1; tick < RESUME_IDLE; tick++) {
+    game._autoBattleTick();
+    assert.equal(bossTrackTick(game), null);
+  }
+  assert.deepEqual(bossTrackTick(game), { kind: 'resumed', id });
+  assert.equal(game.routeInfo()?.boss, id);
+  assert.ok(p.path.length > 0);
+  assert.equal(game.autoBattle, true);
+  assert.equal(game.autoQuest, true);
+
+  assert.equal(game.cancelManualTravel(), true);
+  assert.equal(game.bossTrack, null);
+  game._autoQuestTick();
+  assert.equal(chooseQuest.mock.callCount(), 1, 'automation runs again when the route is cancelled');
+});
