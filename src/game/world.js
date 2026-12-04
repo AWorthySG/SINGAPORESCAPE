@@ -235,6 +235,10 @@ export class World {
     return this.objectByTile.get(this.idx(x, y)) || null;
   }
 
+  rememberGatheringOrigin(o, { x, y }) {
+    this._gatheringOrigins.set(this.idx(x, y), o);
+  }
+
   /** Resolve a saved work target on a gathering site's former tile. */
   gatheringNodeAtOrigin(x, y) {
     return this._gatheringOrigins.get(this.idx(x, y));

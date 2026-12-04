@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { existsSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { getItem } from '../src/data/items.js';
+import { gatheringSource } from '../src/data/gatheringLayout.js';
 import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { POTIONS, cropFor } from '../src/data/trades.js';
 import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
@@ -38,6 +39,11 @@ test('all four life skills have world entry points, guides, shortcuts, and paint
       beside(g, o);
       assert.equal(g.world.objectAt(o.x, o.y), o);
       assert.ok(g.world.zoneAt(o.x, o.y), objId);
+    }
+    for (const { objId } of Object.values(TRADE_WORKSHOPS)) {
+      const o = where(g, objId), { world } = g;
+      assert.ok(world.objectsIn(o.x - 2, o.y - 2, o.x + 2, o.y + 2)
+        .every((other) => other === o || !(other.def.skill || gatheringSource(other.def))), `${objId} has room around it`);
     }
     for (const { id } of ISLAND_TRADES) {
       assert.equal(g.skills.level(id), 1);

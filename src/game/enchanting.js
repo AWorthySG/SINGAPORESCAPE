@@ -57,15 +57,14 @@ export function setEnchantRand(fn) { roll = fn; }
 // Placed at run time on the first open patch near their anchors (as the lumber
 // yards are, construction.js), so the seeded world and its hash are untouched.
 // Kampong Glam's sits near the start, a short walk from the bank; Kranji's by
-// the kampong home and the lumber yard. Both are quiet towns: essence is a
-// level 1 rock, so it never stands where monsters roam (tests/geography-world).
+// the kampong home and the lumber yard. The mining deposits have their own
+// locations now. Keep the table and its standing room on the same footprint.
 export const CIRCLE_ANCHORS = [
   { name: 'Kampong Glam', zone: 'Kampong Glam', x: 66, y: 56 },
   { name: 'Kranji', zone: 'Kranji Farmlands', x: 444, y: 132 },
 ];
-// [objId, dx, dy] in a 5 x 3 patch: a crystal either side of the table, with a
-// free tile between each and a free row either side (towns are busy places).
-export const CIRCLE = [['essence_crystal', 0, 1], ['enchanting_table', 2, 1], ['essence_crystal', 4, 1]];
+// [objId, dx, dy] in a 5 x 3 patch with open space around the table.
+export const CIRCLE = [['enchanting_table', 2, 1]];
 const CIRCLE_W = 5, CIRCLE_H = 3;
 
 /** The circle's top-left tile: the first free patch near the anchor inside its

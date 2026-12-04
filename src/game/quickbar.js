@@ -110,7 +110,7 @@ const NOTHING_TO_MAKE = {
   wau: 'You have nothing to make a kite from: bring logs and feathers (and a knife) to a kite-maker\'s bench.',
   construction: 'You have nothing to build with: bring logs to the sawmill, clay to the kiln, or planks and nails (and a hammer) to a workbench.',
   tinkering: 'You have no bars to hammer into cogs: smelt some at a furnace (Smithing) first.',
-  enchanting: 'You have no rune essence to enchant: mine some from the essence crystals beside an enchanting circle (Kampong Glam) first.',
+  enchanting: 'You need rune essence. Use the Mining guide to find an essence deposit, then bring the essence to an enchanting table.',
 };
 
 /** The making job a shortcut would start, and where: { kind, where } or null. */

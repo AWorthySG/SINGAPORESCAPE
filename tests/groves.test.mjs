@@ -15,6 +15,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { groveList } from '../src/game/skillguide.js';
+import { ESSENCE_DEPOSITS } from '../src/data/enchanting.js';
 import { groveAt, groveSummary } from '../src/game/resourcezones.js';
 
 const data = buildWorld();
@@ -218,7 +219,7 @@ test('quarries: every planned quarry is placed, each thick with one kind of rock
 test('the Mining guide lists the quarries, walking into one says so, and the Woodcutting guide keeps to the groves', () => {
   const g = boot();
   const qs = groveList(g, 'quarry');
-  assert.equal(qs.length, quarries.length);
+  assert.equal(qs.length, quarries.length + ESSENCE_DEPOSITS.length);
   assert.ok(qs.every((r) => /rock|vein|seam|star|lode|crystal/i.test(r.tree)), 'rocks only');
   assert.ok(groveList(g).every((r) => OBJECTS[r.objId].type === 'tree'), 'the Woodcutting list is trees');
   const q = g.world.groves.find((x) => x.kind === 'quarry' && x.objId === 'adamantite_rock');
