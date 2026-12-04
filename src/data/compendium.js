@@ -845,7 +845,7 @@ export const CHAPTERS = [
         id: 'quality', title: 'Quality',
         summary: 'Fine to Mythic: one copy\'s stats, multiplied.',
         body: [
-          'A dropped piece of gear can arrive with a **quality**. Quality belongs to that one copy and multiplies its stats, mastery included. It has nothing to do with mastery ranks. Each tier is far rarer than the one before, and who dropped it matters:',
+          'Dropped and player-made gear can come with a **quality**, from Fine through Mythic. Quality belongs to the individual copy and multiplies its stats, including mastery bonuses. Crafting, Smithing and Fletching roll each finished piece separately. The odds on a drop depend on what you defeated:',
           () => ({ table: { head: ['Quality', 'Stats', 'Monster', 'Champion', 'Boss'], rows: qualityRows() } }),
           'The chances are for each piece of gear that drops. Bosses always drop Superior or better.',
         ],

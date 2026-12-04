@@ -89,7 +89,7 @@ test('endgame jewellery: every style, worn from its tier, an upgrade on the best
   assert.ok(g._canEquipNow('obsidian_ring'));
 });
 
-test('endgame crafting: jewellery, war fans and whips at their levels, inputs used up, plain', () => {
+test('endgame crafting: jewellery, war fans and whips at their levels, with inputs used up', () => {
   const g = newGame();
   if (!g.inventory.has('chisel')) g.inventory.add('chisel', 1);
   const table = g.world.objects.find((o) => o.def.type === 'craft');
@@ -129,7 +129,22 @@ test('endgame crafting: jewellery, war fans and whips at their levels, inputs us
     assert.ok(best >= prevBest * 1.35, `${t.metal}: best make ${best} xp vs ${prevBest} before`);
     prevBest = best;
   }
-  assert.ok(!said.some((m) => /^(Fine|Superior|Epic|Legendary|Mythic) /.test(m)), 'no quality roll on crafted gear');
+});
+
+test('crafting a batch can produce a Mythic copy alongside a plain copy', () => {
+  const g = newGame(), table = g.world.objects.find((o) => o.def.type === 'craft');
+  standBy(g, table);
+  const r = CRAFT.find((recipe) => recipe.result === 'leather_body');
+  for (const { id, qty } of r.inputs) g.inventory.add(id, 2 * qty);
+  setLevel(g, 'crafting', r.level);
+  const said = listen(g), random = Math.random;
+  try {
+    Math.random = () => g.inventory.has(r.result) ? 0.99 : 0;
+    g.startCraft(r, table, 2); step(g, 3);
+  } finally { Math.random = random; }
+  assert.equal(g.inventory.countQ(r.result, 'mythic'), 1);
+  assert.equal(g.inventory.countQ(r.result, null), 1);
+  assert.ok(said.some((m) => /1 Mythic/.test(m)), 'the batch names its quality result');
 });
 
 test('robes, hide and dancewear above level 100 stay drop-only (nothing to make them from yet)', () => {

@@ -8,6 +8,7 @@ import { toolBonus, toolTooHighMsg } from './tools.js';
 import { batched, makeCap } from './autoprocess.js';
 import { nodeJackpot, rockPick, SEAM_MULT, huntJackpot } from './jackpot.js';
 import { rockImpactPoint } from '../render/miningRock.js';
+import { rollQuality } from './loot.js';
 import { burnAll } from './bonfire.js';   // every log at once, onto one bonfire   // now and then the whole tree or seam at once   // an instant batch's news told once (smeltBatch)
 
 const objCenter = (obj) => ({ x: obj.x * TILE + TILE / 2, y: obj.y * TILE + TILE / 2 - 6 });
@@ -526,6 +527,21 @@ export function resolveDish(game, action) {
   return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));
 }
 
+/** Each finished piece has its own quality. Stackable supplies and tools are
+ *  still added together, and a batch summarises the qualifying pieces once. */
+function addMadeEquipment(game, action, id, qty) {
+  const item = getItem(id);
+  if (!item.equip || item.stackable || item.tool) return game.inventory.add(id, qty);
+  for (let i = 0; i < qty; i++) {
+    const q = rollQuality('crafted');
+    if (!game.inventory.add(id, 1, q) || !q) continue;
+    if (action.tally) {
+      const counts = action.tally.qualities ||= {};
+      counts[q] = (counts[q] || 0) + 1;
+    } else game._announceQuality(id, q);
+  }
+}
+
 export function resolveCraft(game, action) {
   const r = action.recipe;
   if (r.tool && !game.hasTool(r.tool)) { game.msg(`You need ${aOrAn(getItem(r.tool).name.toLowerCase())} to craft this.`); return false; }
@@ -538,7 +554,7 @@ export function resolveCraft(game, action) {
   const n = r.qty || 1;   // refine scrolls and wards come several to a craft
   if (game.inventory.canAdd(r.result, n) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
-  game.inventory.add(r.result, n);
+  addMadeEquipment(game, action, r.result, n);
   game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp));
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   game.spawnSparkle(game.player, '#caa15a', 6);
@@ -554,7 +570,7 @@ export function resolveSmith(game, action) {
     game.msg(`You need a Smithing level of ${r.level} to make this.`); return false;
   }
   game.inventory.remove(r.bar, r.barCount);
-  game.inventory.add(r.result, r.qty || 1);   // upgrade stones come several to a bar
+  addMadeEquipment(game, action, r.result, r.qty || 1);   // upgrade stones come several to a bar
   game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp));
   const t = action.tally;   // a batch (makeBatch) counts the extras and says it once
   if (!t) game.bus.emit('sfx', 'make:smithing');
@@ -563,10 +579,10 @@ export function resolveSmith(game, action) {
   // Flawless work: a chance to forge an extra piece for free, and once that is
   // certain (level 970) now and then a second one (EXTRA_AT_TOP).
   if (Math.random() < smithExtraChance(lvl) && game.inventory.canAdd(r.result, 1) > 0) {
-    game.inventory.add(r.result, 1);
+    addMadeEquipment(game, action, r.result, 1);
     const more = extraChance(smithExtraChance, lvl);   // 0 until it is certain (level 970)
     const two = more > 0 && Math.random() < more && game.inventory.canAdd(r.result, 1) > 0;
-    if (two) game.inventory.add(r.result, 1);
+    if (two) addMadeEquipment(game, action, r.result, 1);
     if (t) t.bonus += two ? 2 : 1;
     else {
       game.spawnSparkle(game.player, '#ffd24a', 6);
@@ -667,7 +683,7 @@ export function resolveRecipe(game, action) {
   if (!r.inputs.every(([id, n]) => game.inventory.has(id, n))) { game.msg('You have run out of materials.'); return false; }
   if (game.inventory.canAdd(r.result, r.qty || 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const [id, n] of r.inputs) game.inventory.remove(id, n);
-  game.inventory.add(r.result, r.qty || 1);
+  addMadeEquipment(game, action, r.result, r.qty || 1);
   game.skills.addXp(skill, makeXp(game, skill, r.xp));   // (Herblore: as listed)
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
   if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });

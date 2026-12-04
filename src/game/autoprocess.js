@@ -4,6 +4,7 @@
 // your herbs, smith all your bars, craft all your gems and clay, and saw,
 // fire and build all your Construction materials (one kind of station each).
 import { COOKING } from './skilling.js';
+import { QUALITY, QUALITY_ORDER } from './loot.js';
 import { DISHES } from '../data/cooking.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { CRAFT } from '../data/crafting.js';
@@ -137,9 +138,11 @@ function batchOne(game, a, once) {
   if (t.bonus) notes.push(`${t.bonus} ${BONUS[kind] || 'extra'}`);
   if (t.burnt) notes.push(`${t.burnt} burnt`);
   if (t.kept) notes.push(`materials kept ${t.kept} time${t.kept === 1 ? '' : 's'}`);
+  const qualities = QUALITY_ORDER.filter((q) => t.qualities?.[q]).reverse();
+  for (const q of qualities) notes.push(`${t.qualities[q]} ${QUALITY[q].label}`);
   const sname = skill[0].toUpperCase() + skill.slice(1);
   game.msg(`You ${VERB[kind] || 'make'} ${made} ${plural(name, made)}${notes.length ? ` (${notes.join(', ')})` : ''}.`
-    + (xp > 0 ? ` +${xp.toLocaleString('en-GB')} ${sname} XP.` : ''));
+    + (xp > 0 ? ` +${xp.toLocaleString('en-GB')} ${sname} XP.` : ''), qualities.length ? `qual-${qualities[0]}` : undefined);
   return made;
 }
 

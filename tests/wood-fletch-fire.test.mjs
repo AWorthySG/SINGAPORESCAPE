@@ -242,7 +242,7 @@ test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of ea
   assert.ok(guideEntries('fletching').some((e) => e.label === ITEMS.eternal_rifle.name && e.level === 312));
 });
 
-test('fletched endgame gear comes out plain (no quality roll, no mastery head start)', () => {
+test('fletched endgame gear can roll Mythic without a mastery head start', () => {
   const g = newGame();
   if (!g.inventory.has('knife')) g.inventory.add('knife', 1);
   const bench = g.world.objects.find((o) => o.def.type === 'fletch');
@@ -251,10 +251,16 @@ test('fletched endgame gear comes out plain (no quality roll, no mastery head st
   const r = FLETCH.find((x) => x.result === 'eternal_longbow');
   for (const [id, n] of r.inputs) g.inventory.add(id, n * 3);
   setLevel(g, 'fletching', r.level);
-  g.startRecipe('fletching', r, bench); step(g, 5);
+  const random = Math.random;
+  try {
+    Math.random = () => g.inventory.has(r.result) ? 0.99 : 0;
+    g.startRecipe('fletching', r, bench); step(g, 5);
+  } finally { Math.random = random; }
   assert.equal(g.inventory.count('eternal_longbow'), 3, 'three longbows from nine heartwood');
+  assert.equal(g.inventory.countQ('eternal_longbow', 'mythic'), 1);
+  assert.equal(g.inventory.countQ('eternal_longbow', null), 2);
   assert.equal(g.equipment.masteryRank('eternal_longbow'), 0, 'mastery stays where it was');
-  assert.ok(!said.some((m) => /^(Fine|Superior|Epic|Legendary|Mythic) /.test(m)), 'no quality message');
+  assert.ok(said.some((m) => /1 Mythic/.test(m)));
 });
 
 test('endgame logs, ashes and trees have their own art', async () => {
