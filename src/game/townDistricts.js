@@ -13,7 +13,7 @@ export function installTownDistricts(game) {
       for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
         const at = authored(x, y), terrain = world.terrainAt(at.x, at.y);
         if (terrain === TERRAIN.WATER || terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD) continue;
-        if (world.objectAt(at.x, at.y)?.def.skill) continue;
+        if (world.objectAt(at.x, at.y)) continue;
         world.terrain[world.idx(at.x, at.y)] = TERRAIN[floor];
       }
     }
@@ -123,7 +123,7 @@ export function installTownAnnexes(game) {
     for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
       const at = authored(x, y), terrain = world.terrainAt(at.x, at.y);
       if (terrain === TERRAIN.WATER || terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD) continue;
-      if (world.objectAt(at.x, at.y)?.def.skill) continue;
+      if (world.objectAt(at.x, at.y)) continue;
       world.terrain[world.idx(at.x, at.y)] = TERRAIN[floor];
     }
 
