@@ -233,7 +233,7 @@ export const TOWN_ERRANDS = [
     id: 'town_kranji_fresh_chilli', region: 'Kranji Farmlands', name: 'From Bed to Bottle', giver: 'town_kranji_nasreen', coins: 90,
     desc: 'Supply the village apothecary with fresh chillies for his brewing lesson.',
     intro: 'Jit has clean vials on the table. He’s still waiting on something to put in them.',
-    offer: 'Take him two chillies. You can grow them in the new beds or get them from the village hawker. He’ll show the new growers what to do with them.',
+    offer: 'Take him two chillies. You can grow them in the village fields or get them from the hawker. He’ll show the new growers what to do with them.',
     thanks: 'The growers brewed their first potions. I’ve put more seeds out by the bed they used.',
     steps: [
       { kind: 'give', to: 'town_kranji_jit', item: 'chilli', qty: 2, via: [{ shop: 'hawker' }],
@@ -274,7 +274,7 @@ export const TOWN_ERRANDS = [
     desc: 'Bring a tea break to the people working on the flats’ community garden.',
     intro: 'We’ve spent all morning setting the garden beds in. I promised Daniel we’d take a break when he finished the bench.',
     offer: 'Could you pick up two teh tarik from Uncle Ravi and take them to Daniel? He’s at the garden’s crafting table.',
-    thanks: 'The garden stays open after our tea break if you want to plant something or use the table.',
+    thanks: 'The garden stays open after our tea break if you want to pick some mint or use the table.',
     steps: [
       { kind: 'give', to: 'town_transit_daniel', item: 'teh_tarik', qty: 2, via: [{ shop: 'transit_hawker' }],
         text: 'Bring two teh tarik to Daniel Ong', label: 'Tea for you and Mala.',

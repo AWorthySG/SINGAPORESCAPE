@@ -1,7 +1,7 @@
 // Posts use authored tiles, so the residents live in the same neighbourhoods
 // on either map. Errand contacts keep their posts while neighbours have their
 // own daily routes. All wear palette variants of existing painted townsfolk.
-export const TOWN_RESIDENTS = {
+const ORIGINAL_RESIDENTS = {
   // Kampong Glam
   town_kampong_hana: {
     name: 'Nur Hana', at: [71, 65], art: 'life_faridah', tint: 'hue-rotate(32deg) saturate(0.85)', contact: true,
@@ -212,6 +212,9 @@ export const TOWN_RESIDENTS = {
     question: 'What’s the hardest thing to deliver?', answer: 'Soup. You learn every bump in the lane very quickly when soup is in the back bag.',
   },
 
+};
+
+export const TOWN_EXPANSION_RESIDENTS = {
   // Kampong Glam’s Neighbourhood Kitchen
   town_kampong_salma: {
     name: 'Cik Salma', at: [49, 45], art: 'life_faridah', tint: 'hue-rotate(-42deg) saturate(0.82)', contact: true,
@@ -300,7 +303,7 @@ export const TOWN_RESIDENTS = {
   town_kranji_nasreen: {
     name: 'Nasreen', at: [456, 142], art: 'rq_rosnah', tint: 'hue-rotate(47deg) saturate(0.78)', contact: true,
     examine: 'Nasreen carries a seed tray balanced on one arm.',
-    greeting: 'Try the new beds if you want to sow something. They’re close enough to the village shop to get back before the soil dries out.',
+    greeting: 'The village beds are still open for planting. Here in the yard, you can gather herbs or take them straight to the tea counter.',
     question: 'Why do you grow chilli here?', answer: 'So we can pick it fresh for the kitchen and keep a few pods for brewing. It also makes the bench smell wonderful.',
   },
   town_kranji_jit: {
@@ -342,7 +345,7 @@ export const TOWN_RESIDENTS = {
   town_transit_mala: {
     name: 'Mala', at: [437, 160], art: 'transit_caretaker', tint: 'hue-rotate(47deg) saturate(0.79)', contact: true,
     examine: 'Mala is writing plant names on the backs of old envelopes.',
-    greeting: 'There’s room to plant next to the flats now. Feel free to use a bed even if you only pass through on the train.',
+    greeting: 'The beds by the flats are for everyone. Take some mint with you, or use the range if you have time for lunch.',
     question: 'Who built the beds?', answer: 'Neighbours who kept leaving pots on the stairs. We set the beds here so everyone could get to their front doors again.',
   },
   town_transit_daniel: {
@@ -352,3 +355,5 @@ export const TOWN_RESIDENTS = {
     question: 'Where did the furniture come from?', answer: 'People brought down what they had. The first bench was two dining chairs with a plank between them.',
   },
 };
+
+export const TOWN_RESIDENTS = { ...ORIGINAL_RESIDENTS, ...TOWN_EXPANSION_RESIDENTS };

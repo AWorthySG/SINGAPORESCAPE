@@ -78,7 +78,7 @@ export const TOWN_DISTRICTS = {
     name: 'Kranji Village', region: 'Kranji Farmlands', square: [440, 120, 462, 138],
     annex: {
       ground: [453, 138, 460, 145, 'STONE'],
-      activities: [['farm_patch', 456, 143], ['farm_patch', 457, 143], ['farm_patch', 458, 143], ['apothecary_table', 458, 140]],
+      activities: [['mint_verge', 456, 143], ['tea_counter', 459, 144], ['apothecary_table', 458, 140]],
       props: [['sign', 454, 140, 'Growing Yard'], ['hay_bale', 460, 142],
         ['vegetable_crates', 459, 145], ['water_trough', 457, 144]],
     },
@@ -114,7 +114,7 @@ export const TOWN_DISTRICTS = {
     name: 'Transit Road, Nee Soon Camp', region: 'Transit Road, Nee Soon Camp', square: [434, 149, 454, 157],
     annex: {
       ground: [431, 157, 442, 163, 'STONE'],
-      activities: [['farm_patch', 438, 160], ['farm_patch', 439, 160], ['crafting_table', 440, 159]],
+      activities: [['mint_verge', 438, 160], ['range', 433, 160], ['crafting_table', 440, 159]],
       props: [['sign', 441, 158, 'Community Garden'], ['planter_box', 434, 162],
         ['bay_bench', 434, 158], ['letterbox_bank', 440, 163]],
     },

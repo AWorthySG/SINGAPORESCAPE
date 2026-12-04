@@ -13,7 +13,7 @@ import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
-import { installTownDistricts } from './townDistricts.js';
+import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
@@ -800,6 +800,8 @@ export class Game {
     installTownDistricts(this);
     installTownResidents(this);
     installRegionalHunts(this);
+    installTownAnnexes(this);
+    installTownResidents(this, true);
   }
 
   // ---------------- Lifecycle ----------------

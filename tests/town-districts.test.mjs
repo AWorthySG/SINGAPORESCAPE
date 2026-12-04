@@ -39,6 +39,7 @@ const activityActions = {
   range: 'cookmenu',
   farm_patch: 'farm',
   paper_press: 'islandworkshop',
+  tea_counter: 'islandworkshop',
   apothecary_table: 'herbmenu',
   mint_verge: 'forage',
   crafting_table: 'craftmenu',
