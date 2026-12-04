@@ -3293,6 +3293,46 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
   }
 }
 
+/* Carry the A-Worthy enamel across each equipped slot and its stat card. */
+.panel-view[data-view="equipment"] {
+  --aworthy-worn-enamel: linear-gradient(120deg, #f7e7c3, #fffdf4 44%, #eef5ee);
+}
+#equipment-layout .equip-slot:has(> .aworthy-icon) { background-image: var(--aworthy-worn-enamel); }
+#equipment-bonuses .eq-row:not([open]):has(> summary .aworthy-icon) { border-color: #c4a46c; }
+#equipment-bonuses .eq-row > summary:has(.aworthy-icon) {
+  --item-plate-field: #f5e6c4;
+  --item-plate-rule: #d9c18a;
+  background-image: var(--paper-grain), var(--aworthy-worn-enamel);
+}
+
+@property --aworthy-worn-reflection {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The tab owns the sweep, so a stats redraw doesn't restart the animation. */
+  body:not(.reduce-motion) #sidepanel:not(.collapsed) .panel-view[data-view="equipment"]:not(.hidden):has(.aworthy-icon) {
+    animation: aworthy-worn-sheen 1.15s ease-out both;
+  }
+  body:not(.reduce-motion) :is(#equipment-layout .equip-slot:has(> .aworthy-icon), #equipment-bonuses .eq-row > summary:has(.aworthy-icon)) {
+    position: relative;
+  }
+  body:not(.reduce-motion) :is(#equipment-layout .equip-slot:has(> .aworthy-icon), #equipment-bonuses .eq-row > summary:has(.aworthy-icon))::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 42%, #ffe6a34d 47%, #fffef5ae 50%, #c6edf14d 53%, transparent 58%)
+      var(--aworthy-worn-reflection) 0 / 300% 100% no-repeat;
+  }
+  @keyframes aworthy-worn-sheen {
+    from { --aworthy-worn-reflection: 100%; }
+    to { --aworthy-worn-reflection: 0%; }
+  }
+}
+
 /* ---- Gear pages: switch between Enchant and Refine on the same piece; flash the piece's row on Back ---- */
 .ench-switch { font-weight: 800; }
 .mastery-row.focus-flash { animation: focusflash 1.4s ease-out 1; }
