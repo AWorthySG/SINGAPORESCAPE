@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { getDialogue } from '../src/data/dialogue.js';
+import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
 import { TOWN_DISTRICTS } from '../src/data/townDistricts.js';
 import { TOWN_RESIDENTS } from '../src/data/townResidents.js';
 import { TERRAIN } from '../src/data/world.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
+import { islandBook, musicStage, recordIslandPhoto } from '../src/game/islandlife.js';
 import { tickLife } from '../src/game/npclife.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 import { isEssential } from '../src/game/townlife.js';
@@ -32,6 +35,21 @@ const knownStops = {
 const within = ({ x, y }, [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const onMap = (world, x, y) => world.authoredTile({ x, y });
+const activityActions = {
+  range: 'cookmenu',
+  farm_patch: 'farm',
+  paper_press: 'islandworkshop',
+  tea_counter: 'islandworkshop',
+  apothecary_table: 'herbmenu',
+  mint_verge: 'forage',
+  crafting_table: 'craftmenu',
+  fletching_bench: 'fletchmenu',
+  busker_stage: 'islandmenu',
+  restoration_bench: 'restoremenu',
+  pottery_wheel: 'islandworkshop',
+  furnace: 'smeltmenu',
+  anvil: 'smithmenu',
+};
 
 function hasShortWalk(cfg, from, to, range = 0) {
   if (distance(from, to) <= range) return true;
@@ -51,7 +69,7 @@ for (const layout of ['legacy', 'singapore']) {
     assert.equal(new Set(neighbours.map((npc) => world.idx(npc.spawnX, npc.spawnY))).size, neighbours.length, 'neighbours have separate posts');
 
     for (const [id, district] of Object.entries(TOWN_DISTRICTS)) {
-      const { name, region, square, lanes, props } = district;
+      const { name, region, square, lanes, props, annex } = district;
       const station = world.station(id);
       const arrival = station.access === 'ferry'
         ? world.ferryLinks.flatMap(({ from, to }) => [from, to]).find((port) => port.placeId === id)
@@ -88,8 +106,8 @@ for (const layout of ['legacy', 'singapore']) {
       }
 
       const locals = neighbours.filter((npc) => world.zoneAt(npc.spawnX, npc.spawnY)?.name === region);
-      assert.equal(locals.length, 3, `${name} has a host, a contact and an ambient neighbour`);
-      assert.equal(locals.filter(isEssential).length, 2, `${name} keeps its two quest contacts at hand`);
+      assert.equal(locals.length, 5, `${name} keeps its three neighbours and gains two more residents`);
+      assert.equal(locals.filter(isEssential).length, 4, `${name} keeps both pairs of errand contacts at hand`);
       game._placePlayer(arrival.x, arrival.y);
       const safeWalk = safeRouteCfg(game);
       for (const npc of locals) {
@@ -103,6 +121,30 @@ for (const layout of ['legacy', 'singapore']) {
         const portrait = townPortrait(npc.npcId);
         assert.ok(portrait && existsSync(portrait.src.split('?')[0]), `${npc.name} has a painted portrait`);
       }
+
+      const [left, top, right, bottom, floor] = annex.ground;
+      let room = 0;
+      for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+        if ([square, ...lanes].some((rect) => within({ x, y }, rect))) continue;
+        const t = onMap(world, x, y);
+        if (world.zoneAt(t.x, t.y)?.name === region && !world.objectAt(t.x, t.y)
+          && [TERRAIN[floor], TERRAIN.PATH, TERRAIN.WOOD].includes(world.terrainAt(t.x, t.y))
+          && !safeWalk.isBlocked(t.x, t.y) && game._worldBossInTown(t.x, t.y) && hasShortWalk(safeWalk, arrival, t)) room++;
+      }
+      assert.ok(room >= 16, `${name} gains a walkable public space outside the previous streets (got ${room} tiles)`);
+      for (const [objId, x, y] of annex.activities) {
+        const t = onMap(world, x, y), obj = world.objectAt(t.x, t.y);
+        assert.equal(obj?.objId, objId, `${name} has its new ${objId}`);
+        assert.ok(hasShortWalk(safeWalk, arrival, t, 1), `${name} has a safe walk to ${objId}`);
+        game._placePlayer(arrival.x, arrival.y);
+        assert.ok(game.defaultObjectAction(obj), `${objId} can be used directly`);
+        assert.equal(game.player.action?.type, activityActions[objId]);
+      }
+      for (const [objId, x, y, sign] of annex.props) {
+        const t = onMap(world, x, y), obj = world.objectAt(t.x, t.y);
+        assert.equal(obj?.objId, objId, `${name} has its new ${objId} scenery`);
+        if (sign) assert.equal(obj.sign, sign);
+      }
     }
 
     tickLife(game);
@@ -111,5 +153,15 @@ for (const layout of ['legacy', 'singapore']) {
       assert.equal(npc.life?.kind, resident.routine, `${npc.name} joins the town's daily routines`);
       assert.equal(npc.def.townRemark, resident.remark, `${npc.name} has a local passing remark`);
     }
+
+    const stage = onMap(world, 170, 135);
+    game._placePlayer(stage.x, stage.y);
+    assert.equal(musicStage(game)?.id, 'evening_gardens', 'new musicians can practise in the garden');
+    const photo = PHOTO_ASSIGNMENTS.find(({ id }) => id === 'evening_gardens');
+    game.skills.xp.photography = xpForLevel(photo.level);
+    const viewpoint = onMap(world, photo.x + 1, photo.y);
+    game._placePlayer(viewpoint.x, viewpoint.y);
+    assert.ok(recordIslandPhoto(game), 'the fountain postcard is earned from the new garden');
+    assert.ok(islandBook(game).photos.includes(photo.id));
   });
 }

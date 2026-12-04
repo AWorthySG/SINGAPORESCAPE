@@ -14,6 +14,7 @@ export const STAGES = [
   { id: 'kampong', x: 60, y: 59, name: 'Kampong Glam hawker lane', level: 1 },
   { id: 'marina', x: 194, y: 144, name: 'Marina Bay hawker centre', level: 3 },
   { id: 'sentosa', x: 58, y: 93, name: 'Sentosa beach stage', level: 10 },
+  { id: 'evening_gardens', x: 169, y: 135, name: 'Marina Bay Evening Gardens', level: 1 },
 ];
 export const LANDINGS = {
   changi: { x: 294, y: 47, name: 'Changi landing' },
@@ -47,6 +48,7 @@ export const PHOTO_ASSIGNMENTS = [
   { id: 'birdcorner', name: 'Sunday at the bird corner', detail: 'Photograph the Kampong Glam bird corner on a Sunday, when the singing contest is on.', x: 52, y: 58, range: 5, sunday: true, level: 4, xp: 48, art: 'obj-birdcage_pole', worldArt: true },
   { id: 'tea_counter', name: 'Tea in Kampong Glam', detail: 'Frame a postcard near the public tea counter north of the market.', x: TRADE_WORKSHOPS.tea_blending.x, y: TRADE_WORKSHOPS.tea_blending.y, range: 3, level: 3, xp: 42, art: 'obj-tea_counter', worldArt: true },
   { id: 'coastal_herbs', name: 'Leaves by the boardwalk', detail: 'Frame the coastal herbs from just east of the Sungei Buloh boardwalk entrance.', x: 48, y: 150, range: 1, level: 11, xp: 103, art: 'obj-coastal_herb_bank', worldArt: true },
+  { id: 'evening_gardens', name: 'The Evening Gardens fountain', detail: 'Take a postcard beside the fountain in Marina Bay’s Evening Gardens, west of the promenade.', x: 169, y: 137, range: 3, level: 2, xp: 38, art: 'obj-fountain_small', worldArt: true },
 ];
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = [

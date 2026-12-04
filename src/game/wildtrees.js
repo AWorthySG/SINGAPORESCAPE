@@ -89,10 +89,9 @@ export function growWildTrees(game) {
     rect(crowd, o.x - r, o.y - fd + 1 - r, o.x + fw - 1 + r, o.y + r);
     for (const p of [o.gatheringOrigin, o.miningOrigin]) if (p) rect(crowd, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
   }
-  // Townsfolk and quest givers keep the ground they stroll; a monster just
-  // the tiles round its spawn (it walks round a tree like anyone).
+  // Townsfolk keep their strolling space and bosses keep their clearing.
   for (const n of game.npcs) {
-    const r = n.def?.attackable ? 1 : 2 + (n.wander || 0), x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
+    const r = n.def?.boss ? 4 : n.def?.attackable ? 1 : 2 + (n.wander || 0), x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
     rect(crowd, x - r, y - r, x + r, y + r);
   }
   const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);

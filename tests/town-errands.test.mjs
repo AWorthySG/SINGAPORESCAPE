@@ -42,6 +42,7 @@ function accept(game, errand) {
 function getSupplies(game, errand, step) {
   assert.ok(questNeeds(game).has(step.item), `${step.item} is kept for the hand-in`);
   game.inventory.remove(step.item, game.inventory.count(step.item)); // Exercise every supply route, including starter food.
+  for (const { need } of step.via) if (need) game.inventory.remove(need, game.inventory.count(need));
   for (const source of step.via) {
     const guide = game.questGuide(errand.id);
     assert.equal(guide.zone, errand.region, `${errand.name} leads to local sources`);
@@ -64,11 +65,15 @@ function getSupplies(game, errand, step) {
 }
 
 for (const layout of ['legacy', 'singapore']) {
-  test(`all ten ${layout} town errands are playable through the journal and local dialogue`, () => {
+  test(`all twenty ${layout} town errands are playable through the journal and local dialogue`, () => {
     const game = townGame(layout);
     game.checkAchievements = () => {}; // Isolate the errand payments from achievement rewards.
     const points = game.questPoints();
     assert.equal(new Set(TOWN_ERRANDS.map(({ region }) => region)).size, 10);
+    assert.equal(TOWN_ERRANDS.length, 20);
+    for (const region of new Set(TOWN_ERRANDS.map((errand) => errand.region))) {
+      assert.equal(TOWN_ERRANDS.filter((errand) => errand.region === region).length, 2, `${region} has two local errands`);
+    }
     for (const errand of TOWN_ERRANDS) {
       const host = npcFor(game, errand.giver);
       assert.equal(game.world.zoneAt(host.x, host.y)?.name, errand.region);
@@ -127,9 +132,13 @@ test('a town errand can resume after saving, and auto quest accepts the Kranji c
 test('auto quest walks between local errands, and makes only the requested batches', () => {
   const game = townGame('singapore');
   game.checkAchievements = () => {};
+  game.inventory.add('knife', 1);
   const orders = [
     ['town_tags_for_arab_street', [['paper_reed', 8, 6]]],
     ['town_ubin_jetty_hinge', [['copper_ore', 12, 10], ['tin_ore', 12, 10]]],
+    ['town_chinatown_lantern_windows', [['paper_reed', 8, 6]]],
+    ['town_ubin_gear_pots', [['clay', 8, 6]]],
+    ['town_changi_spare_float', [['logs', 8, 7]]],
   ];
   for (const [id, ingredients] of orders) {
     const errand = TOWN_ERRANDS.find((entry) => entry.id === id);
