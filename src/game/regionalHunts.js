@@ -5,10 +5,11 @@ import { TERRAIN } from '../data/world.js';
 const HUNT_GROUND = [TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE];
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const WANDER = 2;
+const LAIR_CLEARANCE = 3;
 const distanceFrom = (x, y, target) => chebyshev(x, y, target.x, target.y);
 
-// Find ground on the finished layout. The spawns cannot change how towns or
-// resources are built, and the search accounts for cliffs on the Singapore map.
+// Find ground after the permanent work sites. Wild trees fill in around the
+// hunts, so the spawns are stable on maps with or without the extra woodland.
 export function installRegionalHunts(game) {
   const { world } = game;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
@@ -41,7 +42,7 @@ export function installRegionalHunts(game) {
           || residentTiles.some((p) => distanceFrom(x, y, p) <= 1)
           || lairs.some((p) => distanceFrom(x, y, p) <= (boss ? 12 : 9))
           || workSites.some((p) => distanceFrom(x, y, p) <= (boss ? 7 : 5))) continue;
-        if (hasRoom(x, y, boss ? 3 : 1)) return { x, y };
+        if (hasRoom(x, y, boss ? LAIR_CLEARANCE : 1)) return { x, y };
       }
     }
     return null;
@@ -54,13 +55,20 @@ export function installRegionalHunts(game) {
     world.npcSpawns.push({ npcId, ...at, wander: WANDER });
     residentTiles.push(at);
     if (boss) lairs.push(at);
+    return at;
   }
 
-  for (const b of WILDLIFE_BOSSES) if (b.hunt) put(b.id, ...b.site, b.zone, true);
+  const clearings = [];
+  for (const b of WILDLIFE_BOSSES) {
+    if (!b.hunt) continue;
+    const at = put(b.id, ...b.site, b.zone, true);
+    if (at) clearings.push({ ...at, radius: LAIR_CLEARANCE });
+  }
   for (const w of WILDLIFE) {
     if (!w.hunt) continue;
     for (const [i, [id]] of w.forms.entries()) {
       for (const side of [-1, 1]) put(id, w.site[0] + i * 6, w.site[1] + side * 4, w.zone);
     }
   }
+  return clearings;
 }
