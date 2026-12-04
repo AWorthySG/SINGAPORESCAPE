@@ -218,17 +218,33 @@ test('painted turtles reuse their sticker across walk phases', () => {
   assert.equal(draw(0.5), draw(1.5));
 });
 
-function paintedDraws(id, screenScale, opts = {}) {
+function scaledScreen(screenScale) {
   const screen = recordingCtx(fakeCanvas());
   screen.scale(screenScale, screenScale);
   screen.getTransform = () => {
     const [a, b, c, d, e, f] = screen.m;
     return { a, b, c, d, e, f };
   };
+  return screen;
+}
+
+function paintedDraws(id, screenScale, { alpha = 1, ...opts } = {}) {
+  const screen = scaledScreen(screenScale);
+  screen.globalAlpha = alpha;
   const { boss, family, sprite, scale, color } = NPCS[id];
   bakeBudget.frame();
   S.drawCreature(screen, id, 100, 120, { boss, family, sprite, scale, color, calm: true, pet: true, ...opts });
   return screen.ops.filter(({ op }) => op === 'drawImage');
+}
+
+function readableCanvas() {
+  const canvas = fakeCanvas();
+  canvas.getContext().getImageData = (x, y, w, h) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let py = 20; py < 80; py++) for (let px = 30; px < 100; px++) data[(py * w + px) * 4 + 3] = 255;
+    return { data };
+  };
+  return canvas;
 }
 
 test('painted creature stickers add resolution for close-ups without changing their footprint', () => {
@@ -254,15 +270,7 @@ test('painted creature stickers add resolution for close-ups without changing th
 test('animated painted boss strips and hit flashes sample the denser sticker at the same local size', () => {
   const { ms } = bakeBudget;
   const createElement = document.createElement;
-  document.createElement = () => {
-    const canvas = fakeCanvas();
-    canvas.getContext().getImageData = (x, y, w, h) => {
-      const data = new Uint8ClampedArray(w * h * 4);
-      for (let py = 20; py < 80; py++) for (let px = 30; px < 100; px++) data[(py * w + px) * 4 + 3] = 255;
-      return { data };
-    };
-    return canvas;
-  };
+  document.createElement = readableCanvas;
   try {
     bakeBudget.ms = Infinity;
     const boss = 'eclipse_archivist';
@@ -287,4 +295,57 @@ test('animated painted boss strips and hit flashes sample the denser sticker at 
     bakeBudget.ms = ms;
     bakeBudget.frame();
   }
+});
+
+test('close-up rig parts retain the original paint samples without baking new outlines', () => {
+  const { ms, clock } = bakeBudget;
+  const createElement = document.createElement;
+  const body = new Image();
+  const rig = { order: ['body'], parts: {} };
+  const draw = (screenScale, opts = {}) => {
+    const screen = scaledScreen(screenScale);
+    S.drawRigParts(screen, rig, { body }, opts, 0, -20, -30, 40, 40, null, 3);
+    return screen.ops.filter(({ op }) => op === 'drawImage');
+  };
+  try {
+    document.createElement = readableCanvas;
+    bakeBudget.clock = () => 0;
+    bakeBudget.ms = Infinity;
+    bakeBudget.frame();
+    const [outline, ordinary] = draw(1);
+    bakeBudget.ms = 1;
+    bakeBudget.spend(2);
+    assert.equal(draw(5)[1].img, ordinary.img, 'the ordinary paint stays while the detail bake waits');
+    bakeBudget.frame();
+    const [closeOutline, detail] = draw(5);
+    assert.equal(closeOutline.img, outline.img, 'the outline is reused at its normal density');
+    assert.deepEqual(detail.args, ordinary.args, 'the part still fits the same world rectangle');
+    assert.ok(detail.img.width > ordinary.img.width && detail.img.height > ordinary.img.height);
+    const crop = detail.img._ctx.ops.find(({ op }) => op === 'drawImage');
+    assert.equal(crop.img, body);
+    assert.deepEqual(crop.args.slice(2, 4), crop.args.slice(6), 'the crop copies the original source pixels at 1:1');
+    assert.equal(draw(5)[1].img, detail.img, 'the native crop is reused');
+    assert.equal(draw(5, { trim: true })[1].img, ordinary.img, 'trimmed frames draw the smaller crop');
+  } finally {
+    document.createElement = createElement;
+    bakeBudget.clock = clock;
+    bakeBudget.ms = ms;
+    bakeBudget.frame();
+  }
+});
+
+test('a close rig hit flash and fade compose at a higher density without changing world bounds', () => {
+  const boss = 'spider_queen';
+  const opts = { scale: 1 };
+  const low = paintedDraws(boss, 8, { ...opts, hurt: 180, low: true });
+  const normal = paintedDraws(boss, 8, { ...opts, hurt: 180 });
+  const fade = paintedDraws(boss, 8, { ...opts, alpha: 0.6 });
+  assert.equal(low.length, 2);
+  assert.equal(normal.length, 2);
+  assert.equal(fade.length, 1);
+  for (const [i, draw] of normal.entries()) {
+    assert.ok(draw.img.width > low[i].img.width && draw.img.height > low[i].img.height);
+  }
+  assert.equal(fade[0].img, normal[0].img, 'the fade uses the same detailed scratch as a hit');
+  for (const { args } of [...low, ...normal, ...fade]) assert.deepEqual(args, [-40, -50, 80, 76]);
 });

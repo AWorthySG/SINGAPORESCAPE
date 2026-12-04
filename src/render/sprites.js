@@ -2,7 +2,8 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { drawBuildingSun, drawLayeredObject, isDepthShop } from './streetdepth.js';
-import { drawFoliage, foliageArt, foliageKind } from './foliage.js';
+import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
+import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
 import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
@@ -21,7 +22,7 @@ import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
-import { RIG_INK, rigSize, inkPart, inkRig, shadeCreatureBody } from './rigink.js';
+import { RIG_INK, rigSize, inkPart, inkRig, detailedRigPart, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
@@ -159,7 +160,13 @@ const REGIONAL_ART_V5 = new Set([
   ...WILDLIFE.filter((family) => family.hunt).map(({ family }) => family),
   ...WILDLIFE_BOSSES.filter((boss) => boss.hunt).map(({ id }) => id),
 ]);
+const RESTORED_ART_V6 = new Set([
+  'biawak_besar', 'datin_berang', 'gagak_hawker_boss', 'jago_rooster_king', 'kenyalang_ubin', 'sergeant_ketam',
+  'bellroot_warden', 'monsoon_weaver', 'porcelain_tide_queen',
+  'mangrove_fiddler_shrimp', 'scarlet_darter', 'mosaic_shield_bug', 'copperback_horseshoe', 'rainwindow_spirit', 'banded_palm_civet',
+]);
 function monsterArtRevision(id) {
+  if (RESTORED_ART_V6.has(id)) return '?v=6';
   if (REGIONAL_ART_V5.has(id)) return '?v=5';
   return id === 'eternal_wyrm' || id === 'strangler_fig_mother' ? '?v=4' : '?v=3';
 }
@@ -655,7 +662,7 @@ export const rigPivot = (id, n) => RIGS[id] && (RIGS[id].parts[n] || Object.valu
 // Townsfolk with idle parts, and the layer files each one ships.
 export const townIdleIds = () => Object.keys(TOWN_IDLE);
 export const townIdleParts = (id) => TOWN_IDLE[id] && Object.keys(TOWN_IDLE[id].piv);
-let _rigCv = null, _rigTint = null, _spCv = null, _spTint = null;
+const _rigFrames = new Map();   // one scratch pair per density tier
 const _rigBox = { x0: 0, y0: 0, x1: 0, y1: 0 };   // the area the posed layers cover (reused each frame)
 const RIG_RES = 6;   // one showpiece boss at a time, so it can afford a sharper canvas than the cached stickers
 const SPECIES_RIG_RES = 3;   // a pack of monsters can be on screen at once, so theirs is lighter
@@ -691,6 +698,7 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
   // tools' stand-ins can't, gets each part's own matrix applied over it.)
   const B = g.getTransform ? g.getTransform() : null;
   const ba = B ? B.a : 1, bb = B ? B.b : 0, bc = B ? B.c : 0, bd = B ? B.d : 1, be = B ? B.e : 0, bf = B ? B.f : 0;
+  const sharp = B && !opts.low && !opts.trim, bakedDensity2 = res * res;
   for (let i = 0; i < n; i++) {
     const name = order[i], part = rig.parts[name];
     // Some parts swap to another picture for a moment (a mouth opening to bite, a claw opening).
@@ -738,7 +746,11 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
     if (B) g.setTransform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]);
     else { g.save(); g.transform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]); }
     if (!pass) g.drawImage(k.cv, dx, dy, dw, dh);
-    else if (k?.art) g.drawImage(litActor(k.art, opts.light, lightFace), dx, dy, dw, dh);
+    else if (k?.art) {
+      const detailed = sharp && (M[o] ** 2 + M[o + 1] ** 2 > bakedDensity2 || M[o + 2] ** 2 + M[o + 3] ** 2 > bakedDensity2);
+      const art = detailed ? detailedRigPart(img, k, bakeBudget) : k.art;
+      g.drawImage(litActor(art, opts.light, lightFace), dx, dy, dw, dh);
+    }
     else if (k && k.sw > 0) g.drawImage(img, k.sx, k.sy, k.sw, k.sh, dx, dy, dw, dh);   // just the painted part of the layer
     else g.drawImage(img, dx, dy, dw, dh);
     if (!B) g.restore();
@@ -773,7 +785,6 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
   const rig = RIGS[id];
   // (A rig whose canvas keeps air under the feet says where on it the creature stands.)
   const { w, h, res } = rigFit(id, imgs), x0 = -w / 2, y0 = 13.5 - h * (rig.ground || 1);
-  const species = rig.kind === 'species';
   // Most frames (no hit flash, fully opaque) the parts go straight onto the
   // screen: composing them on a scratch canvas first cost a clear and an extra
   // full copy per monster per frame. The scratch canvas is kept for a flash
@@ -787,14 +798,17 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
     c.restore();
     return;
   }
-  let cv = species ? _spCv : _rigCv;
-  if (!cv) {
-    cv = document.createElement('canvas'); cv.width = ST_W * res; cv.height = ST_H * res;
-    if (species) _spCv = cv; else _rigCv = cv;
+  const wanted = opts.low || opts.trim ? res : rasterDensity(c);
+  const frameRes = Math.max(res, wanted > 6 ? 8 : wanted > 4 ? 6 : wanted > 3 ? 4 : 3);
+  let frame = _rigFrames.get(frameRes);
+  if (!frame) {
+    frame = { cv: stCanvas(MONSTER_BOX, frameRes), tint: null };
+    _rigFrames.set(frameRes, frame);
   }
+  const { cv } = frame;
   const g = cv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-  g.setTransform(res, 0, 0, res, -ST_X0 * res, -ST_Y0 * res);
+  g.setTransform(frameRes, 0, 0, frameRes, -ST_X0 * frameRes, -ST_Y0 * frameRes);
   // Snakes, swimmers and plants also sway, bob and lean as a whole, about the ground line (creatureRigs.js BODY).
   const b = rig.body && rig.body(t, opts);
   if (b) g.transform(b.sx, 0, -b.lean, b.sy, 13.5 * b.lean, 13.5 * (1 - b.sy) + b.dy);
@@ -809,18 +823,14 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
   // goes on 'source-atop', the same as 'source-in' for an opaque colour, but it
   // works on that box alone where 'source-in' works over the whole canvas.
   const tinted = (col) => {
-    let tc = species ? _spTint : _rigTint;
-    if (!tc) {
-      tc = document.createElement('canvas'); tc.width = cv.width; tc.height = cv.height;
-      if (species) _spTint = tc; else _rigTint = tc;
-    }
+    const tc = frame.tint ||= stCanvas(MONSTER_BOX, frameRes);
     const tg = tc.getContext('2d');
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tc.width, tc.height);
     let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
     for (let i = 0; i < 4; i++) {
       let x = i & 1 ? box.x1 : box.x0, y = i & 2 ? box.y1 : box.y0;
       if (b) { const xb = b.sx * x - b.lean * y + 13.5 * b.lean; y = b.sy * y + 13.5 * (1 - b.sy) + b.dy; x = xb; }
-      x = (x - ST_X0) * res; y = (y - ST_Y0) * res;
+      x = (x - ST_X0) * frameRes; y = (y - ST_Y0) * frameRes;
       if (x < sx0) sx0 = x;
       if (x > sx1) sx1 = x;
       if (y < sy0) sy0 = y;
@@ -1177,22 +1187,35 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
 // Returns null without a DOM (headless tests), so callers draw directly.
 const BMP_RES = 2;
 const _bitmaps = new Map();
-function cachedBitmap(key, box, draw) {
+let bitmapSlots = 0;
+function cachedBitmap(key, box, draw, res = BMP_RES) {
   if (typeof document === 'undefined' || !document.createElement) return null;
-  const hit = _bitmaps.get(key);
-  if (hit) return hit.img;
+  const cacheKey = res === BMP_RES ? key : `${key}@${res}`;
+  const hit = _bitmaps.get(cacheKey);
+  if (hit) { _bitmaps.delete(cacheKey); _bitmaps.set(cacheKey, hit); return hit.img; }
+  if (res === BMP_RES) return makeBitmap(cacheKey, box, draw, res);
+  if (!bakeBudget.ok()) return cachedBitmap(key, box, draw);
+  return bakeBudget.run(() => makeBitmap(cacheKey, box, draw, res));
+}
+function makeBitmap(key, box, draw, res) {
   const cv = document.createElement('canvas');
-  cv.width = Math.ceil(box.w * BMP_RES); cv.height = Math.ceil(box.h * BMP_RES);
+  cv.width = Math.ceil(box.w * res); cv.height = Math.ceil(box.h * res);
   const g = cv.getContext('2d');
   if (!g) return null;
-  g.setTransform(BMP_RES, 0, 0, BMP_RES, -box.x0 * BMP_RES, -box.y0 * BMP_RES);
+  g.setTransform(res, 0, 0, res, -box.x0 * res, -box.y0 * res);
   draw(g);
-  const entry = { img: cv };
-  if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => { entry.img = bm; }).catch(() => {});
+  const entry = { img: cv, slots: (res / BMP_RES) ** 2 };
+  if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
+    if (_bitmaps.get(key) === entry) entry.img = bm;
+    else bm.close();
+  }).catch(() => {});
   _bitmaps.set(key, entry);
-  if (_bitmaps.size > 500) {
+  bitmapSlots += entry.slots;
+  while (bitmapSlots > 500) {
     const old = _bitmaps.keys().next().value;
-    const e = _bitmaps.get(old); if (e && e.img && e.img.close) e.img.close();
+    const e = _bitmaps.get(old);
+    bitmapSlots -= e.slots;
+    e.img.close?.();
     _bitmaps.delete(old);
   }
   return entry.img;
@@ -3076,12 +3099,19 @@ const _preloadedFarmArt = new Set();
 const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
   ...ROCK_IDS.map((id) => `rock-${id}`), 'rock-meteorite',
   ...[...DIVE_ART, ...DIG_ART, 'restoration_bench'].map((id) => `obj-${id}`)]);
+const restoredWorldArt = new Set([
+  ...CROPS.flatMap(([id]) => [2, 3, 4].map((stage) => `obj-farm_patch-${id}-${stage}`)),
+  ...FORAGE_PATCHES.map(({ objId }) => `obj-${objId}`),
+  ...Object.values(TRADE_WORKSHOPS).map(({ objId }) => `obj-${objId}`),
+  ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
+]);
 function worldImage(key) {
   if (!WORLD_ART[key]) return null;
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
   const img = new Image();
-  img.src = `assets/world/${key}.webp${revisedWorldArt.has(key) ? '?v=2' : ''}`;
+  const version = restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;
   return img;
 }
@@ -3205,7 +3235,7 @@ function drawRootWake(ctx, x, y, w) {
   ctx.restore();
 }
 
-function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend) {
+function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster) {
   const [mw, mh, foot] = WORLD_ART[key];
   const t = obj.def.type;
   const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
@@ -3229,7 +3259,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend)
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
   if (plant) {
-    img = foliageArt(img);
+    img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx));
     ctx.translate(cx, cy + foot);
     if (look?.flip) ctx.scale(-1, 1);
     drawFoliage(ctx, img, -w / 2, -h, w, h, look?.flip ? -bend : bend, upperAlpha, depth);
@@ -3298,7 +3328,7 @@ function orchidPotArt(obj) {
 
 // `low` (low graphics) and `still` (a school swirling there) change how a
 // fishing spot's fish shows (drawCatchBadge).
-export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0) {
+export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low) {
   const t = obj.def.type;
   if (t === 'rock') return drawMiningRockSprite(ctx, obj, cx, cy, low);
   if (t === 'dive') {
@@ -3325,9 +3355,9 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     if (t === 'forage' && obj.depleted) {
       ctx.save();
       ctx.globalAlpha *= .45;
-      drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
+      drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
       ctx.restore();
-    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend);
+    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
     if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
     else if (t === 'pen') drawPenLife(ctx, obj, r, time);
     else if (t === 'waupole' && obj.kite) {
@@ -3349,7 +3379,9 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   }
   if (CACHED_OBJECTS.has(t)) {
     const key = `obj|${t}|${obj.objId}|${obj.def.ore || ''}|${obj.depleted ? 1 : 0}`;
-    const img = cachedBitmap(key, OBJ_BOX, (g) => drawObjectRaw(g, obj, 0, 0, 0));
+    const density = smallRaster ? BMP_RES : rasterDensity(ctx);
+    const res = density > 4 ? 6 : density > BMP_RES ? 4 : BMP_RES;
+    const img = cachedBitmap(key, OBJ_BOX, (g) => drawObjectRaw(g, obj, 0, 0, 0), res);
     if (img) {
       if (t === 'tree' && !obj.depleted && bend) {
         ctx.save();

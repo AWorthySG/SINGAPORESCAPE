@@ -514,9 +514,9 @@ export class Renderer {
           // See-through while you're behind it, with the tree trunk still in view.
           ctx.save();
           ctx.globalAlpha = upper ? 1 : fade;
-          drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean);
+          drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
           ctx.restore();
-        } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean);
+        } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean, trim);
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
         if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);

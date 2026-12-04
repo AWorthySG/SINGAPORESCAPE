@@ -85,3 +85,19 @@ test('updated item artwork replaces the previous cache on the first online visit
   assert.equal(await request(path), revised);
   assert.equal(requests.at(-1)[1], undefined);
 });
+
+test('re-exported life-skill art loads fresh and falls back to the last cached picture offline', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const seam = 'assets/world/rock-river_clay_bank.webp';
+  const crop = 'assets/world/obj-farm_patch-chilli-2.webp';
+  seed(`${seam}?v=2`);
+  seed(crop);
+  setOffline(true);
+  assert.equal(await request(`${seam}?v=3`), previous);
+  assert.equal(await request(`${crop}?v=3`), previous);
+  setOffline(false);
+  assert.equal(await request(`${seam}?v=3`), revised);
+  assert.equal(requests.at(-1)[1], 'reload');
+  setOffline(true);
+  assert.equal(await request(`${seam}?v=3`), revised);
+});

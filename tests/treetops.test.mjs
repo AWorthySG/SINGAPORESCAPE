@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 globalThis.Image = class { constructor() { this.naturalWidth = 170; this.naturalHeight = 200; this.complete = true; } };
 const { worldArt, drawObjectSprite } = await import('../src/render/sprites.js');
 const { OBJECTS } = await import('../src/data/objects.js');
+const { bakeBudget } = await import('../src/render/governor.js');
 
 const dir = fileURLToPath(new URL('../assets/world/', import.meta.url));
 // Measured from each file's alpha (Node cannot decode .webp): the rows of clear
@@ -48,7 +49,7 @@ function recordingCtx() {
       const left = (py) => c.m[0] * x + c.m[2] * py + c.m[4];
       c.draws.push({ args: a.length, top: Math.min(...ys), bottom: Math.max(...ys), h,
         startX: left(y), endX: left(y + h), alpha: c.globalAlpha,
-        sourceY: a.length === 8 ? a[1] : 0, sourceH: a.length === 8 ? a[3] : img.naturalHeight });
+        sourceY: a.length === 8 ? a[1] : 0, sourceH: a.length === 8 ? a[3] : (img.naturalHeight || img.height), img });
     },
   });
   for (const k of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'ellipse', 'arc', 'fill', 'stroke', 'fillRect', 'rect']) c[k] = () => {};
@@ -85,4 +86,36 @@ test('a bent canopy can fade while the root stays opaque', () => {
   drawObjectSprite(ctx, { objId: 'oak', def: OBJECTS.oak, x: 1, y: 1 }, 100, 100, 500, false, false, 0.4, null, -0.025);
   assert.deepEqual(ctx.draws.map((d) => d.alpha), [0.4, 0.4, 1]);
   assert.equal(ctx.globalAlpha, 1);
+});
+
+test('a close tree retains more source rows without moving its canopy or roots', (t) => {
+  const previous = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({ getContext: () => ({
+      drawImage() {}, fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }),
+    }) }),
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  const obj = { objId: 'oak', def: OBJECTS.oak, x: 1, y: 1 };
+  const draw = (smallRaster) => {
+    bakeBudget.frame();
+    const ctx = recordingCtx();
+    ctx.scale(4, 4);
+    ctx.getTransform = () => {
+      const [a, b, c, d] = ctx.m;
+      return { a, b, c, d };
+    };
+    drawObjectSprite(ctx, obj, 100, 100, 500, false, false, 0.4, null, -0.025, smallRaster);
+    return ctx.draws;
+  };
+  const close = draw(false), reduced = draw(true);
+  assert.equal(close.reduce((sum, band) => sum + band.sourceH, 0), 200);
+  assert.equal(reduced.reduce((sum, band) => sum + band.sourceH, 0), 160);
+  assert.equal(close[0].top, reduced[0].top);
+  assert.equal(close.at(-1).bottom, reduced.at(-1).bottom);
+  assert.equal(close.at(-1).endX, reduced.at(-1).endX);
+  assert.equal(draw(false)[0].img, close[0].img, 'the sharper grade is baked once');
 });

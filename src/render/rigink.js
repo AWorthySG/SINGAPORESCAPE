@@ -62,6 +62,14 @@ export function inkRect(x0, y0, w, h, ink = RIG_INK, out = {}) {
 
 const _ink = new WeakMap();   // part picture -> its navy copy and crop (see inkPart)
 const RING = 16;              // stamps round the circle (as the stickers' ring)
+const DETAIL_PIXELS = 3 * 1024 * 1024;
+const detailedCrops = new Map();
+let detailPixels = 0;
+
+function rigCanvas(w, h) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
 
 /**
  * A part picture `img`, drawn `w` x `h` units, made ready to draw with its ink
@@ -82,10 +90,7 @@ export function inkPart(img, w, h, res, ink = RIG_INK, factory = null) {
   if (e && e.pw === w && e.ph === h && e.res === res && e.ink === ink) return e.part;
   let out = null;
   try {
-    const make = factory || ((W, H) => {
-      if (typeof document === 'undefined' || !document.createElement) return null;
-      const c = document.createElement('canvas'); c.width = W; c.height = H; return c;
-    });
+    const make = factory || rigCanvas;
     const r = inkRect(0, 0, w, h, ink);
     const W = Math.ceil(r.w * res), H = Math.ceil(r.h * res);
     const sil = make(W, H), cv = make(W, H);
@@ -172,11 +177,8 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
     // light in the original canvas so adjacent layers share the same grade.
     if (cg.createLinearGradient) {
       const W = Math.min(out.sw, Math.ceil(out.aw * res)), H = Math.min(out.sh, Math.ceil(out.ah * res));
-      const art = make(W, H), paint = art?.getContext('2d');
-      if (paint) {
-        paint.drawImage(img, sx, sy, out.sw, out.sh, 0, 0, W, H);
-        const unit = H / out.sh;
-        shadeCreatureBody(paint, 0, 0, W, H, -sy * unit, (NH - sy) * unit);
+      const art = gradePart(img, out, W, H, make);
+      if (art) {
         out.art = art;
         // A fixed bitmap draws as cheaply as the unlit image each frame.
         if (typeof createImageBitmap === 'function') {
@@ -186,4 +188,46 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
     }
   }
   return out;
+}
+
+function gradePart(img, { sx, sy, sw, sh }, w, h, make) {
+  const art = make(w, h), paint = art?.getContext('2d');
+  if (!paint) return null;
+  paint.imageSmoothingQuality = 'high';
+  paint.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  const unit = h / sh, height = img.naturalHeight || img.height;
+  shadeCreatureBody(paint, 0, 0, w, h, -sy * unit, (height - sy) * unit);
+  return art;
+}
+
+/** Grade the original pixels of a part that covers more screen pixels than
+ *  its usual crop. The small outline and the ordinary crop stay reusable. */
+export function detailedRigPart(img, part, budget) {
+  const { art, sw, sh } = part;
+  if ((art.width >= sw && art.height >= sh) || sw * sh > DETAIL_PIXELS) return art;
+  const cached = detailedCrops.get(part);
+  if (cached) {
+    detailedCrops.delete(part);
+    detailedCrops.set(part, cached);
+    return cached.image;
+  }
+  if (!budget.ok()) return art;
+  let image;
+  try { image = budget.run(() => gradePart(img, part, sw, sh, rigCanvas)); } catch { return art; }
+  if (!image) return art;
+  const entry = { image, pixels: sw * sh };
+  detailedCrops.set(part, entry);
+  detailPixels += entry.pixels;
+  while (detailPixels > DETAIL_PIXELS) {
+    const old = detailedCrops.keys().next().value;
+    const evicted = detailedCrops.get(old);
+    detailedCrops.delete(old);
+    detailPixels -= evicted.pixels;
+    evicted.image.close?.();
+  }
+  if (typeof createImageBitmap === 'function') createImageBitmap(image).then((bitmap) => {
+    if (detailedCrops.get(part) === entry) entry.image = bitmap;
+    else bitmap.close();
+  }).catch(() => {});
+  return image;
 }
