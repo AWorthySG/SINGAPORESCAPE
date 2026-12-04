@@ -5,6 +5,8 @@ export function captureResumeTask(game) {
   const p = game.player;
   if (!p.alive || game.waves?.active || game._respawnAt) return null;
   const obj = p.action?.obj;
+  // World events disappear on reload, along with their walking and gathering targets.
+  if (game.worldEvents?.ownsTravel?.() || obj?.worldEvent) return null;
   if (obj && WORK.has(obj.def?.type) && !obj.depleted) return { kind: 'work', x: obj.x, y: obj.y, id: obj.objId };
   const dest = p.path?.at(-1);
   if (dest && !p.action) return { kind: 'walk', x: dest.x, y: dest.y };

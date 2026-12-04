@@ -3189,10 +3189,30 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
 #wave-hud .wv-shrine.hit .wv-sbar { border-color: #e0393e; box-shadow: 0 0 0 2px rgba(224,57,62,.35); }
 .wv-summary ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-sm); }
 /* ---------------- World events and weekly region challenges (worldeventsui.js) ---------------- */
-.quest-row.we-row { border-left: 5px solid var(--we-col, var(--aw-accent)); cursor: var(--cur-pointer); }
+.quest-row.we-row { border-left: 5px solid var(--we-col, var(--aw-accent)); }
 .quest-row.we-row .q-go { min-height: 40px; min-width: 52px; }
 .quest-row.we-task .q-top b { font-size: var(--fs-sm); }
+#game-root #quest-tracker .trk-row.trk-event {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px;
+}
 #quest-tracker .trk-event .trk-ic { font-size: 13px; }
+#quest-tracker .trk-event-status { display: flex; gap: 5px; font-size: var(--fs-cap); }
+#quest-tracker .trk-event-progress { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#quest-tracker .trk-event-clock, #quest-tracker .trk-event-where { white-space: nowrap; }
+#game-root #quest-tracker .trk-event-go {
+  min-height: 26px; min-width: 32px; font-weight: var(--fw-display); cursor: var(--cur-pointer); pointer-events: auto;
+}
+@media (max-width: 680px) {
+  #game-root #quest-tracker .trk-row.trk-event { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #quest-tracker .trk-event-where { display: none; }
+}
+@media (pointer: coarse) {
+  .quest-row.we-row .q-go { min-height: 44px; }
+  #game-root #quest-tracker .trk-event-go { min-width: 44px; min-height: 44px; }
+  #notice-lane .nl-act:is([data-act^="eventgo:"], [data-act^="eventmap:"]) {
+    flex: none; min-width: 44px; min-height: 44px; margin-inline-start: 0; padding-inline: 6px;
+  }
+}
 /* ---------- Skill unlocks and the kampong home (skillunlocks.js, homeui.js) ---------- */
 .sgx-unlocks { margin: 6px 0 8px; padding: 6px 8px; border: 1px solid rgba(34,48,74,.25); border-radius: 10px; background: rgba(255,255,255,.35); }
 .sgx-unlock { display: flex; align-items: center; gap: 8px; padding: 3px 0; opacity: .6; }

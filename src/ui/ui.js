@@ -97,7 +97,7 @@ import { setLinkedText } from './links.js';   // names that open their encyclope
 import { openEntry } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { openMuseum } from './museumui.js';
-import { eventTrackerRows, drawEventMarker } from './worldeventsui.js';
+import { eventTrackerRows, drawEventMarker, runWorldEventNotice } from './worldeventsui.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
@@ -804,8 +804,8 @@ export class UI {
       const t = g.slayer.task;
       add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`);
     }
-    const event = g.worldEvents?.active;
-    if (event) add(`event:${event.kind}:${event.x},${event.y}`, event.name, eventTrackerRows(this)[0]);
+    const event = g.worldEvents?.current();
+    if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
     if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
       add(`bounty:${t.id}`, `Bounty · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`);
@@ -826,6 +826,8 @@ export class UI {
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
       el.addEventListener?.('click', (e) => {
+        const eventGo = e.target.closest?.('.trk-event-go');
+        if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
         if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
         if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
         if (!e.target.closest?.('.trk-fold')) return;
@@ -839,7 +841,7 @@ export class UI {
     const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { selected, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
-      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop'].find((cls) => active.classList.contains(cls));
+      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go'].find((cls) => active.classList.contains(cls));
       this._trkHTML = html;
       el.innerHTML = html;
       if (focused) (el.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
@@ -4498,6 +4500,10 @@ export class UI {
     (this.lane ||= new NoticeLane(this)).push({ html, tag, kind: 'banner' });
   }
 
+  noticeAct(action) {
+    return runWorldEventNotice(this, action);
+  }
+
   showCelebration({ title, name, itemId, boss, pet, detail }) {
     const portrait = boss ? portraitFor(boss.npcId, boss.def) : pet ? portraitFor(pet, getNpc(pet)) : null;
     const paint = portrait
@@ -5204,8 +5210,9 @@ export class UI {
     const game = this.game;
     if (!target || !game.player.alive || (ride && !target.station)) return false;
     const modal = this.modal;
-    const started = ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
-      : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target);
+    const started = target.eventId != null ? game.worldEvents.travel(target.eventId)
+      : ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
+        : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target);
     if (started) {
       if (ride || target.obj) rememberDestination(game, target);
       if (this.modal === modal) this.closeModal();

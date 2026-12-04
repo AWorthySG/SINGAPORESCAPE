@@ -27,6 +27,7 @@ import { findPath } from '../engine/pathfinding.js';
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { playIconHTML, EVENT_ICON } from '../render/icons.js';
+import { planTravel } from './travel.js';
 import { waveKinds, waveMobDef } from './waves.js';
 import { seeded } from './bounty.js';
 import {
@@ -53,6 +54,7 @@ export class WorldEvents {
     this.auto = typeof document !== 'undefined';
     this.nextAt = null;        // tick the next event is due (set on the first tick)
     this.active = null;        // the event under way, or null
+    this._eventId = 0;         // announcement buttons must name the exact event
     this.done = 0;             // events finished successfully (saved)
     this.weekly = defaultWeekly();
   }
@@ -175,14 +177,16 @@ export class WorldEvents {
     let z = opts.region ? g.world.zones.find((q) => q.name === opts.region) : this._pickRegion();
     if (!z) return null;
     const def = EVENT_KINDS[kind];
-    const ev = { kind, name: def.name, region: z.name, place: z.name, x: 0, y: 0, startTick: g.tickCount,
+    const ev = { id: ++this._eventId, kind, name: def.name, region: z.name, place: z.name, x: 0, y: 0, startTick: g.tickCount,
       endTick: g.tickCount + Math.round(def.secs * SECS_TO_TICKS), need: 1, have: 0, mine: 0, gathers: 0,
       mobs: [], objs: [], npc: null, level: 1 };
     const ok = this['_setup_' + kind](ev, z, opts);
     if (!ok) { this._cleanup(ev); return null; }
     this.active = ev;
     g.msg(`World event: ${ev.name}! ${def.blurb(ev)}`, 'level');
-    g.banner(`<span class="big">${playIconHTML(EVENT_ICON[kind], 28)} ${ev.name}</span>${def.blurb(ev)}`, BANNER);
+    g.banner(`<span class="big">${playIconHTML(EVENT_ICON[kind], 28)} ${ev.name}</span>${def.blurb(ev)}`
+      + ` <button type="button" class="nl-act" data-act="eventgo:${ev.id}" aria-label="Travel to ${ev.name}">Go</button>`
+      + ` <button type="button" class="nl-act" data-act="eventmap:${ev.id}" aria-label="Show ${ev.name} on the map">Map</button>`, BANNER);
     g.bus.emit('sfx', 'spec');
     g.bus.emit('worldevents');
     return ev;
@@ -540,6 +544,16 @@ export class WorldEvents {
   /** Take everything an event put into the world back out. */
   _cleanup(ev) {
     const g = this.game, p = g.player;
+    const route = ev.travelRoute;
+    if (route && g.activeRoute === route) {
+      if (this.ownsTravel(ev)) {
+        p.stop();
+        p.clearAction();
+        g._manualWalk = null;
+      }
+      g.activeRoute = null;
+      g.bus.emit('route');
+    }
     const gone = new Set(ev.mobs);
     if (ev.npc) gone.add(ev.npc);
     if (gone.size) {
@@ -567,13 +581,51 @@ export class WorldEvents {
     this.game.ui?.hideBanner?.(BANNER);
   }
 
-  /** Quest-journal "Go": travel to the running event. */
-  travel() {
-    const ev = this.active, g = this.game;
-    if (!ev || !g.player.alive) return false;
-    const ok = g.travelToTile({ x: ev.x, y: ev.y });
-    if (ok) g.msg(`You set off for the ${ev.name.toLowerCase()} in ${ev.place}.`, 'system');
-    return ok;
+  /** Resolve a control from the announcement or tracker to its live event. */
+  current(id = this.active?.id) {
+    const ev = this.active;
+    return ev && ev.id === id && this.game.tickCount < ev.endTick ? ev : null;
+  }
+
+  ownsTravel(event = this.active) {
+    const route = event?.travelRoute;
+    return !!route && this.game.routeInfo() === route && this.game.player.path === route.path;
+  }
+
+  /** Walk to an accessible tile beside the event, taking normal transit where useful. */
+  travel(id = this.active?.id) {
+    const ev = this.current(id), g = this.game;
+    if (!ev) { g.msg('That world event has ended.', 'system'); return false; }
+    if (!g.player.alive) return false;
+    let target = ev;
+    if (GATHER_KINDS.has(ev.kind)) {
+      target = ev.objs.find((o) => g.world.objectAt(o.x, o.y) === o);
+    } else if (ev.kind === 'escort' || ev.kind === 'rampage') {
+      const actor = ev.npc || ev.mobs[0];
+      target = actor?.alive && g.npcs.includes(actor) ? actor : null;
+    }
+    if (!target) return false;
+
+    const trip = planTravel(g, [target], { range: 1 });
+    if (!trip) { g.msg(`I can't find a path to the ${ev.name.toLowerCase()}.`, 'system'); return false; }
+    if (!trip.path.length && !trip.st && !trip.ferry && !trip.boarding) {
+      if (g.player.path.length) {
+        g._autoLife = null;
+        g.autoGatherBest = null;
+        g._startWalk([]);
+      }
+      g.msg(`You are already at the ${ev.name.toLowerCase()}.`, 'system');
+      return true;
+    }
+    const previous = g.activeRoute;
+    const ok = g._followTravel(trip, (path) => g._startWalk(path), () => this.current(id) && this.travel(id));
+    if (!ok) return false;
+    g._autoLife = null;
+    g.autoGatherBest = null;
+    g._showManualRoute(ev.name, trip, previous);
+    if (g.activeRoute !== previous) ev.travelRoute = g.activeRoute;
+    g.msg(`You set off for the ${ev.name.toLowerCase()} in ${ev.place}.`, 'system');
+    return true;
   }
 
   /** Seconds left on the running event (0 when none). */
