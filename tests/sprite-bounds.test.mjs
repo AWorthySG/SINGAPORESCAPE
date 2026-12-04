@@ -217,3 +217,74 @@ test('painted turtles reuse their sticker across walk phases', () => {
   bakeBudget.frame();
   assert.equal(draw(0.5), draw(1.5));
 });
+
+function paintedDraws(id, screenScale, opts = {}) {
+  const screen = recordingCtx(fakeCanvas());
+  screen.scale(screenScale, screenScale);
+  screen.getTransform = () => {
+    const [a, b, c, d, e, f] = screen.m;
+    return { a, b, c, d, e, f };
+  };
+  const { boss, family, sprite, scale, color } = NPCS[id];
+  bakeBudget.frame();
+  S.drawCreature(screen, id, 100, 120, { boss, family, sprite, scale, color, calm: true, pet: true, ...opts });
+  return screen.ops.filter(({ op }) => op === 'drawImage');
+}
+
+test('painted creature stickers add resolution for close-ups without changing their footprint', () => {
+  const still = (id, screenScale, opts) => {
+    const draws = paintedDraws(id, screenScale, { still: true, ...opts });
+    assert.equal(draws.length, 1);
+    const [draw] = draws;
+    assert.deepEqual(draw.args, [-40, -50, 80, 76], 'a denser sticker occupies the same local box');
+    return draw.img;
+  };
+  const boss = 'breakwater_terrapin';
+  const distant = still(boss, 1);
+  const close = still(boss, 3);
+  assert.equal(distant.width, 160);
+  assert.ok(close.width > distant.width && close.height > distant.height, 'a close boss gets more pixels on both axes');
+  assert.equal(still(boss, 3.1), close, 'nearby transforms reuse the same density tier');
+  assert.equal(still(boss, 3, { low: true }), distant, 'low graphics keeps the baseline density');
+  const trimmed = still(boss, 3, { trim: true });
+  assert.ok(trimmed.width <= 320 && trimmed.width < close.width, 'a trimmed boss uses at most 4× density');
+  assert.equal(still('canopy_lantern_beetle', 3, { trim: true }).width, 160, 'trimmed packs use 2× density');
+});
+
+test('animated painted boss strips and hit flashes sample the denser sticker at the same local size', () => {
+  const { ms } = bakeBudget;
+  const createElement = document.createElement;
+  document.createElement = () => {
+    const canvas = fakeCanvas();
+    canvas.getContext().getImageData = (x, y, w, h) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let py = 20; py < 80; py++) for (let px = 30; px < 100; px++) data[(py * w + px) * 4 + 3] = 255;
+      return { data };
+    };
+    return canvas;
+  };
+  try {
+    bakeBudget.ms = Infinity;
+    const boss = 'eclipse_archivist';
+    const baseline = paintedDraws(boss, 3, { hurt: 180, low: true });
+    const close = paintedDraws(boss, 3, { hurt: 180 });
+    const strips = baseline.length / 2;
+    assert.ok(Number.isInteger(strips) && strips > 1, 'the body and its flash each draw several animated strips');
+    assert.equal(close.length, baseline.length);
+    const ratio = close[0].img.width / baseline[0].img.width;
+    assert.ok(ratio > 1);
+    for (const [i, draw] of close.entries()) {
+      const args = baseline[i].args;
+      assert.equal(draw.args.length, 8, 'a strip uses a source rectangle');
+      assert.deepEqual(draw.args.slice(0, 4), args.slice(0, 4).map((n) => n * ratio));
+      assert.deepEqual(draw.args.slice(4), args.slice(4));
+    }
+    const hit = close[strips].img;
+    assert.equal(hit.width, close[0].img.width);
+    assert.equal(hit._ctx.ops.find(({ op }) => op === 'drawImage').img, close[0].img, 'the flash is copied from the detailed sticker');
+  } finally {
+    document.createElement = createElement;
+    bakeBudget.ms = ms;
+    bakeBudget.frame();
+  }
+});

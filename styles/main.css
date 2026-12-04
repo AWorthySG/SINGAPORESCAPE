@@ -130,7 +130,7 @@ button, a, select, [role="button"] { cursor: var(--cur-pointer); }
 input, textarea { cursor: text; }
 
 #game-root { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; }
-#game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* Touch: no browser zoom during play (iPad Safari ignores user-scalable=no).
    manipulation still lets panels, the bag, the chat and dialogues scroll, but
    drops double-tap zoom everywhere; the world itself takes no browser gestures
