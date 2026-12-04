@@ -54,7 +54,8 @@ export function placeIslandTrades(world, circles = []) {
     if (!nodes.length) continue;
     placed.set(stop, nodes);
     const xs = nodes.map((o) => o.x), ys = nodes.map((o) => o.y);
-    world.resourceZones.push({ id, name, skill: 'mining', cx: xs[0], cy: ys[0], count: nodes.length,
+    world.groves.push({ id, name, kind: 'quarry', objId: 'essence_crystal', region: world.zoneAt(xs[0], ys[0])?.name,
+      cx: xs[0], cy: ys[0], count: nodes.length,
       x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
   }
 

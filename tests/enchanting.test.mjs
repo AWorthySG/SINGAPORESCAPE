@@ -134,7 +134,7 @@ for (const layout of ['legacy', 'singapore']) {
     const game = new Game({ layout }), { world } = game;
     const regions = new Set();
     for (const { id, name, stop, sites } of ESSENCE_DEPOSITS) {
-      const area = world.resourceZones.find((zone) => zone.id === id);
+      const area = world.groves.find((zone) => zone.id === id && zone.kind === 'quarry');
       assert.equal(area?.count, sites.length, name);
       const station = world.station(stop);
       const arrival = station.access === 'ferry'
