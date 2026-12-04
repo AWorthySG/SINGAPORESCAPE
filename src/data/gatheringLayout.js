@@ -14,6 +14,7 @@ export function gatheringSource(def) {
 // tiers, before the bestiary stretches them into displayed monster levels.
 export function gatheringFits(def, zone) {
   if (zone?.wilderness || zone?.instance) return false;
+  if (def.gives === 'rune_essence') return true;   // shared level-1 material at protected deposits
   if (!SOURCES.has(def.type)) return true;   // workshops, plots and courses have guarded grounds
   const lv = def.catches?.[0]?.level ?? def.level ?? 1;
   const lo = zone?.lo || 0;

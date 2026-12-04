@@ -2,8 +2,8 @@
 // the windows). The owner's brief: "allow players to create something special
 // that would enhance their equipment and aid them in combat."
 //
-//   Rune essence  mined (Mining 1) from the essence crystals beside each
-//                 enchanting circle. It never runs dry, like a dig site.
+//   Rune essence  mined (Mining 1) from deposits across the island.
+//                 An essence crystal never runs dry.
 //   Runes         essence worked at an enchanting table into the runes Magic
 //                 casts with (until now Magic users could only buy them).
 //   Glyphs        essence, runes of the glyph's element and, from tier II, a
@@ -28,6 +28,18 @@ import { aOrAn } from '../core/utils.js';
 
 export const ESSENCE = 'rune_essence';
 export const SHARD = 'arcane_shard';
+
+// Authored positions are translated onto either layout. Keep the starter
+// deposit on the MacRitchie side of the path out of Kampong Glam.
+export const ESSENCE_DEPOSITS = [
+  { id: 'macritchie_essence', name: 'MacRitchie Essence Outcrop', stop: 'macritchie', sites: [[43, 56], [40, 57]] },
+  { id: 'buloh_essence', name: 'Sungei Buloh Essence Bank', stop: 'sungei_buloh', sites: [[51, 151], [53, 154]] },
+  { id: 'ubin_essence', name: 'Ubin Essence Outcrop', stop: 'pulau_ubin', sites: [[190, 47]] },
+  { id: 'marina_essence', name: 'Marina Bay Essence Beds', stop: 'marina_bay', sites: [[195, 129], [201, 130]] },
+  { id: 'punggol_essence', name: 'Punggol Essence Bank', stop: 'punggol', sites: [[435, 39], [440, 41]] },
+  { id: 'kranji_essence', name: 'Kranji Essence Outcrop', stop: 'kranji', sites: [[444, 120], [450, 121]] },
+  { id: 'temasek_essence', name: 'Temasek Essence Beds', stop: 'temasek', sites: [[262, 307], [266, 307]] },
+];
 
 // ---------------- Glyph kinds ----------------
 // `side`: offence glyphs go on weapons and jewellery (the blow), defence glyphs

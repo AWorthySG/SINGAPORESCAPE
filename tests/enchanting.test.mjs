@@ -1,4 +1,4 @@
-// Enchanting: rune essence mined at the enchanting circles, runes, glyphs and
+// Enchanting: rune essence mined at island deposits, runes, glyphs and
 // charms made at the table, glyphs bound onto gear (empowered, lifted out,
 // transmuted, shattered), arcane shards from bosses and champions, and what
 // the six kinds do in a fight. Also: its XP an hour matches the other making
@@ -12,6 +12,9 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { findPath } from '../src/engine/pathfinding.js';
+import { readResumeTask } from '../src/game/resumetask.js';
+import { safeRouteCfg } from '../src/game/whatnext.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -33,7 +36,7 @@ import { itemIconSVG, skillIconSVG } from '../src/render/icons.js';
 import { statSheet } from '../src/game/statsheet.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
 import {
-  ESSENCE, SHARD, GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, CHARM_MS, ENCHANT_RECIPES, POWER_CAP, GLYPH_FX, glyphId, charmId,
+  ESSENCE, ESSENCE_DEPOSITS, SHARD, GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, CHARM_MS, ENCHANT_RECIPES, POWER_CAP, GLYPH_FX, glyphId, charmId,
   parseGlyph, parseCharm, empowerCost, liftCost, transmuteCost, glyphPower, SECOND_SOCKET_LEVEL,
   GLYPH_KIND_IDS, procChance, PROC_KINDS, PROC_BUDGET, kindRunes, fxText,
 } from '../src/data/enchanting.js';
@@ -112,17 +115,48 @@ test('every glyph kind has six tiers and three charms, each an item with a recip
 
 // ---------------- The circles and essence ----------------
 
-test('the enchanting circles stand in their regions, in the same place every boot, with a table and essence crystals', () => {
+test('the enchanting circles keep their tables and old mining tasks point to the new deposits', () => {
   const a = newGame(), b = newGame();
   assert.equal(a.enchanting.circles.length, CIRCLE_ANCHORS.length);
   assert.deepEqual(a.enchanting.circles, b.enchanting.circles, 'deterministic');
   for (const c of a.enchanting.circles) {
     const objs = a.world.objects.filter((o) => o.x >= c.x && o.x < c.x + 5 && o.y >= c.y && o.y < c.y + 3);
     assert.equal(objs.filter((o) => o.objId === 'enchanting_table').length, 1, `${c.name} has a table`);
-    assert.equal(objs.filter((o) => o.objId === 'essence_crystal').length, 2, `${c.name} has two crystals`);
+    assert.ok(objs.every((o) => o.objId !== 'essence_crystal'), `${c.name} has room around its table`);
     for (const o of objs) assert.equal(a.world.zoneAt(o.x, o.y)?.name, c.zone);
+    const saved = readResumeTask(a, { kind: 'work', id: 'essence_crystal', x: c.x, y: c.y + 1 });
+    assert.equal(a.world.objectAt(saved?.x, saved?.y)?.objId, 'essence_crystal');
   }
 });
+
+for (const layout of ['legacy', 'singapore']) {
+  test(`${layout} essence deposits appear around the map and have clear routes from their local stops`, () => {
+    const game = new Game({ layout }), { world } = game;
+    const regions = new Set();
+    for (const { id, name, stop, sites } of ESSENCE_DEPOSITS) {
+      const area = world.resourceZones.find((zone) => zone.id === id);
+      assert.equal(area?.count, sites.length, name);
+      const station = world.station(stop);
+      const arrival = station.access === 'ferry'
+        ? world.ferryLinks.flatMap(({ from, to }) => [from, to]).find((port) => port.placeId === stop)
+        : station;
+      game._placePlayer(arrival.x, arrival.y);
+      const safe = safeRouteCfg(game);
+      const rocks = world.objectsIn(area.x0, area.y0, area.x1, area.y1).filter((o) => o.objId === 'essence_crystal');
+      assert.equal(rocks.length, sites.length);
+      for (const rock of rocks) {
+        const region = world.zoneAt(rock.x, rock.y)?.name;
+        assert.notEqual(region, 'Kampong Glam');
+        regions.add(region);
+        const path = findPath(safe, arrival, rock, { range: 1, maxNodes: 3000 });
+        assert.ok(path.length > 0 && path.length <= 32, `${name} is a short safe walk from ${station.name}`);
+        assert.equal(rock.def.level, 1);
+        assert.equal(rock.def.gives, ESSENCE);
+      }
+    }
+    assert.equal(regions.size, ESSENCE_DEPOSITS.length);
+  });
+}
 
 test('Mining an essence crystal gives rune essence and Mining XP, and the crystal never runs dry', () => {
   const g = newGame();
