@@ -6,6 +6,7 @@ import { Game, rankLootRolls, rollRankLoot, monsterRank, RANK_LOOT_ROLLS, CLASS_
 import { clearSave } from '../src/game/save.js';
 import * as combat from '../src/game/combat.js';
 import { ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
+import { dropChances } from '../src/game/codex.js';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
 function game() {
@@ -43,6 +44,27 @@ test('Elder and Dire monsters roll their loot more times than the plain rank', (
   const plain = dire.replace(/^dire_/, '');
   assert.ok(getNpc(plain), `${plain} exists`);
   assert.ok(avg(dire) > avg(plain) * 1.6, `${dire} drops more than ${plain}`);
+});
+
+test('combat item rolls keep 95% of the original chance and preserve coins and guaranteed drops', (t) => {
+  const g = game();
+  const npc = {
+    npcId: 'rat', x: 0, y: 0,
+    def: { ...getNpc('rat'), alwaysDrop: [{ id: 'bones' }] },
+  };
+  let roll = 0.949, loot;
+  t.mock.method(Math, 'random', () => roll);
+  g._autoLoot = (items) => { loot = items.map(([id]) => id); };
+  npc.def.dropTable = [{ id: 'copper_ore', weight: 1 }];
+  assert.equal(dropChances(npc.def).find((drop) => drop.id === 'copper_ore').chance, 0.95);
+  g.rollDrops(npc);
+  assert.deepEqual(loot, ['bones', 'copper_ore']);
+  roll = 0.951;
+  g.rollDrops(npc);
+  assert.deepEqual(loot, ['bones']);
+  npc.def.dropTable = [{ id: 'coins', weight: 1 }];
+  g.rollDrops(npc);
+  assert.deepEqual(loot, ['bones', 'coins']);
 });
 
 test('every class hits 20% harder', () => {

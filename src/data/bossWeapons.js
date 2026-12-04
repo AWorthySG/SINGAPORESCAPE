@@ -2,15 +2,17 @@
 // A fixed seeded deal keeps those weapons stable. Additional weapons give
 // classes more places to find a signature as they progress.
 //
-// This file imports nothing on purpose. items.js builds the weapons from it
+// Keep the boss and class registries out of this module. items.js builds the weapons from it
 // (calling signatureWeapons() before ITEMS is frozen), and npcs.js and
 // classes.js both import items.js, so reading the boss list or the classes
 // from those files here would make an import cycle. Instead the bosses and
 // classes it needs are listed below, and tests/integration.test.mjs checks
 // both lists against npcs.js and classes.js so they can't drift apart.
 
-/** Chance that a boss drops its signature weapon on each kill (1 in 5; was 1 in 10). */
-export const SIGNATURE_DROP_CHANCE = 0.2;
+import { combatDropChance } from './combatDrops.js';
+
+/** Chance of a signature weapon per boss loot roll. */
+export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
 
 // The job classes: id, name and main weapon type (as in CLASSES in classes.js;
 // the ones added after the deal are in LATE_CLASSES below).

@@ -6735,10 +6735,10 @@ test('boss signature weapons: stronger than the plain weapon they are built on, 
   }
 });
 
-test('boss signature weapons: drop 1 kill in 5, for any class, and are never swapped for your own', async () => {
+test('boss signature weapons: each loot roll gives a 19% chance, and weapons keep their class', async () => {
   const { SIGNATURE_DROP_CHANCE, sigDropsFor } = await import('../src/data/bossWeapons.js');
   const { canWield } = await import('../src/data/classes.js');
-  assert.equal(SIGNATURE_DROP_CHANCE, 0.2);
+  assert.equal(SIGNATURE_DROP_CHANCE, 0.19);
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game();
@@ -6769,7 +6769,7 @@ test('boss signature weapons: drop 1 kill in 5, for any class, and are never swa
     assert.ok(sig[3] && sig[3] !== 'fine', 'and a quality roll like other boss gear (kept on the copy)');
     counts.set(id, 0);
   }
-  // Each signature should drop about 1 kill in 5 (60 of 300, sd ~7).
+  // Each signature should drop on about 57 of these 300 kills.
   for (let i = 0; i < 300; i++) {
     game.rollDrops(boss);
     for (const [id, count] of counts) if (got.some((l) => l[0] === id)) counts.set(id, count + 1);

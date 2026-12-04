@@ -26,7 +26,7 @@ import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
-import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, nearestSpawn } from '../game/codex.js';
+import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
@@ -410,8 +410,9 @@ export function itemPageHTML(game, id, st = {}) {
   const dropList = (title, list, key, n, condition = 'rough chance a kill') => {
     if (!list.length) return '';
     const shownN = st[key] ? list.length : n;
+    const describeChance = list[0].signature ? dropPercent : chanceText;
     return `<h4>${title} <small>(${formatNumber(list.length)} · ${esc(condition)})</small></h4><div class="sgx-drops">`
-      + list.slice(0, shownN).map((d) => `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)} · ${esc((hab.get(d.npcId) || []).slice(0, 2).join(', '))}</small></span><i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${chanceText(d.chance)}</i><button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`).join('')
+      + list.slice(0, shownN).map((d) => `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)} · ${esc((hab.get(d.npcId) || []).slice(0, 2).join(', '))}</small></span><i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i><button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
   const drops = by('drop');

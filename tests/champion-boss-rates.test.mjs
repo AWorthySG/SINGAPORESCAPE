@@ -74,8 +74,8 @@ test('champion gear quality: Mythic about twice as likely as before, the lower t
   assert.equal(rollQuality('boss', () => 0.01), 'mythic');
 });
 
-test('champion kills: an upgrade ward one kill in 5 (was 1 in 10)', () => {
-  assert.equal(CHAMPION_WARD_CHANCE, 0.2);
+test('champion kills have a 19% chance of an upgrade ward', () => {
+  assert.equal(CHAMPION_WARD_CHANCE, 0.19);
   const g = newGame();
   let got = [];
   g._autoLoot = (loot) => { got = loot; };
@@ -85,13 +85,12 @@ test('champion kills: an upgrade ward one kill in 5 (was 1 in 10)', () => {
   const N = 1500;
   let wards = 0;
   for (let i = 0; i < N; i++) { got = []; g.rollDrops(champ); if (got.some((l) => l[0] === 'upgrade_ward')) wards++; }
-  // Expected 300 (sd ~15.5): 15%..25% is about 5 sd either side.
-  assert.ok(wards / N > 0.15 && wards / N < 0.25, `ward share ${wards / N}`);
+  assert.ok(wards / N > 0.14 && wards / N < 0.24, `ward share ${wards / N}`);
 });
 
-test('boss kills: the signature weapon 1 in 5 and the rare bones 60% of the time, neither guaranteed', () => {
-  assert.equal(SIGNATURE_DROP_CHANCE, 0.2, 'was 0.1');
-  assert.equal(RARE_BONE_CHANCE, 0.6, 'was 0.35');
+test('boss kills have a 19% chance of a signature weapon and a 57% chance of rare bones', () => {
+  assert.equal(SIGNATURE_DROP_CHANCE, 0.19);
+  assert.equal(RARE_BONE_CHANCE, 0.57);
   assert.ok(SIGNATURE_DROP_CHANCE <= 0.25 && RARE_BONE_CHANCE <= 0.65, 'rare drops stay far from certain');
   const g = newGame();
   let got = [];
@@ -107,7 +106,6 @@ test('boss kills: the signature weapon 1 in 5 and the rare bones 60% of the time
     if (got.some((l) => l[0] === sid)) sigs++;
     if (got.some((l) => l[0] === bone)) bones++;
   }
-  // Signature: expected 200 (sd ~12.6). Bones: expected 600 (sd ~15.5).
-  assert.ok(sigs / N > 0.15 && sigs / N < 0.25, `signature share ${sigs / N}`);
-  assert.ok(bones / N > 0.53 && bones / N < 0.67, `rare bone share ${bones / N}`);
+  assert.ok(sigs / N > 0.13 && sigs / N < 0.25, `signature share ${sigs / N}`);
+  assert.ok(bones / N > 0.50 && bones / N < 0.64, `rare bone share ${bones / N}`);
 });

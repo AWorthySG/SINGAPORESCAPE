@@ -251,7 +251,9 @@ test('bulk picks: not my class, below my worn tier, below a quality; never upgra
 test('balance: dismantling an hour of ordinary loot adds 45–90% to material income and sacrificing reaches Master quickly', () => {
   // Champion kills still supply their regular loot. The separate Champion
   // equipment roll is covered in champion gear tests, and bulk skips its items.
-  const rows = [50, 150, 250].map((L) => salvageHour(L, { kills: 2400, includeChampionGear: false }));
+  // Use two seeds to reduce the effect of rare scroll rolls on the ratio.
+  const rows = [20261112, 20261204].flatMap((seed) => [50, 150, 250].map((level) =>
+    salvageHour(level, { kills: 2400, seed, includeChampionGear: false })));
   for (const r of rows) {
     // Sacrifice used to give 1.6-2.4x the kills' mastery in an hour, so a
     // fresh type took ~2 hours of spare drops to reach Master. At four times

@@ -137,7 +137,7 @@ test('signature and champion gear keeps its true source in guides and the Collec
   }
   const signature = EXPANDED_SIGS[0];
   assert.match(itemPageHTML(g, signature.id), /Boss signature drops.*per boss loot roll/);
-  assert.match(itemWhere(signature.id), /20% per boss loot roll/);
+  assert.match(itemWhere(signature.id), /19% per boss loot roll/);
 
   const champPage = PAGE_BY_ID.champions;
   for (const { id, style } of CHAMPION_GEAR) {
@@ -153,7 +153,7 @@ test('signature and champion gear keeps its true source in guides and the Collec
   }
   const [ring] = championGearFor(3, 'melee');
   assert.match(itemPageHTML(g, ring), /Champion drops.*per world champion kill using Melee or Dance/);
-  assert.match(itemWhere(ring), /^Champion drop: .*1 in 25 with Melee or Dance/);
+  assert.match(itemWhere(ring), /^Champion drop: .*1 in 26 with Melee or Dance/);
   const def = getNpc('goblin');
   const npc = { npcId: 'goblin', def, spawnY: 1 };
   const nearby = { player: { x: 1, y: 1 }, npcs: [
