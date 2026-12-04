@@ -12,6 +12,7 @@ import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { EXPANDED_SIGS, SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { getItem } from '../src/data/items.js';
+import { overworldMonsterDef } from '../src/game/npc.js';
 import {
   CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
 } from '../src/game/codex.js';
@@ -116,7 +117,7 @@ test('stats shown match the definition, in the scaled numbers the game uses', ()
   const boss = ALL_BOSS_IDS.find((id) => BOSS_ABILITIES[id] && SIGNATURE_CLASS[id]);
   for (const id of ['chicken', big, boss]) {
     game.kills[id] = 1;
-    const d = getNpc(id), e = codexEntry(game, id);
+    const d = overworldMonsterDef(getNpc(id)), e = codexEntry(game, id);
     assert.equal(e.life, d.maxHp, `${id} life is the on-screen life`);
     assert.equal(e.attack, d.attack);
     assert.equal(e.defence, d.defence);
@@ -175,7 +176,7 @@ test('discovered monsters show one conditional champion roll and compare every s
   assert.ok(e.championDrops.every((d) => d.chance === CHAMPION_GEAR_DROP_CHANCE && !e.drops.some((base) => base.id === d.id)));
   assert.deepEqual(codexEntry(game, 'chicken').championDrops, []);
   const html = codexEntryHTML(game, id);
-  assert.match(html, /Each world champion has a 4% chance to drop one piece for your current combat style/);
+  assert.match(html, /Each world champion has a 3\.8% chance to drop one piece for your current combat style/);
   assert.match(html, /Melee or Dance/);
   for (const d of e.championDrops) assert.ok(html.includes(`data-gear-compare="${d.id}"`), `${d.id} can be compared`);
 });
@@ -191,7 +192,7 @@ test('the new signature weapons have the same Codex chance and comparison as the
     assert.deepEqual(e.championDrops, []);
     const html = codexEntryHTML(game, boss);
     assert.ok(html.includes(`data-gear-compare="${id}"`), `${id} can be compared`);
-    assert.match(html, /20% per boss loot roll/);
+    assert.match(html, /19% per boss loot roll/);
   }
 });
 

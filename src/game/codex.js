@@ -15,7 +15,8 @@ import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '.
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { CHAMPION_HP_MULT } from './npc.js';
+import { combatDropChance } from '../data/combatDrops.js';
+import { CHAMPION_HP_MULT, overworldMonsterDef } from './npc.js';
 import { NORMAL_GEAR_SKIP } from './loot.js';
 import { chebyshev } from '../core/utils.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../data/bossMechanics.js';
@@ -149,7 +150,7 @@ export function codexList(game, f = {}) {
   return ids;
 }
 
-/** Rough drop chances: one table roll per kill for a monster, ten (never empty)
+/** Rough drop chances: one table roll per kill for a monster, ten
  *  for a boss, as game.js rolls them. A normal monster's weapons and armour
  *  are mostly rerolled into something else (NORMAL_GEAR_SKIP), so theirs are
  *  shown at the lower rate. Duplicate entries are merged; likeliest first. */
@@ -162,7 +163,7 @@ export function dropChances(def) {
   const merged = new Map();
   for (const e of pool) {
     if (e.nothing) continue;
-    let p = (e.weight || 0) / total;
+    let p = combatDropChance((e.weight || 0) / total, e.id);
     if (!boss && isGear(e.id)) p *= 1 - NORMAL_GEAR_SKIP;
     const m = merged.get(e.id) || { id: e.id, p: 0, min: e.min || 1, max: e.max || 1 };
     m.p += p; m.min = Math.min(m.min, e.min || 1); m.max = Math.max(m.max, e.max || 1);
@@ -170,7 +171,7 @@ export function dropChances(def) {
   }
   const rolls = boss ? 10 : 1;
   const out = [...merged.values()].map((m) => ({ ...m, chance: 1 - Math.pow(1 - Math.min(1, m.p), rolls) }));
-  if (boss) for (const { id, chance } of def.trophyDrops || []) out.push({ id, chance, min: 1, max: 1 });
+  if (boss) for (const { id, chance } of def.trophyDrops || []) out.push({ id, chance: combatDropChance(chance, id), min: 1, max: 1 });
   if (boss) for (const { id, qty } of def.victoryDrops || []) out.push({ id, chance: 1, min: qty, max: qty, always: true });
   for (const a of def.alwaysDrop || []) out.push({ id: a.id, chance: 1, min: a.min || 1, max: a.max || 1, always: true });
   return out.sort((a, b) => b.chance - a.chance || getItem(a.id).name.localeCompare(getItem(b.id).name));
@@ -182,6 +183,9 @@ export function chanceText(c) {
   if (c >= 0.2) return `${Math.round(c * 100)}%`;
   return `1 in ${Math.max(2, Math.round(1 / Math.max(c, 1e-6))).toLocaleString('en-GB')}`;
 }
+
+/** Explicit drop percentages for named rewards, with one decimal where needed. */
+export const dropPercent = (chance) => `${Math.round(chance * 1000) / 10}%`;
 
 /** Everything the entry page shows about one creature. Drops, matchups and
  *  the boss's signature details are only filled in once it is discovered. */
@@ -207,6 +211,7 @@ export function codexEntry(game, id) {
     e.mechanic = { name: mech.name, type: mech.type, kind: MECH_KINDS[mech.type].name, icon: MECH_KINDS[mech.type].icon, how: mechanicHowTo(mech) };
   }
   if (!seen) return e;
+  const overworld = overworldMonsterDef(d);
   Object.assign(e, {
     examine: d.examine || '',
     strongWeapons: weaponsFor(rid).strong.map(weaponTypeName),
@@ -217,9 +222,9 @@ export function codexEntry(game, id) {
     // The same numbers the game puts on screen: life is already divided by
     // the creature's number scale (hpScaleFor in npcs.js), and so is every
     // hit you land on it; its own attack, Defence and hits on you are not.
-    life: d.maxHp, championLife: championCapable(d) ? Math.round(d.maxHp * CHAMPION_HP_MULT) : 0,
+    life: overworld.maxHp, championLife: championCapable(d) ? Math.round(d.maxHp * CHAMPION_HP_MULT) : 0,
     numberScale: scale > 1 ? Math.round(scale * 10) / 10 : 1,
-    attack: d.attack, defence: d.defence, maxHit: d.maxHit,
+    attack: d.attack, defence: d.defence, maxHit: overworld.maxHit,
     aggressive: !!d.aggressive,
     drops: dropChances(d),
     classDrops: d.boss && game?.jobClass ? classEquipmentDrops(id, game.jobClass) : [],

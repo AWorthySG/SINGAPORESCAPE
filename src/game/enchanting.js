@@ -37,6 +37,7 @@
 // It rolls its own dice (as archaeology.js does), so the seeded tests that
 // replay Math.random are unchanged by a glyph or two.
 import { getItem } from '../data/items.js';
+import { combatDropChance } from '../data/combatDrops.js';
 import { TILE, TICK_MS } from '../config.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { mulberry32 } from './pets.js';
@@ -560,8 +561,8 @@ export function shardLoot(game, def, npc, siege = 1) {
   const lvl = def.tierLevel || def.level || 1;
   let n = 0, rarity = 'rare';
   if (def.boss) { n = Math.round((2 + Math.floor(roll() * 3) + Math.floor(lvl / 150)) * siege); rarity = 'epic'; }
-  else if (npc?.champion) n = roll() < 0.35 ? 1 : 0;
-  else if (lvl >= 40) n = roll() < 0.004 ? 1 : 0;
+  else if (npc?.champion) n = roll() < combatDropChance(0.35) ? 1 : 0;
+  else if (lvl >= 40) n = roll() < combatDropChance(0.004) ? 1 : 0;
   if (n > 0 && game?.enchanting) game.enchanting.shardsFound += n;
   return n > 0 ? [[SHARD, n, rarity]] : [];
 }

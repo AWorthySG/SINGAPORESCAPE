@@ -28,6 +28,14 @@ export const DOT_KINDS = {
 };
 
 export const BOSS_ABILITIES = {
+  breakwater_terrapin: { name: 'Breakwater Surge', desc: 'The terrapin raises its shell, sending a straight surge down the shore and an outer wave across the shallows.', color: '#83cee1',
+    fx: [{ t: 'strike', mul: 1.25 }], hazards: ['line', 'ring'] },
+  needlewing_matriarch: { name: 'Needleburst', desc: 'The Matriarch shakes a flurry of splinters from her wings. Watch both flanks and the scattered marks where they fall.', color: '#d2a6db',
+    fx: [{ t: 'strike', mul: 0.48, hits: 3 }], hazards: ['twin', 'rain'] },
+  canopy_lantern: { name: 'Lantern Embers', desc: 'The beetle breaks open its lantern. The burning sap scatters down crossing lanes and bursts on marked ground.', color: '#ffc15c',
+    fx: [{ t: 'strike', mul: 1.12 }, { t: 'dot', kind: 'burn', per: 0.15, ticks: 3 }], hazards: ['cross', 'blast'] },
+  eclipse_archivist: { name: 'Falling Constellation', desc: 'Falling stars mark the Archivist’s chart. Its follow-up starbursts re-aim, so save a step for the last warning.', color: '#b0b7ff',
+    fx: [{ t: 'strike', mul: 0.72, hits: 2 }], hazards: ['meteors', 'chase'] },
   bellroot_warden: { name: 'Brass Knell', desc: 'The Warden sounds its bell and strikes with a heavy root.', color: '#e0b66a',
     fx: [{ t: 'strike', mul: 1.25 }], hazards: ['line', 'nova'] },
   porcelain_tide_queen: { name: 'Cobalt Undercurrent', desc: 'The Queen sends cold water swirling across the reef.', color: '#86cbf4',

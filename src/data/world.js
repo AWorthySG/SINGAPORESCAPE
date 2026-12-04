@@ -1654,8 +1654,9 @@ export function buildWorld({ groves: withGroves = true } = {}) {
         return;
       }
     }
-    for (const b of WILDLIFE_BOSSES) placeWildlife(b.id, b.site, b.zone, true);
+    for (const b of WILDLIFE_BOSSES) if (!b.hunt) placeWildlife(b.id, b.site, b.zone, true);
     for (const w of WILDLIFE) {
+      if (w.hunt) continue;
       for (const [i, [id]] of w.forms.entries()) {
         for (const side of [-1, 1]) placeWildlife(id, [w.site[0] + i * 6, w.site[1] + side * 4], w.zone, false);
       }

@@ -15,6 +15,7 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownDistricts } from './townDistricts.js';
 import { installTownResidents } from './townResidents.js';
+import { installRegionalHunts } from './regionalHunts.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -107,6 +108,7 @@ import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
+import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { eligibleTasks, SLAYER_REWARDS, SLAYER_TASKS, SLAYER_HELM_DMG, slayerBuffs, slayerBuffText } from '../data/slayer.js';
@@ -429,8 +431,7 @@ export function rollRankLoot(def, rand = Math.random) {
   const r = rankLootRolls(def);
   return Math.floor(r) + (rand() < r % 1 ? 1 : 0);
 }
-// A champion's chance of an upgrade ward (was 10%, doubled with champion rates).
-export const CHAMPION_WARD_CHANCE = 0.2;
+export { CHAMPION_WARD_CHANCE };
 
 // Share of fired arrows recovered after the shot.
 const ARROW_RECOVERY = 0.8;
@@ -532,7 +533,7 @@ export class Game {
       && (!this.world.relief || this.world.stepOk(this.player.x, this.player.y, x, y));
     this.player.hp = this.maxHp();
 
-    this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts));
+    this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts, true));
     this._placeMoralNpcs();
     RQ.placeRegionGivers(this);   // one quest giver per region (regionquests.js)
 
@@ -798,6 +799,7 @@ export class Game {
     // The town additions use free tiles after gathering and scenery generation.
     installTownDistricts(this);
     installTownResidents(this);
+    installRegionalHunts(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -4586,8 +4588,8 @@ export class Game {
     // A ranked monster (Wild up to Divine) rolls more times too (rollRankLoot).
     const kills = npc.champion && !def.boss ? CHAMPION_LOOT_KILLS : def.boss ? 1 : rollRankLoot(def);
     if (def.dropTable && def.dropTable.length) {
-      // Bosses roll their table ten times and never come up empty; champions roll
-      // it once per normal kill they're worth, by a normal monster's rules.
+      // Bosses roll their table ten times with retries for empty table entries;
+      // champions roll it once per normal kill they're worth.
       const rolls = def.boss ? 10 : kills;
       const normal = !def.boss;
       for (let r = 0; r < rolls; r++) {
@@ -4599,7 +4601,7 @@ export class Game {
           for (let k = 0; !pick.nothing && getItem(pick.id).equip && k < 6; k++) pick = weightedPick(def.dropTable);
           if (!pick.nothing && getItem(pick.id).equip) continue;
         }
-        if (pick.nothing) continue;
+        if (pick.nothing || !keepCombatDrop(pick.id)) continue;
         const q = pick.min ? randInt(pick.min, pick.max) : 1;
         let rar = dropRarity(pick.id, 'table', { boss: !!def.boss });
         if (npc.champion && rar === 'common') rar = 'rare';
@@ -4608,9 +4610,11 @@ export class Game {
     }
     // Rare drop table — small base chance, much higher for bosses, champions & high levels.
     const rareChance = def.boss ? 1 : Math.min(0.5, (def.tierLevel || def.level || 1) / 1200 + 0.01);
-    // Bosses always hit the rare table five times; champions get a normal kill's chance per kill they're worth.
+    // Bosses always roll the rare table five times; champions get a normal
+    // kill's chance per kill they're worth.
     for (let rr = 0; rr < (def.boss ? 5 : kills); rr++) if (Math.random() < rareChance) {
       const pick = weightedPick(RARE_DROP_TABLE);
+      if (!keepCombatDrop(pick.id)) continue;
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
       const drop = [pick.id, q, dropRarity(pick.id, 'rare')];
       loot.push(drop);
@@ -4618,8 +4622,8 @@ export class Game {
       this.msg(`A rare drop! ${q > 1 ? q + ' x ' : ''}${nm}.`, 'level');
       if (getItem(pick.id).value >= 5000) consider(drop, 'Rare drop', pick.weight <= 2 ? 30 : 1);
     }
-    // Bosses always drop an accessory for your fighting style, and champions half the time.
-    if ((def.boss || (npc.champion && Math.random() < 0.5))) {
+    // Bosses always drop an accessory for your fighting style; champions sometimes do.
+    if (def.boss || (npc.champion && Math.random() < CHAMPION_ACCESSORY_DROP_CHANCE)) {
       const mode = this.combatMode() === 'dance' ? 'melee' : this.combatMode();
       const acc = accessoriesFor(Math.max(1, def.tierLevel || def.level || 1), mode);
       if (acc.length) loot.push([acc[Math.floor(Math.random() * acc.length)], 1, 'epic']);
@@ -4654,7 +4658,7 @@ export class Game {
     const siege = def.boss ? def.siege || 1 : 1;
     if (def.boss) loot.push([UP_STONE, Math.round(randInt(20, 50) * siege), 'rare']);
     else {
-      const stoneChance = Math.min(0.12, 0.03 + (def.tierLevel || def.level || 1) / 2500);
+      const stoneChance = combatDropChance(Math.min(0.12, 0.03 + (def.tierLevel || def.level || 1) / 2500));
       let stones = 0;
       for (let k = 0; k < kills; k++) if (Math.random() < stoneChance) stones++;
       if (npc.champion) stones = Math.max(2, stones);   // a champion always leaves a couple
@@ -4668,7 +4672,7 @@ export class Game {
     loot.push(...Ench.shardLoot(this, def, npc, siege));   // arcane shards for Enchanting (enchanting.js)
     // Treasure trails: a rare clue scroll, if you aren't already carrying one.
     if (!this.clue && !this._holdsClue()) {
-      const clueChance = Math.min(0.05, (def.tierLevel || def.level || 1) / 3000 + (def.boss ? 0.04 : 0.006));
+      const clueChance = combatDropChance(Math.min(0.05, (def.tierLevel || def.level || 1) / 3000 + (def.boss ? 0.04 : 0.006)));
       if (Math.random() < clueChance) {
         const tier = clueTierForLevel(def.tierLevel || def.level || 1);
         loot.push([CLUE_TIERS[tier].item, 1, 'epic']);
@@ -5162,8 +5166,8 @@ export class Game {
   }
 
   // ---------------- Boss mechanics ----------------
-  spawnNpc(npcId, x, y, { temporary = false, wander = 3, statMul } = {}) {
-    const n = new NPC(npcId, x, y, wander, statMul ? { statMul } : null);
+  spawnNpc(npcId, x, y, { temporary = false, wander = 3, statMul, overworld = false } = {}) {
+    const n = new NPC(npcId, x, y, wander, statMul ? { statMul } : null, overworld && !temporary);
     n.wander = wander;          // an explicit 0 means "stay put" (the constructor would fall back to the default)
     n.temporary = temporary;
     if (temporary) this.hasTemps = true;

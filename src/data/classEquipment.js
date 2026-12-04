@@ -1,6 +1,8 @@
 // Each class has two ranks of its own piece. The slot and secondary stats
 // follow its fighting style, and both ranks can be crafted or won in combat.
 // Kept independent of the item and class registries so both can read the table.
+import { combatDropChance } from './combatDrops.js';
+
 const designs = [
   ['rogue', 'Smokeweave gloves', 'hands', 'melee', { crit: 4, lifesteal: 2 }],
   ['swordsman', 'Guardline signet', 'ring', 'melee', { atkPct: 3, defence: 7 }],
@@ -28,7 +30,7 @@ const designs = [
   ['dancer', 'Ribbonstep anklets', 'feet', 'dance', { haste: 3, lifesteal: 3 }],
 ];
 
-export const CLASS_EQUIPMENT_DROP_CHANCE = 0.16;
+export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);
 const tiers = [
   { prefix: '', wear: 60, craft: 55, gem: 'emerald', bar: 'mithril_bar', barQty: 3, xp: 180, value: 18000, bosses: ['bellroot_warden'] },
   { prefix: 'gilded_', wear: 165, craft: 155, gem: 'diamond', bar: 'orichalcum_bar', barQty: 4, xp: 660, value: 440000, bosses: ['porcelain_tide_queen', 'monsoon_weaver'] },

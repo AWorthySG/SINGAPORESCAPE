@@ -1,6 +1,8 @@
+import { combatDropChance } from './combatDrops.js';
+
 // One extra accessory roll for a champion. Use its original loot tier level,
 // so the expanded combat levels do not move these rewards to earlier regions.
-export const CHAMPION_GEAR_DROP_CHANCE = 0.04;
+export const CHAMPION_GEAR_DROP_CHANCE = combatDropChance(0.04);
 
 const BANDS = [
   { minLevel: 3, slot: 'ring', defenceLevel: 3, power: 4, mobDmg: 5, value: 3200, pieces: [

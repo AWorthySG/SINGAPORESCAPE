@@ -110,7 +110,7 @@ const START = {
     game.spawnSparkle(n, '#ff5a5a', 14);
     game.addShake?.(2, 200);
     msg(game, `${n.name} unleashes ${md.name}! ${waves ? 'Follow the moving green refuge.' : 'Get into the green circle!'}`);
-    return { hz, until: hz.fireTick, wave: 1, waves };
+    return { hz, until: hz.fireTick, wave: 1, waves, reachedEveryRefuge: true };
   },
   adds(game, n, md) {
     const adds = [];
@@ -132,16 +132,18 @@ const START = {
     return { adds, healed: 0, cap: Math.round(n.maxHp * HEAL_CAP), next: game.tickCount + HEAL_EVERY, until: game.tickCount + ADDS_TICKS };
   },
   cast(game, n, md) {
-    n.attackCooldown = Math.max(n.attackCooldown || 0, CAST_TICKS + 1);   // it stands and channels
+    const normal = md.castTicks ?? CAST_TICKS;
+    const ticks = n.hp * 2 <= n.maxHp ? (md.finalCastTicks ?? normal) : normal;
+    n.attackCooldown = Math.max(n.attackCooldown || 0, ticks + 1);   // it stands and channels
     if (md.opening) {
-      n.specialCooldown = Math.max(n.specialCooldown, CAST_TICKS + 1);
-      n.aoeCooldown = Math.max(n.aoeCooldown, CAST_TICKS + 1);
+      n.specialCooldown = Math.max(n.specialCooldown, ticks + 1);
+      n.aoeCooldown = Math.max(n.aoeCooldown, ticks + 1);
     }
     n.castT = 700; n.castCol = '#b48aff';
     game.addHitsplat(n, 0, { text: `Casting ${md.name}!` });
     game.spawnSparkle(n, '#b48aff', 14);
     msg(game, `${n.name} begins casting ${md.name}! Use a skill or a special attack to interrupt it.`);
-    return { until: game.tickCount + CAST_TICKS, start: performance.now(), dur: CAST_TICKS * TICK_MS };
+    return { until: game.tickCount + ticks, start: performance.now(), dur: ticks * TICK_MS };
   },
 };
 
@@ -183,6 +185,11 @@ function safeSpot(game, at, boss, previous, relay) {
 const STEP = {
   circle(game, n, m) {
     if (game.tickCount < m.until) return;
+    if (m.md.opening && m.reachedEveryRefuge) {
+      const { x, y } = game.playerTile(), refuge = m.hz.safe;
+      m.reachedEveryRefuge = chebyshev(x, y, refuge.cx, refuge.cy) <= refuge.r;
+      if (m.wave === (m.waves || 1) && m.reachedEveryRefuge) openBoss(game, n, m.md.opening);
+    }
     const next = m.wave < m.waves ? circleWave(game, n, m.hz.safe, true) : null;
     if (!next) { clearMechanic(game, n); return; }
     m.hz = next;

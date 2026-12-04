@@ -24,7 +24,7 @@ import { SPELLS } from '../data/magic.js';
 import { PRAYERS } from '../data/prayers.js';
 import { ABILITIES } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { CODEX_IDS, CHAMPION_STYLE_NAME, codexHabitats, chanceText } from './codex.js';
+import { CODEX_IDS, CHAMPION_STYLE_NAME, codexHabitats, chanceText, dropPercent } from './codex.js';
 import { itemSources, guideEntries, combatExtras } from './skillguide.js';
 import { matchScore, norm, SKILL_WORDS } from './cmdindex.js';
 import { itemKind } from './encyclopedia.js';
@@ -224,12 +224,13 @@ export function itemWhere(id, game = null) {
   const drop = drops.filter((s) => s.chance >= 0.01).sort((a, b) => a.level - b.level)[0] || drops[0];
   const dropLabel = drop?.championStyle ? 'Champion drop' : 'Drop';
   const dropCondition = drop?.championStyle ? ` with ${CHAMPION_STYLE_NAME[drop.championStyle]}` : drop?.signature ? ' per boss loot roll' : '';
+  const describeChance = drop?.signature ? dropPercent : chanceText;
   // `gap`: how many levels short you are (0 when you can now).
   const ways = [
     node && { gap: node.source.level - lv(node.source.skill), text: `Gather: ${node.source.name} · ${skillName(node.source.skill)} ${fmt(node.source.level)}` },
     shop && { gap: 0, text: `Buy: ${shop.name} · ${fmt(shop.price)} gp` },
     rec && { gap: rec.recipe.level - lv(rec.recipe.skill), text: `Make: ${skillName(rec.recipe.skill)} ${fmt(rec.recipe.level)}` },
-    drop && { gap: drop.level - fight - 20 + (drop.chance >= 0.01 ? 0 : 50), text: `${dropLabel}: ${drop.name} (lvl ${fmt(drop.level)}) · ${chanceText(drop.chance)}${dropCondition}${drops.length > 1 ? ` · +${fmt(drops.length - 1)} more` : ''}` },
+    drop && { gap: drop.level - fight - 20 + (drop.chance >= 0.01 ? 0 : 50), text: `${dropLabel}: ${drop.name} (lvl ${fmt(drop.level)}) · ${describeChance(drop.chance)}${dropCondition}${drops.length > 1 ? ` · +${fmt(drops.length - 1)} more` : ''}` },
   ].filter(Boolean);
   const way = ways.find((w) => w.gap <= 0) || ways.slice().sort((a, b) => a.gap - b.gap)[0];
   // Gathering is how most players think of a material: name it too when it isn't the pick.

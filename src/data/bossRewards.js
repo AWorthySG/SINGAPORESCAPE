@@ -1,3 +1,5 @@
+import { combatDropChance } from './combatDrops.js';
+
 // Each selected boss has one extra roll per loot roll. The entries are
 // mutually exclusive, so even a lucky roll gives at most one trophy.
 export const BOSS_REWARDS = {
@@ -51,7 +53,7 @@ export function rollBossReward(rewards, rand = Math.random) {
   if (!rewards?.length) return null;
   let roll = rand();
   for (const reward of rewards) {
-    roll -= reward.chance;
+    roll -= combatDropChance(reward.chance, reward.id);
     if (roll < 0) return reward.id;
   }
   return null;

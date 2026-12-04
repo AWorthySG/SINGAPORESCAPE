@@ -9,6 +9,7 @@ import { OBJECTS } from '../data/objects.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
+import { combatDropChance } from '../data/combatDrops.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { DISHES } from '../data/cooking.js';
 import { CRAFT } from '../data/crafting.js';
@@ -460,7 +461,7 @@ export function itemSources(id) {
   for (const p of PATTERNS) if (p.reward === id) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
   const rare = RARE_DROP_TABLE.find((e) => e.id === id);
-  if (rare) out.push({ kind: 'raredrop', chance: share(RARE_DROP_TABLE, rare) });
+  if (rare) out.push({ kind: 'raredrop', chance: combatDropChance(share(RARE_DROP_TABLE, rare), id) });
   for (const [shopId, sh] of Object.entries(SHOPS)) {
     if ((sh.stock || []).some((e) => e.id === id)) out.push({ kind: 'shop', shopId, name: sh.name, price: Math.max(1, Math.round((getItem(id).value || 0) * (sh.buyMul ?? 1))) });
   }

@@ -22,7 +22,7 @@ import { portraitFor } from '../render/sprites.js';
 import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
   CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
-  isDiscovered, killsOf, championCapable, chanceText, nearestSpawn,
+  isDiscovered, killsOf, championCapable, chanceText, dropPercent, nearestSpawn,
 } from '../game/codex.js';
 import { masteryProgress, masterySummary, earnedTitles, setTitle, MASTERY_TIERS, RACE_MASTERY_CAP, raceMastery } from '../game/culling.js';
 import { codexSwitchHTML, renderCompendium, defaultCompendiumState } from './compendiumui.js';
@@ -184,7 +184,7 @@ export function codexEntryHTML(game, id) {
     const it = getItem(signature.item);
     const mine = signature.classId === game?.jobClass, asc = it.signature?.ascended;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(it.id, 28)}` +
-      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${chanceText(signature.chance)} per boss loot roll</span>` +
+      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot roll</span>` +
       gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
   }
   if (e.ability) {
@@ -204,7 +204,7 @@ export function codexEntryHTML(game, id) {
   const drops = e.drops.map((dr) => dropRow(dr, e.boss)).join('');
   const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? '; bosses roll ten times' : ''})</small></h4><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>`;
   const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
-    `<div class="cx-note">Each world champion has a ${Math.round(e.championDrops[0].chance * 100)}% chance to drop one piece for your current combat style.</div>` +
+    `<div class="cx-note">Each world champion has a ${dropPercent(e.championDrops[0].chance)} chance to drop one piece for your current combat style.</div>` +
     `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';
   const classHTML = e.classDrops?.length ? '<div class="cx-sec"><h4>Your class equipment <small>(chance per defeat)</small></h4>' +
     `<div class="cx-drops">${e.classDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';

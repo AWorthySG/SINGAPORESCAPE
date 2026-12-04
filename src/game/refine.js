@@ -13,6 +13,8 @@
 // An upgrade ward in your pack takes the blow of a downgrade or a break instead
 // (it is used up and the attempt counts as a plain failure).
 
+import { combatDropChance } from '../data/combatDrops.js';
+
 export const MAX_REFINE = 15;
 export const SCROLL = 'refine_scroll';
 // Flat stats gain whole points (at least 1 on a stat the item has); % stats
@@ -74,15 +76,15 @@ export function refineCost(id, next) {
 
 // Refine scroll drops, by who dropped them (`level` is the monster's level).
 // (Raised about fourfold at the owner's request: refining should feel reachable.)
-//   normal monster  0.6% at level 1, rising to 1.5% by level 450
-//   champion        one scroll 25% of the time at level 1, up to 60%
+//   normal monster  about 0.57% at level 1, rising to 1.425% by level 450
+//   champion        one scroll about 24% of the time at level 1, up to 57%
 //   boss            always 6-10, plus one more per 75 levels
 // At a steady 30 kills a minute that is roughly 15 scrolls every 15 minutes
 // around level 100, so ★9-★10 on a piece (about 18-25 scrolls) takes under half
 // an hour, while ★15 (about 90 scrolls and plenty of wards) stays a longer goal.
 export const SCROLL_DROP = {
-  normal: (lvl) => Math.min(0.015, 0.006 + lvl / 50000),
-  champion: (lvl) => Math.min(0.6, 0.25 + lvl / 1000),
+  normal: (lvl) => combatDropChance(Math.min(0.015, 0.006 + lvl / 50000)),
+  champion: (lvl) => combatDropChance(Math.min(0.6, 0.25 + lvl / 1000)),
 };
 /** How many refine scrolls a kill drops (0 most of the time).
  *  `source`: 'normal' | 'champion' | 'boss'. */

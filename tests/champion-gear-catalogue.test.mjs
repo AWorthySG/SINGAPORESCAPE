@@ -7,7 +7,7 @@ import { NPCS, RARE_DROP_TABLE } from '../src/data/npcs.js';
 import { SHOPS } from '../src/data/shops.js';
 
 test('champion tiers select the accessory slot and fighting style on the loot ladder', () => {
-  assert.equal(CHAMPION_GEAR_DROP_CHANCE, 0.04);
+  assert.equal(CHAMPION_GEAR_DROP_CHANCE, 0.038);
   assert.deepEqual(championGearFor(2), []);
   for (const [low, high, slot] of [[3, 59, 'ring'], [60, 159, 'amulet'], [160, 500, 'cape']]) {
     const band = championGearFor(low);

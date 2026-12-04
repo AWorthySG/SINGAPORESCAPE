@@ -8,13 +8,14 @@
 // depend on its sequence).
 
 import { TOOL_TIERS, TOOL_KINDS, toolId } from '../data/tooltiers.js';
+import { combatDropChance } from '../data/combatDrops.js';
 import { isWorldBoss } from './mastery.js';
 import { mulberry32 } from './pets.js';
 
 // A switch for the test suite (tests/seed.mjs turns it off, so tests that count
 // a boss's loot aren't moved by a tool; bosstools.test.mjs turns it on).
 export const BOSS_TOOLS = { on: true };
-export const BOSS_TOOL_CHANCE = 0.35;   // about one world-boss kill in three
+export const BOSS_TOOL_CHANCE = combatDropChance(0.35);
 let roll = mulberry32((Date.now() ^ 0x1b873593) >>> 0);
 /** Swap the generator (tests). */
 export function setBossToolRand(fn) { roll = fn; }

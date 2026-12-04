@@ -37,6 +37,13 @@ export const CHAMPION_CHANCE = 0.08;
 // A champion has 30x a normal monster's life (10x the old 3x): a mini-boss of a
 // few minutes, not the ~20-minute slog the old 150x made it. Its loot is unchanged.
 export const CHAMPION_HP_MULT = 30;
+const OVERWORLD_MONSTER_HP = 1.08;
+const OVERWORLD_MONSTER_MAX_HIT = 1.05;
+export function overworldMonsterDef(def) {
+  if (!def.attackable || def.level <= 5 || def.boss || def.champion) return def;
+  return { ...def, maxHp: Math.round(def.maxHp * OVERWORLD_MONSTER_HP), maxHit: Math.round(def.maxHit * OVERWORLD_MONSTER_MAX_HIT) };
+}
+
 // Boss heals: at most this share of the damage taken lately, which fades by
 // HEAL_WINDOW_DECAY each tick (about the last 4 seconds counts).
 export const HEAL_CAP_SHARE = 0.3;
@@ -47,13 +54,15 @@ export const NIGHT_FAMILIES = new Set(['ghost', 'undead', 'wisp', 'bat']);
 
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
 export class NPC extends Character {
-  constructor(npcId, x, y, wander = 0, opts = null) {
+  constructor(npcId, x, y, wander = 0, opts = null, overworld = false) {
     super(x, y);
     this.entityId = uid();
     this.npcId = npcId;
     // Per-spawn tweaks (e.g. gentle starter monsters) override a private copy of
     // the def so the shared registry entry — and every other spawn — is untouched.
     this._spawnOpts = opts;
+    this._overworld = overworld;
+    this._normalMonsterBase = null;
     this.def = opts ? applySpawnOpts(getNpc(npcId), opts) : getNpc(npcId);
     this.spawnX = x;
     this.spawnY = y;
@@ -120,6 +129,7 @@ export class NPC extends Character {
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
     if (!this.def.noDice) this.maybeChampion(false);
+    this._strengthenOverworldMonster();
   }
 
   /** Roll whether this spawn is a champion (x150 life, harder hits, bigger, better loot). */
@@ -133,13 +143,24 @@ export class NPC extends Character {
   }
 
   makeChampion() {
-    const d = this.def;
+    const d = this._normalMonsterBase || this.def;
+    this._normalMonsterBase = null;
     this.champion = true;
     this.def = { ...d, name: `Champion ${d.name}`, maxHp: Math.round((d.maxHp || 1) * CHAMPION_HP_MULT),
       maxHit: Math.max(2, Math.round((d.maxHit || 1) * 1.5)), attack: Math.round((d.attack || 1) * 1.25),
       defence: Math.round((d.defence || 1) * 1.25), scale: (d.scale || 1) * 1.25, champion: true };
     this.maxHp = this.def.maxHp;
     this.hp = this.maxHp;
+  }
+
+  _strengthenOverworldMonster() {
+    if (!this._overworld || this.champion) return;
+    const stronger = overworldMonsterDef(this.def);
+    if (stronger === this.def) return;
+    // Keep the ordinary definition available for a Champion roll on respawn.
+    this._normalMonsterBase = this.def;
+    this.def = stronger;
+    this.maxHp = this.hp = stronger.maxHp;
   }
 
   get attackable() { return !!this.def.attackable && this.alive; }
@@ -373,6 +394,7 @@ export class NPC extends Character {
     this._weakTag = undefined;   // a new foe: its first weak hit says so again
     // Restore any enrage-mutated stats, re-applying this spawn's overrides so
     // tamed/weakened monsters stay tamed after they come back.
+    this._normalMonsterBase = null;
     this.def = this._spawnOpts ? applySpawnOpts(getNpc(this.npcId), this._spawnOpts) : getNpc(this.npcId);
     this.maxHp = this.def.maxHp || 1;
     this.hp = this.maxHp;
@@ -396,5 +418,6 @@ export class NPC extends Character {
     this.chatTimer = 0;
     this.chatCooldown = randInt(2, 6);
     this.champion = false;
+    this._strengthenOverworldMonster();
   }
 }
