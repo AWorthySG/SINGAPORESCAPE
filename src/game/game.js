@@ -120,7 +120,9 @@ import { Collection } from './collection.js';
 import { Pets } from './pets.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
-import * as Monk from './monk.js';   // the Monk's Chi and light feet
+import * as Monk from './monk.js';
+import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, tickProfession } from './professionCombat.js';
+import { PROFESSION_BY_ID } from '../data/professions.js';   // the Monk's Chi and light feet
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -1402,6 +1404,7 @@ export class Game {
     this._tickKnowledgeStrike();
     // Rhythm fades if the Dancer stops lashing for a few ticks.
     if (this.danceRhythm > 0 && this.tickCount - this._danceHitTick > 4) { this.danceRhythm = 0; this.bus.emit('rhythm'); }
+    tickProfession(this);
     Monk.tickChi(this);   // ...and so does a Monk's Chi
     ClassEl.tick(this);   // ...and a Priest's Grace ward, untended
     if (!this.player.alive) {
@@ -2725,7 +2728,7 @@ export class Game {
   _offensiveMods(npc, mode) {
     const spec = this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
-    const ab = this._takeAbility();
+    const ab = beginProfessionStrike(this, npc, this._takeAbility());
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
     this._hitMode = mode === 'dance' ? 'melee' : mode;   // tags each blow that hits a weakness (_applyPlayerHit)
     // The special attack's and ability's own boosts belong to the main hand's
@@ -2978,7 +2981,10 @@ export class Game {
       npc.openWounds = n; npc.openWoundsAt = this.tickCount;   // any blow keeps the wounds open
       if (n % 10 === 0 && npc._openWoundsSaid !== n) { npc._openWoundsSaid = n; this.addHitsplat(npc, 0, { text: `Open wounds ×${n}` }); }
     }
-    if (dmg > 0 && !opts.aoe) Monk.onHit(this);   // a Monk's blows build Chi (monk.js)
+    if (dmg > 0 && !opts.aoe) {
+      Monk.onHit(this);
+      if (this._hand !== 'off') professionHit(this, npc);
+    }   // a Monk's blows build Chi (monk.js)
     if (dmg > 0) {
       // A signature rider is earned once by a direct hit on the primary target.
       const signature = !opts.aoe && this._hand !== 'off' && this._signatureHit?.target === npc ? this._signatureHit : null;
@@ -3086,6 +3092,7 @@ export class Game {
    *  lash every monster within reach, and Crack stuns. */
   _danceAttack(npc) {
     const p = this.player, style = p.danceStyle;
+    const rider = this.jobClass === 'delivery_rider';
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
@@ -3097,7 +3104,7 @@ export class Game {
       : [npc];
     let total = 0, raw = 0;   // raw: the main target's damage before crits, for the ricochet
     for (const t of targets) {
-      const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, this.danceRhythm);
+      const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, rider ? 3 : this.danceRhythm);
       this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
         const effMax = Math.max(1, Math.round(max * pm.str * mods.dmgM));
@@ -3108,7 +3115,7 @@ export class Game {
         if (dmg > 0) {
           this.spawnHitSparks(t, (c.crit || fancy) ? '#ffd24a' : '#ffb0d8');
           for (const x of combatXpDance(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
-          this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + 1);
+          if (!rider) this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + 1);
         } else if (t === npc) this.danceRhythm = 0;
         total += dmg;
       }
@@ -3120,7 +3127,7 @@ export class Game {
     }
     // A whip that lands ricochets on from the target to the monsters near it
     // (a sweep already lashes everyone in reach, so it doesn't bounce).
-    if (raw > 0 && !mods.ability?.sweep) this._whipRicochet(npc, raw, mods.ability?.chain, mods.ability?.stun);
+    if (raw > 0 && !mods.ability?.sweep && !rider) this._whipRicochet(npc, raw, mods.ability?.chain, mods.ability?.stun);
     this._abilityAoe(npc, raw, 'dance', raw, mods.ability?.sweep ? targets : null);
     if (mods.ability?.rhythm) this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + mods.ability.rhythm);
     this._danceHitTick = this.tickCount;
@@ -3915,6 +3922,7 @@ export class Game {
   /** What a ranged weapon fires: bow arrows and crossbow bolts share a flight
    *  clock, while bullets and thrown weapons have their own effects. */
   _shotKind(wpn) {
+    if (wpn?.weaponType === 'casting_rod') return 'bobber';
     return wpn?.coins ? 'coin' : wpn?.weaponType === 'pistol' || wpn?.weaponType === 'rifle' ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
@@ -3932,10 +3940,10 @@ export class Game {
     const life = kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
-          : 240 + Math.abs(spread) * 40;
+          : kind === 'bobber' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6, color, life, maxLife: life,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
-      arc: kind === 'arrow' ? Math.min(22, dist * 0.09) : 0,
+      arc: kind === 'arrow' || kind === 'bobber' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
       crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
@@ -4009,7 +4017,10 @@ export class Game {
     if (prot) dmg = Math.floor(dmg * (1 - prot));
     // A skill's thorns or counter strikes back a share of the blow as it came, before the guard.
     const blow = dmg, skillThorns = this.buffMod('thorns') + (this.braceTicks > 0 ? this.braceCounter || 0 : 0);
-    if (this.braceTicks > 0) dmg = Math.floor(dmg * 0.5); // the Brace ability soaks the blow
+    if (this.braceTicks > 0) {
+      dmg = Math.floor(dmg * 0.5); // the Brace ability soaks the blow
+      if (blow > 0) professionBlock(this, heavy);
+    }
     if (this.buffMod('reduce')) dmg = Math.floor(dmg * (1 - Math.min(0.9, this.buffMod('reduce'))));   // a defensive class buff
     dmg = this._perkReduce(dmg, npc);
     dmg = Ench.onPlayerHurt(this, npc, dmg, blow);   // Ward and Thorns glyphs (enchanting.js)
@@ -4638,7 +4649,9 @@ export class Game {
       }
     }
     // Each signature weapon rolls separately, whoever lands the kill.
-    if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) if (Math.random() < SIGNATURE_DROP_CHANCE) {
+    if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) {
+      // A profession signature only rolls for its class, adding no off-class loot.
+      if ((PROFESSION_BY_ID[classId] && classId !== this.jobClass) || Math.random() >= SIGNATURE_DROP_CHANCE) continue;
       const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
       const drop = [sid, 1, 'legendary', 'sig'];
       loot.push(drop);
@@ -5677,6 +5690,7 @@ export class Game {
     }
     this.msg('Oh dear, you are dead!', 'combat');
     this.bus.emit('sfx', 'interact:defeat');
+    clearProfession(this);
     ClassEl.reset(this);   // no ward or stored Wrath carried into the next life
     // Killed by a boss you hadn't beaten yet: auto battle steers clear of it for a while.
     {
@@ -6447,6 +6461,7 @@ export class Game {
     if (!this.autoCfg.abilities || !tgt?.alive) return;
     const p = this.player;
     const ready = (k, f = () => true) => this.currentAbilities().find((ab) => ab.key === k && f(ab) && this.abilityUnlocked(ab)
+      && (!ab.professionSpend || professionPoints(this) >= (k === 'B' ? 4 : 3))
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     const near = this.nearbyNpcs();
     const attackers = near.filter((n) => n.alive && n.target === p && !n.ally).length;

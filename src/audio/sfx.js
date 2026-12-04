@@ -459,6 +459,12 @@ export class Sfx {
       case 'wand': T(1200, 0.08, 'triangle', 0, 0.1, 1800); T(2400, 0.06, 'sine', 0.03, 0.04); break;
       case 'orb': T(330, 0.18, 'sine', 0, 0.14, 440); T(660, 0.14, 'sine', 0.04, 0.05); break;
       case 'censer': T(2600, 0.03, 'triangle', 0, 0.06); T(3100, 0.03, 'triangle', 0.04, 0.05); N(0.12, 0.1, 0.05); T(180, 0.16, 'sine', 0.05, 0.12, 320); break;   // the chain clinks, the fire whooms
+      case 'wok': T(720, 0.10, 'triangle', 0, 0.12, 490); T(1460, 0.09, 'sine', 0.025, 0.08, 910); break;
+      case 'casting_rod': T(875, 0.10, 'sine', 0, 0.13, 360); N(0.035, 0.07, 0.05); break;
+      case 'thread_spool': T(570, 0.08, 'sine', 0, 0.11, 1160); T(1240, 0.05, 'triangle', 0.055, 0.07); break;
+      case 'workbook': N(0.06, 0.08); T(860, 0.11, 'sine', 0.03, 0.11, 1280); break;
+      case 'delivery_bag': N(0.05, 0.15); T(160, 0.09, 'triangle', 0.02, 0.14, 100); break;
+      case 'clipboard': T(410, 0.055, 'triangle', 0, 0.22, 240); N(0.027, 0.1); break;
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;
       default: N(0.08, 0.16); T(900, 0.08, 'sine', 0, 0.12, 300);   // the old swish
     }

@@ -10,6 +10,7 @@
 // both lists against npcs.js and classes.js so they can't drift apart.
 
 import { combatDropChance } from './combatDrops.js';
+import { PROFESSIONS } from './professions.js';
 
 /** Chance of a signature weapon per boss loot roll. */
 export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
@@ -23,6 +24,7 @@ export const SIG_CLASSES = [
   ['halberdier', 'Halberdier', 'halberd'], ['monk', 'Monk', 'knuckles'], ['merchant', 'Merchant', 'cane'], ['archer', 'Archer', 'shortbow'], ['ranger', 'Ranger', 'longbow'],
   ['pistoler', 'Pistoler', 'pistol'], ['sniper', 'Sniper', 'rifle'], ['ninja', 'Ninja', 'shuriken'], ['wizard', 'Wizard', 'staff'],
   ['sorcerer', 'Sorcerer', 'wand'], ['priest', 'Priest', 'orb'], ['zealot', 'Zealot', 'censer'], ['dancer', 'Dancer', 'whip'],
+  ...PROFESSIONS.map(({ id, name, weapon }) => [id, name, weapon]),
 ];
 
 // Every boss: id, its loot-tier level (`tierLevel` in npcs.js), a short name for
@@ -103,7 +105,7 @@ function hash(s) {
 // stay out of the shuffle, which leaves the first 21 in their order and every
 // boss with its class; they get extra drops of their own instead (LATE_SIGS).
 const SIG_SEED = 20261114;
-export const LATE_CLASSES = ['monk', 'priest', 'zealot'];
+export const LATE_CLASSES = ['monk', 'priest', 'zealot', ...PROFESSIONS.map(({ id }) => id)];
 const DEAL_ORDER = (() => {
   const order = SIG_CLASSES.map((c) => c[0]).filter((id) => !LATE_CLASSES.includes(id)), rand = seeded(SIG_SEED);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -142,6 +144,12 @@ export const LATE_SIGS = [
   ['monk', 'tuas_crane_colossus'], ['monk', 'shadow_panther'], ['monk', 'timah_drake'],   // 270 crane, 150 leopard, 100 dragon: the animal styles
   ['priest', 'drowned_admiral'], ['priest', 'kusu_tortoise'], ['priest', 'buaya_putih'],   // 295 the drowned laid to rest, 195 the tortoise that saved the sailors, 60 the sacred white crocodile
   ['zealot', 'rift_tyrant'], ['zealot', 'hungry_ghost_king'], ['zealot', 'molten_golem'],   // 260 the demon of the Rift, 88 the ghosts fed with burnt offerings, 105 molten fire
+  ['hawker', 'eternal_wyrm'], ['hawker', 'rift_tyrant'], ['hawker', 'dragon_kiln_wyrm'], ['hawker', 'molten_golem'], ['hawker', 'chilli_crab'],
+  ['fisher', 'todak_king'], ['fisher', 'void_eel_leviathan'], ['fisher', 'abyssal_oarfish'], ['fisher', 'coral_leviathan'], ['fisher', 'kelong_king_crab'],
+  ['tailor', 'jenglot_sovereign'], ['tailor', 'bunian_queen'], ['tailor', 'langsuir_matriarch'], ['tailor', 'atlas_moth_empress'], ['tailor', 'spider_queen'],
+  ['delivery_rider', 'singa_of_temasek'], ['delivery_rider', 'typhoon_mother'], ['delivery_rider', 'coney_behemoth'], ['delivery_rider', 'night_safari_tiger'], ['delivery_rider', 'bedok_bandit_lord'],
+  ['tuition_teacher', 'jade_moon_hare'], ['tuition_teacher', 'drowned_admiral'], ['tuition_teacher', 'great_argus_monarch'], ['tuition_teacher', 'supertree_guardian'], ['tuition_teacher', 'ancient_tembusu'],
+  ['civil_servant', 'spirit_of_badang'], ['civil_servant', 'tuas_crane_colossus'], ['civil_servant', 'kusu_tortoise'], ['civil_servant', 'rune_golem'], ['civil_servant', 'bandit_kingpin'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -154,6 +162,8 @@ export const EXPANDED_SIGS = [
   ['ranger', 'boar_king'], ['pistoler', 'ubin_quarry_python'], ['sniper', 'toman_tyrant'],
   ['ninja', 'buaya_putih'], ['wizard', 'sea_eagle_sovereign'], ['sorcerer', 'macaque_alpha'],
   ['priest', 'merlion'], ['zealot', 'chilli_crab'], ['dancer', 'tualang_treant'],
+  ['hawker', 'kopitiam_roach_queen'], ['fisher', 'toman_tyrant'], ['tailor', 'strangler_fig_mother'],
+  ['delivery_rider', 'ubin_quarry_python'], ['tuition_teacher', 'durian_behemoth'], ['civil_servant', 'slag_titan'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -173,6 +183,8 @@ const NOUNS = {
   cane: ['Cane', 'Gilded Cane'], shortbow: ['Shortbow', 'Stingbow'], longbow: ['Longbow', 'Warbow'], pistol: ['Pistol', 'Flintlock'],
   rifle: ['Longgun', 'Rifle'], shuriken: ['Stars', 'Shuriken'], staff: ['Staff', 'Stave'], wand: ['Wand', 'Rod'], whip: ['Lash', 'Whip'],
   knuckles: ['Knuckles', 'Fists'], orb: ['Orb', 'Sunstone'], censer: ['Censer', 'Ember Chain'],
+  wok: ['Wok', 'Stall Wok'], casting_rod: ['Reel', 'Casting Rod'], thread_spool: ['Spool', 'Seam Thread'],
+  delivery_bag: ['Satchel', 'Delivery Bag'], workbook: ['Workbook', 'Lesson Book'], clipboard: ['Clipboard', 'Case File'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;

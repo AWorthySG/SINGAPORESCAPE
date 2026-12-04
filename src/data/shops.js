@@ -3,6 +3,7 @@ import { TOOL_KINDS, SHOP_TOOL_TIER, toolId } from './tooltiers.js';
 import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
 import { TROWELS, SHOP_TROWEL_TIER } from './archaeology.js';
 import { SPECIES } from './orchids.js';
+import { PROFESSIONS } from './professions.js';
 
 // Shop stock definitions.
 //   buyMul:  multiplier on item value for the price the PLAYER pays to buy.
@@ -14,6 +15,7 @@ export const SHOPS = {
     sellMul: 0.4,
     buysAnything: true,
     stock: [
+      ...PROFESSIONS.map(({ weapon }) => ({ id: `bronze_${weapon}`, qty: 5 })),
       // Dancer gear: whips and the silk outfit.
       { id: 'leather_whip', qty: 10 },
       { id: 'rattan_whip', qty: 5 },

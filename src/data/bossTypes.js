@@ -30,7 +30,7 @@ export const BOSS_TYPES = {
   thick: { name: 'Thick-hided', icon: '🦏', glance: [0.85, 1.15], breaks: 1.5,
     hint: 'Thick-hided: light blows glance off; hit hard and break its armour.' },
 };
-export const BLUNT_TYPES = new Set(['mace', 'warhammer', 'toya']);
+export const BLUNT_TYPES = new Set(['mace', 'warhammer', 'toya', 'wok', 'clipboard']);
 
 // By race first, then by kind of creature where a race mixes several.
 const TYPE_BY_RACE = { construct: 'plated', dragon: 'plated', spirit: 'warded', demon: 'warded', undead: 'warded',

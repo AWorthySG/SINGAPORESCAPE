@@ -5,6 +5,7 @@
 //   Fletching  carve logs into arrows, bows, staves and wands at a fletching bench.
 //   Hunter     work traps and trails out in the wild for feathers, meat and hides.
 
+import { PROFESSION_FLETCH } from './professions.js';
 import { TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { towardTop } from './xp.js';
 import { BEE_POTIONS } from './beekeeping.js';
@@ -163,6 +164,7 @@ export const POTION_IDS = Object.keys(POTIONS);
 
 // Fletching recipes, worked at a fletching bench. `qty` items come out per make.
 export const FLETCH = [
+  ...PROFESSION_FLETCH,
   { result: 'arrow_shaft', qty: 15, inputs: [['logs', 1]], level: 1, xp: 5, tool: 'knife' },
   { result: 'apprentice_wand', qty: 1, inputs: [['logs', 1]], level: 3, xp: 8, tool: 'knife' },
   { result: 'shortbow', qty: 1, inputs: [['logs', 2]], level: 5, xp: 10, tool: 'knife' },

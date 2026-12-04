@@ -1451,12 +1451,13 @@ body.boss-on #tip-toast { top: 132px; }
 #minimap-panel.collapsed .orb-cap { display: none; }
 
 /* Ability bar: hotkey and cost as tidy badges in the corners, clear of the icon. */
-.ability-btn .ab-key, .ability-btn .ab-cost {
+.ability-btn .ab-key, .ability-btn .ab-cost, .ability-btn .ab-profession {
   position: absolute; z-index: 2; line-height: 1; font-weight: 900; border-radius: 999px; padding: 2px 4px;
   background: var(--aw-card); border: 1.2px solid var(--aw-ink); opacity: 1;
 }
 .ability-btn .ab-key { top: 2px; left: 2px; font-size: var(--fs-badge); color: var(--aw-text); }
 .ability-btn .ab-cost { bottom: 2px; right: 2px; font-size: var(--fs-badge); color: var(--aw-sun-deep); }
+.ability-btn .ab-profession { top: 2px; right: 2px; font-size: var(--fs-badge); color: var(--aw-teal-deep, #254d4d); }
 .ability-btn .ab-icon img, .ability-btn .ab-icon svg { width: 34px; height: 34px; }
 
 /* Mouse and keyboard: the touch joystick isn't needed (click to move, or W A S D),

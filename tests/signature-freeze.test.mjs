@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
+import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { ASCENDED, ASCENDED_LEVEL, EXPANDED_SIGS, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
 
 const DEAL = {
@@ -84,7 +85,7 @@ test('every class gets a new signature weapon tier from one additional boss', ()
     const before = [sigIdFor(boss), ...oldExtras.filter((s) => s.boss === boss).map((s) => s.id)];
     const after = sigDropsFor(boss).map((s) => s.id);
     assert.deepEqual(after.slice(0, before.length), before, boss);
-    assert.ok(after.length <= 3, `${boss} carries at most two extra weapons`);
+    assert.ok(sigDropsFor(boss).filter(({ classId }) => !PROFESSION_BY_ID[classId]).length <= 3, `${boss} keeps its shared loot limit`);
   }
   for (const { boss, classId, id } of EXPANDED_SIGS) {
     const item = ITEMS[id];

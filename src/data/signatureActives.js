@@ -30,6 +30,12 @@ const SHAPES = {
   priest: ['Ray', 42, 145, 1, { heal: 0.20 }],
   zealot: ['Swing', 43, 156, 1, { holyfire: 0.04 }],
   dancer: ['Lash', 46, 56, 3],
+  hawker: ['Wok Toss', 44, 168, 1, { aoe: 1 }],
+  fisher: ['Reel', 43, 175, 1, { guaranteed: true }],
+  tailor: ['Unpick', 43, 151, 1, { sunder: 0.06 }],
+  delivery_rider: ['Express Swing', 42, 86, 2],
+  tuition_teacher: ['Pop Quiz', 44, 152, 1, { aoe: 1 }],
+  civil_servant: ['Case Review', 45, 168, 1, { pierce: 10 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

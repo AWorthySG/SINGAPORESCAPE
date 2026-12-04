@@ -1,3 +1,5 @@
+import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
+
 // Keep the class identities and weapon families together. The item and boss
 // registries can both read these definitions without importing classes.js.
 export const PROFESSIONS = [
@@ -14,3 +16,20 @@ export const PROFESSIONS = [
   { id: 'civil_servant', name: 'Civil Servant', weapon: 'clipboard', style: 'melee', armour: 'plate', secondary: 'toya',
     weaponName: 'clipboards', icon: '📋', desc: 'Build Resolve by holding your ground under pressure, then close the case with a heavy clipboard strike.' },
 ];
+
+export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
+
+const materials = {
+  thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
+  workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2],
+};
+export const PROFESSION_CRAFT = TOOL_TIERS.flatMap(({ metal, level }, i) =>
+  Object.entries(materials).map(([type, [id, qty]]) => ({
+    result: `${metal}_${type}`, level: level + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
+    inputs: [{ id, qty }, { id: `${metal}_bar`, qty: 1 }],
+  })));
+
+export const PROFESSION_FLETCH = TOOL_TIERS.map(({ metal, level }, i) => ({
+  result: `${metal}_casting_rod`, qty: 1, level: level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5),
+  inputs: [[TOOL_LOGS[i], 2], [`${metal}_bar`, 1]], tool: 'knife', upgrade: true,
+}));

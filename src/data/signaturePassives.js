@@ -1,4 +1,6 @@
 import { RACES } from './races.js';
+import { EXPANDED_SIGS, LATE_SIGS, SIG_BOSSES } from './bossWeapons.js';
+import { PROFESSION_BY_ID } from './professions.js';
 
 // Each signature has its own passive. Keep these keyed by item ID so changing a
 // boss's drops or adding another weapon never changes a passive a player owns.
@@ -186,6 +188,26 @@ const DEFINITIONS = {
 };
 
 // A single source for each rule's activation and its player-facing wording.
+// Each profession's signature rewards its usual approach. Variation comes
+// from the curated progression order, so each weapon keeps its rule and title.
+const professionRules = {
+  hawker: ['Stall Service', (i) => ['close', 1, 8, 3 + i % 4, 2 + Math.floor(i / 4)]],
+  fisher: ['Line Control', (i) => ['far', 7 - i % 3, 13 - i, 2 + Math.floor(i / 3)]],
+  tailor: ['Exact Measurements', (i) => ['armoured', 36 - i * 2, 8 - Math.floor(i / 3), 0, 11 - i]],
+  delivery_rider: ['First Delivery', (i) => ['unengaged', null, 13 - i, 2, 4]],
+  tuition_teacher: ['First Question', (i) => ['foeHigh', 66 + i * 2, 12 - i, 3]],
+  civil_servant: ['On Duty', (i) => ['engaged', null, 11 - i, 3 + i % 2, 4]],
+};
+const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
+const ranks = {};
+for (const { id, boss, classId } of [...LATE_SIGS, ...EXPANDED_SIGS]) {
+  if (!PROFESSION_BY_ID[classId]) continue;
+  const [name, rule] = professionRules[classId];
+  const rank = ranks[classId] || 0;
+  DEFINITIONS[id] = [`${bossNames[boss]} ${name}`, rule(rank)];
+  ranks[classId] = rank + 1;
+}
+
 const CONDITIONS = {
   foeLow: [(c, n) => c.foeHp <= n / 100, n => `against targets at ${n}% health or lower`],
   foeHigh: [(c, n) => c.foeHp >= n / 100, n => `against targets at ${n}% health or higher`],

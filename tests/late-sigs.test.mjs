@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
-import { LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, sigDropsFor, sigIdFor, ASCENDED_LEVEL } from '../src/data/bossWeapons.js';
+import { PROFESSION_BY_ID } from '../src/data/professions.js';
+import { EXPANDED_SIGS, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, sigDropsFor, sigIdFor, ASCENDED_LEVEL } from '../src/data/bossWeapons.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
 const levelOf = (boss) => SIG_BOSSES.find((b) => b[0] === boss)[1];
@@ -23,7 +24,8 @@ test('the first nine late weapons are unchanged, in their places (players own th
 
 test('every late class has at least six sources, spread across the level bands', () => {
   for (const cls of LATE_CLASSES) {
-    const levels = LATE_SIGS.filter((a) => a.classId === cls).map((a) => levelOf(a.boss)).sort((x, y) => x - y);
+    const list = PROFESSION_BY_ID[cls] ? [...LATE_SIGS, ...EXPANDED_SIGS] : LATE_SIGS;
+    const levels = list.filter((a) => a.classId === cls).map((a) => levelOf(a.boss)).sort((x, y) => x - y);
     assert.ok(levels.length >= 6, `${cls} has ${levels.length} sources`);
     // One in each band: early, mid, high and the eternal tier, with no gap wider than 120 levels.
     for (const [lo, hi] of [[1, 100], [100, 200], [200, ASCENDED_LEVEL], [ASCENDED_LEVEL, 999]]) {
@@ -41,7 +43,7 @@ test('each new late weapon exists for its class and weapon type, drops from its 
     assert.equal(it.signature.boss, a.boss);
     assert.equal(it.equip.weaponType, type);
     assert.match(it.name, /'s /);
-    assert.ok(!it.signature.ascended, `${a.id} is not from the eternal tier`);
+    if (!PROFESSION_BY_ID[a.classId]) assert.ok(!it.signature.ascended, `${a.id} is not from the eternal tier`);
     assert.equal(sigDropsFor(a.boss)[0].id, sigIdFor(a.boss), `${a.boss} still drops its own weapon first`);
     assert.ok(sigDropsFor(a.boss).some((s) => s.id === a.id), `${a.boss} drops ${a.id}`);
     // Its own sticker file (a recoloured copy of an earlier one for its class until IC-60 is painted).
@@ -50,5 +52,9 @@ test('each new late weapon exists for its class and weapon type, drops from its 
 });
 
 test('no boss carries more than two extra signature drops', () => {
-  for (const [boss] of SIG_BOSSES) assert.ok(sigDropsFor(boss).length <= 3, `${boss} drops ${sigDropsFor(boss).length}`);
+  for (const [boss] of SIG_BOSSES) {
+    const drops = sigDropsFor(boss);
+    assert.ok(drops.filter((drop) => !PROFESSION_BY_ID[drop.classId]).length <= 3, boss);
+    for (const cls of Object.keys(PROFESSION_BY_ID)) assert.ok(drops.filter((drop) => drop.classId === cls).length <= 1, `${boss} ${cls}`);
+  }
 });

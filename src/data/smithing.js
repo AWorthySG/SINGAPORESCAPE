@@ -61,6 +61,7 @@ const _PIECES = [
   ['kiteshield', 3, 9], ['battleaxe', 3, 10], ['chainbody', 3, 11], ['platelegs', 3, 12], ['2h_sword', 3, 13], ['platebody', 5, 14],
   ['kerambit', 1, 1], ['chakram', 1, 3], ['parang', 2, 4], ['toya', 2, 6],   // secondary weapon types
   ['knuckles', 1, 2], ['monk_gloves', 1, 3],   // the Monk's
+  ['wok', 2, 4],
   ['censer', 2, 5],   // the Zealot's (the Priest's second): a metal censer on a chain
   ['shuriken', 1, 2],   // the Ninja's: one bar a star, like a dagger (they hold one in each hand)
   ['pistol', 1, 2],     // the Pistoler's: dual wielded too, so one bar each
