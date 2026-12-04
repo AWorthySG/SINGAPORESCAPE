@@ -2,10 +2,57 @@ import { getObject } from '../data/objects.js';
 import { TOWN_DISTRICTS } from '../data/townDistricts.js';
 import { TERRAIN } from '../data/world.js';
 
+const gap = (x, y, [left, top, right, bottom]) => Math.max(left - x, x - right, top - y, y - bottom);
+const country = [TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND];
+
+// Keep the same encounters in the region, but leave the new public spaces
+// outside their patrol and aggro range. Authored bosses and story spawns stay put.
+function clearTownAnnexes(game, annexes, npcTiles) {
+  const { world, npcs } = game;
+  const arrivals = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+  for (const [i, spawn] of world.npcSpawns.entries()) {
+    const npc = npcs[i], { def, wander, spawnX: x, spawnY: y } = npc;
+    if (!def.attackable || def.boss || def.fixed) continue;
+    const reach = wander + (def.aggressive ? (def.aggroRange || 4) + 1 : 0);
+    if (!annexes.some((rect) => gap(x, y, rect) <= reach)) continue;
+    const zone = world.zoneAt(x, y);
+    const clear = (at) => world.zoneAt(at.x, at.y) === zone
+      && country.includes(world.terrainAt(at.x, at.y)) && !world.isBlocked(at.x, at.y)
+      && !world.objectAt(at.x, at.y) && !npcTiles.has(world.idx(at.x, at.y))
+      && annexes.every((rect) => gap(at.x, at.y, rect) > reach)
+      && world.towns.every((rect) => gap(at.x, at.y, rect) > reach)
+      && arrivals.every((stop) => Math.max(Math.abs(at.x - stop.x), Math.abs(at.y - stop.y)) > reach + 2);
+    let destination;
+    for (let r = 1; r <= 24 && !destination; r++) {
+      for (let dy = -r; dy <= r && !destination; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const at = { x: x + dx, y: y + dy };
+        if (!world.inBounds(at.x, at.y) || !clear(at)) continue;
+        destination = at;
+        break;
+      }
+    }
+    if (!destination) continue;
+    npcTiles.add(world.idx(destination.x, destination.y));
+    const { x: tx, y: ty } = destination;
+    npc.x = npc.tx = npc.spawnX = tx;
+    npc.y = npc.ty = npc.spawnY = ty;
+    spawn.x = tx;
+    spawn.y = ty;
+  }
+}
+
 export function installTownDistricts(game) {
   const world = game.world;
   const authored = (x, y) => world.authoredTile({ x, y });
   const npcTiles = new Set(game.npcs.map((n) => world.idx(n.spawnX, n.spawnY)));
+  const annexes = Object.values(TOWN_DISTRICTS).map(({ annex: { ground: [l, t, r, b] } }) => {
+    const a = authored(l, t), z = authored(r, b);
+    return [a.x, a.y, z.x, z.y];
+  });
+  clearTownAnnexes(game, annexes, npcTiles);
+  npcTiles.clear();
+  for (const npc of game.npcs) npcTiles.add(world.idx(npc.spawnX, npc.spawnY));
   const place = ([objId, x, y, sign]) => {
     const at = authored(x, y), def = getObject(objId);
     const room = world.footprint({ ...at, def }).every(([tx, ty]) =>

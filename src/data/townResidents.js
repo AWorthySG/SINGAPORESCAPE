@@ -211,4 +211,144 @@ export const TOWN_RESIDENTS = {
     greeting: 'I carry the morning deliveries down from the station. People remember which bag their order is in better than I do.',
     question: 'What’s the hardest thing to deliver?', answer: 'Soup. You learn every bump in the lane very quickly when soup is in the back bag.',
   },
+
+  // Kampong Glam’s Neighbourhood Kitchen
+  town_kampong_salma: {
+    name: 'Cik Salma', at: [49, 45], art: 'life_faridah', tint: 'hue-rotate(-42deg) saturate(0.82)', contact: true,
+    examine: 'Salma keeps a pair of tongs tucked into her apron.',
+    greeting: 'If you brought something to cook, the range is hot. I keep the low end of the table clear for the children.',
+    question: 'Who uses the kitchen?', answer: 'People with one burner at home, people feeding ten cousins and people who just like having company while they cook.',
+  },
+  town_kampong_faris: {
+    name: 'Faris', at: [45, 47], art: 'rq_kamal', tint: 'hue-rotate(68deg) saturate(0.84)', contact: true,
+    examine: 'Faris carries a little tin of plant labels.',
+    greeting: 'Take a pinch of soil between your fingers. If it holds together, leave the watering can where it is.',
+    question: 'What can I grow here?', answer: 'The sunny beds suit chilli. If you want to try, ask the farmer for seeds and leave a gap between plants.',
+  },
+
+  // Chinatown’s Lantern Court
+  town_chinatown_xiu: {
+    name: 'Xiu Lan', at: [93, 54], art: 'rq_mei_ling', tint: 'hue-rotate(58deg) saturate(0.79)', contact: true,
+    examine: 'Xiu Lan trims the edges of a red paper lantern.',
+    greeting: 'Pick up a sheet by two corners. The paper from this press is stronger along the reed fibres.',
+    question: 'What are you making today?', answer: 'Lanterns with cut-out windows. When you light them, the flowers fall across the wall.',
+  },
+  town_chinatown_beng: {
+    name: 'Ah Beng', at: [93, 59], art: 'rq_uncle_seng', tint: 'hue-rotate(-49deg) saturate(0.84)', contact: true,
+    examine: 'Ah Beng repairs the drawers of a travelling medicine chest.',
+    greeting: 'I put the tray of clean vials to the left of the mortar. Help yourself to a corner of the table if you’re brewing.',
+    question: 'Why is the chest so small?', answer: 'My grandfather carried it on foot. He packed the heaviest jars on the bottom so it wouldn’t tip when he set it down.',
+  },
+
+  // Pulau Ubin’s Boatbuilders’ Yard
+  town_ubin_hassan: {
+    name: 'Pak Hassan', at: [193, 35], art: 'life_ubin_dad', tint: 'hue-rotate(-42deg) saturate(0.86)', contact: true,
+    examine: 'Hassan tests a length of wood against a straightedge.',
+    greeting: 'The workbench is for everyone. Hang the tools on their hooks when you’re done, or we’ll be looking in the shavings all afternoon.',
+    question: 'Do you still build boats here?', answer: 'Mostly we keep the old ones afloat. A good repair lets a boat keep the parts that were sound to begin with.',
+  },
+  town_ubin_lina: {
+    name: 'Lina Teo', at: [197, 36], art: 'life_hiker', tint: 'hue-rotate(-57deg) saturate(0.74)', contact: true,
+    examine: 'Lina holds a length of fishing cord and a wooden float.',
+    greeting: 'A stiff stick makes a poor float. I use the light offcuts and sand down the corners.',
+    question: 'What do you make on the benches?', answer: 'Anything small enough to hold in your lap. I’ve seen fishing floats, jewellery and a little wooden bird that actually flapped.',
+  },
+
+  // Marina Bay’s Evening Gardens
+  town_marina_imran: {
+    name: 'Imran Low', at: [171, 135], art: 'rq_wei_jie', tint: 'hue-rotate(-52deg) saturate(0.86)', contact: true,
+    examine: 'Imran has a hand-written programme tucked behind his music stand.',
+    greeting: 'You can practise here even if you’ve only just learnt your first tune. I’ll hold the page down if the breeze picks up.',
+    question: 'What’s on tonight?', answer: 'A short set by the fountain. I leave the last slot open for someone who puts their hand up on the day.',
+  },
+  town_marina_celia: {
+    name: 'Celia Tan', at: [172, 140], art: 'rq_nadia', tint: 'hue-rotate(51deg) saturate(0.79)', contact: true,
+    examine: 'Celia writes the garden programme in chalk.',
+    greeting: 'The garden smells of orchids until someone lights the grill. Then we all stop pretending we aren’t hungry.',
+    question: 'Where should I sit for the music?', answer: 'Near the planter if you want shade. By the fountain if you want to catch the first note.',
+  },
+
+  // Changi Village’s Fishers’ Court
+  town_changi_suresh: {
+    name: 'Suresh', at: [256, 60], art: 'rq_osman', tint: 'hue-rotate(43deg) saturate(0.79)', contact: true,
+    examine: 'Suresh fans the grill with a plaited palm leaf.',
+    greeting: 'Come over to the dry side of the court. The fishers share this grill once the morning catch has been sorted.',
+    question: 'How do you know the grill is ready?', answer: 'Wait until the roar dies down and the coals go white. That’s when you can cook without charring everything.',
+  },
+  town_changi_adeline: {
+    name: 'Adeline Goh', at: [260, 60], art: 'rq_keeper_hui', tint: 'hue-rotate(47deg) saturate(0.76)', contact: true,
+    examine: 'Adeline keeps a row of finished wooden floats beside the bench.',
+    greeting: 'The long bench is for shaping wood. Leave the other end clear so people can carry their baskets past.',
+    question: 'Why are the floats painted?', answer: 'A bright stripe is easy to pick out in the chop. Mine are orange, like the lamps along the court.',
+  },
+
+  // Punggol Point’s Picnic Green
+  town_punggol_meena: {
+    name: 'Meena', at: [442, 53], art: 'rq_priya', tint: 'hue-rotate(-38deg) saturate(0.86)', contact: true,
+    examine: 'Meena is setting out a stack of enamel plates.',
+    greeting: 'You can bring a picnic or cook one here. Set your basket down before you decide which bench has the best view.',
+    question: 'Who looks after the green?', answer: 'We take turns. I look after the cooking area and Han leaves the plants a bucket of water every morning.',
+  },
+  town_punggol_han: {
+    name: 'Han Wei', at: [448, 54], art: 'rq_hafiz', tint: 'hue-rotate(51deg) saturate(0.73)', contact: true,
+    examine: 'Han has one trouser knee dusty from planting.',
+    greeting: 'You’re welcome to use the garden beds. There’s room to walk all the way round, even with a picnic basket.',
+    question: 'What do you plant by the water?', answer: 'I try the plants that mind wet feet least. On hot afternoons they get thirsty just like everything else.',
+  },
+
+  // Kranji Village’s Growing Yard
+  town_kranji_nasreen: {
+    name: 'Nasreen', at: [456, 142], art: 'rq_rosnah', tint: 'hue-rotate(47deg) saturate(0.78)', contact: true,
+    examine: 'Nasreen carries a seed tray balanced on one arm.',
+    greeting: 'Try the new beds if you want to sow something. They’re close enough to the village shop to get back before the soil dries out.',
+    question: 'Why do you grow chilli here?', answer: 'So we can pick it fresh for the kitchen and keep a few pods for brewing. It also makes the bench smell wonderful.',
+  },
+  town_kranji_jit: {
+    name: 'Jit Singh', at: [458, 141], art: 'life_ah_huat', tint: 'hue-rotate(-50deg) saturate(0.82)', contact: true,
+    examine: 'Jit is setting a clean vial into a wooden rack.',
+    greeting: 'Bring a clean vial if you’re brewing. I keep the table clean, but I can’t do much about what was in the bottle before.',
+    question: 'Where do you get your herbs?', answer: 'A few paces that way. Growing our own means I know what’s in every jar.',
+  },
+
+  // Temasek Camp’s Conservation Yard
+  town_temasek_suraya: {
+    name: 'Suraya', at: [259, 292], art: 'rq_madam_tan', tint: 'hue-rotate(-48deg) saturate(0.83)', contact: true,
+    examine: 'Suraya’s brush is no thicker than a matchstick.',
+    greeting: 'We do the patient work up here. A find comes in covered in soil and leaves on a cushion with its own label.',
+    question: 'Can I work at the restoration bench?', answer: 'Yes, if you’ve brought a find to restore. Use the empty tray so your pieces don’t get mixed up with ours.',
+  },
+  town_temasek_ming: {
+    name: 'Ming An', at: [257, 291], art: 'rq_kumar', tint: 'hue-rotate(58deg) saturate(0.74)', contact: true,
+    examine: 'Ming An turns a new clay cup between his palms.',
+    greeting: 'I make copies on the wheel so visitors can handle the shapes. The excavated pieces are safe in the trays.',
+    question: 'How do you copy a broken bowl?', answer: 'Start with what’s still there. One piece of a curved rim tells you a surprising amount about the size.',
+  },
+
+  // The Rift Outpost’s Quartermaster’s Yard
+  town_rift_idris: {
+    name: 'Idris', at: [263, 206], art: 'mercenary_spear_guard', tint: 'hue-rotate(-46deg) saturate(0.73)', contact: true,
+    examine: 'Idris inspects a hammer handle for cracks.',
+    greeting: 'Bring your ore to the furnace or take your bars straight to the anvil. If you mean to cross the Rift, check your kit first.',
+    question: 'What breaks most often?', answer: 'Fastenings. Everyone checks the edge of a blade and forgets to look at the buckle that holds it at their side.',
+  },
+  town_rift_esme: {
+    name: 'Esme', at: [265, 207], art: 'mage', tint: 'hue-rotate(-64deg) saturate(0.86)', contact: true,
+    examine: 'Esme has replaced the glass in a weather-beaten lantern.',
+    greeting: 'I keep a spare lamp ready for returning patrols. The forge gives us light to do repairs when the wind takes the lamps out.',
+    question: 'Which lamps mark the safe path?', answer: 'The ones with unbroken glass. If you see an open flame farther off, check who’s holding it before you follow.',
+  },
+
+  // Transit Road’s Community Garden
+  town_transit_mala: {
+    name: 'Mala', at: [437, 160], art: 'transit_caretaker', tint: 'hue-rotate(47deg) saturate(0.79)', contact: true,
+    examine: 'Mala is writing plant names on the backs of old envelopes.',
+    greeting: 'There’s room to plant next to the flats now. Feel free to use a bed even if you only pass through on the train.',
+    question: 'Who built the beds?', answer: 'Neighbours who kept leaving pots on the stairs. We set the beds here so everyone could get to their front doors again.',
+  },
+  town_transit_daniel: {
+    name: 'Daniel Ong', at: [440, 160], art: 'transit_mapmaker', tint: 'hue-rotate(-48deg) saturate(0.81)', contact: true,
+    examine: 'Daniel carries a wooden stool with a leg that needs sanding.',
+    greeting: 'You can craft at the table. If you need somewhere to set a wet pot, use the bench with the newspaper on it.',
+    question: 'Where did the furniture come from?', answer: 'People brought down what they had. The first bench was two dining chairs with a plank between them.',
+  },
 };
