@@ -8,7 +8,7 @@ import { TERRAIN } from '../data/world.js';
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 // The same placed objects serve the map, direct interactions and the skill guide.
-export function placeIslandTrades(world, circles = []) {
+export function placeIslandTrades(world) {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
   const danger = spawnDanger(width, mapHeight, world.npcSpawns);
@@ -60,12 +60,12 @@ export function placeIslandTrades(world, circles = []) {
   }
 
   // An older save can still finish a mining task started at either circle.
-  for (const circle of circles) {
-    const starter = circle.zone === 'Kampong Glam';
+  for (const table of world.objects.filter((o) => o.objId === 'enchanting_table')) {
+    const starter = world.zoneAt(table.x, table.y)?.name === 'Kampong Glam';
     const nodes = placed.get(starter ? 'macritchie' : 'kranji');
     if (!nodes) continue;
-    world.rememberGatheringOrigin(nodes[0], { x: circle.x, y: circle.y + 1 });
-    world.rememberGatheringOrigin(nodes.at(-1), { x: circle.x + 4, y: circle.y + 1 });
+    world.rememberGatheringOrigin(nodes[0], { x: table.x - 2, y: table.y });
+    world.rememberGatheringOrigin(nodes.at(-1), { x: table.x + 2, y: table.y });
   }
 }
 

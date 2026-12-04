@@ -792,7 +792,7 @@ export class Game {
     this._savedTick = -Infinity;  // the tick doTick last saved on
     this.starterGiven = false;
     installFieldSites(this);
-    placeIslandTrades(this.world, this.enchanting.circles);
+    placeIslandTrades(this.world);
     // Real trees across the whole Singapore map, after every site above has
     // found its ground (wildtrees.js); `wildTrees: false` leaves them out (tests compare).
     if (isGeographic && wildTrees) growWildTrees(this);
