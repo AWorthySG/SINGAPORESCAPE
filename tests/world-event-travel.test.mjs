@@ -132,15 +132,18 @@ test('the tracker and Journal lead to a meteor beside its blocked tile', () => {
   arriveBeside(game, node);
 });
 
-test('a fish shoal routes to dry ground beside its water tile', () => {
+test('a fish shoal can use the MRT and routes to dry ground beside its water tile', () => {
   const { game, events } = setup({ layout: 'singapore', wildTrees: false });
   game.inventory.add('coins', 500);
+  const chat = [];
+  game.bus.on('chat', ({ text }) => chat.push(text));
   const shoal = events.start('shoal', { region: 'Sentosa Beach' });
   assert.ok(shoal);
   const node = shoal.objs[0];
   assert.equal(game.world.terrainAt(node.x, node.y), TERRAIN.WATER);
   assert.equal(events.travel(shoal.id), true);
   arriveBeside(game, node);
+  assert.ok(chat.some((text) => text.startsWith('You take the MRT to Sentosa Beach')));
   const { x, y } = game.playerTile();
   assert.notEqual(game.world.terrainAt(x, y), TERRAIN.WATER);
 });
