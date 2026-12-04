@@ -528,8 +528,8 @@ export class Game {
 
     this.player = new Player(data.spawnPoint.x, data.spawnPoint.y);
     // (No climbing a cliff: a step must be one the ground's height allows, from the tile underfoot.)
-    this.player.walkable = (x, y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y)
-      && (!this.world.relief || this.world.stepOk(this.player.x, this.player.y, x, y));
+    this.player.walkable = (x, y, fromX = this.player.x, fromY = this.player.y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y)
+      && (!this.world.relief || this.world.stepOk(fromX, fromY, x, y));
     this.player.hp = this.maxHp();
 
     this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts));

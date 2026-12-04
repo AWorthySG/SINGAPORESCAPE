@@ -239,12 +239,17 @@ test('the Boss Finder is on the quick bar by default, and older bars get it once
   assert.ok(QB_LATER.includes('win:bossfinder'));
 });
 
-test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even after an encounter', (t) => {
+function singaporeGame() {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game({ layout: 'singapore' });
   game.start();
   game.chooseClass('swordsman');
+  return game;
+}
+
+test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even after an encounter', (t) => {
+  const game = singaporeGame();
   const p = game.player, id = 'goblin_warchief';
   const attacker = game.npcs.find((n) => n.npcId === 'chicken' && n.alive);
   const chooseFoe = t.mock.method(game, '_autoPickTarget', () => attacker);
@@ -286,4 +291,14 @@ test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even af
   assert.equal(game.bossTrack, null);
   game._autoQuestTick();
   assert.equal(chooseQuest.mock.callCount(), 1, 'automation runs again when the route is cancelled');
+});
+
+test('the Goblin Warchief route reaches its lair at normal frame intervals', () => {
+  const game = singaporeGame();
+  const id = 'goblin_warchief', p = game.player;
+  assert.equal(goToBoss(game, id), true);
+  // The route from the nearest MRT stop must follow the stairs in Bukit Timah.
+  for (let frame = 0; frame < 1200 && p.isMoving; frame++) p.update(16);
+  assert.deepEqual(game.playerTile(), bossTarget(game, id));
+  assert.deepEqual(bossTrackTick(game), { kind: 'arrived', id });
 });

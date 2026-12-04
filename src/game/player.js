@@ -56,7 +56,7 @@ export class Player extends Character {
     this.fx = x; this.fy = y;
     this._lx = x; this._ly = y;   // the tile last set here; any other change is a teleport
     this.stick = null;            // the held joystick direction {x, y}, or null
-    this.walkable = () => true;   // set by the Game: (tileX, tileY) => can stand there
+    this.walkable = () => true;   // set by the Game: can stand on a tile from a given origin
   }
 
   /** Top speed in tiles per millisecond (the old step times, as a speed). */
@@ -77,9 +77,9 @@ export class Player extends Character {
   renderCenter() { return onGround({ x: this.fx * TILE + TILE / 2, y: this.fy * TILE + TILE / 2 }); }
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */
-  _free(cx, cy) {
+  _free(cx, cy, fromX = this.x, fromY = this.y) {
     for (const ox of [-BODY, BODY]) for (const oy of [-BODY, BODY]) {
-      if (!this.walkable(Math.round(cx + ox), Math.round(cy + oy))) return false;
+      if (!this.walkable(Math.round(cx + ox), Math.round(cy + oy), fromX, fromY)) return false;
     }
     return true;
   }
@@ -87,7 +87,13 @@ export class Player extends Character {
   /** Can the footprint travel in a straight line from a to b? */
   _clear(ax, ay, bx, by) {
     const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.2);
-    for (let i = 1; i <= n; i++) if (!this._free(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false;
+    let fromX = Math.round(ax), fromY = Math.round(ay);
+    for (let i = 1; i <= n; i++) {
+      const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
+      // Check every ledge from the tile the player would actually enter it from.
+      if (!this._free(x, y, fromX, fromY)) return false;
+      fromX = Math.round(x); fromY = Math.round(y);
+    }
     return true;
   }
 
