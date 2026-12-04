@@ -412,7 +412,13 @@ export function itemPageHTML(game, id, st = {}) {
     const shownN = st[key] ? list.length : n;
     const describeChance = list[0].signature ? dropPercent : chanceText;
     return `<h4>${title} <small>(${formatNumber(list.length)} · ${esc(condition)})</small></h4><div class="sgx-drops">`
-      + list.slice(0, shownN).map((d) => `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)} · ${esc((hab.get(d.npcId) || []).slice(0, 2).join(', '))}</small></span><i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i><button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`).join('')
+      + list.slice(0, shownN).map((d) => {
+        const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
+        const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
+        const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
+        const chance = who ? '' : `<i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i>`;
+        return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}<button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`;
+      }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
   const drops = by('drop');
@@ -427,6 +433,12 @@ export function itemPageHTML(game, id, st = {}) {
   if (champions.length) {
     from += dropList('Champion drops', champions, 'allChampions', 8, `per world champion kill using ${CHAMPION_STYLE_NAME[champions[0].championStyle]}`);
   }
+  const matched = by('matchedGear'), forMyClass = matched.filter((d) => d.classIds.includes(game.jobClass));
+  from += dropList('Class-matched combat drops', forMyClass.length ? forMyClass : matched, 'allMatchedGear', 4, 'class-dependent loot');
+  const quests = by('quest');
+  if (quests.length) from += '<h4>Quest rewards</h4><div class="sgx-drops">' + quests.map((q) =>
+    `<div class="sgx-drop"><span><b>${esc(q.name)}</b> <small>${esc(q.detail)}</small></span>${game.quests?.[q.questId]?.state === 'done'
+      ? '<small>Completed</small>' : `<button type="button" class="wm-go" data-questgo="${esc(q.questId)}">Go</button>`}</div>`).join('') + '</div>';
   const misc = [];
   for (const s of by('raredrop')) misc.push(`The rare drop table: a small chance on any kill (${chanceText(s.chance)} of its rolls)`);
   for (const s of by('shop')) misc.push(`Bought at ${esc(s.name)} for ${formatNumber(s.price)} coins`);
@@ -438,7 +450,7 @@ export function itemPageHTML(game, id, st = {}) {
   for (const s of by('textileOrder')) misc.push(`Textile Arts ${s.level}: fill the ${esc(s.name)} order at the Chinatown textile workshop`);
   for (const s of by('slayer')) misc.push(`Slayer rewards: ${formatNumber(s.qty)} for ${s.cost} points`);
   if (misc.length) from += `<h4>Other ways</h4><ul class="sgx-ul">${misc.map((m) => `<li>${m}</li>`).join('')}</ul>`;
-  html += `<div class="cx-sec"><h3 class="sgx-h3">Where it comes from</h3>${from || '<div class="modal-hint">Nowhere but quests and rewards.</div>'}</div>`;
+  html += `<div class="cx-sec"><h3 class="sgx-h3">Where it comes from</h3>${from || '<div class="modal-hint">No acquisition source is listed for this item.</div>'}</div>`;
   // ---- What it's used in ----
   let used = '';
   if (e.recipes.length) {
@@ -577,6 +589,7 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.purse) ui.openCoinPurse?.(d.purse);
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.skilltp) { if (skillTeleport(game, d.skilltp)) ui.closeModal(); }
+    else if (d.questgo) { ui.closeModal(); game.questTravel(d.questgo); }
     else if (d.go) game.goToNearest(d.go.split(','));
     else if (d.grove || d.gmap) {
       // A grove's trees stand on every other tile from its corner (x0, y0); Go heads for the nearest one.

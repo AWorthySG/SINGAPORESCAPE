@@ -16,11 +16,17 @@
   .ency-chips .sgx-chip { flex: none; }
 }
 .ency-wrap .cx-back { min-height: 40px; }
+.ency-back-links { display: flex; flex-wrap: wrap; gap: 0 8px; }
 
 /* ---------- Name links ---------- */
 .ency-link { color: var(--aw-sky-deep); font-weight: 800; text-decoration: underline dotted; text-underline-offset: 2px;
   cursor: var(--cur-pointer); touch-action: manipulation; border-radius: 4px; padding: 0 1px; }
 .ency-link:hover, .ency-link:focus-visible { background: var(--aw-sky-bg); outline: none; }
+/* The Gear Guide restores its scroll position when returning from the Codex. */
+#modal-body:has(.gear-source-link) { overflow-anchor: none; }
+.gear-row.locked:has(.gear-source-link) { opacity: 1; }
+.gear-source-link { background: transparent; border: 0; font-size: inherit; min-height: 26px; text-align: left; }
+.gear-source-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 /* In the chat a name is the line's own weight, told apart by its blue (and a
    tint under the pointer), not by bold and an underline. */
 #chat-log .ency-link { font-weight: inherit; text-decoration: none; }

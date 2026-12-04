@@ -286,6 +286,28 @@ test('openEntry opens the right section at the right entry, and notes it as rece
   assert.ok(JSON.parse(globalThis.localStorage.getItem('aw-ency-recent')).length === RECENT_MAX, 'kept in this browser');
 });
 
+test('a Gear Guide item opens its acquisition page with a return to the guide', () => {
+  const ui = fakeUi(newGame());
+  let click;
+  const wrap = { querySelector: () => null, addEventListener: (type, listener) => { if (type === 'click') click = listener; } };
+  ui.body.querySelector = (selector) => selector === '.ency-wrap' ? wrap : null;
+  const press = (dataset) => click({ target: { closest: () => ({ dataset, closest: () => null }) } });
+  let returned = false;
+  openEntry(ui, 'item', 'bronze_sword', { backToGearGuide: () => { returned = true; } });
+  assert.equal(ui.modal.title, 'Item Encyclopedia');
+  assert.equal(encyState(ui).items.id, 'bronze_sword');
+  assert.match(ui.body.innerHTML, /Where it comes from/);
+  assert.match(ui.body.innerHTML, /<h4>Made<\/h4>/);
+  assert.match(ui.body.innerHTML, /data-back="gear-guide"/);
+  press({ back: 'items' });
+  assert.equal(encyState(ui).items.id, null);
+  assert.match(ui.body.innerHTML, /data-back="gear-guide"/);
+  press({ back: 'gear-guide' });
+  assert.ok(returned);
+  openEntry(ui, 'item', 'iron_ore');
+  assert.doesNotMatch(ui.body.innerHTML, /data-back="gear-guide"/);
+});
+
 // ---------------- Links ----------------
 test('names in text become links: monsters, items, skills and regions, longest name first', () => {
   const runs = findLinks('An Elder macaque dropped iron ore near Pulau Ubin. Woodcutting is calm.', ['Pulau Ubin']);

@@ -1,7 +1,7 @@
 // Job classes: one per weapon type. A character picks a class at the start (it
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
-import { ITEMS } from './items.js';
+import { ARMOUR_SLOTS, ITEMS } from './items.js';
 
 export const CLASSES = [
   // Melee
@@ -97,17 +97,44 @@ export const classesForType = (t) => CLASSES.filter((c) => canWield(c.id, t));
 // The share of a class's weapon drops that are its second type: a quarter, but half
 // for a Monk, which always wears both (its gloves on the other hand).
 const SECOND_SHARE = { monk: 0.5 };
+
+const classGearLevel = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
+const classWeaponAt = (type, level) => bestClassGear(weaponsOfType(type).filter((id) => !UNIQUES.has(id)), level);
+const bossArmour = new Map();
+
+function bestClassGear(ids, level) {
+  return ids.filter((id) => classGearLevel(id) <= level).sort((a, b) => classGearLevel(b) - classGearLevel(a))[0] || ids[0];
+}
+
+function classArmourAt(classId, slot, level) {
+  const family = ARMOUR_FAMILY[classId], key = `${family}:${slot}`;
+  if (!bossArmour.has(key)) {
+    bossArmour.set(key, Object.keys(ITEMS).filter((id) => {
+      const item = ITEMS[id];
+      return !item.bossReward && item.equip?.family === family && item.equip?.slot === slot;
+    }));
+  }
+  return bestClassGear(bossArmour.get(key), level);
+}
+
+/** The possible results of a boss's class gear roll, for the item Codex. */
+export function classGearOptions(classId, level) {
+  const cls = CLASS_BY_ID[classId];
+  if (!cls) return [];
+  return [cls.weapon, SECONDARY_WEAPON[classId]].filter(Boolean).map((type) => classWeaponAt(type, level))
+    .concat(ARMOUR_SLOTS.map((slot) => classArmourAt(classId, slot, level))).filter(Boolean);
+}
+
 /** A piece of gear for a class at about a monster's level: its weapon type or
  *  its armour family, the best one that level allows (for boss drops). */
 export function classGearFor(classId, level, rand = Math.random) {
   const cls = CLASS_BY_ID[classId];
   if (!cls) return null;
-  const req = (x) => Math.max(0, ...Object.values(ITEMS[x].equip.req || {}));
-  const pickBest = (ids) => ids.filter((x) => req(x) <= level).sort((a, b) => req(b) - req(a))[0] || ids[0];
-  if (rand() < 0.5) { const t = SECONDARY_WEAPON[classId] && rand() < (SECOND_SHARE[classId] || 0.25) ? SECONDARY_WEAPON[classId] : cls.weapon; return pickBest(weaponsOfType(t).filter((w) => !UNIQUES.has(w))); }
-  const slot = ['head', 'body', 'legs', 'hands', 'feet'][Math.floor(rand() * 5)];
-  const fam = ARMOUR_FAMILY[classId];
-  return pickBest(Object.keys(ITEMS).filter((x) => !ITEMS[x].bossReward && ITEMS[x].equip?.family === fam && ITEMS[x].equip.slot === slot));
+  if (rand() < 0.5) {
+    const type = SECONDARY_WEAPON[classId] && rand() < (SECOND_SHARE[classId] || 0.25) ? SECONDARY_WEAPON[classId] : cls.weapon;
+    return classWeaponAt(type, level);
+  }
+  return classArmourAt(classId, ARMOUR_SLOTS[Math.floor(rand() * ARMOUR_SLOTS.length)], level);
 }
 
 /** The piece of a family that best matches another piece's slot and level (for loot).

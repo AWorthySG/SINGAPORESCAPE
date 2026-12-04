@@ -59,11 +59,13 @@ export const QUESTS = [
   {
     id: 'smith_apprentice', name: "A Smith's Apprentice", qp: 1,
     desc: 'Forge and bring 8 steel bars to the Kampong Guide.',
+    rewardItems: ['kampong_gauntlets'],
     progress: (g) => g.quests.smith_apprentice.state === 'active' ? `${Math.min(g.inventory.count('steel_bar'), 8)}/8 bars` : '',
   },
   {
     id: 'island_defender', name: 'Island Defender', qp: 2,
     desc: 'Defeat 3 bosses to prove your might.',
+    rewardItems: ['island_aegis', 'champions_helm'],
     progress: (g) => { const q = g.quests.island_defender; return q.state === 'active' ? `${Math.min(g.bossKills - (q.startBoss || 0), 3)}/3 bosses` : ''; },
   },
   {
