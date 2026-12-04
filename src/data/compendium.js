@@ -869,11 +869,11 @@ export const CHAPTERS = [
         body: [
           'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table in Kampong Glam or Kranji. Mine rune essence at deposits across the island, including the outcrop by MacRitchie Reservoir. Glyphs past tier I take a crystal from Mining.',
           () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
-          `**Bind** a glyph onto a piece at the table: it stays on the item (every copy carries it), as refine stars and enchant lines do. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Seventeen kinds and six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow; Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
+          `**Bind** a glyph onto a piece at the table. Every copy of the item shares it, and an eligible [[carry-over|gear upgrade]] can carry it over. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Seventeen kinds and six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow; Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
           '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
           '**Charms** (made with old finds from Archaeology) give a glyph\'s power for ten minutes, one at a time.',
         ],
-        see: ['enchanting', 'refining'],
+        see: ['enchanting', 'refining', 'carry-over'],
       },
       {
         id: 'tinkering', title: 'Tinkering and gadgets',

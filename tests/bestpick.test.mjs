@@ -15,6 +15,8 @@ import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
 import { pickGain, wouldWear, upgradeSlots, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
+import { fullyUpgradedScore } from '../src/game/gearscore.js';
+import { equipBestNoteHTML } from '../src/ui/whatnextui.js';
 import { bulkPicks, dismantleAll, salvageWarning } from '../src/game/salvage.js';
 
 function newGame(cls) {
@@ -130,7 +132,7 @@ test('a better off-hand carrying stars and lines is shown and protected from bul
   assert.equal(g.equipBest(), 0);
 });
 
-test('Equip best can upgrade an off-hand with a bound glyph', () => {
+test('Equip best transfers a glyph when upgrading the off-hand', () => {
   const g = newGame('rogue');
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_dagger');
@@ -144,12 +146,12 @@ test('Equip best can upgrade an off-hand with a bound glyph', () => {
   assert.ok(packUpgrades(g).some(({ id }) => id === 'rune_dagger'));
   assert.equal(g.equipBest(), 1);
   assert.equal(g.equipment.get('shield'), 'rune_dagger');
-  assert.deepEqual(g.enchanting.on('bronze_dagger'), [{ k: 'gale', t: 1, e: 0 }]);
-  assert.deepEqual(g.enchanting.on('rune_dagger'), []);
+  assert.deepEqual(g.enchanting.on('bronze_dagger'), []);
+  assert.deepEqual(g.enchanting.on('rune_dagger'), [{ k: 'gale', t: 1, e: 0 }]);
   assert.equal(g.equipBest(), 0);
 });
 
-test('Equip best keeps a weaker base weapon when its bound glyphs give it the higher score', () => {
+test('Equip best scores the upgrade with its transferred glyphs and previews without changing gear', () => {
   const g = newGame('swordsman');
   for (const slot of EQUIP_SLOTS) g.equipment.clearSlot(slot);
   g.inventory.clear();
@@ -162,9 +164,21 @@ test('Equip best keeps a weaker base weapon when its bound glyphs give it the hi
   g.inventory.add(glyph, 2);
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
-  assert.ok(pickGain(g, candidate).gain < 0);
+  const en = g.enchanting, before = en.serialize(), power = en.power();
+  assert.ok(fullyUpgradedScore(g, 'weapon', 'iron_sword') < fullyUpgradedScore(g, 'weapon', 'bronze_sword'), 'the old bindings would veto the swap if they did not move');
+  assert.ok(pickGain(g, candidate).gain > 0);
+  assert.deepEqual([...upgradeSlots(g)], ['weapon']);
+  assert.deepEqual(en.serialize(), before);
+  assert.equal(en.power(), power, 'preview restores the worn effects cache');
+
+  let receipt;
+  g.bus.on('equipBest', (changes) => { receipt = equipBestNoteHTML(changes, g); });
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('weapon'), 'iron_sword');
+  assert.deepEqual(en.on('bronze_sword'), []);
+  assert.deepEqual(en.on('iron_sword'), before.glyphs.bronze_sword);
+  assert.match(receipt, /Iron sword.*upgrades carried over/);
   assert.equal(g.equipBest(), 0);
-  assert.equal(g.equipment.get('weapon'), 'bronze_sword');
 });
 
 test('Equip best can replace a skilling tool with the class weapon', () => {

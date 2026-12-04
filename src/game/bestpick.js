@@ -13,11 +13,9 @@ import { isGunId, loadBestRounds } from './rounds.js';
 
 function slotGain(game, s, slot, basis) {
   const eqp = game.equipment, worn = eqp.get(slot), q = s.q || null;
-  // Each loadout gets the glyphs on the pieces it would wear.
+  // Score the candidate with the glyphs it would wear after the swap.
   const score = basis === 'potential' ? fullyUpgradedScore : gearScore;
-  const candidate = basis === 'current'
-    ? scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q)
-    : score(game, slot, s.id, q);
+  const candidate = scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q, { potential: basis === 'potential' });
   return candidate - score(game, slot, worn, eqp.qualityIn(slot));
 }
 
@@ -117,7 +115,7 @@ function previewBestGear(game) {
   view.inventory = new Inventory(bus, game.inventory.minSize);
   view.inventory.slots = game.inventory.serialize();
   if (game.enchanting) {
-    view.enchanting = Object.assign(Object.create(game.enchanting), { game: view, _fx: null });
+    view.enchanting = Object.assign(Object.create(game.enchanting), { game: view, glyphs: { ...game.enchanting.glyphs }, _fx: null });
     bus.on('equipment', () => { view.enchanting._fx = null; });
   }
   applyBestGear(view);
@@ -139,18 +137,22 @@ export function upgradeSlots(game) {
 export function wornSnapshot(eq) {
   const q = {};
   for (const s of EQUIP_SLOTS) q[s] = eq.qualityIn(s);
-  return { slots: { ...eq.slots }, q, r: { ...eq.refines }, or: { ...eq.offRefines }, e: { ...eq.enchants }, oe: { ...eq.offEnchants }, ammo: eq.ammo?.id || null };
+  return {
+    slots: { ...eq.slots }, q, r: { ...eq.refines }, or: { ...eq.offRefines }, e: { ...eq.enchants }, oe: { ...eq.offEnchants },
+    glyphs: { ...eq.game?.enchanting?.glyphs }, ammo: eq.ammo?.id || null,
+  };
 }
 
 /** What changed between two snapshots: [{ slot, from, to, q, carried }], one
  *  per slot whose piece or quality changed (`carried`: the new piece took
- *  over ★ or lines), and { slot: 'ammo', from, to } when the rounds changed. */
+ *  over stars, enchantments or glyphs), and { slot: 'ammo', from, to } when the rounds changed. */
 export function wornChanges(a, b) {
   const out = [];
   for (const slot of EQUIP_SLOTS) {
     const from = a.slots[slot] || null, to = b.slots[slot] || null;
     if (from === to && (a.q[slot] || null) === (b.q[slot] || null)) continue;
-    const carried = !!to && ((b.r[to] || 0) > (a.r[to] || 0) || (b.or[to] || 0) > (a.or[to] || 0) || b.e[to] !== a.e[to] || b.oe[to] !== a.oe[to]);
+    const carried = !!to && ((b.r[to] || 0) > (a.r[to] || 0) || (b.or[to] || 0) > (a.or[to] || 0)
+      || b.e[to] !== a.e[to] || b.oe[to] !== a.oe[to] || a.glyphs[to] !== b.glyphs[to]);
     out.push({ slot, from, to, q: b.q[slot] || null, carried });
   }
   if (a.ammo !== b.ammo) out.push({ slot: 'ammo', from: a.ammo, to: b.ammo });

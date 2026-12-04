@@ -7,13 +7,16 @@ import assert from 'node:assert/strict';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { xpForLevel } from '../src/data/xp.js';
+import { glyphPower } from '../src/data/enchanting.js';
 import { Equipment } from '../src/game/equipment.js';
 import { planCarry, applyCarry, carrySummary } from '../src/game/carry.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
 import { MAX_REFINE } from '../src/game/refine.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { Game } from '../src/game/game.js';
 
 const CRIT = { stat: 'crit', value: 6 };
+const EMBER = { k: 'ember', t: 3, e: 2 };
 
 /** A level-80 hero of `cls` wearing `main` (and `off` in the off-hand), with an empty pack, saying things into `said`. */
 function hero(cls, main, off = null) {
@@ -168,6 +171,55 @@ test('the tooltip preview names what would carry over', () => {
   assert.equal(carrySummary(planCarry(e, 'rune_scimitar', 'weapon')), '★8 refine and +6% crit chance enchant');
 });
 
+test('manual upgrades trade glyphs into open sockets by power and preserve empowerment', () => {
+  const g = hero('swordsman', 'iron_sword');
+  g.skills.xp.enchanting = xpForLevel(100);
+  const en = g.enchanting;
+  const frost = { k: 'frost', t: 1, e: 0 }, storm = { k: 'storm', t: 2, e: 0 }, weak = { k: 'ember', t: 1, e: 0 };
+  en.glyphs.iron_sword = [EMBER, frost];
+  en.glyphs.rune_sword = [weak, storm];
+  const before = en.serialize();
+  const cmp = gearComparison(g, 'rune_sword');
+  assert.deepEqual(cmp.glyphs.next, ['Storm II', 'Ember III +2']);
+  assert.equal(carrySummary(cmp.carry), 'Ember III +2 glyph');
+  assert.deepEqual(en.serialize(), before, 'preview keeps both saved bindings in place');
+
+  equip(g, 'rune_sword');
+  assert.deepEqual(en.on('rune_sword'), [storm, EMBER]);
+  assert.deepEqual(en.on('iron_sword'), [frost, weak]);
+  assert.equal(en.power().ember, glyphPower(3, 2));
+  assert.ok(g.said.includes('Your Ember III +2 glyph carries over to your rune sword.'));
+  equip(g, 'iron_sword');
+  assert.deepEqual(en.on('rune_sword'), [storm, EMBER], 'downgrading keeps the stronger bindings where they are');
+});
+
+test('armour transfers its strongest glyph and keeps exactly one glyph per piece', () => {
+  const g = hero('swordsman', 'iron_sword');
+  g.equipment.set('body', 'bronze_platebody');
+  const en = g.enchanting;
+  const ward = { k: 'ward', t: 2, e: 1 }, thorns = { k: 'thorns', t: 1, e: 0 };
+  en.glyphs.bronze_platebody = [ward];
+  en.glyphs.rune_platebody = [thorns];
+
+  equip(g, 'rune_platebody');
+  assert.deepEqual(en.on('rune_platebody'), [ward]);
+  assert.deepEqual(en.on('bronze_platebody'), [thorns]);
+  assert.equal(en.power().ward, glyphPower(2, 1));
+});
+
+test('an existing glyph in a now-locked socket keeps its position during an upgrade', () => {
+  const g = hero('swordsman', 'iron_sword');
+  g.skills.xp.enchanting = xpForLevel(55);
+  const en = g.enchanting;
+  const frost = { k: 'frost', t: 1, e: 0 }, storm = { k: 'storm', t: 2, e: 0 };
+  en.glyphs.iron_sword = [EMBER];
+  en.glyphs.rune_sword = [frost, storm];
+
+  equip(g, 'rune_sword');
+  assert.deepEqual(en.on('rune_sword'), [EMBER, storm]);
+  assert.deepEqual(en.on('iron_sword'), [frost]);
+});
+
 test('dual wielding: each hand carries on its own, and not while the old type is in the other hand', () => {
   // The off-hand's scimitar passes its upgrades to a better off-hand scimitar; the main hand is untouched.
   const g = hero('corsair', 'rune_scimitar', 'iron_scimitar');
@@ -182,15 +234,30 @@ test('dual wielding: each hand carries on its own, and not while the old type is
   // A pair of iron scimitars: replacing one leaves the upgrades with the other (they share them)...
   const h = hero('corsair', 'iron_scimitar', 'iron_scimitar');
   h.equipment.refines.iron_scimitar = 5;
+  h.enchanting.glyphs.iron_scimitar = [EMBER];
   equip(h, 'rune_scimitar');
   assert.equal(h.equipment.get('weapon'), 'rune_scimitar');
   assert.equal(h.equipment.refineLevel('iron_scimitar'), 5, 'still in use in the off-hand');
   assert.equal(h.equipment.refineLevel('rune_scimitar'), 0);
+  assert.deepEqual(h.enchanting.on('iron_scimitar'), [EMBER]);
+  assert.deepEqual(h.enchanting.on('rune_scimitar'), []);
   // ...and replacing the second one carries them over.
   equip(h, 'mithril_scimitar', { offhand: true });
   assert.equal(h.equipment.get('shield'), 'mithril_scimitar');
   assert.equal(h.equipment.refineLevel('mithril_scimitar'), 5);
   assert.equal(h.equipment.refineLevel('iron_scimitar'), 0);
+  assert.deepEqual(h.enchanting.on('iron_scimitar'), []);
+  assert.deepEqual(h.enchanting.on('mithril_scimitar'), [EMBER]);
+});
+
+test('a main-hand upgrade takes the shared glyph when it also stows the twin', () => {
+  const g = hero('corsair', 'iron_scimitar', 'iron_scimitar');
+  g.enchanting.glyphs.iron_scimitar = [EMBER];
+  equip(g, 'rune_parang');
+  assert.equal(g.equipment.get('weapon'), 'rune_parang');
+  assert.equal(g.equipment.get('shield'), null);
+  assert.deepEqual(g.enchanting.on('iron_scimitar'), []);
+  assert.deepEqual(g.enchanting.on('rune_parang'), [EMBER]);
 });
 
 test('Equip best carries upgrades over too', () => {
@@ -215,6 +282,7 @@ test('Equip best carries the full refine and enchant lines when its winner ranks
   e.refines.merlion_blade = 3;
   e.enchants.starmetal_sword = [CRIT];
   e.enchants.merlion_blade = [{ stat: 'haste', value: 7 }];
+  g.enchanting.glyphs.starmetal_sword = [EMBER];
   g.inventory.add('merlion_blade', 1);
   assert.equal(planCarry(e, 'merlion_blade', 'weapon'), null, 'the manual comparison ranks the blade lower');
 
@@ -224,6 +292,8 @@ test('Equip best carries the full refine and enchant lines when its winner ranks
   assert.equal(e.refineLevel('starmetal_sword'), 3);
   assert.deepEqual(e.enchantLines('merlion_blade'), [{ stat: 'haste', value: 7 }, CRIT]);
   assert.deepEqual(e.enchantLines('starmetal_sword'), []);
+  assert.deepEqual(g.enchanting.on('merlion_blade'), [EMBER]);
+  assert.deepEqual(g.enchanting.on('starmetal_sword'), []);
   assert.equal(g.equipBest(), 0);
 });
 

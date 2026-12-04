@@ -516,7 +516,7 @@ test('a save from before Enchanting loads at level 1 with no glyphs; a new save 
   assert.equal(g3.enchanting.charm.ms, 123000);
 });
 
-test('Equip best upgrades a glyphed main-hand weapon and leaves the glyph on the old item', () => {
+test('Equip best upgrades a glyphed main-hand weapon and carries the glyph to the new item', () => {
   const g = newGame('swordsman');
   const sword = g.equipment.get('weapon'), replacement = 'rune_sword', glyph = glyphId('ember', 1);
   setLevel(g, 'attack', 200);
@@ -529,9 +529,9 @@ test('Equip best upgrades a glyphed main-hand weapon and leaves the glyph on the
   assert.equal(g.equipBest(), 1);
   assert.equal(g.equipment.get('weapon'), replacement);
   assert.ok(g.inventory.has(sword));
-  assert.deepEqual(g.enchanting.on(sword), [{ k: 'ember', t: 1, e: 0 }]);
-  assert.deepEqual(g.enchanting.on(replacement), []);
-  assert.equal(g.enchanting.power().ember, undefined);
+  assert.deepEqual(g.enchanting.on(sword), []);
+  assert.deepEqual(g.enchanting.on(replacement), [{ k: 'ember', t: 1, e: 0 }]);
+  assert.equal(g.enchanting.power().ember, glyphPower(1));
 });
 
 // ---------------- The second circle and the chance kinds ----------------

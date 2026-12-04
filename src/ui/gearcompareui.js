@@ -88,9 +88,8 @@ function detailsHTML(data, source) {
     stowed ? `Equipping stows ${getItem(stowed).name} from your off-hand` : '',
     ...data.gainedSets.map((name) => `Completes ${name} set`),
     ...data.lostSets.map((name) => `Removes ${name} set bonus`),
-    // Glyphs bound on either piece (Enchanting): they stay on their own item.
-    data.glyphs?.next.length ? `Glyphs on it: ${data.glyphs.next.join(', ')}` : '',
-    data.glyphs?.worn.length ? `Your worn piece's glyphs stay on it: ${data.glyphs.worn.join(', ')}${data.glyphs.next.length ? '' : ' (the new piece has none)'}` : '',
+    data.glyphs?.next.length ? `${carry?.glyphs ? 'Glyphs after equipping' : 'Glyphs on it'}: ${data.glyphs.next.join(', ')}` : '',
+    data.glyphs?.worn.length ? `Currently equipped glyphs: ${data.glyphs.worn.join(', ')}` : '',
   ].filter(Boolean);
   const requirements = checks.length ? `<section class="gc-req"><h3>Equip requirements</h3><ul>${checks.map(({ label, detail, met }) =>
     `<li><span><b>${esc(label)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span><b class="${met ? 'gc-met' : 'gc-locked'}">${met ? 'Met' : 'Unmet'}</b></li>`).join('')}</ul></section>` : '';

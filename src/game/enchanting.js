@@ -10,7 +10,8 @@
 //   Binding    a glyph goes into a socket on a piece of gear and stays there.
 //              Like refine stars and enchant lines it belongs to the item
 //              (every copy shares it), so it carries on through a bank trip or
-//              a respec. A weapon has two sockets (the second from Enchanting
+//              a respec. Gear upgrades can move it to the better piece with
+//              its empowerment. A weapon has two sockets (the second from Enchanting
 //              60), everything else one. Binding over a socket's glyph
 //              replaces it; a higher tier of the same kind keeps its
 //              empowerment, so upgrading never throws shards away.
@@ -126,6 +127,29 @@ export function socketCount(game, id) {
 }
 /** "Ember III +2" */
 export const glyphLabel = (g) => `${GLYPH_KINDS[g.k].name} ${GLYPH_TIERS[g.t - 1].n}${g.e ? ` +${g.e}` : ''}`;
+
+/** Fill the new piece's sockets with the strongest glyphs across both pieces.
+ *  Ties favour glyphs already on the new one. The rest stay bound to the old piece. */
+export function planGlyphCarry(enchanting, from, to) {
+  if (!enchanting?.has(from)) return null;
+  const side = gearSide(to);
+  if (!side || gearSide(from) !== side) return null;
+  const sockets = socketCount(enchanting.game, to);
+  const toGlyphs = enchanting.on(to);
+  const byPower = (glyph) => ({ glyph, power: glyphPower(glyph.t, glyph.e) });
+  const worn = enchanting.on(from).map(byPower);
+  const incoming = toGlyphs.slice(0, sockets).map(byPower);
+  const ranked = [...incoming, ...worn].sort((a, b) => b.power - a.power);
+  const kept = new Set(ranked.slice(0, sockets));
+  const moved = worn.filter((entry) => kept.has(entry)).map(({ glyph }) => glyph);
+  if (!moved.length) return null;
+  return {
+    moved,
+    // A previously bound glyph in a locked socket stays in its original slot.
+    next: [...incoming.filter((entry) => kept.has(entry)).map(({ glyph }) => glyph), ...moved, ...toGlyphs.slice(sockets)],
+    oldLeft: [...worn, ...incoming].filter((entry) => !kept.has(entry)).map(({ glyph }) => glyph),
+  };
+}
 
 export class Enchanting {
   constructor(game) {
