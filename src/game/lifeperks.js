@@ -31,54 +31,51 @@ export const LIFE_PERK_TOP_OVER = 0.5;
 // skill -> { stat, max (the value at LIFE_PERK_FULL_LEVEL), label, unit }.
 // stat 'dmgPct' is damage for every style: Physical and Magic damage bonus
 // +max% (see lifePerkTotals).
-// Retuned (Nov 2026, the owner's ask) so each is worth about the same: at
-// level 200 most add some 12-16% to a top fighter's damage against a boss
-// (statworth.js). Smithing's armour pierce is worth more against armoured bosses
-// and was left as it was. Fishing was +60 flat power, which faded to almost
-// nothing next to endgame weapons (600+): it is a percentage now.
+// These values give most perks a similar impact on endgame damage (statworth.js).
+// Smithing's armour pierce is especially useful against armoured bosses.
 export const LIFE_PERKS = {
-  mining: { stat: 'critDmg', max: 60, label: 'crit damage', unit: '%' },
-  smithing: { stat: 'pierce', max: 15, label: 'armour pierce', unit: '%' },
-  crafting: { stat: 'crit', max: 15, label: 'crit chance', unit: '%' },
-  fishing: { stat: 'dmgPct', max: 10, label: 'damage (every style)', unit: '%' },
-  cooking: { stat: 'mobDmg', max: 20, label: 'damage vs normal monsters', unit: '%' },
-  firemaking: { stat: 'magPct', max: 15, label: 'Magic bonus', unit: '%' },
-  woodcutting: { stat: 'atkPct', max: 15, label: 'Physical damage bonus (melee and ranged)', unit: '%' },
-  fletching: { stat: 'haste', max: 15, label: 'attack speed', unit: '%' },
-  herblore: { stat: 'lifesteal', max: 8, label: 'lifesteal', unit: '%' },
-  hunter: { stat: 'bossDmg', max: 20, label: 'boss and champion damage', unit: '%' },
-  farming: { stat: 'aoe', max: 30, label: 'area damage', unit: '%' },
+  mining: { stat: 'critDmg', max: 63, label: 'crit damage', unit: '%' },
+  smithing: { stat: 'pierce', max: 15.8, label: 'armour pierce', unit: '%' },
+  crafting: { stat: 'crit', max: 15.8, label: 'crit chance', unit: '%' },
+  fishing: { stat: 'dmgPct', max: 10.5, label: 'damage (every style)', unit: '%' },
+  cooking: { stat: 'mobDmg', max: 21, label: 'damage vs normal monsters', unit: '%' },
+  firemaking: { stat: 'magPct', max: 15.8, label: 'Magic bonus', unit: '%' },
+  woodcutting: { stat: 'atkPct', max: 15.8, label: 'Physical damage bonus (melee and ranged)', unit: '%' },
+  fletching: { stat: 'haste', max: 15.8, label: 'attack speed', unit: '%' },
+  herblore: { stat: 'lifesteal', max: 8.4, label: 'lifesteal', unit: '%' },
+  hunter: { stat: 'bossDmg', max: 21, label: 'boss and champion damage', unit: '%' },
+  farming: { stat: 'aoe', max: 31.5, label: 'area damage', unit: '%' },
   // Kampong Keeping: a sturdy farmhand, as a little more area damage (Farming's stat: the two add up).
-  kampong_keeping: { stat: 'aoe', max: 15, label: 'area damage', unit: '%' },
-  thieving: { stat: 'extra', max: 12, label: 'chance of an extra strike', unit: '%' },
+  kampong_keeping: { stat: 'aoe', max: 15.8, label: 'area damage', unit: '%' },
+  thieving: { stat: 'extra', max: 12.6, label: 'chance of an extra strike', unit: '%' },
   // Diving shares Fishing's stat (the sea's own perk): the two add up.
-  diving: { stat: 'dmgPct', max: 10, label: 'damage (every style)', unit: '%' },
+  diving: { stat: 'dmgPct', max: 10.5, label: 'damage (every style)', unit: '%' },
   // Shares Cooking's stat (it adds to it): a sturdy home and a steady hand.
-  construction: { stat: 'mobDmg', max: 15, label: 'damage vs normal monsters', unit: '%' },
+  construction: { stat: 'mobDmg', max: 15.8, label: 'damage vs normal monsters', unit: '%' },
   // Shares Fletching's stat (it adds to it): quick hands at the wok.
-  hawkering: { stat: 'haste', max: 12, label: 'attack speed', unit: '%' },
+  hawkering: { stat: 'haste', max: 12.6, label: 'attack speed', unit: '%' },
   // Archaeology: the patience of a dig, as a little more crit damage (Mining's stat: the two add up).
-  archaeology: { stat: 'critDmg', max: 30, label: 'crit damage', unit: '%' },
+  archaeology: { stat: 'critDmg', max: 31.5, label: 'crit damage', unit: '%' },
   // Orchid Breeding: a breeder's patience across a whole bench, as a little area damage (Farming's stat: the two add up).
-  orchids: { stat: 'aoe', max: 15, label: 'area damage', unit: '%' },
+  orchids: { stat: 'aoe', max: 15.8, label: 'area damage', unit: '%' },
   // Enchanting: an eye for where a great foe's power runs thin (Hunter's stat: the two add up).
-  enchanting: { stat: 'bossDmg', max: 10, label: 'boss and champion damage', unit: '%' },
+  enchanting: { stat: 'bossDmg', max: 10.5, label: 'boss and champion damage', unit: '%' },
   // Beekeeping: a bee's quick sting, as a little crit chance (Crafting's stat: the two add up).
-  beekeeping: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
+  beekeeping: { stat: 'crit', max: 8.4, label: 'crit chance', unit: '%' },
   // Tinkering: a tinker's eye for the weak joint in armour (Smithing's stat: the two add up).
-  tinkering: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
+  tinkering: { stat: 'pierce', max: 8.4, label: 'armour pierce', unit: '%' },
   // Wau Kite-making: a quick hand on the string, as a little chance of an extra strike (Thieving's stat: the two add up).
-  wau: { stat: 'extra', max: 6, label: 'chance of an extra strike', unit: '%' },
+  wau: { stat: 'extra', max: 6.3, label: 'chance of an extra strike', unit: '%' },
   // Songbird Keeping: an ear for the wild, as a little more damage against normal monsters (Cooking's stat: they add up).
-  songbirds: { stat: 'mobDmg', max: 8, label: 'damage vs normal monsters', unit: '%' },
-  sailing: { stat: 'pierce', max: 8, label: 'armour pierce', unit: '%' },
-  photography: { stat: 'crit', max: 8, label: 'crit chance', unit: '%' },
-  textile_arts: { stat: 'lifesteal', max: 4, label: 'lifesteal', unit: '%' },
-  music: { stat: 'haste', max: 8, label: 'attack speed', unit: '%' },
-  foraging: { stat: 'mobDmg', max: 6, label: 'damage vs normal monsters', unit: '%' },
-  pottery: { stat: 'pierce', max: 4, label: 'armour pierce', unit: '%' },
-  tea_blending: { stat: 'lifesteal', max: 3, label: 'lifesteal', unit: '%' },
-  papermaking: { stat: 'crit', max: 4, label: 'crit chance', unit: '%' },
+  songbirds: { stat: 'mobDmg', max: 8.4, label: 'damage vs normal monsters', unit: '%' },
+  sailing: { stat: 'pierce', max: 8.4, label: 'armour pierce', unit: '%' },
+  photography: { stat: 'crit', max: 8.4, label: 'crit chance', unit: '%' },
+  textile_arts: { stat: 'lifesteal', max: 4.2, label: 'lifesteal', unit: '%' },
+  music: { stat: 'haste', max: 8.4, label: 'attack speed', unit: '%' },
+  foraging: { stat: 'mobDmg', max: 6.3, label: 'damage vs normal monsters', unit: '%' },
+  pottery: { stat: 'pierce', max: 4.2, label: 'armour pierce', unit: '%' },
+  tea_blending: { stat: 'lifesteal', max: 3.2, label: 'lifesteal', unit: '%' },
+  papermaking: { stat: 'crit', max: 4.2, label: 'crit chance', unit: '%' },
 };
 export const LIFE_PERK_SKILLS = Object.keys(LIFE_PERKS);
 // Life skill level-ups mention the perk on every multiple of this (of 50 past

@@ -244,11 +244,11 @@ const GREET_EVERY = 8, GREET_RANGE = 6;
 // perks: movement used to grow without limit (+1000% at 9999, crossing the map
 // in seconds) and attack speed tapered to +100%, ten times Fletching's full perk.
 // Movement: about +12% at 99, +38% at 1000, +49% at 9999, +49.5% at 30,000.
-// Attacks:  about +7% at 99, +38% at 1000, +68% at 9999, +73% at 30,000 (the
+// Attacks:  about +7% at 99, +38% at 1000, +68.5% at 9999, +73% at 30,000 (the
 // owner raised the cap from 30% to 75%). Agility goes on to 30,000 with the
 // other life skills, but these keep their caps, so walking and auto-travel stay sane.
 export const AGILITY_MOVE_MAX = 50, AGILITY_MOVE_HALF = 300;
-export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 1000;
+export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 950;
 // Merchant: every coin throw costs 1 coin + 1 per 10 Ranged levels, and skills
 // cost coins instead of adrenaline (the adrenaline cost x this, x2 per 100 Ranged).
 const COIN_SKILL_MULT = 20;

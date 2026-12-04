@@ -1,8 +1,7 @@
 // The life skills go to level 30,000 (the owner's ask); Defence, Hitpoints,
-// Prayer and Slayer stay at 9999 and Melee, Ranged and Magic at 99,999. Every
-// life-skill bonus is exactly as it was up to 9999 (checked against values
-// recorded before the change), then keeps growing at the pace it had just
-// below 9999 to 30,000. Chances stop at 100%.
+// Prayer and Slayer stay at 9999 and Melee, Ranged and Magic at 99,999.
+// Life-skill bonuses keep growing past 9999 at the same pace up to 30,000.
+// Chances stop at 100%.
 import './seed.mjs';   // seeded Math.random, and the level haul, unlocks and jackpots off
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,21 +58,22 @@ const BONUS = {
   extraGem: (l) => extraChance(gem, l),
   extraSmith: (l) => extraChance(smith, l),
 };
-// Recorded on origin/main before the change (tools: a script calling each of these).
+// Combat perks use the current tuning. Training bonuses are recorded from
+// before the life-skill cap was raised from 9999.
 const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'schoolBonus', 'schoolBonusTop', 'greenFingers.1', 'greenFingers.300', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
-const BEFORE = {
+const EXPECTED = {
   1: [0, 0, 0, 0, 1, 0, 0, 50, 0, -2.99, 0.05, 0.075, 0, 0, 0, 0],
-  50: [14.8, 2.5, 2, 3, 1, 9.8, 50, 100, 0.49, -2.5, 0.05, 0.075, 0, 0, 0, 0],
-  99: [29.5, 4.9, 3.9, 5.9, 1, 19.6, 50, 100, 0.501206272618, -2.01, 0.05, 0.075, 0, 0, 0, 0],
-  200: [60, 10, 8, 12, 1.005101010101, 39.8, 100, 150, 0.503744471251, -1, 0.055, 0.0825, 0, 0, 0, 0],
-  251: [61.9, 10.3, 8.3, 12.4, 1.007676767677, 50, 100, 150, 0.505026135907, -0.49, 0.055, 0.0825, 0, 0, 0, 0],
-  500: [71.3, 11.9, 9.5, 14.3, 1.020252525253, 50.638592531801, 102, 152, 0.511283675111, 0.5038864131, 0.0625, 0.09375, 0, 0, 0, 0],
-  960: [88.5, 14.8, 11.8, 17.7, 1.043484848485, 51.818321707017, 104, 154, 0.522843787696, 0.515804746606, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
-  1000: [90, 15, 12, 18, 1.045505050505, 51.920906852688, 104, 154, 0.523849014877, 0.516841123432, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
-  1647: [92.2, 15.4, 12.3, 18.4, 1.078181818182, 53.580221583915, 107, 157, 0.540108564536, 0.533604518603, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
-  5000: [103.3, 17.2, 13.8, 20.7, 1.247525252525, 62.179421419778, 124, 174, 0.624371733012, 0.620478806094, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
-  9998: [120, 20, 16, 24, 1.499949494949, 74.997435371358, 149, 199, 0.74997486932, 0.749974090579, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
-  9999: [120, 20, 16, 24, 1.5, 75, 150, 200, 0.75, 0.75, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
+  50: [15.5, 2.6, 2.1, 3.1, 1, 9.8, 50, 100, 0.49, -2.5, 0.05, 0.075, 0, 0, 0, 0],
+  99: [31, 5.2, 4.1, 6.2, 1, 19.6, 50, 100, 0.501206272618, -2.01, 0.05, 0.075, 0, 0, 0, 0],
+  200: [63, 10.5, 8.4, 12.6, 1.005101010101, 39.8, 100, 150, 0.503744471251, -1, 0.055, 0.0825, 0, 0, 0, 0],
+  251: [65, 10.8, 8.7, 13, 1.007676767677, 50, 100, 150, 0.505026135907, -0.49, 0.055, 0.0825, 0, 0, 0, 0],
+  500: [74.8, 12.5, 10, 15, 1.020252525253, 50.638592531801, 102, 152, 0.511283675111, 0.5038864131, 0.0625, 0.09375, 0, 0, 0, 0],
+  960: [92.9, 15.5, 12.4, 18.6, 1.043484848485, 51.818321707017, 104, 154, 0.522843787696, 0.515804746606, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
+  1000: [94.5, 15.8, 12.6, 18.9, 1.045505050505, 51.920906852688, 104, 154, 0.523849014877, 0.516841123432, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
+  1647: [96.8, 16.1, 12.9, 19.4, 1.078181818182, 53.580221583915, 107, 157, 0.540108564536, 0.533604518603, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
+  5000: [108.5, 18.1, 14.5, 21.7, 1.247525252525, 62.179421419778, 124, 174, 0.624371733012, 0.620478806094, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
+  9998: [126, 21, 16.8, 25.2, 1.499949494949, 74.997435371358, 149, 199, 0.74997486932, 0.749974090579, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
+  9999: [126, 21, 16.8, 25.2, 1.5, 75, 150, 200, 0.75, 0.75, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
 };
 // The chances among them, which stop at 100% (levelHaulPct is a percentage).
 const CHANCE = { levelHaulPct: 100, 'greenFingers.1': 1, 'greenFingers.300': 1, jackpotBase: 1, jackpotBestTool: 1, extraLogsOre: 1, extraFish: 1, extraGem: 1, extraSmith: 1 };
@@ -104,11 +104,11 @@ test('the XP table and levelForXp run to 30,000 for a life skill', () => {
   assert.equal(levelForXp(top), MAX_LEVEL);
 });
 
-test('every life-skill bonus is as it was at or below 9999', () => {
-  for (const [L, row] of Object.entries(BEFORE)) {
+test('life-skill combat and training bonuses match their expected values up to 9999', () => {
+  for (const [L, row] of Object.entries(EXPECTED)) {
     KEYS.forEach((k, i) => {
       const v = BONUS[k](Number(L));
-      assert.ok(Math.abs(v - row[i]) < 1e-9, `${k} at ${L}: ${v}, was ${row[i]}`);
+      assert.ok(Math.abs(v - row[i]) < 1e-9, `${k} at ${L}: ${v}, expected ${row[i]}`);
     });
   }
   // towardTop and pastSure themselves: 1 at 9999, as before.
@@ -139,9 +139,8 @@ test('past 9999 each bonus keeps growing at the pace it had just below 9999, up 
     const below = f(MAX_LEVEL) - f(MAX_LEVEL - 1000), above = f(MAX_LEVEL + 1000) - f(MAX_LEVEL);
     assert.ok(Math.abs(above - below) <= 1.01 && above > 0, `${k}: +${below} over the 1000 levels below 9999, +${above} over the 1000 above`);
   }
-  // The values the PR quotes.
-  assert.equal(lifePerkValue('mining', 20000), 153.3);
-  assert.equal(lifePerkValue('mining', LIFE_MAX_LEVEL), 186.7);
+  assert.equal(lifePerkValue('mining', 20000), 161);
+  assert.equal(lifePerkValue('mining', LIFE_MAX_LEVEL), 196);
   assert.equal(unlockGrowth(LIFE_MAX_LEVEL).toFixed(2), '2.51');
   assert.equal(levelHaulPct(LEVEL_HAUL_SURE), 100);
   assert.ok(levelHaulPct(LEVEL_HAUL_SURE - 1) < 100);
@@ -190,6 +189,7 @@ test('a life skill trains to 30,000 in a headless game, and a save at the old 99
   assert.equal(g2.skills.level('defence'), MAX_LEVEL);
   // Agility's movement and attack speed keep their ceilings (game.js).
   assert.ok(g.agilitySpeed() < 50 && g.agilityAttackSpeed() < 75, `${g.agilitySpeed()}% / ${g.agilityAttackSpeed()}%`);
+  assert.equal(g.agilityAttackSpeed().toFixed(2), '72.70', 'attack speed with the faster progression');
 });
 
 test("the skill guide's XP an hour stays a real number at 30,000, with every extra on", () => {
