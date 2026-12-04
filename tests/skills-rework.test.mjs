@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/data/abilities.js';
@@ -40,7 +41,7 @@ const AFTER_REWORK = new Set(['twin_fists', 'inner_focus', 'deflecting_palms', '
 test('every class skill (Z, X, C, B) is 20-35% quicker to come back; ultimates still need a full bar', () => {
   for (const a of ABILITIES) {
     if (a.key === 'V') continue;   // Second Wind, the shared heal, is unchanged
-    if (AFTER_REWORK.has(a.id)) {
+    if (AFTER_REWORK.has(a.id) || PROFESSION_BY_ID[a.cls]) {
       assert.ok(ABILITIES.some((b) => OLD_CD[b.id] && b.key === a.key && b.cd === a.cd), `${a.id}: a reworked ${a.key} cooldown (${a.cd})`);
       if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} spends the whole bar`);
       continue;
@@ -65,7 +66,9 @@ test('every class has an offensive part in every slot: strikes on buffs, strike-
     // its skills became pure damage buffs at the owner's request (ranger-buffs.test.mjs).
     const x = set.find((a) => a.key === 'X');
     if (c.id === 'ranger') { assert.ok(!x.strike, 'the Ranger\'s Steady Aim is a buff, no strike'); continue; }
-    assert.ok(x.strike && (x.strike.dmgMul || x.strike.hits), `${c.name}: ${x.name} strikes`);
+    if (PROFESSION_BY_ID[c.id]) {
+      assert.ok(x.kind === 'attack' && x.instant && x.professionSpend > 0, `${c.name}: ${x.name} strikes and spends the class resource`);
+    } else assert.ok(x.strike && (x.strike.dmgMul || x.strike.hits), `${c.name}: ${x.name} strikes`);
   }
   // Guards strike back, and every description mentions its numbers.
   for (const a of ABILITIES.filter((x) => x.kind === 'guard')) assert.ok(a.counter > 0, `${a.id} strikes back`);

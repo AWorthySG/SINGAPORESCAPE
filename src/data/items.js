@@ -1112,7 +1112,7 @@ const UNIQUE_TYPE = { tiger_kris: 'dagger', merlion_blade: 'sword', cursed_cutla
 // Secondary weapon types: each class wields one (SECONDARY_WEAPON in classes.js). Most have
 // no class of their own; orbs and censers are also the Priest's and the Zealot's own types,
 // each the other's second weapon.
-export const SECONDARY_WEAPON_TYPES = ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves', 'censer'];
+export const SECONDARY_WEAPON_TYPES = ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves', 'censer', 'wand'];
 // Each type once, though a type may be one class's own and another's second (a Set keeps the order).
 export const ALL_WEAPON_TYPES = [...new Set([...WEAPON_TYPES, ...SECONDARY_WEAPON_TYPES])];
 const MELEE_FAMILIES = [...WEAPON_TYPES.slice(0, 12), 'parang', 'kerambit', 'toya', 'knuckles', 'monk_gloves'].sort((a, b) => b.length - a.length);   // '2h_sword' before 'sword'

@@ -16,7 +16,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_GRIPS, drawProfessionLoadout } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2381,7 +2381,7 @@ function townAcc(ctx, p) {
 // Job classes with their own painted hero (assets/creatures/hero/<classId>.webp)
 // use it in place of their style's art.
 export const HERO_STYLES = ['melee', 'ranged', 'magic'];
-export const CLASS_HERO_ART = new Set(['rogue', 'swordsman', 'samurai', 'berserker', 'paladin', 'sorcerer', 'dancer', 'lancer', 'juggernaut', 'brawler', 'corsair', 'ranger', 'halberdier', 'gladiator', 'pistoler', 'ninja', 'merchant', 'knight', 'archer', 'wizard', 'sniper', 'monk', 'priest', 'zealot', ...Object.keys(PROFESSION_GRIPS)]);
+export const CLASS_HERO_ART = new Set(['rogue', 'swordsman', 'samurai', 'berserker', 'paladin', 'sorcerer', 'dancer', 'lancer', 'juggernaut', 'brawler', 'corsair', 'ranger', 'halberdier', 'gladiator', 'pistoler', 'ninja', 'merchant', 'knight', 'archer', 'wizard', 'sniper', 'monk', 'priest', 'zealot', ...PROFESSION_RIG_CLASSES]);
 export const heroArtSrc = (classId) => (CLASS_HERO_ART.has(classId) ? `assets/creatures/hero/${classId}.webp` : null);
 const _heroImg = {};
 function heroImage(style) {
@@ -2638,7 +2638,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const accent = classAccent(opts.jobClass || anim?.jobClass);
   const exact = exactWeapons(opts);
   const fancy = !opts.low && !anim?.low && !calm;
-  const profession = PROFESSION_GRIPS[opts.jobClass];
+  const profession = PROFESSION_RIG_CLASSES.includes(opts.jobClass);
   const himg = exact && !profession ? null : heroBodyImage(opts.jobClass, style);
   const canPaint = exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
     : himg?.complete && himg.naturalWidth;
@@ -2709,14 +2709,13 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
       const layered = !puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
-        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts)));
+        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
         heroPuppet(c, pic, w, h, gait, t, calm, rear, () => {
-          if (profession) drawProfessionLoadout(c, opts, pic, w, h, HERO_ART_FEET);
-          else if (exact) puppetEquipment(c, opts, rear, rear || anim?.theft ? 1 : 1 - workMix);
+          if (exact && puppet) puppetEquipment(c, opts, rear, rear || anim?.theft ? 1 : 1 - workMix);
           if (!rear && working && workReady && (!exact || (!anim.theft && workMix > 0.01))) {
             const joints = PUPPET_WORK[opts.jobClass];
             c.save();

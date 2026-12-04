@@ -1056,8 +1056,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const classGearFallback = {
     ...rewardFallback, hands: I.kampong_gauntlets, feet: I.bronze_boots,
   };
-  for (const { id, classId, slot } of CLASS_EQUIPMENT) {
-    if (!PROFESSION_BY_ID[classId]) ITEM_ART.add(id);
+  for (const { id, slot } of CLASS_EQUIPMENT) {
+    ITEM_ART.add(id);
     I[id] = classGearFallback[slot];
   }
   // Gameplay art pack: endgame fish and dishes, crops and seeds, brews, Hunter
@@ -1136,14 +1136,6 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const BORROW = {};
   const BORROW_ID = {};   // single items borrowing a sticker
   const BORROW_TINT = {};
-  const professionGearArt = {
-    hawker: 'brawler', fisher: 'juggernaut', tailor: 'swordsman', delivery_rider: 'ninja',
-    tuition_teacher: 'wizard', civil_servant: 'merchant',
-  };
-  for (const { id, classId } of CLASS_EQUIPMENT) {
-    const donor = professionGearArt[classId];
-    if (donor) BORROW_ID[id] = id.replace(classId, donor);
-  }   // optional per-item tint for a BORROW_ID sticker
   // A new boss's signature weapon borrows an older one made for the same class, turned to its own hue.
   for (const id of NEW_SIG) {
     if (ITEM_ART.has(id)) continue;   // its own sticker has arrived

@@ -38,7 +38,8 @@ Create six isolated item stickers for SingaporeScape on a transparent 1536 × 10
 
 ## Wiring and checks
 
-- Register new profession IDs in `src/data/professions.js`. `src/render/sprites.js` reads their art registration through `PROFESSION_GRIPS` in `src/render/professionArt.js`.
-- Measure each hand as a fraction of its cropped hero image. If a replacement painting moves the hands, update both grips together. The avatar draws the painted mitten back over the item’s handle.
+- Register new profession IDs in `src/data/professions.js`. `src/render/sprites.js` reads their art registration through `PROFESSION_RIG_CLASSES` in `src/render/professionArt.js`.
+- Cut six aligned layers from each finished hero. Export `body`, `head`, `near`, `far`, `left`, and `right` to `assets/creatures/hero/rig/<class>-<part>.webp`. All six layers use the same canvas as the cutout. Keep slight overlap at the sleeve seams and the tops of the shoes.
+- Measure each elbow and hand as a fraction of its cropped hero image. Keep the elbow inside the sleeve with enough overlap to rotate. The equipped item stays anchored at the moving hand, and the avatar draws the painted mitten back over its handle.
 - The first painted tool stickers provide the silhouettes for the metal tiers, ascended weapons, and A-Worthy items. Keep their shared grip points in `src/render/heldWeapons.js`. The skill icons pair the tool with a smaller combat-effect sticker.
 - Check the phone class picker, both facing directions, a hit, and a life-skill action after changing a cutout. Then run the render, hero-motion, and profession tests.
