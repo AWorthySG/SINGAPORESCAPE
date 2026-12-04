@@ -262,10 +262,16 @@ test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even af
   game._autoQuestTick();
   assert.equal(chooseQuest.mock.callCount(), 0);
 
+  const spot = game._nearestFree(p.x + 1, p.y);
+  const rat = game.spawnNpc('rat', spot.x, spot.y, { temporary: true, wander: 0 });
+  // Let the encounter finish before the tracker gets a tick.
+  const strike = t.mock.method(game, 'doPlayerAttack', (foe) => { foe.die(); p.clearAction(); });
+  p.attackCooldown = 1;
+  game.attackNpc(rat);
+  game._combatBeat();
   p.stopNow();
-  p.setAction({ type: 'attack', npc: attacker });
-  bossTrackTick(game);
-  p.clearAction();
+  assert.equal(strike.mock.callCount(), 1);
+  assert.equal(p.action, null);
   for (let tick = 1; tick < RESUME_IDLE; tick++) {
     game._autoBattleTick();
     assert.equal(bossTrackTick(game), null);

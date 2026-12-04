@@ -6774,6 +6774,11 @@ export class Game {
 
   attackNpc(npc) {
     if (!npc.attackable) { this.msg("You can't attack that."); return; }
+    if (this._followingBossTrip()) {
+      // A one-hit encounter can finish before the tracker sees an attack target.
+      this.bossTrack.fought = true;
+      this.bossTrack.idle = 0;
+    }
     const p0 = this.player;
     if (this.attackRange() > 1 && chebyshev(p0.x, p0.y, npc.x, npc.y) <= this.attackRange()) {
       // Bows and spells: already in reach, so shoot from right here.
