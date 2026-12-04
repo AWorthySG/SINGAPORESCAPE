@@ -3317,11 +3317,13 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
   }
   body:not(.reduce-motion) :is(#equipment-layout .equip-slot:has(> .aworthy-icon), #equipment-bonuses .eq-row > summary:has(.aworthy-icon)) {
     position: relative;
+    isolation: isolate;
   }
   body:not(.reduce-motion) :is(#equipment-layout .equip-slot:has(> .aworthy-icon), #equipment-bonuses .eq-row > summary:has(.aworthy-icon))::before {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
     pointer-events: none;
     background: linear-gradient(115deg, transparent 42%, #ffe6a34d 47%, #fffef5ae 50%, #c6edf14d 53%, transparent 58%)
