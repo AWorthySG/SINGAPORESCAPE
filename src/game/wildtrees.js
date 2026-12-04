@@ -70,7 +70,7 @@ export function wildTreeKind(zone, r) {
 
 /** Turn the reachable woodland into real trees and plant the wild ones.
  *  Returns { converted, planted }. */
-export function growWildTrees(game, clearings = []) {
+export function growWildTrees(game) {
   const world = game.world, w = world.width, h = world.mapHeight || world.height;
   const T = TERRAIN, idx = (x, y) => y * w + x, N = w * h;
   const rect = (grid, x0, y0, x1, y1) => {
@@ -95,7 +95,6 @@ export function growWildTrees(game, clearings = []) {
     const r = n.def?.attackable ? 1 : 2 + (n.wander || 0), x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
     rect(crowd, x - r, y - r, x + r, y + r);
   }
-  for (const { x, y, radius: r } of clearings) rect(crowd, x - r, y - r, x + r, y + r);
   const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
   for (const p of [...origins, world.respawnPoint].filter(Boolean)) rect(crowd, p.x - 4, p.y - 4, p.x + 4, p.y + 4);
   const home = game.home?.origin;   // the house, its pens, hives and kite pole go up here later
