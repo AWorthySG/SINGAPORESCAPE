@@ -44,6 +44,7 @@ export const QUALITY_RULES = {
   normal: { start: 0.278, from: 1, step: 0.5 },
   champion: { start: 0.6, from: 1, step: 0.65 },
   boss: { start: 1, from: 2, step: 0.7 },
+  crafted: { start: 0.4, from: 1, step: 0.6 },
 };
 // Each tier: its label, drop rarity, the ladder step it starts at, the share
 // it adds to the copy's stats (gain) and its colour in names and the chat.
@@ -84,8 +85,7 @@ export function qualityKey(step) {
   if (!step) return null;
   return step >= 10 ? 'mythic' : step >= 5 ? 'legendary' : step >= 3 ? 'epic' : step >= 2 ? 'superior' : 'fine';
 }
-/** Roll the quality a gear drop arrives with: a QUALITY key, or null for a plain drop.
- *  `source`: 'normal' | 'champion' | 'boss'. */
+/** Roll the quality of a new copy: a QUALITY key, or null for a plain copy. */
 export function rollQuality(source = 'normal', rand = Math.random) {
   return qualityKey(rollQualityStep(source, rand));
 }

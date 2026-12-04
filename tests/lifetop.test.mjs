@@ -171,7 +171,8 @@ test('smithing: once a hot crucible and flawless work are certain, a second extr
   const a = { type: 'smith', recipe: r };
   withRandom(0, () => makeBatch(g, a, (x) => runSkillAction(g, x, () => resolveSmith(g, x))));
   assert.equal(g.inventory.count('bronze_dagger'), 3, 'three daggers from one smith');
-  assert.ok(said.some((t) => t.startsWith('You smith 3 bronze daggers (2 extra from flawless work)')), said.join(' | '));
+  assert.equal(g.inventory.countQ('bronze_dagger', 'mythic'), 3, 'all pieces, including the extras, roll quality');
+  assert.ok(said.some((t) => t.startsWith('You smith 3 bronze daggers (2 extra from flawless work, 3 Mythic)')), said.join(' | '));
   // One piece made on its own says so too.
   g.inventory.add(r.bar, r.barCount);
   withRandom(0, () => resolveSmith(g, { recipe: r }));

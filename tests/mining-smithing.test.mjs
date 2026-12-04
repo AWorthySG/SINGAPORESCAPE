@@ -148,7 +148,7 @@ test('endgame smithing: every metal melee weapon and plate piece of each tier, a
   for (const t of TIERS) assert.ok(guideEntries('mining').some((e) => e.objIds?.includes(t.rock) && e.level === t.lvl), `${t.rock} in the Mining guide`);
 });
 
-test('smithed endgame gear needs the level and comes out plain (no quality, no mastery head start)', () => {
+test('smithed endgame gear needs the level and can roll Mythic without a mastery head start', () => {
   const g = newGame();
   if (!g.inventory.has('hammer')) g.inventory.add('hammer', 1);
   const anvil = g.world.objects.find((o) => o.def.type === 'anvil');
@@ -163,10 +163,15 @@ test('smithed endgame gear needs the level and comes out plain (no quality, no m
   assert.equal(g.inventory.count('obsidian_platebody'), 0, 'too low a level forges nothing');
   assert.ok(said.some((m) => m.includes(`Smithing level of ${r.level}`)));
   setLevel(g, 'smithing', r.level);
-  g.startSmith(r, anvil); step(g, 4);
+  const random = Math.random;
+  try {
+    Math.random = () => g.inventory.has(r.result) ? 0.99 : 0;
+    g.startSmith(r, anvil); step(g, 4);
+  } finally { Math.random = random; }
   assert.ok(g.inventory.count('obsidian_platebody') >= 2, 'forged from 5 bars each');
-  assert.equal(g.equipment.masteryRank('obsidian_platebody'), 0, 'no quality roll: mastery stays where it was');
-  assert.ok(!said.some((m) => /^(Fine|Superior|Epic|Legendary|Mythic) /.test(m)), 'no quality message');
+  assert.equal(g.inventory.countQ('obsidian_platebody', 'mythic'), 1);
+  assert.equal(g.equipment.masteryRank('obsidian_platebody'), 0, 'mastery stays where it was');
+  assert.ok(said.some((m) => /1 Mythic/.test(m)));
 });
 
 test('endgame ores and bars have their own sticker art', () => {
