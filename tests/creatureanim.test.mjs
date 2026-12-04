@@ -9,8 +9,9 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
-import { drawCreature } from '../src/render/sprites.js';
-import { CREATURE_RIGS } from '../src/render/creatureRigs.js';
+import { drawCreature, drawRigParts } from '../src/render/sprites.js';
+import { CREATURE_RIGS, followThrough } from '../src/render/creatureRigs.js';
+import { STRIKE_AT } from '../src/render/motionkit.js';
 import {
   animSeed, animTempo, stepLift, stepRock, fidget, FIDGET_MS, hitFlash, flinch, HURT_MS,
   bossBrace, bossRelease, bossRecoil, creatureGait, creatureKinetics,
@@ -122,6 +123,53 @@ test('a boss braces before the blow and opens quickly at release, then recoils t
   assert.ok(Math.abs(head.swing(0, { castK: .14, calm: true })) < .054);
   assert.ok(head.swap({ castK: .22 }) && !head.swap({ castK: .6 }));
   assert.ok(limb.swing(0, { castK: .14 }) < -.3 && limb.swing(0, { castK: .64 }) > 0);
+});
+
+test('trailing monster parts respond after contact and settle back on their original poses', () => {
+  const tail = CREATURE_RIGS.sea_snake.parts.tail;
+  const wing = CREATURE_RIGS.hornbill.parts.wing_near;
+  const at = (part, attackK, extra) => part.swing(0, { attackK, ...extra });
+  assert.equal(at(tail, STRIKE_AT), at(tail, -1));
+  assert.ok(at(tail, .64) > at(tail, -1) + .23);
+  assert.ok(at(tail, .88) < at(tail, -1) - .055);
+  assert.notEqual(at(wing, .64), at(wing, .64, { trim: true }));
+  assert.equal(at(tail, 1), at(tail, -1));
+  assert.equal(followThrough({ attackK: .64, calm: true }, 1), 0);
+  assert.equal(followThrough({ attackK: .64, low: true }, 1), 0);
+});
+
+function drawnLimb(rig, time, attackK, opts = {}) {
+  const imgs = Object.fromEntries(rig.files.map((name) => [name, name]));
+  let angle = 0, limb;
+  const ctx = { save() {}, restore() {}, transform(a, b) { angle = Math.atan2(b, a); },
+    drawImage(img) { if (img === 'limb' || img === 'limb_strike') limb = { angle, img }; } };
+  drawRigParts(ctx, rig, imgs, { time, attackK, ...opts }, time, -20, -30, 40, 40);
+  return limb;
+}
+
+test('an interrupted boss swing leaves the painted arm where it was and still lands on the beat', () => {
+  const rig = CREATURE_RIGS.durian_behemoth, entity = {};
+  const outgoing = drawnLimb(rig, 1000, .60, { entity });
+  const restart = drawnLimb(rig, 1016, .02, { entity }), fresh = drawnLimb(rig, 1016, .02);
+  assert.ok(outgoing.img === 'limb_strike' && restart.img === 'limb');
+  assert.ok(Math.abs(outgoing.angle - fresh.angle) > .24, 'the old hard reset is visible without carry');
+  assert.ok(Math.abs(outgoing.angle - restart.angle) < 1e-8, 'the interruption preserves the visible arm angle');
+  const halfway = drawnLimb(rig, 1050, .15, { entity }), next = drawnLimb(rig, 1050, .15);
+  assert.ok(Math.abs(halfway.angle - next.angle) < Math.abs(restart.angle - fresh.angle), 'the offset is easing out');
+  // An unusually fast new impact is still authored, even with time left over in the carry.
+  assert.deepEqual(drawnLimb(rig, 1070, STRIKE_AT, { entity }), drawnLimb(rig, 1070, STRIKE_AT));
+});
+
+test('a reposed limb carries through an alternate drawing into a cast and bypasses carry when quiet', () => {
+  const rig = CREATURE_RIGS.goblin_warchief, entity = {};
+  const previous = drawnLimb(rig, 1000, .60, { entity });
+  const release = drawnLimb(rig, 1016, -1, { entity, castK: .01 });
+  assert.equal(release.img, 'limb');
+  assert.ok(Math.abs(release.angle - previous.angle + rig.parts.limb.strikeJoin) < 1e-8, 'keeps the joined silhouette angle');
+  assert.deepEqual(drawnLimb(rig, 1040, -1, { entity, castK: .14 }), drawnLimb(rig, 1040, -1, { castK: .14 }));
+  assert.deepEqual(drawnLimb(rig, 1056, .015, { entity, calm: true }), drawnLimb(rig, 1056, .015, { calm: true }));
+  drawnLimb(rig, 1100, .7, { entity });
+  assert.deepEqual(drawnLimb(rig, 1600, .03, { entity }), drawnLimb(rig, 1600, .03), 'drops old pose after time off-screen');
 });
 
 test('idle fidgets come now and then, on each creature\'s own clock', () => {

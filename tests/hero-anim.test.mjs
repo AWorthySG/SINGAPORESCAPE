@@ -63,24 +63,25 @@ test('the hero holds the right tool for the job', () => {
   assert.equal(actionPropId(game, shaft), 'knife');
   assert.equal(actionClipId(shaft), 'fletch');
   assert.equal(actionPropId(game, arrow), 'arrow_shaft');
-  assert.equal(actionClipId(arrow), 'craft');
+  assert.equal(actionClipId(arrow), 'fletch_bind');
+  assert.equal(actionPropId(game, { type: 'recipe', skill: 'herblore' }), 'herb_mortar');
+  assert.equal(actionClipId({ type: 'craft', recipe: { inputs: [{ id: 'clay', qty: 1 }] } }), 'throw_pot');
   assert.equal(actionPropId(game, { type: 'smelt', recipe: { inputs: [{ id: 'copper_ore', qty: 1 }] } }), 'copper_ore');
   // The axe actually wielded wins over the default.
   const wielding = { equipment: { get: () => 'bronze_axe' }, inventory: { slots: [] } };
   assert.equal(actionPropId(wielding, { type: 'woodcut' }), 'bronze_axe');
 });
 
-test('a cooking flip turns once without spinning backward through the angle wrap', () => {
-  let oldAngle = sampleHeroClip('cook', 0.7).ch.prop;
-  let total = 0;
-  for (let i = 701; i <= 950; i++) {
-    const angle = sampleHeroClip('cook', i / 1000).ch.prop;
-    const step = Math.atan2(Math.sin(angle - oldAngle), Math.cos(angle - oldAngle));
-    assert.ok(step <= 1e-10 && step > -0.08, `smooth, one-way turn at ${i / 1000}`);
-    total += step;
-    oldAngle = angle;
-  }
-  assert.ok(Math.abs(total + 2 * Math.PI - 1.2) < 1e-9);
+test('cooking sets the food over the heat and retracts with an empty hand', () => {
+  const clip = HERO_CLIPS.cook, prop = { tool: 'raw_barramundi' };
+  assert.equal(clip.loop, false);
+  const set = sampleHeroClip('cook', clip.beat, prop);
+  assert.equal(set.tool, prop.tool);
+  assert.ok(set.ch.crouch > sampleHeroClip('cook', .25, prop).ch.crouch);
+  for (let u = 0; u <= 100; u++) assert.ok(Math.abs(sampleHeroClip('cook', u / 100, prop).ch.prop) <= .25);
+  const retract = sampleHeroClip('cook', .8, prop);
+  assert.equal(retract.tool, null);
+  assert.ok(retract.ch.bx < set.ch.bx);
 });
 
 test('every weapon type (main and secondary) has an attack clip', () => {
@@ -244,7 +245,7 @@ test('a completed batch can play even when its action was resolved between frame
   assert.equal(initial.id, 'cook');
   assert.equal(initial.tool, 'raw_trout');
   assert.equal(initial.u, 0);
-  assert.equal(heroAnimFrame(game, 620).id, 'idle');
+  assert.equal(heroAnimFrame(game, 16 + HERO_CLIPS.cook.dur + 1).id, 'idle');
 });
 
 test('construction shows the real material or tool at each station', () => {
@@ -452,10 +453,12 @@ test('drawing every class in every clip works, rigs and pictures alike', () => {
   try {
     const ctx = stubCtx();
     const clipIds = Object.keys(HERO_CLIPS);
+    const tools = { batik_print: 'batik_stamp', batik_draw: 'batik_canting', batik_dip: 'batik_cloth',
+      photo_frame: 'basic_camera_rig', photo_snap: 'grand_camera_rig' };
     for (const { id: jobClass } of CLASSES) {
       for (const id of clipIds) {
         for (const u of [0, 0.3, 0.55, 0.72, 0.95]) {
-          const anim = sampleHeroClip(id, u, { tool: HERO_CLIPS[id].hands ? 'bronze_axe' : null, jobClass });
+          const anim = sampleHeroClip(id, u, { tool: HERO_CLIPS[id].hands ? tools[id] || 'bronze_axe' : null, jobClass });
           const before = ctx.images;
           drawPlayer(ctx, 50, 50, { time: 1000, entity: {}, jobClass, hasWeapon: true, weaponType: 'melee', swingK: anim.kind === 'combat' ? u : -1,
             anim, gait: { phase: 0.5, move: 0, run: false, turn: 0 }, facing: { dx: 1, dy: 0 } });
@@ -467,7 +470,7 @@ test('drawing every class in every clip works, rigs and pictures alike', () => {
     }
     // A class without a rig (single painted picture) bobs and holds its tool.
     for (const id of clipIds) {
-      drawPlayer(ctx, 50, 50, { time: 0, entity: {}, jobClass: 'nobody', hasWeapon: true, weaponType: 'magic', anim: sampleHeroClip(id, 0.5, { tool: 'harpoon' }) });
+      drawPlayer(ctx, 50, 50, { time: 0, entity: {}, jobClass: 'nobody', hasWeapon: true, weaponType: 'magic', anim: sampleHeroClip(id, 0.5, { tool: tools[id] || 'harpoon' }) });
       assert.equal(ctx.depth, 0);
     }
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
@@ -714,6 +717,20 @@ test('a fishing session waits for a real catch from its own spot', () => {
   assert.equal(heroAnimFrame(game, 7032).fish.id, 'raw_trout');
 });
 
+test('a queued fish never follows the hero to another spot of the same kind', () => {
+  const first = { objId: 'rod_spot', x: 11, y: 10, def: { tool: 'rod' } };
+  const second = { ...first, x: 9 };
+  const action = { type: 'fish', obj: first };
+  const game = actingHero(action);
+  assert.equal(heroAnimFrame(game, 1000).fish.phase, 'cast');
+  game.bus.emit('fishcatch', { id: 'raw_pike', objId: first.objId, action });
+  game.player.action = { type: 'fish', obj: second };
+  assert.equal(heroAnimFrame(game, 1200).fish.phase, 'cast');
+  assert.equal(heroAnimFrame(game, 2800).fish.phase, 'wait');
+  game.bus.emit('fishcatch', { id: 'raw_trout', objId: second.objId, action: game.player.action });
+  assert.equal(heroAnimFrame(game, 2816).fish.id, 'raw_trout');
+});
+
 test('a catch from the game starts the haul with that very fish, then the hero casts again', async () => {
   const { Game } = await import('../src/game/game.js');
   const { resolveFish } = await import('../src/game/skilling.js');
@@ -732,20 +749,16 @@ test('a catch from the game starts the haul with that very fish, then the hero c
   let f = heroAnimFrame(g, T);
   assert.equal(f.id, 'fish_rod_cast'); assert.equal(f.fish.phase, 'cast'); assert.equal(f.fish.tool, 'rod');
   assert.ok(f.fish.tx > 0, 'the line goes out to the spot on the right');
+  assert.ok(resolveFish(g, action));
+  assert.equal(caught.length, 1, 'the game can report a catch while casting');
   f = heroAnimFrame(g, T + castMs + 50);
   assert.equal(f.fish.phase, 'wait', 'the bobber settles after the cast');
-  // A fish caught at once is too soon: the bobber is shown floating a while first.
-  assert.ok(resolveFish(g, action));
-  assert.equal(caught.length, 1, 'resolveFish reports the catch');
   f = heroAnimFrame(g, T + castMs + 100);
-  assert.equal(f.fish.phase, 'wait');
-  // The next catch, once the wait has shown, brings in the fish it reported.
+  assert.equal(f.fish.phase, 'wait', 'show the floating bobber briefly before hauling');
   const t1 = T + castMs + waitMin + 50;
-  heroAnimFrame(g, t1 - 10);
-  assert.ok(resolveFish(g, action));
   f = heroAnimFrame(g, t1);
   assert.equal(f.fish.phase, 'haul'); assert.equal(f.id, 'fish_rod_reel');
-  assert.equal(f.fish.id, caught[1], 'the fish on the line is the one caught');
+  assert.equal(f.fish.id, caught[0], 'the early catch was kept for this haul');
   assert.ok(heroAnimFrame(g, t1 + 260).ch.bend > 0.5, 'the rod bows under it');
   f = heroAnimFrame(g, t1 + HERO_CLIPS.fish_rod_reel.dur + 20);
   assert.equal(f.fish.phase, 'cast', 'then casts again');
@@ -754,6 +767,32 @@ test('a catch from the game starts the haul with that very fish, then the hero c
   p.clearAction(); heroAnimFrame(g, t1 + 3000);
   p.setAction({ type: 'fish', obj: spot });
   assert.equal(heroAnimFrame(g, t1 + 3100).fish.phase, 'cast');
+});
+
+test('the viewfinder raises and holds the camera, then hands off to the shutter pose', () => {
+  const game = actingHero(null);
+  const { player } = game;
+  const poseProp = 'basic_camera_rig';
+  game.photoCamera = { state: 'framing', poseProp, poseTarget: { x: 9, y: 10 } };
+  assert.equal(heroAnimFrame(game, 1000).id, 'photo_frame');
+  assert.equal(player.faceX, -1, 'faces the walk subject');
+  const raised = heroAnimFrame(game, 2000);
+  assert.equal(raised.u, 1);
+  assert.equal(raised.tool, poseProp);
+  player.isMoving = true;
+  assert.equal(heroAnimFrame(game, 2030).id, 'walk');
+  player.isMoving = false;
+  assert.equal(heroAnimFrame(game, 2070).u, 0, 'raises again after the player settles');
+  const steady = heroAnimFrame(game, 2600);
+  game.photoCamera.state = 'preview';
+  game.bus.emit('skillpose', { id: 'photo_snap', prop: poseProp, target: game.photoCamera.poseTarget });
+  const shutter = heroAnimFrame(game, 2616);
+  assert.equal(shutter.id, 'photo_snap');
+  assert.equal(shutter.tool, poseProp);
+  assert.equal(shutter.ch.hand, steady.ch.hand, 'the camera stays raised across the shutter');
+  assert.equal(heroAnimFrame(game, 3400).id, 'idle');
+  const quiet = { calm: true };
+  assert.deepEqual(sampleHeroClip('photo_frame', 1, quiet).ch, sampleHeroClip('photo_snap', 0, quiet).ch);
 });
 
 // ---------------- Attack timing: the clip fits the swing, the strike meets the hit ----------------

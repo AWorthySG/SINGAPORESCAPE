@@ -305,15 +305,30 @@ export function textileProjectAvailable(game, project) {
     && project.dyes.every(([dye, amount]) => game.inventory.count(dye) >= amount);
 }
 
+const TEXTILE_POSE = {
+  stamp: ['batik_print', 'batik_stamp'], dip: ['batik_dip', 'batik_cloth'],
+  brush: ['batik_draw', 'soft_brush'], canting: ['batik_draw', 'batik_canting'],
+};
+
+function showTextileWork(game, workshop, technique) {
+  const pose = TEXTILE_POSE[technique];
+  if (!pose) return;
+  const [id, prop] = pose;
+  const { x, y } = islandSiteTile(game.world, workshop);
+  game.bus.emit('skillpose', { id, prop, target: { x, y } });
+}
+
 export function finishTextileProject(game, id, choices) {
   const project = TEXTILE_PROJECTS.find((row) => row.id === id);
   if (!textileProjectAvailable(game, project) || !Array.isArray(choices) || choices.length !== project.steps.length
     || !project.steps.every((step, index) => step.method === choices[index])) return false;
+  const workshop = textileWorkshop(game);
   const textiles = islandBook(game).textiles;
   for (const [dye, amount] of project.dyes) game.inventory.take(dye, amount);
   if (project.coins) game.inventory.take('coins', project.coins);
   if (!textiles.projects.includes(id)) textiles.projects.push(id);
   earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length) });
+  showTextileWork(game, workshop, choices.at(-1));
   return true;
 }
 
@@ -329,7 +344,8 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
   const pattern = PATTERNS.find((row) => row.id === id);
   const workshop = textileWorkshop(game);
   if (!pattern || !islandReady(game) || !workshop || game.skills.level('textile_arts') < pattern.level) return false;
-  if (technique !== undefined && technique !== TEXTILE_SWATCHES[id]?.method) return false;
+  const method = TEXTILE_SWATCHES[id]?.method;
+  if (technique !== undefined && technique !== method) return false;
   const book = islandBook(game);
   const material = order ? 2 : 1, fee = 8 * material;
   if (order && (workshop.level < 8 || !book.patterns.includes(id) || islandClaimed(game, 'order:' + id))) return false;
@@ -343,11 +359,13 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
     const reward = pattern.reward;
     if (reward) game.inventory.add(reward, 1);
     finish(game, 'textile_arts', pattern.xp * 2, `You fill the ${pattern.name} order for ${payout} coins${reward ? ` and a ${getItem(reward).name.toLowerCase()}` : ''}.`);
+    showTextileWork(game, workshop, method);
     return true;
   }
   if (!book.patterns.includes(id)) book.patterns.push(id);
   book.scarf = id;
   finish(game, 'textile_arts', pattern.xp, `You print the ${pattern.name} pattern and wear it as a scarf.`, islandPaceShare(game, textilePaceMs(1)));
+  showTextileWork(game, workshop, method);
   return true;
 }
 

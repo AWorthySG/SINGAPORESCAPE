@@ -9,15 +9,72 @@ const once = (dur, beat, fx, tracks, more = {}) => skill(beat, fx, tracks, { dur
 // end of its presentation, leaving a little time to pull the hands back.
 const tending = (ticks, fx, tracks, more) => once(ticks * TICK_MS, (ticks - 1) / ticks, fx, tracks, more);
 export const WAU_RELEASE = .46;
+const PHOTO_SNAP_DURATION = 690, PHOTO_SNAP_BEAT = .30;
+export const PHOTO_SHUTTER_MS = PHOTO_SNAP_DURATION * PHOTO_SNAP_BEAT;
 
 export const skillMotions = {
+  // Brace beside the patch, part the stems and pick one. The sprig rises
+  // with the hand, then is tucked away before the next reach.
   forage: skill(.70, 'leafbits', {
-    hand: [[0, .55], [.28, .34], [.47, .76], [.62, .42], [.70, 1.54, 'snap'], [.83, 1.37], [1, .55]],
-    off: [[0, .72], [.32, 1.48], [.66, 1.24], [.76, .87], [1, .72]],
-    crouch: [[0, 1.5], [.28, 4.8], [.62, 5.5], [.76, 2.8, 'out'], [1, 1.5]],
-    lean: [[0, .06], [.31, .25], [.62, .29], [.77, .03, 'out'], [1, .06]],
-    bx: [[0, 0], [.48, 1.9], [.72, .25, 'out'], [1, 0]],
-  }, { takeProp: .70, upright: true }),
+    hand: [[0, .55], [.24, .44], [.46, .94], [.62, .57], [.70, 1.32, 'snap'], [.78, 1.81, 'out'], [.93, .39], [1, .55]],
+    off: [[0, .62], [.29, 1.52], [.51, 1.68], [.67, 1.47], [.77, .98], [.92, .60], [1, .62]],
+    prop: [[0, 0], [.62, .17], [.70, -.31, 'out'], [.81, -.18], [.93, .15], [1, 0]],
+    crouch: [[0, 1.3], [.27, 4.5], [.60, 5.8], [.70, 4.6], [.82, 2.1], [1, 1.3]],
+    lean: [[0, .04], [.31, .19], [.61, .24], [.70, .09], [.80, -.025], [1, .04]],
+    bx: [[0, 0], [.33, 1.25], [.61, 1.65], [.70, .75], [.81, -.40], [1, 0]],
+    squash: [[0, 0], [.59, .028], [.70, .012], [.79, -.018], [1, 0]],
+  }, { takeProp: .70, releaseProp: .94, upright: true }),
+  // The front hand supports a single shaft while the other pinches and seats
+  // its feather. A small turn checks the alignment before putting it down.
+  fletch_bind: once(890, .63, 'shavings', {
+    hand: [[0, .58], [.22, 1.36], [.43, 1.44], [.63, 1.38], [.80, 1.75], [1, .58]],
+    off: [[0, .46], [.21, 1.28], [.38, 1.73], [.54, 1.26], [.63, 1.60, 'out'], [.78, 1.22], [1, .46]],
+    prop: [[0, 0], [.26, .52], [.53, .69], [.63, .63], [.82, .24], [1, 0]],
+    lean: [[0, .03], [.22, .075], [.63, .13], [.80, .02], [1, .03]],
+    crouch: [[0, .35], [.29, 1.4], [.63, 2.4], [.82, .30], [1, .35]],
+  }, { upright: true, releaseProp: .94 }),
+  // Batik uses the off hand to steady the cloth throughout. The block
+  // descends flat, stays pressed briefly, then lifts clear of the fabric.
+  batik_print: once(880, .62, null, {
+    hand: [[0, .66], [.29, 1.72], [.43, 1.75], [.62, .77, 'snap'], [.70, .78], [.83, 1.48], [1, .66]],
+    off: [[0, .50], [.34, 1.17], [.59, 1.27], [.74, 1.23], [1, .50]],
+    prop: [[0, 0], [.36, -.15], [.62, 0], [.75, 0], [.88, .12], [1, 0]],
+    crouch: [[0, .3], [.37, 1.25], [.62, 4.2, 'snap'], [.71, 4], [.85, 1], [1, .3]],
+    lean: [[0, .02], [.40, .07], [.62, .19, 'snap'], [.73, .17], [1, .02]],
+    bx: [[0, 0], [.44, .4], [.62, 1.55, 'out'], [.73, 1.35], [1, 0]],
+  }, { upright: true }),
+  batik_draw: once(920, .65, null, {
+    hand: [[0, .65], [.29, 1.53], [.37, 1.11], [.49, 1.46], [.57, 1.14], [.65, 1.44], [.84, 1.56], [1, .65]],
+    off: [[0, .48], [.28, 1.27], [.71, 1.29], [1, .48]],
+    prop: [[0, .15], [.32, .73], [.46, .63], [.65, .48], [.83, .07], [1, .15]],
+    crouch: [[0, .3], [.28, 2.2], [.68, 2.75], [.87, .75], [1, .3]],
+    lean: [[0, .025], [.32, .16], [.71, .185], [1, .025]],
+  }, { upright: true }),
+  batik_dip: once(1020, .60, null, {
+    hand: [[0, .63], [.23, 1.66], [.39, 1.52], [.59, .78], [.66, .78], [.82, 1.99, 'out'], [1, .63]],
+    off: [[0, .48], [.24, 1.29], [.47, 1.17], [.60, .72], [.67, .72], [.83, 1.65], [1, .48]],
+    prop: [[0, 0], [.25, -.16], [.60, .09], [.68, .08], [.82, -.17], [1, 0]],
+    crouch: [[0, .45], [.25, .15], [.60, 4.45], [.68, 4.2], [.83, .7], [1, .45]],
+    lean: [[0, .03], [.30, .09], [.60, .20], [.70, .16], [.84, -.04], [1, .03]],
+    bx: [[0, 0], [.27, 1.1], [.6, 1.7], [.83, -.45], [1, 0]],
+  }, { upright: true }),
+  // The viewfinder stays at eye level after this raise. The capture clip
+  // starts at those same joints, squeezes the shutter and lowers the camera.
+  photo_frame: once(450, .82, null, {
+    hand: [[0, .64], [.34, 1.31], [.82, 2.36, 'out'], [1, 2.36]],
+    off: [[0, .54], [.36, 1.11], [.81, 1.81, 'out'], [1, 1.81]],
+    prop: [[0, .13], [.73, -.08], [.90, -.035], [1, -.035]],
+    lean: [[0, .02], [.58, .055], [1, .072]],
+    crouch: [[0, .4], [.66, .78], [1, .60]],
+  }, { upright: true }),
+  photo_snap: once(PHOTO_SNAP_DURATION, PHOTO_SNAP_BEAT, null, {
+    hand: [[0, 2.36], [.23, 2.36], [.30, 2.31, 'snap'], [.46, 2.37], [.57, 2.34], [1, .64]],
+    off: [[0, 1.81], [.29, 1.81], [.43, 1.76], [.59, 1.72], [1, .54]],
+    prop: [[0, -.035], [.28, -.035], [.34, .035, 'out'], [.47, -.035], [1, .13]],
+    lean: [[0, .072], [.34, .092], [.51, .066], [1, .02]],
+    crouch: [[0, .60], [.31, .68], [.46, .60], [1, .4]],
+    impact: [[0, 0], [.282, 0], [.30, .72, 'snap'], [.365, .4, 'out'], [.47, 0], [1, 0]],
+  }, { upright: true }),
   // Both hands cup the clay, then lift and level the rim as the wheel turns.
   throw_pot: once(960, .70, 'clods', {
     hand: [[0, .72], [.29, 1.34], [.53, 1.02], [.70, 1.78, 'out'], [.86, 1.53], [1, .72]],

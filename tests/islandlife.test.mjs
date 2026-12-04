@@ -50,10 +50,14 @@ test('photos respect the location and dusk, award one print, and have display ar
 test('textiles cost ingredients, music checks its stage and performance, and both persist', () => {
   const g = fresh();
   visit(g, LOOM);
+  const poses = [];
+  g.bus.on('skillpose', (pose) => poses.push(pose));
   const coins = g.inventory.count('coins');
   assert.equal(makeIslandPattern(g, 'chilli'), false);
+  assert.deepEqual(poses, [], 'no stamp before a successful print');
   g.inventory.add('chilli', 1);
   assert.equal(makeIslandPattern(g, 'chilli'), true);
+  assert.deepEqual(poses, [{ id: 'batik_print', prop: 'batik_stamp', target: { x: LOOM.x, y: LOOM.y } }]);
   assert.equal(g.inventory.count('chilli'), 0);
   assert.equal(g.inventory.count('coins'), coins - 8);
   assert.equal(learnIslandTune(g, 'kopi'), false);

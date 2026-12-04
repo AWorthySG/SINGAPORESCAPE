@@ -27,12 +27,17 @@ const stepsFor = (project) => project.steps.map((step) => step.method);
 test('the market sampler checks the wax and dye steps, costs nothing and stays one-time after reload', () => {
   const game = fresh(), sampler = TEXTILE_PROJECTS[0];
   const coins = game.inventory.count('coins'), xp = game.skills.xp.textile_arts;
+  const poses = [];
+  game.bus.on('skillpose', (pose) => poses.push(pose));
   assert.equal(atIslandSite(game, LOOMS[0]), false);
   assert.equal(finishTextileProject(game, sampler.id, stepsFor(sampler)), false);
   visit(game, LOOMS[0]);
   assert.equal(finishTextileProject(game, sampler.id, ['dip', 'dip']), false);
   assert.equal(game.skills.xp.textile_arts, xp);
+  assert.deepEqual(poses, []);
   assert.equal(finishTextileProject(game, sampler.id, stepsFor(sampler)), true);
+  const { x, y } = islandSiteTile(game.world, LOOMS[0]);
+  assert.deepEqual(poses, [{ id: 'batik_dip', prop: 'batik_cloth', target: { x, y } }]);
   assert.equal(game.inventory.count('coins'), coins);
   assert.ok(game.skills.xp.textile_arts > xp);
   assert.ok(islandPractised(game, 'textile_arts', 'project:' + sampler.id));
