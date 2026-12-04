@@ -4,7 +4,12 @@ import { makeCap } from './autoprocess.js';
 import { nearestSource } from './encyclopedia.js';
 import { allRecipes, itemSources, nearestObject } from './skillguide.js';
 
-const STATION_KINDS = new Set(['cook', 'dish', 'smelt', 'smith', 'craft', 'fletch', 'brew', 'saw', 'kiln', 'build', 'wok', 'restore', 'kite']);
+// Pins come from recipe cards at these workstations. The guide's recipe
+// kinds can be display groups, such as runes, glyphs and charms at one table.
+const RECIPE_STATION_TYPES = new Set([
+  'range', 'fire', 'furnace', 'anvil', 'craft', 'fletch', 'herblore', 'saw', 'kiln', 'build', 'homebench',
+  'hawkstall', 'restore', 'tinker', 'enchant', 'waubench', 'islandworkshop',
+]);
 
 // Keep pins stable when new recipes are inserted or ingredient quantities
 // change. The inputs distinguish recipes such as shafts from different logs.
@@ -14,9 +19,10 @@ export function craftingRecipeKey(skill, result, inputs) {
 
 let recipes;
 function recipeIndex() {
-  if (!recipes) recipes = new Map(allRecipes().filter((r) => STATION_KINDS.has(r.kind)).map((r) => [
-    craftingRecipeKey(r.skill, r.output.id, r.inputs), r,
-  ]));
+  if (!recipes) {
+    const stationRecipes = allRecipes().filter((r) => r.output && r.stations.some((id) => RECIPE_STATION_TYPES.has(OBJECTS[id]?.type)));
+    recipes = new Map(stationRecipes.map((r) => [craftingRecipeKey(r.skill, r.output.id, r.inputs), r]));
+  }
   return recipes;
 }
 
