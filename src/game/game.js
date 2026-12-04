@@ -2626,9 +2626,9 @@ export class Game {
   /** Agility's bonus to attack and casting speed, in %: tapers towards AGILITY_ATK_MAX. */
   agilityAttackSpeed() {
     const level = this.skills.agility;
-    const progress = level / (level + AGILITY_ATK_HALF);
+    const speed = AGILITY_ATK_MAX * level / (level + AGILITY_ATK_HALF);
     // High-level Agility gains another 5% of the progress earned past halfway.
-    return AGILITY_ATK_MAX * Math.min(1, progress + Math.max(0, progress - 0.5) * 0.05);
+    return Math.min(AGILITY_ATK_MAX, speed + Math.max(0, speed - AGILITY_ATK_MAX / 2) * 0.05);
   }
   /** The player's step time multiplier: the base pace, quickened by Agility. */
   playerStepMul() { return PLAYER_STEP_MUL * 100 / (100 + this.agilitySpeed() + Ench.glyphMod(this, 'swiftfoot')); }   // and Swiftfoot glyphs (enchanting.js)
