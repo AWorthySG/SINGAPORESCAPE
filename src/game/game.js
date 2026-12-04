@@ -92,7 +92,7 @@ import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
-import { placeIslandTrades, resolveForage } from './islandTrades.js';
+import { moveRiverClayToBank, placeIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -817,6 +817,7 @@ export class Game {
     // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
     installTrainingSites(this);
+    moveRiverClayToBank(this.world);
   }
 
   // ---------------- Lifecycle ----------------

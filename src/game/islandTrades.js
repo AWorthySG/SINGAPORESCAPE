@@ -106,3 +106,35 @@ export function resolveForage(game, { obj }) {
   obj.respawnTimer = def.respawn;
   return false;
 }
+
+// Authored tiles on the reservoir's east bank, with nearby alternatives for
+// each deposit. These stand apart and face water in both layouts.
+const RIVER_CLAY_BANKS = [[[34, 64], [34, 63]], [[35, 60], [35, 59]], [[35, 52], [35, 51]]];
+const LEGACY_CLAY_ORIGINS = [[62, 65], [64, 66], [65, 63]];
+
+/** Move the town deposits once the wild trees and town boundaries are set. */
+export function moveRiverClayToBank(world) {
+  const deposits = world.objects.filter((o) => o.objId === 'river_clay_bank');
+  const occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
+  const dry = (i) => !world.baseBlocked[i] && world.terrain[i] !== TERRAIN.WATER;
+  deposits.forEach((deposit, i) => {
+    const bank = RIVER_CLAY_BANKS[i]?.map(([x, y]) => world.authoredTile({ x, y })).find(({ x, y }) => {
+      const tile = world.idx(x, y), terrain = world.terrainAt(x, y);
+      if (!dry(tile) || terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || occupied.has(tile)
+        || world.objectAt(x, y) || world.zoneAt(x, y)?.name !== 'MacRitchie Reservoir') return false;
+      if (world.towns.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return false;
+      const shore = approaches.map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+      const water = shore.some((p) => world.terrainAt(p.x, p.y) === TERRAIN.WATER);
+      const standing = shore.filter((p) => dry(world.idx(p.x, p.y)) && world.stepOk(x, y, p.x, p.y));
+      return water && standing.length >= 2 && keepsLane(x, y, world.width, dry);
+    });
+    if (!bank) return;
+    world.moveGatheringNode(deposit, bank.x, bank.y);
+    // A legacy save maps the actual former tile, which can differ from the
+    // Singapore layout's former placement of the same deposit.
+    if (world.layout === 'singapore') {
+      const [x, y] = LEGACY_CLAY_ORIGINS[i];
+      world.rememberGatheringOrigin(deposit, world.authoredTile({ x, y }));
+    }
+  });
+}
