@@ -2468,6 +2468,11 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   #inv-sort { min-width: 44px; }
   .auto-row #auto-battle-btn, .auto-row .ab-btn, .auto-row #auto-battle-cfg { min-height: 44px; }
   #wave-hud .wv-leave { min-height: 44px; }
+  #game-root .we-row .q-go { min-height: 44px; }
+  #game-root #quest-tracker .trk-event .trk-event-go { min-width: 44px; min-height: 44px; }
+  #notice-lane .nl-act:is([data-act^="eventgo:"], [data-act^="eventmap:"]) {
+    flex: none; min-width: 44px; min-height: 44px; margin-inline-start: 0; padding-inline: 6px;
+  }
   #modal-close { width: 44px; height: 44px; font-size: var(--fs-lg); }
   #modal-body button, .dialogue-option { min-height: 44px; }
   /* One Attack button: next to a foe the Interact button would say "Attack"
@@ -3209,13 +3214,6 @@ body.reduce-motion #hp-bar #warm-chip.pop { animation: none; }
 @media (max-width: 680px) {
   #game-root #quest-tracker .trk-row.trk-event { grid-template-columns: auto minmax(0, 1fr) auto; }
   #quest-tracker .trk-event-where { display: none; }
-}
-@media (pointer: coarse) {
-  .quest-row.we-row .q-go { min-height: 44px; }
-  #game-root #quest-tracker .trk-event-go { min-width: 44px; min-height: 44px; }
-  #notice-lane .nl-act:is([data-act^="eventgo:"], [data-act^="eventmap:"]) {
-    flex: none; min-width: 44px; min-height: 44px; margin-inline-start: 0; padding-inline: 6px;
-  }
 }
 /* ---------- Skill unlocks and the kampong home (skillunlocks.js, homeui.js) ---------- */
 .sgx-unlocks { margin: 6px 0 8px; padding: 6px 8px; border: 1px solid rgba(34,48,74,.25); border-radius: 10px; background: rgba(255,255,255,.35); }
