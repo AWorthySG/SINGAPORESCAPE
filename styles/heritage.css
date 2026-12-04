@@ -469,7 +469,7 @@
 #game-root #hp-bar.warded { box-shadow: 0 0 0 2px #ffd98a, var(--heritage-shadow); }
 
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
-  #game-root #chatbox:not(.collapsed):not(.quiet) { width: min(332px, 35vw); height: 124px; }
+  #game-root #chatbox:not(.collapsed):not(.quiet) { width: min(380px, 35vw); height: clamp(148px, 23dvh, 194px); }
 }
 
 /* The class preview uses the same evening palette as the title painting. */

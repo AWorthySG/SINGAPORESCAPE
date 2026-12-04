@@ -2193,9 +2193,10 @@ body.boss-on #tip-toast { top: 132px; }
   #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) #panel-head,
   #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) #panel-body { display: none; }
 }
-#game-root.hud-min #chatbox:not(:hover) #chat-log,
-#game-root.hud-min #chatbox:not(:hover) #chat-tabs { display: none; }
-#game-root.hud-min #chatbox:not(:hover) { height: auto; opacity: .7; }
+#game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) #chat-log,
+#game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) #chat-tabs,
+#game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) #chat-latest { display: none; }
+#game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) { height: auto; opacity: .7; }
 #game-root.hud-min #quest-tracker,
 #game-root.hud-min #hover-text,
 #game-root.hud-min #region-label { opacity: 0; pointer-events: none; }
