@@ -29,6 +29,8 @@
 // every load, and no save refers to these trees: a player saved where one now
 // stands is stood beside it on load (`wasWalkable`, save.js).
 import { getObject } from '../data/objects.js';
+import { TOWN_DISTRICTS } from '../data/townDistricts.js';
+import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
@@ -101,6 +103,20 @@ export function growWildTrees(game) {
   if (home) rect(crowd, home.x - 8, home.y - 8, home.x + HOME_W + 8, home.y + HOME_H + 8);
   for (const a of [...world.groves, ...world.resourceZones]) rect(crowd, a.x0 - 2, a.y0 - 2, a.x1 + 2, a.y1 + 2);
   for (const [x0, y0, x1, y1] of world.towns) rect(crowd, Math.min(x0, x1) - 3, Math.min(y0, y1) - 3, Math.max(x0, x1) + 3, Math.max(y0, y1) + 3);
+  // District scenery and residents are installed after the natural trees.
+  // Reserve their finished streets and posts before filling the open ground.
+  for (const { square, lanes, annex } of Object.values(TOWN_DISTRICTS)) {
+    const areas = [square, ...lanes];
+    if (annex) areas.push(annex.ground);
+    const a = world.authoredTile({ x: Math.min(...areas.map(([x]) => x)), y: Math.min(...areas.map(([, y]) => y)) });
+    const b = world.authoredTile({ x: Math.max(...areas.map(([, , x]) => x)), y: Math.max(...areas.map(([, , , y]) => y)) });
+    rect(crowd, a.x - 3, a.y - 3, b.x + 3, b.y + 3);
+  }
+  for (const { at: [sx, sy], routine } of Object.values(TOWN_RESIDENTS)) {
+    const { x, y } = world.authoredTile({ x: sx, y: sy });
+    const r = routine === 'villager' ? 5 : 2;
+    rect(crowd, x - r, y - r, x + r, y + r);
+  }
 
   // Dry ground you can walk to from a station, a ferry or the spawn (not the Wilderness).
   const land = new Uint8Array(N), queue = new Int32Array(N);
