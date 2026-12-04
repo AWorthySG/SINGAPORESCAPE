@@ -53,7 +53,7 @@ import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, deathFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
 import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
-import { findPath } from '../engine/pathfinding.js';
+import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
@@ -2187,7 +2187,8 @@ export class Game {
       return this.goToObject(found.obj, start && (() => start(found.obj)), found.trip);
     }
     const ids = new Set(objIds);
-    const trip = planTravel(this, this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted), { range: 1 });
+    const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
+    const trip = this._objectTravel(goals);
     if (!trip) { this.msg("I can't find the way to one of those.", 'system'); return false; }
     return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip);
   }
@@ -2279,6 +2280,13 @@ export class Game {
   _objectTravel(objects, { walkLimit = 0 } = {}) {
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
       return gatheringTravel(this, objects, { walkLimit });
+    }
+    const from = this.playerTile(), town = this.world.zoneAt(from.x, from.y);
+    // A guide or quest for a workshop can use the starter town's own streets.
+    if (town?.name === 'Kampong Glam') {
+      const local = objects.filter((o) => this.world.zoneAt(o.x, o.y) === town);
+      const walk = findTravelRoute(safeRouteCfg(this), from, local, { range: 1 });
+      if (walk) return walk;
     }
     return planTravel(this, objects, { range: 1, walkLimit });
   }
