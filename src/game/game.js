@@ -528,8 +528,8 @@ export class Game {
 
     this.player = new Player(data.spawnPoint.x, data.spawnPoint.y);
     // (No climbing a cliff: a step must be one the ground's height allows, from the tile underfoot.)
-    this.player.walkable = (x, y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y)
-      && (!this.world.relief || this.world.stepOk(this.player.x, this.player.y, x, y));
+    this.player.walkable = (x, y, fromX = this.player.x, fromY = this.player.y) => this.world.inBounds(x, y) && !this.world.isBlocked(x, y)
+      && (!this.world.relief || this.world.stepOk(fromX, fromY, x, y));
     this.player.hp = this.maxHp();
 
     this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts));
@@ -5791,6 +5791,7 @@ export class Game {
   _autoBattleTick() {
     const p = this.player;
     if (!this.autoBattle || !p.alive || this._driving) return;
+    const bossTrip = this._followingBossTrip();
     // 0. Out of ammunition: stop rather than walking at targets it can't hit.
     const mode = this.combatMode();
     const wpnNoAmmo = !!getItem(this.equipment.get('weapon') || 'coins').equip?.noAmmo;   // pistols and shurikens
@@ -5806,7 +5807,7 @@ export class Game {
     if (this._autoResume) {
       const n = this._autoResume;
       this._autoResume = null;
-      if (n.alive) { this.attackNpc(n); return; }
+      if (!bossTrip && n.alive) { this.attackNpc(n); return; }
     }
     // 1. Stay alive: eat below the chosen life level, or Second Wind when out of food.
     //    With a crowd on you, eat sooner: once their blows together could take
@@ -5829,10 +5830,13 @@ export class Game {
       if (idx !== -1) this.eatItem(idx);
       else this._autoAbility((ab) => ab.kind === 'heal');
     }
-    // 1a. In a region far above you: head back out (autoflow.js).
-    if (leaveDeadly(this)) return;
+    // 1a. Head out of dangerous regions while hunting. Go lets you choose your own route.
+    if (!bossTrip && leaveDeadly(this)) return;
     // 1b. Run from a monster far above you that you'd lose to (see _autoFlee).
-    if (this._autoFlee()) return;
+    if (this._autoFlee()) {
+      if (bossTrip) this.bossTrack.auto = false;
+      return;
+    }
     // 1c. Step out of a boss's ground marker, still fighting (see _autoDodge).
     this._autoDodge();
     const a = p.action;
@@ -5843,6 +5847,7 @@ export class Game {
       return;
     }
     const fighting = a && a.type === 'attack' && a.npc && a.npc.alive;
+    if (bossTrip && !fighting) return;   // keep walking, or wait for the trip to resume after a fight
     // A target we just sent you at that cleared itself without dying was
     // unreachable: skip it for a while instead of retrying every tick.
     if (!fighting && this._autoLast && this._autoLast.alive) {
@@ -5865,7 +5870,7 @@ export class Game {
       if (tgt.hp < f.hp) { f.hp = tgt.hp; f.since = this.tickCount; }
       // Auto quest leads: on its hunt, drop a monster it doesn't want (unless
       // it is attacking you); on any other step, only fight back.
-      if (this.autoQuest && tgt.target !== p && !this._questWants(tgt)) {
+      if (!bossTrip && this.autoQuest && tgt.target !== p && !this._questWants(tgt)) {
         this._autoLast = null; this._autoFight = null; p.clearAction(); return;
       }
       if (this.tickCount - f.since > 20 || this.tickCount - f.chase > 25) {
@@ -5879,7 +5884,7 @@ export class Game {
       if (heal) { this._autoFight = null; this._autoLast = heal; this.attackNpc(heal); return; }
       // In the Endless Gate, a monster striking the shrine draws you off one that
       // isn't (one fighting you near the shrine is fought out: you're defending it).
-      if (this.waves.active && this.tickCount % 3 === 0 && !this.waves.besieging(tgt) && !tgt.mech
+      if (!bossTrip && this.waves.active && this.tickCount % 3 === 0 && !this.waves.besieging(tgt) && !tgt.mech
         && (tgt.target !== p || this.waves.shrineDist(p) > Math.max(4, this.attackRange())) && this.nearbyNpcs().some((n) => this.waves.besieging(n))) {
         const up = this._autoPickTarget();
         if (up && up !== tgt && this.waves.besieging(up)) { this._autoFight = null; this._autoLast = up; this.attackNpc(up); return; }
@@ -5889,7 +5894,7 @@ export class Game {
       // few ticks, and only when one is actually near).
       // (One already half beaten in reach is finished first: dropping it for the
       // champion beside it only left it to chase you through that fight.)
-      if (this.autoCfg.priority !== false && !tgt.def.boss && !tgt.champion && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
+      if (!bossTrip && this.autoCfg.priority !== false && !tgt.def.boss && !tgt.champion && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
         && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && (n.def.boss || n.champion)
           && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(12, this.attackRange() + 2))) {
         const up = this._autoPickTarget();
@@ -5902,7 +5907,7 @@ export class Game {
       // (A boss or champion picked first is only left for one that must be
       // answered: the same call the pick makes, see autoflow.js, so the two
       // never flip-flop.)
-      if (!inRange && tgt.target !== p) {
+      if (!bossTrip && !inRange && tgt.target !== p) {
         const chosen = this.autoCfg.priority !== false && (tgt.def.boss || tgt.champion);
         const att = this.nearbyNpcs().find((n) => n !== tgt && n.alive && n.attackable && !n.ally && n.target === p
           && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(1, this.attackRange()) && (!chosen || mustAnswer(this, n)));
@@ -5910,7 +5915,7 @@ export class Game {
       }
       // Bows and spells: a target that has wandered out of reach isn't chased
       // while another can be shot from right here (checked every other tick).
-      if (!inRange && this._holdsGround() && !tgt.def.boss && this.tickCount % 2 === 0) {
+      if (!bossTrip && !inRange && this._holdsGround() && !tgt.def.boss && this.tickCount % 2 === 0) {
         const up = this._autoPickTarget();
         if (up && up !== tgt && chebyshev(p.x, p.y, up.x, up.y) <= this.attackRange()) {
           this._autoFight = null; this._autoLast = up; this.attackNpc(up); return;
@@ -5921,7 +5926,7 @@ export class Game {
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
       // 2-3. Defend, then build and spend adrenaline (see _autoSkills).
       this._autoSkills(tgt);
-      lineUpNext(this, tgt);   // the foe to turn to when this one falls (autoflow.js)
+      if (!bossTrip) lineUpNext(this, tgt);   // the foe to turn to when this one falls (autoflow.js)
       return;
     }
     // 4. Find the next fight. A monster well below your level is only fought
@@ -6733,12 +6738,18 @@ export class Game {
     return following ? route : null;
   }
 
-  _showManualRoute(label, trip, previous) {
+  _followingBossTrip() {
+    const track = this.bossTrack;
+    return !!(track?.auto && this.activeRoute?.boss === track.id
+      && (this.routeInfo() || (track.arrived == null && (track.fought || this.player.action?.type === 'attack'))));
+  }
+
+  _showManualRoute(label, trip, previous, boss = null) {
     // An adjacent ferry can complete inside _followTravel and its continuation
     // can already have installed the next leg.
     if (this._autoTrip || previous !== this.activeRoute) return;
     const p = this.player;
-    this.activeRoute = { label, leg: routeLeg(trip, this.world), path: p.path, action: p.action };
+    this.activeRoute = { label, leg: routeLeg(trip, this.world), path: p.path, action: p.action, boss };
     this.bus.emit('route');
   }
 
@@ -6755,7 +6766,7 @@ export class Game {
     }, () => this.walkToFar(tile));
     if (ok && !this._autoTrip) {
       if (tile.label) rememberDestination(this, tile);
-      this._showManualRoute(tile.label || this.world.zoneAt(t.x, t.y)?.name || 'Map pin', trip, previous);
+      this._showManualRoute(tile.label || this.world.zoneAt(t.x, t.y)?.name || 'Map pin', trip, previous, tile.boss);
     }
     if (!ok) this.msg("I can't find a path there.");
     return !!ok;
@@ -6763,6 +6774,11 @@ export class Game {
 
   attackNpc(npc) {
     if (!npc.attackable) { this.msg("You can't attack that."); return; }
+    if (this._followingBossTrip()) {
+      // A one-hit encounter can finish before the tracker sees an attack target.
+      this.bossTrack.fought = true;
+      this.bossTrack.idle = 0;
+    }
     const p0 = this.player;
     if (this.attackRange() > 1 && chebyshev(p0.x, p0.y, npc.x, npc.y) <= this.attackRange()) {
       // Bows and spells: already in reach, so shoot from right here.
@@ -8034,6 +8050,7 @@ export class Game {
   _autoQuestTick() {
     const p = this.player;
     if (!this.autoQuest || !p.alive || this._driving || this.waves.active) return;   // paused in the Endless Gate
+    if (this._followingBossTrip()) return;
     if (leaveDeadly(this)) return;   // out of a region far above you first (autoflow.js)
     const id = this.autoQuestPick();
     if (!id) { this.toggleAutoQuest(false, 'no quests left that I can do for you.'); return; }

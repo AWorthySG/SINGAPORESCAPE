@@ -133,7 +133,9 @@ export function refreshEntry(game, e) {
   const p = game.player;
   const wb = worldBossOf(game);
   e.roaming = wb && wb.npcId === e.id ? wb : null;
-  if (e.roaming) { e.x = e.roaming.x; e.y = e.roaming.y; } else if (e.lair) Object.assign(e, lairTile(e.lair));
+  const tile = e.roaming || (e.lair && lairTile(e.lair));
+  e.x = tile?.x ?? null;
+  e.y = tile?.y ?? null;
   e.dist = e.x == null ? Infinity : chebyshev(p.x, p.y, e.x, e.y);
   e.status = e.roaming ? { state: 'roaming' } : e.lair ? lairStatus(game, e.lair) : null;
   return e;
@@ -189,12 +191,12 @@ export function bossTarget(game, id) {
 /** Go: set off for the boss (MRT and on foot, the Codex's way), and track it
  *  until you get there (see "Tracking" below). */
 export function goToBoss(game, id) {
+  if (!game.player?.alive) return false;
   const t = bossTarget(game, id);
   if (!t) { game.msg?.("I can't find that boss's lair anywhere.", 'system'); return false; }
+  if (!game.travelToTile(t, { boss: id, label: getNpc(id).name })) return false;
   trackBoss(game, id, t);
-  const ok = game.travelToTile(t, { boss: id, label: getNpc(id).name });
-  if (!ok) game.bossTrack = null;
-  return ok;
+  return true;
 }
 
 // ---- Tracking ----
@@ -264,11 +266,14 @@ export function bossTrackTick(game) {
   if (dist <= ARRIVE) { t.arrived = tick; return { kind: 'arrived', id: t.id }; }
   if (game._driving) t.auto = false;   // you steer: the tracker still points, but the trip leaves the walking to you
   if ((p.target && p.target.alive) || (game._aggroAttackers || 0) > 0) { t.fought = true; t.idle = 0; return null; }
-  if (!t.auto || !t.fought || game.autoBattle || game.autoQuest || p.isMoving || p.path?.length || p.action) { t.idle = 0; return null; }
+  const chosen = game.activeRoute?.boss === t.id;
+  if (!t.auto || !t.fought || (!chosen && (game.autoBattle || game.autoQuest)) || p.isMoving || p.path?.length || p.action) { t.idle = 0; return null; }
   if (++t.idle < RESUME_IDLE) return null;
   t.fought = false; t.idle = 0;
   if (++t.resumes > RESUME_MAX) { t.auto = false; return null; }
-  return game.travelToTile({ x: t.x, y: t.y }) ? { kind: 'resumed', id: t.id } : null;
+  if (game.travelToTile({ x: t.x, y: t.y }, { boss: t.id, label: getNpc(t.id).name })) return { kind: 'resumed', id: t.id };
+  t.auto = false;
+  return null;
 }
 
 // ---- Where you are ----
@@ -293,9 +298,10 @@ export function lairsByRegion(game) {
  *  lowest boss with the fight level it becomes fair at:
  *  { entry, fair: false, fairAt }. Null if there are no bosses. */
 export function bestBossFor(game, list = bossFinderList(game)) {
-  const pick = list.find((e) => !e.roaming && e.diff === 'good') || list.find((e) => !e.roaming && e.diff === 'tough');
+  const located = list.filter((e) => !e.roaming && e.x != null);
+  const pick = located.find((e) => e.diff === 'good') || located.find((e) => e.diff === 'tough');
   if (pick) return { entry: pick, fair: true };
-  const low = [...list].filter((e) => !e.roaming && e.x != null).sort((a, b) => a.level - b.level || a.dist - b.dist)[0];
+  const low = located.sort((a, b) => a.level - b.level || a.dist - b.dist)[0];
   if (!low) return null;
   let fairAt = 1;
   while (fairAt < 200 && tooStrong(low.level, fairAt)) fairAt++;

@@ -60,6 +60,7 @@ export function bossCardHTML(game, e) {
     `<button type="button" class="wm-go bf-alt" data-act="map"${e.x == null ? ' disabled' : ''}>Map</button>` +
     '<button type="button" class="wm-go bf-alt" data-act="codex">Codex</button>' +
     (practise ? '<button type="button" class="wm-go bf-alt" data-act="practise">Practise</button>' : '') +
+    '<span class="bf-travel-status" role="status"></span>' +
     '</div></div>';
 }
 
@@ -78,7 +79,7 @@ export function bestBossHTML(game, best) {
   const e = best.entry, name = e.discovered ? esc(e.name) : 'an unknown boss';
   const fight = game.fightLevel?.() || game.skills?.combatLevel?.() || 1;
   const acts = `<div class="bf-acts"><button type="button" class="wm-go bf-go${best.fair ? '' : ' danger'}" data-act="go">Go</button>`
-    + '<button type="button" class="wm-go bf-alt" data-act="map">Map</button></div>';
+    + '<button type="button" class="wm-go bf-alt" data-act="map">Map</button><span class="bf-travel-status" role="status"></span></div>';
   const text = best.fair
     ? `<b>Best for you now:</b> ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> · ${esc(e.region)}, ${distText(e)}`
     : `<b>Every boss is above you for now</b> (your fight level: ${formatNumber(fight)}). The first is ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> in ${esc(e.region)}: a fair fight from about fight level ${formatNumber(best.fairAt)}.`;
@@ -173,6 +174,7 @@ export function openBossFinder(ui, search = null) {
   const tick = () => {
     if (ui.modal?.kind !== 'bossfinder' || !listEl?.isConnected) { clearInterval(timer); return; }
     for (const e of list) {
+      const located = e.x != null;
       refreshEntry(game, e);
       const card = listEl.querySelector(`.bf-card[data-id="${e.id}"]`);
       if (!card) continue;
@@ -181,6 +183,9 @@ export function openBossFinder(ui, search = null) {
       if (s && s.textContent !== txt) { s.textContent = txt; s.className = `bf-tag bf-status ${statusClass(e.status)}`; }
       const d = card.querySelector('.bf-dist');
       if (d) d.textContent = distText(e);
+      if (located !== (e.x != null)) {
+        for (const btn of card.querySelectorAll('[data-act="go"], [data-act="map"]')) btn.disabled = e.x == null;
+      }
     }
   };
 
@@ -190,7 +195,7 @@ export function openBossFinder(ui, search = null) {
     if (!e) return;
     const label = e.discovered ? e.name : 'An undiscovered boss';
     switch (btn.dataset.act) {
-      case 'go':
+      case 'go': {
         // Far too strong: say so on the button first; a second tap goes anyway
         // (a manual trip is the player's own choice).
         if (e.diff === 'hard' && !btn.dataset.armed) {
@@ -198,11 +203,21 @@ export function openBossFinder(ui, search = null) {
           btn.textContent = 'Too strong! Go anyway?';
           return;
         }
-        ui.closeModal();
-        game.msg(`You set off for ${label}${e.region ? ` in ${e.region}` : ''}.`, 'system');
-        goToBoss(game, id);
+        const modal = ui.modal;
+        if (goToBoss(game, id)) {
+          if (ui.modal === modal) ui.closeModal();
+          game.msg(`You set off for ${label}${e.region ? ` in ${e.region}` : ''}.`, 'system');
+        } else {
+          const status = btn.parentElement.querySelector('.bf-travel-status');
+          status.textContent = game.player.alive ? 'No route to this boss right now.' : 'You can travel after you respawn.';
+        }
         return;
-      case 'map': return ui.openWorldMap({ x: e.x, y: e.y, label });
+      }
+      case 'map': {
+        refreshEntry(game, e);
+        if (e.x != null) return ui.openWorldMap({ x: e.x, y: e.y, label });
+        return;
+      }
       case 'codex': return openCodex(ui, id);
       case 'practise': return openBossPractice(ui, id);
       default:

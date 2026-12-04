@@ -15,7 +15,7 @@ import { nearestSpawn } from '../src/game/codex.js';
 import { QB_ACTIONS } from '../src/game/quickbar.js';
 import { searchCommands } from '../src/game/cmdindex.js';
 import {
-  BOSS_FINDER_IDS, bossFinderList, bossLairs, lairStatus, statusText, bossTarget, goToBoss, mySigDrop,
+  BOSS_FINDER_IDS, bossEntry, bossFinderList, bossLairs, refreshEntry, bestBossFor, lairStatus, statusText, bossTarget, goToBoss, mySigDrop,
   bossDifficulty, tooStrong, bossAlertCheck, ALERT_EVERY, ALERT_GAP, ALERT_SAME, TICK_REACH,
 } from '../src/game/bossfinder.js';
 import { bossCardHTML, bossListHTML } from '../src/ui/bossfinderui.js';
@@ -175,6 +175,35 @@ test('Go heads for the nearest lair, or a roaming World Boss where it is', () =>
   assert.equal(bossFinderList(game)[0].id, id, 'a roaming World Boss leads the suggestions');
   delete game.travelToTile;
   game._worldBoss = null;
+});
+
+test('a failed Go keeps the current tracked trip', (t) => {
+  const game = freshGame();
+  t.mock.method(game, 'travelToTile', () => true);
+  assert.equal(goToBoss(game, 'boar_king'), true);
+  const previous = game.bossTrack;
+  game.travelToTile.mock.mockImplementation(() => false);
+  assert.equal(goToBoss(game, 'goblin_warchief'), false);
+  assert.equal(game.bossTrack, previous);
+});
+
+test('roaming-only locations enable travel while active, then clear on despawn', () => {
+  const game = freshGame();
+  const id = 'boar_king', entry = bossEntry(game, id, []);
+  assert.equal(entry.x, null);
+  assert.match(bossCardHTML(game, entry), /data-act="go" disabled/);
+  assert.equal(bestBossFor(game, [{ ...entry, diff: 'good' }]), null);
+
+  game._worldBoss = { alive: true, npcId: id, x: game.player.x + 9, y: game.player.y };
+  refreshEntry(game, entry);
+  assert.equal(entry.x, game.player.x + 9);
+  assert.doesNotMatch(bossCardHTML(game, entry), /data-act="go" disabled/);
+  game._worldBoss = null;
+  refreshEntry(game, entry);
+  assert.equal(entry.x, null);
+  assert.equal(entry.y, null);
+  assert.equal(entry.dist, Infinity);
+  assert.match(bossCardHTML(game, entry), /data-act="map" disabled/);
 });
 
 test('boss alerts: a beatable boss coming back is announced, at most once a minute and the same boss once in ten', () => {
