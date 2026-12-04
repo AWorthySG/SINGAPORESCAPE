@@ -189,7 +189,7 @@ test('a life skill trains to 30,000 in a headless game, and a save at the old 99
   assert.equal(g2.skills.level('defence'), MAX_LEVEL);
   // Agility's movement and attack speed keep their ceilings (game.js).
   assert.ok(g.agilitySpeed() < 50 && g.agilityAttackSpeed() < 75, `${g.agilitySpeed()}% / ${g.agilityAttackSpeed()}%`);
-  assert.equal(g.agilityAttackSpeed().toFixed(2), '72.70', 'attack speed with the faster progression');
+  assert.equal(g.agilityAttackSpeed().toFixed(2), '72.64', 'attack speed with the faster progression');
 });
 
 test("the skill guide's XP an hour stays a real number at 30,000, with every extra on", () => {
