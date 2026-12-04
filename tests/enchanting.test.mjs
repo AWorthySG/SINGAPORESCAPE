@@ -422,7 +422,7 @@ test('XP an hour: Enchanting pays what the other making skills do at levels 30, 
 test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', () => {
   // A small slice of tools/balance/enchanting.mjs: one class, two levels.
   for (const L of [99, 300]) {
-    const d0 = bigDps('swordsman', L, {}, 200), d1 = bigDps('swordsman', L, { glyphs: true }, 200);
+    const d0 = bigDps('swordsman', L, {}, 400), d1 = bigDps('swordsman', L, { glyphs: true }, 400);
     const gain = d1 / d0 - 1;
     assert.ok(gain > 0.06 && gain < 0.4, `level ${L}: glyphs add ${Math.round(gain * 100)}% damage in a long fight`);
     const h0 = hurtRate('swordsman', L, {}, 120), h1 = hurtRate('swordsman', L, { glyphs: true }, 120);

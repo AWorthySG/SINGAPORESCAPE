@@ -1,7 +1,7 @@
 // Endgame Fishing and Cooking (levels 100-300): the six new fishing spots and
 // their fish, and the dishes those fish cook into, which heal a share of your
 // life (and two lend a damage boost, one heals over time).
-import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { seedRandom, SEED } from './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -129,6 +129,8 @@ test('the moonfish spot fishes any time, with bonus XP at night', () => {
   const spot = g.world.objects.find((o) => o.objId === 'moonfish_spot');
   standBy(g, spot);
   const run = (setTime) => {
+    seedRandom(SEED);
+    setLevel(g, 'fishing', 200);
     setTime(g);
     g.defaultObjectAction(spot);
     let gain = 0;
@@ -136,6 +138,7 @@ test('the moonfish spot fishes any time, with bonus XP at night', () => {
       const before = g.skills.xp.fishing;
       g.update(600); setTime(g);
       gain += g.skills.xp.fishing - before;
+      g.skills.xp.fishing = before;
       g.inventory.remove('raw_moonfish', g.inventory.count('raw_moonfish'));
     }
     g.player.clearAction();
@@ -246,6 +249,7 @@ test('endgame Fishing XP an hour: each spot well ahead of the best before it, at
   const TICKS = 400;
   const rate = (spotId, lvl) => {
     const g = newGame();
+    seedRandom(SEED);
     const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
     g.inventory.add(toolId(OBJECTS[spotId].tool, tier), 1);
     setLevel(g, 'fishing', lvl);
