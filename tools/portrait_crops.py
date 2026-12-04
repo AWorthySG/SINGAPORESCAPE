@@ -4,10 +4,11 @@ from PIL import Image
 root = sys.argv[1]
 out = {}
 HEAD_RIGHT = {'wild_arowana'}   # long, low pictures with the head on the right
-# Frame the face when the boss's body or companion would dominate the portrait.
+# These face frames were measured on 320px exports. Keep them proportional
+# so the round portrait frames the same pose at any source resolution.
 FACE_FRAMES = {
-    'bosses/eternal_wyrm': (212, 117, 185),
-    'bosses/biawak_besar': (239, 218, 155),
+    'bosses/eternal_wyrm': (212 / 320, 117 / 320, 185 / 320, 185 / 320),
+    'bosses/biawak_besar': (239 / 320, 218 / 320, 155 / 320, 155 / 320),
 }
 for sub in ('species', 'bosses'):
     d = os.path.join(root, 'assets/creatures', sub)
@@ -30,8 +31,8 @@ for sub in ('species', 'bosses'):
             cx = x1 - side / 2 + side * 0.04
         cy = y0 + side / 2 - side * 0.04 if bh >= bw * 1.1 else (y0 + y1) / 2 - bh * 0.06
         key = f'{sub}/{f[:-5]}'
-        cx, cy, side = FACE_FRAMES.get(key, (cx, cy, side))
-        out[key] = [round(cx / W, 3), round(cy / H, 3), round(side / W, 3), round(side / H, 3)]
+        frame = FACE_FRAMES.get(key, (cx / W, cy / H, side / W, side / H))
+        out[key] = [round(v, 3) for v in frame]
 lines = ',\n'.join(f"  '{k}': {json.dumps(v)}" for k, v in out.items())
 print(f"""// Portrait framing for the creature pictures, measured from each picture's
 // painted area (made by tools/portrait_crops.py; re-run it when art changes).

@@ -259,12 +259,26 @@ test('boss art stays in lock-step with assets/creatures/bosses/ and names real b
   assert.deepEqual([...declared].filter((s) => !BOSS_IDS.includes(s)), [], 'boss art for an unknown boss');
 });
 
-test('BS-01 ships all six starter boss paintings on 320px canvases', async () => {
+test('the starter bosses and first wildlife batch ship their native lossless paintings', async () => {
   const { readFileSync } = await import('node:fs');
-  const { STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
-  for (const id of STARTER_BOSS_IDS) {
-    const file = new URL(`../assets/creatures/bosses/${id}.webp`, import.meta.url);
-    assert.deepEqual(webpSize(readFileSync(file)), [320, 320], `${id} has a 320px boss painting`);
+  const { getNpc, STARTER_BOSS_IDS } = await import('../src/data/npcs.js');
+  const { WILDLIFE, WILDLIFE_BOSSES } = await import('../src/data/wildlife.js');
+  const { portraitFor } = await import('../src/render/sprites.js');
+  const bosses = [...STARTER_BOSS_IDS, ...WILDLIFE_BOSSES.filter((entry) => !entry.hunt).map(({ id }) => id)];
+  const species = WILDLIFE.filter((entry) => !entry.hunt).map(({ family }) => family);
+  const nativeSide = {
+    jago_rooster_king: 521, datin_berang: 513, sergeant_ketam: 444, kenyalang_ubin: 516,
+    biawak_besar: 428, gagak_hawker_boss: 403, bellroot_warden: 496, monsoon_weaver: 457,
+    porcelain_tide_queen: 497, banded_palm_civet: 419, copperback_horseshoe: 390,
+    mangrove_fiddler_shrimp: 395, mosaic_shield_bug: 406, rainwindow_spirit: 411, scarlet_darter: 409,
+  };
+  for (const [group, ids] of [['bosses', bosses], ['species', species]]) for (const id of ids) {
+    const path = `assets/creatures/${group}/${id}.webp`;
+    assert.equal(portraitFor(id, getNpc(id)).src, `${path}?v=6`, `${id} refreshes the cached portrait`);
+    const file = new URL(`../${path}`, import.meta.url);
+    const art = readFileSync(file);
+    assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${id} uses lossless WebP`);
+    assert.deepEqual(webpSize(art), [nativeSide[id], nativeSide[id]], `${id} retains its native canvas`);
   }
 });
 
@@ -334,7 +348,7 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   }
 });
 
-test('each farm crop has three painted growth stages on the same bed', async () => {
+test('each farm crop has three detailed lossless growth stages on the same bed', async () => {
   const { readFileSync } = await import('node:fs');
   const { CROPS } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
@@ -345,8 +359,25 @@ test('each farm crop has three painted growth stages on the same bed', async () 
       const key = `obj-farm_patch-${crop}-${stage}`;
       assert.ok(keys.has(key), key);
       const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
-      assert.deepEqual(webpSize(readFileSync(file)), [180, tall.has(crop) ? 180 : 155], `${key} keeps the bed's scale`);
+      const art = readFileSync(file);
+      assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
+      assert.deepEqual(webpSize(art), [360, tall.has(crop) ? 360 : 310], `${key} keeps the bed's proportions`);
     }
+  }
+});
+
+test('foraging patches, trade workshops and clay nodes keep their original source detail', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } = await import('../src/data/islandTrades.js');
+  const keys = [
+    ...[...FORAGE_PATCHES, ...Object.values(TRADE_WORKSHOPS)].map(({ objId }) => `obj-${objId}`),
+    ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
+  ];
+  for (const key of keys) {
+    const art = readFileSync(new URL(`../assets/world/${key}.webp`, import.meta.url));
+    const [w, h] = webpSize(art);
+    assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
+    assert.ok(w === h && w >= 330, `${key} keeps its painted detail`);
   }
 });
 
@@ -358,10 +389,10 @@ test('farm patches preload their crop, keep an earlier picture during loading, a
   globalThis.Image = class {
     set src(url) { this.url = url; frames.set(url, this); }
     get src() { return this.url; }
-    get naturalWidth() { return this.complete ? 180 : 0; }
-    get naturalHeight() { return this.url.includes('-durian-') ? 180 : 155; }
+    get naturalWidth() { return !this.complete ? 0 : this.url.endsWith('?v=3') ? 360 : 180; }
+    get naturalHeight() { return !this.url.endsWith('?v=3') ? 155 : this.url.includes('-durian-') ? 360 : 310; }
   };
-  const path = (suffix) => `assets/world/obj-farm_patch-${suffix}.webp`;
+  const path = (suffix) => `assets/world/obj-farm_patch-${suffix}.webp${suffix.includes('-') ? '?v=3' : ''}`;
   const patch = { objId: 'farm_patch', def: OBJECTS.farm_patch, x: 1, y: 2, crop: 'chilli', growTotal: 100, growLeft: 100 };
   try {
     assert.equal(worldArtBox(patch), null, 'use the drawn fallback while all art loads');
@@ -380,7 +411,9 @@ test('farm patches preload their crop, keep an earlier picture during loading, a
     assert.equal(worldArtBox(patch).img.src, path('chilli-3'));
     patch.growLeft = 0;
     frames.get(path('chilli-4')).complete = true;
-    assert.equal(worldArtBox(patch).img.src, path('chilli-4'));
+    const ripe = worldArtBox(patch);
+    assert.equal(ripe.img.src, path('chilli-4'));
+    assert.deepEqual([ripe.w, ripe.h, ripe.foot], [planted.w, planted.h, planted.foot], 'more source pixels keep the painted bed footprint');
 
     patch.crop = 'durian';
     assert.equal(worldArtBox(patch).img.src, path('1'), 'a different crop never shows the previous plant');
