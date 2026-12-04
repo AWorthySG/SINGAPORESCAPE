@@ -75,20 +75,24 @@ test('life perks: a fresh character gains nothing, and gear bonuses are unchange
   for (const k of Object.keys(withPerks)) assert.equal(withPerks[k], gearOnly[k] || 0, k);
 });
 
-test('life perks: gear-style stats (crit damage, pierce, crit, Attack/Magic %, lifesteal, boss damage) join the gear totals', () => {
+test('life perks: the increased combat bonuses stack on top of gear', () => {
   const game = newGame();
   const before = game.equipment.bonuses();
   for (const s of LIFE_PERK_SKILLS) setLevel(game, s, LIFE_PERK_FULL_LEVEL);
   const after = game.equipment.bonuses();
-  assert.equal(after.critDmg - before.critDmg, 60 + 30, 'Mining and Archaeology: crit damage');
-  assert.equal(after.pierce - before.pierce, 15 + 8 + 8 + 4, 'Smithing, Sailing, Tinkering and Pottery: armour pierce');
-  assert.equal(after.crit - before.crit, 15 + 8 + 8 + 4, 'Crafting, Photography, Beekeeping and Papermaking: crit chance');
-  assert.equal(after.magPct - before.magPct, 15 + 10 + 10, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
-  assert.equal(after.atkPct - before.atkPct, 15 + 10 + 10, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
-  assert.equal(after.lifesteal - before.lifesteal, 8 + 4 + 3, 'Herblore, Textile Arts and Tea Blending: lifesteal');
-  assert.equal(game.lifePerks().haste, 35, 'Fletching, Hawkering and Music: attack speed');
-  assert.equal(after.bossDmg - before.bossDmg, 20 + 10, 'Hunter and Enchanting: boss damage');
-  assert.equal(after.strength - before.strength, 0, 'no flat power any more (Fishing is a percentage)');
+  const gain = (stat) => Number((after[stat] - before[stat]).toFixed(1));
+  assert.equal(gain('critDmg'), 94.5, 'Mining and Archaeology: crit damage');
+  assert.equal(gain('pierce'), 36.8, 'Smithing, Sailing, Tinkering and Pottery: armour pierce');
+  assert.equal(gain('crit'), 36.8, 'Crafting, Photography, Beekeeping and Papermaking: crit chance');
+  assert.equal(gain('magPct'), 36.8, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
+  assert.equal(gain('atkPct'), 36.8, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
+  assert.equal(gain('lifesteal'), 15.8, 'Herblore, Textile Arts and Tea Blending: lifesteal');
+  assert.equal(gain('haste'), 36.8, 'Fletching, Hawkering and Music: attack speed');
+  assert.equal(gain('bossDmg'), 31.5, 'Hunter and Enchanting: boss and champion damage');
+  assert.equal(gain('mobDmg'), 51.5, 'Cooking, Construction, Songbird Keeping and Foraging: normal monster damage');
+  assert.equal(gain('aoe'), 63.1, 'Farming, Kampong Keeping and Orchid Breeding: area damage');
+  assert.equal(gain('extra'), 18.9, 'Thieving and Wau Kite-making: extra strike chance');
+  assert.equal(gain('strength'), 0, 'Fishing uses percentage damage');
   // Halfway-ish levels give part of it.
   setLevel(game, 'mining', 99); setLevel(game, 'archaeology', 1);   // (Archaeology shares the stat)
   assert.ok(game.equipment.bonuses().critDmg - before.critDmg > 25 && game.equipment.bonuses().critDmg - before.critDmg < 35);
@@ -99,10 +103,10 @@ test('life perks: Woodcutting, Smithing and Cooking raise damage against a norma
   const n = mob(game);
   const base = dmgM(game, n);
   setLevel(game, 'woodcutting', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n) / base - 1.15) < 1e-9, 'Woodcutting: +15% physical damage');
+  assert.ok(Math.abs(dmgM(game, n) / base - 1.158) < 1e-9, 'Woodcutting: +15.8% physical damage');
   setLevel(game, 'woodcutting', 1);
   setLevel(game, 'cooking', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n) / base - 1.20) < 1e-9, 'Cooking: +20% against normal monsters');
+  assert.ok(Math.abs(dmgM(game, n) / base - 1.21) < 1e-9, 'Cooking: +21% against normal monsters');
   setLevel(game, 'cooking', 1);
   setLevel(game, 'hunter', LIFE_PERK_FULL_LEVEL);
   assert.ok(Math.abs(dmgM(game, n) / base - 1) < 1e-9, 'Hunter does nothing against a normal monster');
@@ -111,7 +115,7 @@ test('life perks: Woodcutting, Smithing and Cooking raise damage against a norma
   setLevel(game, 'smithing', LIFE_PERK_FULL_LEVEL);
   const a = armourOf(n.def, { champion: n.champion, fightLevel: game.fightLevel() });
   const weak = weaknessOf(n.def) === 'melee';   // a weakness gets past half the armour
-  const want = armourMult(a, pierce0 + 15, weak) / armourMult(a, pierce0, weak);
+  const want = armourMult(a, pierce0 + 15.8, weak) / armourMult(a, pierce0, weak);
   assert.ok(want > 1 && Math.abs(dmgM(game, n) / base - want) < 1e-9, 'Smithing: armour pierce adds damage');
 });
 
@@ -121,7 +125,7 @@ test('life perks: Hunter raises damage against bosses and champions; Cooking doe
   const base = dmgM(game, b);
   setLevel(game, 'hunter', LIFE_PERK_FULL_LEVEL);
   const perk = game.perkMods('melee').boss || 0;
-  assert.ok(Math.abs(dmgM(game, b) / base - (1 + perk + 0.20) / (1 + perk)) < 1e-9, 'Hunter: +20% boss damage');
+  assert.ok(Math.abs(dmgM(game, b) / base - (1 + perk + 0.21) / (1 + perk)) < 1e-9, 'Hunter: +21% boss damage');
   setLevel(game, 'hunter', 1);
   setLevel(game, 'cooking', LIFE_PERK_FULL_LEVEL);
   assert.ok(Math.abs(dmgM(game, b) / base - 1) < 1e-9, 'Cooking does nothing against a boss');
@@ -132,7 +136,7 @@ test('life perks: Firemaking boosts spells only', () => {
   const n = mob(game);
   const magic0 = dmgM(game, n, 'magic'), melee0 = dmgM(game, n, 'melee');
   setLevel(game, 'firemaking', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n, 'magic') / magic0 - 1.15) < 1e-9);
+  assert.ok(Math.abs(dmgM(game, n, 'magic') / magic0 - 1.158) < 1e-9);
   assert.ok(Math.abs(dmgM(game, n, 'melee') / melee0 - 1) < 1e-9);
 });
 
@@ -145,7 +149,7 @@ test('life perks: Crafting raises crit chance', () => {
   setLevel(game, 'crafting', LIFE_PERK_FULL_LEVEL);
   const cMax = game._offensiveMods(n, 'melee').critCh;
   assert.ok(c0 < c50 && c50 < cMax);
-  assert.ok(Math.abs(cMax - c0 - 0.15) < 1e-9, 'Crafting: +15% crit chance');
+  assert.ok(Math.abs(cMax - c0 - 0.158) < 1e-9, 'Crafting: +15.8% crit chance');
 });
 
 test('life perks: Fishing adds damage to every style', () => {
@@ -153,30 +157,31 @@ test('life perks: Fishing adds damage to every style', () => {
   const n = mob(game);
   const m0 = dmgM(game, n, 'melee'), g0 = dmgM(game, n, 'magic');
   setLevel(game, 'fishing', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n, 'melee') / m0 - 1.10) < 1e-9, 'melee (and ranged): +10%');
-  assert.ok(Math.abs(dmgM(game, n, 'magic') / g0 - 1.10) < 1e-9, 'magic: +10%');
+  assert.ok(Math.abs(dmgM(game, n, 'melee') / m0 - 1.105) < 1e-9, 'melee (and ranged): +10.5%');
+  assert.ok(Math.abs(dmgM(game, n, 'magic') / g0 - 1.105) < 1e-9, 'magic: +10.5%');
 });
 
 test('life perks: Fletching shortens the time between attacks', () => {
   const game = newGame();
   const t0 = game.attackInterval();
   setLevel(game, 'fletching', LIFE_PERK_FULL_LEVEL);
-  const gear = game.equipment._haste() - 15;
-  assert.ok(Math.abs(game.attackInterval() / t0 - (100 + gear) / (115 + gear)) < 1e-9, 'Fletching: +15% attack speed');
+  const gear = game.equipment._haste() - 15.8;
+  assert.ok(Math.abs(game.attackInterval() / t0 - (100 + gear) / (115.8 + gear)) < 1e-9, 'Fletching: +15.8% attack speed');
 });
 
 test('life perks: Herblore heals a share of the damage you deal', () => {
   const game = newGame();
   const n = mob(game);
   n.hp = n.maxHp = 1e6;
+  setLevel(game, 'hitpoints', 50);
   game.player.hp = 1;
   game._perkCtx = null;
-  game._applyPlayerHit(n, 100);
+  game._applyPlayerHit(n, 250);
   const gearHeal = game.player.hp - 1;
   game.player.hp = 1;
   setLevel(game, 'herblore', LIFE_PERK_FULL_LEVEL);
-  game._applyPlayerHit(n, 100);
-  assert.equal(game.player.hp - 1 - gearHeal, Math.round(100 * (n.def?.hpScale || 1) * 8 / 100), 'Herblore: +8% lifesteal');
+  game._applyPlayerHit(n, 250);
+  assert.equal(game.player.hp - 1 - gearHeal, Math.round(250 * (n.def?.hpScale || 1) * 0.084), 'Herblore: +8.4% lifesteal');
 });
 
 test('life perks: Farming makes area hits land harder, not damage over time', () => {
@@ -184,7 +189,7 @@ test('life perks: Farming makes area hits land harder, not damage over time', ()
   game._aoeCritCh = 0;   // no crits: compare plain damage
   assert.equal(game._aoeCrit(100).dmg, 100);
   setLevel(game, 'farming', LIFE_PERK_FULL_LEVEL);
-  assert.equal(game._aoeCrit(100).dmg, 130, 'Farming: +30% area damage');
+  assert.equal(game._aoeCrit(200).dmg, 263, 'Farming: +31.5% area damage');
   assert.equal(game._aoeCrit(100, false).dmg, 100, 'an ignite tick is not an area hit');
 });
 
@@ -193,7 +198,7 @@ test('life perks: Thieving adds a chance of an extra strike', () => {
   const n = mob(game);
   const rand = Math.random;
   try {
-    Math.random = () => 0.1;    // under Thieving's 12%, over any low-level perk chance
+    Math.random = () => 0.123;  // between the former 12% and the current 12.6%
     const h0 = game._offensiveMods(n, 'melee').hits;
     setLevel(game, 'thieving', LIFE_PERK_FULL_LEVEL);
     const h1 = game._offensiveMods(n, 'melee').hits;

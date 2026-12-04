@@ -246,7 +246,7 @@ const GREET_EVERY = 8, GREET_RANGE = 6;
 // perks: movement used to grow without limit (+1000% at 9999, crossing the map
 // in seconds) and attack speed tapered to +100%, ten times Fletching's full perk.
 // Movement: about +12% at 99, +38% at 1000, +49% at 9999, +49.5% at 30,000.
-// Attacks:  about +7% at 99, +38% at 1000, +68% at 9999, +73% at 30,000 (the
+// Attacks:  about +7% at 99, +38% at 1000, +70% at 9999, +74% at 30,000 (the
 // owner raised the cap from 30% to 75%). Agility goes on to 30,000 with the
 // other life skills, but these keep their caps, so walking and auto-travel stay sane.
 export const AGILITY_MOVE_MAX = 50, AGILITY_MOVE_HALF = 300;
@@ -2627,7 +2627,12 @@ export class Game {
   /** Agility's bonus to movement speed, in %: tapers towards AGILITY_MOVE_MAX. */
   agilitySpeed() { const a = this.skills.agility; return AGILITY_MOVE_MAX * a / (a + AGILITY_MOVE_HALF); }
   /** Agility's bonus to attack and casting speed, in %: tapers towards AGILITY_ATK_MAX. */
-  agilityAttackSpeed() { const a = this.skills.agility; return AGILITY_ATK_MAX * a / (a + AGILITY_ATK_HALF); }
+  agilityAttackSpeed() {
+    const level = this.skills.agility;
+    const speed = AGILITY_ATK_MAX * level / (level + AGILITY_ATK_HALF);
+    // High-level Agility gains another 5% of the progress earned past halfway.
+    return Math.min(AGILITY_ATK_MAX, speed + Math.max(0, speed - AGILITY_ATK_MAX / 2) * 0.05);
+  }
   /** The player's step time multiplier: the base pace, quickened by Agility. */
   playerStepMul() { return PLAYER_STEP_MUL * 100 / (100 + this.agilitySpeed() + Ench.glyphMod(this, 'swiftfoot')); }   // and Swiftfoot glyphs (enchanting.js)
   /** Standing on a road or a bridge (walking there is quicker). */
