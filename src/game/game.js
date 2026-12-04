@@ -2181,14 +2181,15 @@ export class Game {
    *  life skill shortcuts' "make everything you can here"). */
   goToNearest(objIds, start = null) {
     if (!this.player.alive) return false;
-    if (this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
+    const ids = new Set(objIds);
+    const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
+    const walk = this._kampongWorkshopWalk(goals);
+    if (!walk && this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
       const found = gatheringPickFor(this, objIds);
       if (!found) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
       return this.goToObject(found.obj, start && (() => start(found.obj)), found.trip);
     }
-    const ids = new Set(objIds);
-    const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
-    const trip = this._objectTravel(goals);
+    const trip = walk ?? planTravel(this, goals, { range: 1 });
     if (!trip) { this.msg("I can't find the way to one of those.", 'system'); return false; }
     return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip);
   }
@@ -2197,7 +2198,7 @@ export class Game {
   goToObject(obj, start = null, trip = null) {
     if (!this.player.alive) return false;
     const safe = this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj);
-    trip ??= safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 });
+    trip ??= this._kampongWorkshopWalk([obj]) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
     const modal = this.ui?.modal;
     const previous = this.activeRoute;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start));
@@ -2277,16 +2278,20 @@ export class Game {
     if (chebyshev(end.x, end.y, target.x, target.y) <= range) return plan.path;
   }
 
+  // A guide, quest or direct visit to a local workshop can use the town streets.
+  _kampongWorkshopWalk(objects) {
+    const local = objects.filter((o) => o.kampongWorkshop);
+    if (!local.length) return null;
+    const from = this.playerTile();
+    if (this.world.zoneAt(from.x, from.y)?.name !== 'Kampong Glam') return null;
+    return findTravelRoute(safeRouteCfg(this), from, local, { range: 1 });
+  }
+
   _objectTravel(objects, { walkLimit = 0 } = {}) {
+    const walk = this._kampongWorkshopWalk(objects);
+    if (walk) return walk;
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
       return gatheringTravel(this, objects, { walkLimit });
-    }
-    const from = this.playerTile(), town = this.world.zoneAt(from.x, from.y);
-    // A guide or quest for a workshop can use the starter town's own streets.
-    if (town?.name === 'Kampong Glam') {
-      const local = objects.filter((o) => this.world.zoneAt(o.x, o.y) === town);
-      const walk = findTravelRoute(safeRouteCfg(this), from, local, { range: 1 });
-      if (walk) return walk;
     }
     return planTravel(this, objects, { range: 1, walkLimit });
   }

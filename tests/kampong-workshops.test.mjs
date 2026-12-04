@@ -78,13 +78,17 @@ for (const layout of ['legacy', 'singapore']) {
     assert.deepEqual(coords(g.enchanting.circles.find((o) => o.name === TOWN)), at(ex, ey));
     assert.deepEqual(coords(g.tinkering.benches.find((o) => o.name === TOWN)), at(tx, ty));
 
-    // The guide's Go should use the local lumber yard even with money for the MRT.
+    // Both workshop travel paths should walk through town with money for the MRT.
     g.inventory.add('coins', MRT_FARE);
-    assert.ok(g.goToNearest(['sawmill']));
-    assert.equal(g.player.action?.obj, mapObject('sawmill', lx, ly + 1));
-    assert.deepEqual(g.playerTile(), spawn);
-    assert.ok(g.player.path.length && g.player.path.every((p) => !safe.isBlocked(p.x, p.y)));
-    g.player.clearAction();
+    const coins = g.inventory.count('coins');
+    for (const [id, x, y] of [['sawmill', lx, ly + 1], ['anvil', ...KAMPONG_WORKSHOPS.stations.anvil]]) {
+      assert.ok(g.goToNearest([id]));
+      assert.equal(g.player.action?.obj, mapObject(id, x, y));
+      assert.deepEqual(g.playerTile(), spawn);
+      assert.ok(g.player.path.length && g.player.path.every((p) => !safe.isBlocked(p.x, p.y)));
+      assert.equal(g.inventory.count('coins'), coins);
+      g.player.clearAction();
+    }
 
     const moved = [
       ...Object.entries(KAMPONG_WORKSHOPS.stations).map(([id, [x, y]]) => [id, x, y]),
