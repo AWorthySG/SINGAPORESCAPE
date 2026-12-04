@@ -204,6 +204,7 @@ export class UI {
       region: id('region-label'),
       xpDrops: id('xp-drops'),
       chatLog: id('chat-log'),
+      chatLatest: id('chat-latest'),
       chatTitle: id('chat-title'),
       chatPin: id('chat-pin'),
       inventory: id('inventory-grid'),
@@ -1280,6 +1281,31 @@ export class UI {
   }
 
   _bindChatTabs() {
+    const log = this.el.chatLog;
+    const size = document.getElementById('chat-size');
+    const setSize = (large) => {
+      log.parentElement.classList.toggle('reading', large);
+      size.setAttribute('aria-pressed', String(large));
+      size.textContent = large ? 'Shrink' : 'Widen';
+      if (this._chatFollowing !== false) this._chatToLatest();
+    };
+    if (size && log) {
+      setSize(!!this._collapse.chatLarge);
+      size.addEventListener('click', () => {
+        this._collapse.chatLarge = !this._collapse.chatLarge;
+        setSize(this._collapse.chatLarge);
+        this._saveCollapse();
+      });
+      log.addEventListener('scroll', () => {
+        if (log.parentElement.classList.contains('collapsed')) return;
+        this._chatFollowing = log.scrollHeight - log.clientHeight - log.scrollTop <= 8;
+        if (this.el.chatLatest) this.el.chatLatest.hidden = this._chatFollowing;
+      }, { passive: true });
+      this.el.chatLatest?.addEventListener('click', () => {
+        log.focus({ preventScroll: true });
+        this._chatToLatest();
+      });
+    }
     document.querySelectorAll('.chat-tab').forEach((t) => {
       t.addEventListener('click', () => {
         document.querySelectorAll('.chat-tab').forEach((x) => {
@@ -1379,15 +1405,18 @@ export class UI {
   }
 
   // ---------------- Chat ----------------
-  // A big fight sends twenty-odd lines a second. Each is kept in chatMessages
-  // as it comes, and the log draws what came in a task once, at its end (still
-  // before the browser paints): one fragment in, the oldest lines out together.
+  // A big fight sends twenty-odd lines a second. Group consecutive identical
+  // messages and draw each task's changes before the browser paints.
   // While the chat is folded its log is out of sight, so nothing is drawn until
   // it opens; then its newest CHAT_LINES are, just as they would have been.
   addChat(text, cls = 'game') {
-    this.chatMessages.push({ text, cls });
-    if (this.chatMessages.length > CHAT_LINES) this.chatMessages.shift();
-    this._chatSeq = (this._chatSeq || 0) + 1;   // lines ever added (the log has drawn up to _chatDrawn)
+    this._chatSeq = (this._chatSeq || 0) + 1;   // count every event for the folded badge
+    const last = this.chatMessages.at(-1);
+    if (last && last.text === text && last.cls === cls) last.count++;
+    else {
+      this.chatMessages.push({ text, cls, seq: this._chatSeq, count: 1 });
+      if (this.chatMessages.length > CHAT_LINES) this.chatMessages.shift();
+    }
     if (this.el.chatLog?.parentElement?.classList.contains('collapsed')) {
       if (this.el.chatTitle) this._soon('chat-summary', () => this._renderChatTitle(), 600);
     } else this._coalesce('chat', () => this._drawChat());
@@ -1405,24 +1434,31 @@ export class UI {
    *  at most), unless the chat is folded. `follow`: then keep to the bottom. */
   _drawChat(follow = true) {
     const log = this.el.chatLog;
-    const n = Math.min(this.chatMessages.length, (this._chatSeq || 0) - (this._chatDrawn || 0));
+    const drawn = this._chatDrawn || 0;
     this._renderChatTitle();
-    if (!log || n <= 0 || log.parentElement?.classList.contains('collapsed')) return;
+    if (!log || drawn >= (this._chatSeq || 0) || log.parentElement?.classList.contains('collapsed')) return;
     this._chatDrawn = this._chatSeq;
-    const frag = document.createDocumentFragment();
-    for (let i = this.chatMessages.length - n; i < this.chatMessages.length; i++) {
-      const { text, cls } = this.chatMessages[i];
-      const div = document.createElement('div');
-      div.className = `msg ${cls}`;
-      setLinkedText(div, this.game, text);
-      div.dataset.cls = cls;
-      this._applyVisibility(div);
-      frag.appendChild(div);
+    this._drawChatCount(this._chatTail);
+    const first = this.chatMessages.findIndex(({ seq }) => seq > drawn);
+    if (first >= 0) {
+      const frag = document.createDocumentFragment();
+      for (let i = first; i < this.chatMessages.length; i++) {
+        const message = this.chatMessages[i], { text, cls } = message;
+        const row = document.createElement('div');
+        row.className = `msg ${cls}`;
+        setLinkedText(row, this.game, text);
+        row.dataset.cls = cls;
+        this._applyVisibility(row);
+        this._chatTail = { message, row };
+        this._drawChatCount(this._chatTail);
+        frag.appendChild(row);
+      }
+      const added = this.chatMessages.length - first;
+      if (added >= CHAT_LINES) log.textContent = '';
+      else for (let k = log.childElementCount + added - CHAT_LINES; k > 0; k--) log.removeChild(log.firstChild);
+      log.appendChild(frag);
     }
-    if (n >= CHAT_LINES) log.textContent = '';   // all new: every old line goes
-    else for (let k = log.childElementCount + n - CHAT_LINES; k > 0; k--) log.removeChild(log.firstChild);
-    log.appendChild(frag);
-    if (!follow) return;
+    if (!follow || this._chatFollowing === false) return;
     // Scrolling to the bottom needs the page laid out: do it once a frame, not
     // per message, right after the browser's own layout (where reading the
     // log's height costs nothing; noticelane.js afterLayout), and not while the
@@ -1431,10 +1467,26 @@ export class UI {
     this._chatScrollQueued = true;
     const scroll = () => {
       this._chatScrollQueued = false;
-      if (this.el.chatLog.parentElement?.classList.contains('collapsed')) return;
-      this.el.chatLog.scrollTop = this.el.chatLog.scrollHeight;
+      if (this._chatFollowing !== false && !log.parentElement?.classList.contains('collapsed')) this._chatToLatest();
     };
     if (!afterLayout(scroll)) this._soon('chatScroll', scroll);
+  }
+
+  _drawChatCount(tail) {
+    if (!tail || tail.message.count < 2) return;
+    if (!tail.badge) {
+      tail.badge = document.createElement('span');
+      tail.badge.className = 'chat-repeat';
+      tail.row.appendChild(tail.badge);
+    }
+    setText(tail.badge, `×${tail.message.count}`);
+  }
+
+  _chatToLatest() {
+    const log = this.el.chatLog;
+    this._chatFollowing = true;
+    if (this.el.chatLatest) this.el.chatLatest.hidden = true;
+    log.scrollTop = log.scrollHeight;
   }
 
   /** Run `fn` once on the next animation frame, however many times it is asked
@@ -1472,7 +1524,7 @@ export class UI {
 
   _applyChatFilter() {
     [...this.el.chatLog.children].forEach((c) => this._applyVisibility(c));
-    this.el.chatLog.scrollTop = this.el.chatLog.scrollHeight;
+    this._chatToLatest();
   }
 
   _applyVisibility(div) {

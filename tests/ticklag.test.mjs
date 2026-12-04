@@ -178,7 +178,7 @@ test('a burst of chat lines is drawn once, at the end of the task, just as line 
       assert.equal(dom.made.appends - appends - size, 1, 'one append for the whole burst');
       assert.ok(dom.log.children.length <= CHAT_LINES);
     }
-    assert.deepEqual(ui.chatMessages, old.chatMessages, 'the same lines kept');
+    assert.deepEqual(ui.chatMessages.map(({ text, cls }) => ({ text, cls })), old.chatMessages, 'the same lines kept');
     // A filter shows the new lines the same way.
     old.chatFilter = ui.chatFilter = 'combat';
     for (let i = 0; i < 9; i++, n++) { oldAddChat(old, texts[n % texts.length], CLASSES[n % CLASSES.length]); ui.addChat(texts[n % texts.length], CLASSES[n % CLASSES.length]); }
@@ -229,6 +229,47 @@ test('a folded chat draws nothing, and shows the very same lines when it opens',
     await microtasks();
     assert.deepEqual(lines(dom.log), lines(ref));
     assert.equal(dom.log.scrollTop, dom.log.scrollHeight, 'kept to the bottom');
+  });
+});
+
+test('consecutive identical log events share one counter, even across draws or a fold', async () => {
+  await withDom(async ({ box, log, made }) => {
+    const ui = chatUi(null, log);
+    const text = 'A big catch! You haul in two anchovy.';
+    ui.addChat(text);
+    ui.addChat(text);
+    await microtasks();
+    const row = log.children[0], badge = row.children[0];
+    assert.equal(log.childElementCount, 1);
+    assert.equal(badge.textContent, '×2');
+    const before = made.elements;
+    box.classes.add('collapsed');
+    ui.addChat(text);
+    await microtasks();
+    assert.equal(badge.textContent, '×2');
+    assert.equal(made.elements, before);
+    box.classes.delete('collapsed');
+    ui.addChat(text, 'combat');
+    ui.addChat(text);
+    await microtasks();
+    assert.equal(log.children[0], row, 'updates the existing row');
+    assert.equal(badge.textContent, '×3');
+    assert.deepEqual(log.children.map(({ dataset }) => dataset.cls), ['game', 'combat', 'game'],
+      'categories and intervening messages keep their own rows');
+  });
+});
+
+test('reading earlier log entries keeps the scroll position until Latest', async () => {
+  await withDom(async ({ log }) => {
+    const ui = chatUi(null, log);
+    ui._chatFollowing = false;
+    log.scrollTop = 35;
+    ui.addChat('A new entry');
+    await microtasks();
+    assert.equal(log.scrollTop, 35);
+    ui._chatToLatest();
+    assert.equal(log.scrollTop, log.scrollHeight);
+    assert.equal(ui._chatFollowing, true);
   });
 });
 
