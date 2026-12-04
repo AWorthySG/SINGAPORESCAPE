@@ -153,7 +153,7 @@ function fightTick(g, tgt) {
 export function resetFight(g) {
   g.npcs = []; g.effects = []; g.hazards = [];
   g.buff = null; g.stackBuffs = {}; g.abilityCd = {}; g.adrenaline = 0; g.danceRhythm = 0; g.braceTicks = 0; g.chi = 0;
-  g.killStreak = 0; g.armedAbility = null;
+  g.killStreak = 0; g.armedAbility = null; g.professionCombat = null;
   // The lab measures the classes alone: forget earlier scenarios' kills, so codex
   // mastery (culling.js) earned in a kill-speed run doesn't add to the next
   // scenario's damage, and switch culling off so its extra loot rolls don't

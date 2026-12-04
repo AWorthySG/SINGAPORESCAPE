@@ -10,9 +10,9 @@ export const PROFESSION_RESOURCE = {
 };
 const TARGET_BOUND = new Set(['fisher', 'tailor']);
 
-export function professionPoints(game) {
+export function professionPoints(game, target = null) {
   const s = game.professionCombat;
-  return s && game.tickCount < s.until && (!TARGET_BOUND.has(game.jobClass) || s.target?.alive && s.target.hp > 0)
+  return s && game.tickCount < s.until && (!TARGET_BOUND.has(game.jobClass) || s.target?.alive && s.target.hp > 0 && (!target || s.target === target))
     ? s.points : 0;
 }
 

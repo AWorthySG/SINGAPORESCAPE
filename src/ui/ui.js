@@ -539,7 +539,7 @@ export class UI {
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
-        (ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
+        (ab.key === 'X' && ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-cd"></span>`;
       showShortcutHint(btn, this.game, ab.key.toUpperCase());
       this._bindSkillAim(btn, ab);
@@ -4638,7 +4638,7 @@ export class UI {
       { id: 'melee', name: 'Melee', blurb: 'Fight up close.' },
       { id: 'ranged', name: 'Ranged', blurb: 'Attack from a distance.' },
       { id: 'magic', name: 'Magic', blurb: 'Cast spells from a distance.' },
-      { id: 'dance', name: 'Dance', blurb: 'Build Rhythm with each lash.' },
+      { id: 'dance', name: 'Dance', blurb: 'Use footwork to build up strikes.' },
     ];
     const render = (body) => {
       body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Card previews show your new class. You keep your gear and can only wield your class weapons.' : 'Preview any class before choosing.'} <b>Your choice is permanent.</b></div>`;

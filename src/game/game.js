@@ -3105,7 +3105,8 @@ export class Game {
     let total = 0, raw = 0;   // raw: the main target's damage before crits, for the ricochet
     for (const t of targets) {
       const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, rider ? 3 : this.danceRhythm);
-      this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
+      if (rider) this._slash(t, fancy ? '#ffd24a' : '#78ddd1');
+      else this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
         const effMax = Math.max(1, Math.round(max * pm.str * mods.dmgM));
         let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
@@ -6461,7 +6462,7 @@ export class Game {
     if (!this.autoCfg.abilities || !tgt?.alive) return;
     const p = this.player;
     const ready = (k, f = () => true) => this.currentAbilities().find((ab) => ab.key === k && f(ab) && this.abilityUnlocked(ab)
-      && (!ab.professionSpend || professionPoints(this) >= (k === 'B' ? 4 : 3))
+      && (!ab.professionSpend || professionPoints(this, tgt) >= (k === 'B' ? 4 : 3))
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     const near = this.nearbyNpcs();
     const attackers = near.filter((n) => n.alive && n.target === p && !n.ally).length;

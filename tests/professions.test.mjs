@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { CLASSES, starterWeapon, equivalentWeapon, canWield } from '../src/data/classes.js';
 import { PROFESSIONS } from '../src/data/professions.js';
 import { ITEMS } from '../src/data/items.js';
+import { itemSources } from '../src/game/skillguide.js';
+import { trophyPool } from '../src/game/bossexchange.js';
 import { NPC } from '../src/game/npc.js';
 import { Game } from '../src/game/game.js';
 import { loadGame, saveGame } from '../src/game/save.js';
@@ -63,6 +65,7 @@ test('Fisher and Tailor cannot carry target-bound points to a new foe', () => {
     professionHit(g, first);
     professionHit(g, first);
     assert.equal(professionPoints(g), 1, 'second hit of the same swing is ignored');
+    assert.equal(professionPoints(g, second), 0, 'Auto Battle cannot use the first foe’s points for the second');
     beginProfessionStrike(g, second, null);
     assert.equal(professionPoints(g), 0);
     professionHit(g, second);
@@ -112,4 +115,23 @@ test('saves keep the profession and its gear without saving temporary points', (
     restored.chooseClass('civil_servant');
     assert.equal(restored.jobClass, 'hawker', 'class still cannot be re-picked');
   } finally { delete globalThis.localStorage; }
+});
+
+
+test('profession signatures roll for their owner and stay available through the Trophy Exchange', () => {
+  const boss = 'chilli_crab', item = 'sig_chilli_crab_hawker';
+  const g = fresh('hawker'), foe = dummy(g, boss);
+  let loot = [];
+  g._autoLoot = (items) => { loot = items; };
+  const rng = Math.random;
+  try {
+    Math.random = () => 0.01;
+    g.rollDrops(foe);
+    assert.ok(loot.some(([id]) => id === item));
+    g.jobClass = 'rogue';
+    g.rollDrops(foe);
+    assert.ok(!loot.some(([id]) => id === item));
+  } finally { Math.random = rng; }
+  assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && s.classId === 'hawker'));
+  assert.ok(trophyPool(boss).includes(item));
 });
