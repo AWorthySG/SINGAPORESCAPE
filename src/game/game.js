@@ -793,15 +793,15 @@ export class Game {
     this.starterGiven = false;
     installFieldSites(this);
     placeIslandTrades(this.world);
-    // Real trees across the whole Singapore map, after every site above has
-    // found its ground (wildtrees.js); `wildTrees: false` leaves them out (tests compare).
-    if (isGeographic && wildTrees) growWildTrees(this);
     // The town additions use free tiles after gathering and scenery generation.
     installTownDistricts(this);
     installTownResidents(this);
     installRegionalHunts(this);
     installTownAnnexes(this);
     installTownResidents(this, true);
+    // Natural trees fill the ground left by all the sites, including the
+    // expanded towns and their relocated neighbours and patrols.
+    if (isGeographic && wildTrees) growWildTrees(this);
   }
 
   // ---------------- Lifecycle ----------------
