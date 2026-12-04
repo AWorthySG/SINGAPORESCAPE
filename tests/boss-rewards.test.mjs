@@ -40,6 +40,8 @@ function nearStation(g, type) {
 
 test('boss trophies use their own rare roll, keep their identity, and appear in both guides', () => {
   const g = fresh();
+  assert.equal(BOSS_REWARDS.kelong_king_crab[0].chance, 0.06 * 0.95);
+  assert.equal(rollBossReward(BOSS_REWARDS.kelong_king_crab.slice(0, 1), () => 0.058), null);
   for (const [npcId, rewards] of Object.entries(BOSS_REWARDS)) {
     const npc = g.npcs.find((n) => n.npcId === npcId);
     assert.ok(npc?.def.boss, npcId);
