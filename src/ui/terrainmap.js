@@ -1,6 +1,7 @@
 import { MRT_FARE } from '../data/transport.js';
 import { zoneLevel } from '../data/world.js';
 import { SKILLS } from '../data/skills.js';
+import { drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { motionOff } from './motion.js';
@@ -80,7 +81,7 @@ function terrainMarkers(game) {
   return buckets;
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop, makeFavourite }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, local, routeFocus, onSelect, onTravel, onAddStop, makeFavourite }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
@@ -110,6 +111,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   const localAreas = [...(world.resourceZones || []), ...(world.groves || [])];
   let sel = selected, visible, choices, view;
   const hits = [], labels = [];
+  const paintedPath = [];
+  let paintedX, paintedY;
 
   function showSelection() {
     info.replaceChildren();
@@ -259,9 +262,20 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       select(best || { x, y, label: world.zoneAt(x, y)?.name || 'Open ground' });
     },
   });
+  view.refreshRoute = () => {
+    const path = walkingRoute(player);
+    // Walking consumes the live path in place, so compare the last painted coordinates.
+    if (!path) {
+      if (paintedPath.length) view.refresh();
+    } else if (paintedX !== (player.fx ?? player.x) || paintedY !== (player.fy ?? player.y)
+      || paintedPath.length !== path.length * 2
+      || path.some(({ x, y }, i) => x !== paintedPath[2 * i] || y !== paintedPath[2 * i + 1])) {
+      view.refresh();
+    }
+  };
   select(sel);
   if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
-  else if (local) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, 2.25, false);
+  else if (local || routeFocus) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, routeFocus ? 4 : 2.25, false);
   return view;
 
   function draw(f) {
@@ -282,10 +296,26 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       c.stroke(); c.restore();
     }
 
+    const tidal = world.tidalRoute;
+    if (tidal) {
+      c.save(); c.setLineDash(tidal.open ? [] : [3, 3]); c.lineWidth = 3;
+      c.strokeStyle = tidal.open ? '#e9d398' : '#385b74';
+      c.beginPath(); c.moveTo(X(tidal.start.x), Y(tidal.start.y)); c.lineTo(X(tidal.end.x), Y(tidal.end.y)); c.stroke();
+      c.restore();
+    }
+    const path = walkingRoute(player);
+    paintedX = path ? player.fx ?? player.x : player.x;
+    paintedY = path ? player.fy ?? player.y : player.y;
+    paintedPath.length = 0;
+    if (path) {
+      for (const { x, y } of path) paintedPath.push(x, y);
+      drawWalkingRoute(c, player, X, Y);
+    }
+
     hits.length = labels.length = 0;
     const used = [{ left: 4, top: 4, right: 34, bottom: 42 }];
     const blocked = new Set();
-    const px = X(player.x), py = Y(player.y);
+    const px = X(paintedX), py = Y(paintedY);
     // Keep the player and the selection above the surrounding landmark pins.
     if (inside(px, py)) used.push({ left: px - 9, top: py - 9, right: px + 9, bottom: py + 9 });
     function label(marker, colour, paper, size, gap) {
@@ -348,13 +378,6 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       hits.push({ x, y, marker: m });
     }
 
-    const tidal = world.tidalRoute;
-    if (tidal) {
-      c.save(); c.setLineDash(tidal.open ? [] : [3, 3]); c.lineWidth = 3;
-      c.strokeStyle = tidal.open ? '#e9d398' : '#385b74';
-      c.beginPath(); c.moveTo(X(tidal.start.x), Y(tidal.start.y)); c.lineTo(X(tidal.end.x), Y(tidal.end.y)); c.stroke();
-      c.restore();
-    }
     for (const [i, stop] of (game.tripStops || []).entries()) {
       const x = X(stop.x), y = Y(stop.y);
       if (!inside(x, y, 9)) continue;
