@@ -248,7 +248,7 @@ const GREET_EVERY = 8, GREET_RANGE = 6;
 // owner raised the cap from 30% to 75%). Agility goes on to 30,000 with the
 // other life skills, but these keep their caps, so walking and auto-travel stay sane.
 export const AGILITY_MOVE_MAX = 50, AGILITY_MOVE_HALF = 300;
-export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 975;
+export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 990;
 // Merchant: every coin throw costs 1 coin + 1 per 10 Ranged levels, and skills
 // cost coins instead of adrenaline (the adrenaline cost x this, x2 per 100 Ranged).
 const COIN_SKILL_MULT = 20;
