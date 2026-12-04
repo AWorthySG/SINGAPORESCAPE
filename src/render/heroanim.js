@@ -923,6 +923,8 @@ export const WEAPON_CLIP = {
   shortbow: 'bow_quick', longbow: 'bow', crossbow: 'crossbow', pistol: 'pistol_one', rifle: 'rifle',
   staff: 'cast', wand: 'flick', orb: 'orb',
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
+  wok: 'sweep', casting_rod: 'throw_wide', thread_spool: 'flick',
+  delivery_bag: 'smash_light', workbook: 'orb', clipboard: 'slash',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.
@@ -1778,16 +1780,18 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
 
 /** Single-picture heroes have their arms painted on, so only a fist and the
  *  tool are added, at the picture's front side. */
-export function drawPictureTool(c, anim) {
+export function drawPictureTool(c, anim, grip = null) {
   const ch = anim.ch;
   const glint = theftGlint(anim) > .05;
   if (!(ch.mix > 0.01) || (!anim.tool && !anim.fish && !anim.kite && !glint)) return;
   const prev = c.globalAlpha;
   c.globalAlpha = prev * Math.min(1, ch.mix);
-  const phi = ch.hand, hx = 10 + Math.sin(phi) * 6, hy = -6 + Math.cos(phi) * 6;
+  const phi = ch.hand, hx = grip?.x ?? 10 + Math.sin(phi) * 6, hy = grip?.y ?? -6 + Math.cos(phi) * 6;
   toolInHand(c, anim, anim.tool, hx, hy, phi, ch.prop, anim.upright);
-  c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 1.1;
-  c.beginPath(); c.arc(hx, hy, 3.1, 0, Math.PI * 2); c.fill(); c.stroke();
+  if (!grip) {
+    c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 1.1;
+    c.beginPath(); c.arc(hx, hy, 3.1, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
   c.globalAlpha = prev;
 }
 

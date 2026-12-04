@@ -11,6 +11,7 @@ import { getItem } from '../data/items.js';
 import { RACES, raceOf, weaponsFor, weaponTypeName } from '../data/races.js';
 import { armourTierOf, ARMOUR_TIERS, bossTypeOf } from './combat.js';
 import { ELEMENTS, elementMatchup, ELEMENT_MATCHUP, spellsFor } from '../data/magic.js';
+import { PROFESSION_BY_ID } from '../data/professions.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
@@ -234,7 +235,7 @@ export function codexEntry(game, id) {
   if (sigCls) e.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
   // Extra weapons for other classes allow more bosses to offer gear for each class.
   const asc = sigDropsFor(id).slice(1);
-  if (asc.length) e.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE }));
+  if (asc.length) e.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE, classOnly: !!PROFESSION_BY_ID[s.classId] }));
   if (d.ability) {
     e.ability = { name: d.ability.name, desc: d.ability.desc,
       hazards: (d.ability.hazards || []).map((h) => ({ id: h, ...(HAZARD_TEXT[h] || { name: h, desc: '' }) })) };

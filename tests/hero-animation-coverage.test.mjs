@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classes.js';
 import { HERO_RIG_CLASSES, heroRigPose } from '../src/render/heroRig.js';
 import { RANGED_HERO_CLASSES, rangedHeroPose } from '../src/render/rangedHeroRig.js';
+import { PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigPose } from '../src/render/professionArt.js';
 
 test('every playable class has exactly one articulated animation rig', () => {
-  const ids = [...HERO_RIG_CLASSES, ...RANGED_HERO_CLASSES];
+  const ids = [...HERO_RIG_CLASSES, ...RANGED_HERO_CLASSES, ...PROFESSION_RIG_CLASSES];
   assert.equal(new Set(ids).size, ids.length, 'no competing class renderers');
   assert.deepEqual(ids.toSorted(), CLASSES.map((c) => c.id).toSorted());
 });
@@ -16,7 +17,7 @@ test('all class attack poses move, stay finite, and meet idle at both ends', () 
   for (const { id } of CLASSES) {
     const pose = HERO_RIG_CLASSES.includes(id)
       ? (k) => heroRigPose(id, {}, 500, k, true)
-      : (k) => rangedHeroPose(id, {}, 500, k);
+      : PROFESSION_RIG_CLASSES.includes(id) ? (k) => professionRigPose(id, {}, 500, k) : (k) => rangedHeroPose(id, {}, 500, k);
     const idle = pose(-1);
     const sampled = Array.from({ length: 101 }, (_, i) => pose(i / 100));
     assert.ok(sampled.every((p) => Object.values(p).every(Number.isFinite)), id);
@@ -38,6 +39,7 @@ test('component files stay in lock-step with the playable class registries', asy
   const expected = [
     ...HERO_RIG_CLASSES.flatMap((id) => HERO_RIG_PARTS.map((part) => `${id}-${part}.webp`)),
     ...RANGED_HERO_CLASSES.flatMap((id) => RANGED_HERO_PARTS.map((part) => `${id}-${part}.webp`)),
+    ...PROFESSION_RIG_CLASSES.flatMap((id) => PROFESSION_RIG_PARTS.map((part) => `${id}-${part}.webp`)),
   ];
   assert.deepEqual(actual.toSorted(), expected.toSorted());
 });

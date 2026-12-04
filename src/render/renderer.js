@@ -1479,6 +1479,19 @@ export class Renderer {
       const t = fxProgress(e);
       const x = e.x + (e.ex - e.x) * t - ox;
       const y = e.y + (e.ey - e.y) * t - oy;
+      if (e.kind === 'bobber') {
+        const lift = Math.sin(t * Math.PI) * (e.arc || 0);
+        const startX = e.x - ox, startY = e.y - oy;
+        ctx.save();
+        ctx.lineWidth = 1.15; ctx.strokeStyle = '#e8d9b8';
+        ctx.beginPath(); ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo((startX + x) / 2, (startY + y) / 2 - lift / 3, x, y - lift); ctx.stroke();
+        ctx.fillStyle = e.crit ? '#ffd24a' : '#ef8b5e'; ctx.strokeStyle = '#22304a';
+        ctx.beginPath(); ctx.ellipse(x, y - lift, 3.8, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff1c8'; ctx.beginPath(); ctx.ellipse(x - 0.9, y - lift - 1, 1.4, 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        continue;
+      }
       if (e.kind === 'arrow') {
         const look = ARROW_LOOK[(e.ammo || '').replace(/_arrow$/, '')] || (e.crossbow ? ARROW_LOOK.crossbow : ARROW_LOOK.default);
         // Crossbow bolts have a shorter shaft and a shallower visual arc.

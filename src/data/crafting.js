@@ -5,11 +5,13 @@ import { BEE_CRAFT } from './beekeeping.js';
 import { CRAFTED_ACCESSORIES } from './accessories.js';
 import { KEEP_CRAFT } from './kampongkeeping.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
+import { PROFESSION_CRAFT } from './professions.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_EQUIPMENT } from './aworthyEquipment.js';
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
 export const CRAFT = [
+  ...PROFESSION_CRAFT,
   ...AWORTHY_EQUIPMENT.map(({ id, group, inputs }) => ({
     result: id, inputs: inputs.map(([id, qty]) => ({ id, qty })),
     level: AWORTHY_CRAFT_LEVEL, xp: group === 'weapon' ? 2600 : 1900, tool: 'chisel', upgrade: true,

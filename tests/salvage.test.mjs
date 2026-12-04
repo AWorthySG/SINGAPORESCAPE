@@ -64,8 +64,9 @@ test('sacrifice XP: four times the old value, more with rank and refine, and onl
   for (const [t, src] of [['adamant_platebody', 'rune_platebody'], ['rune_sword', 'mithril_sword'], ['eternal_sword', 'rune_sword'], ['rune_sword', 'merlion_blade']]) {
     const old = Math.max(1, Math.round(gearWorth(src) * 3)) * 10;
     assert.equal(sacrificeXp(t, src), Math.round(gearWorth(src) * SACRIFICE_XP), src);
-    const x = sacrificeXp(t, src) / old;
-    assert.ok(x > 3.5 && x < 4.5, `${src}: ${x.toFixed(2)}x the old value at Novice`);
+    // The old formula rounded to one mastery point (10 XP) before
+    // conversion. The new value is rounded to one XP after multiplying.
+    assert.ok(Math.abs(sacrificeXp(t, src) / 4 - old) <= 5.125, `${src}: the two rounding steps explain the difference`);
     // At Expert (rank 3) +30%, so about five times; a ★10 piece +40% on top.
     assert.equal(sacrificeXp(t, src, 'plain', 3), Math.round(gearWorth(src) * SACRIFICE_XP * (1 + 3 * SACRIFICE_RANK_BONUS)));
     assert.equal(sacrificeXp(t, src, 'plain', 3, 10), Math.round(gearWorth(src) * SACRIFICE_XP * (1 + 3 * SACRIFICE_RANK_BONUS) * (1 + 10 * SACRIFICE_REFINE_BONUS)));

@@ -43,6 +43,8 @@ const POSE = {
   censer: [29, 0.78, 0.18, -0.54],
   whip: [29, 0.19, 0.70, 0.23],
   fan: [24, 0.55, 0.68, 0.1],
+  wok: [24, .57, .73, -.16], casting_rod: [34, .17, .83, .02], thread_spool: [19, .41, .67, 0],
+  delivery_bag: [26, .45, .15, -.14], workbook: [21, .35, .69, -.10], clipboard: [22, .4, .66, -.14],
 };
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
@@ -75,7 +77,7 @@ const AWORTHY_POSE = {
   fan: [24, .51, .74, .10],
 };
 const BOWS = new Set(['shortbow', 'longbow']);
-const CASTERS = new Set(['staff', 'wand', 'orb', 'censer']);
+const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook']);
 const THROWN = new Set(['shuriken', 'chakram']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
@@ -93,6 +95,8 @@ const AWORTHY_HIGHLIGHT = {
   battleaxe: [.29, .21], warhammer: [.55, .07], '2h_sword': [.30, .77], spear: [.73, .16], claws: [.26, .71],
   katana: [.29, .81], halberd: [.66, .25], knuckles: [.48, .77], cane: [.70, .18], shortbow: [.40, .28], longbow: [.46, .31],
   pistol: AWORTHY_MOUTH.pistol, rifle: AWORTHY_MOUTH.rifle, shuriken: [.50, .25], staff: [.72, .23],
+  wok: [.36, .44], casting_rod: [.55, .40], thread_spool: [.44, .48],
+  delivery_bag: [.53, .60], workbook: [.50, .35], clipboard: [.44, .43],
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };

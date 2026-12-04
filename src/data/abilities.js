@@ -38,6 +38,8 @@ export const CLASS_ADRENALINE = {
   merchant: { hit: 2 }, archer: { hit: 2 }, ranger: { hit: 1, crit: 5 }, pistoler: { hit: 2 }, sniper: { hit: 8 },
   ninja: { hit: 1, crit: 4 }, wizard: { hit: 3 }, sorcerer: { hit: 2, kill: 8 }, dancer: { hit: 2 },
   monk: { hit: 2 }, priest: { hit: 2, hurt: 3 }, zealot: { hurt: 4, lowHp: 5 },
+  hawker: { hit: 2 }, fisher: { hit: 2 }, tailor: { hit: 2 },
+  delivery_rider: { hit: 2 }, tuition_teacher: { hit: 2 }, civil_servant: { hit: 1, hurt: 4 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -268,6 +270,37 @@ const CLASS_ABILITIES = [
   { ...B, id: 'pillar_of_flame', cls: 'zealot', mode: 'magic', name: 'Pillar of Flame', icon: '🔥', lifeCost: 0.2, dmgMul: 3.8, guaranteed: true, instant: true, holyfire: 0.06, desc: 'Ultimate: trade a fifth of your life for a pillar of holy fire (~3.8x) that leaves the foe burning.' },
 ];
 ABILITIES.push(...CLASS_ABILITIES);
+
+// The resource multiplies the finishing strike by its per-point value. All
+// finishers work on an empty meter, and Auto Battle waits for a few points.
+const FINISH = { ...BF, kind: 'attack', instant: true, guaranteed: true };
+const professionSkills = [
+  { ...Z, cls: 'hawker', mode: 'melee', id: 'spatula_tap', name: 'Spatula Tap', icon: '🍳', dmgMul: 1.15, professionGain: 1, desc: 'A quick spatula tap builds an extra Heat.' },
+  { ...FINISH, cls: 'hawker', mode: 'melee', id: 'wok_sweep', name: 'Wok Sweep', icon: '🍳', dmgMul: 1.3, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes, spending Heat for 10% more damage per point. Reach increases from one to two tiles at three Heat.' },
+  { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.15, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 15% of each blow. Your next tap builds an extra Heat.' },
+  { ...B, cls: 'hawker', mode: 'melee', id: 'dinner_rush', name: 'Dinner Rush', icon: '🔥', instant: true, hits: 3, dmgMul: 0.85, guaranteed: true, professionSpend: 0.08, desc: 'Three fast swings gain 8% more damage per Heat spent.' },
+  { ...Z, cls: 'fisher', mode: 'ranged', id: 'flick_cast', name: 'Flick Cast', icon: '🎣', dmgMul: 1.2, professionGain: 1, desc: 'Cast at the target to build an extra Tension. Switching targets releases the line.' },
+  { ...FINISH, cls: 'fisher', mode: 'ranged', id: 'reel_in', name: 'Reel In', icon: '🎣', dmgMul: 1.45, professionSpend: 0.12, professionPull: true, desc: 'Spend Tension for 12% more damage per point. At two points you can pull a regular foe one step closer along open ground.' },
+  { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.12, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 12% of each blow. Your next hit tightens the line.' },
+  { ...B, cls: 'fisher', mode: 'ranged', id: 'prize_catch', name: 'Prize Catch', icon: '🐟', instant: true, dmgMul: 2.6, guaranteed: true, professionSpend: 0.08, professionPull: true, desc: 'A heavy cast, gaining 8% more damage per Tension spent. At two points you can reel a regular foe closer.' },
+  { ...Z, cls: 'tailor', mode: 'magic', id: 'running_stitch', name: 'Running Stitch', icon: '🧵', dmgMul: 1.18, professionGain: 1, desc: 'Sew an extra Stitch into the target. Stitches stay with that foe.' },
+  { ...FINISH, cls: 'tailor', mode: 'magic', id: 'unpick_seam', name: 'Unpick Seam', icon: '🧵', dmgMul: 1.4, sunder: 0.04, professionSpend: 0.06, professionSunder: 0.024, desc: 'Break the target’s armour for six seconds. Spend Stitches for 6% more strike damage and 2.4 percentage points of armour break per point.' },
+  { ...C, cls: 'tailor', mode: 'magic', id: 'double_lining', name: 'Double Lining', icon: '🪡', cd: 11, kind: 'buff', ticks: 7, buff: { reduce: 0.3 }, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Take 30% less damage for four seconds. Your next cast adds an extra Stitch.' },
+  { ...B, cls: 'tailor', mode: 'magic', id: 'seam_ripper', name: 'Seam Ripper', icon: '✂️', instant: true, dmgMul: 2.5, guaranteed: true, sunder: 0.06, professionSpend: 0.07, professionSunder: 0.02, desc: 'Spend your Stitches for 7% more damage and two percentage points of armour break per point.' },
+  { ...Z, cls: 'delivery_rider', mode: 'dance', id: 'quick_drop', name: 'Quick Drop', icon: '📦', dmgMul: 1.2, professionGain: 1, desc: 'A quick bag swing builds an extra Momentum. Short moves between attacks build Momentum too.' },
+  { ...FINISH, cls: 'delivery_rider', mode: 'dance', id: 'express_delivery', name: 'Express Delivery', icon: '📦', dmgMul: 1.6, professionSpend: 0.12, desc: 'Swing the bag with 12% more damage per Momentum spent.' },
+  { ...C, cls: 'delivery_rider', mode: 'dance', id: 'wet_weather_gear', name: 'Wet Weather Gear', icon: '🧥', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Gain 35 percentage points of dodge for four seconds. Your next swing builds an extra Momentum.' },
+  { ...B, cls: 'delivery_rider', mode: 'dance', id: 'last_delivery', name: 'Last Delivery', icon: '📦', instant: true, hits: 2, dmgMul: 1.25, guaranteed: true, professionSpend: 0.09, desc: 'Two heavy turns of the bag gain 9% more damage per Momentum spent.' },
+  { ...Z, cls: 'tuition_teacher', mode: 'magic', id: 'worked_example', name: 'Worked Example', icon: '📗', dmgMul: 1.15, professionGain: 1, desc: 'Work through an example to gain an extra Revision.' },
+  { ...FINISH, cls: 'tuition_teacher', mode: 'magic', id: 'pop_quiz', name: 'Pop Quiz', icon: '📝', dmgMul: 1.35, professionSpend: 0.10, professionRadius: 2, desc: 'Test your target for 10% more damage per Revision spent. At three or more points, hit others within two tiles as well.' },
+  { ...C, cls: 'tuition_teacher', mode: 'magic', id: 'study_break', name: 'Study Break', icon: '📚', kind: 'heal', healFrac: 0.13, cd: 19, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Recover 13% of maximum life. The next worked example grants extra Revision.' },
+  { ...B, cls: 'tuition_teacher', mode: 'magic', id: 'full_marks', name: 'Full Marks', icon: '⭐', instant: true, dmgMul: 2.45, guaranteed: true, professionSpend: 0.10, desc: 'Hand back the final paper for 10% more damage per Revision spent.' },
+  { ...Z, cls: 'civil_servant', mode: 'melee', id: 'log_case', name: 'Log Case', icon: '📋', dmgMul: 1.2, professionGain: 1, desc: 'Record the case with a clipboard strike that builds one Resolve.' },
+  { ...FINISH, cls: 'civil_servant', mode: 'melee', id: 'case_closed', name: 'Case Closed', icon: '📋', dmgMul: 1.45, guard: 2, professionSpend: 0.12, desc: 'Close the case for 12% more damage per Resolve spent, then halve incoming blows for two ticks.' },
+  { ...C, cls: 'civil_servant', mode: 'melee', id: 'service_counter', name: 'Service Counter', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 5, counter: 0.24, desc: 'Halve incoming blows for five ticks and strike back 24% of each blow. A guarded blow builds one Resolve, or two for a heavy blow.' },
+  { ...B, cls: 'civil_servant', mode: 'melee', id: 'final_approval', name: 'Final Approval', icon: '✔️', instant: true, dmgMul: 2.6, guaranteed: true, guard: 3, professionSpend: 0.08, desc: 'Stamp the final approval for 8% more damage per Resolve spent and halve incoming blows for three ticks.' },
+];
+ABILITIES.push(...professionSkills);
 
 // Every ultimate (B) is the area skill: it also hits every monster within
 // AOE_TILES of the target for the same damage (the Dancer's Grand Finale

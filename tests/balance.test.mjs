@@ -38,7 +38,7 @@ const rel = (r, m) => r[m] / med[m];
 // Fire for every caster): the Priest at 85-100% of the Wizard, the Zealot 95-115%.
 // (They now cast their own elements instead, which burn as Fire's Ignite does:
 // magic.js LIGHT_POWER and FLAME_POWER.)
-const FIRE_CASTERS = ['wizard', 'sorcerer', 'priest', 'zealot'];
+const FIRE_CASTERS = ['wizard', 'sorcerer', 'priest', 'zealot', 'tailor', 'tuition_teacher'];
 // The Merchant is the strongest class by design (MERCHANT_POWER, mercenary.js), so
 // the other classes are also held against the median of the rest, which neither
 // the Merchant nor the Fire casters can pull about. (With the casters in it, the

@@ -18,6 +18,7 @@ import { BOSS_REWARDS } from '../data/bossRewards.js';
 import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
+import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { AWORTHY_CREST, AWORTHY_EQUIPMENT } from '../data/aworthyEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
@@ -1033,6 +1034,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // The new boss drops have their own inlaid weapon art (IC-62), as do the
   // champion rings, amulets and capes from the same art pack.
   for (const { id } of EXPANDED_SIGS) SIG_ART.add(id);
+  for (const [id, it] of Object.entries(ITEMS)) {
+    const profession = PROFESSIONS.find(({ weapon }) => weapon === it.equip?.weaponType);
+    if (!profession) continue;
+    ITEM_ART.add(id);
+    if (it.signature && PROFESSION_BY_ID[it.signature.classId]) SIG_ART.add(id);
+    I[id] ||= I[profession.style === 'magic' ? 'staff' : profession.style === 'ranged' ? 'fishing_rod' : 'bronze_mace'];
+  }
   for (const [id, it] of Object.entries(ITEMS)) if (it.signature && (!NEW_SIG.has(id) || SIG_ART.has(id))) ITEM_ART.add(id);
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
   ITEM_ART.add(AWORTHY_CREST);
@@ -1127,7 +1135,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // one as-is (BORROW_ID) until their art arrives.
   const BORROW = {};
   const BORROW_ID = {};   // single items borrowing a sticker
-  const BORROW_TINT = {};   // optional per-item tint for a BORROW_ID sticker
+  const BORROW_TINT = {};
   // A new boss's signature weapon borrows an older one made for the same class, turned to its own hue.
   for (const id of NEW_SIG) {
     if (ITEM_ART.has(id)) continue;   // its own sticker has arrived

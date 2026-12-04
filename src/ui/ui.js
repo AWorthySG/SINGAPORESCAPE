@@ -52,6 +52,7 @@ import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
 import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn, now } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
+import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
 import { classPassives, CLASS_SKILL } from '../data/classPassives.js';
 import { AOE_RADIUS, ELEMENTS, ELEMENT_MATCHUP, spellsFor, classSpell } from '../data/magic.js';
 import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './blessingsui.js';
@@ -421,6 +422,10 @@ export class UI {
     // redraw; _soon redraws it once on the next frame (the Skills list at most
     // ~3 times a second), instead of rebuilding it for every single hit.
     this.bus.on('rhythm', () => { if (this.game.combatMode() === 'dance') this._soon('combat', () => this.renderCombatPanel(), 150); });
+    this.bus.on('profession', () => {
+      this._soon('combat', () => this.renderCombatPanel(), 150);
+      this._soon('abilities', () => this.renderAbilities());
+    });
     this.bus.on('chi', () => this._soon('combat', () => this.renderCombatPanel(), 150));   // a Monk's Chi
     this.bus.on('skills', () => { this._soon('skills', () => this.renderSkills()); this._soon('combat', () => this.renderCombatPanel()); });
     this.bus.on('xp', (p) => { this._soon('skills', () => this.renderSkills(), 350); this.showXpDrop(p); });
@@ -534,6 +539,7 @@ export class UI {
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
+        (ab.key === 'X' && ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-cd"></span>`;
       showShortcutHint(btn, this.game, ab.key.toUpperCase());
       this._bindSkillAim(btn, ab);
@@ -739,6 +745,8 @@ export class UI {
       btn.classList.toggle('disabled', unlocked && !ready && !armed);
       const name = `${ab.name} (${ab.key})${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
+      const profession = btn.querySelector('.ab-profession');
+      if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
       const cdEl = btn.querySelector('.ab-cd');
       if (cdEl) {
         if (!unlocked) { cdEl.style.height = ''; setText(cdEl, `Lv ${ab.unlock}`); }
@@ -3512,7 +3520,9 @@ export class UI {
     const mode = g.combatMode(), cls = CLASS_BY_ID[g.jobClass];
     const weapon = g.equipment.get('weapon');
     const style = { ranged: 'Ranged', magic: 'Magic', dance: 'Dance', melee: 'Melee' }[mode];
-    const resource = mode === 'dance' ? `Rhythm ${g.danceRhythm}/${RHYTHM_MAX}`
+    const profession = PROFESSION_RESOURCE[g.jobClass];
+    const resource = profession ? `${profession} ${professionPoints(g)}/${PROFESSION_MAX}`
+      : mode === 'dance' ? `Rhythm ${g.danceRhythm}/${RHYTHM_MAX}`
       : cls?.id === 'monk' ? `Chi ${chiStacks(g)}/${CHI.max}` : '';
     const training = mode === 'dance' ? 'Agility and Ranged' : style;
     const art = cls && heroArtSrc(cls.id);
@@ -3627,7 +3637,7 @@ export class UI {
             + classPassives(cls.id, lvl).map((p) => `<div class="cp-row${p.rank ? '' : ' locked'}"><span class="cp-ic">${p.rank ? tabIconSVG('achievements', 20) : '🔒'}</span><span><b>${escapeHtml(p.name)}${p.rank > 1 ? ` (Rank ${p.rank})` : ''}</b> ${escapeHtml(p.desc)} · <i>${skName} ${p.unlockAt}${p.rank ? '' : ' to unlock'}, ranks up every 300 levels after</i></span></div>`).join('')
             + '</div>';
         })()
-        + '<div class="modal-hint">Every class can use any armour, tools and the learning perks in the Knowledge Codex.</div></div>';
+        + '<div class="modal-hint">Tools and Knowledge Codex learning perks are open to every class.</div></div>';
     });
     this.modal.kind = 'classperks';
   }
@@ -3676,7 +3686,7 @@ export class UI {
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
       : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Too hurt to pay for it in life' : !g.canAffordAbility(ab) ? 'Not enough adrenaline yet' : 'Ready';
-    return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}<br><i>${state}</i>`;
+    return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
 
   // ---------------- First-time tips ----------------
@@ -4628,7 +4638,7 @@ export class UI {
       { id: 'melee', name: 'Melee', blurb: 'Fight up close.' },
       { id: 'ranged', name: 'Ranged', blurb: 'Attack from a distance.' },
       { id: 'magic', name: 'Magic', blurb: 'Cast spells from a distance.' },
-      { id: 'dance', name: 'Dance', blurb: 'Build Rhythm with each lash.' },
+      { id: 'dance', name: 'Dance', blurb: 'Use footwork to build up strikes.' },
     ];
     const render = (body) => {
       body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Card previews show your new class. You keep your gear and can only wield your class weapons.' : 'Preview any class before choosing.'} <b>Your choice is permanent.</b></div>`;

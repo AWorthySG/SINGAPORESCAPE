@@ -271,7 +271,7 @@ test('all classes keep the original outfit as their equipped weapons fade for th
       anim.ch.mix = mix;
       drawPlayer(ctx, 0, 0, { jobClass: id, weaponId, offhandWeaponId, hasWeapon: true,
         weaponType: style, appearance: { body }, anim, facing: { dx: 1, dy: 0 }, time: 800 });
-      assert.ok(ctx.draws.some(d => d.alpha === 1 && /[-_](?:body|work)\.webp$/.test(d.src)), `${id} has its painted outfit`);
+      assert.ok(ctx.draws.some(d => d.alpha === 1 && (/[-_](?:body|work)\.webp$/.test(d.src) || d.src.endsWith(`/hero/${id}.webp`))), `${id} has its painted outfit`);
       const items = ctx.draws.filter(d => d.src.includes('/item-'));
       assert.deepEqual(items.map(d => [d.src.split('/').at(-1), d.alpha]).sort(),
         mix < 1 ? gear.map(item => [`item-${item}.webp`, 1 - mix]).sort() : [], `${id} puts away its weapons at ${mix} mix`);

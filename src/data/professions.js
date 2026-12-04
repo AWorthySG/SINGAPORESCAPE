@@ -1,0 +1,35 @@
+import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
+
+// Keep the class identities and weapon families together. The item and boss
+// registries can both read these definitions without importing classes.js.
+export const PROFESSIONS = [
+  { id: 'hawker', name: 'Hawker', weapon: 'wok', style: 'melee', armour: 'leather', secondary: 'parang',
+    weaponName: 'woks', icon: '🍳', desc: 'Build Heat with spatula taps, then spend it on a wok sweep that catches the crowd.' },
+  { id: 'fisher', name: 'Fisher', weapon: 'casting_rod', style: 'ranged', armour: 'hide', secondary: 'crossbow',
+    weaponName: 'casting rods', icon: '🎣', desc: 'Keep casting at one foe to build Tension, then reel it in for a heavy hit.' },
+  { id: 'tailor', name: 'Tailor', weapon: 'thread_spool', style: 'magic', armour: 'robes', secondary: 'wand',
+    weaponName: 'thread spools', icon: '🧵', desc: 'Lay Stitches on a foe, then pull the thread to open a seam in its armour.' },
+  { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'dance', armour: 'dancewear', secondary: 'fan',
+    weaponName: 'delivery bags', icon: '📦', desc: 'Build Momentum with steps and swings, then drive it into a delivery bag strike.' },
+  { id: 'tuition_teacher', name: 'Tuition Teacher', weapon: 'workbook', style: 'magic', armour: 'robes', secondary: 'orb',
+    weaponName: 'workbooks', icon: '📗', desc: 'Build up Revision with worked examples, then mark the test in a burst that reaches nearby foes.' },
+  { id: 'civil_servant', name: 'Civil Servant', weapon: 'clipboard', style: 'melee', armour: 'plate', secondary: 'toya',
+    weaponName: 'clipboards', icon: '📋', desc: 'Build Resolve by holding your ground under pressure, then close the case with a heavy clipboard strike.' },
+];
+
+export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
+
+const materials = {
+  thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
+  workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2],
+};
+export const PROFESSION_CRAFT = TOOL_TIERS.flatMap(({ metal, level }, i) =>
+  Object.entries(materials).map(([type, [id, qty]]) => ({
+    result: `${metal}_${type}`, level: level + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
+    inputs: [{ id, qty }, { id: `${metal}_bar`, qty: 1 }],
+  })));
+
+export const PROFESSION_FLETCH = TOOL_TIERS.map(({ metal, level }, i) => ({
+  result: `${metal}_casting_rod`, qty: 1, level: level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5),
+  inputs: [[TOOL_LOGS[i], 2], [`${metal}_bar`, 1]], tool: 'knife', upgrade: true,
+}));

@@ -13,8 +13,10 @@ const weapon = [
   ['wand', 'Firstlight wand'], ['orb', 'Daybreak orb'], ['censer', 'Vigilfire censer'], ['whip', 'Ribbonlight whip'],
   ['parang', 'Rainforest parang'], ['kerambit', 'Crescent kerambit'], ['toya', 'Wayfarer toya'], ['crossbow', 'Windlass crossbow'],
   ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
+  ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong casting rod'], ['thread_spool', 'Golden Seam spool'],
+  ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall clipboard'],
 ];
-const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip']);
+const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard']);
 const armour = [
   ['full_helm', 'Vanguard full helm'], ['platebody', 'Vanguard platebody'], ['platelegs', 'Vanguard platelegs'],
   ['gauntlets', 'Vanguard gauntlets'], ['boots', 'Vanguard boots'],

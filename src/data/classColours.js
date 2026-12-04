@@ -25,6 +25,8 @@ const COLOURS = {
   priest: '#f1d9ae',
   zealot: '#ee763e',
   dancer: '#e687ba',
+  hawker: '#c34c40', fisher: '#487b86', tailor: '#bd5372',
+  delivery_rider: '#209f9d', tuition_teacher: '#8562b7', civil_servant: '#5485bd',
 };
 
 function paint(colour) {

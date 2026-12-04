@@ -132,6 +132,36 @@ export const CLASS_PASSIVES = {
     { name: 'Tempo', desc: '3% chance of an extra lash, +3% damage', mods: { extra: 0.03, dmg: 0.03 } },
     { name: 'Showstopper', desc: '+5% damage, 4% chance a lash strikes another foe', mods: { dmg: 0.05, splash: 0.04 } },
   ],
+  hawker: [
+    { name: 'Lunch Rush', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Even Heat', desc: '+5% damage', mods: { dmg: 0.05 } },
+    { name: 'Full House', desc: '5% chance to strike another foe, +3% damage', mods: { splash: 0.05, dmg: 0.03 } },
+  ],
+  fisher: [
+    { name: 'Steady Line', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Tight Drag', desc: '+6% damage to bosses', mods: { boss: 0.06 } },
+    { name: 'Prize Catch', desc: '+5% damage, +3% crit chance', mods: { dmg: 0.05, crit: 0.03 } },
+  ],
+  tailor: [
+    { name: 'Fine Stitch', desc: '+4% spell damage', mods: { dmg: 0.04 } },
+    { name: 'Exact Fit', desc: '+3% crit chance, +3% spell damage', mods: { crit: 0.03, dmg: 0.03 } },
+    { name: 'Seam Ripper', desc: '+6% damage to bosses, +2% spell damage', mods: { boss: 0.06, dmg: 0.02 } },
+  ],
+  delivery_rider: [
+    { name: 'Short Cut', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Express Run', desc: '4% chance of an extra swing, +2% damage', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Last Mile', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  tuition_teacher: [
+    { name: 'Clear Explanation', desc: '+5% spell damage', mods: { dmg: 0.05 } },
+    { name: 'Practice Makes Perfect', desc: '4% chance to strike another foe, +2% spell damage', mods: { splash: 0.04, dmg: 0.02 } },
+    { name: 'Full Marks', desc: '+4% crit chance, +4% damage to bosses', mods: { crit: 0.04, boss: 0.04 } },
+  ],
+  civil_servant: [
+    { name: 'Due Diligence', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Case Review', desc: '+5% damage to bosses, +2% damage', mods: { boss: 0.05, dmg: 0.02 } },
+    { name: 'Public Duty', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

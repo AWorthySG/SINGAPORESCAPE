@@ -2,6 +2,7 @@
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
 import { ARMOUR_SLOTS, ITEMS } from './items.js';
+import { PROFESSIONS } from './professions.js';
 
 export const CLASSES = [
   // Melee
@@ -34,6 +35,7 @@ export const CLASSES = [
   { id: 'zealot', name: 'Zealot', weapon: 'censer', style: 'magic', desc: 'A burning censer on a chain and the Flame path, elements of your own: holy fire that stacks on foes, blood that trades your life for far harder hits, more damage the more hurt you are, and skills paid for in life.' },
   // Dance
   { id: 'dancer', name: 'Dancer', weapon: 'whip', style: 'dance', desc: 'Whips that lash from 3 tiles, building Rhythm and dodging blows.' },
+  ...PROFESSIONS,
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
@@ -52,6 +54,7 @@ export const ARMOUR_FAMILY = {
   archer: 'hide', ranger: 'hide', wizard: 'robes', sorcerer: 'robes', dancer: 'dancewear',
   pistoler: 'hide', ninja: 'leather', merchant: 'hide', sniper: 'hide',
   monk: 'leather', priest: 'robes', zealot: 'robes',
+  ...Object.fromEntries(PROFESSIONS.map(({ id, armour }) => [id, armour])),
 };
 // Ninjas throw a shuriken from each hand (the off-hand one goes where a shield
 // would), so no shield-slot piece (shield, buckler, quiver or tome) is for them.
@@ -90,6 +93,7 @@ export const SECONDARY_WEAPON = {
   // The Priest's orbs and the Zealot's censers: each is the other's second weapon
   // (the orb stays the Wizard's and Sorcerer's second too).
   priest: 'censer', zealot: 'orb',
+  ...Object.fromEntries(PROFESSIONS.map(({ id, secondary }) => [id, secondary])),
 };
 /** Can this class wield this weapon type? (Its own type or its secondary; no class = anything.) */
 export function canWield(classId, type) { const c = CLASS_BY_ID[classId]; return !c || !type || c.weapon === type || SECONDARY_WEAPON[classId] === type; }
@@ -175,6 +179,7 @@ function findEquivalentArmour(id, family) {
 export const CLEAVE_SHARE = {
   scimitar: 0.25, claws: 0.25, dagger: 0.35, sword: 0.45, mace: 0.45, katana: 0.45, longsword: 0.5, spear: 0.4,
   battleaxe: 0.65, warhammer: 0.6, '2h_sword': 0.7, halberd: 0.65, cane: 0.4, parang: 0.55, kerambit: 0.25, toya: 0.5,
+  wok: 0.45, clipboard: 0.4,
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
 };
 export const CLASS_FOR_WEAPON = Object.fromEntries(CLASSES.map((c) => [c.weapon, c]));
@@ -185,6 +190,7 @@ export const WEAPON_TYPE_NAMES = {
   pistol: 'pistols', shuriken: 'shurikens', cane: 'canes', rifle: 'sniper rifles',
   parang: 'parangs', kerambit: 'kerambits', toya: 'toya staves', crossbow: 'crossbows', chakram: 'chakrams', orb: 'orbs', fan: 'war fans',
   knuckles: 'monk knuckles', monk_gloves: 'monk gloves', censer: 'censers',
+  ...Object.fromEntries(PROFESSIONS.map(({ weapon, weaponName }) => [weapon, weaponName])),
 };
 
 /** Weapon type of an item (null for non-weapons and tools). */

@@ -28,6 +28,12 @@ const designs = [
   ['priest', 'Dawnbell pendant', 'amulet', 'magic', { prayer: 10, lifesteal: 2 }],
   ['zealot', 'Ashen vow mantle', 'cape', 'magic', { magPct: 4, bossDmg: 3 }],
   ['dancer', 'Ribbonstep anklets', 'feet', 'dance', { haste: 3, lifesteal: 3 }],
+  ['hawker', 'Stall mitts', 'hands', 'melee', { haste: 3, mobDmg: 4 }],
+  ['fisher', 'Deck boots', 'feet', 'ranged', { pierce: 4, bossDmg: 3 }],
+  ['tailor', 'Silver thimble', 'ring', 'magic', { pierce: 4, magPct: 3 }],
+  ['delivery_rider', 'Rainproof trainers', 'feet', 'dance', { haste: 4, hp: 7 }],
+  ['tuition_teacher', 'Study pendant', 'amulet', 'magic', { magPct: 3, crit: 3 }],
+  ['civil_servant', 'Service lanyard', 'amulet', 'melee', { defence: 9, bossDmg: 4 }],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

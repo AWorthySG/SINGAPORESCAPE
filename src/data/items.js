@@ -31,6 +31,7 @@ import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { TRADE_ITEMS } from './islandTrades.js';
+import { PROFESSIONS } from './professions.js';
 import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses } from './aworthyEquipment.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
@@ -961,6 +962,27 @@ for (const M of _METALS) {
     equip: { slot: 'shield', style: 'ranged', req: { ranged: r }, bonuses: { ranged: R(3 * m), atkPct: 2 * (1 + Math.floor(r / 60)), haste: 1 + Math.floor(r / 100) } } });
 }
 
+// Everyday equipment follows the usual material ladder, so boss class drops,
+// gear guides, quality and mastery all work the same way as for other weapons.
+for (const { k, n, ra, m, v } of _METALS) {
+  const r = Math.round;
+  const stats = {
+    wok: { attack: r(6 * m), strength: r(6 * m), speed: 4 },
+    casting_rod: { ranged: r(10 * m), speed: 5 },
+    thread_spool: { magic: r(4 * m + 2), magicStr: Math.floor(ra / 18), speed: 4 },
+    delivery_bag: { dance: r(5.6 * m + 1), speed: 4 },
+    workbook: { magic: r(4.5 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
+    clipboard: { attack: r(6 * m), strength: r(7 * m), defence: r(3 * m), speed: 5 },
+  };
+  for (const p of PROFESSIONS) {
+    const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
+    const label = p.weapon.replaceAll('_', ' ');
+    RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v), examine: p.desc,
+      equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
+        range: p.style === 'ranged' ? 8 : p.style === 'magic' ? 8 : 2, ...(p.style === 'ranged' && { noAmmo: true }) } };
+  }
+}
+
 // ---- The Monk's fist weapons, one per metal tier ----
 // Monk knuckles (the Monk's own type): quick jabs that crit. Monk gloves (its second
 // type): heavier, slower palm strikes that get past armour and guard a little. They
@@ -1084,18 +1106,19 @@ for (const [id, it] of Object.entries(RAW)) {
 // Every weapon belongs to exactly one type; a job class can only wield its own.
 export const WEAPON_TYPES = ['dagger', 'sword', 'scimitar', 'mace', 'longsword', 'battleaxe', 'warhammer', '2h_sword', 'spear', 'claws', 'katana', 'halberd',
   'shortbow', 'longbow', 'staff', 'wand', 'whip', 'pistol', 'shuriken', 'cane', 'rifle',
-  'knuckles', 'orb', 'censer'];   // (newer classes' types go on the end: MELEE_FAMILIES takes the first 12)
+  'knuckles', 'orb', 'censer', ...PROFESSIONS.map(({ weapon }) => weapon)];   // (newer classes' types go on the end: MELEE_FAMILIES takes the first 12)
 const UNIQUE_TYPE = { tiger_kris: 'dagger', merlion_blade: 'sword', cursed_cutlass: 'scimitar', seraph_blade: 'longsword', megalodon_jaw: 'battleaxe',
   granite_maul: 'warhammer', void_blade: 'katana', leviathan_trident: 'spear', tiger_fang: 'claws' };
 // Secondary weapon types: each class wields one (SECONDARY_WEAPON in classes.js). Most have
 // no class of their own; orbs and censers are also the Priest's and the Zealot's own types,
 // each the other's second weapon.
-export const SECONDARY_WEAPON_TYPES = ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves', 'censer'];
+export const SECONDARY_WEAPON_TYPES = ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'monk_gloves', 'censer', 'wand'];
 // Each type once, though a type may be one class's own and another's second (a Set keeps the order).
 export const ALL_WEAPON_TYPES = [...new Set([...WEAPON_TYPES, ...SECONDARY_WEAPON_TYPES])];
 const MELEE_FAMILIES = [...WEAPON_TYPES.slice(0, 12), 'parang', 'kerambit', 'toya', 'knuckles', 'monk_gloves'].sort((a, b) => b.length - a.length);   // '2h_sword' before 'sword'
 function classifyWeapon(id, eq) {
   if (UNIQUE_TYPE[id]) return UNIQUE_TYPE[id];
+  if (eq.weaponType) return eq.weaponType;
   if (eq.combatType === 'dance') return /_fan$/.test(id) ? 'fan' : 'whip';
   if (eq.combatType === 'magic') return /_orb$/.test(id) ? 'orb' : /_censer$/.test(id) ? 'censer' : /wand$/.test(id) ? 'wand' : 'staff';
   if (eq.combatType === 'ranged' && /_cane$/.test(id)) return 'cane';
@@ -1303,7 +1326,7 @@ for (const gear of CLASS_EQUIPMENT) {
   const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[style];
   const icon = { ring: '💍', amulet: '📿', cape: '🧣', hands: '🧤', feet: '🥾' }[slot];
   RAW[id] = { name, icon, value, classEquipment: true,
-    examine: `Made for the ${classId[0].toUpperCase() + classId.slice(1)}'s fighting style.`,
+    examine: `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1))}'s fighting style.`,
     equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
       bonuses: { ...accessoryStats(fightStyle, power), ...traits, defence: defence + (traits.defence || 0) } } };
 }

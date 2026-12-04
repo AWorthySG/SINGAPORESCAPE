@@ -329,6 +329,9 @@ export const WEAPON_DMG_MULT = {
   // 100% of the median class's single-target damage at levels 100 and 300, and
   // 103-105% on bosses (between the Corsair and the Brawler in real boss fights).
   knuckles: 0.24, monk_gloves: 0.32,
+  // The professions share the established style damage bands. Their resources
+  // reward specific actions during a fight without replacing gear progression.
+  wok: 1.42, casting_rod: 5.25, thread_spool: 0.37, delivery_bag: 3.14, workbook: 0.74, clipboard: 2.52,
   // The Zealot's censer: an orb's pace, with its holy fire (game.js WOUNDS) adding a
   // share of every hit and Fervour more as the Zealot's life runs low (zealot.js).
   // Tuned with tools/balance/classes.mjs: the Zealot deals 112% of the Wizard's

@@ -87,6 +87,12 @@ export const WEAPON_VS_RACE = {
   // The Zealot's: holy fire sears the undead and demons and catches in anything green.
   // (Spells are judged by their element, so for casters this shows in the class perks.)
   censer:    { strong: ['undead', 'demon', 'flora'],     weak: [] },
+  wok:         { strong: ['bug', 'construct'],             weak: [] },
+  casting_rod: { strong: ['aquatic', 'reptile'],            weak: [] },
+  thread_spool:{ strong: ['flora', 'construct'],           weak: [] },
+  delivery_bag:{ strong: ['avian', 'bug'],                 weak: [] },
+  workbook:    { strong: ['humanoid', 'spirit'],            weak: [] },
+  clipboard:   { strong: ['humanoid', 'construct'],         weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the
