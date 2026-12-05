@@ -1,7 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, ARMOUR_FAMILY, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
+import { CLASSES, ARMOUR_FAMILY, classGatheringRate, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
 import { heroAnimFrame, weaponClipId } from '../src/render/heroanim.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
@@ -62,6 +62,8 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
     if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
+    if (id === 'firefighter') assert.ok(g.effects.some((e) => e.kind === 'water_jet'));
+    if (id === 'staff_nurse') assert.ok(g.effects.some((e) => e.kind === 'treatment_pack'));
   });
 }
 
@@ -70,6 +72,9 @@ test('the new classes keep their own weapon families and have starter, craftable
     ['policeman', 'patrol_baton', 'plate', 'Strength', 'baton_swing', SMITH, 'finish-lap'],
     ['ns_regular', 'service_carbine', 'hide', 'Dexterity', 'carbine', SMITH, 'make-gadget'],
     ['unemployed', 'folding_umbrella', 'leather', 'Strength', 'umbrella_sweep', CRAFT, 'excavate'],
+    ['firefighter', 'rescue_hose', 'hide', 'Dexterity', 'hose_brace', CRAFT],
+    ['staff_nurse', 'first_aid_kit', 'robes', 'Intelligence', 'treatment_toss', CRAFT, 'brew-healing'],
+    ['estate_technician', 'service_spanner', 'leather', 'Strength', 'spanner_swing', SMITH, 'saw-plank'],
   ]) {
     const cls = CLASSES.find(({ id }) => id === classId);
     assert.equal(starterWeapon(classId), `bronze_${type}`);
@@ -82,8 +87,19 @@ test('the new classes keep their own weapon families and have starter, craftable
     const signatures = Object.values(ITEMS).filter((it) => it.signature?.classId === classId);
     assert.equal(signatures.length, 6);
     assert.ok(signatures.some(({ signature }) => signature.ascended));
-    assert.equal(specialtyRate({ jobClass: classId }, specialty), 1.25);
+    if (specialty) assert.equal(specialtyRate({ jobClass: classId }, specialty), 1.25);
   }
+});
+
+test('Firefighter has a Diving specialty and starts with an ammo-free rescue hose', () => {
+  const game = fresh('firefighter'), target = dummy(game);
+  assert.equal(classGatheringRate('firefighter', 'diving'), 1.25);
+  assert.equal(classGatheringRate('firefighter', 'fishing'), 1);
+  assert.equal(game.equipment.ammo, null);
+  assert.equal(game.inventory.count('bronze_arrow'), 0);
+  game.doPlayerAttack(target);
+  assert.equal(professionPoints(game), 1);
+  assert.ok(game.effects.some(({ kind }) => kind === 'water_jet'));
 });
 
 test('Policeman builds Composure through hits and guarded heavy blows', () => {

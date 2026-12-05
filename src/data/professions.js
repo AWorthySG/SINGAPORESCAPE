@@ -27,6 +27,12 @@ export const PROFESSIONS = [
     weaponName: 'service carbines', icon: '🎯', desc: 'Keep fire on one target to build Focus. Load rounds for stronger shots, then spend Focus on precision fire or a three-shot burst.' },
   { id: 'unemployed', name: 'The Unemployed', weapon: 'folding_umbrella', style: 'melee', armour: 'leather', secondary: 'parang',
     weaponName: 'folding umbrellas', icon: '🌂', desc: 'Build Ingenuity with an improvised umbrella. Use it to crack armour, shelter from a hit, or sweep through nearby foes.' },
+  { id: 'firefighter', name: 'Firefighter', weapon: 'rescue_hose', style: 'ranged', armour: 'hide', secondary: 'crossbow',
+    weaponLabel: 'rescue hose', weaponName: 'rescue hoses', icon: '💦', desc: 'Build Pressure with jets from your hose, then spend it to sweep through crowds. Dive 25% faster.' },
+  { id: 'staff_nurse', name: 'Staff Nurse', weapon: 'first_aid_kit', style: 'magic', armour: 'robes', secondary: 'orb',
+    weaponLabel: 'first-aid kit', weaponName: 'first-aid kits', icon: '🩹', desc: 'Cast treatments from your first-aid kit. Build Readiness with bandage throws and spend it on attacks that help you recover life.' },
+  { id: 'estate_technician', name: 'HDB Estate Technician', weapon: 'service_spanner', style: 'melee', armour: 'leather', secondary: 'toya',
+    weaponName: 'service spanners', icon: '🔧', desc: 'Build Torque with steady spanner strikes. Spend it on hits that loosen armour and keep you guarded.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -34,6 +40,7 @@ export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id,
 const materials = {
   thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
   workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2], folding_umbrella: ['wool', 3],
+  rescue_hose: ['wool', 4], first_aid_kit: ['wool', 3],
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

@@ -653,8 +653,8 @@ export class UI {
     const wt = g.weaponType(), spell = classSpell(g.jobClass, g.player.spell);
     const magic = mode === 'magic';
     const match = magic ? ELEMENTS[spell.element] : WEAPON_VS_RACE[wt];
-    const subject = g.jobClass === 'tuition_teacher' ? 'subject' : 'element';
-    const title = magic ? (g.player.spellAuto ? `${spell.name} · current ${subject}` : spell.name) : wt ? capitalize(weaponTypeName(wt)) : 'Unarmed';
+    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : 'element';
+    const title = magic ? (g.player.spellAuto ? `${spell.name} · current ${spellType}` : spell.name) : wt ? capitalize(weaponTypeName(wt)) : 'Unarmed';
     const races = (ids) => ids.map((id) => `<span class="cb-race-chip"><span aria-hidden="true">${RACES[id].icon}</span> ${escapeHtml(RACES[id].name)}</span>`).join('');
     const strength = Math.round(((magic ? ELEMENT_MATCHUP.strong : RACE_BONUS.dmg) - 1) * 100);
     const resist = Math.round((1 - ELEMENT_MATCHUP.weak) * 100);
@@ -3897,12 +3897,12 @@ export class UI {
         </span>
       </button>`;
     }).join('');
-    const subject = g.jobClass === 'tuition_teacher' ? 'subject' : 'element';
+    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : 'element';
     const auto = `<button type="button" class="style-btn spell spell-auto cb-spell${p.spellAuto ? ' active' : ''}" data-spell="auto" data-ready="true" aria-pressed="${!!p.spellAuto}">
       <span class="sp-ic" aria-hidden="true">${skillIconSVG('magic', 28)}</span>
-      <span class="sp-text"><span class="cb-spell-name">Auto ${subject}</span>
+      <span class="sp-text"><span class="cb-spell-name">Auto ${spellType}</span>
         ${p.spellAuto ? '<span class="cb-spell-status">Selected</span>' : ''}
-        <span class="style-skill">Auto Battle chooses ${subject === 'subject' ? 'a subject' : 'an element'} for each target.${p.spellAuto ? ` Current ${subject}: ${escapeHtml(current.name)}.` : ''}</span>
+        <span class="style-skill">Auto Battle chooses ${spellType === 'element' ? 'an' : 'a'} ${spellType} for each target.${p.spellAuto ? ` Current ${spellType}: ${escapeHtml(current.name)}.` : ''}</span>
       </span></button>`;
     const html = auto + spells;
     if (this._combatSpells === html) return;

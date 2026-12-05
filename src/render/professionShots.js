@@ -55,6 +55,16 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       ctx.rotate(Math.atan2(dy, dx));
       drawMarkingPen(ctx, shot);
     }
+  } else if (shot.kind === 'water_jet') {
+    ctx.rotate(Math.atan2(dy, dx));
+    drawWaterJet(ctx, shot, t, progress, contact, Math.hypot(dx, dy), calm);
+  } else if (shot.kind === 'treatment_pack') {
+    if (contact) fxRing(ctx, 0, 0, 3 + progress * 9, 3 + progress * 9, shot.color || '#b6eedf', 2, 1);
+    else {
+      ctx.translate(0, -7 * Math.sin(t * Math.PI));
+      if (!calm) ctx.rotate(Math.atan2(dy, dx) + t * Math.PI);
+      drawTreatmentPack(ctx, shot);
+    }
   } else {
     const marked = shot.ability === 'full_marks' || contact;
     const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
@@ -62,6 +72,62 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     drawWorksheet(ctx, shot, size, marked);
   }
   ctx.restore();
+}
+
+function drawWaterJet(ctx, shot, t, progress, contact, distance, calm) {
+  const wide = shot.ability === 'deluge' || shot.ability === 'sweep_the_line';
+  if (contact) {
+    const size = (wide ? 7 : 4) + progress * (wide ? 12 : 6);
+    fxRing(ctx, 0, 0, size, size * 0.55, '#9eeaff', 1.8, 1);
+    return;
+  }
+  const tail = Math.max(1, Math.min(t * distance, wide ? 42 : 27));
+  const height = wide ? 4.5 : 2.4;
+  const ripple = calm ? 0 : Math.sin(t * 16) * height * 0.35;
+  ctx.fillStyle = '#8bdcff';
+  ctx.strokeStyle = '#347994'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-tail, 0);
+  ctx.quadraticCurveTo(-tail * 0.35, -height + ripple, 0, -height);
+  ctx.quadraticCurveTo(5, -height, 5, 0);
+  ctx.quadraticCurveTo(5, height, 0, height);
+  ctx.quadraticCurveTo(-tail * 0.45, height + ripple, -tail, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#e6fbff'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-tail * 0.65, 0); ctx.quadraticCurveTo(-tail * 0.2, ripple - height * 0.45, 2, -height * 0.45); ctx.stroke();
+}
+
+const treatmentArt = new Map();
+function drawTreatmentPack(ctx, shot) {
+  if (typeof Image !== 'undefined' && shot.el) {
+    if (!treatmentArt.has(shot.el)) {
+      const art = new Image();
+      art.src = `assets/icons/spell-${shot.el}_strike.webp`;
+      treatmentArt.set(shot.el, art);
+    }
+    const art = treatmentArt.get(shot.el);
+    if (art.complete && art.naturalWidth) {
+      const size = shot.ability === 'rapid_response' ? 22 : 17;
+      ctx.drawImage(art, -size / 2, -size / 2, size, size);
+      return;
+    }
+  }
+  const folded = shot.el === 'coldpack' || shot.el === 'compress';
+  const width = shot.ability === 'rapid_response' ? 17 : 13;
+  ctx.fillStyle = folded ? (shot.el === 'coldpack' ? '#81c7f8' : '#fff2d2') : '#f6f5dd';
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-width / 2 + 3, -4);
+  ctx.lineTo(width / 2 - 3, -4);
+  ctx.quadraticCurveTo(width / 2, -4, width / 2, 0);
+  ctx.quadraticCurveTo(width / 2, 4, width / 2 - 3, 4);
+  ctx.lineTo(-width / 2 + 3, 4);
+  ctx.quadraticCurveTo(-width / 2, 4, -width / 2, 0);
+  ctx.quadraticCurveTo(-width / 2, -4, -width / 2 + 3, -4);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = folded ? '#edfaff' : shot.color || '#91d6c3';
+  ctx.fillRect(-1.7, -3.1, 3.4, 6.2);
+  ctx.strokeStyle = folded ? '#f7fff8' : '#a49983'; ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.ellipse(-width / 2 + 2.6, 0, 1.5, 2.8, 0, 0, Math.PI * 2); ctx.stroke();
 }
 
 function drawRodSplash(ctx, shot, ox, oy, t, calm, accents) {

@@ -468,6 +468,9 @@ export class Sfx {
       case 'patrol_baton': T(315, 0.07, 'triangle', 0, 0.2, 138); N(0.035, 0.095); break;
       case 'service_carbine': N(0.075, 0.28); T(220, 0.075, 'triangle', 0, 0.14, 76); break;
       case 'folding_umbrella': N(0.085, 0.11); T(445, 0.063, 'triangle', 0.032, 0.12, 180); break;
+      case 'rescue_hose': N(0.17, 0.16); T(480, 0.15, 'sine', 0, 0.09, 260); break;
+      case 'first_aid_kit': N(0.075, 0.06); T(740, 0.10, 'sine', 0.025, 0.10, 1050); break;
+      case 'service_spanner': T(820, 0.09, 'triangle', 0, 0.15, 430); N(0.04, 0.11); break;
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;
       default: N(0.08, 0.16); T(900, 0.08, 'sine', 0, 0.12, 300);   // the old swish
     }

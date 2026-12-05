@@ -213,6 +213,9 @@ const professionRules = {
   policeman: ['Close Watch', (i) => ['close', 2, 12 - i, 2, 4 + i % 3]],
   ns_regular: ['Hold Position', (i) => ['far', 6 - i % 3, 12 - i, 3, 3]],
   unemployed: ['Make Do', (i) => ['playerLow', 45 + i * 3, 15 - i, 3]],
+  firefighter: ['Containment', (i) => ['far', 6 - i % 3, 12 - i, 3]],
+  staff_nurse: ['On Call', (i) => ['playerLow', 52 + i * 3, 13 - i, 3]],
+  estate_technician: ['Calibrated Grip', (i) => ['armoured', 34 - i * 2, 9 - Math.floor(i / 3), 1, 9 - i]],
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const ranks = {};

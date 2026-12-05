@@ -722,6 +722,7 @@ Object.assign(CLIPS, {
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
   briefcase_swing: smashClip({ w: 0.32, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
   baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
+  spanner_swing: smashClip({ w: 0.36, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
   umbrella_sweep: swingClip({ w: 0.37, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
@@ -780,6 +781,7 @@ Object.assign(CLIPS, {
   spool_cast: handCast(0.40, true),
   spool_stitch: handCast(0.34, true),
   spool_unpick: handCast(0.47, true, true),
+  treatment_toss: handCast(0.45, true),
   workbook_cast: handCast(0.46, false),
   workbook_example: handCast(0.39, false),
   workbook_quiz: handCast(0.49, false, true),
@@ -934,6 +936,12 @@ Object.assign(CLIPS, {
     release: gunKick(0.43, 0.65),
     crouch: T([[0, 0], [0.31, 1.3], [0.57, 1.1], [0.79, 0], [1, 0]]),
   } },
+  hose_brace: { shot: true, tween: 0.24, hits: [0.49], tracks: {
+    ...gunTracks(0.16, 0.32, 0.49, { kick: 0.1, push: 2, lean: 0.07, hold: 0.20 }),
+    draw: T([[0, 0], [0.32, 1, 'out'], [0.70, 1], [1, 0]]),
+    release: gunKick(0.49, 0.78),
+    crouch: T([[0, 0], [0.32, 1.6], [0.70, 1.2], [1, 0]]),
+  } },
   // The crossbow dips for the loading hand, then levels into its held aim.
   crossbow: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.18, 0.36, 0.6, { kick: 0.25, push: 4.5, lean: 0.22, hold: 0.2 }),
@@ -979,6 +987,7 @@ export const WEAPON_CLIP = {
   wok: 'sweep', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
   delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
+  rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

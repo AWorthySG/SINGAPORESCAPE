@@ -27,6 +27,7 @@ import { fakeStorage } from '../tools/balance/common.mjs';
 const LIGHT = ['radiance', 'grace', 'judgement', 'sanctuary'];
 const FLAME = ['holyfire', 'wrath', 'ash', 'bloodprice'];
 const SUBJECTS = ['english', 'maths', 'science', 'socialstudies'];
+const TREATMENTS = ['dressing', 'coldpack', 'compress', 'aftercare'];
 const SEVEN = ['wind', 'water', 'earth', 'fire', 'chaos', 'dark', 'blood'];
 
 const foe = (g, id, x, y, hp = 1e9) => {
@@ -81,8 +82,9 @@ test('each class casts only its own elements: each dedicated spellbook and the s
   assert.deepEqual(spellsFor('zealot').map((s) => s.element), FLAME);
   for (const cls of ['wizard', 'sorcerer', 'swordsman', null]) assert.deepEqual(spellsFor(cls).map((s) => s.element), SEVEN, String(cls));
   assert.deepEqual(spellsFor('tuition_teacher').map((s) => s.element), SUBJECTS);
+  assert.deepEqual(spellsFor('staff_nurse').map((s) => s.element), TREATMENTS);
   assert.deepEqual(WIZARD_ELEMENTS, SEVEN);
-  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['tuition_teacher', SUBJECTS], ['wizard', SEVEN]]) {
+  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['tuition_teacher', SUBJECTS], ['staff_nurse', TREATMENTS], ['wizard', SEVEN]]) {
     const { g, t } = mk(cls);
     assert.ok(own.includes(g.bestSpell().element), `${cls}: best spell ${g.bestSpell().id}`);
     assert.ok(own.includes(g._autoSpellFor(t).element), `${cls}: auto element ${g._autoSpellFor(t).id}`);
@@ -120,7 +122,19 @@ test('the eight new elements: matchups with real races, an effect, hit numbers, 
   // Every tint is its own, so the hit hook can tell the elements apart.
   assert.equal(new Set(SPELLS.map((s) => s.tint)).size, SPELLS.length);
   // The level-1 spells take only the starter kit's runes.
-  for (const cls of ['priest', 'zealot']) assert.deepEqual(spellsFor(cls)[0].runes, { air_rune: 1, mind_rune: 1 });
+  for (const cls of ['priest', 'zealot', 'staff_nurse']) assert.deepEqual(spellsFor(cls)[0].runes, { air_rune: 1, mind_rune: 1 });
+});
+
+test('Staff Nurse treatments use a physical projectile and their own combat effects', () => {
+  const { g, t } = mk('staff_nurse');
+  const [dressing, cold, compress, aftercare] = spellsFor('staff_nurse');
+  assert.ok(g.attackInterval(dressing) < g.attackInterval(compress));
+  assert.ok(cast(g, t, cold.id) > 0);
+  assert.ok(t.slowTicks > 0);
+  const before = g.player.hp = Math.floor(g.maxHp() / 2);
+  assert.ok(cast(g, t, aftercare.id) > 0);
+  assert.ok(g.player.hp > before);
+  assert.ok(g.effects.some(({ kind, el }) => kind === 'treatment_pack' && el === 'aftercare'));
 });
 
 test('Tuition Teacher subjects change casting speed, pierce, splash and elite damage', () => {

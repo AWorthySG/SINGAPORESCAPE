@@ -283,7 +283,7 @@ test('the splash shows the title once alongside the mascot', () => {
 
 test('the class spotlight shows three chips and discloses the full perk list', async () => {
   const { classPerks, classKeyPerks } = await import('../src/game/classperks.js');
-  assert.equal(CLASSES.length, 33);
+  assert.equal(CLASSES.length, 36);
   for (const id of ['monk', 'priest', 'zealot']) assert.ok(CLASSES.some((c) => c.id === id), id);
   for (const c of CLASSES) {
     const { key, rest } = classKeyPerks(c.id);
