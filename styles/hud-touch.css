@@ -9,7 +9,7 @@
     --hud-map-size: clamp(98px, 23dvw, 144px);
     --hud-nav-width: max(154px, var(--hud-map-size));
     --hud-map-bottom: calc(var(--hud-map-size) + 72px);
-    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + 8px);
+    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + var(--hud-event-space, 0px) + 8px);
     --hud-res-top: calc(var(--hud-nav-top) + 60px);
     --hud-strip-width: min(320px, calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px));
     --hud-boss-top: calc(var(--hud-top) + 36px);
@@ -22,7 +22,7 @@
     --auto-b: calc(var(--pad-b) + var(--hud-stick) + 8px);
     --hud-log-bottom: calc(var(--auto-b) + 50px);
     --atk: 66px;
-    --sk: 44px;
+    --sk: 50px;
   }
   #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 56px; }
   #game-root:has(#minimap-panel.collapsed) { --hud-map-bottom: 44px; }
@@ -35,6 +35,10 @@
   }
   #game-root:has(#task-return:not([hidden])) {
     --hud-task-space: 60px;
+    --hud-nav-width: max(170px, var(--hud-map-size));
+  }
+  #game-root:has(#world-event-hud:not([hidden])) {
+    --hud-event-space: 108px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
 
@@ -149,13 +153,13 @@
   #game-root #target-btn {
     right: calc(var(--pad-r) + 3px); bottom: calc(var(--pad-b) + var(--atk) + 9px);
   }
-  #game-root #ability-buttons .ability-btn :is(.ab-icon img, .ab-icon svg) { width: 26px; height: 26px; }
+  #game-root #ability-buttons .ability-btn :is(.ab-icon img, .ab-icon svg) { width: 30px; height: 30px; }
   #game-root #ability-buttons .ability-btn .ab-key { display: none; }
-  #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -62px; --ay: 0px; }
-  #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -118px; --ay: -8px; }
-  #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -73px; --ay: -49px; }
-  #game-root #ability-buttons .ability-btn:nth-child(4) { --ax: -123px; --ay: -59px; }
-  #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -76px; --ay: -100px; --sk: 48px; }
+  #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -65px; --ay: 0px; }
+  #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -123px; --ay: -6px; }
+  #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -73px; --ay: -57px; }
+  #game-root #ability-buttons .ability-btn:nth-child(4) { --ax: -131px; --ay: -64px; }
+  #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -76px; --ay: -115px; --sk: 54px; }
   #game-root #interact-btn {
     right: var(--pad-r); left: auto; bottom: calc(var(--pad-b) + var(--atk) + 62px);
     width: 56px; height: 56px; min-height: 44px;

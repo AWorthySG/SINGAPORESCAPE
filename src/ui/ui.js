@@ -99,7 +99,7 @@ import { setLinkedText } from './links.js';   // names that open their encyclope
 import { openEntry } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { openMuseum } from './museumui.js';
-import { eventTrackerRows, drawEventMarker, runWorldEventNotice } from './worldeventsui.js';
+import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
@@ -264,6 +264,7 @@ export class UI {
       minimap: id('minimap-canvas'),
       minimapRegion: id('minimap-region'),
       minimapZoom: id('minimap-zoom'),
+      worldEventHud: id('world-event-hud'),
       mapBtn: id('map-btn'),
     };
     // The minimap draws in its own 160-unit square, backed by the screen's
@@ -382,6 +383,10 @@ export class UI {
       this._setMinimapZoom(Math.max(0, Math.min(MINIMAP_ZOOMS.length - 1, i)));
     }, { passive: false });
     if (this.el.mapBtn) this.el.mapBtn.addEventListener('click', () => this.openWorldMap());
+    this.el.worldEventHud?.addEventListener('click', (e) => {
+      const button = e.target.closest?.('button[data-act]');
+      if (button && !button.disabled) { runWorldEventNotice(this, button.dataset.act); renderEventHud(this); }
+    });
     // Tap the foe's portrait on the battle bar to look it up in the Monster Codex
     // (the phone-friendly way to examine a monster; right-click works on desktop).
     const portrait = this.el.bossBar?.querySelector?.('#boss-bar-portrait');
@@ -419,8 +424,9 @@ export class UI {
 
     // Bus subscriptions.
     this.bus.on('tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
-    this.bus.on('tick', () => this.renderRouteCard());
-    this.bus.on('route', () => this.renderRouteCard());
+    const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };
+    this.bus.on('tick', eventAndRoute);
+    this.bus.on('route', eventAndRoute);
     document.getElementById('route-cancel')?.addEventListener('click', () => this.game.cancelManualTravel());
     document.getElementById('route-destination')?.addEventListener('click', () => {
       const destination = this.game.travelDestination();
@@ -510,7 +516,11 @@ export class UI {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
     });
     this.bus.on('bounties', () => { this.renderQuestPanel(); this._trackerSoon(); });
-    this.bus.on('worldevents', () => this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000));   // world events (worldeventsui.js)
+    this.bus.on('worldevents', () => {
+      renderEventHud(this);
+      this._mapViewport?.refreshRoute?.();
+      this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000);
+    });
     this.bus.on('xpbonus', () => this._trackerSoon());
     this.bus.on('spell', () => this.renderCombatPanel());
     for (const ev of ['stats', 'spell', 'potions']) this.bus.on(ev, () => {
@@ -5532,6 +5542,23 @@ export class UI {
       };
       updateDestination();
       body.appendChild(destinationButton);
+      const eventButton = document.createElement('button');
+      eventButton.type = 'button';
+      eventButton.className = 'wm-current-destination wm-current-event';
+      eventButton.onclick = () => {
+        const point = eventDestination(game);
+        if (!point) return;
+        if (mode === 'terrain') this._mapViewport?.showEvent?.(point);
+        else { selected = point; mode = 'terrain'; render(body); }
+        body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
+      };
+      const updateEvent = () => {
+        const point = eventDestination(game);
+        eventButton.hidden = !point;
+        if (point) setText(eventButton, `World event · ${point.label}`);
+      };
+      updateEvent();
+      body.appendChild(eventButton);
       const tools = document.createElement('div');
       tools.className = 'field-actions map-field-actions';
       const trips = document.createElement('button');
@@ -5575,7 +5602,7 @@ export class UI {
         });
       }
       const refreshRoute = this._mapViewport?.refreshRoute;
-      if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); refreshRoute?.(); };
+      if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); updateEvent(); refreshRoute?.(); };
       body.append(tools);
       this.modal.resume = () => { setTripLabel(); this._mapViewport?.refreshFavourite?.(); };
     };

@@ -6,7 +6,7 @@ import { TERRAIN } from '../src/data/world.js';
 import { Game } from '../src/game/game.js';
 import { captureResumeTask } from '../src/game/resumetask.js';
 import { UI } from '../src/ui/ui.js';
-import { eventsPanelHTML, wireEventsPanel } from '../src/ui/worldeventsui.js';
+import { eventDestination, eventHudState, eventsPanelHTML, wireEventsPanel } from '../src/ui/worldeventsui.js';
 
 function setup(options) {
   const game = new Game(options);
@@ -151,6 +151,33 @@ test('a fish shoal can use the MRT and routes to dry ground beside its water til
   assert.ok(chat.some((text) => text.startsWith('You take the MRT to Sentosa Beach')));
   const { x, y } = game.playerTile();
   assert.notEqual(game.world.terrainAt(x, y), TERRAIN.WATER);
+});
+
+test('the live meteor card locates the event and can start mining in one action', () => {
+  const { game, events, ui } = setup();
+  const meteor = events.start('meteor', { region: 'Bukit Timah' });
+  assert.ok(meteor);
+  const node = meteor.objs[0];
+  const state = eventHudState(game);
+  assert.equal(state.place, 'Bukit Timah');
+  assert.equal(state.verb, 'Mine');
+  assert.match(state.detail, /tiles · 4:00 left/);
+  assert.deepEqual(eventDestination(game), { x: node.x, y: node.y, label: meteor.name, eventId: meteor.id });
+
+  game.autoBattle = true;
+  game.autoQuest = true;
+  assert.equal(ui.noticeAct(`eventjoin:${meteor.id}`), true);
+  assert.equal(eventHudState(game).label, 'On the way');
+  assert.equal(game.travelDestination().eventId, meteor.id);
+  for (let i = 0; i < 350 && !meteor.gathers && events.current(meteor.id); i++) game.update(600);
+  assert.equal(game.player.action?.obj, node, 'starts mining on arrival even with auto modes on');
+  assert.ok(meteor.gathers > 0);
+  assert.equal(eventHudState(game).label, 'Gathering');
+  assert.equal(captureResumeTask(game), null);
+  events.end(false);
+  assert.equal(eventHudState(game), null);
+  assert.equal(eventDestination(game), null);
+  assert.equal(game.player.action, null);
 });
 
 test('expiry cancels the event route and an old announcement or map cannot send you to its replacement', () => {

@@ -6276,6 +6276,7 @@ export class Game {
     const fighting = a && a.type === 'attack' && a.npc && a.npc.alive;
     if (dodging && !fighting) return;   // a new hunt or trip can wait until the dodge lands
     if (bossTrip && !fighting) return;   // keep walking, or wait for the trip to resume after a fight
+    if (a?.obj?.worldEvent) return;   // finish the chosen event before looking for another fight
     if (!fighting && this.routeInfo()?.manualTravel) return;
     // A target we just sent you at that cleared itself without dying was
     // unreachable: skip it for a while instead of retrying every tick.
@@ -8557,6 +8558,7 @@ export class Game {
   _autoQuestTick() {
     const p = this.player;
     if (!this.autoQuest || !p.alive || this._driving || this.waves.active) return;   // paused in the Endless Gate
+    if (p.action?.obj?.worldEvent) return;
     if (this._followingBossTrip() || this.routeInfo()?.manualTravel) return;
     if (leaveDeadly(this)) return;   // out of a region far above you first (autoflow.js)
     const id = this.autoQuestPick();

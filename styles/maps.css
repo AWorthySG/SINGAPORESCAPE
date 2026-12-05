@@ -196,6 +196,35 @@
 }
 #game-root #minimap-panel.collapsed #minimap-dock > #active-route:not([hidden]) { display: grid; }
 #game-root #minimap-panel.collapsed #minimap-dock:has(#active-route:not([hidden])) #xp-hud { display: none; }
+#world-event-hud:not([hidden]) {
+  display: grid; gap: 3px; margin-top: 4px; padding: 6px;
+  border: 1px solid var(--hud-gold); border-radius: 8px;
+  background: var(--hud-enamel-deep); color: var(--hud-ivory);
+  font-size: var(--fs-xs); line-height: 1.15;
+}
+.we-hud-title { display: flex; align-items: center; gap: 4px; }
+.we-hud-title :is(img, svg) { flex: none; }
+.we-hud-place { overflow-wrap: anywhere; }
+.we-hud-detail { color: #f4d39b; font-size: var(--fs-cap); font-variant-numeric: tabular-nums; }
+.we-hud-actions { display: flex; gap: 4px; }
+.we-hud-actions button {
+  flex: 1 1 auto; min-height: 28px; padding: 3px; border: 1px solid #65847b; border-radius: 5px;
+  background: var(--hud-teal); color: var(--hud-ivory); font: inherit; font-weight: 900;
+}
+.we-hud-actions .we-hud-go:not(:disabled) { background: #ffdb94; border-color: #ffdb94; color: #263039; }
+.we-hud-actions button:disabled { cursor: var(--cur-default); opacity: .72; }
+#game-root #minimap-panel.collapsed #minimap-dock:has(#world-event-hud:not([hidden])) {
+  display: block; left: auto; width: max(145px, 100%);
+}
+#game-root #minimap-panel.collapsed #minimap-dock:has(#world-event-hud:not([hidden])) :is(#xp-hud, .hud-map-actions) { display: none; }
+@media (pointer: coarse) {
+  #game-root #minimap-panel #minimap-dock:has(#world-event-hud:not([hidden])) { width: max(170px, 100%); }
+  .we-hud-actions button { min-height: 44px; }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #game-root:has(#world-event-hud:not([hidden])) { --hud-nav-width: 294px; --hud-event-space: 0px; }
+  #world-event-hud:not([hidden]) { position: absolute; inset: 29px calc(100% + 7px) auto auto; width: 178px; }
+}
 .atlas-destination .wm-warn { margin: 0; }
 #modal-body .atlas-destination .atlas-terrain { background: #f5e7cb; color: #24413f; }
 #modal-body .atlas-destination button:disabled { opacity: .5; cursor: var(--cur-default); }

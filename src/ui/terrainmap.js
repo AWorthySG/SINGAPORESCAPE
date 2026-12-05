@@ -6,6 +6,7 @@ import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { showRouteRequest } from './destinationui.js';
 import { motionOff } from './motion.js';
+import { eventDestination } from './worldeventsui.js';
 import { bossLairs, lairStatus, statusText, worldBossOf, bossDifficulty, DIFFICULTY } from '../game/bossfinder.js';
 
 const FILTERS = [
@@ -76,7 +77,7 @@ function terrainMarkers(game) {
   if (wb) buckets.boss.unshift({ f: 'boss', x: wb.x, y: wb.y, label: `${wb.name} (roaming)`, boss: wb.npcId, fit: fit(wb.npcId) });
   for (const obj of game.world.objects) {
     const d = obj.def, f = filterByType.get(d.type);
-    if (!f) continue;
+    if (!f || obj.worldEvent) continue;
     const rated = d.skill && d.level;
     buckets[f].push({ f, x: obj.x, y: obj.y, obj, locked: rated && game.skills.level(d.skill) < d.level,
       label: rated ? `${d.name} (${skillNames[d.skill] || d.skill} ${d.level})` : d.name });
@@ -117,8 +118,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   let sel = selected, visible, choices, view;
   const hits = [], labels = [];
   const paintedPath = [];
-  let paintedX, paintedY, paintedGoal = '';
+  let paintedX, paintedY, paintedGoal = '', paintedEvent = '';
   const goalKey = (point) => point ? `${point.x},${point.y}:${point.label}` : '';
+  const eventKey = (point) => point ? `${point.eventId}:${goalKey(point)}` : '';
 
   function showSelection() {
     info.replaceChildren();
@@ -136,7 +138,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const detail = document.createElement('p');
     const dist = Math.round(Math.max(Math.abs(sel.x - player.x), Math.abs(sel.y - player.y)));
     const caution = mapTravelWarning(game, sel);
-    detail.textContent = [`${dist} tiles away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
+    const eventRegion = sel.eventId != null && world.zoneAt(sel.x, sel.y)?.name;
+    detail.textContent = [eventRegion, `${dist} tiles away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
     info.appendChild(detail);
     if (caution) {
       const warning = document.createElement('p');
@@ -270,6 +273,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     },
   });
   view.refreshRoute = () => {
+    const event = eventDestination(game);
+    if (sel?.eventId != null) {
+      if (sel.eventId !== event?.eventId) select(null);
+      else if (sel.x !== event.x || sel.y !== event.y) select(event);
+    }
+    if (eventKey(event) !== paintedEvent) { view.refresh(); return; }
     const destination = game.travelDestination();
     const path = walkingRoute(player, destination);
     if (goalKey(destination) !== paintedGoal) { view.refresh(); return; }
@@ -286,6 +295,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
   else if (local) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, 2.25, false);
   view.showDestination = (point) => view.centre({ x: point.x + 0.5, y: point.y + 0.5 }, Math.max(2.25, view.target.zoom));
+  view.showEvent = (point) => select(point, true);
   return view;
 
   function draw(f) {
@@ -340,12 +350,19 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       if (p) labels.push({ ...p, marker, font, colour, paper });
     }
     paintedGoal = goalKey(destination);
+    const event = eventDestination(game);
+    paintedEvent = eventKey(event);
+    if (event && inside(X(event.x), Y(event.y))) {
+      const x = X(event.x), y = Y(event.y);
+      used.push({ left: x - 10, top: y - 11, right: x + 10, bottom: y + 10 });
+      label(event, INK, '#ffd690', 12, 13);
+    }
     if (destination && inside(X(destination.x), Y(destination.y))) {
       const x = X(destination.x), y = Y(destination.y);
       used.push({ left: x - 9, top: y - 10, right: x + 9, bottom: y + 7 });
-      label({ ...destination, label: `Destination · ${destination.label}` }, INK, '#ffdb88', 12, 13);
+      if (destination.x !== event?.x || destination.y !== event?.y) label({ ...destination, label: `Destination · ${destination.label}` }, INK, '#ffdb88', 12, 13);
     }
-    if (sel?.label && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, 14);
+    if (sel?.label && sel.eventId == null && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, 14);
     // "For my level": the few fair boss pins outrank the region names, which
     // would otherwise hide a lair standing under its region's label.
     const reserved = new Set();
@@ -417,6 +434,13 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       c.fillStyle = '#245f57'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fffaf0'; c.stroke();
     }
     if (destination && inside(X(destination.x), Y(destination.y))) drawTravelDestination(c, X(destination.x), Y(destination.y));
+    if (event && inside(X(event.x), Y(event.y))) {
+      const x = X(event.x), y = Y(event.y);
+      c.beginPath(); c.moveTo(x, y - 10); c.lineTo(x + 8, y); c.lineTo(x, y + 10); c.lineTo(x - 8, y); c.closePath();
+      c.fillStyle = '#ffbd64'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+      c.fillStyle = INK; c.fillRect(x - 1, y - 5, 2, 6); c.fillRect(x - 1, y + 3, 2, 2);
+      hits.unshift({ x, y, marker: event });
+    }
     c.textBaseline = 'middle'; c.textAlign = 'center';
     for (const l of labels) {
       const w = l.right - l.left, h = l.bottom - l.top;

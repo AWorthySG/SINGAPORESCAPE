@@ -7,15 +7,17 @@
     --dock-panel-w: var(--panel-w);
     --dock-panel-fit: max(var(--panel-w), min(720px, calc(50vw - 174px)));
     --dock-right: calc(var(--dock-panel-w) + 24px + env(safe-area-inset-right, 0px));
-    --dock-width: min(462px, calc(100vw - var(--dock-right) - var(--dock-edge)));
+    --dock-width: min(536px, calc(100vw - var(--dock-right) - var(--dock-edge)));
     --dock-left: min(calc((100vw - var(--dock-width)) / 2), calc(100vw - var(--dock-right) - var(--dock-width)));
     --dock-auto-room: 132px;
     --map-clearance: 258px;
     --map-grave-row: 0px;
+    --map-event-row: 0px;
   }
   #game-root:has(#sidepanel.ps-big:not(.collapsed)) { --dock-panel-w: var(--dock-panel-fit); }
   #game-root:has(#minimap-panel.collapsed) { --map-clearance: 66px; }
   #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: 40px; }
+  #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: 100px; }
 
   /* Override the former split-window wrapper in compact.css too. */
   #game-root #centre-hud,
@@ -32,7 +34,7 @@
     justify-content: center;
     box-sizing: border-box;
     width: var(--dock-width);
-    padding: 6px;
+    padding: 8px;
     border: 1px solid var(--hud-line);
     border-radius: 13px;
     background: var(--hud-shell);
@@ -51,7 +53,7 @@
     position: relative;
     width: auto;
     min-width: 0;
-    height: 25px;
+    height: 30px;
     justify-content: center;
     white-space: nowrap;
   }
@@ -62,7 +64,7 @@
   }
   #game-root #centre-hud > #quick-slot {
     display: grid; place-items: center; position: relative; inset: auto;
-    flex: none; width: 32px; height: 32px; padding: 0;
+    flex: none; width: 36px; height: 36px; padding: 0;
     border: 1px solid var(--hud-line); border-radius: 8px; background: var(--hud-paper);
     color: var(--aw-ink); pointer-events: auto;
   }
@@ -92,7 +94,7 @@
     display: flex;
     width: 100%;
     min-width: 0;
-    height: 32px;
+    height: 39px;
     justify-content: center;
     padding-inline: 7px;
   }
@@ -101,15 +103,15 @@
   #ability-bar #ability-buttons {
     grid-area: btns;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
   }
-  #ability-bar .ability-btn { width: 42px; height: 42px; }
-  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: 26px; height: 26px; }
+  #ability-bar .ability-btn { width: 50px; height: 50px; }
+  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: 32px; height: 32px; }
   #ability-bar #combat-resources {
     grid-area: resources;
     justify-content: center;
   }
-  #ability-bar #combat-resources .orb { gap: 3px; padding-inline: 4px; }
+  #ability-bar #combat-resources .orb { min-height: 29px; gap: 3px; padding-inline: 4px; }
   #ability-bar #adrenaline {
     grid-area: adr;
     position: relative;
@@ -153,7 +155,7 @@
     max-width: calc(var(--dock-left) - var(--dock-edge) - 10px);
   }
   #game-root #sidepanel {
-    max-height: max(74px, calc(100dvh - var(--map-clearance) - var(--map-grave-row) - 12px));
+    max-height: max(74px, calc(100dvh - var(--map-clearance) - var(--map-grave-row) - var(--map-event-row) - 12px));
   }
   #game-root #boss-bar { width: min(320px, calc(100vw - 432px)); box-sizing: border-box; }
   #game-root #boss-bar.normal { width: min(240px, calc(100vw - 432px)); }
@@ -194,7 +196,7 @@
   #game-root #sidepanel { top: auto; bottom: var(--dock-bottom); transform: none; }
 }
 
-@media (min-width: 541px) and (max-width: 860px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
   #game-root { --dock-auto-room: 184px; }
   #game-root #centre-hud > #quickbar { justify-content: center; gap: 3px; }
   #quickbar .qb-btn:not(.qb-edit) { width: 27px; height: 28px; }
@@ -203,8 +205,9 @@
     column-gap: 5px;
   }
   #ability-bar #adrenaline-label { letter-spacing: 0; }
-  #ability-bar .ability-btn { width: 37px; height: 37px; }
-  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: 24px; height: 24px; }
+  #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 46px)); }
+  #ability-bar .ability-btn { width: 100%; height: 46px; }
+  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: min(28px, 90%); height: auto; }
   #game-root #chatbox {
     bottom: calc(var(--dock-bottom) + 154px);
     max-width: min(290px, calc(100vw - var(--dock-right) - var(--dock-edge)));
