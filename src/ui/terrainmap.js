@@ -103,6 +103,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   parent.appendChild(map);
   const stage = map.querySelector('.wm-viewport');
   stage.style.setProperty('--map-aspect', width / height);
+  const labelExtra = typeof getComputedStyle === 'function'
+    ? parseFloat(getComputedStyle(stage).getPropertyValue('--terrain-label-extra')) || 0 : 0;
   const canvas = map.querySelector('canvas'), c = canvas.getContext('2d');
   const [primary, secondary] = map.querySelectorAll('.wm-filters .wm-chips');
   const choose = map.querySelector('select'), info = map.querySelector('.wm-info');
@@ -325,9 +327,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const px = X(paintedX), py = Y(paintedY);
     // Keep the player and the selection above the surrounding landmark pins.
     if (inside(px, py)) used.push({ left: px - 9, top: py - 9, right: px + 9, bottom: py + 9 });
-    function label(marker, colour, paper, size, gap) {
+    function label(marker, colour, paper, baseSize, gap) {
       const x = X(marker.x), y = Y(marker.y);
       if (!inside(x, y)) return;
+      const size = baseSize + labelExtra;
       const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
       c.font = font;
       const w = Math.ceil(c.measureText(marker.label).width) + 10;

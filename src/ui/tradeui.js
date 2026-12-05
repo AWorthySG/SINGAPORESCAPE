@@ -4,7 +4,7 @@ import { qualityName } from '../game/loot.js';
 import { getShop } from '../data/shops.js';
 import { BANK_AMOUNT_SHORTCUTS, DEPOSIT_LOOT_SHORTCUT } from '../data/keyboard.js';
 import { openEntry } from './encyclopediaui.js';
-import { keyedSlots, placeSlots } from './slotgrid.js';
+import { keyedSlots, placeSlots, showViewportRows } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { bankKitPanel } from './bankkitsui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
@@ -160,6 +160,7 @@ const bankAmountKeys = Object.fromEntries(Object.entries(BANK_AMOUNT_SHORTCUTS).
 export function openBank(ui) {
   const game = ui.game;
   const slots = ui._bankSlots ??= keyedSlots();
+  const packSlots = keyedSlots();
   let view;
   let withdrawQty = 1;
   let depositQty = Infinity;
@@ -195,11 +196,11 @@ export function openBank(ui) {
     bulk.append(loot, depAll);
     const deposit = amounts('Deposit quantity', [...presets, [Infinity, 'Stack']], depositQty, (n) => { depositQty = n; fill(); }, bankAmountKeys);
     pack.list.before(bulk, deposit);
-    return { ...frame, search, clear, depAll, tracker, loot, withdraw, deposit };
+    return { ...frame, body, search, clear, depAll, tracker, loot, withdraw, deposit };
   }
 
   function fill() {
-    const { values, sides: [stored, pack], search, clear, depAll, tracker } = view;
+    const { values, sides: [stored, pack], body, search, clear, depAll, tracker } = view;
     tracker.hidden = !game.craftingProject;
     const worth = game.bank.items.reduce((total, e) => total + (getItem(e.id)?.value || 0) * e.qty, 0);
     values[0].textContent = number.format(game.bank.count('coins'));
@@ -208,11 +209,11 @@ export function openBank(ui) {
     clear.hidden = !search.value;
     const shown = game.bank.items.filter(({ id }) => !term || getItem(id).name.toLowerCase().includes(term));
     // ▲ / ▼ on gear against what you wear (gearmark.js keeps each piece's mark until your gear changes).
-    const markOf = gearMarker(game);
+    ui._bankMarkOf = gearMarker(game);
     const bankRows = shown.map(({ id, qty, q = null }) => {
-      const amount = Math.min(withdrawQty, qty), mark = markOf(id);
-      return slots.get(`${id}|${q || ''}|${qty}|${amount}|${mark || ''}`, () => itemRow(ui, id, qty, {
-        q, mark,
+      const amount = Math.min(withdrawQty, qty);
+      return slots.get(`${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
+        q, mark: () => ui._bankMarkOf(id), deferArt: true,
         detail: `${number.format(qty)} banked`,
         label: `Withdraw ${number.format(amount)}`,
         onClick: () => game.withdraw(id, amount, q),
@@ -225,15 +226,19 @@ export function openBank(ui) {
       }));
     });
     updateList(stored.list, bankRows, search);
+    showViewportRows(body, stored.list, bankRows);
     // When filtering, keep rows cached for when the player clears the search.
     if (!term) slots.prune();
     stored.empty.hidden = bankRows.length > 0;
     stored.empty.textContent = term ? 'No matching items.' : 'Your bank is empty.';
 
-    const packRows = game.inventory.slots.filter(Boolean).map(({ id, qty, q = null }) => {
+    const packRows = [];
+    for (const [index, slot] of game.inventory.slots.entries()) {
+      if (!slot) continue;
+      const { id, qty, q = null } = slot;
       const amount = Math.min(depositQty, qty);
-      return markKept(ui, itemRow(ui, id, qty, {
-        q, mark: markOf(id),
+      const row = packSlots.get(`${index}|${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
+        q, mark: () => ui._bankMarkOf(id), deferArt: true,
         detail: `${number.format(qty)} in this stack`,
         label: `Deposit ${number.format(amount)}`,
         onClick: () => game.deposit(id, amount, q),
@@ -242,9 +247,12 @@ export function openBank(ui) {
           { label: 'Deposit all copies', fn: () => game.deposit(id, game.inventory.count(id)) },
           keepMenuItem(ui, id),
         ],
-      }), id);
-    });
+      }));
+      packRows.push(markKept(ui, row, id));
+    }
+    packSlots.prune();
     updateList(pack.list, packRows, depAll);
+    showViewportRows(body, pack.list, packRows);
     pack.empty.hidden = packRows.length > 0;
     pack.empty.textContent = 'Your backpack is empty.';
   }

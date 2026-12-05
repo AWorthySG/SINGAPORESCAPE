@@ -169,6 +169,7 @@ export class PanelSizer {
   apply(live) {
     const r = live ?? this.shown;
     applyPanelSize(this.panel, r, this._baseW(), this.prefs.t);
+    if (typeof document !== 'undefined') document.body?.classList?.toggle('menu-big', this.prefs.t);
     if (this._minus) {
       this._minus.disabled = !r.big;
       this._plus.disabled = !this._next(1);

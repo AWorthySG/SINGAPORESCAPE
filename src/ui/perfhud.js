@@ -6,7 +6,8 @@
 // and the slowest update and drawing; the canvas's resolution and how far it
 // was scaled down; whether the slow-frame trim and low graphics are on; how
 // many creatures are drawn and how many monsters are alive nearby; the bag's
-// size; and the chat's lines per second. What is left of a frame goes on the
+// size; the chat's lines per second; and menu opening times through the next
+// paint opportunity. What is left of a frame goes on the
 // browser's own painting and waiting, and on the little script that runs
 // outside the game loop: HUD redraws put off to an animation frame of their
 // own (ui.js _soon, the bag, the notice lane) and timers, a few per cent of
@@ -22,6 +23,7 @@ export const WINDOW_MS = 5000;   // the figures cover the last five seconds
 export const REFRESH_MS = 500;   // ...and the words change at most twice a second
 const PAUSE_MS = 2000;           // a gap this long is a hidden tab, not a slow frame
 const CAP = 1024;                // frames kept: five seconds even at 120fps
+const MENU_CAP = 32;
 
 /** The q-th quantile (0..1) of an ascending list, by nearest rank: 0.5 is the
  *  median, 0.95 the time only the slowest 5% of frames go over. */
@@ -85,6 +87,13 @@ export function perSecond(hist) {
 
 const ms = (x) => (x >= 100 ? String(Math.round(x)) : x.toFixed(1));
 
+export function menuFigures(samples) {
+  return [...samples].filter(([, times]) => times.length).map(([name, times]) => {
+    const sorted = [...times].sort((a, b) => a - b);
+    return { name, count: times.length, p50: quantile(sorted, 0.5), p95: quantile(sorted, 0.95) };
+  });
+}
+
 /** The readout's lines, from PerfHud.figures(). */
 export function perfText(f) {
   const lines = [];
@@ -98,6 +107,8 @@ export function perfText(f) {
   lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · low gfx ${f.low ? 'on' : 'off'}`);
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
+  if (f.menus?.length) lines.push('Menu opening (ms, p50 / p95)', ...f.menus.map(({ name, count, p50, p95 }) =>
+    `${name} ${ms(p50)} / ${ms(p95)} · ${count} opens`));
   return lines.join('\n');
 }
 
@@ -118,6 +129,8 @@ export class PerfHud {
     // Chat lines the game sends (game.msg), counted between refreshes.
     this.chatLines = 0;
     this.chatHist = [];
+    this.menuSamples = new Map();
+    this.menuVersion = 0;
     this._unchat = game.bus?.on('chat', () => { this.chatLines++; });
     this.text = 'measuring…';
     this.el = this.node = null;
@@ -128,6 +141,21 @@ export class PerfHud {
       this.node = el.appendChild(document.createTextNode(this.text));
       (document.getElementById('game-root') || document.body).appendChild(el);
     }
+  }
+
+  /** The second frame follows the first opportunity to paint the open menu. */
+  menuOpen(name, visible, start = now()) {
+    if (typeof requestAnimationFrame !== 'function') return;
+    const version = ++this.menuVersion;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (this.menuVersion !== version || globalThis.document?.hidden || !visible()) return;
+      const duration = now() - start;
+      if (duration < 0 || duration >= PAUSE_MS) return;
+      const times = this.menuSamples.get(name) || [];
+      if (!this.menuSamples.has(name)) this.menuSamples.set(name, times);
+      times.push(duration);
+      if (times.length > MENU_CAP) times.shift();
+    }));
   }
 
   /** One frame that started at `t` (main.js's clock) and spent `upd` ms in
@@ -176,11 +204,13 @@ export class PerfHud {
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
       trim: !!game.fxTrim, low: !!game.lowFx, drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
+      menus: menuFigures(this.menuSamples),
     };
   }
 
   /** Take the readout off the screen and stop counting. */
   remove() {
+    this.menuVersion++;
     this._unchat?.();
     this._unchat = null;
     this.el?.remove();

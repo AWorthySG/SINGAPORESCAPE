@@ -366,14 +366,14 @@ export class WorldEvents {
     const g = this.game, ev = this.active;
     if (ev.kind === 'invasion') {
       for (const n of ev.mobs) if (!n.alive && !n._counted) { n._counted = true; ev.have++; }
-      ev.mobs = ev.mobs.filter((n) => n.alive && g.npcs.includes(n));
+      ev.mobs = ev.mobs.filter((n) => n.alive && (g.hasNpc?.(n) ?? g.npcs.includes(n)));
       if (ev.have >= ev.need) return this.end(true);
       // Reinforcements: one a tick while the field is short.
       if (ev.queue > 0 && ev.mobs.length < INVASION_ALIVE) this._spawnInvader(ev);
       if (!ev.mobs.length && ev.queue <= 0) return this.end(true);
     } else if (ev.kind === 'rampage') {
       const n = ev.mobs[0];
-      if (!n || !n.alive || !g.npcs.includes(n)) { ev.have = 1; return this.end(true); }
+      if (!n || !n.alive || !(g.hasNpc?.(n) ?? g.npcs.includes(n))) { ev.have = 1; return this.end(true); }
       ev.x = n.x; ev.y = n.y;
     } else if (ev.kind === 'escort') {
       if (this._tickEscort(ev) !== undefined) return;
@@ -394,8 +394,8 @@ export class WorldEvents {
    *  value once the event has ended. */
   _tickEscort(ev) {
     const g = this.game, m = ev.npc, p = g.player;
-    if (!m || !g.npcs.includes(m)) return this.end(false);
-    const foes = ev.mobs.filter((n) => n !== m && n.alive && g.npcs.includes(n));
+    if (!m || !(g.hasNpc?.(m) ?? g.npcs.includes(m))) return this.end(false);
+    const foes = ev.mobs.filter((n) => n !== m && n.alive && (g.hasNpc?.(n) ?? g.npcs.includes(n)));
     ev.mobs = [m, ...foes];
     // Bandit beasts next to him hurt him.
     for (const f of foes) if (chebyshev(f.x, f.y, m.x, m.y) <= 1) {

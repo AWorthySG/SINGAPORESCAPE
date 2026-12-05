@@ -8,7 +8,7 @@ import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.j
 
 const num = (n) => n.toLocaleString('en-GB');
 
-export function openCraftingTracker(ui, { back, backLabel } = {}) {
+export function openCraftingTracker(ui, { back, backLabel, returnTask } = {}) {
   const game = ui.game;
   let view;
 
@@ -66,7 +66,9 @@ export function openCraftingTracker(ui, { back, backLabel } = {}) {
     const bank = root.querySelector('.craft-plan-bank');
     bank.onclick = () => {
       const at = nearestObject(game, ['bank_booth']);
-      if (at) ui.openWorldMap({ x: at.x, y: at.y, label: 'Bank of Singapore' }, { back: ui.rememberModal?.(bank) });
+      if (at) ui.openWorldMap({ x: at.x, y: at.y, label: 'Bank of Singapore' }, {
+        back: ui.rememberModal?.(bank), returnTask: ui.modal?.returnTask,
+      });
     };
     root.querySelector('.craft-plan-unpin').onclick = () => {
       setCraftingProject(game, null);
@@ -108,6 +110,11 @@ export function openCraftingTracker(ui, { back, backLabel } = {}) {
     view.bank.hidden = !materials.some((m) => m.toWithdraw > 0) || !nearestObject(game, ['bank_booth']);
   }
 
-  ui.openModal('Crafting tracker', render, { back, backLabel });
+  ui.openModal('Crafting tracker', render, { back, backLabel,
+    returnTask: returnTask || {
+      label: 'Return to crafting tracker',
+      resume(done) { openCraftingTracker(ui, { back, backLabel, returnTask }); done(); },
+    },
+  });
   ui.modal.kind = 'crafting-tracker';
 }

@@ -37,6 +37,7 @@
 
 /* ---------- Lists ---------- */
 .ency-row { min-height: 48px; }
+.ency-row-art { display: grid; place-items: center; flex: none; width: 36px; height: 36px; }
 .ency-row svg, .ency-row img { flex: none; }
 .ency-sil { display: inline-flex; filter: brightness(0) opacity(0.4); }
 .ency-filters .ency-search { flex: 1 1 180px; min-height: 42px; font-size: var(--fs-lg); }

@@ -8,6 +8,7 @@ import { eventsPanelHTML, wireEventsPanel } from './worldeventsui.js';
 import { whatNextHTML, wireWhatNext } from './whatnextui.js';
 import { linkHTML } from './links.js';
 import { districtArtwork } from '../data/districtVisuals.js';
+import { questReturnTask } from './taskreturn.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
@@ -130,7 +131,11 @@ export function renderQuestJournal(ui, panel) {
   }
   ui._journalHTML = html;
   for (const b of content.querySelectorAll('.journal-card .q-go[data-quest]')) {
-    b.addEventListener('click', () => { game.questTravel(b.dataset.quest); ui.renderQuestPanel(); });
+    b.addEventListener('click', () => {
+      const task = questReturnTask(ui, b.closest('.journal-card'), b);
+      if (game.questTravel(b.dataset.quest) && task) ui.setSourceReturn?.(task);
+      ui.renderQuestPanel();
+    });
   }
   for (const b of content.querySelectorAll('.q-tp')) b.addEventListener('click', () => regionTeleport(game, b.dataset.tp));
   content.querySelector('.q-auto')?.addEventListener('click', () => game.toggleAutoQuest());

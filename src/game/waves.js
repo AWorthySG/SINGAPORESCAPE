@@ -564,7 +564,7 @@ export class Waves {
     // Carried off by other means (the MRT from the world map, say): the run is over.
     if (!this.inArena(p.x, p.y)) { this._end(); this.wave = 0; return; }
     const before = this.mobs.length;
-    this.mobs = this.mobs.filter((n) => n.alive && g.npcs.includes(n));
+    this.mobs = this.mobs.filter((n) => n.alive && (g.hasNpc?.(n) ?? g.npcs.includes(n)));
     this.run.kills += before - this.mobs.length;
     // A monster you've walked away from (and stopped hitting) goes back to the shrine.
     for (const n of this.mobs) {

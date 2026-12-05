@@ -173,7 +173,8 @@ test('compact.css sizes the window, not the text: no zoom, the bag keeps its cel
   assert.match(touch, /#sidepanel\.menu-big:not\(\.collapsed\) #inventory-grid \{ grid-template-columns: repeat\(auto-fill, minmax\(58px, 1fr\)\); \}/);
   // The controls show only where they work.
   assert.match(rules, /\.ps-btns, \.ps-grip, \.ps-grip-top, \.ps-grip-corner, #settings-panel \.set-ps-desk \{ display: none; \}/);
-  assert.match(rules, /@media not all and \(pointer: coarse\), not all and \(hover: none\) \{ #settings-panel \.set-ps-touch \{ display: none; \} \}/);
+  assert.match(rules, /body\.menu-big \{[^}]*--boss-action-size:[^}]*--terrain-label-extra:/);
+  assert.doesNotMatch(rules, /\.set-ps-touch/);
 });
 
 test('Settings → Display has the Side panel size chip and the Bigger menu text switch', () => {
@@ -181,7 +182,7 @@ test('Settings → Display has the Side panel size chip and the Bigger menu text
   const display = ui.slice(ui.indexOf("sec('Display');"), ui.indexOf("sec('Gameplay');"));
   assert.match(display, /cycle\('Side panel size', \(\) => ps\.label\(\), \(\) => ps\.step\(1, true\)\)/);
   assert.match(display, /size\.classList\.add\('set-ps-desk'\)/);
-  assert.match(display, /row\('Bigger menu text', \(\) => ps\.bigText, \(\) => ps\.setBigText\(!ps\.bigText\)\)\.classList\.add\('set-ps-touch'\)/);
+  assert.match(display, /row\('Bigger menu text', \(\) => ps\.bigText, \(\) => ps\.setBigText\(!ps\.bigText\)\);/);
   assert.doesNotMatch(display, /Larger text in menus/);
   assert.match(ui, /this\.panelSize = new PanelSizer\(this\.el\.sidepanel, this\.el\.panelHead\);/);
   assert.doesNotMatch(ui, /currentCSSZoom/, 'nothing measures a zoom any more');

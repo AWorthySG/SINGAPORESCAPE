@@ -207,6 +207,34 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 }
 #game-root #ability-bar #auto-menu-btn.running .am-dot { background: #a6e1ad; }
 #game-root #ability-bar #auto-menu-btn.grave .am-dot { background: #ffd68d; }
+#game-root #ability-bar #auto-menu-btn.paused .am-dot { background: #ffd68d; }
+#ability-bar .auto-row .auto-paused .ab-status { color: #754b16; }
+#auto-pause:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1 0 100%;
+  gap: 6px;
+  padding: 3px 7px;
+  border-top: 1px solid var(--hud-gold);
+  background: #f4e9d1;
+  color: var(--hud-enamel-deep);
+  font-size: var(--fs-xs);
+  font-weight: 750;
+}
+#auto-pause > button:not([hidden]) {
+  flex: none;
+  padding: 5px 8px;
+  min-height: 28px;
+  border: 1px solid var(--hud-enamel);
+  border-radius: 6px;
+  color: var(--hud-ivory);
+  background: #365c56;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  #auto-pause > button:not([hidden]) { min-height: 44px; }
+}
 #auto-menu-btn .am-mark { position: relative; display: grid; place-items: center; flex: none; }
 #auto-menu-btn .am-mark .hud-control-art:is([hidden], :not(.paint-ready)) { display: none; }
 #auto-menu-btn .am-mark:has(.hud-control-art.paint-ready:not([hidden])) .am-dot {

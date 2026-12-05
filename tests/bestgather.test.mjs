@@ -141,6 +141,32 @@ test('plain auto woodcutting waits quietly for an axe and resumes when you get o
   assert.equal(g.player.action?.obj, tree);
 });
 
+test('Auto Gather distinguishes a full pack from a reachable rock that is replenishing', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 3, 3);
+  const kind = 'copper_rock';
+  for (const o of g.world.objects) if (o.objId === kind) o.depleted = true;
+  const rock = g.world.addObject(kind, at.x + 1, at.y);
+  rock.depleted = true;
+  goHome(g, at);
+  g.inventory.clear();
+  g.inventory.add('bronze_pickaxe', 1);
+  g._startGatheringJob(kind);
+  g._autoLifeTick();
+  assert.equal(g.autoGatherPause()?.code, 'depleted');
+  assert.equal(g.autoGatherStatus(), 'Waiting for the rock to replenish');
+
+  g.inventory.freeSlots = () => 0;  // a constrained pack, unlike the ordinary unlimited inventory
+  g._autoLifeTick();
+  assert.equal(g.autoGatherPause()?.code, 'capacity');
+  assert.equal(g.autoGatherStatus(), 'Pack full');
+  g.ui = { modal: { kind: 'bank' } };
+  g.inventory.freeSlots = () => Infinity;
+  rock.depleted = false;
+  g._autoLifeTick();
+  assert.equal(g.player.action, null, 'gathering must wait while the bank is open');
+});
+
 test('woodcutting guide Start uses its selected trees and gives them priority over combat', () => {
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 3, 3);

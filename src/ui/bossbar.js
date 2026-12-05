@@ -1,11 +1,11 @@
 // The compact battle bar at the top of the screen (index.html #boss-bar):
 // a small portrait inset at its left end, name and level, life as short
-// numbers ("999.9M · 99.9%"), separate badges for the boss mechanic and
-// ground warning, and a frame coloured by how dangerous the foe is for you.
+// numbers ("999.9M · 99.9%"), the current encounter instruction, and a
+// frame coloured by how dangerous the foe is for you.
 //
 // bossBarModel() is pure (tested headlessly); renderBossBar() writes it into
 // the DOM and is called by ui.js updateBossBar once a tick while a foe is up.
-import { mechLabel } from '../game/bossmech.js';
+import { inHazard, mechLabel } from '../game/bossmech.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
 import { portraitFor } from '../render/sprites.js';
@@ -45,25 +45,59 @@ export function foeThreat(game, n) {
   return lvl <= cl - 5 ? 'easy' : 'even';
 }
 
-/** The mechanic badge for the bar, or null when none is under way.
- *  { kind, icon, art, text, color, title, cast?: { start, dur } } (`art`: its painted icon, if any) */
+/** Encounter timers use the same game ticks as the corresponding hit or phase. */
+const secondsUntil = (game, until) => Number.isFinite(until)
+  ? Math.max(0, Math.ceil((until - game.tickCount) * TICK_MS / 1000)) : null;
+
+/** The mechanic instruction and its actual deadline, if one exists. */
 export function mechBadge(game, boss) {
   const m = boss?.mech;
   const title = mechLabel(game, boss);
   if (!m) {
-    if (boss?.champion && boss.windup > 0) return { kind: 'cast', icon: '!', text: 'Heavy attack incoming', color: '#a43239', title: 'Brace for the champion’s heavy attack.' };
-    return title ? { kind: 'exposed', icon: '✦', text: title, color: '#85ecc2', title } : null;
+    if (boss?.champion && boss.windup > 0) return { kind: 'heavy', icon: '!', text: 'Brace or move away', title: 'A champion is winding up a heavy attack.' };
+    return title ? { kind: 'exposed', icon: '✦', text: `Attack now · ${title}`, seconds: secondsUntil(game, boss.mechOpeningUntil), title } : null;
   }
-  const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
+  const seconds = secondsUntil(game, m.until);
   switch (m.type) {
-    case 'circle': return { kind: 'circle', icon: '◎', art: mechIcon('circle'), text: m.waves ? `Refuge ${m.wave}/${m.waves}` : 'Safe spot!', color: null, title };
+    case 'circle': {
+      const p = game.playerTile?.() ?? game.player, safe = m.hz?.safe;
+      const inside = safe && p && chebyshev(p.x, p.y, safe.cx, safe.cy) <= safe.r;
+      const action = inside ? 'Stay in the green circle' : 'Enter the green circle';
+      const wave = m.waves ? ` · Refuge ${m.wave}/${m.waves}` : '';
+      return { kind: 'circle', icon: '◎', art: mechIcon('circle'), text: action + wave, seconds, title };
+    }
     case 'adds': {
       const k = (m.adds || []).filter((a) => a.alive && a.hp > 0).length;
-      return { kind: 'adds', icon: '✚', art: mechIcon('adds'), text: `Healers ×${k}`, color: null, title };
+      return { kind: 'adds', icon: '✚', art: mechIcon('adds'), text: `Defeat healers ×${k}`, seconds, title };
     }
-    case 'cast': return { kind: 'cast', icon: '⏳', art: mechIcon('cast'), text: `Interrupt! ${left}s`, color: null, title, cast: { start: m.start, dur: m.dur || m.until - m.since } };
+    case 'cast': return {
+      kind: 'cast', icon: '⏳', art: mechIcon('cast'), text: 'Interrupt with a skill', seconds, title,
+      cast: { start: m.start, dur: m.dur },
+    };
     default: return null;
   }
+}
+
+/** Choose one instruction. A sooner marked hit at the player can interrupt
+ *  another prompt, and the safe-circle mechanic owns its own ground warning. */
+function encounterWarning(game, boss) {
+  const mechanic = mechBadge(game, boss);
+  const at = game.playerTile?.() ?? game.player;
+  let firstHit = null, nextMark = null;
+  for (const h of game.hazards ?? []) {
+    if (h.npc !== boss || h.safe || h.fireTick < game.tickCount) continue;
+    if (!nextMark || h.fireTick < nextMark.fireTick) nextMark = h;
+    if (at && inHazard(h, at.x, at.y) && (!firstHit || h.fireTick < firstHit.fireTick)) firstHit = h;
+  }
+  const urgent = mechanic?.kind === 'circle' || mechanic?.kind === 'cast';
+  if (urgent && (!firstHit || boss.mech.until <= firstHit.fireTick)) return mechanic;
+  if (!firstHit && mechanic) return mechanic;
+  const h = firstHit ?? nextMark;
+  return h ? {
+    kind: 'hazard', icon: '⚠', text: firstHit ? 'Leave the marked ground' : 'Stay off the marked ground',
+    seconds: secondsUntil(game, h.fireTick),
+    title: 'Move out of the marked area before the ground attack lands.',
+  } : null;
 }
 
 /** Keep an encounter bar while the player switches to its healers. */
@@ -108,8 +142,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
     threat,
-    mech: mechBadge(game, boss),
-    hazard: !!game.hazards?.some((h) => h.npc === boss && !h.safe),
+    warning: encounterWarning(game, boss),
     target: target?.name ?? null,
     targetChampion: !!target?.champion,
     debuffs: foeDebuffs(game, boss),
@@ -123,7 +156,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
 // ---- DOM ----
 
 const THREATS = ['easy', 'even', 'danger'];
-const KINDS = ['circle', 'adds', 'cast', 'exposed'];
+const KINDS = ['circle', 'adds', 'cast', 'heavy', 'hazard', 'exposed'];
 
 /** Build the bar's inner parts once (index.html holds the shell). */
 function parts(ui) {
@@ -140,8 +173,10 @@ function parts(ui) {
     debuffs: q('#boss-bar-debuffs'),
     name: nameEl.querySelector('.bb-name'),
     lvl: nameEl.querySelector('.bb-lvl'),
-    mech: q('#boss-bar-mech'),
-    hazard: q('#boss-bar-hazard'),
+    warning: q('#boss-bar-action'),
+    warningIcon: q('#boss-bar-action-icon'),
+    warningText: q('#boss-bar-action-text'),
+    warningTimer: q('#boss-bar-action-timer'),
     target: q('#boss-bar-target'),
     targetPortrait: q('#boss-bar-target-portrait'),
     targetName: q('#boss-bar-target-name'),
@@ -219,13 +254,11 @@ export function renderBossBar(ui, boss) {
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);
-  bar.classList.toggle('warn', !!m.mech || m.hazard);
-  bar.classList.toggle('dual-warn', !!m.mech && m.hazard);
+  bar.classList.toggle('warn', !!m.warning);
   bar.classList.toggle('has-target', !!m.target);
   setText(b.name, m.name);
   setText(b.lvl, m.level);
   setText(b.life, m.life);
-  b.hazard.classList.toggle('hidden', !m.hazard);
   const target = battleBarTarget(g, boss);
   b.target?.classList.toggle('hidden', !target);
   setText(b.targetName, target ? `Target: ${m.target}` : '');
@@ -255,26 +288,28 @@ export function renderBossBar(ui, boss) {
     }
     setText(b.raceName, tag.text);
   }
-  // The mechanic badge.
-  const mc = m.mech;
-  if (b.mech) {
-    b.mech.classList.toggle('hidden', !mc);
-    for (const k of KINDS) b.mech.classList.toggle(`mk-${k}`, mc?.kind === k);
-    if (mc) {
-      const html = `<i>${mc.art ? playIconHTML(mc.art, 16, 'mech-ic') : mc.icon}</i>${mc.text}`;
-      if (b.mech.innerHTML !== html) b.mech.innerHTML = html;
-      b.mech.style.background = mc.color || '';
-      if (b.mech.title !== mc.title) b.mech.title = mc.title;
+  const warning = m.warning;
+  if (b.warning) {
+    if (b.warning.hidden === Boolean(warning)) b.warning.hidden = !warning;
+    for (const k of KINDS) b.warning.classList.toggle(`mk-${k}`, warning?.kind === k);
+    setText(b.warningText, warning?.text ?? '');
+    const hasTimer = warning?.seconds != null;
+    if (b.warningTimer.hidden === hasTimer) b.warningTimer.hidden = !hasTimer;
+    setText(b.warningTimer, warning?.seconds == null ? '' : `${warning.seconds}s`);
+    if (warning) {
+      const icon = warning.art ? playIconHTML(warning.art, 16, 'mech-ic') : warning.icon;
+      if (b.warningIcon.innerHTML !== icon) b.warningIcon.innerHTML = icon;
+      if (b.warning.title !== warning.title) b.warning.title = warning.title;
     }
   }
   // A thin cast bar under the life bar while an interruptible cast winds up.
   if (b.cast) {
-    const cast = mc?.cast ? boss.mech : null;
+    const cast = warning?.cast ? boss.mech : null;
     b.cast.classList.toggle('on', !!cast);
     const fill = b.cast.firstElementChild;
     if (cast && fill) {
-      const dur = mc.cast.dur || 3600;
-      const done = Math.max(0, Math.min(1, (performance.now() - (mc.cast.start || performance.now())) / dur));
+      const dur = warning.cast.dur;
+      const done = Math.max(0, Math.min(1, (performance.now() - warning.cast.start) / dur));
       if (b.castFor !== cast) {
         // One CSS animation for the whole cast (no per-frame work); reduce
         // motion just steps it once a tick.

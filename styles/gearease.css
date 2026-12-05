@@ -14,7 +14,10 @@
 .eq-bestbar .eq-best-purpose { flex: 0 0 100%; }
 .eq-best-purpose-label { flex: 0 0 100%; color: var(--aw-text-sec); font-size: var(--fs-xs); font-weight: var(--fw-label); }
 .eq-bestbar .eq-improve .eq-best-n { margin-left: 4px; padding: 0 7px; }
-.eq-bestbar .eq-best-result { flex: 0 0 100%; margin: 0; color: var(--aw-text-sec); font-size: var(--fs-sm); line-height: 1.3; }
+.eq-bestbar :is(.eq-best-rationale, .eq-best-result) {
+  flex: 0 0 100%; margin: 0; color: var(--aw-text-sec);
+  font-size: var(--menu-caption-size, var(--fs-sm)); line-height: 1.3; overflow-wrap: anywhere;
+}
 .eq-bestbar .eq-best-result:empty { position: absolute; }
 .eq-improve.none { opacity: .55; }
 /* The desktop's side panel is narrow: the bar's own width decides, and the
@@ -119,6 +122,16 @@
 .smart-auto-upgrades h3 { margin: 0; font-size: var(--fs-md); }
 .smart-auto-upgrades :is(.smart-check, .smart-note) { margin: 0; }
 .smart-auto-upgrades .smart-sub { display: block; font-weight: var(--fw-read); }
+.smart-auto-upgrades .smart-auto-source:not([hidden]) {
+  justify-self: start;
+  margin-left: 24px;
+  min-height: 32px;
+  padding: 3px 9px;
+  font-size: var(--fs-xs);
+}
+@media (pointer: coarse) {
+  .smart-auto-upgrades .smart-auto-source:not([hidden]) { min-height: 44px; }
+}
 .smart-step .smart-more { margin: 6px 0 0 25px; }
 .smart-pieces { margin: 2px 0 8px; font-size: var(--fs-sm); }
 .smart-pieces > summary { padding: 6px 0; font-weight: 800; color: var(--aw-ink); cursor: var(--cur-pointer); }

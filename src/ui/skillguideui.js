@@ -37,6 +37,7 @@ import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEV
 import { MAX_LEVEL } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
 import { FIRE_XP, makeXp } from '../game/skilling.js';
+import { rememberViewportRows } from './slotgrid.js';
 import {
   SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
@@ -533,17 +534,18 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
 }
 
 /** Source buttons may be rendered by the guide, Codex, or recipe panel. */
-export function handleItemSourceAction(ui, d, { trigger, showStatus } = {}) {
+export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask = ui.modal?.returnTask } = {}) {
   const game = ui.game;
   const report = (message) => (showStatus ? showStatus(message) : game.msg?.(message, 'system'));
   const map = (spot, label) => {
     if (!spot) report('There is no marked location for this source.');
-    else ui.openWorldMap?.({ x: spot.x, y: spot.y, label }, { back: ui.rememberModal?.(trigger) });
+    else ui.openWorldMap?.({ x: spot.x, y: spot.y, label }, { back: ui.rememberModal?.(trigger), returnTask });
   };
   const travel = (go) => {
     const modal = ui.modal;
     if (go()) {
       if (ui.modal === modal) ui.closeModal?.();
+      if (returnTask) ui.setSourceReturn?.(returnTask);
     } else showStatus?.('There is no route to this source right now. Check its location on the map.');
   };
   if (d.gosrc) travel(() => goToSource(game, d.gosrc));
@@ -578,10 +580,11 @@ export function itemSourceButtonHTML(id, label = 'Find sources') {
 }
 
 /** Replace the current modal contents while leaving its recipe state intact. */
-export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger, standalone = false } = {}) {
+export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger, standalone = false, returnTask = ui.modal?.returnTask } = {}) {
   if (!body || !ui.modal || !Object.hasOwn(ITEMS, itemId)) return false;
   const previous = ui.modal, settings = { ...previous };
   const contents = [...body.childNodes], previousScroll = body.scrollTop;
+  const restoreRows = rememberViewportRows(body);
   const opener = trigger || body.ownerDocument.activeElement;
   const stack = [{ id: itemId }];
   const top = () => stack[stack.length - 1];
@@ -597,6 +600,7 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
   const draw = () => {
     ui.modal.kind = 'item-source';
     ui.modal.render = draw;
+    ui.modal.returnTask = returnTask;
     updateTitle();
     root.innerHTML = '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
     if (root.parentNode !== body) body.replaceChildren(root);
@@ -604,10 +608,12 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
   const restore = () => {
     if (standalone) { onBack?.(); return; }
     Object.assign(previous, settings);
+    previous.returnTask = settings.returnTask;
     ui.modal = previous;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = settings.title || '';
     ui.setModalBack?.(settings.back, settings.backLabel);
     body.replaceChildren(...contents);
+    restoreRows?.();
     body.scrollTop = previousScroll;
     if (opener?.isConnected) opener.focus?.({ preventScroll: true });
     onBack?.();
@@ -656,18 +662,18 @@ export function openItemSourceFromButton(ui, body, button, backLabel) {
   return mountItemSourcePanel(ui, body, button?.dataset?.itemSource, { backLabel, trigger: button });
 }
 
-export function openItemSourcePanel(ui, itemId, { backLabel, onBack } = {}) {
+export function openItemSourcePanel(ui, itemId, { backLabel, onBack, returnTask = ui.modal?.returnTask } = {}) {
   if (!Object.hasOwn(ITEMS, itemId)) return false;
   ui.openModal(iname(itemId), (body) => mountItemSourcePanel(ui, body, itemId, {
-    backLabel, onBack, standalone: true,
-  }));
+    backLabel, onBack, standalone: true, returnTask,
+  }), { returnTask });
   return true;
 }
 
 // ---------------- The window ----------------
 
 /** Open a skill's guide (skill set) or the Resources index (skill null, maybe at an item). */
-export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
+export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = {}) {
   if (openIslandSkill(ui, skill, { back })) return;
   const game = ui.game;
   // The views stack: Back pops one. Each view keeps its own search, filter and page.
@@ -823,7 +829,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
     else if (d.grove || d.gmap) {
       // A grove's trees stand on every other tile from its corner (x0, y0); Go heads for the nearest one.
       const g = (game.world.groves || []).find((x) => x.id === (d.grove || d.gmap));
-      if (g && d.gmap) ui.openWorldMap({ x: g.cx, y: g.cy, label: g.name }, { back: ui.rememberModal?.(t) });
+      if (g && d.gmap) ui.openWorldMap({ x: g.cx, y: g.cy, label: g.name }, { back: ui.rememberModal?.(t), returnTask: ui.modal?.returnTask });
       else if (g) {
         const here = game.playerTile(), mine = game.world.objects.filter((o) => o.objId === g.objId && o.x >= g.x0 && o.x <= g.x1 && o.y >= g.y0 && o.y <= g.y1);
         const o = mine.sort((a, b) => Math.hypot(a.x - here.x, a.y - here.y) - Math.hypot(b.x - here.x, b.y - here.y))[0];
@@ -833,7 +839,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
     else handleItemSourceAction(ui, d, { trigger: t });
   };
 
-  ui.openModal(skill ? `${skillName(skill)} guide` : 'Resources', render);
+  ui.openModal(skill ? `${skillName(skill)} guide` : 'Resources', render, { returnTask });
   ui.modal.kind = 'skillguide';
   ui.modal.guideClick = onClick;
   if (ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;   // the body is shared: don't open where the last window was scrolled to

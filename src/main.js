@@ -115,9 +115,12 @@ const PERF_KEY = 'singaporescape:perf';
 let perfHud = null;
 function showPerf(on) {
   ui.perfOn = on;
-  if (!on) { perfHud?.remove(); perfHud = null; return; }
+  if (!on) { perfHud?.remove(); perfHud = null; ui.measureMenuOpen = null; return; }
   import('./ui/perfhud.js').then((m) => {
-    if (ui.perfOn && !perfHud) perfHud = new m.PerfHud(game, canvas, () => autoScale);
+    if (ui.perfOn && !perfHud) {
+      perfHud = new m.PerfHud(game, canvas, () => autoScale);
+      ui.measureMenuOpen = (name, visible) => perfHud?.menuOpen(name, visible);
+    }
   }).catch(() => {});
 }
 ui.perfOn = false;

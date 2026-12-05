@@ -2,18 +2,49 @@
 // loot preview and whether an empty adrenaline bar can hide. The full log
 // opens on request and keeps the background chat.
 import { setText } from './uifx.js';
+import { TOOL_KIND } from '../data/tooltiers.js';
+import { autoUpgradeBlock } from '../game/autoupgrade.js';
+import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
 /** Show the current activity when several Auto switches are on. */
-export function autoHudActivity({ battle, gather, quest, fighting, gathering, statuses = {}, grave } = {}) {
-  const mode = battle && fighting ? 'battle'
-    : gather && gathering ? 'gather'
-      : quest && statuses.quest !== 'No quest' ? 'quest'
-        : battle ? 'battle' : gather ? 'gather' : quest ? 'quest' : null;
-  const text = mode ? statuses[mode] || 'Auto' : 'Auto';
-  return { mode, text: grave && !mode ? 'Auto · Grave' : text };
+export function autoHudActivity({ battle, gather, quest, fighting, gathering, statuses = {}, pauses = {}, grave } = {}) {
+  const active = battle && fighting && !pauses.battle ? 'battle' : gather && gathering && !pauses.gather ? 'gather' : null;
+  const relevant = ['gather', 'refine', 'enchant', 'battle', 'quest']
+    .filter((name) => pauses[name] && !['complete', 'confirm'].includes(pauses[name].code));
+  const pausedMode = active ? null : relevant.find((name) => autoPauseAction(pauses[name])) || relevant[0];
+  const mode = active || pausedMode || (quest && statuses.quest !== 'No quest' ? 'quest'
+    : battle ? 'battle' : gather ? 'gather' : quest ? 'quest' : null);
+  const pause = pauses[pausedMode];
+  const text = pause?.short || pause?.message || (mode ? statuses[mode] || 'Auto' : 'Auto');
+  return { mode, text: grave && !mode ? 'Auto · Grave' : text, ...(pause && { pause }) };
 }
+
+export function autoPauseAction(reason) {
+  if (!reason) return null;
+  if (reason.code === 'capacity' || reason.code === 'banked') return { kind: 'bank', label: 'Go to bank' };
+  if (reason.code === 'level') return { kind: 'skill', id: reason.skill, label: 'Open skill guide' };
+  if (reason.code === 'tool' && Object.hasOwn(TOOL_KIND, reason.tool)) return { kind: 'item', id: TOOL_KIND[reason.tool].base, label: 'Find tool' };
+  if (!reason.item) return null;
+  const labels = { wards: 'Find wards', scrolls: 'Find scrolls', stones: 'Find stones', coins: 'Find coins', supplies: 'Find stones' };
+  return { kind: 'item', id: reason.item, label: labels[reason.code] || 'Where to get' };
+}
+
+export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
+  if (action?.kind === 'bank') {
+    if (ui.game.goToNearest(['bank_booth'], null, { safe: true })) ui._closeAutoMenu?.(true);
+  } else if (action?.kind === 'skill') {
+    ui._closeAutoMenu?.();
+    ui.openSkillGuide(action.id);
+  } else if (action?.kind === 'item') {
+    ui._closeAutoMenu?.();
+    if (body) mountItemSourcePanel(ui, body, action.id, { backLabel: 'Improve', trigger });
+    else openItemSourcePanel(ui, action.id);
+  }
+}
+
+const AUTO_TASKS = { battle: 'Auto Battle', gather: 'Auto Gather', quest: 'Auto Quest', refine: 'Auto Refine', enchant: 'Auto Enchant' };
 
 /** A short excerpt of the game's pickup and named drop messages. */
 export function lootExcerpt(text, cls) {
@@ -39,7 +70,7 @@ export class CompactHud {
     this._autoKey = '';
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     this.game.bus.on('tick', () => this.tick());
-    for (const ev of ['autobattle', 'autogather', 'autoquest']) this.game.bus.on(ev, () => this.tick());
+    for (const ev of ['autobattle', 'autogather', 'autoquest', 'auto-upgrades']) this.game.bus.on(ev, () => this.tick());
   }
 
   onChat({ text, cls }) {
@@ -80,29 +111,37 @@ export class CompactHud {
     root.classList.toggle('calm', !fighting);
     this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
-    const activity = g.player.alive && !fighting && g.lifeActivity();
+    const activity = g.player?.alive && !fighting && g.lifeActivity?.();
     this.renderLifeActions(root, activity);
 
     const btn = this._auto || (this._auto = document.getElementById('auto-menu-btn'));
     if (btn) {
       const { autoBattle: battle, autoGather: gather, autoQuest: quest } = g;
       const grave = !!g.play?.grave;
-      const { mode, text } = autoHudActivity({
+      const pauses = {
+        ...this.ui._autoPauses,
+        refine: autoUpgradeBlock(g, 'refine'),
+        enchant: autoUpgradeBlock(g, 'enchant'),
+      };
+      const { mode, text, pause } = autoHudActivity({
         battle, gather, quest, grave,
         fighting: fighting || g.player?.action?.type === 'attack',
-        gathering: !!g._autoLife || !!g.autoGatherBest,
-        statuses: this.ui._autoStatuses,
+        gathering: !!activity && !!g.player?.action,
+        statuses: this.ui._autoStatuses, pauses,
       });
-      const key = `${mode}|${text}|${+!!battle}${+!!gather}${+!!quest}${+grave}`;
+      const action = autoPauseAction(pause);
+      const key = `${mode}|${text}|${pause?.code}|${action?.kind}|${action?.id}|${+!!battle}${+!!gather}${+!!quest}${+grave}`;
       if (key !== this._autoKey) {
         this._autoKey = key;
         const caption = btn.querySelector('.am-text');
         if (caption) setText(caption, text);
         for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) icon.hidden = icon.dataset.autoMode !== mode;
-        btn.title = text === 'Auto' ? 'Auto modes' : `${text} · Auto modes${grave && mode ? ' · Gravestone waiting' : ''}`;
+        btn.title = text === 'Auto' ? 'Auto modes' : `${text} · ${pause ? AUTO_TASKS[mode] : 'Auto modes'}${grave && mode ? ' · Gravestone waiting' : ''}`;
         btn.setAttribute('aria-label', btn.title);
         btn.classList.toggle('running', !!mode);
+        btn.classList.toggle('paused', !!pause);
         btn.classList.toggle('grave', grave);
+        this.renderAutoPause(mode, pause, action);
       }
     }
 
@@ -115,6 +154,18 @@ export class CompactHud {
       peek?.classList?.toggle('notable-loot', rare);
       if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
     }
+  }
+
+  renderAutoPause(mode, pause, action) {
+    const row = this._pauseRow || (this._pauseRow = document.getElementById('auto-pause'));
+    if (!row) return;
+    const text = row.querySelector('.auto-pause-text'), button = row.querySelector('button');
+    if (!action && document.activeElement === button) this._auto?.focus({ preventScroll: true });
+    row.hidden = !pause;
+    button.hidden = !action;
+    button.onclick = action ? () => runAutoPauseAction(this.ui, action) : null;
+    setText(text, pause ? `${AUTO_TASKS[mode]} · ${pause.message}` : '');
+    setText(button, action?.label || '');
   }
 
   renderLifeActions(root, activity) {

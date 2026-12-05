@@ -11,7 +11,7 @@ import { Game } from '../src/game/game.js';
 import { TILE } from '../src/config.js';
 import { moduleGraph } from '../tools/modulepreload.mjs';
 import {
-  quantile, frameFigures, creatureCounts, bagCounts, perSecond, perfText, PerfHud, WINDOW_MS, REFRESH_MS,
+  quantile, frameFigures, creatureCounts, bagCounts, menuFigures, perSecond, perfText, PerfHud, WINDOW_MS, REFRESH_MS,
 } from '../src/ui/perfhud.js';
 
 function fakeStorage() {
@@ -152,6 +152,13 @@ test('the readout runs headless on a real game: frames, the window, pauses, chat
   g.msg('Not counted.');
   assert.equal(hud.chatLines, 1);
   assert.ok(WINDOW_MS / REFRESH_MS >= 2);
+});
+
+test('menu opening samples are grouped without changing the recording order', () => {
+  const bag = [54, 18, 27];
+  assert.deepEqual(menuFigures(new Map([['Bag', bag], ['Skills', []], ['Crafting station', [41]]])),
+    [{ name: 'Bag', count: 3, p50: 27, p95: 54 }, { name: 'Crafting station', count: 1, p50: 41, p95: 41 }]);
+  assert.deepEqual(bag, [54, 18, 27]);
 });
 
 test('off, it costs nothing: main.js loads the module only when on, and reads no clock for it', () => {

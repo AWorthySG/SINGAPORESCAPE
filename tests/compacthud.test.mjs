@@ -5,7 +5,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { autoHudActivity, lootExcerpt, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
+import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
 
 const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -19,6 +19,24 @@ test('the Auto button shows the current job when several modes are enabled', () 
   assert.deepEqual(autoHudActivity({ ...all, gathering: true, fighting: true }), { mode: 'battle', text: 'Fighting Slime' });
   assert.deepEqual(autoHudActivity(all), { mode: 'quest', text: statuses.quest });
   assert.deepEqual(autoHudActivity({ gather: true, statuses: { gather: 'Need an axe' } }), { mode: 'gather', text: 'Need an axe' });
+});
+
+test('Auto surfaces actionable pauses before idle or self-resolving status', () => {
+  const ward = { code: 'wards', message: 'Waiting for a protection ward', short: 'Need a ward', item: 'upgrade_ward' };
+  const restock = { code: 'depleted', message: 'Waiting for the rock to replenish' };
+  const full = { code: 'capacity', message: 'Pack full' };
+  const state = { battle: true, gather: true, quest: true, statuses: { battle: 'Fighting Slime' } };
+  assert.deepEqual(autoHudActivity({ ...state, pauses: { gather: restock, refine: ward } }), { mode: 'refine', text: 'Need a ward', pause: ward });
+  assert.deepEqual(autoHudActivity({ ...state, pauses: { gather: full, refine: ward } }), { mode: 'gather', text: 'Pack full', pause: full });
+  assert.deepEqual(autoHudActivity({ ...state, fighting: true, pauses: { gather: full } }), { mode: 'battle', text: 'Fighting Slime' });
+  assert.deepEqual(autoPauseAction(ward), { kind: 'item', id: 'upgrade_ward', label: 'Find wards' });
+  assert.deepEqual(autoPauseAction({ code: 'tool', tool: 'pickaxe', toolName: 'pickaxe' }), { kind: 'item', id: 'bronze_pickaxe', label: 'Find tool' });
+  assert.equal(autoPauseAction(restock), null);
+
+  const calls = [];
+  const ui = { game: { goToNearest: (...args) => { calls.push(args); return true; } }, _closeAutoMenu: (focus) => calls.push(focus) };
+  runAutoPauseAction(ui, autoPauseAction(full));
+  assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }], true]);
 });
 
 test('the folded Auto button shows the icon and accessible status for its active job', () => {

@@ -32,9 +32,7 @@
 .recipe-card-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: end;
   gap: 6px;
-  margin-inline-start: auto;
 }
 .cx-reward-compare { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
 .cx-reward-compare .cx-drop { flex: 1; min-width: 0; }
@@ -66,6 +64,22 @@
 }
 .gc-status.gc-met { background: #e8efe3; }
 .gc-status.gc-locked { background: #f3dfd2; }
+.gc-blockers, .gc-highlights { margin: 0; list-style: none; padding: 0; }
+.gc-blockers { color: #862f24; font-weight: 800; }
+.gc-highlights { display: flex; flex-wrap: wrap; gap: 5px; }
+.gc-highlights li { padding: 4px 7px; border: 1px solid var(--menu-line); border-radius: 6px; background: var(--menu-well); }
+.gc-more { min-width: 0; }
+.gc-more > summary {
+  align-content: center;
+  min-height: 36px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--menu-ink);
+  background: var(--menu-well);
+  font-weight: 900;
+  cursor: var(--cur-pointer);
+}
+.gc-more > summary:focus-visible { outline: 2px solid #327468; outline-offset: 2px; }
 /* How much more damage you'd deal with it on (Equip best's own measure). */
 .gc-dps { margin: 0; font-size: var(--fs-md); font-weight: 700; }
 .gc-met, .gc-gain { color: #234e47; }
@@ -109,6 +123,10 @@
 .gc-notes li { margin-bottom: 4px; font-size: var(--fs-md); }
 .gc-empty { margin: 0; }
 
+body.menu-big #modal-body :is(.gc-status, .gc-dps, .gc-blockers, .gc-highlights, .gc-more summary, .gc-stats, .gc-req li,
+  .gc-notes li, .gc-slots button, .gc-equip) { font-size: var(--menu-reading-size); }
+body.menu-big #modal-body :is(.gc-piece-label, .gc-piece small, .gc-req li small) { font-size: var(--menu-caption-size); }
+
 @media (max-width: 415px) {
   .trade-offer { grid-template-columns: minmax(0, 1fr); }
   .trade-offer .gc-trigger { justify-self: end; }
@@ -126,7 +144,7 @@
   }
 }
 @media (pointer: coarse), (max-width: 620px) {
-  #modal-body :is(.gc-trigger, .gc-slots button) { min-height: 44px; }
+  #modal-body :is(.gc-trigger, .gc-slots button, .gc-more > summary) { min-height: 44px; }
   #game-root #modal-window:has(.gc-view) #modal-body { padding: 8px 10px 12px; }
 }
 

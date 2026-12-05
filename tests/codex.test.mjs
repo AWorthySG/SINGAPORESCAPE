@@ -152,6 +152,10 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   const ids = codexList(game, st);
   const next = codexListPage(game, ids, PAGE_SIZE);
   assert.deepEqual([...next.html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]), ids.slice(PAGE_SIZE, PAGE_SIZE * 2), 'only the next page is appended');
+  const cold = codexListPage(game, ids, PAGE_SIZE, PAGE_SIZE, true);
+  assert.deepEqual([...cold.html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]), ids.slice(PAGE_SIZE, PAGE_SIZE * 2));
+  assert.equal((cold.html.match(/data-row-art/g) || []).length, PAGE_SIZE);
+  assert.doesNotMatch(cold.html, /<img|<svg/, 'the scroll viewport asks for the portraits later');
   const last = codexListPage(game, ids, ids.length - 1);
   assert.equal(last.more, '', 'there is no Show more after the last row');
   assert.ok(codexListHTML(game, { ...st, shown: PAGE_SIZE * 2 }).match(/class="cx-row[ "]/g).length === PAGE_SIZE * 2);

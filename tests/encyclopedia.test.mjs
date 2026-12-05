@@ -183,6 +183,9 @@ test('the item list searches by name, shelf and found, and hides unfound names u
   assert.match(list, /Iron ore/, 'a found item is named');
   assert.match(list, /\?\?\?/, 'an unfound one is not');
   assert.match(itemsListHTML(g, { ...st, search: 'runite' }), /Runite ore/, 'unless you search for it');
+  const cold = itemsListHTML(g, st, undefined, true);
+  assert.match(cold, /data-item="iron_ore"[\s\S]*?data-row-art[\s\S]*?Iron ore/);
+  assert.doesNotMatch(cold, /<img|<svg/, 'the viewport fills the reserved icon wells');
 });
 
 test('an item page says who drops it, where it grows, what makes it, what it makes, and its price', () => {
