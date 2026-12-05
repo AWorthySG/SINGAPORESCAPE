@@ -160,7 +160,7 @@ export class WindowMemory {
     }
     const tab = m?.panelTab === 'inventory' && this.ui._legacyBagView ? 'equipment' : m?.panelTab;
     if (m?.panelTab) this.ui._legacyBagView = false;
-    if (PANEL_TABS[tab] && tab !== this.panelTab) {
+    if (Object.hasOwn(PANEL_TABS, tab) && tab !== this.panelTab) {
       this.panelView = null;
       this._showPanelTab(tab);
     }
