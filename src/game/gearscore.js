@@ -23,15 +23,22 @@
 // Defence, bonus life and lifesteal only break a tie, as before. No DOM, no
 // Math.random.
 import { getItem } from '../data/items.js';
+import { CLEAVE_SHARE } from '../data/classes.js';
+import { signaturePassiveBonus } from '../data/signaturePassives.js';
+import {
+  DANCE_RICOCHET, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, RICOCHET, RICOCHET_SHARE,
+  SHORTBOW_ARROW_DMG, SHORTBOW_ARROWS, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE, longbowPierceFoes,
+} from './game.js';
 import { Equipment, EQUIP_SLOTS, canDualPair, canDualWield, offhandBlocked } from './equipment.js';
 import { maxHitNow, critNow, currentSpell } from './statsheet.js';
 import { glyphMod } from './enchanting.js';
 import { chiStacks } from './monk.js';
-import { armourMult } from './combat.js';
+import { ARMOUR_TIERS, armourMult } from './combat.js';
 import { AVG_CRIT_MULT, refBossArmour } from './statworth.js';
 import { effectiveParts } from './gear.js';
 import { MAX_REFINE } from './refine.js';
 import { enchantPool, enchantValue, MAX_ENCHANTS } from './mastery.js';
+import { ALLY_SCATTER, ALLY_SCATTER_FOES } from './mercenary.js';
 
 /** The same loadout in plain, fresh copies for a player-facing comparison.
  *  Keep the character and weapon behaviour. The compared numbers come from
@@ -82,41 +89,105 @@ function stateKey(game) {
 /** Expected damage per attack beat with what you wear now (relative: an
  *  average hit is the same share of the max hit for every piece, so it is
  *  left out). Normal monsters and bosses count alike. */
-export function currentDps(game) {
+export function currentDps(game, purpose = 'legacy') {
+  if (purpose !== 'legacy' && !canAttack(game, game.combatMode())) return 0;
   let m = memo.get(game);
   if (!m || m.tick !== game.tickCount || m.vals.size > 2000) memo.set(game, m = { tick: game.tickCount, vals: new Map() });
-  const key = stateKey(game);
+  const key = `${purpose}|${stateKey(game)}`;
   let v = m.vals.get(key);
-  if (v === undefined) m.vals.set(key, v = measureDps(game));
+  if (v === undefined) m.vals.set(key, v = measureDps(game, purpose));
   return v;
 }
 
-function damageContext(game, mode) {
-  const armour = refBossArmour(game.fightLevel());
+function damageContext(game, mode, purpose) {
+  const armour = purpose === 'packs' ? ARMOUR_TIERS.medium : refBossArmour(game.fightLevel());
   const pierce = (game.buffMod('pierce') || 0) + glyphMod(game, 'sunder');
   const perk = game.perkMods(mode), dmg = 1 + (perk.dmg || 0) + game.learning.perks().dmg;
-  return { armour, pierce, dmg, boss: perk.boss || 0 };
+  return { purpose, armour, pierce, dmg, boss: perk.boss || 0 };
 }
 
-// One hand's blow against normal monsters and bosses, weighted alike. A
-// boss swaps the monster damage term for the boss term in damageMult.
+// maxHitNow has already applied the appropriate damage term. Both balanced
+// scores start from monster damage, then average it with elite damage.
 function weightedBlow(max, hand, context, lines) {
-  const { b, crit } = hand, { armour, pierce, dmg, boss } = context;
+  const { b, crit, normalPassive, elitePassive } = hand, { purpose, armour, pierce, dmg, boss } = context;
   const critGain = Math.min(1 - crit.base, (lines?.crit || 0) / 100);
-  const c = Math.max(0, Math.min(1, crit.total + critGain));
-  const foes = (1 + (dmg + boss + ((b.bossDmg || 0) + (lines?.bossDmg || 0)) / 100) / (dmg + (b.mobDmg || 0) / 100)) / 2;
+  const elite = dmg + boss + (b.bossDmg || 0) / 100;
+  const eliteLines = (lines?.bossDmg || 0) / 100;
+  const armourPierce = (b.pierce || 0) + (lines?.pierce || 0) + pierce;
   const critDmg = ((b.critDmg || 0) + (lines?.critDmg || 0)) / 100;
-  return max * foes * (1 + c * (AVG_CRIT_MULT - 1 + critDmg)) * armourMult(armour, (b.pierce || 0) + (lines?.pierce || 0) + pierce);
+  const c = crit.total + critGain;
+  const mob = dmg + (b.mobDmg || 0) / 100;
+  if (purpose === 'legacy') {
+    const foes = (1 + (elite + eliteLines) / mob) / 2;
+    return max * foes * (1 + Math.max(0, Math.min(1, c)) * (AVG_CRIT_MULT - 1 + critDmg)) * armourMult(armour, armourPierce);
+  }
+  const strike = (defence, passive) => {
+    const chance = Math.max(0, Math.min(1, c + (passive?.crit || 0)));
+    return (1 + chance * (AVG_CRIT_MULT - 1 + critDmg)) * (1 + (passive?.damage || 0))
+      * armourMult(defence, armourPierce + (passive?.pierce || 0));
+  };
+  if (purpose === 'packs') return max * strike(armour, normalPassive);
+  if (purpose === 'bosses') return max * strike(armour, elitePassive) * (1 + eliteLines / elite);
+  return max * (strike(ARMOUR_TIERS.medium, normalPassive) + strike(armour, elitePassive) * (elite + eliteLines) / mob) / 2;
 }
 
-const handStats = (game, mode, hand) => ({ b: game.equipment.bonuses(hand), crit: critNow(game, mode, hand) });
+function handStats(game, mode, hand, context) {
+  const stats = { b: game.equipment.bonuses(hand), crit: critNow(game, mode, hand) };
+  if (context.purpose === 'legacy') return stats;
+  const signature = getItem(game.equipment.get(hand === 'off' ? 'shield' : 'weapon')).signature;
+  if (!signature?.passive || signature.classId !== game.jobClass) return stats;
+  // The profile supplies armour and whether this is an elite. Conditions
+  // requiring health, range or a particular species stay situational.
+  return { ...stats,
+    normalPassive: signaturePassiveBonus(signature.passive, { armour: ARMOUR_TIERS.medium }),
+    elitePassive: signaturePassiveBonus(signature.passive, { armour: context.armour, boss: true }),
+  };
+}
 
-function measureDps(game) {
-  const mode = game.combatMode(), context = damageContext(game, mode), mh = maxHitNow(game);
-  const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main'), context);
-  const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off'), context) : 0;
+/** Can this loadout take a normal attack? Guns can always fire plain shot. */
+function canAttack(game, mode) {
+  const id = game.equipment.get('weapon');
+  if (!id) return false;
+  const weapon = getItem(id);
+  if (!weapon.equip?.weaponType || weapon.tool) return false;
+  if (weapon.equip.coins && game.inventory.count('coins') < game.coinThrowCost()) return false;
+  if (mode === 'ranged') return weapon.equip.noAmmo || game._bestAmmoIdx() >= 0;
+  if (mode === 'magic') {
+    const spell = currentSpell(game);
+    return game.skills.magic >= spell.level && game._hasRunes(spell);
+  }
+  return true;
+}
+
+// Packs assume a cluster of three monsters. Directional attacks are credited
+// for half the extra targets they could hit in that cluster.
+function packBlows(game, mode) {
+  const others = 2, type = game.equipment.weaponType();
+  const area = 1 + (game.equipment.bonuses().aoe || 0) / 100;
+  if (mode === 'melee') return [1 + area * others * (CLEAVE_SHARE[type] || 0), 1];
+  if (mode === 'magic') return [1 + area * others, 1];
+  if (mode === 'dance' && game.jobClass !== 'delivery_rider') return [1 + area * Math.min(others, DANCE_RICOCHET) * RICOCHET_SHARE, 1];
+  if (type === 'casting_rod' && game.jobClass === 'fisher') return [1 + area * Math.min(others, FISHER_SPLASH_FOES) * FISHER_SPLASH_SHARE, 1];
+  if (type === 'shortbow') return [1 + area * Math.min(others, SHORTBOW_FAN_FOES) * SHORTBOW_FAN_SHARE / (SHORTBOW_ARROWS * SHORTBOW_ARROW_DMG), 1];
+  if (type === 'longbow') return [1 + area * Math.min(others, longbowPierceFoes(game.skills.ranged)) * LONGBOW_PIERCE_SHARE / 2, 1];
+  if (type === 'rifle') return [1 + area * others / 2, 1];
+  if (getItem(game.equipment.get('weapon')).equip?.coins) return [1 + Math.min(others, ALLY_SCATTER_FOES) * ALLY_SCATTER, 1];
+  const bounce = RICOCHET[type];
+  if (bounce) {
+    const share = 1 + area * Math.min(others, bounce.hits) * bounce.share;
+    return [share, share];
+  }
+  return [1, 1];
+}
+
+function measureDps(game, purpose) {
+  const mode = game.combatMode();
+  const context = damageContext(game, mode, purpose), mh = maxHitNow(game, { boss: purpose === 'bosses' });
+  const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
+  const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main', context), context);
+  const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off', context), context) : 0;
   const beats = game.attackInterval(mh.spell);
-  return beats > 0 ? (main + off) / beats : 0;
+  return beats > 0 ? (main * packMain + off * packOff) / beats : 0;
 }
 
 /** Does putting `id` in hand put the off-hand piece `off` away (Game.equipItem):
@@ -164,8 +235,8 @@ export function dpsWith(game, slot, id, q = null) {
  *  logarithm, to a thousandth of a percent, so two scores differ by the share
  *  of damage gained and the number keeps its precision at any level.
  *  Comparable only with other scores for the same slot and moment. */
-export function gearScore(game, slot, id, q = null) {
-  return tryOn(game, slot, id, q, () => scoreWorn(game, slot, id, q));
+export function gearScore(game, slot, id, q = null, purpose = 'legacy') {
+  return tryOn(game, slot, id, q, () => scoreWorn(game, slot, id, q, purpose));
 }
 
 const damageScore = (dps) => Math.round((dps > 0 ? Math.log(dps) : -100) * 1e5) * 1e8;
@@ -177,10 +248,10 @@ function itemTieScore(game, slot, id, q) {
   return Math.round(99 * own / (own + 100));
 }
 
-function scoreWorn(game, slot, id, q) {
+function scoreWorn(game, slot, id, q, purpose) {
   const eq = game.equipment;
   const w = eq.slots.weapon;
-  const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game);
+  const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game, purpose);
   return damageScore(dps) + supportScore(eq.bonuses()) + itemTieScore(game, slot, id, q);
 }
 
@@ -205,55 +276,82 @@ function legalEnchantSets(id) {
 
 const potentialMemo = new WeakMap();
 
-function bestEnchantScore(game, slot, id, q, enchants) {
+function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false) {
   const eq = game.equipment;
-  if (!eq.styleFits(id)) return scoreWorn(game, slot, id, q);
-  const mode = game.combatMode(), context = damageContext(game, mode);
-  const main = handStats(game, mode, 'main'), dual = eq.isDualWielding();
-  const off = dual ? handStats(game, mode, 'off') : null;
+  const mode = game.combatMode();
+  if (!eq.styleFits(id) || (purpose !== 'legacy' && !canAttack(game, mode))) return scoreWorn(game, slot, id, q, purpose);
+  const context = damageContext(game, mode, purpose);
+  const main = handStats(game, mode, 'main', context), dual = eq.isDualWielding();
+  const off = dual ? handStats(game, mode, 'off', context) : null;
   const total = eq.bonuses();
-  const hits = [maxHitNow(game)];
+  const target = { boss: purpose === 'bosses' };
+  const hits = [maxHitNow(game, target)];
+  const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
   const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100;
-  let best = -Infinity;
+  let best = -Infinity, bestLines;
   for (const { lines, bonus, powerLines } of legalEnchantSets(id)) {
     // Only the physical/magic damage lines change the uncritical max hit.
     // Every count gets the combat code's actual rounded hit once.
-    if (!hits[powerLines]) { enchants[id] = lines; hits[powerLines] = maxHitNow(game); }
+    if (!hits[powerLines]) {
+      enchants[id] = lines.filter(({ stat }) => stat === 'atkPct' || stat === 'magPct');
+      hits[powerLines] = maxHitNow(game, target);
+    }
     const mh = hits[powerLines];
     const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? bonus : null);
     const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? bonus : null) : 0;
     // Both hands share haste, even when only one gets the other lines.
-    const dps = beats > 0 ? (mainHit + offHit) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
+    const dps = beats > 0 ? (mainHit * packMain + offHit * packOff) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
     const score = damageScore(dps) + supportScore(total, bonus.lifesteal);
     if (score + 99 <= best) continue;
     enchants[id] = lines;
-    best = Math.max(best, score + itemTieScore(game, slot, id, q));
+    const full = score + itemTieScore(game, slot, id, q);
+    if (full > best) { best = full; bestLines = lines; }
   }
+  if (keepBest) enchants[id] = bestLines;
   return best;
+}
+
+function projectUpgrades(game, slot, id, fn) {
+  if (!id || getItem(id).tool || !getItem(id).equip?.bonuses) return fn(null);
+  const eq = game.equipment, copy = eq.copyIn(slot);
+  const refs = eq.refineMap(copy), enchants = eq.enchantMap(copy);
+  const ref = refs[id], lines = enchants[id];
+  refs[id] = MAX_REFINE;
+  enchants[id] = undefined;
+  try { return fn(enchants); } finally {
+    if (ref === undefined) delete refs[id]; else refs[id] = ref;
+    if (lines === undefined) delete enchants[id]; else enchants[id] = lines;
+  }
 }
 
 /** Score one copy at ★15 with its strongest legal three lines. Other gear
  *  supplies the combat context. The try-on uses the item's own mastery,
  *  quality and glyphs, then restores the real refinement and enchantments. */
-export function fullyUpgradedScore(game, slot, id, q = null) {
-  if (!id || getItem(id).tool || !getItem(id).equip?.bonuses) return gearScore(game, slot, id, q);
-  return tryOn(game, slot, id, q, () => {
-    const eq = game.equipment, copy = eq.copyIn(slot);
-    const refs = eq.refineMap(copy), enchants = eq.enchantMap(copy);
-    const ref = refs[id], lines = enchants[id];
-    refs[id] = MAX_REFINE;
-    enchants[id] = undefined;
-    try {
-      let scores = potentialMemo.get(game);
-      if (!scores || scores.size >= 2048) potentialMemo.set(game, scores = new Map());
-      const key = `${slot}|${stateKey(game)}`;
-      if (scores.has(key)) return scores.get(key);
-      const score = bestEnchantScore(game, slot, id, q, enchants);
-      scores.set(key, score);
-      return score;
-    } finally {
-      if (ref === undefined) delete refs[id]; else refs[id] = ref;
-      if (lines === undefined) delete enchants[id]; else enchants[id] = lines;
-    }
-  });
+export function fullyUpgradedScore(game, slot, id, q = null, purpose = 'legacy') {
+  return tryOn(game, slot, id, q, () => projectUpgrades(game, slot, id, (enchants) => {
+    if (!enchants || (purpose !== 'legacy' && !canAttack(game, game.combatMode()))) return scoreWorn(game, slot, id, q, purpose);
+    let scores = potentialMemo.get(game);
+    if (!scores || scores.size >= 2048) potentialMemo.set(game, scores = new Map());
+    const key = `${purpose}|${slot}|${stateKey(game)}`;
+    if (scores.has(key)) return scores.get(key);
+    const score = bestEnchantScore(game, slot, id, q, enchants, purpose);
+    scores.set(key, score);
+    return score;
+  }));
+}
+
+/** Project both hands in the same outfit. Once each hand has chosen lines,
+ *  let the main hand reconsider with the off-hand's chosen lines in place. */
+export function fullyUpgradedHandsScore(game, main, off, purpose) {
+  return tryOn(game, 'weapon', main.id, main.q, () => tryOn(game, 'shield', off?.id, off?.q, () => {
+    if (!canAttack(game, game.combatMode())) return -Infinity;
+    if (!off) return fullyUpgradedScore(game, 'weapon', main.id, main.q, purpose);
+    return projectUpgrades(game, 'weapon', main.id, (mainLines) => projectUpgrades(game, 'shield', off.id, (offLines) => {
+      if (mainLines) bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose, true);
+      if (offLines) bestEnchantScore(game, 'shield', off.id, off.q, offLines, purpose, true);
+      if (!mainLines) return scoreWorn(game, 'weapon', main.id, main.q, purpose);
+      mainLines[main.id] = undefined;
+      return bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose);
+    }));
+  }));
 }
