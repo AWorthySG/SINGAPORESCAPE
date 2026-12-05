@@ -204,7 +204,7 @@ test('a moral choice names the XP it really adds (a life skill\'s boost and rest
 });
 
 test('the boss bonus names what each skill really gains, by its name, Hitpoints too', () => {
-  for (const [cls, want] of [['swordsman', ['Melee', 'Hitpoints']], ['dancer', ['Agility', 'Ranged', 'Hitpoints']]]) {
+  for (const [cls, want] of [['swordsman', ['Melee', 'Hitpoints']], ['dancer', ['Agility', 'Hitpoints']], ['delivery_rider', ['Agility', 'Hitpoints']]]) {
     const g = boot(cls);
     g.play.rested = RESTED;
     // Each gain as skills.xp saw it, and where the boss line fell among them.

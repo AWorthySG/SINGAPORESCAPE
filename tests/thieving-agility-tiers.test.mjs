@@ -14,9 +14,10 @@ import { UNLOCKS } from '../src/data/unlocks.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
-import { gatherSources, guideEntries, regionsOf } from '../src/game/skillguide.js';
+import { gatherSources, guideEntries, nearestObject, regionsOf } from '../src/game/skillguide.js';
 import { trainingFor } from '../src/game/foryou.js';
 import { xpRate } from '../src/game/xprate.js';
+import { gatheringTrip } from '../src/game/whatnext.js';
 import { thievingXpMult } from '../src/game/thieving.js';
 import { itemIconSVG } from '../src/render/icons.js';
 import { worldArt } from '../src/render/sprites.js';
@@ -340,6 +341,31 @@ test('six new courses: 4-5 spread-out obstacles each, in their regions, gated at
     assert.ok(walk >= 25, `${c.id}: a lap is ${walk} tiles`);
     assert.ok(reachable(g, obs), `${c.id} can be walked`);
     assert.ok(guideEntries('agility').some((e) => e.level === c.lvl && ids.some((id) => e.objIds?.includes(id))), `${c.id} in the Agility guide`);
+  }
+});
+
+test('every live Agility guide entry is placed and Wraith Run is a walkable loop by the Pulau Hantu ferry', () => {
+  const g = newGame(true, 'singapore');
+  const ferry = g.world.ferryLinks.find((link) => link.id === 'marina-hantu');
+  const guide = guideEntries('agility');
+  for (const entry of guide) {
+    assert.ok(regionsOf(g, entry.objIds).length, entry.label);
+    assert.ok(nearestObject(g, entry.objIds), `${entry.label} has a Map destination`);
+  }
+
+  const ids = obstaclesOf('wraith_run');
+  const obstacles = ids.map((id) => g.world.objects.find((o) => o.objId === id));
+  setLevel(g, 'agility', 250);
+  for (const o of obstacles) {
+    assert.deepEqual(regionsOf(g, [o.objId]), ['Wraith Run, Pulau Hantu']);
+    assert.deepEqual(new Set(g._agilityCourse(o)), new Set(obstacles));
+    assert.ok(worldArt().has(`obj-${o.objId}`));
+    g.player.clearAction();
+    g._placePlayer(ferry.from.x, ferry.from.y);
+    assert.equal(gatheringTrip(g, o)?.ferry?.destination.placeId, 'pulau_hantu');
+    assert.ok(g.goToNearest([o.objId]), `${o.objId} has a Go route`);
+    g._placePlayer(ferry.to.x, ferry.to.y);
+    assert.ok(gatheringTrip(g, o)?.path.length, `walk from the ferry to ${o.objId}`);
   }
 });
 

@@ -2729,50 +2729,64 @@ test('Auto battle rotation: builds with basics, saves big skills for fights wort
   assert.equal(g.armedAbility, null);
 });
 
-test('Dancer: combat XP is split between Agility and Ranged, and both power the whip', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
-  const { playerDanceVsNpc } = await import('../src/game/combat.js');
-  const { NPC } = await import('../src/game/npc.js');
-  globalThis.localStorage = fakeStorage(); clearSave();
-  const g = new Game(); g.start(); g.chooseClass('dancer');
-  g.ui = new Proxy({}, { get: () => () => {} });
-  const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
-  const a0 = g.skills.xp.agility, r0 = g.skills.xp.ranged;
-  g.killNpc(t);
-  const da = g.skills.xp.agility - a0, dr = g.skills.xp.ranged - r0;
-  assert.ok(da > 0 && Math.abs(da - dr) < 1e-6, `the kill reward is split evenly (${da} / ${dr})`);
-  // The whip's power pools both: Ranged XP alone raises it.
-  g.skills.xp.agility = xpForLevel(200); g.skills.xp.ranged = 0;
-  const eq = { bonuses: () => ({ dance: 0 }) };
-  const before = playerDanceVsNpc(g.skills, eq, 'balanced', t.def).max;
-  g.skills.xp.ranged = xpForLevel(200);
-  assert.ok(playerDanceVsNpc(g.skills, eq, 'balanced', t.def).max > before, 'Ranged XP adds to whip damage');
-  // Splitting never slows a Dancer down: the pooled level matches one skill holding all the XP.
-  g.skills.xp.agility = g.skills.xp.ranged = xpForLevel(500) / 2;
-  assert.equal(g.skills.danceLevel(), 500);
-  assert.equal(g.fightLevel(), Math.max(g.skills.combatLevel(), 500));
-});
+for (const classId of ['dancer', 'delivery_rider']) {
+  test(`${classId}: hits and kills train Agility and its level powers Dance combat`, async () => {
+    const { xpForLevel } = await import('../src/data/xp.js');
+    const { levelBonuses, playerDanceVsNpc } = await import('../src/game/combat.js');
+    const { NPC } = await import('../src/game/npc.js');
+    globalThis.localStorage = fakeStorage(); clearSave();
+    const g = new Game(); g.start(); g.chooseClass(classId);
+    g.ui = new Proxy({}, { get: () => () => {} });
+    const foe = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
+    foe.hp = foe.maxHp = 1000000;
+    g.npcs = [foe];
+    const before = { ...g.skills.xp };
+    for (let i = 0; i < 10; i++) g.doPlayerAttack(foe);
+    assert.ok(g.skills.xp.agility > before.agility, 'hits train Agility');
+    assert.equal(g.skills.xp.ranged, before.ranged);
+    const afterHits = g.skills.xp.agility;
+    foe.hp = 0;
+    g.killNpc(foe);
+    assert.ok(g.skills.xp.agility > afterHits, 'the kill trains Agility');
+    assert.equal(g.skills.xp.ranged, before.ranged);
+    assert.ok(g.skills.xp.defence > before.defence && g.skills.xp.hitpoints > before.hitpoints);
 
-test('Dancer gear and class passives go by the pooled dance level, not Agility alone', async () => {
+    g.skills.xp.agility = xpForLevel(100);
+    g.skills.xp.ranged = 0;
+    const maxHit = () => playerDanceVsNpc(g.skills, g.equipment, 'balanced', foe.def).max;
+    const baseline = maxHit(), bonus = levelBonuses(g.skills).dance;
+    g.skills.xp.ranged = xpForLevel(200);
+    assert.equal(maxHit(), baseline);
+    assert.equal(levelBonuses(g.skills).dance, bonus);
+    g.skills.xp.agility = xpForLevel(500);
+    assert.ok(maxHit() > baseline);
+    assert.ok(levelBonuses(g.skills).dance > bonus);
+    assert.equal(g.fightLevel(), Math.max(g.skills.combatLevel(), 500));
+  });
+}
+
+test('Dance gear and class passives unlock with Agility', async () => {
   const { xpForLevel } = await import('../src/data/xp.js');
   const { meetsReq } = await import('../src/game/gear.js');
+  const { classPassives, CLASS_SKILL } = await import('../src/data/classPassives.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('dancer');
   g.ui = new Proxy({}, { get: () => () => {} }); g.msg = () => {};
-  // Half the XP of level 50 in each: Agility alone is in the 30s, the pool is 50.
-  g.skills.xp.agility = g.skills.xp.ranged = xpForLevel(50) / 2;
-  assert.ok(g.skills.level('agility') < 50 && g.skills.danceLevel() === 50);
-  assert.ok(meetsReq('coral_whip', g.skills).ok, 'an Agility 50 whip is wearable at dance level 50');
+  g.skills.xp.ranged = xpForLevel(500);
+  g.skills.xp.agility = xpForLevel(49);
+  assert.ok(!meetsReq('coral_whip', g.skills).ok);
+  assert.ok(!g._canEquipNow('coral_whip'));
+  g.skills.xp.agility = xpForLevel(50);
+  assert.ok(meetsReq('coral_whip', g.skills).ok);
   assert.ok(g._canEquipNow('coral_whip'));
-  assert.ok(!meetsReq('orchid_whip', g.skills).ok, 'but not an Agility 65 one');
-  // Other Agility gear (no Dance bonus) still asks for Agility itself.
-  assert.ok(!meetsReq('coral_whip', { level: (k) => (k === 'agility' ? 40 : 1) }).ok);
-  // Class passives: the first unlocks at dance level 100.
-  g.skills.xp.agility = g.skills.xp.ranged = xpForLevel(100) / 2;
-  assert.ok(g.skills.level('agility') < 100);
-  const { classPassiveMods, CLASS_SKILL } = await import('../src/data/classPassives.js');
-  assert.equal(g.skills.level(CLASS_SKILL.dance), 100);
-  assert.ok(classPassiveMods('dancer', g.skills.level(CLASS_SKILL.dance)).dmg > 0, 'Dance 100 unlocks the first passive (Grace)');
+  assert.equal(CLASS_SKILL.dance, 'agility');
+  for (const classId of ['dancer', 'delivery_rider']) {
+    const ranks = () => classPassives(classId, g.skills.level(CLASS_SKILL.dance)).map((passive) => passive.rank);
+    g.skills.xp.agility = xpForLevel(99);
+    assert.deepEqual(ranks(), [0, 0, 0]);
+    g.skills.xp.agility = xpForLevel(100);
+    assert.deepEqual(ranks(), [1, 0, 0]);
+  }
 });
 
 test('Merchant allies share the Merchant\'s damage perks: allies hit harder as perks grow', async () => {
