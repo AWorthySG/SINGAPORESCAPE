@@ -2,7 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, ARMOUR_FAMILY, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
-import { heroAnimFrame } from '../src/render/heroanim.js';
+import { heroAnimFrame, weaponClipId } from '../src/render/heroanim.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { ITEMS } from '../src/data/items.js';
@@ -246,6 +246,18 @@ test('Delivery Rider movement adds Momentum between attacks against the same foe
   g.tickCount += 20;
   tickProfession(g);
   assert.equal(professionPoints(g), 0);
+});
+
+test('Civil Servant weapons use the briefcase name and swing with their existing item IDs', () => {
+  const starter = starterWeapon('civil_servant');
+  assert.equal(starter, 'bronze_clipboard');
+  assert.equal(weaponClipId('clipboard'), 'briefcase_swing');
+  for (const id of [starter, 'eternal_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard']) {
+    assert.ok(canWield('civil_servant', id), id);
+  }
+  for (const item of Object.values(ITEMS).filter(({ equip }) => equip?.weaponType === 'clipboard')) {
+    assert.match(item.name, /briefcase/i);
+  }
 });
 
 test('Civil Servant gains Resolve when a heavy blow meets a guard', () => {

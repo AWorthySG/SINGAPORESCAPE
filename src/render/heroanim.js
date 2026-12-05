@@ -720,6 +720,7 @@ Object.assign(CLIPS, {
   stab: swingClip({ w: 0.35, h: 0.43, wind: 0.3, swing: 1.2, reach: 5, lunge: 5, hop: 1, hold: 0.05, over: 0.06, arc: { kind: 'line', x0: 16, x1: 42, y: -12 } }),
   hook: swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, lunge: 4, hop: 1, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
+  briefcase_swing: smashClip({ w: 0.32, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
   // The two-handed sword: a big low wind-up, a wide sweep and the body turned right through it.
@@ -968,7 +969,7 @@ export const WEAPON_CLIP = {
   staff: 'cast', wand: 'flick', orb: 'orb',
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
   wok: 'sweep', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
-  delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'slash',
+  delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

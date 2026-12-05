@@ -464,7 +464,7 @@ export class Sfx {
       case 'thread_spool': T(570, 0.08, 'sine', 0, 0.11, 1160); T(1240, 0.05, 'triangle', 0.055, 0.07); break;
       case 'workbook': N(0.06, 0.08); T(860, 0.11, 'sine', 0.03, 0.11, 1280); break;
       case 'delivery_bag': N(0.05, 0.15); T(160, 0.09, 'triangle', 0.02, 0.14, 100); break;
-      case 'clipboard': T(410, 0.055, 'triangle', 0, 0.22, 240); N(0.027, 0.1); break;
+      case 'clipboard': T(205, 0.09, 'triangle', 0, 0.19, 105); N(0.045, 0.12); T(1440, 0.025, 'triangle', 0.025, 0.06); break;
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;
       default: N(0.08, 0.16); T(900, 0.08, 'sine', 0, 0.12, 300);   // the old swish
     }

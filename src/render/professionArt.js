@@ -1,3 +1,4 @@
+import { weaponTypeOf } from '../data/classes.js';
 import { drawPictureTool } from './heroanim.js';
 import { heroLit } from './herolight.js';
 import { drawHeldItem, equippedOffhand, heldMotion } from './heldWeapons.js';
@@ -124,7 +125,9 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
     if (item && work < .99) {
       ctx.save(); ctx.globalAlpha *= 1 - work;
       const motion = heldMotion(item, opts, off ? 'off' : 'main');
-      if (drawHeldItem(ctx, item, hx, hy, motion.angle * .55, { off, facing: motion.facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
+      // Counter the world-space flip so the briefcase lettering stays readable.
+      const facing = weaponTypeOf(item) === 'clipboard' ? (face < 0 ? -1 : 1) : motion.facing;
+      if (drawHeldItem(ctx, item, hx, hy, motion.angle * .55, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
         // Close the painted thumb around the held item. The hand is part of
         // this same moving layer, including when the character faces left.
         ctx.beginPath(); ctx.arc(hx, hy, h * .039, 0, Math.PI * 2); ctx.clip();

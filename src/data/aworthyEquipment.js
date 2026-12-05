@@ -14,7 +14,7 @@ const weapon = [
   ['parang', 'Rainforest parang'], ['kerambit', 'Crescent kerambit'], ['toya', 'Wayfarer toya'], ['crossbow', 'Windlass crossbow'],
   ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
   ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong combat rod'], ['thread_spool', 'Golden Seam spool'],
-  ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall clipboard'],
+  ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall briefcase'],
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard']);
 const armour = [

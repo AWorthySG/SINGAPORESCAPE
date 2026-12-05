@@ -212,7 +212,7 @@ const NOUNS = {
   rifle: ['Longgun', 'Rifle'], shuriken: ['Stars', 'Shuriken'], staff: ['Staff', 'Stave'], wand: ['Wand', 'Rod'], whip: ['Lash', 'Whip'],
   knuckles: ['Knuckles', 'Fists'], orb: ['Orb', 'Sunstone'], censer: ['Censer', 'Ember Chain'],
   wok: ['Wok', 'Stall Wok'], casting_rod: ['Combat Reel', 'Combat Rod'], thread_spool: ['Spool', 'Seam Thread'],
-  delivery_bag: ['Satchel', 'Delivery Bag'], workbook: ['Workbook', 'Lesson Book'], clipboard: ['Clipboard', 'Case File'],
+  delivery_bag: ['Satchel', 'Delivery Bag'], workbook: ['Workbook', 'Lesson Book'], clipboard: ['Briefcase', 'Dispatch Briefcase'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;

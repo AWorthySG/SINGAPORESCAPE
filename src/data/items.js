@@ -1078,7 +1078,7 @@ for (const { k, n, ra, m, v } of _METALS) {
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
     const fishingWeapon = p.weapon === 'casting_rod';
-    const label = fishingWeapon ? 'combat rod' : p.weapon.replaceAll('_', ' ');
+    const label = fishingWeapon ? 'combat rod' : (p.weaponLabel || p.weapon.replaceAll('_', ' '));
     RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
       examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : p.desc,
       equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
