@@ -260,7 +260,7 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   position: sticky; top: -14px; z-index: 2; padding: 3px 0 8px;
   background: var(--class-paper);
 }
-.class-role-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.class-role-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .class-role-nav a {
   min-height: 44px; display: grid; place-items: center; border-radius: 10px;
   background: #fffaf0; color: #253e40; border: 1px solid #cdbb9c;

@@ -26,6 +26,12 @@ import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { OBJECTS } from '../data/objects.js';
+import { ITEMS } from '../data/items.js';
+import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
+import { maxXpFor } from '../data/xp.js';
+import { EQUIP_SLOTS } from './equipment.js';
+import { gearBySlot, meetsReq } from './gear.js';
+import { applyCarry, planCarry } from './carry.js';
 
 const VERSION = 1;
 const GEOGRAPHIC_LAYOUT = 'singapore';
@@ -140,6 +146,7 @@ export function snapshot(game) {
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
     jobClass: game.jobClass,
+    deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
     farms: game.world.objects.filter((o) => o.def.type === 'farm' && o.crop)
       .map((o) => ({ x: o.x, y: o.y, crop: o.crop, left: o.growLeft, total: o.growTotal })),
@@ -348,6 +355,7 @@ export function loadGame(game) {
     exchangeRetiredLoot(data);
     syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
     loadFields(game, data);
+    migrateDeliveryRider(game, data);
     loadFirstJourney(game, data.firstJourney);
     game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
     game.resumeTask = readResumeTask(game, data.resumeTask);
@@ -434,6 +442,60 @@ function exchangeRetiredLoot(data) {
     grave.items = grave.items.map(remove).filter(Boolean);
     if (credited) grave.coins = Math.max(0, Number(grave.coins) || 0) + credited;
   }
+}
+
+/** Carry over existing Riders' progression when the job moves to melee. */
+function migrateDeliveryRider(game, data) {
+  const id = 'delivery_rider';
+  if (game.jobClass !== id || data.deliveryRiderMelee === true) return;
+
+  const { skills, equipment, attrs } = game;
+  // Before this change Rider combat XP went into Agility. Use that amount as
+  // the Melee floor and keep the original skill for courses and movement.
+  skills.xp.attack = Math.max(skills.xp.attack, Math.min(skills.xp.agility, maxXpFor('attack')));
+  skills.xp.strength = skills.xp.attack;
+  // Their old combat attribute points are free to spend on Strength.
+  attrs.dex = 0;
+
+  const armour = ARMOUR_FAMILY[id], secondary = SECONDARY_WEAPON[id];
+  const converted = new Map();
+  for (const slot of EQUIP_SLOTS) {
+    const old = equipment.get(slot);
+    const item = ITEMS[old], gear = item?.equip;
+    const fan = slot === 'weapon' && gear?.weaponType === 'fan';
+    if (!fan && gear?.family !== 'dancewear') continue;
+
+    const matches = (candidate) => {
+      const eq = ITEMS[candidate]?.equip;
+      return eq?.slot === slot && (fan ? eq.weaponType === secondary : eq.family === armour);
+    };
+    const wearable = (candidate) => matches(candidate) && meetsReq(candidate, skills).ok;
+    const oldLevel = Math.max(0, ...Object.values(gear.req || {}));
+    const tier = item.aworthy && gearBySlot()[slot].find((candidate) => ITEMS[candidate].aworthy && wearable(candidate));
+    const equivalent = fan ? equivalentWeapon(old, secondary) : equivalentArmour(old, armour);
+    const replacement = tier || (wearable(equivalent) ? equivalent : gearBySlot()[slot].find((candidate) =>
+      wearable(candidate) && !ITEMS[candidate].aworthy && !ITEMS[candidate].bossReward && !ITEMS[candidate].signature
+        && Math.max(0, ...Object.values(ITEMS[candidate].equip.req || {})) <= oldLevel));
+    const q = equipment.qualityIn(slot);
+    game.bank.deposit(old, 1, q);
+    if (!replacement) { equipment.clearSlot(slot); continue; }
+
+    const carry = planCarry(equipment, replacement, slot, q, { upgrade: true, classConversion: true });
+    equipment.setMastery(replacement, Math.max(equipment.masteryXp(replacement), equipment.masteryXp(old)));
+    equipment.set(slot, replacement, q);
+    applyCarry(equipment, carry, { quiet: true });
+    converted.set(old, { id: replacement, q });
+  }
+  for (const loadout of game.loadouts) {
+    for (const slot of EQUIP_SLOTS) {
+      const piece = converted.get(loadout.gear[slot]?.id);
+      if (piece) loadout.gear[slot] = { ...piece };
+    }
+  }
+  if (typeof data.player?.hp === 'number' && data.player.hp > 0) game.player.hp = Math.min(data.player.hp, game.maxHp());
+  game.saveSoon = true;
+  game.msg('Delivery Riders now fight with Strength. Your previous combat progress carries over to Melee, and your Dexterity points are available to spend again.', 'system');
+  if (converted.size) game.msg('Your replaced equipment is in the bank. Your current outfit has matching melee gear.', 'system');
 }
 
 function loadFields(game, data) {

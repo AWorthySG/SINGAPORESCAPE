@@ -3385,8 +3385,6 @@ export class Game {
    *  lash every monster within reach, and Crack stuns. */
   _danceAttack(npc) {
     const p = this.player, style = p.danceStyle;
-    const rider = this.jobClass === 'delivery_rider';
-    // Riders use a fixed Dance baseline and spend Momentum on their finishers.
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
@@ -3398,9 +3396,8 @@ export class Game {
       : [npc];
     let total = 0, raw = 0;   // raw: the main target's damage before crits, for the ricochet
     for (const t of targets) {
-      const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, rider ? 3 : this.danceRhythm);
-      if (rider) this._slash(t, fancy ? '#ffd24a' : '#78ddd1');
-      else this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
+      const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, this.danceRhythm);
+      this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
         const effMax = Math.max(1, Math.round(max * pm.str * mods.dmgM));
         let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
@@ -3410,7 +3407,7 @@ export class Game {
         if (dmg > 0) {
           this.spawnHitSparks(t, (c.crit || fancy) ? '#ffd24a' : '#ffb0d8');
           for (const x of combatXpDance(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
-          if (!rider) this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + 1);
+          this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + 1);
         } else if (t === npc) this.danceRhythm = 0;
         total += dmg;
       }
@@ -3422,7 +3419,7 @@ export class Game {
     }
     // A whip that lands ricochets on from the target to the monsters near it
     // (a sweep already lashes everyone in reach, so it doesn't bounce).
-    if (raw > 0 && !mods.ability?.sweep && !rider) this._whipRicochet(npc, raw, mods.ability?.chain, mods.ability?.stun);
+    if (raw > 0 && !mods.ability?.sweep) this._whipRicochet(npc, raw, mods.ability?.chain, mods.ability?.stun);
     this._abilityAoe(npc, raw, 'dance', raw, mods.ability?.sweep ? targets : null);
     if (mods.ability?.rhythm) this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + mods.ability.rhythm);
     this._danceHitTick = this.tickCount;

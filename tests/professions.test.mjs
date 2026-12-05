@@ -1,8 +1,8 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
-import { heroAnimFrame } from '../src/render/heroanim.js';
+import { CLASSES, ARMOUR_FAMILY, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
+import { heroAnimFrame, weaponClipId } from '../src/render/heroanim.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { ITEMS } from '../src/data/items.js';
@@ -12,7 +12,10 @@ import { itemSources } from '../src/game/skillguide.js';
 import { trophyPool } from '../src/game/bossexchange.js';
 import { NPC } from '../src/game/npc.js';
 import { Game } from '../src/game/game.js';
-import { loadGame, saveGame } from '../src/game/save.js';
+import { loadGame, saveGame, snapshot } from '../src/game/save.js';
+import { SAVE_KEY } from '../src/config.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { classRows } from '../src/data/compendium.js';
 import { beginProfessionStrike, professionHit, professionPoints, tickProfession } from '../src/game/professionCombat.js';
 
 const fresh = (id) => {
@@ -59,6 +62,81 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
   });
 }
+
+test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agility', () => {
+  const rider = fresh('delivery_rider'), dancer = fresh('dancer');
+  const classes = new Map(classRows().map(([name, stat]) => [name, stat]));
+  assert.equal(classes.get('Delivery Rider'), 'Strength');
+  assert.equal(classes.get('Tuition Teacher'), 'Intelligence');
+  assert.equal(classes.get('Fisher'), 'Dexterity');
+  assert.equal(classes.get('Dancer'), 'Dexterity');
+  assert.deepEqual(CLASSES.filter((cls) => cls.style === 'dance').map((cls) => cls.id), ['dancer']);
+  assert.equal(rider.combatMode(), 'melee');
+  assert.equal(ARMOUR_FAMILY.delivery_rider, 'leather');
+  const bag = ITEMS[rider.equipment.get('weapon')].equip;
+  assert.ok(bag.req.attack && bag.bonuses.strength > 0 && !bag.bonuses.dance && !bag.req.agility);
+  assert.ok(canWield('delivery_rider', 'toya') && !canWield('delivery_rider', 'fan'));
+
+  const xp = { ...rider.skills.xp };
+  rider.doPlayerAttack(dummy(rider));
+  assert.ok(rider.skills.xp.attack > xp.attack);
+  assert.equal(rider.skills.xp.agility, xp.agility);
+  rider.spendAllStats();
+  assert.equal(rider.attrs.str, rider.statPoints());
+  assert.equal(rider.attrs.dex, 0);
+
+  const dancerXp = { ...dancer.skills.xp };
+  dancer.doPlayerAttack(dummy(dancer));
+  assert.ok(dancer.skills.xp.agility > dancerXp.agility);
+  assert.equal(dancer.skills.xp.attack, dancerXp.attack);
+  dancer.spendAllStats();
+  assert.equal(dancer.attrs.dex, dancer.statPoints());
+  assert.equal(dancer.attrs.str, 0);
+});
+
+test('old Riders receive matching Melee progress and keep their gear investment', (t) => {
+  const old = fresh('delivery_rider');
+  old.skills.xp.agility = xpForLevel(80);
+  old.skills.xp.defence = xpForLevel(75);
+  old.attrs = { str: 1, int: 1, dex: 6 };
+  old.equipment.set('weapon', 'rune_fan', 'epic');
+  old.equipment.set('body', 'golden_dancer_top', 'superior');
+  old.equipment.refines.rune_fan = 15;
+  old.equipment.enchants.rune_fan = [{ stat: 'pierce', value: 3 }];
+  old.equipment.setMastery('rune_fan', 10000);
+
+  const legacy = snapshot(old);
+  delete legacy.deliveryRiderMelee;
+  const storage = globalThis.localStorage;
+  let saved = JSON.stringify(legacy);
+  globalThis.localStorage = { getItem: (key) => key === SAVE_KEY ? saved : null, setItem: (_key, value) => { saved = value; } };
+  t.after(() => {
+    if (storage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = storage;
+  });
+
+  const rider = new Game({ wildTrees: false });
+  assert.ok(loadGame(rider));
+  assert.equal(rider.combatMode(), 'melee');
+  assert.equal(rider.skills.attack, 80);
+  assert.equal(rider.skills.agility, 80);
+  assert.deepEqual(rider.attrs, { str: 1, int: 1, dex: 0 });
+  assert.equal(rider.equipment.get('weapon'), 'rune_toya');
+  assert.equal(rider.equipment.qualityIn('weapon'), 'epic');
+  assert.equal(rider.equipment.refineLevel('rune_toya'), 15);
+  assert.deepEqual(rider.equipment.enchantLines('rune_toya'), [{ stat: 'pierce', value: 3 }]);
+  assert.equal(rider.equipment.masteryXp('rune_toya'), 10000);
+  assert.equal(ITEMS[rider.equipment.get('body')].equip.family, 'leather');
+  assert.equal(rider.equipment.qualityIn('body'), 'superior');
+  assert.equal(rider.bank.count('rune_fan'), 1);
+  assert.equal(rider.bank.count('golden_dancer_top'), 1);
+
+  rider.attrs.dex = 2;
+  assert.ok(saveGame(rider));
+  assert.ok(loadGame(rider));
+  assert.equal(rider.attrs.dex, 2, 'the one-time migration does not reset future allocations');
+  assert.equal(rider.bank.count('rune_fan'), 1);
+});
 
 test('Fisher and Tailor cannot carry target-bound points to a new foe', () => {
   const bus = { emit() {} };
@@ -168,6 +246,18 @@ test('Delivery Rider movement adds Momentum between attacks against the same foe
   g.tickCount += 20;
   tickProfession(g);
   assert.equal(professionPoints(g), 0);
+});
+
+test('Civil Servant weapons use the briefcase name and swing with their existing item IDs', () => {
+  const starter = starterWeapon('civil_servant');
+  assert.equal(starter, 'bronze_clipboard');
+  assert.equal(weaponClipId('clipboard'), 'briefcase_swing');
+  for (const id of [starter, 'eternal_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard']) {
+    assert.ok(canWield('civil_servant', id), id);
+  }
+  for (const item of Object.values(ITEMS).filter(({ equip }) => equip?.weaponType === 'clipboard')) {
+    assert.match(item.name, /briefcase/i);
+  }
 });
 
 test('Civil Servant gains Resolve when a heavy blow meets a guard', () => {

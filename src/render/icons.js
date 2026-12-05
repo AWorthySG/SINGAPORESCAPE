@@ -868,6 +868,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
 
   // SVG markup helpers (DOM use: inventory, equipment, skills, shops, tabs).
   // Items with sticker art render as an <img>; the rest stay inline vectors.
+  const briefcaseArtRevision = '?v=top-secret-briefcase';
+  const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : '';
   const stickerRoot = new URL('../../assets/icons/', import.meta.url).href;
   const ROD_BADGE = {
     fishing: `<circle cx="8" cy="8" r="7" fill="#207c96" stroke="#16334e" stroke-width="1.4"/>
@@ -885,16 +887,17 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   }
   export function itemIconSVG(id, size = 28, cls) {
     if (ITEM_ART.has(id)) {
-      const image = artImg(`item-${id}`, size, cls);
+      const revision = itemArtRevision(id);
+      const image = artImg(`item-${id}`, size, cls, undefined, revision);
       // Mark the role on item UI only. The two rod rigs still use the original stickers.
       const badge = rodBadge(ITEMS[id], size);
       // Reuse the sticker as the mask so the glint follows its silhouette.
-      if (ITEMS[id]?.aworthy) return `<span class="aworthy-icon" style="--aworthy-sticker:url('${stickerRoot}item-${id}.webp')">${image}${badge}</span>`;
+      if (ITEMS[id]?.aworthy) return `<span class="aworthy-icon" style="--aworthy-sticker:url('${stickerRoot}item-${id}.webp${revision}')">${image}${badge}</span>`;
       if (badge) return `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>`;
       return image;
     }
     const borrowed = borrowedArt(id);
-    return borrowed ? artImg(`item-${borrowed.file}`, size, cls, borrowed.tint) : svg(I[id] || I.coins, size, cls);
+    return borrowed ? artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file)) : svg(I[id] || I.coins, size, cls);
   }
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
@@ -1161,7 +1164,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
   export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
-  const artImg = (file, size, cls, filter) => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
+  const artImg = (file, size, cls, filter, revision = '') => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp${revision}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
@@ -1311,7 +1314,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
    *  any ability still waiting on artwork (listed in ABILITY_SVG). */
   const ABILITY_SVG = {};
   // Each ability has its own icon; an ability may borrow another's with `art`.
-  export const abilityIconHTML = (id, size = 34, cls) => (ABILITY_SVG[id] ? svg(ABILITY_SVG[id], size, cls) : artImg(`ability-${ABILITY_BY_ID[id]?.art || id}`, size, cls));
+  export const abilityIconHTML = (id, size = 34, cls) => {
+    if (ABILITY_SVG[id]) return svg(ABILITY_SVG[id], size, cls);
+    const ability = ABILITY_BY_ID[id];
+    const revision = ability?.cls === 'civil_servant' ? briefcaseArtRevision : '';
+    return artImg(`ability-${ability?.art || id}`, size, cls, undefined, revision);
+  };
   export function hudAbilityIcon(id, size) {
     const ability = ABILITY_BY_ID[id];
     const fallback = { guard: S.defence, heal: S.hitpoints, buff: S.prayer }[ability?.kind] || S.attack;
@@ -1331,13 +1339,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     if (typeof Image === 'undefined') { _imgCache[id] = null; return null; }
     if (ITEM_ART.has(id)) {
       const img = new Image();
-      img.src = `assets/icons/item-${id}.webp`;
+      img.src = itemArtSrc(id) + itemArtRevision(id);
       _imgCache[id] = img;
       return img;
     }
     if (borrowedArt(id)) {
       const img = new Image();
-      img.src = `assets/icons/item-${borrowedArt(id).file}.webp`;
+      img.src = itemArtSrc(id) + itemArtRevision(borrowedArt(id).file);
       img.tint = borrowedArt(id).tint;   // drawGroundItem applies it, so borrowed stickers keep their colour on the ground
       _imgCache[id] = img;
       return img;

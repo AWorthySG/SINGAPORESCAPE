@@ -3700,7 +3700,7 @@ export class UI {
       this.el.combat.appendChild(box);
       box.innerHTML = `<div class="st-head cb-card-head"><h3 id="combat-attributes-title" tabindex="-1">Attributes</h3><span class="st-free"></span></div>`
         + `<button type="button" class="st-all">Spend all on <span></span></button>`
-        + ATTRS.map((k) => `<div class="st-row" data-k="${k}"><span class="st-name">${ATTR_NAMES[k]} <b class="st-val"></b><span class="cb-attribute-role" hidden>Current style</span></span>`
+        + ATTRS.map((k) => `<div class="st-row" data-k="${k}"><span class="st-name">${ATTR_NAMES[k]} <b class="st-val"></b><span class="cb-attribute-role" hidden>Primary damage stat</span></span>`
           + `<span class="st-btns"><button type="button" class="st-add" data-n="1" aria-label="Add 1 point to ${ATTR_NAMES[k]}">+1</button>`
           + `<button type="button" class="st-add" data-n="10" aria-label="Add up to 10 points to ${ATTR_NAMES[k]}">+10</button></span>`
           + `<span class="st-eff"></span></div>`).join('')
@@ -3845,7 +3845,9 @@ export class UI {
     const reach = g.attackRange();
     panel.querySelector('.cb-reach dd').textContent = `${reach} tile${reach === 1 ? '' : 's'}`;
     panel.querySelector('.cb-perks').hidden = !cls;
-    panel.querySelector('.style-note').textContent = `Trains ${training}, Defence and Hitpoints.`;
+    const mainStat = ATTR_NAMES[attrForMode(mode)];
+    const scaling = mode === 'dance' ? `Damage scales with Agility and ${mainStat}.` : `${mainStat} increases damage.`;
+    panel.querySelector('.style-note').textContent = `${scaling} Trains ${training}, Defence and Hitpoints.`;
     panel.querySelector('#auto-retal-cb').checked = p.autoRetaliate;
     const spellbook = panel.querySelector('.cb-spellbook');
     spellbook.hidden = mode !== 'magic';
@@ -4980,11 +4982,10 @@ export class UI {
    *  class's kit; an older save keeps its gear. The choice is permanent. */
   openStyleChoice() {
     const g = this.game;
-    const STYLES = [
-      { id: 'melee', name: 'Melee', blurb: 'Fight up close.' },
-      { id: 'ranged', name: 'Ranged', blurb: 'Attack from a distance.' },
-      { id: 'magic', name: 'Magic', blurb: 'Cast spells from a distance.' },
-      { id: 'dance', name: 'Dance', blurb: 'Use footwork to build up strikes.' },
+    const groups = [
+      { id: 'str', blurb: 'Hit harder with melee weapons.' },
+      { id: 'int', blurb: 'Deal more spell damage.' },
+      { id: 'dex', blurb: 'Deal more ranged damage. Dancer also scales with Agility.' },
     ];
     const render = (body) => {
       body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Card previews show your new class. You keep your gear and can only wield your class weapons.' : 'Preview any class before choosing.'} <b>Your choice is permanent.</b></div>`;
@@ -5008,7 +5009,7 @@ export class UI {
       shelf.className = 'class-picker-shelf';
       const roles = document.createElement('nav');
       roles.className = 'class-role-nav';
-      roles.setAttribute('aria-label', 'Combat styles');
+      roles.setAttribute('aria-label', 'Primary combat attributes');
       shelf.appendChild(roles);
       picker.appendChild(shelf);
       const cards = new Map(), links = new Map();
@@ -5030,25 +5031,26 @@ export class UI {
         if (chosen) return;
         if (current) {
           cards.get(current.id).setAttribute('aria-pressed', 'false');
-          links.get(current.style).removeAttribute('aria-current');
+          links.get(attrForMode(current.style)).removeAttribute('aria-current');
         }
         current = c;
         cards.get(c.id).setAttribute('aria-pressed', 'true');
-        links.get(c.style).setAttribute('aria-current', 'true');
+        links.get(attrForMode(c.style)).setAttribute('aria-current', 'true');
         spot.show(c.id, swing);
       };
       let n = 0;
-      for (const st of STYLES) {
-        const group = CLASSES.filter((c) => c.style === st.id);
+      for (const { id, blurb } of groups) {
+        const group = CLASSES.filter((c) => attrForMode(c.style) === id);
+        const name = ATTR_NAMES[id];
         const sec = document.createElement('section');
         sec.className = 'class-section';
-        const sectionId = `class-style-${st.id}`;
+        const sectionId = `class-attribute-${id}`;
         sec.id = sectionId;
         sec.setAttribute('aria-labelledby', `${sectionId}-heading`);
-        sec.innerHTML = `<div class="class-head"><h3 id="${sectionId}-heading" tabindex="-1">${st.name}</h3><span>${st.blurb}</span></div>`;
+        sec.innerHTML = `<div class="class-head"><h3 id="${sectionId}-heading" tabindex="-1">${name}</h3><span>${blurb}</span></div>`;
         const link = document.createElement('a');
         link.href = `#${sectionId}`;
-        link.textContent = st.name;
+        link.textContent = name;
         link.addEventListener('click', (event) => {
           event.preventDefault();
           if (chosen) return;
@@ -5056,7 +5058,7 @@ export class UI {
           body.scrollTop += sec.getBoundingClientRect().top - body.getBoundingClientRect().top - shelf.offsetHeight - 9;
           sec.querySelector('h3').focus({ preventScroll: true });
         });
-        links.set(st.id, link);
+        links.set(id, link);
         roles.appendChild(link);
         const grid = document.createElement('div');
         grid.className = 'dialogue-options class-grid';

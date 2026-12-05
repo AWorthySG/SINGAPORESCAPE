@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
 import { drawFisherVest, PROFESSION_RIG_PARTS, professionRigSrc } from '../src/render/professionArt.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
@@ -88,6 +89,23 @@ test('updated item artwork replaces the previous cache on the first online visit
   setOffline(true);
   assert.equal(await request(path), revised);
   assert.equal(requests.at(-1)[1], undefined);
+});
+
+test('the Civil Servant weapon and ability stickers load the new briefcase artwork', async () => {
+  const { previous, revised, request, seed, setOffline } = artworkCache();
+  const revision = '?v=top-secret-briefcase';
+  const stickers = [
+    ...['bronze_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard'].map((id) => [itemArtSrc(id), itemIconSVG(id)]),
+    ...['log_case', 'case_closed', 'service_counter', 'final_approval'].map((id) => [`assets/icons/ability-${id}.webp`, abilityIconHTML(id)]),
+  ];
+  for (const [path, html] of stickers) {
+    assert.ok(html.includes(`src="${path}${revision}"`));
+    seed(path);
+    setOffline(true);
+    assert.equal(await request(path + revision), previous);
+    setOffline(false);
+    assert.equal(await request(path + revision), revised);
+  }
 });
 
 test('re-exported life-skill art loads fresh and falls back to the last cached picture offline', async () => {

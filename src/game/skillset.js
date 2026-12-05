@@ -101,7 +101,7 @@ export class Skills {
   get magic() { return this.level('magic'); }
   get slayer() { return this.level('slayer'); }
 
-  /** Use Agility for Dance classes. Other classes retain their existing
+  /** Use Agility for the Dancer. Other classes retain their existing
    *  overall combat rating and attribute point progression. */
   agilityForCombatRating() {
     if (this.agilityOnly()) return this.agility;
