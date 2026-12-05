@@ -3660,11 +3660,11 @@ export class UI {
       body.innerHTML = `<div class="modal-hint">How many ${escapeHtml(name)} go on this fire? You have ${formatNumber(have)}. More logs make a bigger fire that burns longer and warms you more, from further away.</div>`;
       const row = document.createElement('div');
       row.className = 'dialogue-options';
-      for (const n of [...new Set([1, 5, 10, 25].filter((k) => k < have)), have]) {
+      for (const n of [...[1, 5, 10, 25, 100].filter((k) => k < have), have]) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'dialogue-option';
-        b.textContent = n === have ? `All ${formatNumber(have)}` : String(n);
+        b.textContent = n === have && n !== 100 ? `All ${formatNumber(have)}` : String(n);
         b.addEventListener('click', () => { this.closeModal(); g.startFiremaking(logId, n); });
         row.appendChild(b);
       }
