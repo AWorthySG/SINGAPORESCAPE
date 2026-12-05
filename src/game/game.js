@@ -2209,9 +2209,7 @@ export class Game {
     const safe = this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj);
     trip ??= this._kampongWorkshopWalk([obj]) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
     const modal = this.ui?.modal;
-    const previous = this.activeRoute;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start));
-    if (ok) this._showManualRoute(obj.def.name, trip, previous);
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
@@ -2255,18 +2253,33 @@ export class Game {
 
   /** Start the next leg only after the whole destination has a route. Once
    *  ashore, recalculate with the current map, fare and safety conditions. */
-  _followTravel(trip, finish, resume) {
+  _followTravel(trip, finish, resume, { label, boss = null } = {}) {
     if (!trip || !this.player.alive) return false;
     const manualTravel = !this._autoTrip;
     const next = manualTravel ? resume : () => this._autoRun(resume);
+    const previous = this.activeRoute;
+    let started;
     if (trip.boarding) {
       const target = trip.boarding;
-      return this.beginAction({ type: 'travelboard', target, resume: next, manualTravel }, target, false, trip.path);
+      started = this.beginAction({ type: 'travelboard', target, resume: next, manualTravel }, target, false, trip.path);
+    } else {
+      if (trip.st && (!this._mrtCanHop() || !this.travelTo(trip.st.id, true))) return false;
+      const landing = trip.ferry;
+      started = landing ? this.beginAction({ type: 'ferry', obj: landing, target: landing, onLand: next, manualTravel }, landing, true, trip.path)
+        : finish(trip.path);
     }
-    if (trip.st && (!this._mrtCanHop() || !this.travelTo(trip.st.id, true))) return false;
-    if (!trip.ferry) return finish(trip.path);
-    const landing = trip.ferry;
-    return this.beginAction({ type: 'ferry', obj: landing, target: landing, onLand: next, manualTravel }, landing, true, trip.path);
+    // An adjacent connection can start the next leg inside beginAction.
+    if (started && previous === this.activeRoute) {
+      const p = this.player, goal = trip.goal;
+      const transit = p.action?.type === 'ferry' || p.action?.type === 'travelboard';
+      this.activeRoute = {
+        x: goal.x, y: goal.y,
+        label: label || goal.npc?.name || goal.name || goal.def?.name || this.world.zoneAt(goal.x, goal.y)?.name || 'Map pin',
+        leg: routeLeg(trip, this.world), path: p.path, action: p.action, transit, boss, manualTravel,
+      };
+      this.bus.emit('route');
+    }
+    return started;
   }
 
   _travelAction(trip, start, resume) {
@@ -6941,7 +6954,7 @@ export class Game {
   cancelManualTravel() {
     const p = this.player;
     const walking = !p.action && p.path === this._manualWalk && (p.isMoving || p.path.length);
-    if (!p.alive || p.stick || !(walking || p.action?.manualTravel || this.routeInfo())) return false;
+    if (!p.alive || p.stick || !(walking || p.action?.manualTravel || this.routeInfo()?.manualTravel)) return false;
     p.stop();
     p.clearAction();
     this._manualWalk = null;
@@ -6956,9 +6969,18 @@ export class Game {
   routeInfo() {
     const route = this.activeRoute, p = this.player;
     if (!route || !p.alive || p.stick) return null;
-    const following = route.action ? route.action === p.action && (p.action.manualTravel || p.isMoving || p.path.length)
+    const following = route.action ? route.action === p.action && (route.transit || p.isMoving || p.path.length)
       : !p.action && route.path === p.path && (p.isMoving || p.path.length);
     return following ? route : null;
+  }
+
+  travelDestination() {
+    const route = this.routeInfo(), p = this.player;
+    if (route) return route;
+    if (!p.alive || p.stick || p.action?.type === 'attack') return null;
+    const end = p.path.at(-1);
+    return end ? { x: end.x, y: end.y, label: p.action?.obj?.def?.name || p.action?.npc?.name
+      || this.world.zoneAt(end.x, end.y)?.name || 'Map pin' } : null;
   }
 
   _followingBossTrip() {
@@ -6967,29 +6989,18 @@ export class Game {
       && (this.routeInfo() || (track.arrived == null && (track.fought || this.player.action?.type === 'attack'))));
   }
 
-  _showManualRoute(label, trip, previous, boss = null) {
-    // An adjacent ferry can complete inside _followTravel and its continuation
-    // can already have installed the next leg.
-    if (this._autoTrip || previous !== this.activeRoute) return;
-    const p = this.player;
-    this.activeRoute = { label, leg: routeLeg(trip, this.world), path: p.path, action: p.action, boss };
-    this.bus.emit('route');
-  }
-
   /** The world map snaps a blocked destination to a nearby dry tile. */
   walkToFar(tile) {
     if (!this.player.alive) return false;
     this._autoLife = null; this.autoGatherBest = null;
     const t = this._nearestFree(tile.x, tile.y);
     const trip = t && planTravel(this, [t]);
-    const previous = this.activeRoute;
     const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
-    }, () => this.walkToFar(tile));
+    }, () => this.walkToFar(tile), tile);
     if (ok && !this._autoTrip) {
       if (tile.label) rememberDestination(this, tile);
-      this._showManualRoute(tile.label || this.world.zoneAt(t.x, t.y)?.name || 'Map pin', trip, previous, tile.boss);
     }
     if (!ok) this.msg("I can't find a path there.");
     return !!ok;
