@@ -904,7 +904,9 @@ export class Game {
         this.equipment.set('legs', 'bronze_scout_breeches');
       } else {
         this.equipment.set('head', 'coif');
-        this.equipment.set('body', 'studded_body');
+        // A new Fisher can put the hide vest back on after changing gear.
+        this.equipment.set('body', classId === 'fisher' ? 'hide_vest' : 'studded_body');
+        if (classId === 'fisher') this.inventory.add('studded_body', 1);
         this.equipment.set('legs', 'leather_chaps');
       }
       if (!getItem(starter).equip.noAmmo) this.inventory.add('bronze_arrow', 999);

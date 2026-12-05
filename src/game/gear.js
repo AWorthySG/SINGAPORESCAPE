@@ -16,8 +16,8 @@ const STAT_KEYS = Object.keys(STAT_LABELS);
 export const STAT_HELP = [
   ['Attack', 'melee attack: a quarter of it adds to Melee power'],
   ['Melee power', 'how hard your melee hits are (the old Strength bonus)'],
-  ['Ranged / Magic', 'damage for bows and staves'],
-  ['Dance', 'the Dancer\'s damage with whips'],
+  ['Ranged / Magic', 'damage with ranged weapons or spells'],
+  ['Dance', 'damage with whips, war fans and delivery bags'],
   ['Defence', 'how often enemies miss you'],
   ['Speed', 'time between swings — lower is faster'],
   ['Armour pierce', 'extra damage on every hit, as a % (plate armour)'],
