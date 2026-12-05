@@ -3929,7 +3929,7 @@ export class Game {
   /** What a ranged weapon fires: bow arrows and crossbow bolts share a flight
    *  clock, while bullets and thrown weapons have their own effects. */
   _shotKind(wpn) {
-    if (wpn?.weaponType === 'casting_rod') return 'bobber';
+    if (wpn?.weaponType === 'casting_rod') return 'rod_hook';
     return wpn?.coins ? 'coin' : wpn?.weaponType === 'pistol' || wpn?.weaponType === 'rifle' ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
@@ -3947,10 +3947,10 @@ export class Game {
     const life = kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
-          : kind === 'bobber' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
+          : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6, color, life, maxLife: life,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
-      arc: kind === 'arrow' || kind === 'bobber' ? Math.min(22, dist * 0.09) : 0,
+      arc: kind === 'arrow' || kind === 'rod_hook' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
       crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
