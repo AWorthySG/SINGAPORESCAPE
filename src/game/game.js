@@ -7286,7 +7286,7 @@ export class Game {
     const base = baseGearGame(this), mode = this.combatMode();
     const cmp = !offhand || canDualPair(this.equipment.get('shield'), main)
       ? compareGear(s.id, base.equipment, slot, null, mode) : null;
-    // A better piece takes over the old one's refine and enchantments (carry.js),
+    // A better piece can take over the old one's upgrades (carry.js),
     // worked out before the swap while the old piece is still the one worn.
     const carry = planCarry(this.equipment, s.id, slot, q, { upgrade: opts.carryUpgrade });
     this.inventory.removeAt(index, 1);

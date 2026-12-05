@@ -3,9 +3,9 @@ import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noS
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
-import { canDualPair, canDualWield, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
+import { canDualPair, isTackleBox, offhandBlocked } from './equipment.js';
 import { STAT_LABELS, compareGear, swingBeats, weaponStyle } from './gear.js';
-import { baseGearGame, dpsWith } from './gearscore.js';
+import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
 
@@ -82,8 +82,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const base = baseGearGame(game), preview = base.equipment;
   const { verdict } = compareGear(id, preview, slot, null, game.combatMode?.());
   const off = eq.get('shield');
-  const stowed = slot === 'weapon' && off && (offhandBlocked(id, off)
-    || (canDualWield(off) && !canDualPair(id, off))) ? off : null;
+  const stowed = slot === 'weapon' && stowsOffhand(id, off) ? off : null;
   // Damage follows the combat rules for the two clean loadouts. Only show
   // it for a piece you can wear, of the style you fight with.
   const sameStyle = baseSlot !== 'weapon' || !worn || getItem(worn).equip.slot !== 'weapon' || weaponStyle(worn) === weaponStyle(id);
@@ -97,6 +96,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   preview.set(slot, id);
   if (stowed) preview.clearSlot('shield');
   const afterSets = preview.activeSets();
+  const glyphsAfter = carry?.glyphs?.next ?? game.enchanting?.on(id) ?? [];
 
   return {
     id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage, verdict,
@@ -106,7 +106,6 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
     twoHanded: isTwoHanded(id),
     style: item.equip.style || null,
     styleFits: preview.styleFits(id),
-    // Glyphs (Enchanting) belong to the item, like refine stars: the worn piece's stay with it, the new piece brings its own.
-    glyphs: { worn: worn ? (game.enchanting?.on(worn) || []).map((g) => glyphLabel(g)) : [], next: (game.enchanting?.on(id) || []).map((g) => glyphLabel(g)) },
+    glyphs: { worn: (game.enchanting?.on(worn) || []).map(glyphLabel), next: glyphsAfter.map(glyphLabel) },
   };
 }

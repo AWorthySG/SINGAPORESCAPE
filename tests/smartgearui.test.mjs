@@ -376,7 +376,7 @@ test('Equip best says what went on, and puts away stale "Wear it" notes', async 
   assert.ok(note, 'a note on screen');
   assert.equal(note.tag, 'equipbest');
   assert.match(note.html, /Best in slot:<\/b> Starmetal sword ★9/);
-  assert.match(note.html, /your ★ and lines carried over/);
+  assert.match(note.html, /upgrades carried over/);
   assert.equal(equipBestNoteHTML([]), '&#10003; You already wear your best gear.');
   let inline = '';
   ui.showEquipBestResult = (html) => { inline = html; return true; };

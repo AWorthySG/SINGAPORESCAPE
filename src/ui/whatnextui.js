@@ -87,7 +87,7 @@ export function watchGoals(ui) {
 // ---------------- "Wear it" when loot beats your gear ----------------
 /** What Equip best just did, for the notice lane (it says so in the chat too,
  *  but the chat is folded away on a phone): the pieces that went on (up to
- *  three, the weapon first) and whether their ★ and lines came across.
+ *  three, the weapon first) and whether their upgrades came across.
  *  `changes`: bestpick.js wornChanges; `game` (optional) adds each piece's ★. */
 export function equipBestNoteHTML(changes, game = null) {
   const on = (changes || []).filter((c) => c.to).sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon'));
@@ -99,7 +99,7 @@ export function equipBestNoteHTML(changes, game = null) {
   });
   const list = on.length > 3 ? `${named.join(', ')} and ${on.length - 2} more`
     : named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
-  return `<b>&#10003; Best in slot:</b> ${list}${on.some((c) => c.carried) ? ' · your ★ and lines carried over' : ''}`;
+  return `<b>&#10003; Best in slot:</b> ${list}${on.some((c) => c.carried) ? ' · upgrades carried over' : ''}`;
 }
 
 /** Watch the pack: when a piece turns up that beats what you wear, say so once
