@@ -38,7 +38,7 @@ import { getItem } from '../data/items.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
-import { openSkillGuide as openGuide, gatherPicksHTML } from './skillguideui.js';
+import { openSkillGuide as openGuide, gatherPicksHTML, openItemSourcePanel } from './skillguideui.js';
 import { OBJECTS } from '../data/objects.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
 import { DAILY_COUNT } from '../game/learning.js';
@@ -1690,7 +1690,7 @@ export class UI {
     else if (s.id.startsWith('clue_scroll_')) this.game.readClue(i);
     else if (s.id.startsWith('reward_casket_')) this.game.openCasket(i);
     else if (s.id === 'birds_nest') this.game.openNest(i);
-    else this.game.msg(item.examine, 'system');
+    else openItemSourcePanel(this, s.id);
   }
 
   _invContext(i, e) {
@@ -1773,7 +1773,7 @@ export class UI {
     }
     opts.push({ label: 'Drop', target: item.name, fn: () => this.game.dropItem(i, (n) => typeof confirm !== 'function'
       || confirm(`Drop all ${n.toLocaleString()} ${item.name}? Things left on the ground vanish after about 3 minutes.`)) });
-    opts.push({ label: 'Info', target: item.name, fn: () => openEntry(this, 'item', s.id) });   // its encyclopedia page
+    opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
   }
