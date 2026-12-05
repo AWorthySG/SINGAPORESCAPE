@@ -1,6 +1,7 @@
 import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
 
 const FISHER_GATHERING_BONUS = 50;
+export const FISHER_BLEED = { share: 0.01, secs: 8, stacks: 30 };
 export const fisherGatheringRate = (classId) => classId === 'fisher' ? 1 + FISHER_GATHERING_BONUS / 100 : 1;
 
 // Keep the class identities and weapon families together. The item and boss
@@ -10,7 +11,7 @@ export const PROFESSIONS = [
     weaponName: 'woks', icon: '🍳', desc: 'Build Heat with spatula taps, then spend it on a wok sweep that catches the crowd.' },
   { id: 'fisher', name: 'Fisher', weapon: 'casting_rod', style: 'ranged', armour: 'hide', secondary: 'crossbow',
     weaponName: 'combat rods', icon: '🎣',
-    desc: `Fish and dive ${FISHER_GATHERING_BONUS}% faster. Basic casts splash into nearby foes and reel regular enemies one step closer. Keep casting at one foe to build Tension for a heavy hit.` },
+    desc: `Fish and dive ${FISHER_GATHERING_BONUS}% faster. Basic casts splash into nearby foes and reel regular enemies one step closer. Keep casting at one foe to build Tension for a heavy hit. Direct hits inflict a bleed that stacks up to ${FISHER_BLEED.stacks} times.` },
   { id: 'tailor', name: 'Tailor', weapon: 'thread_spool', style: 'magic', armour: 'robes', secondary: 'wand',
     weaponName: 'thread spools', icon: '🧵', desc: 'Lay Stitches on a foe, then pull the thread to open a seam in its armour.' },
   { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'dance', armour: 'dancewear', secondary: 'fan',

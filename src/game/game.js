@@ -124,6 +124,7 @@ import { Pets } from './pets.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
+import { FISHER_BLEED } from '../data/professions.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
@@ -291,6 +292,7 @@ export const SHORTBOW_ARROWS = 3;
 export const WOUNDS = {
   poison: { chance: 0.35, share: 0.06, secs: 8, stacks: 5, color: '#6cc24a', label: 'Poisoned' },
   bleed: { chance: 0.4, share: 0.1, secs: 4, stacks: 3, color: '#d23a3a', label: 'Bleeding' },
+  fisherBleed: { ...FISHER_BLEED, color: '#d23a3a', label: 'Bleeding', exact: true },
   holyfire: { chance: 1, ...Zealot.HOLY_FIRE, color: '#ffc93a', label: 'Holy fire', magic: true, exact: true },   // (zealot.js)
 };
 /** One stack's damage a second: `share` of the hit, at least 1 and whole for a
@@ -3866,8 +3868,18 @@ export class Game {
    *  while. Poison is slow and stacks deep; bleeding is shorter and sharper.
    *  Both get past armour (the damage is already inside). */
   _woundFoe(npc, hit) {
+    if (!npc.alive || npc.hp <= 0) return;
+    if (this.jobClass === 'fisher') {
+      const W = WOUNDS.fisherBleed;
+      const w = npc.wounds || (npc.wounds = {}), list = w.fisherBleed || (w.fisherBleed = []);
+      if (!list.length) this.spawnSparkle(npc, W.color, 5);
+      if (list.length >= W.stacks) list.shift();
+      list.push({ perSec: woundPerSec(W, hit, W.share), left: W.secs });
+      for (const stack of list) stack.left = W.secs;
+      return;
+    }
     const kind = WOUND_BY_WEAPON[this.weaponType()];
-    if (!kind || !npc.alive || npc.hp <= 0) return;
+    if (!kind) return;
     const W = WOUNDS[kind];
     if (Math.random() >= W.chance) return;
     const w = npc.wounds || (npc.wounds = {});
@@ -3896,7 +3908,7 @@ export class Game {
           const list = w[kind];
           if (!list?.length || n.hp <= 0) continue;
           let d = list.reduce((t, s) => t + s.perSec, 0);
-          // An exact burn (holy fire) deals whole points and carries the fraction to the next second.
+          // Exact wounds deal whole points and carry the fraction to the next second.
           if (WOUNDS[kind].exact) { const r = d + (w[kind + 'Rest'] || 0); d = Math.floor(r); w[kind + 'Rest'] = r - d; }
           d = Math.min(n.hp, d);
           for (const s of list) s.left--;

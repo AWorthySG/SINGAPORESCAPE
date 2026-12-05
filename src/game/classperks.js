@@ -11,6 +11,7 @@ import { canDualWield } from './equipment.js';
 import { CHI, MONK_DODGE } from './monk.js';
 import { PRIEST } from './priest.js';
 import { ZEALOT, HOLY_FIRE } from './zealot.js';
+import { FISHER_BLEED } from '../data/professions.js';
 import { LIFE_COST_FLOOR } from '../data/abilities.js';
 const pct = (f) => Math.round(f * 100);
 
@@ -68,6 +69,8 @@ export function classPerks(classId) {
   const w = starterWeapon(classId);
   const eq = getItem(w).equip || {};
   const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
+  if (classId === 'fisher') out.push({ icon: '🩸', label: 'Barbed Hook',
+    text: `Each direct hit adds a bleed for ${pct(FISHER_BLEED.share)}% of its damage per second, up to ${FISHER_BLEED.stacks} stacks. Hitting again refreshes all stacks for ${FISHER_BLEED.secs}s.` });
   const miningRate = classGatheringRate(classId, 'mining');
   if (miningRate > 1) out.push({ icon: '⛏️', label: 'Gathering', text: `${pct(miningRate - 1)}% faster Mining and Woodcutting` });
   const hunterRate = classGatheringRate(classId, 'hunter');
