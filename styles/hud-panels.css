@@ -312,9 +312,32 @@
 }
 
 #game-root #sidepanel #inventory-grid .inv-slot.filled {
-  background: linear-gradient(155deg, #fffef9, #faf0dc);
-  border-color: #c4a67e;
+  background: linear-gradient(155deg, #fffef9, var(--bag-item-tint, #faf0dc) 83%);
+  border-color: var(--bag-item-border, #c4a67e);
   box-shadow: inset 0 1px #fff, 0 1px 1px #71552a15;
+}
+
+[data-bag-type="gear"] { --bag-item-tint: #c6def9; --bag-item-border: #769ac4; }
+[data-bag-type="tool"] { --bag-item-tint: #dbe2e9; --bag-item-border: #8c9aaa; }
+[data-bag-type="food"] { --bag-item-tint: #f9cbb7; --bag-item-border: #c7846a; }
+[data-bag-type="potion"] { --bag-item-tint: #f5c7dc; --bag-item-border: #bd7799; }
+[data-bag-type="plant"] { --bag-item-tint: #d2e7b2; --bag-item-border: #8ba36b; }
+[data-bag-type="mineral"] { --bag-item-tint: #bfe7df; --bag-item-border: #6da79a; }
+[data-bag-type="magic"] { --bag-item-tint: #dfd1f6; --bag-item-border: #a387c4; }
+[data-bag-type="ammo"] { --bag-item-tint: #f0d2a5; --bag-item-border: #b49259; }
+[data-bag-type="currency"] { --bag-item-tint: #ffeb9f; --bag-item-border: #baa052; }
+[data-bag-type="material"] { --bag-item-tint: #e9dcc6; --bag-item-border: #aa987e; }
+
+.bag-item-type {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--bag-item-border, #c4a67e);
+  border-radius: 5px;
+  background: var(--bag-item-tint, #faf0dc);
+  color: #203b44;
+  font-size: var(--fs-xs);
+  font-weight: 700;
 }
 
 #game-root #sidepanel #inventory-grid .inv-slot:has(> .q-pip) {
@@ -479,7 +502,7 @@
 
 @media (hover: hover) {
   #game-root #sidepanel #panel-tabs .tab-btn:not(.active):hover { background: #2e5056; }
-  #game-root #sidepanel #inventory-grid .inv-slot.filled:hover { background: #fbebcb; border-color: var(--menu-action); }
+  #game-root #sidepanel #inventory-grid .inv-slot.filled:hover { background: var(--bag-item-tint, #fbebcb); border-color: var(--menu-action); }
   #game-root #context-menu .ctx-item:hover,
   #game-root #settings-panel :is(.set-jump button, .set-act, .acct-open):hover { background: #f5e7cb; }
 }
