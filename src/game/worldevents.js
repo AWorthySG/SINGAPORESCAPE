@@ -589,7 +589,7 @@ export class WorldEvents {
 
   ownsTravel(event = this.active) {
     const route = event?.travelRoute;
-    return !!route && this.game.routeInfo() === route && this.game.player.path === route.path;
+    return !!route && this.game.routeInfo() === route;
   }
 
   /** Walk to an accessible tile beside the event, taking normal transit where useful. */

@@ -19,7 +19,7 @@ function setup(options) {
     showBanner: UI.prototype.showBanner,
     noticeAct: UI.prototype.noticeAct,
     startMapTravel: UI.prototype.startMapTravel,
-    openWorldMap(focus) { maps.push(focus); this.modal = {}; },
+    openWorldMap(focus, { back } = {}) { maps.push(focus); this.modal = { back }; },
     closeModal() { this.modal = null; },
     renderQuestPanel() {},
     hideContextMenu() {},
@@ -66,7 +66,11 @@ test('an Ancient tree announcement starts a walk to the tree and can open its li
   const map = eventControl(announcement.html, 'eventmap');
   assert.equal(go, `eventgo:${tree.id}`);
   assert.equal(map, `eventmap:${tree.id}`);
+  const back = () => {};
+  ui.rememberModal = () => back;
+  ui.modal = { title: 'Gear Guide' };
   assert.equal(ui.noticeAct(map), true);
+  assert.equal(ui.modal.back, back, 'the event map keeps the open window as Back');
   assert.deepEqual(maps.at(-1), { x: node.x, y: node.y, label: tree.name, eventId: tree.id });
   assert.equal(game.routeInfo(), null, 'opening a pin does not move the player');
 
@@ -102,6 +106,7 @@ test('the tracker and Journal lead to a meteor beside its blocked tile', () => {
     addEventListener(type, listener) { if (type === 'click') trackerClicks.push(listener); },
     classList: { toggle() {} },
   };
+  ui._trkChoice = `event:${meteor.id}`;
   UI.prototype.renderTracker.call(ui);
   assert.match(ui.el.tracker.innerHTML, /trk-event-go/);
   const go = eventControl(ui.el.tracker.innerHTML, 'eventgo');

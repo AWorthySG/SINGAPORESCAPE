@@ -49,8 +49,12 @@ export function runWorldEventNotice(ui, action) {
   const we = ui.game.worldEvents, id = Number(match[2]);
   const ev = we?.current(id);
   if (!ev) ui.game.msg('That world event has ended.', 'system');
-  else if (match[1] === 'eventmap') ui.openWorldMap({ x: ev.x, y: ev.y, label: ev.name, eventId: ev.id });
-  else we.travel(id);
+  else if (match[1] === 'eventmap') {
+    const backLabel = ui.modal?.title;
+    const back = ui.rememberModal?.();
+    ui.openWorldMap({ x: ev.x, y: ev.y, label: ev.name, eventId: ev.id }, { back });
+    if (back) ui.setModalBack?.(back, backLabel);
+  } else we.travel(id);
   return true;
 }
 
