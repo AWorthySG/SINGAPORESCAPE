@@ -1502,7 +1502,7 @@ export class Renderer {
       }
       if (e.type !== 'projectile') continue;
       const t = fxProgress(e);
-      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'quiz_paper') {
+      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'marking_pen' || e.kind === 'quiz_paper') {
         drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
         continue;
       }

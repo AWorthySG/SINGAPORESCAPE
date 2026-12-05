@@ -17,7 +17,7 @@ export const PROFESSIONS = [
   { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'dance', armour: 'dancewear', secondary: 'fan',
     weaponName: 'delivery bags', icon: '📦', desc: 'Build Momentum with steps and swings, then drive it into a delivery bag strike.' },
   { id: 'tuition_teacher', name: 'Tuition Teacher', weapon: 'workbook', style: 'magic', armour: 'robes', secondary: 'orb',
-    weaponName: 'workbooks', icon: '📗', desc: 'Build up Revision with worked examples, then mark the test in a burst that reaches nearby foes.' },
+    weaponName: 'workbooks', icon: '📗', desc: 'Cast four school subjects with a red marking pen. Build Revision with worked examples, then send quiz papers flying at nearby foes.' },
   { id: 'civil_servant', name: 'Civil Servant', weapon: 'clipboard', style: 'melee', armour: 'plate', secondary: 'toya',
     weaponName: 'clipboards', icon: '📋', desc: 'Build Resolve by holding your ground under pressure, then close the case with a heavy clipboard strike.' },
 ];

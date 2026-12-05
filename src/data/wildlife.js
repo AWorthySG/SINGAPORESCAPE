@@ -53,14 +53,17 @@ export const WILDLIFE = [
   { family: 'bronze_pistol_shrimp', sprite: 'crab', color: '#bc693f', zone: 'Pulau Ubin', site: [215, 71], hunt: true,
     forms: [['bronze_pistol_shrimp', 'Bronze Pistol Shrimp', 24], ['knobclaw_pistol_shrimp', 'Knobclaw Pistol Shrimp', 42]],
     move: { name: 'Snap Shot', pattern: 'single', delay: 3 }, drop: 'raw_crescent_grunter', material: 'pistol_shrimp_shell',
+    gear: 'rhu_surf_rod', task: { name: 'Pistol shrimp', req: 30, min: 14, max: 24 },
     lore: 'It raises its oversized claw before snapping a burst of water at the marked tile. Its discarded shell makes a sturdy rod guide.' },
   { family: 'longfin_reef_squid', sprite: 'jellyfish', color: '#ca8067', zone: 'Changi Coast', site: [282, 61], hunt: true,
     forms: [['longfin_reef_squid', 'Longfin Reef Squid', 46], ['dusky_reef_squid', 'Dusky Reef Squid', 64]],
     move: { name: 'Ink Bloom', pattern: 'nova', delay: 4 }, drop: 'raw_longfin_squid', material: 'reef_squid_ink',
+    gear: 'rhu_shortbow', task: { name: 'Reef squid', req: 50, min: 16, max: 28 },
     lore: 'Its mantle darkens before it sends out a ring of ink. Back away as the colour changes. Paper makers prize the pigment.' },
   { family: 'malayan_flying_frog', sprite: 'beast', color: '#698b38', zone: 'Mandai Rainforest', site: [506, 230], hunt: true,
     forms: [['malayan_flying_frog', 'Malayan Flying Frog', 155], ['amberfoot_glider', 'Amberfoot Glider', 191]],
     move: { name: 'Canopy Leap', pattern: 'tracking', delay: 5 }, drop: 'damar_resin', material: 'flying_frog_membrane',
+    gear: 'mandai_canopy_ring', task: { name: 'Flying frogs', req: 85, min: 18, max: 32 },
     lore: 'Its wide webs catch the air when it drops from a branch. Wait for the landing mark to shift before sidestepping.' },
 ];
 

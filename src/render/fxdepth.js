@@ -6,7 +6,7 @@ const MOTE = '#fff6d9';
 
 export const fxProgress = (effect) => clamp01(1 - effect.life / effect.maxLife);
 export const fxFade = (phase) => 1 - smooth(phase);
-const PLAIN_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken', 'rod_hook', 'sewing_needle', 'quiz_paper']);
+const PLAIN_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken', 'rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper']);
 export const isSpellShot = (shot) => !PLAIN_SHOTS.has(shot.kind);
 
 /** The line follows the rod, while the hook flies from its release point. */

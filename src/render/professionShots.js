@@ -1,5 +1,5 @@
-// The small silhouettes do the work at any zoom. The chosen spell still
-// colours a Tailor's thread or the edge of a Tuition Teacher's paper.
+// The chosen spell colours a Tailor's thread or the ruling on a Tuition
+// Teacher's worksheet. The marking pen keeps its red enamel.
 import { clamp01, smooth } from './motionkit.js';
 import { drawRodHook, fxRing } from './fxdepth.js';
 
@@ -45,12 +45,17 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       ctx.rotate(Math.atan2(dy, dx));
       drawNeedle(ctx, shot, t, calm, accents);
     }
-  } else if (contact) {
-    const marks = shot.ability === 'full_marks';
-    drawPage(ctx, shot, (marks ? 9 : 6) + (calm ? 0 : progress * 2), true);
+  } else if (shot.kind === 'marking_pen') {
+    if (contact) drawMark(ctx, 6 + (calm ? 0 : progress * 2));
+    else {
+      ctx.rotate(Math.atan2(dy, dx));
+      drawMarkingPen(ctx, shot);
+    }
   } else {
-    ctx.rotate(Math.atan2(dy, dx));
-    drawPage(ctx, shot, 6, !calm && (t < 0.16 || t > 0.88), false);
+    const marked = shot.ability === 'full_marks' || contact;
+    const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
+    if (!contact && !calm) ctx.rotate(Math.sin(t * 8) * 0.35);
+    drawWorksheet(ctx, shot, size, marked);
   }
   ctx.restore();
 }
@@ -91,29 +96,46 @@ function drawStitches(ctx, shot, progress, calm) {
   ctx.strokeStyle = shot.color || '#b45d9e'; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
-function drawPage(ctx, shot, size, open, marked = true) {
-  ctx.fillStyle = PAPER;
-  ctx.strokeStyle = INK; ctx.lineWidth = 1.35;
+function drawMarkingPen(ctx, shot) {
+  ctx.lineWidth = 1.35;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = shot.crit ? '#e75053' : MARK;
   ctx.beginPath();
-  if (open) {
-    ctx.moveTo(-size, -size * 0.65); ctx.lineTo(size * 0.63, -size * 0.65);
-    ctx.lineTo(size, -size * 0.29); ctx.lineTo(size, size * 0.65); ctx.lineTo(-size, size * 0.65);
-  } else {
-    ctx.moveTo(size * 1.45, 0); ctx.lineTo(-size * 1.15, -size * 0.62);
-    ctx.lineTo(-size * 0.54, 0); ctx.lineTo(-size * 1.15, size * 0.62);
-  }
+  ctx.moveTo(-8, -2.8); ctx.lineTo(4, -2.8); ctx.lineTo(7, -1.3);
+  ctx.lineTo(7, 1.3); ctx.lineTo(4, 2.8); ctx.lineTo(-8, 2.8);
+  ctx.quadraticCurveTo(-10, 0, -8, -2.8);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = shot.color || '#7298b3'; ctx.lineWidth = 0.9;
+  ctx.fillStyle = '#e1e9ec';
+  ctx.beginPath(); ctx.moveTo(6.4, -1.1); ctx.lineTo(10, 0); ctx.lineTo(6.4, 1.1);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ffe1d7'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(-7, -1.6); ctx.lineTo(-2, -1.6); ctx.stroke();
+}
+
+function drawWorksheet(ctx, shot, size, marked) {
+  const halfHeight = size * 0.8;
+  const fold = size * 0.42;
+  ctx.fillStyle = PAPER;
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
   ctx.beginPath();
-  if (open) {
-    ctx.moveTo(-size * 0.71, -size * 0.27); ctx.lineTo(size * 0.42, -size * 0.27);
-    ctx.moveTo(-size * 0.71, 0); ctx.lineTo(size * 0.28, 0);
-    ctx.moveTo(-size * 0.71, size * 0.27); ctx.lineTo(size * 0.29, size * 0.27);
-  } else { ctx.moveTo(-size * 0.53, 0); ctx.lineTo(size * 1.24, 0); }
+  ctx.moveTo(-size, -halfHeight); ctx.lineTo(size - fold, -halfHeight);
+  ctx.lineTo(size, -halfHeight + fold); ctx.lineTo(size, halfHeight);
+  ctx.lineTo(-size, halfHeight); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(size - fold, -halfHeight); ctx.lineTo(size - fold, -halfHeight + fold);
+  ctx.lineTo(size, -halfHeight + fold); ctx.stroke();
+  ctx.strokeStyle = shot.color || '#7298b3';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.73, -halfHeight * 0.48); ctx.lineTo(size * 0.18, -halfHeight * 0.48);
+  ctx.moveTo(-size * 0.73, 0); ctx.lineTo(size * 0.65, 0);
+  ctx.moveTo(-size * 0.73, halfHeight * 0.48); ctx.lineTo(size * 0.27, halfHeight * 0.48);
   ctx.stroke();
-  if (marked) {
-    ctx.strokeStyle = MARK; ctx.lineWidth = shot.ability === 'full_marks' ? 2.5 : 1.6;
-    ctx.beginPath(); ctx.moveTo(-size * 0.32, size * 0.11); ctx.lineTo(0, size * 0.36);
-    ctx.lineTo(size * 0.61, -size * 0.39); ctx.stroke();
-  }
+  if (marked) drawMark(ctx, size * 0.75);
+}
+
+function drawMark(ctx, size) {
+  ctx.strokeStyle = PAPER; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-size * 0.65, 0); ctx.lineTo(-size * 0.13, size * 0.5);
+  ctx.lineTo(size * 0.76, -size * 0.61); ctx.stroke();
+  ctx.strokeStyle = MARK; ctx.lineWidth = 1.7; ctx.stroke();
 }

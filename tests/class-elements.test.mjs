@@ -26,6 +26,7 @@ import { fakeStorage } from '../tools/balance/common.mjs';
 
 const LIGHT = ['radiance', 'grace', 'judgement', 'sanctuary'];
 const FLAME = ['holyfire', 'wrath', 'ash', 'bloodprice'];
+const SUBJECTS = ['english', 'maths', 'science', 'socialstudies'];
 const SEVEN = ['wind', 'water', 'earth', 'fire', 'chaos', 'dark', 'blood'];
 
 const foe = (g, id, x, y, hp = 1e9) => {
@@ -75,12 +76,13 @@ test('a spell remembers whether its caster used a censer after a weapon swap', (
   assert.equal(projectiles().at(-1).el, thrown.el);
 });
 
-test('each class casts only its own elements: the Priest the Light path, the Zealot the Flame path, the rest the seven', () => {
+test('each class casts only its own elements: each dedicated spellbook and the shared seven', () => {
   assert.deepEqual(spellsFor('priest').map((s) => s.element), LIGHT);
   assert.deepEqual(spellsFor('zealot').map((s) => s.element), FLAME);
   for (const cls of ['wizard', 'sorcerer', 'swordsman', null]) assert.deepEqual(spellsFor(cls).map((s) => s.element), SEVEN, String(cls));
+  assert.deepEqual(spellsFor('tuition_teacher').map((s) => s.element), SUBJECTS);
   assert.deepEqual(WIZARD_ELEMENTS, SEVEN);
-  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['wizard', SEVEN]]) {
+  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['tuition_teacher', SUBJECTS], ['wizard', SEVEN]]) {
     const { g, t } = mk(cls);
     assert.ok(own.includes(g.bestSpell().element), `${cls}: best spell ${g.bestSpell().id}`);
     assert.ok(own.includes(g._autoSpellFor(t).element), `${cls}: auto element ${g._autoSpellFor(t).id}`);
@@ -119,6 +121,39 @@ test('the eight new elements: matchups with real races, an effect, hit numbers, 
   assert.equal(new Set(SPELLS.map((s) => s.tint)).size, SPELLS.length);
   // The level-1 spells take only the starter kit's runes.
   for (const cls of ['priest', 'zealot']) assert.deepEqual(spellsFor(cls)[0].runes, { air_rune: 1, mind_rune: 1 });
+});
+
+test('Tuition Teacher subjects change casting speed, pierce, splash and elite damage', () => {
+  const { g, t } = mk('tuition_teacher');
+  const [english, maths, science, socialStudies] = spellsFor('tuition_teacher');
+  assert.deepEqual([english, maths, science, socialStudies].map((s) => s.level), [1, 10, 25, 40]);
+  assert.equal(g.attackInterval(english), g.attackInterval(maths) * 0.8);
+  assert.equal(classSpell('wizard', english.id).element, 'wind');
+  assert.equal(classSpell('tuition_teacher', 'fire_strike'), english);
+
+  const armoured = foe(g, 'goblin', t.x + 1, t.y);
+  armoured.def = { ...armoured.def, sprite: 'golem' };
+  const original = ELEMENTS.maths.pierce;
+  const withMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
+  let withoutMaths;
+  try {
+    ELEMENTS.maths.pierce = 0;
+    withoutMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
+  } finally {
+    ELEMENTS.maths.pierce = original;
+  }
+  assert.ok(withMaths > withoutMaths, 'Maths pierce changes the damage that lands');
+
+  const outsideOrdinarySplash = foe(g, 'goblin', t.x + 3, t.y);
+  outsideOrdinarySplash.target = g.player;
+  g.npcs = [t, outsideOrdinarySplash];
+  withRandom(0.9, () => cast(g, t, english.id));
+  assert.equal(outsideOrdinarySplash.hp, outsideOrdinarySplash.maxHp);
+  withRandom(0.9, () => cast(g, t, science.id));
+  assert.ok(outsideOrdinarySplash.hp < outsideOrdinarySplash.maxHp);
+  assert.equal(ClassEl.castMult(g, t, socialStudies.element), 1);
+  assert.equal(ClassEl.castMult(g, { ...t, champion: true }, socialStudies.element), 1.3);
+  assert.equal(ClassEl.castMult(g, { def: { boss: true } }, socialStudies.element), 1.3);
 });
 
 test('Radiance (Dazzle): foes it hits miss an extra 25% of the time for 3s', () => {

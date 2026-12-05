@@ -227,7 +227,7 @@ export function prayerRows() {
  *  The Priest's and the Zealot's own elements say whose they are. */
 export function spellRows() {
   const races = (ids) => ids.map((r) => RACES[r]?.name || r).join(', ') || '-';
-  return SPELLS.map((s) => [`${ELEMENTS[s.element].icon} ${s.name}${s.cls ? ` (${s.cls === 'priest' ? 'Priest' : 'Zealot'} only)` : ''}`, num(s.level), ELEMENTS[s.element].effect,
+  return SPELLS.map((s) => [`${ELEMENTS[s.element].icon} ${s.name}${s.cls ? ` (${CLASS_BY_ID[s.cls].name} only)` : ''}`, num(s.level), ELEMENTS[s.element].effect,
     races(ELEMENTS[s.element].strong), races(ELEMENTS[s.element].weak)]);
 }
 
@@ -1035,7 +1035,18 @@ export const CHAPTERS = [
           'The life skills lean on each other: logs feed Firemaking, Fletching and Construction (as planks), ore becomes bars for Smithing (and nails for Construction), raw fish and meat go to Cooking, crops to Herblore.',
           () => `Some makes boost another skill. ${Object.entries(GATHER_CONSUMABLES).map(([s, c]) => `${AOrAn(itemName(c.id).toLowerCase())} in your pack adds ${pct(c.double)} double ${SKILL_BY_ID[s].name} yield`).join('; ')}. Herblore brews can raise Fishing, Hunter and Mining yields, and boss-fight meals cook from Hunter meat, farmed herbs and fish.`,
         ],
-        see: ['skills-overview', 'auto-gather', 'empyrean-life-skills'],
+        see: ['skills-overview', 'auto-gather', 'coast-and-canopy', 'empyrean-life-skills'],
+      },
+      {
+        id: 'coast-and-canopy', title: 'Coast and Canopy',
+        summary: 'Local hunts, working shores and workshop recipes in Ubin, Changi and Mandai.',
+        body: [
+          '**Pulau Ubin.** Chop rhu at Woodcutting 46, fish for crescent grunter at Fishing 51, and dig at the netmakers’ yard from Archaeology 52. The yard’s cord and shells from pistol shrimp go into the Rhu surf rod. Restore three netmakers’ relics for Curator Siti’s museum collection.',
+          '**Changi Coast.** Mine brine clay, forage sea purslane and fish for longfin squid. At the local wheel, turn the clay into salt-glaze jars for cooking and tea. At the paper press, combine saltgrass fibre with ink from reef squid. You can cook Changi purslane squid for a brief reduction in damage taken.',
+          '**Mandai Rainforest.** Gather Damar logs, glade ginger and resin, and mine garnets. Polish garnets at a crafting table to use them in rings and a mining infusion. Bring Changi ink paper and meet the local flying frogs to make a Damar resin wand.',
+          'Open the relevant Skill Guide and use **Go** to reach a source. The Monster Codex lists the wildlife and its drops, and the Slayer Master assigns all three families.',
+        ],
+        see: ['skill-chains', 'skills-overview', 'empyrean-life-skills'],
       },
       {
         id: 'empyrean-life-skills', title: 'Empyrean life skills',

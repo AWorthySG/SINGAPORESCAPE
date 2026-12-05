@@ -2956,7 +2956,7 @@ const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garde
   'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace',
   'sea_lettuce_bed', 'empyrean_reef'];
 const DIG_ART = ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig', 'kelong_dig', 'plantation_dig',
-  'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'changi_village_dig', 'mandai_kiln_dig', 'empyrean_archive', 'kampong_ruins-1'];
+  'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'changi_village_dig', 'mandai_kiln_dig', 'empyrean_archive', 'kampong_ruins-1', 'ubin_netmakers_dig'];
 const FARM_BED_BOX = [42, 36, 15];
 // A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
 // same fit and ground line, so the bed stays put through planting and harvest.

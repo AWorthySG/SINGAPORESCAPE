@@ -61,7 +61,7 @@ test('player shot arts wait for their own clip release and keep a full flight', 
     ['ninja', 'iron_chakram', 'shuriken', 'throw_wide'], ['merchant', 'iron_cane', 'coin', 'coin_toss'],
     ['fisher', 'bronze_casting_rod', 'rod_hook', 'rod_cast'],
     ['tailor', 'bronze_thread_spool', 'sewing_needle', 'spool_cast'],
-    ['tuition_teacher', 'bronze_workbook', 'quiz_paper', 'workbook_cast'],
+    ['tuition_teacher', 'bronze_workbook', 'marking_pen', 'workbook_cast'],
     ['wizard', 'staff', 'bolt', 'cast'], ['sorcerer', 'apprentice_wand', 'bolt', 'flick'],
     ['priest', 'iron_orb', 'bolt', 'orb'], ['zealot', 'iron_censer', 'bolt', 'censer'],
   ];

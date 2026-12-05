@@ -31,6 +31,12 @@ export const SPELLS = [
   // The Zealot's Blood (the owner asked for it in place of Martyrdom): its own id,
   // so the Wizard's Blood (blood_strike, Siphon) stays as it was.
   { id: 'bloodprice_strike', name: 'Blood', level: 45, maxHit: 2, xp: 18.5, tint: '#a8102a', critTint: '#ff4a5e', runes: { blood_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'zealot' },
+  // The Tuition Teacher's subjects use the same starter runes and Magic
+  // progression, with separate matchups and effects.
+  { id: 'english_strike', name: 'English', level: 1, maxHit: 2, xp: 5.5, tint: '#b73744', critTint: '#ff9b93', runes: { air_rune: 1, mind_rune: 1 }, cls: 'tuition_teacher' },
+  { id: 'maths_strike', name: 'Maths', level: 10, maxHit: 2, xp: 9.5, tint: '#507eb8', critTint: '#a4d3ff', runes: { earth_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'tuition_teacher' },
+  { id: 'science_strike', name: 'Science', level: 25, maxHit: 2, xp: 14.5, tint: '#438d61', critTint: '#a2e3a7', runes: { chaos_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'tuition_teacher' },
+  { id: 'socialstudies_strike', name: 'Social Studies', level: 40, maxHit: 2, xp: 17.5, tint: '#986229', critTint: '#edc484', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'tuition_teacher' },
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -116,10 +122,20 @@ export const ELEMENTS = {
   // the price always means something.
   bloodprice: { name: 'Blood', icon: '🩸', splat: '#8a0f22', strong: ['spirit', 'construct'], weak: ['humanoid', 'dragon'], power: BLOOD_POWER, ignite: PATH_BURN,
     effect: 'Blood Price: every cast pays 5% of your life and hits 120% harder (x2.2). At a fifth of your life or under it costs nothing, and hits only as hard as any other', sacrifice: { life: 0.05, dmg: 1.2 } },
+  english: { name: 'English', icon: '📖', splat: '#a62a3c', strong: ['humanoid', 'spirit', 'avian'], weak: ['construct', 'dragon'],
+    effect: 'Quick Reading: casts 25% faster', castSpeed: 0.8 },
+  maths: { name: 'Maths', icon: '🧮', splat: '#3669a2', strong: ['construct', 'dragon', 'reptile'], weak: ['spirit', 'flora'],
+    effect: 'Show Your Working: Maths casts gain 22 percentage points of armour pierce', pierce: 22 },
+  science: { name: 'Science', icon: '⚗️', splat: '#357951', strong: ['flora', 'bug', 'aquatic'], weak: ['undead', 'demon'],
+    effect: 'Class Experiment: hits enemies within three tiles of the target', aoeRadius: 3 },
+  socialstudies: { name: 'Social Studies', icon: '🗺️', splat: '#8c5826', strong: ['humanoid', 'undead', 'demon'], weak: ['avian', 'bug'],
+    effect: 'Case Study: deals 30% more damage to bosses and champions', bossStudy: 0.3 },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)
-for (const s of SPELLS) if (s.cls) ELEMENTS[s.element].effect += s.cls === 'priest' ? '. Its light sears too, burning like Fire\'s Ignite' : '. It burns too, like Fire\'s Ignite';
+for (const s of SPELLS) if (s.cls === 'priest' || s.cls === 'zealot') {
+  ELEMENTS[s.element].effect += s.cls === 'priest' ? '. Its light sears too, burning like Fire\'s Ignite' : '. It burns too, like Fire\'s Ignite';
+}
 export const AOE_RADIUS = 2;   // tiles around the target that every spell also hits
 /** 'strong' | 'weak' | null: how a spell's element fares against a race. */
 export function elementMatchup(element, race) {
@@ -142,7 +158,7 @@ export const getSpell = (id) => {
 export const WIZARD_ELEMENTS = SPELLS.filter((s) => !s.cls).map((s) => s.element);
 const BY_CLASS = new Map();
 /** The spells a class casts, lowest level first: the Priest and the Zealot their
- *  own four, every other class (and a character with none yet) the seven. */
+ *  own four, the Tuition Teacher its own subjects, and other classes the seven. */
 export function spellsFor(cls) {
   let list = BY_CLASS.get(cls);
   if (!list) {
@@ -153,8 +169,8 @@ export function spellsFor(cls) {
   return list;
 }
 /** A chosen (or saved) spell as this class casts it: the spell itself if it is
- *  the class's, else the class's first. A Priest's or Zealot's save from before
- *  they had their own elements holds a Wizard element, and loads as this. */
+ *  the class's, else the class's first. This covers saves that predate a
+ *  class's own spellbook. */
 export function classSpell(cls, id) {
   const list = spellsFor(cls), sp = getSpell(id);
   return list.includes(sp) ? sp : list[0];

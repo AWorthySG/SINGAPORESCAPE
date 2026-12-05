@@ -77,6 +77,13 @@ const SITES = [
       ['stonemason_chisel', 'Stonemason\'s chisel', 1250, 'A worn iron chisel, its handle polished by a stonecutter\'s grip.', 'chisel', 'sepia(0.6) brightness(0.85)'],
       ['stone_lion', 'Little stone lion', 1550, 'A palm-sized stone lion that once sat on a gatepost.', 'granite_helm', 'sepia(0.4) brightness(1.15)'],
     ]],
+  ['ubin_netmakers_dig', 'Ubin netmakers’ yard', 'Netmakers’ yard', 52, 'weathered_net_cord', 485, 'Pulau Ubin', [191, 16, 225, 87], '#b19464',
+    'Shallow trenches cross an old yard where fishers stretched and repaired their nets before the tide turned.',
+    'ubin_netmakers', 'Ubin netmakers', 'Keeper of the Nets', [
+      ['carved_net_shuttle', 'Carved net shuttle', 1650, 'A flat wooden shuttle, polished smooth by years of carrying cord through a net.', 'arrow_shaft', 'sepia(.7)'],
+      ['celadon_mesh_gauge', 'Celadon mesh gauge', 1850, 'A pierced ceramic gauge for keeping the gaps in the net even.', 'celadon_bowl', 'brightness(.9)'],
+      ['slate_tide_board', 'Slate tide board', 2150, 'An etched slate used to mark the best hours for setting nets.', 'old_coin', 'saturate(.22)'],
+    ]],
   ['fort_canning_dig', 'Fort Canning Hill dig', 'Fort Canning', 60, 'celadon_shard', 500, 'Bukit Timah', [52, 4, 92, 40], '#9ad0b0',
     'The old hill above the river, where the kings of Temasek kept their court.',
     'temasek_treasures', 'Temasek treasures', 'Keeper of Temasek', [
@@ -157,7 +164,7 @@ const SITES = [
     ]],
 ];
 
-const SUPPLEMENTAL_DIG_SITES = new Set(['changi_village_dig', 'mandai_kiln_dig']);
+const SUPPLEMENTAL_DIG_SITES = new Set(['ubin_netmakers_dig', 'changi_village_dig', 'mandai_kiln_dig']);
 
 export const DIG_SITES = SITES.map(([id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
   id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title,
@@ -203,6 +210,7 @@ export const museumPage = (setId) => `museum:${setId}`;
 
 // ---------------- Items ----------------
 const MATERIALS = {
+  weathered_net_cord: ['Weathered net cord', 85, 'Braided fishing cord from Ubin’s old netmakers’ yard. Use it to restore their relics or bind a surf rod.', ['rattan_fish_trap', 'sepia(.45) brightness(.82)']],
   glazed_tile_fragment: ['Glazed tile fragment', 82, 'A piece of painted floor tile from the old market.', ['molten_glass', 'hue-rotate(35deg) saturate(0.8)']],
   kiln_clay: ['Kiln clay', 165, 'A scorched fragment of clay from an old charcoal kiln.', ['clay', 'brightness(0.7)']],
   pottery_shard: ['Pottery shard', 6, 'A broken bit of an old clay pot.', ['bowl', 'sepia(0.7) brightness(0.85)']],

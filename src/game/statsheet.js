@@ -135,7 +135,8 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   const signature = def && game.signatureBonus?.(npc, hand, armour, weak);
   if (def) {
     const cracks = shatterPierce(npc, game.tickCount) * bossBreakMult(def);
-    const pierce = gb.pierce + cracks + game.buffMod('pierce') + glyphMod(game, 'sunder') + (signature?.pierce || 0);
+    const spellPierce = mode === 'magic' ? ELEMENTS[(spell || currentSpell(game)).element]?.pierce || 0 : 0;
+    const pierce = gb.pierce + cracks + game.buffMod('pierce') + glyphMod(game, 'sunder') + (signature?.pierce || 0) + spellPierce;
     mul(armourMult(armour, pierce, weak), 'Monster armour / pierce');
   }
   mul(1 + (signature?.damage || 0), 'Signature passive');

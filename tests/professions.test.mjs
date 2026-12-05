@@ -272,12 +272,14 @@ test('profession attacks choose their own projectiles and ability poses at the r
   const shots = [
     ['fisher', 'reel_in', 'rod_hook', 'rod_reel'],
     ['tailor', 'running_stitch', 'sewing_needle', 'spool_stitch'],
+    ['tuition_teacher', null, 'marking_pen', 'workbook_cast'],
+    ['tuition_teacher', 'worked_example', 'quiz_paper', 'workbook_example'],
     ['tuition_teacher', 'full_marks', 'quiz_paper', 'workbook_marks'],
   ];
   for (const [cls, ability, kind, clip] of shots) {
     const g = fresh(cls), enemy = dummy(g, 'goblin', 3);
     g.npcs = [enemy];
-    g._strikeAb = ABILITY_BY_ID[ability];
+    if (ability) g._strikeAb = ABILITY_BY_ID[ability];
     t.mock.method(g, '_critHit', (dmg) => ({ dmg: Math.max(1, dmg), crit: false }));
     g.doPlayerAttack(enemy);
     const shot = g.effects.find((e) => e.type === 'projectile');

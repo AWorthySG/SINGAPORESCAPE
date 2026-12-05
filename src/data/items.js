@@ -40,7 +40,7 @@ const RAW = {
   rhu_logs: { name: 'Rhu logs', icon: '🪵', value: 71, tags: ['log'], firemaking: 46, fmXp: 147,
     artFrom: ['sea_apple_logs', 'sepia(.36) brightness(1.13)'], examine: 'Straight coastal timber for bow limbs, shafts and long casting rods.' },
   damar_logs: { name: 'Damar logs', icon: '🪵', value: 525, tags: ['log'], firemaking: 118, fmXp: 520, ash: 'fine_ash',
-    artFrom: ['keruing_logs', 'saturate(.75) brightness(1.14)'], examine: 'Straight-grained timber from the Mandai canopy.' },
+    artFrom: ['meranti_logs', 'saturate(.75) brightness(1.14)'], examine: 'Straight-grained timber from the Mandai canopy.' },
   pistol_shrimp_shell: { name: 'Pistol shrimp shell', icon: '🦐', value: 105, stackable: true,
     artFrom: ['lobster', 'sepia(.4) saturate(.8)'], examine: 'A hard discarded shell that can be carved into a casting rod guide.' },
   reef_squid_ink: { name: 'Reef squid ink', icon: '🖋️', value: 150, stackable: true,
@@ -953,6 +953,8 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
     ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
 }
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
+RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
+RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
   const artFrom = CROP_ART[id];
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],

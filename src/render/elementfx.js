@@ -105,6 +105,18 @@ export const ELEMENT_FX = {
     { ring: true, r0: 4, r1: 22, life: 300, col: '#d0243e', w: 3.4 },
     { ring: true, r0: 4, r1: 20, life: 380, col: '#7a0818', w: 2.4, sq: 0.45, dy: 8 },
   ] },
+  english: { col: '#e08282', pieces: [
+    { kind: 'spark', n: 4, speed: 0.14, life: 210, col: '#c84350', size: 1.1 },
+  ] },
+  maths: { col: '#8cbce6', pieces: [
+    { kind: 'chip', n: 4, speed: 0.09, life: 300, col: '#77a9d3', spin: 0.05, size: 1.6 },
+  ] },
+  science: { col: '#a9d8a2', pieces: [
+    { kind: 'dot', n: 5, speed: 0.06, life: 315, col: '#81c991', g: -0.00015, up: -0.035, size: 1.8 },
+  ] },
+  socialstudies: { col: '#e4bd82', pieces: [
+    { kind: 'chip', n: 4, speed: 0.065, life: 340, col: '#e8c892', spin: 0.03, size: 1.8 },
+  ] },
   // Anything else (a new element nobody has drawn yet, or plain magic).
   arcane: { col: '#c890f0', pieces: [
     { ring: true, r0: 4, r1: 18, life: 260, col: '#c890f0', w: 2.5 },
