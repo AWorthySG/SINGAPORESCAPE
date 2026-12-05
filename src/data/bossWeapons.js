@@ -157,7 +157,7 @@ export const ASCENDED = (() => {
   const need = DEAL_ORDER.filter((c) => !served.has(c));
   return need.map((classId, i) => { const boss = TOP_BOSSES[i % TOP_BOSSES.length][0]; return { boss, classId, id: `sig_${boss}_${classId}` }; });
 })();
-// The late classes' signature weapons: six a class, hand-picked, each an extra
+// The late classes' signature weapons: hand-picked, each an extra
 // drop rolled on its own like an ascended one. One comes from a boss of the
 // eternal tier (so it is ascended, stronger than eternal) and the rest from earlier
 // bosses. Append only: never move or remove one (players own them).
@@ -188,6 +188,9 @@ export const LATE_SIGS = [
   ['barber', 'jenglot_sovereign'], ['barber', 'harimau_jadian'], ['barber', 'langsuir_matriarch'], ['barber', 'bone_colossus'], ['barber', 'macaque_alpha'],
   ['florist', 'jade_moon_hare'], ['florist', 'drowned_admiral'], ['florist', 'bunian_queen'], ['florist', 'supertree_guardian'], ['florist', 'ancient_tembusu'],
   ['wildlife_rescuer', 'todak_king'], ['wildlife_rescuer', 'void_eel_leviathan'], ['wildlife_rescuer', 'great_argus_monarch'], ['wildlife_rescuer', 'night_safari_tiger'], ['wildlife_rescuer', 'sea_eagle_sovereign'],
+  // Starter bosses for the professions whose first signature was deeper in the progression.
+  ['ns_regular', 'sergeant_ketam'], ['firefighter', 'datin_berang'], ['estate_technician', 'gagak_hawker_boss'],
+  ['florist', 'jago_rooster_king'], ['wildlife_rescuer', 'kenyalang_ubin'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
