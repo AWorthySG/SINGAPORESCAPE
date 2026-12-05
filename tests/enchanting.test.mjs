@@ -674,6 +674,12 @@ test('the chance kinds on a side share a budget: a full set can never go off on 
   const sum = PROC_KINDS.offence.reduce((t, k) => t + C[k], 0);
   assert.ok(raw > PROC_BUDGET.offence, 'all at full power would pass the budget');
   assert.ok(Math.abs(sum - PROC_BUDGET.offence) < 1e-9, 'scaled down to it');
+  const summary = en.summary();
+  for (const kind of PROC_KINDS.offence) {
+    const pct = `${Math.round(C[kind] * 1000) / 10}%`;
+    assert.ok(summary.find((entry) => entry.kind === kind).text.startsWith(pct), `${kind} shows its effective proc chance`);
+  }
+  assert.ok(fxText('ember', POWER_CAP).startsWith('20%'), 'an individual preview shows the nominal chance');
   // Measured: well short of every blow (the chance of anything going off is under the budget).
   setEnchantRand(mulberry32(7));
   const n = foe(g);

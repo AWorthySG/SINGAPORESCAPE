@@ -96,7 +96,7 @@ test('gear shortcuts preserve the selected copy and use the weapon from the worl
   const ui = {
     _invCells: [bag],
     game: {
-      inventory: { slotAt: (i) => i === 0 ? { id: 'bronze_helm' } : null },
+      inventory: { slotAt: (i) => i === 0 ? { id: 'bronze_helm', q: 'fine' } : null },
       equipment: {
         get: (slot) => ['weapon', 'shield'].includes(slot) ? 'bronze_dagger' : null,
         copyIn: (slot) => slot === 'shield' ? 'off' : 'main', twinWorn: () => true,
@@ -109,11 +109,11 @@ test('gear shortcuts preserve the selected copy and use the weapon from the worl
   open('enchant', cell('shield'));
   open('refine', { closest: () => bag });
   open('refine');
-  ui.modal = { gearUpgrade: () => ({ kind: 'enchant', id: 'bronze_dagger', copy: 'off' }) };
+  ui.modal = { gearUpgrade: () => ({ kind: 'enchant', id: 'bronze_dagger', copy: 'off', quality: 'epic' }) };
   open('refine');
   assert.deepEqual(calls, [
-    ['enchant', 'bronze_dagger', null, 'off'], ['refine', 'bronze_helm', 'main'],
-    ['refine', 'bronze_dagger', 'main'], ['refine', 'bronze_dagger', 'off'],
+    ['enchant', 'bronze_dagger', null, 'off', undefined], ['refine', 'bronze_helm', 'main', 'fine'],
+    ['refine', 'bronze_dagger', 'main', undefined], ['refine', 'bronze_dagger', 'off', 'epic'],
   ]);
 });
 

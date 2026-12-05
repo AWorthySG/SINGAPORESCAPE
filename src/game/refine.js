@@ -22,24 +22,27 @@ export const SCROLL = 'refine_scroll';
 const FLAT = ['attack', 'strength', 'defence', 'ranged', 'magic', 'magicStr', 'dance', 'hp'];
 const PCT = ['crit', 'critDmg', 'pierce', 'haste', 'lifesteal', 'bossDmg', 'atkPct', 'magPct', 'mobDmg', 'aoe', 'extra'];
 
-/** Total stat gain at a refine level, as a fraction of the base stat. */
-export function refineGain(level) {
-  let g = 0;
-  for (let l = 1; l <= level; l++) g += l <= 9 ? 0.06 : l <= 12 ? 0.1 : 0.15;
-  return g;
+// Add whole percentages so a stat at an exact rounding midpoint stays there.
+function refinePercent(level) {
+  let percent = 0;
+  for (let l = 1; l <= level; l++) percent += l <= 9 ? 6 : l <= 12 ? 10 : 15;
+  return percent;
 }
+
+/** Total stat gain at a refine level, as a fraction of the base stat. */
+export function refineGain(level) { return refinePercent(level) / 100; }
 
 /** Add a refine level's gains (worked out from the item's base stats) to
  *  bonuses that may already include its mastery rank. */
 export function refinedBonuses(base = {}, current = base, level = 0) {
   if (!level) return current;
   const out = { ...current };
-  const g = refineGain(level);
+  const percent = refinePercent(level);
   // (It used to add at least +1 per level to every stat, which swamped the
   // share on all but the strongest gear: nearly every item refined the same.)
-  for (const k of FLAT) if (base[k] > 0) out[k] = (out[k] || 0) + Math.max(1, Math.round(base[k] * g));
+  for (const k of FLAT) if (base[k] > 0) out[k] = (out[k] || 0) + Math.max(1, Math.round(base[k] * percent / 100));
   for (const k of PCT) {
-    const add = Math.round(base[k] * g * 10) / 10;
+    const add = Math.round(base[k] * percent / 10) / 10;
     if (base[k] > 0 && add > 0) out[k] = Math.round(((out[k] || 0) + add) * 10) / 10;
   }
   return out;

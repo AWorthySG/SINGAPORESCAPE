@@ -277,7 +277,7 @@ function aimOption(game, id, stat) {
   if (stat === 'lifesteal') return `${name} · heals you, no damage`;
   if (!k || !game.equipment.styleFits(id)) return `${name} · not for your damage`;
   const w = gainOf(s, k, v) * 100;
-  if (stat === 'bossDmg') return `${name} · ≈ ${fmtWorth(w)} vs bosses only`;
+  if (stat === 'bossDmg') return `${name} · ≈ ${fmtWorth(w)} vs bosses and champions`;
   return `${name} · ≈ ${fmtWorth(w)} dmg${stat === 'pierce' ? ' vs a boss your level' : ''}`;
 }
 
