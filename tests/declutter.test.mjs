@@ -9,6 +9,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, clearSave, snapshot } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { NPC } from '../src/game/npc.js';
+import { foeDebuffs } from '../src/game/debuffs.js';
 import { Renderer } from '../src/render/renderer.js';
 import {
   labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
@@ -273,9 +274,28 @@ test('the overhead tag shows the race name and keeps combat details in foeDetail
   assert.match(tag, /^🧑 Humanoid(?: [▲▼])?$/u);
   foe.wounds = { poison: [1, 2, 3, 4, 5], bleed: [1] };
   const wounded = targetTag(g, foe);
-  assert.equal(wounded, `${tag} ☠5`, 'only the biggest wound and its count are shown');
+  assert.equal(wounded, tag, 'the target label stays the same with active wounds');
+  assert.deepEqual(foeDebuffs(g, foe).map(({ id, stacks }) => [id, stacks]), [['poison', 5], ['bleed', 1]]);
   const long = foeDetails(g, foe);
   for (const bit of ['weak:', 'armour:', 'poisoned ×5', 'bleeding ×1']) assert.ok(long.includes(bit), `details include ${bit}`);
+});
+
+test('portrait statuses follow stagger and each effect’s own expiry', () => {
+  const g = freshGame();
+  const foe = new NPC('goblin', g.player.x + 2, g.player.y, 0, {});
+  const effects = () => foeDebuffs(g, foe).map(({ id }) => id);
+  foe.attackCooldown = 8;
+  assert.deepEqual(effects(), []);
+  g._stunFoe(foe, 2);
+  foe.hex = { n: 2, until: g.tickCount + 2 };
+  foe.brand = { n: 2, until: g.tickCount + 2 };
+  assert.equal(foe.attackCooldown, 8, 'a short stagger preserves a longer attack delay');
+  assert.deepEqual(effects(), ['brand', 'stun', 'hex']);
+  for (let i = 0; i < 2; i++) { g.tickCount++; foe.tick(g); }
+  assert.ok(foe.attackCooldown > 0);
+  assert.deepEqual(effects(), ['hex']);
+  g.tickCount++;
+  assert.deepEqual(effects(), []);
 });
 
 // ---------------- Hitsplats ----------------

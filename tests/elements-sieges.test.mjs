@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { bossFight, bossesNear } from '../tools/balance/bossfight.mjs';
 import { NPC } from '../src/game/npc.js';
+import { foeDebuffs } from '../src/game/debuffs.js';
 import { getNpc, ALL_BOSS_IDS, bossSiegeScale } from '../src/data/npcs.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { masteryType, MASTERY_RANKS, enchantValue, isMagicItem, STONE as UP_STONE } from '../src/game/mastery.js';
@@ -344,7 +345,8 @@ test('Dark: Hex curses a foe, up to 5 hexes of +5% damage from you in every styl
   assert.equal(hexStacks(n, g.tickCount), 5);
   assert.ok(Math.abs(mods() / m0 - 1.25) < 0.005, `+25% from a sword too (${(mods() / m0).toFixed(3)}x)`);
   assert.equal(elementTint(g, n).col, '#7a52c8', 'the foe glows violet');
-  assert.ok(targetTag(g, n).includes('🌑5') && foeDetails(g, n).includes('hexed ×5'), 'and says so');
+  assert.equal(foeDebuffs(g, n).find(({ id }) => id === 'hex')?.stacks, 5);
+  assert.ok(!targetTag(g, n).includes('🌑') && foeDetails(g, n).includes('hexed ×5'));
   g.tickCount += ELEMENTS.dark.hex.ticks + 1;
   assert.equal(hexStacks(n, g.tickCount), 0, 'faded');
   assert.equal(n.hex, null);

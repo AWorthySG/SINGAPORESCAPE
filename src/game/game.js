@@ -68,7 +68,7 @@ import {
   playerRangedVsNpc, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
-  bossTypeDmgMult, bossGrazeMult, bossBreakMult } from './combat.js';
+  bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
@@ -3108,7 +3108,7 @@ export class Game {
       const signature = !opts.aoe && this._hand !== 'off' && this._signatureHit?.target === npc ? this._signatureHit : null;
       if (signature) this._signatureHit = null;
       const stun = Math.max(this._abStun || 0, signature?.stun || 0);
-      if (stun) { this._abStun = 0; this._stunFoe(npc, stun); }
+      if (stun) { this._abStun = 0; this._stunFoe(npc, stun * 2); }
       if (!opts.aoe && (this._abRider || signature)) {
         const ab = this._abRider, spec = signature?.rider;
         this._abRider = null;
@@ -3156,7 +3156,7 @@ export class Game {
     if (perk && dmg > 0) {
       this._lastHitDmg = dmg;
       if (perk.lifesteal) { const p = this.player; const heal = Math.max(1, Math.round(realDmg * perk.lifesteal)); if (p.hp < this.maxHp()) { p.hp = Math.min(this.maxHp(), p.hp + heal); this.bus.emit('hp'); } }
-      if (perk.stun && npc.hp > 0 && Math.random() < perk.stun) { npc.windup = 0; npc.attackCooldown = Math.max(npc.attackCooldown || 0, 3); this.addHitsplat(npc, 0, { text: 'Stunned!' }); }
+      if (perk.stun && npc.hp > 0 && Math.random() < perk.stun) this._stunFoe(npc, 3);
     }
     if (dmg > 0) this._knock(npc, this.player, (opts.reel || professionPull) && reelIn(this, npc));
     // Effective blows land in gold, resisted ones in grey (unless something else tints them).
@@ -3241,7 +3241,7 @@ export class Game {
       }
       const signatureStun = t === npc && raw > 0 && mods.spec?.signature ? mods.spec.stun || 0 : 0;
       const stun = Math.max(mods.ability?.stun || 0, signatureStun);
-      if (stun && t.hp > 0) this._stunFoe(t, stun);
+      if (stun && t.hp > 0) this._stunFoe(t, stun * 2);
       if (!t.target) t.target = p;
       if (t !== npc && t.hp <= 0) this.killNpc(t);
     }
@@ -3455,7 +3455,7 @@ export class Game {
       this.addHitsplat(next, d, { aoe: true, tint: '#ff8ac0', critX: c.critX });
       this.spawnHitSparks(next, '#ffb0d8');
       for (const x of combatXpDance(p.danceStyle, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
-      if (stun && next.hp > 0) this._stunFoe(next, stun);
+      if (stun && next.hp > 0) this._stunFoe(next, stun * 2);
       if (!next.target) next.target = p;
       if (next.hp <= 0) this.killNpc(next);
       prev = next;
@@ -3873,9 +3873,9 @@ export class Game {
     if (xp) { const m = this.combatXpMult(); for (const x of magicXp(xp)) this.skills.addXp(x.skill, x.xp * m); }
   }
 
-  _stunFoe(npc, beats) {
+  _stunFoe(npc, ticks) {
     npc.windup = 0;
-    npc.attackCooldown = Math.max(npc.attackCooldown || 0, beats * 2);
+    staggerFoe(npc, ticks);
     this.addHitsplat(npc, 0, { text: 'Stunned!' });
   }
 
@@ -5560,7 +5560,7 @@ export class Game {
     const npc = ks.npc;
     if (correct && npc.alive) {
       // Interrupted: the boss staggers, takes a knowledge-shaped wound, and its special resets.
-      npc.attackCooldown = Math.max(npc.attackCooldown || 0, 4);
+      staggerFoe(npc, 4);
       npc.specialCooldown = npc.def.specialEvery || 9;
       const dmg = Math.min(npc.hp - 1, Math.max(1, Math.round(npc.maxHp * 0.06)));
       if (dmg > 0) { npc.hp -= dmg; this.addHitsplat(npc, dmg, { crit: true }); }

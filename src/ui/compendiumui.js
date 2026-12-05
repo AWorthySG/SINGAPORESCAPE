@@ -47,6 +47,7 @@ export function markupHTML(text) {
 /** One block of an article's body. */
 export function blockHTML(b) {
   if (typeof b === 'string') return `<p>${markupHTML(b)}</p>`;
+  if (b.heading) return `<h4 class="cp-section-heading">${esc(b.heading)}</h4>`;
   if (b.list) return `<ul class="cp-ul">${b.list.map((x) => `<li>${markupHTML(x)}</li>`).join('')}</ul>`;
   if (b.tip) return `<div class="cp-tip">${markupHTML(b.tip)}</div>`;
   if (b.keys) {
@@ -108,9 +109,18 @@ export function compendiumHomeHTML(st = defaultCompendiumState()) {
     `<div class="cp-results">${compendiumResultsHTML(st.query)}</div>`;
 }
 
+function activeDebuffSummary({ name, effects }) {
+  const items = effects.map(({ icon, name, stacks }) => {
+    const count = stacks > 1 ? ` <b>×${esc(stacks)}</b>` : '';
+    return `<li><span aria-hidden="true">${esc(icon)}</span> ${esc(name)}${count}</li>`;
+  });
+  const list = items.length ? `<ul role="list">${items.join('')}</ul>` : '<p>No active debuffs.</p>';
+  return `<section class="cp-active-debuffs" aria-labelledby="cp-debuff-foe"><h4 id="cp-debuff-foe">Active debuffs on ${esc(name)}</h4>${list}</section>`;
+}
+
 /** One article: its chapter, title, summary, body, related links and the
  *  articles either side of it in its chapter. */
-export function compendiumArticleHTML(id) {
+export function compendiumArticleHTML(id, activeDebuffs) {
   const a = ARTICLE_BY_ID[id];
   if (!a) return '<div class="modal-hint">That article is missing.</div>';
   const ch = CHAPTER_BY_ID[a.chapter];
@@ -119,6 +129,7 @@ export function compendiumArticleHTML(id) {
   const related = relatedOf(a).map((r) => ARTICLE_BY_ID[r]).filter(Boolean);
   return `<article class="cp-article"><div class="cp-crumb">${ch.icon} ${esc(ch.title)}</div>` +
     `<h3 class="cp-title">${esc(a.title)}</h3><p class="cp-summary">${esc(a.summary)}</p>` +
+    (id === 'combat-debuffs' && activeDebuffs ? activeDebuffSummary(activeDebuffs) : '') +
     articleBlocks(a).map(blockHTML).join('') +
     (related.length ? `<div class="cp-see"><h4>Related</h4><div class="cp-chips">${related.map((r) => `<button type="button" class="cp-chip" data-article="${r.id}">${esc(r.title)}</button>`).join('')}</div></div>` : '') +
     `<div class="cp-nav">${prev ? `<button type="button" class="cp-step" data-article="${prev.id}">&#8592; ${esc(prev.title)}</button>` : '<span></span>'}` +
@@ -126,24 +137,24 @@ export function compendiumArticleHTML(id) {
 }
 
 /** A whole Compendium page (home or an article), with the switch on top. */
-export function compendiumPageHTML(st = defaultCompendiumState()) {
+export function compendiumPageHTML(st = defaultCompendiumState(), activeDebuffs) {
   const page = st.id && ARTICLE_BY_ID[st.id]
-    ? `<button type="button" class="cx-back cp-back" data-home="1">&#8592; All chapters</button>${compendiumArticleHTML(st.id)}`
+    ? `<button type="button" class="cx-back cp-back" data-home="1">&#8592; All chapters</button>${compendiumArticleHTML(st.id, activeDebuffs)}`
     : compendiumHomeHTML(st);
   return `<div class="cp-wrap">${codexSwitchHTML('compendium')}${page}</div>`;
 }
 
 /** Draw the Compendium into the modal body. `onSwitch(view)` flips the window
  *  back to the Monster Codex. Safe without a DOM (it only writes the HTML). */
-export function renderCompendium(body, st, onSwitch) {
+export function renderCompendium(body, st, onSwitch, activeDebuffs) {
   if (!body) return;
-  body.innerHTML = compendiumPageHTML(st);
+  body.innerHTML = compendiumPageHTML(st, activeDebuffs);
   const wrap = body.querySelector?.('.cp-wrap');
   if (!wrap) return;
   const go = (id) => {
     if (!st.id) st.homeScroll = body.scrollTop;
     st.id = id;
-    renderCompendium(body, st, onSwitch);
+    renderCompendium(body, st, onSwitch, activeDebuffs);
     body.scrollTop = id ? 0 : st.homeScroll || 0;
   };
   wrap.addEventListener('click', (ev) => {

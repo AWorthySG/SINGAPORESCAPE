@@ -264,10 +264,15 @@
 }
 
 @media (pointer: coarse), (pointer: fine) and (max-width: 540px) {
-  #game-root:has(#boss-bar:not(.hidden)) { --hud-boss-row: calc(38px + var(--hud-boss-extra, 0px)); }
-  #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-row: calc(54px + var(--hud-boss-extra, 0px)); }
-  #game-root:has(#boss-bar:not(.hidden):is(.dual-warn, .warn.has-target)) { --hud-boss-row: calc(66px + var(--hud-boss-extra, 0px)); }
-  #game-root:has(#boss-bar:not(.hidden).dual-warn.has-target) { --hud-boss-row: calc(80px + var(--hud-boss-extra, 0px)); }
+  #game-root:has(#boss-bar:not(.hidden) #boss-bar-debuffs:not(.hidden)) { --hud-boss-debuff-row: 18px; }
+  #game-root:has(#boss-bar:not(.hidden).has-target) { --hud-boss-target-row: 8px; }
+  #game-root:has(#boss-bar:not(.hidden)) {
+    --hud-boss-padding: calc(var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
+    --hud-boss-row: calc(38px + var(--hud-boss-padding));
+  }
+  #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-row: calc(54px + var(--hud-boss-padding)); }
+  #game-root:has(#boss-bar:not(.hidden):is(.dual-warn, .warn.has-target)) { --hud-boss-row: calc(66px + var(--hud-boss-padding)); }
+  #game-root:has(#boss-bar:not(.hidden).dual-warn.has-target) { --hud-boss-row: calc(80px + var(--hud-boss-padding)); }
 }
 
 @media (max-width: 380px) {

@@ -142,7 +142,8 @@ import { installDepthNote } from './depthnote.js';
 import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
-import { battleBarFoe, renderBossBar } from './bossbar.js';
+import { foeDebuffs } from '../game/debuffs.js';
+import { battleBarFoe, battleBarTarget, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
@@ -385,6 +386,17 @@ export class UI {
     if (portrait) {
       portrait.title = 'Look it up in the Monster Codex';
       portrait.addEventListener('click', () => { if (this._bossPortraitFor) this.openBestiary(this._bossPortraitFor.npcId); });
+    }
+    const targetPortrait = this.el.bossBar?.querySelector?.('#boss-bar-target-portrait');
+    targetPortrait?.addEventListener('click', () => {
+      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId);
+    });
+    for (const button of this.el.bossBar?.querySelectorAll?.('.bb-debuffs') || []) {
+      button.addEventListener('click', () => {
+        const foe = button.id === 'boss-bar-target-debuffs' ? this._targetPortraitFor : this._bossPortraitFor;
+        const activeDebuffs = foe && { name: foe.name, effects: foeDebuffs(this.game, foe) };
+        openCompendium(this, 'combat-debuffs', { activeDebuffs });
+      });
     }
     this.el.modalBack?.addEventListener('click', () => this.modal?.back?.());
     this.el.modalClose.addEventListener('click', () => this.closeModal());
@@ -3443,6 +3455,7 @@ export class UI {
       <div class="cb-control-row">
         <label class="auto-retal"><input type="checkbox" id="auto-retal-cb"> Auto retaliate</label>
         <button class="cb-attributes-jump" type="button" aria-controls="combat-attributes">Attributes</button>
+        <button class="cb-debuff-guide" type="button">Combat Debuffs</button>
       </div>
       <p class="style-note"></p>
     </section>
@@ -3473,6 +3486,7 @@ export class UI {
     const cb = panel.querySelector('#auto-retal-cb');
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-perks').addEventListener('click', () => this.openClassPerks());
+    panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
     panel.querySelector('.cb-attributes-jump').addEventListener('click', () => {
       const heading = panel.querySelector('#combat-attributes-title');
       heading?.scrollIntoView({ block: 'start' });
@@ -4275,9 +4289,8 @@ export class UI {
   updateBossBar() {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
-    const selected = this.game.player.target;
     this._battleCardFoe = boss;
-    this._battleCardTarget = boss && selected !== boss && selected?.attackable ? selected : null;
+    this._battleCardTarget = battleBarTarget(this.game, boss);
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); return; }

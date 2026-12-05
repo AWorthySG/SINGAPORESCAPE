@@ -147,30 +147,13 @@ export function foeInBattleStrip(game, n, mode = labelMode(game)) {
   return !!n && mode === 'smart' && !game.photoMode && game.ui?._battleCardFoe === n;
 }
 
-/** Race artwork, caption and combat cues shown over the selected foe. */
+/** Race artwork, caption and weapon matchup shown over the selected foe. */
 export function targetTagParts(game, n) {
   const raceId = raceOf(n.def, n.npcId);
   const race = RACES[raceId] ? raceId : 'beast';
   const matchup = game.raceMatchup ? game.raceMatchup(n) : null;
   const arrow = matchup === 'strong' ? '▲' : matchup === 'weak' ? '▼' : '';
-  const poison = n.wounds?.poison?.length || 0, bleed = Math.max(n.wounds?.bleed?.length || 0, n.wounds?.fisherBleed?.length || 0);
-  const burns = (n.ignite?.burns?.length || 0) + (n.wounds?.holyfire?.length || 0);   // Fire's burns and holy fire
-  let status = '';
-  const top = Math.max(poison, bleed, burns);
-  if (top > 0) status = (top === poison ? '☠' : top === bleed ? '🩸' : '🔥') + (top > 1 ? top : '');
-  // A Brawler's Open Wounds (more damage taken) show alongside.
-  const ow = game.tickCount - (n.openWoundsAt || 0) <= 14 ? n.openWounds || 0 : 0;
-  if (ow) status = (status ? status + ' ' : '') + '💢' + ow;
-  // Element effects: chilled (Water) and cracked armour (Earth).
-  if (n.slowTicks > 0) status = (status ? status + ' ' : '') + '❄';
-  const cracks = shatterPierce(n, game.tickCount) ? n.shatter.n : 0;
-  if (cracks) status = (status ? status + ' ' : '') + '🪨' + cracks;
-  const hexes = hexStacks(n, game.tickCount);   // Dark's Hex
-  if (hexes) status = (status ? status + ' ' : '') + '🌑' + hexes;
-  // The Light and Flame paths: dazzled (Radiance) and Holy Fire's brands.
-  if (n.dazzleUntil > game.tickCount) status = (status ? status + ' ' : '') + '☀️';
-  if (n.brand?.until > game.tickCount) status = (status ? status + ' ' : '') + '🔆' + n.brand.n;
-  const text = [RACES[race].name, arrow, status].filter(Boolean).join(' ');
+  const text = [RACES[race].name, arrow].filter(Boolean).join(' ');
   return { race, matchup, text, fallback: `${RACES[race].icon} ${text}` };
 }
 

@@ -2572,7 +2572,7 @@ export class Renderer {
       }
       if (targeted) {
         const centre = c.x - ox, feet = c.y - oy + 16 * sc + TAG_H / 2 + 3;
-        // The matchup and status tag keeps clear of warnings and names. The
+        // The race and matchup tag keeps clear of warnings and names. The
         // portrait and Codex still carry the full target details (foeDetails).
         let home = c.y - oy + targetTagY(sc, yo, n.def.sprite);
         const tag = targetTagParts(game, n);

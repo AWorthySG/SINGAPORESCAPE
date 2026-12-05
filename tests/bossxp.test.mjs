@@ -100,11 +100,19 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
 
   g2.bossHazard(chief);
   const healer = chief.mech.adds[0];
+  chief.wounds = { bleed: [{}, {}] };
+  healer.wounds = { poison: [{}, {}, {}] };
+  healer.slowTicks = 2;
   g2.player.setAction({ type: 'attack', npc: healer });
   const busy = bossBarModel(g2, chief);
   assert.equal(busy.mech.kind, 'adds');
   assert.equal(busy.hazard, true, 'Move warning stays visible alongside the healer count');
   assert.equal(busy.target, healer.name, 'the pinned boss bar identifies the current target');
+  const stacks = (effects) => effects.map(({ id, stacks }) => [id, stacks]);
+  assert.deepEqual(stacks(busy.debuffs), [['bleed', 2]], 'the pinned boss retains its own debuffs');
+  assert.deepEqual(stacks(busy.targetDebuffs), [['poison', 3], ['chill', 1]], 'the selected healer has a separate readout');
+  g2.player.setAction({ type: 'attack', npc: chief });
+  assert.deepEqual(bossBarModel(g2, chief).targetDebuffs, [], 'returning to the boss clears the secondary badges');
 
   const g3 = freshGame();
   const boar = bossBeside(g3, 'boar_king');
@@ -237,7 +245,8 @@ test('XP display setting: Combined by default, cycles, and is saved (older saves
 });
 
 test('the boss bar markup and styles: inset portrait, life read-out, cast bar, threat frames', () => {
-  for (const id of ['boss-bar-head', 'boss-bar-mech', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info']) {
+  for (const id of ['boss-bar-head', 'boss-bar-mech', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info',
+    'boss-bar-debuffs', 'boss-bar-target-portrait', 'boss-bar-target-debuffs']) {
     assert.ok(html.includes(`id="${id}"`), `index.html has #${id}`);
   }
   for (const t of ['easy', 'even', 'danger']) assert.ok(css.includes(`#boss-bar.threat-${t}`), `a ${t} frame`);

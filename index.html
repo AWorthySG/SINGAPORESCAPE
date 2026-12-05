@@ -321,6 +321,7 @@
     'src/ui/depthnote.js',
     'src/ui/uifx.js',
     'src/ui/motion.js',
+    'src/game/debuffs.js',
     'src/ui/whatnextui.js',
     'src/game/levelnews.js',
     'src/ui/xpdisplay.js',
@@ -526,7 +527,10 @@
 
     <!-- Battle health strip with encounter warnings -->
     <div id="boss-bar" class="hidden">
-      <button type="button" id="boss-bar-portrait" aria-label="Examine target" aria-describedby="boss-bar-info"><span class="bp-img" aria-hidden="true"></span><span class="bp-badge" aria-hidden="true"></span></button>
+      <div class="bb-portrait-stack">
+        <button type="button" id="boss-bar-portrait" aria-label="Examine target" aria-describedby="boss-bar-info"><span class="bp-img" aria-hidden="true"></span><span class="bp-badge" aria-hidden="true"></span></button>
+        <button type="button" id="boss-bar-debuffs" class="bb-debuffs hidden" aria-label="Open Combat Debuffs"></button>
+      </div>
       <div id="boss-bar-main">
         <div id="boss-bar-head"><div id="boss-bar-name"></div><span id="boss-bar-life"></span></div>
         <div id="boss-bar-track" aria-hidden="true"><div id="boss-bar-fill"></div><div id="boss-bar-ticks"></div></div>
@@ -534,9 +538,15 @@
         <div id="boss-bar-warnings">
           <span id="boss-bar-hazard" class="hidden" role="status" title="Get out of the marked area!"><i aria-hidden="true">⚠</i> Move!</span>
           <span id="boss-bar-mech" class="hidden"></span>
-          <div id="boss-bar-target"></div>
         </div>
         <div id="boss-bar-info" hidden></div>
+      </div>
+      <div id="boss-bar-target" class="hidden" role="group" aria-label="Selected target">
+        <div class="bb-target-portrait-stack">
+          <button type="button" id="boss-bar-target-portrait" aria-label="Examine selected target"><span class="bp-img" aria-hidden="true"></span></button>
+          <button type="button" id="boss-bar-target-debuffs" class="bb-debuffs hidden" aria-label="Open Combat Debuffs"></button>
+        </div>
+        <span id="boss-bar-target-name"></span>
       </div>
     </div>
 

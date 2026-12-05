@@ -194,7 +194,7 @@
   font-weight: 650;
 }
 
-#combat-panel :is(.cb-perks, .cb-attributes-jump, .st-reset) {
+#combat-panel :is(.cb-perks, .cb-attributes-jump, .cb-debuff-guide, .st-reset) {
   min-height: 38px;
   margin: 0;
   padding: 4px 10px;
@@ -335,13 +335,13 @@
 #combat-panel button:focus-visible, #combat-attributes-title:focus-visible { outline: 2px solid var(--combat-focus); outline-offset: 2px; }
 
 @media (pointer: coarse) {
-  #combat-panel :is(.auto-retal, .cb-perks, .cb-attributes-jump, .st-reset, .merc-hire, .st-all, .cb-stats .st-add) { min-height: 44px; }
+  #combat-panel :is(.auto-retal, .cb-perks, .cb-attributes-jump, .cb-debuff-guide, .st-reset, .merc-hire, .st-all, .cb-stats .st-add) { min-height: 44px; }
 }
 
 @media (hover: hover) {
   #combat-panel .cb-spell-list .cb-spell:not(.active, :disabled):hover,
   #combat-panel .auto-retal:hover,
-  #combat-panel :is(.cb-perks, .cb-attributes-jump, .st-add, .st-reset, .merc-hire):not(:disabled):hover { background: var(--combat-control-hover); }
+  #combat-panel :is(.cb-perks, .cb-attributes-jump, .cb-debuff-guide, .st-add, .st-reset, .merc-hire):not(:disabled):hover { background: var(--combat-control-hover); }
   #combat-panel .cb-spell-list .cb-spell.active:not(:disabled):hover { background: var(--combat-selected-hover); }
   #combat-panel .st-all:hover { background: var(--combat-action-hover); }
 }

@@ -1,7 +1,6 @@
 /* The Boss Finder window (src/ui/bossfinderui.js): one card per boss, with
    its status, how it suits you and Go / Map / Codex / Practise. Built from the
    A-Worthy tokens and the Codex's own pieces (cx-select, cx-filter-chip, wm-go). */
-.cx-bossfinder { display: block; width: 100%; margin: 0 0 var(--sp-3); min-height: 40px; }
 .bf-intro { margin: 0 0 var(--sp-3); }
 .bf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0; }
 .bf-chip[aria-pressed="true"] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }

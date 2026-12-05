@@ -235,7 +235,7 @@ const VIEW_TITLE = { monsters: 'Monster Codex', compendium: 'Compendium', items:
  *  has two sections, switched at its top: the Monsters list and the
  *  Compendium (compendiumui.js). `view: 'compendium'` opens on the latter, at
  *  `article` if one is named. */
-export function openCodex(ui, id = null, { view, article, back, backLabel } = {}) {
+export function openCodex(ui, id = null, { view, article, back, backLabel, activeDebuffs } = {}) {
   const game = ui.game;
   const savedCodex = ui._codex || defaultCodexState(), savedCompendium = ui._compendium || defaultCompendiumState();
   const st = ui._codex = back ? { ...savedCodex } : savedCodex;
@@ -275,12 +275,16 @@ export function openCodex(ui, id = null, { view, article, back, backLabel } = {}
   const renderList = (body) => {
     body.innerHTML = codexProgressHTML(game);
     body.querySelectorAll('.cx-title-btn').forEach((b) => b.addEventListener('click', () => { setTitle(game, b.dataset.title || null); render(body); }));
-    // Every boss on one page, with where each is and Go (bossfinderui.js).
+    const guides = control('div', 'cx-guide-links');
     if (ui.openBossFinder) {
-      const finder = control('button', 'wm-go cx-bossfinder', { type: 'button', textContent: 'Boss Finder: where every boss is' });
+      const finder = control('button', 'wm-go', { type: 'button', textContent: 'Boss Finder' });
       finder.addEventListener('click', () => ui.openBossFinder({ back: ui.rememberModal?.(finder), backLabel: 'Monster Codex' }));
-      body.appendChild(finder);
+      guides.appendChild(finder);
     }
+    const debuffs = control('button', 'wm-go', { type: 'button', textContent: 'Combat Debuffs' });
+    debuffs.addEventListener('click', () => openCompendium(ui, 'combat-debuffs', { back: ui.rememberModal?.(debuffs), backLabel: 'Monster Codex' }));
+    guides.appendChild(debuffs);
+    body.appendChild(guides);
     // The search on a row of its own; under it a Filters chip (with how many
     // are set) and the sort. The chip unfolds the rest (st.filtersOpen).
     const bar = control('div', 'cx-filters');
@@ -379,7 +383,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel } = {}
     ui.setModalBack?.(back, backLabel);
     if (ui.modal) ui.modal.title = title;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title;
-    if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v)); return; }
+    if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v), activeDebuffs); return; }
     if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v), { back }); return; }
     if (st.id) { renderEntry(body); return; }
     renderList(body);
@@ -398,8 +402,8 @@ export function openCodex(ui, id = null, { view, article, back, backLabel } = {}
 }
 
 /** Open the Codex window on the Compendium: its contents, or one article. */
-export function openCompendium(ui, article = null) {
-  openCodex(ui, null, { view: 'compendium', article });
+export function openCompendium(ui, article = null, { back, backLabel, activeDebuffs } = {}) {
+  openCodex(ui, null, { view: 'compendium', article, back, backLabel, activeDebuffs });
 }
 
 /** The Codex's Go. A boss is tracked the Boss Finder's way (bossfinder.js
