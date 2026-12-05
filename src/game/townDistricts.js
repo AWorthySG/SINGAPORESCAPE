@@ -42,6 +42,60 @@ export function installTownDistricts(game) {
 
 const gap = (x, y, [left, top, right, bottom]) => Math.max(left - x, x - right, top - y, y - bottom);
 const country = [TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND];
+const townAnnexes = ({ annex, courtyards = [] }) => [annex, ...courtyards];
+const authoredRect = (authored, [left, top, right, bottom]) => {
+  const a = authored(left, top), b = authored(right, bottom);
+  return [a.x, a.y, b.x, b.y];
+};
+
+function moveUbinObject(world, obj, at) {
+  const old = { x: obj.x, y: obj.y };
+  world.removeObject(obj);
+  const moved = world.addObject(obj.objId, at.x, at.y, { ...obj, ...at, wasWalkable: true });
+  for (const origin of [old, obj.miningOrigin, obj.gatheringOrigin]) {
+    if (origin) world.rememberGatheringOrigin(moved, origin);
+  }
+}
+
+// Leave the seeded island and its resources in place outside the town paths.
+// Move obstructing trees and rocks to spaced pads at the woodlot and quarry.
+function prepareUbinTown(game, authored, npcTiles) {
+  const { world, npcs } = game;
+  const ubin = TOWN_DISTRICTS.pulau_ubin;
+  const room = ({ x, y }) => !world.isBlocked(x, y) && !world.objectAt(x, y) && !npcTiles.has(world.idx(x, y));
+  for (const [id, x, y, tx, ty] of ubin.stationMoves) {
+    const from = authored(x, y), to = authored(tx, ty), obj = world.objectAt(from.x, from.y);
+    if (obj?.objId === id && room(to)) moveUbinObject(world, obj, to);
+  }
+  for (const [id, x, y, tx, ty] of ubin.residentMoves) {
+    const from = authored(x, y), to = authored(tx, ty);
+    const npc = npcs.find((n) => n.npcId === id && n.spawnX === from.x && n.spawnY === from.y);
+    if (!npc || !room(to)) continue;
+    const spawn = world.npcSpawns.find((s) => s.npcId === id && s.x === from.x && s.y === from.y);
+    if (spawn) Object.assign(spawn, to);
+    npc.x = npc.tx = npc.spawnX = to.x;
+    npc.y = npc.ty = npc.spawnY = to.y;
+    npcTiles.add(world.idx(to.x, to.y));
+  }
+
+  const paths = [ubin.square, ...ubin.lanes].map((rect) => authoredRect(authored, rect));
+  const danger = spawnDanger(world.width, world.mapHeight, world.npcSpawns);
+  const pads = Object.fromEntries(Object.entries(ubin.workSites).map(([type, rect]) => {
+    const [l, t, r, b] = authoredRect(authored, rect);
+    const tiles = [];
+    for (let y = t; y <= b; y += 2) for (let x = l; x <= r; x += 2) {
+      if (country.includes(world.terrainAt(x, y)) && !danger[world.idx(x, y)]) tiles.push({ x, y });
+    }
+    return [type, tiles];
+  }));
+  for (const obj of world.objectsIn(...authoredRect(authored, ubin.grounds))) {
+    if (!obj.def.blocking || obj.objId === 'essence_crystal' || !paths.some((rect) => gap(obj.x, obj.y, rect) <= 0)) continue;
+    const to = pads[obj.def.type]?.find((at) => room(at) && [
+      [at.x - 1, at.y], [at.x + 1, at.y], [at.x, at.y - 1], [at.x, at.y + 1],
+    ].filter(([x, y]) => !world.isBlocked(x, y)).length >= 3);
+    if (to) moveUbinObject(world, obj, to);
+  }
+}
 
 // Keep the same encounters in the region, but leave the new public spaces
 // outside their patrol and aggro range. Authored bosses and story spawns stay put.
@@ -102,10 +156,10 @@ export function installTownAnnexes(game) {
   const world = game.world;
   const authored = (x, y) => world.authoredTile({ x, y });
   const npcTiles = new Set(game.npcs.map((n) => world.idx(n.spawnX, n.spawnY)));
-  const annexes = Object.values(TOWN_DISTRICTS).map(({ annex: { ground: [l, t, r, b] } }) => {
-    const a = authored(l, t), z = authored(r, b);
-    return [a.x, a.y, z.x, z.y];
-  });
+  prepareUbinTown(game, authored, npcTiles);
+  const annexes = Object.values(TOWN_DISTRICTS).flatMap((district) =>
+    (district.grounds ? [district.grounds] : townAnnexes(district).map(({ ground }) => ground))
+      .map((rect) => authoredRect(authored, rect)));
   clearTownAnnexes(game, annexes, npcTiles);
   npcTiles.clear();
   for (const npc of game.npcs) npcTiles.add(world.idx(npc.spawnX, npc.spawnY));
@@ -116,19 +170,24 @@ export function installTownAnnexes(game) {
     // A saved position on a new building's footprint resumes beside it.
     if (room) world.addObject(objId, at.x, at.y, { wasWalkable: true, ...(sign && { sign }) });
   };
-
-  for (const [id, district] of Object.entries(TOWN_DISTRICTS)) {
-    const { annex } = district;
-    const [left, top, right, bottom, floor] = annex.ground;
+  const paint = ([left, top, right, bottom, floor]) => {
     for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
       const at = authored(x, y), terrain = world.terrainAt(at.x, at.y);
       if (terrain === TERRAIN.WATER || terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD) continue;
       if (world.objectAt(at.x, at.y)) continue;
       world.terrain[world.idx(at.x, at.y)] = TERRAIN[floor];
     }
+  };
 
-    annex.activities.forEach(place);
-    annex.props.forEach(place);
+  for (const [id, district] of Object.entries(TOWN_DISTRICTS)) {
+    const courtyards = townAnnexes(district);
+    // Fill the gaps in Ubin's paths now that the old work sites are clear.
+    if (id === 'pulau_ubin') district.lanes.forEach(paint);
+    for (const annex of courtyards) {
+      paint(annex.ground);
+      annex.activities.forEach(place);
+      annex.props.forEach(place);
+    }
 
     // The starter towns already have zone-level protection. Keep the other
     // town rectangles used by world bosses and events current with their lanes.
@@ -136,11 +195,12 @@ export function installTownAnnexes(game) {
     const [x0, y0] = district.square;
     const old = authored(Math.min(x0, ...district.lanes.map(([x]) => x)), Math.min(y0, ...district.lanes.map(([, y]) => y)));
     const index = world.towns.findIndex(([x, y]) => x === old.x && y === old.y);
-    const a = authored(left, top), b = authored(right, bottom);
-    if (index < 0) world.towns.push([a.x, a.y, b.x, b.y]);
-    else {
-      const [l, t, r, d] = world.towns[index];
-      world.towns[index] = [Math.min(l, a.x), Math.min(t, a.y), Math.max(r, b.x), Math.max(d, b.y)];
-    }
+    const paved = district.grounds ? [district.grounds] : courtyards.map(({ ground }) => ground);
+    const bounds = paved.map((rect) => authoredRect(authored, rect));
+    if (index !== -1) bounds.push(world.towns[index]);
+    const expanded = [Math.min(...bounds.map(([x]) => x)), Math.min(...bounds.map(([, y]) => y)),
+      Math.max(...bounds.map(([, , x]) => x)), Math.max(...bounds.map(([, , , y]) => y))];
+    if (index === -1) world.towns.push(expanded);
+    else world.towns[index] = expanded;
   }
 }
