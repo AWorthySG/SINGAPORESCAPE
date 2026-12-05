@@ -350,18 +350,20 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
 
 test('each farm crop has three detailed lossless growth stages on the same bed', async () => {
   const { readFileSync } = await import('node:fs');
-  const { CROPS } = await import('../src/data/trades.js');
+  const { CROPS, CROP_ART } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
   const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
   const keys = worldArt();
   for (const [crop] of CROPS) {
+    const [art, tint] = CROP_ART[crop] || [crop];
+    if (art !== crop) assert.ok(tint, `${crop} distinguishes its painted frames`);
     for (const stage of [2, 3, 4]) {
-      const key = `obj-farm_patch-${crop}-${stage}`;
+      const key = `obj-farm_patch-${art}-${stage}`;
       assert.ok(keys.has(key), key);
       const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
-      const art = readFileSync(file);
-      assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
-      assert.deepEqual(webpSize(art), [360, tall.has(crop) ? 360 : 310], `${key} keeps the bed's proportions`);
+      const painted = readFileSync(file);
+      assert.equal(painted.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
+      assert.deepEqual(webpSize(painted), [360, tall.has(art) ? 360 : 310], `${key} keeps the bed's proportions`);
     }
   }
 });
@@ -370,7 +372,8 @@ test('foraging patches, trade workshops and clay nodes keep their original sourc
   const { readFileSync } = await import('node:fs');
   const { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } = await import('../src/data/islandTrades.js');
   const keys = [
-    ...[...FORAGE_PATCHES, ...Object.values(TRADE_WORKSHOPS)].map(({ objId }) => `obj-${objId}`),
+    ...FORAGE_PATCHES.map(({ objId, art }) => art || `obj-${objId}`),
+    ...Object.values(TRADE_WORKSHOPS).map(({ objId }) => `obj-${objId}`),
     ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
   ];
   for (const key of keys) {
@@ -787,14 +790,19 @@ test('Part F: the tiered gathering tools stay in lock-step with their item-*.web
   const { fileURLToPath } = await import('node:url');
   const { itemArtSrc } = await import('../src/render/icons.js');
   const { TOOL_KINDS, toolIds } = await import('../src/data/tooltiers.js');
+  const { ITEMS } = await import('../src/data/items.js');
   const ids = TOOL_KINDS.flatMap((K) => toolIds(K.tag).slice(1));
-  assert.equal(ids.length, 77);
+  assert.equal(ids.length, 84);
   // Any <word>_<kind> sticker other than the tier-1 tools' (bronze_axe, fishing_rod...) must be a tiered tool.
   const kinds = TOOL_KINDS.map((K) => K.tag).join('|'), bases = new Set(TOOL_KINDS.map((K) => K.base));
   const onDisk = readdirSync(fileURLToPath(new URL('../assets/icons/', import.meta.url)))
     .map((f) => new RegExp(`^item-([a-z]+_(?:${kinds}))\\.webp$`).exec(f)?.[1]).filter((id) => id && !bases.has(id));
-  assert.deepEqual(onDisk.sort(), [...ids].sort(), 'every tiered tool has a sticker file, and no stray ones');
-  for (const id of ids) assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, `${id} uses its own sticker`);
+  assert.deepEqual(onDisk.sort(), ids.filter((id) => !ITEMS[id].artFrom).sort(), 'every dedicated sticker has a tool, and no stray ones');
+  for (const id of ids) {
+    const sticker = ITEMS[id].artFrom?.[0] || id;
+    assert.ok(onDisk.includes(sticker), `${id} has a real sticker`);
+    assert.equal(itemArtSrc(id), `assets/icons/item-${sticker}.webp`, `${id} uses the intended sticker`);
+  }
 });
 
 test('each additional signature weapon and champion accessory uses dedicated loot art', async () => {
@@ -1068,6 +1076,7 @@ test('Part E batch 3 species rigs ship every layer on one canvas, with joints in
 test('new-skills art pack: Diving, Construction, Hawkering and Archaeology wear their own pictures', async () => {
   const { itemIconSVG, skillIconSVG } = await import('../src/render/icons.js');
   const { ITEMS } = await import('../src/data/items.js');
+  const { DIG_SITES } = await import('../src/data/archaeology.js');
   const { worldArt, townArt } = await import('../src/render/sprites.js');
   const { petArtSrc } = await import('../src/render/petsprite.js');
   for (const s of ['diving', 'construction', 'hawkering', 'archaeology']) {
@@ -1076,7 +1085,7 @@ test('new-skills art pack: Diving, Construction, Hawkering and Archaeology wear 
   }
   // Every encrusted relic has a sticker of its own (not its restored one under a crust tint), as do the restored ones.
   const relics = Object.keys(ITEMS).filter((id) => id.startsWith('encrusted_'));
-  assert.equal(relics.length, 42);
+  assert.equal(relics.length, DIG_SITES.length * 3);
   for (const id of [...relics, ...relics.map((r) => r.slice('encrusted_'.length)), 'seashell', 'plank', 'brick', 'bronze_nails', 'teh_tarik', 'trowel', 'eternal_trowel']) {
     const html = itemIconSVG(id, 24);
     assert.ok(html.includes(`assets/icons/item-${id}.webp`) && !html.includes('filter:'), `${id} has its own untinted sticker`);

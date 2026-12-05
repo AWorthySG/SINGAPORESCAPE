@@ -13,7 +13,7 @@ import { SMITH } from '../src/data/smithing.js';
 import { FLETCH } from '../src/data/trades.js';
 import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { TOOL_TIERS, TOOL_KINDS, SHOP_TOOL_TIER, toolId, toolIds } from '../src/data/tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_KINDS, SHOP_TOOL_TIER, toolId, toolIds } from '../src/data/tooltiers.js';
 import { bestTool, canUseTool, toolBonus, toolLadder } from '../src/game/tools.js';
 import { resolveFish, resolveMine, resolveWoodcut } from '../src/game/skilling.js';
 import { nextJob } from '../src/game/autoprocess.js';
@@ -37,10 +37,11 @@ function only(g, ...ids) {
   for (const id of ids) g.inventory.add(id, 1);
 }
 
-test('every kind has twelve tiers on the smelting ladder, with the agreed ids and names', () => {
-  assert.deepEqual(TOOL_TIERS.map((t) => t.level), [1, 15, 30, 50, 70, 85, 100, 130, 160, 200, 250, 300]);
+test('every kind has thirteen tiers on the smelting ladder, with the agreed ids and names', () => {
+  assert.deepEqual(TOOL_TIERS.map((t) => t.level), [1, 15, 30, 50, 70, 85, 100, 130, 160, 200, 250, 300, EMPYREAN_LEVEL]);
   assert.deepEqual(toolIds('axe').slice(0, 3), ['bronze_axe', 'iron_axe', 'steel_axe']);
   assert.equal(toolId('pickaxe', 11), 'eternal_pickaxe');
+  assert.equal(toolId('pickaxe', 12), 'empyrean_pickaxe');
   assert.equal(toolId('rod', 0), 'fishing_rod');
   assert.equal(ITEMS.iron_rod.name, 'Iron fishing rod');
   assert.equal(ITEMS.iron_harpoon.name, 'Iron harpoon');
@@ -133,7 +134,7 @@ test('a tool your level is too low for does nothing: you are told what you need'
 function rollsWith(id, type, tag, skill, ticks = 600) {
   const g = newGame();
   only(g, id);
-  setLevel(g, skill, 300);
+  setLevel(g, skill, EMPYREAN_LEVEL);
   const p = g.player;
   const obj = { x: p.x + 1, y: p.y, depleted: false, def: { tool: tag } };
   let calls = 0;
@@ -205,14 +206,15 @@ test('the skill guide lists each skill\'s tools, ticking the one in use', async 
   only(g, 'bronze_axe', 'steel_axe');
   setLevel(g, 'woodcutting', 40);
   const rows = toolLadder(g, 'woodcutting');
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 13);
   assert.deepEqual(rows.filter((r) => r.inUse).map((r) => r.id), ['steel_axe']);
-  assert.equal(toolLadder(g, 'fishing').length, 48, 'rods, harpoons, nets and lobster pots');
+  assert.equal(toolLadder(g, 'fishing').length, 52, 'rods, harpoons, nets and lobster pots');
   assert.equal(toolLadder(g, 'cooking').length, 0);
   const { toolLadderHTML } = await import('../src/ui/skillguideui.js');
   const html = toolLadderHTML(g, 'woodcutting');
   assert.match(html, /data-item="steel_axe"[^]*?&#10003; [^]*?\(in use\)/);
   assert.match(html, /\+100% speed, \+10% double yield, \+60% rare finds/);
+  assert.match(html, /\+112% speed, \+12% double yield, \+65% rare finds/);
   assert.equal(toolLadderHTML(g, 'cooking'), '');
 });
 
@@ -232,16 +234,17 @@ test('upgraded nets and lobster pots are picked independently and catch their fi
   assert.equal(bestTool(g, 'lobster_pot'), 'mithril_lobster_pot');
 });
 
-test('the tiered tools have their own stickers (Part F), held like the tier-1 tool', async () => {
+test('tiered tools use painted stickers and are held like the tier-1 tool', async () => {
   const { itemIconSVG, itemArtSrc } = await import('../src/render/icons.js');
   const { propPoint } = await import('../src/render/heroanim.js');
   const { existsSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   for (const K of TOOL_KINDS) {
     for (const id of toolIds(K.tag).slice(1)) {
-      assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, id);
-      assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${id}.webp`, import.meta.url))), `item-${id}.webp`);
-      assert.doesNotMatch(itemIconSVG(id, 24), /filter:/, `${id} is not tinted`);
+      const art = ITEMS[id].toolMetal === 'empyrean' ? K.id('eternal') : id;
+      assert.equal(itemArtSrc(id), `assets/icons/item-${art}.webp`, id);
+      assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${art}.webp`, import.meta.url))), `item-${art}.webp`);
+      assert.equal(itemIconSVG(id, 24).includes('filter:'), art !== id, `${id} distinguishes its tier`);
       // Held just like the tier-1 tool.
       assert.deepEqual(propPoint(id, 0.5, 0.5, 0), propPoint(K.base, 0.5, 0.5, 0), `${id} held like ${K.base}`);
     }

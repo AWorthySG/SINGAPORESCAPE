@@ -11,14 +11,14 @@
 //   equip      { slot, req?, bonuses?: {attack,strength,defence,speed} }
 //   tags       misc tags (e.g. 'log' for firemaking, 'raw' for cooking)
 
-import { CROPS, POTIONS } from './trades.js';
+import { CROPS, CROP_ART, POTIONS } from './trades.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
 import { signatureWeapons } from './bossWeapons.js';
 import { signatureActiveFor } from './signatureActives.js';
 import { signaturePassiveFor } from './signaturePassives.js';
-import { TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
+import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
 import { orchidItems } from './orchids.js';
@@ -147,7 +147,11 @@ const RAW = {
     artFrom: ['angsana_logs', 'brightness(1.12)'], examine: 'Light simpoh wood suited to making arrow shafts.' },
   nyatoh_logs: { name: 'Nyatoh logs', icon: '🪵', value: 143, tags: ['log'], firemaking: 70, fmXp: 236,
     artFrom: ['tembusu_logs', 'saturate(1.2)'], examine: 'Dense reddish timber for durable shafts and hunting decoys.' },
-  // ---- Endgame logs (Woodcutting 100-300) ----
+  jelutong_logs: { name: 'Jelutong logs', icon: '🪵', value: 22, tags: ['log'], firemaking: 28, fmXp: 90,
+    artFrom: ['gelam_logs', 'sepia(.45) brightness(1.08)'], examine: 'Straight-grained timber, light enough to cut into arrow shafts.' },
+  keruing_logs: { name: 'Keruing logs', icon: '🪵', value: 260, tags: ['log'], firemaking: 82, fmXp: 290,
+    artFrom: ['sea_apple_logs', 'sepia(.35) hue-rotate(-14deg) saturate(1.5)'], examine: 'Resinous hardwood streaked with red.' },
+  // ---- Endgame logs (Woodcutting 100-400) ----
   // They fletch the obsidian to eternal bows, staves, wands, rifles and
   // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
   // than the tier before (magic logs 250 -> 340 ...), and leaves an ash behind.
@@ -157,12 +161,16 @@ const RAW = {
   starwood_logs: { name: 'Starwood logs', icon: '🪵', value: 1900, tags: ['log'], firemaking: 200, fmXp: 845, ash: 'star_ash', examine: 'Wood from a banyan that grew where a star fell. It twinkles.' },
   moonwood_logs: { name: 'Moonwood logs', icon: '🪵', value: 2800, tags: ['log'], firemaking: 250, fmXp: 1145, ash: 'ghost_ash', examine: 'Silvery kapok wood, cut by moonlight on Pulau Hantu.' },
   eternal_heartwood: { name: 'Eternal heartwood', icon: '🪵', value: 4000, tags: ['log'], firemaking: 300, fmXp: 1550, ash: 'eternal_ash', examine: 'The golden heart of a keramat tree. It is warm to the touch.' },
+  empyrean_logs: { name: 'Empyrean logs', icon: '🪵', value: 6200, tags: ['log'], firemaking: EMPYREAN_LEVEL, fmXp: 2090, ash: 'empyrean_ash',
+    artFrom: ['eternal_heartwood', EMPYREAN_TINT], examine: 'Violet light runs along the grain of this Rift-grown wood.' },
   // Ashes left by burning the endgame logs for Herblore and the Offering Shrine.
   fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya or meranti logs.' },
   ember_ash: { name: 'Ember ash', icon: '🟠', value: 300, stackable: true, tags: ['ash'], examine: 'Chengal ash that still glows with tiny embers.' },
   star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood, flecked with glittering motes.' },
   ghost_ash: { name: 'Ghost ash', icon: '🌫️', value: 900, stackable: true, tags: ['ash'], examine: 'Pale moonwood ash. It drifts upwards when you are not looking.' },
   eternal_ash: { name: 'Eternal ash', icon: '🟡', value: 1500, stackable: true, tags: ['ash'], examine: 'Golden ash from eternal heartwood. It never cools.' },
+  empyrean_ash: { name: 'Empyrean ash', icon: '✨', value: 2300, stackable: true, tags: ['ash'],
+    artFrom: ['eternal_ash', EMPYREAN_TINT], examine: 'Specks of violet fire linger in ash from Empyrean wood.' },
 
   // ---- Higher ores & bars ----
   mithril_ore: { name: 'Mithril ore', icon: '🔷', value: 162, examine: 'This needs refining.' },
@@ -181,13 +189,19 @@ const RAW = {
   quartzite: { name: 'Quartzite', icon: '▫️', value: 105, tags: ['ore'], artFrom: ['quartz', 'sepia(0.25) brightness(0.92)'],
     examine: 'A silica-rich stone that yields several lots of molten glass at a crafting table.' },
   quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
-  // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----
+  ochre_clay: { name: 'Ochre clay', icon: '🟤', value: 10, artFrom: ['clay', 'sepia(.5) saturate(1.65) brightness(1.12)'],
+    examine: 'Iron-rich clay that turns burnt orange in a kiln. Fire it into bricks.' },
+  moonstone: { name: 'Moonstone', icon: '💎', value: 115, artFrom: ['quartz', 'hue-rotate(185deg) saturate(1.45) brightness(1.1)'],
+    examine: 'A feldspar with a soft blue sheen. It can be set in a gold ring.' },
+  // ---- Endgame ores (Mining 100-400), smelted into the endgame bars ----
   obsidian_shard: { name: 'Obsidian shard', icon: '⬛', value: 2400, examine: 'Glassy black rock from the Tekong Badlands. It smelts into obsidian.' },
   orichalcum_ore: { name: 'Orichalcum ore', icon: '🟠', value: 3600, examine: 'Coppery-gold ore hauled out of the Tuas quarries.' },
   raw_jade: { name: 'Raw jade', icon: '🟢', value: 5200, examine: 'A rough lump of imperial jade from the Temasek Ruins.' },
   starmetal_ore: { name: 'Starmetal ore', icon: '🌠', value: 7600, examine: 'A shard of a fallen star, still faintly warm.' },
   celestial_crystal: { name: 'Celestial crystal', icon: '💠', value: 11000, examine: 'Skyglass from the summit of the Celestial Peaks. It hums softly.' },
   eternal_ore: { name: 'Eternal ore', icon: '🟨', value: 16000, examine: 'Golden ore from the Shadow Rift that never tarnishes.' },
+  empyrean_ore: { name: 'Empyrean ore', icon: '💠', value: 17000, artFrom: ['eternal_ore', EMPYREAN_TINT],
+    examine: 'Violet crystals with a metallic core. Smelt it to forge Empyrean gathering tools.' },
 
   // ---- Crafting: tool, pottery & jewelry ----
   chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewelry.' },
@@ -270,6 +284,8 @@ const RAW = {
   starmetal_bar: { name: 'Starmetal bar', icon: '🟦', value: 15200, examine: 'A bar of starmetal. Its surface glitters like the night sky.' },
   celestial_bar: { name: 'Celestial bar', icon: '⬜', value: 22000, examine: 'A bar of celestial skyglass, light as a feather.' },
   eternal_bar: { name: 'Eternal bar', icon: '🟨', value: 32000, examine: 'A bar of eternal gold. Nothing marks it.' },
+  empyrean_bar: { name: 'Empyrean bar', icon: '💠', value: 34000, artFrom: ['eternal_bar', EMPYREAN_TINT],
+    examine: 'Violet metal refined from Empyrean ore. Use it in master gathering tools and Construction.' },
 
   // ---- Higher fishing / cooking ----
   raw_lobster: { name: 'Raw lobster', icon: '🦞', value: 70, tags: ['raw'], examine: 'I should cook this first.' },
@@ -368,8 +384,12 @@ const RAW = {
   grilled_striped_mullet: { name: 'Grilled striped mullet', icon: '🐟', value: 92, heal: 10, examine: 'Charred mullet served with a wedge of lime.' },
   raw_rabbitfish: { name: 'Raw orange-spotted rabbitfish', icon: '🐟', value: 115, tags: ['raw'], examine: 'A reef fish with orange spots and a row of sharp dorsal spines.' },
   sambal_rabbitfish: { name: 'Sambal rabbitfish', icon: '🌶️', value: 206, heal: 16, examine: 'Orange-spotted rabbitfish grilled with a sweet, hot sambal.' },
+  raw_glass_perchlet: { name: 'Raw glass perchlet', icon: '🐟', value: 18, tags: ['raw'], examine: 'A thumb-sized fish almost as clear as glass.' },
+  crispy_perchlets: { name: 'Crispy perchlets', icon: '🐟', value: 32, heal: 5, examine: 'Tiny fish fried until crisp and served with lime.' },
+  raw_flower_crab: { name: 'Raw flower crab', icon: '🦀', value: 200, tags: ['raw'], examine: 'A blue swimmer crab, spotted like a flower.' },
+  chilli_flower_crab: { name: 'Chilli flower crab', icon: '🦀', value: 350, heal: 20, examine: 'Sweet blue swimmer crab in a thick chilli gravy.' },
 
-  // ---- Endgame fish (Fishing 100-300) and their dishes (Cooking 100-300) ----
+  // ---- Endgame fish (Fishing 100-400) and their dishes (Cooking 100-400) ----
   // Life at these levels runs to hundreds, so these dishes heal a share of your
   // maximum life (healPct; `heal` is the least they give) instead of a fixed
   // amount. Two also lend a short damage boost and one heals over time (`meal`,
@@ -389,6 +409,10 @@ const RAW = {
   raw_dragon_arowana: { name: 'Raw dragon arowana', icon: '🐉', value: 3500, tags: ['raw'], examine: 'A golden dragonfish from the Shadow Rift. Cook it first.' },
   arowana_feast: { name: 'Arowana feast', icon: '🐉', value: 6000, heal: 300, healPct: 1, meal: { ms: 60000, fx: { dmg: 0.1 } },
     examine: 'A banquet fit for an emperor. Heals all of your life and fills you with strength: +10% damage for 60 seconds.' },
+  raw_empyrean_voidfin: { name: 'Raw Empyrean voidfin', icon: '🐟', value: 4600, tags: ['raw'], examine: 'An indigo fish whose fins glow pale blue even out of the water.' },
+  empyrean_voidfin_fillets: { name: 'Empyrean voidfin fillets', icon: '🐟', value: 7800, heal: 300, healPct: 1, meal: { ms: 60000, fx: { dmg: 0.12, reduce: 0.05 } },
+    examine: 'Tender voidfin with lime and sea salt. Heals all of your life, adds 12% damage and reduces damage taken by 5% for 60 seconds.' },
+  sea_lettuce_broth: { name: 'Sea lettuce broth', icon: '🍲', value: 78, heal: 12, examine: 'A light broth of fresh sea greens and crispy perchlets.' },
   // Skill-chain dishes (cooking.js DISHES): boss-fight meals from Hunter, Farming and Fishing goods.
   // `artFrom` borrows another item's sticker, tinted, until their own art arrives (icons.js).
   boar_rendang: { name: 'Boar rendang', icon: '🍛', value: 450, heal: 24, meal: { ms: 120000, fx: { boss: 0.08 } }, artFrom: ['laksa', 'sepia(0.6) saturate(1.8) hue-rotate(-20deg) brightness(0.9)'],
@@ -762,13 +786,15 @@ for (const [id, name, lvl, ranged, range, value, examine] of [
 for (const [id, name, arrowStr, value] of [['dragon_arrow', 'Dragon arrow', 70, 120], ['jade_arrow', 'Jade arrow', 95, 260], ['starmetal_arrow', 'Starmetal arrow', 125, 600], ['eternal_arrow', 'Eternal arrow', 170, 1500]]) {
   RAW[id] = { name, icon: '🏹', value, stackable: true, tags: ['ammo'], arrowStr, examine: `Arrows tipped with ${name.split(' ')[0].toLowerCase()}.` };
 }
+RAW.empyrean_arrow = { name: 'Empyrean arrow', icon: '🏹', value: 1700, stackable: true, tags: ['ammo'], arrowStr: 185,
+  artFrom: ['eternal_arrow', EMPYREAN_TINT], examine: 'Violet arrowheads cut from Empyrean metal. Fletch them at a bench.' };
 // Rounds for guns (pistols and sniper rifles), one per bar tier. They go in the
 // ammo slot (see rounds.js) and add `roundStr` to the gun's own power: about a
 // third of the matching arrow's strength, as guns were balanced to need no ammo
 // and fire much faster than bows. Smithed 20 to a bar (smithing.js). Each has
 // its own sticker (icons.js ITEM_ART).
 for (const [k, roundStr, value] of [['bronze', 2, 1], ['iron', 3, 3], ['steel', 5, 6], ['mithril', 7, 12], ['adamant', 10, 24], ['rune', 16, 50],
-  ['obsidian', 23, 120], ['orichalcum', 27, 180], ['jade', 32, 260], ['starmetal', 42, 600], ['celestial', 50, 900], ['eternal', 57, 1500]]) {
+  ['obsidian', 23, 120], ['orichalcum', 27, 180], ['jade', 32, 260], ['starmetal', 42, 600], ['celestial', 50, 900], ['eternal', 57, 1500], ['empyrean', 62, 1700]]) {
   const n = k[0].toUpperCase() + k.slice(1);
   // Where to get them: the shops stock bronze to rune (bronze and iron at the General Store too).
   const where = ['bronze', 'iron'].includes(k) ? 'Sold at the General Store and the Archery Emporium, or smithed'
@@ -778,6 +804,7 @@ for (const [k, roundStr, value] of [['bronze', 2, 1], ['iron', 3, 3], ['steel', 
       + `They load into your ammo slot, and the gun reloads from the best rounds in your pack. A pistol uses one up about every 20 shots, a rifle about every 5. `
       + `${where} (20 from ${aOrAn(`${k} bar`)})${RAW[`${k === 'obsidian' ? 'dragon' : k}_arrow`] ? `; monsters that drop ${k === 'obsidian' ? 'dragon' : k} arrows drop these for gun users instead` : ''}.` };
 }
+RAW.empyrean_rounds.artFrom = ['eternal_rounds', EMPYREAN_TINT];
 // Special rounds: rune-strength rounds with an extra effect on one hit in five (rounds.js).
 for (const [id, name, special, effect] of [
   ['incendiary_rounds', 'Incendiary rounds', 'fire', 'one hit in five bursts into flame for 30% more damage'],
@@ -879,17 +906,22 @@ const WEAPON_SPECS = {
 for (const [id, spec] of Object.entries(WEAPON_SPECS)) { if (RAW[id]) RAW[id].spec = spec; }
 
 // ---- Farming, Herblore, Fletching and Hunter (see trades.js) ----
-for (const [id, [name, icon, value, heal, healPct]] of Object.entries(TRADE_ITEMS)) {
+for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(TRADE_ITEMS)) {
   RAW[id] = { name, icon, value, stackable: true, ...(heal ? { heal } : {}), ...(healPct ? { healPct } : {}),
+    ...(artFrom ? { artFrom } : {}),
     ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
 }
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
+  const artFrom = CROP_ART[id];
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],
+    ...(artFrom ? { artFrom: [`${artFrom[0]}_seed`, artFrom[1]] } : {}),
     examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Farming ${lvl})` };
   if (!RAW[id]) RAW[id] = { name, icon: heal ? '🍈' : '🌿', value, stackable: true, tags: heal ? ['crop'] : ['crop', 'herb'], ...(heal ? { heal } : {}),
+    ...(artFrom ? { artFrom } : {}),
     examine: heal ? `Fresh ${name.toLowerCase()} from the farm. Heals ${heal}.` : `A farmed herb, ready for Herblore.` };
 }
+RAW.red_rice.examine = 'Nutty red rice used to cook myrtle quail rice.';
 for (const [id, p] of Object.entries(POTIONS)) {
   const what = p.desc || (p.fx.heal && !p.fx.dmg && !p.fx.crit ? `Restores ${Math.round(p.fx.heal * 100)}% of your life.` : `Boosts you in a fight for ${Math.round(p.ms / 60000)} minutes.`);
   RAW[id] = { name: p.name, icon: '🧪', value: Math.round(20 + p.level * p.level * 0.6), stackable: true, potion: true, tags: ['potion'], examine: `${what} (Herblore ${p.level})`, ...(p.artFrom ? { artFrom: p.artFrom } : {}) };
@@ -899,6 +931,8 @@ Object.assign(RAW, {
   hunting_snare: { name: 'Hunting snare', icon: '🪢', value: 10, tool: 'snare', examine: 'Rope and pegs for working Hunter traps.' },
   arrow_shaft: { name: 'Arrow shaft', icon: '🥢', value: 1, stackable: true, examine: 'Add feathers and a metal bar to make arrows.' },
   squirrel_pelt: { name: 'Squirrel pelt', icon: '🟫', value: 18, stackable: true, tags: ['hide'], examine: 'Soft fur. Craft three into a leather body.' },
+  raw_quail: { name: 'Raw quail', icon: '🍗', value: 26, tags: ['raw'], examine: 'Cook it into myrtle quail rice at a fire or range.',
+    artFrom: ['raw_chicken', 'saturate(.78) brightness(.88)'] },
   lizard_skin: { name: 'Lizard skin', icon: '🟩', value: 40, stackable: true, tags: ['hide'], examine: 'Scaly skin, good for a coif or chaps.' },
   raw_venison: { name: 'Raw venison', icon: '🥩', value: 45, tags: ['raw'], examine: 'Mousedeer meat. Cook it first.' },
   venison: { name: 'Venison', icon: '🍖', value: 80, heal: 13, examine: 'Roast venison.' },
@@ -912,6 +946,8 @@ Object.assign(RAW, {
   bamboo_decoy: { name: 'Bamboo decoy', icon: '🎋', value: 15, stackable: true, artFrom: ['arrow_shaft', 'hue-rotate(60deg) saturate(1.5)'],
     examine: 'A carved bird decoy. One is used on each Hunter catch while you carry them: +10% chance of a second catch. (Fletching 25)' },
   python_skin: { name: 'Python skin', icon: '🟨', value: 120, stackable: true, tags: ['hide'], examine: 'A patterned skin. Craft four into a studded body.' },
+  civet_fur: { name: 'Civet fur', icon: '🟤', value: 190, stackable: true, tags: ['hide'], examine: 'A wiry tuft, used to brew civet trail tonic.',
+    artFrom: ['colugo_fur', 'sepia(.46) brightness(.84)'] },
   croc_hide: { name: 'Crocodile hide', icon: '🟢', value: 300, stackable: true, tags: ['hide'], examine: 'Tough as armour. Craft it into dragonhide.' },
   hornbill_casque: { name: 'Hornbill casque', icon: '🟠', value: 1500, stackable: true, examine: 'A rare casque, prized by herbalists.' },
   qilin_mane: { name: 'Qilin mane', icon: '✨', value: 6000, stackable: true, examine: 'A lock of golden mane from a celestial qilin.' },
@@ -921,7 +957,11 @@ Object.assign(RAW, {
   tiger_whisker: { name: 'Tiger whisker', icon: '〰️', value: 1500, stackable: true, examine: 'A stiff whisker from a Malayan tiger. Said to sharpen the eye.' },
   garuda_plume: { name: 'Garuda plume', icon: '🪶', value: 2200, stackable: true, examine: 'A sky-blue plume from a garuda\'s nest.' },
   naga_scale: { name: 'Naga scale', icon: '🟢', value: 3200, stackable: true, examine: 'A jade-green scale as big as your palm, from a sea naga.' },
+  sunbird_feather: { name: 'Sunbird feather', icon: '🪶', value: 3850, stackable: true, examine: 'It glows warm as sunrise. Steep it in sunbird draught.',
+    artFrom: ['garuda_plume', 'hue-rotate(151deg) saturate(1.25)'] },
   phoenix_ember: { name: 'Phoenix ember', icon: '🔥', value: 4600, stackable: true, examine: 'A glowing ember from a phoenix roost. It never goes out.' },
+  simurgh_pinions: { name: 'Simurgh pinions', icon: '🪶', value: 6900, stackable: true, examine: 'Iridescent flight feathers for an Empyrean elixir.',
+    artFrom: ['phoenix_down', 'hue-rotate(-52deg) saturate(1.25) brightness(1.12)'] },
   // Lifted from Marina Bay's high rollers (Thieving 100). Any shop that buys everything changes them for coins.
   casino_chip: { name: 'Casino chip', icon: '🪙', value: 250, stackable: true, examine: 'A heavy chip from the Marina Bay casino. Worth 250 coins to the right shopkeeper.' },
 });
@@ -1437,14 +1477,16 @@ for (const K of TOOL_KINDS) {
     const base = RAW[K.base];
     const it = { name: K.name(M), icon: base.icon, value: base.value * T.value, ...tier,
       examine: `${base.examine} ${M}: ${K.skill[0].toUpperCase() + K.skill.slice(1)} ${T.level} to use; ${how}. The best tool you can use is picked for you.` };
+    if (T.metal === 'empyrean') it.artFrom = [K.id('eternal'), EMPYREAN_TINT];
     if (base.equip) it.equip = { slot: 'weapon', req: { attack: 1 }, bonuses: { ...base.equip.bonuses, attack: base.equip.bonuses.attack + i, strength: base.equip.bonuses.strength + i } };
     RAW[id] = it;
   });
 }
 
-// ---- Craftable accessory pairs ----
-for (const [id, name, slot, req, bonuses, value, , , , examine, style] of [...CRAFTED_ACCESSORIES, ...RESTORED_ACCESSORIES]) {
+// ---- Craftable accessories ----
+for (const [id, name, slot, req, bonuses, value, , , , examine, style, artFrom] of [...CRAFTED_ACCESSORIES, ...RESTORED_ACCESSORIES]) {
   RAW[id] = { name, icon: slot === 'ring' ? '💍' : '📿', value, examine,
+    ...(artFrom ? { artFrom } : {}),
     equip: { slot, req, bonuses, ...(style ? { style } : {}) } };
 }
 

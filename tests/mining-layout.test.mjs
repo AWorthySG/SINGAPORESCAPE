@@ -11,7 +11,8 @@ import { loadGame, snapshot } from '../src/game/save.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock', ...TRADE_MINERALS.map(({ objId }) => objId)]);
+const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock', 'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode',
+  ...TRADE_MINERALS.map(({ objId }) => objId)]);
 const NO_ROCK = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const point = ({ x, y }) => ({ x, y });
 const key = ({ x, y }) => `${x},${y}`;

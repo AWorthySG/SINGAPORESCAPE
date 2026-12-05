@@ -78,10 +78,11 @@ test('wild trees stand on grass, clear of water, roads, plazas, towns and buildi
   assert.equal(wildTreeKind({ name: 'The Wilderness', wilderness: true }, 0.5), null);
 });
 
-test('the trees leave every station, ferry, person and run-time site where it was', () => {
-  // Everything else in the world, and every person, stands just where it does without them.
-  const now = new Set(game.world.objects.map(key));
-  const gone = bare.world.objects.filter((o) => o.objId !== 'forest_tree' && !now.has(key(o))).map(key);
+test('the trees preserve stations, ferries, residents and established worksite locations', () => {
+  // For seeded nodes, check the original work bookmark when spacing nudges them.
+  const bookmark = (o) => key({ objId: o.objId, ...(o.gatheringOrigin || o) });
+  const now = new Set(game.world.objects.flatMap((o) => [key(o), bookmark(o)]));
+  const gone = bare.world.objects.filter((o) => o.objId !== 'forest_tree' && !now.has(key(o)) && !now.has(bookmark(o))).map(key);
   assert.deepEqual(gone, []);
   assert.deepEqual(game.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`), bare.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`));
   assert.deepEqual(game.home.origin, bare.home.origin);

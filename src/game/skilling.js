@@ -1,6 +1,7 @@
 import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { pastSure } from '../data/xp.js';
@@ -71,10 +72,12 @@ export const COOKING = {
   raw_gourami: { result: 'steamed_gourami', level: 6, xp: 45, burnStop: 40 },
   raw_striped_mullet: { result: 'grilled_striped_mullet', level: 23, xp: 83, burnStop: 55 },
   raw_rabbitfish: { result: 'sambal_rabbitfish', level: 52, xp: 148, burnStop: 79 },
+  raw_glass_perchlet: { result: 'crispy_perchlets', level: 5, xp: 39, burnStop: 32 },
+  raw_flower_crab: { result: 'chilli_flower_crab', level: 59, xp: 185, burnStop: 87 },
   // Hunter game
   raw_venison: { result: 'venison', level: 35, xp: 105, burnStop: 66 },
   raw_boar_meat: { result: 'boar_steak', level: 50, xp: 145, burnStop: 78 },
-  // Endgame fish (Cooking 100-300). An occasional perfect dish pays half again
+  // Endgame fish (Cooking 100-400). An occasional perfect dish pays half again
   // (about 4% more on average), and each tier's xp is set for ~35% more a cook
   // than the tier before (set when it was one cook a tick), starting from the seafood
   // platter (270), the best below level 100 (tests/fish-cook.test.mjs).
@@ -84,6 +87,7 @@ export const COOKING = {
   raw_moonfish: { result: 'moonfish_curry', level: 200, xp: 869, burnStop: 200 },
   raw_rift_eel: { result: 'rift_eel_claypot', level: 250, xp: 1174, burnStop: 250 },
   raw_dragon_arowana: { result: 'arowana_feast', level: 300, xp: 1585, burnStop: 300 },
+  raw_empyrean_voidfin: { result: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 2140, burnStop: EMPYREAN_LEVEL },
 };
 
 // Display names for the fishing tool each spot requires.

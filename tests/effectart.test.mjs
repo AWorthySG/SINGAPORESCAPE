@@ -1,6 +1,6 @@
 // Painted effect stickers and the ammo and menu icons (art packs AM-1 and
-// FX-1): the gun rounds wear their own stickers rather than a tinted bar, the
-// Codex's Places and Search and the Daily revision and Report card buttons
+// FX-1): older gun rounds wear their own stickers, the Empyrean round has a
+// recoloured ammo sticker, and the Codex, Daily revision and Report card buttons
 // show their badges, and every combat effect draws its painted picture once it
 // has loaded but falls back to its canvas drawing while it loads, when it
 // fails, and in the tests.
@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { ITEMS } from '../src/data/items.js';
-import { itemIconSVG, itemArtSrc, PLAY_ICONS } from '../src/render/icons.js';
+import { itemIconSVG, itemArtSrc, hasIcon, PLAY_ICONS } from '../src/render/icons.js';
 import { codexSwitchHTML, CODEX_VIEW_ICON } from '../src/ui/compendiumui.js';
 import { EFFECT_ART, fxArt } from '../src/render/fxart.js';
 import { CombatFx, FX_KIND } from '../src/render/combatfx.js';
@@ -35,8 +35,9 @@ const made = [];
 globalThis.Image = class { constructor() { made.push(this); this.complete = true; this.naturalWidth = 0; this.naturalHeight = 0; } };
 const setLoaded = (ok) => { for (const im of made) { im.naturalWidth = ok ? 160 : 0; im.naturalHeight = ok ? 140 : 0; } };
 
-test('every gun round wears its own untinted sticker, no longer borrowing a bar', () => {
-  const rounds = Object.keys(ITEMS).filter((id) => id.endsWith('_rounds'));
+test('existing gun rounds keep their untinted stickers and Empyrean rounds recolour Eternal rounds', () => {
+  const empyrean = 'empyrean_rounds';
+  const rounds = Object.keys(ITEMS).filter((id) => id.endsWith('_rounds') && id !== empyrean);
   assert.equal(rounds.length, 15);
   for (const id of rounds) {
     assert.equal(ITEMS[id].artFrom, undefined, `${id} borrows nothing`);
@@ -45,6 +46,11 @@ test('every gun round wears its own untinted sticker, no longer borrowing a bar'
     assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`);
     assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${id}.webp`, import.meta.url))), `${id} file`);
   }
+  const [donor, tint] = ITEMS[empyrean].artFrom;
+  assert.equal(donor, 'eternal_rounds');
+  assert.equal(itemArtSrc(empyrean), itemArtSrc(donor));
+  assert.ok(tint && itemIconSVG(empyrean, 24).includes(`filter:${tint}`));
+  assert.ok(hasIcon(empyrean));
 });
 
 test('the Codex switch, Daily revision and Report card show their painted badges, not emoji', () => {

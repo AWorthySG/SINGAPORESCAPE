@@ -10,7 +10,7 @@
 // stream and later placement (landmarks, groves) stays exactly where it was.
 // Each region's spots are lined up along the region's long side and cut into
 // runs, one run per species, so a species keeps to one stretch of shore.
-// (The endgame spots, levels 100-300, have their own fisheries in world.js and
+// (Most endgame spots have their own fisheries in world.js and
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
 import { getObject } from './objects.js';
@@ -51,6 +51,48 @@ const SHORE_FISHERIES = [
     legacy: [[120, 241], [118, 242], [119, 244], [117, 245], [118, 246]],
     singapore: [[571, 564], [572, 565], [573, 566], [576, 566], [578, 566]] },
 ];
+
+// These banks are picked on the finished maps, away from existing water nodes.
+// Install them after other placement to preserve seeded encounters and scenery.
+const SUPPLEMENTAL_WATER_SITES = [
+  { id: 'glass_perchlet_spot', region: 'Sungei Buloh Wetlands',
+    legacy: [[34, 174], [36, 174], [38, 174], [40, 174], [42, 176], [30, 181]],
+    singapore: [[242, 103], [244, 103], [246, 103], [248, 103], [250, 105], [251, 107]] },
+  { id: 'flower_crab_spot', region: 'Marina Bay',
+    legacy: [[182, 196], [184, 196], [186, 196], [188, 196], [190, 196], [192, 197]],
+    singapore: [[539, 451], [541, 451], [543, 451], [545, 451], [547, 451], [549, 452]] },
+  { id: 'empyrean_voidfin_spot', region: 'The Shadow Rift',
+    legacy: [[309, 207], [311, 207], [313, 207], [315, 207], [317, 208], [319, 208]],
+    singapore: [[834, 532], [836, 532], [838, 532], [840, 532], [842, 533], [844, 533]] },
+  { id: 'sea_lettuce_bed', region: 'Sungei Buloh Wetlands',
+    legacy: [[55, 143], [57, 146], [58, 150], [60, 150], [59, 152]],
+    singapore: [[227, 71], [224, 72], [224, 74], [220, 77], [222, 77]] },
+  { id: 'empyrean_reef', region: 'The Celestial Peaks',
+    legacy: [[457, 369], [459, 369], [461, 369], [463, 369], [465, 369]],
+    singapore: [[83, 218], [85, 219], [87, 219], [90, 219], [92, 219]] },
+];
+
+export function placeSupplementalWaterSites(world, water) {
+  const banks = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const blocked = new Set();
+  const reserve = (x, y) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) blocked.add(world.idx(x + dx, y + dy));
+  };
+  for (const o of world.objects) if (o.def.skill) reserve(o.x, o.y);
+  for (const site of SUPPLEMENTAL_WATER_SITES) {
+    for (const [x, y] of site[world.layout]) {
+      if (world.terrainAt(x, y) !== water || !world.isBlocked(x, y) || world.objectAt(x, y)
+        || world.zoneAt(x, y)?.name !== site.region) continue;
+      if (blocked.has(world.idx(x, y))) continue;
+      if (!banks.some(([dx, dy]) => {
+        const nx = x + dx, ny = y + dy;
+        return world.terrainAt(nx, ny) !== water && !world.isBlocked(nx, ny) && !world.objectAt(nx, ny);
+      })) continue;
+      world.addObject(site.id, x, y);
+      reserve(x, y);
+    }
+  }
+}
 
 export function placeNewFishingSites({ layout, width, height, terrain, zones, objects, npcSpawns }, water) {
   const occupied = new Set(npcSpawns.map(({ x, y }) => y * width + x)), blocked = new Set();

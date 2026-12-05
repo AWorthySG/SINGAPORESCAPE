@@ -3,7 +3,7 @@
 //   Planks  logs sawn at a sawmill (the lumber yards in Kampong Glam and by
 //           Kranji, src/game/construction.js) or your home workbench; each
 //           plank follows its log's tier.
-//   Bricks  clay or laterite fired at a kiln (each lumber yard has one).
+//   Bricks  clay, ochre clay or laterite fired at a kiln (each lumber yard has one).
 //   Nails   hammered from bars at an anvil, with Smithing (smithing.js):
 //           fifteen to a bar, each nail following its bar's tier.
 //   Furniture
@@ -22,6 +22,7 @@
 
 import { aOrAn } from '../core/utils.js';
 import { BEE_BUILD } from './beekeeping.js';
+import { EMPYREAN_LEVEL } from './tooltiers.js';
 
 // One row per tier: its plank, the nail that goes with it and the furniture
 // built from both. Levels follow the logs (Woodcutting) and the bars (Smithing).
@@ -51,12 +52,15 @@ const TIERS = [
     item: ['moonwood_wayang_stage', 'Moonwood wayang stage', 'A little shadow-puppet stage in silvery moonwood.'], flvl: 250, planks: 6, nails: 15, bricks: 4, fxp: 1310 },
   { k: 'heartwood_plank', name: 'Heartwood plank', log: 'eternal_heartwood', lvl: 300, xp: 206, nail: 'eternal', smith: 300, sxp: 370,
     item: ['heartwood_rocking_chair', 'Heartwood rocking chair', 'A golden rocking chair that is always warm. Grandma approves.'], flvl: 300, planks: 6, nails: 15, bricks: 4, fxp: 1770 },
+  { k: 'empyrean_plank', name: 'Empyrean plank', log: 'empyrean_logs', lvl: EMPYREAN_LEVEL, xp: 230, nail: 'empyrean', smith: EMPYREAN_LEVEL, sxp: 500,
+    item: ['empyrean_lantern_stand', 'Empyrean lantern stand', 'Latticed wood that gives off a soft violet light.'], flvl: EMPYREAN_LEVEL, planks: 6, nails: 15, bricks: 4, fxp: 2400 },
 ];
 // Each tier's wood colour [base, highlight], for the stand-in icons (icons.js).
 export const CON_WOOD = {
   plank: ['#c8a06a', '#e4c48e'], oak_plank: ['#b08048', '#d0a46a'], teak_plank: ['#c0905e', '#dcb07e'], mahogany_plank: ['#a8584a', '#c87a62'],
   yew_plank: ['#9a744e', '#c09a6a'], magic_plank: ['#8ab8d0', '#c0e4f4'], seraya_plank: ['#d4b088', '#ecd0aa'], meranti_plank: ['#9a4a32', '#c06a4a'],
   chengal_plank: ['#7a5a2a', '#a07a40'], starwood_plank: ['#4a5ac8', '#9aaaf0'], moonwood_plank: ['#a8b0c8', '#e0e6f4'], heartwood_plank: ['#c8962a', '#f5c84a'],
+  empyrean_plank: ['#7256bc', '#c5b4f3'],
 };
 export const CON_TIERS = TIERS.map((t) => ({ plank: t.k, log: t.log, nails: `${t.nail}_nails`, bar: `${t.nail}_bar`, furniture: t.item[0], level: t.lvl }));
 
@@ -95,6 +99,7 @@ export function conItems(value) {
 export const CONSTRUCT = [
   ...TIERS.map((t) => ({ result: t.k, qty: 1, inputs: [[t.log, 1]], level: t.lvl, xp: t.xp, at: ['saw'] })),
   { result: BRICK, qty: 1, inputs: [['clay', 1]], level: 1, xp: 4, at: ['kiln'] },
+  { result: BRICK, qty: 2, inputs: [['ochre_clay', 1]], level: 12, xp: 6, at: ['kiln'] },
   { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: 24, xp: 8, at: ['kiln'] },
   { result: BRICK, qty: 3, inputs: [['shale', 1]], level: 28, xp: 12, at: ['kiln'] },
   ...TIERS.map((t) => ({ result: t.item[0], qty: 1, level: t.flvl, xp: t.fxp, at: ['build'], tool: 'hammer',

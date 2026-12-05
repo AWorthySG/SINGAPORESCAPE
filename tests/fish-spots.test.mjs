@@ -45,7 +45,7 @@ const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_sa
   'raw_threadfin', 'raw_white_pomfret', 'raw_tenggiri', 'raw_longfin_trevally', 'raw_coral_trout', 'raw_diamond_trevally', 'raw_cobia',
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
   'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
-  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting'];
+  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting', 'raw_glass_perchlet', 'raw_flower_crab', 'raw_empyrean_voidfin'];
 const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
 
 test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {
@@ -132,11 +132,14 @@ test('the species are spread out: each keeps to a region or two, and no region h
   }
 });
 
-test('the three new fisheries add safe shore spots while every old spot stays in place', () => {
+test('supplemental fisheries add safe shore spots without losing existing fishing sites', () => {
   const sites = new Map([
     ['gourami_spot', ['MacRitchie Reservoir', 5]],
     ['striped_mullet_spot', ['Sungei Buloh Wetlands', 6]],
     ['rabbitfish_spot', ['Southern Islands', 5]],
+    ['glass_perchlet_spot', ['Sungei Buloh Wetlands', 6]],
+    ['flower_crab_spot', ['Marina Bay', 6]],
+    ['empyrean_voidfin_spot', ['The Shadow Rift', 6]],
   ]);
   const g = new Game({ layout: 'singapore' });
   g.start();
@@ -145,7 +148,8 @@ test('the three new fisheries add safe shore spots while every old spot stays in
   const current = g.world.objects.filter((o) => o.def.type === 'fishing');
   const location = ({ objId, x, y }) => [objId, x, y];
   const added = new Set([...sites.keys(), 'tiger_barb_spot', 'sand_whiting_spot']);
-  assert.deepEqual(current.filter((o) => !added.has(o.objId)).map(location), old.map(location));
+  // Training-site placement can rescue an old spot using its saved shoreline bookmark.
+  assert.deepEqual(current.filter((o) => !added.has(o.objId)).map((o) => location({ ...o, ...o.gatheringOrigin })), old.map(location));
   for (const [id, [region, count]] of sites) {
     const nodes = current.filter((o) => o.objId === id);
     assert.equal(nodes.length, count, id);

@@ -15,6 +15,7 @@ import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
+import { EMPYREAN_LEVEL, EMPYREAN_TINT } from './tooltiers.js';
 
 export const OBJECTS = {
   // ---------------- Trees ----------------
@@ -116,6 +117,20 @@ export const OBJECTS = {
     lowChance: 0.08, highChance: 0.43, depleteChance: 0.10, respawn: 46,
     examine: 'A forest hardwood with copper-coloured new leaves. (Woodcutting 70)',
   },
+  jelutong_tree: {
+    name: 'Jelutong tree', label: 'Jelutong', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 28, tool: 'axe', gives: 'jelutong_logs', xp: 63,
+    lowChance: 0.23, highChance: 0.73, depleteChance: 0.12, respawn: 16,
+    borrow: 'gelam_tree', tint: 'hue-rotate(21deg) saturate(.9) brightness(1.04)',
+    examine: 'A tall, pale-barked rainforest tree with light, even-grained wood. (Woodcutting 28)',
+  },
+  keruing_tree: {
+    name: 'Keruing tree', label: 'Keruing', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 82, tool: 'axe', gives: 'keruing_logs', xp: 275,
+    lowChance: 0.07, highChance: 0.38, depleteChance: 0.06, respawn: 38,
+    borrow: 'tembusu', tint: 'hue-rotate(-24deg) saturate(1.18)',
+    examine: 'Resin beads along the ridged trunk of this red hardwood. (Woodcutting 82)',
+  },
   // ---- Endgame trees (Woodcutting 100-300) ----
   // Each tier's logs fletch that tier's bows, staves and wands (trades.js).
   // Every swing gives logs, so XP an hour is set by xp, how many trees share a
@@ -161,6 +176,13 @@ export const OBJECTS = {
     skill: 'woodcutting', level: 300, tool: 'axe', gives: 'eternal_heartwood', xp: 1420,
     lowChance: 0.2, highChance: 0.6, depleteChance: 0.1, respawn: 12,
     examine: 'A sacred keramat tree, hung with offerings. Its heart is eternal. (Woodcutting 300)',
+  },
+  empyrean_fig: {
+    name: 'Empyrean fig', label: 'Empyrean fig', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: EMPYREAN_LEVEL, tool: 'axe', gives: 'empyrean_logs', xp: 1590,
+    lowChance: 0.2, highChance: 0.6, depleteChance: 0.1, respawn: 12,
+    borrow: 'starfall_banyan', tint: EMPYREAN_TINT,
+    examine: `A fig whose aerial roots catch violet light from the Rift. (Woodcutting ${EMPYREAN_LEVEL})`,
   },
 
   // ---------------- Rocks ----------------
@@ -275,6 +297,20 @@ export const OBJECTS = {
     lowChance: 0.08, highChance: 0.42, depleteChance: 1, respawn: 14, ore: '#d5c8b9',
     examine: 'A hard ridge of silica-rich stone. (Mining 88)',
   },
+  ochre_clay_bank: {
+    name: 'Ochre clay bank', label: 'Ochre clay', type: 'rock', verb: 'Dig', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 12, tool: 'pickaxe', gives: 'ochre_clay', xp: 30,
+    lowChance: 0.39, highChance: 0.89, depleteChance: 1, respawn: 5, ore: '#d98b4e',
+    borrow: 'clay_rock', tint: 'sepia(.5) saturate(1.65) brightness(1.12)',
+    examine: 'A bank of warm orange clay that can be fired into bricks. (Mining 12)',
+  },
+  moonstone_vein: {
+    name: 'Moonstone vein', label: 'Moonstone', type: 'rock', verb: 'Mine', emoji: '💎', blocking: true,
+    skill: 'mining', level: 62, tool: 'pickaxe', gives: 'moonstone', xp: 149,
+    lowChance: 0.14, highChance: 0.54, depleteChance: 1, respawn: 16, ore: '#bbc9fa',
+    borrow: 'quartz_rock', tint: 'hue-rotate(185deg) saturate(1.45) brightness(1.1)',
+    examine: 'Pale quartz with seams of blue-sheened moonstone. (Mining 62)',
+  },
   // ---- Endgame rocks (Mining 100-300) ----
   // Each tier's ore smelts into the bar for that tier's gear (smithing.js).
   // Every swing succeeds, so XP an hour is set by xp, how many rocks share a
@@ -318,6 +354,13 @@ export const OBJECTS = {
     skill: 'mining', level: 300, tool: 'pickaxe', gives: 'eternal_ore', xp: 342,
     lowChance: 0.2, highChance: 0.6, depleteChance: 1, respawn: 12, ore: '#f5b82e',
     examine: 'A lode of golden eternal ore deep in the Shadow Rift. (Mining 300)',
+  },
+  empyrean_lode: {
+    name: 'Empyrean lode', label: 'Empyrean', type: 'rock', verb: 'Mine', emoji: '💠', blocking: true,
+    skill: 'mining', level: EMPYREAN_LEVEL, tool: 'pickaxe', gives: 'empyrean_ore', xp: 385,
+    lowChance: 0.2, highChance: 0.6, depleteChance: 1, respawn: 12, ore: '#b8a5ec',
+    borrow: 'eternal_lode', tint: EMPYREAN_TINT,
+    examine: `Violet ore exposed high in the Celestial Peaks. (Mining ${EMPYREAN_LEVEL})`,
   },
 
   // ---------------- Fishing ----------------
@@ -1006,6 +1049,7 @@ const FISH_SPOT_KINDS = {
 export const FISH_SPOTS = {
   net: [
     ['sardine_spot', 'Sardine shoal', 'Sardine', 'raw_sardine', 5, 20, 'A glittering ball of sardines turns in the shallows.'],
+    ['glass_perchlet_spot', 'Glass perchlet pool', 'Perchlet', 'raw_glass_perchlet', 6, 52, 'Tiny see-through fish flicker among the mangrove roots.'],
     ['gourami_spot', 'Three-spot gourami pool', 'Gourami', 'raw_gourami', 8, 54, 'Blue-green gourami come up for air among the lily pads.'],
     ['mackerel_spot', 'Mackerel shoal', 'Mackerel', 'raw_mackerel', 16, 45, 'Striped mackerel dart after the bait fish.'],
     ['salmon_spot', 'Salmon run', 'Salmon', 'raw_salmon', 30, 70, 'Pink-flanked salmon shoulder up the current.'],
@@ -1047,12 +1091,14 @@ export const FISH_SPOTS = {
   ],
   cage: [
     ['grouper_spot', 'Grouper reef', 'Grouper', 'raw_grouper', 55, 135, 'Groupers lurk in the reef. Set a lobster pot.'],
+    ['flower_crab_spot', 'Flower crab bed', 'Flower crab', 'raw_flower_crab', 63, 197, 'Blue flower crabs fan their claws over the sandy flats. Set a lobster pot.'],
   ],
   harpoon: [
     ['swordfish_spot', 'Swordfish run', 'Swordfish', 'raw_swordfish', 50, 150, 'A swordfish bill slashes through the swell.'],
     ['stingray_spot', 'Stingray flats', 'Stingray', 'raw_stingray', 68, 290, 'Wide wings ripple over the sandy flats.'],
     ['shark_spot', 'Shark run', 'Shark', 'raw_shark', 76, 300, 'A grey fin circles in the deep water.'],
     ['manta_spot', 'Manta run', 'Manta', 'raw_manta_ray', 84, 320, 'Manta rays wheel slowly through the blue.'],
+    ['empyrean_voidfin_spot', 'Empyrean voidfin shoal', 'Voidfin', 'raw_empyrean_voidfin', EMPYREAN_LEVEL, 1230, 'Pale blue fins shine in the deep water beyond the Rift.'],
   ],
 };
 for (const [kind, list] of Object.entries(FISH_SPOTS)) {
@@ -1173,13 +1219,14 @@ export const NODE_XP_TUNE = {
   // adamantite come down a little so each still steps up (runite is left alone:
   // it sets the level-99 Mining rate, fishing-balance.test.mjs).
   mithril_rock: 0.95, adamantite_rock: 0.99, runite_rock: 0.77, obsidian_vein: 2.4,
-  orichalcum_rock: 2.25, jade_seam: 2.75, fallen_star: 2.5, skyglass_crystal: 3.1, eternal_lode: 3.0,
+  orichalcum_rock: 2.25, jade_seam: 2.75, fallen_star: 2.5, skyglass_crystal: 3.1, eternal_lode: 3.0, empyrean_lode: 3,
   // Woodcutting: the level 40-59 trees most, as the gold and gem rocks open at 40.
   // (Measured with each tree holding 10-20 logs, skilling.js TREE_LOGS, at the
   // densest stand of each tree: its grove, groves.js, where it has one.)
   tree: 1.34, bamboo: 1.72, oak: 1.76, angsana: 1.34, willow: 1.2, teak: 1.18, mangrove: 1.96, rain_tree: 2.03,
   mahogany: 1.79, yew_tree: 1.32, tembusu: 1.16, magic_tree: 1.16, gelam_tree: 1.7, sea_apple_tree: 1.54,
-  seraya_tree: 1.05, meranti_tree: 1.03, chengal_tree: 1.09, starfall_banyan: 1.1, moonlit_kapok: 1.16, keramat_tree: 1.16,
+  jelutong_tree: 1.21, keruing_tree: 1.14,
+  seraya_tree: 1.05, meranti_tree: 1.03, chengal_tree: 1.09, starfall_banyan: 1.1, moonlit_kapok: 1.16, keramat_tree: 1.16, empyrean_fig: 1.16,
   // Hunter: the far-apart older traps are mostly walking, the endgame grounds are
   // capped by their slow resets, so each needs its own lift.
   bird_snare: 1.15, squirrel_trap: 1, lizard_snare: 0.8, mousedeer_trail: 1.75, boar_pit: 1.46, python_trap: 2.17,

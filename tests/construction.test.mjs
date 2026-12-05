@@ -74,7 +74,7 @@ function kitFor(g, key) {
 
 test('Construction is a making skill with planks, nails, bricks and furniture at every tier', () => {
   assert.equal(SKILL_BY_ID.construction.group, 'making');
-  assert.equal(CON_TIERS.length, 12);
+  assert.equal(CON_TIERS.length, 13);
   for (const t of CON_TIERS) {
     for (const id of [t.plank, t.nails, t.furniture]) assert.ok(ITEMS[id], `${id} is an item`);
     assert.ok(ITEMS[t.log]?.tags.includes('log'), `${t.plank} comes from a log (${t.log})`);

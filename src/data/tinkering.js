@@ -29,9 +29,12 @@ import { TOOL_TIERS } from './tooltiers.js';
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // ---------------- Cogs ----------------
-// One per smithing metal, at the bar's smelting level. XP climbs with the bar.
+// The cog recipes follow the bronze-to-Eternal metal ladder, at each bar's smelting level.
 const COG_XP = [24, 45, 63, 102, 126, 168, 222, 300, 399, 540, 726, 978];
-export const COGS = TOOL_TIERS.map((T, i) => ({ id: `${T.metal}_cogs`, metal: T.metal, bar: `${T.metal}_bar`, level: T.level, xp: COG_XP[i] }));
+export const COGS = COG_XP.map((xp, i) => {
+  const { metal, level } = TOOL_TIERS[i];
+  return { id: `${metal}_cogs`, metal, bar: `${metal}_bar`, level, xp };
+});
 export const COG_BY_METAL = Object.fromEntries(COGS.map((c) => [c.metal, c]));
 export const COGS_PER_BAR = 4;
 

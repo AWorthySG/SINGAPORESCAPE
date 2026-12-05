@@ -42,7 +42,8 @@ test('upgrade stones are smithed from bars at an anvil, more per bar for finer m
   const stones = SMITH.filter((r) => r.result === 'upgrade_stone');
   assert.deepEqual(stones.map((r) => [r.bar, r.barCount, r.qty, r.level]), [
     ['bronze_bar', 2, 1, 5], ['iron_bar', 1, 1, 18], ['steel_bar', 1, 2, 33],
-    ['mithril_bar', 1, 3, 52], ['adamant_bar', 1, 5, 72], ['rune_bar', 1, 9, 88]]);
+    ['mithril_bar', 1, 3, 52], ['adamant_bar', 1, 5, 72], ['rune_bar', 1, 9, 88],
+    ['empyrean_bar', 1, 24, 405]]);
   const g = newGame();
   const obj = { x: g.player.x, y: g.player.y, def: { type: 'anvil' } };
   const mith = stones.find((r) => r.bar === 'mithril_bar');

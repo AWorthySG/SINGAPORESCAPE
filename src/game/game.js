@@ -10,8 +10,11 @@ import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { buildRelief, setActiveRelief } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
+import { placeEmpyreanArchive } from '../data/digsites.js';
+import { placeSupplementalLandSites } from './landResourceSites.js';
+import { spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
-import { placeNewFishingSites } from '../data/fishspots.js';
+import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
@@ -92,7 +95,7 @@ import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
-import { moveRiverClayToBank, placeIslandTrades, resolveForage } from './islandTrades.js';
+import { moveRiverClayToBank, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -818,6 +821,12 @@ export class Game {
     if (isGeographic && wildTrees) growWildTrees(this);
     installTrainingSites(this);
     moveRiverClayToBank(this.world);
+    // Finish new worksites on the settled map so saved wild trees keep their tiles.
+    placeEmpyreanArchive(this.world);
+    placeSupplementalLandSites(this.world, this.npcs);
+    placeSupplementalIslandTrades(this.world);
+    placeSupplementalWaterSites(this.world, TERRAIN.WATER);
+    spaceGatheringNodes(this.world, this.npcs);
   }
 
   // ---------------- Lifecycle ----------------

@@ -8,7 +8,8 @@ import { Game } from '../src/game/game.js';
 import { getItem } from '../src/data/items.js';
 import { gatheringSource } from '../src/data/gatheringLayout.js';
 import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
-import { POTIONS, cropFor } from '../src/data/trades.js';
+import { HUNTER_SITES, POTIONS, cropFor } from '../src/data/trades.js';
+import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
 import { LOOM, PHOTO_ASSIGNMENTS, STAGES } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { musicStage, recordIslandPhoto, textileWorkshop } from '../src/game/islandlife.js';
@@ -48,6 +49,9 @@ test('all four life skills have world entry points, guides, shortcuts, and paint
       const o = where(g, objId), { world } = g;
       assert.ok(world.objectsIn(o.x - 2, o.y - 2, o.x + 2, o.y + 2)
         .every((other) => other === o || !(other.def.skill || gatheringSource(other.def))), `${objId} has room around it`);
+    }
+    for (const { objId, sites } of HUNTER_SITES) {
+      assert.equal(g.world.objects.filter((o) => o.objId === objId).length, sites.length, `${layout} ${objId}`);
     }
     for (const { id } of ISLAND_TRADES) {
       assert.equal(g.skills.level(id), 1);
@@ -164,6 +168,58 @@ test('the island workshop supply chain appears in the resource guide, including 
   ]) {
     assert.ok(recipesUsing(paper).some((r) => r.skill === skill && r.output.id === output), `${paper} appears in ${output}`);
   }
+});
+
+test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea and Empyrean elixir', () => {
+  const g = new Game({ layout: 'singapore' });
+  const fern = where(g, 'dawnfern_hollow'), perch = where(g, 'simurgh_perch');
+  for (const obj of [fern, perch]) assert.equal(g.world.zoneAt(obj.x, obj.y)?.name, 'The Celestial Peaks');
+  function gather(obj, skill, id) {
+    beside(g, obj);
+    level(g, skill, EMPYREAN_LEVEL - 1);
+    g.defaultObjectAction(obj);
+    g.resolvePlayerAction();
+    assert.equal(g.inventory.count(id), 0, id);
+    level(g, skill, EMPYREAN_LEVEL);
+    g.defaultObjectAction(obj);
+    g.resolvePlayerAction();
+    assert.ok(g.inventory.has(id, 1), id);
+  }
+  gather(fern, 'foraging', 'dawnfern_frond');
+  g.resolvePlayerAction();
+  assert.ok(g.inventory.has('dawn_silk', 2));
+  g.inventory.add('hunting_snare', 1);
+  gather(perch, 'hunter', 'simurgh_pinions');
+
+  level(g, 'farming', EMPYREAN_LEVEL);
+  g.inventory.add('coins', 100000);
+  g.buyItem('farming', 'dawn_lily_seed', 2);
+  const patches = g.world.objects.filter((o) => o.objId === 'farm_patch').slice(0, 2);
+  for (const patch of patches) {
+    beside(g, patch);
+    assert.ok(g.plantSeed(patch, 'dawn_lily_seed'));
+    patch.growLeft = 0;
+    assert.ok(g.harvestPatch(patch));
+  }
+
+  function makeAt(skill, recipe, obj) {
+    beside(g, obj);
+    level(g, skill, EMPYREAN_LEVEL);
+    g.startRecipe(skill, recipe, obj);
+    g.resolvePlayerAction();
+    assert.ok(g.inventory.has(recipe.result, recipe.qty), recipe.result);
+  }
+  g.inventory.add('star_sedge_paper', 1);
+  makeAt('papermaking', TRADE_RECIPES.papermaking.at(-1), where(g, TRADE_WORKSHOPS.papermaking.objId));
+  g.inventory.add('celadon_tea_jar', 1);
+  makeAt('tea_blending', TRADE_RECIPES.tea_blending.at(-1), where(g, TRADE_WORKSHOPS.tea_blending.objId));
+  g.inventory.add('empyrean_ash', 1);
+  const brew = { ...POTIONS.empyrean_elixir, result: 'empyrean_elixir', qty: 1 };
+  makeAt('herblore', brew, where(g, 'apothecary_table'));
+  g.potions.phoenix_elixir = POTIONS.phoenix_elixir.ms;
+  g.drinkPotion(g.inventory.slots.findIndex((slot) => slot?.id === brew.result));
+  assert.equal(g.potions.phoenix_elixir, undefined);
+  assert.ok(g.potionMods().boss > POTIONS.phoenix_elixir.fx.boss);
 });
 
 test('new photo subjects can each earn a print before the nearby older commissions', () => {

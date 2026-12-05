@@ -413,7 +413,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   export const METAL_PAL = { bronze: [C.bronze, C.bronzeHi], iron: [C.iron, C.ironHi], steel: [C.steel, C.steelHi], mithril: [mith, mithHi], adamant: [adam, adamHi], rune: [rune, runeHi], dragon: [dragon, dragonHi],
     // Endgame metals
     obsidian: ['#2e2a3a', '#6a5a8a'], orichalcum: ['#d08a3a', '#f5c27a'], jade: ['#2f9a6a', '#8fe0b8'],
-    starmetal: ['#3a4a8a', '#9ab0ff'], celestial: ['#e8e2ff', '#ffffff'], eternal: ['#f5b82e', '#fff1b8'] };
+    starmetal: ['#3a4a8a', '#9ab0ff'], celestial: ['#e8e2ff', '#ffffff'], eternal: ['#f5b82e', '#fff1b8'], empyrean: ['#9477d5', '#e3d7ff'] };
   // Newer weapon families: spear, claws, katana, halberd.
   const spear = (col, hi) => `<path d="M5 21 L16.5 6.5" stroke="${OL}" stroke-width="3" stroke-linecap="round"/><path d="M5 21 L16.5 6.5" stroke="${C.wood}" stroke-width="1.8" stroke-linecap="round"/><path d="M15 8 L20 2 L19.2 8.6 Z" fill="${col}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M16.2 7.4 L19.4 3.4 L18.9 7.6 Z" fill="${hi}"/><rect x="13.4" y="8.2" width="3.4" height="1.6" rx="0.7" fill="${C.goldDk}" stroke="${OL}" stroke-width="0.6" transform="rotate(-52 15 9)"/>${glint(18.4, 4.2, 0.6)}`;
   const claws = (col, hi) => `<rect x="5" y="14" width="13" height="5" rx="2.2" fill="${C.wood}" stroke="${OL}" stroke-width="1.1"/><rect x="5.6" y="14.6" width="11.8" height="1.4" rx="0.7" fill="${C.goldDk}"/>${[7, 11.5, 16].map((x) => `<path d="M${x - 1.6} 14.4 C${x - 1.6} 9 ${x + 0.6} 5 ${x + 3} 2.6 C${x + 1.4} 6 ${x + 1.4} 10 ${x + 1.4} 14.4 Z" fill="${col}" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/><path d="M${x - 0.4} 13.6 C${x - 0.4} 9.6 ${x + 0.8} 6.4 ${x + 2.4} 4" fill="none" stroke="${hi}" stroke-width="0.8"/>`).join('')}`;
@@ -679,7 +679,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const lanternIcon = (c, hi) => `<path d="M12 8 L12 21 M7 21 L17 21" stroke="${OL}" stroke-width="2.8" stroke-linecap="round"/><path d="M12 8 L12 21 M7 21 L17 21" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/><path d="M8.5 3 L15.5 3 L16.5 8 L7.5 8 Z" fill="#ffe38a" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M9.5 4.4 L14.5 4.4" stroke="${hi}" stroke-width="0.9"/>${glint(14, 5.2, 0.6)}`;
   const FURNITURE_LOOK = { wooden_stool: chairIcon, oak_chair: chairIcon, teak_table: tableIcon, mahogany_cabinet: cabinetIcon, yew_bookcase: cabinetIcon,
     magic_wardrobe: cabinetIcon, seraya_daybed: tableIcon, meranti_screen: cabinetIcon, tok_panjang_table: tableIcon, starwood_lantern_stand: lanternIcon,
-    moonwood_wayang_stage: cabinetIcon, heartwood_rocking_chair: chairIcon };
+    moonwood_wayang_stage: cabinetIcon, heartwood_rocking_chair: chairIcon, empyrean_lantern_stand: lanternIcon };
   for (const t of CON_TIERS) {
     const [c, hi] = CON_WOOD[t.plank];
     I[t.plank] = plankIcon(c, hi);
@@ -770,12 +770,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A glyph: a rounded stone tablet in the kind's pale colour, its mark, and a pip per tier.
   for (const [kind, K] of Object.entries(GLYPH_KINDS)) {
     for (const T of GLYPH_TIERS) {
-      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 - (T.t - 1) * (T.t > 4 ? 1.15 : 1.45) + i * (T.t > 4 ? 2.3 : 2.9)}" cy="19.2" r="1.05" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
-      I[glyphId(kind, T.t)] = `<rect x="4.5" y="2.6" width="15" height="19" rx="5" fill="${K.hi}" stroke="${OL}" stroke-width="1.2"/><rect x="6.4" y="4.4" width="11.2" height="12.6" rx="3.6" fill="#ffffff" stroke="${OL}" stroke-width="0.7" opacity=".85"/>${GLYPH_MARK[kind](K.color)}${pips}`;
+      const pitch = Math.min(2.9, 12 / Math.max(1, T.t - 1));
+      const pips = Array.from({ length: T.t }, (_, i) => `<circle cx="${12 + (i - (T.t - 1) / 2) * pitch}" cy="19.2" r="${Math.min(1.05, pitch * 0.4)}" fill="${K.color}" stroke="${OL}" stroke-width="0.6"/>`).join('');
+      const rim = T.t === 7 ? '#a5dfe2' : K.hi;
+      I[glyphId(kind, T.t)] = `<rect x="4.5" y="2.6" width="15" height="19" rx="5" fill="${rim}" stroke="${OL}" stroke-width="1.2"/><rect x="6.4" y="4.4" width="11.2" height="12.6" rx="3.6" fill="#ffffff" stroke="${OL}" stroke-width="0.7" opacity=".85"/>${GLYPH_MARK[kind](K.color)}${pips}`;
     }
-    // A charm: a round token on a loop of cord, its rim bronze, silver or gold by grade.
+    // A charm: a round token on a loop of cord, with a distinct rim for each grade.
     for (const G of CHARM_GRADES) {
-      const rim = { lesser: '#c88a4a', greater: '#c8d0dc', grand: '#f5c84a' }[G.id];
+      const rim = { lesser: '#c88a4a', greater: '#c8d0dc', grand: '#f5c84a', empyrean: '#a5dfe2' }[G.id];
       I[charmId(kind, G.id)] = `<path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="${OL}" stroke-width="1.6"/><path d="M9 4.4 Q12 1 15 4.4" fill="none" stroke="#e8462e" stroke-width="0.8"/>`
         + `<circle cx="12" cy="13" r="8" fill="${rim}" stroke="${OL}" stroke-width="1.2"/><circle cx="12" cy="13" r="6" fill="${K.hi}" stroke="${OL}" stroke-width="0.8"/>`
         + `<g transform="translate(0 2)">${GLYPH_MARK[kind](K.color)}</g>`;
@@ -897,10 +899,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
-    // Enchanting (enchanting.js): essence, shards, glyphs and charms, painted (IC-45 to IC-49).
-    ...Object.keys(enchantItems()),
+    // Enchanting's painted stickers (IC-45 to IC-49). Empyrean has its own vector icons.
+    ...Object.keys(enchantItems()).filter((id) => !id.endsWith('_glyph_7') && !id.endsWith('_charm_empyrean')),
     'raincap_mushroom', 'raincap_soup',
-    ...rewardGear.map(([id]) => id),
+    ...rewardGear.filter(([id]) => !ITEMS[id]?.artFrom).map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',
     'logs', 'oak_logs', 'willow_logs',
     'copper_ore', 'tin_ore', 'iron_ore', 'coal', 'bronze_bar', 'iron_bar', 'silver_bar', 'gold_bar',
@@ -953,6 +955,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'raw_speckled_temensis', 'raw_stingray', 'raw_swordfish', 'raw_tenggiri', 'raw_tilapia',
     'raw_gourami', 'steamed_gourami', 'raw_striped_mullet', 'grilled_striped_mullet', 'raw_rabbitfish', 'sambal_rabbitfish',
     'raw_tiger_barb', 'raw_sand_whiting',
+    'raw_glass_perchlet', 'crispy_perchlets', 'raw_flower_crab', 'chilli_flower_crab',
+    'raw_empyrean_voidfin', 'empyrean_voidfin_fillets', 'sea_lettuce', 'sea_lettuce_broth', 'empyrean_nacre', 'empyrean_dive_suit',
     'raw_tuna', 'red_drum', 'red_snapper', 'revenant_cape', 'reward_casket_easy',
     'reward_casket_hard', 'reward_casket_medium', 'ring_of_kampong', 'ring_of_might', 'ruby',
     'ruby_amulet', 'ruby_ring', 'rune_2h_sword', 'rune_arrow', 'rune_bar', 'rune_battleaxe',
@@ -1101,7 +1105,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'incendiary', 'frost', 'shock'];
   for (const r of ROUNDS) ITEM_ART.add(`${r}_rounds`);
   // Every gathering tool from iron to eternal has its own painted icon.
-  for (const [id, it] of Object.entries(ITEMS)) if (it.toolTier > 0) ITEM_ART.add(id);
+  for (const [id, it] of Object.entries(ITEMS)) if (it.toolTier > 0 && !it.artFrom) ITEM_ART.add(id);
   // New-skills art pack (IC-6 to IC-20): every Diving, Construction, Hawkering and
   // Archaeology item, encrusted relics included. Each wins over the sticker it borrowed (`artFrom`).
   for (const id of [
@@ -1134,10 +1138,11 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'encrusted_star_chart_tile', 'bronze_sky_mirror', 'encrusted_bronze_sky_mirror', 'jade_hairpin', 'encrusted_jade_hairpin',
     'lacquer_box', 'encrusted_lacquer_box', 'bronze_wind_chime', 'encrusted_bronze_wind_chime', 'palace_seal',
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
-    'encrusted_temasek_coin_hoard',
-    'changi_scale_pan', 'encrusted_changi_scale_pan', 'changi_enamel_cup', 'encrusted_changi_enamel_cup',
+        'changi_scale_pan', 'encrusted_changi_scale_pan', 'changi_enamel_cup', 'encrusted_changi_enamel_cup',
     'changi_stall_hook', 'encrusted_changi_stall_hook', 'mandai_kiln_peel', 'encrusted_mandai_kiln_peel',
-    'mandai_clay_vent', 'encrusted_mandai_clay_vent', 'mandai_charcoal_basket', 'encrusted_mandai_charcoal_basket'
+    'mandai_clay_vent', 'encrusted_mandai_clay_vent', 'mandai_charcoal_basket', 'encrusted_mandai_charcoal_basket',
+    'encrusted_temasek_coin_hoard', 'surveyors_rain_gauge', 'encrusted_surveyors_rain_gauge',
+    'etched_cloud_atlas', 'encrusted_etched_cloud_atlas', 'empyrean_survey_lens', 'encrusted_empyrean_survey_lens',
   ]) ITEM_ART.add(id);
   // Orchid Breeding's sprays and seedlings: painted, each orchid its own (IC-55 to IC-58);
   // the moon orchid's vectors stay as their fallback.
@@ -1184,7 +1189,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['starwood_logs', '#4a5ac8', '#9aaaf0'], ['moonwood_logs', '#a8b0c8', '#e0e6f4'], ['eternal_heartwood', '#c8962a', '#f5c84a'],
   ]) I[id] = logIcon(c, hi);
   for (const [id, fleck] of [['fine_ash', '#c8c8c8'], ['ember_ash', '#ff8a3a'], ['star_ash', '#9aaaf0'], ['ghost_ash', '#eef2fa'], ['eternal_ash', '#f5c84a']]) I[id] = oreIcon(fleck);
-  // Endgame fish and their dishes (Fishing 100-300), endgame jewellery (Crafting
+  // Fishing catches and their dishes, endgame jewellery (Crafting
   // 100-300), the endgame Hunter catches, crops, seeds and brews, the casino chip
   // and Pest Control's goods have their own stickers (ITEM_ART, the gameplay art
   // pack); these vectors stay as their fallback.
@@ -1192,7 +1197,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['raw_dorado', 'grilled_dorado', '#c8b02a', '#7ac04a'], ['raw_bluefin_tuna', 'tuna_sashimi', '#2a4a8a', '#7a9ad8'],
     ['raw_sailfish', 'sambal_sailfish', '#3a3a9a', '#8a8ae0'], ['raw_moonfish', 'moonfish_curry', '#b8c0d0', '#eef2fa'],
     ['raw_rift_eel', 'rift_eel_claypot', '#6a3a9a', '#b08ae0'], ['raw_dragon_arowana', 'arowana_feast', '#d8a02a', '#f5d070'],
+    ['raw_glass_perchlet', 'crispy_perchlets', '#6baca8', '#bfe5dd'], ['raw_empyrean_voidfin', 'empyrean_voidfin_fillets', '#5349a4', '#7ee6dd'],
   ]) { I[raw] = rawFish(c, hi); I[dish] = cookedFish(c); }
+  I.raw_flower_crab = I.raw_lobster;
+  I.chilli_flower_crab = bowlFood('#c04b32');
+  I.sea_lettuce = herbIcon('#aed068');
+  I.sea_lettuce_broth = bowlFood('#94ad57');
+  I.empyrean_nacre = I.pearl;
   for (const [id, m] of [['obsidian_ring', 'obsidian'], ['orichalcum_amulet', 'orichalcum'], ['jade_ring', 'jade'],
     ['star_amulet', 'starmetal'], ['celestial_ring', 'celestial'], ['eternal_amulet', 'eternal']]) {
     const [c, hi] = METAL_PAL[m];
@@ -1219,7 +1230,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const t of CON_TIERS) {
     const tint = woodTint(CON_WOOD[t.plank][0]);
     if (!ITEM_ART.has(t.plank)) { BORROW_ID[t.plank] = 'arrow_shaft'; BORROW_TINT[t.plank] = tint; }
-    if (!ITEM_ART.has(t.furniture)) { BORROW_ID[t.furniture] = t.furniture.endsWith('_lantern_stand') ? 'lantern' : 'lobster_pot'; BORROW_TINT[t.furniture] = t.furniture.endsWith('_lantern_stand') ? 'none' : tint; }
+    if (!ITEM_ART.has(t.furniture)) { BORROW_ID[t.furniture] = t.furniture.endsWith('_lantern_stand') ? 'lantern' : 'lobster_pot'; BORROW_TINT[t.furniture] = tint; }
     const metal = t.nails.replace(/_nails$/, '');
     if (!ITEM_ART.has(t.nails) && METAL_PAL[metal]) { BORROW_ID[t.nails] = 'barbed_hooks'; BORROW_TINT[t.nails] = metalTint(metal); }
   }

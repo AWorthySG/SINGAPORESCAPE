@@ -146,7 +146,8 @@ test('the Woodcutting guide lists the groves; walking into one says what grows t
   const g = boot();
   const list = groveList(g);
   assert.deepEqual(list.map((row) => row.name).sort(),
-    [...treeGroves.map((grove) => grove.name), 'Kampong Gelam Grove', 'Buloh Sea Apple Grove'].sort());
+    [...treeGroves.map((grove) => grove.name), 'Kampong Gelam Grove', 'Buloh Sea Apple Grove',
+      'Buloh Jelutong Stand', 'Kranji Keruing Woods', 'Rift Empyrean Fig Grove'].sort());
   for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest tree first');
   const yew = list.find((r) => r.objId === 'yew_tree');
   assert.match(yew.text, /^Tekong Yew Grove: \d+ yew trees \(level 60\), Tekong Badlands$/);
@@ -164,7 +165,8 @@ test('the Woodcutting guide lists the groves; walking into one says what grows t
   // A sample tree of each grove, by the game's own pathfinding.
   const cfg = g.pathCfg();
   for (const x of g.world.groves) {
-    assert.ok(findPath(cfg, { x: 58, y: 55 }, { x: x.x0, y: x.y0 }, { reachAdjacent: true, maxNodes: 300000 }).length > 0, `${x.name} can be walked to`);
+    const node = g.world.objects.find(o => o.objId === x.objId && inBox(x, o));
+    assert.ok(node && findPath(cfg, { x: 58, y: 55 }, node, { reachAdjacent: true, maxNodes: 300000 }).length > 0, `${x.name} can be walked to`);
   }
 });
 
@@ -219,13 +221,14 @@ test('quarries: every planned quarry is placed, each thick with one kind of rock
 test('the Mining guide lists the quarries, walking into one says so, and the Woodcutting guide keeps to the groves', () => {
   const g = boot();
   const qs = groveList(g, 'quarry');
-  assert.equal(qs.length, quarries.length + ESSENCE_DEPOSITS.length);
-  assert.ok(qs.every((r) => /rock|vein|seam|star|lode|crystal/i.test(r.tree)), 'rocks only');
+  assert.equal(qs.length, quarries.length + ESSENCE_DEPOSITS.length + 3);
+  assert.ok(qs.every((r) => OBJECTS[r.objId].type === 'rock'), 'the Mining list is rocks');
   assert.ok(groveList(g).every((r) => OBJECTS[r.objId].type === 'tree'), 'the Woodcutting list is trees');
   const q = g.world.groves.find((x) => x.kind === 'quarry' && x.objId === 'adamantite_rock');
   assert.match(groveSummary(q), /^Tuas Adamant Quarry: \d+ adamantite rocks, Mining 70$/);
   const cfg = g.pathCfg();
   for (const x of g.world.groves.filter((x) => x.kind === 'quarry')) {
-    assert.ok(findPath(cfg, { x: 58, y: 55 }, { x: x.x0, y: x.y0 }, { reachAdjacent: true, maxNodes: 300000 }).length > 0, `${x.name} can be walked to`);
+    const node = g.world.objects.find(o => o.objId === x.objId && inBox(x, o));
+    assert.ok(node && findPath(cfg, { x: 58, y: 55 }, node, { reachAdjacent: true, maxNodes: 300000 }).length > 0, `${x.name} can be walked to`);
   }
 });

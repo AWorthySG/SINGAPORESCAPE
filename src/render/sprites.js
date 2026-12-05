@@ -7,7 +7,7 @@ import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
 import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
-import { CROPS, farmProgress } from '../data/trades.js';
+import { CROPS, CROP_ART, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
@@ -2943,22 +2943,23 @@ const ROCK_IDS = [...ORDINARY_ROCK_IDS,
   'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode',
   'essence_crystal'];   // Enchanting's crystal (December batch 03): it never runs dry, so it has no spent picture
 const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garden', 'cowrie_reef', 'pearl_oyster_reef', 'sunken_junk',
-  'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace'];
+  'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace',
+  'sea_lettuce_bed', 'empyrean_reef'];
 const DIG_ART = ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig', 'kelong_dig', 'plantation_dig',
-  'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'changi_village_dig', 'mandai_kiln_dig', 'kampong_ruins-1'];
+  'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'changi_village_dig', 'mandai_kiln_dig', 'empyrean_archive', 'kampong_ruins-1'];
 const FARM_BED_BOX = [42, 36, 15];
 // A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
 // same fit and ground line, so the bed stays put through planting and harvest.
 const FARM_TALL_BOX = [42, 36 * 180 / 155, 15];
 const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
 const FARM_GENERIC_FRAMES = [0, 1, 2, 3, 4].map((stage) => `obj-farm_patch-${stage}`);
-const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
+const FARM_CROP_FRAMES = new Map(CROPS.filter(([crop]) => !CROP_ART[crop]).map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
   ...[2, 3, 4].map((stage) => `obj-farm_patch-${crop}-${stage}`)]]));
-const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
+const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(CROP_ART[crop]?.[0] ?? crop) ?? FARM_GENERIC_FRAMES;
 const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
-  ...Object.fromEntries(FORAGE_PATCHES.map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
+  ...Object.fromEntries(FORAGE_PATCHES.filter(({ art }) => !art).map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
   ...Object.fromEntries(Object.values(TRADE_WORKSHOPS).map(({ objId }) => [`obj-${objId}`, [62, 55, 16]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
@@ -2981,6 +2982,7 @@ const WORLD_ART = {
     'giant_trevally', 'swordfish', 'stingray', 'shark', 'manta', 'asian_arowana'].map((k) => [`obj-${k}_spot`, [42, 34, 12]])),
   'obj-gourami_spot': [42, 34, 12], 'obj-striped_mullet_spot': [42, 34, 12], 'obj-rabbitfish_spot': [42, 34, 12],
   'obj-tiger_barb_spot': [42, 34, 12], 'obj-sand_whiting_spot': [42, 34, 12],
+  'obj-glass_perchlet_spot': [42, 34, 12], 'obj-flower_crab_spot': [42, 36, 12], 'obj-empyrean_voidfin_spot': [42, 34, 12],
   'obj-bird_snare': [40, 34, 14], 'obj-squirrel_trap': [40, 34, 14], 'obj-lizard_snare': [40, 34, 14],
   'obj-mousedeer_trail': [40, 34, 14], 'obj-boar_pit': [42, 34, 14], 'obj-python_trap': [44, 34, 14],
   'obj-crocodile_trap': [44, 32, 14], 'obj-hornbill_nest': [40, 40, 14], 'obj-qilin_trail': [40, 34, 14],
@@ -3065,7 +3067,7 @@ function worldArtKey(obj, time = 0) {
   if (t === 'hive') return `obj-${obj.objId}-${!obj.frame ? 0 : obj.fillLeft > 0 ? 1 : 2}`;   // empty, filling, full (as drawHive)
   if (t === 'pen') return `obj-${obj.objId}-${!obj.fed ? 0 : obj.readyLeft > 0 ? 1 : 2}`;     // hungry, content, ready (as drawKeepPen)
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
-  if (t === 'rock') return obj.worldEvent ? EVENT_ART.rock : `rock-${obj.objId}`;
+  if (t === 'rock') return obj.worldEvent ? EVENT_ART.rock : `rock-${obj.def.borrow || obj.objId}`;
   if (obj.worldEvent && !obj.depleted && EVENT_ART[t]) return EVENT_ART[t];   // a world event's node
   // A tree without its own picture yet may borrow another's (`borrow`), recoloured by its `tint`.
   if (t === 'tree') return obj.depleted ? `stump-${obj.def.borrow || obj.objId}` : `tree-${obj.def.borrow || obj.objId}`;
@@ -3261,7 +3263,8 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
   if (obj.depleted && t !== 'tree' && t !== 'rock') ctx.globalAlpha = 0.5;
-  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint;
+  const cropTint = t === 'farm' && !FARM_GENERIC_FRAMES.includes(key) ? CROP_ART[obj.crop]?.[1] : null;
+  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint || cropTint;
   const fishing = t === 'fishing';
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
@@ -3434,6 +3437,7 @@ export const FISH_FACING = {
     'shark', 'speckled_temensis', 'stingray', 'swordfish', 'tenggiri', 'threadfin', 'tilapia', 'trout', 'tuna'].map((f) => [`raw_${f}`, 'left'])),
   raw_red_snapper: 'up', raw_manta_ray: 'up',
   raw_gourami: 'left', raw_striped_mullet: 'left', raw_rabbitfish: 'left', raw_tiger_barb: 'left', raw_sand_whiting: 'left',
+  raw_glass_perchlet: 'left', raw_empyrean_voidfin: 'left',
 };
 // A steady 0..1 for a tile and a salt: each spot's own beat.
 function tileHash(x, y, salt) {

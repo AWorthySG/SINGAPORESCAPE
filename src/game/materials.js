@@ -13,11 +13,11 @@ import { MASTERY_RANKS } from './mastery.js';
 // The kinds of material, and which items are which. Only things gathered or
 // smelted count: no gear, food, potions, seeds or bones (Prayer has those).
 const ORES = new Set(['copper_ore', 'tin_ore', 'iron_ore', 'coal', 'mithril_ore', 'adamantite_ore', 'runite_ore',
-  'gold_ore', 'silver_ore', 'clay', 'limestone', 'sandstone', 'granite', 'laterite', 'quartz',
-  'obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore']);
-const GEMS = new Set(['sapphire', 'emerald', 'ruby', 'diamond', 'pearl']);
+  'gold_ore', 'silver_ore', 'clay', 'limestone', 'sandstone', 'granite', 'laterite', 'quartz', 'ochre_clay',
+  'obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore', 'empyrean_ore']);
+const GEMS = new Set(['sapphire', 'emerald', 'ruby', 'diamond', 'pearl', 'moonstone']);
 const TROPHIES = new Set(['hornbill_casque', 'qilin_mane',   // Hunter's rarest catches count as hides
-  'pangolin_scales', 'colugo_fur', 'tiger_whisker', 'garuda_plume', 'naga_scale', 'phoenix_ember']);   // and the endgame ones (Hunter 100-300)
+  'pangolin_scales', 'colugo_fur', 'tiger_whisker', 'garuda_plume', 'naga_scale', 'sunbird_feather', 'phoenix_ember', 'simurgh_pinions']);
 
 export const MATERIAL_KINDS = {
   bar: 'metal bars', gem: 'gems and pearls', log: 'logs', hide: 'pelts and hides', herb: 'herbs and crops',

@@ -20,10 +20,10 @@ let roll = mulberry32((Date.now() ^ 0x1b873593) >>> 0);
 /** Swap the generator (tests). */
 export function setBossToolRand(fn) { roll = fn; }
 
-/** The tool tier (index into TOOL_TIERS) a boss of `level` drops: the best it reaches, iron at least. */
+/** The highest non-craft-only tool tier a boss of `level` drops, iron at least. */
 export function bossToolTier(level) {
   let best = 1;
-  TOOL_TIERS.forEach((t, i) => { if (i >= 1 && t.level <= level) best = i; });
+  TOOL_TIERS.forEach((t, i) => { if (i >= 1 && !t.craftOnly && t.level <= level) best = i; });
   return best;
 }
 

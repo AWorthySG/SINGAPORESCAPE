@@ -329,13 +329,15 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   };
   const placeNpc = (npcId, x, y, wander = 0, opts = null) => { npcSpawns.push(opts ? { npcId, x, y, wander, opts } : { npcId, x, y, wander }); };
   const scatter = (objId, x0, y0, x1, y1, count, allowed) => {
+    const type = getObject(objId).type;
+    const extra = type === 'tree' || type === 'rock' ? { canSpace: true } : undefined;
     let placed = 0, attempts = 0;
     while (placed < count && attempts < count * 50) {
       attempts++;
       const x = x0 + Math.floor(R() * (x1 - x0 + 1));
       const y = y0 + Math.floor(R() * (y1 - y0 + 1));
       if (!allowed.includes(get(x, y))) continue;
-      if (placeObj(objId, x, y)) placed++;
+      if (placeObj(objId, x, y, extra)) placed++;
     }
   };
   const placeFishing = (objId, x0, y0, x1, y1, count) => {
@@ -798,7 +800,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
         // Keep a tile clear round roads, so the woods never crowd a path.
         let byRoad = false;
         for (let dy = -1; dy <= 1 && !byRoad; dy++) for (let dx = -1; dx <= 1; dx++) if (get(x + dx, y + dy) === T.PATH || get(x + dx, y + dy) === T.WOOD) { byRoad = true; break; }
-        if (!byRoad) placeObj(kinds[Math.floor(hash2(x, y, 73) * kinds.length)], x, y);
+        if (!byRoad) placeObj(kinds[Math.floor(hash2(x, y, 73) * kinds.length)], x, y, { canSpace: true });
       }
     }
   }
@@ -1274,6 +1276,8 @@ export function buildWorld({ groves: withGroves = true } = {}) {
     const open = (x, y, allowed) => inB(x, y) && allowed.includes(get(x, y)) && isFree(x, y) && !npcAt.has(key(x, y))
       && !inTown(x, y) && !inNewTown(x, y) && !byRoad(x, y) && !byStation(x, y);
     const vein = (objId, x0, y0, x1, y1, allowed, count = 8) => {
+      const type = getObject(objId).type;
+      const extra = type === 'tree' || type === 'rock' || type === 'hunt' ? { canSpace: true } : undefined;
       for (let tries = 0; tries < 400; tries++) {
         const cx = x0 + 4 + Math.floor(rng4() * (x1 - x0 - 7)), cy = y0 + 4 + Math.floor(rng4() * (y1 - y0 - 7));
         const spots = [];
@@ -1289,7 +1293,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
           occupied.add(key(x, y));
           const ok = objects.filter((o) => o.objId === objId && Math.abs(o.x - x) + Math.abs(o.y - y) === 1).every((o) => freeSide(o.x, o.y));
           occupied.delete(key(x, y));
-          if (ok && placeObj(objId, x, y)) placed++;
+          if (ok && placeObj(objId, x, y, extra)) placed++;
         }
         return;
       }

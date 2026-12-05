@@ -12,6 +12,8 @@
 //
 // Kept free of items.js: items.js reads hawkerItems() from here.
 
+import { EMPYREAN_LEVEL } from './tooltiers.js';
+
 /** What renting the stall costs, once. */
 export const STALL_RENT = 5000;
 
@@ -20,7 +22,7 @@ export const STALL_RENT = 5000;
 // hawkerstall.js, fitted so an hour of auto-serve pays what the making skills
 // do). Customers only order what you have (pack and bank); most order the best
 // dish you can serve. Hawker classics first, then the Cooking dishes, then the
-// endgame dishes (Cooking 100-300) from level 100.
+// endgame dishes from level 100.
 export const ORDERS = [
   { id: 'kaya_toast', level: 1, xp: 8 },
   { id: 'teh_tarik', level: 4, xp: 10 },
@@ -37,13 +39,14 @@ export const ORDERS = [
   { id: 'roselle_honey_cake', level: 60, xp: 37 },
   { id: 'seafood_platter', level: 62, xp: 38 },
   { id: 'fish_head_curry', level: 75, xp: 43 },
-  // Endgame orders (Hawkering 100-300): the endgame dishes.
+  // Endgame orders use the best catches from Cooking.
   { id: 'grilled_dorado', level: 100, xp: 52 },
   { id: 'tuna_sashimi', level: 130, xp: 62 },
   { id: 'sambal_sailfish', level: 160, xp: 73 },
   { id: 'moonfish_curry', level: 200, xp: 86 },
   { id: 'rift_eel_claypot', level: 250, xp: 100 },
   { id: 'arowana_feast', level: 300, xp: 116 },
+  { id: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 134 },
 ];
 export const ORDER_BY_ID = Object.fromEntries(ORDERS.map((o) => [o.id, o]));
 
