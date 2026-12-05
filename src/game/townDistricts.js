@@ -1,7 +1,71 @@
 import { gatheringSource, spawnDanger } from '../data/gatheringLayout.js';
 import { getObject } from '../data/objects.js';
 import { TOWN_DISTRICTS } from '../data/townDistricts.js';
+import { KAMPONG_WORKSHOPS } from '../data/kampongWorkshops.js';
 import { TERRAIN } from '../data/world.js';
+import { YARD } from './construction.js';
+import { CIRCLE } from './enchanting.js';
+
+const KAMPONG = TOWN_DISTRICTS.kampong_glam.region;
+const STARTER_BENCHES = {
+  furnace: [48, 58],
+  anvil: [50, 59],
+  crafting_table: [52, 59],
+  apothecary_table: [60, 66],
+  fletching_bench: [62, 66],
+};
+
+function moveKampongWorkshops(game, authored, npcTiles) {
+  const world = game.world;
+  const { stations, lumberYard, enchantCircle, tinkerBench } = KAMPONG_WORKSHOPS;
+  const yard = game.lumberYards.find((site) => site.name === KAMPONG);
+  const circle = game.enchanting.circles.find((site) => site.name === KAMPONG);
+  const bench = game.tinkering.benches.find((site) => site.name === KAMPONG);
+  if (!yard || !circle || !bench) return;
+
+  const nextYard = authored(...lumberYard);
+  const nextCircle = authored(...enchantCircle);
+  const nextBench = authored(...tinkerBench);
+  const moves = Object.entries(STARTER_BENCHES).map(([kind, origin]) =>
+    [kind, authored(...origin), authored(...stations[kind])]);
+  for (const [kind, dx] of YARD) {
+    moves.push([kind, { x: yard.x + dx, y: yard.y + 1 }, { x: nextYard.x + dx, y: nextYard.y + 1 }]);
+  }
+  for (const [kind, dx, dy] of CIRCLE) {
+    moves.push([kind, { x: circle.x + dx, y: circle.y + dy }, { x: nextCircle.x + dx, y: nextCircle.y + dy }]);
+  }
+  moves.push(['tinker_bench', bench, nextBench]);
+
+  // Keep a whole workshop together if another authored feature uses its new pad.
+  const destinations = new Set();
+  const objects = [];
+  for (const [kind, from, to] of moves) {
+    const obj = world.objectAt(from.x, from.y);
+    const tile = world.idx(to.x, to.y);
+    if (obj?.objId !== kind || !world.inBounds(to.x, to.y) || world.isBlocked(to.x, to.y)
+      || world.objectAt(to.x, to.y) || npcTiles.has(tile) || destinations.has(tile)) return;
+    destinations.add(tile);
+    objects.push(obj);
+  }
+  const essence = [0, 4].map((dx) => world.gatheringNodeAtOrigin(circle.x + dx, circle.y + 1));
+  for (let i = 0; i < moves.length; i++) {
+    const [, , { x, y }] = moves[i], obj = objects[i];
+    world.moveGatheringNode(obj, x, y);
+    obj.kampongWorkshop = true;
+  }
+  Object.assign(yard, nextYard);
+  Object.assign(circle, nextCircle);
+  Object.assign(bench, nextBench);
+
+  // The ore lives at MacRitchie. Keep the old circle bookmarks pointing
+  // there and forward later bookmarks beside the relocated table as well.
+  essence.forEach((node, i) => {
+    if (!node) return;
+    world.rememberGatheringOrigin(node, { x: circle.x + i * 4, y: circle.y + 1 });
+    world.rememberGatheringOrigin(node, authored(49 + i * 4, 50));
+    if (world.layout === 'singapore') world.rememberGatheringOrigin(node, authored(65 + i * 4, 66));
+  });
+}
 
 export function installTownDistricts(game) {
   const world = game.world;
@@ -9,7 +73,10 @@ export function installTownDistricts(game) {
   const npcTiles = new Set(game.npcs.map((n) => world.idx(n.spawnX, n.spawnY)));
 
   for (const [id, district] of Object.entries(TOWN_DISTRICTS)) {
-    for (const [left, top, right, bottom, floor] of district.lanes) {
+    const kampong = id === 'kampong_glam';
+    const lanes = kampong ? [...district.lanes, ...KAMPONG_WORKSHOPS.lanes] : district.lanes;
+    const props = kampong ? [...district.props, ...KAMPONG_WORKSHOPS.props] : district.props;
+    for (const [left, top, right, bottom, floor] of lanes) {
       for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
         const at = authored(x, y), terrain = world.terrainAt(at.x, at.y);
         if (terrain === TERRAIN.WATER || terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD) continue;
@@ -18,7 +85,15 @@ export function installTownDistricts(game) {
       }
     }
 
-    for (const [objId, x, y, sign] of district.props) {
+    if (kampong) {
+      moveKampongWorkshops(game, authored, npcTiles);
+      if (world.layout === 'legacy') {
+        const south = Math.max(...lanes.map(([, , , bottom]) => bottom));
+        world.zones = world.zones.map((zone) => zone.name === KAMPONG ? { ...zone, y1: south } : zone);
+      }
+    }
+
+    for (const [objId, x, y, sign] of props) {
       const at = authored(x, y), def = getObject(objId);
       const room = world.footprint({ ...at, def }).every(([tx, ty]) =>
         !world.isBlocked(tx, ty) && !world.objectAt(tx, ty) && !npcTiles.has(world.idx(tx, ty)));
@@ -28,7 +103,7 @@ export function installTownDistricts(game) {
 
     // The starter towns already have zone-level protection. Keep the other
     // town rectangles used by world bosses and events current with their lanes.
-    if (id === 'kampong_glam' || id === 'chinatown') continue;
+    if (kampong || id === 'chinatown') continue;
     const [x0, y0, x1, y1] = district.square;
     const old = authored(x0, y0);
     const index = world.towns.findIndex(([left, top]) => left === old.x && top === old.y);

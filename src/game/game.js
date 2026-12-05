@@ -53,7 +53,7 @@ import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, deathFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
 import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
-import { findPath } from '../engine/pathfinding.js';
+import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
@@ -2181,13 +2181,15 @@ export class Game {
    *  life skill shortcuts' "make everything you can here"). */
   goToNearest(objIds, start = null) {
     if (!this.player.alive) return false;
-    if (this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
+    const ids = new Set(objIds);
+    const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
+    const walk = this._kampongWorkshopWalk(goals);
+    if (!walk && this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
       const found = gatheringPickFor(this, objIds);
       if (!found) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
       return this.goToObject(found.obj, start && (() => start(found.obj)), found.trip);
     }
-    const ids = new Set(objIds);
-    const trip = planTravel(this, this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted), { range: 1 });
+    const trip = walk ?? planTravel(this, goals, { range: 1 });
     if (!trip) { this.msg("I can't find the way to one of those.", 'system'); return false; }
     return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip);
   }
@@ -2196,7 +2198,7 @@ export class Game {
   goToObject(obj, start = null, trip = null) {
     if (!this.player.alive) return false;
     const safe = this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj);
-    trip ??= safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 });
+    trip ??= this._kampongWorkshopWalk([obj]) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
     const modal = this.ui?.modal;
     const previous = this.activeRoute;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start));
@@ -2276,7 +2278,18 @@ export class Game {
     if (chebyshev(end.x, end.y, target.x, target.y) <= range) return plan.path;
   }
 
+  // A guide, quest or direct visit to a local workshop can use the town streets.
+  _kampongWorkshopWalk(objects) {
+    const local = objects.filter((o) => o.kampongWorkshop);
+    if (!local.length) return null;
+    const from = this.playerTile();
+    if (this.world.zoneAt(from.x, from.y)?.name !== 'Kampong Glam') return null;
+    return findTravelRoute(safeRouteCfg(this), from, local, { range: 1 });
+  }
+
   _objectTravel(objects, { walkLimit = 0 } = {}) {
+    const walk = this._kampongWorkshopWalk(objects);
+    if (walk) return walk;
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
       return gatheringTravel(this, objects, { walkLimit });
     }
