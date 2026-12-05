@@ -18,7 +18,7 @@ const DEFINITIONS = {
   sig_monsoon_weaver: ['Through the Monsoon', ['weakness', null, 10, 3]],
   sig_breakwater_terrapin: ['Read the Breakers', ['armoured', 14, 6, 0, 4]],
   sig_needlewing_matriarch: ['Dusk in the Pines', ['far', 6, 6, 4]],
-  sig_canopy_lantern: ['Glow Beneath the Leaves', ['race', 'insect', 10, 3]],
+  sig_canopy_lantern: ['Glow Beneath the Leaves', ['playerHigh', 85, 10, 3]],
   sig_eclipse_archivist: ['Recorded in Shadow', ['elite', null, 8, 0, 6], ['sundered', null, 6]],
   // Rogue daggers favour openers, weak points and finishing wounds.
   sig_spirit_of_badang_rogue: ['Mountain Splinter', ['unengaged', null, 12, 6], ['foeLow', 25, 8]],
