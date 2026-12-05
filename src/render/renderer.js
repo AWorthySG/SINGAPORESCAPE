@@ -1479,16 +1479,30 @@ export class Renderer {
       const t = fxProgress(e);
       const x = e.x + (e.ex - e.x) * t - ox;
       const y = e.y + (e.ey - e.y) * t - oy;
-      if (e.kind === 'bobber') {
+      if (e.kind === 'rod_hook') {
         const lift = Math.sin(t * Math.PI) * (e.arc || 0);
         const startX = e.x - ox, startY = e.y - oy;
+        const tipY = y - lift;
         ctx.save();
-        ctx.lineWidth = 1.15; ctx.strokeStyle = '#e8d9b8';
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha *= Math.min(1, (1 - t) / 0.14);
+        // The line unspools into a shallow curve and pulls taut near contact.
         ctx.beginPath(); ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo((startX + x) / 2, (startY + y) / 2 - lift / 3, x, y - lift); ctx.stroke();
-        ctx.fillStyle = e.crit ? '#ffd24a' : '#ef8b5e'; ctx.strokeStyle = '#22304a';
-        ctx.beginPath(); ctx.ellipse(x, y - lift, 3.8, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff1c8'; ctx.beginPath(); ctx.ellipse(x - 0.9, y - lift - 1, 1.4, 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.quadraticCurveTo((startX + x) / 2, (startY + tipY) / 2 + lift * 0.55, x, tipY);
+        ctx.strokeStyle = '#22304a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = '#e0f3f6'; ctx.lineWidth = 0.85; ctx.stroke();
+        // The bright metal eye is tied to the line. The bend and barb give
+        // the moving hook a readable silhouette at the default camera zoom.
+        ctx.translate(x, tipY);
+        ctx.scale(e.ex < e.x ? -1 : 1, 1);
+        ctx.rotate(calm ? 0 : 0.4 - t * 0.55);
+        ctx.beginPath(); ctx.arc(0, 0, 1.35, 0, Math.PI * 2);
+        ctx.moveTo(0, 1.35); ctx.lineTo(0, 6.2);
+        ctx.quadraticCurveTo(0, 10.2, 3.5, 10.2);
+        ctx.quadraticCurveTo(7.1, 10.2, 7, 5);
+        ctx.lineTo(4.8, 7.3);
+        ctx.strokeStyle = '#22304a'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = e.crit ? '#ffd66e' : '#d4e5ed'; ctx.lineWidth = 1.4; ctx.stroke();
         ctx.restore();
         continue;
       }

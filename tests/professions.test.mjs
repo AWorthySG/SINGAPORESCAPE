@@ -52,7 +52,7 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
-    if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'bobber'));
+    if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
   });
 }
 
