@@ -2,7 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
-import { PROFESSIONS } from '../src/data/professions.js';
+import { heroAnimFrame } from '../src/render/heroanim.js';
+import { ABILITY_BY_ID } from '../src/data/abilities.js';
+import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { ITEMS } from '../src/data/items.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
@@ -242,4 +244,64 @@ test('every ordinary profession weapon and tackle box drops at its tier in the w
   monster.makeChampion();
   game.rollDrops(monster);
   assert.ok(loot.some(([id]) => id === tackle.id), 'the champion uses the same gear table');
+});
+
+test('Barbed Hook stacks on each direct hit, refreshes at 30, and expires', () => {
+  const { game, place } = fishingArena();
+  const target = place(3), splash = place(3, 1);
+  game.npcs = [target, splash];
+  game.doPlayerAttack(target);
+  assert.equal(target.wounds.fisherBleed.length, 1);
+  assert.equal(splash.wounds?.fisherBleed, undefined);
+
+  for (let i = 0; i < 30; i++) game._applyPlayerHit(target, 100);
+  assert.equal(target.wounds.fisherBleed.length, FISHER_BLEED.stacks);
+  target.wounds.fisherBleed[0].left = 1;
+  game._applyPlayerHit(target, 100);
+  assert.ok(target.wounds.fisherBleed.every(({ left }) => left === FISHER_BLEED.secs));
+  game._applyPlayerHit(target, 0);
+  assert.equal(target.wounds.fisherBleed.length, FISHER_BLEED.stacks);
+
+  const hp = target.hp;
+  for (let i = 0; i < 15; i++) game._tickWounds();
+  assert.equal(target.hp, hp - 30 * 8, 'the stacks deal damage on the ordinary wound clock');
+  assert.equal(target.wounds, null);
+});
+
+test('profession attacks choose their own projectiles and ability poses at the real cast entry point', (t) => {
+  const shots = [
+    ['fisher', 'reel_in', 'rod_hook', 'rod_reel'],
+    ['tailor', 'running_stitch', 'sewing_needle', 'spool_stitch'],
+    ['tuition_teacher', 'full_marks', 'quiz_paper', 'workbook_marks'],
+  ];
+  for (const [cls, ability, kind, clip] of shots) {
+    const g = fresh(cls), enemy = dummy(g, 'goblin', 3);
+    g.npcs = [enemy];
+    g._strikeAb = ABILITY_BY_ID[ability];
+    t.mock.method(g, '_critHit', (dmg) => ({ dmg: Math.max(1, dmg), crit: false }));
+    g.doPlayerAttack(enemy);
+    const shot = g.effects.find((e) => e.type === 'projectile');
+    assert.equal(shot?.kind, kind, cls);
+    assert.equal(shot?.ability, ability);
+    assert.equal(shot?.crit, false, 'using an ability does not colour the projectile as a crit');
+    assert.ok(shot.contact > 0);
+    assert.equal(heroAnimFrame(g, 1000).id, clip);
+  }
+});
+
+test('Pop Quiz sends papers to nearby enemies only when its Revision splash triggers', () => {
+  const game = fresh('tuition_teacher'), target = dummy(game, 'goblin', 3), side = dummy(game, 'goblin', 3, 1);
+  game.npcs = [target, side];
+  const cast = (points) => {
+    game.effects.length = 0;
+    game.professionCombat = { points, until: game.tickCount + 4 };
+    game._strikeAb = ABILITY_BY_ID.pop_quiz;
+    game.doPlayerAttack(target);
+    return game.effects.filter((e) => e.kind === 'quiz_paper');
+  };
+  assert.equal(cast(2).length, 1);
+  const [main, splash] = cast(3);
+  assert.ok(main.fromCaster);
+  assert.equal(splash?.fromCaster, false);
+  assert.equal(splash?.shotDelay, main.maxLife - main.contact);
 });

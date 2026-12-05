@@ -2,6 +2,7 @@ import { drawGripHand, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
+import { heroCanvasPoint } from './actorlight.js';
 import { weaponTypeOf } from '../data/classes.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
@@ -21,6 +22,12 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   };
   const motion = handMotion(main, 'main', 'hand'), { turn, length } = motion;
   const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
+  const recordCast = (x, y) => {
+    if (!opts.professionHand || !opts.anim?.attackSerial || !ctx.getTransform) return;
+    heroCanvasPoint(ctx, x, y, opts.professionHand);
+    opts.professionHand.serial = opts.anim.attackSerial;
+  };
+  recordCast(hx, hy);
   const support = !off && !keepShield && supportPoint(main, hx, hy, motion);
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
@@ -60,6 +67,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
       px = support[0] * (1 - work) + px * work;
       py = support[1] * (1 - work) + py * work;
     }
+    if (!off) recordCast(px, py);
     const painted = arm('arm', bx, by, px, py, !!support);
     const shown = heldItem(off, px, py, m, 'off');
     closeGrip(shown, off, painted, bx, by, px, py);

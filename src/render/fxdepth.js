@@ -6,11 +6,11 @@ const MOTE = '#fff6d9';
 
 export const fxProgress = (effect) => clamp01(1 - effect.life / effect.maxLife);
 export const fxFade = (phase) => 1 - smooth(phase);
-const PLAIN_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken', 'rod_hook']);
+const PLAIN_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken', 'rod_hook', 'sewing_needle', 'quiz_paper']);
 export const isSpellShot = (shot) => !PLAIN_SHOTS.has(shot.kind);
 
 /** The line follows the rod, while the hook flies from its release point. */
-export function drawRodHook(ctx, shot, t, ox, oy, tip, calm) {
+export function drawRodHook(ctx, shot, t, ox, oy, tip, calm, fade = t) {
   // Projectile rows and the hero can be projected differently. Map the drawn
   // tip from device pixels into this shot's current row before connecting it.
   const m = tip?.x !== undefined && ctx.getTransform?.();
@@ -24,16 +24,18 @@ export function drawRodHook(ctx, shot, t, ox, oy, tip, calm) {
   const y = shot.rodY + (shot.ey - shot.rodY) * t - oy - lift;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.globalAlpha *= Math.min(1, (1 - t) / 0.14);
+  ctx.globalAlpha *= Math.min(1, (1 - fade) / 0.14);
   // The line unspools into a shallow curve and pulls taut near contact.
   ctx.beginPath(); ctx.moveTo(startX, startY);
-  ctx.quadraticCurveTo((startX + x) / 2, (startY + y) / 2 + lift * 0.55, x, y);
+  if (shot.ability === 'reel_in' && t > 0.72) ctx.lineTo(x, y);
+  else ctx.quadraticCurveTo((startX + x) / 2, (startY + y) / 2 + lift * 0.55, x, y);
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
   ctx.strokeStyle = '#e0f3f6'; ctx.lineWidth = 0.85; ctx.stroke();
   // The bright metal eye is tied to the line. Keep the barb readable in motion.
   ctx.translate(x, y);
   ctx.scale(shot.ex < shot.x ? -1 : 1, 1);
   ctx.rotate(calm ? 0 : 0.4 - t * 0.55);
+  if (shot.ability === 'prize_catch') ctx.scale(1.45, 1.45);
   ctx.beginPath(); ctx.arc(0, 0, 1.35, 0, TAU);
   ctx.moveTo(0, 1.35); ctx.lineTo(0, 6.2);
   ctx.quadraticCurveTo(0, 10.2, 3.5, 10.2);
