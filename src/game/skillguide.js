@@ -13,6 +13,7 @@ import { combatDropChance } from '../data/combatDrops.js';
 import { ARMOUR_FAMILY, CLASSES, classGearOptions, equivalentArmour } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
 import { SMELT, SMITH } from '../data/smithing.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { DISHES } from '../data/cooking.js';
 import { CRAFT } from '../data/crafting.js';
 import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trades.js';
@@ -252,6 +253,13 @@ export function allRecipes() {
 export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.qty} ` : ''}${name(r.output?.id)}`;
 /** Recipes for one skill, by level. */
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
+/** Portable tools checked by this skill's recipes, using actual item IDs. */
+export function recipeToolsFor(skill) {
+  const tags = new Set(allRecipes().filter((r) => r.skill === skill && r.tool).map((r) => r.tool));
+  if (!tags.size) return [];
+  return Object.entries(ITEMS).filter(([, item]) => tags.has(item.tool)).map(([id, item]) => ({ id, tag: item.tool }));
+}
+
 const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
   wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses', kite: 'Kite-maker\'s bench', bird: 'Songbirds' };
@@ -545,6 +553,7 @@ export const recipesUsing = (id) => (useIndex().get(id) || []).slice().sort((a, 
 
 // Quest hand-ins that aren't a life-skill lesson (offerings.js keeps the same list).
 const QUEST_ITEMS = { steel_bar: 'The Smith\'s Apprentice', death_rune: 'The Mystic Trial', salmon: 'Island Provisions' };
+const TOOL_PURPOSE = { trowel: 'excavating', brush: 'restoring relics', smoker: 'harvesting honey', divegear: 'extra breath' };
 
 /** What an item is good for besides recipes: [{ kind, text }]. Kinds: eat,
  *  drink, wear, tool, spell, prayer, enchant, mastery, quest, open, shrine. */
@@ -562,8 +571,10 @@ export function itemOtherUses(id) {
     add('wear', `Wear (${slot}${req ? `, needs ${req}` : ''})`);
   }
   if (it.tool) {
-    const skills = { axe: 'Woodcutting', pickaxe: 'Mining', hammer: 'Smithing at an anvil, and Construction', knife: 'Fletching', chisel: 'Crafting gems', tinderbox: 'Firemaking', snare: 'Hunter', divegear: 'Diving (more breath)' }[it.tool] || 'Fishing';
-    add('tool', `Tool for ${skills}`);
+    const skillIds = it.toolSkill ? [it.toolSkill] : [...new Set(allRecipes().filter((r) => r.tool === it.tool).map((r) => r.skill))];
+    const skills = skillIds.map((skill) => SKILL_BY_ID[skill].name);
+    const detail = [TOOL_PURPOSE[it.tool], it.toolLevel > 1 && `level ${it.toolLevel} to use`].filter(Boolean).join(', ');
+    if (skills.length) add('tool', `Tool for ${skills.join(' and ')}${detail ? ` (${detail})` : ''}`);
   }
   const spells = SPELLS.filter((s) => s.runes?.[id]);
   if (spells.length) add('spell', `Cast ${spells.map((s) => `${s.name} (Magic ${s.level}, ${s.runes[id]} each)`).join(', ')}`);
