@@ -702,6 +702,7 @@ export class Game {
     this.specArmed = false;
     this._armedSpec = null;
     this._preferredSpecId = null;
+    this._lastAutoSpecId = null;
     this.bus.on('equipment', () => {
       const queued = this.queuedAbility || this._queuedAbilityArm;
       if (queued && queued.weapon !== this.equipment.get('weapon')) this.cancelQueuedAbility();
@@ -2591,7 +2592,7 @@ export class Game {
     for (const [hand, weaponId] of [['main', main], ['off', off]]) {
       if (!weaponId || (hand === 'off' && weaponId === main)) continue;
       const item = ITEMS[weaponId];
-      if (!item?.spec || (hand === 'off' && !item.signature)) continue;
+      if (!item?.spec) continue;
       if (item.signature && item.signature.classId !== this.jobClass) continue;
       specials.push({ weaponId, hand, spec: item.spec });
     }
@@ -2615,31 +2616,43 @@ export class Game {
     this.bus.emit('spec');
   }
 
-  /** Choose an affordable signature Special for the attack Auto Battle is making. */
-  _autoSignatureSpecial(npc) {
+  /** Choose a weapon Special for the attack Auto Battle is making. */
+  _autoWeaponSpecial(npc) {
     const action = this.player.action;
     if (!this.autoBattle || this._driving || this._dodging || !npc?.alive || action?.type !== 'attack' || action.npc !== npc) return null;
     const main = ITEMS[this.equipment.get('weapon')], off = ITEMS[this.equipment.get('shield')];
-    if (!main?.spec?.signature && !off?.spec?.signature) return null;
-    const ready = this.weaponSpecials().filter(({ spec }) => spec.signature && this.specEnergy >= spec.cost);
-    const choice = ready.find(({ weaponId }) => weaponId === this._preferredSpecId) ?? ready[0];
-    return choice?.spec ?? null;
+    if (!main?.spec && !off?.spec) return null;
+    const specials = this.weaponSpecials();
+    const last = specials.findIndex(({ weaponId }) => weaponId === this._lastAutoSpecId);
+    const affordable = ({ spec }) => this.specEnergy >= spec.cost;
+    // Give each hand a turn. A cheaper Special could otherwise spend all of
+    // the shared energy before the more expensive one ever charges.
+    if (specials.length > 1 && last !== -1) {
+      const next = specials[(last + 1) % specials.length];
+      return affordable(next) ? next : null;
+    }
+    return specials.find((entry) => entry.weaponId === this._preferredSpecId && affordable(entry))
+      ?? specials.find(affordable) ?? null;
   }
 
-  /** Commit a manually armed or automatic signature Special to this attack. */
+  /** Commit a manually armed or automatic weapon Special to this attack. */
   _takeSpec(npc) {
     const armed = this.specArmed;
-    let spec;
+    let choice = null;
     if (armed) {
-      const main = ITEMS[this.equipment.get('weapon')];
+      const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
       // Legacy callers can arm an ordinary main-hand special via the boolean.
-      spec = this._armedSpec ? this._armedWeaponSpecial()?.spec : !main?.signature && main?.spec;
-    } else spec = this._autoSignatureSpecial(npc);
-    if (!spec || this.specEnergy < spec.cost) {
+      if (this._armedSpec) choice = this._armedWeaponSpecial();
+      else if (!main?.signature && main?.spec) choice = { weaponId, spec: main.spec };
+    }
+    if (!choice || this.specEnergy < choice.spec.cost) choice = this._autoWeaponSpecial(npc);
+    if (!choice) {
       if (armed) this._disarmSpec();
       return null;
     }
+    const { weaponId, spec } = choice;
     this.specEnergy -= spec.cost;
+    if (this.autoBattle) this._lastAutoSpecId = weaponId;
     if (armed) this._disarmSpec(); else this.bus.emit('spec');
     mechAbilityUsed(this);   // a special interrupts a boss's cast
     return spec;
@@ -6205,7 +6218,11 @@ export class Game {
     this._autoLast = null;
     this.autoNextFoe = null;
     if (this.autoBattle) this._autoRetarget = true;   // start at once, not on the next tick
-    else { this._questBoss = false; this._dodging = false; }   // a quest's boss hunt (and any dodge) ends with auto battle
+    else {
+      this._questBoss = false;
+      this._dodging = false;
+      this._lastAutoSpecId = null;
+    }
     this.msg(this.autoBattle
       ? 'Auto battle on: you will hunt nearby monsters, eat when hurt and use your skills. Steer to pause.'
       : 'Auto battle off.', 'system');
