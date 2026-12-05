@@ -265,18 +265,15 @@ test('the renderer draws every label mode without throwing', () => {
 });
 
 // ---------------- Overhead tag ----------------
-test('the overhead tag on your target is short; the details live in foeDetails', () => {
+test('the overhead tag shows the race name and keeps combat details in foeDetails', () => {
   const g = freshGame();
   const foe = new NPC('goblin', g.player.x + 2, g.player.y, 0, {});
   g.npcs.push(foe);
   const tag = targetTag(g, foe);
-  assert.ok([...tag].length <= 4, `short tag: "${tag}"`);
-  assert.ok(!/weak|armour|poison/.test(tag), 'no words in the tag');
+  assert.match(tag, /^🧑 Humanoid(?: [▲▼])?$/u);
   foe.wounds = { poison: [1, 2, 3, 4, 5], bleed: [1] };
   const wounded = targetTag(g, foe);
-  assert.ok(wounded.includes('☠5'), `one status with its count: "${wounded}"`);
-  assert.ok(!wounded.includes('🩸'), 'only the biggest wound is shown');
-  assert.ok([...wounded].length <= 7, `still short: "${wounded}"`);
+  assert.equal(wounded, `${tag} ☠5`, 'only the biggest wound and its count are shown');
   const long = foeDetails(g, foe);
   for (const bit of ['weak:', 'armour:', 'poisoned ×5', 'bleeding ×1']) assert.ok(long.includes(bit), `details include ${bit}`);
 });
