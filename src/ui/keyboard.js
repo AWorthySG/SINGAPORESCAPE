@@ -77,7 +77,12 @@ export function handleGameShortcut(e, game, ui) {
       return keepTabInDialog(e, ui.el?.modalWindow);
     }
   }
-  if (e.repeat) return false;
+  if (e.repeat) {
+    // Holding Enter on an amount button must not also activate its new confirmation.
+    if (e.key !== 'Enter' || !ui.modal?.sacrificeShortcut || typing(e.target) || keyboardBlocked(ui, game, true)) return false;
+    e.preventDefault();
+    return true;
+  }
   if (e.key === 'Escape') {
     if (!closeTopWindow(ui) && (typing(e.target) || keyboardBlocked(ui, game) || game.photoMode || !game.cancelManualTravel?.())) return false;
     e.preventDefault();

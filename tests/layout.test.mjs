@@ -47,6 +47,17 @@ test('touch screens get one Auto button and phones get sheet handles', () => {
   assert.match(phones, /#sidepanel:not\(\.collapsed\) \.sheet-handle \{ display: block; \}/);
 });
 
+test('the combat HUD gives ability artwork larger slots across its layouts', () => {
+  const hud = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
+  const desktop = readFileSync(new URL('../styles/hud-desktop.css', import.meta.url), 'utf8');
+  const touch = readFileSync(new URL('../styles/hud-touch.css', import.meta.url), 'utf8');
+  assert.match(hud, /#ability-buttons \.ab-icon :is\(img, svg\) \{ width: 100%; height: 100%;/);
+  assert.match(desktop, /\.ability-btn \{ width: 64px; height: 64px; \}/);
+  assert.match(desktop, /\.ability-btn \{ width: 100%; height: 54px; \}/);
+  assert.match(touch, /--sk: 56px;/);
+  assert.match(touch, /nth-child\(5\) \{[^}]*--sk: 60px;/);
+});
+
 test('touch screens get 44px targets, safe areas and an 85% sheet cap', () => {
   const touch = mediaBlock('(pointer: coarse)');
   for (const sel of ['.tab-btn', '.inv-slot', '.equip-slot', '.item-cell', '#wave-hud .wv-leave']) {

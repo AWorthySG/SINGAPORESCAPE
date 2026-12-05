@@ -96,14 +96,14 @@ test('world labels: Smart shows a nearby node only briefly, then again when you 
   assert.equal(objectLabelVisible(g, tree), true, 'shown again on return');
 });
 
-test('world labels: All shows every node and creature name, Off shows none', () => {
+test('world labels: All shows every node and townsperson name, Off shows none', () => {
   const g = freshGame();
   const labelled = g.world.objects.filter(isLabelledObject);
   assert.ok(labelled.length > 50);
   g.worldLabels = 'all';
   assert.ok(labelled.every((o) => objectLabelVisible(g, o)), 'All labels every node');
   const npcs = g.npcs.filter((n) => n.alive);
-  assert.ok(npcs.every((n) => npcNameVisible(g, n)), 'All names every creature');
+  assert.ok(npcs.every((n) => npcNameVisible(g, n) === (!n.attackable && !n.champion && !n.def.boss)), 'All names townsfolk');
   g.worldLabels = 'off';
   const boss = g.npcs.find((n) => n.def.boss);
   g.hover = { obj: labelled[0], npc: boss };
@@ -115,7 +115,7 @@ test('world labels: All shows every node and creature name, Off shows none', () 
   assert.equal(labelMode(g), 'smart', 'an unknown value falls back to Smart');
 });
 
-test('world labels: Smart names bosses, quest NPCs and foes you are interacting with', () => {
+test('world labels: Smart names quest NPCs and keeps monsters out of the playfield', () => {
   const g = freshGame();
   const p = g.player;
   const plain = new NPC('goblin', p.x + 3, p.y, 0, {});
@@ -123,16 +123,16 @@ test('world labels: Smart names bosses, quest NPCs and foes you are interacting 
   g.npcs.push(plain, other);
   assert.equal(npcNameVisible(g, plain), false, 'an ordinary monster has no name tag');
   p.target = plain;
-  assert.equal(npcNameVisible(g, plain), true, 'your target is named');
+  assert.equal(npcNameVisible(g, plain), false, 'your target has no world name');
   p.target = null;
   other.target = p;
-  assert.equal(npcNameVisible(g, other), true, 'something attacking you is named');
+  assert.equal(npcNameVisible(g, other), false, 'attackers have no world name');
   other.target = null;
   g.hover = { npc: plain };
-  assert.equal(npcNameVisible(g, plain), true, 'the hovered creature is named');
+  assert.equal(npcNameVisible(g, plain), false, 'the focused monster has no world name');
   g.hover = null;
   const boss = g.npcs.find((n) => n.def.boss && n.alive);
-  assert.equal(npcNameVisible(g, boss), true, 'bosses are named');
+  assert.equal(npcNameVisible(g, boss), false, 'bosses have no world name');
   // A townsperson only when a quest in progress sends you to them.
   const folk = g.npcs.filter((n) => n.alive && !n.attackable && !n.def.boss);
   const guideNpc = folk.find((n) => n.npcId === 'guide');
@@ -186,6 +186,28 @@ test('a world tap selects a resource and Interact acknowledges the same resource
   assert.equal(g.actionPulse.ref, tree);
 });
 
+test('the portrait identifies a nearby monster and a selected boss before combat', () => {
+  const g = freshGame(), p = g.player;
+  const plain = new NPC('goblin', p.x + 1, p.y, 0, {});
+  const boss = new NPC('goblin_warchief', p.x + 3, p.y, 0, {});
+  g.nearbyNpcs = () => [plain, boss];
+  g.world.objectsIn = () => [];
+  g.world.groundItems = [];
+  g.updateHover();
+  assert.equal(battleBarFoe(g), plain);
+  assert.equal(bossBarModel(g, plain).name, plain.name);
+  assert.deepEqual(g._interactLabel(g.interactTarget).slice(0, 2), ['Attack', '']);
+
+  g.worldSelection = { kind: 'npc', ref: boss, at: g.playMs };
+  g.updateHover();
+  assert.equal(battleBarFoe(g), boss);
+  assert.equal(bossBarModel(g, boss).name, boss.name);
+
+  p.setAction({ type: 'attack', npc: plain });
+  assert.equal(battleBarFoe(g), plain);
+  assert.equal(bossBarModel(g, plain).target, boss.name, 'the selection has its own portrait during combat');
+});
+
 test('crowded champions show one name in the battle HUD on focus or attack', () => {
   const g = freshGame();
   const p = g.player;
@@ -208,7 +230,7 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   near.target = p;
   assert.ok(crowd.every((n) => !npcNameVisible(g, n)), 'Smart keeps even focused, attacking and selected champions off the playfield');
   assert.equal(battleBarFoe(g), selected, 'the selected champion takes over from the preview');
-  assert.ok(crowd.every((n) => npcNameVisible(g, n, 'all')), 'All opts into champion nameplates');
+  assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'all')), 'All keeps champion names in the portrait');
   assert.ok(crowd.every((n) => !npcNameVisible(g, n, 'off')));
 
   const boss = new NPC('goblin_warchief', p.x, p.y + 2, 0, {});

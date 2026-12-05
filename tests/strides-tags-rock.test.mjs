@@ -218,22 +218,21 @@ test('the reach covers a strike and a hover, at every size', () => {
   }
 });
 
-test("a boss's tag goes over its name, and a charging blow's \"!\" stays in view", () => {
+test("a boss's tag and a charging blow's \"!\" stay in view", () => {
   const boss = Object.keys(NPCS).find((k) => NPCS[k].boss && NPCS[k].attackable !== false);
   const { g, foe, r, ctx, ox, oy } = fightScene(boss, 2);
   foe.telegraph = 2;
   r._drawOverheads(ox, oy, []);
   const y = tagY(ctx, targetTag(g, foe));
-  const name = ctx.texts.find((e) => e.s === foe.name);
-  assert.ok(y !== null && name, 'both drawn');
-  assert.ok(y <= name.y - 0.5 - 13, `the tag above the boss's name: ${y} vs ${name.y}`);
+  assert.ok(y !== null, 'the tag is drawn');
+  assert.ok(ctx.texts.every((e) => e.s !== foe.name), 'the boss name belongs in the portrait');
   const bang = ctx.texts.find((e) => e.s === '!');
   assert.ok(bang, 'the warning is drawn');
   // The "!" glyph (18px) stands on its baseline: the tag stays off it.
   assert.ok(y + TAG_H / 2 <= bang.y - 16 || y - TAG_H / 2 >= bang.y, `tag ${y} vs "!" ${bang.y}`);
 });
 
-test('boss combat keeps the selected healer and danger cues while Smart hides incidental labels', () => {
+test('boss combat keeps the selected healer and danger cues without monster nameplates', () => {
   const { g, foe: boss, r, ctx, ox, oy } = fightScene('goblin_warchief');
   const p = g.player;
   boss.target = p;
@@ -252,7 +251,7 @@ test('boss combat keeps the selected healer and danger cues while Smart hides in
   ctx.arc = () => { marks++; };
   r._drawOverheads(ox, oy, [], true);
   const names = ctx.texts.map(t => t.s);
-  assert.ok(names.includes('Goblin healer') && names.includes(boss.name));
+  assert.ok(!names.includes(healer.name) && !names.includes(boss.name));
   assert.ok(names.includes('!'), 'nearby heavy attacks still warn');
   assert.ok(!names.some(name => name.includes('Incidental foe')));
   assert.equal(lock, 1, 'only the selected healer receives a static lock');
@@ -261,7 +260,7 @@ test('boss combat keeps the selected healer and danger cues while Smart hides in
   ctx.texts.length = 0;
   g.worldLabels = 'all';
   r._drawOverheads(ox, oy, [], true);
-  assert.ok(ctx.texts.some(t => t.s.includes('Incidental foe')), 'All still keeps every name');
+  assert.ok(ctx.texts.every(t => ![healer.name, boss.name, `★ ${nearby.name}`].includes(t.s)), 'All also leaves monster names to the HUD');
 });
 
 test('near the top of the view the tag goes under the feet, still clear of the monster', () => {
@@ -274,8 +273,6 @@ test('near the top of the view the tag goes under the feet, still clear of the m
   const sc = foe.def.scale || 1;
   assert.ok(y - TAG_H / 2 >= 0, `on screen: ${y}`);
   assert.ok(y - TAG_H / 2 >= c.y - oy + 11.5 * sc + 5, 'below its feet, even as it lunges');
-  const name = ctx.texts.find((e) => e.s === foe.name);
-  if (name) assert.ok(Math.abs(name.y - 0.5 - y) >= 13, 'and not over its name');
 });
 
 // ---------------- The Peaks' rock ----------------

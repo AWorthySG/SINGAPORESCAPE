@@ -338,6 +338,8 @@ export function renderBossBar(ui, boss) {
   }
   if (ui._bossPortraitFor !== boss) {
     ui._bossPortraitFor = boss;
+    ui._bossPortraitHp = undefined;
+    pe?.classList.remove('hit', 'hit2');
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same

@@ -8,10 +8,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { targetTag } from '../src/render/worldlabels.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer, splatSide, SPLAT_SIDE } from '../src/render/renderer.js';
-import { namePill, drawPill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_ROW, PILL_STYLES } from '../src/render/namepill.js';
+import { namePill, drawPill, clearNamePillCache, pillRes, pillCacheSize, PILL_CAP, PILL_STYLES } from '../src/render/namepill.js';
 import { BOSS_CAST_EXTENT } from '../src/render/bossmechfx.js';
 import { makeProjection, rowTransform } from '../src/render/projection.js';
 import { OverheadLayout } from '../src/render/overheadlayout.js';
@@ -54,16 +55,16 @@ function rendererFor(g) {
 // ---------------- Name pills ----------------
 test('name pills are cached by words, style and scale, and the cache stays bounded', () => {
   const ctx = textCtx();
-  const a = namePill(ctx, 'Goblin', 'even', 2);
-  assert.equal(namePill(ctx, 'Goblin', 'even', 2), a, 'the same pill comes back from the cache');
-  assert.notEqual(namePill(ctx, 'Goblin', 'danger', 2), a, 'another style is another pill');
-  assert.notEqual(namePill(ctx, 'Goblin', 'even', 3), a, 'and another scale too');
-  assert.ok(a.w > 6 * 'Goblin'.length, 'the card is wider than its words');
+  const a = namePill(ctx, 'Guide', 'town', 2);
+  assert.equal(namePill(ctx, 'Guide', 'town', 2), a, 'the same pill comes back from the cache');
+  assert.notEqual(namePill(ctx, 'Guide', 'townFocus', 2), a, 'another style is another pill');
+  assert.notEqual(namePill(ctx, 'Guide', 'town', 3), a, 'and another scale too');
+  assert.ok(a.w > 6 * 'Guide'.length, 'the card is wider than its words');
   clearNamePillCache();
-  assert.notEqual(namePill(ctx, 'Goblin', 'even', 2), a, 'a font refresh rebuilds cached labels');
+  assert.notEqual(namePill(ctx, 'Guide', 'town', 2), a, 'a font refresh rebuilds cached labels');
   for (let i = 0; i < PILL_CAP * 2; i++) namePill(ctx, `Villager ${i}`, 'town', 1);
   assert.ok(pillCacheSize() <= PILL_CAP, `at most ${PILL_CAP} kept: ${pillCacheSize()}`);
-  for (const k of ['town', 'own', 'easy', 'even', 'danger', 'champion', 'boss']) assert.ok(PILL_STYLES[k], k);
+  for (const k of ['town', 'townFocus', 'own', 'tagStrong', 'tagWeak', 'tagEven']) assert.ok(PILL_STYLES[k], k);
   // A slow zoom repaints a pill only at half steps.
   assert.equal(pillRes({ dpr: 2, zoom: 1.04 }), 2.5);
   assert.equal(pillRes({ dpr: 2, zoom: 1.2 }), 2.5);
@@ -101,24 +102,7 @@ test('world lettering stays readable at both ends of each painted face', () => {
   }
 });
 
-test('two champion name pills step apart in All mode', () => {
-  const g = newGame();
-  g.worldLabels = 'all';
-  const p = g.player;
-  const a = new NPC('goblin', p.x + 3, p.y, 0, {});
-  const b = new NPC('goblin', p.x + 3, p.y, 0, {});
-  for (const n of [a, b]) { n.champion = true; n.hp = n.maxHp = 1e6; }
-  g.npcs.push(a, b);
-  g._near = null; g._around = null;
-  p.target = a;
-  const { r, ctx, ox, oy } = rendererFor(g);
-  r._drawOverheads(ox, oy, []);
-  const names = ctx.texts.filter((t) => t.s === `★ ${a.name}`);
-  assert.equal(names.length, 2);
-  assert.ok(Math.abs(names[0].y - names[1].y) >= PILL_ROW, `a pill's height apart: ${names[0].y} / ${names[1].y}`);
-});
-
-test('a boss cast stays clear of name and target pills in flat and depth views', () => {
+test('a boss cast stays clear of target pills in flat and depth views', () => {
   const g = newGame();
   const boss = new NPC('goblin_warchief', g.player.x + 2, g.player.y, 0, {});
   boss.mech = { type: 'cast', start: 0, dur: 1000, md: { name: 'A long interruptible cast' } };
@@ -200,7 +184,7 @@ test('a quest giver keeps her name while chatter and resource labels yield to he
 });
 
 // ---------------- Hit numbers ----------------
-test('hit numbers draw before the names, so a name is never covered', () => {
+test('hit numbers draw before the target tag so it stays readable', () => {
   const g = newGame();
   g.worldLabels = 'all';
   const p = g.player;
@@ -213,9 +197,9 @@ test('hit numbers draw before the names, so a name is never covered', () => {
   g.addHitsplat(foe, 123, { noMerge: true });
   r._drawOverheads(ox, oy, []);
   const num = ctx.texts.findIndex((t) => t.s === '123');
-  const name = ctx.texts.findIndex((t) => t.s === `★ ${foe.name}`);
-  assert.ok(num >= 0 && name >= 0, 'both drawn');
-  assert.ok(num < name, 'the number first, the name over it');
+  const tag = ctx.texts.findIndex((t) => t.s === targetTag(g, foe));
+  assert.ok(num >= 0 && tag >= 0, 'both drawn');
+  assert.ok(num < tag, 'the number first, the tag over it');
 });
 
 test('hit numbers keep to either side of the middle column over a head', () => {

@@ -152,12 +152,12 @@ test('the Mystic blessings count for spells, and combat tracks grant their style
   };
   const plain = hitWith([]), blessed = hitWith(['mystic_might']);
   assert.ok(blessed > plain * 1.4, `Mystic Might (+60%) lifts spells: ${blessed} vs ${plain}`);
-  // A round of ten perks includes the converted melee and ranged damage.
+  // A full round of style perks grants damage and has no crit chance bonus.
   const sum = (tracks) => sumPerks(tracks, () => 200);
   const melee = sum(['attack', 'strength']), ranged = sum(['ranged']), magic = sum(['magic']);
   assert.ok(Math.abs(melee.dmg - 0.235) < 1e-9 && !melee.crit);
   assert.ok(Math.abs(ranged.dmg - 0.10) < 1e-9 && !ranged.crit);
-  assert.ok(Math.abs(magic.dmg - 0.18) < 1e-9);
+  assert.ok(Math.abs(magic.dmg - 0.225) < 1e-9 && !magic.crit);
   assert.ok(magic.extra >= melee.extra);
   assert.equal(PERK_TRACKS.magic.length, 10);
   // Attunement: nothing up to Magic 100, then most of it by 300.

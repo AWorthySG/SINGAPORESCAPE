@@ -100,15 +100,16 @@ test('Sacrifice Gear opens from mastery and scopes quantity shortcuts to its own
   assert.ok(press('V', { shiftKey: true, target }));
   assert.deepEqual(calls.pop(), ['gear', 'sacrifice', target]);
   ui.modal = { kind: 'salvage', sacrificeShortcut: (key, control) => {
-    if (key !== '1' && key !== 'a') return false;
-    calls.push(['preview', key, control]);
+    if (key !== '1' && key !== 'a' && key !== 'enter') return false;
+    calls.push([key === 'enter' ? 'confirm' : 'preview', key, control]);
     return true;
   } };
   assert.ok(press('1', { target }));
   assert.ok(press('a', { target }));
-  assert.equal(press('Enter', { target }), false, 'the focused native button handles confirmation');
+  assert.ok(press('Enter', { target }));
+  assert.ok(press('Enter', { target, repeat: true }), 'held Enter is intercepted before it can click a new button');
   assert.equal(press('a', { target, repeat: true }), false);
-  assert.deepEqual(calls, [['preview', '1', target], ['preview', 'a', target]]);
+  assert.deepEqual(calls, [['preview', '1', target], ['preview', 'a', target], ['confirm', 'enter', target]]);
 });
 
 test('gear shortcuts preserve the selected copy and use the weapon from the world', () => {

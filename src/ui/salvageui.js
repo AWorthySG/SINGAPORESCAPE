@@ -91,7 +91,9 @@ export function confirmBox(body, st, rerender) {
   box.innerHTML = `<div class="salvage-what">${p.html}</div>` + (p.warn ? `<div class="salvage-warn">Careful: ${esc(p.warn)}.</div>` : '');
   const row = document.createElement('div');
   row.className = 'salvage-actions';
-  row.appendChild(button(p.label || 'Confirm', () => { st.pending = null; st.result = p.go(); rerender(); }, 'salvage-go'));
+  const confirm = button(p.label || 'Confirm', () => { st.pending = null; st.result = p.go(); rerender(); }, 'salvage-go');
+  if (p.all != null) confirm.setAttribute('aria-keyshortcuts', p.all ? 'A Enter' : 'Enter');
+  row.appendChild(confirm);
   row.appendChild(button('Cancel', () => { st.pending = null; rerender(); }, 'salvage-cancel'));
   box.appendChild(row);
   body.appendChild(box);
@@ -167,7 +169,8 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
   const g = ui.game;
   const type = esc(masteryTypeName(targetId));
   const st = { pending: null, result: null };
-  const ask = (srcId, qty) => {
+  const ask = (srcId, qty, all = false) => {
+    st.result = null;
     // A piece can't be fed its own last copy (unless that copy is being worn).
     if (srcId === targetId && !EQUIP_SLOTS.some((s) => g.equipment.get(s) === targetId)) qty = Math.min(qty, g.inventory.count(srcId) - 1);
     const pv = previewSacrifice(g, targetId, srcId, qty);
@@ -175,7 +178,7 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
     st.pending = {
       html: `Sacrifice ${pv.n} x <b>${name(srcId)}</b> (${qualityText(pv.copies)}) to your <b>${type} mastery</b>: <b>+${formatNumber(pv.points)} mastery XP</b> (${masteryLine(g, targetId, pv.points)}).`,
       warn: salvageWarning(g, srcId, pv.copies[pv.copies.length - 1]),
-      label: 'Sacrifice',
+      label: 'Sacrifice', all,
       go: () => { const pts = sacrificeGear(g, targetId, srcId, qty); return pts ? `Sacrificed ${pv.n} x ${name(srcId)}: <b>+${formatNumber(pts)} mastery XP</b>.` : 'Nothing was sacrificed.'; },
     };
   };
@@ -185,7 +188,7 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
     body.innerHTML = `<div class="gear-intro"><p><b>${type} mastery</b>: ${masteryLine(g, targetId)}. Sacrifice spare ${type.toLowerCase()} gear from your pack to add mastery: only gear of the same type counts. `
       + 'Higher level, better ranked, better quality and refined pieces give more, boss uniques a great deal, and each rank your mastery has reached adds a tenth more. '
       + `Like materials, sacrifice takes gear up to <b>${MASTERY_RANKS[FEED_CAP_RANK].name}</b>; after that only battle trains it. Plain copies go before quality ones.</p>`
-      + '<p>Focus an item and press <kbd>1</kbd> for one copy or <kbd>A</kbd> for all. Press <kbd>Enter</kbd> to confirm the preview.</p></div>';
+      + '<p>Press <kbd>A</kbd> to preview all matching gear. Focus an item to use <kbd>A</kbd> for its stack or <kbd>1</kbd> for one copy. Use <kbd>Enter</kbd> to confirm, or press <kbd>A</kbd> again to confirm all.</p></div>';
     confirmBox(body, st, () => redraw(body, render));
     const opts = sacrificeOptions(g, targetId).filter((o) => o.id !== targetId || o.count > 1 || EQUIP_SLOTS.some((s) => g.equipment.get(s) === targetId));
     // "Sacrifice all…" comes first, above the list (as the shrine's "Offer
@@ -198,15 +201,17 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
       const pv = previewSacrificeAll(g, targetId, f);
       const go = button(pv.pieces ? `Sacrifice ${formatNumber(pv.pieces)} piece${pv.pieces > 1 ? 's' : ''}: +${formatNumber(pv.points)} mastery XP` : 'No spare gear matches', () => {
         const kinds = pv.kinds || [], fs = { ...f };   // the ticks it was asked with
+        st.result = null;
         st.pending = {
           html: `Sacrifice <b>${formatNumber(pv.pieces)} pieces</b>${kinds.length ? ` (${kinds.length} kind${kinds.length > 1 ? 's' : ''}: ${picksText(kinds)})` : ''} of spare ${type.toLowerCase()} gear to your <b>${type} mastery</b>: <b>+${formatNumber(pv.points)} mastery XP</b> (${masteryLine(g, targetId, pv.points)}).`,
           warn: f.below === 'any' || f.below === 'mythic' || f.below === 'legendary' ? 'this includes Epic copies or better' : '',
-          label: 'Sacrifice all',
+          label: 'Sacrifice all', all: true,
           go: () => { const r = sacrificeAll(g, targetId, fs); return `Sacrificed <b>${formatNumber(r.pieces)}</b> pieces: <b>+${formatNumber(r.points)} mastery XP</b>. Your ${type} mastery is now ${masteryLine(g, targetId)}.`; },
         };
         redraw(body, render);
       }, 'salvage-bulk');
       go.disabled = !pv.pieces;
+      go.setAttribute('aria-keyshortcuts', 'A');
       body.appendChild(go);
       if (!pv.pieces && opts.length) body.insertAdjacentHTML('beforeend', noMatchHint(g, f, targetId));
       body.insertAdjacentHTML('beforeend', '<div class="ench-head salvage-head">One kind at a time</div>');
@@ -223,12 +228,12 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
         + `<div class="gear-stats">+${formatNumber(o.points)} mastery XP for the next (${formatNumber(o.total)} for all) · ${qualityText(o.qualities)}</div></div>`;
       const btns = document.createElement('div');
       btns.className = 'qty-btns';
-      const one = button('1', () => { ask(o.id, 1); redraw(body, render); }, 'small');
+      const one = button('1', () => { ask(o.id, 1, o.count === 1); redraw(body, render); }, 'small');
       one.dataset.sacrificeQty = '1';
       one.setAttribute('aria-keyshortcuts', '1');
       btns.appendChild(one);
       if (o.count > 1) {
-        const all = button('All', () => { ask(o.id, o.count); redraw(body, render); }, 'small');
+        const all = button('All', () => { ask(o.id, o.count, true); redraw(body, render); }, 'small');
         all.dataset.sacrificeQty = 'a';
         all.setAttribute('aria-keyshortcuts', 'A');
         btns.appendChild(all);
@@ -242,12 +247,24 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
   ui.openModal(`Sacrifice to ${masteryTypeName(targetId)} mastery`, render);
   ui.modal.kind = 'salvage';
   ui.modal.sacrificeShortcut = (key, target) => {
-    if (st.pending || (key !== '1' && key !== 'a')) return false;
+    const body = ui.el.modalBody;
+    if (st.pending) {
+      const confirm = body.querySelector('.salvage-go');
+      const focused = target?.closest?.('button, a, summary');
+      const accept = (key === 'a' && st.pending.all) || (key === 'enter' && (!focused || focused === confirm));
+      if (!accept || !confirm || confirm.disabled) return false;
+      confirm.click();
+      ui.el.modalWindow?.focus({ preventScroll: true });
+      return true;
+    }
+    if (key !== '1' && key !== 'a') return false;
     const row = target?.closest?.('.salvage-row');
-    const pick = row?.querySelector(`[data-sacrifice-qty="${key}"]`) || (key === 'a' && row?.querySelector('[data-sacrifice-qty="1"]'));
+    const pick = row
+      ? row.querySelector(`[data-sacrifice-qty="${key}"]`) || (key === 'a' && row.querySelector('[data-sacrifice-qty="1"]'))
+      : key === 'a' && body.querySelector('.salvage-bulk');
     if (!pick || pick.disabled) return false;
     pick.click();
-    ui.el.modalBody.querySelector('.salvage-go')?.focus();
+    body.querySelector('.salvage-go')?.focus();
     return true;
   };
 }
