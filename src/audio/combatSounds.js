@@ -111,4 +111,9 @@ export const ELEMENT_SOUNDS = {
   ash: cue(noise(0.129, 1270, 0.133, { filter: 'bandpass' }), tone(267, 0.103, 0.106, { bend: 188, attack: 0.026 })),
   bloodprice: cue(tone(118, 0.082, 0.173, { bend: 59, wave: 'triangle' }),
     tone(178, 0.1, 0.141, { bend: 82, wave: 'triangle', delay: 0.064 })),
+  english: cue(noise(0.045, 2960, 0.095, { filter: 'bandpass' }), tone(703, 0.055, 0.084, { bend: 442 })),
+  maths: cue(tone(659, 0.041, 0.093, { wave: 'triangle' }), tone(831, 0.049, 0.075, { delay: 0.035 })),
+  science: cue(tone(310, 0.075, 0.086, { bend: 750 }), tone(585, 0.067, 0.074, { bend: 940, delay: 0.041 })),
+  socialstudies: cue(noise(0.064, 1880, 0.11, { filter: 'bandpass' }),
+    noise(0.04, 2490, 0.072, { delay: 0.024, filter: 'bandpass' }), tone(511, 0.06, 0.063, { delay: 0.041 })),
 };

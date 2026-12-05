@@ -4293,9 +4293,10 @@ export class Game {
     const life = kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
-          : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
+          : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
+            : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4) : 240 + Math.abs(spread) * 40;
     const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper';
-    const contact = hasContact && appearance.landed ? 135 : 0;
+    const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
@@ -4304,6 +4305,7 @@ export class Game {
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
       crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
       thrown,
+      ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...appearance });
     return life;

@@ -9,7 +9,7 @@ import { closeTopWindow, keepTabInDialog } from './windowease.js';
 import {
   ABILITY_KEYS, BOSS_FINDER_SHORTCUT, COMBAT_POTION_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, IMPROVE_GEAR_SHORTCUT,
   DEPOSIT_LOOT_SHORTCUT, KEYBOARD_GROUPS, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, QUICK_SLOT_KEYS, REBINDABLE_KEYS, REFINE_SHORTCUT,
-  keyOwner, resetShortcutBindings, setShortcutBinding, shortcutChord, shortcutLabel,
+  SACRIFICE_SHORTCUT, keyOwner, resetShortcutBindings, setShortcutBinding, shortcutChord, shortcutLabel,
 } from '../data/keyboard.js';
 
 const panelKeys = Object.fromEntries(Object.entries(PANEL_SHORTCUTS).map(([view, key]) => [key, view]));
@@ -34,6 +34,7 @@ const actions = {
   [EQUIP_BEST_SHORTCUT.toLowerCase()]: (g) => g.equipBest(),
   [REFINE_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('refine', e.target),
   [ENCHANT_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('enchant', e.target),
+  [SACRIFICE_SHORTCUT.toLowerCase()]: (_g, ui, e) => ui.openGearShortcut('sacrifice', e.target),
   [IMPROVE_GEAR_SHORTCUT.toLowerCase()]: (_g, ui) => ui.openImproveGear(),
   [BOSS_FINDER_SHORTCUT.toLowerCase()]: (_g, ui) => ui.openBossFinder?.(),
   k: (g) => g.teleports?.start('town'),
@@ -86,11 +87,18 @@ export function handleGameShortcut(e, game, ui) {
   const chord = shortcutChord(e);
   const bound = keyOwner(game.shortcutBindings, chord);
   const shortcut = key === ' ' ? 'e' : bound?.toLowerCase() || '';
-  const gearShortcut = shortcut === REFINE_SHORTCUT.toLowerCase() || shortcut === ENCHANT_SHORTCUT.toLowerCase();
+  const gearShortcut = shortcut === REFINE_SHORTCUT.toLowerCase() || shortcut === ENCHANT_SHORTCUT.toLowerCase()
+    || shortcut === SACRIFICE_SHORTCUT.toLowerCase();
   const dialog = ui.modal;
   const bankShortcut = dialog?.kind === 'bank' && dialog.bankShortcut;
   const gearSwitch = gearShortcut && (dialog?.gearUpgrade || dialog?.gearOverview);
-  if (typing(e.target) || keyboardBlocked(ui, game, bankShortcut || gearSwitch) || game.photoMode) return false;
+  const sacrificeShortcut = dialog?.sacrificeShortcut;
+  if (typing(e.target) || keyboardBlocked(ui, game, bankShortcut || gearSwitch || sacrificeShortcut) || game.photoMode) return false;
+  if (sacrificeShortcut) {
+    if (e.shiftKey || !sacrificeShortcut(key, e.target)) return false;
+    e.preventDefault();
+    return true;
+  }
   if (bankShortcut) {
     const deposit = DEPOSIT_LOOT_SHORTCUT.toLowerCase();
     const raw = chord.toLowerCase();

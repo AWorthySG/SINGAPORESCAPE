@@ -11,6 +11,7 @@ export const ABILITY_KEYS = ['z', 'x', 'c', 'v', 'b'];
 export const EQUIP_BEST_SHORTCUT = 'Shift+B';
 export const REFINE_SHORTCUT = 'Shift+R';
 export const ENCHANT_SHORTCUT = 'Shift+X';
+export const SACRIFICE_SHORTCUT = 'Shift+C';
 export const LOCAL_MAP_SHORTCUT = 'Shift+M';
 export const BOSS_FINDER_SHORTCUT = 'Shift+T';
 export const IMPROVE_GEAR_SHORTCUT = 'Shift+I';
@@ -44,11 +45,16 @@ export const KEYBOARD_GROUPS = [
     ['Equip best in slot', EQUIP_BEST_SHORTCUT],
     ['Open Refine for focused gear or your weapon', REFINE_SHORTCUT],
     ['Open Enchant for focused gear or your weapon', ENCHANT_SHORTCUT],
+    ['Open Sacrifice Gear for focused gear or your weapon', SACRIFICE_SHORTCUT],
     ['Open Improve worn gear', IMPROVE_GEAR_SHORTCUT],
     ['Open Life skills', 'Shift+G'], ['Toggle auto battle', 'T'], ['Toggle auto gather', 'Y'],
     ['Toggle auto quest', 'U'], ['Custom quick bar slots', 'Shift+1–6'],
     ['Teleport to Kampong Glam', 'K'], ['Teleport to your gravestone', 'R'],
     ['Pickpocket', 'P'], ['Hire a mercenary (Merchant)', 'H'], ['Show keyboard controls', '?'],
+  ]],
+  ['Sacrifice Gear', [
+    ['Preview one or all copies of the focused item', '1', 'A'],
+    ['Confirm the preview', 'Enter'],
   ]],
   ['Shop and Offering Shrine', [
     ['Point at an item to select a quantity', '1', '5', 'X (10)', 'A (all)'],
@@ -62,7 +68,7 @@ const reserved = new Set(['W', 'A', 'S', 'D', 'O']);
 export const QUICK_SLOT_KEYS = Array.from({ length: 6 }, (_, index) => `Shift+${index + 1}`);
 export const REBINDABLE_KEYS = new Map();
 for (const [group, rows] of KEYBOARD_GROUPS) {
-  if (group === 'Bank' || group === 'Shop and Offering Shrine') continue;
+  if (group === 'Bank' || group === 'Sacrifice Gear' || group === 'Shop and Offering Shrine') continue;
   for (const [label, ...keys] of rows) for (const key of keys) {
     const match = key.match(chordPattern);
     if (!match || reserved.has(match[1])) continue;

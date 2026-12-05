@@ -45,7 +45,8 @@ const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_sa
   'raw_threadfin', 'raw_white_pomfret', 'raw_tenggiri', 'raw_longfin_trevally', 'raw_coral_trout', 'raw_diamond_trevally', 'raw_cobia',
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
   'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
-  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting', 'raw_glass_perchlet', 'raw_flower_crab', 'raw_empyrean_voidfin'];
+  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting', 'raw_glass_perchlet', 'raw_flower_crab', 'raw_empyrean_voidfin',
+  'raw_crescent_grunter', 'raw_longfin_squid'];
 const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
 
 test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {
@@ -117,7 +118,7 @@ test('the species are spread out: each keeps to a region or two, and no region h
   }
   for (const [id, zs] of regionsOf) assert.ok(zs.size <= 2, `${id} is in ${[...zs].join(', ')}`);
   assert.ok(kindsIn.size >= 15, `fishing in ${kindsIn.size} regions`);
-  for (const [z, ids] of kindsIn) assert.ok(ids.size <= 7, `${z} has ${ids.size} kinds of spot`);
+  for (const [z, ids] of kindsIn) assert.ok(ids.size <= (z === 'Changi Coast' ? 8 : 7), `${z} has ${ids.size} kinds of spot`);
   // Within a region, each kind keeps to its own stretch of shore rather than
   // being dotted among the others: the middles of neighbouring kinds' stretches
   // stand apart.
@@ -140,6 +141,8 @@ test('supplemental fisheries add safe shore spots without losing existing fishin
     ['glass_perchlet_spot', ['Sungei Buloh Wetlands', 6]],
     ['flower_crab_spot', ['Marina Bay', 6]],
     ['empyrean_voidfin_spot', ['The Shadow Rift', 6]],
+    ['ubin_grunter_run', ['Pulau Ubin', 5]],
+    ['changi_squid_run', ['Changi Coast', 5]],
   ]);
   const g = new Game({ layout: 'singapore' });
   g.start();

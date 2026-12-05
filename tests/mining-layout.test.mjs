@@ -4,15 +4,16 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { getObject } from '../src/data/objects.js';
-import { TRADE_MINERALS } from '../src/data/islandTrades.js';
+import { REGIONAL_WORKSITES, TRADE_MINERALS } from '../src/data/islandTrades.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { geographicTile } from '../src/data/worldlayout.js';
 import { loadGame, snapshot } from '../src/game/save.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const REGIONAL_MINES = REGIONAL_WORKSITES.filter(({ objId }) => getObject(objId).type === 'rock');
 const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock', 'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode',
-  ...TRADE_MINERALS.map(({ objId }) => objId)]);
+  'shale_rock', 'quartzite_rock', ...[...TRADE_MINERALS, ...REGIONAL_MINES].map(({ objId }) => objId)]);
 const NO_ROCK = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const point = ({ x, y }) => ({ x, y });
 const key = ({ x, y }) => `${x},${y}`;
@@ -62,11 +63,11 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
     if (authored) assert.deepEqual(mapped, authored, 'the layouts map to identical mining tiles');
     else authored = mapped;
 
-    const quarries = w.groves.filter((g) => g.kind === 'quarry');
+    const quarries = w.groves.filter((g) => g.kind === 'quarry' && !REGIONAL_MINES.some((mine) => mine.id === g.id));
     const hubs = w.resourceZones.filter((z) => z.skill === 'mining');
     for (const site of [...quarries, ...hubs]) {
       const nodes = rocks.filter((r) => within(r, site));
-      assert.equal(allRocks.filter((r) => within(r, site) && !TRADE_MINERALS.some(({ objId }) => r.objId === objId)).length, site.count, site.id);
+      assert.equal(allRocks.filter((r) => within(r, site) && ![...TRADE_MINERALS, ...REGIONAL_MINES].some(({ objId }) => r.objId === objId)).length, site.count, site.id);
       if (site !== outcrop) assert.ok(nodes.filter((r) => r.miningOrigin).length >= nodes.length / 2, site.id);
     }
     for (const site of hubs) assert.equal(w.objectAt(site.cx, site.cy)?.sign, site.name);
