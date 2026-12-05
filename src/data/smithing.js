@@ -14,14 +14,13 @@ export const SMELT = [
   // Precious metals for Crafting's jewellery: no coal needed.
   { result: 'silver_bar', inputs: [{ id: 'silver_ore', qty: 1 }], level: 20, xp: 13.7 },
   { result: 'gold_bar', inputs: [{ id: 'gold_ore', qty: 1 }], level: 40, xp: 22.5 },
-  // Endgame bars, one per endgame ore (Mining 100-300). Each bar's xp is about
-  // 35% more than the tier before (rune 50 -> 68 -> 92 ...).
-  { result: 'obsidian_bar', inputs: [{ id: 'obsidian_shard', qty: 1 }, { id: 'coal', qty: 4 }], level: 100, xp: 68 },
-  { result: 'orichalcum_bar', inputs: [{ id: 'orichalcum_ore', qty: 1 }, { id: 'coal', qty: 6 }], level: 130, xp: 92 },
-  { result: 'jade_bar', inputs: [{ id: 'raw_jade', qty: 1 }, { id: 'coal', qty: 6 }], level: 160, xp: 124 },
-  { result: 'starmetal_bar', inputs: [{ id: 'starmetal_ore', qty: 1 }, { id: 'coal', qty: 8 }], level: 200, xp: 167 },
-  { result: 'celestial_bar', inputs: [{ id: 'celestial_crystal', qty: 1 }, { id: 'coal', qty: 8 }], level: 250, xp: 226 },
-  { result: 'eternal_bar', inputs: [{ id: 'eternal_ore', qty: 1 }, { id: 'coal', qty: 10 }], level: 300, xp: 305 },
+  // Endgame bars use one ash as flux, from burning the logs of the matching tier.
+  { result: 'obsidian_bar', inputs: [{ id: 'obsidian_shard', qty: 1 }, { id: 'fine_ash', qty: 1 }], level: 100, xp: 68 },
+  { result: 'orichalcum_bar', inputs: [{ id: 'orichalcum_ore', qty: 1 }, { id: 'fine_ash', qty: 1 }], level: 130, xp: 92 },
+  { result: 'jade_bar', inputs: [{ id: 'raw_jade', qty: 1 }, { id: 'ember_ash', qty: 1 }], level: 160, xp: 124 },
+  { result: 'starmetal_bar', inputs: [{ id: 'starmetal_ore', qty: 1 }, { id: 'star_ash', qty: 1 }], level: 200, xp: 167 },
+  { result: 'celestial_bar', inputs: [{ id: 'celestial_crystal', qty: 1 }, { id: 'ghost_ash', qty: 1 }], level: 250, xp: 226 },
+  { result: 'eternal_bar', inputs: [{ id: 'eternal_ore', qty: 1 }, { id: 'eternal_ash', qty: 1 }], level: 300, xp: 305 },
 ];
 
 export const SMITH = [
