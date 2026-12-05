@@ -1071,7 +1071,7 @@ for (const { k, n, ra, m, v } of _METALS) {
     wok: { attack: r(6 * m), strength: r(6 * m), speed: 4 },
     casting_rod: { ranged: r(10 * m), speed: 5 },
     thread_spool: { magic: r(4 * m + 2), magicStr: Math.floor(ra / 18), speed: 4 },
-    delivery_bag: { dance: r(5.6 * m + 1), speed: 4 },
+    delivery_bag: { attack: r(5.2 * m + 1), strength: r(6.4 * m + 1), speed: 4 },
     workbook: { magic: r(4.5 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     clipboard: { attack: r(6 * m), strength: r(7 * m), defence: r(3 * m), speed: 5 },
   };

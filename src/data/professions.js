@@ -14,7 +14,7 @@ export const PROFESSIONS = [
     desc: `Fish and dive ${FISHER_GATHERING_BONUS}% faster. Basic casts splash into nearby foes and reel regular enemies one step closer. Keep casting at one foe to build Tension for a heavy hit. Direct hits inflict a bleed that stacks up to ${FISHER_BLEED.stacks} times.` },
   { id: 'tailor', name: 'Tailor', weapon: 'thread_spool', style: 'magic', armour: 'robes', secondary: 'wand',
     weaponName: 'thread spools', icon: '🧵', desc: 'Lay Stitches on a foe, then pull the thread to open a seam in its armour.' },
-  { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'dance', armour: 'dancewear', secondary: 'fan',
+  { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'melee', armour: 'leather', secondary: 'toya',
     weaponName: 'delivery bags', icon: '📦', desc: 'Build Momentum with steps and swings, then drive it into a delivery bag strike.' },
   { id: 'tuition_teacher', name: 'Tuition Teacher', weapon: 'workbook', style: 'magic', armour: 'robes', secondary: 'orb',
     weaponName: 'workbooks', icon: '📗', desc: 'Cast four school subjects with a red marking pen. Build Revision with worked examples, then send quiz papers flying at nearby foes.' },
