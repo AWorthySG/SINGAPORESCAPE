@@ -6060,17 +6060,22 @@ export class Game {
     let sx = 0, sy = 0, far = 0;
     for (const n of foes) { sx += n.spawnX / foes.length; sy += n.spawnY / foes.length; far = Math.max(far, (n.wander || 0) + AGGRO_FORGET_TILES + 3); }
     const away = Math.atan2(p.y - sy, p.x - sx);
+    // Foes drawn from distant homes can still cover the first ring between
+    // them. Look a little further out before giving up on a retreat.
+    const spread = Math.ceil(Math.max(...foes.map((n) => Math.hypot(n.spawnX - sx, n.spawnY - sy))));
     let path = null;
-    for (const turn of [0, 1, -1, 2, -2, 3, -3]) {
-      const a = away + turn * Math.PI / 4;
-      const tx = Math.max(0, Math.min(this.world.width - 1, Math.round(sx + Math.cos(a) * far)));
-      const ty = Math.max(0, Math.min(this.world.height - 1, Math.round(sy + Math.sin(a) * far)));
-      const to = this._nearestFree(tx, ty);
-      // Clamped to the map, it may no longer be past their leash.
-      if (!to || foes.some((n) => chebyshev(to.x, to.y, n.spawnX, n.spawnY) <= (n.wander || 0) + AGGRO_FORGET_TILES)) continue;
-      if (deadlyAt(this, to.x, to.y) && !deadlyAt(this, p.x, p.y)) continue;   // not out of one fight into a region far above you
-      path = findPath(this.pathCfg(), this.playerTile(), to, { maxNodes: 20000 });
-      if (path?.length) break;
+    retreat: for (const distance of spread ? [far, far + spread] : [far]) {
+      for (const turn of [0, 1, -1, 2, -2, 3, -3]) {
+        const a = away + turn * Math.PI / 4;
+        const tx = Math.max(0, Math.min(this.world.width - 1, Math.round(sx + Math.cos(a) * distance)));
+        const ty = Math.max(0, Math.min(this.world.height - 1, Math.round(sy + Math.sin(a) * distance)));
+        const to = this._nearestFree(tx, ty);
+        // Clamped to the map, it may no longer be past their leash.
+        if (!to || foes.some((n) => chebyshev(to.x, to.y, n.spawnX, n.spawnY) <= (n.wander || 0) + AGGRO_FORGET_TILES)) continue;
+        if (deadlyAt(this, to.x, to.y) && !deadlyAt(this, p.x, p.y)) continue;   // not out of one fight into a region far above you
+        path = findPath(this.pathCfg(), this.playerTile(), to, { maxNodes: 20000 });
+        if (path?.length) break retreat;
+      }
     }
     if (!path?.length) return false;
     p.setPath(path, this.canRun()); p.clearAction();
