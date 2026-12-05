@@ -90,6 +90,9 @@ export class NoticeLane {
   }
 
   has(kind) { return this.queue.has(kind); }
+  setWarning(active) {
+    if (this.queue.setWarning(active, this.clock())) this.renderSoon();
+  }
   clock() { return this._pausedAt ?? now(); }
   dismiss(id) { if (this.queue.dismiss(id, this.clock())) this.render(); }
   dismissTag(tag) { if (this.queue.dismissTag(tag, this.clock())) this.render(); }

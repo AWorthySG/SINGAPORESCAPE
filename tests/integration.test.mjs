@@ -2129,16 +2129,17 @@ test('auto battle steps out of a boss marker even with nothing else to do', () =
   assert.ok(p.x !== x0 || p.y !== y0);
 });
 
-test('champion monsters: tougher, gold-ringed, and drop much more', () => {
+test('champion monsters: tougher, gold-ringed, and drop much more', async () => {
+  const { CHAMPION_HP_MULT } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game();
   game.start();
   const n = game.npcs.find((x) => x.def.attackable && !x.def.boss && !x.champion && (x.def.level || 1) >= 3);
-  const hp0 = n.maxHp;
+  const hp0 = n._normalMonsterBase?.maxHp ?? n.maxHp;
   n.makeChampion();
   assert.ok(n.champion && n.name.startsWith('Champion '));
-  assert.equal(n.maxHp, hp0 * 30);
+  assert.equal(n.maxHp, hp0 * CHAMPION_HP_MULT);
   assert.ok((n.def.scale || 1) > 1);
   // Champions roll their drop table three times (plus bones).
   let ground = 0;
@@ -4563,13 +4564,13 @@ test('a Brawler rakes claw swipe marks across the monster on every critical hit'
   assert.ok(!mk('swordsman'), 'nor other classes');
 });
 
-test('champion monsters have 30x a normal monster\'s life (10x the old 3x)', async () => {
+test('champion monsters have twelve times their base life', async () => {
   const { NPC, CHAMPION_HP_MULT } = await import('../src/game/npc.js');
   const n = new NPC('goblin', 10, 10, 0, {});
   const hp0 = n.maxHp;
   n.makeChampion();
-  assert.equal(CHAMPION_HP_MULT, 30);
-  assert.equal(n.maxHp, Math.round(hp0 * 30));
+  assert.equal(CHAMPION_HP_MULT, 12);
+  assert.equal(n.maxHp, Math.round(hp0 * CHAMPION_HP_MULT));
   assert.equal(n.hp, n.maxHp);
 });
 

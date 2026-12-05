@@ -88,7 +88,7 @@ import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COS
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
-import { walkingRoute, drawWalkingRoute } from '../render/maproute.js';
+import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
@@ -128,6 +128,7 @@ export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
+import { activityCaption, recordActivity } from './activitylog.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
 import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
@@ -420,6 +421,10 @@ export class UI {
     this.bus.on('tick', () => this.renderRouteCard());
     this.bus.on('route', () => this.renderRouteCard());
     document.getElementById('route-cancel')?.addEventListener('click', () => this.game.cancelManualTravel());
+    document.getElementById('route-destination')?.addEventListener('click', () => {
+      const destination = this.game.travelDestination();
+      if (destination) this.openWorldMap(destination, { view: 'terrain' });
+    });
     this._initMinimalHud();
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
     this.playHud = new PlayHud(this);   // Focus, Rested and the Grave button (playhud.js)
@@ -464,7 +469,12 @@ export class UI {
     // it in place rather than rebuilding the whole Combat panel per point.
     this.bus.on('stats', () => this._updateStats());
     this.bus.on('levelup', () => this._soon('combatStats', () => this.renderCombatPanel(), 400));
-    this.bus.on('chat', (p) => this.addChat(p.text, p.cls));
+    this.bus.on('chat', (p) => this.addChat(p.text, p.cls, p.activity));
+    this.bus.on('damage-log', ({ dmg, taken, name, hits }) => {
+      const amount = formatNumber(dmg);
+      const text = taken ? `${amount} damage taken.` : `${amount} damage to ${name}.`;
+      this.addChat(text, 'combat', { kind: 'damage', hits, dealt: taken ? 0 : dmg, taken: taken ? dmg : 0 });
+    });
     this.bus.on('hp', () => this._soon('hp', () => this.renderHp()));
     this.bus.on('run', () => this.renderRun());
     this.bus.on('spec', () => this.renderSpec());
@@ -777,11 +787,13 @@ export class UI {
       const unlocked = g.abilityUnlocked(ab);
       const ready = unlocked && cd <= 0 && g.canAffordAbility(ab);
       const armed = g.armedAbility === ab.id;
+      const queued = g.queuedAbility?.id === ab.id;
       btn.classList.toggle('locked', !unlocked);
       btn.classList.toggle('armed', armed);
+      btn.classList.toggle('queued', queued);
       btn.classList.toggle('ready', ready && !armed);
       btn.classList.toggle('disabled', unlocked && !ready && !armed);
-      const name = `${ab.name} (${ab.key})${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+      const name = `${ab.name} (${ab.key})${queued ? ', queued' : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
       const profession = btn.querySelector('.ab-profession');
       if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
@@ -801,7 +813,11 @@ export class UI {
     const g = this.game;
     if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
     const rows = [];
-    const add = (id, label, html) => { if (html) rows.push({ id, label, html }); };
+    const add = (id, label, html, go) => {
+      if (!html) return;
+      const row = go ? `<div class="trk-direct">${html}<button type="button" class="trk-go trk-direct-go" aria-label="Go to ${escapeHtml(label)}">Go</button></div>` : html;
+      rows.push({ id, label, html: row, go });
+    };
     const [boss] = bossTrackRows(this);
     const bossId = boss ? `boss:${g.bossTrack.id}` : null;
     if (boss) add(bossId, 'Boss route', boss);
@@ -821,17 +837,18 @@ export class UI {
     activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
     for (const quest of activeQuests) {
       const progress = quest.progress?.(g);
-      add(`quest:${quest.id}`, quest.name, `<div class="trk-row"><span class="trk-ic trk-quest">!</span>${escapeHtml(quest.name)}${progress ? ` <span class="trk-prog">${escapeHtml(progress)}</span>` : ''}</div>`);
+      const go = g.questGuide(quest.id).kind !== 'none' ? () => g.questTravel(quest.id) : null;
+      add(`quest:${quest.id}`, quest.name, `<div class="trk-row"><span class="trk-ic trk-quest">!</span>${escapeHtml(quest.name)}${progress ? ` <span class="trk-prog">${escapeHtml(progress)}</span>` : ''}</div>`, go);
     }
     if (g.slayer?.task) {
       const t = g.slayer.task;
-      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`);
+      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`, () => g.goToHunt({ family: t.family }));
     }
     const event = g.worldEvents?.current?.();
     if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
     if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
-      add(`bounty:${t.id}`, `Bounty · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`);
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`, () => g.goToHunt({ npcId: t.id, zone: t.zone }));
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 
@@ -849,6 +866,7 @@ export class UI {
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
       el.addEventListener?.('click', (e) => {
+        if (e.target.closest?.('.trk-direct-go')) { this._trkObjectives.find(({ id }) => id === this._trkPrimary)?.go?.(); return; }
         const eventGo = e.target.closest?.('.trk-event-go');
         if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
         if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
@@ -864,7 +882,7 @@ export class UI {
     const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { selected, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
-      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go'].find((cls) => active.classList.contains(cls));
+      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
       this._trkHTML = html;
       el.innerHTML = html;
       if (focused) (el.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
@@ -1495,14 +1513,9 @@ export class UI {
   // messages and draw each task's changes before the browser paints.
   // While the chat is folded its log is out of sight, so nothing is drawn until
   // it opens; then its newest CHAT_LINES are, just as they would have been.
-  addChat(text, cls = 'game') {
+  addChat(text, cls = 'game', activity) {
     this._chatSeq = (this._chatSeq || 0) + 1;   // count every event for the folded badge
-    const last = this.chatMessages.at(-1);
-    if (last && last.text === text && last.cls === cls) last.count++;
-    else {
-      this.chatMessages.push({ text, cls, seq: this._chatSeq, count: 1 });
-      if (this.chatMessages.length > CHAT_LINES) this.chatMessages.shift();
-    }
+    recordActivity(this.chatMessages, text, cls, this._chatSeq, this.game.playMs, activity, CHAT_LINES);
     if (this.el.chatLog?.parentElement?.classList.contains('collapsed')) {
       if (this.el.chatTitle) this._soon('chat-summary', () => this._renderChatTitle(), 600);
     } else this._coalesce('chat', () => this._drawChat());
@@ -1530,9 +1543,13 @@ export class UI {
       const frag = document.createDocumentFragment();
       for (let i = first; i < this.chatMessages.length; i++) {
         const message = this.chatMessages[i], { text, cls } = message;
-        const row = document.createElement('div');
+        const row = document.createElement(message.kind ? 'details' : 'div');
         row.className = `msg ${cls}`;
-        setLinkedText(row, this.game, text);
+        if (message.kind) {
+          row.classList.add('chat-activity');
+          row.append(document.createElement('summary'), document.createElement('div'));
+          row.addEventListener('toggle', () => this._drawChatCount({ message, row }));
+        } else setLinkedText(row, this.game, text);
         row.dataset.cls = cls;
         this._applyVisibility(row);
         this._chatTail = { message, row };
@@ -1559,7 +1576,23 @@ export class UI {
   }
 
   _drawChatCount(tail) {
-    if (!tail || tail.message.count < 2) return;
+    if (!tail) return;
+    const { message, row } = tail;
+    if (message.kind) {
+      const summary = activityCaption(message);
+      setText(row.firstElementChild, summary);
+      if (row.open && row._drawnCount !== message.count) {
+        const lines = message.entries.map(({ text, count }) => {
+          const line = document.createElement('div');
+          setLinkedText(line, this.game, count > 1 ? `${text} ×${count}` : text);
+          return line;
+        });
+        row.lastElementChild.replaceChildren(...lines);
+        row._drawnCount = message.count;
+      }
+      return;
+    }
+    if (message.count < 2) return;
     if (!tail.badge) {
       tail.badge = document.createElement('span');
       tail.badge.className = 'chat-repeat';
@@ -1622,6 +1655,37 @@ export class UI {
   }
 
   // ---------------- Inventory ----------------
+  _filterPanelList(view, list, selector, filters = []) {
+    const panel = list?.closest('.panel-view');
+    const tools = panel?.querySelector(`[data-list-controls="${view}"]`);
+    if (!tools) return;
+    const input = tools.querySelector('input'), select = tools.querySelector('select');
+    if (!tools._apply) {
+      for (const [key, name] of filters) select.append(new Option(name, key));
+      tools._apply = () => {
+        const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const filter = select?.value;
+        const active = terms.length > 0 || !!filter;
+        const groups = new Set();
+        let visible = 0;
+        for (const row of list.querySelectorAll(selector)) {
+          const group = row.dataset.group || row.dataset.slot;
+          const words = (row.dataset.search || row.querySelector('.q-top')?.textContent || '').toLowerCase();
+          const matches = (!filter || filter === group) && terms.every((word) => words.includes(word));
+          row.hidden = !matches;
+          if (matches) { visible++; groups.add(group); }
+        }
+        for (const heading of list.querySelectorAll('[data-filter-heading]')) heading.hidden = active && !groups.has(heading.dataset.filterHeading);
+        const jumps = panel.querySelector('#skills-jump');
+        if (jumps) jumps.hidden = active;
+        panel.querySelector('.panel-list-empty').hidden = !active || visible > 0;
+      };
+      input.addEventListener('input', tools._apply);
+      select?.addEventListener('change', tools._apply);
+    }
+    tools._apply();
+  }
+
   _buildInvBar() {
     if (this._invTools) return;
     const search = document.getElementById('inv-search'), filter = document.getElementById('inv-filter');
@@ -1941,10 +2005,11 @@ export class UI {
     const sets = this.game.equipment.activeSets();
     const wid = this.game.equipment.get('weapon');
     const openDetails = new Set([...this.el.equipBonuses.querySelectorAll('details.eq-row[open]')].map((row) => row.dataset.slot));
+    const showBonuses = !!this.el.equipBonuses.querySelector('.eq-totals')?.open;
     let specLine = '';
     try { const sp = wid && getItem(wid).spec; if (sp) specLine = `<div class="row"><span>Special</span><span>${sp.name} (${sp.cost}%)</span></div>`; } catch {}
     this.el.equipBonuses.innerHTML =
-      `<div class="row"><span>Melee attack</span><span>+${b.attack}</span></div>` +
+      `<details class="eq-totals"${showBonuses ? ' open' : ''}><summary>Equipment bonuses</summary><div class="row"><span>Melee attack</span><span>+${b.attack}</span></div>` +
       `<div class="row"><span>Melee power</span><span>+${b.strength}</span></div>` +
       `<div class="row"><span>Defence bonus</span><span>+${b.defence}</span></div>` +
       // Dual wielding: both weapons' stats count above, and each hand hits with its own weapon.
@@ -1963,7 +2028,7 @@ export class UI {
           + `<div class="row lvl-bonus"><span>Level damage</span><span>+${levelFlatDmg(sk.attack)} melee · +${levelFlatDmg(sk.ranged)} ranged · +${levelFlatDmg(sk.magic)} magic max hit</span></div>`; })() +
       `<div class="row"><span>Time between attacks</span><span>${speed * 0.3 < 0.1 ? (speed * 0.3).toFixed(3) : speed * 0.3 < 0.3 ? (speed * 0.3).toFixed(2) : (speed * 0.3).toFixed(1)}s</span></div>` +
       specLine +
-      (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '');
+      (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '') + '</details>';
     // What you're wearing, slot by slot: name, mastery rank and stats. Tap a
     // row to open its full details (tier, requirements, class armour note).
     const worn = EQUIP_SLOTS.filter((s) => this.game.equipment.get(s));
@@ -1980,11 +2045,13 @@ export class UI {
       const row = document.createElement('details');
       row.className = 'eq-row';
       row.dataset.slot = slot;
+      const slotLabel = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot));
+      row.dataset.search = `${getItem(id).name} ${slotLabel} ${q || ''}`;
       row.open = openDetails.has(slot);
       row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 26)}</span>`
-        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot))}</span>`
+        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${slotLabel}</span>`
         + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
-        + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
+        + `</span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
       const off = document.createElement('button');
       off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Remove';
@@ -1993,6 +2060,7 @@ export class UI {
       list.appendChild(row);
     }
     this.el.equipBonuses.prepend(list);
+    this._filterPanelList('equipment', this.el.equipBonuses, '.eq-row', EQUIP_SLOTS.map((slot) => [slot, slot === 'shield' ? 'Off-hand' : capitalize(slot)]));
     const guide = document.createElement('button');
     guide.className = 'bestiary-open gear-guide-open';
     guide.textContent = 'Gear Guide: which equipment is better?';
@@ -2882,6 +2950,7 @@ export class UI {
       const head = document.createElement('h3');
       head.className = 'skill-group';
       head.id = `skills-group-${grp.id}`;
+      head.dataset.filterHeading = grp.id;
       head.tabIndex = -1;
       head.textContent = grp.name;
       grid.appendChild(head);
@@ -2891,6 +2960,8 @@ export class UI {
         const hasGuide = !!SKILL_GUIDES[sk.id];
         const cell = document.createElement(hasGuide ? 'button' : 'div');
         cell.className = 'skill-cell';
+        cell.dataset.search = `${sk.name} ${sk.desc || ''}`;
+        cell.dataset.group = grp.id;
         cell.innerHTML =
           `<span class="skill-icon">${skillIconSVG(sk.id, 36)}</span>` +
           `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
@@ -2914,6 +2985,7 @@ export class UI {
       }
     }
     grid.appendChild(links);
+    this._filterPanelList('skills', grid, '.skill-cell', SKILL_GROUPS.map(({ id, name }) => [id, name]));
     this.el.skillsTotal.textContent = `Total level: ${this.game.skills.totalLevel()}`;
     this.renderAlignment();
   }
@@ -4293,9 +4365,10 @@ export class UI {
     this._battleCardTarget = battleBarTarget(this.game, boss);
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
-    if (!on) { this.el.bossBar.classList.add('hidden'); return; }
+    if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }
     this.el.bossBar.classList.remove('hidden');
     renderBossBar(this, boss);   // name, life, mechanic badge, threat frame, portrait (bossbar.js)
+    this.lane?.setWarning?.(this.el.bossBar.classList.contains('warn'));
   }
 
   // ---------------- Day/night badge ----------------
@@ -4393,6 +4466,7 @@ export class UI {
     this._questDrawn = true;
     this._questStale = false;
     renderQuestJournal(this, this.el.questPanel);
+    this._filterPanelList('quests', this.el.questPanel, '.journal-card');
   }
 
   // ---------------- Achievements / collection log ----------------
@@ -5220,12 +5294,12 @@ export class UI {
   renderRouteCard() {
     const card = document.getElementById('active-route');
     if (!card) return;
-    const route = this.game.routeInfo();
+    const route = this.game.travelDestination();
     card.hidden = !route;
-    if (!route || this._shownRoute === route) return;
-    this._shownRoute = route;
-    card.querySelector('strong').textContent = route.label;
-    card.querySelector('small').textContent = route.leg;
+    if (!route) return;
+    setText(card.querySelector('strong'), route.label);
+    setText(card.querySelector('small'), route.leg || 'Walking');
+    card.querySelector('#route-cancel').hidden = !route.manualTravel;
   }
 
   startMapTravel(target, ride = false) {
@@ -5246,7 +5320,7 @@ export class UI {
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
-    const showRoute = !view && !!walkingRoute(game.player);
+    const showRoute = !view && !!game.travelDestination();
     let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
     const onTravel = (target, ride) => this.startMapTravel(target, ride);
     const terrain = () => {
@@ -5275,6 +5349,23 @@ export class UI {
         switcher.appendChild(b);
       }
       body.appendChild(switcher);
+      const destinationButton = document.createElement('button');
+      destinationButton.type = 'button';
+      destinationButton.className = 'wm-current-destination';
+      destinationButton.onclick = () => {
+        const destination = game.travelDestination();
+        if (!destination) return;
+        if (mode !== 'terrain') { mode = 'terrain'; render(body); }
+        this._mapViewport?.showDestination?.(destination);
+        body.querySelector('.wm-current-destination')?.focus({ preventScroll: true });
+      };
+      const updateDestination = () => {
+        const destination = game.travelDestination();
+        destinationButton.hidden = !destination;
+        if (destination) setText(destinationButton, `⚑ Destination · ${destination.label}`);
+      };
+      updateDestination();
+      body.appendChild(destinationButton);
       const tools = document.createElement('div');
       tools.className = 'field-actions map-field-actions';
       const trips = document.createElement('button');
@@ -5309,13 +5400,15 @@ export class UI {
         });
       } else {
         this._mapViewport = renderTerrainMap(body, {
-          game, filters, terrain: terrain(), selected, local, routeFocus: showRoute,
+          game, filters, terrain: terrain(), selected, local,
           makeFavourite: (target) => favouriteControl(game, target),
           onSelect: (target) => { selected = target; },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
           onTravel,
         });
       }
+      const refreshRoute = this._mapViewport?.refreshRoute;
+      if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); refreshRoute?.(); };
       body.append(tools);
       this.modal.resume = () => { setTripLabel(); this._mapViewport?.refreshFavourite?.(); };
     };
@@ -5418,8 +5511,9 @@ export class UI {
       ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
-    if (walkingRoute(game.player)) {
-      drawWalkingRoute(ctx, game.player, (x) => W / 2 + (x - px) * scale, (y) => H / 2 + (y - py) * scale, 2.5);
+    const destination = game.travelDestination();
+    if (walkingRoute(game.player, destination)) {
+      drawWalkingRoute(ctx, game.player, (x) => W / 2 + (x - px) * scale, (y) => H / 2 + (y - py) * scale, 2.5, destination);
     }
     const inView = (dx, dy) => dx * dx + dy * dy <= (radius + 0.5) * (radius + 0.5);
     // Landmarks: sticker badges for the places you look for (bank, MRT,
@@ -5553,6 +5647,14 @@ export class UI {
     ctx.restore();
     if (target?.alive && inView(target.x - px, target.y - py)) {
       drawMinimapTarget(ctx, W / 2 + (target.x - px) * scale, H / 2 + (target.y - py) * scale);
+    }
+    if (destination) {
+      const dx = destination.x - px, dy = destination.y - py;
+      if (Math.hypot(dx, dy) * scale < MR - 10) drawTravelDestination(ctx, W / 2 + dx * scale, H / 2 + dy * scale);
+      else {
+        const edge = rimPoint(W, H, dx, dy, MR - 8);
+        drawTravelDestination(ctx, edge.x, edge.y, edge.a);
+      }
     }
     ctx.restore();
     // The sticker ring and its compass, painted once.

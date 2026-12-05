@@ -52,6 +52,14 @@ export class NoticeQueue {
   queued() { return this.items.filter((x) => x.shownAt == null); }
   has(kind) { return this.items.some((x) => x.kind === kind); }
 
+  setWarning(active, now) {
+    if (!!this.warning === active) return false;
+    this.warning = active;
+    if (active) for (const item of this.visible()) if (item.kind !== 'boss-warning') item.shownAt = null;
+    this._promote(now);
+    return true;
+  }
+
   /** Drop the cards whose time is up and bring the next ones in. True when
    *  anything changed. */
   tick(now) {
@@ -85,7 +93,8 @@ export class NoticeQueue {
   _promote(now) {
     let changed = false;
     while (this.visible().length < this.max) {
-      const next = this.queued().sort((a, b) => b.priority - a.priority || a.id - b.id)[0];
+      const next = this.queued().filter((item) => !this.warning || item.kind === 'boss-warning')
+        .sort((a, b) => b.priority - a.priority || a.id - b.id)[0];
       if (!next) break;
       next.shownAt = now;
       changed = true;

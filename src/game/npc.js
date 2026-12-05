@@ -36,7 +36,8 @@ function applySpawnOpts(base, opts) {
 export const CHAMPION_CHANCE = 0.08;
 // A champion has 30x a normal monster's life (10x the old 3x): a mini-boss of a
 // few minutes, not the ~20-minute slog the old 150x made it. Its loot is unchanged.
-export const CHAMPION_HP_MULT = 30;
+export const CHAMPION_HP_MULT = 12;
+export const CHAMPION_XP_MULT = 1.5;
 const OVERWORLD_MONSTER_HP = 1.08;
 const OVERWORLD_MONSTER_MAX_HIT = 1.05;
 export function overworldMonsterDef(def) {
@@ -127,13 +128,15 @@ export class NPC extends Character {
     this._bossBase = undefined; this._bossScaledDef = undefined; this._bossScale = undefined;
     this.mech = undefined; this.mechHealer = undefined; this._mechCd = undefined; this._mechN = undefined;
     this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
+    this.eliteLowestHp = undefined;
+    this.eliteXpPaid = 0;
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
     if (!this.def.noDice) this.maybeChampion(false);
     this._strengthenOverworldMonster();
   }
 
-  /** Roll whether this spawn is a champion (x150 life, harder hits, bigger, better loot). */
+  /** Roll whether this spawn is a champion with harder hits and better loot. */
   maybeChampion(night) {
     // Hand-placed spawns (tamed starter monsters etc.) never turn champion.
     if (!this.def.attackable || this.def.boss || this.temporary || this._spawnOpts || (this.def.level || 1) < 3) return false;
@@ -174,6 +177,7 @@ export class NPC extends Character {
   takeDamage(dmg) {
     const before = this.hp;
     this.hp = Math.max(0, this.hp - dmg);
+    if (this.champion || this.def.boss) this.eliteLowestHp = Math.min(this.eliteLowestHp ?? before, this.hp);
     this.lastHit = before - this.hp;   // the blow that fells it: Ash's Cinders (classelements.js)
     this.combatLatch = 12;
     // Damage taken lately (fades each tick): a boss's heal is capped by it.
@@ -274,13 +278,18 @@ export class NPC extends Character {
         }
         if (this.attackCooldown <= 0) {
           const speed = Math.max(2, (this.def.attackSpeed || 4) - 2);
+          const heavyEvery = this.champion ? 3 : this.heavyEvery;
           if (this.windup > 0) {
             this.windup = 0;                     // the telegraphed heavy blow lands now
+            if (this.champion) {
+              this.mechOpeningUntil = game.tickCount + 4;
+              this.mechOpeningDamage = 1.25;
+            }
             game.resolveNpcAttack(this, { heavy: true });
             this.attackCooldown = speed;
-          } else if (this.heavyEvery > 0 && ++this.heavyCount >= this.heavyEvery) {
+          } else if (heavyEvery > 0 && ++this.heavyCount >= heavyEvery) {
             this.heavyCount = 0;                  // wind up: warn this tick, strike next
-            if (this.def.groundMove && !this.temporary) {
+            if (this.def.groundMove && !this.temporary && !this.champion) {
               game.monsterHazard(this);
               this.groundMoveUntil = game.tickCount + this.def.groundMove.delay + 1;
               this.attackCooldown = this.def.groundMove.delay + speed;
@@ -415,6 +424,8 @@ export class NPC extends Character {
     this.heavyCount = 0;
     this.groundMoveUntil = 0;
     this.mechOpeningUntil = 0;
+    this.eliteLowestHp = undefined;
+    this.eliteXpPaid = 0;
     this.aoeCooldown = this.def.boss ? 5 : 0;
     this.chatter = this.def.chatter || null;
     this.chatText = '';

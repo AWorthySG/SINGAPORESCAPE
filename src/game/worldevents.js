@@ -618,11 +618,10 @@ export class WorldEvents {
       return true;
     }
     const previous = g.activeRoute;
-    const ok = g._followTravel(trip, (path) => g._startWalk(path), () => this.current(id) && this.travel(id));
+    const ok = g._followTravel(trip, (path) => g._startWalk(path), () => this.current(id) && this.travel(id), { label: ev.name });
     if (!ok) return false;
     g._autoLife = null;
     g.autoGatherBest = null;
-    g._showManualRoute(ev.name, trip, previous);
     if (g.activeRoute !== previous) ev.travelRoute = g.activeRoute;
     g.msg(`You set off for the ${ev.name.toLowerCase()} in ${ev.place}.`, 'system');
     return true;

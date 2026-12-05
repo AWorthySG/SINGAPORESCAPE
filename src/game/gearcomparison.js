@@ -3,7 +3,7 @@ import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noS
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
-import { canDualPair, isTackleBox, offhandBlocked } from './equipment.js';
+import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
 import { STAT_LABELS, compareGear, swingBeats, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';

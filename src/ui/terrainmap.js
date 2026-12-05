@@ -1,7 +1,7 @@
 import { MRT_FARE } from '../data/transport.js';
 import { zoneLevel } from '../data/world.js';
 import { SKILLS } from '../data/skills.js';
-import { drawWalkingRoute, walkingRoute } from '../render/maproute.js';
+import { drawTravelDestination, drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { motionOff } from './motion.js';
@@ -81,7 +81,7 @@ function terrainMarkers(game) {
   return buckets;
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, local, routeFocus, onSelect, onTravel, onAddStop, makeFavourite }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop, makeFavourite }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
@@ -95,15 +95,15 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     </div>
     <div class="wm-map-side">
       <div class="wm-info"></div>
-      <div class="wm-chips" role="group" aria-label="Map landmarks"></div>
       <label class="wm-find">Find a landmark <select></select></label>
+      <details class="wm-filters"><summary>Landmark filters</summary><div class="wm-chips" role="group" aria-label="Map landmarks"></div></details>
       <details class="wm-filters"><summary>Gathering &amp; crafting</summary><div class="wm-chips"></div></details>
     </div>`;
   parent.appendChild(map);
   const stage = map.querySelector('.wm-viewport');
   stage.style.setProperty('--map-aspect', width / height);
   const canvas = map.querySelector('canvas'), c = canvas.getContext('2d');
-  const primary = map.querySelector('.wm-chips'), secondary = map.querySelector('.wm-filters .wm-chips');
+  const [primary, secondary] = map.querySelectorAll('.wm-filters .wm-chips');
   const choose = map.querySelector('select'), info = map.querySelector('.wm-info');
   const markers = terrainMarkers(game);
   const priority = (z) => z.name === game.currentZoneName ? 2 : Number(OVERVIEW_ZONES.has(z.name));
@@ -112,7 +112,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   let sel = selected, visible, choices, view;
   const hits = [], labels = [];
   const paintedPath = [];
-  let paintedX, paintedY;
+  let paintedX, paintedY, paintedGoal = '';
+  const goalKey = (point) => point ? `${point.x},${point.y}:${point.label}` : '';
 
   function showSelection() {
     info.replaceChildren();
@@ -264,7 +265,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     },
   });
   view.refreshRoute = () => {
-    const path = walkingRoute(player);
+    const destination = game.travelDestination();
+    const path = walkingRoute(player, destination);
+    if (goalKey(destination) !== paintedGoal) { view.refresh(); return; }
     // Walking consumes the live path in place, so compare the last painted coordinates.
     if (!path) {
       if (paintedPath.length) view.refresh();
@@ -276,7 +279,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   };
   select(sel);
   if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
-  else if (local || routeFocus) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, routeFocus ? 4 : 2.25, false);
+  else if (local) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, 2.25, false);
+  view.showDestination = (point) => view.centre({ x: point.x + 0.5, y: point.y + 0.5 }, Math.max(2.25, view.target.zoom));
   return view;
 
   function draw(f) {
@@ -304,13 +308,14 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       c.beginPath(); c.moveTo(X(tidal.start.x), Y(tidal.start.y)); c.lineTo(X(tidal.end.x), Y(tidal.end.y)); c.stroke();
       c.restore();
     }
-    const path = walkingRoute(player);
+    const destination = game.travelDestination();
+    const path = walkingRoute(player, destination);
     paintedX = path ? player.fx ?? player.x : player.x;
     paintedY = path ? player.fy ?? player.y : player.y;
     paintedPath.length = 0;
     if (path) {
       for (const { x, y } of path) paintedPath.push(x, y);
-      drawWalkingRoute(c, player, X, Y);
+      drawWalkingRoute(c, player, X, Y, 3, destination);
     }
 
     hits.length = labels.length = 0;
@@ -328,7 +333,13 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       const h = size + 6, p = placeMapLabel(used, f, x, y, w, h, gap);
       if (p) labels.push({ ...p, marker, font, colour, paper });
     }
-    if (sel?.label) label(sel, '#fff6df', '#244943', 12, 14);
+    paintedGoal = goalKey(destination);
+    if (destination && inside(X(destination.x), Y(destination.y))) {
+      const x = X(destination.x), y = Y(destination.y);
+      used.push({ left: x - 9, top: y - 10, right: x + 9, bottom: y + 7 });
+      label({ ...destination, label: `Destination · ${destination.label}` }, INK, '#ffdb88', 12, 13);
+    }
+    if (sel?.label && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, 14);
     // "For my level": the few fair boss pins outrank the region names, which
     // would otherwise hide a lair standing under its region's label.
     const reserved = new Set();
@@ -399,6 +410,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       c.beginPath(); c.arc(px, py, 6, 0, Math.PI * 2);
       c.fillStyle = '#245f57'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fffaf0'; c.stroke();
     }
+    if (destination && inside(X(destination.x), Y(destination.y))) drawTravelDestination(c, X(destination.x), Y(destination.y));
     c.textBaseline = 'middle'; c.textAlign = 'center';
     for (const l of labels) {
       const w = l.right - l.left, h = l.bottom - l.top;

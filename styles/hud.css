@@ -329,39 +329,42 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #boss-bar #boss-bar-portrait { border-color: var(--hud-gold); }
 #boss-bar #boss-bar-life { color: #fff6e6; text-shadow: 0 1px 2px #27171a, 0 0 2px #27171a; }
 
-/* The badges overlap the portrait edge within their own column. Warnings
-   and the life track keep the width of the neighbouring column. */
+/* Give the portrait captions a full row so they cannot narrow the life track. */
 body #boss-bar:not(.hidden) {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   row-gap: 3px;
 }
-.bb-portrait-stack { display: grid; justify-items: start; align-content: center; }
-#boss-bar .bb-portrait-stack .bb-debuffs { margin-top: -4px; z-index: 1; }
-#boss-bar .bb-portrait-stack:has(.bb-debuffs:not(.hidden)) #boss-bar-portrait .bp-badge { top: 1px; bottom: auto; }
+.bb-portrait-stack, .bb-target-portrait-stack { display: contents; }
+#boss-bar #boss-bar-debuffs { grid-row: 2; }
+#boss-bar #boss-bar-target { grid-row: 3; }
+#boss-bar #boss-bar-target-debuffs { grid-row: 2; }
 #boss-bar .bb-debuffs:not(.hidden) {
   display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: start;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 18px;
-  padding: 1px 3px;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  min-height: 21px;
+  min-width: 0;
+  padding: 2px 5px;
   border: 1px solid #ad8a67;
   border-radius: 5px;
   background: #293147;
   color: #fff6e6;
-  font: 850 10px / 1 var(--font);
-  white-space: nowrap;
+  font: 850 var(--fs-xs) / 1.1 var(--font);
   pointer-events: auto;
 }
-#boss-bar .bb-debuff { display: inline-flex; align-items: center; gap: 1px; }
-#boss-bar .bb-debuff b { font-size: 9px; font-variant-numeric: tabular-nums; }
+#boss-bar .bb-debuff { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#boss-bar .bb-debuff-icon { font-size: max(15px, 1.2em); line-height: 1; }
 #boss-bar .bb-debuff-more { color: var(--hud-gold); }
 #boss-bar .bb-debuffs:focus-visible,
 #boss-bar #boss-bar-target-portrait:focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 1px; }
 #boss-bar.has-target:not(.warn) #boss-bar-warnings { display: none; }
 #boss-bar #boss-bar-target:not(.hidden) {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   grid-column: 1 / -1;
   align-items: center;
   gap: 4px;
@@ -369,9 +372,7 @@ body #boss-bar:not(.hidden) {
   padding-top: 3px;
   border-top: 1px solid var(--hud-line);
 }
-#boss-bar #boss-bar-target-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.bb-target-portrait-stack { display: flex; flex: none; align-items: flex-end; }
-#boss-bar .bb-target-portrait-stack .bb-debuffs { margin-inline-start: -4px; z-index: 1; }
+#boss-bar #boss-bar-target-name { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #boss-bar #boss-bar-target-portrait {
   position: relative;
   flex: none;
@@ -397,6 +398,69 @@ body #boss-bar:not(.hidden) {
 
 @media (pointer: coarse) {
   #boss-bar .bb-debuffs:not(.hidden) { min-width: 44px; min-height: 24px; }
+}
+
+#boss-bar-race {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 17px;
+  margin-top: 3px;
+  color: #f3e0bb;
+  font: 800 var(--fs-xs) / 1.2 var(--font);
+}
+#boss-bar-race img { flex: none; object-fit: contain; }
+#boss-bar-race [hidden] { display: none; }
+
+#game-root #ability-buttons .ability-btn.queued {
+  outline: 2px solid #ffdc8d;
+  outline-offset: -2px;
+  opacity: 1;
+  filter: none;
+}
+#ability-buttons .ability-btn.queued::after {
+  content: 'Queued';
+  position: absolute;
+  inset: auto 2px 2px;
+  border-radius: 4px;
+  color: #253a35;
+  background: #ffdc8d;
+  font: 900 var(--fs-cap) / 1.3 var(--font);
+  pointer-events: none;
+}
+#life-actions:not([hidden]) {
+  grid-area: btns;
+  grid-column: 2 / -1;
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: auto;
+}
+#life-actions button {
+  min-height: 30px;
+  border: 1px solid #71887d;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--hud-ivory);
+  background: #365950;
+  font: 800 var(--fs-xs) / 1.1 var(--font);
+  cursor: var(--cur-pointer);
+}
+#life-actions #life-current { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#life-actions #life-choose { flex: none; }
+#life-actions button:hover { background: #4a746b; }
+#game-root.life-active :is(#ability-buttons, #combat-resources, #adrenaline, #target-btn) { display: none; }
+
+@media (pointer: coarse) {
+  #life-actions:not([hidden]) {
+    position: fixed;
+    top: var(--hud-res-top);
+    right: var(--hud-right);
+    max-width: min(180px, 48dvw);
+  }
+  #life-actions button { min-height: 44px; }
 }
 
 @media (pointer: coarse) {

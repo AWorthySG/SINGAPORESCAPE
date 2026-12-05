@@ -51,10 +51,12 @@ export const DEBUFFS = [
   { id: 'sunder', name: 'Sunder', icon: '🛡️', group: 'vulnerability',
     desc: 'Armour-breaking skills make the foe take more damage from you for 6 seconds. The bonus depends on the skill and is stronger against thick-hided bosses.' },
   { id: 'exposed', name: 'Exposed', icon: '✦', group: 'vulnerability',
-    desc: 'Solving a boss mechanic opens a short window to hit it harder. The damage bonus and duration depend on the mechanic.' },
+    desc: 'Solving a boss mechanic opens a short window to hit it harder. Champions also take 25% more damage for 2.4 seconds after a heavy strike.' },
 ];
 
 const byId = Object.fromEntries(DEBUFFS.map((effect) => [effect.id, effect]));
+
+export const debuffCaption = ({ name, stacks }) => `${name}${stacks > 1 ? ` ×${stacks}` : ''}`;
 
 /** Every active effect on this foe, with its actual stack count. */
 export function foeDebuffs(game, foe) {

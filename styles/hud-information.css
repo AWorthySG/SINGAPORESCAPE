@@ -345,6 +345,13 @@
 
 #game-root #chatbox #chat-log .msg:last-child { border-block-end: 0; }
 
+#chat-log .chat-activity summary { cursor: var(--cur-pointer); font-weight: 850; }
+#chat-log .chat-activity > div { margin: 4px 0 1px 12px; padding-inline-start: 8px; border-inline-start: 2px solid #dac7a5; }
+#chat-log .chat-activity > div > div { padding-block: 2px; }
+.trk-direct { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.trk-direct > .trk-row { flex: 1; min-width: 0; }
+.trk-direct-go { flex: none; }
+
 #game-root #chatbox .chat-repeat {
   display: inline-block;
   margin-inline-start: 5px;

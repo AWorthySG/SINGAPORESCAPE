@@ -82,9 +82,8 @@ export const WAVE_BOSS_HIT = 0.8;
 export const GATE_HP = 1.5;    // x life
 export const GATE_HIT = 1.8;   // x max hit
 export const GATE_ACC = 1.3;   // x attack (they land more of those hits)
-// A champion is x30 life out in the world (npc.js); in the gate, where one leads
-// every wave, it has GATE_CHAMPION_LIFE of that (x6 a wave monster), so a wave
-// stays a minute or so rather than a long siege. Its harder hits, armour and loot are kept.
+// A champion in the gate leads every wave, so it has only this share of a
+// world champion's life. Its harder hits, armour and loot are kept.
 export const GATE_CHAMPION_LIFE = 0.2;
 // From wave 20 a second champion comes along, and from wave 50 a third.
 export const SECOND_CHAMPION_FROM = 20;

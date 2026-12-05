@@ -11,10 +11,12 @@ import { TICK_MS } from '../config.js';
 import { portraitFor } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
-import { foeDetails } from '../render/worldlabels.js';
+import { foeDetails, targetTagParts } from '../render/worldlabels.js';
+import { raceBadgeSrc } from '../render/raceart.js';
+import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
-import { foeDebuffs } from '../game/debuffs.js';
+import { debuffCaption, foeDebuffs } from '../game/debuffs.js';
 
 /** Life read-out: "999.9M · 99.9%" (short numbers; percent to one decimal,
  *  never "0.0%" while it is still alive, nor "100.0%" once it is hurt). */
@@ -39,7 +41,7 @@ export function foeThreat(game, n) {
     return lvl <= cl - 10 ? 'easy' : 'even';
   }
   if (typeof game._farAbove === 'function' ? game._farAbove(n) : lvl > cl + 10) return 'danger';
-  if (n.champion) return lvl <= cl - 10 ? 'even' : 'danger';   // thirty times the life: never "easy"
+  if (n.champion) return lvl <= cl - 10 ? 'even' : 'danger';
   return lvl <= cl - 5 ? 'easy' : 'even';
 }
 
@@ -48,7 +50,10 @@ export function foeThreat(game, n) {
 export function mechBadge(game, boss) {
   const m = boss?.mech;
   const title = mechLabel(game, boss);
-  if (!m) return title ? { kind: 'exposed', icon: '✦', text: title, color: '#85ecc2', title } : null;
+  if (!m) {
+    if (boss?.champion && boss.windup > 0) return { kind: 'cast', icon: '!', text: 'Heavy attack incoming', color: '#a43239', title: 'Brace for the champion’s heavy attack.' };
+    return title ? { kind: 'exposed', icon: '✦', text: title, color: '#85ecc2', title } : null;
+  }
   const left = Math.max(0, Math.ceil((m.until - game.tickCount) * TICK_MS / 1000));
   switch (m.type) {
     case 'circle': return { kind: 'circle', icon: '◎', art: mechIcon('circle'), text: m.waves ? `Refuge ${m.wave}/${m.waves}` : 'Safe spot!', color: null, title };
@@ -127,6 +132,9 @@ function parts(ui) {
   const q = (s) => bar.querySelector(s);
   const nameEl = ui.el.bossBarName;
   nameEl.innerHTML = '<b class="bb-name"></b><span class="bb-lvl"></span>';
+  const race = q('#boss-bar-race'), raceArt = race?.querySelector('img'), raceFallback = race?.querySelector('.bb-race-fallback');
+  raceArt?.addEventListener('load', () => { raceArt.hidden = false; raceFallback.hidden = true; });
+  raceArt?.addEventListener('error', () => { raceArt.hidden = true; raceFallback.hidden = false; });
   ui._bb = {
     portrait: q('#boss-bar-portrait'),
     debuffs: q('#boss-bar-debuffs'),
@@ -141,33 +149,32 @@ function parts(ui) {
     life: q('#boss-bar-life'),
     cast: q('#boss-bar-cast'),
     info: q('#boss-bar-info'),
+    raceArt, raceFallback, raceName: race?.querySelector('.bb-race-name'),
     threat: null, threatAt: -99, castFor: null, sig: '',
   };
   return ui._bb;
 }
 
-const VISIBLE_DEBUFFS = 2;
+const VISIBLE_DEBUFFS = 3;
 
 /** One guide button for a foe's debuffs. Its text includes overflow and every count. */
 function renderDebuffGroup(button, name, debuffs) {
   if (!button) return;
   button.classList.toggle('hidden', !debuffs.length);
   if (!debuffs.length) return;
-  const summary = debuffs.map(({ name, stacks }) => `${name}${stacks > 1 ? ` ×${stacks}` : ''}`).join(', ');
+  const summary = debuffs.map(debuffCaption).join(', ');
   const title = `Debuffs on ${name} · ${summary}`;
   if (button.title === title) return;
   button.title = title;
   button.setAttribute('aria-label', `${title}. Open Combat Debuffs.`);
-  const badges = debuffs.slice(0, VISIBLE_DEBUFFS).map(({ icon, stacks }) => {
+  const badges = debuffs.slice(0, VISIBLE_DEBUFFS).map((debuff) => {
     const badge = document.createElement('span');
     badge.className = 'bb-debuff';
     badge.setAttribute('aria-hidden', 'true');
-    badge.textContent = icon;
-    if (stacks > 1) {
-      const count = document.createElement('b');
-      count.textContent = stacks;
-      badge.appendChild(count);
-    }
+    const icon = document.createElement('span');
+    icon.className = 'bb-debuff-icon';
+    icon.textContent = debuff.icon;
+    badge.append(icon, debuffCaption(debuff));
     return badge;
   });
   if (debuffs.length > VISIBLE_DEBUFFS) {
@@ -236,6 +243,18 @@ export function renderBossBar(ui, boss) {
   const info = boss.attackable ? foeDetails(g, boss) : '';
   const details = [info, m.armourType?.hint].filter(Boolean).join(' · ');
   if (b.info) setText(b.info, details);
+  if (b.raceArt) {
+    const tag = targetTagParts(g, boss);
+    const race = RACES[tag.race];
+    const src = raceBadgeSrc(tag.race);
+    if (b.raceArt.getAttribute('src') !== src) {
+      b.raceArt.hidden = true;
+      b.raceFallback.hidden = false;
+      setText(b.raceFallback, race.icon);
+      b.raceArt.setAttribute('src', src);
+    }
+    setText(b.raceName, tag.text);
+  }
   // The mechanic badge.
   const mc = m.mech;
   if (b.mech) {
@@ -250,7 +269,7 @@ export function renderBossBar(ui, boss) {
   }
   // A thin cast bar under the life bar while an interruptible cast winds up.
   if (b.cast) {
-    const cast = mc?.kind === 'cast' ? boss.mech : null;
+    const cast = mc?.cast ? boss.mech : null;
     b.cast.classList.toggle('on', !!cast);
     const fill = b.cast.firstElementChild;
     if (cast && fill) {

@@ -165,6 +165,35 @@
   color: #fffdf5;
 }
 
+.panel-tools {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+.panel-tools :is(input, select) {
+  min-height: 32px;
+  min-width: 0;
+  border: 1px solid var(--menu-line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--menu-well);
+  color: var(--menu-ink);
+  font: 750 var(--fs-sm) / 1.2 var(--font);
+}
+.panel-tools input { flex: 1; }
+.panel-tools select { max-width: 45%; }
+.panel-tools :is(input, select):focus-visible { outline: 2px solid var(--menu-accent); outline-offset: 1px; }
+.panel-view :is(.skill-cell, .skill-group, #skills-jump, .eq-row, .journal-card, .panel-list-empty)[hidden] { display: none !important; }
+.panel-list-empty { grid-column: 1 / -1; margin: 2px 0 8px; color: var(--aw-text-sec); }
+.eq-totals { margin: 8px 0; border: 1px solid var(--menu-line); border-radius: 6px; padding: 6px 8px; }
+.eq-totals > summary { font-weight: 850; cursor: var(--cur-pointer); }
+
+@media (pointer: coarse) {
+  .panel-tools :is(input, select) { min-height: 44px; }
+}
+
 #skills-jump {
   position: sticky;
   top: -9px;
@@ -172,7 +201,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: -9px -9px 8px;
+  margin: 0 -9px 8px;
   padding: 6px 9px;
   background: var(--menu-paper);
   border-bottom: 1px solid var(--menu-line);

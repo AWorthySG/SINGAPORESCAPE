@@ -2570,7 +2570,7 @@ export class Renderer {
         this._place(px, py, hw, hh);
         drawPill(ctx, pill, px, py);
       }
-      if (targeted) {
+      if (targeted && !foeInBattleStrip(game, n, mode)) {
         const centre = c.x - ox, feet = c.y - oy + 16 * sc + TAG_H / 2 + 3;
         // The race and matchup tag keeps clear of warnings and names. The
         // portrait and Codex still carry the full target details (foeDetails).

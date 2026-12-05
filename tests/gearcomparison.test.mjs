@@ -38,6 +38,7 @@ test('main-hand comparison discloses carry separately from base stats', () => {
   const before = g.equipment.serialize();
   const result = gearComparison(g, 'iron_dagger', null, 'weapon');
   assert.equal(result.slot, 'weapon');
+  assert.equal(result.twoHanded, false);
   assert.equal(result.carry.refine.carried, 8);
   assert.equal(stat(result, 'strength').from, getItem('bronze_dagger').equip.bonuses.strength);
   assert.equal(stat(result, 'strength').to, getItem('iron_dagger').equip.bonuses.strength);
@@ -55,7 +56,9 @@ test('off-hand comparisons use the twin item’s base stats and disclose slot lo
   assert.equal(off.wornQuality, 'mythic');
   assert.equal(stat(off, 'strength').from, getItem('bronze_dagger').equip.bonuses.strength);
   assert.equal(stat(off, 'swing'), undefined);
-  assert.equal(gearComparison(g, 'shortbow').stowed, 'bronze_dagger');
+  const bow = gearComparison(g, 'shortbow');
+  assert.equal(bow.stowed, 'bronze_dagger');
+  assert.equal(bow.twoHanded, true);
   g.equipment.set('weapon', 'shortbow');
   assert.ok(gearComparison(g, 'wooden_shield').checks.some((check) => !check.met && check.label.includes('both hands')));
 });
