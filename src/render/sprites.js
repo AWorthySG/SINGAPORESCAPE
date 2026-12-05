@@ -16,7 +16,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_RIG_CLASSES, FISHER_OUTFIT_REV, drawProfessionRig } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, FISHER_OUTFIT_REV, drawFisherVest, drawProfessionRig } from './professionArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2713,12 +2713,13 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
       const layered = !puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
-        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET)));
+        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face)));
       if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
         heroPuppet(c, pic, w, h, gait, t, calm, rear, () => {
+          if (opts.jobClass === 'fisher') drawFisherVest(c, -w / 2, HERO_ART_FEET - h, w, h, face);
           if (exact && puppet) puppetEquipment(c, opts, rear, rear || anim?.theft ? 1 : 1 - workMix);
           if (!rear && working && workReady && (!exact || (!anim.theft && workMix > 0.01))) {
             const joints = PUPPET_WORK[opts.jobClass];

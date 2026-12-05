@@ -32,6 +32,7 @@ import { personalise } from '../game/memory.js';
 import * as Mercs from '../game/mercenary.js';
 import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../data/perks.js';
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
+import { FISHER_VEST_LOGO, FISHER_VEST_PATCH } from '../render/professionArt.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
@@ -149,6 +150,16 @@ import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from
 import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
 import { isRound, isGunId } from '../game/rounds.js';
+
+function classPortraitHTML(classId, size) {
+  const src = heroArtSrc(classId);
+  if (!src) return '';
+  if (classId !== 'fisher') return `<img src="${src}" alt="" width="${size}" height="${size}">`;
+  const { x, y, w, h } = FISHER_VEST_PATCH;
+  return `<span class="fisher-portrait" style="height:${size}px"><img src="${src}" alt="">`
+    + `<span class="fisher-portrait-patch" style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%">`
+    + `<img src="${FISHER_VEST_LOGO}" alt=""></span></span>`;
+}
 
 const EQUIP_LAYOUT = [
   'weapon', 'shield', 'head', 'body',
@@ -3630,9 +3641,8 @@ export class UI {
       : mode === 'dance' ? `Rhythm ${g.danceRhythm}/${RHYTHM_MAX}`
       : cls?.id === 'monk' ? `Chi ${chiStacks(g)}/${CHI.max}` : '';
     const training = mode === 'dance' ? 'Agility' : style;
-    const art = cls && heroArtSrc(cls.id);
     const icon = panel.querySelector('.cb-class-icon');
-    const iconHtml = art ? `<img src="${art}" alt="" width="42" height="42">` : itemIconSVG(weapon || 'bronze_sword', 34);
+    const iconHtml = classPortraitHTML(cls?.id, 42) || itemIconSVG(weapon || 'bronze_sword', 34);
     if (this._combatIcon !== iconHtml) { this._combatIcon = iconHtml; icon.innerHTML = iconHtml; }
     panel.querySelector('.cb-class').textContent = cls?.name || 'Adventurer';
     panel.querySelector('.cb-style-label').textContent = resource ? `${style} · ${resource}` : style;
@@ -3728,8 +3738,7 @@ export class UI {
     const cls = CLASS_BY_ID[classId];
     if (!cls) return;
     this.openModal(`${cls.name}: skills and perks`, (body) => {
-      const art = heroArtSrc(cls.id);
-      body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${art ? `<img src="${art}" alt="" width="48" height="48">` : itemIconSVG(starterWeapon(cls.id), 40)}</span>`
+      body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
         + this._skillsSection(cls)
         + `<div class="cp-head"><b>Perks</b></div><div class="cp-list">${classPerks(cls.id).map((p) => `<div class="cp-row"><span class="cp-ic">${p.icon}</span><span><b>${p.label}</b> ${p.text}</span></div>`).join('')}</div>`

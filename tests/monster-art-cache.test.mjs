@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { heroArtSrc } from '../src/render/sprites.js';
-import { professionRigSrc } from '../src/render/professionArt.js';
+import { drawFisherVest, professionRigSrc } from '../src/render/professionArt.js';
+import { raceBadgeImage } from '../src/render/raceart.js';
+import { RACES } from '../src/data/races.js';
 
 const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 
@@ -122,4 +124,40 @@ test('the Fisher’s portrait and slippers update for returning players', async 
   }
   setOffline(true);
   for (const path of outfit) assert.equal(await request(path), revised);
+});
+
+
+test('the Fisher’s vest keeps the official logo readable in both directions', () => {
+  const previous = globalThis.Image;
+  globalThis.Image = class {
+    complete = true;
+    naturalWidth = 575;
+  };
+  const logos = [], faces = [], noop = () => {};
+  const ctx = { save: noop, restore: noop, translate: noop, rotate: noop, beginPath: noop, rect: noop,
+    fill: noop, stroke: noop, scale: (x) => faces.push(x), drawImage: ({ src }) => logos.push(src) };
+  try {
+    drawFisherVest(ctx, 0, 0, 181, 256, 1);
+    drawFisherVest(ctx, 0, 0, 181, 256, -1);
+    assert.deepEqual(faces, [1, -1]);
+    assert.deepEqual(logos, ['assets/logo.svg', 'assets/logo.svg']);
+  } finally { globalThis.Image = previous; }
+});
+
+test('the ant badge bypasses the old spider cache and uses the ant fallback', () => {
+  const previousImage = globalThis.Image, previousDocument = globalThis.document;
+  globalThis.document = {};
+  globalThis.Image = class {
+    complete = true;
+    naturalWidth = 160;
+    naturalHeight = 160;
+  };
+  try {
+    assert.equal(raceBadgeImage('bug').src, 'assets/icons/race-bug.webp?v=ant');
+    assert.equal(raceBadgeImage('beast').src, 'assets/icons/race-beast.webp');
+    assert.equal(RACES.bug.icon, '🐜');
+  } finally {
+    globalThis.Image = previousImage;
+    globalThis.document = previousDocument;
+  }
 });
