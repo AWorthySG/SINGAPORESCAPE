@@ -1,9 +1,11 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, starterWeapon, equivalentWeapon, canWield } from '../src/data/classes.js';
+import { CLASSES, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
 import { PROFESSIONS } from '../src/data/professions.js';
 import { ITEMS } from '../src/data/items.js';
+import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
+import { buildWorld } from '../src/data/world.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { trophyPool } from '../src/game/bossexchange.js';
 import { NPC } from '../src/game/npc.js';
@@ -195,7 +197,7 @@ test('saves keep the profession and its gear without saving temporary points', (
 });
 
 
-test('profession signatures roll for their owner and stay available through the Trophy Exchange', () => {
+test('profession signatures drop for any class and stay available through the Trophy Exchange', () => {
   const boss = 'chilli_crab', item = 'sig_chilli_crab_hawker';
   const g = fresh('hawker'), foe = dummy(g, boss);
   let loot = [];
@@ -207,8 +209,37 @@ test('profession signatures roll for their owner and stay available through the 
     assert.ok(loot.some(([id]) => id === item));
     g.jobClass = 'rogue';
     g.rollDrops(foe);
-    assert.ok(!loot.some(([id]) => id === item));
+    assert.ok(loot.some(([id]) => id === item));
+    assert.ok(sigBarred(g.jobClass, item), 'the off-class weapon can be collected and traded');
   } finally { Math.random = rng; }
-  assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && s.classId === 'hawker'));
+  assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && !s.classId));
   assert.ok(trophyPool(boss).includes(item));
+});
+
+test('every ordinary profession weapon and tackle box drops at its tier in the world', (t) => {
+  const { npcSpawns } = buildWorld();
+  const monsters = new Set(npcSpawns.map(({ npcId }) => npcId).filter((id) => !getNpc(id).boss));
+  const weaponTypes = new Set(PROFESSIONS.map(({ weapon }) => weapon));
+  const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward
+    && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
+
+  for (const { id } of weaponsAndBoxes) {
+    const sources = itemSources(id).filter((s) => s.kind === 'drop' && s.chance > 0);
+    assert.ok(sources.some((s) => monsters.has(s.npcId)), `${id} drops from a monster on the map`);
+    // All bosses are above the Bronze tier.
+    if (!id.startsWith('bronze_')) assert.ok(sources.some((s) => ALL_BOSS_IDS.includes(s.npcId)), `${id} drops from a boss`);
+  }
+
+  const game = fresh('fisher'), monster = dummy(game, 'goblin');
+  const tackle = monster.def.dropTable.find((d) => d.id === 'bronze_tackle_box');
+  assert.ok(tackle);
+  let loot = [];
+  game._autoLoot = (drops) => { loot = drops; };
+  monster.def = { ...monster.def, dropTable: [tackle] };
+  t.mock.method(Math, 'random', () => 0.8);
+  game.rollDrops(monster);
+  assert.ok(loot.some(([id]) => id === tackle.id));
+  monster.makeChampion();
+  game.rollDrops(monster);
+  assert.ok(loot.some(([id]) => id === tackle.id), 'the champion uses the same gear table');
 });

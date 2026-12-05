@@ -160,13 +160,13 @@ test('the Eclipse Archivist drops its staff and the six professions have starter
       const npc = { npcId: boss, def: getNpc(boss), x: 0, y: 0 };
       g.jobClass = 'wizard';
       g.rollDrops(npc, true);
-      assert.ok(loot.every(([item]) => item !== id));
-      assert.ok(g.collection.entries(`boss:${boss}`).every((item) => item.id !== id));
-      g.jobClass = classId;
-      g.rollDrops(npc, true);
       assert.ok(loot.some(([item]) => item === id));
+      const page = `boss:${boss}`;
+      const entry = g.collection.entries(page).find((item) => item.id === id);
+      assert.ok(entry && g.collection.has(page, entry), 'off-class signatures count in the Collection log');
       g.kills[boss] = 1;
-      assert.ok(codexEntry(g, boss).signature.classOnly);
+      assert.equal(codexEntry(g, boss).signature.classId, classId);
+      assert.ok(itemSources(id).some((s) => s.signature && s.npcId === boss && !s.classId));
     }
   } finally { Math.random = previous; }
 });

@@ -753,7 +753,7 @@ for (const id of ALL_BOSS_IDS) {
     { id: lvl < 60 ? 'death_rune' : 'blood_rune', min: 40, max: 150, weight: 8 },
     { id: 'chaos_rune', min: 60, max: 200, weight: 6 },
     { id: 'nature_rune', min: 20, max: 80, weight: 5 },
-    ...PROFESSION_GEAR.map((w) => ({ id: `${metalFor(lvl)}_${w}`, weight: 2 })),
+    ...PROFESSION_GEAR.map((w) => ({ id: `${metalFor(lvl)}_${w}`, weight: 2, collection: false })),
     // Farming: rare seeds, and the high-level herbs' seeds from the strongest.
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
   ];
