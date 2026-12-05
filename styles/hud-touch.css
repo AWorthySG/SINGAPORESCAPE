@@ -153,7 +153,6 @@
   #game-root #target-btn {
     right: calc(var(--pad-r) + 3px); bottom: calc(var(--pad-b) + var(--atk) + 9px);
   }
-  #game-root #ability-buttons .ability-btn :is(.ab-icon img, .ab-icon svg) { width: 30px; height: 30px; }
   #game-root #ability-buttons .ability-btn .ab-key { display: none; }
   #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -65px; --ay: 0px; }
   #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -123px; --ay: -6px; }

@@ -322,6 +322,15 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 }
 #game-root #ability-buttons .ability-btn.ready { border-color: #e0bb6a; }
 #game-root #ability-buttons .ability-btn.armed { border-color: #cce9c9; }
+/* Let the painted or fallback art fill each slot as the layout resizes it.
+   Cooldowns and corner badges sit above the art. */
+#ability-buttons .ab-icon { position: absolute; inset: 2px; pointer-events: none; }
+#ability-buttons .ab-icon .hud-icon-plate {
+  width: 100%; height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#ability-buttons .ab-icon :is(img, svg) { width: 100%; height: 100%; object-fit: contain; }
+#ability-buttons .ab-cd { z-index: 1; }
 #ability-buttons .ability-btn .ab-key { font-weight: 850; }
 #game-root :is(#ability-buttons .ab-key, #quickbar .qb-key) {
   background: #1b333f;
