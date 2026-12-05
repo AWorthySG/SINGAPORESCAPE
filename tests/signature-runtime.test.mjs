@@ -124,14 +124,44 @@ test('a manually armed Special goes first, then Auto Battle can use an off-hand 
   game.specEnergy = 100;
   game.player.attackCooldown = 0;
   game._combatBeat();
-  assert.equal(game.specEnergy, 100, 'ordinary weapons remain manual');
-  assert.equal(used.length, 2);
+  assert.equal(game.specEnergy, 100 - getItem(main).spec.cost, 'the ordinary main-hand Special fires automatically');
+  assert.equal(used[2], `Special attack: ${getItem(main).spec.name}!`);
 });
 
-test('ranged and magic signatures save their energy until an automatic attack has ammunition', () => {
+test('ordinary dual-wield Specials alternate and share energy even when one costs more', () => {
+  const main = 'dragon_scimitar', off = 'cursed_cutlass';
+  const mainSpec = getItem(main).spec, offSpec = getItem(off).spec;
+  const game = ready('corsair', main), target = foe(game);
+  target.hp = target.maxHp = 1e5;
+  game.equipment.set('shield', off);
+  game.nearbyNpcs = () => [target];
+  const used = [];
+  game.bus.on('chat', ({ text }) => { if (text.startsWith('Special attack: ')) used.push(text); });
+
+  assert.deepEqual(game.weaponSpecials().map(({ weaponId }) => weaponId), [main, off]);
+  game.attackNpc(target);
+  assert.equal(game.specEnergy, 100, 'manual combat waits for an armed Special');
+  game.toggleAutoBattle(true);
+
+  const attackWith = (energy) => {
+    game.specEnergy = energy;
+    game.player.attackCooldown = 0;
+    game._combatBeat();
+    return game.specEnergy;
+  };
+  assert.equal(attackWith(mainSpec.cost), 0, 'the main-hand Special is affordable');
+  assert.equal(attackWith(offSpec.cost - 1), offSpec.cost - 1, 'the cheaper Special leaves energy for the off hand');
+  assert.equal(attackWith(offSpec.cost), 0, 'the ordinary off-hand Special fires at its cost');
+  assert.equal(attackWith(mainSpec.cost), 0, 'the main hand gets the next turn');
+  assert.deepEqual(used, [mainSpec, offSpec, mainSpec].map(({ name }) => `Special attack: ${name}!`));
+});
+
+test('ranged and magic weapon Specials save their energy until an automatic attack has ammunition', () => {
   for (const [cls, id, supplies, projectile] of [
     ['archer', 'sig_lion_of_light', ['iron_arrow'], 'arrow'],
+    ['archer', 'yew_shortbow', ['iron_arrow'], 'arrow'],
     ['wizard', 'sig_kranji_buffalo_king', ['air_rune', 'mind_rune'], 'bolt'],
+    ['wizard', 'mystic_staff', ['air_rune', 'mind_rune'], 'bolt'],
   ]) {
     const game = ready(cls, id), target = foe(game);
     target.hp = target.maxHp = 1e5;
@@ -224,7 +254,12 @@ test('a Dancer Signature cracks the primary target without stunning its ricochet
   game.specEnergy = 100;
   game.player.attackCooldown = 0;
   game.attackNpc(target);
-  assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, 'the lash can also trigger automatically');
+  assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, 'the signature lash triggers automatically');
+  game.equipment.set('weapon', 'dragon_whip');
+  game.specEnergy = 100;
+  game.player.attackCooldown = 0;
+  game._combatBeat();
+  assert.equal(game.specEnergy, 100 - getItem('dragon_whip').spec.cost, 'the ordinary whip Special triggers too');
 });
 
 test('overlapping class and signature areas hit each foe once with their applicable share', () => {
