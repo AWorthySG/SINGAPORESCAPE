@@ -71,8 +71,8 @@ export function findRelic(game, site, lvl = 1) {
 // site's material at once, with XP for each. A site never runs dry, so it
 // carries on as before after it.
 export function digJackpot(game, obj, { xpEach }) {
-  if (!NODE_JACKPOT.on || roll() >= jackpotBase(game.skills?.level?.('archaeology'))) return 0;
   const c = obj.def.catches[0];
+  if (!NODE_JACKPOT.on || roll() >= jackpotBase(game.skills?.level?.('archaeology'), c.level)) return 0;
   const n = SEAM_MULT * (HUNT_STOCK[0] + Math.floor(roll() * (HUNT_STOCK[1] - HUNT_STOCK[0] + 1)));
   game.inventory.add(c.id, n);   // (stackable: the bag always has room)
   tallyWhole(c.id, n);

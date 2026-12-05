@@ -1,6 +1,6 @@
 // Schools of fish: every few minutes a school of one kind of fish swims up to a
 // fishing spot near you, stays for half a minute or so, then swims off. While
-// it's there, each catch at that spot has a 1 in 2 chance (the owner doubled it from 1 in 4) to net the whole
+// it's there, each catch starts with a 1 in 2 chance to net the whole
 // school at once: 250-751 fish (more at higher Fishing levels and with a
 // rune-or-better rod or harpoon), with XP for each. That uses the school up.
 // And at any spot, school or no school, about one catch in 20 (as often as a
@@ -23,7 +23,7 @@ import { TILE } from '../config.js';
 import { recordFishHaul } from './fieldrecords.js';
 import { mulberry32, PET_SEED } from './pets.js';
 import { toolBonus } from './tools.js';
-import { schoolJackpot, SEAM_MULT, tallyWhole } from './jackpot.js';
+import { schoolJackpot, outlevelJackpotBonus, SEAM_MULT, tallyWhole } from './jackpot.js';
 import { towardTop, LIFE_MAX_LEVEL } from '../data/xp.js';
 
 // A switch for the test suite (tests/seed.mjs turns it off, so tests that pin
@@ -36,6 +36,7 @@ export const SCHOOL_NEAR = 14;          // a school only visits spots this close
 export const SCHOOL_SEEN = 16;          // ...and is announced in the chat this close
 export const SCHOOL_MAX = 2;            // at most this many at once
 export const SCHOOL_NET = 0.5;          // chance each catch at the spot nets the whole school (doubled from 1 in 4)
+export const passingSchoolChance = (lvl, required) => SCHOOL_NET + outlevelJackpotBonus(lvl, required);
 // A school is a real haul: fifty times the handful it used to be (the owner
 // wanted netting one to feel huge). The bag has no slot limit, so it all fits.
 export const SCHOOL_SCALE = 50;
@@ -179,40 +180,46 @@ export class FishSchools {
   onCatch(obj, xpMult = 1, caughtId = null) {
     const g = this.game;
     const s = FISH_SCHOOL.on ? this.at(obj) : null;
-    if (s && this.rand() < SCHOOL_NET) {
-      const n = this._net(obj, s.fishId, s.size, xpMult, toolBonus(g, obj.def.tool || 'net'), false);
-      if (n) { this.leave(s); return n; }
+    const lvl = g.skills.level('fishing');
+    const tb = toolBonus(g, obj.def.tool || 'net');
+    const required = (id) => obj.def.catches.find((c) => c.id === id)?.level;
+    if (s && this.rand() < passingSchoolChance(lvl, required(s.fishId))) {
+      const want = s.remaining ?? passingSchoolSize(s.size, lvl, tb);
+      const n = this._net(obj, s.fishId, want, xpMult, false);
+      if (n) {
+        s.remaining = want - n;
+        if (s.remaining === 0) this.leave(s);
+        return n;
+      }
     }
     // And at any spot (a school passing or not): now and then a whole school, as
     // often as a whole seam or tree (the owner's ask), of the fish you hooked.
     if (!caughtId) return 0;
-    const tb = toolBonus(g, obj.def.tool || 'net');
-    if (!schoolJackpot(tb.find, g.skills.level('fishing'))) return 0;
-    return this._net(obj, caughtId, SEAM_MULT * this._between(WILD_STOCK), xpMult, tb, true);
+    if (!schoolJackpot(tb.find, lvl, required(caughtId))) return 0;
+    return this._net(obj, caughtId, SEAM_MULT * this._between(WILD_STOCK), xpMult, true);
   }
 
-  /** Net a whole school of `fishId` at `obj` (`size` fish before the level and
-   *  tool bonuses): into the bag, XP for each, and a splash. `wild`: no school
+  /** Net up to `want` fish in a school of `fishId` at `obj`: into the bag,
+   *  XP for each, and a splash. `wild`: no school
    *  was seen passing, it came up with the fish you hooked. Returns how many. */
-  _net(obj, fishId, size, xpMult, tb, wild) {
+  _net(obj, fishId, want, xpMult, wild) {
     const g = this.game;
-    // (A passing school grows with your level and tool; one at any spot is its own size.)
-    const want = wild ? size : passingSchoolSize(size, g.skills.level('fishing'), tb);
-    // A full bag takes what fits; with no room at all, a passing school stays for later.
-    const n = Math.min(want, g.inventory.canAdd(fishId, want));
+    const room = Math.min(want, g.inventory.canAdd(fishId, want));
+    const n = room > 0 ? g.inventory.add(fishId, room) : 0;
     if (n <= 0) return 0;
-    g.inventory.add(fishId, n);
     recordFishHaul(g, fishId, n);
     tallyWhole(fishId, n);   // never copied by an unlock double (skillunlocks.js)
     const xpEach = (obj.def.catches.find((c) => c.id === fishId)?.xp || 0) * xpMult;
     g.skills.addXp('fishing', xpEach * n);
-    this.netted++;
+    if (wild || n === want) this.netted++;
     const name = getItem(fishId).name.replace(/^Raw /, '');
-    const full = n < want ? ' (all your bag could hold)' : '';
-    g.msg(wild ? `It was a whole school of ${fishName(fishId)}: you net ${n} at once${full}!`
-      : `You net the whole school: ${n} ${fishName(fishId)}${full}!`, 'level');
-    g.banner?.(`<span class="big">Whole school!</span>+${n} ${name}`);
-    g.addHitsplat?.(g.player, 0, { text: `Whole school! +${n} ${name}` });
+    const banner = n === want ? 'Whole school!' : 'School catch!';
+    const msg = n < want ? `You net ${n} ${fishName(fishId)} from the school!`
+      : wild ? `It was a whole school of ${fishName(fishId)}: you net ${n} at once!`
+        : `You net the whole school: ${n} ${fishName(fishId)}!`;
+    g.msg(msg, 'level');
+    g.banner?.(`<span class="big">${banner}</span>+${n} ${name}`);
+    g.addHitsplat?.(g.player, 0, { text: `${banner} +${n} ${name}` });
     // A splash: spray off the water and a glint over you.
     const cx = (obj.x + 0.5) * TILE, cy = (obj.y + 0.5) * TILE;
     g.spawnPoof?.(cx, cy, '#bfe3ff'); g.spawnPoof?.(cx - 8, cy + 4, '#ffffff'); g.spawnPoof?.(cx + 8, cy - 3, '#8fd0ff');

@@ -200,8 +200,11 @@ export function resolveWoodcut(game, action) {
       }
     }
     // Now and then the whole tree comes down at once, ten times over (jackpot.js).
-    if (falls && obj.logsLeft > 1 && nodeJackpot(game, obj, { kind: 'woodcutting', left: obj.logsLeft - 1,
-      xpEach: def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp, pick: () => def.gives, find: tb.find, mult: SEAM_MULT })) obj.logsLeft = 1;
+    if (falls && obj.logsLeft > 1) {
+      const logs = nodeJackpot(game, obj, { kind: 'woodcutting', left: obj.logsLeft - 1,
+        xpEach: def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp, pick: () => def.gives, find: tb.find, mult: SEAM_MULT });
+      obj.logsLeft -= Math.ceil(logs / SEAM_MULT);
+    }
     if (!falls || --obj.logsLeft > 0) return true;   // logs left in the tree: keep chopping
     obj.logsLeft = undefined;              // a fresh amount is rolled once it regrows
     obj.depleted = true;
@@ -272,7 +275,11 @@ export function resolveMine(game, action) {
       }
     }
     // Now and then the whole seam breaks free at once, ten times over (jackpot.js).
-    if (obj.oresLeft > 1 && nodeJackpot(game, obj, { kind: 'mining', left: obj.oresLeft - 1, xpEach: def.xp, pick: rockPick(def, GEM_TABLE), find: tb.find, mult: SEAM_MULT })) obj.oresLeft = 1;
+    if (obj.oresLeft > 1) {
+      const ores = nodeJackpot(game, obj, { kind: 'mining', left: obj.oresLeft - 1, xpEach: def.xp,
+        pick: rockPick(def, GEM_TABLE), find: tb.find, mult: SEAM_MULT });
+      obj.oresLeft -= Math.ceil(ores / SEAM_MULT);
+    }
     if (--obj.oresLeft > 0) return true;   // ore left in the seam: keep swinging
     if (def.endless) { obj.oresLeft = undefined; return true; }   // an essence crystal (Enchanting) never runs dry: a fresh seam at once
     obj.oresLeft = undefined;              // a fresh amount is rolled once it regrows

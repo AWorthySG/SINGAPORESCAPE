@@ -4,6 +4,7 @@ import { getItem } from '../data/items.js';
 import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
+import { rollNodeJackpot, tallyWhole } from './jackpot.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
@@ -76,17 +77,29 @@ export function resolveForage(game, { obj }) {
     game.msg('This patch is growing back.');
     return false;
   }
-  if (game.skills.level('foraging') < def.level) {
+  const level = game.skills.level('foraging');
+  if (level < def.level) {
     game.msg(`You need Foraging level ${def.level} to pick here.`);
     return false;
   }
-  if (!game.inventory.canAdd(def.gives, 1) || !game.inventory.canAdd(def.fibre, 1)) return false;
-  game.inventory.add(def.gives, 1);
-  game.inventory.add(def.fibre, 1);
-  game.skills.addXp('foraging', def.xp);
-  game.msg(`You gather ${getItem(def.gives).name.toLowerCase()} and ${getItem(def.fibre).name.toLowerCase()}.`);
+  const left = obj.picksLeft ?? def.picks;
+  const want = left > 1 && rollNodeJackpot(0, level, def.level) ? left : 1;
+  const n = Math.min(want, game.inventory.canAdd(def.gives, want), game.inventory.canAdd(def.fibre, want));
+  if (n <= 0) return false;
+  const held = game.inventory.hold();
+  try {
+    game.inventory.add(def.gives, n);
+    game.inventory.add(def.fibre, n);
+  } finally { if (held) game.inventory.release(); }
+  game.skills.addXp('foraging', def.xp * n);
+  const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
+  if (n > 1) {
+    tallyWhole(def.gives, n - 1);
+    tallyWhole(def.fibre, n - 1);
+    game.msg(`${n === left ? 'Whole patch! ' : ''}You gather ${n} × ${main} and ${n} × ${fibre}.`, 'level');
+  } else game.msg(`You gather ${main} and ${fibre}.`);
   game.bus.emit('sfx', 'gather:forage');
-  obj.picksLeft = (obj.picksLeft ?? def.picks) - 1;
+  obj.picksLeft = left - n;
   if (obj.picksLeft > 0) return true;
   delete obj.picksLeft;
   obj.depleted = true;

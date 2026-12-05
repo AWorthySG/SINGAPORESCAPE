@@ -117,7 +117,7 @@ const XPH_COUNTS = {
   mining: 'whole seams, gems, bonus hauls, lucky finds and streaks, and the walk between rocks and waiting for them to grow back',
   fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
-  foraging: 'lucky finds and streaks, and the walk between patches and waiting for them to regrow',
+  foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
   diving: 'whole reef beds, bonus hauls, lucky finds and streaks, and the pauses to come up for air',
   archaeology: 'rich layers, bonus hauls, lucky finds and streaks (restoring the relics you find pays on top)',
   thieving: 'how often you get away with it, the stalls restocking and the stuns (pockets: one a tick)',

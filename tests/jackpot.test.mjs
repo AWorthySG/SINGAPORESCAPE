@@ -9,9 +9,10 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveHunt } from '../src/game/skilling.js';
+import { resolveForage } from '../src/game/islandTrades.js';
 import { FISH_SCHOOL, WILD_STOCK } from '../src/game/fishschool.js';
 import {
-  NODE_JACKPOT, JACKPOT_CHANCE, JACKPOT_PER_100, jackpotBase, jackpotChance, schoolJackpot, setJackpotRand, nodeJackpot, SEAM_MULT, huntJackpot, HUNT_STOCK, HUNT_CROWD, RECORD_STOCK, recordHarvest, many,
+  NODE_JACKPOT, JACKPOT_CHANCE, JACKPOT_PER_100, jackpotBase, jackpotChance, outlevelJackpotBonus, schoolJackpot, setJackpotRand, nodeJackpot, SEAM_MULT, huntJackpot, HUNT_STOCK, HUNT_CROWD, RECORD_STOCK, recordHarvest, many,
 } from '../src/game/jackpot.js';
 import { CROPS, cropFor, HUNT } from '../src/data/trades.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -107,6 +108,43 @@ test('the last log or ore is never a jackpot, and the switch turns it all off', 
   const rock = find(g, 'copper_rock');
   rock.oresLeft = 12;
   assert.equal(resolveMine(g, { obj: rock }), true, 'off: an ordinary swing');
+});
+
+test('a partial seam reward consumes only the corresponding stock', () => {
+  const g = newGame();
+  const rock = find(g, 'copper_rock');
+  rock.oresLeft = 12;
+  const before = g.inventory.count('copper_ore');
+  g.inventory.canAdd = (id, n) => id === 'copper_ore' ? Math.min(n, SEAM_MULT) : n;
+  setJackpotRand(() => 0);
+  assert.equal(resolveMine(g, { obj: rock }), true);
+  assert.equal(rock.depleted, false);
+  const ordinary = g.inventory.count('copper_ore') - before - SEAM_MULT;
+  assert.ok(ordinary === 1 || ordinary === 2);
+  assert.equal(rock.oresLeft, 12 - ordinary - 1);
+});
+
+test('an overlevelled forager can gather the remaining picks in a patch', () => {
+  const g = newGame();
+  const patch = find(g, 'mint_verge');
+  const { def } = patch;
+  patch.picksLeft = 4;
+  setJackpotRand(() => 0.08);
+  g.skills.xp.foraging = xpForLevel(def.level);
+  assert.equal(resolveForage(g, { obj: patch }), true);
+  assert.equal(patch.picksLeft, 3);
+
+  g.skills.xp.foraging = xpForLevel(def.level + 80);
+  const first = g.inventory.count(def.gives), second = g.inventory.count(def.fibre);
+  const xp = [];
+  g.skills.addXp = (skill, amount) => xp.push([skill, amount]);
+  assert.equal(resolveForage(g, { obj: patch }), false);
+  assert.equal(g.inventory.count(def.gives) - first, 3);
+  assert.equal(g.inventory.count(def.fibre) - second, 3);
+  assert.deepEqual(xp, [['foraging', 3 * def.xp]]);
+  assert.equal(patch.depleted, true);
+  assert.equal(patch.respawnTimer, def.respawn);
+  assert.equal(patch.picksLeft, undefined);
 });
 
 test('every fishing spot can net a whole school of the fish you hooked, as often as a whole seam', () => {
@@ -294,4 +332,22 @@ test('every 100 levels of Mining, Woodcutting, Fishing and Hunter make the whole
   setJackpotRand(() => 0.06);
   assert.equal(schoolJackpot(0, 99), false);
   assert.equal(schoolJackpot(0, 1000), true);
+});
+
+test('full-node odds scale with the lead over the specific resource requirement', () => {
+  assert.equal(outlevelJackpotBonus(60, 61), 0);
+  assert.equal(outlevelJackpotBonus(60, 60), 0);
+  assert.equal(outlevelJackpotBonus(60, 40), 0.01);
+  assert.equal(outlevelJackpotBonus(260, 20), 0.12);
+  assert.equal(outlevelJackpotBonus(999, 1), 0.12);
+  assert.equal(jackpotChance(1, 30000, 1), 1);
+
+  setJackpotRand(() => 0.07);
+  const g = { inventory: { canAdd: (id, n) => n, add: (id, n) => n },
+    skills: { level: () => 60, addXp() {} }, msg() {}, bus: { emit() {} } };
+  const seam = { kind: 'mining', left: 4, xpEach: 1, pick: () => 'copper_ore' };
+  assert.equal(nodeJackpot(g, { x: 0, y: 0, def: { level: 60 } }, seam), 0);
+  assert.equal(nodeJackpot(g, { x: 0, y: 0, def: { level: 1 } }, seam), 4);
+  assert.equal(schoolJackpot(0, 60, 60), false);
+  assert.equal(schoolJackpot(0, 60, 1), true);
 });
