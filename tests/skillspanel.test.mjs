@@ -4,8 +4,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { abilitiesFor } from '../src/data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
+import { UI } from '../src/ui/ui.js';
 
 const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
 
@@ -23,4 +24,17 @@ test('the window has a Skills section and the bar no longer relies on title tips
   assert.match(src, /Skills &amp; perks<\/button>/);
   assert.doesNotMatch(src, /btn\.title = `\$\{ab\.name\}/);
   assert.match(src, /btn\._tipGet = \(\) => this\._skillTipHTML\(ab\)/);
+});
+
+test('the skill list and action bar tooltip show the shorter shared cooldown', () => {
+  const cls = CLASSES.find((c) => c.id === 'swordsman');
+  const game = {
+    jobClass: cls.id, currentAbilities: () => abilitiesFor(cls.style, cls.id),
+    abilityCd: { second_wind: 48 }, abilityUnlocked: () => true, abilityCostText: () => 'free',
+  };
+  assert.match(UI.prototype._skillsSection.call({ game }, cls), /Second Wind<\/b>[^<]*<i[^>]*>free · 28\.8s cooldown/);
+  const tip = UI.prototype._skillTipHTML.call({ game }, ABILITY_BY_ID.second_wind);
+  assert.match(tip, /28\.8s cooldown/);
+  assert.match(tip, /Ready in 28\.8s/);
+  assert.doesNotMatch(tip, /36s cooldown/);
 });

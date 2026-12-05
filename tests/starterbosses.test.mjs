@@ -160,13 +160,14 @@ test('a level-matched fighter beats each starter boss in a minute or few; a much
     assert.ok(r.secs >= 15 && r.secs <= 240, `${cls} against ${id}: ${r.secs.toFixed(0)} s`);
     won[id] = r.secs;
   }
-  // A Swordsman at about a third of the boss's level loses, or wins only the long
-  // way (at least twice the time). (Jago, the first, is meant to be gentle.)
+  // Compare each boss with the same class at about a third of its level. This
+  // isolates the level gap from differences in class damage and abilities.
   for (const id of ['datin_berang', 'kenyalang_ubin', 'gagak_hawker_boss']) {
+    const cls = matched[id];
     const L = Math.round(getNpc(id).level / 3);
-    const r = bossFight('swordsman', L, id, { maxTicks: 600 });
+    const r = bossFight(cls, L, id, { maxTicks: 600 });
     const easy = r.killed && !r.died && r.secs < 2 * won[id];
-    assert.ok(!easy, `a level-${L} Swordsman against ${id}: ${r.killed ? 'won' : 'lost'} in ${r.secs.toFixed(0)} s`);
+    assert.ok(!easy, `${cls} at level ${L} against ${id}: ${r.killed ? 'won' : 'lost'} in ${r.secs.toFixed(0)} s`);
   }
 });
 
