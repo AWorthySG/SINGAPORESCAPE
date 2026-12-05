@@ -293,12 +293,16 @@ test('Go keeps the chosen route while Auto Battle and Auto Quest are on, even af
   assert.equal(chooseQuest.mock.callCount(), 1, 'automation runs again when the route is cancelled');
 });
 
-test('the Goblin Warchief route reaches its lair at normal frame intervals', () => {
+test('the Goblin Warchief route reaches its lair and the game tick records arrival without a UI', (t) => {
   const game = singaporeGame();
   const id = 'goblin_warchief', p = game.player;
+  const changes = [];
+  t.after(game.bus.on('bosstrack', (change) => changes.push(change)));
   assert.equal(goToBoss(game, id), true);
   // The route from the nearest MRT stop must follow the stairs in Bukit Timah.
   for (let frame = 0; frame < 1200 && p.isMoving; frame++) p.update(16);
   assert.deepEqual(game.playerTile(), bossTarget(game, id));
-  assert.deepEqual(bossTrackTick(game), { kind: 'arrived', id });
+  game.doTick();
+  game.doTick();
+  assert.deepEqual(changes, [{ kind: 'arrived', id }]);
 });

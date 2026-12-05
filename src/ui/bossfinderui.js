@@ -21,7 +21,7 @@ import { isDiscovered } from '../game/codex.js';
 import { badgeSprite } from '../render/minimapart.js';
 import {
   BOSS_FINDER_IDS, FINDER_SORTS, DIFFICULTY, bossFinderList, refreshEntry, statusText, goToBoss, bossAlertCheck, bossEntry,
-  bestBossFor, trackInfo, bossTrackTick, stopTracking, bossLairs, lairsByRegion, bossDifficulty, ARRIVE,
+  bestBossFor, trackInfo, stopTracking, bossLairs, lairsByRegion, bossDifficulty, ARRIVE,
 } from '../game/bossfinder.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -305,16 +305,17 @@ export function installBossFinder(ui) {
     else if (g.player?.alive) goToBoss(g, id);
     ui.renderTracker?.();
   });
+  ui.game.bus.on('bosstrack', ({ kind, id }) => {
+    const g = ui.game;
+    if (kind === 'arrived') {
+      const e = bossEntry(g, id);
+      const name = e.discovered ? e.name : 'the boss';
+      g.msg(e.status?.state === 'respawning' ? `You reach ${name}'s lair. ${statusText(e.status)}.` : `You reach ${name}'s lair.`, 'system');
+    } else if (kind === 'resumed') g.msg('Back on the way to the boss.', 'system');
+  });
   const seenRegions = new Set();
   ui.game.bus.on('tick', () => {
     const g = ui.game;
-    // Tracking: carry the trip on after a fight; say when you are there.
-    const tr = bossTrackTick(g);
-    if (tr?.kind === 'arrived') {
-      const e = bossEntry(g, tr.id);
-      const name = e.discovered ? e.name : 'the boss';
-      g.msg(e.status?.state === 'respawning' ? `You reach ${name}'s lair. ${statusText(e.status)}.` : `You reach ${name}'s lair.`, 'system');
-    } else if (tr?.kind === 'resumed') g.msg('Back on the way to the boss.', 'system');
     // A region with a lair says so as you walk in (once a region a session).
     const zone = g.currentZoneName;
     if (zone && zone !== ui._bossZone) {
