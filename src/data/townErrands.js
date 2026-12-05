@@ -182,7 +182,7 @@ export const TOWN_ERRANDS = [
       { kind: 'give', to: 'town_ubin_siew', item: 'plank', qty: 2,
         via: [{ need: 'logs', qty: 2, obj: 'tree' }, { obj: 'sawmill', make: true }],
         text: 'Saw two planks for Auntie Siew', label: 'Two planks for the waiting bench.',
-        say: 'Good, the ends are square. I’ll set the bench back from the gangway so the queue can still move.',
+        say: 'Good, the ends are square. I’ll set the bench back from the gangway so the queue can still move.' },
       { kind: 'talk', text: 'Tell Mak Aminah the bench is ready', reply: 'Siew has the boards she needs.',
         say: 'I’ll take a pot of tea down when she’s done. Might as well try the bench while it’s new.',
       },
