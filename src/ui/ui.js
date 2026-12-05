@@ -35,6 +35,7 @@ import { heroArtSrc, portraitFor } from '../render/sprites.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
+import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
@@ -1614,7 +1615,9 @@ export class UI {
         const sl = this.game.inventory.slotAt(i);
         if (!sl) return '';
         const item = getItem(sl.id);
+        const type = bagItemType(item);
         return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id)))
+          + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}</span>`
           + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
       cell._sig = null;
@@ -1652,7 +1655,16 @@ export class UI {
       cell._sig = sig;
       cell.className = 'inv-slot' + (s ? ' filled' : '');
       cell.disabled = !s;
-      if (!s) { cell.innerHTML = ''; cell.removeAttribute('aria-label'); continue; }
+      if (!s) {
+        cell.innerHTML = '';
+        cell.removeAttribute('aria-label');
+        cell.removeAttribute('aria-description');
+        delete cell.dataset.bagType;
+        continue;
+      }
+      const type = bagItemType(item);
+      cell.dataset.bagType = type.id;
+      cell.setAttribute('aria-description', type.label);
       const name = qualityName(s.id, s.q);
       cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
       let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
