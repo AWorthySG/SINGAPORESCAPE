@@ -2758,6 +2758,7 @@ for (const classId of ['dancer', 'delivery_rider']) {
     g.skills.xp.ranged = xpForLevel(200);
     assert.equal(maxHit(), baseline);
     assert.equal(levelBonuses(g.skills).dance, bonus);
+    assert.equal(g.skills.agilityForCombatRating(), 100);
     g.skills.xp.agility = xpForLevel(500);
     assert.ok(maxHit() > baseline);
     assert.ok(levelBonuses(g.skills).dance > bonus);

@@ -518,7 +518,7 @@ export class Game {
     if (isGeographic) this.world.setRelief(buildRelief(this.world));
     setActiveRelief(this.world.relief);
 
-    this.skills = new Skills(this.bus);
+    this.skills = new Skills(this.bus, () => CLASS_BY_ID[this.jobClass]?.style === 'dance');
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
     this.skills.timeMult = (id) => goldenMult(id, this.gameHour()) * Play.xpMult(this) * (this.gathering?.xpMult(id) ?? 1);   // golden hours (skillhours.js), rested and tired, gathering streaks
     this.inventory = new Inventory(this.bus);
@@ -973,7 +973,7 @@ export class Game {
   /** Stat points earned so far: from your best fighting skill. */
   statPoints() {
     const sk = this.skills;
-    return statPointsAt(Math.max(sk.attack, sk.ranged, sk.magic, sk.agility));
+    return statPointsAt(Math.max(sk.attack, sk.ranged, sk.magic, sk.agilityForCombatRating()));
   }
   spentPoints() { return ATTRS.reduce((t, k) => t + (this.attrs[k] || 0), 0); }
   unspentPoints() { return Math.max(0, this.statPoints() - this.spentPoints()); }

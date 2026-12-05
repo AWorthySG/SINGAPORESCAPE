@@ -7,8 +7,9 @@ export const xpText = (n) => Math.round(n).toLocaleString('en-GB');
 
 // Tracks XP per skill and derives levels. Emits 'xp' and 'levelup' on the bus.
 export class Skills {
-  constructor(bus) {
+  constructor(bus, agilityOnly = () => false) {
     this.bus = bus;
+    this.agilityOnly = agilityOnly;
     this.xp = {};
     for (const id of SKILL_IDS) this.xp[id] = xpForLevel(startLevel(id));
     // The last level worked out for each skill, with the XP it was for: levels
@@ -100,6 +101,13 @@ export class Skills {
   get magic() { return this.level('magic'); }
   get slayer() { return this.level('slayer'); }
 
+  /** Use Agility for Dance classes. Other classes retain their existing
+   *  overall combat rating and attribute point progression. */
+  agilityForCombatRating() {
+    if (this.agilityOnly()) return this.agility;
+    return this._levelOf('legacyDance', this.xp.agility + this.xp.ranged, maxLevelFor('ranged'));
+  }
+
   /** Combat level: the RuneScape formula up to 100, then it climbs much more
    *  slowly (100 + 6 x the square root of the rest), so bosses that scale with
    *  it (see Game._scaleBoss) don't run away from you as your skills soar.
@@ -121,7 +129,7 @@ export class Skills {
     const melee = 0.325 * (this.attack * 2);   // Melee counts for the old Attack + Strength, so levels don't drop
     const range = 0.325 * Math.floor(this.ranged * 1.5);
     const mage = 0.325 * Math.floor(this.magic * 1.5);
-    const dance = 0.325 * Math.floor(this.agility * 1.5);
+    const dance = 0.325 * Math.floor(this.agilityForCombatRating() * 1.5);
     return Math.floor(base + Math.max(melee, range, mage, dance));
   }
 
