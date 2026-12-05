@@ -20,6 +20,10 @@ const GRIPS = {
   firefighter: [[.8616, .5831, .9112, .6705], [.1279, .5974, .0914, .6662]],
   staff_nurse: [[.8564, .5635, .9244, .6547], [.2141, .5665, .1209, .6547]],
   estate_technician: [[.8564, .5745, .9060, .6657], [.1749, .5760, .0992, .6657]],
+  bus_captain: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
+  barber: [[.8784, .6003, .9058, .6891], [.1945, .6020, .1733, .6826]],
+  florist: [[.8892, .5767, .9119, .6565], [.2557, .5863, .2244, .6597]],
+  wildlife_rescuer: [[.8832, .5814, .9251, .6619], [.1826, .5845, .1377, .6603]],
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
@@ -100,6 +104,10 @@ const SWINGS = {
   firefighter: [.32, .49, -.44, -.78, -.24],
   staff_nurse: [.29, .45, .31, -.82, .22],
   estate_technician: [.36, .49, .68, -1.05, .26],
+  bus_captain: [.33, .52, .57, -.96, .33],
+  barber: [.25, .43, .33, -.88, .16],
+  florist: [.32, .46, .36, -.71, .25],
+  wildlife_rescuer: [.34, .50, .72, -1.12, .29],
 };
 const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
@@ -164,7 +172,7 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
       const angle = carbine || hose ? motion.angle - armAngle + (1 - motion.raised) * .54 : motion.angle * .55;
       if (drawHeldItem(ctx, item, hx, hy, angle, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
         if (carbine) drawHeldCue(ctx, item, hx, hy, { ...motion, angle });
-        if (!off && (hose || type === 'first_aid_kit') && opts.professionHand && anim?.attackSerial && ctx.getTransform) {
+        if (!off && opts.professionHand && anim?.attackSerial && ctx.getTransform) {
           const release = hose ? heldArtPoint(item, hx, hy, angle, .91, .31) : [hx, hy];
           heroCanvasPoint(ctx, ...release, opts.professionHand);
           opts.professionHand.serial = anim.attackSerial;

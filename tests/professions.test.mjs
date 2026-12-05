@@ -7,7 +7,8 @@ import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { SMITH } from '../src/data/smithing.js';
-import { specialtyRate } from '../src/game/lifespecialties.js';
+import { recipeSpecialtyRate, specialtyRate } from '../src/game/lifespecialties.js';
+import { ORCHIDS } from '../src/data/orchids.js';
 import { ITEMS } from '../src/data/items.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
@@ -64,6 +65,8 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
     if (id === 'firefighter') assert.ok(g.effects.some((e) => e.kind === 'water_jet'));
     if (id === 'staff_nurse') assert.ok(g.effects.some((e) => e.kind === 'treatment_pack'));
+    if (id === 'florist') assert.ok(g.effects.some((e) => e.kind === 'flower_petals'));
+    if (id === 'wildlife_rescuer') assert.ok(g.effects.some((e) => e.kind === 'rescue_mesh'));
   });
 }
 
@@ -75,6 +78,10 @@ test('the new classes keep their own weapon families and have starter, craftable
     ['firefighter', 'rescue_hose', 'hide', 'Dexterity', 'hose_brace', CRAFT],
     ['staff_nurse', 'first_aid_kit', 'robes', 'Intelligence', 'treatment_toss', CRAFT, 'brew-healing'],
     ['estate_technician', 'service_spanner', 'leather', 'Strength', 'spanner_swing', SMITH, 'saw-plank'],
+    ['bus_captain', 'steering_wheel', 'plate', 'Strength', 'wheel_turn', CRAFT, 'finish-lap'],
+    ['barber', 'barber_shears', 'leather', 'Strength', 'shears_snip', SMITH, 'make-woollens'],
+    ['florist', 'flower_basket', 'robes', 'Intelligence', 'flower_cast', CRAFT, 'tend-orchids'],
+    ['wildlife_rescuer', 'rescue_net', 'hide', 'Dexterity', 'net_throw', CRAFT],
   ]) {
     const cls = CLASSES.find(({ id }) => id === classId);
     assert.equal(starterWeapon(classId), `bronze_${type}`);
@@ -89,6 +96,17 @@ test('the new classes keep their own weapon families and have starter, craftable
     assert.ok(signatures.some(({ signature }) => signature.ascended));
     if (specialty) assert.equal(specialtyRate({ jobClass: classId }, specialty), 1.25);
   }
+});
+
+test('Barber, Florist and Wildlife Rescuer gain their bonuses through the normal life-skill paths', () => {
+  const barber = fresh('barber'), florist = fresh('florist'), ordinary = fresh('swordsman');
+  assert.equal(recipeSpecialtyRate(barber, 'crafting', 'angora_shawl'), 1.25);
+  assert.equal(recipeSpecialtyRate(barber, 'crafting', 'gold_ring'), 1);
+  const orchid = ORCHIDS[0].id;
+  assert.equal(florist.orchids.potXp(orchid), ordinary.orchids.potXp(orchid) * 1.25);
+  assert.equal(florist.orchids.cutXp(orchid), ordinary.orchids.cutXp(orchid) * 1.25);
+  assert.equal(classGatheringRate('wildlife_rescuer', 'hunter'), 1.75);
+  assert.equal(classGatheringRate('wildlife_rescuer', 'foraging'), 1.5);
 });
 
 test('Firefighter has a Diving specialty and starts with an ammo-free rescue hose', () => {
@@ -186,10 +204,10 @@ test('old Riders receive matching Melee progress and keep their gear investment'
   assert.equal(rider.bank.count('rune_fan'), 1);
 });
 
-test('Fisher, Tailor and NS Regular cannot carry target-bound points to a new foe', () => {
+test('Target-bound resources cannot carry to a new foe', () => {
   const bus = { emit() {} };
   const first = { alive: true, hp: 15 }, second = { alive: true, hp: 15 };
-  for (const jobClass of ['fisher', 'tailor', 'ns_regular']) {
+  for (const jobClass of ['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer']) {
     const g = { jobClass, tickCount: 1, bus };
     beginProfessionStrike(g, first, null);
     professionHit(g, first);

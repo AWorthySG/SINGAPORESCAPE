@@ -40,6 +40,10 @@ const designs = [
   ['firefighter', 'Rescue cape', 'cape', 'ranged', { defence: 8, haste: 3 }],
   ['staff_nurse', 'Ward shoes', 'feet', 'magic', { lifesteal: 2, magPct: 3 }],
   ['estate_technician', 'Maintenance gloves', 'hands', 'melee', { pierce: 4, atkPct: 3 }],
+  ['bus_captain', 'Route lanyard', 'amulet', 'melee', { defence: 9, hp: 7 }],
+  ['barber', 'Three-cut cape', 'cape', 'melee', { crit: 3, pierce: 4 }],
+  ['florist', 'Orchid pendant', 'amulet', 'magic', { magPct: 3, lifesteal: 2 }],
+  ['wildlife_rescuer', 'Field rescue gloves', 'hands', 'ranged', { haste: 3, pierce: 3 }],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

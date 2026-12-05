@@ -191,6 +191,26 @@ export const CLASS_PASSIVES = {
     { name: 'Bolt Check', desc: '4% chance of an extra strike, +3% damage', mods: { extra: 0.04, dmg: 0.03 } },
     { name: 'Maintenance Call', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
   ],
+  bus_captain: [
+    { name: 'Smooth Ride', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Peak Service', desc: '4% chance to strike another foe, +3% damage', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'On Schedule', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  barber: [
+    { name: 'Sharp Edge', desc: '+4% damage, +3% crit chance', mods: { dmg: 0.04, crit: 0.03 } },
+    { name: 'Quick Trim', desc: '4% chance of an extra snip, +2% damage', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Master Cut', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  florist: [
+    { name: 'Fresh Flowers', desc: '+4% spell damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Full Arrangement', desc: '4% chance to strike another foe, +3% spell damage', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Show Bouquet', desc: '+5% spell damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  wildlife_rescuer: [
+    { name: 'Quiet Approach', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Ready Net', desc: '+6% damage to bosses, +2% damage', mods: { boss: 0.06, dmg: 0.02 } },
+    { name: 'Calm Under Pressure', desc: '+5% damage, 3% chance of an extra cast', mods: { dmg: 0.05, extra: 0.03 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

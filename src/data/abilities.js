@@ -42,6 +42,7 @@ export const CLASS_ADRENALINE = {
   delivery_rider: { hit: 2 }, tuition_teacher: { hit: 2 }, civil_servant: { hit: 1, hurt: 4 },
   policeman: { hit: 1, hurt: 3 }, ns_regular: { hit: 2 }, unemployed: { hit: 2 },
   firefighter: { hit: 2 }, staff_nurse: { hit: 2 }, estate_technician: { hit: 1, hurt: 3 },
+  bus_captain: { hit: 1, hurt: 3 }, barber: { hit: 2 }, florist: { hit: 2 }, wildlife_rescuer: { hit: 2 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -325,6 +326,22 @@ const professionSkills = [
   { ...FINISH, cls: 'estate_technician', mode: 'melee', id: 'loosen_fittings', name: 'Loosen Fittings', icon: '🔩', dmgMul: 1.32, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Break the target’s armour, increasing the damage it takes. Each Torque spent adds 10% strike damage and 2.5 percentage points of armour break.' },
   { ...C, cls: 'estate_technician', mode: 'melee', id: 'safety_check', name: 'Safety Check', icon: '⛑️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Your next strike builds extra Torque.' },
   { ...B, cls: 'estate_technician', mode: 'melee', id: 'overtime', name: 'Overtime', icon: '🛠️', instant: true, hits: 2, dmgMul: 1.18, guaranteed: true, guard: 2, professionSpend: 0.10, desc: 'Strike twice for 10% more damage per Torque spent. Halve incoming blows for two ticks.' },
+  { ...Z, cls: 'bus_captain', mode: 'melee', id: 'smooth_turn', name: 'Smooth Turn', icon: '🚌', dmgMul: 1.18, professionGain: 1, desc: 'Strike with the rim to build extra Control.' },
+  { ...FINISH, cls: 'bus_captain', mode: 'melee', id: 'u_turn', name: 'U-turn', icon: '↪️', dmgMul: 1.32, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes for 10% more damage per Control spent. At three points, the sweep reaches two tiles.' },
+  { ...C, cls: 'bus_captain', mode: 'melee', id: 'brake_check', name: 'Brake Check', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, counter: 0.15, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and counter for 15% of the hit. The next strike builds extra Control.' },
+  { ...B, cls: 'bus_captain', mode: 'melee', id: 'last_bus', name: 'Last Bus', icon: '🚍', instant: true, dmgMul: 2.40, guaranteed: true, guard: 2, professionSpend: 0.09, desc: 'Drive the wheel through your target for 9% more damage per Control spent, then halve incoming blows for two ticks.' },
+  { ...Z, cls: 'barber', mode: 'melee', id: 'quick_snip', name: 'Quick Snip', icon: '✂️', dmgMul: 1.22, professionGain: 1, desc: 'Close the shears to build extra Precision.' },
+  { ...FINISH, cls: 'barber', mode: 'melee', id: 'close_shave', name: 'Close Shave', icon: '✂️', dmgMul: 1.30, bleed: 0.08, professionSpend: 0.11, desc: 'Open a wound. The initial strike gains 11% damage per Precision spent.' },
+  { ...C, cls: 'barber', mode: 'melee', id: 'cape_flick', name: 'Cape Flick', icon: '🧣', kind: 'buff', cd: 11, ticks: 5, buff: { dodge: 0.3 }, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Gain 30 percentage points of dodge for five ticks. The next snip builds extra Precision.' },
+  { ...B, cls: 'barber', mode: 'melee', id: 'finishing_cut', name: 'Finishing Cut', icon: '✂️', instant: true, hits: 3, dmgMul: 0.82, guaranteed: true, professionSpend: 0.10, desc: 'Land three quick cuts, each gaining 10% damage per Precision spent.' },
+  { ...Z, cls: 'florist', mode: 'magic', id: 'petal_toss', name: 'Petal Toss', icon: '🌸', dmgMul: 1.18, professionGain: 1, desc: 'Send a swirl of flowers to build an extra Arrangement.' },
+  { ...FINISH, cls: 'florist', mode: 'magic', id: 'bouquet_burst', name: 'Bouquet Burst', icon: '💐', dmgMul: 1.35, professionSpend: 0.10, professionRadius: 3, desc: 'Gain 10% damage per Arrangement spent. At three points, the burst also strikes foes within three tiles.' },
+  { ...C, cls: 'florist', mode: 'magic', id: 'fresh_arrangement', name: 'Fresh Arrangement', icon: '🌷', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.12, professionGain: 1 }, desc: 'Recover 14% of maximum life. Your next cast builds an extra Arrangement.' },
+  { ...B, cls: 'florist', mode: 'magic', id: 'full_display', name: 'Full Display', icon: '🌺', instant: true, dmgMul: 2.45, guaranteed: true, professionSpend: 0.09, desc: 'Release a shower of flowers for 9% more damage per Arrangement spent.' },
+  { ...Z, cls: 'wildlife_rescuer', mode: 'ranged', id: 'net_cast', name: 'Net Cast', icon: '🥅', dmgMul: 1.2, professionGain: 1, desc: 'Cast the net to build extra Patience. Switching targets resets it.' },
+  { ...FINISH, cls: 'wildlife_rescuer', mode: 'ranged', id: 'soft_capture', name: 'Soft Capture', icon: '🥅', dmgMul: 1.36, stun: 2, professionSpend: 0.10, desc: 'Gain 10% damage per Patience spent and hold your target for two ticks.' },
+  { ...C, cls: 'wildlife_rescuer', mode: 'ranged', id: 'field_gloves', name: 'Field Gloves', icon: '🧤', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Your next net cast builds extra Patience.' },
+  { ...B, cls: 'wildlife_rescuer', mode: 'ranged', id: 'rescue_sweep', name: 'Rescue Sweep', icon: '🐾', instant: true, dmgMul: 2.52, guaranteed: true, professionSpend: 0.09, desc: 'Cast a wide net for 9% more damage per Patience spent.' },
 ];
 ABILITIES.push(...professionSkills);
 

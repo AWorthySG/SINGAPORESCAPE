@@ -184,6 +184,10 @@ export const LATE_SIGS = [
   ['firefighter', 'todak_king'], ['firefighter', 'void_eel_leviathan'], ['firefighter', 'sentosa_megalodon'], ['firefighter', 'mangrove_hydra'], ['firefighter', 'boar_king'],
   ['staff_nurse', 'jade_moon_hare'], ['staff_nurse', 'drowned_admiral'], ['staff_nurse', 'harimau_jadian'], ['staff_nurse', 'punggol_lantern_spirit'], ['staff_nurse', 'buaya_putih'],
   ['estate_technician', 'spirit_of_badang'], ['estate_technician', 'tuas_crane_colossus'], ['estate_technician', 'kusu_tortoise'], ['estate_technician', 'rune_golem'], ['estate_technician', 'bone_colossus'],
+  ['bus_captain', 'singa_of_temasek'], ['bus_captain', 'typhoon_mother'], ['bus_captain', 'kusu_tortoise'], ['bus_captain', 'wilderness_warlord'], ['bus_captain', 'bedok_bandit_lord'],
+  ['barber', 'jenglot_sovereign'], ['barber', 'harimau_jadian'], ['barber', 'langsuir_matriarch'], ['barber', 'bone_colossus'], ['barber', 'macaque_alpha'],
+  ['florist', 'jade_moon_hare'], ['florist', 'drowned_admiral'], ['florist', 'bunian_queen'], ['florist', 'supertree_guardian'], ['florist', 'ancient_tembusu'],
+  ['wildlife_rescuer', 'todak_king'], ['wildlife_rescuer', 'void_eel_leviathan'], ['wildlife_rescuer', 'great_argus_monarch'], ['wildlife_rescuer', 'night_safari_tiger'], ['wildlife_rescuer', 'sea_eagle_sovereign'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -200,6 +204,7 @@ export const EXPANDED_SIGS = [
   ['delivery_rider', 'ubin_quarry_python'], ['tuition_teacher', 'durian_behemoth'], ['civil_servant', 'slag_titan'],
   ['policeman', 'sergeant_ketam'], ['ns_regular', 'ubin_quarry_python'], ['unemployed', 'jago_rooster_king'],
   ['firefighter', 'toman_tyrant'], ['staff_nurse', 'biawak_besar'], ['estate_technician', 'slag_titan'],
+  ['bus_captain', 'sergeant_ketam'], ['barber', 'jago_rooster_king'], ['florist', 'strangler_fig_mother'], ['wildlife_rescuer', 'macaque_alpha'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -225,6 +230,8 @@ const NOUNS = {
   folding_umbrella: ['Folding Umbrella', 'Rain Guard Umbrella'],
   rescue_hose: ['Rescue Hose', 'Response Hose'], first_aid_kit: ['First-aid Kit', 'Rescue Kit'],
   service_spanner: ['Service Spanner', 'Maintenance Spanner'],
+  steering_wheel: ['Steering Wheel', 'Driver’s Wheel'], barber_shears: ['Barber Shears', 'Finishing Shears'],
+  flower_basket: ['Flower Basket', 'Bouquet Basket'], rescue_net: ['Rescue Net', 'Field Net'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;

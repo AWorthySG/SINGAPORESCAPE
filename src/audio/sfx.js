@@ -471,6 +471,10 @@ export class Sfx {
       case 'rescue_hose': N(0.17, 0.16); T(480, 0.15, 'sine', 0, 0.09, 260); break;
       case 'first_aid_kit': N(0.075, 0.06); T(740, 0.10, 'sine', 0.025, 0.10, 1050); break;
       case 'service_spanner': T(820, 0.09, 'triangle', 0, 0.15, 430); N(0.04, 0.11); break;
+      case 'steering_wheel': T(210, 0.10, 'triangle', 0, 0.18, 96); N(0.062, 0.12); break;
+      case 'barber_shears': T(1480, 0.026, 'triangle', 0, 0.13, 970); N(0.035, 0.095, 0.018); break;
+      case 'flower_basket': N(0.11, 0.07); T(940, 0.12, 'sine', 0.025, 0.08, 1420); break;
+      case 'rescue_net': N(0.13, 0.12); T(460, 0.10, 'triangle', 0.03, 0.055, 265); break;
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;
       default: N(0.08, 0.16); T(900, 0.08, 'sine', 0, 0.12, 300);   // the old swish
     }

@@ -17,8 +17,9 @@ const weapon = [
   ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall briefcase'],
   ['patrol_baton', 'Night Watch baton'], ['service_carbine', 'Island Sentinel carbine'], ['folding_umbrella', 'Silver Lining umbrella'],
   ['rescue_hose', 'Harbour Rescue hose'], ['first_aid_kit', 'Night Shift first-aid kit'], ['service_spanner', 'Founders’ service spanner'],
+  ['steering_wheel', 'Last Service wheel'], ['barber_shears', 'Golden Fade shears'], ['flower_basket', 'Garden City basket'], ['rescue_net', 'Canopy Rescue net'],
 ];
-const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella']);
+const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
 const armour = [
   ['full_helm', 'Vanguard full helm'], ['platebody', 'Vanguard platebody'], ['platelegs', 'Vanguard platelegs'],
   ['gauntlets', 'Vanguard gauntlets'], ['boots', 'Vanguard boots'],
@@ -61,7 +62,7 @@ const RANGED_OFFHAND_MULT = 4.2;
 const SLOT_COMPETITION = {
   aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
   aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
-  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6,
+  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6, aworthy_flower_basket: 2.6,
   aworthy_buckler: 3.2, aworthy_quiver: RANGED_OFFHAND_MULT, aworthy_tackle_box: RANGED_OFFHAND_MULT, aworthy_ring: 3.1,
 };
 // Flat stats alone can leave a crest weapon behind a signature in Equip Best.
@@ -79,6 +80,7 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_2h_sword: 1.08, aworthy_dagger: 1.08, aworthy_monk_gloves: 1.36,
   aworthy_patrol_baton: 1.26, aworthy_service_carbine: 1.3, aworthy_folding_umbrella: 1.26,
   aworthy_rescue_hose: 1.28, aworthy_first_aid_kit: 1.3, aworthy_service_spanner: 1.25,
+  aworthy_steering_wheel: 1.24, aworthy_barber_shears: 1.28, aworthy_flower_basket: 1.3, aworthy_rescue_net: 1.28,
 };
 export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };

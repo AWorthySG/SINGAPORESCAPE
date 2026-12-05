@@ -9,8 +9,9 @@ export const PROFESSION_RESOURCE = {
   tuition_teacher: 'Revision', civil_servant: 'Resolve',
   policeman: 'Composure', ns_regular: 'Focus', unemployed: 'Ingenuity',
   firefighter: 'Pressure', staff_nurse: 'Readiness', estate_technician: 'Torque',
+  bus_captain: 'Control', barber: 'Precision', florist: 'Arrangements', wildlife_rescuer: 'Patience',
 };
-const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular']);
+const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer']);
 
 export function professionPoints(game, target = null) {
   const s = game.professionCombat;
