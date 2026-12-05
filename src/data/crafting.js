@@ -12,6 +12,8 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_EQUIPMENT } from './aworthyEquipment.js';
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
 export const CRAFT = [
   ...PROFESSION_CRAFT,
+  { result: 'polished_mandai_garnet', inputs: [{ id: 'rough_mandai_garnet', qty: 1 }], level: 112, xp: 290, tool: 'chisel' },
+  { result: 'mandai_canopy_ring', inputs: [{ id: 'polished_mandai_garnet', qty: 2 }, { id: 'orichalcum_bar', qty: 1 }, { id: 'damar_resin', qty: 2 }], level: 124, xp: 486, tool: 'chisel' },
   // Dragon equipment has no smeltable bar tier. Reinforce this tackle box with hide and rune fittings.
   { result: 'dragon_tackle_box', inputs: [{ id: 'rune_bar', qty: 2 }, { id: 'croc_hide', qty: 2 }],
     level: 85, xp: 185, tool: 'chisel', upgrade: true },

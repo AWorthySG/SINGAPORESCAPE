@@ -138,6 +138,9 @@ export const POTIONS = {
     desc: '+15% chance of a second Hunter catch, for 10 minutes.', artFrom: ['strength_potion', 'sepia(0.7) saturate(1.2)'] },
   prospectors_brew: { name: "Prospector's brew", level: 75, xp: 170, inputs: [['ginseng', 1], ['granite', 1], ['vial', 1]], group: 'prospector', fx: { mineYield: 0.15 }, ms: 10 * MIN, color: '#c0a060',
     desc: '+15% chance of double ore when mining, for 10 minutes.', artFrom: ['attack_potion', 'sepia(0.8) saturate(1.4) hue-rotate(10deg)'] },
+  mandai_prospectors_infusion: { name: 'Mandai prospector’s infusion', level: 122, xp: 510,
+    inputs: [['glade_ginger', 2], ['polished_mandai_garnet', 1], ['vial', 1]], group: 'prospector', fx: { mineYield: 0.22 }, ms: 10 * MIN, color: '#b67560',
+    desc: '+22% chance of double ore when mining for 10 minutes. Shares a slot with Prospector’s brew.', artFrom: ['defence_potion', 'hue-rotate(145deg) saturate(.82)'] },
   civet_trail_tonic: { name: 'Civet trail tonic', level: 80, xp: 205, inputs: [['finger_lime', 1], ['civet_fur', 1], ['torch_lily_petal', 1], ['vial', 1]],
     group: 'tracker', fx: { huntYield: 0.22 }, ms: 10 * MIN, color: '#a58141',
     desc: '+22% chance of a second Hunter catch, for 10 minutes.', artFrom: ['strength_potion', 'sepia(.65) hue-rotate(17deg) saturate(1.3)'] },
@@ -234,6 +237,11 @@ for (const [wood, level, qty, xp] of [
   FLETCH.push({ result: 'arrow_shaft', qty, inputs: [[wood, 1]], level, xp, tool: 'knife' });
 }
 FLETCH.push(
+  { result: 'arrow_shaft', qty: 44, inputs: [['rhu_logs', 1]], level: 46, xp: 73, tool: 'knife' },
+  { result: 'rhu_shortbow', qty: 1, inputs: [['rhu_logs', 2], ['saltgrass_fibre', 2]], level: 50, xp: 124, tool: 'knife' },
+  { result: 'rhu_surf_rod', qty: 1, inputs: [['rhu_logs', 3], ['pistol_shrimp_shell', 2], ['weathered_net_cord', 2]], level: 54, xp: 164, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 67, inputs: [['damar_logs', 1]], level: 118, xp: 228, tool: 'knife' },
+  { result: 'damar_resin_wand', qty: 1, inputs: [['damar_logs', 2], ['damar_resin', 2], ['changi_ink_paper', 1], ['flying_frog_membrane', 2]], level: 128, xp: 485, tool: 'knife' },
   { result: 'feather_lure', qty: 10, inputs: [['barbed_hooks', 10], ['feather', 10]], level: 25, xp: 40, tool: 'knife' },
   { result: 'bamboo_decoy', qty: 10, inputs: [['nyatoh_logs', 1], ['feather', 10]], level: 70, xp: 156, tool: 'knife' },
 );
