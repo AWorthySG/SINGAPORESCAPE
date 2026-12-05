@@ -811,10 +811,10 @@ export class Game {
     installRegionalHunts(this);
     installTownAnnexes(this);
     installTownResidents(this, true);
-    installTrainingSites(this);
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
+    installTrainingSites(this);
   }
 
   // ---------------- Lifecycle ----------------

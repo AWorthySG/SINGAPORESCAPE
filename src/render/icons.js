@@ -1134,7 +1134,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'encrusted_star_chart_tile', 'bronze_sky_mirror', 'encrusted_bronze_sky_mirror', 'jade_hairpin', 'encrusted_jade_hairpin',
     'lacquer_box', 'encrusted_lacquer_box', 'bronze_wind_chime', 'encrusted_bronze_wind_chime', 'palace_seal',
     'encrusted_palace_seal', 'gold_hair_ornament', 'encrusted_gold_hair_ornament', 'temasek_coin_hoard',
-    'encrusted_temasek_coin_hoard'
+    'encrusted_temasek_coin_hoard',
+    'changi_scale_pan', 'encrusted_changi_scale_pan', 'changi_enamel_cup', 'encrusted_changi_enamel_cup',
+    'changi_stall_hook', 'encrusted_changi_stall_hook', 'mandai_kiln_peel', 'encrusted_mandai_kiln_peel',
+    'mandai_clay_vent', 'encrusted_mandai_clay_vent', 'mandai_charcoal_basket', 'encrusted_mandai_charcoal_basket'
   ]) ITEM_ART.add(id);
   // Orchid Breeding's sprays and seedlings: painted, each orchid its own (IC-55 to IC-58);
   // the moon orchid's vectors stay as their fallback.

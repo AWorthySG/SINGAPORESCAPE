@@ -37,12 +37,12 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
-function newGame() {
+function newGame(style = 'melee') {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game();
   g.start();
-  g.chooseStartingStyle('melee');
+  g.chooseStartingStyle(style);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the work
   return g;
@@ -266,7 +266,8 @@ test('an old save loads with Archaeology at level 1; a new save keeps it', () =>
 const TOOLS = { woodcutting: 'axe', mining: 'pickaxe' };
 function rate(skill, id, lvl, ticks, seed) {
   seedRandom(seed);
-  const g = newGame();
+  // Compare the base skills before the melee class's gathering bonuses.
+  const g = newGame('magic');
   setLevel(g, skill, lvl);
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   g.inventory.add(skill === 'archaeology' ? TROWELS[tier].id : toolId(TOOLS[skill], tier), 1);
