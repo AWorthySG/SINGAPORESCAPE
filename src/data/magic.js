@@ -123,13 +123,13 @@ export const ELEMENTS = {
   bloodprice: { name: 'Blood', icon: '🩸', splat: '#8a0f22', strong: ['spirit', 'construct'], weak: ['humanoid', 'dragon'], power: BLOOD_POWER, ignite: PATH_BURN,
     effect: 'Blood Price: every cast pays 5% of your life and hits 120% harder (x2.2). At a fifth of your life or under it costs nothing, and hits only as hard as any other', sacrifice: { life: 0.05, dmg: 1.2 } },
   english: { name: 'English', icon: '📖', splat: '#a62a3c', strong: ['humanoid', 'spirit', 'avian'], weak: ['construct', 'dragon'],
-    effect: 'Quick Reading: casts 25% faster', castSpeed: 0.8 },
+    effect: 'Quick Reading: casts 50% faster', castSpeed: 1 / 1.5 },
   maths: { name: 'Maths', icon: '🧮', splat: '#3669a2', strong: ['construct', 'dragon', 'reptile'], weak: ['spirit', 'flora'],
-    effect: 'Show Your Working: Maths casts gain 22 percentage points of armour pierce', pierce: 22 },
+    effect: 'Show Your Working: Maths casts gain 35 percentage points of armour pierce', pierce: 35 },
   science: { name: 'Science', icon: '⚗️', splat: '#357951', strong: ['flora', 'bug', 'aquatic'], weak: ['undead', 'demon'],
-    effect: 'Class Experiment: hits enemies within three tiles of the target', aoeRadius: 3 },
+    effect: 'Class Experiment: hits enemies within four tiles of the target', aoeRadius: 4 },
   socialstudies: { name: 'Social Studies', icon: '🗺️', splat: '#8c5826', strong: ['humanoid', 'undead', 'demon'], weak: ['avian', 'bug'],
-    effect: 'Case Study: deals 30% more damage to bosses and champions', bossStudy: 0.3 },
+    effect: 'Case Study: deals 50% more damage to bosses and champions', bossStudy: 0.5 },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)
