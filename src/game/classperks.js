@@ -2,7 +2,7 @@
 // the Combat tab: the class's signature trait, then its weapon's numbers (swing
 // speed, reach, cleave, dual wielding, crit) and its strong and weak matchups.
 // Built from the same data the combat code uses, so it stays true.
-import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON } from '../data/classes.js';
+import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { WEAPON_VS_RACE, RACES, weaponTypeName } from '../data/races.js';
 import { swingBeats } from './gear.js';
@@ -67,6 +67,8 @@ export function classPerks(classId) {
   const w = starterWeapon(classId);
   const eq = getItem(w).equip || {};
   const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
+  const miningRate = classGatheringRate(classId, 'mining');
+  if (miningRate > 1) out.push({ icon: '⛏️', label: 'Gathering', text: `${pct(miningRate - 1)}% faster Mining and Woodcutting` });
   // Swing speed in seconds (a combat beat is 0.3s; spells take half a swing, so wands cast quickest).
   let beats = swingBeats(w);
   if (cls.style === 'magic') beats *= 0.5;

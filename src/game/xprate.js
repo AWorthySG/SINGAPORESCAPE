@@ -57,7 +57,7 @@ import { GATHER_FUN, STREAK_GAP_TICKS, streakXpMult, luckyChance, LUCKY_XP_MULT,
 import { TOOL_NAMES } from './skillguide.js';
 import { diveBreath } from './diving.js';
 import { SURFACE_TICKS, diveUptime } from '../data/diving.js';
-import { fisherGatheringRate } from '../data/professions.js';
+import { classGatheringRate } from '../data/classes.js';
 
 // Sailing, Photography, Textile Arts and Music are menus and taps, not ticks
 // of auto gather: their hour is each activity at its paced length, worked out
@@ -314,7 +314,10 @@ export function xpRate(game, s) {
   const id = s.objIds?.[0], def = id ? OBJECTS[id] : null;
   const fx = unlockFx(game, s.skill);
   const rate = rateOf(game, s.skill), x = listedXp(game, s);
-  const quickly = (extra) => (fx.quick ? (1 + extra) * (1 + fx.quick) - 1 : extra);   // the unlocks' quick actions, as more of a roll a tick
+  const classRate = classGatheringRate(game.jobClass, s.skill);
+  // Class bonuses and skill unlocks both increase the rolls per active tick.
+  const speed = classRate * (1 + (fx.quick || 0));
+  const quickly = (extra) => speed === 1 ? extra : (1 + extra) * speed - 1;
   const haul = LEVEL_HAUL.on ? levelHaulPct(lvl) / 100 : 0;   // a tick's chance of the bonus haul (its XP as listed: s.xp)
   const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
 
@@ -327,7 +330,8 @@ export function xpRate(game, s) {
     const p = { rolls, whole, schools, haul: gatherTicks * haul * s.xp, finds: gatherTicks * st.lucky * findXp + gems };
     const raw = Object.values(p).reduce((a, b) => a + b, 0);
     const parts = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, raw ? v / raw : 0]));
-    const counted = [whole && `whole ${s.skill === 'fishing' ? 'schools' : s.skill === 'mining' ? 'seams' : s.skill === 'hunter' ? 'flocks' : s.skill === 'diving' ? 'reef beds' : s.skill === 'archaeology' ? 'rich layers' : 'trees'} at once (${pct(parts.whole)} of it)`,
+    const counted = [classRate > 1 && `your class's +${pct(classRate - 1)}% gathering speed`,
+      whole && `whole ${s.skill === 'fishing' ? 'schools' : s.skill === 'mining' ? 'seams' : s.skill === 'hunter' ? 'flocks' : s.skill === 'diving' ? 'reef beds' : s.skill === 'archaeology' ? 'rich layers' : 'trees'} at once (${pct(parts.whole)} of it)`,
       schools && `passing schools (${pct(parts.schools)})`, ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
       st.mult > 1 && `a gathering streak (+${Math.round((st.mult - 1) * 100)}%)`].filter(Boolean);
     return { perHour: raw * st.mult * rate * TICKS_AN_HOUR, parts,
@@ -348,7 +352,7 @@ export function xpRate(game, s) {
     // resolveFish: a trophy pays its fish three times over; else a big catch
     // lands two, both paid. Either way the catch may net a whole school.
     const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t));
-    const per = (1 + quickly(t.extra)) * fisherGatheringRate(game?.jobClass);
+    const per = 1 + quickly(t.extra);
     const wild = NODE_JACKPOT.on ? jackpotChance(t.find, lvl) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
     const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) * schoolSize(lvl, t) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
     return gathered({ rolls: per * x * (trophy * TROPHY_XP_MULT + (1 - trophy) * (1 + big)), whole: per * x * wild, schools: passing * x, gatherTicks: 1 },
@@ -360,7 +364,7 @@ export function xpRate(game, s) {
     // whole reef bed at once (as Hunter's whole flock: 10-140 finds, each paid).
     const t = toolFor(game, 'divegear');
     const breath = diveBreath(game), up = diveUptime(breath);
-    const per = (1 + quickly(t.extra)) * up * fisherGatheringRate(game?.jobClass);
+    const per = (1 + quickly(t.extra)) * up;
     const reef = NODE_JACKPOT.on ? jackpotBase(lvl) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * reef, gatherTicks: up },
       `${t.id ? t.text : 'free-diving (no dive gear)'}, at your level: dives of ${breath} ticks with ${SURFACE_TICKS} up for air between, about ${fmt(per * TICKS_AN_HOUR)} finds an hour`);

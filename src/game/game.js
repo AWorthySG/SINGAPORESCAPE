@@ -66,7 +66,7 @@ import { ABILITY_BY_ID, abilitiesFor, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADREN
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
-import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
+import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { xpForLevel, pastCapXpMult } from '../data/xp.js';
@@ -82,7 +82,7 @@ import { resolveDive } from './diving.js';
 import { resolveExcavate } from './archaeology.js';
 import { Beekeeping } from './beekeeping.js';
 import { KampongKeeping } from './kampongkeeping.js';
-import { installSkillUnlocks, runSkillAction, extraCrop, growTicks } from './skillunlocks.js';
+import { installSkillUnlocks, runSkillAction, actionSkill, extraCrop, growTicks } from './skillunlocks.js';
 import { Home } from './home.js';
 import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
@@ -122,7 +122,7 @@ import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
-import { PROFESSION_BY_ID, fisherGatheringRate } from '../data/professions.js';
+import { PROFESSION_BY_ID } from '../data/professions.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -1780,7 +1780,7 @@ export class Game {
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
     if (going && canSpeedUp) {
-      const classRate = fishingOrDiving ? fisherGatheringRate(this.jobClass) : 1;
+      const classRate = classGatheringRate(this.jobClass, actionSkill(a));
       const rate = (GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED)) * classRate;
       a._quick = (a._quick || 0) + (rate - 1);
       // Fishing and diving check for room in their resolvers, including existing stacks.
