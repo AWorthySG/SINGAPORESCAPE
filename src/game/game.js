@@ -122,7 +122,7 @@ import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
-import { PROFESSION_BY_ID } from '../data/professions.js';   // the Monk's Chi and light feet
+import { PROFESSION_BY_ID, fisherGatheringRate } from '../data/professions.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -1771,14 +1771,21 @@ export class Game {
     // Count the bag before and after so every item gathered pops up over you.
     const gather = GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate';
     const before = gather ? this._bagCounts() : null;
+    const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
+    const canSpeedUp = GATHER_FAST.has(a.type) && !(a.type === 'dive' && a.surface > 0);
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = MAKE_FAST.has(a.type) ? resolver() : runSkillAction(this, a, resolver);
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
-    if (going && GATHER_FAST.has(a.type)) {
-      a._quick = (a._quick || 0) + (GATHER_SPEED - 1) + toolSpeed(this, a, GATHER_SPEED);   // a better tool adds more (tools.js)
-      // (A loop, not one extra: the best tools add up to +100%, so a tick can hold two extra rolls.)
-      while (going && a._quick >= 1 && (MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) { a._quick -= 1; going = runSkillAction(this, a, resolver); }
+    if (going && canSpeedUp) {
+      const classRate = fishingOrDiving ? fisherGatheringRate(this.jobClass) : 1;
+      const rate = (GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED)) * classRate;
+      a._quick = (a._quick || 0) + (rate - 1);
+      // Fishing and diving check for room in their resolvers, including existing stacks.
+      while (going && a._quick >= 1 && (fishingOrDiving || MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) {
+        a._quick -= 1;
+        going = runSkillAction(this, a, resolver);
+      }
     }
     if (gather) this.gathering.onGather(a, obj, before);   // streaks, lucky finds, contracts (gathering.js)
     if (gather) {
