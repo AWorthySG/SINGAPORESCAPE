@@ -106,7 +106,6 @@
     gap: 5px;
   }
   #ability-bar .ability-btn { width: 50px; height: 50px; }
-  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: 32px; height: 32px; }
   #ability-bar #combat-resources {
     grid-area: resources;
     justify-content: center;
@@ -207,7 +206,6 @@
   #ability-bar #adrenaline-label { letter-spacing: 0; }
   #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 46px)); }
   #ability-bar .ability-btn { width: 100%; height: 46px; }
-  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: min(28px, 90%); height: auto; }
   #game-root #chatbox {
     bottom: calc(var(--dock-bottom) + 154px);
     max-width: min(290px, calc(100vw - var(--dock-right) - var(--dock-edge)));

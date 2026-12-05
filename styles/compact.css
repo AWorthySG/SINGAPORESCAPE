@@ -145,7 +145,6 @@
   #ability-buttons .ability-btn:nth-child(3) { --ax: -39px; --ay: -87px; }
   #ability-buttons .ability-btn:nth-child(4) { --ax: 9px;   --ay: -103px; }
   #ability-buttons .ability-btn:nth-child(5) { --ax: -95px; --ay: -113px; --sk: 56px; }
-  #ability-buttons .ability-btn .ab-icon img, #ability-buttons .ability-btn .ab-icon svg { width: 30px; height: 30px; }
   /* Objectives: smaller, tighter type. */
   #quest-tracker { font-size: var(--fs-xs); padding: 3px 7px; }
   #quest-tracker .trk-row { line-height: 1.25; }
@@ -916,7 +915,6 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
   #ability-bar #adrenaline { width: 232px; }
   #ability-bar .auto-row .ab-switch { scale: .8; transform-origin: left center; margin-right: -6px; }
   #ability-bar .ability-btn { width: 46px; height: 46px; }
-  #ability-bar .ability-btn .ab-icon :is(img, svg) { width: 28px; height: 28px; }
 }
 @media (min-width: 1024px) and (min-height: 501px) and (max-height: 820px) and (hover: hover) and (pointer: fine) {
   #sidepanel:not(.ps-big) #inventory-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }

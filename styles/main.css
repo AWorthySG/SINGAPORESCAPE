@@ -489,7 +489,6 @@ body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #adrenaline-label { font-size: var(--fs-badge); letter-spacing: .5px; }
   #ability-buttons { gap: 6px; }
   .ability-btn { width: 38px; height: 38px; }
-  .ability-btn .ab-icon { font-size: 14px; }
   .ability-btn .ab-cd { font-size: var(--fs-sm); }
   #sidepanel { bottom: 74px; }
 }
@@ -629,7 +628,6 @@ body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #ability-bar { bottom: 0; padding: 4px 6px 6px; gap: 3px; }
   #ability-buttons { gap: 4px; }
   .ability-btn { width: 34px; height: 34px; }
-  .ability-btn .ab-icon { font-size: 13px; }
   .ability-btn .ab-cd { font-size: var(--fs-sm); }
   #adrenaline { width: 150px; height: 12px; }
 
@@ -1082,9 +1080,6 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 @media (max-width: 540px) { #auto-battle-btn { font-size: var(--fs-xs); padding: 3px 11px; } }
 
-/* ---------- A-Worthy mascot artwork in the action bar ---------- */
-.ability-btn .ab-icon { display: flex; align-items: center; justify-content: center; }
-
 /* ---------- Skills panel: labelled rows, grouped ---------- */
 #skills-grid { grid-template-columns: 1fr; gap: 6px; }
 .skill-group {
@@ -1472,7 +1467,6 @@ body.boss-on #tip-toast { top: 132px; }
 .ability-btn .ab-key { top: 2px; left: 2px; font-size: var(--fs-badge); color: var(--aw-text); }
 .ability-btn .ab-cost { bottom: 2px; right: 2px; font-size: var(--fs-badge); color: var(--aw-sun-deep); }
 .ability-btn .ab-profession { top: 2px; right: 2px; font-size: var(--fs-badge); color: var(--aw-teal-deep, #254d4d); }
-.ability-btn .ab-icon img, .ability-btn .ab-icon svg { width: 34px; height: 34px; }
 
 /* Mouse and keyboard: the touch joystick isn't needed (click to move, or W A S D),
    so it's hidden and the Interact button moves into its corner. */
@@ -1611,7 +1605,6 @@ body.boss-on #tip-toast { top: 132px; }
     left: calc(50% - var(--sk) / 2 + var(--ax, 0px)); top: calc(50% - var(--sk) / 2 + var(--ay, 0px));
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
   }
-  #ability-buttons .ability-btn .ab-icon img, #ability-buttons .ability-btn .ab-icon svg { width: 34px; height: 34px; }
   #ability-buttons .ability-btn:nth-child(1) { --ax: -104px; --ay: 0px; }
   #ability-buttons .ability-btn:nth-child(2) { --ax: -87px;  --ay: -57px; }
   #ability-buttons .ability-btn:nth-child(3) { --ax: -42px;  --ay: -95px; }
@@ -2700,7 +2693,6 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   #ability-buttons .ability-btn:nth-child(3) { --ax: -34px; --ay: -76px; }
   #ability-buttons .ability-btn:nth-child(4) { --ax: 13px;  --ay: -83px; }
   #ability-buttons .ability-btn:nth-child(5) { --ax: -83px; --ay: -99px; --sk: 54px; }
-  #ability-buttons .ability-btn .ab-icon img, #ability-buttons .ability-btn .ab-icon svg { width: 30px; height: 30px; }
   #attack-btn .atk-icon { font-size: 24px; }
   /* The auto card opens sideways, to the right of the Auto button: a short
      screen has no height for a column of three switches. */
