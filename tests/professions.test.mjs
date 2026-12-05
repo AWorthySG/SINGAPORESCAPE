@@ -10,6 +10,7 @@ import { SMITH } from '../src/data/smithing.js';
 import { recipeSpecialtyRate, specialtyRate } from '../src/game/lifespecialties.js';
 import { ORCHIDS } from '../src/data/orchids.js';
 import { ITEMS } from '../src/data/items.js';
+import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../src/data/bossWeapons.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
 import { itemSources } from '../src/game/skillguide.js';
@@ -92,7 +93,7 @@ test('the new classes keep their own weapon families and have starter, craftable
     assert.equal(ITEMS[`aworthy_${type}`].equip.weaponType, type);
     assert.ok(CLASSES.every(({ id }) => canWield(id, type) === (id === classId)));
     const signatures = Object.values(ITEMS).filter((it) => it.signature?.classId === classId);
-    assert.equal(signatures.length, 6);
+    assert.ok(signatures.length >= 6);
     assert.ok(signatures.some(({ signature }) => signature.ascended));
     if (specialty) assert.equal(specialtyRate({ jobClass: classId }, specialty), 1.25);
   }
@@ -372,6 +373,43 @@ test('profession signatures drop for any class and stay available through the Tr
   } finally { Math.random = rng; }
   assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && !s.classId));
   assert.ok(trophyPool(boss).includes(item));
+});
+
+test('every profession has six or more signature bosses on the map, including starter and endgame sources', () => {
+  const bosses = new Set(buildWorld().npcSpawns.map(({ npcId }) => npcId).filter((id) => getNpc(id).boss));
+  for (const { id, weapon } of PROFESSIONS) {
+    const gear = Object.values(ITEMS).filter((item) => item.signature?.classId === id);
+    assert.ok(new Set(gear.map(({ signature }) => signature.boss)).size >= 6, id);
+    assert.ok(gear.some(({ signature }) => getNpc(signature.boss).starter), id);
+    assert.ok(gear.some(({ signature }) => signature.ascended), id);
+    for (const item of gear) {
+      const boss = item.signature.boss;
+      assert.ok(bosses.has(boss), boss);
+      assert.equal(item.equip.weaponType, weapon, item.id);
+      assert.ok(item.signature.passive && item.spec?.signature, item.id);
+      assert.ok(sigDropsFor(boss).some((drop) => drop.id === item.id && drop.classId === id), item.id);
+      assert.ok(itemSources(item.id).some((s) => s.signature && s.npcId === boss && s.chance === SIGNATURE_DROP_CHANCE), item.id);
+      assert.ok(trophyPool(boss).includes(item.id), item.id);
+    }
+  }
+});
+
+test('the new starter signatures keep their identity when another class defeats the boss', (t) => {
+  const game = fresh('rogue');
+  let loot = [];
+  game._autoLoot = (drops) => { loot = drops; };
+  t.mock.method(Math, 'random', () => 0.01);
+  for (const [boss, cls] of [
+    ['sergeant_ketam', 'ns_regular'], ['datin_berang', 'firefighter'],
+    ['gagak_hawker_boss', 'estate_technician'], ['jago_rooster_king', 'florist'],
+    ['kenyalang_ubin', 'wildlife_rescuer'],
+  ]) {
+    const id = `sig_${boss}_${cls}`;
+    game.rollDrops(dummy(game, boss));
+    assert.ok(loot.some(([item]) => item === id), id);
+    assert.equal(ITEMS[id].signature.classId, cls);
+    assert.ok(sigBarred(game.jobClass, id));
+  }
 });
 
 test('every ordinary profession weapon and tackle box drops at its tier in the world', (t) => {

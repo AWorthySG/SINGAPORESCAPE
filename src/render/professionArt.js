@@ -2,7 +2,7 @@ import { weaponTypeOf } from '../data/classes.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { drawPictureTool } from './heroanim.js';
 import { heroLit } from './herolight.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldMotion, hoseNozzlePoint } from './heldWeapons.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 
 // [elbow x, elbow y, grip x, grip y] in the original cutout. The sleeve and
@@ -173,7 +173,7 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
       if (drawHeldItem(ctx, item, hx, hy, angle, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
         if (carbine) drawHeldCue(ctx, item, hx, hy, { ...motion, angle });
         if (!off && opts.professionHand && anim?.attackSerial && ctx.getTransform) {
-          const release = hose ? heldArtPoint(item, hx, hy, angle, .91, .31) : [hx, hy];
+          const release = hose ? hoseNozzlePoint(item, hx, hy, angle) : [hx, hy];
           heroCanvasPoint(ctx, ...release, opts.professionHand);
           opts.professionHand.serial = anim.attackSerial;
         }

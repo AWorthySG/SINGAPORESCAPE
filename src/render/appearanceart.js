@@ -1,7 +1,7 @@
 import { drawGripHand, drawPictureTool, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, hoseNozzlePoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { weaponTypeOf } from '../data/classes.js';
 
@@ -67,7 +67,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     if (shown) {
       drawHeldCue(ctx, id, px, py, m);
       if (mascot && opts.professionHand && type === 'rescue_hose') {
-        recordCast(...heldArtPoint(id, px, py, m.angle, .91, .31));
+        recordCast(...hoseNozzlePoint(id, px, py, m.angle));
       }
     }
     ctx.globalAlpha = prev;

@@ -20,6 +20,11 @@ const DEFINITIONS = {
   sig_needlewing_matriarch: ['Dusk in the Pines', ['far', 6, 6, 4]],
   sig_canopy_lantern: ['Glow Beneath the Leaves', ['playerHigh', 85, 10, 3]],
   sig_eclipse_archivist: ['Recorded in Shadow', ['elite', null, 8, 0, 6], ['sundered', null, 6]],
+  sig_sergeant_ketam_ns_regular: ['Crabline Watch', ['far', 3, 6, 0, 2]],
+  sig_datin_berang_firefighter: ['Reservoir Spray', ['foeHigh', 80, 6, 2]],
+  sig_gagak_hawker_boss_estate_technician: ['Stall Repair', ['armoured', 20, 5, 0, 3]],
+  sig_jago_rooster_king_florist: ['Morning Cockscomb', ['unengaged', null, 7, 1]],
+  sig_kenyalang_ubin_wildlife_rescuer: ['Canopy Rescue', ['far', 4, 5, 3]],
   // Rogue daggers favour openers, weak points and finishing wounds.
   sig_spirit_of_badang_rogue: ['Mountain Splinter', ['unengaged', null, 12, 6], ['foeLow', 25, 8]],
   sig_harimau_jadian: ['Were-Tiger Ambush', ['unengaged', null, 10, 5]],
@@ -224,7 +229,8 @@ const professionRules = {
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const ranks = {};
 for (const { id, boss, classId } of [...LATE_SIGS, ...EXPANDED_SIGS]) {
-  if (!PROFESSION_BY_ID[classId]) continue;
+  // Authored starter passives leave the existing profession rank order intact.
+  if (!PROFESSION_BY_ID[classId] || DEFINITIONS[id]) continue;
   const [name, rule] = professionRules[classId];
   const rank = ranks[classId] || 0;
   DEFINITIONS[id] = [`${bossNames[boss]} ${name}`, rule(rank)];

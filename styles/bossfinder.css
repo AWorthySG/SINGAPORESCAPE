@@ -37,7 +37,7 @@ span.bf-pic { display: inline-flex; align-items: center; justify-content: center
 .bf-diff.warn { background: var(--warn-bg); color: var(--warn); }
 .bf-diff.danger { background: var(--danger-bg); color: var(--danger); }
 .bf-sig { background: var(--info-bg); color: var(--info); border-color: var(--info); }
-.bf-sig svg, .bf-sig img { width: 16px; height: 16px; }
+.bf-sig svg, .bf-sig img { width: 16px; height: 16px; flex: none; }
 .bf-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .bf-acts .wm-go { margin: 0; min-height: 40px; min-width: 64px; }
 .bf-acts .bf-alt { background: var(--aw-card); color: var(--aw-text); border: 2px solid var(--aw-ink); box-shadow: var(--shadow-btn); }

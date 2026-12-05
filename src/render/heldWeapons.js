@@ -23,6 +23,11 @@ const STICKER_POSE = {
   sig_gagak_hawker_boss: [24, 0.725, 0.28125, -0.16],
   sig_datin_berang: [34, 0.2125, 0.7875, 0.02],
   sig_kenyalang_ubin: [26, 0.725, 0.2, -0.14],
+  sig_sergeant_ketam_ns_regular: [36, .43, .55, .70],
+  sig_datin_berang_firefighter: [33, .61, .18, .28],
+  sig_gagak_hawker_boss_estate_technician: [30, .35, .67, -.15],
+  sig_jago_rooster_king_florist: [25, .47, .14, 0],
+  sig_kenyalang_ubin_wildlife_rescuer: [35, .24, .75, -.06],
 };
 const POSE = {
   dagger: [24, 0.29, 0.70, 0.17],
@@ -90,6 +95,7 @@ const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace'])
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
 const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07], service_carbine: MOUTH.service_carbine };
+const SIGNATURE_MOUTH = { sig_sergeant_ketam_ns_regular: [.865, .136], sig_datin_berang_firefighter: [.857, .134] };
 // The nocks on the painted silhouette, in sticker coordinates. The stock
 // and the foregrip are also sampled in this space so they turn with the art.
 const BOW_TIPS = { shortbow: [.83, .22, .24, .87], longbow: [.75, .13, .27, .9] };
@@ -340,6 +346,10 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
 
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
 
+export function hoseNozzlePoint(id, hx, hy, angle) {
+  return aimPoint(id, hx, hy, SIGNATURE_MOUTH[id] ?? [.91, .31]);
+}
+
 function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {
   const [u, v, u2, v2] = bowTips(id, type);
   const top = heldArtPoint(id, hx, hy, angle, u, v);
@@ -393,7 +403,7 @@ export function drawHeldCue(ctx, id, hx, hy, motion) {
     const tip = aimPoint(id, hx, hy, angle, branded ? [.2, .65] : [.77, .32]);
     paintAmmo(ctx, start, tip, loaded);
   } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
-    const [u, v] = aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type];
+    const [u, v] = SIGNATURE_MOUTH[id] ?? (aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type]);
     const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
     ctx.save();
     ctx.translate(x, y);
