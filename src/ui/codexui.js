@@ -19,7 +19,7 @@ import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
-import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
+import { cutoutPortrait, hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
   CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
   isDiscovered, killsOf, championCapable, chanceText, dropPercent, nearestSpawn,
@@ -64,7 +64,13 @@ function artHTML(id, cls, seen) {
   // A borrowed picture wears its recolouring (not on a silhouette, which has its own filter).
   let tint = null;
   try { tint = seen ? portraitFor(id, d)?.tint : null; } catch { tint = null; }
-  return `<img class="${cls}${seen ? '' : ' cx-silhouette'}" ${hasWhiteMatte(src) ? 'data-cutout-src' : 'src'}="${esc(src)}"${tint ? ` style="filter:${esc(tint)}"` : ''} alt="${seen ? esc(d.name) : 'Unknown creature'}" loading="lazy" decoding="async" />`;
+  const matte = hasWhiteMatte(src);
+  const deferred = matte && cls === 'cx-thumb';
+  const source = matte ? `data-cutout-src="${esc(src)}"` : '';
+  const image = `<img class="${cls}${seen ? '' : ' cx-silhouette'}" ${source}${!matte || deferred ? ` src="${esc(src)}"` : ''}${tint ? ` style="filter:${esc(tint)}"` : ''} alt="${seen ? esc(d.name) : 'Unknown creature'}" loading="lazy" decoding="async" />`;
+  if (!deferred) return image;
+  const fallback = seen ? RACES[codexRaceId(id)]?.icon || '?' : '?';
+  return `<span class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">${fallback}</span>${image}</span>`;
 }
 const codexRaceId = (id) => raceOf(getNpc(id), id);
 const CODEX_SET = new Set(CODEX_IDS);
@@ -114,10 +120,20 @@ export function codexRowHTML(game, id) {
     `<span class="cx-kc">${seen ? `${formatNumber(k)} kill${k === 1 ? '' : 's'}` : 'Undiscovered'}</span></button>`;
 }
 
+const resultCount = (n) => n === CODEX_IDS.length ? `All ${formatNumber(n)} creatures` : `${formatNumber(n)} of ${formatNumber(CODEX_IDS.length)} creatures`;
+
+/** Build just the requested rows, including the label for the next page. */
+export function codexListPage(game, ids, start = 0, size = PAGE_SIZE) {
+  const page = ids.slice(start, start + size);
+  const remaining = Math.max(0, ids.length - start - page.length);
+  return {
+    html: page.map((id) => codexRowHTML(game, id)).join(''),
+    more: remaining ? `Show ${Math.min(PAGE_SIZE, remaining)} more (${formatNumber(remaining)} left)` : '',
+  };
+}
+
 /** The list page: a count, the first `st.shown` matches, and Show more. */
-export function codexListHTML(game, st) {
-  const ids = codexList(game, st);
-  const shown = ids.slice(0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE));
+export function codexListHTML(game, st, ids = codexList(game, st)) {
   // Seen only (how it opens) and nothing met yet: a friendly word and a way
   // to the silhouettes, not "0 of 814" over an empty page.
   if (!ids.length && st.disc === 'seen' && !st.search && activeFilterCount(st) === 0) {
@@ -125,11 +141,31 @@ export function codexListHTML(game, st) {
       + '<span>Defeat a monster and it joins your Codex, with its picture, stats and drops.</span>'
       + '<button type="button" class="cx-reset cx-show-unseen">Show the ones still to find</button></div>';
   }
-  let html = `<div class="cx-count">${ids.length === CODEX_IDS.length ? `All ${formatNumber(ids.length)} creatures` : `${formatNumber(ids.length)} of ${formatNumber(CODEX_IDS.length)} creatures`}</div>`;
+  let html = `<div class="cx-count">${resultCount(ids.length)}</div>`;
   if (!ids.length) return html + '<div class="modal-hint">No creatures match these filters.</div>';
-  html += `<div class="cx-list">${shown.map((id) => codexRowHTML(game, id)).join('')}</div>`;
-  if (shown.length < ids.length) html += `<button type="button" class="cx-more">Show ${Math.min(PAGE_SIZE, ids.length - shown.length)} more (${formatNumber(ids.length - shown.length)} left)</button>`;
+  const page = codexListPage(game, ids, 0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE));
+  html += `<div class="cx-list">${page.html}</div>`;
+  if (page.more) html += `<button type="button" class="cx-more">${page.more}</button>`;
   return html;
+}
+
+/** The browser starts the lazy sprite request near the scroll viewport.
+ *  Keep its placeholder until the clean, transparent thumbnail is loaded. */
+function loadListPortraits(root) {
+  for (const img of root.querySelectorAll('.cx-lazy-thumb img')) {
+    const prepare = () => {
+      if (!img.naturalWidth) return;
+      const show = () => img.parentElement?.classList.add('ready');
+      const source = img.dataset.cutoutSrc;
+      cutoutPortrait(source, (clean) => {
+        if (clean === source) { show(); return; }
+        img.addEventListener('load', show, { once: true });
+        img.src = clean;
+      });
+    };
+    if (img.complete) prepare();
+    else img.addEventListener('load', prepare, { once: true });
+  }
 }
 
 const stat = (label, value, hint = '') => `<div class="cx-stat"${hint ? ` title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
@@ -244,18 +280,50 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   // No section asked for: the one it was left on (remembered: windowease.js).
   st.view = st.id ? 'monsters' : view || st.view || 'monsters';
   if (article !== undefined) cst.id = article;
-  let listEl = null, listBody = null;
+  let listEl = null, searchTimer = null, rendered = [];
 
-  const drawList = () => {
+  const drawList = (ids = codexList(game, st)) => {
+    clearTimeout(searchTimer);
+    searchTimer = null;
     if (!listEl) return;
-    listEl.innerHTML = codexListHTML(game, st);
-    loadCutoutPortraits(listEl);
-    // The empty Seen list's button: every creature, silhouettes and all.
-    listEl.querySelector('.cx-show-unseen')?.addEventListener('click', () => { st.disc = 'all'; st.shown = PAGE_SIZE; render(listBody); });
-    listEl.querySelector('.cx-more')?.addEventListener('click', () => {
-      // Keep the scroll where it is and just add the next page underneath.
-      st.shown = (st.shown || PAGE_SIZE) + PAGE_SIZE; drawList();
-    });
+    listEl.innerHTML = codexListHTML(game, st, ids);
+    loadListPortraits(listEl);
+    rendered = ids.slice(0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE)).map((id) => ({ id, kills: killsOf(game, id) }));
+  };
+
+  const queueList = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchTimer = null;
+      if (ui.modal?.render === render && listEl?.isConnected) drawList();
+    }, 80);
+  };
+
+  const showMore = (body, button, keepFocus = body.ownerDocument.activeElement === button) => {
+    const ids = codexList(game, st);
+    const start = rendered.length;
+    const scroll = body.scrollTop;
+    st.shown = start + PAGE_SIZE;
+    // Kills can change discovery or sort order during auto battle.
+    if (rendered.some(({ id, kills }, i) => id !== ids[i] || kills !== killsOf(game, id))) drawList(ids);
+    else {
+      const page = codexListPage(game, ids, start);
+      const newRows = document.createElement('template');
+      newRows.innerHTML = page.html;
+      loadListPortraits(newRows.content);
+      listEl.querySelector('.cx-list').appendChild(newRows.content);
+      rendered.push(...ids.slice(start, st.shown).map((id) => ({ id, kills: killsOf(game, id) })));
+      const count = listEl.querySelector('.cx-count');
+      const text = resultCount(ids.length);
+      if (count.textContent !== text) count.textContent = text;
+      if (page.more) button.textContent = page.more;
+      else button.remove();
+    }
+    body.scrollTop = scroll;
+    if (keepFocus) {
+      const rows = listEl.querySelector('.cx-list')?.children;
+      (rows?.[start] || rows?.[rows.length - 1] || body.querySelector('.cx-search'))?.focus({ preventScroll: true });
+    }
   };
 
   const control = (tag, cls, attrs = {}) => {
@@ -278,11 +346,17 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     const guides = control('div', 'cx-guide-links');
     if (ui.openBossFinder) {
       const finder = control('button', 'wm-go', { type: 'button', textContent: 'Boss Finder' });
-      finder.addEventListener('click', () => ui.openBossFinder({ back: ui.rememberModal?.(finder), backLabel: 'Monster Codex' }));
+      finder.addEventListener('click', () => {
+        if (searchTimer !== null) drawList();
+        ui.openBossFinder({ back: ui.rememberModal?.(finder), backLabel: 'Monster Codex' });
+      });
       guides.appendChild(finder);
     }
     const debuffs = control('button', 'wm-go', { type: 'button', textContent: 'Combat Debuffs' });
-    debuffs.addEventListener('click', () => openCompendium(ui, 'combat-debuffs', { back: ui.rememberModal?.(debuffs), backLabel: 'Monster Codex' }));
+    debuffs.addEventListener('click', () => {
+      if (searchTimer !== null) drawList();
+      openCompendium(ui, 'combat-debuffs', { back: ui.rememberModal?.(debuffs), backLabel: 'Monster Codex' });
+    });
     guides.appendChild(debuffs);
     body.appendChild(guides);
     // The search on a row of its own; under it a Filters chip (with how many
@@ -290,7 +364,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     const bar = control('div', 'cx-filters');
     const search = control('input', 'bank-search cx-search', { placeholder: 'Search creatures…', value: st.search || '', type: 'search' });
     search.setAttribute('aria-label', 'Search creatures');
-    search.addEventListener('input', () => { st.search = search.value; st.shown = PAGE_SIZE; drawList(); });
+    search.addEventListener('input', () => { st.search = search.value; st.shown = PAGE_SIZE; queueList(); });
     body.appendChild(search);
     const n = activeFilterCount(st);
     const chip = control('button', `cx-filter-chip${st.filtersOpen ? ' open' : ''}${n ? ' set' : ''}`, { type: 'button', innerHTML: `Filters${n ? ` <b>${n}</b>` : ''} <i aria-hidden="true">&#9662;</i>` });
@@ -313,7 +387,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     for (const key of ['minLevel', 'maxLevel']) {
       const inp = control('input', 'bank-search cx-lvl', { type: 'number', min: 1, inputMode: 'numeric', placeholder: key === 'minLevel' ? 'min' : 'max', value: st[key] ?? '' });
       inp.setAttribute('aria-label', key === 'minLevel' ? 'Lowest level' : 'Highest level');
-      inp.addEventListener('input', () => { const v = parseInt(inp.value, 10); st[key] = Number.isFinite(v) ? v : null; st.shown = PAGE_SIZE; drawList(); });
+      inp.addEventListener('input', () => { const v = parseInt(inp.value, 10); st[key] = Number.isFinite(v) ? v : null; st.shown = PAGE_SIZE; queueList(); });
       lv.appendChild(inp);
       if (key === 'minLevel') lv.insertAdjacentHTML('beforeend', '<span>–</span>');
     }
@@ -322,12 +396,24 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     reset.addEventListener('click', () => { const keep = st.sort; Object.assign(st, defaultCodexState(), { sort: keep, filtersOpen: true }); render(body); });
     bar.appendChild(reset);
     body.appendChild(bar);
-    listBody = body;
     listEl = control('div', 'cx-results');
-    // One listener for every row (rows come and go as the filters change).
+    // One listener for every row, including the pages added later.
     listEl.addEventListener('click', (ev) => {
-      const row = ev.target.closest?.('.cx-row');
-      if (row) { st.id = row.dataset.id; st.listScroll = body.scrollTop; render(body); body.scrollTop = 0; }
+      const row = ev.target.closest?.('.cx-row'), id = row?.dataset.id;
+      const more = ev.target.closest?.('.cx-more');
+      if (searchTimer !== null) {
+        const hadFocus = listEl.contains(body.ownerDocument.activeElement);
+        drawList();
+        const next = more && listEl.querySelector('.cx-more');
+        if (next) { showMore(body, next, hadFocus); return; }
+        if (!id || !rendered.some((result) => result.id === id)) {
+          if (hadFocus) search.focus({ preventScroll: true });
+          return;
+        }
+      }
+      if (more) { showMore(body, more); return; }
+      if (ev.target.closest?.('.cx-show-unseen')) { st.disc = 'all'; st.shown = PAGE_SIZE; render(body); return; }
+      if (id) { st.id = id; st.listScroll = body.scrollTop; render(body); body.scrollTop = 0; }
     });
     body.appendChild(listEl);
     drawList();
@@ -379,6 +465,8 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   // The Monsters | Compendium switch over the list (an entry has its Back button instead).
   const flip = (body, v) => { st.view = v; render(body); body.scrollTop = 0; };
   const render = (body) => {
+    clearTimeout(searchTimer);
+    searchTimer = null;
     const title = VIEW_TITLE[st.view] || 'Monster Codex';
     ui.setModalBack?.(back, backLabel);
     if (ui.modal) ui.modal.title = title;

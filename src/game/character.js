@@ -77,11 +77,11 @@ export class Character {
   /** Where the body should be pushed this instant: a swing's lunge (a small
    *  wind-up back, a quick strike out toward the target, then an eased return)
    *  plus any hit knockback easing home. Written into `out` when given. */
-  _rawOffset(out = { x: 0, y: 0 }) {
+  _rawOffset(out = { x: 0, y: 0 }, swingWeight = 1) {
     let x = 0, y = 0;
     const beats = swingBeats(this.swingProgress());
     if (beats) {
-      const amp = -1.2 * beats.wind + 5 * beats.hit;
+      const amp = (-1.2 * beats.wind + 5 * beats.hit) * swingWeight;
       x += this.lungeDX * amp; y += this.lungeDY * amp;
     }
     if (this.knock > 0 && !(this.strikeWait > 0)) {   // pushed back by a hit, easing home

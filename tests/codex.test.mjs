@@ -16,7 +16,7 @@ import { overworldMonsterDef } from '../src/game/npc.js';
 import {
   CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
 } from '../src/game/codex.js';
-import { codexListHTML, codexEntryHTML, codexProgressHTML, defaultCodexState, monsterAtScreen, PAGE_SIZE } from '../src/ui/codexui.js';
+import { codexListHTML, codexListPage, codexRowHTML, codexEntryHTML, codexProgressHTML, defaultCodexState, monsterAtScreen, PAGE_SIZE } from '../src/ui/codexui.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -149,6 +149,11 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   const list = codexListHTML(game, st);
   assert.equal((list.match(/class="cx-row[ "]/g) || []).length, PAGE_SIZE, 'only one page of rows');
   assert.ok(list.includes('cx-more'), 'with a Show more button');
+  const ids = codexList(game, st);
+  const next = codexListPage(game, ids, PAGE_SIZE);
+  assert.deepEqual([...next.html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]), ids.slice(PAGE_SIZE, PAGE_SIZE * 2), 'only the next page is appended');
+  const last = codexListPage(game, ids, ids.length - 1);
+  assert.equal(last.more, '', 'there is no Show more after the last row');
   assert.ok(codexListHTML(game, { ...st, shown: PAGE_SIZE * 2 }).match(/class="cx-row[ "]/g).length === PAGE_SIZE * 2);
   assert.ok(codexProgressHTML(game).includes(`1 / ${CODEX_IDS.length}`));
   for (const id of CODEX_IDS) assert.doesNotThrow(() => codexEntryHTML(game, id), id);
@@ -161,6 +166,13 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   const hit = monsterAtScreen({ camera: cam, npcs: [n] }, (n.x + 0.5) * 32, (n.y + 0.5) * 32 - 10, 32);
   assert.equal(hit, n);
   assert.equal(monsterAtScreen({ camera: cam, npcs: [n] }, (n.x + 6) * 32, n.y * 32, 32), null);
+});
+
+test('matted Codex thumbnails have a placeholder while native lazy loading starts', () => {
+  const row = codexRowHTML(freshGame(), 'drowned_admiral');
+  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">\?<\/span>/);
+  assert.match(row, /data-cutout-src="[^"]*drowned_admiral\.webp[^"]*" src="[^"]*drowned_admiral\.webp[^"]*"/);
+  assert.match(row, /alt="Unknown creature" loading="lazy"/);
 });
 
 test('discovered monsters show one conditional champion roll and compare every style reward', () => {

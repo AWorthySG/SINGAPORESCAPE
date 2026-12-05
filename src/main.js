@@ -20,7 +20,7 @@ import { installCinematicUI } from './ui/cinematicui.js';
 import { cloud } from './game/cloud.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
-import { FxGovernor, slowFrames, shouldScaleDown, judgeFrames, TRIM_OFF_HOLD } from './render/governor.js';
+import { FxGovernor, judgeFrames } from './render/governor.js';
 import { preloadFx } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 
@@ -180,7 +180,7 @@ input.onKey((e) => {
 // Resize handling with device-pixel-ratio scaling for crisp rendering.
 // Drawing cost grows with the canvas's pixel count, so it is kept within a
 // budget: big or very sharp screens draw at a slightly lower resolution (the
-// browser scales it up). `autoScale` drops further if frames keep running slow.
+// browser scales it up). `autoScale` adapts if frames keep running slow.
 const PIXEL_BUDGET = 2.4e6;
 let autoScale = 1;
 let sceneNeedsRedraw = true;
@@ -190,8 +190,9 @@ function resize() {
   // but would cost more than twice the fill-rate per frame.
   const budget = Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h));
   const dpr = Math.max(0.6, Math.min(game.lowFx ? 1 : 2, window.devicePixelRatio || 1, budget) * autoScale);
-  canvas.width = Math.floor(w * dpr);
-  canvas.height = Math.floor(h * dpr);
+  const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   sceneNeedsRedraw = true;
   // Zoom the world in so it never looks far away: at most VIEW_TILES tiles across
   // the shorter side and VIEW_TILES_LONG along the longer one.
@@ -203,34 +204,25 @@ window.addEventListener('resize', resize);
 resize();
 
 // Main loop.
-let last = now(), slowAvg = 16, lastScaleDown = 0, slowTrimUntil = 0, playFrom = -1;
+let last = now(), playFrom = -1;
 const governor = new FxGovernor();
 function frame() {
   const t = now();
-  let dt = t - last;
+  const elapsed = t - last;
   last = t;
-  if (dt > 250) dt = 250; // avoid huge catch-up after a tab switch
+  const dt = Math.min(elapsed, 250); // avoid huge catch-up after a tab switch
   // Only frames of play count toward the trim and the resolution, and not the
   // first few seconds of it (governor.js judgeFrames): the title's loading and
   // the first area being made ready run slow on any phone, and a phone judged
   // by them started play at a lower resolution it didn't need.
   if (title.active) playFrom = -1; else if (playFrom < 0) playFrom = t;
-  const judge = judgeFrames(playFrom >= 0, t - playFrom);
-  // Frames averaging slower than ~30fps for a couple of seconds, with the
-  // extras already trimmed: draw at a lower resolution (a step at a time,
-  // down to 60%; a reload starts afresh).
-  if (dt < 250 && judge) {
-    // (A hitch counts as no worse than a 60ms frame: one teleport or picture
-    // arriving would otherwise trim the extras, and lower the resolution, for nothing.
-    // A device that slow all the time still averages over the line.)
-    slowAvg = slowAvg * 0.97 + Math.min(dt, 60) * 0.03;
-    if (shouldScaleDown(slowAvg, game.fxTrim) && autoScale > 0.6 && t - lastScaleDown > 2500) {
-      autoScale = Math.max(0.6, autoScale - 0.15); lastScaleDown = t; slowAvg = 20; resize();
-    }
-  }
+  const judge = !document.hidden && judgeFrames(playFrom >= 0, t - playFrom);
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
   try {
+    // Apply a quality change just before drawing, so reallocating the canvas
+    // never clears the frame the player is about to see.
+    if (autoScale !== governor.scale) { autoScale = governor.scale; resize(); }
     // Settings > Show performance times the update and the drawing (perfhud.js);
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
@@ -260,14 +252,9 @@ function frame() {
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
     if (!loadingTitle && !holdWorld) ui.renderMinimap();
-    // Frames whose work keeps running long trim the decorative extras (governor.js).
-    // So do frames that keep arriving slowly whatever the work (a phone whose
-    // painting can't keep up): the extras go before the resolution does.
-    // It holds for a while once on (TRIM_OFF_HOLD), so it doesn't flicker.
-    if (judge) {
-      if (slowFrames(slowAvg)) slowTrimUntil = t + TRIM_OFF_HOLD;
-      game.fxTrim = governor.frame(now() - t, t) || t < slowTrimUntil;
-    }
+    // Let decoration go before lowering resolution, and recover both only
+    // after the game's work and its frame intervals have settled.
+    if (judge) game.fxTrim = governor.frame(now() - t, t, elapsed);
     ph?.frame(t, p1 - p0, p3 - p2);   // last, so the readout's own work isn't timed as the frame's
   } catch (err) {
     if (!frameErrorLogged) { frameErrorLogged = true; console.error('Frame error (the game keeps running):', err); }
@@ -280,7 +267,7 @@ requestAnimationFrame(frame);
 // Save when the tab is hidden or closed, so nothing since the last autosave
 // (up to ~30s) is lost. Phones often kill a background tab without warning.
 const saveOnLeave = () => { if (!game.pendingStyleChoice) saveGame(game); };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { governor.pause(); saveOnLeave(); } });
 window.addEventListener('pagehide', saveOnLeave);
 // A save imported in another tab: this tab's game would autosave the old
 // character back over it, so it stops saving and asks for a reload.

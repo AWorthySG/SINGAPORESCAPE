@@ -74,20 +74,27 @@ export function itemRowHTML(game, id, named = false) {
     `<span class="cx-kc">${seen ? (it.value ? `${formatNumber(it.value)} gp` : '') : 'Not found'}</span></button>`;
 }
 
-/** The Items list: progress, shelves, search, a page of rows. */
-export function itemsListHTML(game, st) {
+function itemMatches(game, st) {
   let ids = searchItems(game, st), fixed = null;
   // A typo finds nothing by name: read it as the nearest word the game knows.
   if (!ids.length && String(st.search || '').trim()) {
     fixed = correctQuery(game, st.search);
     if (fixed) ids = searchItems(game, { ...st, search: fixed });
   }
+  return { ids, fixed, named: !!String(st.search || '').trim() };
+}
+
+const itemCount = (n, fixed) => `${formatNumber(n)} item${n === 1 ? '' : 's'}${fixed && n ? ` for <b>${esc(fixed)}</b>` : ''}`;
+const itemMore = (left) => `Show ${Math.min(ITEM_PAGE, left)} more (${formatNumber(left)} left)`;
+const itemRows = (game, ids, named) => ids.map((id) => itemRowHTML(game, id, named)).join('');
+
+/** The Items list: progress, shelves, search, a page of rows. */
+export function itemsListHTML(game, st, { ids, fixed, named } = itemMatches(game, st)) {
   const shown = ids.slice(0, Math.max(ITEM_PAGE, st.shown || ITEM_PAGE));
-  const named = !!String(st.search || '').trim();
-  let html = `<div class="cx-count">${formatNumber(ids.length)} item${ids.length === 1 ? '' : 's'}${fixed && ids.length ? ` for <b>${esc(fixed)}</b>` : ''}</div>`;
+  let html = `<div class="cx-count">${itemCount(ids.length, fixed)}</div>`;
   if (!ids.length) return html + '<div class="modal-hint">No items match.</div>';
-  html += `<div class="cx-list">${shown.map((id) => itemRowHTML(game, id, named)).join('')}</div>`;
-  if (shown.length < ids.length) html += `<button type="button" class="cx-more" data-more="1">Show ${Math.min(ITEM_PAGE, ids.length - shown.length)} more (${formatNumber(ids.length - shown.length)} left)</button>`;
+  html += `<div class="cx-list">${itemRows(game, shown, named)}</div>`;
+  if (shown.length < ids.length) html += `<button type="button" class="cx-more" data-more="1">${itemMore(ids.length - shown.length)}</button>`;
   return html;
 }
 
@@ -213,16 +220,56 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
   body.innerHTML = encyclopediaPageHTML(ui, view, { headerBack });
   const wrap = body.querySelector?.('.ency-wrap');
   if (!wrap) return;
+  let searchPending = false;
   const redraw = (top = false) => { const sc = body.scrollTop; renderEncyclopedia(ui, body, view, flip, { back }); body.scrollTop = top ? 0 : sc; };
   const toList = (list) => {
     const section = st[list], key = list === 'search' ? 'shop' : 'id';
-    const id = section[key];
+    const id = list === 'items' ? section.listFocus || section.id : section[key];
     section[key] = null;
+    if (list === 'items') section.listFocus = null;
     redraw(true);
     body.scrollTop = section.listScroll || 0;
     const data = list === 'items' ? 'item' : list === 'places' ? 'region' : 'shop';
     const origin = [...body.querySelectorAll?.(`[data-${data}]`) || []].find((node) => node.dataset[data] === id);
     (origin || body.querySelector('[data-search]'))?.focus?.({ preventScroll: true });
+  };
+  const refreshList = (matches) => {
+    searchPending = false;
+    const results = wrap.querySelector('.ency-results');
+    if (results) results.innerHTML = itemsListHTML(game, st.items, matches);
+  };
+  const showMore = (button) => {
+    const results = wrap.querySelector('.ency-results');
+    if (!results) return;
+    const keepFocus = body.ownerDocument?.activeElement === button;
+    if (searchPending) refreshList();
+    const grid = results.querySelector('.cx-list');
+    const more = results.querySelector('[data-more]');
+    if (!grid || !more) {
+      if (keepFocus) wrap.querySelector('[data-search="items"]')?.focus({ preventScroll: true });
+      return;
+    }
+    const matches = itemMatches(game, st.items);
+    const { ids, fixed, named } = matches;
+    const start = grid.children.length, scroll = body.scrollTop;
+    st.items.shown = start + ITEM_PAGE;
+    // Discovery can change the filtered list while this screen is open.
+    if (Array.from(grid.children).some((row, i) => row.dataset.item !== ids[i]
+      || row.classList.contains('unseen') === !!game.discovery?.items.has(ids[i]))) refreshList(matches);
+    else {
+      const page = ids.slice(start, st.items.shown);
+      grid.insertAdjacentHTML('beforeend', itemRows(game, page, named));
+      const count = results.querySelector('.cx-count'), label = itemCount(ids.length, fixed);
+      if (count.innerHTML !== label) count.innerHTML = label;
+      const left = ids.length - start - page.length;
+      if (left > 0) more.textContent = itemMore(left);
+      else more.remove();
+    }
+    body.scrollTop = scroll;
+    if (keepFocus) {
+      const rows = results.querySelector('.cx-list')?.children;
+      (rows?.[start] || rows?.[rows.length - 1] || wrap.querySelector('[data-search="items"]'))?.focus({ preventScroll: true });
+    }
   };
   if (headerBack) {
     const label = view === 'items' && st.items.id ? 'All items' : view === 'places' && st.places.id ? 'All places'
@@ -242,7 +289,10 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
     if (d.quest) { ui.closeModal?.(); ui.showPanelView?.('quests'); return; }
     if (d.questgo) { ui.closeModal?.(); game.questTravel?.(d.questgo); return; }
     if (d.item) {
-      if (!its.id) its.listScroll = body.scrollTop;
+      if (!its.id) {
+        its.listScroll = view === 'items' ? body.scrollTop : 0;
+        its.listFocus = view === 'items' ? d.item : null;
+      }
       its.id = d.item;
       its.allDrops = its.allBoss = its.allChampions = its.allSignatures = its.allClassDrops = its.allMatchedGear = its.allThen = false;
       noteRecent(ui, 'item', d.item);
@@ -250,7 +300,7 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
       return;
     }
     if (d.region) { if (!st.places.id && view === 'places') st.places.listScroll = body.scrollTop; st.places.id = d.region; noteRecent(ui, 'region', d.region); if (view !== 'places') flip?.('places'); else redraw(true); return; }
-    if (d.more) { its.shown = (its.shown || ITEM_PAGE) + ITEM_PAGE; refreshList(); return; }
+    if (d.more) { showMore(t); return; }
     if (d.cat) { its.cat = d.cat; its.shown = ITEM_PAGE; redraw(); return; }
     if (d.all) { its[d.all] = true; redraw(); return; }
     if (d.allthen) { its.allThen = true; redraw(); return; }
@@ -271,14 +321,25 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
     if (d.article) { noteRecent(ui, 'article', d.article); openCompendium(ui, d.article); return; }
     if (d.skill) { openSkillGuide(ui, d.skill, { back: ui.rememberModal?.(t) }); }
   });
-  // The search boxes redraw only their list, so they keep focus (and the phone keyboard).
-  const refreshList = () => { const r = wrap.querySelector('.ency-results'); if (r) r.innerHTML = itemsListHTML(game, st.items); };
-  wrap.querySelector('[data-search="items"]')?.addEventListener('input', (e) => { st.items.search = e.target.value; st.items.shown = ITEM_PAGE; refreshList(); });
+  // Batch typing on the existing HUD queue and keep the controls mounted.
+  const queueSearch = (draw) => {
+    searchPending = true;
+    const run = () => {
+      if (!searchPending || body.querySelector('.ency-wrap') !== wrap) return;
+      searchPending = false;
+      draw();
+    };
+    if (typeof ui._soon === 'function') ui._soon('encySearch', run, 80);
+    else run();
+  };
+  wrap.querySelector('[data-search="items"]')?.addEventListener('input', (e) => { st.items.search = e.target.value; st.items.shown = ITEM_PAGE; queueSearch(refreshList); });
   wrap.querySelector('[data-disc]')?.addEventListener('change', (e) => { st.items.disc = e.target.value; st.items.shown = ITEM_PAGE; refreshList(); });
   wrap.querySelector('[data-search="all"]')?.addEventListener('input', (e) => {
     st.search.query = e.target.value;
-    const r = wrap.querySelector('.ency-search-results');
-    if (r) r.innerHTML = searchResultsHTML(ui, st.search.query);
+    queueSearch(() => {
+      const r = wrap.querySelector('.ency-search-results');
+      if (r) r.innerHTML = searchResultsHTML(ui, st.search.query);
+    });
   });
 }
 
@@ -292,6 +353,8 @@ export function openEntry(ui, kind, id, { back, backLabel } = {}) {
   if (kind === 'item' && ITEMS[id]) {
     const items = st.items;
     items.id = id;
+    items.listFocus = null;
+    items.listScroll = 0;
     items.allDrops = items.allBoss = items.allChampions = items.allSignatures = items.allClassDrops = items.allMatchedGear = items.allThen = false;
     noteRecent(ui, 'item', id);
     openCodex(ui, null, { view: 'items', back, backLabel });

@@ -3,13 +3,11 @@
 // low-graphics versions (reflections in the water, ambient critters, weather
 // particles, the second foam layer, the moving parts of pack monsters, and all
 // of ambient.js: the breeze, water glints, flocks, town birds, hawker cats,
-// steam and drifting leaves) until
-// things are quick again. The pictures themselves, lighting and effects are
-// never touched, so on a machine that keeps up the look is exactly as before.
-// It works on the frame's work time rather than the
-// time between frames, so a screen capped at 30fps (an iPhone in Low Power
-// Mode) isn't mistaken for a slow one. Resolution is a separate, later step
-// (main.js scales the canvas down when frames stay very slow).
+// steam and drifting leaves) until things are quick again. Core combat cues
+// and the painted sprite art remain in their own draw passes.
+// Work time and the time between frames measure different bottlenecks. A
+// screen capped at 30fps (an iPhone in Low Power Mode) can still come back to
+// full quality. Resolution only changes once decoration has stepped down.
 
 // Frames that keep coming slower than this (ms between them, smoothed) also
 // trim, whatever the game's own work: a phone whose painting can't keep up
@@ -20,7 +18,7 @@ export const SLOW_FRAME_MS = 36;
 export function slowFrames(slowAvg) { return slowAvg > SLOW_FRAME_MS; }
 /** Whether to lower the resolution: frames still slower than ~30fps with the
  *  extras already trimmed (the picture's sharpness is the last thing to go). */
-export function shouldScaleDown(slowAvg, trimmed) { return slowAvg > 33 && trimmed; }
+export function shouldScaleDown(slowAvg, trimmed) { return !!trimmed && slowFrames(slowAvg); }
 
 /** How long after play starts before frames count toward the trim and the
  *  resolution: the first area's ground, pictures and monster outlines are
@@ -35,21 +33,68 @@ export const TRIM_ON_MS = 14;       // average work above this (ms) for TRIM_ON_
 export const TRIM_OFF_MS = 9;       // ...below this for TRIM_OFF_HOLD: back to full
 export const TRIM_ON_HOLD = 1500;
 export const TRIM_OFF_HOLD = 8000;  // slow to come back, so it doesn't flicker on and off
+export const SCALE_DOWN_HOLD = 2500;
+export const SCALE_UP_HOLD = 12000;
+const SCALE_RETRY_DELAY = 20000;    // leave a failed upscale alone for a while
+const SCALES = [1, 0.85, 0.7, 0.6];
+const RECOVERY_FRAME_MS = 34;
+const HOLD = { trim: TRIM_ON_HOLD, untrim: TRIM_OFF_HOLD, down: SCALE_DOWN_HOLD, up: SCALE_UP_HOLD };
 
 export class FxGovernor {
   constructor() {
-    this.avg = 0;        // rolling average work per frame (ms)
     this.trim = false;
-    this._since = null;  // when the wanted state last matched the current one
+    this._step = 0;
+    this._lastUpscale = -Infinity;
+    this._retryAt = -Infinity;
+    this.pause();
   }
 
-  /** Note one frame's work (ms) at time `t` (ms); returns whether to trim. */
-  frame(workMs, t) {
-    if (!(workMs >= 0) || workMs > 250) return this.trim;   // a stall or a tab switch: ignore it
+  get scale() { return SCALES[this._step]; }
+
+  /** Drop timing evidence after a long gap, keeping the current quality. */
+  pause() {
+    this.avg = 0;       // rolling average work per frame (ms)
+    this.frameAvg = 0;  // rolling average presentation interval (ms)
+    this._pending = null;
+    this._since = 0;
+  }
+
+  /** Note one frame at time `t` (ms); returns whether to trim. */
+  frame(workMs, t, frameMs = 0) {
+    if (!(workMs >= 0) || !(frameMs >= 0) || workMs > 250 || frameMs > 250) {
+      this.pause();
+      return this.trim;
+    }
     this.avg = this.avg ? this.avg * 0.95 + workMs * 0.05 : workMs;
-    const want = this.trim ? this.avg > TRIM_OFF_MS : this.avg > TRIM_ON_MS;
-    if (want === this.trim || this._since === null) { this._since = t; return this.trim; }
-    if (t - this._since >= (this.trim ? TRIM_OFF_HOLD : TRIM_ON_HOLD)) { this.trim = want; this._since = t; }
+    if (frameMs) {
+      // Cap a single hitch's contribution so its tail can't make the quality drop.
+      const ms = Math.min(60, frameMs);
+      this.frameAvg = this.frameAvg ? this.frameAvg * 0.97 + ms * 0.03 : ms;
+    }
+    const quiet = this.avg <= TRIM_OFF_MS && this.frameAvg <= RECOVERY_FRAME_MS;
+    let action = null;
+    if (!this.trim) {
+      if (this.avg > TRIM_ON_MS || slowFrames(this.frameAvg)) action = 'trim';
+    } else if (this._step < SCALES.length - 1 && shouldScaleDown(this.frameAvg, this.trim)) {
+      action = 'down';
+    } else if (quiet) {
+      // Recover sprite sharpness before bringing the extra effects back.
+      if (!this._step) action = 'untrim';
+      else if (t >= this._retryAt) action = 'up';
+    }
+    if (action !== this._pending) { this._pending = action; this._since = t; }
+    if (!action || t - this._since < HOLD[action]) return this.trim;
+
+    if (action === 'down') {
+      this._step++;
+      if (t - this._lastUpscale < SCALE_UP_HOLD) this._retryAt = t + SCALE_RETRY_DELAY;
+    } else if (action === 'up') {
+      this._step--;
+      this._lastUpscale = t;
+    } else {
+      this.trim = action === 'trim';
+    }
+    this._pending = null;
     return this.trim;
   }
 }

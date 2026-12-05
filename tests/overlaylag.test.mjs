@@ -134,7 +134,33 @@ test('the water layer is not remade every frame of a fight zoom, and clears all 
   r._drawWaterOverlay(x0, y0, x1, y1, ox, oy, 5300);
   assert.equal(cv.sized, 4, 'resized once');
   assert.ok(cv.width < Math.ceil(16 * TILE * 1.4), 'smaller');
+
+  // Adaptive trim lowers only the decorative water buffer's pixel density.
+  scale = 1.9;
+  g.fxTrim = true;
+  r._drawWaterOverlay(x0, y0, x1, y1, ox, oy, 6000, true);
+  assert.equal(r._waterCache.dpr, 1);
+  scale = 1.91;
+  r._drawWaterOverlay(x0, y0, x1, y1, ox, oy, 6100, true);
+  assert.equal(r._waterCache.t, 6000, 'still ripples are reused across small zoom changes');
+  g.fxTrim = false;
+  r._drawWaterOverlay(x0, y0, x1, y1, ox, oy, 6116);
+  assert.equal(r._waterCache.dpr, scale, 'sharper water comes back with full effects');
 }));
+
+test('adaptive trim limits painted particles while retaining the newest feedback', () => {
+  const ctx = countingCtx(), painted = [];
+  ctx.arc = (x) => painted.push(x);
+  const particles = Array.from({ length: 60 }, (_, x) => ({ x, y: 0, life: 100, maxLife: 100, size: 1 }));
+  const r = { ctx, game: { particles, fxTrim: true } };
+  Renderer.prototype._drawParticles.call(r, 0, 0);
+  assert.deepEqual(painted, particles.slice(24).map((p) => p.x));
+  assert.equal(particles.length, 60, 'drawing did not remove or retime particles');
+  painted.length = 0;
+  r.game.fxTrim = false;
+  Renderer.prototype._drawParticles.call(r, 0, 0);
+  assert.equal(painted.length, particles.length);
+});
 
 test('names and bars skip the off-screen crowd before working anything out, and still catch a walker stepping into view', () => {
   const g = freshGame();

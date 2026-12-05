@@ -4,6 +4,7 @@ import { SKILLS } from '../data/skills.js';
 import { drawTravelDestination, drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
+import { showRouteRequest } from './destinationui.js';
 import { motionOff } from './motion.js';
 import { bossLairs, lairStatus, statusText, worldBossOf, bossDifficulty, DIFFICULTY } from '../game/bossfinder.js';
 
@@ -144,8 +145,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const status = document.createElement('p');
     status.className = 'wm-warn'; status.setAttribute('role', 'status'); status.hidden = true;
     const go = (ride = false) => {
-      status.hidden = onTravel(sel, ride);
-      status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
+      const target = sel;
+      showRouteRequest(status, () => onTravel(target, ride));
     };
     const button = (text, action, extra = '') => {
       const b = document.createElement('button'); b.type = 'button'; b.className = `wm-go ${extra}`;

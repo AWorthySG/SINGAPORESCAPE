@@ -125,13 +125,20 @@ test('the collapsed log loot preview uses the header foreground colour', () => {
 test('the locked ability badge explains its level and returns to the normal cooldown when unlocked', () => {
   const ability = { id: 'ultimate', name: 'Ultimate', key: 'B', unlock: 45 };
   const cooldown = { style: {} };
+  const state = { hidden: true }, progress = { hidden: true, style: {} };
+  const children = { '.ab-cd': cooldown, '.ab-state': state, '.ab-queue-progress': progress };
   const attributes = new Map();
+  const classes = new Map();
   const button = {
-    classList: { toggle() {} }, querySelector: () => cooldown,
+    classList: { toggle: (k, v) => classes.set(k, v) }, querySelector: (selector) => children[selector],
     getAttribute: (k) => attributes.get(k), setAttribute: (k, v) => attributes.set(k, v),
   };
   let unlocked = false;
-  const g = { currentAbilities: () => [ability], abilityCd: { ultimate: 2 }, abilityUnlocked: () => unlocked, canAffordAbility: () => true };
+  let active = false;
+  const g = {
+    currentAbilities: () => [ability], abilityCd: { ultimate: 2 }, abilityUnlocked: () => unlocked,
+    canAffordAbility: () => true, abilityActive: () => active, tickAcc: 500,
+  };
   const ui = { game: g, el: {}, _abilitySig: ability.id, _abilityBtns: { ultimate: button } };
   UI.prototype.renderAbilities.call(ui);
   assert.equal(cooldown.textContent, 'Lv 45');
@@ -142,6 +149,29 @@ test('the locked ability badge explains its level and returns to the normal cool
   assert.equal(cooldown.textContent, '2');
   assert.equal(cooldown.style.height, '50%');
   assert.equal(attributes.get('aria-label'), 'Ultimate (B)');
+
+  g.queuedAbility = { id: ability.id };
+  UI.prototype.renderAbilities.call(ui);
+  assert.equal(state.textContent, 'Queued');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), queued');
+  assert.equal(classes.get('queued'), true);
+  assert.equal(progress.hidden, false);
+  assert.equal(progress.style.animationDuration, '700ms');
+
+  g.queuedAbility = null;
+  g.armedAbility = ability.id;
+  g.abilityCd.ultimate = 0;
+  UI.prototype.renderAbilities.call(ui);
+  assert.equal(state.textContent, 'Armed');
+  assert.equal(classes.get('queued'), false);
+  assert.equal(classes.get('armed'), true);
+  assert.equal(progress.hidden, true);
+
+  g.armedAbility = null;
+  active = true;
+  UI.prototype.renderAbilities.call(ui);
+  assert.equal(state.textContent, 'Active');
+  assert.equal(classes.get('active'), true);
 });
 
 test('locked skill-guide requirements retain the same text opacity as unlocked rows', () => {

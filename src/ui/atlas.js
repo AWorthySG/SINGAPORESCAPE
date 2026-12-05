@@ -1,6 +1,7 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
+import { showRouteRequest } from './destinationui.js';
 
 export const ATLAS_PLACES = GEOGRAPHIC_PLACES.filter((place) => place.kind !== 'fictional');
 const fantasyPlaces = GEOGRAPHIC_PLACES.filter((place) => place.kind === 'fictional');
@@ -46,7 +47,7 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
-export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, travelWarning, resolveDestination, still, makeFavourite }) {
+export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, onSelect, travelWarning, resolveDestination, still, makeFavourite }) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
@@ -124,6 +125,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
     destination = resolveDestination(place);
+    onSelect?.(destination);
     refreshFavourite();
     go.disabled = showTerrain.disabled = !destination;
     ride.hidden = !destination?.station || !!destination.station.access;
@@ -160,8 +162,8 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
   select.addEventListener('change', () => choose(GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
   const travel = (byMrt) => {
-    status.hidden = onTravel(destination, byMrt);
-    status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
+    const target = destination;
+    showRouteRequest(status, () => onTravel(target, byMrt));
   };
   go.addEventListener('click', () => travel(false));
   ride.addEventListener('click', () => travel(true));

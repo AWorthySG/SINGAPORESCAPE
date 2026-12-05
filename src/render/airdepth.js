@@ -134,11 +134,12 @@ export class AirDepth {
   /**
    * The flying shots' shadows, on the flat ground (under everyone). `sun` is
    * shadowVec's (or null), `spellPose` fxdepth.js's (passed in so this module
-   * stays free of the spell art). Low graphics: none.
+   * stays free of the spell art). The adaptive trim and Low graphics skip the
+   * shadows but keep drawing the projectiles themselves.
    */
   drawShotShadows(ctx, game, ox, oy, now, sun, spellPose) {
     this.drawn = 0;
-    if (game.lowFx) return;
+    if (game.lowFx || game.fxTrim) return;
     const a0 = ctx.globalAlpha;
     ctx.fillStyle = SHADE;
     for (const e of game.effects) {

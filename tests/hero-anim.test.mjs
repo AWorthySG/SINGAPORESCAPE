@@ -11,7 +11,7 @@ import { FLETCH } from '../src/data/trades.js';
 import {
   HERO_CLIPS, HERO_CHANNELS, SKILL_ACTION_TYPES, WEAPON_CLIP, DUAL_CLIPS, actionClipId, actionPropId, weaponClipId,
   sampleHeroClip, heroAnimFrame, blendHeroFrame, CLIP_BLEND_MS, FISHING, attachFishing, drawFishingGear, blowMs, strikeClock,
-  drawHeroArm, drawPictureTool, kiteHand, armInFront, propPoint,
+  drawHeroArm, drawPictureTool, kiteHand, armInFront, propPoint, projectileRelease,
 } from '../src/render/heroanim.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { EventBus } from '../src/core/events.js';
@@ -177,6 +177,28 @@ function actingHero(action) {
     noteFacing() { this.faceX = this.facing.dx; } };
   return { player, bus: new EventBus(), attackInterval: () => 1 };
 }
+
+test('approaching a gathering node raises the tool before paying out, then leaves work sparks on that beat', () => {
+  const game = actingHero({ type: 'woodcut', obj: { x: 11, y: 10 } });
+  const particles = [];
+  game._pushParticle = (particle) => particles.push(particle);
+  game.player.isMoving = true;
+  assert.equal(heroAnimFrame(game, 1000).id, 'walk');
+  game.player.isMoving = false;
+  game.tickAcc = 420;
+  const start = heroAnimFrame(game, 1016);
+  assert.equal(start.id, 'woodcut');
+  assert.equal(start.u, 0);
+  assert.equal(start.tool, 'bronze_axe');
+  game.tickAcc = 510;
+  assert.equal(heroAnimFrame(game, 1106).u, HERO_CLIPS.woodcut.beat / 2);
+  game.tickAcc = 0;
+  game.bus.emit('xp', { skill: 'woodcutting' });
+  const contact = heroAnimFrame(game, 1196);
+  assert.equal(contact.u, HERO_CLIPS.woodcut.beat);
+  assert.equal(contact.ch.impact, 1);
+  assert.ok(particles.length && particles.every((particle) => particle._showAt === 0));
+});
 
 test('timed work begins on arrival, stops at the last pose, and starts afresh for the next job', () => {
   const obj = { x: 11, y: 10 };
@@ -805,6 +827,55 @@ function swingingGame(type, iv, dual = false) {
     equipment: { get: (slot) => (slot === 'weapon' || (dual && slot === 'shield') ? item : null), isDualWielding: () => dual } };
   return { game, swing: (k) => { sk = k; } };
 }
+
+test('auto-battle can move to the next foe while the committed attack finishes its contact', () => {
+  const { game, swing } = swingingGame('sword', 2);
+  const p = game.player;
+  p.isMoving = true;
+  p.facing = { dx: 1, dy: 0 };
+  p.faceX = 1;
+  assert.equal(heroAnimFrame(game, 1000).id, 'walk');
+  const first = { alive: false }, next = { alive: true };
+  p.swingAim = { target: first, facing: p.facing, faceX: p.faceX };
+  p.isMoving = false;
+  p.attackSerial = 1;
+  swing(0);
+  assert.equal(heroAnimFrame(game, 1016).kind, 'combat');
+  const clock = strikeClock(game);
+  p.action = { type: 'attack', npc: next };
+  p.target = next;
+  p.isMoving = true;
+  p.facing = { dx: -1, dy: 0 };
+  p.faceX = -1;
+  const contact = heroAnimFrame(game, clock.firstHitAt + 1);
+  assert.equal(contact.kind, 'combat');
+  assert.equal(contact.look.faceX, 1, 'the strike still faces its original target');
+  assert.equal(clock.blowAim.target, first);
+  const departure = heroAnimFrame(game, clock.firstHitAt + 45);
+  assert.equal(departure.id, 'walk', 'do not play the rest of the swing while moving');
+  assert.equal(departure.look.faceX, -1);
+  assert.ok(departure.look.turn > 0, 'turn away from the old swing smoothly');
+  assert.equal(strikeClock(game), clock, 'the visual hand-off does not discard hit timing');
+  p.isMoving = false;
+  assert.equal(heroAnimFrame(game, clock.firstHitAt + 60).id, 'idle', 'stopping does not resume an abandoned swing');
+});
+
+test('a moving Fisher keeps the hook release clock during the step out of the cast', () => {
+  const { game, swing } = swingingGame('casting_rod', 2);
+  const p = game.player;
+  p.isMoving = true;
+  p.attackSerial = 1;
+  swing(0);
+  heroAnimFrame(game, 2000);
+  const hook = { attackSerial: 1, shotHand: 'main' };
+  const release = projectileRelease(game, hook);
+  assert.equal(heroAnimFrame(game, release.time).kind, 'combat');
+  game.reduceMotion = true;
+  const leave = heroAnimFrame(game, release.time + 45);
+  assert.equal(leave.id, 'walk');
+  assert.equal(leave.look.turn, 0);
+  assert.deepEqual(projectileRelease(game, hook), release);
+});
 
 test('every attack clip fits inside its weapon\'s swing interval, wind-up held and strike quick', () => {
   const ids = new Set([...Object.values(WEAPON_CLIP), ...Object.values(DUAL_CLIPS).flat()]);

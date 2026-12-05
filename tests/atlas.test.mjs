@@ -6,6 +6,7 @@ import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography
 import { buildWorld } from '../src/data/world.js';
 import { World } from '../src/game/world.js';
 import { UI } from '../src/ui/ui.js';
+import { showRouteRequest } from '../src/ui/destinationui.js';
 import { mapTravelWarning } from '../src/ui/terrainmap.js';
 
 test('the Singapore atlas is north-up and places its islands on the right sides of the mainland', () => {
@@ -85,4 +86,36 @@ test('the atlas and terrain can warn about Wilderness and high-level monsters', 
     fightLevel: () => 10, skills: { combatLevel: () => 9 } };
   assert.equal(mapTravelWarning(game, { x: 1, y: 2 }), 'Wilderness');
   assert.match(mapTravelWarning(game, { x: 2, y: 2 }), /^Monsters .*you: combat 9$/);
+});
+
+test('the map displays route feedback before searching and cancels a closed map request', (t) => {
+  const schedule = globalThis.requestAnimationFrame;
+  const frames = [];
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  t.after(() => {
+    if (schedule) globalThis.requestAnimationFrame = schedule;
+    else delete globalThis.requestAnimationFrame;
+  });
+  const body = {};
+  let closed = false, attempts = 0;
+  const status = { hidden: true, isConnected: true, textContent: '',
+    closest: (selector) => selector === '#modal-body' ? body : closed ? {} : null };
+  const start = () => { attempts++; return false; };
+  showRouteRequest(status, start);
+  assert.equal(status.textContent, 'Finding route…');
+  assert.equal(status.hidden, false);
+  frames.shift()();
+  assert.equal(attempts, 0, 'one frame is reserved for the acknowledgement');
+  frames.shift()();
+  assert.equal(attempts, 1);
+  assert.match(status.textContent, /Could not start travel/u);
+  showRouteRequest(status, () => assert.fail('the earlier destination must be replaced'));
+  showRouteRequest(status, start);
+  for (let i = 0; i < 4; i++) frames.shift()();
+  assert.equal(attempts, 2);
+  showRouteRequest(status, start);
+  closed = true;
+  frames.shift()();
+  frames.shift()();
+  assert.equal(attempts, 2);
 });

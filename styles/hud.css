@@ -418,15 +418,41 @@ body #boss-bar:not(.hidden) {
   opacity: 1;
   filter: none;
 }
-#ability-buttons .ability-btn.queued::after {
-  content: 'Queued';
+#game-root #ability-buttons .ability-btn.active { border-color: #9dd8c0; }
+#ability-buttons .ability-btn :is(.ab-state, .ab-queue-progress) {
   position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+#ability-buttons .ability-btn .ab-state {
   inset: auto 2px 2px;
   border-radius: 4px;
-  color: #253a35;
+  text-align: center;
+  color: #18352c;
+  background: #9dd8c0;
+  font: 900 var(--fs-badge) / 1.3 var(--font);
+}
+#ability-buttons .ability-btn.armed .ab-state { background: #d8e9f5; }
+#ability-buttons .ability-btn.queued .ab-state { bottom: 5px; background: #ffdc8d; }
+#ability-buttons .ability-btn:is(.queued, .armed, .active) .ab-cost { visibility: hidden; }
+#ability-buttons .ability-btn.queued .ab-cd { bottom: 9px; }
+#ability-buttons .ability-btn .ab-queue-progress {
+  inset: auto 3px 2px;
+  height: 2px;
+  border-radius: 2px;
   background: #ffdc8d;
-  font: 900 var(--fs-cap) / 1.3 var(--font);
-  pointer-events: none;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) #ability-buttons .ability-btn.queued .ab-queue-progress {
+    animation-name: ability-queue-progress;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+  }
+}
+@keyframes ability-queue-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 #life-actions:not([hidden]) {
   grid-area: btns;

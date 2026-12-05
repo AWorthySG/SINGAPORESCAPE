@@ -480,7 +480,7 @@ export class UI {
     this.bus.on('spec', () => this.renderSpec());
     this.bus.on('equipment', () => { this._soon('spec', () => this.renderSpec()); this._soon('abilities', () => this.renderAbilities()); });
     this.bus.on('adrenaline', () => this._soon('abilities', () => this.renderAbilities(), 100));
-    this.bus.on('ability', () => this._soon('abilities', () => this.renderAbilities()));
+    this.bus.on('ability', () => this._coalesce('abilities', () => this.renderAbilities()));
     this.bus.on('autobattle', () => this.renderAutoBattle());
     this.bus.on('autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
     this.bus.on('autogather', () => this.renderAutoBattle());
@@ -582,7 +582,8 @@ export class UI {
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
         (ab.key === 'X' && ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
-        `<span class="ab-cd"></span>`;
+        `<span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
+        `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
       showShortcutHint(btn, this.game, ab.key.toUpperCase());
       this._bindSkillAim(btn, ab);
       wrap.appendChild(btn);
@@ -632,6 +633,7 @@ export class UI {
       end();                                                             // dragged back: cancelled
     });
     btn.addEventListener('pointercancel', end);
+    btn.addEventListener('click', (e) => { if (e.detail === 0) g.useSkillAt(ab.id); });
   }
 
   /** Spells use the element's race matchups in place of the weapon's. */
@@ -786,15 +788,27 @@ export class UI {
       const cd = g.abilityCd[ab.id] || 0;
       const unlocked = g.abilityUnlocked(ab);
       const ready = unlocked && cd <= 0 && g.canAffordAbility(ab);
-      const armed = g.armedAbility === ab.id;
-      const queued = g.queuedAbility?.id === ab.id;
+      const queued = g.queuedAbility?.id === ab.id ? g.queuedAbility : null;
+      const armed = !queued && g.armedAbility === ab.id;
+      const active = !queued && !armed && g.abilityActive(ab.id);
+      const state = queued ? 'Queued' : armed ? 'Armed' : active ? 'Active' : '';
       btn.classList.toggle('locked', !unlocked);
       btn.classList.toggle('armed', armed);
-      btn.classList.toggle('queued', queued);
-      btn.classList.toggle('ready', ready && !armed);
-      btn.classList.toggle('disabled', unlocked && !ready && !armed);
-      const name = `${ab.name} (${ab.key})${queued ? ', queued' : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+      btn.classList.toggle('queued', !!queued);
+      btn.classList.toggle('active', active);
+      btn.classList.toggle('ready', ready && !state);
+      btn.classList.toggle('disabled', unlocked && !ready && !state);
+      const name = `${ab.name} (${ab.key})${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
+      const stateBadge = btn.querySelector('.ab-state');
+      setText(stateBadge, state);
+      stateBadge.hidden = !state;
+      if (btn._queuedAbility !== queued) {
+        btn._queuedAbility = queued;
+        const progress = btn.querySelector('.ab-queue-progress');
+        if (queued) progress.style.animationDuration = `${Math.max(0, cd * TICK_MS - g.tickAcc)}ms`;
+        progress.hidden = !queued;
+      }
       const profession = btn.querySelector('.ab-profession');
       if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
       const cdEl = btn.querySelector('.ab-cd');
@@ -3885,6 +3899,9 @@ export class UI {
   _skillTipHTML(ab) {
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
+      : g.queuedAbility?.id === ab.id ? 'Queued · press again to cancel'
+      : g.armedAbility === ab.id ? 'Armed for your next attack'
+      : g.abilityActive(ab.id) ? 'Active'
       : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Too hurt to pay for it in life' : !g.canAffordAbility(ab) ? 'Not enough adrenaline yet' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
@@ -5209,7 +5226,12 @@ export class UI {
         const row = document.createElement('div');
         row.className = 'dialogue-option mrt-row' + (st.id === here ? ' current' : '');
         row.innerHTML = `<span class="mrt-dot"></span><b>${escapeHtml(st.name)}</b>${st.id === here ? ' <span class="mrt-here">(you are here)</span>' : ''}`;
-        if (st.id !== here) row.addEventListener('click', () => this.game.travelTo(st.id));
+        if (st.id !== here) {
+          const warm = () => this.game.previewMrt(st);
+          row.addEventListener('pointerenter', warm);
+          row.addEventListener('pointerdown', warm);
+          row.addEventListener('click', () => this.game.travelTo(st.id));
+        }
         list.appendChild(row);
       }
       body.appendChild(list);
@@ -5389,6 +5411,7 @@ export class UI {
           () => this._mapViewport?.refreshFavourite?.());
         this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, {
           onTravel, travelWarning: (target) => mapTravelWarning(game, target),
+          onSelect: (target) => game.previewMrt?.(target?.station),
           makeFavourite: (target) => favouriteControl(game, target, refreshSaved),
           resolveDestination: (place) => atlasDestination(place, world), still: () => motionOff(game, true),
           onTerrain: (target) => {
@@ -5402,7 +5425,7 @@ export class UI {
         this._mapViewport = renderTerrainMap(body, {
           game, filters, terrain: terrain(), selected, local,
           makeFavourite: (target) => favouriteControl(game, target),
-          onSelect: (target) => { selected = target; },
+          onSelect: (target) => { selected = target; game.previewMrt?.(target?.station); },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
           onTravel,
         });

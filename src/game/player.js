@@ -38,6 +38,7 @@ export class Player extends Character {
     this.target = null;        // NPC being attacked
     this.attackCooldown = 0;   // combat beats (300ms) until next swing
     this.attackSerial = 0;     // renderer: a new attack can start between two frame samples
+    this.swingAim = null;      // its direction and target until the rendered contact
     this.action = null;        // pending interaction (resolved on arrival / each tick)
 
     // There are no combat stances any more (see STYLES in combat.js); these
@@ -75,6 +76,12 @@ export class Player extends Character {
   stepTile() { return { x: this.x, y: this.y }; }
 
   renderCenter() { return onGround({ x: this.fx * TILE + TILE / 2, y: this.fy * TILE + TILE / 2 }); }
+
+  _rawOffset(out) {
+    // Let the aim animate over your stride without adding a second body shove.
+    // The shared offset still eases out an existing lunge and preserves knockback.
+    return super._rawOffset(out, this.moving || this.stick ? 0 : 1);
+  }
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */
   _free(cx, cy, fromX = this.x, fromY = this.y) {

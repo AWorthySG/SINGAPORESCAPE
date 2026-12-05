@@ -14,7 +14,7 @@ import { Renderer, swellFill } from '../src/render/renderer.js';
 import { TerrainFx } from '../src/render/terrainfx.js';
 import { tintedArt } from '../src/render/sprites.js';
 import { TERRAIN } from '../src/data/world.js';
-import { FxGovernor, TRIM_ON_HOLD, TRIM_OFF_HOLD, slowFrames, shouldScaleDown, SLOW_FRAME_MS } from '../src/render/governor.js';
+import { FxGovernor, TRIM_ON_HOLD, TRIM_OFF_HOLD, SCALE_DOWN_HOLD, SCALE_UP_HOLD, slowFrames, shouldScaleDown, SLOW_FRAME_MS } from '../src/render/governor.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -176,6 +176,49 @@ test('the governor trims the extras only after frames stay slow, and brings them
   assert.equal(g2.avg, 0);
 });
 
+test('adaptive resolution steps down after trim and restores sharpness before the extras', () => {
+  const gov = new FxGovernor();
+  let t = 0;
+  const run = (work, frame, ms) => {
+    for (const end = t + ms; t < end; t += frame) gov.frame(work, t, frame);
+  };
+  run(6, 45, TRIM_ON_HOLD + 300);
+  assert.equal(gov.trim, true, 'slow painting alone can trim');
+  assert.equal(gov.scale, 1, 'decorations are reduced first');
+  run(6, 45, SCALE_DOWN_HOLD);
+  assert.equal(gov.scale, 0.85);
+  run(6, 16, SCALE_UP_HOLD - 500);
+  assert.equal(gov.scale, 0.85, 'a brief improvement cannot sharpen the world');
+  run(6, 16, 2500);
+  assert.equal(gov.scale, 1);
+  assert.equal(gov.trim, true, 'extras stay trimmed while the new scale settles');
+  run(6, 16, TRIM_OFF_HOLD);
+  assert.equal(gov.trim, false);
+});
+
+test('adaptive resolution backs off a failed upscale and ignores a background gap', () => {
+  const gov = new FxGovernor();
+  let t = 0;
+  const run = (frame, ms) => {
+    for (const end = t + ms; t < end; t += frame) gov.frame(5, t, frame);
+  };
+  run(45, TRIM_ON_HOLD + SCALE_DOWN_HOLD + 300);
+  assert.equal(gov.scale, 0.85);
+  run(16, SCALE_UP_HOLD + 2000);
+  assert.equal(gov.scale, 1);
+  run(45, SCALE_DOWN_HOLD + 2700);
+  assert.equal(gov.scale, 0.85, 'returned to the last sustainable scale');
+  run(16, SCALE_UP_HOLD + 2000);
+  assert.equal(gov.scale, 0.85, 'did not immediately retry the failed scale');
+  run(16, 27000);
+  assert.equal(gov.scale, 1, 'eventually retries when conditions stay good');
+  const paused = new FxGovernor();
+  paused.frame(5, 0, 45);
+  paused.frame(5, 30000, 30000);
+  paused.frame(5, 30045, 45);
+  assert.equal(paused.trim, false, 'time in a hidden tab does not count as slow play');
+});
+
 test('while trimmed, reflections are left out (and the renderer still draws)', () => {
   const g = freshGame();
   // Stand the hero on the shore, with water just below.
@@ -212,10 +255,17 @@ test('slow frames trim the extras first; the resolution only drops once they are
   assert.equal(slowFrames(SLOW_FRAME_MS + 4), true, 'below ~28fps');
   assert.equal(shouldScaleDown(45, false), false, 'extras still on: trim them first');
   assert.equal(shouldScaleDown(45, true), true, 'trimmed and still slow: lower the resolution');
+  assert.equal(shouldScaleDown(33.4, true), false, 'even when CPU load trimmed a 30fps game');
   assert.equal(shouldScaleDown(20, true), false);
+  const capped = new FxGovernor();
+  for (let t = 0; t < 6000; t += 33.4) capped.frame(20, t, 33.4);
+  assert.equal(capped.trim, true, 'fewer decorations ease CPU pressure');
+  assert.equal(capped.scale, 1, 'steady 30fps does not lower canvas resolution');
+  for (let t = 6000; t < 18000; t += 33.4) capped.frame(5, t, 33.4);
+  assert.equal(capped.trim, false, 'a quiet 30fps device can recover full quality');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /game\.fxTrim = governor\.frame\(now\(\) - t, t\) \|\| t < slowTrimUntil/);
-  assert.match(main, /shouldScaleDown\(slowAvg, game\.fxTrim\)/);
+  assert.match(main, /game\.fxTrim = governor\.frame\(now\(\) - t, t, elapsed\)/);
+  assert.match(main, /if \(autoScale !== governor\.scale\) \{ autoScale = governor\.scale; resize\(\); \}/);
   const r = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   assert.match(r, /else if \(!game\.fxTrim\) this\.cosy\.draw\(/);
   assert.match(r, /if \(!game\.fxTrim\) this\._drawVignette\(/);
