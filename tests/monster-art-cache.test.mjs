@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { heroArtSrc } from '../src/render/sprites.js';
+import { professionRigSrc } from '../src/render/professionArt.js';
 
 const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 
@@ -100,4 +102,24 @@ test('re-exported life-skill art loads fresh and falls back to the last cached p
   assert.equal(requests.at(-1)[1], 'reload');
   setOffline(true);
   assert.equal(await request(`${seam}?v=3`), revised);
+});
+
+test('the Fisher’s portrait and slippers update for returning players', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const outfit = [heroArtSrc('fisher'), ...['body', 'left', 'right'].map((part) => professionRigSrc('fisher', part))];
+  for (const path of outfit) {
+    assert.match(path, /\?v=shorts-slippers$/);
+    seed(path.split('?')[0]);
+  }
+  assert.equal(heroArtSrc('hawker'), 'assets/creatures/hero/hawker.webp');
+  assert.equal(professionRigSrc('fisher', 'head'), 'assets/creatures/hero/rig/fisher-head.webp');
+  setOffline(true);
+  for (const path of outfit) assert.equal(await request(path), previous);
+  setOffline(false);
+  for (const path of outfit) {
+    assert.equal(await request(path), revised);
+    assert.equal(requests.at(-1)[1], 'reload');
+  }
+  setOffline(true);
+  for (const path of outfit) assert.equal(await request(path), revised);
 });

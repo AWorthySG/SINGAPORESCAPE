@@ -16,7 +16,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, FISHER_OUTFIT_REV, drawProfessionRig } from './professionArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2382,13 +2382,17 @@ function townAcc(ctx, p) {
 // use it in place of their style's art.
 export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(['rogue', 'swordsman', 'samurai', 'berserker', 'paladin', 'sorcerer', 'dancer', 'lancer', 'juggernaut', 'brawler', 'corsair', 'ranger', 'halberdier', 'gladiator', 'pistoler', 'ninja', 'merchant', 'knight', 'archer', 'wizard', 'sniper', 'monk', 'priest', 'zealot', ...PROFESSION_RIG_CLASSES]);
-export const heroArtSrc = (classId) => (CLASS_HERO_ART.has(classId) ? `assets/creatures/hero/${classId}.webp` : null);
+export function heroArtSrc(classId) {
+  if (!CLASS_HERO_ART.has(classId)) return null;
+  const revision = classId === 'fisher' ? FISHER_OUTFIT_REV : '';
+  return `assets/creatures/hero/${classId}.webp${revision}`;
+}
 const _heroImg = {};
 function heroImage(style) {
   if (_heroImg[style] !== undefined) return _heroImg[style];
   if (typeof Image === 'undefined') { _heroImg[style] = null; return null; }
   const img = new Image();
-  img.src = `assets/creatures/hero/${style}.webp`;
+  img.src = heroArtSrc(style) || `assets/creatures/hero/${style}.webp`;
   _heroImg[style] = img;
   return img;
 }

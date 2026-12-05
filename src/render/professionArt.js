@@ -15,7 +15,13 @@ const GRIPS = {
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
-export const professionRigSrc = (id, part) => `assets/creatures/hero/rig/${id}-${part}.webp`;
+// The portrait and these three layers were repainted together for the Fisher's outfit.
+export const FISHER_OUTFIT_REV = '?v=shorts-slippers';
+const FISHER_OUTFIT_PARTS = new Set(['body', 'left', 'right']);
+export function professionRigSrc(id, part) {
+  const revision = id === 'fisher' && FISHER_OUTFIT_PARTS.has(part) ? FISHER_OUTFIT_REV : '';
+  return `assets/creatures/hero/rig/${id}-${part}.webp${revision}`;
+}
 const cached = new Map();
 
 // [wind-up peak, contact, cock of the tool arm, drive, off-arm reaction].
