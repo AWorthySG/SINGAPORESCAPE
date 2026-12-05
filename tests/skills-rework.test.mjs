@@ -33,23 +33,23 @@ const OLD_CD = {
   elemental_bolt: 3, arcane_power: 20, mana_shield: 25, wizard_meteor: 30, hex: 4, dark_pact: 20, soul_siphon: 15, chaos_storm: 30,
 };
 
-// Skills of classes added after the rework (the Monk's, the Priest's and the Zealot's)
-// had no old cooldown: each takes one that a reworked skill in its slot already has.
-const AFTER_REWORK = new Set(['twin_fists', 'inner_focus', 'deflecting_palms', 'hundred_fists',
-  'holy_light', 'uplift', 'sanctuary', 'judgement', 'searing_swing', 'burning_oath', 'rekindle', 'pillar_of_flame']);
+// Cooldowns immediately before the latest reduction, including custom skills.
+const PREVIOUS_BY_KEY = { Z: 2, X: 15, C: 19, V: 60, B: 24 };
+const PREVIOUS_OVERRIDES = {
+  crack: 3, brace: 6, parry: 9, grog: 22, lay_on_hands: 30, hold_fast: 11, earthshaker: 3,
+  unbreakable: 11, victory_rush: 22, set_spear: 8, adrenaline_rush: 16, meditate: 22,
+  stand_firm: 11, deflecting_palms: 9, dive_roll: 15, hex: 3, soul_siphon: 11,
+  sanctuary: 11, rekindle: 22, wok_lid: 9, steady_footing: 11, double_lining: 11,
+  wet_weather_gear: 11, service_counter: 9,
+};
+const previousCd = (a) => PREVIOUS_OVERRIDES[a.id] ?? PREVIOUS_BY_KEY[a.key];
 
-test('every class skill (Z, X, C, B) is 20-35% quicker to come back; ultimates still need a full bar', () => {
+test('every active class and shared skill has a shorter cooldown, with a one tick minimum', () => {
   for (const a of ABILITIES) {
-    if (a.key === 'V') continue;   // Second Wind, the shared heal, is unchanged
-    if (AFTER_REWORK.has(a.id) || PROFESSION_BY_ID[a.cls]) {
-      assert.ok(ABILITIES.some((b) => OLD_CD[b.id] && b.key === a.key && b.cd === a.cd), `${a.id}: a reworked ${a.key} cooldown (${a.cd})`);
-      if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} spends the whole bar`);
-      continue;
-    }
-    assert.ok(OLD_CD[a.id], `${a.id} has an old cooldown on record`);
-    const r = a.cd / OLD_CD[a.id];
-    assert.ok(r >= 0.65 && r <= 0.8, `${a.id}: cooldown ${OLD_CD[a.id]} -> ${a.cd} (${Math.round((1 - r) * 100)}% shorter)`);
-    if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} still spends the whole bar`);
+    const previous = previousCd(a);
+    assert.equal(a.cd, previous - Math.max(1, Math.round(previous / 5)), a.id);
+    assert.ok(a.cd >= 1 && a.cd < previous, a.id);
+    if (a.key === 'B') assert.equal(a.cost, 100, `${a.id} spends the whole bar`);
   }
 });
 
@@ -85,6 +85,35 @@ function mk(cls) {
   g.npcs = [t]; g.adrenaline = 100;
   return { g, t };
 }
+
+test('armed casts, instant class skills and shared healing use the shorter cooldowns in combat', () => {
+  const { g, t } = mk('fisher');
+  g.attackNpc(t);
+  g.activateAbility('flick_cast');
+  assert.equal(g.abilityCd.flick_cast, undefined, 'armed basic starts on the hit');
+  assert.equal(g._takeAbility()?.id, 'flick_cast');
+  assert.equal(g.abilityCd.flick_cast, 1);
+  g._tickCombatResources();
+  assert.equal(g.abilityCd.flick_cast, 0);
+
+  const hp = t.hp;
+  g.activateAbility('reel_in');
+  assert.ok(t.hp < hp, 'instant skill deals damage now');
+  assert.equal(g.abilityCd.reel_in, 12);
+  for (let i = 0; i < 11; i++) g._tickCombatResources();
+  assert.equal(g.abilityCd.reel_in, 1);
+  const remaining = t.hp;
+  g.adrenaline = 100;
+  g.activateAbility('reel_in');
+  assert.equal(t.hp, remaining, 'cannot cast while the last tick remains');
+  g._tickCombatResources();
+  g.activateAbility('reel_in');
+  assert.ok(t.hp < remaining, 'can cast again after the last tick');
+
+  g.player.hp = Math.floor(g.maxHp() / 2);
+  g.activateAbility('second_wind');
+  assert.equal(g.abilityCd.second_wind, 48);
+});
 
 test('a threshold skill strikes at once; a free one rides on the next hit', () => {
   // Knight: Shield Wall bashes the foe straight away (and stuns it), then the buff runs.
@@ -188,7 +217,11 @@ function withOldSkills(f) {
   }
 }
 
-test('the rework adds about 10-20% single-target and boss damage from skills, no class running away', () => {
+test('the rework adds about 10-20% single-target and boss damage from skills, no class running away', (t) => {
+  // Measure the older rework using the cooldowns it introduced.
+  const saved = ABILITIES.map((a) => a.cd);
+  for (const a of ABILITIES) a.cd = previousCd(a);
+  t.after(() => { ABILITIES.forEach((a, i) => { a.cd = saved[i]; }); });
   const L = 100, ticks = 150, tg = pickTargets(L);
   const dps = (cls, boss) => { const game = setupClass(cls, L); return tg.reduce((s, id) => s + dummyDps(cls, L, [id], [[1, 0]], ticks, { game, boss }), 0) / tg.length; };
   const ups = [];
