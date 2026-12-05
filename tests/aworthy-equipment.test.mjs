@@ -3,15 +3,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
-import { CLASSES, SECONDARY_WEAPON, canWear, canWield } from '../src/data/classes.js';
+import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
-import { getItem } from '../src/data/items.js';
+import { ITEMS, getItem } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { dropChances } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
+import { effectiveParts } from '../src/game/gear.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
+import { currentDps } from '../src/game/gearscore.js';
 import { bulkPicks } from '../src/game/salvage.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { resolveCraft } from '../src/game/skilling.js';
@@ -52,6 +54,53 @@ test('every class has both final-tier weapon types and five compatible armour pi
     assert.ok(itemSources(id).some((s) => s.kind === 'recipe' && s.recipe.level === AWORTHY_CRAFT_LEVEL));
   }
   assert.equal(AWORTHY_SETS.length, 5);
+});
+
+test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in its slot', () => {
+  const alternatives = Object.values(ITEMS).filter((item) => item.equip && !item.tool && !item.aworthy);
+  const canUse = (cls, item) => canWear(cls.id, item.id) && canWield(cls.id, item.equip.weaponType) && !sigBarred(cls.id, item.id)
+    && (!item.equip.style || item.equip.style === (cls.style === 'dance' ? 'melee' : cls.style));
+  for (const { id } of AWORTHY_EQUIPMENT) {
+    const item = getItem(id);
+    const classes = CLASSES.filter((cls) => canUse(cls, item) && (id !== 'aworthy_buckler' || cls.style === 'melee'));
+    assert.ok(classes.length, `${id} has a class that can equip it`);
+    for (const cls of classes) {
+      const rating = (itemId) => {
+        const { offence, support } = effectiveParts(itemId, {}, cls.style);
+        return id === 'aworthy_kiteshield' ? support : offence + support;
+      };
+      let best = null, next = 0;
+      for (const candidate of alternatives) {
+        if (candidate.equip.slot !== item.equip.slot || !canUse(cls, candidate)) continue;
+        const score = rating(candidate.id);
+        if (score > next) { best = candidate.id; next = score; }
+      }
+      assert.ok(best, `${id} has a comparable alternative for ${cls.name}`);
+      const score = rating(id);
+      assert.ok(score >= next * 1.25, `${cls.name}: ${id} rates ${score}, below 125% of ${best} at ${next}`);
+    }
+  }
+});
+
+test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', () => {
+  const g = new Game({ wildTrees: false });
+  g.newGame();
+  for (const skill of ['attack', 'agility', 'ranged', 'magic', 'defence', 'hitpoints', 'prayer']) level(g, skill, AWORTHY_WEAR_LEVEL);
+  const weapons = Object.values(ITEMS).filter(({ equip, tool }) => equip?.slot === 'weapon' && !tool
+    && equip.weaponType !== 'monk_gloves');
+  for (const cls of CLASSES) {
+    g.jobClass = cls.id;
+    const options = weapons.filter(({ id, equip }) => canWield(cls.id, equip.weaponType) && !sigBarred(cls.id, id));
+    const scored = options.map((item) => {
+      g.equipment.set('weapon', item.id);
+      return { ...item, dps: currentDps(g) };
+    });
+    const next = scored.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    for (const item of scored.filter((item) => item.aworthy)) {
+      assert.ok(item.dps >= next.dps * 1.25,
+        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${next.dps.toFixed(1)} with ${next.id}`);
+    }
+  }
 });
 
 test('crafting protects crests and Equip Best uses the branded crossbow with a quiver', () => {

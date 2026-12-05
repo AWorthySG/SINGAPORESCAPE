@@ -1461,9 +1461,9 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
   const { equip, icon, value, spec } = RAW[base];
   const req = group === 'cape' ? { defence: AWORTHY_WEAR_LEVEL }
     : Object.fromEntries(Object.keys(equip.req).map((skill) => [skill, AWORTHY_WEAR_LEVEL]));
-  const bonuses = aworthyBonuses(group, equip.bonuses);
+  const bonuses = aworthyBonuses(group, equip.bonuses, id);
   if (equip.family) Object.assign(bonuses, FAMILY_STAT[equip.family](AWORTHY_WEAR_LEVEL));
-  const grip = equip.grip && { ...aworthyBonuses(group, equip.grip), tier: 'aworthy' };
+  const grip = equip.grip && { ...aworthyBonuses(group, equip.grip, id), tier: 'aworthy' };
   RAW[id] = { name, icon, value: Math.max(7000000, 3 * value), aworthy: true,
     examine: 'Pinnacle equipment made with an A-Worthy crest and finished in pearl enamel.',
     ...(spec ? { spec } : {}),

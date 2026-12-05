@@ -51,13 +51,41 @@ export const AWORTHY_EQUIPMENT = [
 ];
 
 const SCALING_STATS = new Set(['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance', 'defence', 'hp']);
-const STAT_MULT = { weapon: 1.85, armour: 1.65, guard: 1.65, jewel: 1.65 };
-export function aworthyBonuses(group, base) {
+const STAT_MULT = { weapon: 2.4, armour: 1.65, guard: 1.65, jewel: 2.05 };
+// Compare against the strongest alternative the same class can equip.
+// Slower secondary weapons need a larger bonus to compete with fast signatures.
+const SLOT_COMPETITION = {
+  aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
+  aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
+  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6,
+  aworthy_buckler: 3.2, aworthy_quiver: 4.2, aworthy_ring: 3.1,
+};
+// Flat stats alone can leave a crest weapon behind a signature in Equip Best.
+// This multiplier includes the base's existing physical or spell damage bonus.
+const WEAPON_DAMAGE_MULT = {
+  aworthy_orb: 2.1, aworthy_fan: 1.92, aworthy_scimitar: 1.65, aworthy_censer: 1.6,
+  aworthy_toya: 1.46, aworthy_cane: 1.43, aworthy_staff: 1.43, aworthy_wand: 1.4,
+  aworthy_knuckles: 1.36, aworthy_thread_spool: 1.33, aworthy_kerambit: 1.33,
+  aworthy_pistol: 1.29, aworthy_bow: 1.28, aworthy_claws: 1.23, aworthy_whip: 1.23,
+  aworthy_workbook: 1.23, aworthy_clipboard: 1.22, aworthy_katana: 1.21,
+  aworthy_delivery_bag: 1.2, aworthy_longbow: 1.2, aworthy_mace: 1.16,
+  aworthy_sword: 1.16, aworthy_battleaxe: 1.16, aworthy_longsword: 1.15,
+  aworthy_shuriken: 1.14, aworthy_spear: 1.14, aworthy_wok: 1.13,
+  aworthy_rifle: 1.1, aworthy_warhammer: 1.1, aworthy_halberd: 1.1,
+  aworthy_2h_sword: 1.08, aworthy_dagger: 1.08, aworthy_monk_gloves: 1.36,
+};
+export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };
   if (group === 'cape') return { attack: 50, strength: 58, ranged: 70, magic: 55, magicStr: 12, dance: 88, defence: 42, crit: 6, bossDmg: 10, lifesteal: 4 };
-  return Object.fromEntries(Object.entries(base).map(([stat, amount]) => [
-    stat, SCALING_STATS.has(stat) ? Math.round(amount * STAT_MULT[group]) : amount,
+  const multiplier = SLOT_COMPETITION[id] ?? STAT_MULT[group];
+  const bonuses = Object.fromEntries(Object.entries(base).map(([stat, amount]) => [
+    stat, SCALING_STATS.has(stat) ? Math.round(amount * multiplier) : amount,
   ]));
+  if (group === 'weapon' && WEAPON_DAMAGE_MULT[id] && (base.attack || base.ranged || base.magic || base.dance)) {
+    const stat = base.magic ? 'magPct' : 'atkPct';
+    bonuses[stat] = Math.ceil((100 + (base[stat] || 0)) * WEAPON_DAMAGE_MULT[id] - 100);
+  }
+  return bonuses;
 }
 
 export const AWORTHY_SETS = [
