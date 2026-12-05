@@ -86,8 +86,8 @@ test('rounds: smithed twenty to a bar at every bar tier, and sold in the shops',
   assert.ok(!g.said.some((m) => /roundss/.test(m)), 'no "roundss"');
 });
 
-test('a new Pistoler and Sniper start loaded; bows never fire rounds', () => {
-  for (const cls of ['pistoler', 'sniper']) {
+test('new gun users start loaded; bows never fire rounds', () => {
+  for (const cls of ['pistoler', 'sniper', 'ns_regular']) {
     const g = gunner(cls);
     assert.deepEqual(g.equipment.ammo, { id: 'bronze_rounds', qty: R.STARTER_ROUNDS }, `${cls} starts with rounds`);
     assert.ok(g.gunRoundsGiven);
@@ -97,6 +97,18 @@ test('a new Pistoler and Sniper start loaded; bows never fire rounds', () => {
   a.inventory.add('eternal_rounds', 50);
   const idx = a._bestAmmoIdx();
   assert.equal(a.inventory.slotAt(idx).id, 'bronze_arrow', 'an Archer still draws arrows, not rounds');
+});
+
+test('a service carbine uses rounds, fires its own tracer and can fight when empty', () => {
+  const g = gunner('ns_regular'), target = dummy(g);
+  const wpn = getItem('bronze_service_carbine').equip;
+  const loaded = R.gunShotStr(g.equipment, wpn);
+  g.equipment.setAmmo(null, 0);
+  assert.ok(loaded > R.gunShotStr(g.equipment, wpn));
+  const before = target.hp;
+  g.doPlayerAttack(target);
+  assert.ok(target.hp < before);
+  assert.ok(g.effects.some(({ kind, gun }) => kind === 'bullet' && gun === 'service_carbine'));
 });
 
 test('pistols add the loaded rounds to every shot, both hands, and the Equipment numbers agree', () => {

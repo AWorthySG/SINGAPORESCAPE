@@ -15,8 +15,9 @@ const weapon = [
   ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
   ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong combat rod'], ['thread_spool', 'Golden Seam spool'],
   ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall briefcase'],
+  ['patrol_baton', 'Night Watch baton'], ['service_carbine', 'Island Sentinel carbine'], ['folding_umbrella', 'Silver Lining umbrella'],
 ];
-const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard']);
+const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella']);
 const armour = [
   ['full_helm', 'Vanguard full helm'], ['platebody', 'Vanguard platebody'], ['platelegs', 'Vanguard platelegs'],
   ['gauntlets', 'Vanguard gauntlets'], ['boots', 'Vanguard boots'],
@@ -75,6 +76,7 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_shuriken: 1.14, aworthy_spear: 1.14, aworthy_wok: 1.13,
   aworthy_rifle: 1.1, aworthy_warhammer: 1.1, aworthy_halberd: 1.1,
   aworthy_2h_sword: 1.08, aworthy_dagger: 1.08, aworthy_monk_gloves: 1.36,
+  aworthy_patrol_baton: 1.26, aworthy_service_carbine: 1.3, aworthy_folding_umbrella: 1.26,
 };
 export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };

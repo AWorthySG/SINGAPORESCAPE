@@ -1975,7 +1975,7 @@ export class UI {
     if (!a) {
       cell.className = 'equip-slot empty';
       cell.textContent = 'Ammo';
-      this._tip(cell, () => `<b>Ammo slot</b><br>Load rounds here for pistols and sniper rifles: tap rounds in your pack.${gun ? '<br>Without rounds your guns fire plain shot.' : ''}`);
+      this._tip(cell, () => `<b>Ammo slot</b><br>Tap rounds in your pack to load them for pistols, sniper rifles and service carbines.${gun ? '<br>Without rounds your guns fire plain shot.' : ''}`);
       return;
     }
     const it = getItem(a.id), lbl = stackLabel(a.qty);
@@ -1983,7 +1983,7 @@ export class UI {
     cell.innerHTML = `${itemIconSVG(a.id, 32)}<span class="qty ${lbl.cls}">${lbl.text}</span>`;
     cell.addEventListener('click', () => this.game.unloadRounds());
     this._tip(cell, () => `<b>${escapeHtml(it.name)}</b> &times;${formatNumber(a.qty)}<br>+${it.roundStr} shot power for guns<br><span style="opacity:.8">${escapeHtml(it.examine)}</span>`
-      + `${gun ? '' : '<br><span style="opacity:.8">Only pistols and sniper rifles fire rounds.</span>'}<br><span style="opacity:.8">Tap to unload</span>`,
+      + `${gun ? '' : '<br><span style="opacity:.8">Only guns fire rounds.</span>'}<br><span style="opacity:.8">Tap to unload</span>`,
       () => [{ label: 'Unload', target: it.name, fn: () => this.game.unloadRounds() }]);
   }
 

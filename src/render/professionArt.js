@@ -1,7 +1,7 @@
 import { weaponTypeOf } from '../data/classes.js';
 import { drawPictureTool } from './heroanim.js';
 import { heroLit } from './herolight.js';
-import { drawHeldItem, equippedOffhand, heldMotion } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldMotion } from './heldWeapons.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 
 // [elbow x, elbow y, grip x, grip y] in the original cutout. The sleeve and
@@ -13,6 +13,9 @@ const GRIPS = {
   delivery_rider: [[.917, .639, .917, .705], [.198, .641, .236, .722]],
   tuition_teacher: [[.873, .651, .889, .718], [.218, .651, .222, .72]],
   civil_servant: [[.9253, .6407, .9039, .7166], [.1708, .6386, .2349, .7187]],
+  policeman: [[.8571, .6064, .9133, .7033], [.2092, .5962, .2041, .7062]],
+  ns_regular: [[.8579, .6047, .8992, .7013], [.199, .6091, .1886, .7028]],
+  unemployed: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
@@ -22,6 +25,7 @@ const OUTFIT_REVISIONS = {
   fisher: { query: '?v=shorts-slippers', parts: new Set(['body', 'left', 'right']) },
   tuition_teacher: { query: '?v=study-look' },
   delivery_rider: { query: '?v=green-uniform' },
+  civil_servant: { query: '?v=pap-shirt', parts: new Set() },
 };
 export function professionArtRevision(id, part) {
   const outfit = OUTFIT_REVISIONS[id];
@@ -60,6 +64,22 @@ export function drawFisherVest(ctx, x, y, w, h, face) {
   ctx.drawImage(vestLogo, -width * 0.45, -height * 0.38, width * 0.90, height * 0.76);
   ctx.restore();
 }
+export const CIVIL_SERVANT_SHIRT_ART = 'assets/icons/civil-servant-pap.webp';
+let shirtLetters;
+
+function drawCivilServantShirt(ctx, x, y, w, h, face) {
+  shirtLetters ||= new Image();
+  if (!shirtLetters.src) shirtLetters.src = CIVIL_SERVANT_SHIRT_ART;
+  if (!shirtLetters.complete || !shirtLetters.naturalWidth) return;
+  const width = w * (17 / 148), height = h * (8 / 256);
+  ctx.save();
+  // Paint the pocket embroidery in the direction of the viewer.
+  ctx.translate(x + w * (113.5 / 148), y + h * (156 / 256));
+  ctx.scale(face < 0 ? -1 : 1, 1);
+  ctx.drawImage(heroLit(shirtLetters), -width / 2, -height / 2, width, height);
+  ctx.restore();
+}
+
 const cached = new Map();
 
 // [wind-up peak, contact, cock of the tool arm, drive, off-arm reaction].
@@ -70,6 +90,9 @@ const SWINGS = {
   delivery_rider: [.27, .58, .43, -.91, .15],
   tuition_teacher: [.36, .58, .31, -.66, .26],
   civil_servant: [.32, .55, .25, -.78, .42],
+  policeman: [.27, .45, .58, -.93, .20],
+  ns_regular: [.31, .43, -.65, -.91, -.18],
+  unemployed: [.37, .53, .39, -1.02, .34],
 };
 const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
@@ -119,15 +142,20 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
     const px = x(ax), py = y(ay), hx = x(gx) - px, hy = y(gy) - py;
     const idle = off ? pose.farAngle : pose.nearAngle;
     const workAngle = Math.max(-.8, Math.min(.5, (1 - (anim?.ch?.[off ? 'off' : 'hand'] || 0)) * .45));
-    ctx.save(); ctx.translate(px, py); ctx.rotate(idle * (1 - work) + work * workAngle);
+    const armAngle = idle * (1 - work) + work * workAngle;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(armAngle);
     paint(part, -px, -py);
     const item = off ? offhand : opts.weaponId;
     if (item && work < .99) {
       ctx.save(); ctx.globalAlpha *= 1 - work;
       const motion = heldMotion(item, opts, off ? 'off' : 'main');
       // Counter the world-space flip so the briefcase lettering stays readable.
-      const facing = weaponTypeOf(item) === 'clipboard' ? (face < 0 ? -1 : 1) : motion.facing;
-      if (drawHeldItem(ctx, item, hx, hy, motion.angle * .55, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
+      const type = weaponTypeOf(item);
+      const facing = type === 'clipboard' ? (face < 0 ? -1 : 1) : motion.facing;
+      const carbine = type === 'service_carbine';
+      const angle = carbine ? motion.angle - armAngle + (1 - motion.raised) * .54 : motion.angle * .55;
+      if (drawHeldItem(ctx, item, hx, hy, angle, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
+        if (carbine) drawHeldCue(ctx, item, hx, hy, { ...motion, angle });
         // Close the painted thumb around the held item. The hand is part of
         // this same moving layer, including when the character faces left.
         ctx.beginPath(); ctx.arc(hx, hy, h * .039, 0, Math.PI * 2); ctx.clip();
@@ -144,6 +172,7 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
   drawArm(true);
   paint('body');
   if (id === 'fisher') drawFisherVest(ctx, -w / 2, feet - h, w, h, face);
+  if (id === 'civil_servant') drawCivilServantShirt(ctx, -w / 2, feet - h, w, h, face);
   paint('head');
   drawArm(false);
   ctx.restore();

@@ -36,6 +36,9 @@ const SHAPES = {
   delivery_rider: ['Express Swing', 42, 86, 2],
   tuition_teacher: ['Pop Quiz', 44, 152, 1, { aoe: 1 }],
   civil_servant: ['Case Review', 45, 168, 1, { pierce: 10 }],
+  policeman: ['Baton Sweep', 43, 150, 1, { stun: 1 }],
+  ns_regular: ['Controlled Burst', 45, 88, 2, { guaranteed: true }],
+  unemployed: ['Downpour', 41, 149, 1, { aoe: 1 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

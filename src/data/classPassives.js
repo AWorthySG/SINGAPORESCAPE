@@ -161,6 +161,21 @@ export const CLASS_PASSIVES = {
     { name: 'Case Review', desc: '+5% damage to bosses, +2% damage', mods: { boss: 0.05, dmg: 0.02 } },
     { name: 'Public Duty', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
   ],
+  policeman: [
+    { name: 'On Patrol', desc: '+4% damage, +2% damage to bosses', mods: { dmg: 0.04, boss: 0.02 } },
+    { name: 'Reinforcements', desc: '4% chance of an extra strike, +2% damage', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Keep Order', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  ns_regular: [
+    { name: 'Range Practice', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Steady Hands', desc: '+6% damage to bosses, +2% damage', mods: { boss: 0.06, dmg: 0.02 } },
+    { name: 'Field Discipline', desc: '+5% damage, 3% chance of an extra shot', mods: { dmg: 0.05, extra: 0.03 } },
+  ],
+  unemployed: [
+    { name: 'Make Do', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Second Wind', desc: '+5% damage, +2% crit chance', mods: { dmg: 0.05, crit: 0.02 } },
+    { name: 'Rain or Shine', desc: '5% chance to strike another foe, +3% damage', mods: { splash: 0.05, dmg: 0.03 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

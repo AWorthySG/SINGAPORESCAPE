@@ -93,6 +93,9 @@ export const WEAPON_VS_RACE = {
   delivery_bag:{ strong: ['avian', 'bug'],                 weak: [] },
   workbook:    { strong: ['humanoid', 'spirit'],            weak: [] },
   clipboard:   { strong: ['humanoid', 'construct'],         weak: [] },
+  patrol_baton: { strong: ['humanoid', 'construct'],        weak: [] },
+  service_carbine: { strong: ['avian', 'beast'],             weak: ['spirit'] },
+  folding_umbrella: { strong: ['aquatic', 'flora'],    weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the

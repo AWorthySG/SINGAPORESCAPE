@@ -40,6 +40,7 @@ export const CLASS_ADRENALINE = {
   monk: { hit: 2 }, priest: { hit: 2, hurt: 3 }, zealot: { hurt: 4, lowHp: 5 },
   hawker: { hit: 2 }, fisher: { hit: 2 }, tailor: { hit: 2 },
   delivery_rider: { hit: 2 }, tuition_teacher: { hit: 2 }, civil_servant: { hit: 1, hurt: 4 },
+  policeman: { hit: 1, hurt: 3 }, ns_regular: { hit: 2 }, unemployed: { hit: 2 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -299,6 +300,18 @@ const professionSkills = [
   { ...FINISH, cls: 'civil_servant', mode: 'melee', id: 'case_closed', name: 'Case Closed', icon: '💼', dmgMul: 1.45, guard: 2, professionSpend: 0.12, desc: 'Close the case for 12% more damage per Resolve spent, then halve incoming blows for two ticks.' },
   { ...C, cls: 'civil_servant', mode: 'melee', id: 'service_counter', name: 'Service Counter', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 5, counter: 0.24, desc: 'Halve incoming blows for five ticks and strike back 24% of each blow. A guarded blow builds one Resolve, or two for a heavy blow.' },
   { ...B, cls: 'civil_servant', mode: 'melee', id: 'final_approval', name: 'Final Approval', icon: '✔️', instant: true, dmgMul: 2.6, guaranteed: true, guard: 3, professionSpend: 0.08, desc: 'Stamp the final approval for 8% more damage per Resolve spent and halve incoming blows for three ticks.' },
+  { ...Z, cls: 'policeman', mode: 'melee', id: 'baton_check', name: 'Baton Check', icon: '🛡️', dmgMul: 1.18, professionGain: 1, desc: 'A quick baton strike that builds extra Composure.' },
+  { ...FINISH, cls: 'policeman', mode: 'melee', id: 'apprehend', name: 'Apprehend', icon: '🔗', dmgMul: 1.35, stun: 2, professionSpend: 0.10, desc: 'Stun your target for two ticks and deal 10% more damage per Composure spent.' },
+  { ...C, cls: 'policeman', mode: 'melee', id: 'patrol_guard', name: 'Patrol Guard', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.12, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Blocking and your next baton strike build extra Composure.' },
+  { ...B, cls: 'policeman', mode: 'melee', id: 'clear_the_square', name: 'Clear the Square', icon: '⭐', instant: true, dmgMul: 2.28, aoe: 1, guaranteed: true, professionSpend: 0.09, professionRadius: 2, desc: 'Swing at nearby foes for 9% more damage per Composure spent. At three stacks, the sweep reaches two tiles.' },
+  { ...Z, cls: 'ns_regular', mode: 'ranged', id: 'sighting_shot', name: 'Sighting Shot', icon: '🎯', dmgMul: 1.18, professionGain: 1, desc: 'A carbine shot that builds extra Focus against the same target.' },
+  { ...FINISH, cls: 'ns_regular', mode: 'ranged', id: 'precision_fire', name: 'Precision Fire', icon: '🔭', dmgMul: 1.4, pierce: 12, professionSpend: 0.11, desc: 'Penetrate armour and deal 11% more damage per Focus spent.' },
+  { ...C, cls: 'ns_regular', mode: 'ranged', id: 'field_dressing', name: 'Field Dressing', icon: '🩹', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Recover 14% of maximum life and build extra Focus with the next shot.' },
+  { ...B, cls: 'ns_regular', mode: 'ranged', id: 'section_burst', name: 'Section Burst', icon: '💥', instant: true, hits: 3, dmgMul: 0.83, guaranteed: true, professionSpend: 0.10, desc: 'Fire three shots at your target. Each deals 10% more damage per Focus spent.' },
+  { ...Z, cls: 'unemployed', mode: 'melee', id: 'umbrella_jab', name: 'Umbrella Jab', icon: '🌂', dmgMul: 1.2, professionGain: 1, desc: 'A quick poke with the umbrella tip that builds extra Ingenuity.' },
+  { ...FINISH, cls: 'unemployed', mode: 'melee', id: 'make_it_work', name: 'Make It Work', icon: '🪙', dmgMul: 1.35, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Catch a weak point, dealing 10% more damage and opening the target’s armour further for each Ingenuity spent.' },
+  { ...C, cls: 'unemployed', mode: 'melee', id: 'take_shelter', name: 'Take Shelter', icon: '☂️', kind: 'guard', cd: 12, guardTicks: 3, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Take cover for three ticks, halving incoming blows. The next jab builds extra Ingenuity.' },
+  { ...B, cls: 'unemployed', mode: 'melee', id: 'weather_the_storm', name: 'Weather the Storm', icon: '🌦️', instant: true, aoe: 1, dmgMul: 2.28, guaranteed: true, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes for 10% more damage per Ingenuity spent. At three stacks, the sweep reaches two tiles.' },
 ];
 ABILITIES.push(...professionSkills);
 

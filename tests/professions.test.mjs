@@ -5,6 +5,9 @@ import { CLASSES, ARMOUR_FAMILY, starterWeapon, equivalentWeapon, canWield, sigB
 import { heroAnimFrame, weaponClipId } from '../src/render/heroanim.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
+import { CRAFT } from '../src/data/crafting.js';
+import { SMITH } from '../src/data/smithing.js';
+import { specialtyRate } from '../src/game/lifespecialties.js';
 import { ITEMS } from '../src/data/items.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
@@ -34,7 +37,6 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
   test(`${id} has a playable starter kit and Auto Battle spends its resource`, () => {
     const g = fresh(id), foe = dummy(g);
     const base = starterWeapon(id);
-    assert.equal(CLASSES.length, 30);
     assert.equal(g.equipment.get('weapon'), base);
     assert.equal(g.combatMode(), style);
     assert.equal(ITEMS[equivalentWeapon('rune_sword', weapon)].equip.weaponType, weapon);
@@ -62,6 +64,36 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
   });
 }
+
+test('the new classes keep their own weapon families and have starter, craftable and endgame options', () => {
+  for (const [classId, type, armour, stat, clip, recipe, specialty] of [
+    ['policeman', 'patrol_baton', 'plate', 'Strength', 'baton_swing', SMITH, 'finish-lap'],
+    ['ns_regular', 'service_carbine', 'hide', 'Dexterity', 'carbine', SMITH, 'make-gadget'],
+    ['unemployed', 'folding_umbrella', 'leather', 'Strength', 'umbrella_sweep', CRAFT, 'excavate'],
+  ]) {
+    const cls = CLASSES.find(({ id }) => id === classId);
+    assert.equal(starterWeapon(classId), `bronze_${type}`);
+    assert.equal(ARMOUR_FAMILY[classId], armour);
+    assert.equal(new Map(classRows().map(([name, damageStat]) => [name, damageStat])).get(cls.name), stat);
+    assert.equal(weaponClipId(type), clip);
+    assert.ok(recipe.some(({ result }) => result === `eternal_${type}`));
+    assert.equal(ITEMS[`aworthy_${type}`].equip.weaponType, type);
+    assert.ok(CLASSES.every(({ id }) => canWield(id, type) === (id === classId)));
+    const signatures = Object.values(ITEMS).filter((it) => it.signature?.classId === classId);
+    assert.equal(signatures.length, 6);
+    assert.ok(signatures.some(({ signature }) => signature.ascended));
+    assert.equal(specialtyRate({ jobClass: classId }, specialty), 1.25);
+  }
+});
+
+test('Policeman builds Composure through hits and guarded heavy blows', () => {
+  const game = fresh('policeman'), foe = dummy(game);
+  game.doPlayerAttack(foe);
+  assert.equal(professionPoints(game), 1);
+  game.activateAbility('patrol_guard');
+  game.resolveNpcAttack(foe, { heavy: true });
+  assert.equal(professionPoints(game), 3);
+});
 
 test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agility', () => {
   const rider = fresh('delivery_rider'), dancer = fresh('dancer');
@@ -138,10 +170,10 @@ test('old Riders receive matching Melee progress and keep their gear investment'
   assert.equal(rider.bank.count('rune_fan'), 1);
 });
 
-test('Fisher and Tailor cannot carry target-bound points to a new foe', () => {
+test('Fisher, Tailor and NS Regular cannot carry target-bound points to a new foe', () => {
   const bus = { emit() {} };
   const first = { alive: true, hp: 15 }, second = { alive: true, hp: 15 };
-  for (const jobClass of ['fisher', 'tailor']) {
+  for (const jobClass of ['fisher', 'tailor', 'ns_regular']) {
     const g = { jobClass, tickCount: 1, bus };
     beginProfessionStrike(g, first, null);
     professionHit(g, first);
@@ -253,7 +285,7 @@ test('Civil Servant weapons use the briefcase name and swing with their existing
   assert.equal(starter, 'bronze_clipboard');
   assert.equal(weaponClipId('clipboard'), 'briefcase_swing');
   for (const id of [starter, 'eternal_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard']) {
-    assert.ok(canWield('civil_servant', id), id);
+    assert.ok(canWield('civil_servant', ITEMS[id].equip.weaponType), id);
   }
   for (const item of Object.values(ITEMS).filter(({ equip }) => equip?.weaponType === 'clipboard')) {
     assert.match(item.name, /briefcase/i);

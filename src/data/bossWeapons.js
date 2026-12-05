@@ -178,6 +178,9 @@ export const LATE_SIGS = [
   ['delivery_rider', 'singa_of_temasek'], ['delivery_rider', 'typhoon_mother'], ['delivery_rider', 'coney_behemoth'], ['delivery_rider', 'night_safari_tiger'], ['delivery_rider', 'bedok_bandit_lord'],
   ['tuition_teacher', 'jade_moon_hare'], ['tuition_teacher', 'drowned_admiral'], ['tuition_teacher', 'great_argus_monarch'], ['tuition_teacher', 'supertree_guardian'], ['tuition_teacher', 'ancient_tembusu'],
   ['civil_servant', 'spirit_of_badang'], ['civil_servant', 'tuas_crane_colossus'], ['civil_servant', 'kusu_tortoise'], ['civil_servant', 'rune_golem'], ['civil_servant', 'bandit_kingpin'],
+  ['policeman', 'singa_of_temasek'], ['policeman', 'typhoon_mother'], ['policeman', 'rune_golem'], ['policeman', 'bandit_kingpin'], ['policeman', 'ubin_stone_frog'],
+  ['ns_regular', 'jade_moon_hare'], ['ns_regular', 'drowned_admiral'], ['ns_regular', 'void_eel_leviathan'], ['ns_regular', 'the_garuda'], ['ns_regular', 'night_safari_tiger'],
+  ['unemployed', 'eternal_wyrm'], ['unemployed', 'bunian_queen'], ['unemployed', 'dragon_kiln_wyrm'], ['unemployed', 'ancient_tembusu'], ['unemployed', 'durian_behemoth'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -192,6 +195,7 @@ export const EXPANDED_SIGS = [
   ['priest', 'merlion'], ['zealot', 'chilli_crab'], ['dancer', 'tualang_treant'],
   ['hawker', 'kopitiam_roach_queen'], ['fisher', 'toman_tyrant'], ['tailor', 'strangler_fig_mother'],
   ['delivery_rider', 'ubin_quarry_python'], ['tuition_teacher', 'durian_behemoth'], ['civil_servant', 'slag_titan'],
+  ['policeman', 'sergeant_ketam'], ['ns_regular', 'ubin_quarry_python'], ['unemployed', 'jago_rooster_king'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -213,6 +217,8 @@ const NOUNS = {
   knuckles: ['Knuckles', 'Fists'], orb: ['Orb', 'Sunstone'], censer: ['Censer', 'Ember Chain'],
   wok: ['Wok', 'Stall Wok'], casting_rod: ['Combat Reel', 'Combat Rod'], thread_spool: ['Spool', 'Seam Thread'],
   delivery_bag: ['Satchel', 'Delivery Bag'], workbook: ['Workbook', 'Lesson Book'], clipboard: ['Briefcase', 'Dispatch Briefcase'],
+  patrol_baton: ['Patrol Baton', 'Watch Baton'], service_carbine: ['Service Carbine', 'Field Carbine'],
+  folding_umbrella: ['Folding Umbrella', 'Rain Guard Umbrella'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;
@@ -269,11 +275,11 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     for (const k of SCALED) if (bonuses[k]) bonuses[k] = Math.round(bonuses[k] * mult);
     const ascended = id !== sigIdFor(bossId) && level >= ASCENDED_LEVEL;   // an extra one from a boss of the eternal tier
     const nouns = NOUNS[type];
-    const article = /^[AEIOU]/.test(className) ? 'an' : 'a';
+    const wielder = /^The /.test(className) ? className : `${/^[AEIOU]/.test(className) ? 'an' : 'a'} ${className}`;
     const boss = full.replace(/^The /, 'the ');
     items[id] = { ...base, name: `${short}'s ${ascended ? 'Ascended ' : ''}${nouns[h % nouns.length]}`, value: Math.round((base.value || 100) * 3),
-      examine: ascended ? `Signature weapon of ${boss}, ascended past the eternal tier. Made for ${article} ${className}'s hand.`
-        : `Signature weapon of ${boss}. Made for ${article} ${className}'s hand.`,
+      examine: ascended ? `Signature weapon of ${boss}, ascended past the eternal tier. Made for ${wielder}'s hand.`
+        : `Signature weapon of ${boss}. Made for ${wielder}'s hand.`,
       signature: { boss: bossId, classId, base: baseId, hue: h % 360, ...(ascended ? { ascended: true } : {}) },   // hue: its icon's tint
       equip: { ...base.equip, req: { ...(base.equip.req || {}) }, bonuses } };
     types[id] = type;

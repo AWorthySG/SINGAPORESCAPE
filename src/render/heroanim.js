@@ -721,6 +721,8 @@ Object.assign(CLIPS, {
   hook: swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, lunge: 4, hop: 1, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
   briefcase_swing: smashClip({ w: 0.32, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
+  baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
+  umbrella_sweep: swingClip({ w: 0.37, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
   // The two-handed sword: a big low wind-up, a wide sweep and the body turned right through it.
@@ -926,6 +928,12 @@ Object.assign(CLIPS, {
     crouch: T([[0, 0], [0.4, 2.5], [0.6, 2.5], [0.69, 1], [1, 0]]),
     liftF: T([[0, 0], [0.6, 0], [0.69, 2.5], [0.85, 0], [1, 0]]),
   } },
+  carbine: { shot: true, tween: 0.23, hits: [0.43], tracks: {
+    ...gunTracks(0.12, 0.31, 0.43, { kick: 0.2, push: 3, lean: 0.09, hold: 0.13 }),
+    draw: T([[0, 0], [0.29, 1, 'out'], [0.56, 1], [0.78, 0.26], [1, 0]]),
+    release: gunKick(0.43, 0.65),
+    crouch: T([[0, 0], [0.31, 1.3], [0.57, 1.1], [0.79, 0], [1, 0]]),
+  } },
   // The crossbow dips for the loading hand, then levels into its held aim.
   crossbow: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.18, 0.36, 0.6, { kick: 0.25, push: 4.5, lean: 0.22, hold: 0.2 }),
@@ -970,6 +978,7 @@ export const WEAPON_CLIP = {
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
   wok: 'sweep', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
   delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
+  patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

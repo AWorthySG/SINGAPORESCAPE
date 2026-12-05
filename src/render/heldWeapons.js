@@ -49,8 +49,9 @@ const POSE = {
   fan: [24, 0.55, 0.68, 0.1],
   wok: [24, .57, .73, -.16], casting_rod: [34, .17, .83, .02], thread_spool: [19, .41, .67, 0],
   delivery_bag: [26, .45, .15, -.14], workbook: [21, .35, .69, -.10], clipboard: [30, .5, .17, 0],
+  patrol_baton: [29, .20, .69, -.24], service_carbine: [36, .47, .64, .48], folding_umbrella: [32, .22, .72, -.12],
 };
-const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol']);
+const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
   dagger: [24, .72, .25, Math.PI + .17],
@@ -85,8 +86,8 @@ const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'work
 const THROWN = new Set(['shuriken', 'chakram']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
-const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16] };
-const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07] };
+const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
+const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07], service_carbine: MOUTH.service_carbine };
 // The nocks on the painted silhouette, in sticker coordinates. The stock
 // and the foregrip are also sampled in this space so they turn with the art.
 const BOW_TIPS = { shortbow: [.83, .22, .24, .87], longbow: [.75, .13, .27, .9] };
@@ -101,6 +102,7 @@ const AWORTHY_HIGHLIGHT = {
   pistol: AWORTHY_MOUTH.pistol, rifle: AWORTHY_MOUTH.rifle, shuriken: [.50, .25], staff: [.72, .23],
   wok: [.36, .44], casting_rod: [.55, .40], thread_spool: [.44, .48],
   delivery_bag: [.53, .60], workbook: [.50, .35], clipboard: [.75, .76],
+  patrol_baton: [.23, .66], service_carbine: [.68, .38], folding_umbrella: [.65, .36],
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
