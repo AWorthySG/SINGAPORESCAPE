@@ -1,3 +1,4 @@
+import { islandSpecialtyRate } from './lifespecialties.js';
 import { ISLAND_BY_ID, ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, STAGES, TUNES, VOYAGES } from '../data/islandlife.js';
 import { TICK_MS } from '../config.js';
 import { getItem } from '../data/items.js';
@@ -108,7 +109,7 @@ export const RUSHED = 'A little rushed, so it paid for the time it took: take it
  *  (a first clear) in full. The cove's finds pay other skills, as listed. */
 function finish(game, skill, xp, message, share = 1, bonus = 0) {
   const mult = Object.hasOwn(ISLAND_BY_ID, skill) ? islandXpMult(skill, game.skills.level(skill)) : 1;
-  const amount = (xp * share + bonus) * mult * (1 + (unlockFx(game, skill).activityXp || 0));
+  const amount = (xp * share + bonus) * mult * (1 + (unlockFx(game, skill).activityXp || 0)) * islandSpecialtyRate(game, skill);
   const earned = amount > 0 ? game.skills.addXp(skill, amount) : 0;
   game.saveSoon = true;
   game.msg(share < 1 ? `${message} ${RUSHED}` : message, 'system');
@@ -327,7 +328,7 @@ export function finishTextileProject(game, id, choices) {
   for (const [dye, amount] of project.dyes) game.inventory.take(dye, amount);
   if (project.coins) game.inventory.take('coins', project.coins);
   if (!textiles.projects.includes(id)) textiles.projects.push(id);
-  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length) });
+  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length, game) });
   showTextileWork(game, workshop, choices.at(-1));
   return true;
 }
@@ -364,7 +365,7 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
   }
   if (!book.patterns.includes(id)) book.patterns.push(id);
   book.scarf = id;
-  finish(game, 'textile_arts', pattern.xp, `You print the ${pattern.name} pattern and wear it as a scarf.`, islandPaceShare(game, textilePaceMs(1)));
+  finish(game, 'textile_arts', pattern.xp, `You print the ${pattern.name} pattern and wear it as a scarf.`, islandPaceShare(game, textilePaceMs(1, game)));
   showTextileWork(game, workshop, method);
   return true;
 }

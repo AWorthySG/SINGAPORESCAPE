@@ -41,6 +41,7 @@
 //    see playbalance.js. A full bar lasts hours, so the badge doesn't say.)
 //
 // Kept out of game.js; tests/xprate.test.mjs checks it against headless runs.
+import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { XP_RATE, TICK_MS } from '../config.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
@@ -86,7 +87,12 @@ function listedXp(game, s) {
   if (s.key === 'pickpocket') xp = pickpocketXp(lvl);   // anyone's pocket pays more up to level 99 (Game.pickpocket)
   if (s.skill === 'agility' && game?.agilityXpScale) xp *= game.agilityXpScale(lvl);   // Game.resolveAgility scales obstacles itself
   if (s.skill === 'hunter') xp *= hunterXpMult(game);   // Stewardship and the mosquito-net cape (culling.js)
-  if (s.skill === 'thieving') xp *= thievingXpMult(lvl);   // Thieving's parity multiple (thieving.js)
+  if (s.skill === 'thieving') {
+    xp *= thievingXpMult(lvl);
+    if (s.npcId || s.key === 'pickpocket') xp *= specialtyRate(game, 'pickpocket');
+  }
+  if (s.skill === 'fishing' && s.tool === 'harpoon') xp *= specialtyRate(game, 'harpoon');
+  if (s.skill === 'archaeology' && s.objIds?.length) xp *= specialtyRate(game, 'excavate');
   return xp;
 }
 const rateOf = (game, skill) => XP_RATE * (game?.skills?.lifeXpMult ? game.skills.lifeXpMult(skill) : 1);
@@ -396,7 +402,7 @@ export function xpRate(game, s) {
   }
   if (s.skill === 'hunter' && def?.depleteChance) {
     const t = toolFor(game, 'snare');
-    const extra = quickly(t.extra);
+    const extra = quickly((1 + t.extra) * specialtyRate(game, 'trap') - 1);
     // A catch's whole flock (jackpot.js huntJackpot): about 1 in 20, 10-140
     // catches at its XP each, and the trap stays set (so the visits are as before).
     const flock = NODE_JACKPOT.on ? jackpotBase(lvl) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
@@ -413,7 +419,7 @@ export function xpRate(game, s) {
     // Game.stealFromStall: a theft empties the stall for `respawn` ticks (an
     // unlock may leave it stocked); a failed try stuns you, then you try again.
     const sure = stallChance(def, lvl);
-    const keep = fx.keep || 0, restock = def.respawn || 5;
+    const keep = fx.keep || 0, restock = stallRestockTicks(game, def);
     const ticks = (1 - keep) * restock + keep + (1 - sure) / sure * CAUGHT_TICKS;
     return done(1 / ticks, `At your level: you get away with ${Math.round(sure * 100)}% of tries, the stall restocks ${fmtS(restock)} after each theft, and a failed try stuns you. ${onTop(s, def)}`);
   }

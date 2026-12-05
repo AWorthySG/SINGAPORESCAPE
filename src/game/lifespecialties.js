@@ -1,5 +1,6 @@
 import { ITEMS } from '../data/items.js';
 import { POTIONS } from '../data/trades.js';
+import { DISHES } from '../data/cooking.js';
 
 const RATE = 1.25;
 const BONUS = Math.round((RATE - 1) * 100);
@@ -45,7 +46,8 @@ export function specialtyRate(game, activity) {
 }
 
 const JEWELLERY = new Set(['ring', 'amulet']);
-const MEAT = new Set(['cooked_chicken', 'cooked_venison', 'cooked_boar_meat']);
+const COOKED_MEAT = new Set(['cooked_chicken', 'venison', 'boar_steak']);
+const MEAT_DISHES = new Set(DISHES.filter((dish) => dish.inputs.some(({ id }) => COOKED_MEAT.has(id))).map((dish) => dish.result));
 const HARDWOOD = new Set([
   'oak_logs', 'gelam_logs', 'angsana_logs', 'teak_logs', 'mangrove_logs', 'maple_logs', 'mahogany_logs',
   'sea_apple_logs', 'tembusu_logs', 'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs',
@@ -53,18 +55,17 @@ const HARDWOOD = new Set([
 ]);
 
 export function recipeSpecialtyRate(game, skill, result) {
-  const activity = LIFE_SPECIALTIES[game?.jobClass]?.activity;
-  if (!activity || !result) return 1;
+  if (!result || !LIFE_SPECIALTIES[game?.jobClass]) return 1;
   const it = ITEMS[result];
   switch (skill) {
     case 'smithing':
-      if (it?.weaponType === 'sword' || it?.equip?.weaponType === 'sword') return specialtyRate(game, 'forge-sword');
-      if (it?.weaponType === 'katana' || it?.equip?.weaponType === 'katana') return specialtyRate(game, 'forge-katana');
+      if (it?.equip?.weaponType === 'sword') return specialtyRate(game, 'forge-sword');
+      if (it?.equip?.weaponType === 'katana') return specialtyRate(game, 'forge-katana');
       return it?.equip?.family === 'plate' ? specialtyRate(game, 'forge-plate') : 1;
     case 'construction':
       if (it?.tags?.includes('brick')) return specialtyRate(game, 'fire-brick');
       return it?.tags?.includes('plank') ? specialtyRate(game, 'saw-plank') : 1;
-    case 'cooking': return MEAT.has(result) ? specialtyRate(game, 'cook-meat') : 1;
+    case 'cooking': return COOKED_MEAT.has(result) || MEAT_DISHES.has(result) ? specialtyRate(game, 'cook-meat') : 1;
     case 'crafting': return JEWELLERY.has(it?.equip?.slot) ? specialtyRate(game, 'make-jewellery') : 1;
     case 'archaeology': return it?.artefact ? specialtyRate(game, 'restore-relic') : 1;
     case 'fletching': return it?.arrowStr ? specialtyRate(game, 'fletch-arrows') : 1;
@@ -80,6 +81,14 @@ export function recipeSpecialtyRate(game, skill, result) {
 }
 
 export function fireSpecialtyRate(game, logId, tending) {
-  if (tending && game.jobClass === 'zealot') return specialtyRate(game, 'tend-fire');
-  return HARDWOOD.has(logId) ? specialtyRate(game, 'burn-hardwood') : 1;
+  const hardwoodRate = HARDWOOD.has(logId) ? specialtyRate(game, 'burn-hardwood') : 1;
+  return tending ? hardwoodRate * specialtyRate(game, 'tend-fire') : hardwoodRate;
 }
+
+/** Mean restock time in ticks. A stall can restock at most once in a tick. */
+export const stallRestockTicks = (game, def) => Math.max(1, (def.respawn || 5) / specialtyRate(game, 'restock-stall'));
+
+export const agilityMarkChance = (game, base) => Math.min(1, base * specialtyRate(game, 'agility-mark'));
+
+const ISLAND_SPECIALTIES = { sailing: 'sail', photography: 'take-photo', music: 'perform-music' };
+export const islandSpecialtyRate = (game, skill) => specialtyRate(game, ISLAND_SPECIALTIES[skill]);

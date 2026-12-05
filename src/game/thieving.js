@@ -50,10 +50,10 @@ export const thiefCoinsPerXp = (lvl) => easeTable(THIEF_COINS_PER_XP, lvl);
 
 /** Pay a theft: its listed XP times Thieving's multiple, and Light fingers'
  *  coins for it. Returns the coins (0 when the table gives none). */
-export function payTheft(game, listedXp, lvl = game.skills.level('thieving')) {
+export function payTheft(game, listedXp, lvl = game.skills.level('thieving'), xpRate = 1) {
   const xp = listedXp * thievingXpMult(lvl);
   const coins = Math.round(game.skills.xpAtLevel('thieving', xp) * thiefCoinsPerXp(lvl));
-  game.skills.addXp('thieving', xp);
+  game.skills.addXp('thieving', xp * xpRate);
   if (coins > 0) game.inventory.add('coins', coins);
   return coins;
 }

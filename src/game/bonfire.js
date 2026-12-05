@@ -6,6 +6,7 @@
 // Kept out of game.js and skilling.js: resolveFiremake calls burnAll, the tick
 // calls tickWarmth, and outsideBonuses adds warmthBonus to your stats.
 
+import { fireSpecialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { FIRE_LIFETIME_TICKS, TICK_MS } from '../config.js';
 import { randInt } from '../core/utils.js';
@@ -57,13 +58,17 @@ export function burnAll(game, kinds, limit = Infinity) {
       const n = Math.min(game.inventory.count(id), limit - burned);
       if (n <= 0) continue;
       game.inventory.remove(id, n);
+      const tending = !!here;
       if (!here) { here = game.world.lightFire(p.x, p.y); if (!here) break; feedFire(here, n - 1); }
       else feedFire(here, n);
       afterFireLit(game, here, id);   // Firemaking unlocks (skillunlocks.js): longer burns, a log saved
       const base = Math.round((def.fmXp || 40) * FIRE_XP);
+      const lightingRate = fireSpecialtyRate(game, id, tending);
+      const tendingRate = fireSpecialtyRate(game, id, true);
       for (let i = 0; i < n; i++) {
+        const rate = i === 0 ? lightingRate : tendingRate;
         // A fire occasionally roars up for bonus XP; rarely, something glints in the embers.
-        if (Math.random() < 0.10) { xp += Math.round(base * 1.5); roars++; } else xp += base;
+        if (Math.random() < 0.10) { xp += Math.round(base * 1.5) * rate; roars++; } else xp += base * rate;
         if (Math.random() < 0.012) coins += randInt(15, 90);
       }
       if (def.ash) ash.set(def.ash, (ash.get(def.ash) || 0) + n);   // the endgame logs leave an ash

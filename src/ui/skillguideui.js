@@ -1,3 +1,4 @@
+import { agilityMarkChance, fireSpecialtyRate, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
 // The skill guides and the Resources index, drawn from src/game/skillguide.js.
@@ -34,7 +35,7 @@ import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
-import { makeXp } from '../game/skilling.js';
+import { FIRE_XP, makeXp } from '../game/skilling.js';
 import {
   SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras,
@@ -83,8 +84,8 @@ export function gatherPicksHTML(game) {
  *  times the game's XP rate and the life-skill boost for your level, as
  *  Skills.addXp adds it (golden hours, worn as a bonus on top, left out), and
  *  a make's multiple at your level (makeXp, skilling.js) as the make pays it. */
-export function realXp(game, skill, xp) {
-  xp = makeXp(game, skill, xp || 0);
+export function realXp(game, skill, xp, result) {
+  xp = makeXp(game, skill, xp || 0, result);
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp) : xp * XP_RATE;
 }
 /** That XP as a badge beside a row's name. */
@@ -125,10 +126,15 @@ function sourceRowHTML(game, s, st) {
   const ok = lvl >= s.level;
   const picking = PICK_SKILLS.has(s.skill) && ok && s.objIds;
   const ticked = picking && s.objIds.every((id) => game.gatherPicks.has(id));
+  const def = s.objIds && OBJECTS[s.objIds[0]];
+  const respawn = def?.type === 'stall' ? stallRestockTicks(game, def) : s.respawn;
   const facts = [s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
-    s.respawn !== undefined && s.objIds && s.skill !== 'agility' && (s.respawn ? `respawns in ${Math.round(s.respawn * 0.6)}s` : 'never runs dry'),
+    respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `respawns in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
     s.lasts > 1 && `about ${s.lasts} a node`].filter(Boolean).join(' · ');
-  const gives = s.gives.map((g) => `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1))}<i>${g.chance >= 0.999 ? '' : chanceText(g.chance)}</i></span>`).join('');
+  const gives = s.gives.map((g) => {
+    const chance = g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
+    return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1))}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
+  }).join('');
   const where = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : null;
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
@@ -149,11 +155,12 @@ function recipeRowHTML(game, r, { showSkill = false } = {}) {
   const status = !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
     : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}${c.tool ? '' : ` (bring ${TOOL_NAMES[r.tool]})`}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
+  const baseXp = r.kind === 'burn' ? Math.round((r.xp || 40) * FIRE_XP) * fireSpecialtyRate(game, r.inputs[0].id, false) : r.xp;
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
   const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
-    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : r.kind === 'pen' ? 'Experience for feeding the animals, then for each thing they give you' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : r.kind === 'pen' ? 'collected' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, r.xp))}${status}</span><span>${esc(facts)}</span>`
+    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : r.kind === 'pen' ? 'Experience for feeding the animals, then for each thing they give you' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : r.kind === 'pen' ? 'collected' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, baseXp, r.output?.id))}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span></div>`;
 }
 

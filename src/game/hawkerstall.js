@@ -14,6 +14,7 @@
 //
 // Saved as game.hawker (save.js): rented, reputation, best streak and totals.
 // The queue is not saved: customers go home when you close up.
+import { specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { RESIDENTS } from '../data/consequences.js';
@@ -79,7 +80,11 @@ export class HawkerStall {
   }
 
   get level() { return this.game.skills.level('hawkering'); }
-  service() { return serviceAt(this.level); }
+  service() {
+    const rate = specialtyRate(this.game, 'serve');
+    const service = serviceAt(this.level);
+    return rate === 1 ? service : { ...service, ticks: service.ticks / rate };
+  }
   /** Is the stall open: you at it, serving? */
   isOpen() { const a = this.game.player?.action; return a?.type === 'hawk' && a.obj === this.obj; }
   /** How many of a dish you can serve from: your pack and your bank. */
@@ -222,7 +227,11 @@ export class HawkerStall {
     this.earned += coins;
     this.today.served += c.qty; this.today.coins += coins; this.today.tips += tip;
     this.rep = Math.min(REP_MAX, this.rep + REP_SERVE * (c.vip ? 10 : 1));
-    this.serveReady = this.t + this.service().ticks;
+    // Preserve sub-tick service progress when serving as soon as the counter is ready.
+    if (!quick) {
+      const start = this.t - this.serveReady < 1 ? this.serveReady : this.t;
+      this.serveReady = Math.round((start + this.service().ticks) * 1000) / 1000;
+    }
     if (!quick) g.bus.emit('sfx', 'make:hawker');
     g.spawnSparkle?.(g.player, '#ffd24a', c.vip ? 12 : 5);
     g.bus.emit('skillpose', { id: 'serve', prop: c.order, target: this.obj });

@@ -65,7 +65,7 @@ export function trainingFor(game, skill, n = 2) {
   if (!gather.length) {
     for (const r of recipesFor(skill)) {
       if (r.level > lvl || !(r.xp > 0)) continue;
-      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: xpPerHour(game, skill, makeXp(game, skill, r.xp)), rough: true, objIds: r.stations.length ? r.stations : null,
+      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: xpPerHour(game, skill, makeXp(game, skill, r.xp, r.output?.id)), rough: true, objIds: r.stations.length ? r.stations : null,
         regions: r.stations.length ? regionsOf(game, r.stations) : [], recipe: r, inputs: r.inputs });
     }
   }
