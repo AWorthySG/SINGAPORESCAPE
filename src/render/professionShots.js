@@ -50,7 +50,7 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     drawPage(ctx, shot, (marks ? 9 : 6) + (calm ? 0 : progress * 2), true);
   } else {
     ctx.rotate(Math.atan2(dy, dx));
-    drawPage(ctx, shot, 6, calm || t < 0.16 || t > 0.88, false);
+    drawPage(ctx, shot, 6, !calm && (t < 0.16 || t > 0.88), false);
   }
   ctx.restore();
 }

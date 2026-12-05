@@ -295,8 +295,8 @@ export const WOUNDS = {
   fisherBleed: { ...FISHER_BLEED, color: '#d23a3a', label: 'Bleeding', exact: true },
   holyfire: { chance: 1, ...Zealot.HOLY_FIRE, color: '#ffc93a', label: 'Holy fire', magic: true, exact: true },   // (zealot.js)
 };
-/** One stack's damage a second: `share` of the hit, at least 1 and whole for a
- *  poison or a bleed, exact for holy fire (WOUNDS.exact, carried over in _tickWounds). */
+/** One stack's damage a second: `share` of the hit. Exact wounds carry
+ *  fractions across seconds rather than rounding each stack up to 1. */
 const woundPerSec = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
 export const WOUND_BY_WEAPON = { dagger: 'poison', claws: 'bleed', censer: 'holyfire' };
 export const SHORTBOW_ARROW_DMG = 0.5;
@@ -3063,7 +3063,7 @@ export class Game {
     // blows, which read as a miss (the owner's call: attacks never miss).
     const slip = dmg > 0 && !opts.aoe ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
-    if (dmg > 0 && !opts.aoe) this._woundFoe(npc, dmg);   // daggers may poison, claws may make it bleed
+    if (dmg > 0 && !opts.aoe) this._woundFoe(npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
       const now = this.playMs || 0, had = openWoundStacks(npc, this.tickCount);

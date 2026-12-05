@@ -314,9 +314,10 @@ function drawCombatRod(ctx, image, art, size, gripX, gripY, bend, tip) {
     ctx.restore();
   };
   ctx.rotate(angle);
-  if (Math.abs(bend) > 0.01) {
-    piece(-size, joint + 0.65);
-    ctx.translate(joint, 0); ctx.rotate(bend); ctx.translate(-joint, 0);
+  if (Math.abs(bend) > 0.01 && ctx.transform) {
+    piece(-size, joint + 0.35);
+    // Shear the outer shaft around the split so every point on the seam stays put.
+    ctx.transform(1, bend, 0, 1, 0, -bend * joint);
     piece(joint, size * 2);
   } else piece(-size, size * 2);
   if (tip && ctx.getTransform) heroCanvasPoint(ctx, length, 0, tip);
