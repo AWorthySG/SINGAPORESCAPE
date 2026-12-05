@@ -616,10 +616,10 @@ export function itemEntry(id) {
   // Add ways to get gear to the entry without changing the Discovery checklist.
   for (const q of QUESTS) if (q.rewardItems?.includes(id)) sources.push({ kind: 'quest', questId: q.id, name: q.name, detail: q.desc });
   const equip = ITEMS[id]?.equip;
-  if (!sources.length && equip) {
+  if (equip && !ITEMS[id].tool) {
     const boss = bossClassGear().get(id);
     if (boss) sources.push(...boss);
-    else if (equip.family) sources.push(...armourConversionSources(id, equip.family));
+    else if (!sources.length && equip.family) sources.push(...armourConversionSources(id, equip.family));
   }
   return { id, name: name(id), cat: resourceCat(id), sources, recipes, then, other,
     noUse: !recipes.length && !other.some((o) => o.kind !== 'shrine') };
