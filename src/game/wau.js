@@ -129,11 +129,13 @@ export class WauKites {
     const mine = this.kites();
     if (!mine.length) return g.inventory && WAU_KITES.some((k) => g.inventory.count(k.id) > 0) ? 'You need a higher Wau Kite-making level to fly those kites.'
       : 'You have no kites to fly. Make one at a kite-maker\'s bench (logs, feathers and a knife).';
+    const picked = kite ? KITE_BY_ID[kite] : null;
+    if (kite && (!picked || g.inventory.count(kite) <= 0 || this.level < picked.level)) return picked
+      ? `You can't fly ${aOrAn(picked.name.toLowerCase())}.` : 'That is not a kite.';
     const wind = this.wind(obj);
     if (!wind) return 'A storm is blowing: every kite is grounded until it passes.';
-    const k = kite ? KITE_BY_ID[kite] : this.bestKite(obj);
+    const k = picked || this.bestKite(obj);
     if (!k || k.wind > wind) return `The wind here is too light for ${k ? `your ${k.name.toLowerCase()}` : 'your kites'} right now. Try a lighter kite, a windier field, or wait for a gust of weather.`;
-    if (kite && (g.inventory.count(kite) <= 0 || this.level < k.level)) return `You can't fly ${aOrAn(k.name.toLowerCase())}.`;
     return '';
   }
 
@@ -165,10 +167,10 @@ export class WauKites {
     if (!g._isReached({ x: obj.x, y: obj.y }, true)) { if (!g.player.isMoving) g.player.clearAction(); return; }
     if (a.t === 0) {
       // A new flight: the kite chosen, else the best this wind lifts now.
-      if (!a.pick) a.kite = this.bestKite(obj)?.id || a.kite;
+      if (!a.pick) a.kite = (this.bestKite(obj) || this.kites()[0])?.id || null;
       const why = this.whyNot(obj, a.kite);
       if (why) {
-        if (!g.autoGather) { g.msg(why); g.player.clearAction(); return; }
+        if (!g.autoGather || !this.calm(obj, a.kite)) { g.msg(why); g.player.clearAction(); return; }
         if (a.said !== why) { g.msg(why); a.said = why; }   // auto fly waits for the wind (or the storm to pass)
         return;
       }

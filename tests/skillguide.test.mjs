@@ -31,7 +31,7 @@ import {
   GUIDE_SKILLS, GATHER_SKILLS, MAKE_SKILLS, COMBAT_SKILLS, SKILL_GUIDES, allRecipes, recipesFor, gatherSources, guideEntries,
   resourceIndex, searchResources, itemEntry, itemSources, recipesUsing, canMake, objectRegions, regionsOf, trainingSpots, bestSpotsFor,
 } from '../src/game/skillguide.js';
-import { skillListHTML, combatGuideHTML, resourcesListHTML, itemPageHTML, PAGE, realXp } from '../src/ui/skillguideui.js';
+import { openSkillGuide, skillListHTML, combatGuideHTML, resourcesListHTML, itemPageHTML, PAGE, realXp } from '../src/ui/skillguideui.js';
 import { SKILLS } from '../src/data/skills.js';
 
 function newGame() {
@@ -280,6 +280,72 @@ test('the old flat list still sorts by level and points at real objects', () => 
     for (let i = 1; i < e.length; i++) assert.ok(e[i].level >= e[i - 1].level, `${s} sorted`);
     for (const x of e) for (const id of x.objIds || []) assert.ok(OBJECTS[id], `${s}: ${id}`);
   }
+});
+
+test('a node guide can start Auto Gather with or without saved picks', (t) => {
+  const g = newGame(), calls = [];
+  const start = { dataset: { start: '1' } };
+  const toggle = { dataset: { auto: '1' } };
+  const body = {
+    insertAdjacentHTML(_where, html) { this.innerHTML += html; },
+    appendChild(node) { this.list = node; }, querySelector: () => null, contains: (el) => el === start || el === toggle,
+    addEventListener(_type, click) { this.click = click; },
+  };
+  let closed = 0, startGathering = () => false;
+  const ui = {
+    game: g, el: { modalBody: body },
+    openModal(title, render) { this.modal = { title }; render(body); },
+    closeModal() { closed++; this.modal = null; },
+  };
+  const press = (button = start) => body.click({ target: { closest: () => button } });
+  g.startGatheringFromGuide = (skill) => { calls.push(skill); return startGathering(); };
+  const documentBefore = globalThis.document;
+  globalThis.document = { createElement: () => ({}) };
+  t.after(() => { if (documentBefore === undefined) delete globalThis.document; else globalThis.document = documentBefore; });
+
+  openSkillGuide(ui, 'woodcutting');
+  assert.match(body.innerHTML, /Start Auto Gather/);
+  assert.match(body.innerHTML, /best source you can reach/);
+  assert.doesNotMatch(body.innerHTML, /data-auto=/);
+  press();
+  assert.deepEqual(calls, ['woodcutting']);
+  assert.equal(closed, 0, 'a failed start keeps the guide open');
+
+  g.toggleGatherPick(['tree', 'copper_rock']);
+  g.autoGather = true;
+  g._autoLife = { kind: 'gather', objId: 'tree' };
+  openSkillGuide(ui, 'woodcutting');
+  assert.match(body.innerHTML, /Auto Gather active/);
+  assert.match(body.innerHTML, /Uses 1 saved type\./, 'only picks for the current skill count');
+  startGathering = () => { ui.closeModal(); return true; };
+  press();
+  assert.equal(closed, 1, 'does not dismiss a modal the game already closed');
+
+  openSkillGuide(ui, 'woodcutting');
+  startGathering = () => true;
+  press();
+  assert.equal(closed, 2, 'a successful start dismisses the guide');
+
+  openSkillGuide(ui, 'hunter');
+  assert.match(body.innerHTML, /Start Auto Gather/);
+  assert.match(body.innerHTML, /you begin with a hunting snare/);
+  assert.doesNotMatch(body.innerHTML, /data-auto=/);
+  assert.match(body.list.innerHTML, /data-pick="bird_snare"/);
+  g.toggleGatherPick(['bird_snare']);
+  openSkillGuide(ui, 'hunter');
+  assert.match(body.innerHTML, /Uses 1 saved type\./);
+  press();
+  assert.equal(calls.at(-1), 'hunter');
+
+  g.autoGather = false;
+  const toggles = [];
+  g.toggleAutoGather = (on) => { toggles.push(on); g.autoGather = on; };
+  openSkillGuide(ui, 'farming');
+  assert.match(body.innerHTML, /data-auto="1"/);
+  assert.doesNotMatch(body.innerHTML, /Start Auto Gather/);
+  press(toggle);
+  press(toggle);
+  assert.deepEqual(toggles, [true, false], 'non-node guides arm and disarm without resuming nodes');
 });
 
 test('Untick all: clears every auto gather pick, says so, and the save still loads', async () => {

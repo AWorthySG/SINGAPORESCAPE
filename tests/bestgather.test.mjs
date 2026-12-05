@@ -129,6 +129,7 @@ test('plain auto woodcutting waits quietly for an axe and resumes when you get o
   g.resolvePlayerAction();
   const messages = g.said.length;
   assert.equal(g.player.action, null);
+  assert.equal(g.autoGatherStatus(), 'Need an axe');
 
   for (let i = 0; i < 3; i++) {
     g._autoLifeTick();
@@ -154,13 +155,57 @@ test('woodcutting guide Start uses its selected trees and gives them priority ov
   g.autoBattle = true;
   g.autoQuest = true;
 
-  assert.equal(g.startGatherPicks('woodcutting'), true);
+  assert.equal(g.startGatheringFromGuide('woodcutting'), true);
   assert.equal(g.player.action?.obj, tree);
   assert.equal(g.autoGather, true);
   assert.equal(g.autoBattle, false);
   assert.equal(g.autoQuest, false);
   assert.equal(g._nextGatherNode('tree', tree), null, 'the checked rock is not part of the woodcutting loop');
   assert.equal(g.gatherPicks.has('copper_rock'), true, 'the Mining selection is still saved');
+});
+
+test('woodcutting guide Start with only Mining picks starts the best safe Woodcutting source', () => {
+  const g = fresh();
+  g.inventory.add('bronze_axe', 1);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.toggleGatherPick(['copper_rock']);
+  assert.equal(g.startGatheringFromGuide('woodcutting'), true);
+  assert.equal(g.player.action?.obj?.objId, 'tree');
+  assert.equal(g.autoGatherBest, 'woodcutting');
+  assert.equal(g.gatherPicks.has('copper_rock'), true);
+});
+
+test('chopping a different tree ends the guide round and continues only that kind', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 5, 3);
+  fellAll(g);
+  for (const o of g.world.objects) if (o.objId === 'oak') { o.depleted = true; o.respawnTimer = 0; }
+  const tree = g.world.addObject('tree', at.x - 2, at.y);
+  const oak = g.world.addObject('oak', at.x + 1, at.y);
+  const nextOak = g.world.addObject('oak', at.x + 4, at.y);
+  goHome(g, at);
+  g.inventory.add('bronze_axe', 1);
+  g.skills.xp.woodcutting = xpForLevel(30);
+  g.toggleGatherPick(['tree']);
+  assert.ok(g.startGatheringFromGuide('woodcutting'));
+  assert.equal(g.player.action?.obj, tree);
+
+  placeBeside(g, oak);
+  oak.logsLeft = 1;
+  assert.ok(g.defaultObjectAction(oak));
+  g.resolvePlayerAction();
+  assert.equal(oak.depleted, true);
+  assert.equal(g.player.action?.obj, nextOak, 'goes to another oak over the checked tree still standing nearby');
+  assert.equal(g.gatherPicks.has('tree'), true, 'keeps the guide preference for next time');
+
+  g.toggleGatherPick(['oak']);
+  g.clearGatherPicks();
+  assert.equal(g._autoLife?.objId, 'oak', 'editing saved picks keeps the manual kind');
+  nextOak.depleted = true;
+  g.player.stopNow(); g.player.clearAction();
+  g._autoLifeTick();
+  assert.equal(g.player.action, null, 'waits until an oak regrows');
+  assert.equal(tree.depleted, false);
 });
 
 test('the tap keeps out of danger: regions far above you, and the reach of any monster that would set on you', () => {
@@ -495,7 +540,7 @@ test('a world event that ends leaves auto gather at work unless you were at its 
     for (const o of about) o.depleted = false;   // they grow back
     playUntil(g, () => g.player.action, 30);
     assert.equal(g.player.action?.obj?.objId, 'tree', best ? 'the mode chops on' : 'plain auto gather chops on');
-    assert.equal(g.autoGatherStatus(), best ? 'Best Woodcutting: Tree' : 'Tree');
+    assert.equal(g.autoGatherStatus(), best ? 'Best Woodcutting: Tree' : 'Chopping tree');
   }
   // The mode on a rare shoal (as a school leads it there) when the event ends: it
   // fishes on at a pool of its own. It used to stop there for good.
@@ -526,7 +571,7 @@ test('a world event that ends leaves auto gather at work unless you were at its 
   k.player.clearAction();
   k.worldEvents.end(false, 'time');
   assert.equal(k._autoLife, null);
-  assert.equal(k.autoGatherStatus(), 'Start gathering');
+  assert.equal(k.autoGatherStatus(), 'Pick a gathering node');
   // Clearing your own ticked kinds (the Auto menu) leaves the mode at work, though
   // it is on one of them; and a mode with no node in hand and none to go back to
   // isn't shown as at work.
@@ -537,7 +582,7 @@ test('a world event that ends leaves auto gather at work unless you were at its 
   m.clearGatherPicks();
   assert.deepEqual(m._autoLife, { kind: 'gather', objId: 'tree' });
   m.player.clearAction(); m._autoLife = null;
-  assert.equal(m.autoGatherStatus(), 'Start gathering');
+  assert.equal(m.autoGatherStatus(), 'Pick a gathering node');
 });
 
 test('a node you choose yourself ends the mode (Interact, a Go, steering, a ride, the map, a teleport, auto gather off); your own tap on its kind does not', () => {
@@ -563,7 +608,7 @@ test('a node you choose yourself ends the mode (Interact, a Go, steering, a ride
   playUntil(g, () => false, 5);
   assert.equal(g.autoGatherBest, null);
   assert.equal(g.player.action?.obj?.objId, 'oak', 'still at the oaks: plain auto gather from here');
-  assert.equal(g.autoGatherStatus(), 'Oak tree');
+  assert.equal(g.autoGatherStatus(), 'Chopping oak tree');
   assert.ok(!g.said.some((m) => /moves up|is open now/.test(m)));
   // A skill guide's (or the world map's) Go to an oak.
   assert.ok(startLifeSkill(g, 'woodcutting'));
@@ -602,13 +647,15 @@ test('a node you choose yourself ends the mode (Interact, a Go, steering, a ride
   playUntil(g, () => g._autoLife?.kind === 'farm', 300);
   assert.equal(g.autoGatherBest, null);
   assert.equal(g.autoGatherStatus(), 'Farming');
-  // Switching auto gather off, or ticking kinds of your own.
+  // Switching auto gather off ends it. Editing guide picks keeps it running.
   assert.ok(startLifeSkill(g, 'woodcutting'));
   g.toggleAutoGather(false);
   assert.equal(g.autoGatherBest, null);
   assert.ok(startLifeSkill(g, 'woodcutting'));
   g.toggleGatherPick(['oak']);
-  assert.equal(g.autoGatherBest, null);
+  assert.equal(g.autoGatherBest, 'woodcutting');
+  g.clearGatherPicks();
+  assert.equal(g.autoGatherBest, 'woodcutting');
 });
 
 test('death ends the mode: plain auto gather carries on near where you wake, never back where you fell', () => {

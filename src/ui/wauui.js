@@ -71,7 +71,7 @@ export function openWau(ui, obj, tab = 'fly') {
       else if (d.fly) W.fly(obj);
       else if (d.flyk) { W.fly(obj, d.flyk); cur = 'fly'; }
       else if (d.hang) W.hang(d.hang);
-      else if (d.auto) game.toggleAutoGather();
+      else if (d.auto) game.toggleAutoGather(!game.autoGather);
       const sc = body.scrollTop; render(body); body.scrollTop = sc;
     };
   };

@@ -147,7 +147,8 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherNode, bestGatherPick, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { bestGatherNode, bestGatherPick, bestWorkable, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { gatherAccess } from './gatheraccess.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
@@ -273,7 +274,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // many times their own level.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'agility', 'thieve', 'stall', 'pen']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -395,7 +396,6 @@ const FLEE_MARGIN = 2, FLEE_HURT = 0.5;
 // Auto battle tops up to this share of your life between fights.
 const REST_AT = 0.5;
 // Auto gather can take turns between up to this many kinds of node.
-const AUTO_GATHER_KINDS = 6;
 // How each melee weapon's cleave moves (and looks): spears pierce in a line
 // through the target, heavy blades sweep a wide arc, blunt weapons slam a
 // shockwave, quick blades flurry, and swords slash a crescent.
@@ -485,7 +485,9 @@ const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 
 // Actions that can fire the instant you press (no random roll to exploit by spamming).
 const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop']);
-const GATHER_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'stall', 'forage']);
+const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
+const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
+const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
 // Gathering (woodcutting, mining, fishing, Hunter) goes this much faster: every
 // 1/(GATHER_SPEED-1) ticks an extra roll, so each action takes about 20% less
 // time. (Smelting and making, MAKE_FAST, are a whole batch at once, see makeBatch
@@ -696,7 +698,7 @@ export class Game {
     this.autoNextFoe = null;      // ...and the foe it will turn to next, lined up as the current one falls (autoflow.js)
     this._autoNextAt = 0; this._pickSkip = null;
     this.autoGather = false;      // auto gather: when a node runs dry, move on to the next one
-    this.autoGatherKinds = [];    // ...cycling through every kind of node you've gathered since turning it on
+    this.lastGatherObjId = null; // remember the last ordinary resource even with Auto Gather off
     this.autoGatherBest = null;   // ...or, from the Life skills shortcuts, always the best a skill offers you (not saved)
     this.autoUpgrade = { refine: false, enchant: false };
     this._autoUpgradeAt = 0;
@@ -1644,6 +1646,11 @@ export class Game {
     const p = this.player;
     const a = p.action;
     if (!a) return;
+    if (LOCAL_GATHER_ACTIONS.has(a.type)) {
+      this._rememberGather(null);
+      if (this._autoLife?.kind !== a.type) this._autoLife = null;
+      this.autoGatherBest = null;
+    }
 
     switch (a.type) {
       case 'attack': return this._tickAttack(a);
@@ -1698,13 +1705,13 @@ export class Game {
       case 'orchid': return this.orchids.tickAction(a);
       case 'hive': return this.bees.tickAction(a);   // a few ticks' work at a hive (beekeeping.js)
       // Wau Kite-making: a field's windsock opens its window and flies your best kite; the flight runs there (wau.js).
-      case 'waumenu': return this._tickArrival(a, a.obj, true, () => { this.bus.emit('wauopen', a.obj); if (!this.wau.whyNot(a.obj)) this.wau.fly(a.obj); });
+      case 'waumenu': return this._tickArrival(a, a.obj, true, () => { this.bus.emit('wauopen', a.obj); if (this.autoGather || !this.wau.whyNot(a.obj)) this.wau.fly(a.obj); });
       case 'wau': return this.wau.tickAction(a);
       case 'waumake': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('wau', a.obj), 'interact:workbench');
       // Songbird Keeping: the bird corner's board opens its window; a session (or a contest round) runs there (songbirds.js).
       case 'birdmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('songbirdopen'));
       case 'songbird': return this.songbirds.tickAction(a);
-      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) { this._autoLife = { kind: 'farm' }; this.autoGatherBest = null; } });
+      case 'farm': return this._tickArrival(a, a.obj, true, () => { this.tendPatch(a.obj, a.seed); if (this.autoGather) this._autoLife = { kind: 'farm' }; });
       case 'pen': return this.keeping.tickAction(a);   // a few ticks' work at an animal pen (kampongkeeping.js)
       // One-shot arrival actions (open a UI / talk).
       case 'cookmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCookMenu(a.obj), 'interact:workbench');
@@ -1733,7 +1740,9 @@ export class Game {
         this.msg('You rest at the A-Worthy Mascot Statue. Health restored.', 'system');
         this.markPillar('obelisk');
       }, 'interact:rest');
-      case 'thieve': return this._tickArrival(a, a.target, true, () => { this.pickpocket(a.npc); if (this.autoGather) { this._autoLife = { kind: 'thieve', npc: a.npc }; this.autoGatherBest = null; } });
+      case 'thieve': return this._tickArrival(a, a.target, true, () => {
+        if (this.pickpocket(a.npc) && this.autoGather) this._autoLife = { kind: 'thieve', npc: a.npc };
+      });
       case 'agility': return this._tickContinuous(a, a.obj, () => this.resolveAgility(a.obj));
       case 'stall': return this._tickContinuous(a, a.obj, () => this.stealFromStall(a.obj, a));
       case 'transport': return this._tickArrival(a, a.target, true, () => this.ui?.openTransport(a.obj));
@@ -1776,7 +1785,7 @@ export class Game {
     }
     this.player.stop();
     // Count the bag before and after so every item gathered pops up over you.
-    const gather = GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate';
+    const gather = GATHER_ACTIONS.has(a.type);
     const before = gather ? this._bagCounts() : null;
     const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
     const foraging = a.type === 'forage';
@@ -1817,6 +1826,9 @@ export class Game {
     }
     // Remember what we're gathering, so auto gather can pick it up again after
     // a fight, or once the mined-out rocks and felled trees grow back.
+    if (gather && obj?.objId) {
+      if (!specialNode(obj)) this._rememberGather(obj.objId);
+    }
     if (gather && this.autoGather && obj?.objId) {
       // A node you chose yourself (Interact, a Go), not one the Life skills
       // shortcut or auto gather took you to (a.best), ends "the best you can":
@@ -1826,9 +1838,11 @@ export class Game {
         if (obj.objId === this._autoLife?.objId && !specialNode(obj)) a.best = true;
         else this.autoGatherBest = null;
       }
-      if (obj.objId !== this._autoLife?.objId) this._gatherWaitSaid = null;   // (see _autoGatherNext)
+      const previous = this._autoLife;
+      const picks = previous?.picks;
+      if (obj.objId !== previous?.objId) this._gatherWaitSaid = null;
       this._autoLife = { kind: 'gather', objId: obj.objId };
-      this._addAutoGatherKind(obj);
+      if (picks && (a.gatherPick || obj.objId === previous.objId)) this._autoLife.picks = picks;
     }
     // "Do all": when one recipe runs out, move straight on to the next one.
     if (!going && a.all) {
@@ -1863,7 +1877,7 @@ export class Game {
     if (!best) {
       // "The best you can" waits on its traps and trees again and again (a hunter
       // heard it 150 times in half an hour): once is enough, until it moves on.
-      if (!this.autoGatherBest || this._gatherWaitSaid !== obj.objId) this.msg(`No more ${obj.def.name.toLowerCase()}s nearby: auto gather waits here until they grow back.`, 'system');
+      if (this._gatherWaitSaid !== obj.objId) this.msg(`Auto Gather is waiting for a ready ${obj.def.name.toLowerCase()} nearby.`, 'system');
       this._gatherWaitSaid = obj.objId;
       return false;
     }
@@ -1875,15 +1889,20 @@ export class Game {
    *  out of danger (whatnext.js), and none while auto quest is on: it decides
    *  where you go (the two undid each other's trips). */
   _gatherAt(node) {
+    if (gatherAccess(this)(node)) return false;
     const best = !!this.autoGatherBest;
-    if (!best && (this.world.layout !== 'singapore' || specialNode(node))) return this.defaultObjectAction(node);
-    if ((best && this.autoQuest) || !safeToGather(this, node)) return false;
-    this._routeCfg = safeRouteCfg(this);
-    this._pathBudget = 150000;   // (the safe way round can be a long one)
-    try { this.defaultObjectAction(node); } finally { this._routeCfg = null; this._pathBudget = 0; }
+    const safe = best || (this.world.layout === 'singapore' && !specialNode(node));
+    if (best && this.autoQuest) return false;
+    if (safe) {
+      if (!safeToGather(this, node)) return false;
+      this._routeCfg = safeRouteCfg(this);
+      this._pathBudget = 150000;
+      try { this.defaultObjectAction(node); } finally { this._routeCfg = null; this._pathBudget = 0; }
+    } else if (!this.defaultObjectAction(node)) return false;
     const a = this.player.action;
     if (a?.obj !== node) return false;
-    if (best) a.best = true;   // the mode's own pick (see _tickContinuous)
+    if (best) a.best = true;
+    if (this._autoLife?.picks) a.gatherPick = true;
     return true;
   }
 
@@ -1909,29 +1928,10 @@ export class Game {
     else if (news) this.msg(news, 'system');
   }
 
-  /** Auto gather does several kinds of node at once: every kind you gather
-   *  while it's on joins the round (copper and tin for bronze, or rocks and
-   *  trees together), up to AUTO_GATHER_KINDS of them, oldest dropped first. */
-  _addAutoGatherKind(obj) {
-    const skill = obj.def?.skill ?? OBJECTS[obj.objId]?.skill;
-    if (this.autoGatherBest || this._gatherPicksFor(skill).length) return;
-    let list = this.autoGatherKinds;
-    if (list.includes(obj.objId)) return;
-    // Moving on to another skill (fishing, then off to chop trees) starts a new
-    // round: only kinds of the same skill take turns, or auto gather kept
-    // walking back to the old fishing spots between trees.
-    if (skill && list.some((id) => OBJECTS[id]?.skill !== skill)) list = this.autoGatherKinds = [];
-    list.push(obj.objId);
-    if (list.length > AUTO_GATHER_KINDS) list.shift();
-    if (list.length > 1) this.msg(`Auto gather now takes turns at: ${list.map((id) => this._gatherKindName(id)).join(', ')}. Turn it off and on to start a new list.`, 'system');
-    this.bus.emit('autogather');
-  }
-
-  /** The kinds auto gather takes turns between: the ones ticked in a skill
-   *  guide for this skill, else the kinds gathered since it was switched on. */
-  _gatherRound(skill) {
-    const picks = this._gatherPicksFor(skill);
-    return picks.length ? picks : this.autoGatherKinds;
+  _rememberGather(objId) {
+    if (this.lastGatherObjId === objId) return;
+    this.lastGatherObjId = objId;
+    this.saveSoon = true;
   }
 
   _gatherPicksFor(skill) {
@@ -1940,10 +1940,9 @@ export class Game {
 
   /** Tick or untick a kind of node (its object ids) for auto gather's round. */
   toggleGatherPick(objIds) {
-    this.autoGatherBest = null;   // your own list instead of "the best you can"
     const on = !objIds.every((id) => this.gatherPicks.has(id));
     for (const id of objIds) { if (on) this.gatherPicks.add(id); else this.gatherPicks.delete(id); }
-    if (!on) this._forgetGatherKinds(objIds);
+    this._checkGatherPicks();
     this.saveSoon = true;
     this.bus.emit('autogather');
     return on;
@@ -1952,96 +1951,122 @@ export class Game {
   /** Untick every kind at once (skill guides and the Auto menu). Returns how many were cleared. */
   clearGatherPicks() {
     const n = this.gatherPicks.size;
-    this._forgetGatherKinds([...this.gatherPicks]);
     this.gatherPicks.clear();
+    this._checkGatherPicks();
     this.saveSoon = true;
     this.bus.emit('autogather');
     this.msg('Cleared your auto gather picks: it goes back to whatever you gather.', 'system');
     return n;
   }
 
-  /** An unticked kind leaves auto gather altogether: out of the round it built
-   *  up by itself, and no longer the node it goes back to once idle (unticking
-   *  fishing used to leave it walking back to a fishing spot). */
-  _forgetGatherKinds(objIds) {
-    this.autoGatherKinds = (this.autoGatherKinds || []).filter((id) => !objIds.includes(id));
-    // ("The best you can" isn't your list: clearing the ticks leaves it at work.)
-    if (!this.autoGatherBest && this._autoLife?.kind === 'gather' && objIds.includes(this._autoLife.objId)) this._autoLife = null;
+  _checkGatherPicks() {
+    const scope = this._autoLife?.picks;
+    if (scope && !this._gatherPicksFor(scope).length) this._autoLife = null;
+  }
+
+  startGatheringFromGuide(skill) {
+    return this._gatherPicksFor(skill).length ? this.startGatherPicks(skill) : this.startBestGathering(skill);
+  }
+
+  /** A deliberate gathering start takes priority over combat and quest automation. */
+  _startGatheringJob(objId, options = {}) {
+    if (this.autoBattle) this.toggleAutoBattle(false);
+    if (this.autoQuest) this.toggleAutoQuest(false, options.best ? `you went to train ${SKILL_BY_ID[options.best]?.name || options.best}.` : 'you started gathering.');
+    if (!this.autoGather) this.toggleAutoGather(true);
+    this.autoGatherBest = options.best || null;
+    this._autoLife = { kind: 'gather', objId };
+    if (options.picks) this._autoLife.picks = options.picks;
+    this._rememberGather(objId);
+    this._gatherWaitSaid = null;
+    this.bus.emit('autogather');
+  }
+
+  startBestGathering(skill) {
+    if (!this.player.alive) return false;
+    const pick = bestGatherPick(this, skill), name = SKILL_BY_ID[skill]?.name || skill;
+    const top = bestWorkable(this, skill);
+    if (!pick) {
+      const fare = this.inventory.count('coins') < MRT_FARE && !this.inWilderness() ? `, or carry ${MRT_FARE} coins for the MRT` : '';
+      this.msg(top ? `There's no safe way from here to anywhere you can train ${name}: move away from the monsters about you${fare}.`
+        : `There's nothing for ${name} I can take you to right now.`, 'system');
+      return false;
+    }
+    if (!this.goToObject(pick.obj, null, pick.trip)) return false;
+    this._startGatheringJob(pick.obj.objId, { best: skill });
+    if (this.player.action?.obj === pick.obj) this.player.action.best = true;
+    if (top && top.level > pick.src.level) this.msg(`That's the best you can get to safely: ${top.name} (${name} ${top.level}) lies among or past monsters that would set on you.`, 'system');
+    return true;
   }
 
   /** Auto gather with a ticked list and nothing to do: head for the nearest ticked node. */
   startGatherPicks(skill) {
     const picks = new Set(this._gatherPicksFor(skill));
     if (!this.player.alive || !picks.size) return false;
-    const hasAxe = this.hasTool('axe');
-    if (skill === 'woodcutting' && !hasAxe) { this.msg('Bring an axe you can use to start Auto Gather for Woodcutting.', 'system'); return false; }
-    const candidates = this.world.objects.filter((o) => picks.has(o.objId) && !o.depleted && (o.def?.type !== 'tree' || hasAxe)
-      && (!o.def?.skill || (o.def.level || 1) <= this.skills.level(o.def.skill)));
+    const access = gatherAccess(this);
+    const selected = this.world.objects.filter((o) => picks.has(o.objId) && !specialNode(o));
+    const candidates = selected.filter((o) => !access(o));
     const trip = this._objectTravel(candidates);
-    if (!trip) { this.msg('None of the kinds you ticked are ready and reachable yet.', 'system'); return false; }
+    if (!trip) {
+      const reachable = safeGatherReach(this), here = this.playerTile();
+      const waiting = selected.find((o) => o.depleted && chebyshev(here.x, here.y, o.x, o.y) <= 30
+        && !access(o, { ignoreDepleted: true }) && reachable(o));
+      if (waiting) {
+        this.player.clearAction(); this.player.stopNow();
+        this._startGatheringJob(waiting.objId, { picks: skill || waiting.def.skill });
+        this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
+        return true;
+      }
+      const blocker = selected.map((o) => access(o, { ignoreDepleted: true })).find((r) => r?.code === 'tool');
+      this.msg(blocker?.message || 'None of the kinds you ticked are ready and reachable yet.', 'system');
+      return false;
+    }
     if (!this.goToObject(trip.goal, null, trip)) return false;
-    if (this.autoBattle) this.toggleAutoBattle(false);
-    if (this.autoQuest) this.toggleAutoQuest(false, 'you started gathering.');
-    if (!this.autoGather) this.toggleAutoGather(true);
-    this.autoGatherBest = null;
-    this._autoLife = { kind: 'gather', objId: trip.goal.objId };
+    this._startGatheringJob(trip.goal.objId, { picks: skill || trip.goal.def.skill });
     return true;
   }
 
-  _gatherKindName(objId) {
-    return (this.world.objects.find((o) => o.objId === objId)?.def?.name || objId).toLowerCase();
-  }
-
-  /** Where auto gather goes next. With several kinds in the round, it takes
-   *  turns: the nearest ready node of the next kind after this one, then any
-   *  kind in the round. Failing those, the nearest ready node of the same kind,
-   *  or of the same skill you have the level for (another rock, tree or spot),
-   *  anywhere in your current region (or within 30 tiles outside one). With
-   *  kinds ticked in a skill guide, only those. */
+  /** Follow the manually chosen kind, or cycle the kinds started from a guide. */
   _nextGatherNode(objId, exclude = null) {
     // The Life skills shortcuts: always the best the skill offers you close by,
     // waiting for its nodes to grow back rather than dropping to a lesser one.
     if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude });
     const here = this.playerTile();
-    const def = OBJECTS[objId] || this.world.objects.find((o) => o.objId === objId)?.def;
-    if (def?.type === 'tree' && !this.hasTool('axe')) return null;
-    const picked = new Set(this._gatherPicksFor(def?.skill));
-    const kinds = picked.size ? [...picked] : this.autoGatherKinds;
+    const scope = this._autoLife?.picks;
+    const kinds = scope ? this._gatherPicksFor(scope) : [objId];
+    const picked = new Set(kinds);
     const i = kinds.indexOf(objId);
-    const next = kinds.length > 1 && i >= 0 ? kinds[(i + 1) % kinds.length] : null;
+    const next = kinds.length > 1 ? kinds[(i + 1) % kinds.length] : null;
     // A ticked list (skill guide) is strict: only the kinds you ticked, never a
     // nearby rock or tree of the same skill (that sent auto mining to tin when
     // the ticked adamantite and runite rocks were all mined out).
     const zone = this.world.zoneAt(here.x, here.y);
     const reachable = this.world.layout === 'singapore' ? safeGatherReach(this) : null;
+    const access = gatherAccess(this);
     // Two reaches: within 30 tiles first, exactly as before; only when there are
     // no nodes of the kind nearby at all does it look across the region you're in (the
     // owner asked for the whole region, so auto mining walks on to the next
     // cluster of runite by itself) and then only for the kinds in the round,
     // never a stand-in rock of the same skill.
-    const best = () => ({ turn: null, td: Infinity, round: null, rd: Infinity, same: null, sd: Infinity, other: null, od: Infinity });
+    const best = () => ({ turn: null, td: Infinity, round: null, rd: Infinity, same: null, sd: Infinity });
     const near = best(), far = best();
     // Kinds in the round that have nodes nearby at all (ready or not): those
     // grow back in seconds, so waiting beats a long walk to another cluster.
     let nearAny = false;
     for (const o of this.world.objects) {
-      if (picked.size && !picked.has(o.objId)) continue;
+      if (!picked.has(o.objId)) continue;
       const d = chebyshev(here.x, here.y, o.x, o.y);
-      const same = o.objId === objId, inRound = kinds.includes(o.objId);
-      const other = d <= 30 && def?.skill && o.def?.skill === def.skill && o.def.type === def.type;
-      if (!same && !inRound && !other) continue;
-      if (o.def?.skill && (o.def.level || 1) > this.skills.level(o.def.skill)) continue;
+      const same = o.objId === objId;
       const b = d <= 30 ? near : (zone && this.world.zoneAt(o.x, o.y) === zone ? far : null);
       if (!b) continue;
+      if (access(o, { ignoreDepleted: true })) continue;
       if (reachable && !specialNode(o) && !reachable(o)) continue;
-      if (b === near && (same || inRound)) nearAny = true;
+      if (b === near) nearAny = true;
       if (o === exclude || o.depleted) continue;
       if (next && o.objId === next && d < b.td) { b.td = d; b.turn = o; }
-      if (inRound && !same && d < b.rd) { b.rd = d; b.round = o; }
+      if (!same && d < b.rd) { b.rd = d; b.round = o; }
       if (same) { if (d < b.sd) { b.sd = d; b.same = o; } continue; }
-      if (other && d < b.od) { b.od = d; b.other = o; }
     }
-    return near.turn || near.round || near.same || near.other || (nearAny ? null : far.turn || far.round || far.same);
+    return near.turn || near.round || near.same || (nearAny ? null : far.turn || far.round || far.same);
   }
 
   /** Auto gather for Farming and Thieving: once you're idle, carry on by
@@ -2066,8 +2091,7 @@ export class Game {
       return;   // nothing ready yet: wait here (the animals keep eating)
     }
     if (job.kind === 'thieve') {
-      if (job.npc?.alive && chebyshev(job.npc.x, job.npc.y, p.x, p.y) <= 6) this.startPickpocket(job.npc);
-      else this._autoLife = null;
+      if (!job.npc?.alive || chebyshev(job.npc.x, job.npc.y, p.x, p.y) > 6 || !this.startPickpocket(job.npc)) this._autoLife = null;
       return;
     }
     // Beekeeping: the nearest hive that's full, or empty when you carry a frame (beekeeping.js).
@@ -2076,10 +2100,9 @@ export class Game {
       if (o) this.bees.tend(o);
       return;   // nothing ready yet: wait here (the bees keep filling)
     }
+    if (job.kind !== 'farm') return;
     // Farming: the nearest patch that's ripe, or empty when you have a seed you can plant.
-    const lvl = this.skills.level('farming');
-    const seed = this.inventory.slots.filter((sl) => sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl)
-      .map((sl) => sl.id).sort((a, b) => cropFor(CROP_BY_SEED[b][0]).level - cropFor(CROP_BY_SEED[a][0]).level)[0];
+    const seed = this._bestPlantableSeed();
     const here = this.playerTile();
     let best = null, bd = Infinity;
     for (const o of this.world.objects) {
@@ -2095,12 +2118,24 @@ export class Game {
     this.beginAction({ type: 'farm', obj: best, target: tgt, seed: best.crop ? undefined : seed }, tgt, true);
   }
 
-  toggleAutoGather(on = !this.autoGather) {
-    this.autoGather = !!on;
-    this.autoGatherKinds = [];   // a fresh round each time it's switched on
+  toggleAutoGather(on) {
+    const resume = on === undefined;
+    this.autoGather = resume ? !this.autoGather : !!on;
     this.autoGatherBest = null;  // (a Life skills shortcut sets it again after switching it on)
-    if (!this.autoGather) this._autoLife = null;
-    this.msg(this.autoGather ? 'Auto gather on: when a node runs dry you move on to the next one.' : 'Auto gather off.', 'system');
+    this._autoLife = null;
+    if (this.autoGather && resume && this.player.alive) {
+      const a = this.player.action, here = this.playerTile();
+      const obj = GATHER_ACTIONS.has(a?.type) ? a.obj : null;
+      const recent = !a && !this.player.isMoving && !this.waves.active && this.lastGatherObjId
+        && this.world.objectsIn(here.x - 30, here.y - 30, here.x + 30, here.y + 30)
+          .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
+      if (obj || recent) {
+        this._startGatheringJob(obj?.objId || this.lastGatherObjId);
+        this._autoLifeTick();
+      }
+    }
+    this.msg(this.autoGather ? 'Auto Gather on. Pick a resource any time to switch.' : 'Auto Gather off.', 'system');
+    this.saveSoon = true;
     this.bus.emit('autogather');
   }
 
@@ -2109,10 +2144,8 @@ export class Game {
     if (!this.autoGather) return 'Off';
     const a = this.player.action, held = a && GATHER_ACTIONS.has(a.type) && a.obj?.def;
     // (Only while it has a node in hand, or a kind to go back to: never a mode that has stopped.)
-    if (this.autoGatherBest && (held || this._autoLife?.kind === 'gather')) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}` + (held ? `: ${a.obj.def.name}` : '');
-    const round = this._gatherRound(held?.skill ?? OBJECTS[this._autoLife?.objId]?.skill);
-    if (round.length > 1) return round.map((id) => capitalize(this._gatherKindName(id))).join(' + ');
-    if (a && GATHER_ACTIONS.has(a.type) && a.obj?.def) return a.obj.def.name;
+    if (this.autoGatherBest && held) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}: ${held.name}`;
+    if (held) return `${GATHER_VERBS[a.type]} ${held.name.toLowerCase()}`;
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
     if (a?.type === 'hive' || this._autoLife?.kind === 'hive') return 'Beekeeping';
     if (a?.type === 'pen' || this._autoLife?.kind === 'pen') return 'Kampong Keeping';
@@ -2121,7 +2154,18 @@ export class Game {
     if (a?.type === 'orchid') return a.job === 'wait' ? 'Orchids: waiting for blooms' : 'Orchid house';   // (orchids.js)
     if (a?.type === 'wau') return a.t > 0 ? 'Auto fly' : 'Kites: waiting for wind';   // (wau.js)
     if (a?.type === 'songbird') return 'Auto train';   // (songbirds.js)
-    return this._autoLife ? 'Waiting for regrowth' : 'Start gathering';
+    if (a?.type === 'agility') return 'Running an agility course';
+    if (this._autoLife?.kind === 'gather') {
+      const def = OBJECTS[this._autoLife.objId];
+      const reason = def && gatherAccess(this)(def);
+      if (reason?.code === 'tool') return reason.message;
+      if (reason?.code === 'level') return `Need ${SKILL_BY_ID[reason.skill]?.name || reason.skill} ${reason.level}`;
+      if (reason?.code === 'capacity') return 'Pack full';
+      const { x, y } = this.playerTile();
+      if (def?.type === 'tree' && this.world.objectsIn(x - 30, y - 30, x + 30, y + 30).some((o) => o.objId === this._autoLife.objId && o.depleted)) return 'Waiting for regrowth';
+      return 'Waiting for a ready node';
+    }
+    return 'Pick a gathering node';
   }
 
   /** "Go" from a skill guide or the world map: walk to the nearest of these
@@ -4999,18 +5043,21 @@ export class Game {
   }
 
   startPickpocket(npc) {
-    if (!npc.def.role || npc.def.moral) { this.msg("You can't pickpocket that."); return; }   // an encounter is a choice, not a mark
-    this.beginAction({ type: 'thieve', npc, target: { x: npc.x, y: npc.y } }, { x: npc.x, y: npc.y }, true);
+    if (!npc?.alive || !npc.def.role || npc.def.moral) { this.msg("You can't pickpocket that."); return false; }
+    const needed = npc.def.thieving?.level || 1;
+    if (this.skills.level('thieving') < needed) { this.msg(`You need Thieving level ${needed} to pick the ${npc.name}'s pocket.`, 'system'); return false; }
+    const target = Life.holdNpc(this, npc);
+    return this.beginAction({ type: 'thieve', npc, target }, target, true);
   }
 
   pickpocket(npc) {
-    if (!npc || !npc.def.role) return;
+    if (!npc?.alive || !npc.def.role) return false;
     const lvl = this.skills.level('thieving');
     // A mark (the endgame marks: def.thieving) has a level and a loot table of
     // its own, rolled once a pick like a stall's; its XP is fixed, not by level.
     const t = npc.def.thieving;
     if (t) {
-      if (lvl < t.level) { this.msg(`You need Thieving level ${t.level} to pick the ${npc.name}'s pocket.`, 'system'); return; }
+      if (lvl < t.level) { this.msg(`You need Thieving level ${t.level} to pick the ${npc.name}'s pocket.`, 'system'); return false; }
       const pick = weightedPick(t.loot);
       const qty = pick.min ? randInt(pick.min, pick.max) : 1;
       this.inventory.add(pick.id, qty);
@@ -5020,7 +5067,7 @@ export class Game {
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
       this.msg(`You pick the ${npc.name}'s pocket and steal ${qty > 1 ? qty + ' x ' : ''}${getItem(pick.id).name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
       this.bus.emit('sfx', 'interact:thieve');
-      return;
+      return true;
     }
     // Pickpocketing never fails any more (life skills never fail).
     {
@@ -5035,6 +5082,7 @@ export class Game {
       this.msg(`You pick the ${npc.name}'s pocket and steal ${coins} coins.`, 'system');
       this.bus.emit('sfx', 'interact:thieve');
     }
+    return true;
   }
 
   resolveAgility(obj) {
@@ -7632,6 +7680,17 @@ export class Game {
 
   // ---------------- Farming ----------------
   /** Walked up to a farm patch: harvest it, check on it, or plant the best seed you can. */
+  _bestPlantableSeed() {
+    const lvl = this.skills.level('farming');
+    let seed, best = 0;
+    for (const entry of this.inventory.slots) {
+      const cropId = entry && CROP_BY_SEED[entry.id]?.[0];
+      const level = cropId ? cropFor(cropId).level : 0;
+      if (level > best && level <= lvl) { seed = entry.id; best = level; }
+    }
+    return seed;
+  }
+
   tendPatch(obj, seedId) {
     if (obj.crop) {
       const c = cropFor(obj.crop);
@@ -7647,6 +7706,7 @@ export class Game {
     if (!seeds.length) { this.msg('You have no seeds to plant. The farmer at Kranji or in Kampong Glam sells them.'); return; }
     const can = seeds.filter((id) => cropFor(CROP_BY_SEED[id][0]).level <= lvl);
     if (!can.length) { this.msg(`You need a higher Farming level to plant those seeds.`); return; }
+    if (!seedId && this.autoGather) seedId = this._bestPlantableSeed();
     if (!seedId && can.length > 1 && this.ui?.openSeedMenu) { this.ui.openSeedMenu(obj, can); return; }
     this.plantSeed(obj, seedId || can[0]);
   }

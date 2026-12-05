@@ -219,6 +219,23 @@ test('auto gather cuts each bloom and repots with your best seedling, pot after 
   assert.ok(lifeShortcutHint(g, 'orchids'));
 });
 
+test('turning off auto gather leaves the next orchid bloom untouched', () => {
+  const g = newGame(), h = g.orchids, pot = h.pots.botanic[0];
+  beside(g, pot);
+  pot.kind = 'pigeon_orchid'; pot.growLeft = 1;
+  g.toggleAutoGather(true);
+  const wait = { type: 'orchid', obj: pot, job: 'wait', t: 0 };
+  g.player.setAction(wait);
+  h.tickAction(wait);
+  assert.equal(g.player.action, wait);
+  g.toggleAutoGather(false);
+  pot.growLeft = 0;
+  g.resolvePlayerAction();
+  assert.equal(g.player.action, null);
+  assert.equal(pot.kind, 'pigeon_orchid');
+  assert.equal(h.cut, 0);
+});
+
 test('the shade-house: built beside your home with Construction, its pots off the plot, growing faster when misted', () => {
   const g = newGame(), h = g.orchids;
   assert.match(h.whyNotShade(), /Buy the kampong plot/);

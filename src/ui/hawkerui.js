@@ -87,7 +87,7 @@ export function openHawker(ui, tab = 'stall') {
       else if (d.rent) h.rent();
       else if (d.open) h.open();
       else if (d.close) game.player.clearAction();
-      else if (d.auto) game.toggleAutoGather();
+      else if (d.auto) game.toggleAutoGather(!game.autoGather);
       else if (d.serve) h.serve(Number(d.serve));
       const sc = body.scrollTop; render(body); body.scrollTop = sc;
     };

@@ -162,7 +162,7 @@ test('a full bag takes only what fits', () => {
   assert.equal(fs.at(spot), s2, 'still there');
 });
 
-test('auto gather moves to a school at a spot of the same kind close by', () => {
+test('auto gather moves to a usable school at a spot of the same kind close by', () => {
   const g = newGame();
   const all = g.world.objects.filter((o) => o.objId === 'harpoon_spot');
   let pair = null;
@@ -186,6 +186,15 @@ test('auto gather moves to a school at a spot of the same kind close by', () => 
   g.defaultObjectAction(a); step(g, 2);
   g.fishSchools.spawn(b);
   assert.equal(g.player.action?.obj, a);
+  // Losing your harpoon between casts blocks a background follow.
+  g.fishSchools.leave(g.fishSchools.at(b));
+  g.toggleAutoGather(true);
+  g.inventory.remove('harpoon', g.inventory.count('harpoon'));
+  assert.equal(g.hasTool('harpoon'), false);
+  const said = listen(g);
+  assert.ok(g.fishSchools.spawn(b));
+  assert.equal(g.player.action?.obj, a);
+  assert.ok(!said.includes('Auto gather follows the school.'));
 });
 
 test('with the switch off, fishing is unchanged: no schools, and a school left at the spot is never netted', () => {

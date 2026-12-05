@@ -200,6 +200,7 @@ export class OrchidHouse {
     if (!g._isReached({ x: pot.x, y: pot.y }, true)) { if (!g.player.isMoving) g.player.clearAction(); return; }
     if (a.job === 'wait') {
       // Auto gather, with every pot growing: wait here for the next bloom.
+      if (!g.autoGather) { g.player.clearAction(); return; }
       const next = this.nextJob(pot.house);
       if (next) this.start(next.pot, next.job, next.kind);
       return;

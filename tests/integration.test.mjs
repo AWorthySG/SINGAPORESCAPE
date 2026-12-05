@@ -6991,26 +6991,22 @@ test('a two-handed sword’s sweep hits every foe within 3 tiles of the target, 
   assert.equal(game._cleave(main, 20), 0, 'an ordinary sweep only reaches foes touching the target');
 });
 
-test('auto gather takes turns between several kinds of node (copper and tin together)', () => {
+test('the Mining guide starts an auto gather round of ticked copper and tin rocks', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
-  const g = new Game(); g.start();
+  const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];
+  g.inventory.add('bronze_pickaxe', 1);
   // A copper rock with a tin rock close by.
   const coppers = g.world.objects.filter((o) => o.objId === 'copper_rock');
   const tins = g.world.objects.filter((o) => o.objId === 'tin_rock');
   let copper = null, tin = null;
   for (const c of coppers) { tin = tins.find((t) => Math.max(Math.abs(t.x - c.x), Math.abs(t.y - c.y)) <= 12); if (tin) { copper = c; break; } }
   assert.ok(copper && tin, 'copper and tin rocks near each other');
-  g.toggleAutoGather(true);
-  g.player.x = g.player.tx = copper.x; g.player.y = g.player.ty = copper.y + 1;
-  g.defaultObjectAction(copper);
-  for (let i = 0; i < 10; i++) g.update(600);
-  // Clicking a tin rock adds it to the round instead of replacing copper.
-  g.defaultObjectAction(tin);
-  for (let i = 0; i < 10; i++) g.update(600);
-  assert.deepEqual([...g.autoGatherKinds].sort(), ['copper_rock', 'tin_rock']);
-  assert.match(g.autoGatherStatus(), /Copper rock \+ Tin rock|Tin rock \+ Copper rock/);
+  g._placePlayer(copper.x, copper.y + 1);
+  g.toggleGatherPick(['copper_rock']);
+  g.toggleGatherPick(['tin_rock']);
+  assert.ok(g.startGatheringFromGuide('mining'));
   // From a copper rock, the next node is a tin rock (its turn), and back.
   assert.equal(g._nextGatherNode('copper_rock')?.objId, 'tin_rock');
   assert.equal(g._nextGatherNode('tin_rock')?.objId, 'copper_rock');
@@ -7018,45 +7014,40 @@ test('auto gather takes turns between several kinds of node (copper and tin toge
   for (let i = 0; i < 400; i++) g.update(600);
   assert.ok(g.inventory.count('copper_ore') > cu0 && g.inventory.count('tin_ore') > sn0,
     `both kept coming: +${g.inventory.count('copper_ore') - cu0} copper, +${g.inventory.count('tin_ore') - sn0} tin`);
-  // Switching it off and on starts a fresh round.
-  g.toggleAutoGather(false); g.toggleAutoGather(true);
-  assert.deepEqual(g.autoGatherKinds, []);
+  g.clearGatherPicks();
+  assert.equal(g._autoLife, null, 'clearing picks ends the guide round');
 });
 
-test('auto gather: moving on to another skill or unticking a kind never sends you back to the old nodes', () => {
+test('the Auto Gather toggle picks up the last manually worked kind, even with other picks saved', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];
-  const fish = g.world.objects.find((o) => o.objId === 'fishing_spot');
-  const tree = g.world.objects.find((o) => o.objId === 'tree');
+  g.inventory.add('bronze_axe', 1);
+  const tree = g.world.objects.find((o) => o.objId === 'tree' && !g.world.isBlocked(o.x, o.y + 1));
+  assert.ok(tree);
+  g._placePlayer(tree.x, tree.y + 1);
+  g.toggleGatherPick(['oak']);
+  g.defaultObjectAction(tree);
+  g.resolvePlayerAction();
+  assert.equal(g.lastGatherObjId, 'tree', 'a manually worked tree is remembered with Auto Gather off');
+  g.toggleAutoGather();
+  assert.equal(g._autoLife?.objId, 'tree', 'the player toggle adopts the tree already in progress');
+  g.toggleAutoGather(false);
+  g.player.stopNow(); g.player.clearAction();
   g.toggleAutoGather(true);
-  // Fishing, then off to chop trees: the round restarts with trees only.
-  g._addAutoGatherKind(fish);
-  assert.deepEqual(g.autoGatherKinds, ['fishing_spot']);
-  g._addAutoGatherKind(tree);
-  assert.deepEqual(g.autoGatherKinds, ['tree'], 'another skill starts a new round');
-  g.player.x = g.player.tx = tree.x; g.player.y = g.player.ty = tree.y + 1;
-  for (let i = 0; i < 20; i++) assert.notEqual(g._nextGatherNode('tree')?.def?.skill, 'fishing', 'never back to a fishing spot');
-  // Same skill still takes turns (copper and tin).
-  g.toggleAutoGather(false); g.toggleAutoGather(true);
-  g._addAutoGatherKind(g.world.objects.find((o) => o.objId === 'copper_rock'));
-  g._addAutoGatherKind(g.world.objects.find((o) => o.objId === 'tin_rock'));
-  assert.deepEqual(g.autoGatherKinds, ['copper_rock', 'tin_rock']);
-  // Unticking fishing drops it from the round and from the job auto gather returns to.
-  g.toggleAutoGather(false); g.toggleAutoGather(true);
-  g.toggleGatherPick(['fishing_spot']);
-  g._autoLife = { kind: 'gather', objId: 'fishing_spot' };
-  g.autoGatherKinds = ['fishing_spot'];
-  g.toggleGatherPick(['fishing_spot']);
-  assert.equal(g.gatherPicks.size, 0);
-  assert.deepEqual(g.autoGatherKinds, []);
-  assert.equal(g._autoLife, null, 'no longer heads back to a fishing spot when idle');
-  // "Untick all" does the same.
-  g.toggleGatherPick(['fishing_spot']); g.toggleGatherPick(['tree']);
-  g._autoLife = { kind: 'gather', objId: 'fishing_spot' };
-  g.clearGatherPicks();
-  assert.equal(g._autoLife, null);
+  g._autoLifeTick();
+  assert.equal(g.player.action, null, 'arming Auto Gather for a caller does not start a second job');
+  g.toggleAutoGather(false);
+  g.toggleAutoGather();
+  assert.equal(g.player.action?.obj?.objId, 'tree', 'the player toggle goes back to the last kind');
+  g.toggleAutoGather(false);
+  saveGame(g);
+  const again = new Game(); again.start();
+  again.npcs = [];
+  assert.equal(again.lastGatherObjId, 'tree');
+  again.toggleAutoGather();
+  assert.equal(again.player.action?.obj?.objId, 'tree', 'it remembers the last kind after a save and reload');
 });
 
 test('auto quest can run Slayer tasks: fetch one, hunt only its monster kind, fetch the next', () => {
@@ -7126,16 +7117,14 @@ test('mining always succeeds, and ticked rock kinds set auto gather’s round (k
       assert.ok(!rock.depleted && rock.oresLeft >= 9 && rock.oresLeft <= 19, 'a rock holds 10-20 ores, not one');
     }
   } finally { Math.random = orig; }
-  // Tick copper and tin: the round is exactly those, whatever you start on.
+  // Start copper and tin from the guide, then exhaust the selected kinds.
   assert.equal(g.toggleGatherPick(['copper_rock']), true);
   g.toggleGatherPick(['tin_rock']);
   assert.deepEqual([...g.gatherPicks].sort(), ['copper_rock', 'tin_rock']);
-  g.toggleAutoGather(true);
-  g._addAutoGatherKind({ objId: 'iron_rock' });
-  assert.deepEqual(g._gatherRound().sort(), ['copper_rock', 'tin_rock'], 'a ticked list isn’t added to by what you mine');
   const tin = g.world.objects.find((o) => o.objId === 'tin_rock' && !o.depleted);
-  g.player.x = g.player.tx = tin.x; g.player.y = g.player.ty = tin.y + 1;
-  assert.ok(['copper_rock', 'tin_rock'].includes(g._nextGatherNode('iron_rock')?.objId), 'from anything else it heads to a ticked kind');
+  g._placePlayer(tin.x, tin.y + 1);
+  assert.ok(g.startGatheringFromGuide('mining'));
+  assert.equal(g._nextGatherNode('copper_rock')?.objId, 'tin_rock');
   // Strict: with every ticked rock mined out, it waits rather than wandering
   // to another rock of the same skill (it used to fall back to tin or iron).
   const ticked = g.world.objects.filter((o) => g.gatherPicks.has(o.objId));
@@ -7441,7 +7430,7 @@ test('being attacked doesn\'t pull you off a life skill; idle, you still hit bac
   assert.ok(!g._shouldRetaliate(), 'but not mid-chop');
 });
 
-test('auto gather reaches ticked rocks anywhere in your region, but not in the next region', async () => {
+test('auto gather reaches the chosen rock kind anywhere in your region, but not in the next region', async () => {
   const { xpForLevel } = await import('../src/data/xp.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
@@ -7463,9 +7452,8 @@ test('auto gather reaches ticked rocks anywhere in your region, but not in the n
   }
   assert.ok(found, 'test setup: a region with runite and a spot over 30 tiles from all of it');
   g.player.x = g.player.tx = found.x; g.player.y = g.player.ty = found.y;
-  g.toggleGatherPick(['runite_rock']);
   const next = g._nextGatherNode('runite_rock');
-  assert.ok(next, 'a ticked rock over 30 tiles away is still found');
+  assert.ok(next, 'a rock of the chosen kind over 30 tiles away is still found');
   assert.equal(zoneOf(next), found.z, 'and it is in your region');
   // With every runite rock in this region mined out, it doesn't cross into another region.
   for (const o of runite) if (zoneOf(o) === found.z) o.depleted = true;

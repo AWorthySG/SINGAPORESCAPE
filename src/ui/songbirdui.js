@@ -80,7 +80,7 @@ export function openSongbirds(ui, tab = 'birds') {
       if (!d.rehome) ask = null;
       if (d.tab) cur = d.tab;
       else if (d.whistle) B.whistle();
-      else if (d.auto) game.toggleAutoGather();
+      else if (d.auto) game.toggleAutoGather(!game.autoGather);
       else if (d.train) B.train(B.hooks[0], Number(d.train));
       else if (d.sing) B.enter(Number(d.sing));
       else if (d.buy) { if (B.buy(d.buy)) cur = 'birds'; }

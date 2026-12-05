@@ -97,7 +97,7 @@ export function openOrchids(ui, house = 'botanic', tab = 'pots') {
       if (!b || ui.modal?.kind !== 'orchids') return;
       const d = b.dataset, h = game.orchids, pots = h.pots[house] || [];
       if (d.tab) cur = d.tab;
-      else if (d.auto) game.toggleAutoGather();
+      else if (d.auto) game.toggleAutoGather(!game.autoGather);
       else if (d.cut) h.start(pots[Number(d.cut)], 'cut');
       else if (d.pot) h.tend(pots[Number(d.pot)]);
       else if (d.cross) { const c = h.crosses(house)[Number(d.cross)]; if (c) h.start(c.mother, 'cross', null, c.father); }

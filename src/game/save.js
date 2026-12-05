@@ -25,6 +25,7 @@ import { serializeKeep, loadKeep } from './bankkeep.js';
 import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
+import { OBJECTS } from '../data/objects.js';
 
 const VERSION = 1;
 const GEOGRAPHIC_LAYOUT = 'singapore';
@@ -130,6 +131,7 @@ export function snapshot(game) {
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
+      lastGatherObjId: game.lastGatherObjId || null,
       autoUpgrade: { refine: game.autoUpgrade?.refine === true, enchant: game.autoUpgrade?.enchant === true },
       worldLabels: game.worldLabels || 'smart', tips: game.tipsOn !== false, tipsSeen: [...(game.tipsSeen || [])],
       colourBlind: !!game.colourBlind, reduceMotion: !!game.reduceMotion, screenShake: game.screenShake !== false, xpDisplay: game.xpDisplay || 'combined',
@@ -557,6 +559,8 @@ function loadFields(game, data) {
   game.keeping?.load(data.keeping);   // older saves have none: every pen unfed (after the home: its pens go up with it)
   game.economy?.load(data.economy);   // older saves have none: no landmarks restored yet
   if (data.settings?.autoGather === true) game.autoGather = true;
+  const lastGather = data.settings?.lastGatherObjId;
+  game.lastGatherObjId = typeof lastGather === 'string' && Object.hasOwn(OBJECTS, lastGather) ? lastGather : null;
   game.autoUpgrade = { refine: data.settings?.autoUpgrade?.refine === true, enchant: data.settings?.autoUpgrade?.enchant === true };
   // What auto battle learned about bosses (beaten / lost to at a fight level); older saves have none.
   {
