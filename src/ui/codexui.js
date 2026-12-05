@@ -184,7 +184,7 @@ export function codexEntryHTML(game, id) {
     const it = getItem(signature.item);
     const mine = signature.classId === game?.jobClass, asc = it.signature?.ascended;
     boss += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(it.id, 28)}` +
-      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot roll${signature.classOnly ? ' for this class' : ''}</span>` +
+      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot roll</span>` +
       gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
   }
   if (e.ability) {

@@ -125,7 +125,6 @@ import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
-import { PROFESSION_BY_ID } from '../data/professions.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -4765,8 +4764,7 @@ export class Game {
     }
     // Each signature weapon rolls separately, whoever lands the kill.
     if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) {
-      // A profession signature only rolls for its class, adding no off-class loot.
-      if ((PROFESSION_BY_ID[classId] && classId !== this.jobClass) || Math.random() >= SIGNATURE_DROP_CHANCE) continue;
+      if (Math.random() >= SIGNATURE_DROP_CHANCE) continue;
       const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
       const drop = [sid, 1, 'legendary', 'sig'];
       loot.push(drop);

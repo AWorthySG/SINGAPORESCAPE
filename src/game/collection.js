@@ -23,7 +23,6 @@ import { FARMS } from '../data/kampongkeeping.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
 import { sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
-import { PROFESSION_BY_ID } from '../data/professions.js';
 import { CLASS_EQUIPMENT, classEquipmentFrom } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
 import { GATE_LOOT } from './waves.js';
@@ -43,7 +42,7 @@ const lowerThe = (name) => name.replace(/^The /, 'the ');
 /** A boss's page: its own unique gear, the three most valuable things on its
  *  table, its signature weapon and rare bones (if it has them), and its pet. */
 function bossItems(id) {
-  const table = uniq((getNpc(id).dropTable || []).filter((e) => !e.nothing).map((e) => e.id));
+  const table = uniq((getNpc(id).dropTable || []).filter((e) => !e.nothing && e.collection !== false).map((e) => e.id));
   const gear = table.filter((x) => !getItem(x).stackable);
   const own = gear.filter((x) => getItem(x).equip && TABLES.get(x) <= 2);
   const top = [...gear].sort((a, b) => (getItem(b).value || 0) - (getItem(a).value || 0)).slice(0, 3);
@@ -91,10 +90,7 @@ for (const id of ALL_BOSS_IDS) {
   const d = getNpc(id);
   if (!d.attackable || !d.boss) continue;
   PAGES.push({ id: `boss:${id}`, npcId: id, name: d.name, group: 'Bosses', title: `Bane of ${lowerThe(d.name)}`,
-    entries: [...bossItems(id).map((itemId) => {
-      const classId = getItem(itemId).signature?.classId;
-      return PROFESSION_BY_ID[classId] ? { ...item(itemId), classId } : item(itemId);
-    }), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
+    entries: [...bossItems(id).map(item), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
       ...(BOSS_PETS[id] ? [pet(BOSS_PETS[id].id)] : [])] });
 }
 const rareTable = uniq(RARE_DROP_TABLE.map((e) => e.id).filter((x) => x !== 'coins'));

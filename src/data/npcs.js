@@ -3,6 +3,7 @@ import { AWORTHY_CREST, AWORTHY_CREST_REWARDS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { accessoriesFor, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
+import { PROFESSIONS } from './professions.js';
 import { boneForTier, bossBoneQty } from './bones.js';
 import { REGION_GIVER_DEFS } from './regionQuests.js';
 import { TOWN_RESIDENTS } from './townResidents.js';
@@ -42,6 +43,7 @@ function statsFor(level) {
 // Metal tier for a level, bronze to eternal, and the tier after it.
 const METAL_TIERS = [[10, 'bronze'], [22, 'iron'], [40, 'steel'], [58, 'mithril'], [75, 'adamant'], [95, 'rune'], [125, 'dragon'],
   [150, 'obsidian'], [185, 'orichalcum'], [225, 'jade'], [270, 'starmetal'], [310, 'celestial'], [Infinity, 'eternal']];
+const PROFESSION_GEAR = [...PROFESSIONS.map(({ weapon }) => weapon), 'tackle_box'];
 function metalFor(level) { return METAL_TIERS.find(([max]) => level < max)[1]; }
 function nextMetal(tier) { const i = METAL_TIERS.findIndex(([, t]) => t === tier); return METAL_TIERS[Math.min(METAL_TIERS.length - 1, i + 1)][1]; }
 // Arrows of a metal tier (the endgame metals share the nearest arrow).
@@ -90,6 +92,7 @@ function dropsFor(level) {
   for (const w of ['scimitar', 'sword', 'mace', 'longsword', 'dagger', 'spear', 'claws', 'katana']) t.push({ id: `${tier}_${w}`, weight: 4 });
   // Secondary weapons and quivers of the area's tier (each class wields one secondary type).
   for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'quiver']) t.push({ id: `${tier}_${w}`, weight: 1.5 });
+  for (const w of PROFESSION_GEAR) t.push({ id: `${tier}_${w}`, weight: 1.5 });
   // Prayer accessories of about the area's level, rarely.
   { const pg = PRAYER_GEAR.filter(([, , , lvl]) => lvl <= level + 10 && lvl >= level - 40); for (const [id] of pg) t.push({ id, weight: 1.5 / pg.length }); }
   t.push({ id: `${tier}_dagger`, weight: 6 });       // daggers come in pairs for dual wielding: extra weight
@@ -750,6 +753,7 @@ for (const id of ALL_BOSS_IDS) {
     { id: lvl < 60 ? 'death_rune' : 'blood_rune', min: 40, max: 150, weight: 8 },
     { id: 'chaos_rune', min: 60, max: 200, weight: 6 },
     { id: 'nature_rune', min: 20, max: 80, weight: 5 },
+    ...PROFESSION_GEAR.map((w) => ({ id: `${metalFor(lvl)}_${w}`, weight: 2, collection: false })),
     // Farming: rare seeds, and the high-level herbs' seeds from the strongest.
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
   ];
