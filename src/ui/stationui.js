@@ -11,6 +11,7 @@ import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
 import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
+import { mountItemSourcePanel } from './skillguideui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
 import { openTakeApart, openGadgets } from './tinkerui.js';
@@ -47,14 +48,22 @@ function action(label, fn) {
   return button;
 }
 
-function renderCard(ui, details, skill, verb, onMake) {
+function recipeItemLink(id, label, openSource) {
+  const link = action(label, () => openSource(id, link));
+  link.className = 'recipe-item-link';
+  link.dataset.recipeItem = id;
+  link.setAttribute('aria-label', `Where to get ${label}`);
+  return link;
+}
+
+function renderCard(ui, details, skill, verb, onMake, openSource) {
   const card = document.createElement('article');
   card.className = 'recipe-card';
   const head = document.createElement('div');
   head.className = 'recipe-head item-plate';
   head.innerHTML = `<span class="item-plate-art">${lazyIcon(itemIconSVG(details.result, 42))}</span>
     <div class="item-plate-copy"><h4 class="item-plate-title"></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
-  head.querySelector('h4').textContent = details.label;
+  head.querySelector('h4').append(recipeItemLink(details.result, details.label, openSource));
   const key = craftingRecipeKey(skill, details.result, details.inputs);
   const pin = action('', () => {
     const game = ui.game;
@@ -88,9 +97,7 @@ function renderCard(ui, details, skill, verb, onMake) {
     part.classList.toggle('recipe-missing', available < qty);
     const name = document.createElement('dt');
     name.innerHTML = lazyIcon(itemIconSVG(id, 18));
-    const label = document.createElement('span');
-    label.textContent = getItem(id).name;
-    name.append(label);
+    name.append(recipeItemLink(id, getItem(id).name, openSource));
     const amount = document.createElement('dd');
     amount.textContent = `Need ${format(qty)} · ${format(available)} in pack`;
     part.append(name, amount);
@@ -135,6 +142,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
   ui.openModal(title, (body) => {
     const root = document.createElement('div');
     root.className = 'recipe-view';
+    const openSource = (id, trigger) => mountItemSourcePanel(ui, body, id, { backLabel: title, trigger });
     const toolbar = document.createElement('div');
     toolbar.className = 'recipe-toolbar';
     const list = document.createElement('div');
@@ -163,7 +171,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
         return renderCard(ui, recipeDetails(game, skill, group.kind || mode, recipe), skill, verb, () => {
           group.make(recipe);
           ui.closeModal();
-        });
+        }, openSource);
       });
       const grid = document.createElement('div');
       grid.className = 'recipe-list';

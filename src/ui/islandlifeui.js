@@ -15,6 +15,7 @@ import { lifePerkNext, lifePerkText } from '../game/lifeperks.js';
 import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { openIslandMusic } from './islandmusicui.js';
+import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 const button = (label, key, disabled = false) => `<button type="button" class="wm-go" data-island="${key}"${disabled ? ' disabled' : ''}>${label}</button>`;
 const row = (title, hint, actions = '') => `<section class="island-row"><div><b>${title}</b><small>${hint}</small></div><div class="island-actions">${actions}</div></section>`;
@@ -131,7 +132,7 @@ export function openIslandSkill(ui, skill) {
       const projects = TEXTILE_PROJECTS.map((p) => {
         const completed = book.textiles.projects.includes(p.id), hung = book.textiles.display === p.id;
         const station = LOOMS[p.free ? 0 : 1];
-        const supplies = p.free ? 'One free sampler' : [...p.dyes.map(([dye, amount]) => `${amount} × ${getItem(dye).name}`), `${p.coins} coins`].join(' · ');
+        const supplies = p.free ? 'One free sampler' : [...p.dyes.map(([dye, amount]) => `${amount} × ${itemSourceButtonHTML(dye, getItem(dye).name)}`), `${p.coins} coins`].join(' · ');
         const work = p.free && completed ? '' : atIslandSite(game, station)
           ? button(p.free ? 'Try sampler' : completed ? 'Make again' : 'Start project', 'textile-project:' + p.id, !textileProjectAvailable(game, p))
           : go(station);
@@ -148,8 +149,8 @@ export function openIslandSkill(ui, skill) {
             + (workshop?.level >= 8 && known ? button(made ? 'Order filled today' : 'Fill order', 'order:' + p.id, made || !ready || lvl < p.level || dye < 2 || coins < 16) : '')
             + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '');
           const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, Math.round(p.xp * 1.5))} coins` : '';
-          const reward = p.reward ? ` · Order reward: ${getItem(p.reward).name}` : '';
-          return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${islandHourText(game, skill, 'print:' + p.id)} · ${getItem(p.dye).name}${offer}${reward}`, actions);
+          const reward = p.reward ? ` · Order reward: ${itemSourceButtonHTML(p.reward, getItem(p.reward).name)}` : '';
+          return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${islandHourText(game, skill, 'print:' + p.id)} · ${itemSourceButtonHTML(p.dye, getItem(p.dye).name)}${offer}${reward}`, actions);
         }).join('') + '<h3>Wall hangings</h3><p>Make larger cloths in Chinatown. Practise again whenever you have the materials.</p>'
         + projects.slice(1).join('');
     }
@@ -173,6 +174,9 @@ export function openIslandSkill(ui, skill) {
     body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${game.skills.level(skill)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
       <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
     bindIslandMarket(body, (nextSkill) => openIslandSkill(ui, nextSkill));
+    for (const item of body.querySelectorAll('[data-item-source]')) {
+      item.addEventListener('click', () => openItemSourceFromButton(ui, body, item, info.name));
+    }
     for (const b of body.querySelectorAll('[data-island]')) {
       b.addEventListener('click', () => {
         const key = b.dataset.island, [act, id] = key.split(':');

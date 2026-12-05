@@ -17,16 +17,14 @@ import { ITEMS, getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG } from '../render/icons.js';
-import { CODEX_IDS, nearestSpawn } from '../game/codex.js';
-import { nearestObject } from '../game/skillguide.js';
+import { CODEX_IDS } from '../game/codex.js';
 import {
-  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, goToSource, searchAll,
+  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, searchAll,
 } from '../game/encyclopedia.js';
 import { discoveryCategories, discoveryTotals, claimDiscovery, obtainableItems } from '../game/discovery.js';
-import { itemPageHTML } from './skillguideui.js';
+import { handleItemSourceAction, itemPageHTML, openSkillGuide } from './skillguideui.js';
 import { codexSwitchHTML } from './compendiumui.js';
 import { openCodex, openCompendium } from './codexui.js';
-import { openSkillGuide } from './skillguideui.js';
 import { regionPageHTML, regionListHTML } from './regionui.js';
 import { forYouHTML } from './foryouui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
@@ -222,6 +220,12 @@ export function renderEncyclopedia(ui, body, view, flip, options = {}) {
     if (!t || t.closest('[data-ency]')) return;   // links are links.js's
     const d = t.dataset;
     if (d.gearCompare) { openGearComparison(ui, d.gearCompare, { trigger: t }); return; }
+    const scroll = body.scrollTop;
+    const onMapBack = () => {
+      openCodex(ui, null, { view, backToGearGuide: options.backToGearGuide });
+      body.scrollTop = scroll;
+    };
+    if (handleItemSourceAction(ui, d, { onMapBack })) return;
     const its = st.items;
     if (d.view) { if (d.view !== view) flip?.(d.view); return; }
     if (d.back === 'gear-guide') { options.backToGearGuide?.(); return; }
@@ -255,16 +259,7 @@ export function renderEncyclopedia(ui, body, view, flip, options = {}) {
     }
     if (d.claim) { claimDiscovery(game, d.claim); redraw(); return; }
     if (d.purse) { ui.openCoinPurse?.(d.purse); return; }   // For you's coins (economyui.js)
-    if (d.gosrc) { ui.closeModal?.(); goToSource(game, d.gosrc); return; }
-    if (d.go) { game.goToNearest?.(d.go.split(',')); return; }
-    if (d.map) { const s = nearestObject(game, d.map.split(',')); if (s) ui.openWorldMap?.({ x: s.x, y: s.y, label: d.label || '' }); return; }
-    if (d.mapxy) { const [x, y] = d.mapxy.split(',').map(Number); ui.openWorldMap?.({ x, y, label: d.label || '' }); return; }
-    if (d.npc) {
-      const championOnly = d.champion === '1';
-      const s = nearestSpawn(game, d.npc, { region: d.region, championOnly }) || nearestSpawn(game, d.npc, { championOnly });
-      if (s) { ui.closeModal?.(); game.travelToTile({ x: s.x, y: s.y }); } else game.msg?.("I can't find one of those anywhere.", 'system');
-      return;
-    }
+    if (d.mapxy) { const [x, y] = d.mapxy.split(',').map(Number); ui.openWorldMap?.({ x, y, label: d.label || '' }, { back: onMapBack }); return; }
     if (d.goxy) { const [x, y] = d.goxy.split(',').map(Number); ui.closeModal?.(); game.travelToTile({ x, y }); return; }
     if (d.monster) { noteRecent(ui, 'monster', d.monster); openCodex(ui, d.monster); return; }
     if (d.article) { noteRecent(ui, 'article', d.article); openCompendium(ui, d.article); return; }

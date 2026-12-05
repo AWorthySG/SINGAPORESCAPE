@@ -271,7 +271,25 @@
   box-shadow: inset 0 1px #fff;
   overflow-wrap: anywhere;
 }
+.recipe-head { position: relative; }
 .recipe-head h4 { margin: 0; }
+#modal-body .recipe-item-link {
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: var(--cur-pointer);
+  overflow-wrap: anywhere;
+}
+.recipe-item-link::after { content: ''; position: absolute; inset: 0; }
+#modal-body .recipe-item-link:active:not(:disabled) { transform: none; }
 .recipe-yield, .recipe-requirements, .recipe-footer { font-size: var(--fs-md); line-height: 1.25; }
 .recipe-yield { margin-top: 2px; }
 .recipe-requirements {
@@ -300,10 +318,12 @@
   border-radius: 7px;
 }
 .recipe-materials > div {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(51%);
   align-items: center;
   gap: 6px;
+  min-height: 28px;
   padding: 2px 4px;
   border-radius: 5px;
   font-size: var(--fs-md);
@@ -361,7 +381,7 @@
 
 /* The pinned recipe shares the station and bank panels' paper and jade. */
 #game-root #modal-window:has(.craft-plan) { width: min(700px, 94vw); }
-#modal-body :is(.recipe-pin, .craft-plan button, .craft-plan-launch, .wm-back-to-plan) {
+#modal-body :is(.recipe-pin, .craft-plan button:where(:not(.recipe-source)), .craft-plan-launch, .wm-back-to-plan) {
   min-height: 36px;
   padding: 5px 10px;
   border: 1px solid #aa9270;
@@ -373,7 +393,7 @@
   cursor: var(--cur-pointer);
 }
 #modal-body .recipe-pin { flex: none; }
-#modal-body :is(.recipe-pinned, .craft-plan-material button, .craft-plan-amount button) {
+#modal-body :is(.recipe-pinned, .craft-plan-amount button) {
   background: var(--menu-action);
   color: #fffaf0;
   border-color: #254b45;
@@ -424,7 +444,7 @@
 .craft-plan-item { display: flex; align-items: center; gap: 8px; }
 .craft-plan-item .trade-icon { flex: none; }
 .craft-plan-item :is(h3, h4) { margin: 0; font: 900 var(--fs-lg) / 1.15 var(--font-display); }
-.craft-plan :is(.craft-plan-yield, .craft-plan-source, .craft-plan-requirements) {
+.craft-plan :is(.craft-plan-yield, .craft-plan-requirements) {
   margin: 0;
   color: #465853;
   font-size: var(--fs-md);
@@ -480,10 +500,31 @@
 .craft-plan-material-state { color: #234e47; font-weight: 800; }
 .craft-plan-short .craft-plan-material-state { color: #862f24; }
 
+#modal-body .recipe-source {
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+#modal-body .recipe-source:is(:hover, :focus-visible) { background: var(--aw-muted); }
+#modal-body .item-source-status:empty { display: none; }
+#modal-body .item-source-status {
+  padding: 6px 8px;
+  border: 1px solid var(--menu-line);
+  border-radius: 8px;
+  background: var(--menu-well);
+  color: var(--menu-ink);
+}
 @media (max-width: 540px) {
   .craft-plan-list { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse), (max-width: 620px) {
+  #modal-body .recipe-source { min-height: 32px; }
   #modal-body :is(.recipe-pin, .craft-plan button, .craft-plan input, .craft-plan-launch, .wm-back-to-plan),
   #game-root #quest-tracker .trk-craft-plan { min-height: 44px; }
 }

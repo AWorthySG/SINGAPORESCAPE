@@ -120,3 +120,20 @@ test('bank items are native named buttons with keyboard access to the amount men
     assert.equal(UI.prototype._cell.call(ui, 'kaya_toast', 5).tag, 'div', 'non-bank item cells keep their existing interaction');
   });
 });
+
+test('materials open their sources from the Bag and offer sources alongside bank amounts', () => {
+  const titles = [], menus = [];
+  const ui = {
+    game: { inventory: { slotAt: () => ({ id: 'kaolin', qty: 2 }) } },
+    openModal(title) { titles.push(title); },
+    el: { modalBody: { contains: () => true } }, modal: { title: 'Bank' },
+    _tip() {}, showContextMenu(_x, _y, choices) { menus.push(choices.map(({ label }) => label)); },
+  };
+  UI.prototype._invDefault.call(ui, 0);
+  assert.deepEqual(titles, ['Kaolin']);
+  withDocument({ createElement: element }, () => {
+    const cell = UI.prototype._cell.call(ui, 'kaolin', 2, { action: 'Withdraw one', menu: () => [{ label: 'Withdraw all' }] });
+    cell.events.contextmenu({ preventDefault() {}, clientX: 0, clientY: 0 });
+  });
+  assert.deepEqual(menus, [['Withdraw all', 'Where to get']]);
+});

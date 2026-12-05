@@ -39,7 +39,7 @@ import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
-import { openSkillGuide as openGuide, gatherPicksHTML } from './skillguideui.js';
+import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { OBJECTS } from '../data/objects.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
 import { DAILY_COUNT } from '../game/learning.js';
@@ -1702,7 +1702,7 @@ export class UI {
     else if (s.id.startsWith('clue_scroll_')) this.game.readClue(i);
     else if (s.id.startsWith('reward_casket_')) this.game.openCasket(i);
     else if (s.id === 'birds_nest') this.game.openNest(i);
-    else this.game.msg(item.examine, 'system');
+    else openItemSourcePanel(this, s.id);
   }
 
   _invContext(i, e) {
@@ -1785,7 +1785,7 @@ export class UI {
     }
     opts.push({ label: 'Drop', target: item.name, fn: () => this.game.dropItem(i, (n) => typeof confirm !== 'function'
       || confirm(`Drop all ${n.toLocaleString()} ${item.name}? Things left on the ground vanish after about 3 minutes.`)) });
-    opts.push({ label: 'Info', target: item.name, fn: () => openEntry(this, 'item', s.id) });   // its encyclopedia page
+    opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
   }
@@ -5070,6 +5070,13 @@ export class UI {
   _cell(id, qty, { onClick, menu, tooltip, q = null, action = null, mark = null } = {}) {
     const item = getItem(id);
     const cell = document.createElement(action ? 'button' : 'div');
+    const choices = menu && (() => {
+      const options = menu(), body = this.el?.modalBody, parent = this.modal;
+      if (!parent || !body?.contains(cell)) return options;
+      return [...options, { label: 'Where to get', fn: () => {
+        if (this.modal === parent) mountItemSourcePanel(this, body, id, { backLabel: parent.title, trigger: cell });
+      } }];
+    });
     cell.className = 'item-cell';
     if (action) {
       cell.type = 'button';
@@ -5077,12 +5084,12 @@ export class UI {
       cell.dataset.bankItem = `${id}|${q || ''}`;
       const quality = q && QUALITY[q] ? `${QUALITY[q].name} ` : '';
       cell.setAttribute('aria-label', `${action} ${quality}${item.name}${qty > 1 ? `, ${formatNumber(qty)} available` : ''}`);
-      if (menu) cell.addEventListener('keydown', (e) => {
+      if (choices) cell.addEventListener('keydown', (e) => {
         if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
         e.preventDefault();
         e.stopPropagation();
         const at = cell.getBoundingClientRect();
-        this.showContextMenu(at.left, at.bottom, menu(), 'Amounts', cell);
+        this.showContextMenu(at.left, at.bottom, choices(), 'Amounts', cell);
       });
     }
     cell.innerHTML = `<span>${lazyIcon(itemIconSVG(id, 30))}${gearMarkHTML(mark)}</span>${q ? this._qualityPip(q) : ''}`;
@@ -5092,11 +5099,11 @@ export class UI {
       cell.appendChild(q);
     }
     if (onClick) cell.addEventListener('click', onClick);
-    if (menu) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, menu()); });
+    if (choices) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, choices()); });
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
     // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
     this._tip(cell, tooltip || (() => itemTipTitle(id, q, item.equip ? gearMarkTag(gearMarker(this.game)(id)) : '')
-      + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>${item.equip ? this._gearTip(id, 'main', q) : ''}`), menu);
+      + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>${item.equip ? this._gearTip(id, 'main', q) : ''}`), choices);
     return cell;
   }
 

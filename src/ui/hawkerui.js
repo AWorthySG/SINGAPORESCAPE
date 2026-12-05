@@ -13,6 +13,7 @@ import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { townArtSrc } from '../render/sprites.js';
 import { ORDERS, STALL_RENT, VIP_LEVEL, SERVICE } from '../data/hawkering.js';
 import { TICK_MS } from '../config.js';
+import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABS = [{ id: 'stall', name: 'Stall' }, { id: 'wok', name: 'Wok' }, { id: 'menu', name: 'Menu' }];
@@ -48,7 +49,7 @@ function stallHTML(game) {
   html += '<div class="hwk-queue">' + h.queue.map((c, i) => {
     const have = h.have(c.order) >= c.qty, left = Math.max(0, c.patience / c.max);
     return `<div class="hwk-cust${c.vip ? ' vip' : ''}">${portrait(c.npcId)}<span class="hwk-txt"><b>${esc(c.name)}${c.vip ? ' <i>VIP</i>' : ''}</b>`
-      + `<small>${itemIconSVG(c.order, 18)} ${c.qty > 1 ? `${c.qty} x ` : ''}${esc(getItem(c.order).name)}${have ? '' : ' (you have none)'}</small>`
+      + `<small>${itemIconSVG(c.order, 18)} ${c.qty > 1 ? `${c.qty} x ` : ''}${itemSourceButtonHTML(c.order, getItem(c.order).name)}${have ? '' : ' (you have none)'}</small>`
       + `<span class="hwk-pat"><span style="width:${Math.round(left * 100)}%" class="${left < 0.3 ? 'low' : ''}"></span></span></span>`
       + `<button type="button" class="wm-go" data-serve="${i}"${have ? '' : ' disabled'}>Serve</button></div>`;
   }).join('') + '</div>';
@@ -60,7 +61,7 @@ function menuHTML(game) {
   const rows = ORDERS.map((o) => {
     const locked = o.level > lvl, x = xpFigures(game, o.id), have = h.have(o.id);
     return `<div class="sgx-spot${locked ? ' locked' : ''}"><span class="sgx-spot-ic">${itemIconSVG(o.id, 30)}<span class="sgx-spot-lv">${locked ? '&#128274;' : ''}${o.level}</span></span>`
-      + `<span class="sgx-spot-txt"><b>${esc(getItem(o.id).name)}</b><small>${formatNumber(h.price(o.id))} coins + tip · you have ${formatNumber(have)}</small>`
+      + `<span class="sgx-spot-txt"><b>${itemSourceButtonHTML(o.id, getItem(o.id).name)}</b><small>${formatNumber(h.price(o.id))} coins + tip · you have ${formatNumber(have)}</small>`
       + `<small>${locked ? `Needs Hawkering ${o.level}` : `+${short(x.each)} xp a serve · ~${short(x.hour)} xp an hour on auto-serve`}</small></span></div>`;
   }).join('');
   const svc = (s) => `${s.counters} counters, a serve every ${(s.ticks * TICK_MS / 1000).toFixed(1)}s`;
@@ -82,6 +83,7 @@ export function openHawker(ui, tab = 'stall') {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'hawker') return;
       const d = b.dataset, h = game.hawker;
+      if (d.itemSource) { openItemSourceFromButton(ui, body, b, 'Hawker stall'); return; }
       if (d.tab === 'wok') { ui.openRecipeMenu('hawkering', h.obj); return; }
       if (d.tab) cur = d.tab;
       else if (d.rent) h.rent();
