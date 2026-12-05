@@ -141,7 +141,7 @@ test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in
   assert.ok(r > 0.42 && r < 0.58, `about a half (${r.toFixed(2)})`);
 });
 
-test('a full bag takes only what fits', () => {
+test('the rest of a partially netted school stays available', () => {
   const g = newGame();
   const said = listen(g);
   const spot = harpoonSpot(g);
@@ -154,12 +154,31 @@ test('a full bag takes only what fits', () => {
   const t0 = tuna(g);
   assert.equal(fs.onCatch(spot, 1), 3);
   assert.equal(tuna(g) - t0, 3);
-  assert.ok(said.some((m) => m.includes('(all your bag could hold)')));
-  // No room at all: the school stays for later.
-  const s2 = fs.spawn(spot);
+  assert.ok(said.includes('You net 3 tuna from the school!'));
+  assert.equal(fs.netted, 0);
+  assert.equal(fs.at(spot), s);
   g.inventory.canAdd = () => 0;
   assert.equal(fs.onCatch(spot, 1), 0);
-  assert.equal(fs.at(spot), s2, 'still there');
+  assert.equal(fs.at(spot), s, 'still there');
+  g.inventory.canAdd = (id, qty) => qty;
+  assert.equal(fs.onCatch(spot, 1), s.size + haulBonus(40, null) - 3);
+  assert.equal(fs.at(spot), null);
+  assert.equal(fs.netted, 1);
+});
+
+test('the chance to net the passing school depends on its fish’s requirement', () => {
+  const g = newGame();
+  const spot = harpoonSpot(g);
+  const school = g.fishSchools.spawn(spot);
+  school.fishId = 'raw_tuna';
+  const required = spot.def.catches.find((c) => c.id === school.fishId).level;
+  g.fishSchools.rand = () => 0.52;
+  g.skills.xp.fishing = xpForLevel(required);
+  assert.equal(g.fishSchools.onCatch(spot, 1), 0);
+  assert.equal(g.fishSchools.at(spot), school);
+  g.skills.xp.fishing = xpForLevel(required + 60);
+  assert.ok(g.fishSchools.onCatch(spot, 1) > 0);
+  assert.equal(g.fishSchools.at(spot), null);
 });
 
 test('auto gather moves to a usable school at a spot of the same kind close by', () => {

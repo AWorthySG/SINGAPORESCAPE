@@ -178,9 +178,9 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
       if (c.id === 'lizard_snare') assert.match(est.why, /Counted: whole flocks at once \(about \d+% of it\)/);
       near(got / est.perHour, 0.85, 1.15, `${c.id} at level ${c.lvl}, everything on: ran ${Math.round(got).toLocaleString()} xp/h against ${Math.round(est.perHour).toLocaleString()} estimated (${(got / est.perHour).toFixed(3)}x)`);
       if (c.id === 'arowana_pool') {
-        // Passing schools come to the arowana pools (nothing else is near
-        // them), and a whole school at any spot nets 10-140 fish: both count.
-        assert.ok(est.parts.schools > 0.03, `passing schools are counted (${est.parts.schools.toFixed(3)} of the hour)`);
+        // Both kinds count. More small schools from ordinary catches change
+        // how much of the total comes from passing schools.
+        assert.ok(est.parts.schools > 0.02, `passing schools are counted (${est.parts.schools.toFixed(3)} of the hour)`);
         assert.match(est.why, /Counted: whole schools at once \(about \d+% of it\), passing schools/);
       }
     }

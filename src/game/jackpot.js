@@ -22,35 +22,41 @@ export const NODE_JACKPOT = { on: true };
 export const JACKPOT_CHANCE = 0.05;        // a swing's chance (about 1 in 20, the owner doubled it from 1 in 40) to take everything left
 export const JACKPOT_TOOL_BONUS = 0.5;     // ...up to half as likely again with the best tools (their `find` share)
 export const SEAM_MULT = 10;               // the whole seam or tree gives ten times what was left in it (the owner's ask)
-// Each 100 levels of the skill add a quarter of a percentage point to the base
-// chance (the owner's ask: higher Mining, Fishing, Hunter and Woodcutting levels
-// trigger the whole seam, school, flock and tree more often). 5% at level 1-99,
-// 7.5% at 1,000, about 30% at 9,999, 55% at 20,000 and 80% at 30,000 (life
-// skills go on to 30,000 at the same pace), and the best tools' bonus on top of
-// that, which makes it certain from level 24,700 or so: it stops at 100%.
+// Absolute skill level adds a quarter of a percentage point per 100 levels.
+// Outlevelling the resource and better tools can also raise the chance.
 export const JACKPOT_PER_100 = 0.0025;
-/** The base chance at skill level `lvl`, before the tool's bonus. */
-export const jackpotBase = (lvl = 1) => JACKPOT_CHANCE + JACKPOT_PER_100 * Math.floor(Math.max(0, lvl || 0) / 100);
+const OUTLEVEL_PER_LEVEL = 0.0005;   // +1 percentage point per 20 levels above the node
+const OUTLEVEL_MAX = 0.12;
+/** Bonus for outlevelling the particular resource being gathered. */
+export const outlevelJackpotBonus = (lvl, required = lvl) => Math.min(OUTLEVEL_MAX, Math.max(0, lvl - required) * OUTLEVEL_PER_LEVEL);
+/** The chance at skill level `lvl` and node level `required`, before the tool's bonus. */
+export const jackpotBase = (lvl = 1, required = lvl) => Math.min(1,
+  JACKPOT_CHANCE + JACKPOT_PER_100 * Math.floor(Math.max(0, lvl) / 100) + outlevelJackpotBonus(lvl, required));
 /** A swing's or catch's chance of the whole tree, seam or school with a tool of
  *  find share `find`, at skill level `lvl` (also the skill guide's XP an hour, xprate.js). */
-export const jackpotChance = (find = 0, lvl = 1) => Math.min(1, jackpotBase(lvl) * (1 + Math.min(1, find) * JACKPOT_TOOL_BONUS));
+export const jackpotChance = (find = 0, lvl = 1, required = lvl) => Math.min(1,
+  jackpotBase(lvl, required) * (1 + Math.min(1, find) * JACKPOT_TOOL_BONUS));
 
 const rand = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 /** Swap the generator (tests). */
 export function setJackpotRand(fn) { roll = fn; }
 let roll = rand;
 
+/** Use the same dice and mastery curve for each whole-node harvest. */
+export function rollNodeJackpot(find, lvl, required) {
+  return NODE_JACKPOT.on && roll() < jackpotChance(find, lvl, required);
+}
+
 /**
  * After a swing at `obj` that left `left` more logs or ores in it, maybe take
  * them all. `kind` is 'woodcutting' or 'mining'; `xpEach` the XP per piece;
  * `pick()` the id of each piece (a gem rock rolls a gem for each); `find` the
  * tool's find bonus; `mult` how many times over it pays out (SEAM_MULT for a
- * rock or tree). Returns how many it added (0 if none); the caller then treats the
- * node as emptied.
+ * rock or tree). Returns how many it added (0 if none) so the caller can
+ * remove the corresponding stock.
  */
 export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mult = 1 }) {
-  if (!NODE_JACKPOT.on || !(left > 0)) return 0;
-  if (roll() >= jackpotChance(find, game.skills?.level?.(kind))) return 0;
+  if (!(left > 0) || !rollNodeJackpot(find, game.skills?.level?.(kind), obj.def.level)) return 0;
   // Tally the haul, then add it a kind at a time while the bag holds its
   // 'inventory' event: one at a time, a whole seam told every listener (the bag
   // grid, the quick-use slot, discovery) up to 200 times in one swing.
@@ -70,9 +76,13 @@ export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mul
   game.skills.addXp(kind, xpEach * n);
   const what = [...got].map(([id, k]) => `${k} ${getItem(id).name.toLowerCase()}`).join(', ');
   const tree = kind === 'woodcutting';
-  game.msg(tree ? `The whole tree comes down at once: ${what}!` : `The whole seam breaks free: ${what}!`, 'level');
-  game.banner?.(`<span class="big">${tree ? 'Whole tree!' : 'Whole seam!'}</span>+${n} ${getItem([...got.keys()][0]).name}${got.size > 1 ? ' and more' : ''}`);
-  game.addHitsplat?.(game.player, 0, { text: `${tree ? 'Whole tree!' : 'Whole seam!'} +${n}` });
+  const whole = Math.ceil(n / mult) === left;
+  const title = whole ? (tree ? 'Whole tree!' : 'Whole seam!') : (tree ? 'Log haul!' : 'Ore haul!');
+  const msg = whole ? (tree ? `The whole tree comes down at once: ${what}!` : `The whole seam breaks free: ${what}!`)
+    : `You gather ${what} and leave the rest for later.`;
+  game.msg(msg, 'level');
+  game.banner?.(`<span class="big">${title}</span>+${n} ${getItem([...got.keys()][0]).name}${got.size > 1 ? ' and more' : ''}`);
+  game.addHitsplat?.(game.player, 0, { text: `${title} +${n}` });
   const cx = (obj.x + 0.5) * TILE, cy = (obj.y + 0.5) * TILE;
   const col = tree ? '#caa15a' : (obj.def.ore || '#cfcfcf');
   game.spawnPoof?.(cx, cy, col); game.spawnPoof?.(cx - 8, cy + 4, col); game.spawnPoof?.(cx + 8, cy - 3, '#ffffff');
@@ -85,8 +95,8 @@ export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mul
  *  fishing spot, as rocks have their whole seam and trees their whole tree): does
  *  this catch net one? As likely as a whole seam, more so with better tools.
  *  The school itself (its size, the fish, the XP) is fishschool.js's. */
-export function schoolJackpot(find = 0, lvl = 1) {
-  return NODE_JACKPOT.on && roll() < jackpotChance(find, lvl);
+export function schoolJackpot(find = 0, lvl = 1, required = lvl) {
+  return rollNodeJackpot(find, lvl, required);
 }
 
 /** The pick for a rock: its ore, or a fresh gem each time for a gem rock. */
@@ -138,7 +148,7 @@ export function many(name) {
  *  with it. Each catch is the trap's main catch (a bird snare's is a handful of
  *  feathers). Returns how many catches it added (0 if none). */
 export function huntJackpot(game, obj, { xpEach }) {
-  if (!NODE_JACKPOT.on || roll() >= jackpotBase(game.skills?.level?.('hunter'))) return 0;
+  if (!rollNodeJackpot(0, game.skills?.level?.('hunter'), obj.def.level)) return 0;
   const main = obj.def.gives[0];
   const n = SEAM_MULT * between(HUNT_STOCK);
   let got = 0;

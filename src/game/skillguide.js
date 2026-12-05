@@ -97,6 +97,11 @@ export const SKILL_GUIDES = {
   prayer: { use: `Unlocks Blessings (always-on, in slots that grow with your level) and powers the Faith Burst. Bury bones anywhere, or offer them at an A-Worthy Monument for ${ALTAR_XP_MULT}x XP.`, combat: true, where: ['shrine'] },
   slayer: { use: 'Tasks from Slayer Master Rajan. On task you hit harder and sometimes get a second helping of loot; points buy rewards.', combat: true },
 };
+for (const id of ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']) {
+  const guide = SKILL_GUIDES[id];
+  if (id === 'foraging') guide.use += ' A lucky harvest can pick everything left in a patch at once.';
+  guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
+}
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
 export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility', 'foraging'];
