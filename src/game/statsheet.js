@@ -13,7 +13,7 @@ import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { shortNumber } from '../core/utils.js';
 import {
   playerAttackVsNpc, playerRangedVsNpc, playerMagicVsNpc, playerDanceVsNpc, levelBonuses,
-  critChance, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
+  critChance, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, bossBreakMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, RHYTHM_MAX, RHYTHM_DMG, OFFHAND_SHARE, CLASS_POWER, openWoundStacks, OPEN_WOUNDS, shatterPierce } from './combat.js';
 import { attrForMode, ATTR_NAMES, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX } from './attributes.js';
 import { getItem } from '../data/items.js';
@@ -29,7 +29,7 @@ import * as Monk from './monk.js';
 import * as Priest from './priest.js';
 import * as Zealot from './zealot.js';
 import { castMult } from './classelements.js';
-import { GLYPH_KINDS, POWER_CAP, fxText as glyphFxText } from '../data/enchanting.js';
+import { GLYPH_KINDS, POWER_CAP } from '../data/enchanting.js';
 import { glyphMod } from './enchanting.js';
 import { warmthBonus, warmthChip } from './bonfire.js';
 import { regionPerks } from './regionquests.js';
@@ -66,16 +66,18 @@ export function currentSpell(game) {
  *  and the outside bonuses Equipment.extra adds (life perks, shrine, Dark path,
  *  a fire's warmth, region quest perks, the trophy hall). */
 function sources(game) {
-  const b = game.equipment.bonuses(), lp = game.lifePerks(), sh = game.shrine.bonuses(), kc = game.karmaCombat(), wb = warmthBonus(game) || {};
+  const eq = game.equipment, worn = eq.bonuses(), dual = eq.isDualWielding();
+  const main = dual ? eq.bonuses('main') : worn, off = dual ? eq.bonuses('off') : main;
+  const lp = game.lifePerks(), sh = game.shrine.bonuses(), kc = game.karmaCombat(), wb = warmthBonus(game) || {};
   const rq = regionPerks(game), trophy = game.home?.trophyBoss?.() || 0;   // as Game.outsideBonuses adds them
-  const part = (k) => {
+  const part = (k, hand = null) => {
     const life = lp[k] || 0, shrine = sh[k] || 0, warm = wb[k] || 0, quest = rq[k] || 0;
     const hall = k === 'bossDmg' ? trophy : 0;
     const dark = kc.side === 'dark' && (k === 'critDmg' || k === 'lifesteal') ? kc[k] || 0 : 0;
-    const total = b[k] || 0;
+    const total = (hand === 'main' ? main : hand === 'off' ? off : worn)[k] || 0;
     return { total, gear: total - life - shrine - dark - warm - quest - hall, life, shrine, dark, warm, quest, hall };
   };
-  return { b, part, kc };
+  return { dual, part, kc };
 }
 
 /** "gear 12 + life skills 6 ..." lines for a gear-style bonus (no zero parts). */
@@ -131,7 +133,11 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   const gb = game.equipment.bonuses(hand);
   const armour = def ? armourOf(def, { champion: npc.champion, fightLevel: game.fightLevel() }) : null;
   const signature = def && game.signatureBonus?.(npc, hand, armour, weak);
-  if (def) mul(armourMult(armour, gb.pierce + shatterPierce(npc, game.tickCount) + (signature?.pierce || 0), weak), 'Monster armour / pierce');
+  if (def) {
+    const cracks = shatterPierce(npc, game.tickCount) * bossBreakMult(def);
+    const pierce = gb.pierce + cracks + game.buffMod('pierce') + glyphMod(game, 'sunder') + (signature?.pierce || 0);
+    mul(armourMult(armour, pierce, weak), 'Monster armour / pierce');
+  }
   mul(1 + (signature?.damage || 0), 'Signature passive');
   if (def) mul(bossTypeDmgMult(def, { mode, weaponType: game.weaponType(), interval: game.attackInterval() }), 'Boss armour type');
   const attr = attrForMode(mode);
@@ -215,7 +221,7 @@ export function critNow(game, mode = game.combatMode(), hand = 'main') {
   const gale = mode === 'magic' ? ELEMENTS[currentSpell(game).element]?.crit || 0 : 0;   // Wind's Gale
   const glyph = glyphMod(game, 'precision');   // Precision glyphs (enchanting.js)
   const total = base + (perk.crit || 0) + learn + buff + pray + int + gale + glyph;
-  return { total, base, levelPart: Math.min(base, lvl * 0.0015), perk: perk.crit || 0, learn, buff, pray, int, gale, glyph };
+  return { total, base, levelPart: critChance(lvl), perk: perk.crit || 0, learn, buff, pray, int, gale, glyph };
 }
 
 /** Attack speed: the time between attacks and every factor in it. */
@@ -273,11 +279,18 @@ export function dpsNow(game) {
 
 const row = (id, label, text, parts = [], note = '') => ({ id, label, text, parts, note });
 
+/** Keep paired values together, with the off-hand total in the breakdown. */
+function handRow(id, label, main, off, parts, note = '', format = pct) {
+  const mainText = format(main), offText = format(off);
+  if (mainText === offText) return row(id, label, mainText, parts, note);
+  return row(id, `${label} (main hand)`, mainText, [...parts, ['Off-hand total', offText]], note);
+}
+
 /** The whole sheet: { mode, modeName, sections: [{ id, title, rows }], effects }.
  *  Every row is { id, label, text, parts: [[source, value]], note }. */
 export function statSheet(game) {
   const mode = game.combatMode();
-  const { b, part, kc } = sources(game);
+  const { dual, part, kc } = sources(game);
   const perks = perkSplit(game, mode), defPerks = perkSplit(game, 'defence');
   const sk = game.skills;
   const offence = [], defence = [], utility = [];
@@ -316,22 +329,33 @@ export function statSheet(game) {
   const styleStat = mode === 'ranged' ? [['ranged', 'Ranged bonus']] : mode === 'magic' ? [['magic', 'Magic attack bonus'], ['magicStr', 'Magic power (flat)']]
     : mode === 'dance' ? [['dance', 'Dance bonus']] : [['attack', 'Melee attack bonus'], ['strength', 'Melee power bonus']];
   for (const [k, label] of styleStat) {
-    const p = part(k), lv = lb[k] || 0;
-    offence.push(row(k, label, `+${num(p.total + lv)}`, [...bonusParts(p, ''), ...(lv ? [['From your levels', `+${lv}`]] : [])]));
+    const p = part(k, 'main'), lv = lb[k] || 0;
+    offence.push(handRow(k, label, p.total + lv, part(k, 'off').total + lv,
+      [...bonusParts(p, ''), ...(lv ? [['From your levels', `+${lv}`]] : [])], '', (v) => `+${num(v)}`));
   }
 
-  const crit = critNow(game, mode), cp = part('crit');
-  offence.push(row('crit', 'Crit chance %', pct(Math.min(1, crit.total) * 100, false), [
-    ['Fighting level', fracPct(crit.levelPart)], ...bonusParts(cp).map(([l, v]) => [l, v]),
+  const crit = critNow(game, mode), cp = part('crit', 'main');
+  const critOff = dual ? critNow(game, mode, 'off') : crit;
+  offence.push(handRow('crit', 'Crit chance %', Math.min(1, crit.total) * 100, Math.min(1, critOff.total) * 100, [
+    ['Fighting level', fracPct(crit.levelPart)], ...bonusParts(cp),
     ...perkLines(perks.get('crit')), ['Maths mastery', fracPct(crit.learn)], ['Blessings', fracPct(crit.pray)],
     ['Class buff', fracPct(crit.buff)], ['Intelligence', fracPct(crit.int)], ['Wind: Gale', fracPct(crit.gale)],
     ['Precision glyphs', fracPct(crit.glyph)],
-  ].filter(([, v]) => v !== '0%'), crit.total > 1 ? 'Capped at 100%: every hit is a crit.' : ''));
-  const cd = part('critDmg');
-  offence.push(row('critdmg', 'Crit damage bonus %', pct(cd.total),
+  ].filter(([, v]) => v !== '0%'), Math.max(crit.total, critOff.total) >= 1 ? 'Crit chance caps at 100% per hand.' : '', (v) => pct(v, false)));
+  const cd = part('critDmg', 'main');
+  offence.push(handRow('critdmg', 'Crit damage bonus %', cd.total, part('critDmg', 'off').total,
     [['A crit', `×${CRIT_MULT} (one in ${Math.round(1 / MEGA_CRIT_CHANCE)} ×${MEGA_CRIT_MULT})`], ...bonusParts(cd)], 'Added to the crit multiplier.'));
-  const gp = (k, id, label, note = '') => { const p = part(k); if (p.total) offence.push(row(id, label, pct(p.total), bonusParts(p), note)); };
-  gp('pierce', 'pierce', 'Armour pierce %', 'Cancels monster armour first; any left over adds damage.');
+  const gp = (k, id, label) => {
+    const main = part(k, 'main'), off = part(k, 'off');
+    if (main.total || off.total) offence.push(handRow(id, label, main.total, off.total, bonusParts(main)));
+  };
+  {
+    const pierce = part('pierce', 'main'), glyph = glyphMod(game, 'sunder'), buff = game.buffMod('pierce');
+    const main = pierce.total + glyph + buff, off = part('pierce', 'off').total + glyph + buff;
+    if (main || off) offence.push(handRow('pierce', 'Armour pierce %', main, off, [
+      ...bonusParts(pierce), ...(glyph ? [['Sunder glyphs', pct(glyph)]] : []), ...(buff ? [['Class buff', pct(buff)]] : []),
+    ], 'Cancels monster armour first, with any left over adding damage.'));
+  }
   if (mode === 'magic') gp('magPct', 'magpct', 'Magic damage bonus %');
   else gp('atkPct', 'atkpct', 'Physical damage bonus %');
   // Damage % from passive perks, potions, meals, English mastery, your stat points and a class buff.
@@ -342,24 +366,26 @@ export function statSheet(game) {
       [...perkLines(d), ['English mastery', fracPct(learn)], [ATTR_NAMES[attr], fracPct(ap)], ['Class buff', fracPct(buff)]].filter(([, v]) => v !== '0%')));
   }
   {
-    const p = part('bossDmg'), pb = perks.get('boss');
-    const tot = p.total + pb.total * 100;
-    if (tot) offence.push(row('boss', 'Boss & champion damage %', pct(tot), [...bonusParts(p), ...perkLines(pb)]));
+    const p = part('bossDmg', 'main'), pb = perks.get('boss');
+    const main = p.total + pb.total * 100, off = part('bossDmg', 'off').total + pb.total * 100;
+    if (main || off) offence.push(handRow('boss', 'Boss & champion damage %', main, off, [...bonusParts(p), ...perkLines(pb)]));
   }
   gp('mobDmg', 'mob', 'Damage vs normal monsters %');
-  gp('aoe', 'aoe', 'Area damage %', 'Cleaves, splashes and ricochets land this much harder.');
+  const aoe = part('aoe');
+  if (aoe.total) offence.push(row('aoe', 'Area damage %', pct(aoe.total), bonusParts(aoe), 'Cleaves, splashes and ricochets land this much harder.'));
   {
     const p = part('extra'), pe = perks.get('extra');
     const tot = p.total + pe.total * 100;
     if (tot) offence.push(row('extra', mode === 'magic' ? 'Spell echo chance %' : 'Extra strike chance %', pct(tot, false), [...bonusParts(p), ...perkLines(pe)]));
   }
   {
-    const p = part('lifesteal'), pl = perks.get('lifesteal'), buff = game.buffMod('lifesteal') * 100, priest = Priest.spellLifesteal(game);
+    const p = part('lifesteal', 'main'), pl = perks.get('lifesteal'), buff = game.buffMod('lifesteal') * 100, priest = Priest.spellLifesteal(game);
     const leech = glyphMod(game, 'leech') * 100;   // Leech glyphs (enchanting.js)
-    const tot = p.total + pl.total * 100 + buff + priest + leech;
-    if (tot) offence.push(row('lifesteal', 'Lifesteal %', pct(tot, false), [...bonusParts(p), ...perkLines(pl), ...(buff ? [['Class buff', pct(buff)]] : []),
+    const shared = pl.total * 100 + buff + priest + leech;
+    const main = p.total + shared, off = part('lifesteal', 'off').total + shared;
+    if (main || off) offence.push(handRow('lifesteal', 'Lifesteal %', main, off, [...bonusParts(p), ...perkLines(pl), ...(buff ? [['Class buff', pct(buff)]] : []),
       ...(priest ? [['Healing spells (Priest)', pct(priest)]] : []), ...(leech ? [['Leech glyphs', pct(leech)]] : [])],
-      'Heals this share of the damage you deal.'));
+      'Heals this share of the damage you deal.', (v) => pct(v, false)));
   }
   const splash = perks.get('splash');
   if (splash.total) offence.push(row('splash', 'Chance to hit a second monster %', fracPct(splash.total, false), perkLines(splash)));
@@ -484,7 +510,7 @@ export function activeEffects(game) {
   }
   if (game.meal) out.push({ kind: 'consumable', name: getItem(game.meal.id).name, detail: fxText(game.meal.fx), left: game.meal.ms, off: '' });
   const ch = game.enchanting?.charm;   // an Enchanting charm (enchanting.js)
-  if (ch) out.push({ kind: 'consumable', name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${glyphFxText(ch.kind, game.enchanting.power()[ch.kind] || 0)}`, left: ch.ms, off: '' });
+  if (ch) out.push({ kind: 'consumable', name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${game.enchanting.effectText(ch.kind)}`, left: ch.ms, off: '' });
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
     // A class buff's haste and armour pierce are already in percent (see attackInterval); its other keys are fractions.

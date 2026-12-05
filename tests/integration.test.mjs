@@ -2851,6 +2851,11 @@ test('old saves: upgrade levels and refine stars become mastery and free enchant
 test('Refining: ★1-★15 on top of mastery, paid for with refine scrolls only', async () => {
   const R = await import('../src/game/refine.js');
   const { WARD, STONE } = await import('../src/game/mastery.js');
+  assert.deepEqual([9, 12, 15].map(R.refineGain), [0.54, 0.84, 1.29]);
+  assert.equal(R.refineGain(14.5), 1.14, 'only completed stars count');
+  assert.equal(R.refinedBonuses({ attack: 75 }, {}, 14).attack, 86, '85.5 Attack rounds up');
+  assert.deepEqual(R.refinedBonuses({ defence: 50, critDmg: 15 }, {}, 15), { defence: 65, critDmg: 19.4 },
+    '64.5 Defence and 19.35% crit damage round up');
   // Odds by tier: always works to ★5; can fail from ★6; downgrade from ★10; break from ★13.
   for (let n = 1; n <= 15; n++) {
     const o = R.refineOdds(n);

@@ -1726,8 +1726,8 @@ export class UI {
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
       if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
       if (item.equip.bonuses && !item.tool) {
-        opts.push({ label: 'Refine…', target: item.name, fn: () => this.openRefine(s.id) });
-        opts.push({ label: 'Enchant…', target: item.name, fn: () => this.openEnchant(s.id) });
+        opts.push({ label: 'Refine…', target: item.name, fn: () => this.openRefine(s.id, 'main', s.q ?? null) });
+        opts.push({ label: 'Enchant…', target: item.name, fn: () => this.openEnchant(s.id, null, 'main', s.q ?? null) });
       }
     }
     if (isRound(s.id)) opts.push({ label: 'Load', target: item.name, fn: () => this.game.loadRounds(i) });
@@ -1832,7 +1832,7 @@ export class UI {
         // Hold (or right-click): Remove, as a tap does, then this piece's Refine and Enchant windows.
         const gear = !!item.equip?.bonuses && !item.tool;
         const acts = () => [{ label: 'Remove', target: item.name, fn: () => this.game.unequip(slot) },
-          ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy) }] : [])];
+          ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy, q) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy, q) }] : [])];
         cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, acts()); });
         this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">${gear ? 'Tap to remove · hold or right-click to refine or enchant' : 'Tap to remove'}</span>`, acts);
       } else {
@@ -2176,15 +2176,16 @@ export class UI {
         const c = g.enchantCostFor(id);
         const okS = g.inventory.count(UP_STONE) >= c.stones, okC = g.inventory.count('coins') >= c.coins;
         const worn = EQUIP_SLOTS.some((s) => g.equipment.get(s) === id);
+        const q = this._gearUpgradeQuality(id, 'main');
         const rl = g.equipment.refineLevel(id);
         const row = document.createElement('div');
         row.className = 'gear-row mastery-row';
         row.dataset.id = id;   // so coming Back from a piece's Enchant or Refine lands on it again
         row.innerHTML = `<span class="gear-ic">${itemIconSVG(id, 28)}</span>`
-          + `<div class="gear-info"><div class="gear-name"><b>${escapeHtml(getItem(id).name)}</b>${rl ? `<span class="gear-tag refine-tag">${refineTag(rl)}</span>` : ''}<span class="gear-tag mastery-tag">${masteryTypeName(id)}: ${MASTERY_RANKS[p.rank].name}</span>${worn ? '<span class="gear-tag worn">Wearing</span>' : ''}</div>`
+          + `<div class="gear-info"><div class="gear-name"><b>${qualityNameHTML(id, q, escapeHtml)}</b>${rl ? `<span class="gear-tag refine-tag">${refineTag(rl)}</span>` : ''}<span class="gear-tag mastery-tag">${masteryTypeName(id)}: ${MASTERY_RANKS[p.rank].name}</span>${worn ? '<span class="gear-tag worn">Wearing</span>' : ''}</div>`
           + `<div class="mastery-bar"><span style="width:${Math.round(p.frac * 100)}%"></span></div>`
           + `<div class="gear-stats mastery-xp">${masteryProgressText(xp)}</div>`
-          + `<div class="gear-stats">${this._gearStats(id)}</div>`
+          + `<div class="gear-stats">${this._gearStats(id, false, 'main', q)}</div>`
           + `<div class="ench-lines">Enchantments ${lines.length}/${MAX_ENCHANTS}: ${lines.length ? lines.map((l) => `<span class="ench-chip">${enchantLabel(l)}</span>`).join(' ') : 'none yet'}</div>`
           + (g.equipment.twinWorn(id) ? (() => {
             // One in each hand: the off-hand copy has its own ★ and lines (Enchant and Refine ask which hand).
@@ -2254,8 +2255,8 @@ export class UI {
     const current = this.modal?.gearUpgrade?.();
     if (current) {
       if (kind === current.kind) return;
-      if (kind === 'refine') this.openRefine(current.id, current.copy);
-      else this.openEnchant(current.id, null, current.copy);
+      if (kind === 'refine') this.openRefine(current.id, current.copy, current.quality);
+      else this.openEnchant(current.id, null, current.copy, current.quality);
       return;
     }
     const selectors = this.modal?.gearOverview ? ['.mastery-row'] : ['.inv-slot.filled', '.equip-slot.filled', '.eq-row'];
@@ -2263,16 +2264,17 @@ export class UI {
       : document.querySelector(selectors.map((s) => `${s}:hover`).join(', ')));
     const slot = cell?.dataset.slot;
     const bagIndex = this._invCells?.indexOf(cell) ?? -1;
-    const id = slot ? g.equipment.get(slot) : cell?.dataset.id || g.inventory.slotAt(bagIndex)?.id;
+    const carried = g.inventory.slotAt(bagIndex);
+    const id = slot ? g.equipment.get(slot) : cell?.dataset.id || carried?.id;
     const eligible = (itemId) => {
       const item = itemId && getItem(itemId);
       return item?.equip?.bonuses && !item.tool;
     };
-    const piece = eligible(id) ? { id, copy: slot ? g.equipment.copyIn(slot) : 'main' }
+    const piece = eligible(id) ? { id, copy: slot ? g.equipment.copyIn(slot) : 'main', q: carried ? carried.q ?? null : undefined }
       : wornPieces(g)[0] || g.inventory.slots.find((s) => eligible(s?.id));
     if (!piece) { g.msg(`You have no gear to ${kind}.`, 'system'); return; }
-    if (kind === 'refine') this.openRefine(piece.id, piece.copy);
-    else this.openEnchant(piece.id, null, piece.copy);
+    if (kind === 'refine') this.openRefine(piece.id, piece.copy, piece.q);
+    else this.openEnchant(piece.id, null, piece.copy, piece.q);
   }
 
   /** "Feed materials to worn gear": what it would use and add, then Feed or Back. */
@@ -2327,7 +2329,7 @@ export class UI {
   /** Enchant one item type: three lines on offer, pick one (the cost is paid
    *  then), reroll with a ward, or go back. A full item first asks which of its
    *  lines to replace. `copy` 'off': a twin pair's off-hand copy. */
-  openEnchant(id, replace = null, copy = 'main') {
+  openEnchant(id, replace = null, copy = 'main', quality) {
     const g = this.game;
     if (!g.equipment.twinWorn(id)) copy = 'main';
     const name = escapeHtml(getItem(id).name);
@@ -2349,7 +2351,10 @@ export class UI {
         + `Enchanting costs <b>${c.stones} upgrade stones</b> and <b>${formatNumber(c.coins)} coins</b>, paid when you pick a line. `
         + `You have ${formatNumber(g.inventory.count(UP_STONE))} stones and ${formatNumber(g.inventory.count('coins'))} coins.`
         + (can ? '' : ' <span class="short">You can\'t afford it yet.</span>') + '</p></div>';
-      const hands = this._handPicker(id, copy, (c2) => { copy = c2; replace = null; redraw(body, render); });
+      const hands = this._handPicker(id, copy, (c2) => {
+        if (c2 !== copy) quality = undefined;
+        copy = c2; replace = null; redraw(body, render);
+      });
       if (hands) body.prepend(hands);
       mountEnchantRun(this, body, id, copy, () => redraw(body, render));   // "Keep enchanting until…"
       const box = document.createElement('div');
@@ -2378,24 +2383,32 @@ export class UI {
         const coin = coinRerollButton(this, id, copy, () => redraw(body, render));   // the fortune teller (economy.js)
         if (coin) box.appendChild(coin);
       }
-      box.appendChild(button('Refine this piece', () => this.openRefine(id, copy), 'ench-switch'));
+      box.appendChild(button('Refine this piece', () => this.openRefine(id, copy, quality), 'ench-switch'));
       box.appendChild(button('Back to all gear', () => this.openMastery(id), 'ench-cancel'));
       body.appendChild(box);
     };
     this.openModal(`Enchant ${getItem(id).name}`, render);
-    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'enchant', id, copy });
+    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'enchant', id, copy, quality });
+  }
+
+  /** The quality of the worn copy for a shared upgrade record, or a copy in the pack. */
+  _gearUpgradeQuality(id, copy) {
+    const { equipment, inventory } = this.game;
+    const slot = EQUIP_SLOTS.find((s) => equipment.get(s) === id && equipment.copyIn(s) === copy);
+    return slot ? equipment.qualityIn(slot) : inventory.slots.find((s) => s?.id === id)?.q;
   }
 
   /** Refine one item type: its ★ level, what the next level adds, the odds,
    *  the scrolls it takes against the scrolls you have, and a button to try.
    *  `copy` 'off': a twin pair's off-hand copy, refined on its own. */
-  openRefine(id, copy = 'main') {
+  openRefine(id, copy = 'main', quality) {
     const g = this.game;
     if (!g.equipment.twinWorn(id)) copy = 'main';
-    const name = escapeHtml(getItem(id).name);
     const pct = (x) => `${Math.round(x * 100)}%`;
     let last = null;   // the outcome of the attempt just made, shown at the top
     const render = (body) => {
+      const q = quality === undefined ? this._gearUpgradeQuality(id, copy) : quality;
+      const name = qualityNameHTML(id, q, escapeHtml);
       const lv = g.equipment.refineLevel(id, copy);
       const have = g.inventory.count(REFINE_SCROLL), wards = g.inventory.count(UP_WARD);
       const said = { success: 'Success! It shines brighter.', fail: 'The refine failed; the scrolls are used up.', downgrade: 'The refine failed and the item lost a level.',
@@ -2406,7 +2419,8 @@ export class UI {
         + '<details class="gear-help"><summary>How refining works</summary><p>'
         + `Each ★ adds a share of <i>this item's own</i> base stats (stronger gear gains more) on top of mastery: 6% a level to ★9, 10% to ★12, 15% to ★${MAX_REFINE}. `
         + '★1–★5 always work; from ★6 an attempt can <b>fail</b> (scrolls lost); from ★10 it can <b>downgrade</b> the item a level; from ★13 it can <b>break</b> the item, destroying it. '
-        + 'An <b>upgrade ward</b> in your pack takes a downgrade or a break instead.</p></details></div>';
+        + 'An <b>upgrade ward</b> in your pack takes a downgrade or a break instead.</p></details></div>'
+        + `<div class="gear-stats refine-current">Now: ${this._gearStats(id, false, copy, q)}</div>`;
       if (lv >= MAX_REFINE) {
         html += `<div class="ench-head">Fully refined: ${refineTag(MAX_REFINE)}.</div>`;
       } else {
@@ -2417,8 +2431,7 @@ export class UI {
         const add = (k) => Math.round(((gain[k] || 0) - (had[k] || 0)) * 10) / 10;
         const chips = Object.keys(STAT_LABELS).filter((k) => add(k) > 0).map((k) => `+${add(k)} ${STAT_LABELS[k]}`);
         html += `<div class="ench-head">Next: ${refineTag(next)}</div>`
-          + `<div class="gear-stats">Now: ${this._gearStats(id, false, copy)}</div>`
-          + `<div class="gear-stats refine-gain">${refineTag(next)} adds ${chips.join(' · ') || 'nothing (no combat stats)'}</div>`
+          + `<div class="gear-stats refine-gain">${refineTag(next)} ${chips.length ? `adds ${chips.join(' · ')}` : 'gives no stat increase after rounding'}</div>`
           + `<div class="gear-stats">${pct(o.success)} success` + (o.fail ? ` · ${pct(o.fail)} fail` : '')
           + (o.downgrade ? ` · <span class="short">${pct(o.downgrade)} downgrade</span>` : '')
           + (o.broken ? ` · <span class="short">${pct(o.broken)} break</span>` : '') + '</div>'
@@ -2426,7 +2439,10 @@ export class UI {
           + `${o.downgrade || o.broken ? (wards ? 'A ward will take the blow if it goes badly.' : '<span class="short">No ward: a bad roll will cost you.</span>') : ''}</div>`;
       }
       body.innerHTML = html;
-      const hands = this._handPicker(id, copy, (c2) => { copy = c2; last = null; redraw(body, render); });
+      const hands = this._handPicker(id, copy, (c2) => {
+        if (c2 !== copy) quality = undefined;
+        copy = c2; last = null; redraw(body, render);
+      });
       if (hands) body.prepend(hands);
       mountRefineRun(this, body, id, copy, () => redraw(body, render));   // "Keep refining until…"
       const box = document.createElement('div');
@@ -2443,6 +2459,7 @@ export class UI {
           // A broken item may be gone for good: back to the list if no copy is left.
           if (last === 'broken' && !EQUIP_SLOTS.some((s) => g.equipment.get(s) === id) && !g.inventory.count(id)) { this.openMastery(); return; }
           if (!g.equipment.twinWorn(id)) copy = 'main';   // a broken twin leaves one copy, on the main record
+          if (last === 'broken') quality = undefined;
           redraw(body, render);
         });
         box.appendChild(b);
@@ -2456,13 +2473,13 @@ export class UI {
       sw.type = 'button';
       sw.className = 'gear-tab ench-switch';
       sw.textContent = 'Enchant this piece';
-      sw.addEventListener('click', () => this.openEnchant(id, null, copy));
+      sw.addEventListener('click', () => this.openEnchant(id, null, copy, quality));
       box.appendChild(sw);
       box.appendChild(back);
       body.appendChild(box);
     };
     this.openModal(`Refine ${getItem(id).name}`, render);
-    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'refine', id, copy });
+    if (this.modal) this.modal.gearUpgrade = () => ({ kind: 'refine', id, copy, quality });
   }
 
   /** Feed one item type with materials: the ones in your pack that fit it,

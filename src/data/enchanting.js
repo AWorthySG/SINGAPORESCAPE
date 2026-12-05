@@ -259,13 +259,14 @@ export function enchantRecipes() {
 }
 export const ENCHANT_RECIPES = enchantRecipes();
 
-/** Plain words for what `power` of a kind does, e.g. "20% of blows burn for 18% of the blow". */
-export function fxText(kind, power) {
+/** What this power does. Active effects pass the proc chance after sharing the budget. */
+export function fxText(kind, power, chance) {
   const P = Math.min(POWER_CAP, power), F = GLYPH_FX[kind], pc = (v) => `${Math.round(v * 1000) / 10}%`;
+  const proc = F?.chance == null ? '' : pc(chance ?? procChance(kind, P));
   switch (kind) {
-    case 'ember': return `${pc(F.chance)} of blows burn for ${pc(F.share * P)} of the blow`;
-    case 'frost': return `${pc(procChance(kind, P))} of blows chill; +${pc(F.brittle * P)} damage to chilled foes`;
-    case 'storm': return `${pc(F.chance)} of blows spark for ${pc(F.share * P)} of the blow, and arc to another foe`;
+    case 'ember': return `${proc} of blows burn for ${pc(F.share * P)} of the blow`;
+    case 'frost': return `${proc} of blows chill and chilled foes take +${pc(F.brittle * P)} damage`;
+    case 'storm': return `${proc} of blows spark for ${pc(F.share * P)} of the blow and arc to another foe`;
     case 'ward': return `${pc(F.per * P)} less damage taken`;
     case 'thorns': return `${pc(F.per * P)} of each blow struck back`;
     case 'renewal': return `${pc(F.per * P * 1000 / 600)} of your life a second in a fight`;
@@ -276,10 +277,10 @@ export function fxText(kind, power) {
     case 'bulwark': return `${pc(F.per * P)} less damage from bosses and champions`;
     case 'tide': return `${pc(F.per * P * 1000 / 600)} of your Faith a second in a fight`;
     case 'swiftfoot': return `${pc(F.per * P / 100)} faster on your feet`;
-    case 'venom': return `${pc(procChance(kind, P))} of blows poison for ${pc(F.share * P)} of the blow`;
-    case 'echo': return `${pc(procChance(kind, P))} of blows strike again for ${pc(F.share)} of the blow`;
-    case 'riposte': return `${pc(procChance(kind, P))} of blows on you are struck back for ${pc(F.share + F.sharePer * P)} of the blow`;
-    case 'quake': return `${pc(procChance(kind, P))} of blows on you shake the ground: ${pc(F.share * P)} of the blow to foes beside you, and a stun`;
+    case 'venom': return `${proc} of blows poison for ${pc(F.share * P)} of the blow`;
+    case 'echo': return `${proc} of blows strike again for ${pc(F.share)} of the blow`;
+    case 'riposte': return `${proc} of blows on you are struck back for ${pc(F.share + F.sharePer * P)} of the blow`;
+    case 'quake': return `${proc} of blows on you jolt foes beside you for ${pc(F.share * P)} of the blow and stun non-bosses`;
     default: return '';
   }
 }

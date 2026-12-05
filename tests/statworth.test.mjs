@@ -105,6 +105,32 @@ test('pierce is worth more than 1% until it reaches the armour, then less', () =
   assert.ok(at(0) > phys && at(40) < phys);
 });
 
+test('stat worth follows same-tick gear upgrades and active glyphs', () => {
+  const g = newGame(), eq = g.equipment, weapon = eq.get('weapon');
+  const before = worthState(g);
+  eq.refines[weapon] = 15;
+  const refined = worthState(g);
+  assert.equal(refined.dmgPct, eq.bonuses().atkPct, 'refining is counted immediately');
+  assert.ok(refined.dmgPct > before.dmgPct);
+  eq.enchants[weapon] = [{ stat: 'critDmg', value: 3 }];
+  const enchanted = worthState(g);
+  assert.equal(enchanted.critDmg, refined.critDmg + 3, 'gear enchantment is counted immediately');
+  const base = worthState(baseGearGame(g));
+  assert.equal(base.dmgPct, before.dmgPct, 'base comparisons use their own equipment');
+  assert.equal(base.critDmg, before.critDmg);
+
+  g.enchanting.glyphs[weapon] = [{ k: 'sunder', t: 6, e: 0 }];
+  g.bus.emit('equipment');
+  assert.equal(worthState(g).pierce, enchanted.pierce + 3.3, 'active Sunder affects additional armour pierce worth');
+});
+
+test('crit above 100% still counts when estimating gear removal', () => {
+  const g = newGame();
+  const undo = withExtra(g, { crit: 110 });
+  assert.equal(gainOf(worthState(g), 'crit', -1), 0, 'removing a point leaves the chance capped');
+  undo();
+});
+
 test('item tooltips note what each offensive stat is worth to you, and the swap overall', () => {
   const g = newGame('swordsman');
   const ui = { game: g, _gearStats: UI.prototype._gearStats };

@@ -18,6 +18,7 @@
 import { CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, ARMOUR_TIERS, armourMult, armourOf } from './combat.js';
 import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { critNow } from './statsheet.js';
+import { glyphMod } from './enchanting.js';
 
 /** A crit's average multiplier before crit damage: ×2, or ×4 one time in four (2.5). */
 export const AVG_CRIT_MULT = (1 - MEGA_CRIT_CHANCE) * CRIT_MULT + MEGA_CRIT_CHANCE * MEGA_CRIT_MULT;
@@ -62,31 +63,34 @@ export function refBossArmour(fightLevel) {
   return a;
 }
 
-/** Your current totals as a state for expectedDps, cached until your gear,
- *  style or the tick changes (buffs and potions run out by the tick). */
+/** Your current totals as a state for expectedDps. Values can change between
+ *  ticks when the same equipment is upgraded or a glyph is bound. */
 export function worthState(game) {
   const eq = game.equipment;
   const mode = game.combatMode();
-  const key = `${mode}|${Object.values(eq.slots || {}).join(',')}|${game.tickCount}`;
-  if (game._worthCache?.key === key) return game._worthCache.s;
   const b = eq.bonuses('main');
+  const haste = 100 / eq.hasteMult() - 100;   // the part gear points add to
+  const pierce = (b.pierce || 0) + game.buffMod('pierce') + glyphMod(game, 'sunder');
+  const key = [mode, game.tickCount, ...Object.values(eq.slots || {}), b.atkPct, b.magPct,
+    b.crit, b.critDmg, haste, pierce, b.bossDmg, glyphMod(game, 'precision')].join('|');
+  if (game._worthCache?.eq === eq && game._worthCache.key === key) return game._worthCache.s;
   const crit = critNow(game, mode);
   const perk = game.perkMods(mode);
   const s = {
     mode,
     dmgKey: mode === 'magic' ? 'magPct' : 'atkPct',
     dmgPct: mode === 'magic' ? b.magPct : b.atkPct,
-    // Crit chance from everything but gear crit %, so gear crit can be added and taken away.
-    critBase: crit.total - (b.crit || 0) / 100,
+    // Keep the uncapped gear share for damage estimates that add or remove it.
+    critBase: crit.total - crit.base + crit.levelPart,
     crit: b.crit || 0,
     critDmg: b.critDmg || 0,
-    haste: 100 / eq.hasteMult() - 100,   // gear, Fletching and shrine haste (the part gear points add to)
-    pierce: (b.pierce || 0) + game.buffMod('pierce'),
+    haste,
+    pierce,
     armour: refBossArmour(game.fightLevel()),
     bossBase: 1 + (perk.dmg || 0) + game.learning.perks().dmg + (perk.boss || 0),
     bossDmg: b.bossDmg || 0,
   };
-  game._worthCache = { key, s };
+  game._worthCache = { key, eq, s };
   return s;
 }
 

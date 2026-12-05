@@ -10,7 +10,10 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
-import { statSheet, maxHitNow, critNow, speedNow, currentSpell, hitRateNow, dpsNow } from '../src/game/statsheet.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { GLYPH_FX, glyphPower } from '../src/data/enchanting.js';
+import { enchantValue } from '../src/game/mastery.js';
+import { statSheet, maxHitNow, critNow, damageMult, speedNow, currentSpell, hitRateNow, dpsNow } from '../src/game/statsheet.js';
 import { NPC } from '../src/game/npc.js';
 import { statsPanelHTML } from '../src/ui/statspanel.js';
 import { UI } from '../src/ui/ui.js';
@@ -92,6 +95,48 @@ test('stat sheet: dual wielding shows the off-hand blow the attack makes', () =>
   // The sheet's row is against no foe in particular, so it leaves out the foe's armour
   // and your pierce (scout leather pierces armour now, which the target above counts).
   assert.ok(statSheet(g).sections[0].rows.some((r) => r.id === 'offhand' && r.text === String(maxHitNow(g).off)));
+});
+
+test('stat sheet keeps capped level crit and an off-hand enchant separate', () => {
+  const g = newGame('melee');
+  const id = g.equipment.get('weapon');
+  assert.ok(g.equipment.twinWorn(id));
+  g.skills.xp.attack = xpForLevel(300);
+  g.equipment.offEnchants[id] = ['crit', 'critDmg', 'pierce'].map((stat) => ({ stat, value: enchantValue(id, stat) }));
+  const main = g.equipment.bonuses('main'), off = g.equipment.bonuses('off');
+  const rows = statSheet(g).sections[0].rows;
+  const at = (id) => rows.find((r) => r.id === id);
+  const seen = attackOnce(g, dummy(g)).pre;
+  const pct = (v) => `${Math.round(v * 10) / 10}%`;
+  assert.equal(at('crit').label, 'Crit chance % (main hand)');
+  assert.equal(at('crit').text, pct(seen[0].critCh * 100));
+  assert.ok(at('crit').parts.some(([name, value]) => name === 'Fighting level' && value === '+30%'));
+  assert.ok(at('crit').parts.some(([name, value]) => name === 'Off-hand total' && value === pct(seen.at(-1).critCh * 100)));
+  for (const [id, stat] of [['critdmg', 'critDmg'], ['pierce', 'pierce']]) {
+    const text = (v) => `${v ? '+' : ''}${pct(v)}`;
+    assert.equal(at(id).text, text(main[stat]));
+    assert.ok(at(id).parts.some(([name, value]) => name === 'Off-hand total' && value === text(off[stat])));
+  }
+});
+
+test('Sunder glyph pierce appears in the stat sheet and the damage preview uses it', () => {
+  const g = newGame(null, 'swordsman');
+  const npc = dummy(g);
+  const before = damageMult(g, 'melee', { npc }).m;
+  const id = g.equipment.get('weapon');
+  g.enchanting.glyphs[id] = [{ k: 'sunder', t: 6, e: 0 }];
+  g.enchanting._fx = null;
+  g.buff = { id: 'test', name: 'Pierce buff', pierce: 10, until: g.tickCount + 10 };
+  const shown = damageMult(g, 'melee', { npc }).m;
+  const actual = g._offensiveMods(npc, 'melee').dmgM;
+  assert.ok(shown > before);
+  assert.ok(Math.abs(shown - actual) < 1e-12);
+  const pierce = statSheet(g).sections[0].rows.find((r) => r.id === 'pierce');
+  const glyph = GLYPH_FX.sunder.per * glyphPower(6);
+  const sum = g.equipment.bonuses('main').pierce + glyph + 10;
+  assert.equal(pierce.text, `+${Math.round(sum * 10) / 10}%`);
+  assert.ok(pierce.parts.some(([name, value]) => name === 'Sunder glyphs' && value === `+${glyph}%`));
+  assert.ok(pierce.parts.some(([name, value]) => name === 'Class buff' && value === '+10%'));
 });
 
 test('stat sheet: a Monk\'s punch and palm strike, Chi included, match real blows', () => {

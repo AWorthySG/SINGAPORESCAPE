@@ -185,11 +185,17 @@ export class Enchanting {
     return (this._fx = P);
   }
 
+  /** The equipped glyphs and charm's effective numbers for one kind. */
+  effectText(kind) {
+    const P = this.power();
+    return fxText(kind, P[kind] || 0, P._chance[kind]);
+  }
+
   /** The kinds up now with their power and what it does, strongest first (stat sheet, bind window). */
   summary() {
     const P = this.power();
     return Object.keys(GLYPH_KINDS).filter((k) => P[k]).sort((a, b) => P[b] - P[a])
-      .map((k) => ({ kind: k, name: GLYPH_KINDS[k].name, side: GLYPH_KINDS[k].side, power: P[k], capped: P[k] >= POWER_CAP, text: fxText(k, P[k]) }));
+      .map((k) => ({ kind: k, name: GLYPH_KINDS[k].name, side: GLYPH_KINDS[k].side, power: P[k], capped: P[k] >= POWER_CAP, text: this.effectText(k) }));
   }
 
   // ---------------- Binding ----------------
@@ -313,7 +319,7 @@ export class Enchanting {
     this.charm = { id: s.id, kind: c.kind, tier: c.grade.tier, ms: CHARM_MS };
     this._fx = null;
     const K = GLYPH_KINDS[c.kind];
-    this.game.msg(`${was ? `Your ${getItem(was.id).name.toLowerCase()} fades. ` : ''}You snap the ${getItem(s.id).name.toLowerCase()}: ${fxText(c.kind, this.power()[c.kind] || 0)} for ${CHARM_MS / 60000} minutes.`, 'level');
+    this.game.msg(`${was ? `Your ${getItem(was.id).name.toLowerCase()} fades. ` : ''}You snap the ${getItem(s.id).name.toLowerCase()} for ${CHARM_MS / 60000} minutes. ${this.effectText(c.kind)}.`, 'level');
     this._flair(K.color, 12);
     this.game.bus?.emit('sfx', 'interact:potion');
     this.game.bus?.emit('potions');
