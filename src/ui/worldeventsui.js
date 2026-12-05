@@ -1,6 +1,6 @@
 // The bits of UI for world events and weekly region challenges
 // (src/game/worldevents.js): a card in the quest journal (the running event
-// with a Go button, and the week's three tasks), a row in the objectives
+// with Go and Map buttons, and the week's three tasks), a row in the objectives
 // tracker, and the marker on the minimap. ui.js only calls in here; the
 // HTML builders return plain strings so the tests can render them headlessly.
 import { EVENT_KINDS } from '../data/worldevents.js';
@@ -19,11 +19,14 @@ export function eventsPanelHTML(game) {
   const ev = we.active;
   if (ev) {
     const k = EVENT_KINDS[ev.kind];
+    const id = esc(ev.id), name = esc(ev.name);
     html += `<div class="quest-head">World event &middot; ${clock(we.secondsLeft())} left</div>`
-      + `<div class="quest-row we-row can-go" style="--we-col:${k.colour}"><div class="q-top"><b>${playIconHTML(EVENT_ICON[ev.kind], 20)} ${esc(ev.name)}</b>`
+      + `<div class="quest-row we-row" style="--we-col:${k.colour}"><div class="q-top"><b>${playIconHTML(EVENT_ICON[ev.kind], 20)} ${name}</b>`
       + `<span class="q-chip active">${esc(we.progressText())}</span></div>`
       + `<span class="q-desc">${esc(k.blurb(ev))}</span>`
-      + `<div class="q-foot"><span class="q-next">&#10148; ${esc(ev.place)}</span><button class="q-go we-go" title="Travel to the event">Go</button></div></div>`;
+      + `<div class="q-foot"><span class="q-next">&#10148; ${esc(ev.place)}</span>`
+      + `<button type="button" class="q-go we-map" data-act="eventmap:${id}" data-journal-focus="event-map" aria-label="Show ${name} on the map">Map</button>`
+      + `<button type="button" class="q-go we-go" data-act="eventgo:${id}" data-journal-focus="event-go" aria-label="Go to ${name}">Go</button></div></div>`;
   }
   const tasks = we.weeklyTasks();
   if (tasks.length) {
@@ -39,11 +42,29 @@ export function eventsPanelHTML(game) {
   return html;
 }
 
-/** Hook up the journal card's Go button (after the panel's HTML is in). */
+/** Shared by the journal, tracker and notice lane. An old control never points to the next event. */
+export function runWorldEventNotice(ui, action) {
+  const match = /^(eventgo|eventmap):(\d+)$/.exec(action);
+  if (!match) return false;
+  const we = ui.game.worldEvents, id = Number(match[2]);
+  const ev = we?.current(id);
+  if (!ev) ui.game.msg('That world event has ended.', 'system');
+  else if (match[1] === 'eventmap') {
+    const backLabel = ui.modal?.title;
+    const back = ui.rememberModal?.();
+    ui.openWorldMap({ x: ev.x, y: ev.y, label: ev.name, eventId: ev.id }, { back });
+    if (back) ui.setModalBack?.(back, backLabel);
+  } else we.travel(id);
+  return true;
+}
+
+/** Hook up the journal card's action buttons after its HTML is in. */
 export function wireEventsPanel(ui, root) {
-  const go = root?.querySelector?.('.we-row');
-  if (!go) return;
-  go.addEventListener('click', (e) => { e.stopPropagation(); ui.game.worldEvents.travel(); ui.renderQuestPanel(); });
+  const row = root?.querySelector?.('.we-row');
+  row?.addEventListener('click', (e) => {
+    const button = e.target.closest?.('button[data-act]');
+    if (button && runWorldEventNotice(ui, button.dataset.act)) e.stopPropagation();
+  });
 }
 
 /** Tracker rows: the running event, its progress and time left, and a pointer to it. */
@@ -51,13 +72,16 @@ export function eventTrackerRows(ui) {
   const g = ui.game, we = g.worldEvents, rows = [];
   const ev = we?.active;
   if (ev) {
-    const k = EVENT_KINDS[ev.kind], p = g.player;
+    const k = EVENT_KINDS[ev.kind], p = g.player, name = esc(ev.name);
     const d = Math.hypot(ev.x - p.x, ev.y - p.y);
     const deg = Math.round(Math.atan2(ev.y - p.y, ev.x - p.x) * 180 / Math.PI);
     const ptr = d <= 6 ? '<span class="trk-dist here">here</span>'
       : `<span class="trk-arrow" style="transform:rotate(${deg}deg)">&#10148;</span><span class="trk-dist">${Math.round(d)}m</span>`;
-    rows.push(`<div class="trk-row trk-event"><span class="trk-ic" style="color:${k.colour}">${playIconHTML(EVENT_ICON[ev.kind], 16)}</span>${esc(ev.name)} `
-      + `<span class="trk-prog">${esc(we.progressText())} &middot; ${clock(we.secondsLeft())}</span>${ptr}</div>`);
+    rows.push(`<div class="trk-row trk-event"><span class="trk-ic" aria-hidden="true" style="color:${k.colour}">${playIconHTML(EVENT_ICON[ev.kind], 16)}</span>`
+      + `<div class="trk-event-copy"><b>${name}</b><span class="trk-prog trk-event-status">`
+      + `<span class="trk-event-progress">${esc(we.progressText())}</span><span class="trk-event-clock">${clock(we.secondsLeft())} left</span></span></div>`
+      + `<span class="trk-event-where" aria-hidden="true">${ptr}</span>`
+      + `<button type="button" class="trk-go trk-event-go" data-act="eventgo:${esc(ev.id)}" aria-label="Go to ${name}">Go</button></div>`);
   }
   return rows;
 }
@@ -71,7 +95,7 @@ export function drawEventMarker(ctx, game, W, H, px, py, radius, scale, rim = W 
   const dx = ev.x - px, dy = ev.y - py;
   const pulse = game.reduceMotion ? 0.5 : (Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) / 220) + 1) / 2;
   ctx.save();
-  if (Math.abs(dx) <= radius - 2 && Math.abs(dy) <= radius - 2) {
+  if (Math.hypot(dx, dy) <= radius - 2) {
     const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
     ctx.strokeStyle = col; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 5 + pulse * 3, 0, Math.PI * 2); ctx.stroke();

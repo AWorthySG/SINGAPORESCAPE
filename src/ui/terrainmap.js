@@ -156,9 +156,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       select(ferryMarker(sel.ferry.from, sel.ferry.to), true);
       info.querySelector('button')?.focus({ preventScroll: true });
     });
-    button(sel.obj || sel.boss ? 'Go' : sel.crossing ? 'Go to landing' : 'Travel here', () => go(),
+    const temporary = sel.eventId != null;
+    button(sel.obj || sel.boss || temporary ? 'Go' : sel.crossing ? 'Go to landing' : 'Travel here', () => go(),
       sel.boss && sel.fit === 'hard' ? 'danger' : '');
-    if (onAddStop) {
+    if (onAddStop && !temporary) {
       const at = sel;
       button('Add stop', () => {
         const added = onAddStop({ x: at.x, y: at.y, label: heading.textContent });
@@ -168,7 +169,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
         view?.refresh();
       });
     }
-    if (makeFavourite) actions.append(makeFavourite({ ...sel, label: heading.textContent }));
+    if (makeFavourite && !temporary) actions.append(makeFavourite({ ...sel, label: heading.textContent }));
     info.append(actions, status);
     stageTravel = go;
   }
