@@ -2,7 +2,7 @@
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
 import { ARMOUR_SLOTS, ITEMS } from './items.js';
-import { PROFESSIONS } from './professions.js';
+import { PROFESSIONS, fisherGatheringRate } from './professions.js';
 
 export const CLASSES = [
   // Melee
@@ -39,6 +39,12 @@ export const CLASSES = [
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
+
+export function classGatheringRate(classId, skill) {
+  if (skill === 'fishing' || skill === 'diving') return fisherGatheringRate(classId);
+  if ((skill === 'mining' || skill === 'woodcutting') && CLASS_BY_ID[classId]?.style === 'melee') return 1.5;
+  return 1;
+}
 
 // Armour families: each class wears one kind of helm, body and legs armour.
 export const ARMOUR_FAMILIES = {
