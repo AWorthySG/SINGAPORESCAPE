@@ -189,6 +189,11 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   pond(34, 140, 6, 4); pond(36, 178, 7, 5); pond(64, 125, 4, 3);
   pond(194, 178, 15, 9);   // Marina Bay
   pond(178, 72, 6, 5);     // Pulau Ubin's quarry lake
+  // The quarry bank is already shared by rods and divers. Give the
+  // grunter its own shallow water without drawing from the terrain RNG.
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -8; dx <= 8; dx++) {
+    if (dx * dx + 4 * dy * dy <= 64) set(204 + dx, 84 + dy, T.WATER);
+  }
   pond(248, 140, 5, 4); pond(272, 176, 6, 4);   // Tekong's black pools
   pond(328, 36, 11, 7); pond(368, 72, 9, 6);    // Gardens by the Bay lakes
   pond(344, 160, 6, 5);                         // a Coney Island pond

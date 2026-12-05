@@ -8,6 +8,7 @@ import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
 import { heroAnimFrame, projectileRelease, strikeClock } from '../src/render/heroanim.js';
 import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer } from '../src/render/renderer.js';
+import { drawProfessionShot } from '../src/render/professionShots.js';
 
 test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', () => {
   const game = new Game();
@@ -89,6 +90,26 @@ test('player shot arts wait for their own clip release and keep a full flight', 
     assert.equal(shot.life, shot.maxLife);
     if (kind === 'shuriken') assert.equal(releasedItem(id, { anim: launched }), true);
   }
+});
+
+test('a marking pen flies slower and draws a red cross on the target at contact', () => {
+  const game = new Game();
+  const from = game.player.renderCenter();
+  const target = { alive: true, renderCenter: () => ({ x: from.x + 100, y: from.y }) };
+  const penFlight = game._projectile(target, '#f00', 'marking_pen', 0, false, { landed: true });
+  const paperFlight = game._projectile(target, '#f00', 'quiz_paper');
+  assert.ok(penFlight > paperFlight);
+  const shot = game.effects.find((e) => e.kind === 'marking_pen');
+  shot.life = shot.contact;
+  target.renderCenter = () => ({ x: from.x + 110, y: from.y + 8 });
+  const points = [], strokes = [], positions = [], noop = () => {};
+  const ctx = { globalAlpha: 1, save: noop, restore: noop, beginPath: noop,
+    translate: (...xy) => positions.push(xy), moveTo: (...xy) => points.push(xy),
+    lineTo: (...xy) => points.push(xy), stroke: () => strokes.push(ctx.strokeStyle) };
+  drawProfessionShot(ctx, shot, 0, 0, { calm: true });
+  assert.deepEqual(positions, [[from.x + 110, from.y]]);
+  assert.deepEqual(points, [[-5, -5], [5, 5], [5, -5], [-5, 5]]);
+  assert.equal(strokes.at(-1), '#cf2439');
 });
 
 test('the hook launches at the rod tip and the line follows the moving tip during flight', () => {

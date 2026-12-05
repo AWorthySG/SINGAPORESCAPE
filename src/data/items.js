@@ -54,11 +54,11 @@ const RAW = {
   polished_mandai_garnet: { name: 'Polished Mandai garnet', icon: '💎', value: 890, stackable: true,
     artFrom: ['ruby', 'hue-rotate(-13deg) saturate(.85)'], examine: 'A bright cabochon ready to set into a ring or steep in a prospector’s infusion.' },
   raw_crescent_grunter: { name: 'Raw crescent grunter', icon: '🐟', value: 100, tags: ['raw'],
-    artFrom: ['raw_cobia', 'sepia(.32) brightness(1.16)'], examine: 'A brackish-water fish caught along the banks of Pulau Ubin.' },
+    examine: 'A brackish-water fish caught along the banks of Pulau Ubin.' },
   grilled_crescent_grunter: { name: 'Grilled crescent grunter', icon: '🐟', value: 165, heal: 20,
     artFrom: ['calamansi_trout', 'saturate(.74)'], examine: 'A flaky grilled fish. Serve it with rice and calamansi for a full meal.' },
   raw_longfin_squid: { name: 'Raw longfin squid', icon: '🦑', value: 160, tags: ['raw'],
-    artFrom: ['raw_lobster', 'saturate(.44) brightness(1.14)'], examine: 'A pale squid from the Changi shore. Grill it before serving.' },
+    examine: 'A pale squid from the Changi shore. Grill it before serving.' },
   grilled_longfin_squid: { name: 'Grilled longfin squid', icon: '🦑', value: 255, heal: 27,
     artFrom: ['lobster', 'saturate(.65) brightness(1.13)'], examine: 'Tender squid, charred at the edges. It goes well with sea purslane.' },
   rhu_surf_rod: { name: 'Rhu surf rod', icon: '🎣', value: 7400, artFrom: ['rune_casting_rod', 'sepia(.7) hue-rotate(-13deg)'],
@@ -75,7 +75,7 @@ const RAW = {
       bonuses: { magic: 65, magicStr: 12, pierce: 6, speed: 4 } } },
   mandai_canopy_ring: { name: 'Mandai canopy ring', icon: '💍', value: 28000, artFrom: ['ruby_ring', 'hue-rotate(-13deg) saturate(.82)'],
     examine: 'The garnet is set low in the band for a fighter who needs quick hands and a little extra protection.',
-    equip: { slot: 'ring', req: { defence: 115 }, bonuses: { defence: 34, hp: 65, haste: 2, pierce: 3 } } },
+    equip: { slot: 'ring', req: { defence: 115 }, bonuses: { defence: 12, hp: 18, haste: 1, pierce: 1 } } },
 
   // ---- Currency ----
   coins: { name: 'Coins', icon: '🪙', value: 1, stackable: true, maxStack: Infinity, examine: 'Lovely money!' },

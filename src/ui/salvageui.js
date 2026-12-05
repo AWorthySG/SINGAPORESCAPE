@@ -184,7 +184,8 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
     const pts = g.equipment.masteryXp(targetId), capped = pts >= FEED_CAP;
     body.innerHTML = `<div class="gear-intro"><p><b>${type} mastery</b>: ${masteryLine(g, targetId)}. Sacrifice spare ${type.toLowerCase()} gear from your pack to add mastery: only gear of the same type counts. `
       + 'Higher level, better ranked, better quality and refined pieces give more, boss uniques a great deal, and each rank your mastery has reached adds a tenth more. '
-      + `Like materials, sacrifice takes gear up to <b>${MASTERY_RANKS[FEED_CAP_RANK].name}</b>; after that only battle trains it. Plain copies go before quality ones.</p></div>`;
+      + `Like materials, sacrifice takes gear up to <b>${MASTERY_RANKS[FEED_CAP_RANK].name}</b>; after that only battle trains it. Plain copies go before quality ones.</p>`
+      + '<p>Focus an item and press <kbd>1</kbd> for one copy or <kbd>A</kbd> for all. Press <kbd>Enter</kbd> to confirm the preview.</p></div>';
     confirmBox(body, st, () => redraw(body, render));
     const opts = sacrificeOptions(g, targetId).filter((o) => o.id !== targetId || o.count > 1 || EQUIP_SLOTS.some((s) => g.equipment.get(s) === targetId));
     // "Sacrifice all…" comes first, above the list (as the shrine's "Offer
@@ -222,8 +223,16 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
         + `<div class="gear-stats">+${formatNumber(o.points)} mastery XP for the next (${formatNumber(o.total)} for all) · ${qualityText(o.qualities)}</div></div>`;
       const btns = document.createElement('div');
       btns.className = 'qty-btns';
-      btns.appendChild(button('1', () => { ask(o.id, 1); redraw(body, render); }, 'small'));
-      if (o.count > 1) btns.appendChild(button('All', () => { ask(o.id, o.count); redraw(body, render); }, 'small'));
+      const one = button('1', () => { ask(o.id, 1); redraw(body, render); }, 'small');
+      one.dataset.sacrificeQty = '1';
+      one.setAttribute('aria-keyshortcuts', '1');
+      btns.appendChild(one);
+      if (o.count > 1) {
+        const all = button('All', () => { ask(o.id, o.count); redraw(body, render); }, 'small');
+        all.dataset.sacrificeQty = 'a';
+        all.setAttribute('aria-keyshortcuts', 'A');
+        btns.appendChild(all);
+      }
       row.appendChild(btns);
       list.appendChild(row);
     }
@@ -232,6 +241,15 @@ export function openSacrifice(ui, targetId, { src = null } = {}) {
   };
   ui.openModal(`Sacrifice to ${masteryTypeName(targetId)} mastery`, render);
   ui.modal.kind = 'salvage';
+  ui.modal.sacrificeShortcut = (key, target) => {
+    if (st.pending || (key !== '1' && key !== 'a')) return false;
+    const row = target?.closest?.('.salvage-row');
+    const pick = row?.querySelector(`[data-sacrifice-qty="${key}"]`) || (key === 'a' && row?.querySelector('[data-sacrifice-qty="1"]'));
+    if (!pick || pick.disabled) return false;
+    pick.click();
+    ui.el.modalBody.querySelector('.salvage-go')?.focus();
+    return true;
+  };
 }
 
 /** From the pack: choose which piece of the same gear type to sacrifice `srcId` to (what you wear first). */

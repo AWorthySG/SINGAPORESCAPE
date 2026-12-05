@@ -89,6 +89,28 @@ test('gear shortcuts open the two gear windows and can switch between them', () 
   assert.deepEqual(calls, [['gear', 'refine', target], ['gear', 'enchant', target]]);
 });
 
+test('Sacrifice Gear opens from mastery and scopes quantity shortcuts to its own dialog', () => {
+  const { game, ui, calls, press } = fixture();
+  const target = { closest: () => null };
+  ui.modal = { gearOverview: true };
+  assert.ok(press('C', { shiftKey: true, target }));
+  assert.deepEqual(calls.pop(), ['gear', 'sacrifice', target]);
+  game.shortcutBindings = { 'Shift+C': 'Shift+V' };
+  assert.equal(press('C', { shiftKey: true, target }), false);
+  assert.ok(press('V', { shiftKey: true, target }));
+  assert.deepEqual(calls.pop(), ['gear', 'sacrifice', target]);
+  ui.modal = { kind: 'salvage', sacrificeShortcut: (key, control) => {
+    if (key !== '1' && key !== 'a') return false;
+    calls.push(['preview', key, control]);
+    return true;
+  } };
+  assert.ok(press('1', { target }));
+  assert.ok(press('a', { target }));
+  assert.equal(press('Enter', { target }), false, 'the focused native button handles confirmation');
+  assert.equal(press('a', { target, repeat: true }), false);
+  assert.deepEqual(calls, [['preview', '1', target], ['preview', 'a', target]]);
+});
+
 test('gear shortcuts preserve the selected copy and use the weapon from the world', () => {
   const calls = [];
   const cell = (slot) => ({ closest: () => ({ dataset: { slot } }) });

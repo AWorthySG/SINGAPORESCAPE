@@ -132,7 +132,7 @@ import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTracker
 import { activityCaption, recordActivity } from './activitylog.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
-import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
+import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT, SACRIFICE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -2460,6 +2460,8 @@ export class UI {
         sb.className = 'gear-tab sacrifice-open' + (!capped && g.inventory.slots.some((x) => x && x.id !== id && isSalvageable(x.id) && sameKind(id, x.id)) ? ' active' : '');
         sb.innerHTML = capped ? `Sacrifice gear<br>${MASTERY_RANKS[FEED_CAP_RANK].name} reached` : `Sacrifice gear<br>spare ${masteryTypeName(id).toLowerCase()} gear`;
         sb.addEventListener('click', () => openSacrifice(this, id));
+        sb.title = `Open Sacrifice Gear (${SACRIFICE_SHORTCUT})`;
+        showShortcutHint(sb, g, SACRIFICE_SHORTCUT);
         btns.appendChild(sb);
         row.appendChild(btns);
         list.appendChild(row);
@@ -2484,6 +2486,7 @@ export class UI {
     const g = this.game;
     const current = this.modal?.gearUpgrade?.();
     if (current) {
+      if (kind === 'sacrifice') return openSacrifice(this, current.id);
       if (kind === current.kind) return;
       if (kind === 'refine') this.openRefine(current.id, current.copy, current.quality);
       else this.openEnchant(current.id, null, current.copy, current.quality);
@@ -2498,12 +2501,13 @@ export class UI {
     const id = slot ? g.equipment.get(slot) : cell?.dataset.id || carried?.id;
     const eligible = (itemId) => {
       const item = itemId && getItem(itemId);
-      return item?.equip?.bonuses && !item.tool;
+      return kind === 'sacrifice' ? isSalvageable(itemId) : item?.equip?.bonuses && !item.tool;
     };
     const piece = eligible(id) ? { id, copy: slot ? g.equipment.copyIn(slot) : 'main', q: carried ? carried.q ?? null : undefined }
       : wornPieces(g)[0] || g.inventory.slots.find((s) => eligible(s?.id));
     if (!piece) { g.msg(`You have no gear to ${kind}.`, 'system'); return; }
-    if (kind === 'refine') this.openRefine(piece.id, piece.copy, piece.q);
+    if (kind === 'sacrifice') openSacrifice(this, piece.id);
+    else if (kind === 'refine') this.openRefine(piece.id, piece.copy, piece.q);
     else this.openEnchant(piece.id, null, piece.copy, piece.q);
   }
 

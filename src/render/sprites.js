@@ -2992,6 +2992,7 @@ const WORLD_ART = {
     'giant_trevally', 'swordfish', 'stingray', 'shark', 'manta', 'asian_arowana'].map((k) => [`obj-${k}_spot`, [42, 34, 12]])),
   'obj-gourami_spot': [42, 34, 12], 'obj-striped_mullet_spot': [42, 34, 12], 'obj-rabbitfish_spot': [42, 34, 12],
   'obj-tiger_barb_spot': [42, 34, 12], 'obj-sand_whiting_spot': [42, 34, 12],
+  'obj-ubin_grunter_run': [42, 34, 12], 'obj-changi_squid_run': [42, 34, 12],
   'obj-glass_perchlet_spot': [42, 34, 12], 'obj-flower_crab_spot': [42, 36, 12], 'obj-empyrean_voidfin_spot': [42, 34, 12],
   'obj-bird_snare': [40, 34, 14], 'obj-squirrel_trap': [40, 34, 14], 'obj-lizard_snare': [40, 34, 14],
   'obj-mousedeer_trail': [40, 34, 14], 'obj-boar_pit': [42, 34, 14], 'obj-python_trap': [44, 34, 14],

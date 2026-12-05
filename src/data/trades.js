@@ -138,7 +138,7 @@ export const POTIONS = {
     desc: '+15% chance of a second Hunter catch, for 10 minutes.', artFrom: ['strength_potion', 'sepia(0.7) saturate(1.2)'] },
   prospectors_brew: { name: "Prospector's brew", level: 75, xp: 170, inputs: [['ginseng', 1], ['granite', 1], ['vial', 1]], group: 'prospector', fx: { mineYield: 0.15 }, ms: 10 * MIN, color: '#c0a060',
     desc: '+15% chance of double ore when mining, for 10 minutes.', artFrom: ['attack_potion', 'sepia(0.8) saturate(1.4) hue-rotate(10deg)'] },
-  mandai_prospectors_infusion: { name: 'Mandai prospector’s infusion', level: 122, xp: 510,
+  mandai_prospectors_infusion: { name: 'Mandai prospector’s infusion', level: 122, xp: 390,
     inputs: [['glade_ginger', 2], ['polished_mandai_garnet', 1], ['vial', 1]], group: 'prospector', fx: { mineYield: 0.22 }, ms: 10 * MIN, color: '#b67560',
     desc: '+22% chance of double ore when mining for 10 minutes. Shares a slot with Prospector’s brew.', artFrom: ['defence_potion', 'hue-rotate(145deg) saturate(.82)'] },
   civet_trail_tonic: { name: 'Civet trail tonic', level: 80, xp: 205, inputs: [['finger_lime', 1], ['civet_fur', 1], ['torch_lily_petal', 1], ['vial', 1]],
