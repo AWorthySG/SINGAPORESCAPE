@@ -16,7 +16,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_RIG_CLASSES, FISHER_OUTFIT_REV, drawFisherVest, drawProfessionRig } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, professionArtRevision, drawFisherVest, drawProfessionRig } from './professionArt.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2393,8 +2393,7 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(['rogue', 'swordsman', 'samurai', 'berserker', 'paladin', 'sorcerer', 'dancer', 'lancer', 'juggernaut', 'brawler', 'corsair', 'ranger', 'halberdier', 'gladiator', 'pistoler', 'ninja', 'merchant', 'knight', 'archer', 'wizard', 'sniper', 'monk', 'priest', 'zealot', ...PROFESSION_RIG_CLASSES]);
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  const revision = classId === 'fisher' ? FISHER_OUTFIT_REV : '';
-  return `assets/creatures/hero/${classId}.webp${revision}`;
+  return `assets/creatures/hero/${classId}.webp${professionArtRevision(classId)}`;
 }
 const _heroImg = {};
 function heroImage(style) {

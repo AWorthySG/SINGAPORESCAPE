@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
     const revisedArt = /^assets\/(?:icons\/|creatures\/|cursor\/|fx\/|world\/|title\/mascot-sit\.webp$)/.test(path);
     const cached = revisedArt ? caches.match(req, { cacheName: ART_CACHE }) : caches.match(req);
     const artRevision = url.searchParams.has('v')
-      && /^assets\/(?:world\/.+\.webp|creatures\/(?:species\/.+\.webp|bosses\/.+\.webp|hero\/(?:fisher|rig\/fisher-(?:body|left|right))\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
+      && /^assets\/(?:world\/.+\.webp|creatures\/(?:species\/.+\.webp|bosses\/.+\.webp|hero\/(?:rig\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
     e.respondWith(cached.then((hit) => {
       // A player may go offline before the updated picture has been fetched.
       const net = fetch(req, revisedArt && !hit ? { cache: 'reload' } : undefined)

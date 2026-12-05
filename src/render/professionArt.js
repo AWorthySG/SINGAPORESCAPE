@@ -15,12 +15,19 @@ const GRIPS = {
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
-// The portrait and these three layers were repainted together for the Fisher's outfit.
-export const FISHER_OUTFIT_REV = '?v=shorts-slippers';
-const FISHER_OUTFIT_PARTS = new Set(['body', 'left', 'right']);
+// Version repainted layers alongside the class portrait so the cache loads
+// the matching outfit for returning players.
+const OUTFIT_REVISIONS = {
+  fisher: { query: '?v=shorts-slippers', parts: new Set(['body', 'left', 'right']) },
+  tuition_teacher: { query: '?v=study-look' },
+};
+export function professionArtRevision(id, part) {
+  const outfit = OUTFIT_REVISIONS[id];
+  return outfit && (!part || !outfit.parts || outfit.parts.has(part)) ? outfit.query : '';
+}
+
 export function professionRigSrc(id, part) {
-  const revision = id === 'fisher' && FISHER_OUTFIT_PARTS.has(part) ? FISHER_OUTFIT_REV : '';
-  return `assets/creatures/hero/rig/${id}-${part}.webp${revision}`;
+  return `assets/creatures/hero/rig/${id}-${part}.webp${professionArtRevision(id, part)}`;
 }
 // The vest and portrait share the same cutout coordinates. Set this patch
 // on the left chest, just above the pocket, clear of the moving sleeves.
