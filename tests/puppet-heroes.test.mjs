@@ -24,8 +24,8 @@ function webpInfo(path) {
 test('every playable class ships a transparent portrait and matching front and rear frames', () => {
   for (const { id } of CLASSES) {
     const portrait = webpInfo(heroArtSrc(id).split('?')[0]);
-    const front = webpInfo(mascotBodySrc(id));
-    const rear = webpInfo(mascotBodySrc(id, true));
+    const front = webpInfo(mascotBodySrc(id).split('?')[0]);
+    const rear = webpInfo(mascotBodySrc(id, true).split('?')[0]);
     assert.ok(portrait.alpha && front.alpha && rear.alpha, id);
     assert.equal(portrait.h, 256, id);
     assert.equal(front.h, 236, id);
