@@ -2469,7 +2469,8 @@ export class Renderer {
       const incidental = fight && !targeted && n.attackable && !boss && nearBoss(n, fight);
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
       // Smart world labels leave champion names to the hover hint and battle bar.
-      const named = !inBattleStrip && !incidental && npcNameVisible(game, n, mode);
+      // Keep the card's boss identifiable in the field while you target another foe.
+      const named = (!inBattleStrip || (boss && !!target && !targeted)) && !incidental && npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
       // A lifted or lunging sprite can still draw outside the view.

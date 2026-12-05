@@ -228,8 +228,8 @@ test('the CSS fades only the secondary HUD, and never blocks taps', () => {
   const rules = [...css.matchAll(/([^{}]*\.hud-calm[^{}]*)\{([^}]*)\}/g)];
   assert.ok(rules.length > 0);
   const sel = rules.map((r) => r[1]).join(' '), body = rules.map((r) => r[2]).join(' ');
-  for (const id of ['#quickbar', '#quest-tracker', '#chatbox', '#xp-hud', '#minimap-dock']) assert.ok(sel.includes(id), `${id} fades`);
-  for (const id of ['#hp-bar', '#joystick', '#attack-btn', '#interact-btn', '#minimap-canvas', '#minimap-panel', '#boss-bar']) assert.ok(!sel.includes(id), `${id} stays`);
+  for (const id of ['#quest-tracker', '#chatbox', '#xp-hud', '#daynight-badge']) assert.ok(sel.includes(id), `${id} fades`);
+  for (const id of ['#hp-bar', '#quickbar', '#quick-slot', '#ability-bar', '#joystick', '#attack-btn', '#interact-btn', '#minimap-canvas', '#minimap-panel', '#minimap-dock', '#boss-bar']) assert.ok(!sel.includes(id), `${id} stays`);
   assert.doesNotMatch(body, /pointer-events|display|visibility/, 'faded parts stay tappable');
   assert.match(css, /@keyframes hud-calm-fade \{ from \{ opacity: 1; \} to \{ opacity: var\(--hud-calm-op, \.2\); \} \}/);
   // Reduced motion (the game's setting or the system's): no fade, just hide and show.

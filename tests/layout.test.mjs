@@ -261,7 +261,7 @@ test('Minimal HUD on a phone keeps the folded Bag / Skills launcher (it used to 
   // The side panel never fades out any more (#518): on a mouse screen it folds
   // to its tab icons instead, and that fold is kept off touch screens.
   assert.ok(!/#game-root\.hud-min #sidepanel:not\(:hover\) \{ opacity: 0; \}/.test(css), 'no fade');
-  assert.match(css, /@media \(pointer: fine\) \{\s*#game-root\.hud-min #sidepanel:not\(:hover\):not\(\.collapsed\)/, 'the fold is for mouse screens only');
+  assert.match(css, /@media \(pointer: fine\) \{\s*#game-root\.hud-min #sidepanel:not\(:hover, :focus-within, \.collapsed, \.panel-pinned\)/, 'the fold is for mouse screens only');
   // On phones the folded launcher stays solid (iOS only "hovers" the last thing tapped).
   const rule = strip(phones).match(/([^{}]+)\{ opacity: 1; \}/g)?.find((r) => r.includes('#sidepanel.collapsed')) || '';
   assert.ok(rule.split('{')[0].split(',').map((s) => s.trim()).includes('#game-root.hud-min #sidepanel.collapsed'), 'the folded launcher stays solid');

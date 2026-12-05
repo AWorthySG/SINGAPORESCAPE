@@ -966,7 +966,7 @@ export class UI {
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
-      if (key === 'panel') this.el.panelMenu?.setAttribute('aria-expanded', String(!collapsed));
+      if (key === 'panel') this.el?.panelMenu?.setAttribute('aria-expanded', String(!collapsed));
       if (focusMenu) {
         const focus = this._touchLayout?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
         focus?.focus({ preventScroll: true });
