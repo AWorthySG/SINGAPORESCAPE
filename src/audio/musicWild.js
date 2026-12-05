@@ -18,6 +18,19 @@ export const WILD_THEMES = {
       [[0.75, 60, 2.6, 0.41]],
     ],
   },
+  'Wraith Run, Pulau Hantu': {
+    title: 'Past the Lantern Posts', bpm: 52, lead: 'bell', pattern: 'tide',
+    chords: [
+      [45, 52, 57, 60, 67], [43, 50, 55, 59, 65],
+      [50, 57, 60, 65, 69], [45, 52, 57, 62, 64],
+    ],
+    melody: [
+      [[0.6, 69, 1.45, 0.44], [2.55, 72, 1.15, 0.39]],
+      [[0.9, 67, 2.4, 0.41]],
+      [[0.75, 65, 1.35, 0.43], [2.65, 69, 1.05, 0.38]],
+      [],
+    ],
+  },
   'The Wilderness': {
     title: 'Shelter Past the Ridge', bpm: 50, lead: 'flute', pattern: 'still',
     chords: [
