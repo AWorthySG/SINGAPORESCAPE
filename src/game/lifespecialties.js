@@ -7,7 +7,7 @@ const BONUS = Math.round((RATE - 1) * 100);
 const xp = (skill, activity, task) => ({ activity, skill, text: `+${BONUS}% XP for ${task}` });
 const faster = (skill, activity, task) => ({ activity, skill, text: `${BONUS}% faster ${task}` });
 
-// One specialty per class. The Fisher's Fishing and Diving passive is in professions.js.
+// The Fisher's and Ranger's gathering specialties use the class gathering rates.
 export const LIFE_SPECIALTIES = {
   rogue: xp('Thieving', 'pickpocket', 'picking pockets'),
   swordsman: xp('Smithing', 'forge-sword', 'forging one-handed swords'),
@@ -26,7 +26,6 @@ export const LIFE_SPECIALTIES = {
   civil_servant: xp('Archaeology', 'restore-relic', 'restoring relics'),
   merchant: xp('Crafting', 'make-jewellery', 'making jewellery'),
   archer: xp('Fletching', 'fletch-arrows', 'making arrows'),
-  ranger: faster('Hunter', 'trap', 'trapping'),
   pistoler: xp('Tinkering', 'make-gadget', 'making cogs and gadgets'),
   sniper: xp('Photography', 'take-photo', 'completing photo assignments and walks'),
   ninja: faster('Thieving', 'restock-stall', 'stall restocks after your thefts'),

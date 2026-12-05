@@ -70,6 +70,12 @@ export function classPerks(classId) {
   const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
   const miningRate = classGatheringRate(classId, 'mining');
   if (miningRate > 1) out.push({ icon: '⛏️', label: 'Gathering', text: `${pct(miningRate - 1)}% faster Mining and Woodcutting` });
+  const hunterRate = classGatheringRate(classId, 'hunter');
+  const foragingRate = classGatheringRate(classId, 'foraging');
+  if (hunterRate > 1) {
+    const foraging = hunterRate === foragingRate ? 'Foraging' : `${pct(foragingRate - 1)}% faster Foraging`;
+    out.push({ icon: '🌿', label: 'Gathering', text: `${pct(hunterRate - 1)}% faster trapping and ${foraging}` });
+  }
   const specialty = LIFE_SPECIALTIES[classId];
   if (specialty) out.push({ icon: '★', label: specialty.skill, text: specialty.text });
   // Swing speed in seconds (a combat beat is 0.3s; spells take half a swing, so wands cast quickest).

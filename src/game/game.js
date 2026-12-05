@@ -1775,16 +1775,17 @@ export class Game {
     const gather = GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate';
     const before = gather ? this._bagCounts() : null;
     const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
-    const trappingRate = a.type === 'hunt' ? specialtyRate(this, 'trap') : 1;
-    const canSpeedUp = GATHER_FAST.has(a.type) && !(a.type === 'dive' && a.surface > 0);
+    const foraging = a.type === 'forage';
+    const canSpeedUp = (GATHER_FAST.has(a.type) || foraging) && !(a.type === 'dive' && a.surface > 0);
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = MAKE_FAST.has(a.type) ? resolver() : runSkillAction(this, a, resolver);
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
     if (going && canSpeedUp) {
       const classRate = classGatheringRate(this.jobClass, actionSkill(a));
-      const rate = (GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED)) * classRate;
-      a._quick = (a._quick || 0) + (rate * trappingRate - 1);
+      // Foraging is untiered and normally picks once per tick.
+      const baseRate = foraging ? 1 : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
+      a._quick = (a._quick || 0) + (baseRate * classRate - 1);
       // Fishing and diving check for room in their resolvers, including existing stacks.
       while (going && a._quick >= 1 && (fishingOrDiving || MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) {
         a._quick -= 1;

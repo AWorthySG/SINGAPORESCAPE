@@ -42,7 +42,12 @@ export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
 export function classGatheringRate(classId, skill) {
   if (skill === 'fishing' || skill === 'diving') return fisherGatheringRate(classId);
-  if ((skill === 'mining' || skill === 'woodcutting') && CLASS_BY_ID[classId]?.style === 'melee') return 1.5;
+  const style = CLASS_BY_ID[classId]?.style;
+  if (style === 'melee' && (skill === 'mining' || skill === 'woodcutting')) return 1.5;
+  if (style === 'ranged' && (skill === 'hunter' || skill === 'foraging')) {
+    // The Ranger's specialty adds 25 percentage points to the shared rate.
+    return classId === 'ranger' && skill === 'hunter' ? 1.75 : 1.5;
+  }
   return 1;
 }
 

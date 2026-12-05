@@ -324,7 +324,7 @@ export function xpRate(game, s) {
   // Class bonuses and skill unlocks both increase the rolls per active tick.
   const speed = classRate * (1 + (fx.quick || 0));
   const quickly = (extra) => speed === 1 ? extra : (1 + extra) * speed - 1;
-  const haul = LEVEL_HAUL.on ? levelHaulPct(lvl) / 100 : 0;   // a tick's chance of the bonus haul (its XP as listed: s.xp)
+  const haul = LEVEL_HAUL.on && s.skill !== 'foraging' ? levelHaulPct(lvl) / 100 : 0;
   const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
 
   // A gathering hour from its pieces, each in XP a tick before the rates: what
@@ -400,9 +400,15 @@ export function xpRate(game, s) {
     const gem = mine && !def.gemRock ? Math.min(1, gemChance(lvl, t)) * GEM_XP : 0;   // a lucky gem's XP a swing, on average (resolveMine)
     return worked(t, v, def.respawn || s.respawn || 0, gem, mine ? 'grow back' : 'regrow');
   }
+  if (s.skill === 'foraging' && def?.picks > 0) {
+    const extra = quickly(0), keep = Math.min(fx.keep || 0, KEEP_MOST);
+    // A patch holds a fixed number of picks, and Gentle hands can leave it ready again.
+    const v = cached(`forage:${def.picks}:${keep}:${extra}`, () => visitPace((n) => keep ** Math.floor(n / def.picks), extra));
+    return worked({ text: 'picking by hand' }, v, def.respawn || 0, 0, 'regrow');
+  }
   if (s.skill === 'hunter' && def?.depleteChance) {
     const t = toolFor(game, 'snare');
-    const extra = quickly((1 + t.extra) * specialtyRate(game, 'trap') - 1);
+    const extra = quickly(t.extra);
     // A catch's whole flock (jackpot.js huntJackpot): about 1 in 20, 10-140
     // catches at its XP each, and the trap stays set (so the visits are as before).
     const flock = NODE_JACKPOT.on ? jackpotBase(lvl) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
