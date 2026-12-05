@@ -2415,11 +2415,12 @@ export class Game {
       const sameTile = a.lastNpcTile?.x === npc.x && a.lastNpcTile.y === npc.y;
       // A moving target may still be in reach from the existing destination.
       // Keep the route in that case so small movements don't reverse a step.
-      if (p.isMoving && a.lastNpcTile && !pathUnsafe && (sameTile || chebyshev(end.x, end.y, npc.x, npc.y) <= range)) return;
+      const stillInReach = this.autoBattle && chebyshev(end.x, end.y, npc.x, npc.y) <= range;
+      if (p.isMoving && a.lastNpcTile && !pathUnsafe && (sameTile || stillInReach)) return;
       const cfg = this.pathCfg(), opts = { range, maxNodes: 4000 };
       let path = this._plannedWalk(npc, range) ?? findPath(cfg, from, npc, opts);
       a.waitingForHazard = false;
-      if (avoid && path.length && (unsafe(from) || path.some(unsafe))) {
+      if (avoid && (unsafe(from) || path.some(unsafe))) {
         // If the only way into reach crosses a pending strike, hold the safe
         // ground and keep the target until the marker clears.
         path = unsafe(from) ? [] : findPath({ ...cfg, grid: null,
@@ -2428,7 +2429,7 @@ export class Game {
         a.waitingForHazard = !path.length;
       }
       if (path.length) p.setPath(path, this.canRun());
-      else if (a.waitingForHazard) p.stop();
+      else if (a.waitingForHazard || (p.isMoving && chebyshev(from.x, from.y, npc.x, npc.y) <= range)) p.stop();
       else if (!p.isMoving) { this.msg("I can't reach that!"); p.clearAction(); return; }
       a.lastNpcTile = { x: npc.x, y: npc.y };
       return;
