@@ -80,6 +80,8 @@ export class CompactHud {
     root.classList.toggle('calm', !fighting);
     this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
+    const activity = g.player.alive && !fighting && g.lifeActivity();
+    this.renderLifeActions(root, activity);
 
     const btn = this._auto || (this._auto = document.getElementById('auto-menu-btn'));
     if (btn) {
@@ -112,6 +114,30 @@ export class CompactHud {
       const loot = rare ? this._rareText : routine ? this._lootText : '';
       peek?.classList?.toggle('notable-loot', rare);
       if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
+    }
+  }
+
+  renderLifeActions(root, activity) {
+    const bar = this._lifeActions || (this._lifeActions = document.getElementById('life-actions'));
+    if (!bar) return;
+    if (!this._lifeCurrent) {
+      this._lifeCurrent = bar.querySelector('#life-current');
+      this._lifeCurrent.onclick = () => {
+        const current = this.game.lifeActivity();
+        if (current) this.ui.openSkillGuide(current.skill);
+      };
+      bar.querySelector('#life-choose').onclick = () => this.ui.openLifeSkills?.();
+    }
+    // If the player starts fighting while focusing a skill action, return
+    // focus to the stable Auto button before that action is hidden.
+    if (!activity && !bar.hidden && bar.contains(document.activeElement)) this._auto?.focus({ preventScroll: true });
+    if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._auto?.focus({ preventScroll: true });
+    bar.hidden = !activity;
+    root.classList.toggle('life-active', !!activity);
+    if (activity) {
+      const label = activity.target ? `${activity.name} · ${activity.target}` : activity.name;
+      setText(this._lifeCurrent, label);
+      this._lifeCurrent.title = `${label} · open ${activity.name} guide`;
     }
   }
 }

@@ -48,7 +48,7 @@ import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
-import { NPC } from './npc.js';
+import { NPC, CHAMPION_XP_MULT } from './npc.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
@@ -210,6 +210,8 @@ const STREAK_WINDOW_TICKS = 50;
 // the kill bonus is 100x, stackable loot (coins, runes, arrows...) comes in 100x
 // the amount, and the gear, rare-table and upgrade-material rolls are richer.
 const BOSS_XP_PER_LEVEL = 4000;
+const ELITE_XP_PROGRESS = 0.30;
+const ABILITY_QUEUE_TICKS = 2;
 const BOSS_STACK_MULT = 100;
 // Every coin drop, from any monster, boss or champion (and the rare table), is
 // this many times what its drop table says.
@@ -494,6 +496,11 @@ const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu',
 const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
+const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', stall: 'thieving',
+  forage: 'foraging', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
+  farm: 'farming', firemake: 'firemaking', cook: 'cooking', cookdish: 'cooking', smith: 'smithing',
+  smelt: 'smithing', craft: 'crafting', agility: 'agility', hive: 'beekeeping', songbird: 'songbirds',
+  pen: 'kampong_keeping', orchid: 'orchids', wau: 'wau', hawk: 'hawkering' };
 // Gathering (woodcutting, mining, fishing, Hunter) goes this much faster: every
 // 1/(GATHER_SPEED-1) ticks an extra roll, so each action takes about 20% less
 // time. (Smelting and making, MAKE_FAST, are a whole batch at once, see makeBatch
@@ -697,6 +704,7 @@ export class Game {
     // Active-combat layer: adrenaline fuels abilities; brace mitigates heavy hits.
     this.adrenaline = 0;
     this.armedAbility = null;     // ability armed for the next attack
+    this.queuedAbility = null;    // one near-ready manual ability
     this.moveInput = { x: 0, y: 0 }; // joystick / WASD vector, -1..1 on each axis
     this._driving = false;
     this._stopOnAttackRelease = false;   // the stick was let go while Attack was held
@@ -1129,10 +1137,14 @@ export class Game {
     )) || null;
   }
 
-  msg(text, cls = 'game') { this.bus.emit('chat', { text, cls }); }
+  msg(text, cls = 'game', activity) { this.bus.emit('chat', activity ? { text, cls, activity } : { text, cls }); }
   banner(html, tag) { this.ui?.showBanner(html, tag); this.saveSoon = true; }
   addHitsplat(entity, dmg, opts = {}) {
     if (entity && dmg > 0) entity.hurt = 200; // flash the struck entity
+    if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
+      const taken = entity === this.player;
+      this.bus.emit('damage-log', { dmg, taken, name: taken ? '' : entity.name, hits: opts.hits || 1 });
+    }
     // A hit on you, or a crit of yours: the phone's buzz and the immersive HUD listen, merged into a number or not (ui/haptics.js, ui/immersivehud.js).
     if (dmg > 0 && !opts.text && (entity === this.player || opts.critX)) {
       this.bus.emit('hit', { player: entity === this.player, dmg, maxHp: entity === this.player ? this.maxHp() : entity?.maxHp, critX: opts.critX || 0 });
@@ -1295,6 +1307,7 @@ export class Game {
       this._combatBeat();
       this._tickIgnites();   // Fire's burns go off on the beat (every half second, and after hits)
     }
+    this._tryOpeningAttack();
     if (this._autoRetarget) { this._autoRetarget = false; if (this.autoBattle && this.player.alive) this._autoRun(() => this._autoBattleTick()); }
 
     // The camera follows a little ahead of you (and toward a boss making its entrance).
@@ -1508,6 +1521,7 @@ export class Game {
     this.updateRunEnergy();
     if (this.specEnergy < 100) { this.specEnergy = Math.min(100, this.specEnergy + 1); this.bus.emit('spec'); }
     this._tickCombatResources();
+    for (const n of this.nearbyNpcs()) if (n.alive && n.eliteLowestHp !== undefined) this._payEliteProgress(n);
     Bless.tickBlessings(this);   // a Faith Burst's ward and zeal run down
     // A full bar of Faith fires the Faith Burst by itself in any fight, with or
     // without auto battle (blessings.js shouldAutoBurst). autoCfg.burst = false turns it off.
@@ -2185,6 +2199,13 @@ export class Game {
     return 'Pick a gathering node';
   }
 
+  lifeActivity() {
+    const action = this.player.action;
+    const skill = action ? ACTIVITY_SKILLS[action.type] || (action.type === 'recipe' && action.skill) : this.autoGatherBest;
+    const def = SKILL_BY_ID[skill];
+    return def ? { skill: def.id, name: def.name, target: action?.obj?.def?.name || action?.npc?.name } : null;
+  }
+
   /** "Go" from a skill guide or the world map: walk to the nearest of these
    *  objects (anywhere on the island) and start on it (or `start(obj)`, the
    *  life skill shortcuts' "make everything you can here"). */
@@ -2216,15 +2237,26 @@ export class Game {
   }
 
   /** Approach someone and talk to them or perform their default action. */
-  goToNpc(npc) {
+  goToNpc(npc, trip = null) {
     if (!this.player.alive || !npc?.alive) return false;
     const modal = this.ui?.modal, range = npc.attackable ? this.attackRange() : 1;
     const target = !npc.attackable && npc.isMoving ? { x: npc.tx, y: npc.ty } : npc;
-    const trip = planTravel(this, [target], { range });
+    trip ??= planTravel(this, [target], { range });
     const ok = this._travelAction(trip, () => this.defaultNpcAction(npc), () => this.goToNpc(npc));
     this.msg(ok ? `You head for ${npc.name}.` : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
+  }
+
+  goToHunt({ npcId, family, zone }) {
+    if (!this.player.alive) return false;
+    const targets = this.npcs.filter((n) => n.attackable && !n.temporary && !n.ally
+      && (!npcId || n.npcId === npcId) && (!family || n.def.family === family)
+      && (!zone || this.world.zoneAt(n.x, n.y)?.name === zone));
+    const trip = planTravel(this, targets, { range: this.attackRange() });
+    if (trip) return this.goToNpc(trip.goal, trip);
+    this.msg("I can't find a safe route to that hunt.", 'system');
+    return false;
   }
 
   /** Run the auto battle / gather / quest step. Trips it starts itself (an
@@ -2352,7 +2384,16 @@ export class Game {
       }
       return;
     }
-    p.stop();   // in range: the swing itself happens on the combat beat
+    p.stop();
+  }
+
+  /** A new attack order can strike on arrival, without waiting for the next beat. */
+  _tryOpeningAttack() {
+    const p = this.player, a = p.action;
+    if (!p.alive || a?.type !== 'attack' || a.opened || !a.npc?.attackable || this.playerStun > 0 || p.attackCooldown > 0
+      || chebyshev(p.x, p.y, a.npc.x, a.npc.y) > this.attackRange()) return;
+    if (!this._driving && !this._dodging) p.stop();
+    this.doPlayerAttack(a.npc);
   }
 
   /** Between ticks: a chase whose route ran out short of reach (the target
@@ -2405,6 +2446,8 @@ export class Game {
   }
 
   doPlayerAttack(npc) {
+    const action = this.player.action;
+    if (action?.npc === npc && action.type === 'attack') action.opened = true;
     const mode = this.combatMode();
     if (mode === 'ranged') return this._rangedAttack(npc);
     if (mode === 'magic') return this._magicAttack(npc);
@@ -2606,6 +2649,7 @@ export class Game {
     for (const id of Object.keys(this.abilityCd)) {
       if (this.abilityCd[id] > 0) { this.abilityCd[id]--; changed = true; }
     }
+    this._fireQueuedAbility();
     if (this.braceTicks > 0) this.braceTicks--;
     // Adrenaline ebbs away once you leave a fight, so abilities are a combat tool.
     if (!this._inCombat() && this.adrenaline > 0) { this.adrenaline = Math.max(0, this.adrenaline - 4); changed = true; }
@@ -2651,7 +2695,30 @@ export class Game {
   /** Hotkey entry point: Z/X/C/V/B resolve against the current weapon's set. */
   activateAbilityKey(key) {
     const ab = this.currentAbilities().find((a) => a.key.toLowerCase() === String(key).toLowerCase());
-    if (ab) this.activateAbility(ab.id);
+    if (ab) this.requestAbility(ab);
+  }
+
+  requestAbility(ab) {
+    const cd = this.abilityCd[ab.id] || 0;
+    if (cd > 0 && cd <= ABILITY_QUEUE_TICKS && this.player.alive && this.abilityUnlocked(ab)
+      && this.currentAbilities().some((choice) => choice.id === ab.id)) {
+      this.queuedAbility = { id: ab.id, target: ab.kind === 'attack' ? this.player.target : null };
+      this.bus.emit('ability');
+      return;
+    }
+    if (this.queuedAbility) { this.queuedAbility = null; this.bus.emit('ability'); }
+    this.activateAbility(ab.id);
+  }
+
+  _fireQueuedAbility() {
+    const queued = this.queuedAbility;
+    if (!queued) return;
+    const ab = this.currentAbilities().find((choice) => choice.id === queued.id);
+    const valid = this.player.alive && ab && (!queued.target || (queued.target === this.player.target && queued.target.alive));
+    if (valid && this.abilityCd[queued.id] > 0) return;
+    this.queuedAbility = null;
+    if (valid) this.activateAbility(queued.id);
+    this.bus.emit('ability');
   }
 
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
@@ -3205,7 +3272,7 @@ export class Game {
   npcTelegraph(npc) {
     this.spawnSparkle(npc, '#ff5a5a', 8);
     this.bus.emit('sfx', 'ability:windup');
-    if ((npc.def.level || 0) >= 30) this.msg(`${npc.name} is winding up a heavy attack — Brace yourself!`, 'combat');
+    if (npc.champion || (npc.def.level || 0) >= 30) this.msg(`${npc.name} is winding up a heavy attack — Brace yourself!`, 'combat');
   }
 
   /** Most arrows are picked back up after a fight: only ~1 in 5 shots uses one up. */
@@ -4482,6 +4549,17 @@ export class Game {
     return r;
   }
 
+  _payEliteProgress(npc) {
+    const lost = Math.min(npc.maxHp, npc.maxHp - npc.eliteLowestHp);
+    const total = lost * (npc.def.hpScale || 1) * ELITE_XP_PROGRESS * (npc.champion ? CHAMPION_XP_MULT : 1);
+    const delta = total - (npc.eliteXpPaid || 0);
+    if (!(delta > 0)) return;
+    npc.eliteXpPaid = total;
+    const skill = CLASS_SKILL[this.combatMode()] || 'attack', mult = this.combatXpMult();
+    // Divide the XP from one unit of life so a small hit can pay a fractional share.
+    for (const x of killXp(skill, 1)) this.skills.addXp(x.skill, x.xp * (delta / KILL_XP_SHARE) * mult);
+  }
+
   killNpc(npc, { byAlly = false } = {}) {
     // Alignment: heroism vs cruelty. Bosses are heroic to slay (+5 good) and
     // aggressive foes a little (+1 good per HERO_KILLS_PER_GOOD, so the moral
@@ -4538,8 +4616,9 @@ export class Game {
       // Life is shown smaller on big monsters (hpScale), so the reward is worked out on
       // its real size, plus the per-hit share that the smaller hits no longer pay.
       const hs = npc.def.hpScale || 1, real = npc.maxHp * hs;
-      const owed = real + (real - npc.maxHp) * DAMAGE_XP_SHARE / KILL_XP_SHARE;
-      for (const x of killXp(skill, owed)) this.skills.addXp(x.skill, x.xp * m); }
+      const xpMultiplier = npc.champion ? CHAMPION_XP_MULT : 1;
+      const owed = (real * xpMultiplier - npc.maxHp * DAMAGE_XP_SHARE - (npc.eliteXpPaid || 0)) / KILL_XP_SHARE;
+      if (owed > 0) for (const x of killXp(skill, owed)) this.skills.addXp(x.skill, x.xp * m); }
     if (npc.def.boss) {
       this.bossKills++;
       this.bossRecord.beat[npc.npcId] = true;   // auto battle will take it on again
@@ -5045,6 +5124,7 @@ export class Game {
     if (!p.alive) return;
     const at = this.playerTile();
     const got = [];
+    let quantity = 0;
     let special = false;
     // The bag is told once, after the sweep: a busy fight's dozens of drops a
     // tick each had every bag listener rescan the whole (late-game, huge) pack.
@@ -5057,6 +5137,7 @@ export class Game {
         if (gi.fromKill ? this.tickCount < gi.lootAt : chebyshev(at.x, at.y, gi.x, gi.y) > 2) continue;
         const added = this.inventory.add(gi.id, gi.qty, gi.q);
         if (added <= 0) continue;
+        quantity += added;
         const rar = RARITY[gi.rarity];
         if (rar && rar.rank > 0) special = true;
         got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
@@ -5065,7 +5146,10 @@ export class Game {
         this.world.removeGroundItem(gi);
       }
     } finally { if (held) this.inventory.release(); }
-    if (got.length) { this.msg(`You loot: ${got.join(', ')}.`, special ? 'level' : 'game'); this.bus.emit('sfx', 'pickup'); }
+    if (got.length) {
+      this.msg(`You loot: ${got.join(', ')}.`, special ? 'level' : 'game', special ? undefined : { kind: 'loot', quantity });
+      this.bus.emit('sfx', 'pickup');
+    }
   }
 
   _holdsClue() { return this.inventory.slots.some((s) => s && s.id.startsWith('clue_scroll_')); }
@@ -6070,6 +6154,7 @@ export class Game {
     }
     const fighting = a && a.type === 'attack' && a.npc && a.npc.alive;
     if (bossTrip && !fighting) return;   // keep walking, or wait for the trip to resume after a fight
+    if (!fighting && this.routeInfo()?.manualTravel) return;
     // A target we just sent you at that cleared itself without dying was
     // unreachable: skip it for a while instead of retrying every tick.
     if (!fighting && this._autoLast && this._autoLast.alive) {
@@ -6077,9 +6162,7 @@ export class Game {
     }
     this._autoLast = fighting ? a.npc : null;
     if (fighting) {
-      // Give up on a target when the chase drags on (~24s without getting in
-      // range: it keeps wandering off or can't be reached) or the fight stalls
-      // (~12s in range without landing any damage).
+      // Give up after ~6s without getting closer or ~12s in range without landing a hit.
       const tgt = a.npc;
       const dist = chebyshev(p.x, p.y, tgt.x, tgt.y);
       const inRange = dist <= this.attackRange();
@@ -6095,10 +6178,12 @@ export class Game {
       if (!bossTrip && this.autoQuest && tgt.target !== p && !this._questWants(tgt)) {
         this._autoLast = null; this._autoFight = null; p.clearAction(); return;
       }
-      if (this.tickCount - f.since > 20 || this.tickCount - f.chase > 25) {
+      if (this.tickCount - f.since > 20 || this.tickCount - f.chase > 10) {
         this._autoSkip.set(tgt.entityId, this.tickCount + 60);
         this._autoLast = null; this._autoFight = null;
+        p.stop();
         p.clearAction();
+        this._autoRetarget = !bossTrip;
         return;
       }
       // A boss mechanic: interrupt its cast, turn on its healers (bossmech.js).
@@ -6135,9 +6220,8 @@ export class Game {
           && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(1, this.attackRange()) && (!chosen || mustAnswer(this, n)));
         if (att) { this._autoFight = null; this._autoLast = att; this.attackNpc(att); return; }
       }
-      // Bows and spells: a target that has wandered out of reach isn't chased
-      // while another can be shot from right here (checked every other tick).
-      if (!bossTrip && !inRange && this._holdsGround() && !tgt.def.boss && this.tickCount % 2 === 0) {
+      // When a normal target wanders off, check for an eligible foe in reach.
+      if (!bossTrip && !inRange && !tgt.def.boss && !tgt.champion && !this.waves.active && this.tickCount % 2 === 0) {
         const up = this._autoPickTarget();
         if (up && up !== tgt && chebyshev(p.x, p.y, up.x, up.y) <= this.attackRange()) {
           this._autoFight = null; this._autoLast = up; this.attackNpc(up); return;
@@ -6813,7 +6897,7 @@ export class Game {
       // Then mini-bosses: gold-ringed champions within reach that you can take on.
       if (n.champion) {
         if (this.autoCfg.champions === false && !only && !normalFirst) continue;   // "Champions: Skip"
-        // Auto quest leads: a champion's 30x-life fight would stall the quest, so one
+        // Auto quest leads: a champion fight would stall the quest, so one
         // that isn't attacking you is left alone while a quest is being followed.
         if (this.autoQuest) continue;
         if (!inWild && wildZone(n.x, n.y)) continue;
@@ -6844,7 +6928,7 @@ export class Game {
       let pack = -1;   // not counting itself
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) pack += packAt.get((n.x + dx) * 4096 + n.y + dy) || 0;
       const hurt = n.maxHp ? 1 - n.hp / n.maxHp : 0;
-      const tier = (d > 8 ? 50 : 0) - (shootable(n, d) ? 1000 : 0) - Math.min(3, pack) * 1.5 - hurt * 3 + (weak ? 2000 : 0);
+      const tier = (d > 8 ? 50 : 0) - (shootable(n, d) ? 1000 : d <= range ? 6 : 0) - Math.min(3, pack) * 1.5 - hurt * 3 + (weak ? 2000 : 0);
       cands.push({ n, score: d + tier, tier });
     }
     // Something hitting you within reach before anything far that isn't (autoflow.js).
@@ -6980,7 +7064,7 @@ export class Game {
     if (!p.alive || p.stick || p.action?.type === 'attack') return null;
     const end = p.path.at(-1);
     return end ? { x: end.x, y: end.y, label: p.action?.obj?.def?.name || p.action?.npc?.name
-      || this.world.zoneAt(end.x, end.y)?.name || 'Map pin' } : null;
+      || this.world.zoneAt(end.x, end.y)?.name || 'Map pin', manualTravel: !p.action && p.path === this._manualWalk } : null;
   }
 
   _followingBossTrip() {
@@ -6998,7 +7082,7 @@ export class Game {
     const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
-    }, () => this.walkToFar(tile), tile);
+    }, () => this.walkToFar(tile), { label: tile.label || tile.name, boss: tile.boss });
     if (ok && !this._autoTrip) {
       if (tile.label) rememberDestination(this, tile);
     }
@@ -7007,26 +7091,18 @@ export class Game {
   }
 
   attackNpc(npc) {
-    if (!npc.attackable) { this.msg("You can't attack that."); return; }
+    if (!this.player.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
     if (this._followingBossTrip()) {
       // A one-hit encounter can finish before the tracker sees an attack target.
       this.bossTrack.fought = true;
       this.bossTrack.idle = 0;
     }
-    const p0 = this.player;
-    if (this.attackRange() > 1 && chebyshev(p0.x, p0.y, npc.x, npc.y) <= this.attackRange()) {
-      // Bows and spells: already in reach, so shoot from right here.
-      if (!this._driving && !this._dodging) p0.path = [];
-      p0.setAction({ type: 'attack', npc });
-    } else if (this.attackRange() > 1) {
-      // Out of reach: walk only as far as the first tile in range.
-      p0.setAction({ type: 'attack', npc });
-      this._tickAttack(p0.action);
-    } else this.beginAction({ type: 'attack', npc }, { x: npc.x, y: npc.y }, true);
-    // Already in range and ready: swing now rather than on the next combat beat.
     const p = this.player;
-    if (!p.isMoving && !this.playerStun && p.attackCooldown <= 0 && p.alive
-      && chebyshev(p.x, p.y, npc.x, npc.y) <= this.attackRange()) this.doPlayerAttack(npc);
+    p.setAction({ type: 'attack', npc });
+    this._tickAttack(p.action);   // walk only as far as weapon reach
+    if (p.action?.npc !== npc) return false;
+    this._tryOpeningAttack();
+    return true;
   }
 
   defaultNpcAction(npc) {
@@ -8350,7 +8426,7 @@ export class Game {
   _autoQuestTick() {
     const p = this.player;
     if (!this.autoQuest || !p.alive || this._driving || this.waves.active) return;   // paused in the Endless Gate
-    if (this._followingBossTrip()) return;
+    if (this._followingBossTrip() || this.routeInfo()?.manualTravel) return;
     if (leaveDeadly(this)) return;   // out of a region far above you first (autoflow.js)
     const id = this.autoQuestPick();
     if (!id) { this.toggleAutoQuest(false, 'no quests left that I can do for you.'); return; }
@@ -8936,7 +9012,7 @@ export class Game {
       const foe = dir ? this.nearestFoe(dir) : (cur || this.nearestFoe());
       if (foe && foe !== cur) this.attackNpc(foe);
     }
-    this.activateAbility(id);
+    this.requestAbility(ab);
   }
 
   /** Holding the Attack button: when the foe falls, move straight on to the next. */

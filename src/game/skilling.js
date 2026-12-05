@@ -186,10 +186,10 @@ export function resolveWoodcut(game, action) {
       const third = extraChance(pDouble, lvl);   // 0 until the double is certain
       if (third > 0 && Math.random() < third && game.inventory.canAdd(def.gives, 1) > 0) {
         game.inventory.add(def.gives, 1);   // on top of the tree's 10-20
-        game.msg(`Two more branches fall — triple ${logName}!`);
-      } else game.msg(`A second branch falls — double ${logName}!`);
+        game.msg(`Two more branches fall — triple ${logName}!`, 'game', { kind: 'gather', name: logName, quantity: 3 });
+      } else game.msg(`A second branch falls — double ${logName}!`, 'game', { kind: 'gather', name: logName, quantity: 2 });
     } else {
-      game.msg(`You get some ${logName}.`);
+      game.msg(`You get some ${logName}.`, 'game', { kind: 'gather', name: logName, quantity: 1 });
     }
     // Rare bird's nest tumbles from the canopy.
     if (Math.random() < 0.008 * (1 + tb.find) && game.inventory.canAdd('birds_nest', 1) > 0) {
@@ -258,10 +258,10 @@ export function resolveMine(game, action) {
       const third = extraChance(pDouble, lvl);   // 0 until the double is certain
       if (third > 0 && Math.random() < third && game.inventory.canAdd(yieldId, 1) > 0) {
         game.inventory.add(yieldId, 1);   // on top of the rock's 10-20
-        game.msg(`A rich seam — triple ${oreName}!`);
-      } else game.msg(`A rich seam — double ${oreName}!`);
+        game.msg(`A rich seam — triple ${oreName}!`, 'game', { kind: 'gather', name: oreName, quantity: 3 });
+      } else game.msg(`A rich seam — double ${oreName}!`, 'game', { kind: 'gather', name: oreName, quantity: 2 });
     } else {
-      game.msg(def.gemRock ? `You chip out ${aOrAn(oreName)}!` : `You manage to mine some ${oreName}.`);
+      game.msg(def.gemRock ? `You chip out ${aOrAn(oreName)}!` : `You manage to mine some ${oreName}.`, 'game', { kind: 'gather', name: oreName, quantity: 1 });
     }
     // Lucky gem: unearth a precious stone now and then (ordinary rocks only),
     // and once a gem is certain, a chance of a second with it (EXTRA_AT_TOP; no XP of its own).
@@ -349,7 +349,8 @@ export function resolveFish(game, action) {
     game.skills.addXp('fishing', xpEach * n);
     game.spawnPoof(fc.x, fc.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
-    game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`);
+    game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`,
+      'game', { kind: 'gather', name: nm, quantity: n + Number(three) });
     game.fishSchools?.onCatch(obj, pick.xp ? xpEach / pick.xp : 1, pick.id);   // maybe a whole school (fishschool.js)
   }
   return true; // fishing spots never deplete
