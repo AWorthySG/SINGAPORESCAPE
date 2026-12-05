@@ -145,7 +145,7 @@ import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
-import { battleBarFoe, battleBarTarget, renderBossBar } from './bossbar.js';
+import { battleBarFoe, renderBossBar } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
@@ -713,7 +713,7 @@ export class UI {
     if (verb && noun && a?.nodeType === 3 && nounText) { setText(a, verb); setText(nounText, noun); }
     else if (verb && !noun && a?.nodeType === 3 && !b) setText(a, verb);
     else words.innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
-    btn.title = label ? `${label[0]} ${label[1]}` : 'Interact with the nearest thing (E or Space)';
+    btn.title = label ? [label[0], label[1]].filter(Boolean).join(' ') : 'Interact with the nearest thing (E or Space)';
     btn.setAttribute?.('aria-label', btn.title);
   }
 
@@ -1507,14 +1507,7 @@ export class UI {
 
   // ---------------- Hover text ----------------
   setHoverText(verb, target = '', extra = '') {
-    const foe = this.game?.interactTarget?.ref;
-    if (verb === 'Attack' && foe && (foe === this._battleCardFoe || foe === this._battleCardTarget)) {
-      target = '';
-      extra = '· E';
-    }
-    // Kept to one short line ("Attack Sambar deer (Lv 25)"): a foe's race,
-    // weakness, armour and wounds are on the target card, and spelt out here
-    // they ran into the region name and the target card at the top.
+    if (verb === 'Attack') extra = '· E';
     const str = verb ? `${verb}|${target}|${extra}` : '';
     if (str === this._lastHover) return;
     this._lastHover = str;
@@ -4491,7 +4484,6 @@ export class UI {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
     this._battleCardFoe = boss;
-    this._battleCardTarget = battleBarTarget(this.game, boss);
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }

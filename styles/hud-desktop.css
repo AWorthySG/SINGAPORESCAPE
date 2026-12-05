@@ -7,9 +7,9 @@
     --dock-panel-w: var(--panel-w);
     --dock-panel-fit: max(var(--panel-w), min(720px, calc(50vw - 174px)));
     --dock-right: calc(var(--dock-panel-w) + 24px + env(safe-area-inset-right, 0px));
-    --dock-width: min(536px, calc(100vw - var(--dock-right) - var(--dock-edge)));
+    --dock-width: min(584px, calc(100vw - var(--dock-right) - var(--dock-edge)));
     --dock-left: min(calc((100vw - var(--dock-width)) / 2), calc(100vw - var(--dock-right) - var(--dock-width)));
-    --dock-auto-room: 132px;
+    --dock-auto-room: 146px;
     --map-clearance: 258px;
     --map-grave-row: 0px;
     --map-event-row: 0px;
@@ -105,7 +105,7 @@
     justify-content: center;
     gap: 5px;
   }
-  #ability-bar .ability-btn { width: 50px; height: 50px; }
+  #ability-bar .ability-btn { width: 64px; height: 64px; }
   #ability-bar #combat-resources {
     grid-area: resources;
     justify-content: center;
@@ -184,6 +184,7 @@
 }
 
 @media (max-width: 540px) and (pointer: fine) {
+  #ability-bar .ability-btn { width: 44px; height: 44px; }
   #quickbar.open .qb-pop { left: 0; right: auto; }
 }
 
@@ -196,7 +197,7 @@
 }
 
 @media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
-  #game-root { --dock-auto-room: 184px; }
+  #game-root { --dock-auto-room: 192px; }
   #game-root #centre-hud > #quickbar { justify-content: center; gap: 3px; }
   #quickbar .qb-btn:not(.qb-edit) { width: 27px; height: 28px; }
   #game-root #centre-hud > #ability-bar {
@@ -204,12 +205,12 @@
     column-gap: 5px;
   }
   #ability-bar #adrenaline-label { letter-spacing: 0; }
-  #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 46px)); }
-  #ability-bar .ability-btn { width: 100%; height: 46px; }
+  #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)); }
+  #ability-bar .ability-btn { width: 100%; height: 54px; }
   #game-root #chatbox {
-    bottom: calc(var(--dock-bottom) + 154px);
+    bottom: calc(var(--dock-bottom) + 162px);
     max-width: min(290px, calc(100vw - var(--dock-right) - var(--dock-edge)));
-    max-height: max(50px, calc(100dvh - 278px));
+    max-height: max(50px, calc(100dvh - 286px));
   }
 }
 

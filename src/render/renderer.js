@@ -103,7 +103,6 @@ import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfession
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
-import { foeThreat } from '../ui/bossbar.js';
 import { applyRow, applyScreen, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
@@ -2585,9 +2584,7 @@ export class Renderer {
       const inBattleStrip = foeInBattleStrip(game, n, mode);
       const incidental = fight && !targeted && n.attackable && !boss && nearBoss(n, fight);
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
-      // Smart world labels leave champion names to the hover hint and battle bar.
-      // Keep the card's boss identifiable in the field while you target another foe.
-      const named = (!inBattleStrip || (boss && !!target && !targeted)) && !incidental && npcNameVisible(game, n, mode);
+      const named = npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
       // A lifted or lunging sprite can still draw outside the view.
@@ -2595,7 +2592,7 @@ export class Renderer {
       const sc = n.def.scale || 1;
       const yo = -(20 * sc) - 6;
       const focusedTown = smart && !n.attackable && game.hover?.npc === n;
-      const required = boss || (n.champion && named) || targeted || focusedTown || moral || (!n.attackable && named && questNpcIds(game).has(n.npcId));
+      const required = boss || targeted || focusedTown || moral || (named && questNpcIds(game).has(n.npcId));
       const a = actors[count] ||= {};
       count++;
       a.n = n; a.c = c; a.sc = sc; a.yo = yo; a.boss = boss;
@@ -2627,7 +2624,7 @@ export class Renderer {
     this._drawBossCasts(visible, ox, oy, vw, vh);
     this._drawCombatCues(visible, target, ox, oy, vw, vh, calm);
 
-    // Target first, then bosses, champions, and quest NPCs, then the crowd.
+    // Target first, then bosses and quest NPCs, then the crowd.
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < count; i++) {
       const a = actors[i];
       if (pass !== a.pass) continue;
@@ -2647,35 +2644,14 @@ export class Renderer {
           if (ambient) ambientBubbles++;
         }
       }
-      if (named && (boss || n.champion)) {
+      if (named && !talking) {
         const px = c.x - ox;
-        let py = c.y - oy + yo - 9;   // a pill sitting on the health bar
-        // A gold pill for a champion, a red one for a boss.
-        const pill = namePill(ctx, n.champion ? `★ ${n.name}` : n.name, n.champion ? 'champion' : 'boss', this._pillRes);
-        // Try the next lines above the boss before using the space at its feet.
-        const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
-        py = this._openLabelY(px, py, hw, hh, -1, 4)
-          ?? this._openLabelY(px, c.y - oy + 16 * sc + 9, hw, hh, 1, 4) ?? py;
-        this._place(px, py, hw, hh);
-        drawPill(ctx, pill, px, py);
-      } else if (named && !talking) {
-        // Everyone else: a smaller pill, cream for townsfolk and, for a foe,
-        // green, gold or red words by how dangerous it is to you (foeThreat).
-        // A foe wears it under its feet, leaving the space over its head (and
-        // over yours, when it stands beside you) to health bars, the tag and
-        // damage numbers.
-        const feet = n.attackable || n.combatLatch > 0 || targeted;
-        const px = c.x - ox;
-        let py = feet ? c.y - oy + 16 * sc + 9 : c.y - oy + yo - 2 - (moral ? 14 : 0);
-        // (how dangerous a foe is only changes with your levels: worked out once a tick)
-        if (n.attackable && n._threatTick !== game.tickCount) { n._threatTick = game.tickCount; n._threat = foeThreat(game, n); }
-        const style = n.attackable ? n._threat : focusedTown ? 'townFocus' : 'town';
-        const pill = namePill(ctx, n.name, style, this._pillRes);
+        let py = c.y - oy + yo - 2 - (moral ? 14 : 0);
+        const pill = namePill(ctx, n.name, focusedTown ? 'townFocus' : 'town', this._pillRes);
         if (focusedTown && pc && pillOverHero(pill, c.x - pc.x, py + oy - pc.y)) {
           py = Math.max(c.y - oy + 16 * sc + 9, pc.y - oy + 8 + pill.h / 2);
         }
-        // Two foes side by side would print their names over each other: step
-        // this one down a line (twice at most), or leave it off if still crowded.
+        // Move crowded townsfolk names down a line or leave them off.
         const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
         const open = this._openLabelY(px, py, hw, hh, 1, required ? 4 : 2);
         if (open == null && !required) continue;

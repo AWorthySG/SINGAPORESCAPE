@@ -9055,14 +9055,12 @@ export class Game {
     if (t.kind === 'npc') {
       const n = t.ref;
       if (n.attackable) {
-        // Just the name and level ("Sambar deer (Lv 25)"): the race, weakness
-        // and armour are on the target card, and the long version ran the
-        // hover text into the region name and the target card.
+        // The portrait identifies the foe. Interact keeps a short action label.
         // On touch screens this button steps aside when the big Attack button
         // would go for this foe. A tap explicitly selects it for both controls.
         const a = this.player.action, cur = a?.type === 'attack' && a.npc?.alive ? a.npc : null;
         const attackUsesAnother = t !== this.worldSelection && (cur || this.nearestFoe()) !== n;
-        return ['Attack', `${n.name} (Lv ${n.def.level})`, null, false, attackUsesAnother];
+        return ['Attack', '', null, false, attackUsesAnother];
       }
       if (n.def.role === 'shop') return ['Trade with', n.name];
       if (n.def.role === 'bank') return ['Bank', n.name];
