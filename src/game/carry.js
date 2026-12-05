@@ -83,10 +83,15 @@ function planEnchantCarry(oldId, newId, oldLines, newLines) {
 /** What would move if `newId` (a copy of quality `q`) went into `slot` now (call it before the swap).
  *  Returns null when nothing would. In a plan, refine, enchants and glyphs
  *  are each null when that part doesn't move. `upgrade` allows Equip best to
- *  try carry on a compatible swap whose merit is decided by its own score. */
-export function planCarry(equipment, newId, slot, q = null, { upgrade = false } = {}) {
+ *  try carry on a compatible swap whose merit is decided by its own score.
+ *  A save migration can convert the class of a piece in the same slot. */
+export function planCarry(equipment, newId, slot, q = null, { upgrade = false, classConversion = false } = {}) {
   const oldId = equipment.get(slot);
-  if (!isBetterPiece(newId, oldId, equipment, slot, q, upgrade)) return null;
+  if (!isBetterPiece(newId, oldId, equipment, slot, q, upgrade)) {
+    if (!classConversion || !oldId || !newId || oldId === newId) return null;
+    const old = getItem(oldId).equip, incoming = getItem(newId).equip;
+    if (!old?.bonuses || !incoming?.bonuses || old.slot !== incoming.slot) return null;
+  }
   // Which record each side reads: the old piece as worn now, the new one once worn there.
   const fromCopy = equipment.copyIn?.(slot) || 'main', toCopy = equipment.copyFor?.(newId, slot) || 'main';
   // Glyphs and the main refine/enchant record stay in use if the other hand wears a copy.

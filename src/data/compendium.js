@@ -18,6 +18,7 @@
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
 import { KEYBOARD_GROUPS } from './keyboard.js';
+import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from './items.js';
@@ -128,11 +129,13 @@ const DEBUFF_GROUPS = [
 
 // ---------------- Tables worked out from the game's data ----------------
 
-/** The job classes: name, fighting style, main and secondary weapon, armour. */
+/** The job classes, grouped by their primary damage attribute. */
 export function classRows() {
   const STYLE = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
-  return CLASSES.map((c) => [c.name, STYLE[c.style] || c.style, weaponName(c.weapon), weaponName(SECONDARY_WEAPON[c.id] || ''),
-    ARMOUR_FAMILIES[ARMOUR_FAMILY[c.id]]?.name || '-']);
+  return ATTRS.flatMap((attr) => CLASSES.filter((c) => attrForMode(c.style) === attr).map((c) => [
+    c.name, ATTR_NAMES[attr], STYLE[c.style], weaponName(c.weapon), weaponName(SECONDARY_WEAPON[c.id] || ''),
+    ARMOUR_FAMILIES[ARMOUR_FAMILY[c.id]]?.name || '-',
+  ]));
 }
 
 /** Gear tiers and their wear levels, read from each tier's platebody. */
@@ -423,7 +426,7 @@ export const CHAPTERS = [
         id: 'levels-xp', title: 'Levels and XP',
         summary: 'How skills level up, and what boosts your XP.',
         body: [
-          'Every skill levels from XP on an old-school curve, and the climb goes on past 99. Fighting trains your fighting skill (Melee, Ranged, Magic, or Agility for the Dancer and Delivery Rider) plus Defence and Hitpoints. A quarter of combat XP comes as you deal damage and the rest when a monster dies.',
+          'Every skill levels from XP on an old-school curve, and the climb goes on past 99. Fighting trains your fighting skill (Melee, Ranged, Magic, or Agility for the Dancer) plus Defence and Hitpoints. A quarter of combat XP comes as you deal damage and the rest when a monster dies.',
           'Your **fight level** is the higher of your combat level and the skill your weapon trains. Monsters, bounties, events and auto battle all measure you by it.',
           'Combat XP is boosted by:',
           { list: [
@@ -445,8 +448,8 @@ export const CHAPTERS = [
         id: 'classes', title: 'The job classes',
         summary: `${CLASSES.length} classes, one weapon type each, chosen once for good.`,
         body: [
-          `There are **${CLASSES.length} job classes** in four fighting styles. Each masters one main weapon type and one secondary type of the same style; no other weapons can be wielded. Armour (helm, body, legs, gloves and boots) belongs to one family per class; capes, jewellery and tools are open to everyone, and shields to every class but the Ninja, who holds a shuriken in each hand, and the [[the-monk|Monk]], who wears monk knuckles and monk gloves.`,
-          () => ({ table: { head: ['Class', 'Style', 'Main weapon', 'Secondary', 'Armour'], rows: classRows() } }),
+          `There are **${CLASSES.length} job classes** grouped by their primary damage attribute. Strength powers melee, Intelligence powers magic, and Dexterity powers ranged attacks and the Dancer’s whips. The Dancer also scales with Agility. Each class masters one main weapon type and one secondary type of the same style; no other weapons can be wielded. Armour (helm, body, legs, gloves and boots) belongs to one family per class; capes, jewellery and tools are open to everyone, and shields to every class but the Ninja, who holds a shuriken in each hand, and the [[the-monk|Monk]], who wears monk knuckles and monk gloves.`,
+          () => ({ table: { head: ['Class', 'Primary attribute', 'Style', 'Main weapon', 'Secondary', 'Armour'], rows: classRows() } }),
           'Weapon and armour drops mostly turn into your own class\'s kind, so loot stays useful (see [[drops]]).',
         ],
         see: ['weapon-grips', 'armour-families', 'merchant-dancer', 'the-monk', 'priest-zealot'],
@@ -502,7 +505,7 @@ export const CHAPTERS = [
         summary: 'Two classes that play differently from the rest.',
         body: [
           'The **Merchant** throws money with a cane: every attack and skill costs coins, but its coin throws and allies hit about twice as hard as other classes (a little more as Ranged rises). It hires mercenaries (H) and calls up A-Worthling mirror images.',
-          'The **Dancer** lashes with whips from 3 tiles away, builds **Rhythm** as its lashes land, and dodges blows. Its whip ricochets into nearby monsters, one more bounce at full Rhythm. Both the Dancer and Delivery Rider train Agility in combat.',
+          'The **Dancer** lashes with whips from 3 tiles away, builds **Rhythm** as its lashes land, and dodges blows. Its whip ricochets into nearby monsters, one more bounce at full Rhythm. The Dancer trains Agility in combat and adds Dexterity to its damage.',
         ],
         see: ['classes', 'abilities'],
       },

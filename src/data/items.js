@@ -1071,7 +1071,7 @@ for (const { k, n, ra, m, v } of _METALS) {
     wok: { attack: r(6 * m), strength: r(6 * m), speed: 4 },
     casting_rod: { ranged: r(10 * m), speed: 5 },
     thread_spool: { magic: r(4 * m + 2), magicStr: Math.floor(ra / 18), speed: 4 },
-    delivery_bag: { attack: r(5.2 * m + 1), strength: r(6.4 * m + 1), speed: 4 },
+    delivery_bag: { attack: r(5.2 * m + 1), strength: r(6.4 * m + 1), speed: 8 },
     workbook: { magic: r(4.5 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     clipboard: { attack: r(6 * m), strength: r(7 * m), defence: r(3 * m), speed: 5 },
   };
@@ -1428,10 +1428,12 @@ for (const gear of CLASS_EQUIPMENT) {
   const fightStyle = style === 'dance' ? 'melee' : style;
   const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[style];
   const icon = { ring: '💍', amulet: '📿', cape: '🧣', hands: '🧤', feet: '🥾' }[slot];
+  const fightingStats = accessoryStats(fightStyle, power);
+  if (classId === 'delivery_rider') delete fightingStats.dance;
   RAW[id] = { name, icon, value, classEquipment: true,
     examine: `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1))}'s fighting style.`,
     equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
-      bonuses: { ...accessoryStats(fightStyle, power), ...traits, defence: defence + (traits.defence || 0) } } };
+      bonuses: { ...fightingStats, ...traits, defence: defence + (traits.defence || 0) } } };
 }
 
 // ---- Endgame jewellery (Crafting 100-300) ----

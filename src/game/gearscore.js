@@ -166,7 +166,7 @@ function packBlows(game, mode) {
   const area = 1 + (game.equipment.bonuses().aoe || 0) / 100;
   if (mode === 'melee') return [1 + area * others * (CLEAVE_SHARE[type] || 0), 1];
   if (mode === 'magic') return [1 + area * others, 1];
-  if (mode === 'dance' && game.jobClass !== 'delivery_rider') return [1 + area * Math.min(others, DANCE_RICOCHET) * RICOCHET_SHARE, 1];
+  if (mode === 'dance') return [1 + area * Math.min(others, DANCE_RICOCHET) * RICOCHET_SHARE, 1];
   if (type === 'casting_rod' && game.jobClass === 'fisher') return [1 + area * Math.min(others, FISHER_SPLASH_FOES) * FISHER_SPLASH_SHARE, 1];
   if (type === 'shortbow') return [1 + area * Math.min(others, SHORTBOW_FAN_FOES) * SHORTBOW_FAN_SHARE / (SHORTBOW_ARROWS * SHORTBOW_ARROW_DMG), 1];
   if (type === 'longbow') return [1 + area * Math.min(others, longbowPierceFoes(game.skills.ranged)) * LONGBOW_PIERCE_SHARE / 2, 1];

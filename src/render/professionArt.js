@@ -9,7 +9,7 @@ const GRIPS = {
   hawker: [[.9154, .5809, .9185, .6851], [.279, .5831, .3166, .6785]],
   fisher: [[.8701, .5885, .8701, .6802], [.2749, .5928, .3202, .6823]],
   tailor: [[.9104, .5915, .8996, .6851], [.2043, .5872, .2545, .6894]],
-  delivery_rider: [[.9259, .6392, .9091, .7155], [.1953, .6412, .2323, .7134]],
+  delivery_rider: [[.917, .639, .917, .705], [.198, .641, .236, .722]],
   tuition_teacher: [[.873, .651, .889, .718], [.218, .651, .222, .72]],
   civil_servant: [[.9253, .6407, .9039, .7166], [.1708, .6386, .2349, .7187]],
 };
@@ -20,6 +20,7 @@ export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'rig
 const OUTFIT_REVISIONS = {
   fisher: { query: '?v=shorts-slippers', parts: new Set(['body', 'left', 'right']) },
   tuition_teacher: { query: '?v=study-look' },
+  delivery_rider: { query: '?v=green-uniform' },
 };
 export function professionArtRevision(id, part) {
   const outfit = OUTFIT_REVISIONS[id];
