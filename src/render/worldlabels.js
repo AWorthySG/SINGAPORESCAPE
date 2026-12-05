@@ -147,13 +147,12 @@ export function foeInBattleStrip(game, n, mode = labelMode(game)) {
   return !!n && mode === 'smart' && !game.photoMode && game.ui?._battleCardFoe === n;
 }
 
-/** The compact tag drawn under your target's health bar: race icon, ▲/▼ for
- *  how your weapon fares, and one status (the biggest wound stack) if any.
- *  The long version lives in the battle bar and the hover text (foeDetails). */
-export function targetTag(game, n) {
-  const r = RACES[raceOf(n.def, n.npcId)] || RACES.beast;
-  const m = game.raceMatchup ? game.raceMatchup(n) : null;
-  const arrow = m === 'strong' ? '▲' : m === 'weak' ? '▼' : '';
+/** Race artwork and the matchup/status text shown over the selected foe. */
+export function targetTagParts(game, n) {
+  const raceId = raceOf(n.def, n.npcId);
+  const race = RACES[raceId] ? raceId : 'beast';
+  const matchup = game.raceMatchup ? game.raceMatchup(n) : null;
+  const arrow = matchup === 'strong' ? '▲' : matchup === 'weak' ? '▼' : '';
   const poison = n.wounds?.poison?.length || 0, bleed = n.wounds?.bleed?.length || 0;
   const burns = (n.ignite?.burns?.length || 0) + (n.wounds?.holyfire?.length || 0);   // Fire's burns and holy fire
   let status = '';
@@ -171,7 +170,13 @@ export function targetTag(game, n) {
   // The Light and Flame paths: dazzled (Radiance) and Holy Fire's brands.
   if (n.dazzleUntil > game.tickCount) status = (status ? status + ' ' : '') + '☀️';
   if (n.brand?.until > game.tickCount) status = (status ? status + ' ' : '') + '🔆' + n.brand.n;
-  return `${r.icon}${arrow}${status ? ' ' + status : ''}`;
+  const suffix = `${arrow}${status ? ' ' + status : ''}`;
+  return { race, matchup, text: suffix.trimStart(), fallback: RACES[race].icon + suffix };
+}
+
+/** The full text tag used until the race artwork is ready. */
+export function targetTag(game, n) {
+  return targetTagParts(game, n).fallback;
 }
 
 // Where the target's tag goes. It sat just under the health bar, which put it
@@ -183,7 +188,7 @@ export function targetTag(game, n) {
 // lunges at you. Fixed per creature, so the tag never jiggles with the fight
 // (it only steps up out of the way of a name or a warning "!").
 const TAG_HOVERERS = new Set(['ghost', 'wisp', 'bat', 'jellyfish', 'insect']);
-export const TAG_H = 13;   // the tag pill's height (namepill.js, 8.5px words)
+export const TAG_H = 18;   // room for the race sticker and its rim
 /** How far above its centre (px) a creature's picture can reach. */
 export function spriteReach(sc = 1, sprite = '') {
   return 2 + (34 * 1.14 - 13.5 + (TAG_HOVERERS.has(sprite) ? 4.2 : 0)) * sc + 5;
