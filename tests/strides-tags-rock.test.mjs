@@ -158,7 +158,7 @@ test("the target's tag sits above its health bar, clear of the monster", () => {
   assert.ok(y - TAG_H / 2 >= 0, 'still on screen');
 });
 
-test('painted race art replaces the emoji when ready and keeps the combat details', (t) => {
+test('both race badge render paths show the caption and combat cues', (t) => {
   const boar = Object.keys(NPCS).find((k) => NPCS[k].family === 'wild_boar' && !NPCS[k].boss);
   const { g, foe, r, ctx, ox, oy } = fightScene(boar);
   g.raceMatchup = () => 'strong';
@@ -185,7 +185,7 @@ test('painted race art replaces the emoji when ready and keeps the combat detail
   assert.equal(pictures.length, 1);
   const [image] = pictures;
   assert.equal(image.src, 'assets/icons/race-beast.webp');
-  assert.ok(ctx.texts.some(({ s }) => s === targetTag(g, foe)));
+  assert.ok(ctx.texts.some(({ s }) => s === '🐾 Beast ▲ 🩸2'));
   assert.equal(painted.length, 0);
 
   Object.assign(image, { complete: true, naturalWidth: 96, naturalHeight: 96 });
@@ -193,7 +193,7 @@ test('painted race art replaces the emoji when ready and keeps the combat detail
   r._drawOverheads(ox, oy, []);
   assert.deepEqual(painted, [{ image, w: 15, h: 15 }]);
   assert.equal(pictures.length, 1, 'the loaded image is reused');
-  assert.ok(ctx.texts.some(({ s }) => s === '▲ 🩸2'));
+  assert.ok(ctx.texts.some(({ s }) => s === 'Beast ▲ 🩸2'));
   assert.ok(!ctx.texts.some(({ s }) => s.includes('🐾')));
 });
 

@@ -147,7 +147,7 @@ export function foeInBattleStrip(game, n, mode = labelMode(game)) {
   return !!n && mode === 'smart' && !game.photoMode && game.ui?._battleCardFoe === n;
 }
 
-/** Race artwork and the matchup/status text shown over the selected foe. */
+/** Race artwork, caption and combat cues shown over the selected foe. */
 export function targetTagParts(game, n) {
   const raceId = raceOf(n.def, n.npcId);
   const race = RACES[raceId] ? raceId : 'beast';
@@ -170,8 +170,8 @@ export function targetTagParts(game, n) {
   // The Light and Flame paths: dazzled (Radiance) and Holy Fire's brands.
   if (n.dazzleUntil > game.tickCount) status = (status ? status + ' ' : '') + '☀️';
   if (n.brand?.until > game.tickCount) status = (status ? status + ' ' : '') + '🔆' + n.brand.n;
-  const suffix = `${arrow}${status ? ' ' + status : ''}`;
-  return { race, matchup, text: suffix.trimStart(), fallback: RACES[race].icon + suffix };
+  const text = [RACES[race].name, arrow, status].filter(Boolean).join(' ');
+  return { race, matchup, text, fallback: `${RACES[race].icon} ${text}` };
 }
 
 /** The full text tag used until the race artwork is ready. */
