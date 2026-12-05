@@ -231,6 +231,19 @@ export function lineWorth(game, id) {
 // Lines worth the same go to the bigger one (by its stat's base step).
 const tie = (l) => (l.value / (ENCHANT_STEP[l.stat] || 1)) * 1e-6;
 
+/** The strongest current offer for an empty line. Automatic enchanting
+ *  waits when none of the offers would benefit the worn piece. */
+export function bestFillOffer(offers, worth, { usefulOnly = false } = {}) {
+  let best = -1, score = -Infinity;
+  for (const [index, line] of offers.entries()) {
+    const gain = worth(line);
+    if (usefulOnly && !(gain > 0)) continue;
+    const value = gain + tie(line);
+    if (value > score) { best = index; score = value; }
+  }
+  return best;
+}
+
 /** The lines that would add the most damage on this piece (up to three
  *  stats, repeats allowed), picked one at a time, each on top of the last. A
  *  worn piece is weighed without its own lines, which the new ones replace. */
@@ -585,8 +598,7 @@ export function runImprove(game, plan, { rand = Math.random } = {}) {
         const worth = lineWorth(game, p.id);
         for (let k = 0; k < p.fill.lines; k++) {
           if (eqp.enchantLines(p.id, p.copy).length >= MAX_ENCHANTS) break;
-          let b = -1, bv = -Infinity;
-          game.enchantOffers(p.id, p.copy).forEach((o, i) => { const v = worth(o) + tie(o); if (v > bv) { b = i; bv = v; } });
+          const b = bestFillOffer(game.enchantOffers(p.id, p.copy), worth);
           if (b < 0 || !game.pickEnchant(p.id, b, null, p.copy)) break;
         }
       }

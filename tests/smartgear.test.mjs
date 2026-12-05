@@ -8,7 +8,8 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
-import { clearSave } from '../src/game/save.js';
+import { SAVE_KEY } from '../src/config.js';
+import { clearSave, loadGame, saveGame } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { enchantCost, enchantValue } from '../src/game/mastery.js';
@@ -43,6 +44,38 @@ function lateGame() {
 const setCount = (g, id, n) => { g.inventory.remove(id, g.inventory.count(id)); if (n) g.inventory.add(id, n); };
 /** A roll sequence that repeats `rolls` for ever. */
 const scripted = (rolls) => { let i = 0; return () => rolls[i++ % rolls.length]; };
+
+test('automatic upgrades resume after a gear dialog and remember separate settings', () => {
+  const g = newGame('swordsman');
+  let modal = null;
+  g.ui = new Proxy({}, { get: (_target, key) => key === 'modal' ? modal : () => {} });
+  for (const slot of EQUIP_SLOTS) g.equipment.clearSlot(slot);
+  g.inventory.clear();
+  g.equipment.set('weapon', 'jade_sword');
+  g.inventory.add('refine_scroll', 2);
+  g.doTick();
+  assert.equal(g.equipment.refineLevel('jade_sword'), 0);
+
+  assert.equal(g.setAutoUpgrade('refine', true), true);
+  modal = { kind: 'improve' };
+  g.doTick();
+  assert.equal(g.inventory.count('refine_scroll'), 2);
+  modal = null;
+  g.doTick();
+  assert.equal(g.equipment.refineLevel('jade_sword'), 1);
+  assert.equal(g.inventory.count('refine_scroll'), 1);
+  assert.equal(saveGame(g), true);
+
+  const loaded = new Game();
+  assert.equal(loadGame(loaded), true);
+  assert.deepEqual(loaded.autoUpgrade, { refine: true, enchant: false });
+
+  const oldSave = JSON.parse(localStorage.getItem(SAVE_KEY));
+  delete oldSave.settings.autoUpgrade;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(oldSave));
+  assert.equal(loadGame(loaded), true);
+  assert.deepEqual(loaded.autoUpgrade, { refine: false, enchant: false });
+});
 
 // ---------------- Refine ----------------
 

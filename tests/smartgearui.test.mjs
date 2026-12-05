@@ -153,6 +153,11 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   assert.equal(ui.modal.kind, 'improve');
   const out = html(ui.body);
   for (const s of ['Refine to ★9', 'Fill empty enchant lines', 'Feed materials up to Master', 'scrolls', 'Mithril bar', 'What each piece gets', 'Gear mastery: piece by piece…', 'Dismantle spare gear…']) assert.ok(out.includes(s), s);
+  assert.match(out, /Auto refine.*Spends only refine scrolls on attempts up to ★9/);
+  assert.match(out, /Auto enchant.*Spends upgrade stones and coins to fill empty enchant lines/);
+  assert.match(out, /Runs on worn gear after you close this window/);
+  const autoToggles = (body) => all(byClass(body, 'smart-auto-upgrades')[0], (node) => node.tag === 'input');
+  assert.deepEqual(autoToggles(ui.body).map((toggle) => toggle.checked), [false, false]);
   const plan = improvePlan(g);
   assert.ok(out.includes(`${plan.fill.stones.toLocaleString('en-US')} stones · ${plan.fill.coins.toLocaleString('en-US')} coins`), 'the fill step\'s cost');
   const stones = g.inventory.count('upgrade_stone');
@@ -174,6 +179,15 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   openImprove(ui2);
   assert.ok(html(ui2.body).includes('Every safe upgrade is done'));
   assert.ok(!byClass(ui2.body, 'smart-go').length, 'no Improve button');
+  const [refine, enchant] = autoToggles(ui2.body);
+  const setToggle = (toggle, checked) => { toggle.checked = checked; toggle.on.change[0](); };
+  setToggle(refine, true);
+  assert.equal(h.autoUpgrade.refine, true);
+  assert.equal(h.autoUpgrade.enchant, false);
+  setToggle(enchant, true);
+  setToggle(refine, false);
+  openImprove(ui2);
+  assert.deepEqual(autoToggles(ui2.body).map((toggle) => toggle.checked), [false, true]);
 }));
 
 test('a run\'s confirm whose piece has changed is put away, and its button spends nothing', () => withDom(() => {

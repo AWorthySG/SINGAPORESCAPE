@@ -861,7 +861,7 @@ export const CHAPTERS = [
           () => `Lines can be: ${Object.values(ENCHANT_LABELS).join(', ')} (physical damage for weapons and armour that hit, magic for casters). Lines grow with the item's level.`,
           'An **upgrade ward** lets you reroll the three offers. On a full item, a new line replaces one you choose.',
         ],
-        see: ['refining', 'upgrade-materials', 'carry-over', 'glyphs'],
+        see: ['auto-upgrades', 'refining', 'upgrade-materials', 'carry-over', 'glyphs'],
       },
       {
         id: 'glyphs', title: 'Glyphs (the Enchanting skill)',
@@ -897,7 +897,17 @@ export const CHAPTERS = [
           ] },
           'An **upgrade ward** in your pack takes the blow of a drop or a break instead (it is used up, and the attempt counts as a plain failure).',
         ],
-        see: ['enchanting', 'upgrade-materials', 'carry-over'],
+        see: ['auto-upgrades', 'enchanting', 'upgrade-materials', 'carry-over'],
+      },
+      {
+        id: 'auto-upgrades', title: 'Automatic gear upgrades',
+        summary: 'Use the supplies in your pack to refine or enchant worn gear over time.',
+        body: [
+          'Open **Bag → Gear → Improve** to turn on **Auto refine** or **Auto enchant**. They run while you play, pause while you have a gear upgrade window open, and pick up again when you carry the supplies they need.',
+          'Auto refine spends refine scrolls on worn gear up to **★9**. From ★6 an attempt can use up scrolls without adding a star. All automatic attempts keep your current stars and leave upgrade wards in your pack.',
+          'Auto enchant spends upgrade stones and coins to fill empty lines. It picks the best of the offered enchantments for your combat style and keeps all existing lines.',
+        ],
+        see: ['refining', 'enchanting', 'upgrade-materials'],
       },
       {
         id: 'upgrade-materials', title: 'Upgrade stones, wards and scrolls',
