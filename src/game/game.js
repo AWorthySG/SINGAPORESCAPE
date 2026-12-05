@@ -2408,16 +2408,33 @@ export class Game {
     // Steering or dodging: movement is yours; keep shooting whenever in reach.
     if (this._driving || this._dodging) return;
     if (chebyshev(p.x, p.y, npc.x, npc.y) > range) {
-      // Approach / chase a moving target. Ranged attackers only walk as far as
-      // the first tile within reach, not right up to it.
-      if (!a.lastNpcTile || a.lastNpcTile.x !== npc.x || a.lastNpcTile.y !== npc.y || !p.isMoving) {
-        const path = this._plannedWalk(npc, range) ?? findPath(this.pathCfg(), this.playerTile(), npc, { range, maxNodes: 4000 });
-        if (path.length) this.player.setPath(path, this.canRun());
-        else if (!p.isMoving) { this.msg("I can't reach that!"); p.clearAction(); return; }
-        a.lastNpcTile = { x: npc.x, y: npc.y };
+      const avoid = this.autoBattle && this.autoCfg.dodge !== false && this.hazards.length > 0;
+      const from = this.playerTile(), end = p.path.at(-1) || from;
+      const unsafe = ({ x, y }) => this.hazardAt(x, y);
+      const pathUnsafe = avoid && (unsafe(from) || p.path.some(unsafe));
+      const sameTile = a.lastNpcTile?.x === npc.x && a.lastNpcTile.y === npc.y;
+      // A moving target may still be in reach from the existing destination.
+      // Keep the route in that case so small movements don't reverse a step.
+      const stillInReach = this.autoBattle && chebyshev(end.x, end.y, npc.x, npc.y) <= range;
+      if (p.isMoving && a.lastNpcTile && !pathUnsafe && (sameTile || stillInReach)) return;
+      const cfg = this.pathCfg(), opts = { range, maxNodes: 4000 };
+      let path = this._plannedWalk(npc, range) ?? findPath(cfg, from, npc, opts);
+      a.waitingForHazard = false;
+      if (avoid && (unsafe(from) || path.some(unsafe))) {
+        // If the only way into reach crosses a pending strike, hold the safe
+        // ground and keep the target until the marker clears.
+        path = unsafe(from) ? [] : findPath({ ...cfg, grid: null,
+          isBlocked: (x, y) => cfg.isBlocked(x, y) || this.hazardAt(x, y),
+        }, from, npc, opts);
+        a.waitingForHazard = !path.length;
       }
+      if (path.length) p.setPath(path, this.canRun());
+      else if (a.waitingForHazard || (p.isMoving && chebyshev(from.x, from.y, npc.x, npc.y) <= range)) p.stop();
+      else if (!p.isMoving) { this.msg("I can't reach that!"); p.clearAction(); return; }
+      a.lastNpcTile = { x: npc.x, y: npc.y };
       return;
     }
+    a.waitingForHazard = false;
     p.stop();
   }
 
@@ -2436,7 +2453,7 @@ export class Game {
   _keepChasing() {
     const p = this.player, a = p.action;
     if (p.moving || !p.alive || !a || a.type !== 'attack' || !a.npc?.alive) return;
-    if (this._driving || this._dodging || this.playerStun > 0 || this.playerRoot > 0) return;
+    if (this._driving || this._dodging || a.waitingForHazard || this.playerStun > 0 || this.playerRoot > 0) return;
     if (chebyshev(p.x, p.y, a.npc.x, a.npc.y) <= this.attackRange()) return;
     if (this.playMs < (this._chaseRetryAt || 0)) return;
     this._chaseRetryAt = this.playMs + 150;
@@ -6248,7 +6265,7 @@ export class Game {
       return;
     }
     // 1c. Step out of a boss's ground marker, still fighting (see _autoDodge).
-    this._autoDodge();
+    const dodging = this._autoDodge();
     const a = p.action;
     if (a?.type === 'travelboard' || (a?.type === 'ferry' && a.onLand)) {
       const att = this.nearbyNpcs().find((n) => n.alive && n.attackable && !n.ally && n.target === p
@@ -6257,6 +6274,7 @@ export class Game {
       return;
     }
     const fighting = a && a.type === 'attack' && a.npc && a.npc.alive;
+    if (dodging && !fighting) return;   // a new hunt or trip can wait until the dodge lands
     if (bossTrip && !fighting) return;   // keep walking, or wait for the trip to resume after a fight
     if (!fighting && this.routeInfo()?.manualTravel) return;
     // A target we just sent you at that cleared itself without dying was
@@ -6275,7 +6293,7 @@ export class Game {
       if (!inRange) f.since = this.tickCount;              // the stall clock only runs in range
       // The chase clock only runs while you aren't getting any closer, so a long
       // walk to a far target (or a walk without run energy) never gives up early.
-      if (inRange || dist < f.best) { f.chase = this.tickCount; f.best = Math.min(f.best, dist); }
+      if (inRange || a.waitingForHazard || dist < f.best) { f.chase = this.tickCount; f.best = Math.min(f.best, dist); }
       if (tgt.hp < f.hp) { f.hp = tgt.hp; f.since = this.tickCount; }
       // Auto quest leads: on its hunt, drop a monster it doesn't want (unless
       // it is attacking you); on any other step, only fight back.
@@ -6709,6 +6727,7 @@ export class Game {
     let best = null, bd = Infinity;
     for (const n of this.npcs) {
       if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) continue;
+      if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;
       const lvl = n.def.level || 1;
       if (lvl < lo || lvl > cl + 20) continue;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
@@ -6964,6 +6983,7 @@ export class Game {
       if (!n.alive || !n.attackable || n === this._pickSkip) continue;   // (lining up the next foe: not the current one)
       const d = chebyshev(p.x, p.y, n.x, n.y);
       if (d > Math.max(25, range + 2)) continue;   // a Sniper picks off monsters from further still
+      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount && (n.target !== p || d > range)) continue;
       const hunting = n.target === p || !!n.wave || !!n.worldEvent;   // a wave or world event monster is coming for you, whatever its level
       // One auto battle has just run from is left alone until it catches up:
       // a pack that stayed by its home, still set on you, drew a Rogue back
@@ -6987,7 +7007,6 @@ export class Game {
       if (this._autoNearDanger(n.x, n.y)) continue;   // beside something it ran from
       if (deadlyAt(this, n.x, n.y)) continue;          // in a region far above you (autoflow.js)
       if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only && !normalFirst) continue;
-      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;   // only the chosen monster type
       if (this._questTarget && n.npcId !== this._questTarget) continue;       // a quest hunt (e.g. rats for Pest Control)
       if (this._questFamily && n.def.family !== this._questFamily) continue;  // a Slayer task's monster kind

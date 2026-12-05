@@ -202,6 +202,81 @@ test('a monster across water is never chased', () => {
   assert.ok(Math.abs(p.x - x0) <= 1, 'it did not walk off towards it');
 });
 
+test('Auto Battle keeps the chase route when a moving foe stays in reach of its last tile', () => {
+  const { g, p } = arena('swordsman');
+  const n = foe(g, 10, 0);
+  g.autoBattle = true;
+  g.attackNpc(n);
+  const route = p.path;
+  assert.ok(route.length);
+  n.x = n.tx = n.x - 1;
+  g.resolvePlayerAction();
+  assert.equal(p.path, route, 'no new path or mid-step reversal');
+});
+
+test('Auto Battle takes a safe approach around a pending strike when there is room', () => {
+  const { g, p } = arena('swordsman');
+  const n = foe(g, 9, 0);
+  g.autoBattle = true;
+  g.hazards.push({ cx: p.x + 4, cy: p.y, r: 2, npc: n });
+  g.attackNpc(n);
+  const route = [g.playerTile(), ...p.path];
+  assert.ok(p.isMoving, 'found a route around the marker');
+  assert.ok(route.every((tile) => !g.hazardAt(tile.x, tile.y)));
+  assert.ok(chebyshev(route.at(-1).x, route.at(-1).y, n.x, n.y) <= g.attackRange());
+});
+
+test('a melee dodge holds safe ground until the boss marker clears, then resumes the same fight', () => {
+  const { g, p } = arena('swordsman');
+  const boss = foe(g, 1, 0);
+  boss.def = { ...boss.def, boss: true };
+  boss.tick = () => {};
+  g.autoCfg.abilities = false;
+  g.toggleAutoBattle(true);
+  g.attackNpc(boss);
+  g.hazards.push({ cx: boss.x, cy: boss.y, r: g.attackRange() + 1, npc: boss,
+    kind: 'blast', fireTick: g.tickCount + 20 });
+  let safe = null;
+  run(g, 18, () => {
+    assert.equal(target(g), boss);
+    if (!safe && !p.isMoving && !g.hazardAt(p.x, p.y)) safe = { x: p.x, y: p.y };
+    if (safe) {
+      assert.ok(!p.isMoving, 'does not walk back into the marker');
+      assert.deepEqual(g.playerTile(), safe);
+    }
+  });
+  assert.ok(safe, 'the dodge got out of the marker');
+  const hp = boss.hp;
+  run(g, 16);
+  assert.equal(target(g), boss);
+  assert.ok(boss.hp < hp, 'attacks resume when the marker clears');
+});
+
+test('a selected monster type also filters travel to the next fight', (t) => {
+  const { g } = arena('swordsman');
+  g.fightLevel = () => 20;
+  g._autoBandLo = () => 10;
+  g.autoBattle = true;
+  g.autoCfg.priority = 'normal';
+  g.autoCfg.target = 'rat';
+  foe(g, 8, 0);
+  const travel = t.mock.method(g, 'travelToTile', () => true);
+  g._autoBattleTick();
+  assert.equal(travel.mock.callCount(), 0, 'the goblin does not draw Auto Battle away');
+  const rat = foe(g, 8, 3, { id: 'rat' });
+  assert.equal(g._autoHeadToLevel(), true);
+  assert.deepEqual(travel.mock.calls[0].arguments[0], { x: rat.x, y: rat.y });
+});
+
+test('a skipped attacker is left at a distance and answered when it comes in reach', () => {
+  const { g, p } = arena('swordsman');
+  const n = foe(g, 8, 0, { attacking: true });
+  g._autoSkip.set(n.entityId, g.tickCount + 40);
+  assert.equal(g._autoPickTarget(), null);
+  n.x = n.tx = p.x + 1;
+  assert.equal(g._autoPickTarget(), n);
+});
+
 test('at night auto battle fights sleeping monsters, finishes fleeing prey and answers pack kin', () => {
   const { g } = arena('swordsman');
   g.playMs = 0;   // midnight
