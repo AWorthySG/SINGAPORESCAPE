@@ -1,5 +1,6 @@
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
-import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
 import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
@@ -8,8 +9,7 @@ import { rollNodeJackpot, tallyWhole } from './jackpot.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-// The same placed objects serve the map, direct interactions and the skill guide.
-export function placeIslandTrades(world) {
+function placeIslandSites(world, groups, supplemental = false) {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
   const danger = spawnDanger(width, mapHeight, world.npcSpawns);
@@ -17,7 +17,11 @@ export function placeIslandTrades(world) {
   const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const reach = reachableFrom(width, mapHeight, origins, canWalk);
   const occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
-  const site = (id, sx, sy, spaced = false) => {
+  if (supplemental) for (const o of world.objects) {
+    const origin = o.gatheringOrigin || o.miningOrigin;
+    if (origin) occupied.add(world.idx(origin.x, origin.y));
+  }
+  const site = (id, sx, sy, spaced = supplemental) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
     const essence = id === 'essence_crystal', checkReach = geographic || essence;
@@ -30,8 +34,8 @@ export function placeIslandTrades(world) {
         const i = world.idx(x, y);
         if (occupied.has(i) || (checkReach && danger[i]) || (checkReach && !gatheringFits(def, zone))) continue;
         const terrain = world.terrainAt(x, y);
-        if (def.blocking && (terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || terrain === TERRAIN.WATER
-          || (checkReach && !keepsLane(x, y, width, canWalk)))) continue;
+        if ((spaced || def.blocking) && (terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || terrain === TERRAIN.WATER)) continue;
+        if (def.blocking && checkReach && !keepsLane(x, y, width, canWalk)) continue;
         // Leave enough room to see and click neighbouring work sites.
         if (spaced && world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) => o.def.skill || gatheringSource(o.def))) continue;
         const standing = approaches.filter(([dx, dy]) => {
@@ -44,9 +48,11 @@ export function placeIslandTrades(world) {
       }
     }
   };
-  for (const { objId, sites } of [...FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]) {
+  for (const { objId, sites } of groups) {
     for (const [x, y] of sites) site(objId, x, y);
   }
+  if (supplemental) return;
+
   for (const { objId, x, y } of Object.values(TRADE_WORKSHOPS)) site(objId, x, y, true) || site(objId, x, y);
 
   const placed = new Map();
@@ -68,6 +74,16 @@ export function placeIslandTrades(world) {
     world.rememberGatheringOrigin(nodes[0], { x: table.x - 2, y: table.y });
     world.rememberGatheringOrigin(nodes.at(-1), { x: table.x + 2, y: table.y });
   }
+}
+
+// The same placed objects serve the map, direct interactions and the skill guide.
+export function placeIslandTrades(world) {
+  placeIslandSites(world, [...ORIGINAL_FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]);
+}
+
+// Install new sites after historical scenery and resource placement.
+export function placeSupplementalIslandTrades(world) {
+  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES], true);
 }
 
 export function resolveForage(game, { obj }) {

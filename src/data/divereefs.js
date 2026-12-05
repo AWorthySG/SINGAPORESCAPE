@@ -38,6 +38,7 @@ export function placeDiveSpots({ T, width: W, height: H, get, inB, isFree, place
   const shore = (x, y) => inB(x, y) && get(x, y) === T.WATER && isFree(x, y) && !byStation(x, y)
     && N4.some(([dx, dy]) => stand(x + dx, y + dy));
   for (const s of DIVE_SPOTS) {
+    if (!s.rect) continue;
     const [x0, y0, x1, y1] = s.rect, all = [];
     for (let y = y0 + 2; y <= y1 - 2; y++) for (let x = x0 + 2; x <= x1 - 2; x++) if (shore(x, y)) all.push([x, y]);
     for (let tries = 0; tries < 200 && all.length; tries++) {

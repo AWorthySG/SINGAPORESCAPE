@@ -17,7 +17,7 @@ import { itemIconSVG, hasIcon } from '../src/render/icons.js';
 import * as R from '../src/game/rounds.js';
 import { resolveSmith } from '../src/game/skilling.js';
 
-const METALS = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal'];
+const METALS = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal', 'empyrean'];
 const SPECIALS = ['incendiary_rounds', 'frost_rounds', 'shock_rounds'];
 
 function gunner(cls = 'pistoler') {
@@ -43,7 +43,7 @@ function topHit(g, npc) {
   return Math.max(...landed);
 }
 
-test('rounds: twelve metal tiers and three special rounds, stackable ammo, strongest last', () => {
+test('rounds: thirteen metal tiers and three special rounds, stackable ammo, strongest last', () => {
   let prev = 0;
   for (const m of METALS) {
     const it = ITEMS[`${m}_rounds`];

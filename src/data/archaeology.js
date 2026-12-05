@@ -19,28 +19,29 @@
 // objects.js, items.js and trades-style recipe lists read the tables here, and
 // digsites.js places the sites.
 
-import { TOOL_TIERS } from './tooltiers.js';
+import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
 import { RESTORED_ACCESSORIES } from './accessories.js';
 
 export const DIG_TAG = 'trowel';
+export const EMPYREAN_ARCHIVE = 'empyrean_archive';
 
 // ---------------- Trowels ----------------
 // One per tool tier: the same levels and speed, double-find and rare-find
 // bonuses as the pickaxes (tooltiers.js). The first five are sold at the
 // Kampong General Store; the rest are crafted at a crafting table from two of
 // the tier's bars and four of the site material before it (`from`).
-const TROWEL_FROM = [null, null, null, null, null, 'porcelain_shard', 'bronze_fragment', 'jade_bead', 'ship_nail', 'star_glass', 'rift_amber', 'gold_leaf'];
+const TROWEL_FROM = [null, null, null, null, null, 'porcelain_shard', 'bronze_fragment', 'jade_bead', 'ship_nail', 'star_glass', 'rift_amber', 'gold_leaf', 'gold_leaf'];
 const TROWEL_ART = ['bronze_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'mithril_pickaxe', 'adamant_pickaxe', 'rune_pickaxe',
-  'obsidian_pickaxe', 'orichalcum_pickaxe', 'jade_pickaxe', 'starmetal_pickaxe', 'celestial_pickaxe', 'eternal_pickaxe'];
+  'obsidian_pickaxe', 'orichalcum_pickaxe', 'jade_pickaxe', 'starmetal_pickaxe', 'celestial_pickaxe', 'eternal_pickaxe', 'eternal_trowel'];
 export const TROWELS = TOOL_TIERS.map((T, i) => {
   const M = T.metal[0].toUpperCase() + T.metal.slice(1);
   return { id: i ? `${T.metal}_trowel` : 'trowel', name: i ? `${M} trowel` : 'Trowel', tier: i, level: T.level, metal: T.metal,
-    from: TROWEL_FROM[i], artFrom: [TROWEL_ART[i], 'saturate(0.8) brightness(1.05)'] };
+    from: TROWEL_FROM[i], artFrom: [TROWEL_ART[i], T.metal === 'empyrean' ? EMPYREAN_TINT : 'saturate(0.8) brightness(1.05)'] };
 });
 export const SHOP_TROWEL_TIER = 4;
 
 // ---------------- Dig sites and their sets ----------------
-// [id, name, label, level, material, xp, region, [x0, y0, x1, y1], colour, examine,
+// [id, name, label, level, material, xp, region, seeded rectangle (or null for authored tiles), colour, examine,
 //  set id, set name, set title, [[relic id, name, value, examine, sticker, tint] x3]]
 // xp was fitted (measured, not guessed) so each site pays about what the best
 // rock and tree pay an hour at its own level, with auto gather and the best
@@ -97,7 +98,7 @@ const SITES = [
       ['carved_float', 'Carved wooden float', 4000, 'A net float carved like a little fish.', 'bowl', 'sepia(1) saturate(1.6) hue-rotate(-10deg)'],
       ['brass_ship_bell', 'Brass ship bell', 4800, 'A small brass bell, rung to call the boats home.', 'ring_of_kampong', 'sepia(1) saturate(2) brightness(1.1)'],
     ]],
-  // ---- Endgame sites (Archaeology 100-300), in the far regions ----
+  // ---- Endgame sites (Archaeology 100 and up), in the far regions ----
   ['plantation_dig', 'Old nutmeg plantation', 'Plantation', 100, 'bronze_fragment', 680, 'Kranji Farmlands', [402, 92, 536, 176], '#b8905a',
     'The overgrown rows of a nutmeg plantation, and the planter\'s house beside them.',
     'plantation_days', 'Plantation days', 'Planter', [
@@ -147,6 +148,13 @@ const SITES = [
       ['gold_hair_ornament', 'Gold hair ornament', 110000, 'A gold hair ornament shaped like a flower in bloom.', 'starlit_pendant', 'sepia(1) saturate(3) brightness(1.15)'],
       ['temasek_coin_hoard', 'Hoard of Temasek coins', 135000, 'A little jar full of coins from the days of Temasek.', 'reward_casket_hard', 'sepia(1) saturate(2.4) brightness(1.1)'],
     ]],
+  [EMPYREAN_ARCHIVE, 'Empyrean archive', 'Archive trench', EMPYREAN_LEVEL, 'prism_glass', 3650, 'The Celestial Peaks', null, '#b1b6f5',
+    'A mountainside archive where early surveyors kept their instruments and measured the light.',
+    'peak_surveyors', 'Surveyors of the Peaks', 'Peaks Surveyor', [
+      ['surveyors_rain_gauge', 'Surveyor\'s rain gauge', 145000, 'A brass cylinder marked with the rainfall from a particularly wet season.', 'jug', 'sepia(.8) saturate(1.6)'],
+      ['etched_cloud_atlas', 'Etched cloud atlas', 172000, 'A sheet of prism glass etched with the silhouettes of passing clouds.', 'star_chart_tile', 'hue-rotate(45deg) brightness(1.15)'],
+      ['empyrean_survey_lens', 'Empyrean survey lens', 208000, 'A polished lens that separates sunlight into strands of blue and lavender.', 'glass_orb', 'hue-rotate(50deg) saturate(1.6)'],
+    ]],
 ];
 
 const SUPPLEMENTAL_DIG_SITES = new Set(['changi_village_dig', 'mandai_kiln_dig']);
@@ -164,7 +172,7 @@ export const DIG_SITE_SIZE = 5;   // dig spots a site holds, together
 // A dig's chance of an encrusted relic (more with a better trowel's rare-find
 // share), and how much each finished museum set adds to it.
 export const RELIC_CHANCE = 0.04;
-export const RELIC_SET_BONUS = 0.02;   // +2% of the chance per finished set (modest: all twelve add a quarter)
+export const RELIC_SET_BONUS = 0.02;   // +2% of the chance per finished set
 // Restoring: an encrusted relic and two of its site's material, at a
 // restoration bench, with a brush. Its XP is RESTORE_XP_MULT times the site's
 // dig XP over the relic chance, times the site's RESTORE_TUNE, so restoring the
@@ -173,16 +181,15 @@ export const RELIC_SET_BONUS = 0.02;   // +2% of the chance per finished set (mo
 // (tools/balance/productionxp.mjs puts Smithing, Crafting and Fletching at
 // 0.99-1.01 of their gathering). The tune is measured, not guessed: at the
 // higher sites the better trowels' rare-find share turns up more relics an hour
-// (up to 60% more with an eternal trowel), so their relics each pay less. Each
-// site is fitted at its own level (the riverside godowns at 30, the kelong posts
-// at 99, the Palace of Temasek at 500, as tests/archaeology.test.mjs checks
-// them: 0.95-1.05 there).
+// (up to 65% more with an Empyrean trowel), so their relics each pay less. Each
+// site is fitted at a representative level (tests/archaeology.test.mjs).
 export const RESTORE_INPUT = 2;
 export const RESTORE_XP_MULT = 4.5;
 export const RESTORE_TUNE = {
   kampong_ruins: 1.06, coastal_midden: 1.07, river_godowns: 1.07, ubin_dig: 1.07, fort_canning_dig: 1.08, kelong_dig: 1.08,
   plantation_dig: 1.02, hermit_camp: 0.94, old_shipyard: 0.87, stargazer_terrace: 0.84, buried_courtyard: 0.79, temasek_palace_dig: 0.82,
   changi_village_dig: 1.08, mandai_kiln_dig: 1.02,
+  [EMPYREAN_ARCHIVE]: 0.79,
 };
 /** A relic of site `s` restored: its XP as listed (before the rates). */
 export const restoreXp = (s) => Math.round(RESTORE_XP_MULT * s.xp / RELIC_CHANCE * (RESTORE_TUNE[s.id] || 1));
@@ -208,6 +215,7 @@ const MATERIALS = {
   star_glass: ['Star glass', 380, 'A fleck of dark glass with tiny stars caught in it.', ['molten_glass', 'hue-rotate(220deg) saturate(1.6) brightness(0.8)']],
   rift_amber: ['Rift amber', 520, 'Violet amber from the Rift, warm to the touch.', ['phoenix_ember', 'hue-rotate(240deg) saturate(1.2)']],
   gold_leaf: ['Gold leaf', 720, 'A curl of beaten gold from the palace walls.', ['gold_bar', 'brightness(1.15)']],
+  prism_glass: ['Prism glass', 980, 'A weathered shard from the Empyrean archive that throws a narrow ribbon of colour. Enchanters set it into charms.', ['star_glass', 'hue-rotate(36deg) brightness(1.2)']],
 };
 /** Every Archaeology item, for items.js: the site materials, the relics (both
  *  encrusted and restored), the trowels and the brush. ('clay' and 'granite'

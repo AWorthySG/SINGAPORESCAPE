@@ -21,6 +21,7 @@ import { SKILLS } from '../src/data/skills.js';
 import { SPELLS } from '../src/data/magic.js';
 import { PRAYERS, blessingCost } from '../src/data/prayers.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
+import { GLYPH_KIND_IDS, charmId, glyphId } from '../src/data/enchanting.js';
 
 test('OSRS xp table matches known values', () => {
   assert.equal(xpForLevel(1), 0);
@@ -274,12 +275,28 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('each item has its own sticker artwork and the item files match the registry', () => {
+test('item sticker files match the registry, with tinted variants and Empyrean glyph vectors', () => {
+  const tintedVariants = [
+    'jelutong_logs', 'keruing_logs', 'empyrean_logs', 'empyrean_ash',
+    'ochre_clay', 'moonstone', 'moonstone_ring', 'empyrean_ore', 'empyrean_bar', 'empyrean_arrow', 'empyrean_rounds',
+    'lemon_myrtle_leaf', 'rattan_fibre', 'torch_lily_petal', 'rush_fibre', 'silverleaf', 'silverreed',
+    'cloud_ginger_root', 'star_sedge', 'dawnfern_frond', 'dawn_silk',
+    'lemon_myrtle_tea', 'finger_lime_tea', 'silverleaf_tea', 'sunfruit_tea', 'dawn_lily_tea',
+    'rattan_paper', 'rush_paper', 'silverreed_paper', 'star_sedge_paper', 'dawn_silk_paper',
+    'myrtle_quail_rice', 'red_rice_seed', 'red_rice', 'finger_lime_seed', 'finger_lime',
+    'sunfruit_seed', 'sunfruit', 'dawn_lily_seed', 'dawn_lily', 'civet_trail_tonic', 'sunbird_draught', 'empyrean_elixir',
+    'raw_quail', 'civet_fur', 'sunbird_feather', 'simurgh_pinions', 'prism_glass', 'empyrean_trowel',
+    'empyrean_axe', 'empyrean_pickaxe', 'empyrean_rod', 'empyrean_harpoon', 'empyrean_snare', 'empyrean_net', 'empyrean_lobster_pot',
+  ];
+  const constructionDonors = { empyrean_plank: 'arrow_shaft', empyrean_nails: 'barbed_hooks', empyrean_lantern_stand: 'lantern' };
+  const vectorItems = GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]);
+  const variants = new Set([...tintedVariants, ...Object.keys(constructionDonors), ...vectorItems]);
+  const painted = Object.keys(ITEMS).filter((id) => !variants.has(id));
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
-  const expected = Object.keys(ITEMS).map((id) => `item-${id}.webp`).sort();
+  const expected = painted.map((id) => `item-${id}.webp`).sort();
   assert.deepEqual(files, expected);
-  for (const id of Object.keys(ITEMS)) {
+  for (const id of painted) {
     assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, `${id} uses its own sticker`);
     const art = readFileSync(new URL(`../${itemArtSrc(id)}`, import.meta.url));
     assert.equal(art.toString('ascii', 8, 12), 'WEBP', id);
@@ -296,6 +313,24 @@ test('each item has its own sticker artwork and the item files match the registr
       assert.equal(art.readUIntLE(24, 3), 159, `${id} width`);
       assert.equal(art.readUIntLE(27, 3), 159, `${id} height`);
     }
+  }
+  const checkDonor = (id, donor) => {
+    const file = `item-${donor}.webp`;
+    assert.ok(ITEMS[id] && hasIcon(id), `${id} has a vector fallback`);
+    assert.ok(files.includes(file), `${id} borrows a shipped sticker`);
+    assert.equal(itemArtSrc(id), `assets/icons/${file}`);
+    assert.match(itemIconSVG(id), /filter:[^"]+/);
+  };
+  for (const id of tintedVariants) {
+    const [donor, tint] = ITEMS[id].artFrom;
+    checkDonor(id, donor);
+    assert.ok(tint && itemIconSVG(id).includes(`filter:${tint}`), `${id} uses its declared tint`);
+  }
+  for (const [id, donor] of Object.entries(constructionDonors)) checkDonor(id, donor);
+  for (const id of vectorItems) {
+    assert.ok(ITEMS[id] && hasIcon(id), `${id} has a vector icon`);
+    assert.equal(itemArtSrc(id), null);
+    assert.match(itemIconSVG(id), /^<svg /);
   }
   // Painted items still retain a vector fallback.
   assert.ok(hasIcon('logs') && hasIcon('raw_barramundi'));

@@ -1,6 +1,5 @@
-// Endgame Fishing and Cooking (levels 100-300): the six new fishing spots and
-// their fish, and the dishes those fish cook into, which heal a share of your
-// life (and two lend a damage boost, one heals over time).
+// Endgame Fishing and Cooking (levels 100-400): fishing spots, fish, and their
+// dishes, which heal a share of maximum life and can grant brief boosts.
 import { seedRandom, SEED } from './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +9,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { COOKING } from '../src/game/skilling.js';
-import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { DISHES } from '../src/data/cooking.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { chebyshev } from '../src/core/utils.js';
@@ -63,6 +62,8 @@ const TIERS = [
   { lvl: 200, spot: 'moonfish_spot', raw: 'raw_moonfish', dish: 'moonfish_curry', pct: 0.55, zone: 'Punggol Waterway' },
   { lvl: 250, spot: 'rift_eel_spot', raw: 'raw_rift_eel', dish: 'rift_eel_claypot', pct: 0.6, zone: 'Pulau Hantu' },
   { lvl: 300, spot: 'arowana_pool', raw: 'raw_dragon_arowana', dish: 'arowana_feast', pct: 1, zone: 'The Shadow Rift' },
+  { lvl: EMPYREAN_LEVEL, spot: 'empyrean_voidfin_spot', raw: 'raw_empyrean_voidfin', dish: 'empyrean_voidfin_fillets',
+    pct: 1, zone: 'The Shadow Rift', minRate: 1.05 },
 ];
 
 test('endgame fishing spots: a stretch of each in its region, on the shore, every spot reachable', () => {
@@ -200,11 +201,11 @@ test('endgame dishes heal a share of maximum life', () => {
   assert.equal(g.player.hp, 1 + ITEMS.shark.heal);
 });
 
-test('sambal sailfish and the arowana feast boost damage for a minute; moonfish curry heals over time', () => {
+test('endgame meals boost damage for a minute or heal over time', () => {
   const g = newGame();
   setLevel(g, 'hitpoints', 300);
   const dmg0 = g.perkMods().dmg || 0;
-  for (const [dish, boost] of [['sambal_sailfish', 0.05], ['arowana_feast', 0.1]]) {
+  for (const [dish, boost] of [['sambal_sailfish', 0.05], ['arowana_feast', 0.1], ['empyrean_voidfin_fillets', 0.12]]) {
     g.meal = null;
     g.inventory.add(dish, 1);
     g.eatItem(g.inventory.slots.findIndex((s) => s?.id === dish));
@@ -244,7 +245,7 @@ test('endgame Fishing XP an hour: each spot well ahead of the best before it, at
   // A short run at each spot with XP pinned, against the spot before at the
   // same level, so the past-99 XP bonus (and the bigger catches of a high
   // level) count the same for both. Measured at noon: the moonfish's night
-  // bonus is on top. (Each step is ~1.3x; the bar leaves room for the dice.)
+  // bonus is on top. Empyrean makes a smaller step than the earlier tiers.
   // Use the best tier for the spot's tool at the tested level.
   const TICKS = 400;
   const rate = (spotId, lvl) => {
@@ -274,7 +275,7 @@ test('endgame Fishing XP an hour: each spot well ahead of the best before it, at
   let prev = 'manta_spot';
   for (const t of TIERS) {
     const before = rate(prev, t.lvl), now = rate(t.spot, t.lvl);
-    assert.ok(now >= before * 1.25, `${t.spot}: ${Math.round(now)} xp/h vs ${prev} ${Math.round(before)} at level ${t.lvl}`);
+    assert.ok(now >= before * (t.minRate ?? 1.25), `${t.spot}: ${Math.round(now)} xp/h vs ${prev} ${Math.round(before)} at level ${t.lvl}`);
     prev = t.spot;
   }
 });

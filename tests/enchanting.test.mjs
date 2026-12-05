@@ -77,7 +77,9 @@ const never = () => 0.999;
 
 // ---------------- The tables ----------------
 
-test('every glyph kind has six tiers and three charms, each an item with a recipe; ids parse back', () => {
+test('every glyph kind has seven tiers and four charms, each an item with a recipe; ids parse back', () => {
+  assert.equal(GLYPH_TIERS.length, 7);
+  assert.equal(CHARM_GRADES.length, 4);
   // The first six, then the second circle of seven and the four chance kinds.
   assert.equal(Object.keys(GLYPH_KINDS).length, 17);
   assert.deepEqual(Object.keys(GLYPH_KINDS).slice(0, 6), ['ember', 'frost', 'storm', 'ward', 'thorns', 'renewal'], 'the first six keep their ids and order');
@@ -97,7 +99,9 @@ test('every glyph kind has six tiers and three charms, each an item with a recip
       const id = charmId(kind, G.id);
       assert.ok(ITEMS[id]?.charm, id);
       assert.equal(parseCharm(id).kind, kind);
-      assert.ok(ENCHANT_RECIPES.some((x) => x.result === id && x.inputs.some(([i]) => i === G.relic)), `${id} takes an Archaeology find`);
+      const recipe = ENCHANT_RECIPES.find((x) => x.result === id);
+      assert.ok(recipe?.inputs.some(([i]) => i === G.relic), `${id} takes an Archaeology find`);
+      assert.ok(recipe.inputs.every(([i]) => ITEMS[i]), `${id}'s inputs are items`);
     }
   }
   // Runes for Magic come from essence.
@@ -108,7 +112,7 @@ test('every glyph kind has six tiers and three charms, each an item with a recip
   assert.equal(new Set(ENCHANT_RECIPES.map((r) => r.result)).size, ENCHANT_RECIPES.length, 'one recipe an item');
   // Tiers climb in level and power, into the late game.
   for (let i = 1; i < GLYPH_TIERS.length; i++) assert.ok(GLYPH_TIERS[i].level > GLYPH_TIERS[i - 1].level && GLYPH_TIERS[i].power > GLYPH_TIERS[i - 1].power);
-  assert.ok(GLYPH_TIERS.at(-1).level >= 250);
+  assert.equal(GLYPH_TIERS.at(-1).level, 400);
   // No real-world religious marks: the icons are flames, snowflakes, sparks, shields, sprigs and leaves.
   for (const kind of Object.keys(GLYPH_KINDS)) assert.ok(itemIconSVG(glyphId(kind, 1)).includes(`assets/icons/item-${glyphId(kind, 1)}.webp`), `${kind}: its sticker`);
 });
@@ -200,6 +204,46 @@ test('the table makes runes from essence at the making XP; "Enchant all here" ma
   g.startRecipe('enchanting', ENCHANT_RECIPES.find((x) => x.result === glyphId('ember', 1)), t, 1);
   for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
   assert.equal(g.inventory.count(glyphId('ember', 1)), 1);
+});
+
+test('Empyrean glyphs and charms use the new gathering chains at the table and survive a save', () => {
+  const g = newGame(), t = table(g), weapon = g.equipment.get('weapon');
+  const glyph = glyphId('ember', 7), charm = charmId('ward', 'empyrean');
+  const make = (r) => {
+    g.startRecipe('enchanting', r, t, 1);
+    for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
+  };
+  setLevel(g, 'enchanting', 399);
+  standBy(g, t);
+  for (const [id, ingredients] of [
+    [glyph, ['empyrean_ore', 'empyrean_nacre', 'dawn_silk_paper']],
+    [charm, ['prism_glass', 'simurgh_pinions']],
+  ]) {
+    const r = ENCHANT_RECIPES.find((entry) => entry.result === id);
+    assert.equal(r.level, 400);
+    assert.ok(ingredients.every((item) => r.inputs.some(([input]) => input === item)));
+    for (const [item, qty] of r.inputs) g.inventory.add(item, qty);
+    make(r);
+    assert.equal(g.inventory.count(id), 0);
+  }
+  setLevel(g, 'enchanting', 400);
+  for (const id of [glyph, charm]) {
+    const r = ENCHANT_RECIPES.find((entry) => entry.result === id);
+    make(r);
+    assert.equal(g.inventory.count(id), 1);
+  }
+  for (const id of ['empyrean_ore', 'empyrean_nacre', 'dawn_silk_paper', 'prism_glass', 'simurgh_pinions']) {
+    assert.equal(g.inventory.count(id), 0);
+  }
+  assert.ok(g.enchanting.bind(weapon, glyph));
+  assert.ok(g.enchanting.useCharm(g.inventory.slots.findIndex((slot) => slot?.id === charm)));
+  assert.ok(g.enchanting.power().ember > glyphPower(6));
+  assert.equal(g.enchanting.power().ward, glyphPower(7));
+  assert.ok(saveGame(g));
+  const reloaded = new Game();
+  assert.ok(loadGame(reloaded));
+  assert.deepEqual(reloaded.enchanting.on(weapon), [{ k: 'ember', t: 7, e: 0 }]);
+  assert.equal(reloaded.enchanting.charm.id, charm);
 });
 
 // ---------------- Binding ----------------
@@ -556,10 +600,12 @@ test('the new kinds: each has a rune that exists, its own rune mix, plain words 
     mixes.add(mix);
     assert.ok(/^#[0-9a-f]{6}$/.test(K.color) && /^#[0-9a-f]{6}$/.test(K.hi) && K.what.length > 20);
     for (const T of GLYPH_TIERS) assert.ok(fxText(kind, T.power).length > 10, `${kind} ${T.n}: says what it does`);
-    for (const id of [...GLYPH_TIERS.map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.map((G) => charmId(kind, G.id))]) {
+    for (const id of [...GLYPH_TIERS.slice(0, 6).map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.slice(0, 3).map((G) => charmId(kind, G.id))]) {
       assert.ok(existsSync(new URL(`../assets/icons/item-${id}.webp`, import.meta.url)), `${id}: its icon file`);
       assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`), `${id}: drawn from its sticker`);
     }
+    assert.match(itemIconSVG(glyphId(kind, 7)), /^<svg.*#a5dfe2/s, 'a distinct Empyrean glyph rim');
+    assert.match(itemIconSVG(charmId(kind, 'empyrean')), /^<svg.*#a5dfe2/s, 'a distinct Empyrean charm rim');
   }
   // A two-rune kind takes half its runes (rounded up) of each.
   assert.deepEqual(kindRunes('gale', 25), [['air_rune', 13], ['water_rune', 13]]);

@@ -662,10 +662,11 @@ test('death ends the mode: plain auto gather carries on near where you wake, nev
   const g = fresh();
   g.inventory.add('bronze_axe', 1);
   g.inventory.add('coins', 100);
-  g.skills.xp.woodcutting = xpForLevel(99);   // magic trees, up in Bukit Timah
+  g.skills.xp.woodcutting = xpForLevel(75);   // magic trees, up in Bukit Timah
   assert.ok(startLifeSkill(g, 'woodcutting'));
   const tree = arrive(g);
   assert.equal(tree.objId, 'magic_tree');
+  assert.ok(near(tree, g.world.respawnPoint) > 30, 'the tree stands beyond the town gathering range');
   const faresBeforeDeath = rides(g);
   g.playerDeath();
   assert.equal(g.autoGatherBest, null, 'it used to walk (or ride) you straight back to where you fell');

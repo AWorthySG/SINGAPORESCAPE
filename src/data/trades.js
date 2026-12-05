@@ -6,7 +6,7 @@
 //   Hunter     work traps and trails out in the wild for feathers, meat and hides.
 
 import { PROFESSION_FLETCH } from './professions.js';
-import { TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { towardTop } from './xp.js';
 import { BEE_POTIONS } from './beekeeping.js';
 import { TRADE_CROPS } from './islandTrades.js';
@@ -23,16 +23,18 @@ export const CROPS = [
   TRADE_CROPS[0],
   ['sweet_potato', 'Sweet potato', 18, 100, 18, 14, [3, 6], 7, 16, '#c06a8a'],
   ['sireh_leaf', 'Sireh leaf', 22, 110, 22, 17, [2, 5], 0, 24, '#3a8a3a'],
+  ['red_rice', 'Red rice', 26, 120, 24, 18, [3, 5], 0, 30, '#b75c43'],
   ['tongkat_ali', 'Tongkat ali', 30, 130, 28, 22, [2, 5], 0, 36, '#a86a3a'],
   ['misai_kucing', 'Misai kucing', 38, 150, 35, 28, [2, 5], 0, 50, '#b8a0e0'],
   TRADE_CROPS[1],
   ['hempedu_bumi', 'Hempedu bumi', 46, 170, 44, 34, [2, 5], 0, 64, '#5a9a4a'],
   ['butterfly_pea', 'Butterfly pea', 54, 190, 52, 40, [2, 5], 0, 80, '#3a5ad8'],
   ['rambutan', 'Rambutan', 60, 210, 60, 46, [3, 7], 14, 70, '#e0402a'],
+  ['finger_lime', 'Finger lime', 68, 230, 69, 53, [3, 5], 15, 114, '#bb9d43'],
   ['ginseng', 'Ginseng', 70, 240, 72, 56, [2, 4], 0, 130, '#e0c080'],
   ['mangosteen', 'Mangosteen', 80, 270, 85, 66, [3, 6], 20, 120, '#7a2a5a'],
   ['durian', 'Durian', 95, 320, 105, 82, [2, 4], 30, 220, '#b8a83a'],
-  // Endgame crops (Farming 100-300), slotted in level order (seedFor in npcs.js
+  // Endgame crops, slotted in level order (seedFor in npcs.js
   // takes the last crop at or under a monster's level). Every seed is sold at
   // the farm shop. Each tier earns about 35% more XP a patch an hour than the
   // best crop you could grow before it (tests/hunt-farm-herb.test.mjs).
@@ -44,8 +46,17 @@ export const CROPS = [
   ['starbloom', 'Starbloom', 200, 480, 855, 684, [2, 4], 0, 1900, '#7a8af0'],
   ['peach_of_immortality', 'Peach of immortality', 220, 540, 300, 240, [1, 3], 60, 2400, '#f8a0a0'],
   ['moon_orchid', 'Moon orchid', 250, 540, 1462, 1170, [2, 4], 0, 2800, '#d8d0f8'],
+  ['sunfruit', 'Sunfruit', 275, 570, 1630, 1304, [2, 4], 72, 3300, '#f4b25a'],
   ['eternal_lotus', 'Eternal lotus', 300, 600, 3230, 2584, [1, 3], 0, 4000, '#f5c84a'],
+  ['dawn_lily', 'Dawn lily', EMPYREAN_LEVEL, 680, 5380, 4304, [1, 3], 0, 6200, '#ffcda8'],
 ];
+// Use the painted seed, harvest and growth frames of a crop with the same growth habit.
+export const CROP_ART = {
+  red_rice: ['pandan_leaves', 'hue-rotate(-88deg) saturate(.88)'],
+  finger_lime: ['calamansi', 'hue-rotate(35deg) saturate(.85)'],
+  sunfruit: ['golden_durian', 'hue-rotate(-24deg) brightness(1.13)'],
+  dawn_lily: ['eternal_lotus', 'hue-rotate(-57deg) saturate(1.25) brightness(1.08)'],
+};
 // Farming parity (Nov 2026): a farm worked by auto gather earned about a
 // hundredth of what Mining, Woodcutting or Fishing did an hour, so every crop
 // pays FARM_XP_MULT times its listed planting and harvest XP (as GATHER_XP_MULT
@@ -67,8 +78,8 @@ export const CROPS = [
 // as they always did.)
 export const FARM_XP_MULT = 49;
 export const CROP_XP_TUNE = {
-  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, sweet_potato: 0.39, sireh_leaf: 0.49,
-  tongkat_ali: 0.56, misai_kucing: 0.64, hempedu_bumi: 1.06, butterfly_pea: 1.11, rambutan: 0.9, ginseng: 1.28,
+  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
+  tongkat_ali: 0.56, misai_kucing: 0.64, hempedu_bumi: 1.06, butterfly_pea: 1.11, rambutan: 0.9, finger_lime: 1.04, ginseng: 1.28,
   mangosteen: 0.96, durian: 1.3,
 };
 for (const c of CROPS) {
@@ -127,13 +138,16 @@ export const POTIONS = {
     desc: '+15% chance of a second Hunter catch, for 10 minutes.', artFrom: ['strength_potion', 'sepia(0.7) saturate(1.2)'] },
   prospectors_brew: { name: "Prospector's brew", level: 75, xp: 170, inputs: [['ginseng', 1], ['granite', 1], ['vial', 1]], group: 'prospector', fx: { mineYield: 0.15 }, ms: 10 * MIN, color: '#c0a060',
     desc: '+15% chance of double ore when mining, for 10 minutes.', artFrom: ['attack_potion', 'sepia(0.8) saturate(1.4) hue-rotate(10deg)'] },
+  civet_trail_tonic: { name: 'Civet trail tonic', level: 80, xp: 205, inputs: [['finger_lime', 1], ['civet_fur', 1], ['torch_lily_petal', 1], ['vial', 1]],
+    group: 'tracker', fx: { huntYield: 0.22 }, ms: 10 * MIN, color: '#a58141',
+    desc: '+22% chance of a second Hunter catch, for 10 minutes.', artFrom: ['strength_potion', 'sepia(.65) hue-rotate(17deg) saturate(1.3)'] },
   elixir_of_temasek: { name: 'Elixir of Temasek', level: 110, xp: 420,
     inputs: [['super_attack', 1], ['super_strength', 1], ['super_defence', 1], ['lingzhi', 1], ['hornbill_casque', 1]],
     group: 'elixir', fx: { crit: 0.08, dmg: 0.2, reduce: 0.14 }, ms: 10 * MIN, color: '#f0c040' },
   immortal_elixir: { name: 'Immortal elixir', level: 180, xp: 950,
     inputs: [['elixir_of_temasek', 1], ['snow_lotus', 1], ['peach_of_immortality', 1], ['qilin_mane', 1]],
     group: 'elixir', fx: { dmg: 0.3, reduce: 0.2, crit: 0.12, heal: 0.5 }, ms: 10 * MIN, color: '#fff0a0' },
-  // ---- Endgame brews (Herblore 100-300): an endgame crop, a Hunter catch and
+  // ---- Endgame brews: an endgame crop, a Hunter catch and
   // an ash from the endgame logs. Each has a group of its own, so it stacks
   // with the older potions (as the elixirs do). New effect keys, all read by
   // the combat code through perkMods: haste (attack speed, a fraction), boss
@@ -150,6 +164,10 @@ export const POTIONS = {
     group: 'garuda', fx: { boss: 0.25 }, ms: 8 * MIN, color: '#7a8af0' },
   naga_elixir: { name: 'Naga elixir', level: 250, xp: 1745, inputs: [['moon_orchid', 1], ['naga_scale', 1], ['ghost_ash', 1]],
     group: 'naga', fx: { lifesteal: 0.05, maxhp: 0.2 }, ms: 8 * MIN, color: '#3ab08a' },
+  sunbird_draught: { name: 'Sunbird draught', level: 275, xp: 1750, inputs: [['sunfruit', 1], ['sunbird_feather', 1], ['cloud_ginger_root', 1]],
+    group: 'garuda', fx: { boss: 0.25, heal: 0.25 }, ms: 8 * MIN, color: '#f5a258',
+    desc: 'Restores 25% of life immediately and adds 25% boss and champion damage for 8 minutes. Shares a slot with Garuda draught.',
+    artFrom: ['garuda_draught', 'hue-rotate(162deg) saturate(1.22)'] },
   // Everything the five above give, in one, and while it runs it saves you
   // once from death (Game.playerDeath: back on your feet at `revive` of your
   // life, and the elixir is used up). It stands in for the five (`covers`):
@@ -157,6 +175,12 @@ export const POTIONS = {
   phoenix_elixir: { name: 'Phoenix elixir', level: 300, xp: 2360, inputs: [['eternal_lotus', 1], ['phoenix_ember', 1], ['eternal_ash', 1]],
     group: 'phoenix', covers: ['might', 'haste', 'focus', 'garuda', 'naga'], revive: 0.5,
     fx: { dmg: 0.15, haste: 0.15, crit: 0.10, boss: 0.25, lifesteal: 0.05, maxhp: 0.2 }, ms: 10 * MIN, color: '#ff7a2a' },
+  empyrean_elixir: { name: 'Empyrean elixir', level: EMPYREAN_LEVEL, xp: 3260,
+    inputs: [['dawn_lily', 1], ['simurgh_pinions', 1], ['empyrean_ash', 1]],
+    group: 'phoenix', covers: ['might', 'haste', 'focus', 'garuda', 'naga'], revive: 0.65,
+    fx: { dmg: 0.19, haste: 0.18, crit: 0.12, boss: 0.30, lifesteal: 0.065, maxhp: 0.25 }, ms: 10 * MIN, color: '#ffc9ad',
+    desc: 'Boosts offence and life for 10 minutes and revives you once at 65% life. Replaces Phoenix elixir.',
+    artFrom: ['phoenix_elixir', 'hue-rotate(-49deg) saturate(.85) brightness(1.15)'] },
 };
 // Beekeeping's salve and tonic, from the hive's propolis and royal jelly (beekeeping.js).
 Object.assign(POTIONS, BEE_POTIONS);
@@ -177,6 +201,7 @@ export const FLETCH = [
   { result: 'oak_wand', qty: 1, inputs: [['oak_logs', 1]], level: 18, xp: 25, tool: 'knife' },
   { result: 'oak_shortbow', qty: 1, inputs: [['oak_logs', 2]], level: 20, xp: 33, tool: 'knife' },
   { result: 'oak_longbow', qty: 1, inputs: [['oak_logs', 3]], level: 25, xp: 50, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 34, inputs: [['jelutong_logs', 1]], level: 28, xp: 13, tool: 'knife' },
   { result: 'teak_wand', qty: 1, inputs: [['teak_logs', 1]], level: 28, xp: 45, tool: 'knife' },
   { result: 'steel_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['steel_bar', 1]], level: 30, xp: 75 },
   { result: 'willow_shortbow', qty: 1, inputs: [['willow_logs', 2]], level: 35, xp: 66, tool: 'knife' },
@@ -191,7 +216,10 @@ export const FLETCH = [
   { result: 'yew_longbow', qty: 1, inputs: [['yew_logs', 3]], level: 70, xp: 175, tool: 'knife' },
   { result: 'rune_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['rune_bar', 1]], level: 75, xp: 188 },
   { result: 'magic_shortbow', qty: 1, inputs: [['magic_logs', 2]], level: 80, xp: 166, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 44, inputs: [['keruing_logs', 1]], level: 82, xp: 32, tool: 'knife' },
   { result: 'magic_longbow', qty: 1, inputs: [['magic_logs', 3]], level: 85, xp: 250, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 80, inputs: [['empyrean_logs', 1]], level: EMPYREAN_LEVEL, xp: 209, tool: 'knife' },
+  { result: 'empyrean_arrow', qty: 20, inputs: [['arrow_shaft', 20], ['feather', 20], ['empyrean_bar', 1]], level: EMPYREAN_LEVEL + 4, xp: 1950 },
   // Skill chain: decoys that help Hunter (unlocks.js GATHER_CONSUMABLES).
   { result: 'bamboo_decoy', qty: 5, inputs: [['bamboo', 1], ['feather', 5]], level: 25, xp: 35, tool: 'knife' },
 ];
@@ -244,7 +272,7 @@ for (const T of _FLETCH_TIERS) {
   if (T.arrow) FLETCH.push({ result: `${T.k}_arrow`, qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], [`${T.k}_bar`, 1]], level: T.base + 4, xp: Math.round(T.xp * 0.75) });
 }
 
-// Tiered fishing rods, fishing nets and hunting snares (tooltiers.js), iron to eternal:
+// Tiered fishing rods, fishing nets and hunting snares (tooltiers.js):
 // the tier's logs and a bar for the fittings, at the bar's level plus a
 // little. `upgrade` keeps them out of "Fletch all" (autoprocess.js).
 TOOL_TIERS.forEach((T, i) => {
@@ -261,6 +289,10 @@ export const HUNT = {
     gives: [{ id: 'feather', min: 3, max: 8 }, { id: 'raw_chicken', chance: 0.4 }], color: '#caa15a', examine: 'A snare set among the bushes for junglefowl.' },
   squirrel_trap: { name: 'Squirrel trap', level: 12, xp: 50, lowChance: 0.35, highChance: 0.9, depleteChance: 0.15, respawn: 10,
     gives: [{ id: 'squirrel_pelt' }], color: '#a8743a', examine: 'A box trap baited for plantain squirrels.' },
+  quail_covey: { name: 'Quail covey', level: 18, xp: 66, lowChance: 0.32, highChance: 0.88, depleteChance: 0.15, respawn: 11,
+    gives: [{ id: 'raw_quail' }, { id: 'feather', min: 2, max: 5 }], color: '#a4895c',
+    art: 'obj-bird_snare', tint: 'hue-rotate(12deg) saturate(.75)',
+    examine: 'Quail have left little tunnels through the grasses.' },
   lizard_snare: { name: 'Lizard snare', level: 25, xp: 80, lowChance: 0.3, highChance: 0.85, depleteChance: 0.15, respawn: 12,
     gives: [{ id: 'lizard_skin' }], color: '#7a9a4a', examine: 'A noose snare by a sunny rock where lizards bask.' },
   mousedeer_trail: { name: 'Mousedeer trail', level: 40, xp: 120, lowChance: 0.25, highChance: 0.8, depleteChance: 0.15, respawn: 14,
@@ -269,6 +301,9 @@ export const HUNT = {
     gives: [{ id: 'raw_boar_meat' }, { id: 'boar_tusk', chance: 0.15 }], color: '#7a5a3a', examine: 'A covered pit on a wild boar run.' },
   python_trap: { name: 'Python trap', level: 70, xp: 230, lowChance: 0.18, highChance: 0.7, depleteChance: 0.15, respawn: 18,
     gives: [{ id: 'python_skin' }], color: '#8a7a4a', examine: 'A sturdy cage by the riverbank.' },
+  civet_trail: { name: 'Civet trail', level: 80, xp: 278, lowChance: 0.16, highChance: 0.68, depleteChance: 0.14, respawn: 18,
+    gives: [{ id: 'civet_fur' }], color: '#8a8d71', art: 'obj-tiger_trail', tint: 'saturate(.45) hue-rotate(18deg)',
+    examine: 'Small prints circle the fruit trees. Civets leave tufts of fur on the low branches.' },
   // Crocodile, hornbill and qilin spring more often and reset faster than the
   // traps below them, so each tier out-earns the last an hour (the qilin trail
   // used to earn less than a crocodile trap).
@@ -302,10 +337,24 @@ export const HUNT = {
   naga_track: { name: 'Naga track', level: 250, xp: 1830, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
     gives: [{ id: 'naga_scale' }], color: '#3ab08a',
     examine: 'A wide, winding track in the sand, leading down to the haunted shore.' },
+  sunbird_nest: { name: 'Sunbird nest', level: 275, xp: 2090, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'sunbird_feather' }], color: '#f6a24a', art: 'obj-garuda_nest', tint: 'hue-rotate(145deg) saturate(1.18)',
+    examine: 'A pendulous nest that glows at daybreak. A few bright feathers have fallen from it.' },
   phoenix_roost: { name: 'Phoenix roost', level: 300, xp: 2450, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
     gives: [{ id: 'phoenix_ember' }], color: '#ff7a2a',
     examine: 'A scorched ring of stones where a phoenix comes to rest. Still warm.' },
+  simurgh_perch: { name: 'Simurgh perch', level: EMPYREAN_LEVEL, xp: 3450, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'simurgh_pinions' }], color: '#ffd0ab', art: 'obj-phoenix_roost', tint: 'hue-rotate(-57deg) saturate(.88) brightness(1.15)',
+    examine: 'Iridescent flight feathers catch the light where the simurgh rests above the clouds.' },
 };
+
+// Authored sites for the new grounds, in the original world coordinates.
+export const HUNTER_SITES = [
+  { objId: 'quail_covey', sites: [[43, 78], [41, 81], [41, 53], [257, 30], [260, 30]] },
+  { objId: 'civet_trail', sites: [[445, 74], [439, 58], [436, 59], [444, 213], [445, 217]] },
+  { objId: 'sunbird_nest', sites: [[260, 294], [264, 294], [266, 303], [260, 298], [264, 298]] },
+  { objId: 'simurgh_perch', sites: [[441, 342], [441, 346], [440, 320], [440, 324], [437, 333]] },
+];
 
 // Hunter goods worked into archer armour at a crafting table.
 export const HIDE_CRAFT = [

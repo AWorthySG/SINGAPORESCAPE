@@ -14,7 +14,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS, getItem } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
 import { shortNumber } from '../src/core/utils.js';
 import { gatherSources } from '../src/game/skillguide.js';
@@ -125,8 +125,9 @@ test('the estimate matches a headless run: a spot for each fishing tool, an endg
     { id: 'rod_spot', lvl: 60, tools: [best('rod', 60)] },
     { id: 'swordfish_spot', lvl: 99, tools: [best('harpoon', 99)] },
     { id: 'fishing_cage', lvl: 45, tools: ['lobster_pot'] },
-    // Level 819: every cast a big catch (two fish), the eternal rod's +100% speed.
+    // Level 819: every cast a big catch (two fish) with the best tool.
     { id: 'arowana_pool', lvl: 819, tools: [best('rod', 819)] },
+    { id: 'empyrean_voidfin_spot', lvl: 819, tools: [best('harpoon', 819)] },
     { id: 'yew_tree', lvl: 70, tools: [best('axe', 70)], auto: true },
     // A magic tree takes 90 ticks to regrow: a fast chopper walks the grove
     // from one ready tree to the next (about a tenth of the hour at level 819).
@@ -232,31 +233,36 @@ test('a stall and a lone obstacle match a run; a course obstacle, farming and wh
   assert.ok(!gatherSources().some((s) => s.skill === 'farming'), 'farming has no gathering rows (its crops grow on their own clock)');
 });
 
-/** The player at level 819 in Fishing with the best tool of each kind. */
-function topFisher() {
+/** The player at level 819 by default, with their best tool of each kind. */
+function topFisher(lvl = 819) {
   const g = game();
-  setUp(g, 'arowana_pool', 819, ['rod', 'harpoon', 'net', 'lobster_pot'].map(tag => best(tag, 819)));
+  setUp(g, 'arowana_pool', lvl, ['rod', 'harpoon', 'net', 'lobster_pot'].map((tag) => best(tag, lvl)));
   return g;
 }
 
 test('the endgame Fishing ladder climbs an hour at level 819 with the best tools', () => {
   const g = topFisher();
-  const ladder = ['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot', 'arowana_pool'];
+  const ladder = ['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot', 'arowana_pool', 'empyrean_voidfin_spot'];
   const rates = ladder.map((id) => perHour(g, source(id)));
   for (let i = 1; i < ladder.length; i++) {
     assert.ok(rates[i] > rates[i - 1], `${ladder[i]} (${Math.round(rates[i]).toLocaleString()} xp/h) beats ${ladder[i - 1]} (${Math.round(rates[i - 1]).toLocaleString()})`);
   }
-  // For you picks its Fishing spot by the same hour, so it points to the arowana too.
-  const [pick] = trainingFor(g, 'fishing', 1);
-  assert.equal(pick.objIds[0], 'arowana_pool');
-  assert.equal(pick.xph, Math.round(perHour(g, source('arowana_pool'))));
-  assert.equal(pick.rough, false);
+  // For you ranks both of the top fisheries by the same hourly estimates.
+  const picks = trainingFor(g, 'fishing', 2);
+  assert.deepEqual(picks.map((p) => p.objIds[0]), ['empyrean_voidfin_spot', 'arowana_pool']);
+  for (const pick of picks) {
+    assert.equal(pick.xph, Math.round(perHour(g, source(pick.objIds[0]))));
+    assert.equal(pick.rough, false);
+  }
+  const belowEmpyrean = topFisher(EMPYREAN_LEVEL - 1);
+  assert.equal(perHour(belowEmpyrean, source('empyrean_voidfin_spot')), null);
+  assert.equal(trainingFor(belowEmpyrean, 'fishing', 1)[0].objIds[0], 'arowana_pool');
 });
 
 // "≈ 12.7B xp/hr" and the like, back to a number.
 const UNIT = { '': 1, K: 1e3, M: 1e6, B: 1e9 };
 function hourIn(html, name) {
-  const row = html.split('<div class="sg-row').find((r) => r.includes(`<b>${name}`));
+  const row = html.split('<div class="sg-row').slice(1).find((r) => r.includes(`<b>${name}`));
   const m = row?.match(/≈ ([\d.,]+)([KMB]?) xp\/hr/);
   return m ? parseFloat(m[1].replace(/,/g, '')) * UNIT[m[2]] : null;
 }
@@ -267,13 +273,17 @@ test('the Fishing guide shows XP an hour beside XP each, and says what it counts
   assert.match(html, /xp\/hr/);
   const rows = (html.match(/class="sg-row sgx-row/g) || []).length;
   assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows, 'every row a level-819 fisher can fish has one');
-  assert.match(html, /title="With your eternal fishing rod \(\+100% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
+  assert.match(html, /title="With your empyrean fishing rod \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
+  assert.match(html, /title="With your empyrean harpoon \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
   // What it counts is said once above the rows, not only on hover (phones have none).
   assert.match(html, /class="modal-hint sgx-xph-note"><b>≈ xp\/hr<\/b>: about what an hour there pays you now, with auto gather and the best tool you carry\. It counts [^<]*whole schools/);
   const arowana = hourIn(html, getItem('raw_dragon_arowana').name), eel = hourIn(html, getItem('raw_rift_eel').name);
   assert.ok(arowana > eel, `the dragon arowana row (${arowana}) shows more an hour than the rift eel row (${eel})`);
+  const voidfin = hourIn(html, getItem('raw_empyrean_voidfin').name);
+  assert.ok(voidfin > arowana, `the Empyrean voidfin row (${voidfin}) shows more an hour than the dragon arowana row (${arowana})`);
   // The badge is the estimate, shortened for show.
   assert.ok(html.includes(`≈ ${shortNumber(perHour(g, source('arowana_pool')))} xp/hr`));
+  assert.equal(voidfin, hourIn(itemPageHTML(g, 'raw_empyrean_voidfin'), getItem('raw_empyrean_voidfin').name));
   // An item's page shows it on the rows where it's gathered.
   assert.match(itemPageHTML(g, 'raw_dragon_arowana'), /≈ [\d.,]+[KMB]? xp\/hr/);
   // A new fisher: the spots above their level show no figure yet.

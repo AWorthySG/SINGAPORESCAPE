@@ -1,12 +1,12 @@
 // Tiered gathering tools: axes, pickaxes, rods, harpoons, snares, nets and
-// lobster pots for each of the twelve smithing metals. The tier-1 tool of each kind
+// lobster pots for each smithing metal. The tier-1 tool of each kind
 // is the one the game always had (bronze_axe, fishing_rod, harpoon...).
 //
 // A better tool needs a level in its skill to use (the same ladder as the
 // smelting levels and the rocks: obsidian at 100, eternal at 300) and gives:
 //   speed  % more gathers an hour (an extra roll now and then, on top of
 //          GATHER_SPEED in game.js). The owner asked for these to climb to
-//          +100% at eternal (they topped out at +48%).
+//          +100% at eternal (they topped out at +48%). Empyrean extends that ladder.
 //   yield  added to the skill's double-yield chance (double logs, rich seam,
 //          big catch, second Hunter catch)
 //   find   added share on the rare finds (bird's nests, gems, trophy fish,
@@ -16,6 +16,9 @@
 // The best one you carry or wield that you can use is picked for you
 // (src/game/tools.js). items.js builds the items from this table, smithing.js
 // and trades.js their recipes, shops.js sells bronze to adamant.
+
+export const EMPYREAN_LEVEL = 400;
+export const EMPYREAN_TINT = 'sepia(.7) hue-rotate(216deg) saturate(1.8)';
 
 export const TOOL_TIERS = [
   { metal: 'bronze', level: 1, speed: 0, yield: 0, find: 0, value: 1 },
@@ -30,6 +33,7 @@ export const TOOL_TIERS = [
   { metal: 'starmetal', level: 200, speed: 80, yield: 0.06, find: 0.4, value: 2400 },
   { metal: 'celestial', level: 250, speed: 90, yield: 0.08, find: 0.5, value: 3400 },
   { metal: 'eternal', level: 300, speed: 100, yield: 0.1, find: 0.6, value: 5000 },
+  { metal: 'empyrean', level: EMPYREAN_LEVEL, speed: 112, yield: 0.12, find: 0.65, value: 7200, craftOnly: true },
 ];
 
 // The highest tier shops sell (bronze to adamant); the rest are made or dropped.
@@ -64,6 +68,6 @@ export function toolBonusText(t) {
 
 // The logs that go with each metal in a rod or snare (bronze's is plain logs).
 export const TOOL_LOGS = ['logs', 'oak_logs', 'willow_logs', 'maple_logs', 'yew_logs', 'magic_logs',
-  'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs', 'moonwood_logs', 'eternal_heartwood'];
+  'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs', 'moonwood_logs', 'eternal_heartwood', 'empyrean_logs'];
 // Smithing XP per bar at each tier (smithing.js: _SMETALS then _ENDGAME).
-export const TOOL_BAR_XP = [12.5, 25, 37.5, 50, 62.5, 75, 102, 138, 187, 253, 342, 462];
+export const TOOL_BAR_XP = [12.5, 25, 37.5, 50, 62.5, 75, 102, 138, 187, 253, 342, 462, 625];

@@ -57,6 +57,7 @@ import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
 import { LANDMARKS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX, MARKET_OFF_STEP, MARKET_OFF_MAX } from './economy.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
+import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { APIARIES } from './beekeeping.js';
 import { FARMS } from './kampongkeeping.js';
 import { GADGET_KINDS, GRADES } from './tinkering.js';
@@ -867,13 +868,13 @@ export const CHAPTERS = [
         id: 'glyphs', title: 'Glyphs (the Enchanting skill)',
         summary: 'Glyphs bound onto gear: burns, chills, sparks, poison, echoes, lifesteal, crits, pierce, speed, wards, thorns, ripostes, quakes, mending and Faith.',
         body: [
-          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table in Kampong Glam or Kranji. Mine rune essence at deposits across the island, including the outcrop by MacRitchie Reservoir. Glyphs past tier I take a crystal from Mining.',
+          'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table in Kampong Glam or Kranji. Mine rune essence at deposits across the island, including the outcrop by MacRitchie Reservoir. Glyphs past tier I take a crystal from Mining. Tier VII uses Empyrean ore, nacre and dawn-silk paper.',
           () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
-          `**Bind** a glyph onto a piece at the table. Every copy of the item shares it, and an eligible [[carry-over|gear upgrade]] can carry it over. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. Seventeen kinds and six tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP} (about three tier VI glyphs), so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow; Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
+          `**Bind** a glyph onto a piece at the table. Every copy of the item shares it, and an eligible [[carry-over|gear upgrade]] can carry it over. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. ${Object.keys(GLYPH_KINDS).length} kinds and ${GLYPH_TIERS.length} tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP}, so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow; Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
           '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
-          '**Charms** (made with old finds from Archaeology) give a glyph\'s power for ten minutes, one at a time.',
+          '**Charms** give a glyph\'s power for ten minutes, one at a time. Empyrean charms take prism glass from Archaeology and simurgh pinions from Hunter.',
         ],
-        see: ['enchanting', 'refining', 'carry-over'],
+        see: ['enchanting', 'refining', 'carry-over', 'empyrean-life-skills'],
       },
       {
         id: 'tinkering', title: 'Tinkering and gadgets',
@@ -1015,7 +1016,17 @@ export const CHAPTERS = [
           'The life skills lean on each other: logs feed Firemaking, Fletching and Construction (as planks), ore becomes bars for Smithing (and nails for Construction), raw fish and meat go to Cooking, crops to Herblore.',
           () => `Some makes boost another skill. ${Object.entries(GATHER_CONSUMABLES).map(([s, c]) => `${AOrAn(itemName(c.id).toLowerCase())} in your pack adds ${pct(c.double)} double ${SKILL_BY_ID[s].name} yield`).join('; ')}. Herblore brews can raise Fishing, Hunter and Mining yields, and boss-fight meals cook from Hunter meat, farmed herbs and fish.`,
         ],
-        see: ['skills-overview', 'auto-gather'],
+        see: ['skills-overview', 'auto-gather', 'empyrean-life-skills'],
+      },
+      {
+        id: 'empyrean-life-skills', title: 'Empyrean life skills',
+        summary: `Gather and craft beyond Eternal from level ${EMPYREAN_LEVEL}.`,
+        body: [
+          `At **level ${EMPYREAN_LEVEL}** in the relevant skill, you can work Empyrean deposits, trees, fishing spots, reefs and dig sites. Forage for dawnfern, grow dawn lilies or hunt for simurgh pinions. Open a Skill Guide and use **Go** on a source to find a route.`,
+          'Smelt Empyrean ore into bars for gathering tools. Cook voidfin into fillets or brew Empyrean elixir from dawn lilies, simurgh pinions and Empyrean ash.',
+          'Mine ore, dive for nacre and turn dawn silk into paper to make tier VII glyphs. Prism glass and simurgh pinions go into Empyrean charms.',
+        ],
+        see: ['skill-chains', 'glyphs'],
       },
       ...SKILLS.filter((s) => SKILL_UNLOCKS[s.id]).map((s) => ({
         id: `skill-${s.id}`, title: s.name,

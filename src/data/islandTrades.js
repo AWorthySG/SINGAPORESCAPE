@@ -1,4 +1,6 @@
 // Materials and recipes shared by the island's foragers and workshops.
+import { EMPYREAN_LEVEL } from './tooltiers.js';
+
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
     desc: 'Gather wild leaves, flowers and paper fibres from patches across the island.' },
@@ -17,7 +19,7 @@ export const TRADE_WORKSHOPS = {
   papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 53, y: 52 },
 };
 
-export const FORAGE_PATCHES = [
+export const ORIGINAL_FORAGE_PATCHES = [
   { objId: 'mint_verge', name: 'Mint and reeds', label: 'Mint', level: 1, xp: 55, gives: 'wild_mint', fibre: 'paper_reed', picks: 8, respawn: 10,
     sites: [[54, 63], [60, 65], [66, 65]] },
   { objId: 'roselle_thicket', name: 'Roselle thicket', label: 'Roselle', level: 22, xp: 155, gives: 'roselle_calyx', fibre: 'cloudleaf', picks: 8, respawn: 12,
@@ -27,6 +29,20 @@ export const FORAGE_PATCHES = [
   { objId: 'moon_jasmine_bower', name: 'Moon jasmine bower', label: 'Moon jasmine', level: 95, xp: 1120, gives: 'moon_jasmine', fibre: 'golden_bark', picks: 8, respawn: 16,
     sites: [[348, 34], [350, 38], [353, 37]] },
 ];
+
+export const SUPPLEMENTAL_FORAGE_PATCHES = [
+  { objId: 'lemon_myrtle_verge', name: 'Lemon myrtle verge', label: 'Myrtle', level: 18, xp: 128, gives: 'lemon_myrtle_leaf', fibre: 'rattan_fibre', picks: 8, respawn: 12,
+    art: 'obj-mint_verge', tint: 'hue-rotate(-26deg) saturate(1.35)', sites: [[42, 56], [38, 57], [22, 24]] },
+  { objId: 'torch_lily_bank', name: 'Torch lily bank', label: 'Torch lily', level: 70, xp: 665, gives: 'torch_lily_petal', fibre: 'rush_fibre', picks: 8, respawn: 15,
+    art: 'obj-roselle_thicket', tint: 'hue-rotate(24deg) saturate(1.2)', sites: [[257, 48], [261, 48], [440, 75]] },
+  { objId: 'silverleaf_copse', name: 'Silverleaf copse', label: 'Silverleaf', level: 150, xp: 2450, gives: 'silverleaf', fibre: 'silverreed', picks: 8, respawn: 18,
+    art: 'obj-mint_verge', tint: 'hue-rotate(67deg) saturate(.55) brightness(1.18)', sites: [[480, 233], [480, 237], [477, 228]] },
+  { objId: 'cloud_ginger_terrace', name: 'Cloud ginger terrace', label: 'Cloud ginger', level: 240, xp: 4750, gives: 'cloud_ginger_root', fibre: 'star_sedge', picks: 8, respawn: 20,
+    art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(104deg) saturate(.9)', sites: [[418, 338], [418, 342], [355, 295]] },
+  { objId: 'dawnfern_hollow', name: 'Dawnfern hollow', label: 'Dawnfern', level: EMPYREAN_LEVEL, xp: 9700, gives: 'dawnfern_frond', fibre: 'dawn_silk', picks: 8, respawn: 22,
+    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(-88deg) saturate(1.35) brightness(1.14)', sites: [[481, 318], [468, 330], [464, 330], [460, 330]] },
+];
+export const FORAGE_PATCHES = [...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES].sort((a, b) => a.level - b.level);
 
 export const TRADE_MINERALS = [
   { objId: 'river_clay_bank', name: 'River clay bank', gives: 'river_clay', level: 20, xp: 31, ore: '#a96649', sites: [[62, 65], [64, 66], [66, 64]] },
@@ -45,15 +61,25 @@ const pottery = [
 ];
 const tea = [
   { result: 'mint_tea', level: 1, xp: 32, qty: 2, inputs: [['wild_mint', 2], ['terracotta_teacup', 1]] },
+  { result: 'lemon_myrtle_tea', level: 18, xp: 72, qty: 2, inputs: [['lemon_myrtle_leaf', 2], ['terracotta_teacup', 1], ['rattan_paper', 1]] },
   { result: 'roselle_tea', level: 25, xp: 98, qty: 3, inputs: [['roselle_calyx', 2], ['lemon_balm', 1], ['red_clay_teapot', 1], ['reed_paper', 1]] },
   { result: 'coastal_pandan_tea', level: 55, xp: 260, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
+  { result: 'finger_lime_tea', level: 70, xp: 380, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
   { result: 'golden_jasmine_tea', level: 95, xp: 560, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
+  { result: 'silverleaf_tea', level: 150, xp: 1250, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
+  { result: 'sunfruit_tea', level: 275, xp: 2650, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
+  { result: 'dawn_lily_tea', level: EMPYREAN_LEVEL, xp: 5100, qty: 4, inputs: [['dawn_lily', 1], ['dawnfern_frond', 2], ['celadon_tea_jar', 1], ['dawn_silk_paper', 1]] },
 ];
 const paper = [
   { result: 'reed_paper', level: 1, xp: 24, qty: 3, inputs: [['paper_reed', 2]] },
+  { result: 'rattan_paper', level: 18, xp: 66, qty: 3, inputs: [['rattan_fibre', 2], ['paper_reed', 1]] },
   { result: 'mulberry_paper', level: 22, xp: 84, qty: 3, inputs: [['mulberry_log', 1], ['paper_reed', 2]] },
   { result: 'indigo_paper', level: 55, xp: 215, qty: 3, inputs: [['mulberry_paper', 2], ['cloudleaf', 1], ['butterfly_pea', 1]] },
+  { result: 'rush_paper', level: 70, xp: 330, qty: 3, inputs: [['rush_fibre', 2], ['mulberry_paper', 1]] },
   { result: 'gilt_paper', level: 95, xp: 495, qty: 3, inputs: [['indigo_paper', 1], ['golden_bark', 2], ['gold_ore', 1]] },
+  { result: 'silverreed_paper', level: 150, xp: 1080, qty: 3, inputs: [['silverreed', 2], ['reed_paper', 1]] },
+  { result: 'star_sedge_paper', level: 240, xp: 2180, qty: 3, inputs: [['star_sedge', 2], ['silverreed_paper', 1]] },
+  { result: 'dawn_silk_paper', level: EMPYREAN_LEVEL, xp: 4600, qty: 3, inputs: [['dawn_silk', 2], ['star_sedge_paper', 1]] },
 ];
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper };
@@ -65,6 +91,7 @@ export const TRADE_CROPS = [
 
 export const TRADE_DISHES = [
   { result: 'mint_rice_bowl', inputs: [{ id: 'bowl', qty: 1 }, { id: 'rice', qty: 1 }, { id: 'wild_mint', qty: 2 }, { id: 'cooked_chicken', qty: 1 }], level: 10, xp: 96 },
+  { result: 'myrtle_quail_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'red_rice', qty: 1 }, { id: 'lemon_myrtle_leaf', qty: 1 }, { id: 'raw_quail', qty: 1 }], level: 28, xp: 160 },
   { result: 'calamansi_trout', inputs: [{ id: 'trout', qty: 1 }, { id: 'calamansi', qty: 1 }, { id: 'beach_pandan', qty: 1 }], level: 40, xp: 195 },
   { result: 'roselle_honey_cake', inputs: [{ id: 'pie_dish', qty: 1 }, { id: 'roselle_calyx', qty: 2 }, { id: 'wildflower_honey', qty: 1 }, { id: 'egg', qty: 1 }], level: 60, xp: 265 },
 ];
@@ -84,8 +111,29 @@ export const TRADE_ITEMS = {
   indigo_paper: ['Indigo paper', '📜', 91], gilt_paper: ['Gilt paper', '📜', 235],
   mint_rice_bowl: ['Mint rice bowl', '🍚', 64, 28], calamansi_trout: ['Calamansi trout', '🐟', 155, 43],
   roselle_honey_cake: ['Roselle honey cake', '🍰', 220, 60, .18],
+  lemon_myrtle_leaf: ['Lemon myrtle leaf', '🌿', 26, 0, 0, ['wild_mint', 'hue-rotate(-28deg) saturate(1.25)']],
+  rattan_fibre: ['Rattan fibre', '🌾', 21, 0, 0, ['paper_reed', 'sepia(.45) saturate(1.15)']],
+  torch_lily_petal: ['Torch lily petal', '🌺', 132, 0, 0, ['roselle_calyx', 'hue-rotate(28deg) saturate(1.35)']],
+  rush_fibre: ['Rush fibre', '🌾', 118, 0, 0, ['paper_reed', 'hue-rotate(52deg) saturate(1.3)']],
+  silverleaf: ['Silverleaf', '🌿', 790, 0, 0, ['cloudleaf', 'hue-rotate(34deg) saturate(.45) brightness(1.2)']],
+  silverreed: ['Silverreed', '🌾', 690, 0, 0, ['paper_reed', 'hue-rotate(105deg) saturate(.38) brightness(1.2)']],
+  cloud_ginger_root: ['Cloud ginger root', '🫚', 1810, 0, 0, ['blue_galangal', 'hue-rotate(36deg) brightness(1.1)']],
+  star_sedge: ['Star sedge', '🌾', 1490, 0, 0, ['paper_reed', 'hue-rotate(153deg) brightness(1.12)']],
+  dawnfern_frond: ['Dawnfern frond', '🌿', 4970, 0, 0, ['wild_mint', 'hue-rotate(-96deg) saturate(1.45) brightness(1.14)']],
+  dawn_silk: ['Dawn silk', '🌾', 4230, 0, 0, ['paper_reed', 'hue-rotate(-25deg) saturate(1.5) brightness(1.2)']],
+  lemon_myrtle_tea: ['Lemon myrtle tea', '🍵', 49, 17, 0, ['mint_tea', 'hue-rotate(-25deg) saturate(1.18)']],
+  finger_lime_tea: ['Finger lime tea', '🍵', 260, 44, .2, ['coastal_pandan_tea', 'hue-rotate(35deg) brightness(1.13)']],
+  silverleaf_tea: ['Silverleaf tea', '🍵', 1320, 100, .31, ['golden_jasmine_tea', 'hue-rotate(131deg) saturate(.68)']],
+  sunfruit_tea: ['Sunfruit tea', '🍵', 2850, 135, .4, ['golden_jasmine_tea', 'hue-rotate(-23deg) saturate(1.25)']],
+  dawn_lily_tea: ['Dawn lily tea', '🍵', 5500, 180, .52, ['golden_jasmine_tea', 'hue-rotate(-63deg) saturate(1.32)']],
+  rattan_paper: ['Rattan paper', '📜', 30, 0, 0, ['reed_paper', 'sepia(.6) saturate(1.1)']],
+  rush_paper: ['Rush paper', '📜', 150, 0, 0, ['mulberry_paper', 'hue-rotate(65deg)']],
+  silverreed_paper: ['Silverreed paper', '📜', 720, 0, 0, ['gilt_paper', 'saturate(.28) brightness(1.22)']],
+  star_sedge_paper: ['Star sedge paper', '📜', 1580, 0, 0, ['indigo_paper', 'hue-rotate(23deg) brightness(1.15)']],
+  dawn_silk_paper: ['Dawn silk paper', '📜', 4500, 0, 0, ['gilt_paper', 'hue-rotate(-45deg) saturate(1.35) brightness(1.12)']],
+  myrtle_quail_rice: ['Myrtle quail rice', '🍚', 115, 37, 0, ['mint_rice_bowl', 'hue-rotate(-35deg) saturate(1.35)']],
 };
 
 export const TRADE_ITEM_ART = [
-  ...Object.keys(TRADE_ITEMS), ...TRADE_CROPS.flatMap(([id]) => [id, `${id}_seed`]), 'foragers_tonic',
+  ...Object.keys(TRADE_ITEMS).filter((id) => !TRADE_ITEMS[id][5]), ...TRADE_CROPS.flatMap(([id]) => [id, `${id}_seed`]), 'foragers_tonic',
 ];

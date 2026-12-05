@@ -1,7 +1,7 @@
 // Equip bonuses are scaled by the jewellery pass in items.js. Recipes use
 // materials from gathering skills so each pair has its own route to the table.
 // Each row holds item details, followed by Crafting level, XP, inputs, examine
-// text and an optional combat style.
+// text and optional combat style and sticker variant.
 export const CRAFTED_ACCESSORIES = [
   ['tideglass_ring', 'Tideglass ring', 'ring', { ranged: 15 }, { ranged: 5, crit: 1 }, 320,
     18, 65, [['silver_bar', 1], ['sea_glass', 2]], 'A wave-polished setting that steadies a shot.', 'ranged'],
@@ -17,6 +17,10 @@ export const CRAFTED_ACCESSORIES = [
     48, 150, [['gold_bar', 1], ['glass_orb', 1], ['ruby', 1]], 'A lamp held in a ring of gold. Its flame feeds both spells and faith.', 'magic'],
   ['lantern_amulet', 'Lantern amulet', 'amulet', { magic: 45 }, { magic: 12, magicStr: 3, prayer: 6 }, 4100,
     57, 190, [['gold_bar', 2], ['lantern', 1], ['ruby', 1]], 'A little temple lantern that strengthens spells and helps faith recover.', 'magic'],
+
+  ['moonstone_ring', 'Moonstone ring', 'ring', { defence: 55 }, { magic: 11, defence: 8, hp: 8 }, 380,
+    62, 220, [['gold_bar', 1], ['moonstone', 1]], 'A pale blue ring that steadies its wearer when casting.', 'magic',
+    ['sapphire_ring', 'hue-rotate(21deg) brightness(1.12)']],
 
   ['orchid_ring', 'Orchid ring', 'ring', { defence: 55 }, { attack: 6, strength: 5, dance: 6, lifesteal: 2 }, 2650,
     72, 255, [['adamant_bar', 1], ['coral_fragment', 1], ['emerald', 1]], 'An orchid carved in coral. Its wearer draws life from landed blows.', 'melee'],

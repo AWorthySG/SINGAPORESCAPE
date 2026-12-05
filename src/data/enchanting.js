@@ -9,7 +9,8 @@
 //   Glyphs        essence, runes of the glyph's element and, from tier II, a
 //                 crystal from Mining. A glyph is BOUND onto a piece of gear at
 //                 the table and stays on it: every copy of that item carries it
-//                 (as refine stars and enchant lines do). Seventeen kinds, six tiers.
+//                 (as refine stars and enchant lines do). The Empyrean tier
+//                 also takes nacre and dawn-silk paper.
 //   Charms        a one-use glyph for ten minutes, for when your gear has no
 //                 room or you want to try a kind out. Old finds from
 //                 Archaeology hold the spell.
@@ -25,6 +26,7 @@
 // Kept free of items.js: items.js reads enchantItems() from here.
 
 import { aOrAn } from '../core/utils.js';
+import { EMPYREAN_LEVEL } from './tooltiers.js';
 
 export const ESSENCE = 'rune_essence';
 export const SHARD = 'arcane_shard';
@@ -114,6 +116,8 @@ export const GLYPH_TIERS = [
   { t: 4, n: 'IV', level: 100, essence: 10, runes: 16, crystal: ['obsidian_shard', 1], xp: 990, power: 3.4 },
   { t: 5, n: 'V', level: 160, essence: 12, runes: 20, crystal: ['raw_jade', 1], xp: 1680, power: 4.4 },
   { t: 6, n: 'VI', level: 250, essence: 15, runes: 25, crystal: ['celestial_crystal', 1], xp: 2700, power: 5.5 },
+  { t: 7, n: 'VII', level: EMPYREAN_LEVEL, essence: 20, runes: 32, crystal: ['empyrean_ore', 1],
+    materials: [['empyrean_nacre', 2], ['dawn_silk_paper', 1]], xp: 4350, power: 6.8 },
 ];
 export const MAX_TIER = GLYPH_TIERS.length;
 export const glyphId = (kind, t) => `${kind}_glyph_${t}`;
@@ -216,6 +220,8 @@ export const CHARM_GRADES = [
   { id: 'lesser', name: 'Lesser', level: 25, tier: 2, essence: 2, runes: 3, relic: 'pottery_shard', xp: 72 },
   { id: 'greater', name: 'Greater', level: 100, tier: 4, essence: 4, runes: 6, relic: 'bronze_fragment', xp: 360 },
   { id: 'grand', name: 'Grand', level: 200, tier: 6, essence: 6, runes: 10, relic: 'star_glass', xp: 990 },
+  { id: 'empyrean', name: 'Empyrean', level: EMPYREAN_LEVEL, tier: 7, essence: 8, runes: 14, relic: 'prism_glass',
+    materials: [['simurgh_pinions', 1]], xp: 1720 },
 ];
 export const charmId = (kind, grade) => `${kind}_charm_${grade}`;
 /** { kind, grade } for a charm item id, or null. */
@@ -249,10 +255,11 @@ export function enchantRecipes() {
   for (const T of GLYPH_TIERS) for (const kind of GLYPH_KIND_IDS) {
     const inputs = [[ESSENCE, T.essence], ...kindRunes(kind, T.runes)];
     if (T.crystal) inputs.push(T.crystal);
+    if (T.materials) inputs.push(...T.materials);
     out.push({ result: glyphId(kind, T.t), qty: 1, inputs, level: T.level, xp: T.xp, group: 'glyphs', choice: true });
   }
   for (const G of CHARM_GRADES) for (const kind of GLYPH_KIND_IDS) {
-    out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], ...kindRunes(kind, G.runes), [G.relic, 1]],
+    out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], ...kindRunes(kind, G.runes), [G.relic, 1], ...(G.materials || [])],
       level: G.level, xp: G.xp, group: 'charms', choice: true });
   }
   return out;

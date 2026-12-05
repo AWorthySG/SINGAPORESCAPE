@@ -146,9 +146,10 @@ test('levels bring more counters, faster service and VIP regulars; endgame order
     assert.ok(SERVICE[i].level > SERVICE[i - 1].level && SERVICE[i].counters >= SERVICE[i - 1].counters && SERVICE[i].ticks <= SERVICE[i - 1].ticks);
   }
   assert.ok(serviceAt(99).counters > serviceAt(1).counters && serviceAt(99).ticks < serviceAt(1).ticks);
-  // Endgame orders are the endgame dishes (Cooking 100-300).
+  // Endgame orders are the cooked dishes from the late fishing tiers.
   for (const o of ORDERS.filter((x) => x.level >= 100)) assert.ok(ITEMS[o.id]?.healPct, `${o.id} is an endgame dish`);
   for (const o of ORDERS) assert.ok(ITEMS[o.id], o.id);
+  assert.equal(ORDERS.find((o) => o.id === 'empyrean_voidfin_fillets').level, 400);
   // A VIP: a regular with a special order, more patient, a much bigger tip.
   const g = newGame();
   const h = atStall(g, VIP_LEVEL);

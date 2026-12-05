@@ -73,14 +73,16 @@ export const SHOPS = {
       { id: 'lemon_balm_seed', qty: 150 },
       { id: 'sweet_potato_seed', qty: 150 },
       { id: 'sireh_leaf_seed', qty: 100 },
+      { id: 'red_rice_seed', qty: 100 },
       { id: 'tongkat_ali_seed', qty: 100 },
       { id: 'misai_kucing_seed', qty: 80 },
       { id: 'calamansi_seed', qty: 80 },
       { id: 'hempedu_bumi_seed', qty: 60 },
       { id: 'butterfly_pea_seed', qty: 50 },
       { id: 'rambutan_seed', qty: 40 },
+      { id: 'finger_lime_seed', qty: 40 },
       { id: 'ginseng_seed', qty: 20 },
-      // The endgame seeds (Farming 100-300), priced by their crop (a third of its
+      // Endgame seeds, priced by their crop (a third of its
       // value). Otherwise only the strongest monsters drop them, which left
       // Farming the slowest skill to train past 99.
       { id: 'torch_ginger_seed', qty: 200 },
@@ -88,7 +90,9 @@ export const SHOPS = {
       { id: 'golden_durian_seed', qty: 150 },
       { id: 'starbloom_seed', qty: 150 },
       { id: 'moon_orchid_seed', qty: 100 },
+      { id: 'sunfruit_seed', qty: 100 },
       { id: 'eternal_lotus_seed', qty: 100 },
+      { id: 'dawn_lily_seed', qty: 100 },
       // Orchid Breeding's species seedlings (orchids.js); the hybrids' come from crossing, and the orchid house's nursery.
       ...SPECIES.map((o) => ({ id: o.seedling, qty: 200 })),
       { id: 'vial', qty: 500 },

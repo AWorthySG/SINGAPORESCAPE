@@ -5,13 +5,14 @@
 // curator and a restoration bench in Chinatown. Its own random stream, and only
 // free tiles are taken, so nothing placed before moves.
 import { OBJECTS } from './objects.js';
-import { DIG_SITES, DIG_SITE_SIZE } from './archaeology.js';
+import { DIG_SITES, DIG_SITE_SIZE, EMPYREAN_ARCHIVE } from './archaeology.js';
 
 // Where the museum stands: the curator by Chinatown's south side, the bench beside them.
 export const MUSEUM_AT = { x: 84, y: 64 };
 // Two of the starter spots form a teaching trench on the museum's south lawn.
 export const TEACHING_DIG_TILES = [[84, 66], [86, 66]];
 export const TEACHING_DIG_ART = 'obj-kampong_ruins-1';
+const ARCHIVE_TILES = [[476, 325], [479, 325], [482, 325], [477, 328], [481, 328]];
 
 /**
  * ctx: world.js's { T, width, height, get, inB, isFree, placeObj, placeNpc, inTown, inNewTown, objects, npcSpawns, start, rand }.
@@ -50,7 +51,7 @@ export function placeDigSites({ T, width: W, height: H, get, inB, isFree, placeO
   const teaching = TEACHING_DIG_TILES.filter(([x, y]) => walk(x, y) && GROUND.includes(get(x, y))
     && N4.filter(([dx, dy]) => walk(x + dx, y + dy)).length >= 2);
   for (const s of DIG_SITES) {
-    if (s.supplemental) continue;   // supplemental sites are added on the finished map
+    if (s.supplemental || !s.rect) continue;   // supplemental sites are added on the finished map
     const [x0, y0, x1, y1] = s.rect, all = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (open(x, y)) all.push([x, y]);
     for (let tries = 0; tries < 300 && all.length; tries++) {
@@ -82,5 +83,14 @@ export function placeDigSites({ T, width: W, height: H, get, inB, isFree, placeO
   if (best) {
     placeNpc('museum_curator', best.x, best.y, 0);
     placeObj('restoration_bench', best.bench[0], best.bench[1]);
+  }
+}
+
+/** Five surveyed trenches on the clearing by the Peaks crossing. Add them
+ * after wild generation so their places do not affect the established world. */
+export function placeEmpyreanArchive(world) {
+  for (const [ax, ay] of ARCHIVE_TILES) {
+    const { x, y } = world.authoredTile({ x: ax, y: ay });
+    if (!world.isBlocked(x, y) && !world.objectAt(x, y)) world.addObject(EMPYREAN_ARCHIVE, x, y);
   }
 }

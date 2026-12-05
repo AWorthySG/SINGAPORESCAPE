@@ -154,7 +154,7 @@ export function planGlyphCarry(enchanting, from, to) {
 export class Enchanting {
   constructor(game) {
     this.game = game;
-    this.glyphs = {};      // gear item id -> [{ k: kind, t: tier 1-6, e: empowered 0-3 }], one per socket
+    this.glyphs = {};      // gear item id -> [{ k: kind, t: tier, e: empowered 0-3 }], one per socket
     this.charm = null;     // the charm snapped now: { id, kind, tier, ms (left) }
     this.shardsFound = 0;  // arcane shards found in all (for the skill guide)
     this._fx = null;       // each kind's power, worked out once until gear, glyphs or the charm change

@@ -1,4 +1,4 @@
-import { TOOL_TIERS, TOOL_BAR_XP, toolId } from './tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { NAIL_SMITH } from './construction.js';
 
 // Smithing recipes.
@@ -14,13 +14,14 @@ export const SMELT = [
   // Precious metals for Crafting's jewellery: no coal needed.
   { result: 'silver_bar', inputs: [{ id: 'silver_ore', qty: 1 }], level: 20, xp: 13.7 },
   { result: 'gold_bar', inputs: [{ id: 'gold_ore', qty: 1 }], level: 40, xp: 22.5 },
-  // Obsidian through Eternal bars use one mined granite as flux.
+  // Obsidian and higher bars use one mined granite as flux.
   { result: 'obsidian_bar', inputs: [{ id: 'obsidian_shard', qty: 1 }, { id: 'granite', qty: 1 }], level: 100, xp: 68 },
   { result: 'orichalcum_bar', inputs: [{ id: 'orichalcum_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: 130, xp: 92 },
   { result: 'jade_bar', inputs: [{ id: 'raw_jade', qty: 1 }, { id: 'granite', qty: 1 }], level: 160, xp: 124 },
   { result: 'starmetal_bar', inputs: [{ id: 'starmetal_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: 200, xp: 167 },
   { result: 'celestial_bar', inputs: [{ id: 'celestial_crystal', qty: 1 }, { id: 'granite', qty: 1 }], level: 250, xp: 226 },
   { result: 'eternal_bar', inputs: [{ id: 'eternal_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: 300, xp: 305 },
+  { result: 'empyrean_bar', inputs: [{ id: 'empyrean_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: EMPYREAN_LEVEL, xp: 415 },
 ];
 
 export const SMITH = [
@@ -117,6 +118,7 @@ SMITH.push(
   { result: 'upgrade_stone', qty: 3, bar: 'mithril_bar', barCount: 1, level: 52, xp: 50, upgrade: true },
   { result: 'upgrade_stone', qty: 5, bar: 'adamant_bar', barCount: 1, level: 72, xp: 62.5, upgrade: true },
   { result: 'upgrade_stone', qty: 9, bar: 'rune_bar', barCount: 1, level: 88, xp: 75, upgrade: true },
+  { result: 'upgrade_stone', qty: 24, bar: 'empyrean_bar', barCount: 1, level: EMPYREAN_LEVEL + 5, xp: 625, upgrade: true },
   // Skill chains: hooks for Crafting's fishing lures, and refine scrolls hammered from adamant (refine.js).
   { result: 'barbed_hooks', qty: 10, bar: 'iron_bar', barCount: 1, level: 25, xp: 30 },
   { result: 'refine_scroll', qty: 1, bar: 'adamant_bar', barCount: 2, level: 75, xp: 110, upgrade: true },
@@ -128,9 +130,11 @@ export const ROUNDS_PER_BAR = 20;
 for (const M of [..._SMETALS, ..._ENDGAME]) {
   SMITH.push({ result: `${M.k}_rounds`, qty: ROUNDS_PER_BAR, bar: `${M.k}_bar`, barCount: 1, level: M.base + 2, xp: M.xp });
 }
+SMITH.push({ result: 'empyrean_rounds', qty: ROUNDS_PER_BAR, bar: 'empyrean_bar', barCount: 1, level: EMPYREAN_LEVEL + 2, xp: 625 });
 
 // Fisher off-hand gear uses the same metal ladder as the casting rod.
-TOOL_TIERS.forEach(({ metal, level }, i) => {
+TOOL_TIERS.forEach(({ metal, level, craftOnly }, i) => {
+  if (craftOnly) return;
   SMITH.push({ result: `${metal}_tackle_box`, bar: `${metal}_bar`, barCount: 2, level: i ? level + 2 : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true });
 });
 

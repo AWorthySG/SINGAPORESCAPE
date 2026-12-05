@@ -11,10 +11,11 @@ import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { CRAFT } from '../src/data/crafting.js';
+import { DISHES } from '../src/data/cooking.js';
 import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
@@ -23,6 +24,7 @@ import { resolveDive, diveBreath, bestDiveGear, setDiveRand, findPearl, sunkenCh
 import { NODE_JACKPOT } from '../src/game/jackpot.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { toolLadder } from '../src/game/tools.js';
+import { gatheringTrip } from '../src/game/whatnext.js';
 import { gatherSources, diveSpotList, guideEntries, GATHER_SKILLS, SKILL_GUIDES } from '../src/game/skillguide.js';
 import { xpRate } from '../src/game/xprate.js';
 import { chebyshev } from '../src/core/utils.js';
@@ -83,13 +85,13 @@ function standBy(g, id) {
   return spot;
 }
 
-test('Diving is a gathering skill with reefs from level 1 to 300, each in its own region', () => {
+test('Diving is a gathering skill with reefs from level 1 to Empyrean', () => {
   assert.equal(SKILL_BY_ID.diving.group, 'gathering');
   assert.ok(GATHER_SKILLS.includes('diving') && SKILL_GUIDES.diving.use);
   const levels = DIVE_SPOTS.map((s) => s.level);
   assert.deepEqual([...levels].sort((a, b) => a - b), levels, 'listed lowest first');
   assert.equal(levels[0], 1);
-  assert.equal(levels.at(-1), 300);
+  assert.equal(levels.at(-1), EMPYREAN_LEVEL);
   assert.ok(levels.filter((l) => l >= 100).length >= 6, 'six endgame reefs');
   for (const s of DIVE_SPOTS) {
     const d = OBJECTS[s.id];
@@ -105,7 +107,7 @@ test('every reef is placed in its region, in the water, with land you can walk t
   const w = buildWorld();
   const zoneAt = (x, y) => w.zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
   const g = newGame();
-  for (const s of DIVE_SPOTS) {
+  for (const s of DIVE_SPOTS.filter((spot) => spot.rect)) {
     const os = w.objects.filter((o) => o.objId === s.id);
     assert.equal(os.length, DIVE_REEF_SIZE, `${s.id}: ${os.length} placed`);
     for (const o of os) {
@@ -126,6 +128,31 @@ test('every reef is placed in its region, in the water, with land you can walk t
   // Placed after everything else: the world without the late additions is untouched.
   const bare = buildWorld({ groves: false });
   assert.equal(bare.objects.filter((o) => OBJECTS[o.objId]?.type === 'dive').length, 0);
+});
+
+test('supplemental reefs have separated banks in each layout and their catches feed production', () => {
+  for (const layout of ['legacy', 'singapore']) {
+    globalThis.localStorage = fakeStorage();
+    const g = new Game({ layout });
+    g.start(); g.chooseStartingStyle('melee');
+    for (const s of DIVE_SPOTS.filter((spot) => !spot.rect)) {
+      const reefs = g.world.objects.filter((o) => o.objId === s.id);
+      assert.equal(reefs.length, DIVE_REEF_SIZE, `${layout}: ${s.id}`);
+      for (const o of reefs) {
+        assert.equal(g.world.zoneAt(o.x, o.y)?.name, s.region);
+        assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
+        const bank = diveShoreAt(g.world, o);
+        assert.ok(bank && g.world.terrainAt(bank.x, bank.y) !== TERRAIN.WATER, `${s.id} has a dry bank`);
+        assert.ok(!g.world.objectsIn(o.x - 1, o.y - 1, o.x + 1, o.y + 1).some((p) => p !== o && p.def.skill),
+          `${s.id} at ${o.x},${o.y} has a tile of space`);
+        if (layout === 'singapore') assert.ok(gatheringTrip(g, o), `${s.id} at ${o.x},${o.y} has a protected route`);
+      }
+    }
+  }
+  assert.ok(DISHES.find((r) => r.result === 'sea_lettuce_broth').inputs.some((i) => i.id === 'sea_lettuce'));
+  const suit = CRAFT.find((r) => r.result === 'empyrean_dive_suit');
+  assert.deepEqual(suit.inputs.map((i) => i.id), ['empyrean_bar', 'empyrean_nacre']);
+  assert.equal(DIVE_GEAR.at(-1).level, EMPYREAN_LEVEL);
 });
 
 test('a dive lasts your breath, then you come up for air for a moment, then dive again', () => {
@@ -174,7 +201,7 @@ test('breath grows with level and with dive gear; the best gear you can use is p
   assert.equal(bestDiveGear(g), 'air_tank');
   // The guide's gear ladder ticks the piece in use.
   const rows = toolLadder(g, 'diving');
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, TOOL_TIERS.length);
   assert.deepEqual(rows.filter((r) => r.inUse).map((r) => r.id), ['air_tank']);
   assert.match(rows[0].bonus, /\+1 breath/);
   // Shops sell the snorkel to the air tank; the rest are crafted from bars and the reefs' finds.

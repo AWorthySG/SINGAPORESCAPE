@@ -54,7 +54,7 @@ export const CRAFT = [
   { result: 'pearl_amulet', inputs: [{ id: 'silver_bar', qty: 1 }, { id: 'pearl', qty: 2 }], level: 14, xp: 55, tool: 'chisel' },
   { result: 'ring_of_devotion', inputs: [{ id: 'gold_bar', qty: 1 }, { id: 'pearl', qty: 1 }], level: 20, xp: 70, tool: 'chisel' },
 
-  // ---- Specialised jewellery pairs ----
+  // ---- Specialised jewellery ----
   ...CRAFTED_ACCESSORIES.map(([result, , , , , , level, xp, materials]) => ({
     result, level, xp, tool: 'chisel', inputs: materials.map(([id, qty]) => ({ id, qty })),
   })),

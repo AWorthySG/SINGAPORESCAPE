@@ -28,13 +28,14 @@ const materials = {
   thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
   workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2],
 };
-export const PROFESSION_CRAFT = TOOL_TIERS.flatMap(({ metal, level }, i) =>
+const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
+export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>
   Object.entries(materials).map(([type, [id, qty]]) => ({
     result: `${metal}_${type}`, level: level + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
     inputs: [{ id, qty }, { id: `${metal}_bar`, qty: 1 }],
   })));
 
-export const PROFESSION_FLETCH = TOOL_TIERS.map(({ metal, level }, i) => ({
+export const PROFESSION_FLETCH = PROFESSION_METALS.map(({ metal, level }, i) => ({
   result: `${metal}_casting_rod`, qty: 1, level: level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5),
   inputs: [[TOOL_LOGS[i], 2], [`${metal}_bar`, 1]], tool: 'knife', upgrade: true,
 }));

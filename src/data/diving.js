@@ -13,7 +13,7 @@
 // The rules live in src/game/diving.js; objects.js, items.js and crafting.js
 // build their entries from the tables here; divereefs.js places the reefs.
 
-import { TOOL_TIERS } from './tooltiers.js';
+import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
 
 export const DIVE_TAG = 'divegear';
 
@@ -53,6 +53,7 @@ const GEAR = [
   ['starmetal_rebreather', 'Starmetal rebreather', 10, 'A starmetal rebreather that hums with starlight.', 'starmetal_full_helm', 'hue-rotate(180deg) brightness(1.1)', 'star_coral'],
   ['celestial_dive_helm', 'Celestial dive helm', 11, 'A skyglass helm. Down below, it shines like the moon.', 'celestial_full_helm', 'hue-rotate(160deg) brightness(1.1)', 'rift_coral'],
   ['eternal_dive_suit', 'Eternal dive suit', 12, 'A dive suit of eternal gold. The sea itself makes way for you.', 'dragonhide_body', 'sepia(1) saturate(3.2) hue-rotate(5deg) brightness(1.15)', 'eternal_conch'],
+  ['empyrean_dive_suit', 'Empyrean dive suit', 13, 'Its nacre lining keeps the air still and the deep water out.', 'dragonhide_body', EMPYREAN_TINT, 'empyrean_nacre'],
 ];
 export const DIVE_GEAR = GEAR.map(([id, name, breath, examine, art, tint, from], i) => ({
   id, name, breath, examine, artFrom: [art, tint], from, tier: i, level: TOOL_TIERS[i].level, metal: TOOL_TIERS[i].metal,
@@ -107,10 +108,15 @@ const SPOTS = [
     'Coral that glows violet in the Rift\'s dark water.'],
   ['sunken_palace', 'Sunken palace', 'Palace', 300, 'eternal_conch', 3656, 'Temasek Ruins', [184, 282, 356, 376], '#f5c84a',
     'The drowned courtyard of an old island palace. Golden conches lie in the weed.', { pearl: { chance: 0.05, w: [0, 0, 30, 50, 20] }, chest: 2 }],
+  // Supplemental reefs have fixed shore positions in fishspots.js.
+  ['sea_lettuce_bed', 'Sea lettuce bed', 'Sea lettuce', 26, 'sea_lettuce', 211, 'Sungei Buloh Wetlands', null, '#b2cf5b',
+    'Broad, ruffled sea greens grow where the tide meets the river.'],
+  ['empyrean_reef', 'Empyrean reef', 'Empyrean reef', EMPYREAN_LEVEL, 'empyrean_nacre', 4200, 'The Celestial Peaks', null, '#b0a4ec',
+    'Iridescent shells nestle in a coral shelf beneath the peaks.', { pearl: { chance: 0.06, w: [0, 0, 20, 50, 30] }, chest: 2 }],
 ];
 export const DIVE_SPOTS = SPOTS.map(([id, name, label, level, gives, xp, region, rect, color, examine, extra = {}]) => ({
   id, name, label, level, gives, xp, region, rect, color, examine, ...extra,
-}));
+})).sort((a, b) => a.level - b.level);
 export const DIVE_SPOT_BY_ID = Object.fromEntries(DIVE_SPOTS.map((s) => [s.id, s]));
 // How many of each reef the world places, together on one stretch of shore.
 export const DIVE_REEF_SIZE = 5;
@@ -125,8 +131,7 @@ export const CHEST_GEMS = [{ id: 'sapphire', weight: 50 }, { id: 'emerald', weig
 export const chestClue = (lvl) => (lvl >= 70 ? 'clue_scroll_hard' : lvl >= 30 ? 'clue_scroll_medium' : 'clue_scroll_easy');
 
 // ---------------- Items ----------------
-// Every catch, pearl and piece of gear. All borrow a sticker for now (`artFrom`:
-// [sticker, tint], icons.js) until their own art arrives.
+// Catches with no dedicated sticker borrow one (`artFrom`: [sticker, tint], icons.js).
 const CATCH_ART = {
   seashell: ['pearl', 'sepia(0.7) saturate(1.6) hue-rotate(-15deg) brightness(1.1)'],
   sea_glass: ['molten_glass', 'hue-rotate(110deg) saturate(1.4)'],
@@ -158,6 +163,8 @@ const CATCH_TEXT = {
   star_coral: ['Star coral', 800, 'Coral that grows in little five-pointed stars.'],
   rift_coral: ['Rift coral', 1150, 'Violet coral from the Rift. It hums faintly.'],
   eternal_conch: ['Eternal conch', 1700, 'A golden conch from the sunken palace. Hold it up and you hear the sea of long ago.'],
+  sea_lettuce: ['Sea lettuce', 20, 'A crisp ribbon of bright green seaweed. Use it to make sea lettuce broth.'],
+  empyrean_nacre: ['Empyrean nacre', 2300, 'An opalescent shell layer from the Empyrean reef, prized by crafters.'],
 };
 const PEARL_ITEMS = {
   seed_pearl: ['Seed pearl', 150, 'A tiny pearl, no bigger than a grain of rice.', ['pearl', 'brightness(1.1) saturate(0.6)']],
