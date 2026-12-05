@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { heroArtSrc } from '../src/render/sprites.js';
-import { drawFisherVest, professionRigSrc } from '../src/render/professionArt.js';
+import { drawFisherVest, PROFESSION_RIG_PARTS, professionRigSrc } from '../src/render/professionArt.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
 
@@ -126,6 +126,23 @@ test('the Fisher’s portrait and slippers update for returning players', async 
   for (const path of outfit) assert.equal(await request(path), revised);
 });
 
+
+test('the Tuition Teacher portrait and animation layers load the same outfit', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const id = 'tuition_teacher';
+  const outfit = [heroArtSrc(id), ...PROFESSION_RIG_PARTS.map((part) => professionRigSrc(id, part))];
+  for (const path of outfit) {
+    assert.match(path, /[?]v=study-look$/);
+    seed(path.split('?')[0]);
+  }
+  setOffline(true);
+  for (const path of outfit) assert.equal(await request(path), previous);
+  setOffline(false);
+  for (const path of outfit) {
+    assert.equal(await request(path), revised);
+    assert.equal(requests.at(-1)[1], 'reload');
+  }
+});
 
 test('the Fisher’s vest keeps the official logo readable in both directions', () => {
   const previous = globalThis.Image;
