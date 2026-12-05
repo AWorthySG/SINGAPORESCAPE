@@ -87,6 +87,7 @@ import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COS
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
+import { walkingRoute, drawWalkingRoute } from '../render/maproute.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
@@ -5216,7 +5217,8 @@ export class UI {
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
-    let mode = selected ? 'terrain' : view || this._mapMode || 'atlas';
+    const showRoute = !view && !!walkingRoute(game.player);
+    let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
     const onTravel = (target, ride) => this.startMapTravel(target, ride);
     const terrain = () => {
       this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
@@ -5278,7 +5280,7 @@ export class UI {
         });
       } else {
         this._mapViewport = renderTerrainMap(body, {
-          game, filters, terrain: terrain(), selected, local,
+          game, filters, terrain: terrain(), selected, local, routeFocus: showRoute,
           makeFavourite: (target) => favouriteControl(game, target),
           onSelect: (target) => { selected = target; },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
@@ -5341,13 +5343,13 @@ export class UI {
   }
 
   renderMinimap() {
-    // Skip the per-tile scan entirely while the minimap is folded away.
-    if (this._collapse && this._collapse.minimap) return;
     // Run at ~7 fps normally. Briefly paint sooner during a zoom.
     const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const change = this._mmZoomChange;
     if (this._lastMinimap && now - this._lastMinimap < (change ? 32 : 140)) return;
     this._lastMinimap = now;
+    this._mapViewport?.refreshRoute?.();
+    if (this._collapse?.minimap) return;
     const ctx = this.minimapCtx;
     const game = this.game;
     const dpr = this._mmDpr || 1;
@@ -5386,6 +5388,9 @@ export class UI {
     if (night > 0.05) {
       ctx.fillStyle = `rgba(20,30,70,${Math.min(0.16, night * 0.2).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
+    }
+    if (walkingRoute(game.player)) {
+      drawWalkingRoute(ctx, game.player, (x) => W / 2 + (x - px) * scale, (y) => H / 2 + (y - py) * scale, 2.5);
     }
     const inView = (dx, dy) => dx * dx + dy * dy <= (radius + 0.5) * (radius + 0.5);
     // Landmarks: sticker badges for the places you look for (bank, MRT,
