@@ -28,16 +28,16 @@ export const STYLE_TRACKS = { melee: ['attack', 'strength'], ranged: ['ranged'],
 
 export const PERK_TRACKS = {
   attack: [
-    { name: 'Keen Eye', desc: '+1% melee critical chance', mods: { crit: 0.01 } },
-    { name: 'Precision', desc: '+1% melee critical chance', mods: { crit: 0.01 } },
+    { name: 'Keen Eye', desc: '+1% melee damage', mods: { dmg: 0.01 } },
+    { name: 'Precision', desc: '+1% melee damage', mods: { dmg: 0.01 } },
     { name: 'Double Strike', desc: '3% chance to swing twice', mods: { extra: 0.03 } },
     { name: 'Armour Breaker', desc: '+4% melee damage', mods: { dmg: 0.04 } },
     { name: 'Giant Slayer', desc: '+4% damage to bosses and champions', mods: { boss: 0.04 } },
     { name: 'Battle Rhythm', desc: '+5% adrenaline from hits', mods: { adren: 0.05 } },
     { name: 'Vampiric Edge', desc: 'Heal 1% of melee damage dealt', mods: { lifesteal: 0.01 } },
-    { name: 'Weapon Master', desc: '+1% melee critical chance and +1% damage', mods: { crit: 0.01, dmg: 0.01 } },
+    { name: 'Weapon Master', desc: '+2% melee damage', mods: { dmg: 0.02 } },
     { name: 'Concussive Blow', desc: '2% chance to stun on hit', mods: { stun: 0.02 } },
-    { name: 'Deadly Focus', desc: '+1.5% melee critical chance', mods: { crit: 0.015 } },
+    { name: 'Deadly Focus', desc: '+1.5% melee damage', mods: { dmg: 0.015 } },
   ],
   strength: [
     { name: 'Brute Force', desc: '+4% melee damage', mods: { dmg: 0.04 } },
@@ -48,7 +48,7 @@ export const PERK_TRACKS = {
     { name: 'Rampage', desc: '2% chance to swing twice', mods: { extra: 0.02 } },
     { name: 'Bone Crusher', desc: '2.5% chance to stun on hit', mods: { stun: 0.025 } },
     { name: 'Mighty', desc: '+3% melee damage', mods: { dmg: 0.03 } },
-    { name: 'Executioner', desc: '+1% melee critical chance', mods: { crit: 0.01 } },
+    { name: 'Executioner', desc: '+1% melee damage', mods: { dmg: 0.01 } },
     { name: 'Titan Grip', desc: '+3% melee damage', mods: { dmg: 0.03 } },
   ],
   defence: [
@@ -64,8 +64,8 @@ export const PERK_TRACKS = {
     { name: 'Fortitude', desc: 'Regain life over time', mods: { regen: 0.2 } },
   ],
   ranged: [
-    { name: 'Eagle Eye', desc: '+1% ranged critical chance', mods: { crit: 0.01 } },
-    { name: 'Steady Aim', desc: '+1% ranged critical chance', mods: { crit: 0.01 } },
+    { name: 'Eagle Eye', desc: '+1% ranged damage', mods: { dmg: 0.01 } },
+    { name: 'Steady Aim', desc: '+1% ranged damage', mods: { dmg: 0.01 } },
     { name: 'Quiver Master', desc: '4% chance a shot uses no arrow', mods: { arrowSave: 0.04 } },
     { name: 'Long Shot', desc: '+1 tile of bow reach', mods: { range: 1 } },
     { name: 'Multishot', desc: '3% chance an arrow also hits another monster', mods: { splash: 0.03 } },
@@ -75,11 +75,7 @@ export const PERK_TRACKS = {
     { name: 'Deadeye', desc: '+4% ranged damage', mods: { dmg: 0.04 } },
     { name: 'Barbed Arrows', desc: '2% chance to stun on hit', mods: { stun: 0.02 } },
   ],
-  // Melee draws on two tracks (Attack and Strength) and Magic on one, so a mage's
-  // perks added up to well under half a fighter's damage by level 1,000 (spell
-  // damage +20% against +90%, crits and echoes a fraction of theirs). Each Magic
-  // perk now carries about what the two melee perks at its level do together:
-  // +18% damage, +4.5% crit, 5% echo and +6% boss damage a round of ten.
+  // Magic gains +18% spell damage, +4.5% crit, 5% echo and +6% boss damage per round.
   magic: [
     { name: 'Arcane Focus', desc: '+1.5% spell critical chance', mods: { crit: 0.015 } },
     { name: 'Spell Power', desc: '+6% spell damage', mods: { dmg: 0.06 } },

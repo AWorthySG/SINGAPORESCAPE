@@ -138,7 +138,7 @@ test('Wizards and Sorcerers out-damage the other classes 2-3.5x from level 100 t
   }
 });
 
-test('the Mystic blessings count for spells, and Magic perks match the two melee tracks', () => {
+test('the Mystic blessings count for spells, and combat tracks grant their style bonuses', () => {
   const g = setupClass('wizard', 300), npc = new NPC('goblin', g.player.x + 2, g.player.y, 0, {});
   npc.maxHp = npc.hp = 1e9;
   g._critHit = (dmg) => ({ dmg, crit: false, mult: 1 });
@@ -151,10 +151,13 @@ test('the Mystic blessings count for spells, and Magic perks match the two melee
   };
   const plain = hitWith([]), blessed = hitWith(['mystic_might']);
   assert.ok(blessed > plain * 1.4, `Mystic Might (+60%) lifts spells: ${blessed} vs ${plain}`);
-  // A round of ten perks: Magic's damage matches Attack + Strength's.
+  // A round of ten perks includes the converted melee and ranged damage.
   const sum = (tracks) => sumPerks(tracks, () => 200);
-  assert.ok(Math.abs(sum(['magic']).dmg - sum(['attack', 'strength']).dmg) < 1e-9);
-  assert.ok(sum(['magic']).extra >= sum(['attack', 'strength']).extra);
+  const melee = sum(['attack', 'strength']), ranged = sum(['ranged']), magic = sum(['magic']);
+  assert.ok(Math.abs(melee.dmg - 0.235) < 1e-9 && !melee.crit);
+  assert.ok(Math.abs(ranged.dmg - 0.10) < 1e-9 && !ranged.crit);
+  assert.ok(Math.abs(magic.dmg - 0.18) < 1e-9);
+  assert.ok(magic.extra >= melee.extra);
   assert.equal(PERK_TRACKS.magic.length, 10);
   // Attunement: nothing up to Magic 100, then most of it by 300.
   assert.equal(magicAttunement(100), 1);
