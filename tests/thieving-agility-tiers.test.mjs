@@ -344,13 +344,13 @@ test('six new courses: 4-5 spread-out obstacles each, in their regions, gated at
   }
 });
 
-test('every live Agility guide entry is placed and Wraith Run is a walkable loop by the Pulau Hantu ferry', () => {
+test('every live gathering guide entry has a location and Wraith Run is a loop by the Pulau Hantu ferry', () => {
   const g = newGame(true, 'singapore');
   const ferry = g.world.ferryLinks.find((link) => link.id === 'marina-hantu');
-  const guide = guideEntries('agility');
-  for (const entry of guide) {
-    assert.ok(regionsOf(g, entry.objIds).length, entry.label);
-    assert.ok(nearestObject(g, entry.objIds), `${entry.label} has a Map destination`);
+  for (const source of gatherSources()) {
+    if (!source.objIds?.length) continue;
+    assert.ok(regionsOf(g, source.objIds).length, source.name);
+    assert.ok(nearestObject(g, source.objIds), `${source.name} has a Map destination`);
   }
 
   const ids = obstaclesOf('wraith_run');
