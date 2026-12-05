@@ -350,9 +350,10 @@ ABILITIES.push(...professionSkills);
 // already lashes everything in reach).
 export const AOE_TILES = 3;
 for (const a of ABILITIES) {
-  // Use the same shorter cooldown for the action bar, skill guide and combat.
-  // Round to a whole tick, saving at least one tick wherever possible.
-  a.cd = Math.max(1, Math.min(a.cd - 1, Math.round(a.cd * 0.8)));
+  // Reduce the live cooldown by a further quarter. Round each balance pass
+  // to whole ticks, with a minimum of one tick.
+  const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
+  a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
   if (a.key === 'B' && a.kind === 'attack' && !a.sweep) { a.aoe = AOE_TILES; a.desc += ` Hits every monster within ${AOE_TILES} tiles of the target too.`; }
 }
 
