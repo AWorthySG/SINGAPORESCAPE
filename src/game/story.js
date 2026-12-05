@@ -275,7 +275,7 @@ export class Story {
     const g = this.game, p = g.player;
     if (!p.alive || g.waves?.active) return true;
     if (p.target?.alive) return true;
-    return g.npcs.some((n) => n.alive && n.target === p);
+    return g.hasNpcAttacker?.() ?? g.npcs.some((n) => n.alive && n.target === p);
   }
 
   _tickScene() {
@@ -472,7 +472,7 @@ export class Story {
     if (ev.kind === 'messenger') {
       const n = ev.npc, p = g.player;
       if (ev.leaving) { if (--ev.leaving <= 0) this.endEvent('done'); return; }
-      if (!n || !g.npcs.includes(n)) return this.endEvent('gone');
+      if (!n || !(g.hasNpc?.(n) ?? g.npcs.includes(n))) return this.endEvent('gone');
       if (chebyshev(n.x, n.y, p.x, p.y) <= 1 || g.tickCount >= ev.endTick) { this.deliverLetter(); return; }
       if (!n.isMoving && g.tickCount % 2 === 0) {
         const path = findPath(g.pathCfg(), { x: n.x, y: n.y }, { x: p.x, y: p.y }, { reachAdjacent: true, maxNodes: 3000 });

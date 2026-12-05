@@ -71,8 +71,8 @@ export const hireCost = (game) => 80 + 15 * game.skills.squashedCombatLevel();  
  *  around level 50, where Merchants did half again the median class's damage.) */
 export const mercPower = (game) => Math.max(2, Math.round(2 + game.skills.squashedCombatLevel() * 0.12 + (game.equipment.bonuses().ranged || 0) * 0.045));
 
-export const activeMercs = (game) => game.npcs.filter((n) => n.ally && n.alive && !n.follower);
-export const activeFollowers = (game) => game.npcs.filter((n) => n.ally && n.alive && n.follower);
+export const activeMercs = (game) => (game.alliedNpcs?.() ?? game.npcs).filter((n) => n.ally && n.alive && !n.follower);
+export const activeFollowers = (game) => (game.alliedNpcs?.() ?? game.npcs).filter((n) => n.ally && n.alive && n.follower);
 
 /** Hire one mercenary next to the player. Returns the mercenary, or null. */
 export function hire(game) {
@@ -156,7 +156,7 @@ function fairGame(game, n) {
 function nearbyFoes(game) {
   if (game._allyFoesTick === game.tickCount && game._allyFoes) return game._allyFoes;
   const p = game.player, out = [];
-  for (const n of game.npcs) {
+  for (const n of game.nearbyNpcs?.() ?? game.npcs) {
     if (Math.abs(n.x - p.x) > LEASH || Math.abs(n.y - p.y) > LEASH || !fairGame(game, n)) continue;
     out.push(n);
   }

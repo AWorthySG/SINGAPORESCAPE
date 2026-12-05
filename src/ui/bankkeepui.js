@@ -27,8 +27,8 @@ export function keepMenuItem(ui, id) {
  *  tools and coins (kept anyway) show it on hover or focus, so a pack of
  *  tools isn't a row of red pins. On a touch screen their menu says so. */
 export function markKept(ui, cell, id) {
-  if (!staysInPack(ui.game, id)) return cell;
-  cell.classList.add('bank-kept');
-  if (!isKept(ui.game, id)) cell.classList.add('bank-kept-auto');
+  const kept = staysInPack(ui.game, id);
+  cell.classList.toggle('bank-kept', kept);
+  cell.classList.toggle('bank-kept-auto', kept && !isKept(ui.game, id));
   return cell;
 }

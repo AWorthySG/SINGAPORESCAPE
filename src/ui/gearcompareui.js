@@ -79,30 +79,46 @@ function detailsHTML(data, source) {
   const { slot, quality, worn, wornQuality, checks, carry, stowed, ready, stats } = data;
   const suffix = source === 'boss' ? 'Plain drop preview' : data.twoHanded ? 'Two-handed' : '';
   const items = `<div class="gc-items">${gearCard('Equipped', worn, wornQuality)}${gearCard('Compared item', data.id, quality, suffix)}</div>`;
-  const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`
-    + damageHTML(data.damage);
+  const status = `<p class="gc-status ${ready ? 'gc-met' : 'gc-locked'}">${ready ? 'Equip requirements met' : 'Equip requirements unmet'}</p>`;
+  const blockers = checks.filter(({ met }) => !met);
+  const needed = blockers.length ? `<ul class="gc-blockers">${blockers.map(({ label, detail }) =>
+    `<li>${esc(label)}${detail ? ` <small>(${esc(detail)})</small>` : ''}</li>`).join('')}</ul>` : '';
+  const change = ({ delta, unit }) => `${delta > 0 ? '+' : '−'}${statValue(Math.abs(delta), unit)}`;
+  const gain = ({ delta, lowerIsBetter }) => lowerIsBetter ? delta < 0 : delta > 0;
+  const changes = stats.filter(({ delta }) => delta)
+    .sort((a, b) => Math.abs(b.delta) / Math.max(1, Math.abs(b.from), Math.abs(b.to))
+      - Math.abs(a.delta) / Math.max(1, Math.abs(a.from), Math.abs(a.to)));
+  const highlights = [changes.find(gain), changes.find((stat) => !gain(stat))].filter(Boolean);
+  const summary = highlights.length ? `<ul class="gc-highlights" aria-label="Base stat highlights">${highlights.map((stat) =>
+    `<li class="${gain(stat) ? 'gc-gain' : 'gc-loss'}"><b>${change(stat)}</b> ${esc(stat.label)}</li>`).join('')}</ul>` : '';
   const notes = [
-    data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
-    data.style ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory${data.styleFits ? '' : ' · offensive bonuses need that fighting style'}` : '',
-    carry ? `Carries over ${carrySummary(carry)}` : '',
     stowed ? `Equipping stows ${getItem(stowed).name} from your off-hand` : '',
+    data.style && !data.styleFits ? `Offensive bonuses need the ${data.style} fighting style` : '',
     ...data.gainedSets.map((name) => `Completes ${name} set`),
     ...data.lostSets.map((name) => `Removes ${name} set bonus`),
+  ].filter(Boolean);
+  const secondary = [
+    data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
+    data.style && data.styleFits ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory` : '',
+    carry ? `Carries over ${carrySummary(carry)}` : '',
     data.glyphs?.next.length ? `${carry?.glyphs ? 'Glyphs after equipping' : 'Glyphs on it'}: ${data.glyphs.next.join(', ')}` : '',
     data.glyphs?.worn.length ? `Currently equipped glyphs: ${data.glyphs.worn.join(', ')}` : '',
   ].filter(Boolean);
+  const notesHTML = (lines) => lines.length ? `<ul class="gc-notes">${lines.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '';
   const requirements = checks.length ? `<section class="gc-req"><h3>Equip requirements</h3><ul>${checks.map(({ label, detail, met }) =>
     `<li><span><b>${esc(label)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span><b class="${met ? 'gc-met' : 'gc-locked'}">${met ? 'Met' : 'Unmet'}</b></li>`).join('')}</ul></section>` : '';
-  const rows = stats.map(({ label, unit, from, to, delta, lowerIsBetter }) => {
-    const tone = delta ? ((lowerIsBetter ? delta < 0 : delta > 0) ? 'gc-gain' : 'gc-loss') : '';
-    const change = delta == null ? '—' : delta === 0 ? '0' : `${delta > 0 ? '+' : '−'}${statValue(Math.abs(delta), unit)}`;
-    return `<tr><th scope="row">${esc(label)}</th><td>${statValue(from, unit)}</td><td>${statValue(to, unit)}</td><td class="${tone}">${change}</td></tr>`;
+  const rows = stats.map((stat) => {
+    const { label, unit, from, to, delta } = stat;
+    const tone = delta ? gain(stat) ? 'gc-gain' : 'gc-loss' : '';
+    const value = delta == null ? '—' : delta === 0 ? '0' : change(stat);
+    return `<tr><th scope="row">${esc(label)}</th><td>${statValue(from, unit)}</td><td>${statValue(to, unit)}</td><td class="${tone}">${value}</td></tr>`;
   }).join('');
   const table = rows ? `<table class="gc-stats"><caption class="gc-caption">Base stats · ${SLOT_NAMES[slot]}</caption>
     <thead><tr><th scope="col">Stat</th><th scope="col">Worn</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${rows}</tbody></table>`
     : '<p class="gc-empty">This slot has no stat bonuses to compare.</p>';
-  return items + status + signatureAbilitiesHTML(getItem(data.id)) + (ready ? table + requirements : requirements + table)
-    + (notes.length ? `<ul class="gc-notes">${notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '');
+  return items + status + needed + damageHTML(data.damage) + summary + notesHTML(notes)
+    + `<details class="gc-more"><summary>All base stats and effects</summary>${table}${signatureAbilitiesHTML(getItem(data.id))}
+      ${requirements}${notesHTML(secondary)}</details>`;
 }
 
 export function openGearComparison(ui, id, { quality = null, source = '', trigger = null } = {}) {

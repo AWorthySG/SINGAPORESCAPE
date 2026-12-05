@@ -18,6 +18,8 @@ import { qualityNameHTML } from '../game/loot.js';
 import { worthState, stateKeyFor, gainOf, fmtWorth } from '../game/statworth.js';
 import * as SG from '../game/smartgear.js';
 import { stopText } from '../game/smartgear.js';
+import { autoUpgradeBlock } from '../game/autoupgrade.js';
+import { autoPauseAction, runAutoPauseAction } from './compacthud.js';
 import { confirmBox, button, redraw, openDismantle } from './salvageui.js';
 
 export { stopText };
@@ -469,35 +471,24 @@ function improveSig(g) {
   return s;
 }
 
-function autoUpgradeStatus(game, kind, pieces, paused) {
+function autoUpgradeStatus(game, kind, block) {
   if (!game.autoUpgrade?.[kind]) return 'Off';
-  if (paused) return 'Paused for manual confirmation';
-  if (!game.player.alive) return 'Waiting for respawn';
-  if (!pieces.length) return 'Wear gear to upgrade';
+  if (block) return block.message;
 
-  const eq = game.equipment;
   const result = game._autoUpgradeResult?.[kind];
   if (kind === 'refine') {
-    const levels = pieces.map(({ id, copy }) => eq.refineLevel(id, copy)).filter((level) => level < MAX_REFINE);
-    if (!levels.length) return `Worn gear is fully refined at ${star(MAX_REFINE)}`;
-    const scrolls = game.inventory.count(SCROLL);
-    const affordable = levels.filter((level) => scrolls >= refineCost(null, level + 1).scrolls);
-    if (!affordable.length) return 'Waiting for refine scrolls';
-    if (affordable.every((level) => level >= SG.SAFE_REFINE) && !game.inventory.count(WARD)) return 'Waiting for a protection ward';
     if (result === 'success') return 'Last attempt added a star';
     if (result === 'warded') return 'A ward protected the last attempt';
     if (result === 'fail') return 'Last attempt used scrolls and kept your stars';
     return 'Ready to refine';
   }
 
-  const open = pieces.filter(({ id, copy }) => eq.enchantLines(id, copy).length < MAX_ENCHANTS);
-  if (!open.length) return 'All worn enchantment lines filled';
-  if (!open.some(({ id, copy }) => game.canAffordEnchant(id, copy))) return 'Waiting for upgrade stones or coins';
   if (result) return `Last enchantment added ${enchantLabel(result)}`;
   return result === null ? 'Waiting for eligible gear or a useful offer' : 'Ready to enchant';
 }
 
-function autoUpgradeControls(game, st) {
+function autoUpgradeControls(ui, body, st) {
+  const game = ui.game;
   const section = el('section', 'smart-step smart-auto-upgrades');
   section.setAttribute('aria-labelledby', 'auto-upgrade-heading');
   section.appendChild(el('h3', '', 'Automatic upgrades')).id = 'auto-upgrade-heading';
@@ -505,9 +496,14 @@ function autoUpgradeControls(game, st) {
   const statuses = {};
   const update = () => {
     const pieces = SG.wornPieces(game);
-    for (const [kind, node] of Object.entries(statuses)) {
-      const text = autoUpgradeStatus(game, kind, pieces, !!st.pending);
-      if (node.textContent !== text) node.textContent = text;
+    for (const [kind, row] of Object.entries(statuses)) {
+      const block = autoUpgradeBlock(game, kind, { pieces, paused: !!st.pending });
+      const text = autoUpgradeStatus(game, kind, block);
+      if (row.status.textContent !== text) row.status.textContent = text;
+      row.action = autoPauseAction(block);
+      row.link.hidden = !row.action;
+      const label = row.action?.label || '';
+      if (row.link.textContent !== label) row.link.textContent = label;
     }
   };
   for (const [kind, title, hint] of [
@@ -528,8 +524,11 @@ function autoUpgradeControls(game, st) {
     const copy = label.appendChild(el('span', '', `<b id="${id}-label">${esc(title)}</b><span id="${id}-help" class="smart-sub">${esc(hint)}</span>`));
     const status = copy.appendChild(el('span', 'smart-sub'));
     status.setAttribute('role', 'status');
-    statuses[kind] = status;
     section.appendChild(label);
+    const row = { status, action: null };
+    row.link = button('', () => runAutoPauseAction(ui, row.action, { body, trigger: row.link }), 'smart-auto-source');
+    section.appendChild(row.link);
+    statuses[kind] = row;
   }
   update();
   return { section, update };
@@ -548,7 +547,7 @@ export function openImprove(ui) {
     body.innerHTML = `<div class="gear-intro smart-intro"><p>Every safe upgrade for the gear you wear, in one go: nothing here can cost a level or break a piece. You carry ${plural(scrolls, 'refine scroll')}, ${plural(stones, 'upgrade stone')}, ${plural(wards, 'upgrade ward')} and ${num(coins)} coins.</p></div>`;
     const basis = improveBasis(g);
     dropStale(st, basis);
-    const { section, update } = autoUpgradeControls(g, st);
+    const { section, update } = autoUpgradeControls(ui, body, st);
     body.appendChild(section);
     const rerender = () => redraw(body, render);
     if (ui.modal) ui.modal.refreshAutoUpgradeStatus = update;

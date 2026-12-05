@@ -34,6 +34,8 @@ import { STAT_LABELS, swingBeats, meetsReq, compareGear, deltaText, weaponStyle 
 import { baseGearGame } from '../game/gearscore.js';
 import { displayGearTier, gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { modalReturnTask } from './taskreturn.js';
+import { watchListArt } from './slotgrid.js';
 
 export const ITEM_PAGE = 40;
 export const ENCY_VIEWS = ['items', 'places', 'foryou', 'search'];
@@ -64,11 +66,12 @@ const itemIcon = (id, size, seen) => (seen ? itemIconSVG(id, size) : `<span clas
 
 /** One row of the item list. An unfound item's name shows only when you are
  *  searching for it by name (you already know it). */
-export function itemRowHTML(game, id, named = false) {
+export function itemRowHTML(game, id, named = false, deferArt = false) {
   const it = getItem(id), seen = !!game?.discovery?.items.has(id);
   const bag = game?.inventory?.count?.(id) || 0, bank = game?.bank?.count?.(id) || 0;
   const have = bag || bank ? ` · you have ${formatNumber(bag + bank)}` : '';
-  return `<button type="button" class="cx-row ency-row${seen ? '' : ' unseen'}" data-item="${esc(id)}">${itemIcon(id, 36, seen)}` +
+  const art = deferArt ? '<span class="ency-row-art" data-row-art aria-hidden="true"></span>' : itemIcon(id, 36, seen);
+  return `<button type="button" class="cx-row ency-row${seen ? '' : ' unseen'}" data-item="${esc(id)}">${art}` +
     `<span class="cx-row-main"><span class="cx-row-top"><b>${seen || named ? esc(it.name) : '???'}</b></span>` +
     `<span class="cx-row-sub">${esc(itemKind(id))}${have}</span></span>` +
     `<span class="cx-kc">${seen ? (it.value ? `${formatNumber(it.value)} gp` : '') : 'Not found'}</span></button>`;
@@ -86,20 +89,20 @@ function itemMatches(game, st) {
 
 const itemCount = (n, fixed) => `${formatNumber(n)} item${n === 1 ? '' : 's'}${fixed && n ? ` for <b>${esc(fixed)}</b>` : ''}`;
 const itemMore = (left) => `Show ${Math.min(ITEM_PAGE, left)} more (${formatNumber(left)} left)`;
-const itemRows = (game, ids, named) => ids.map((id) => itemRowHTML(game, id, named)).join('');
+const itemRows = (game, ids, named, deferArt) => ids.map((id) => itemRowHTML(game, id, named, deferArt)).join('');
 
 /** The Items list: progress, shelves, search, a page of rows. */
-export function itemsListHTML(game, st, { ids, fixed, named } = itemMatches(game, st)) {
+export function itemsListHTML(game, st, { ids, fixed, named } = itemMatches(game, st), deferArt = false) {
   const shown = ids.slice(0, Math.max(ITEM_PAGE, st.shown || ITEM_PAGE));
   let html = `<div class="cx-count">${itemCount(ids.length, fixed)}</div>`;
   if (!ids.length) return html + '<div class="modal-hint">No items match.</div>';
-  html += `<div class="cx-list">${itemRows(game, shown, named)}</div>`;
+  html += `<div class="cx-list">${itemRows(game, shown, named, deferArt)}</div>`;
   if (shown.length < ids.length) html += `<button type="button" class="cx-more" data-more="1">${itemMore(ids.length - shown.length)}</button>`;
   return html;
 }
 
 /** The Items home: a found counter, search, found filter, shelves and the list. */
-export function itemsHomeHTML(game, st) {
+export function itemsHomeHTML(game, st, deferArt = false) {
   const all = obtainableItems();
   const found = all.filter((id) => game?.discovery?.items.has(id)).length;
   const sel = (v, label) => `<option value="${v}"${st.disc === v ? ' selected' : ''}>${label}</option>`;
@@ -108,7 +111,7 @@ export function itemsHomeHTML(game, st) {
     `<input type="search" class="bank-search cx-search ency-search" data-search="items" placeholder="Search items…" aria-label="Search items" value="${esc(st.search || '')}">` +
     `<select class="cx-select" data-disc="1" aria-label="Found">${sel('all', 'Found and not')}${sel('seen', 'Found')}${sel('unseen', 'Not found yet')}</select></div>` +
     `<div class="sgx-chips ency-chips">${ITEM_SHELVES.map((c) => `<button type="button" class="sgx-chip${st.cat === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` +
-    `<div class="ency-results">${itemsListHTML(game, st)}</div>`;
+    `<div class="ency-results">${itemsListHTML(game, st, undefined, deferArt)}</div>`;
 }
 
 /** One item's page: what it is and the nearest source (with Go), then the
@@ -194,13 +197,13 @@ export function discoveriesHTML(game) {
 // ---------------- The window ----------------
 
 /** The whole page for a view, switch on top. */
-export function encyclopediaPageHTML(ui, view, { headerBack = false } = {}) {
+export function encyclopediaPageHTML(ui, view, { headerBack = false, deferArt = false } = {}) {
   const game = ui.game, st = encyState(ui);
   let page = '';
   if (view === 'items') {
     const s = st.items;
     const allItems = s.id && !headerBack ? '<button type="button" class="cx-back" data-back="items">All items</button>' : '';
-    page = allItems + (s.id ? itemEntryHTML(game, s.id, s) : itemsHomeHTML(game, s));
+    page = allItems + (s.id ? itemEntryHTML(game, s.id, s) : itemsHomeHTML(game, s, deferArt));
   } else if (view === 'places') {
     const s = st.places;
     const allPlaces = headerBack ? '' : '<button type="button" class="cx-back" data-back="places">All places</button>';
@@ -217,9 +220,15 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
   if (!body) return;
   const game = ui.game, st = encyState(ui);
   const headerBack = !back && !!ui.setModalBack;
-  body.innerHTML = encyclopediaPageHTML(ui, view, { headerBack });
+  body.innerHTML = encyclopediaPageHTML(ui, view, { headerBack, deferArt: true });
   const wrap = body.querySelector?.('.ency-wrap');
   if (!wrap) return;
+  const watchIcons = (results, start) => {
+    if (results) watchListArt(body, results, (row, art) => {
+      art.innerHTML = itemIcon(row.dataset.item, 36, !row.classList.contains('unseen'));
+    }, start);
+  };
+  watchIcons(wrap.querySelector('.ency-results'));
   let searchPending = false;
   const redraw = (top = false) => { const sc = body.scrollTop; renderEncyclopedia(ui, body, view, flip, { back }); body.scrollTop = top ? 0 : sc; };
   const toList = (list) => {
@@ -236,7 +245,10 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
   const refreshList = (matches) => {
     searchPending = false;
     const results = wrap.querySelector('.ency-results');
-    if (results) results.innerHTML = itemsListHTML(game, st.items, matches);
+    if (results) {
+      results.innerHTML = itemsListHTML(game, st.items, matches, true);
+      watchIcons(results);
+    }
   };
   const showMore = (button) => {
     const results = wrap.querySelector('.ency-results');
@@ -258,7 +270,8 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
       || row.classList.contains('unseen') === !!game.discovery?.items.has(ids[i]))) refreshList(matches);
     else {
       const page = ids.slice(start, st.items.shown);
-      grid.insertAdjacentHTML('beforeend', itemRows(game, page, named));
+      grid.insertAdjacentHTML('beforeend', itemRows(game, page, named, true));
+      watchIcons(results, start);
       const count = results.querySelector('.cx-count'), label = itemCount(ids.length, fixed);
       if (count.innerHTML !== label) count.innerHTML = label;
       const left = ids.length - start - page.length;
@@ -315,11 +328,23 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
     }
     if (d.claim) { claimDiscovery(game, d.claim); redraw(); return; }
     if (d.purse) { ui.openCoinPurse?.(d.purse); return; }   // For you's coins (economyui.js)
-    if (d.mapxy) { const [x, y] = d.mapxy.split(',').map(Number); ui.openWorldMap?.({ x, y, label: d.label || '' }, { back: ui.rememberModal?.(t) }); return; }
-    if (d.goxy) { const [x, y] = d.goxy.split(',').map(Number); ui.closeModal?.(); game.travelToTile({ x, y }); return; }
-    if (d.monster) { noteRecent(ui, 'monster', d.monster); openCodex(ui, d.monster); return; }
-    if (d.article) { noteRecent(ui, 'article', d.article); openCompendium(ui, d.article); return; }
-    if (d.skill) { openSkillGuide(ui, d.skill, { back: ui.rememberModal?.(t) }); }
+    if (d.mapxy) {
+      const [x, y] = d.mapxy.split(',').map(Number);
+      ui.openWorldMap?.({ x, y, label: d.label || '' }, { back: ui.rememberModal?.(t), returnTask: ui.modal?.returnTask });
+      return;
+    }
+    if (d.goxy) {
+      const [x, y] = d.goxy.split(',').map(Number);
+      const modal = ui.modal, task = modal?.returnTask;
+      if (game.travelToTile({ x, y })) {
+        if (ui.modal === modal) ui.closeModal?.();
+        if (task) ui.setSourceReturn?.(task);
+      }
+      return;
+    }
+    if (d.monster) { openEntry(ui, 'monster', d.monster, { back: ui.rememberModal?.(t), backLabel: ui.modal?.title }); return; }
+    if (d.article) { openEntry(ui, 'article', d.article, { returnTask: ui.modal?.returnTask }); return; }
+    if (d.skill) { openEntry(ui, 'skill', d.skill, { back: ui.rememberModal?.(t), backLabel: ui.modal?.title }); }
   });
   // Batch typing on the existing HUD queue and keep the controls mounted.
   const queueSearch = (draw) => {
@@ -344,12 +369,13 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
 }
 
 /** Open any entry by kind: 'monster', 'item', 'region', 'skill', 'article' or 'shop'. */
-export function openEntry(ui, kind, id, { back, backLabel } = {}) {
+export function openEntry(ui, kind, id, { back, backLabel, returnTask } = {}) {
   if (!ui || !id) return;
   const st = encyState(ui);
-  if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id); return; }
-  if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id); return; }
-  if (kind === 'skill') { openSkillGuide(ui, id, { back }); return; }
+  const navigation = { back, backLabel, returnTask: returnTask ?? ui.modal?.returnTask ?? modalReturnTask(back, backLabel) };
+  if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id, navigation); return; }
+  if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id, navigation); return; }
+  if (kind === 'skill') { openSkillGuide(ui, id, navigation); return; }
   if (kind === 'item' && ITEMS[id]) {
     const items = st.items;
     items.id = id;
@@ -357,11 +383,11 @@ export function openEntry(ui, kind, id, { back, backLabel } = {}) {
     items.listScroll = 0;
     items.allDrops = items.allBoss = items.allChampions = items.allSignatures = items.allClassDrops = items.allMatchedGear = items.allThen = false;
     noteRecent(ui, 'item', id);
-    openCodex(ui, null, { view: 'items', back, backLabel });
+    openCodex(ui, null, { view: 'items', ...navigation });
     return;
   }
-  if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places' }); return; }
-  if (kind === 'shop') { st.search.shop = id; noteRecent(ui, 'shop', id); openCodex(ui, null, { view: 'search' }); }
+  if (kind === 'region') { st.places.id = id; noteRecent(ui, 'region', id); openCodex(ui, null, { view: 'places', ...navigation }); return; }
+  if (kind === 'shop') { st.search.shop = id; noteRecent(ui, 'shop', id); openCodex(ui, null, { view: 'search', ...navigation }); }
 }
 
 /** Open the Search section with these words already typed (the command search's last row). */

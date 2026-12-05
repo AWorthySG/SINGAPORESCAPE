@@ -20,6 +20,7 @@ import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
+import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
 import { displayGearTier, gearSlotLabel, openGearComparison } from './gearcompareui.js';
@@ -170,9 +171,9 @@ const EQUIP_LAYOUT = [
 ];
 const EQUIP_BEST_RANKING = `Compares the gear you wear and carry as if each piece were refined to ★${MAX_REFINE} with the best enchantments it can roll for your combat style.`;
 const EQUIP_BEST_AIMS = {
-  general: ['General', 'Balance damage across regular monsters, bosses and champions.'],
-  packs: ['Packs', 'Favour area damage against groups of regular monsters.'],
-  bosses: ['Bosses & Champions', 'Favour damage against one armoured boss or champion.'],
+  general: ['General', 'Balances regular monster and boss damage, counting attack speed and armour pierce.'],
+  packs: ['Packs', 'Weights monster damage and how many enemies your attacks can hit.'],
+  bosses: ['Bosses & Champions', 'Weights boss damage and armour pierce against one armoured foe.'],
 };
 
 export { farewellSplit } from './dialogueui.js';
@@ -424,6 +425,16 @@ export class UI {
     document.getElementById('route-destination')?.addEventListener('click', () => {
       const destination = this.game.travelDestination();
       if (destination) this.openWorldMap(destination, { view: 'terrain' });
+    });
+    id('task-return-open')?.addEventListener('click', () => {
+      const task = this._sourceReturn;
+      if (!task || this.modal?.locked || !this.game.player.alive) return;
+      const current = () => this._sourceReturn === task;
+      task.resume(() => { if (current()) this.setSourceReturn(null); }, current);
+    });
+    id('task-return-dismiss')?.addEventListener('click', () => {
+      this.setSourceReturn(null);
+      this.el.mapBtn?.focus({ preventScroll: true });
     });
     this._initMinimalHud();
     this.waveHud = new WaveHud(this);   // the Endless Gate's run panel
@@ -699,9 +710,14 @@ export class UI {
   // with its own on/off and a one-line status. Runs every tick.
   renderAutoBattle() {
     const g = this.game;
-    const modes = [['battle', g.autoBattle, () => g.autoStatus()],
-      ['gather', g.autoGather, () => g.autoGatherStatus()],
-      ['quest', g.autoQuest, () => g.autoQuestStatus()]];
+    const gatherPause = g.autoGatherPause();
+    const travelPause = !g.player.alive ? { code: 'respawn', message: 'Waiting for respawn' }
+      : g._driving ? { code: 'steering', message: 'Paused while steering' } : null;
+    const questPause = travelPause || (g.waves.active ? { code: 'waves', message: 'Paused in the Endless Gate' } : null);
+    this._autoPauses = { gather: gatherPause, battle: g.autoBattle && travelPause, quest: g.autoQuest && questPause };
+    const modes = [['battle', g.autoBattle, () => travelPause?.message || g.autoStatus()],
+      ['gather', g.autoGather, () => g.autoGatherStatus(gatherPause)],
+      ['quest', g.autoQuest, () => questPause?.message || g.autoQuestStatus()]];
     this.el.autoBtns ||= {};
     this._autoStatuses ||= {};
     for (const [mode, on, status] of modes) {
@@ -712,6 +728,7 @@ export class UI {
       btn.classList.toggle('active', on);
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.classList.toggle('auto-paused', !!this._autoPauses[mode]);
       setText(btn.querySelector('.ab-status'), text);
     }
   }
@@ -1103,7 +1120,7 @@ export class UI {
   // world event ticking). Held redraws run once, right after the click.
   _initPressHold() {
     if (typeof document === 'undefined') return;
-    const HELD = ['renderInventory', 'renderEquipment', 'renderSkills', 'renderCombatPanel', 'renderPrayerPanel',
+    const HELD = ['renderInventory', 'renderEquipment', 'renderCombatPanel', 'renderPrayerPanel',
       'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_refreshModalIfOpen', '_refreshImprove'];
     const held = new Map();
     let pressing = false, timer = 0, since = 0;
@@ -1293,6 +1310,10 @@ export class UI {
   /** Show one view of the side panel (and its sub-tab row), without touching
    *  which tab button is lit or folding anything. */
   _showPanelView(view) {
+    if (this.measureMenuOpen && (view === 'inventory' || view === 'skills')) {
+      this.measureMenuOpen(view === 'inventory' ? 'Bag' : 'Skills',
+        () => this._panelView === view && !this._panelHidden(this.el.sidepanel));
+    }
     this.xpHud?.closeTip();
     const tab = tabOfView(view) || view;
     const previous = this._panelView;
@@ -1313,7 +1334,6 @@ export class UI {
     this._renderSubtabs(tab, view);
     this._catchUpPanels();   // before the view's scroll is put back, so it lands on what will show
     if (view === 'stats') this.renderStatsPanel();   // it only redraws while showing, so bring it up to date
-    if (view === 'skills' && this._skillsStale) this.renderSkills();   // likewise
     if (view === 'inventory' && this._invStale) this.renderInventory();   // likewise
     if (view === 'story') this.renderStoryPanel?.();  // (storyui.js) likewise
     // The skills list carries a name + description per row, so it gets more room.
@@ -1340,9 +1360,9 @@ export class UI {
     return !!(this.el.sidepanel?.classList?.contains('collapsed') || el?.closest?.('.panel-view')?.classList.contains('hidden'));
   }
 
-  /** The Gear, Combat, Journal and Awards views (and the alignment box under
-   *  Skills) skip their redraws while out of sight: bring any that missed one
-   *  up to date (each draws only if it now shows). Straight away, even while
+  /** The Gear, Combat, Skills, Journal and Awards views skip their redraws
+   *  while out of sight: bring any that missed one up to date (each draws only
+   *  if it now shows). Straight away, even while
    *  the tab is still pressed: the press-hold (_initPressHold) would draw it
    *  only after the click, so the view's first frame showed its old state.
    *  Nothing in a view just coming into sight is under the finger. */
@@ -1351,6 +1371,7 @@ export class UI {
     if (this._equipStale) draw('renderEquipment');
     else if (this._equipBestStale) this._refreshEquipBestBar();
     if (this._combatStale) draw('renderCombatPanel');
+    if (this._skillsStale) draw('renderSkills');
     if (this._questStale) draw('renderQuestPanel');
     if (this._achStale) draw('renderAchievementPanel');
     if (this._alignStale) draw('renderAlignment');
@@ -1746,7 +1767,7 @@ export class UI {
     const query = this._invTools?.search.value.trim().toLowerCase() || '';
     const words = query ? query.split(/\s+/) : [];
     const filtering = filter !== 'all' || !!query;
-    let found = false;
+    const filled = [];
     const cells = this._invCells || (this._invCells = []);
     while (cells.length < slots.length) {
       const i = cells.length;
@@ -1770,6 +1791,7 @@ export class UI {
           + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}</span>`
           + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
+      deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));
       cell._sig = null;
       grid.appendChild(cell);
       cells.push(cell);
@@ -1779,7 +1801,7 @@ export class UI {
     // gear, levels, class or style, so gearmark.js keeps each piece's mark until
     // one of those changes (the endless pack holds hundreds of pieces late on,
     // and every pickup redraws it).
-    const markOf = gearMarker(this.game);
+    this._invMarkOf = gearMarker(this.game);
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       const cell = cells[i];
@@ -1788,25 +1810,16 @@ export class UI {
       const label = query && s ? qualityName(s.id, s.q).toLowerCase() : '';
       const show = !filtering || !!s && (filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
         && words.every((word) => label.includes(word));
-      cell.hidden = !show;
+      if (cell.hidden === show) cell.hidden = !show;
       if (!show) continue;
-      if (s) found = true;
-      let sig = 'empty';
-      let up = 0, rl = 0, mark = null;
-      if (s) {
-        if (item.equip) {
-          up = this.game.equipment.masteryRank(s.id);
-          rl = this.game.equipment.refineLevel(s.id);
-          mark = markOf(s.id);   // base stats against the worn gear (gearmark.js)
-        }
-        sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
-      }
-      if (cell._sig === sig) continue;
-      cell._sig = sig;
+      if (s) filled.push(cell);
+      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}` : 'empty';
+      if (cell._identity === identity) continue;
+      cell._identity = identity;
       cell.className = 'inv-slot' + (s ? ' filled' : '');
       cell.disabled = !s;
       if (!s) {
-        cell.innerHTML = '';
+        this._paintInventoryCell(cell, null);
         cell.removeAttribute('aria-label');
         cell.removeAttribute('aria-description');
         delete cell.dataset.bagType;
@@ -1817,24 +1830,37 @@ export class UI {
       cell.setAttribute('aria-description', type.label);
       const name = qualityName(s.id, s.q);
       cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
-      let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
-      if (item.stackable || s.qty > 1) {
-        const lbl = stackLabel(s.qty);
-        html += `<span class="qty ${lbl.cls}">${lbl.text}</span>`;
-      }
-      if (up || rl) html += this._gearBadge(s.id);
-      if (item.equip) html += glyphMark(this.game, s.id);   // a glyphed piece's shimmer and pips (enchantui.js)
-      if (s.q) html += this._qualityPip(s.q);   // a quality copy: a dot in its colour
-      // Green ▲ on gear that beats what you're wearing (and you can wear it), red ▼ on weaker gear.
-      html += gearMarkHTML(mark);
-      cell.innerHTML = html;
     }
+    showViewportRows(grid.closest?.('#panel-body'), grid, filled);
     const empty = this._invTools?.empty;
     if (empty) {
-      empty.hidden = found;
+      empty.hidden = filled.length > 0;
       const message = filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
       if (empty.textContent !== message) empty.textContent = message;
     }
+  }
+
+  _paintInventoryCell(cell, s) {
+    if (!s) {
+      if (cell._sig !== null) cell.replaceChildren();
+      cell._sig = null;
+      return;
+    }
+    const item = getItem(s.id), eq = this.game.equipment;
+    const up = item.equip ? eq.masteryRank(s.id) : 0, rl = item.equip ? eq.refineLevel(s.id) : 0;
+    const mark = item.equip ? this._invMarkOf(s.id) : null;
+    const sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
+    if (cell._sig === sig) return;
+    cell._sig = sig;
+    let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
+    if (item.stackable || s.qty > 1) {
+      const lbl = stackLabel(s.qty);
+      html += `<span class="qty ${lbl.cls}">${lbl.text}</span>`;
+    }
+    if (up || rl) html += this._gearBadge(s.id);
+    if (item.equip) html += glyphMark(this.game, s.id);
+    if (s.q) html += this._qualityPip(s.q);
+    cell.innerHTML = html + gearMarkHTML(mark);
   }
 
   _invDefault(i) {
@@ -2118,8 +2144,11 @@ export class UI {
           const [label, hint] = EQUIP_BEST_AIMS[purpose];
           return `<button type="button" class="as-opt" data-equip-purpose="${purpose}" title="${escapeHtml(hint)}">${escapeHtml(label)}</button>`;
         }).join('') + '</div>'
+        + '<p class="eq-best-rationale" id="eq-best-rationale"></p>'
         + '<p class="eq-best-result" role="status"></p>';
       const best = bar.firstChild;
+      const rationale = bar.querySelector('.eq-best-rationale');
+      best.setAttribute('aria-describedby', 'eq-best-rationale');
       const choices = bar.querySelectorAll('[data-equip-purpose]');
       const selectPurpose = (purpose) => {
         this._equipBestPurpose = purpose;
@@ -2129,6 +2158,7 @@ export class UI {
           option.setAttribute('aria-pressed', String(selected));
         }
         const [label, hint] = EQUIP_BEST_AIMS[purpose];
+        setText(rationale, hint);
         best.title = `${label}: ${hint}\n${EQUIP_BEST_RANKING}`;
       };
       selectPurpose(this._equipBestPurpose ?? 'general');
@@ -2915,11 +2945,66 @@ export class UI {
   // ---------------- Skills ----------------
   renderSkills() {
     const grid = this.el.skillsGrid;
-    // Every XP drop asks for this (a few times a second in a fight): while the
-    // Skills view is hidden, just note it is out of date and rebuild on opening.
-    if (grid?.closest?.('.panel-view')?.classList.contains('hidden')) { this._skillsStale = true; return; }
+    if (!grid) return;
+    if (this.el.sidepanel?.classList?.contains('collapsed') || grid.closest?.('.panel-view')?.classList.contains('hidden')) {
+      this._skillsStale = true;
+      return;
+    }
     this._skillsStale = false;
-    grid.innerHTML = '';
+    if (this._skillsPanel?.grid !== grid) {
+      grid.innerHTML = '';
+      this._skillsPanel = this._buildSkillsGrid(grid);
+    }
+    const { rows, codex } = this._skillsPanel;
+    const g = this.game, skills = g.skills;
+    const golden = new Set(g.goldenSkills?.() || []);
+    let changedLevel = false;
+    for (const row of rows) {
+      const xp = skills.xp[row.id] ?? 0;
+      if (xp !== row.xp) {
+        const level = skills.level(row.id);
+        if (level !== row.level) {
+          changedLevel = true;
+          row.level = level;
+          setText(row.levelText, level);
+          if (row.ranks) setText(row.ranks, `${Math.min(10, Math.floor(level / PERK_EVERY))}/10 perks${level >= 220 ? ' · ranked up' : ''}`);
+          if (row.life) setText(row.life, `Combat: ${lifePerkText(row.id, level)}`);
+          if (row.slayer) {
+            const buff = slayerBuffs(level);
+            setText(row.slayer, `On task: +${buff.dmg}% damage, ${buff.loot}% extra loot`);
+          }
+        }
+        const width = `${Math.round(levelProgress(xp, row.maxLevel) * 100)}%`;
+        if (row.bar.style.width !== width) row.bar.style.width = width;
+        const tip = this.el.tooltip;
+        if (this._tipOwner === row.cell && tip && !tip.classList.contains('hidden')
+          && Math.floor(row.xp) !== Math.floor(xp)) tip.innerHTML = row.cell._tipGet();
+        row.xp = xp;
+      }
+      // Golden Hours can begin or end even when this skill earned no XP.
+      const lit = golden.has(row.id);
+      if (row.golden && lit !== row.lit) {
+        row.lit = lit;
+        row.golden.classList.toggle('on', lit);
+        setText(row.golden, lit ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(row.id)}`);
+      }
+    }
+    if (changedLevel) setText(this.el.skillsTotal, `Total level: ${skills.totalLevel()}`);
+    if (codex) {
+      const L = g.learning, dailyReady = !L.dailyDone(g.todayKey());
+      const mastered = L.masteredCount();
+      const sig = `${L.level}|${dailyReady}|${mastered}`;
+      if (sig !== codex._sig) {
+        codex._sig = sig;
+        codex.classList.toggle('daily', dailyReady);
+        codex.innerHTML = `<b>${inlineIcon(itemIconSVG('arcane_tome', 18))} Knowledge Codex · Wisdom ${L.level}${dailyReady ? ' · ✨ daily revision ready' : ''}</b><span>Study topics to master them: ${mastered}/${TOPICS.length} cards collected</span>`;
+      }
+    }
+    this.renderAlignment();
+  }
+
+  /** Mount the Skills controls once so ticks keep their focus and tooltip. */
+  _buildSkillsGrid(grid) {
     this._initSkillJumps(grid);
     // One labelled row per skill (icon, name, what it's for, level), grouped
     // into Combat / Gathering / Production / Other. The skills come first; the
@@ -2949,17 +3034,14 @@ export class UI {
     links.appendChild(resBtn);
     // Study: the Knowledge Codex, with Wisdom level and topic mastery (switched
     // off for now: see LEARNING_ENABLED in config.js).
+    let codex = null;
     if (LEARNING_ENABLED) {
-      const L = this.game.learning;
-      const codexBtn = document.createElement('button');
-      codexBtn.className = 'perks-open codex-open';
-      const dailyReady = !L.dailyDone(this.game.todayKey());
-      codexBtn.classList.toggle('daily', dailyReady);
-      codexBtn.innerHTML = `<b>${inlineIcon(itemIconSVG('arcane_tome', 18))} Knowledge Codex · Wisdom ${L.level}${dailyReady ? ' · ✨ daily revision ready' : ''}</b><span>Study topics to master them: ${L.masteredCount()}/${TOPICS.length} cards collected</span>`;
-      codexBtn.addEventListener('click', () => this.openCodex());
-      links.appendChild(codexBtn);
+      codex = document.createElement('button');
+      codex.className = 'perks-open codex-open';
+      codex.addEventListener('click', () => this.openCodex());
+      links.appendChild(codex);
     }
-    const golden = new Set(this.game.goldenSkills?.() || []);
+    const rows = [];
     for (const grp of SKILL_GROUPS) {
       const head = document.createElement('h3');
       head.className = 'skill-group';
@@ -2969,8 +3051,6 @@ export class UI {
       head.textContent = grp.name;
       grid.appendChild(head);
       for (const sk of SKILLS.filter((x) => x.group === grp.id && !x.hidden)) {
-        const lvl = this.game.skills.level(sk.id);
-        const xp = this.game.skills.xp[sk.id];
         const hasGuide = !!SKILL_GUIDES[sk.id];
         const cell = document.createElement(hasGuide ? 'button' : 'div');
         cell.className = 'skill-cell';
@@ -2979,16 +3059,26 @@ export class UI {
         cell.innerHTML =
           `<span class="skill-icon">${skillIconSVG(sk.id, 36)}</span>` +
           `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
-          (PERK_SKILLS.includes(sk.id) ? `<span class="skill-perks">${Math.min(10, Math.floor(lvl / PERK_EVERY))}/10 perks${lvl >= 220 ? ' · ranked up' : ''}</span>` : '') +
-          (LIFE_PERKS[sk.id] ? `<span class="skill-perks life">Combat: ${lifePerkText(sk.id, lvl)}</span>` : '') +
-          (sk.id === 'slayer' ? `<span class="skill-perks life">On task: +${slayerBuffs(lvl).dmg}% damage, ${slayerBuffs(lvl).loot}% extra loot</span>` : '') +
-          // Golden hours (skillhours.js): lit up while this skill's time of day is on.
-          (SKILL_HOURS[sk.id] ? `<span class="skill-perks golden${golden.has(sk.id) ? ' on' : ''}">${golden.has(sk.id) ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(sk.id)}`}</span>` : '') + `</span>` +
-          `<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur">${lvl}</span></span>` +
-          `<span class="xp-bar" aria-hidden="true" style="width:${Math.round(levelProgress(xp, maxLevelFor(sk.id)) * 100)}%"></span>`;
-        const toNext = xpToNext(xp, maxLevelFor(sk.id));
-        this._tip(cell, `<b>${sk.name}</b> &mdash; level ${lvl}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
-          (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl));
+          (PERK_SKILLS.includes(sk.id) ? '<span class="skill-perks perk-ranks"></span>' : '') +
+          (LIFE_PERKS[sk.id] ? '<span class="skill-perks life life-perk"></span>' : '') +
+          (sk.id === 'slayer' ? '<span class="skill-perks life slayer-perk"></span>' : '') +
+          (SKILL_HOURS[sk.id] ? '<span class="skill-perks golden"></span>' : '') + '</span>' +
+          '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>' +
+          '<span class="xp-bar" aria-hidden="true"></span>';
+        const maxLevel = maxLevelFor(sk.id);
+        const q = (selector) => cell.querySelector(selector);
+        rows.push({
+          id: sk.id, cell, maxLevel, xp: null, level: null, lit: null,
+          levelText: q('.cur'), bar: q('.xp-bar'), ranks: q('.perk-ranks'),
+          life: q('.life-perk'), slayer: q('.slayer-perk'), golden: q('.golden'),
+        });
+        this._tip(cell, () => {
+          const skills = this.game.skills;
+          const lvl = skills.level(sk.id), xp = skills.xp[sk.id] ?? 0;
+          const toNext = xpToNext(xp, maxLevel);
+          return `<b>${sk.name}</b> &mdash; level ${lvl}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
+            (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl);
+        });
         // Every skill opens a guide: what you can gather, make or unlock, and where.
         if (hasGuide) {
           cell.type = 'button';
@@ -3000,8 +3090,7 @@ export class UI {
     }
     grid.appendChild(links);
     this._filterPanelList('skills', grid, '.skill-cell', SKILL_GROUPS.map(({ id, name }) => [id, name]));
-    this.el.skillsTotal.textContent = `Total level: ${this.game.skills.totalLevel()}`;
-    this.renderAlignment();
+    return { grid, rows, codex };
   }
 
   _initSkillJumps(grid) {
@@ -4209,7 +4298,7 @@ export class UI {
         const v = ps.label(), val = size.querySelector('.set-val');
         if (val && val.textContent !== v) { val.textContent = v; size.title = `Side panel size: ${v}`; }
       };
-      row('Bigger menu text', () => ps.bigText, () => ps.setBigText(!ps.bigText)).classList.add('set-ps-touch');
+      row('Bigger menu text', () => ps.bigText, () => ps.setBigText(!ps.bigText));
     }
     // Accessibility: saved with the other settings; uifx.js puts them on <body>.
     // (No Text size setting any more: it enlarged panels with CSS zoom, which
@@ -4754,7 +4843,7 @@ export class UI {
       const h = get();
       if (!h) return;                         // nothing to show (an empty slot)
       this.haptics?.play?.('press');   // (haptics.js: a no-op where phones can't buzz)
-      this.showTouchCard(sx, sy, h, actions ? actions() : []);
+      this.showTouchCard(sx, sy, h, actions ? actions() : [], el);
     };
     el.addEventListener('touchstart', (e) => {
       this._touchUsed = true; touching = true; fired = false;
@@ -4776,7 +4865,7 @@ export class UI {
     }, { capture: true });
   }
 
-  showTouchCard(x, y, html, actions = []) {
+  showTouchCard(x, y, html, actions = [], owner = null) {
     const t = this.el.tooltip;
     this.hideContextMenu();
     t.innerHTML = html;
@@ -4794,6 +4883,7 @@ export class UI {
     t.classList.add('touch-card');
     t.classList.remove('hidden');
     this._cardOpen = true;
+    this._tipOwner = owner;
     const w = t.offsetWidth, h = t.offsetHeight;
     t.style.left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8)) + 'px';
     t.style.top = (y - h - 18 > 8 ? y - h - 18 : Math.min(y + 18, window.innerHeight - h - 8)) + 'px';
@@ -4807,12 +4897,17 @@ export class UI {
 
   closeTouchCard() {
     this._cardOpen = false;
+    this._tipOwner = null;
     this.el.tooltip.classList.remove('touch-card');
     this.el.tooltip.classList.add('hidden');
   }
 
   // ---------------- Modals ----------------
-  openModal(title, render, { locked = false, back = null, backLabel = '' } = {}) {
+  openModal(title, render, { locked = false, back = null, backLabel = '', perfName, returnTask } = {}) {
+    let opening;
+    if (this.measureMenuOpen && (perfName || title === 'Monster Codex' || title === 'Item Encyclopedia')) {
+      this.measureMenuOpen(perfName || title, () => this.modal === opening);
+    }
     this._dropTips();
     this.immersiveHud?.wake();   // so does a window or a dialogue, at once
     this.winMem?.leave();   // a window opened from another: remember where that one was
@@ -4821,7 +4916,7 @@ export class UI {
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
     if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
-    this.modal = { title, render, locked, back, backLabel };
+    opening = this.modal = { title, render, locked, back, backLabel, returnTask };
     this.el.modalTitle.textContent = title;
     this.el.modalBack?.classList.toggle('hidden', locked || !back);
     this.el.modalBack?.setAttribute?.('aria-label', backLabel ? `Back to ${backLabel}` : 'Back');
@@ -4858,10 +4953,12 @@ export class UI {
     const nodes = [...body.childNodes], scroll = body.scrollTop;
     const opener = trigger || body.ownerDocument?.activeElement;
     const viewport = this._mapViewport;
+    const restoreRows = rememberViewportRows(body);
     return () => {
       this.openModal(modal.title, (body) => {
         this.modal = modal;
         body.replaceChildren(...nodes);
+        restoreRows?.();
       }, { back: modal.back, backLabel: modal.backLabel });
       if (viewport) {
         this._mapViewport = viewport;
@@ -5270,7 +5367,7 @@ export class UI {
   // Shared item cell ---------------------------------------------------
   // `menu` lists the amount choices (Buy 5, Withdraw all ...): a right-click menu on
   // desktop, and buttons on the press-and-hold card on phones, which have no right-click.
-  _cell(id, qty, { onClick, menu, tooltip, q = null, action = null, mark = null } = {}) {
+  _cell(id, qty, { onClick, menu, tooltip, q = null, action = null, mark = null, deferArt = false } = {}) {
     const item = getItem(id);
     const cell = document.createElement(action ? 'button' : 'div');
     const choices = menu && (() => {
@@ -5295,7 +5392,24 @@ export class UI {
         this.showContextMenu(at.left, at.bottom, choices(), 'Amounts', cell);
       });
     }
-    cell.innerHTML = `<span>${lazyIcon(itemIconSVG(id, 30))}${gearMarkHTML(mark)}</span>${q ? this._qualityPip(q) : ''}`;
+    const itemArt = (marker) => `${lazyIcon(itemIconSVG(id, 30))}${gearMarkHTML(marker)}`;
+    if (deferArt) {
+      const art = document.createElement('span');
+      cell.appendChild(art);
+      if (q) cell.insertAdjacentHTML('beforeend', this._qualityPip(q));
+      let lastMark;
+      deferSlotArt(cell, (show) => {
+        if (!show) {
+          if (lastMark !== undefined) art.replaceChildren();
+          lastMark = undefined;
+          return;
+        }
+        const next = typeof mark === 'function' ? mark() : mark;
+        if (next === lastMark) return;
+        art.innerHTML = itemArt(next);
+        lastMark = next;
+      });
+    } else cell.innerHTML = `<span>${itemArt(mark)}</span>${q ? this._qualityPip(q) : ''}`;
     if (item.stackable || qty > 1) {
       const lbl = stackLabel(qty);
       const q = document.createElement('span'); q.className = 'qty'; q.textContent = lbl.text;
@@ -5324,6 +5438,22 @@ export class UI {
     card.querySelector('#route-cancel').hidden = !route.manualTravel;
   }
 
+  setSourceReturn(task) {
+    this._sourceReturn = task;
+    const card = globalThis.document?.getElementById('task-return');
+    if (!card) return;
+    card.hidden = !task;
+    if (!task) return;
+    const button = card.querySelector('#task-return-open');
+    setText(button.querySelector('strong'), task.label);
+    const detail = button.querySelector('small');
+    setText(detail, task.detail || '');
+    detail.hidden = !task.detail;
+    const description = task.detail ? `${task.label} · ${task.detail}` : task.label;
+    button.title = description;
+    button.setAttribute('aria-label', description);
+  }
+
   startMapTravel(target, ride = false) {
     const game = this.game;
     if (!target || !game.player.alive || (ride && !target.station)) return false;
@@ -5334,11 +5464,12 @@ export class UI {
     if (started) {
       if (ride || target.obj) rememberDestination(game, target);
       if (this.modal === modal) this.closeModal();
+      if (modal?.returnTask) this.setSourceReturn(modal.returnTask);
     }
     return !!started;
   }
 
-  openWorldMap(focus = null, { back, view, local = false } = {}) {
+  openWorldMap(focus = null, { back, view, local = false, returnTask } = {}) {
     const game = this.game, world = game.world;
     const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
@@ -5435,7 +5566,7 @@ export class UI {
       body.append(tools);
       this.modal.resume = () => { setTripLabel(); this._mapViewport?.refreshFavourite?.(); };
     };
-    this.openModal('World Map — Singapore', render, { back });
+    this.openModal('World Map — Singapore', render, { back, returnTask });
     this.modal.kind = 'worldmap';
   }
 

@@ -2,7 +2,7 @@
 // swaps only the slots that changed instead of rebuilding hundreds of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyedSlots, placeSlots } from '../src/ui/slotgrid.js';
+import { deferSlotArt, keyedSlots, placeSlots, rememberViewportRows, showViewportRows } from '../src/ui/slotgrid.js';
 
 // Just enough of a DOM element for the grid: children in order, with moves counted.
 class Node_ {
@@ -53,4 +53,54 @@ test('placing slots moves only what changed, in order', () => {
   assert.equal(grid.names(), 'd,a,c');
   placeSlots(grid, []);
   assert.equal(grid.names(), '');
+});
+
+test('large lists hydrate artwork near the viewport and on focus, keeping all row shells', (t) => {
+  const listeners = new Map(), watching = new Set();
+  const scope = {}, ownerDocument = { activeElement: null };
+  let attached = true, notify, mutate;
+  const root = { ownerDocument, contains: (node) => attached && node === scope, addEventListener: (type, fn) => listeners.set(type, fn) };
+  const Intersection = globalThis.IntersectionObserver, Mutation = globalThis.MutationObserver;
+  globalThis.IntersectionObserver = class {
+    constructor(callback, options) { assert.equal(options.root, root); notify = callback; }
+    observe(row) { watching.add(row); }
+    unobserve(row) { watching.delete(row); }
+  };
+  globalThis.MutationObserver = class {
+    constructor(callback) { mutate = callback; }
+    observe() {}
+  };
+  t.after(() => {
+    if (Intersection) globalThis.IntersectionObserver = Intersection; else delete globalThis.IntersectionObserver;
+    if (Mutation) globalThis.MutationObserver = Mutation; else delete globalThis.MutationObserver;
+  });
+  const painted = new Set();
+  const rows = Array.from({ length: 50 }, (_, index) => ({ index, parentElement: root }));
+  for (const row of rows) deferSlotArt(row, (show) => show ? painted.add(row) : painted.delete(row));
+  showViewportRows(root, scope, rows);
+  assert.equal(watching.size, 50);
+  assert.equal(painted.size, 0, 'mounting the list does not build offscreen artwork');
+  notify([{ target: rows[0], isIntersecting: true }, { target: rows[25], isIntersecting: false }]);
+  assert.deepEqual([...painted], [rows[0]]);
+  ownerDocument.activeElement = rows[49];
+  listeners.get('focusin')({ target: rows[49] });
+  assert.ok(painted.has(rows[49]), 'keyboard focus immediately paints the original row');
+  notify([{ target: rows[0], isIntersecting: false }, { target: rows[24], isIntersecting: true }]);
+  assert.deepEqual([...painted], [rows[49], rows[24]]);
+  ownerDocument.activeElement = null;
+  listeners.get('focusout')({ target: rows[49] });
+  assert.deepEqual([...painted], [rows[24]], 'a row that lost offscreen focus can free its artwork');
+  assert.equal(rows[0].index, 0, 'scrolling does not recycle game slot identities');
+  const back = rememberViewportRows(root);
+  attached = false;
+  mutate();
+  assert.equal(watching.size, 0, 'closing the old panel clears its observers');
+  assert.equal(painted.size, 0);
+  back();
+  assert.equal(watching.size, 0, 'the old panel only resumes after its nodes are attached');
+  attached = true;
+  back();
+  assert.equal(watching.size, 50, 'Back observes the exact restored row shells again');
+  notify([{ target: rows[24], isIntersecting: true }]);
+  assert.deepEqual([...painted], [rows[24]], 'the restored viewport paints without requiring a click or focus');
 });

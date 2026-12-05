@@ -3523,20 +3523,22 @@ body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
 #boss-bar-name .bb-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #boss-bar-name .bb-lvl { flex: none; white-space: nowrap; font-size: var(--fs-cap); font-weight: 800; color: var(--aw-text-sec); }
 #boss-bar-warnings { display: none; }
-#boss-bar:is(.warn, .has-target) #boss-bar-warnings {
+#boss-bar.warn #boss-bar-warnings {
   display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 2px;
 }
-#boss-bar-mech, #boss-bar-hazard {
-  flex: none; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
-  font-size: var(--fs-xs); font-weight: 900; line-height: 1.35; color: var(--aw-white); background: var(--aw-ink);
-  border: 1.5px solid var(--aw-ink); border-radius: 999px; padding: 0 7px 0 5px;
+#boss-bar-action {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; max-width: 100%;
+  font-size: var(--boss-action-size, var(--fs-xs)); font-weight: 900; line-height: 1.25; color: var(--aw-white);
+  background: var(--aw-ink); border: 1.5px solid var(--aw-ink); border-radius: 8px; padding: 2px 6px;
 }
-#boss-bar-mech.hidden, #boss-bar-hazard.hidden { display: none; }
-#boss-bar-mech i, #boss-bar-hazard i { font-style: normal; font-size: var(--fs-xs); }
-#boss-bar-mech.mk-circle { background: var(--aw-grass-deep); }
-#boss-bar-mech.mk-adds { background: var(--aw-bloom-deep); }
-#boss-bar-mech.mk-cast { background: var(--aw-sky-deep); }
-#boss-bar-hazard { background: #a43239; }
+#boss-bar-action[hidden], #boss-bar-action-timer[hidden] { display: none; }
+#boss-bar-action-icon { display: grid; place-items: center; min-width: 1em; font-style: normal; }
+#boss-bar-action-text { overflow-wrap: anywhere; }
+#boss-bar-action-timer { padding-inline-start: 4px; border-inline-start: 1px solid #fff8; font-variant-numeric: tabular-nums; }
+#boss-bar-action.mk-circle, #boss-bar-action.mk-exposed { background: var(--aw-grass-deep); }
+#boss-bar-action.mk-adds { background: var(--aw-bloom-deep); }
+#boss-bar-action.mk-cast { background: var(--aw-sky-deep); }
+#boss-bar-action:is(.mk-heavy, .mk-hazard) { background: #a43239; }
 #boss-bar-target {
   flex: 1 1 100%; min-width: 0; color: #fff4df; font-size: var(--fs-cap); font-weight: 900;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
@@ -3558,7 +3560,6 @@ body.reduce-motion #boss-bar.warn { animation: none; }
 }
 @media (max-width: 540px), (max-height: 500px) {
   body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait { width: 24px; height: 24px; }
-  #boss-bar-mech, #boss-bar-hazard { font-size: var(--fs-cap); padding: 0 5px 0 4px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
   body.boss-on #quest-tracker { font-size: var(--fs-cap); max-height: 92px; overflow: hidden; }
@@ -3569,7 +3570,6 @@ body.reduce-motion #boss-bar.warn { animation: none; }
 }
 @media (max-width: 380px) and (orientation: portrait) {
   #boss-bar-name .bb-lvl { display: none; }
-  #boss-bar.dual-warn #boss-bar-mech i { display: none; }
 }
 
 /* XP display: the running counter and progress ring under the minimap. */

@@ -585,11 +585,8 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
    The panel grows up and to the left, stopping under the minimap, orbs and the
    XP counter below them (272px, plus its 10px margin) and, across, short of
    the quick bar (panelsize.js panelFit works out the largest that fits).
-   Touch screens keep the sheet; "Bigger menu text" there is a choice, off
-   unless picked. */
+   Touch screens keep the sheet. Bigger menu text is a separate saved choice. */
 .ps-btns, .ps-grip, .ps-grip-top, .ps-grip-corner, #settings-panel .set-ps-desk { display: none; }
-/* Bigger menu text only on touch screens without a mouse. */
-@media not all and (pointer: coarse), not all and (hover: none) { #settings-panel .set-ps-touch { display: none; } }
 @media (hover: hover) and (pointer: fine) { #settings-panel .set-ps-desk { display: flex; } }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   #sidepanel.ps-big:not(.collapsed) { width: var(--ps-w, var(--panel-w)); max-height: calc(100dvh - 282px); }
@@ -633,18 +630,20 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
 #sidepanel.ps-drag-w, #sidepanel.ps-drag-w * { cursor: ew-resize; }
 #sidepanel.ps-drag-h, #sidepanel.ps-drag-h * { cursor: ns-resize; }
 #sidepanel.ps-drag-wh, #sidepanel.ps-drag-wh * { cursor: nwse-resize; }
-@media (pointer: coarse) and (hover: none) {
-  /* Bigger menu text (the sheet on a phone, the docked panel on a tablet):
-     the text people read one or two px up, and bigger bag cells. Off unless
-     chosen; only sizes change, so the sheet's snaps and drag are as they were. */
-  #sidepanel.menu-big:not(.collapsed) #inventory-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
-  #sidepanel.menu-big :is(.inv-slot .qty, .inv-tab, .subtab-btn, .q-chip, .set-section) { font-size: var(--fs-sm); }
-  #sidepanel.menu-big :is(.skill-desc, .skill-perks, .skill-group, .st-eff, .cb-perkline, .q-desc, .q-desc .ency-link, .q-next, .set-val, .hint) { font-size: var(--fs-sm); }
-  #sidepanel.menu-big :is(.st-name, .st-val, .style-note, .race-hint, .q-go, .set-slider span) { font-size: var(--fs-md); }
-  #sidepanel.menu-big :is(.skill-name, .cb-class, .q-top b, .quest-head, .set-lbl, .set-act, .acct-open) { font-size: var(--fs-lead); }
-  #sidepanel.menu-big .skill-lvl .cur { font-size: var(--fs-title); }
-  #sidepanel.menu-big .tab-btn .tab-label { font-size: var(--fs-sm); }
+body.menu-big {
+  --menu-reading-size: var(--fs-lg);
+  --menu-caption-size: var(--fs-md);
+  --boss-action-size: var(--fs-md);
+  --terrain-label-extra: 3;
 }
+@media (pointer: coarse) and (hover: none) {
+  #sidepanel.menu-big:not(.collapsed) #inventory-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+}
+#sidepanel.menu-big :is(.inv-slot .qty, .inv-tab, .subtab-btn, .q-chip, .set-section, .tab-btn .tab-label) { font-size: var(--fs-sm); }
+#sidepanel.menu-big :is(.skill-desc, .skill-perks, .skill-group, .st-eff, .cb-perkline, .q-desc, .q-desc .ency-link, .q-next, .set-val, .hint) { font-size: var(--fs-sm); }
+#sidepanel.menu-big :is(.st-name, .st-val, .style-note, .race-hint, .q-go, .set-slider span) { font-size: var(--fs-md); }
+#sidepanel.menu-big :is(.skill-name, .cb-class, .q-top b, .quest-head, .set-lbl, .set-act, .acct-open) { font-size: var(--fs-lead); }
+#sidepanel.menu-big .skill-lvl .cur { font-size: var(--fs-title); }
 
 /* ---------- Motion: one set of timings for the whole interface ----------
    Three durations and three curves (src/ui/motion.js uses the same numbers):

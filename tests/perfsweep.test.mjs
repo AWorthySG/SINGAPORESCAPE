@@ -50,6 +50,70 @@ test('nearbyNpcs matches a scan of the whole world as the player walks, teleport
   assert.deepEqual(g.nearbyNpcs(), near(g, 60));
 });
 
+test('indexed NPC candidates follow live movement and roster edits in world order', () => {
+  const g = freshGame(), p = g.player;
+  p.x = p.tx = 18; p.y = p.ty = 64;
+  const edge = new NPC('goblin', 78, 64, 0, {});
+  const neighbour = new NPC('goblin', 19, 64, 0, {});
+  const visitor = { x: 150, y: 64, alive: true };
+  g.npcs = [edge, neighbour];
+  assert.deepEqual(g.nearbyNpcs(), [edge, neighbour]);
+  const candidates = g._npcsAround();
+
+  edge.setPath([{ x: 79, y: 64 }]);
+  edge.update(2000);
+  assert.equal(edge.x, 79);
+  assert.deepEqual(g.nearbyNpcs(), [neighbour], 'a step within one bucket can leave the exact radius');
+  edge.x = edge.tx = 80;
+  assert.equal(g._npcsAround(), candidates, 'a bucket crossing inside the same region leaves the candidate list alone');
+  g.npcs.push(visitor);
+  neighbour.x = neighbour.tx = 150;
+  visitor.x = 18;
+  assert.deepEqual(g.nearbyNpcs(), [visitor], 'a teleport and a stand-in movement are both visible');
+  neighbour.die(); neighbour.respawn();
+  assert.deepEqual(g.nearbyNpcs(), [neighbour, visitor], 'respawn goes back in its original roster position');
+
+  g.npcs[0] = new NPC('goblin', 17, 64, 0, {});
+  assert.deepEqual(g.nearbyNpcs(), [...g.npcs]);
+  g.npcs.reverse();
+  assert.deepEqual(g.nearbyNpcs(), [...g.npcs], 'in-place reordering keeps the same tie order as a scan');
+  g.npcs.splice(1, 1);
+  assert.equal(g.hasNpc(neighbour), false);
+  assert.deepEqual(g.nearbyNpcs(), [...g.npcs]);
+});
+
+test('NPC refreshes read the local buckets and keep global combat and ally state live', () => {
+  const g = freshGame(), p = g.player;
+  const foe = new NPC('goblin', p.x + 200, p.y, 0, {});
+  const near = new NPC('goblin', p.x + 1, p.y, 0, {});
+  const merc = new NPC('goblin', p.x + 300, p.y, 0, {});
+  let reads = 0;
+  g.npcs = new Proxy([foe, near, merc], { get(list, key, receiver) {
+    if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+    return Reflect.get(list, key, receiver);
+  } });
+  assert.deepEqual(g.nearbyNpcs(), [near]);
+  reads = 0;
+
+  foe.temporary = true;
+  foe.target = p;
+  merc.ally = true;
+  assert.equal(g.hasNpcAttacker(), true, 'travel is blocked by the distant summon');
+  assert.equal(g._npcIndex.sync().attackerCount(p, true), 0, 'temporary attackers are exempt from the aggro cap');
+  assert.deepEqual(g.alliedNpcs(), [merc]);
+  assert.ok(g._npcsAround().includes(merc), 'distant allies are included in the simulation');
+  assert.deepEqual(g.nearbyNpcs(), [near], 'distant allies do not enter a local action query');
+  foe.die();
+  assert.equal(g.hasNpcAttacker(), false);
+  assert.equal(g._npcIndex.sync().hasDeadTemporaries(), true);
+  foe.respawn(); foe.target = p; foe.temporary = false;
+  assert.equal(g._npcIndex.sync().attackerCount(p, true), 1);
+  assert.equal(g._npcIndex.sync().hasDeadTemporaries(), false);
+  g.tickCount += 12;
+  assert.deepEqual(g.nearbyNpcs(), [near]);
+  assert.equal(reads, 0, 'refreshing the candidates never walked the roster again');
+});
+
 test('the frame update animates exactly the NPCs within 48 tiles, and every ally wherever it is', () => {
   const g = freshGame();
   g.start(); g.chooseStartingStyle('melee');

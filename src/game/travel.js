@@ -4,7 +4,7 @@ import { deadlyAt, deadlyZone } from './autoflow.js';
 
 export function hasMrtFareAndClearance(game) {
   return game.player.alive && game.inventory.count('coins') >= MRT_FARE
-    && !game.npcs.some((n) => n.alive && n.target === game.player);
+    && !(game.hasNpcAttacker?.() ?? game.npcs.some((n) => n.alive && n.target === game.player));
 }
 
 export function legalMrtDeparture(world, x, y) {

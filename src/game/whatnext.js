@@ -295,13 +295,13 @@ function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity
   const access = gatherAccess(game);
   for (const src of workable(game, skill)) {
     const ids = new Set(src.objIds), ready = [];
-    let spent = false;
+    let spent = null;
     for (const o of nodes || nodesOf(W, src.objIds)) {
       if (!ids.has(o.objId) || specialNode(o)) continue;
       const d = dist(o, p);
       if ((d > near && W.zoneAt?.(o.x, o.y) !== here) || !safe(o)) continue;
       if (access(o, { ignoreDepleted: true })) continue;
-      if (o === exclude || o.depleted) { if (wait && d <= near && !spent) spent = !!reach(o); continue; }
+      if (o === exclude || o.depleted) { if (wait && d <= near && !spent && reach(o)) spent = o; continue; }
       const c = cost ? cost(o) : d;
       if (c < Infinity) ready.push({ o, d, c });
     }
@@ -311,7 +311,7 @@ function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity
       const trip = reach(o);
       if (trip) return { obj: o, src, trip };
     }
-    if (wait && spent) return { obj: null, src };
+    if (wait && spent) return { obj: null, src, waiting: spent };
   }
   return null;
 }
@@ -320,14 +320,16 @@ function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity
  *  that the fewest steps reach without crossing danger; null while that source's
  *  nodes close by are spent (wait for them to grow back), or when nothing is
  *  close. Never a long trip, never the MRT. */
-export function bestGatherNode(game, skill, { exclude = null } = {}) {
+export function bestGatherNode(game, skill, { exclude = null, onWait } = {}) {
   const { steps } = safeLandNow(game), W = game.world, p = game.playerTile(), here = W.zoneAt?.(p.x, p.y);
   // Only the objects close by are looked at (the world holds thousands).
   const nodes = new Set(W.objectsIn(p.x - AUTO_NEAR, p.y - AUTO_NEAR, p.x + AUTO_NEAR, p.y + AUTO_NEAR));
   if (here) for (const o of W.objectsIn(here.x0, here.y0, here.x1, here.y1)) nodes.add(o);
   if (exclude) nodes.add(exclude);
   const reach = (o) => steps(o) < Infinity;
-  return bestGather(game, skill, { nodes, exclude, near: AUTO_NEAR, wait: true, reach, cost: steps })?.obj || null;
+  const result = bestGather(game, skill, { nodes, exclude, near: AUTO_NEAR, wait: true, reach, cost: steps });
+  if (result?.waiting?.depleted) onWait?.(result.waiting);
+  return result?.obj || null;
 }
 /** A safe trip to this exact node, including a crossing when needed. */
 export function gatheringTrip(game, node) {

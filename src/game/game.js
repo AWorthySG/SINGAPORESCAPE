@@ -30,7 +30,7 @@ import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
 import { MASTERY_RANKS, BANNER_RANK, BATTLE_CAP, TOP_XP, MAX_ENCHANTS, killMastery, isWorldBoss, masteryType, masteryTypeName, enchantCost, rollEnchantOffers, enchantLabel, STONE as UP_STONE, WARD as UP_WARD } from './mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, rollRefine, refineTag, refineScrollDrop } from './refine.js';
-import { runAutoUpgrades } from './autoupgrade.js';
+import { autoUpgradesPaused, runAutoUpgrades } from './autoupgrade.js';
 import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
@@ -49,6 +49,7 @@ import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTac
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
 import { NPC, CHAMPION_XP_MULT } from './npc.js';
+import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
@@ -492,7 +493,7 @@ export const BONE_PRAYER_XP = getItem('bones').prayerXp;   // plain bones; every
 const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 
 // Actions that can fire the instant you press (no random roll to exploit by spamming).
-const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop']);
+const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
 const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
@@ -555,7 +556,12 @@ export class Game {
       && (!this.world.relief || this.world.stepOk(fromX, fromY, x, y));
     this.player.hp = this.maxHp();
 
-    this.npcs = data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts, true));
+    this._npcIndex = new NpcIndex(data.npcSpawns.map((s) => new NPC(s.npcId, s.x, s.y, s.wander, s.opts, true)));
+    Object.defineProperty(this, 'npcs', {
+      enumerable: true, configurable: true,
+      get: () => this._npcIndex.roster,
+      set: (list) => this._npcIndex.setRoster(list),
+    });
     this._placeMoralNpcs();
     RQ.placeRegionGivers(this);   // one quest giver per region (regionquests.js)
 
@@ -1480,22 +1486,14 @@ export class Game {
     }
     this._checkNightfall();
     this._checkGoldenHours();
-    // Only tick NPCs near the player (the bestiary is large).
+    // Tick nearby NPCs and all allies in roster order, even if allies fell
+    // behind on a trip. An attacker far away still counts against the global
+    // aggro cap, although its own AI waits until the player comes closer.
     const px = this.player.x, py = this.player.y;
-    // Cached so every aggressive NPC's _combatAI can cheaply see how many
-    // wandering monsters already have unprovoked aggro this tick, instead of
-    // each one re-scanning the whole NPC list (avoids O(n^2) in dense areas).
-    // The same pass over the whole list picks out who ticks, in list order: a
-    // tick only ever moves the NPC ticking, so this picks the very NPCs that
-    // checking each in turn would (and it is one walk of ten thousand, not two).
-    this._aggroAttackers = 0;
-    const npcs = this.npcs, len0 = npcs.length, ticking = [];
-    for (let i = 0; i < len0; i++) {
-      const n = npcs[i];
-      if (n.alive && !n.temporary && n.target === this.player) this._aggroAttackers++;
-      // Allies always tick, so they can catch up with a Merchant who travelled far.
-      if (n.ally || !(Math.abs(n.x - px) > 46 || Math.abs(n.y - py) > 46)) ticking.push(n);
-    }
+    const index = this._npcIndex.sync();
+    this._aggroAttackers = index.attackerCount(this.player, true);
+    const npcs = this.npcs, len0 = npcs.length;
+    const ticking = this._npcsAround(index).filter((n) => n.ally || (Math.abs(n.x - px) <= 46 && Math.abs(n.y - py) <= 46));
     const cl = this.skills.squashedCombatLevel();   // bosses' scaling was tuned on the squashed level
     for (const n of ticking) {
       if (n.def.boss && !n.wave) this._scaleBoss(n, cl);   // a wave boss is already scaled to its wave
@@ -1509,10 +1507,8 @@ export class Game {
       n.tick(this);
     }
     Mercs.flushAllies(this);
-    // Only when one has actually gone: once any temporary had ever been made,
-    // the whole list was copied every tick, throwing away every list kept of
-    // who is near you with it.
-    if (this.hasTemps && this.npcs.some((n) => n.temporary && !n.alive)) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
+    // Copy the roster only when a temporary actually needs removing.
+    if (this.hasTemps && index.sync().hasDeadTemporaries()) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
     if (this._worldBoss && !this._worldBoss.alive) { this.npcs = this.npcs.filter((n) => n !== this._worldBoss); this._worldBoss = null; }
     if (this.player.alive) this.updateRegion();
     this.world.tick();
@@ -1755,6 +1751,7 @@ export class Game {
       case 'smeltmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openSmeltMenu(a.obj), 'interact:workbench');
       case 'smithmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openSmithMenu(a.obj), 'interact:workbench');
       case 'craftmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCraftMenu(a.obj), 'interact:workbench');
+      case 'resume-recipe': return this._tickArrival(a, a.target, true, a.resume, 'interact:workbench');
       case 'shrinemenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openOfferingShrine(), 'interact:altar');
       case 'pray': return this._tickArrival(a, a.obj, true, () => {
         this.player.hp = this.maxHp();
@@ -2012,6 +2009,7 @@ export class Game {
     if (!this.autoGather) this.toggleAutoGather(true);
     this.autoGatherBest = options.best || null;
     this._autoLife = { kind: 'gather', objId };
+    this._gatherWaitingNode = options.waiting ? { job: this._autoLife, node: options.waiting } : null;
     if (options.picks) this._autoLife.picks = options.picks;
     this._rememberGather(objId);
     this._gatherWaitSaid = null;
@@ -2049,7 +2047,7 @@ export class Game {
         && !access(o, { ignoreDepleted: true }) && reachable(o));
       if (waiting) {
         this.player.clearAction(); this.player.stopNow();
-        this._startGatheringJob(waiting.objId, { picks: skill || waiting.def.skill });
+        this._startGatheringJob(waiting.objId, { picks: skill || waiting.def.skill, waiting });
         this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
         return true;
       }
@@ -2066,7 +2064,9 @@ export class Game {
   _nextGatherNode(objId, exclude = null) {
     // The Life skills shortcuts: always the best the skill offers you close by,
     // waiting for its nodes to grow back rather than dropping to a lesser one.
-    if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude });
+    this._gatherWaitingNode = null;
+    const onWait = (node) => { this._gatherWaitingNode = { job: this._autoLife, node }; };
+    if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude, onWait });
     const here = this.playerTile();
     const scope = this._autoLife?.picks;
     const kinds = scope ? this._gatherPicksFor(scope) : [objId];
@@ -2089,6 +2089,7 @@ export class Game {
     // Kinds in the round that have nodes nearby at all (ready or not): those
     // grow back in seconds, so waiting beats a long walk to another cluster.
     let nearAny = false;
+    let waiting = null, waitingDist = Infinity;
     for (const o of this.world.objects) {
       if (!picked.has(o.objId)) continue;
       const d = chebyshev(here.x, here.y, o.x, o.y);
@@ -2098,12 +2099,15 @@ export class Game {
       if (access(o, { ignoreDepleted: true })) continue;
       if (reachable && !specialNode(o) && !reachable(o)) continue;
       if (b === near) nearAny = true;
+      if (b === near && o.depleted && d < waitingDist) { waiting = o; waitingDist = d; }
       if (o === exclude || o.depleted) continue;
       if (next && o.objId === next && d < b.td) { b.td = d; b.turn = o; }
       if (!same && d < b.rd) { b.rd = d; b.round = o; }
       if (same) { if (d < b.sd) { b.sd = d; b.same = o; } continue; }
     }
-    return near.turn || near.round || near.same || (nearAny ? null : far.turn || far.round || far.same);
+    const found = near.turn || near.round || near.same || (nearAny ? null : far.turn || far.round || far.same);
+    if (!found && waiting) onWait(waiting);
+    return found;
   }
 
   /** Auto gather for Farming and Thieving: once you're idle, carry on by
@@ -2113,7 +2117,7 @@ export class Game {
   _autoLifeTick() {
     const job = this._autoLife;
     const p = this.player;
-    if (!job || !this.autoGather || p.action || p.isMoving || this.autoBattle || this.waves.active) return;
+    if (!job || !this.autoGather || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
     if (job.kind === 'gather') {
       // Back to the nearest node of the same kind that's ready again.
       if (this.inventory.freeSlots() <= 0) return;
@@ -2176,9 +2180,37 @@ export class Game {
     this.bus.emit('autogather');
   }
 
+  /** What's preventing Auto Gather from resuming its chosen node or round. */
+  autoGatherPause() {
+    if (!this.autoGather) return null;
+    if (!this.player.alive) return { code: 'respawn', message: 'Waiting for respawn' };
+    const job = this._autoLife, a = this.player.action;
+    const held = GATHER_ACTIONS.has(a?.type) ? a.obj : null;
+    if (!held && job?.kind !== 'gather') return null;
+    if (this.ui?.modal?.kind === 'bank') return { code: 'bank', message: 'Paused while banking' };
+    if (this.autoBattle) return { code: 'battle', message: 'Paused for Auto Battle' };
+    if (this.waves.active) return { code: 'waves', message: 'Paused in the Endless Gate' };
+    if (this.autoGatherBest && this.autoQuest) return { code: 'quest', message: 'Paused for Auto Quest' };
+    if (this.player.isMoving || (a && !held)) return null;
+    const access = gatherAccess(this);
+    const waiting = this._gatherWaitingNode?.job === job ? this._gatherWaitingNode?.node : null;
+    if (!a && this.inventory.freeSlots() <= 0) return { code: 'capacity', message: 'Pack full' };
+    if (!held && waiting?.depleted && !access(waiting, { ignoreDepleted: true })) {
+      const reason = access(waiting);
+      if (reason?.code === 'depleted') return reason;
+    }
+    const kinds = job?.picks ? this._gatherPicksFor(job.picks) : [job?.objId];
+    const blocked = held ? [access(held)] : kinds.map((id) => OBJECTS[id] && access(OBJECTS[id]));
+    if (!blocked.length || blocked.some((reason) => !reason)) return null;
+    const reason = blocked.find((r) => r.code === 'capacity') || blocked[0];
+    if (reason.code === 'level') return { ...reason, message: `Need ${SKILL_BY_ID[reason.skill]?.name || reason.skill} ${reason.level}` };
+    return reason.code === 'capacity' ? { ...reason, message: 'Pack full' } : reason;
+  }
+
   /** One-line description of what auto gather is doing, for the HUD. */
-  autoGatherStatus() {
+  autoGatherStatus(pause = this.autoGatherPause()) {
     if (!this.autoGather) return 'Off';
+    if (pause) return pause.message;
     const a = this.player.action, held = a && GATHER_ACTIONS.has(a.type) && a.obj?.def;
     // (Only while it has a node in hand, or a kind to go back to: never a mode that has stopped.)
     if (this.autoGatherBest && held) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}: ${held.name}`;
@@ -2192,16 +2224,7 @@ export class Game {
     if (a?.type === 'wau') return a.t > 0 ? 'Auto fly' : 'Kites: waiting for wind';   // (wau.js)
     if (a?.type === 'songbird') return 'Auto train';   // (songbirds.js)
     if (a?.type === 'agility') return 'Running an agility course';
-    if (this._autoLife?.kind === 'gather') {
-      const def = OBJECTS[this._autoLife.objId];
-      const reason = def && gatherAccess(this)(def);
-      if (reason?.code === 'tool') return reason.message;
-      if (reason?.code === 'level') return `Need ${SKILL_BY_ID[reason.skill]?.name || reason.skill} ${reason.level}`;
-      if (reason?.code === 'capacity') return 'Pack full';
-      const { x, y } = this.playerTile();
-      if (def?.type === 'tree' && this.world.objectsIn(x - 30, y - 30, x + 30, y + 30).some((o) => o.objId === this._autoLife.objId && o.depleted)) return 'Waiting for regrowth';
-      return 'Waiting for a ready node';
-    }
+    if (this._autoLife?.kind === 'gather') return 'Waiting for a ready node';
     return 'Pick a gathering node';
   }
 
@@ -2215,10 +2238,15 @@ export class Game {
   /** "Go" from a skill guide or the world map: walk to the nearest of these
    *  objects (anywhere on the island) and start on it (or `start(obj)`, the
    *  life skill shortcuts' "make everything you can here"). */
-  goToNearest(objIds, start = null) {
+  goToNearest(objIds, start = null, { safe = false } = {}) {
     if (!this.player.alive) return false;
     const ids = new Set(objIds);
     const goals = this.world.objects.filter((o) => ids.has(o.objId) && !o.depleted);
+    if (safe) {
+      const trip = gatheringTravel(this, goals);
+      if (!trip) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
+      return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip, { safe });
+    }
     const walk = this._kampongWorkshopWalk(goals);
     if (!walk && this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
       const found = gatheringPickFor(this, objIds);
@@ -2231,12 +2259,12 @@ export class Game {
   }
 
   /** Approach an object and start the chosen action when you arrive. */
-  goToObject(obj, start = null, trip = null) {
+  goToObject(obj, start = null, trip = null, { safe: safeRequested = false } = {}) {
     if (!this.player.alive) return false;
-    const safe = this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj);
-    trip ??= this._kampongWorkshopWalk([obj]) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
+    const safe = safeRequested || (this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj));
+    trip ??= (safeRequested ? null : this._kampongWorkshopWalk([obj])) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
     const modal = this.ui?.modal;
-    const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start));
+    const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start, null, { safe: safeRequested }));
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
@@ -2279,7 +2307,7 @@ export class Game {
    *  then travelTo) still let you ride out while something attacks you, so arriving
    *  somewhere too dangerous is never a trap. */
   mrtFromMap(stationId) {
-    if (this.npcs.some((n) => n.alive && n.target === this.player)) { this.msg("You can't ride from the map while something is attacking you: tap in at a station's gates instead.", 'system'); return false; }
+    if (this.hasNpcAttacker()) { this.msg("You can't ride from the map while something is attacking you: tap in at a station's gates instead.", 'system'); return false; }
     return this.travelTo(stationId);
   }
 
@@ -2615,35 +2643,44 @@ export class Game {
   }
 
   // ---------------- Active-combat resources & abilities ----------------
-  /** NPCs within NEAR_RADIUS tiles of the player, worked out at most once a
-   *  tick (again if the NPC list is replaced or grows, or the player changes
-   *  tile). Hot paths loop over this instead of the whole world. */
+  /** NPCs within NEAR_RADIUS tiles of the player, reused until a tile boundary
+   *  or roster change can affect who is in reach. */
   nearbyNpcs() {
+    const index = this._npcIndex.sync();
     const p = this.player, px = Math.round(p.x), py = Math.round(p.y), c = this._near;
-    if (c && c.tick === this.tickCount && c.arr === this.npcs && c.len === this.npcs.length && c.px === px && c.py === py) return c.list;
+    if (c && !index.foreign.length && !index.duplicates && c.tick === this.tickCount
+      && c.rev === index.nearRevision && c.px === px && c.py === py) return c.list;
     const list = [];
-    for (const n of this._npcsAround()) if (Math.abs(n.x - px) <= NEAR_RADIUS && Math.abs(n.y - py) <= NEAR_RADIUS) list.push(n);
-    this._near = { tick: this.tickCount, arr: this.npcs, len: this.npcs.length, px, py, list };
+    for (const n of this._npcsAround(index)) if (Math.abs(n.x - px) <= NEAR_RADIUS && Math.abs(n.y - py) <= NEAR_RADIUS) list.push(n);
+    index.watchNearby(px, py, NEAR_RADIUS);
+    this._near = { tick: this.tickCount, rev: index.nearRevision, px, py, list };
     return list;
   }
 
-  /** Everyone who might be within NEAR_RADIUS of the player, in list order:
-   *  the NPCs within NEAR_RADIUS + NEAR_SLACK of where the list was made, and
-   *  every ally. NPCs that far out stand frozen (only those near you move, and
-   *  only ever themselves), so it only needs making again when the NPC list
-   *  changes or once the player has strayed NEAR_SLACK / 2 tiles; it is also
-   *  remade every AROUND_REFRESH_TICKS ticks to be safe. Per frame this saves a
-   *  pass over the whole world's ten thousand (the frame update and nearbyNpcs
-   *  both start from it), and now per tick too. */
-  _npcsAround() {
+  /** Bucket candidates around the player, plus all allies. Read exact live
+   *  positions from this set. A move within a bucket keeps the same candidates. */
+  _npcsAround(index = this._npcIndex.sync()) {
     const p = this.player, px = Math.round(p.x), py = Math.round(p.y), c = this._around;
-    if (c && c.tick <= this.tickCount && this.tickCount - c.tick < AROUND_REFRESH_TICKS && c.arr === this.npcs && c.len === this.npcs.length
-      && Math.abs(c.px - px) <= NEAR_SLACK / 2 && Math.abs(c.py - py) <= NEAR_SLACK / 2) return c.list;
-    const list = [], R = NEAR_RADIUS + NEAR_SLACK;
-    for (const n of this.npcs) if (n.ally || (Math.abs(n.x - px) <= R && Math.abs(n.y - py) <= R)) list.push(n);
-    this._around = { tick: this.tickCount, arr: this.npcs, len: this.npcs.length, px, py, list };
+    const sameArea = c && !index.duplicates && c.tick <= this.tickCount && this.tickCount - c.tick < AROUND_REFRESH_TICKS
+      && Math.abs(c.px - px) <= NEAR_SLACK / 2 && Math.abs(c.py - py) <= NEAR_SLACK / 2;
+    if (sameArea && c.rev === index.revision) return c.list;
+    const list = index.around(px, py, NEAR_RADIUS + NEAR_SLACK);
+    if (sameArea && list.length === c.list.length && list.every((n, i) => n === c.list[i])) {
+      // Crossing a bucket often leaves the same NPCs in the same order.
+      c.rev = index.revision; c.px = px; c.py = py;
+      return c.list;
+    }
+    this._around = { tick: this.tickCount, rev: index.revision, px, py, list };
     return list;
   }
+
+  /** Travel clearance includes summons and attackers far from the player. */
+  hasNpcAttacker() { return this._npcIndex.sync().attackerCount(this.player) > 0; }
+
+  /** Active encounters can check a reference without finding it in the world. */
+  hasNpc(npc) { return this._npcIndex.sync().records.has(npc); }
+
+  alliedNpcs() { return this._npcIndex.sync().alliedNpcs(); }
 
   _inCombat() {
     if (this.player.action && this.player.action.type === 'attack') return true;
@@ -7503,6 +7540,7 @@ export class Game {
     delete this._autoUpgradeResult?.[kind];
     this._autoUpgradeAt = this.tickCount;
     this.saveSoon = true;
+    this.bus.emit('auto-upgrades', false);
     return true;
   }
 
@@ -7510,8 +7548,7 @@ export class Game {
     const { refine, enchant } = this.autoUpgrade;
     if ((!refine && !enchant) || !this.player.alive || this.pendingStyleChoice || this.tickCount < this._autoUpgradeAt) return;
     // Keep manual offers and confirmed costs stable while the player decides.
-    const modal = this.ui?.modal;
-    if (modal?.gearUpgrade || modal?.pauseAutoUpgrades?.()) return;
+    if (autoUpgradesPaused(this)) return;
     this._autoUpgradeAt = this.tickCount + 5;
     const changed = runAutoUpgrades(this, this.autoUpgrade, {
       report: (results) => { this._autoUpgradeResult = results; },

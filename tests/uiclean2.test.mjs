@@ -140,8 +140,8 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     labels.click();
     assert.notEqual(labels.querySelector('.set-val').textContent, before);
     // The side panel's window size: a chip that steps Normal → Large → Extra
-    // large → Full height (mouse screens), and the touch screens' Bigger menu
-    // text switch (off unless chosen).
+    // large → Full height (mouse screens), and the separate Bigger menu text
+    // switch (off unless chosen).
     const size = row('Side panel size');
     assert.ok(size.classList.contains('set-cycle') && size.classList.contains('set-ps-desk'));
     assert.equal(size.querySelector('.set-val').textContent, 'Normal');
@@ -150,7 +150,7 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     assert.deepEqual(ui.panelSize.chosen, { w: 400, h: 640 });
     assert.ok(!rows.some((r) => r.querySelector('.set-lbl').textContent === 'Larger text in menus'), 'renamed');
     const bigText = row('Bigger menu text');
-    assert.ok(bigText.classList.contains('set-ps-touch'));
+    assert.equal(bigText.attrs.role, 'switch');
     assert.equal(bigText.attrs['aria-checked'], 'false', 'off by default');
     bigText.click();
     assert.equal(ui.panelSize.bigText, true);
@@ -211,7 +211,8 @@ test('Bag search and categories compose while keeping the original slot actions'
   g.inventory.slots = [{ id: 'bronze_axe', qty: 1, q: 'fine' }, { id: 'coins', qty: 650 }, { id: 'cooked_chicken', qty: 3 }, null];
   let used = null;
   const ui = { game: g, el: { inventory: grid }, _dropTips() {}, _tip() {}, _invDefault(i) { used = i; },
-    renderInventory: UI.prototype.renderInventory, _buildInvBar: UI.prototype._buildInvBar, _qualityPip: UI.prototype._qualityPip };
+    renderInventory: UI.prototype.renderInventory, _buildInvBar: UI.prototype._buildInvBar,
+    _paintInventoryCell: UI.prototype._paintInventoryCell, _qualityPip: UI.prototype._qualityPip };
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
   globalThis.document = { getElementById: (id) => byId[id] || null, createElement: el };
   try {

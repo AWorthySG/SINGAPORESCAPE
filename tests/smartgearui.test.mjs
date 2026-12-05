@@ -189,6 +189,8 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   h.inventory.remove('upgrade_ward', h.inventory.count('upgrade_ward'));
   ui2.modal.refreshAutoUpgradeStatus();
   assert.match(html(ui2.body), /Waiting for a protection ward/);
+  assert.equal(byClass(ui2.body, 'smart-auto-source')[0].textContent, 'Find wards');
+  assert.equal(byClass(ui2.body, 'smart-auto-source')[0].hidden, false);
   setToggle(enchant, true);
   setToggle(refine, false);
   openImprove(ui2);

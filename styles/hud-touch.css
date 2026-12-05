@@ -9,7 +9,7 @@
     --hud-map-size: clamp(98px, 23dvw, 144px);
     --hud-nav-width: max(154px, var(--hud-map-size));
     --hud-map-bottom: calc(var(--hud-map-size) + 72px);
-    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + 8px);
+    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + 8px);
     --hud-res-top: calc(var(--hud-nav-top) + 60px);
     --hud-strip-width: min(320px, calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px));
     --hud-boss-top: calc(var(--hud-top) + 36px);
@@ -31,6 +31,10 @@
   #game-root:has(#minimap-panel:not(.collapsed) #minimap-region.long) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
   #game-root:has(#active-route:not([hidden])) {
     --hud-route-space: 60px;
+    --hud-nav-width: max(170px, var(--hud-map-size));
+  }
+  #game-root:has(#task-return:not([hidden])) {
+    --hud-task-space: 60px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
 
@@ -271,8 +275,8 @@
     --hud-boss-row: calc(38px + var(--hud-boss-padding));
   }
   #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-row: calc(54px + var(--hud-boss-padding)); }
-  #game-root:has(#boss-bar:not(.hidden):is(.dual-warn, .warn.has-target)) { --hud-boss-row: calc(66px + var(--hud-boss-padding)); }
-  #game-root:has(#boss-bar:not(.hidden).dual-warn.has-target) { --hud-boss-row: calc(80px + var(--hud-boss-padding)); }
+  #game-root:has(#boss-bar:not(.hidden).warn.has-target) { --hud-boss-row: calc(66px + var(--hud-boss-padding)); }
+  body.menu-big #game-root:has(#boss-bar:not(.hidden).warn) { --hud-boss-row: calc(76px + var(--hud-boss-padding)); }
 }
 
 @media (max-width: 380px) {

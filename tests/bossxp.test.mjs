@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
 import { saveGame, clearSave } from '../src/game/save.js';
-import { SAVE_KEY } from '../src/config.js';
+import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
 import { startMechanic } from '../src/game/bossmech.js';
 import { lifeText, bossBarModel, bossBarOpponent, foeThreat, mechBadge } from '../src/ui/bossbar.js';
@@ -80,7 +80,7 @@ test('boss bar model: name, level, life and a threat; no mechanic badge in a pla
   assert.equal(m.life, '7.5K · 75.0%');
   assert.equal(m.pct, 75);
   assert.ok(['easy', 'even', 'danger'].includes(m.threat));
-  assert.equal(m.mech, null);
+  assert.equal(m.warning, null);
 });
 
 test('boss bar badge: healers, the safe circle and a cast with its timing (no boss shields any more)', () => {
@@ -90,23 +90,29 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   const sc = mechBadge(g, crab);
   assert.equal(sc.kind, 'circle');
   assert.ok(sc.title.includes('green circle'), 'the full prompt stays as its tooltip');
+  assert.equal(sc.seconds, Math.ceil((crab.mech.until - g.tickCount) * TICK_MS / 1000));
 
   const g2 = freshGame();
   const chief = bossBeside(g2, 'goblin_warchief');
   startMechanic(g2, chief);
   const ad = mechBadge(g2, chief);
   assert.equal(ad.kind, 'adds');
-  assert.match(ad.text, /^Healers ×\d+$/);
+  assert.match(ad.text, /^Defeat healers ×\d+$/);
+  assert.ok(ad.seconds > 0, 'the countdown uses the time until the healers leave');
 
-  g2.bossHazard(chief);
+  const at = g2.playerTile();
+  const hit = { npc: chief, cx: at.x, cy: at.y, r: 0, fireTick: g2.tickCount + 1 };
+  g2.hazards.push(hit);
   const healer = chief.mech.adds[0];
   chief.wounds = { bleed: [{}, {}] };
   healer.wounds = { poison: [{}, {}, {}] };
   healer.slowTicks = 2;
   g2.player.setAction({ type: 'attack', npc: healer });
   const busy = bossBarModel(g2, chief);
-  assert.equal(busy.mech.kind, 'adds');
-  assert.equal(busy.hazard, true, 'Move warning stays visible alongside the healer count');
+  assert.equal(busy.warning.kind, 'hazard', 'an imminent hit at the player owns the one warning');
+  assert.equal(busy.warning.seconds, Math.ceil(TICK_MS / 1000));
+  hit.cx++;
+  assert.equal(bossBarModel(g2, chief).warning.kind, 'adds', 'the instruction returns to the healers once clear');
   assert.equal(busy.target, healer.name, 'the pinned boss bar identifies the current target');
   const stacks = (effects) => effects.map(({ id, stacks }) => [id, stacks]);
   assert.deepEqual(stacks(busy.debuffs), [['bleed', 2]], 'the pinned boss retains its own debuffs');
@@ -118,7 +124,7 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   const boar = bossBeside(g3, 'boar_king');
   startMechanic(g3, boar);
   assert.equal(mechBadge(g3, boar).kind, 'circle');
-  assert.equal(bossBarModel(g3, boar).hazard, false, 'safe spot already gives its own instruction');
+  assert.equal(bossBarModel(g3, boar).warning.kind, 'circle', 'the safe spot gives its own instruction');
 
   const g4 = freshGame();
   const snake = bossBeside(g4, 'reservoir_serpent');
@@ -126,8 +132,9 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   const c = mechBadge(g4, snake);
   assert.equal(c.kind, 'cast');
   assert.ok(c.cast.dur > 0, 'the cast bar knows how long the cast takes');
-  assert.match(c.text, /^Interrupt! \d+s$/);
-  assert.equal(bossBarModel(g4, snake).mech.kind, 'cast');
+  assert.equal(c.text, 'Interrupt with a skill');
+  assert.equal(bossBarModel(g4, snake).warning.seconds, Math.ceil(c.cast.dur / 1000));
+  assert.equal(bossBarModel(g4, snake).warning.kind, 'cast');
 });
 
 test('the engaged boss keeps the bar when a nearby champion joins or a healer is selected', () => {
@@ -245,7 +252,7 @@ test('XP display setting: Combined by default, cycles, and is saved (older saves
 });
 
 test('the boss bar markup and styles: inset portrait, life read-out, cast bar, threat frames', () => {
-  for (const id of ['boss-bar-head', 'boss-bar-mech', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info',
+  for (const id of ['boss-bar-head', 'boss-bar-action', 'boss-bar-action-timer', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info',
     'boss-bar-debuffs', 'boss-bar-target-portrait', 'boss-bar-target-debuffs']) {
     assert.ok(html.includes(`id="${id}"`), `index.html has #${id}`);
   }

@@ -141,7 +141,7 @@ test('perk sums follow every level and class change', () => {
   }
 });
 
-test('one pass a tick counts the aggro and picks who ticks, and adds made mid-tick tick at once', () => {
+test('the NPC index counts global aggro, and allies and adds tick in the same turn', () => {
   const g = freshGame();
   const p = g.player;
   // Someone far away still set on you counts toward the aggro cap, as before.

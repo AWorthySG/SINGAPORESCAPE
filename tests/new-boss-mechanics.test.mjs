@@ -36,7 +36,7 @@ test('Breakwater Terrapin gives a longer, readable first interrupt and exposes i
   const { game, boss } = encounter('breakwater_terrapin');
   const mechanic = startMechanic(game, boss);
   assert.equal(mechanic.until - game.tickCount, BOSS_MECHANICS.breakwater_terrapin.castTicks);
-  assert.match(mechBadge(game, boss).text, /^Interrupt!/);
+  assert.equal(mechBadge(game, boss).text, 'Interrupt with a skill');
   assert.deepEqual(boss.def.ability.hazards, ['line', 'ring']);
   mechAbilityUsed(game);
   assert.equal(boss.mech, null);
@@ -53,7 +53,7 @@ test('Needlewing Matriarch opens up only after all three healers fall', () => {
   mechanic.adds[0].hp = mechanic.adds[1].hp = 0;
   tickBossMechanics(game);
   assert.ok(!(boss.mechOpeningUntil > game.tickCount));
-  assert.match(mechBadge(game, boss).text, /Healers ×1/);
+  assert.match(mechBadge(game, boss).text, /Defeat healers ×1/);
   mechanic.adds[2].hp = 0;
   tickBossMechanics(game);
   assert.equal(boss.mech, null);

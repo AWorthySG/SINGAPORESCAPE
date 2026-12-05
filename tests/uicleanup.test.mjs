@@ -12,6 +12,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { TIP_MS } from '../src/ui/tips.js';
 import { trackerHTML } from '../src/ui/hudease.js';
@@ -108,27 +109,78 @@ test('shops show unit prices and transaction totals; quick-bar badges say Shift'
 });
 
 // ---------------- Skills tab ----------------
-test('the Skills tab lists the skills first, the perk links as one chip row under them', () => {
+test('the Skills tab keeps its rows and perk links mounted while XP and Golden Hours change', () => {
   const g = newGame();
+  let golden = [];
+  g.goldenSkills = () => golden;
   const made = (tag) => {
-    const el = { tag, className: '', title: '', children: [], _html: '',
+    const classes = new Set(), fields = new Map();
+    const el = { tag, className: '', title: '', children: [], dataset: {}, style: {}, _html: '',
       appendChild(c) { this.children.push(c); return c; }, addEventListener() {}, closest: () => null,
-      classList: { add() {}, toggle() {}, contains: () => false } };
+      focus() { document.activeElement = this; },
+      querySelector(selector) {
+        const name = selector.slice(1);
+        if (![...this._html.matchAll(/class="([^"]+)"/g)].some((m) => m[1].split(' ').includes(name))) return null;
+        if (!fields.has(name)) fields.set(name, made('span'));
+        return fields.get(name);
+      },
+      classList: {
+        add: (name) => classes.add(name), contains: (name) => classes.has(name),
+        toggle: (name, on) => on ? classes.add(name) : classes.delete(name),
+      },
+    };
     Object.defineProperty(el, 'innerHTML', { get() { return this._html; }, set(v) { this._html = v; if (v === '') this.children = []; } });
-    Object.defineProperty(el, 'textContent', { get() { return this._html; }, set(v) { this._html = v; } });
+    Object.defineProperty(el, 'textContent', { get() { return this._html; }, set(v) { this._html = String(v); } });
     return el;
   };
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
   globalThis.document = { createElement: made };
   try {
     const grid = made('div');
-    const ui = uiFor(g, { skillsGrid: grid, skillsTotal: made('div') }, { _tip() {}, renderAlignment() {} });
-    UI.prototype.renderSkills.call(ui);
+    const panel = made('section');
+    grid.closest = (selector) => selector === '.panel-view' ? panel : null;
+    const tooltip = made('div');
+    const ui = Object.assign(Object.create(UI.prototype), {
+      game: g, el: { skillsGrid: grid, skillsTotal: made('div'), tooltip },
+      _tip(cell, get) { cell._tipGet = get; }, renderAlignment() {},
+    });
+    ui.renderSkills();
     assert.equal(grid.children[0].className, 'skill-group', 'a group heading comes first');
     assert.ok(grid.children.some((c) => c.className === 'skill-cell'), 'the skills are there');
     const links = grid.children[grid.children.length - 1];
     assert.equal(links.className, 'skill-links', 'the links come last');
     assert.deepEqual(links.children.map((c) => c.innerHTML.replace(/<[^>]+>/g, '')), ['Passive perks', 'Life skill perks', 'Resources']);
+
+    const fish = ui._skillsPanel.rows.find((row) => row.id === 'fishing');
+    const mine = ui._skillsPanel.rows.find((row) => row.id === 'mining');
+    const mounted = grid.children;
+    mine.cell.hidden = true;  // a row hidden by the existing filters
+    fish.cell.focus();
+    panel.scrollTop = 120;
+    ui._tipOwner = fish.cell;
+    tooltip.innerHTML = fish.cell._tipGet();
+    g.skills.xp.fishing = (xpForLevel(20) + xpForLevel(21)) / 2;
+    golden = ['fishing'];
+    ui.renderSkills();
+    assert.equal(grid.children, mounted);
+    assert.equal(document.activeElement, fish.cell);
+    assert.equal(panel.scrollTop, 120);
+    assert.equal(mine.cell.hidden, true);
+    assert.equal(fish.levelText.textContent, '20');
+    assert.equal(fish.bar.style.width, '50%');
+    assert.equal(fish.golden.classList.contains('on'), true);
+    assert.match(tooltip.innerHTML, /level 20/);
+
+    panel.classList.add('hidden');
+    golden = [];
+    ui.renderSkills();
+    assert.equal(ui._skillsStale, true);
+    assert.equal(fish.golden.classList.contains('on'), true, 'the hidden view waits');
+    panel.classList.toggle('hidden', false);
+    ui._catchUpPanels();
+    assert.equal(ui._skillsStale, false);
+    assert.equal(fish.golden.classList.contains('on'), false, 'the badge catches up without new XP');
+    assert.equal(grid.children, mounted);
   } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document; }
 });
 

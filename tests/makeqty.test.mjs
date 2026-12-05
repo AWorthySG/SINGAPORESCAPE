@@ -265,6 +265,12 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
       if (selector !== 'h4' && selector !== 'input') return null;
       const node = element(selector); this.append(node); return node;
     },
+    querySelectorAll(selector) {
+      const rows = this.children.flatMap((child) => [child, ...child.querySelectorAll(selector)]);
+      return selector === '[data-recipe-item], .recipe-pin'
+        ? [...new Set(rows)].filter((node) => node.dataset.recipeItem || node.className === 'recipe-pin')
+        : [];
+    },
     contains(node) { return node === this || this.children.some((child) => child.contains(node)); },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     setAttribute(name, value) { this.attrs[name] = value; },
@@ -280,6 +286,8 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   body.ownerDocument = globalThis.document;
   body.connected = true;
   const ui = { game: g, el: { modalBody: body, modalTitle: {} } };
+  let returnTask;
+  ui.setSourceReturn = (task) => { returnTask = task; };
   ui.openModal = (title, render) => { ui.modal = { title, render }; ui.el.modalTitle.textContent = title; render(body); };
   ui.closeModal = () => { ui.modal = null; body.replaceChildren(); };
   ui.setModalBack = (back, backLabel) => { Object.assign(ui.modal, { back, backLabel }); };
@@ -303,7 +311,13 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   const product = find(recipes, (node) => node.dataset.recipeItem === 'porcelain_tea_cup');
   assert.equal(kaolin.attrs['aria-label'], 'Where to get Kaolin');
   const card = product.parentNode.parentNode.parentNode.parentNode;
+  kaolin.closest = (selector) => selector === '[data-recipe-key]' ? card : null;
+  assert.equal(find(card, (node) => node.className === 'recipe-status ready').textContent, 'Ready to make');
   assert.equal(find(card, (node) => node.className === 'recipe-make').textContent, 'Fire 5 batches');
+  const details = find(card, (node) => node.tag === 'details');
+  assert.equal(details.children[0].textContent, 'Materials and XP');
+  assert.ok(!details.open);
+  details.open = true;
   assert.equal(find(kaolin.parentNode.parentNode, (node) => node.tag === 'dd').textContent, '10 / 2');
   assert.equal(find(card, (node) => node.textContent === 'Pottery 55').parentNode.className, 'recipe-meta');
   click(kaolin);
@@ -315,6 +329,7 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
 
   ui.modal.back();
   assert.equal(body.children[0], recipes);
+  assert.equal(details.open, true);
   assert.equal(ui.modal.kind, 'pottery');
   assert.equal(body.scrollTop, 300);
   assert.equal(kaolin.focused, true);
@@ -330,4 +345,15 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   g.goToNearest = (ids) => { destination = ids; return true; };
   pressSourceAction({ go: 'kaolin_seam' });
   assert.deepEqual(destination, ['kaolin_seam']);
+  assert.equal(returnTask?.label, 'Return to recipe');
+  assert.equal(ui.modal, null);
+  g.makeQty = 1;
+  let reopened = false;
+  returnTask.resume(() => { reopened = true; }, () => true);
+  assert.equal(reopened, true);
+  assert.equal(ui.modal.kind, 'pottery');
+  assert.equal(g.makeQty, 10);
+  assert.equal(body.scrollTop, 300);
+  assert.equal(find(body, (node) => node.dataset.recipeItem === 'kaolin').focused, true);
+  assert.equal(find(body, (node) => node.textContent === 'Ready only').attrs['aria-pressed'], 'true');
 });

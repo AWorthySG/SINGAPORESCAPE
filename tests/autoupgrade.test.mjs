@@ -2,7 +2,7 @@ import './seed.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
-import { runAutoUpgrades } from '../src/game/autoupgrade.js';
+import { autoUpgradeBlock, runAutoUpgrades } from '../src/game/autoupgrade.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { STONE, WARD } from '../src/game/mastery.js';
 import { MAX_REFINE, SCROLL } from '../src/game/refine.js';
@@ -50,6 +50,30 @@ test('auto refine waits for scrolls, saves a paid failure and needs a pack ward 
   assert.equal(runAutoUpgrades(game, flags, { rand: unexpectedRoll }), false);
   assert.equal(inventory.count(SCROLL), 28);
   assert.equal(game.bank.count(WARD), 5);
+});
+
+test('auto upgrade pause reasons track the affordable next attempt and pack supplies', () => {
+  const game = freshGame(), sword = 'bronze_sword';
+  const { equipment, inventory } = game;
+  equipment.set('weapon', sword);
+  equipment.refines[sword] = SAFE_REFINE;
+  const offers = game._enchantOffers;
+  game.setAutoUpgrade('refine', true);
+  game.setAutoUpgrade('enchant', true);
+  assert.equal(autoUpgradeBlock(game, 'refine')?.item, SCROLL);
+  inventory.add(SCROLL, 3);
+  assert.equal(autoUpgradeBlock(game, 'refine')?.item, WARD);
+  inventory.add(WARD, 1);
+  assert.equal(autoUpgradeBlock(game, 'refine'), null);
+  inventory.add('coins', game.enchantCostFor(sword).coins);
+  assert.equal(autoUpgradeBlock(game, 'enchant')?.item, STONE);
+  inventory.remove('coins', inventory.count('coins'));
+  inventory.add(STONE, game.enchantCostFor(sword).stones);
+  assert.equal(autoUpgradeBlock(game, 'enchant')?.item, 'coins');
+  game.bank.deposit('coins', game.enchantCostFor(sword).coins);
+  assert.equal(autoUpgradeBlock(game, 'enchant')?.code, 'banked');
+  assert.equal(inventory.count('coins'), 0, 'observing the bank does not withdraw funds');
+  assert.equal(game._enchantOffers, offers, 'reading the pause reason does not roll offers');
 });
 
 test('auto refine protects against downgrades and breaks and continues to ★15 with wards', () => {

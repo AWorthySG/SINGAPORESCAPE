@@ -167,7 +167,7 @@ export function routineTarget(game, n, hour = game.gameHour()) {
   let at = slotAt(life.kind, hour);
   if (at === 'chat') {
     const pair = life.pair, other = pair && (pair.a === n ? pair.b : pair.a);
-    const spots = other && slotAt(other.life.kind, hour) === 'chat' && game.npcs.includes(other) && meetingSpots(game, pair);
+    const spots = other && slotAt(other.life.kind, hour) === 'chat' && (game.hasNpc?.(other) ?? game.npcs.includes(other)) && meetingSpots(game, pair);
     if (spots) return spots[pair.a === n ? 0 : 1];
     at = life.kind === 'villager' ? 'wander' : 'post';
   }
@@ -251,7 +251,7 @@ function stepHeld(game, L) {
     const near = chebyshev(n.x, n.y, p.x, p.y);
     const wanted = a && (a.npc === n || (a.target && a.target.x === n.x && a.target.y === n.y));
     if (wanted || (modal && near <= 2)) n._holdUntil = Math.max(n._holdUntil || 0, game.tickCount + 2);
-    if (game.tickCount > (n._holdUntil || 0) || !game.npcs.includes(n)) {
+    if (game.tickCount > (n._holdUntil || 0) || !(game.hasNpc?.(n) ?? game.npcs.includes(n))) {
       L.held.delete(n);
       if (n._heldWander !== undefined) { n.wander = n._heldWander; n._heldWander = undefined; }
       continue;

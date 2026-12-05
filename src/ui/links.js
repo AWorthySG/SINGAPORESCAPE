@@ -8,6 +8,7 @@
 // Links are role="button", so a phone sheet's drag never swallows the tap.
 import { findLinks, linkNames } from '../game/encyclopedia.js';
 import { openEntry } from './encyclopediaui.js';
+import { questReturnTask } from './taskreturn.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // The regions' names, kept until the world's list of zones changes (every
@@ -69,7 +70,13 @@ export function installLinks(ui) {
     ui.hideContextMenu?.();
     const linked = kind === 'skill' || (kind === 'item' && ui.modal?.kind !== 'codex');
     const back = linked && ui.el?.modalBody?.contains(t) ? ui.rememberModal?.(t) : undefined;
-    openEntry(ui, kind, rest.join(':'), { back, backLabel: back && ui.modal.title });
+    const journal = questReturnTask(ui, t.closest('.journal-card[data-quest]'), t);
+    const returnTask = journal || ui.modal?.returnTask;
+    const returnToQuest = journal && (() => journal.resume(() => {}));
+    openEntry(ui, kind, rest.join(':'), {
+      back: back || returnToQuest, backLabel: back ? ui.modal.title : journal ? 'Quest journal' : '',
+      returnTask,
+    });
   };
   document.addEventListener('click', open, true);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); }, true);
