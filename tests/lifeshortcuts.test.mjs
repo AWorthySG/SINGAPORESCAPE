@@ -80,9 +80,9 @@ test('the best you can: auto gather never drops to a lesser node and waits for t
   const far = bestGatherPick(g, 'woodcutting').obj;
   assert.equal(far.objId, 'bamboo');
   assert.ok(!far.depleted && d(far) > 30, `the nearest standing bamboo, further off (${d(far)} tiles)`);
-  // Without the mode, auto gather took the nearest tree of any kind you could cut (as before).
+  // After a manual bamboo pick, nearby trees of other kinds leave the choice alone.
   g.autoGatherBest = null;
-  assert.notEqual(g._nextGatherNode('bamboo'), null);
+  assert.equal(g._nextGatherNode('bamboo'), null);
 });
 
 test('the best you can: a level that opens a better source moves you up to it', () => {

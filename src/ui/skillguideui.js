@@ -42,16 +42,10 @@ import {
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
-// Mining, Woodcutting and Fishing: tick the kinds you want and auto gather
-// works through exactly those, taking turns between them.
-const PICK_SKILLS = new Set(['mining', 'woodcutting', 'fishing', 'diving', 'archaeology', 'foraging']);
+// These guides can start Auto Gather with the best reachable source or the
+// types the player picks from their list.
+const PICK_SKILLS = new Set(['mining', 'woodcutting', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']);
 const AUTO_TEXT = {
-  woodcutting: 'when a tree, rock or spot runs dry, move on to the next one nearby. Gather more than one kind (say copper and tin) and it takes turns between them',
-  mining: 'when a tree, rock or spot runs dry, move on to the next one nearby. Gather more than one kind (say copper and tin) and it takes turns between them',
-  fishing: 'when a tree, rock or spot runs dry, move on to the next one nearby. Gather more than one kind (say copper and tin) and it takes turns between them',
-  hunter: 'when a trap or trail runs dry, move on to the next one nearby',
-  archaeology: 'keep digging the site you start on (a site never runs dry). Tick a site below and Start walks you to the nearest one',
-  diving: 'keep diving the reef you start on, coming up for air between dives (a reef never runs dry). Tick a reef below and Start walks you to the nearest one',
   farming: 'harvest ripe patches and replant with your best seed, patch after patch',
   beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
   kampong_keeping: 'collect from the animals that are ready and feed the hungry ones, pen after pen',
@@ -76,6 +70,18 @@ export function gatherPicksHTML(game) {
   const names = ids.map((id) => OBJECTS[id]?.name || id);
   return `<div class="sgx-picked"><span><b>Auto gather:</b> ${ids.length} picked (${esc(names.slice(0, 6).join(', '))}${names.length > 6 ? ` and ${names.length - 6} more` : ''})</span>`
     + `<button type="button" class="wm-go" data-untick="1">Untick all (${ids.length})</button></div>`;
+}
+
+function startAutoGatherHTML(game, skill) {
+  const count = [...game.gatherPicks].filter((id) => OBJECTS[id]?.skill === skill).length;
+  const job = game._autoLife;
+  const currentSkill = game.player.action?.obj?.def?.skill
+    || (job?.kind === 'gather' && OBJECTS[job.objId]?.skill) || game.autoGatherBest;
+  const active = game.autoGather && !game.autoBattle && !game.autoQuest && currentSkill === skill;
+  const help = count ? `Uses ${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}. Change your picks below.`
+    : 'Starts at the best source you can reach. Tick types below to choose your own.';
+  return '<div class="sgx-howto sg-picks"><button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>'
+    + `<span id="sg-gather-plan">${active ? '<b>Auto Gather active.</b> ' : ''}${help}</span></div>`;
 }
 
 // ---------------- Rows ----------------
@@ -533,6 +539,7 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     const sk = v.skill;
     const fold = ui._sgxFold || (ui._sgxFold = {});   // which sections are folded, kept while the game runs
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
+    if (PICK_SKILLS.has(sk)) body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
@@ -545,12 +552,6 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     body.insertAdjacentHTML('beforeend', foldHTML(fold, 'tools', 'Tools', inUse ? `using ${iname(inUse.id)}` : 'none carried', toolLadderHTML(game, sk), false));
     if (AUTO_TEXT[sk]) {
       body.insertAdjacentHTML('beforeend', `<button type="button" class="sg-auto${game.autoGather ? ' on' : ''}" data-auto="1"><span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Auto gather</b> ${game.autoGather ? 'On' : 'Off'}: ${AUTO_TEXT[sk]}</span></button>`);
-    }
-    if (GATHER_SKILLS.includes(sk)) body.insertAdjacentHTML('beforeend', gatherPicksHTML(game));
-    if (PICK_SKILLS.has(sk)) {
-      const lvl = game.skills.level(sk);
-      const n = gatherSources().filter((s) => s.skill === sk && s.level <= lvl && s.objIds?.every((id) => game.gatherPicks.has(id))).length;
-      body.insertAdjacentHTML('beforeend', `<div class="sg-picks"><span>Tick what auto gather should do${n ? ` (<b>${n}</b> ticked)` : ' (none ticked: it does whatever you start on)'}.</span>${n ? '<button type="button" class="wm-go" data-start="1">Start</button>' : ''}</div>`);
     }
     body.insertAdjacentHTML('beforeend', placesHTML(game, sk, fold));
     if (COMBAT_SKILLS.includes(sk)) {
@@ -597,9 +598,12 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.filter) { v.filter = d.filter; v.shown = PAGE; render(body); }
     else if (d.cat) { v.cat = d.cat; v.shown = PAGE; render(body); }
     else if (d.fold) { (ui._sgxFold || (ui._sgxFold = {}))[d.fold] = d.open !== '1'; const sc = body.scrollTop; render(body); body.scrollTop = sc; }
-    else if (d.auto) { game.toggleAutoGather(); render(body); }
+    else if (d.auto) { game.toggleAutoGather(!game.autoGather); render(body); }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
-    else if (d.start) { game.startGatherPicks(); ui.closeModal(); }
+    else if (d.start) {
+      const modal = ui.modal;
+      if (game.startGatheringFromGuide(v.skill) && ui.modal === modal) ui.closeModal();
+    }
     else if (d.fire) { ui.closeModal(); ui.askFireLogs ? ui.askFireLogs(null) : game.startFiremaking(); }
     else if (d.purse) ui.openCoinPurse?.(d.purse);
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }

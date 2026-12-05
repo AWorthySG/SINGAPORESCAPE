@@ -157,6 +157,18 @@ test('auto train starts the next session as one ends, answers two pauses of thre
   assert.ok(B.fullSong());
 });
 
+test('leaving a training session clears the songbird from its cage hook', () => {
+  const { g, b } = keeper('zebra_dove');
+  const birds = g.songbirds, hook = birds.hooks[0];
+  beside(g, hook);
+  assert.ok(birds.train(hook, b.uid));
+  g.resolvePlayerAction();
+  assert.equal(hook.bird, 'zebra_dove');
+  g.player.clearAction();
+  assert.equal(hook.bird, null);
+  assert.equal(birds.sessions, 0);
+});
+
 test('the Sunday contest: every seventh day, each bird once, placed by its song, its kind and a little luck', () => {
   const { g, b } = keeper('white_rumped_shama');
   const B = g.songbirds, said = listen(g);

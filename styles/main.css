@@ -1716,7 +1716,8 @@ body.boss-on #tip-toast { top: 132px; }
 .sg-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-bottom: 1px dashed rgba(34,48,74,.18); }
 .sg-pick { display: flex; align-items: center; cursor: var(--cur-pointer); }
 .sg-pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--aw-accent-dk); cursor: var(--cur-pointer); }
-.sg-picks { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: var(--fs-sm); }
+.sg-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sg-picks span { flex: 1 1 145px; }
 .sg-lvl {
   flex: none; min-width: 34px; text-align: center; font-weight: 900; font-size: var(--fs-sm); padding: 2px 4px;
   border-radius: 8px; background: var(--aw-sun-wash); border: 1.5px solid var(--aw-ink);

@@ -29,6 +29,7 @@ import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
 import { OBJECTS } from '../data/objects.js';
 import { planTravel } from './travel.js';
+import { gatherAccess } from './gatheraccess.js';
 
 export const MAX_GOALS = 3;
 // A gathering skill this close to its next new source gets a nudge.
@@ -291,6 +292,7 @@ export function topGatherSource(game, skill, lvl) {
 // waited for, rather than walked across the region for or dropped for a lesser one.
 function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity, wait = false, reach, cost = null }) {
   const p = game.playerTile(), W = game.world, here = W.zoneAt?.(p.x, p.y), safe = safeNodes(game);
+  const access = gatherAccess(game);
   for (const src of workable(game, skill)) {
     const ids = new Set(src.objIds), ready = [];
     let spent = false;
@@ -298,6 +300,7 @@ function bestGather(game, skill, { nodes = null, exclude = null, near = Infinity
       if (!ids.has(o.objId) || specialNode(o)) continue;
       const d = dist(o, p);
       if ((d > near && W.zoneAt?.(o.x, o.y) !== here) || !safe(o)) continue;
+      if (access(o, { ignoreDepleted: true })) continue;
       if (o === exclude || o.depleted) { if (wait && d <= near && !spent) spent = !!reach(o); continue; }
       const c = cost ? cost(o) : d;
       if (c < Infinity) ready.push({ o, d, c });
@@ -337,9 +340,10 @@ export function gatheringTravel(game, candidates, { walkLimit = 0 } = {}) {
 }
 
 /** Keep the recommended source near where you are, then compare routes to it. */
-export function gatheringPickFor(game, ids) {
+export function gatheringPickFor(game, ids, { checkAccess = false } = {}) {
   const safe = safeNodes(game), cfg = safeRouteCfg(game), here = game.playerTile();
-  const candidates = nodesOf(game.world, [...new Set(ids)]).filter((o) => !o.depleted && !specialNode(o) && safe(o));
+  const access = checkAccess ? gatherAccess(game) : null;
+  const candidates = nodesOf(game.world, [...new Set(ids)]).filter((o) => !o.depleted && !specialNode(o) && safe(o) && (!access || !access(o)));
   if (!candidates.length) return null;
   const closest = candidates.reduce((a, b) => dist(here, b) < dist(here, a) ? b : a);
   const opts = { range: 1, cfg };
@@ -348,14 +352,21 @@ export function gatheringPickFor(game, ids) {
 }
 /** Whether the mode may go to `node` by itself: somewhere safe, and a safe walk away. */
 export function safeToGather(game, node) {
-  return !!node && safeNodes(game)(node) && safeLandNow(game).steps(node) < Infinity;
+  return !!node && safeGatherReach(game)(node);
+}
+
+/** Share the safe walking distances across a batch of candidate nodes. */
+export function safeGatherReach(game) {
+  const safe = safeNodes(game);
+  let steps;
+  return (node) => safe(node) && (steps ||= safeLandNow(game).steps)(node) < Infinity;
 }
 /** The first pick for a Life skills shortcut: the nearest ready node of the
  *  best source you can get to safely, anywhere, with that source and the trip
  *  there: { obj, src, trip } or null. A spent node beside you doesn't stop it. */
 export function bestGatherPick(game, skill) {
   for (const src of workable(game, skill)) {
-    const pick = gatheringPickFor(game, src.objIds);
+    const pick = gatheringPickFor(game, src.objIds, { checkAccess: true });
     if (pick) return { ...pick, src };
   }
   return null;

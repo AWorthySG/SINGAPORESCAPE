@@ -1102,8 +1102,8 @@ export const CHAPTERS = [
         id: 'auto-gather', title: 'Auto gather',
         summary: 'Press Y and you move on when a tree, rock or spot runs dry.',
         body: [
-          'With **auto gather** on (Y), when a node runs dry you walk to the next one. Every kind you gather while it is on joins the round (copper and tin for bronze, say), up to 6 kinds of the same skill. It also farms ripe patches and picks pockets.',
-          '**Picks**: tick kinds in a skill guide and auto gather takes turns at exactly those instead. Untick them all from the auto battle settings.',
+          'Press **Y** to turn on **Auto Gather**. It follows the resource you’re working or resumes your last kind if it’s nearby. Choose another tree, rock or gathering spot whenever you want to switch.',
+          'Use **Start Auto Gather** in a skill guide to start with the nodes you’ve ticked for that skill. With no picks, it starts at the best reachable resource you can use. Auto Gather waits for used-up nodes to recover and shows when you need a tool.',
           'It stops when your bag is full, and waits when nothing nearby has grown back.',
         ],
         see: ['auto-battle', 'skill-chains'],

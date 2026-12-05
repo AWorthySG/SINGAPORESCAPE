@@ -77,7 +77,15 @@ export class Songbirds {
     if (this.origin) {
       const o = this.origin;
       this.board = w.addObject('bird_corner', o.x, o.y, {});
-      for (let i = 0; i < CORNER_HOOKS - 1; i++) this.hooks.push(w.addObject('bird_hook', o.x + 2 + i * 2, o.y, { slot: i }));
+      for (let i = 0; i < CORNER_HOOKS - 1; i++) {
+        const hook = w.addObject('bird_hook', o.x + 2 + i * 2, o.y, { slot: i });
+        // The cage empties as soon as the player switches or stops training.
+        Object.defineProperty(hook, 'bird', { get: () => {
+          const a = game.player.action;
+          return a?.type === 'songbird' && a.obj === hook && a.t > 0 ? this.bird(a.uid)?.kind || null : null;
+        } });
+        this.hooks.push(hook);
+      }
     }
   }
 
@@ -166,7 +174,6 @@ export class Songbirds {
       const b = this.bird(a.uid);
       // A handful of its favourite food, to start (a skill unlock's light hand saves it now and then).
       if (!(Math.random() < (unlockFx(g, SKILL).feed || 0))) g.inventory.remove(this.kindOf(b).feed, 1);
-      hook.bird = b.kind;
       g.player.stop();
     }
     a.t++;
@@ -174,7 +181,6 @@ export class Songbirds {
     g.bus.emit('songbirds', PAUSE_AT.includes(a.t) ? 'pause' : 'tick');
     if (a.t < SESSION_TICKS) return;
     this._finish(a);
-    hook.bird = null;
     if (g.autoGather && this.bestBird()) Object.assign(a, { t: 0, answers: 0, answered: [] });
     else g.player.clearAction();
     g.bus.emit('songbirds');

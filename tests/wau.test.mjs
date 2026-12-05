@@ -171,6 +171,27 @@ test('auto fly launches again as each kite lands, catches two gusts of three, an
   assert.doesNotThrow(() => drawSkyKite(ctx, g, 0, 0, 500));
 });
 
+test('auto fly waits for wind, then stops after its selected kite wears out', () => {
+  const g = newGame(), w = g.wau, sock = w.fields[0];
+  const chosen = 'wau_kucing';
+  setLevel(g, 'wau', 20);
+  g.inventory.add(chosen, 1);
+  g.inventory.add('wau_daun', 1);
+  w.wear[chosen] = KITE_FLIGHTS - 1;
+  beside(g, sock);
+  g.toggleAutoGather(true);
+  w.wind = () => 0;
+  assert.ok(w.fly(sock, chosen));
+  g.resolvePlayerAction();
+  assert.equal(g.player.action?.t, 0);
+  w.wind = () => 100;
+  for (let i = 0; i <= FLIGHT_TICKS; i++) g.resolvePlayerAction();
+  assert.equal(w.flights, 1);
+  assert.equal(g.inventory.count(chosen), 0);
+  assert.equal(g.inventory.count('wau_daun'), 1);
+  assert.equal(g.player.action, null);
+});
+
 test('the wind: each field\'s breeze plus the weather\'s share; storms ground every kite; a heavy kite needs a windy field', () => {
   const storm = (() => { let s = 0; while (slotWeather(s) !== 2) s++; return s; })();
   for (const f of WAU_FIELDS) {

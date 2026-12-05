@@ -15,7 +15,6 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { SKILL_GUIDES } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
 import { nextQuest, bestSource, bestGatherPick, bestWorkable } from './whatnext.js';
-import { MRT_FARE } from '../data/transport.js';
 import { nearOfferingShrine } from './salvage.js';
 import { nextJob } from './autoprocess.js';
 
@@ -194,40 +193,12 @@ export function lifeShortcutHint(game, skill) {
 export function startLifeSkill(game, skill, ui = game.ui) {
   if (ISLAND_BY_ID[skill]) { ui?.openSkillGuide(skill); return !!ui; }
   if (!game.player.alive) return false;
+  if (GATHERING.has(skill)) return game.startBestGathering(skill);
   // Skilling, not fighting: auto battle would only pull you away again. So would
   // auto quest, off to its next step (it rode you straight back from the MRT ride
   // a shortcut had just taken).
   if (game.autoBattle) game.toggleAutoBattle(false);
   if (game.autoQuest) game.toggleAutoQuest(false, `you went to train ${skillName(skill)}.`);
-  if (GATHERING.has(skill)) {
-    // The best source you can get to without crossing a region too strong for
-    // you or coming within reach of a monster that would set on you, riding the
-    // MRT where that helps or is the only safe way (whatnext.js).
-    const pick = bestGatherPick(game, skill);
-    if (!pick && bestWorkable(game, skill)) {
-      // There's plenty at your level, but monsters about you (or on every way from
-      // here) bar the way: say what would help, not that there's nothing. (The MRT
-      // takes no one out of the Wilderness, fare or not.)
-      const fare = game.inventory.count('coins') < MRT_FARE && !game.inWilderness?.() ? `, or carry ${MRT_FARE} coins for the MRT` : '';
-      game.msg(`There's no safe way from here to anywhere you can train ${skillName(skill)}: move away from the monsters about you${fare}.`, 'system');
-      return false;
-    }
-    if (!pick) { game.msg(`There's nothing for ${skillName(skill)} I can take you to right now.`, 'system'); return false; }
-    // Auto gather keeps you at it, always on the best the skill offers you (the
-    // owner's ask): the highest-level source your level and tools allow, waiting
-    // for its nodes to grow back rather than dropping to a lesser one, and moving
-    // up when a level opens a better one close by (game.js autoGatherBest).
-    if (!game.autoGather) game.toggleAutoGather(true);
-    if (!game.goToObject(pick.obj, null, pick.trip)) return false;
-    game.autoGatherBest = skill;
-    if (game.player.action?.obj === pick.obj) game.player.action.best = true;   // the mode's own pick: one you choose yourself ends it...
-    game._autoLife = { kind: 'gather', objId: pick.obj.objId };   // ...unless it's of this kind (game.js _tickContinuous)
-    // Better ones your level allows stand where monsters that would set on you
-    // roam, or past them: say so, or Mining 99 heading for a clay rock looks broken.
-    const top = bestWorkable(game, skill);
-    if (top && top.level > pick.src.level) game.msg(`That's the best you can get to safely: ${top.name} (${skillName(skill)} ${top.level}) lies among or past monsters that would set on you.`, 'system');
-    return true;
-  }
   if (skill === 'hawkering') {
     // To your stall at Marina Bay: open up there with auto-serve on (or, not
     // rented yet, its window, to rent it).
