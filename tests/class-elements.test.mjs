@@ -127,33 +127,36 @@ test('Tuition Teacher subjects change casting speed, pierce, splash and elite da
   const { g, t } = mk('tuition_teacher');
   const [english, maths, science, socialStudies] = spellsFor('tuition_teacher');
   assert.deepEqual([english, maths, science, socialStudies].map((s) => s.level), [1, 10, 25, 40]);
-  assert.equal(g.attackInterval(english), g.attackInterval(maths) * 0.8);
+  assert.equal(g.attackInterval(english), g.attackInterval(maths) * (1 / 1.5));
   assert.equal(classSpell('wizard', english.id).element, 'wind');
   assert.equal(classSpell('tuition_teacher', 'fire_strike'), english);
 
   const armoured = foe(g, 'goblin', t.x + 1, t.y);
   armoured.def = { ...armoured.def, sprite: 'golem' };
-  const original = ELEMENTS.maths.pierce;
-  const withMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
-  let withoutMaths;
+  const pierce = ELEMENTS.maths.pierce;
+  assert.equal(pierce, 35);
+  const strongerMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
+  let previousMaths;
   try {
-    ELEMENTS.maths.pierce = 0;
-    withoutMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
+    ELEMENTS.maths.pierce = 22;
+    previousMaths = withRandom(0.9, () => cast(g, armoured, maths.id));
   } finally {
-    ELEMENTS.maths.pierce = original;
+    ELEMENTS.maths.pierce = pierce;
   }
-  assert.ok(withMaths > withoutMaths, 'Maths pierce changes the damage that lands');
+  assert.ok(strongerMaths > previousMaths, 'the extra pierce improves damage against armour');
 
-  const outsideOrdinarySplash = foe(g, 'goblin', t.x + 3, t.y);
-  outsideOrdinarySplash.target = g.player;
-  g.npcs = [t, outsideOrdinarySplash];
+  const atScienceEdge = foe(g, 'goblin', t.x + 4, t.y);
+  const pastScienceEdge = foe(g, 'goblin', t.x + 5, t.y);
+  atScienceEdge.target = pastScienceEdge.target = g.player;
+  g.npcs = [t, atScienceEdge, pastScienceEdge];
   withRandom(0.9, () => cast(g, t, english.id));
-  assert.equal(outsideOrdinarySplash.hp, outsideOrdinarySplash.maxHp);
+  assert.equal(atScienceEdge.hp, atScienceEdge.maxHp);
   withRandom(0.9, () => cast(g, t, science.id));
-  assert.ok(outsideOrdinarySplash.hp < outsideOrdinarySplash.maxHp);
+  assert.ok(atScienceEdge.hp < atScienceEdge.maxHp);
+  assert.equal(pastScienceEdge.hp, pastScienceEdge.maxHp);
   assert.equal(ClassEl.castMult(g, t, socialStudies.element), 1);
-  assert.equal(ClassEl.castMult(g, { ...t, champion: true }, socialStudies.element), 1.3);
-  assert.equal(ClassEl.castMult(g, { def: { boss: true } }, socialStudies.element), 1.3);
+  assert.equal(ClassEl.castMult(g, { ...t, champion: true }, socialStudies.element), 1.5);
+  assert.equal(ClassEl.castMult(g, { def: { boss: true } }, socialStudies.element), 1.5);
 });
 
 test('Radiance (Dazzle): foes it hits miss an extra 25% of the time for 3s', () => {
