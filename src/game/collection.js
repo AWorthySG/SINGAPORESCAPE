@@ -23,7 +23,8 @@ import { FARMS } from '../data/kampongkeeping.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
 import { sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
-import { classEquipmentFrom } from '../data/classEquipment.js';
+import { PROFESSION_BY_ID } from '../data/professions.js';
+import { CLASS_EQUIPMENT, classEquipmentFrom } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
 import { GATE_LOOT } from './waves.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID } from './pets.js';
@@ -90,13 +91,17 @@ for (const id of ALL_BOSS_IDS) {
   const d = getNpc(id);
   if (!d.attackable || !d.boss) continue;
   PAGES.push({ id: `boss:${id}`, npcId: id, name: d.name, group: 'Bosses', title: `Bane of ${lowerThe(d.name)}`,
-    entries: [...bossItems(id).map(item), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
+    entries: [...bossItems(id).map((itemId) => {
+      const classId = getItem(itemId).signature?.classId;
+      return PROFESSION_BY_ID[classId] ? { ...item(itemId), classId } : item(itemId);
+    }), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
       ...(BOSS_PETS[id] ? [pet(BOSS_PETS[id].id)] : [])] });
 }
 const rareTable = uniq(RARE_DROP_TABLE.map((e) => e.id).filter((x) => x !== 'coins'));
 PAGES.push(
   { id: 'champions', name: 'Champions', group: 'Other', title: 'Champion Hunter',
-    entries: uniq(['champion_bones', 'upgrade_ward', 'refine_scroll', ...rareTable, ...CHAMPION_GEAR.map((gear) => gear.id)]).map(item) },
+    entries: uniq(['champion_bones', 'upgrade_ward', 'refine_scroll', ...rareTable, ...CHAMPION_GEAR.map((gear) => gear.id)]).map(item)
+      .concat(CLASS_EQUIPMENT.map((gear) => ({ ...item(gear.id), classId: gear.classId }))) },
   { id: 'slayer', name: 'Slayer', group: 'Other', title: 'Master Slayer',
     entries: uniq([...SLAYER_REWARDS.filter((r) => r.id !== 'coins' && getItem(r.id).equip).map((r) => r.id),
       ...rareTable.filter((x) => getItem(x).equip)]).map(item) },

@@ -6,8 +6,12 @@ import { CLASSES, canWear } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { getItem } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
-import { CLASS_EQUIPMENT, CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../src/data/classEquipment.js';
+import { CLASS_EQUIPMENT, CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../src/data/classEquipment.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { CHAMPION_GEAR_DROP_CHANCE } from '../src/data/championGear.js';
+import { PROFESSIONS } from '../src/data/professions.js';
+import { ALL_MONSTER_IDS, STARTER_BOSS_IDS } from '../src/data/npcs.js';
+import { sigDropsFor } from '../src/data/bossWeapons.js';
 import { Game } from '../src/game/game.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
 import { resolveCraft } from '../src/game/skilling.js';
@@ -43,8 +47,12 @@ test('every class has an obtainable pair of ranked gear pieces with art', () => 
       assert.ok(src && existsSync(new URL(`../${src}`, import.meta.url)), g.id);
       const sources = itemSources(g.id);
       assert.ok(sources.some((s) => s.kind === 'recipe' && s.recipe.level === recipe.level));
-      assert.deepEqual(sources.filter((s) => s.kind === 'drop').map((s) => s.npcId).sort(), [...g.bosses].sort());
-      assert.ok(sources.filter((s) => s.kind === 'drop').every((s) => s.classId === cls.id && s.chance === CLASS_EQUIPMENT_DROP_CHANCE));
+      const drops = sources.filter((s) => s.kind === 'drop');
+      const bosses = drops.filter((s) => s.boss);
+      const champions = drops.filter((s) => s.champion);
+      assert.deepEqual(bosses.map((s) => s.npcId).sort(), [...g.bosses].sort());
+      assert.ok(bosses.every((s) => s.classId === cls.id && s.chance === CLASS_EQUIPMENT_DROP_CHANCE));
+      assert.ok(champions.length && champions.every((s) => s.classId === cls.id && s.chance === CHAMPION_GEAR_DROP_CHANCE));
     }
   }
 });
@@ -128,4 +136,71 @@ test('bosses roll one own-class piece, and the Codex and Collection Log agree', 
       Math.random = () => 0;
     }
   } finally { Math.random = prevRandom; }
+});
+
+test('the Eclipse Archivist drops its staff and the six professions have starter signature bosses', () => {
+  const g = hero('wizard');
+  let loot = [];
+  g._autoLoot = (drops) => { loot = drops; };
+  const previous = Math.random;
+  try {
+    Math.random = () => 0;
+    const eclipse = 'eclipse_archivist', staff = 'sig_eclipse_archivist';
+    g.kills[eclipse] = 1;
+    g.rollDrops({ npcId: eclipse, def: getNpc(eclipse), x: 0, y: 0 }, true);
+    assert.ok(loot.some(([id]) => id === staff));
+    assert.equal(codexEntry(g, eclipse).signature.item, staff);
+    assert.equal(getItem(staff).equip.weaponType, 'staff');
+    assert.ok(g.collection.entries(`boss:${eclipse}`).some((e) => e.id === staff));
+    assert.ok(itemSources(staff).some((s) => s.signature && s.npcId === eclipse));
+
+    const early = STARTER_BOSS_IDS.flatMap((boss) => sigDropsFor(boss).map((s) => ({ ...s, boss })));
+    assert.deepEqual(early.map(({ classId }) => classId).sort(), PROFESSIONS.map(({ id }) => id).sort());
+    for (const { id, classId, boss } of early) {
+      const npc = { npcId: boss, def: getNpc(boss), x: 0, y: 0 };
+      g.jobClass = 'wizard';
+      g.rollDrops(npc, true);
+      assert.ok(loot.every(([item]) => item !== id));
+      assert.ok(g.collection.entries(`boss:${boss}`).every((item) => item.id !== id));
+      g.jobClass = classId;
+      g.rollDrops(npc, true);
+      assert.ok(loot.some(([item]) => item === id));
+      g.kills[boss] = 1;
+      assert.ok(codexEntry(g, boss).signature.classOnly);
+    }
+  } finally { Math.random = previous; }
+});
+
+test('world champions roll tier-matched equipment for the player’s profession', () => {
+  const g = hero('hawker');
+  let loot = [];
+  g._autoLoot = (drops) => { loot = drops; };
+  const previous = Math.random;
+  try {
+    Math.random = () => 0;
+    for (const { id } of PROFESSIONS) {
+      g.jobClass = id;
+      for (const [min, max] of [[60, 164], [165, Infinity]]) {
+        const npcId = ALL_MONSTER_IDS.find((key) => {
+          const def = getNpc(key);
+          return def.tierLevel >= min && def.tierLevel <= max && def.attackable;
+        });
+        const def = getNpc(npcId), [gear] = classEquipmentFromChampion(def.tierLevel, id);
+        const npc = { npcId, def, x: 0, y: 0, champion: true };
+        g.rollDrops(npc, true);
+        assert.deepEqual(loot.filter(([item]) => getItem(item).classEquipment).map(([item]) => item), [gear.id]);
+        assert.ok(g.collection.log.champions[gear.id]);
+        g.kills[npcId] = 1;
+        assert.equal(codexEntry(g, npcId).classDrops[0].id, gear.id);
+        assert.ok(itemSources(gear.id).some((s) => s.champion && s.npcId === npcId));
+
+        g.rollDrops(npc, true, { bonusLoot: true });
+        assert.ok(loot.every(([item]) => item !== gear.id));
+        g.rollDrops({ ...npc, temporary: true }, true);
+        assert.ok(loot.every(([item]) => item !== gear.id));
+        g.rollDrops({ ...npc, champion: false }, true);
+        assert.ok(loot.every(([item]) => item !== gear.id));
+      }
+    }
+  } finally { Math.random = previous; }
 });

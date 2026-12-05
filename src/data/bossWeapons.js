@@ -1,4 +1,4 @@
-// Each non-starter boss has a primary signature weapon made for one job class.
+// Each boss has a primary signature weapon made for one job class.
 // A fixed seeded deal keeps those weapons stable. Additional weapons give
 // classes more places to find a signature as they progress.
 //
@@ -11,6 +11,7 @@
 
 import { combatDropChance } from './combatDrops.js';
 import { PROFESSIONS } from './professions.js';
+import { WILDLIFE_BOSSES } from './wildlife.js';
 
 /** Chance of a signature weapon per boss loot roll. */
 export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
@@ -31,9 +32,8 @@ export const SIG_CLASSES = [
 // the weapon and its full name. Listed strongest first, the order the classes
 // are dealt in, so every dealt class gets one from the 21 strongest bosses (57 bosses
 // over 21 classes leaves six classes with two, and they miss out at the weak end).
-// Add new bosses at the END of the list, so the bosses already here keep their
-// classes.
-export const SIG_BOSSES = [
+// This deal is frozen. Add later bosses to the explicit assignments below.
+const DEALT_BOSSES = [
   ['jade_dragon', 450, 'Jade Dragon', 'The Jade Emperor\'s Dragon'], ['celestial_garuda', 420, 'Celestial Garuda', 'The Celestial Garuda'],
   ['spirit_of_badang', 380, 'Badang', 'Spirit of Badang'], ['singa_of_temasek', 350, 'Singa', 'Singa of Temasek'],
   ['eternal_wyrm', 320, 'Eternal Wyrm', 'The Eternal Wyrm'], ['jenglot_sovereign', 300, 'Jenglot', 'Jenglot Sovereign'],
@@ -77,6 +77,31 @@ export const SIG_BOSSES = [
   ['ubin_quarry_python', 40, 'Quarry Python', 'The Quarry Python of Ubin'], ['toman_tyrant', 40, 'Toman', 'Toman, the Snakehead Tyrant'],
 ];
 
+// Later bosses have an explicit assignment so they cannot change the old deal
+// or which bosses drop the original Ascended weapons.
+const STARTER_SIGNATURES = [
+  ['jago_rooster_king', 10, 'Rooster King', 'Jago, the Rooster King', 'tailor'],
+  ['datin_berang', 18, 'Datin Berang', 'Datin Berang, the Otter Matriarch', 'fisher'],
+  ['sergeant_ketam', 22, 'Sergeant Ketam', 'Sergeant Ketam, the Mud Crab Marshal', 'civil_servant'],
+  ['kenyalang_ubin', 25, 'Kenyalang', 'Kenyalang, the Hornbill of Ubin', 'delivery_rider'],
+  ['biawak_besar', 28, 'Biawak Besar', 'Biawak Besar, the Wetland Monitor', 'tuition_teacher'],
+  ['gagak_hawker_boss', 30, 'Ah Gagak', 'Ah Gagak, the Hawker Crow Boss', 'hawker'],
+];
+const WILDLIFE_SIGNATURES = {
+  bellroot_warden: ['Bellroot', 'dancer'],
+  porcelain_tide_queen: ['Porcelain Queen', 'corsair'],
+  monsoon_weaver: ['Monsoon Weaver', 'sorcerer'],
+  breakwater_terrapin: ['Breakwater', 'knight'],
+  needlewing_matriarch: ['Needlewing', 'ranger'],
+  canopy_lantern: ['Canopy Lantern', 'zealot'],
+  eclipse_archivist: ['Eclipse Archivist', 'wizard'],
+};
+const AUTHORED_SIGNATURES = [...STARTER_SIGNATURES, ...WILDLIFE_BOSSES.map(({ id, name, level }) => {
+  const [short, classId] = WILDLIFE_SIGNATURES[id];
+  return [id, level, short, name, classId];
+})];
+export const SIG_BOSSES = [...DEALT_BOSSES, ...AUTHORED_SIGNATURES.map(([id, level, short, name]) => [id, level, short, name])];
+
 /** The signature weapon's item id for a boss. */
 export const sigIdFor = (bossId) => `sig_${bossId}`;
 
@@ -112,7 +137,10 @@ const DEAL_ORDER = (() => {
   return order;
 })();
 /** bossId -> the class its signature weapon is made for. */
-export const SIGNATURE_CLASS = Object.fromEntries(SIG_BOSSES.map(([id], i) => [id, DEAL_ORDER[i % DEAL_ORDER.length]]));
+export const SIGNATURE_CLASS = Object.fromEntries([
+  ...DEALT_BOSSES.map(([id], i) => [id, DEAL_ORDER[i % DEAL_ORDER.length]]),
+  ...AUTHORED_SIGNATURES.map(([id, , , , classId]) => [id, classId]),
+]);
 
 // Ascended signature weapons (the owner's ask: every class has a signature weapon
 // stronger than its eternal one). A signature weapon is built on the best plain
@@ -122,7 +150,7 @@ export const SIGNATURE_CLASS = Object.fromEntries(SIG_BOSSES.map(([id], i) => [i
 // of those bosses besides its own (dealt from the strongest down). The bosses'
 // first weapons stay exactly as they were.
 export const ASCENDED_LEVEL = 300;
-const TOP_BOSSES = SIG_BOSSES.filter((b) => b[1] >= ASCENDED_LEVEL).sort((a, b) => b[1] - a[1]);
+const TOP_BOSSES = DEALT_BOSSES.filter((b) => b[1] >= ASCENDED_LEVEL).sort((a, b) => b[1] - a[1]);
 /** [{ boss, classId, id }]: the ascended weapons, in deal order. */
 export const ASCENDED = (() => {
   const served = new Set(TOP_BOSSES.map(([id]) => SIGNATURE_CLASS[id]));

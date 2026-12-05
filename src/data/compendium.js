@@ -647,12 +647,12 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three pieces of gear for your class, Superior quality or better.',
-            `Most bosses have a **signature weapon** for one class. It is a third stronger than the plain weapon of the boss's level.`,
+            `Every boss has a **signature weapon** for a class, based on equipment of the boss's tier. Some bosses carry more than one.`,
             `So every class has one stronger than its eternal weapon, the bosses of level ${ASCENDED_LEVEL} and up also carry an **ascended** signature weapon for a class none of them serve (${ASCENDED.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}), which drops just as often.`,
             // Classes added after the weapons were dealt keep the deal as it was and carry extra weapons of their own.
-            ...(LATE_SIGS.length ? [`Monk, Priest and Zealot also have signature weapons carried as extra drops by bosses (${LATE_SIGS.map((a) => `${getNpc(a.boss).name} for ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
+            ...(LATE_SIGS.length ? [`Later classes also have signature weapons carried as extra drops by bosses (${LATE_SIGS.map((a) => `${getNpc(a.boss).name} for ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
             ...(EXPANDED_SIGS.length ? ["Every class has an additional signature weapon from an early- or middle-tier boss. Boss Finder's **Drops my signature weapon** filter shows which bosses have yours."] : []),
-            `Each signature weapon has an independent ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot roll.`,
+            `Each signature weapon has an independent ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot roll. Profession signatures roll for the matching class.`,
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
             'With **Auto Battle** on, your hero uses equipped signature Specials on attacks when enough Special energy is available.',
             'It also leaves 20 to 50 upgrade stones and 1 to 3 upgrade wards.',

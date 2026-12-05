@@ -577,8 +577,8 @@ for (const b of BESTIARY_BOSSES) {
 // art and rig (`family`) until its own painting arrives (art brief BS-01).
 // `level` is the old-ladder level (stretched below like every monster's), `lair`
 // the tile world.js settles it nearest to, and `starter` keeps it off the boss
-// ladder (so no other boss's level moves) and out of the signature weapon deal
-// (bossWeapons.js), so it needs no new items: its loot is gear of its tier.
+// ladder (so no other boss's level moves). It has a signature weapon made
+// from gear of its own tier (bossWeapons.js).
 const STARTER_BOSSES = [
   { id: 'jago_rooster_king', name: 'Jago, the Rooster King', family: 'red_junglefowl', sprite: 'fowl', color: '#c0402a', level: 10,
     zone: 'Bukit Timah', lair: [87, 37], scale: 1.7,

@@ -124,11 +124,12 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
   if (drops.size) {
     const s = nearestNpcOf(game, (n) => {
       const drop = drops.get(n.npcId);
-      return drop && (!drop.championStyle || championSpawn(n));
+      return drop && (!(drop.championStyle || drop.champion) || championSpawn(n));
     });
     if (s) {
       const name = getNpc(s.npcId).name;
-      const champion = !!drops.get(s.npcId).championStyle;
+      const drop = drops.get(s.npcId);
+      const champion = !!(drop.championStyle || drop.champion);
       cands.push({ kind: 'drop', label: champion ? `Champion ${name} habitat` : name, ...s });
     }
   }

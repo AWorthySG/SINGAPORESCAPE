@@ -14,7 +14,7 @@ import { ELEMENTS, elementMatchup, ELEMENT_MATCHUP, spellsFor } from '../data/ma
 import { PROFESSION_BY_ID } from '../data/professions.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
-import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { CHAMPION_HP_MULT, overworldMonsterDef } from './npc.js';
@@ -75,6 +75,12 @@ export function championGearDrops(def) {
 
 export const classEquipmentDrops = (bossId, classId) => classEquipmentFrom(bossId, classId)
   .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CLASS_EQUIPMENT_DROP_CHANCE }));
+
+export function championClassEquipmentDrops(def, classId) {
+  if (!championCapable(def)) return [];
+  return classEquipmentFromChampion(def.tierLevel || def.level, classId)
+    .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, champion: true }));
+}
 
 /** Which regions each creature lives in, read from where the world actually
  *  placed them (the open-world regions borrow creatures from all over, so a
@@ -228,11 +234,11 @@ export function codexEntry(game, id) {
     attack: d.attack, defence: d.defence, maxHit: overworld.maxHit,
     aggressive: !!d.aggressive,
     drops: dropChances(d),
-    classDrops: d.boss && game?.jobClass ? classEquipmentDrops(id, game.jobClass) : [],
+    classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
     championDrops: championGearDrops(d),
   });
   const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];
-  if (sigCls) e.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
+  if (sigCls) e.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE, classOnly: !!PROFESSION_BY_ID[sigCls.id] };
   // Extra weapons for other classes allow more bosses to offer gear for each class.
   const asc = sigDropsFor(id).slice(1);
   if (asc.length) e.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE, classOnly: !!PROFESSION_BY_ID[s.classId] }));

@@ -222,7 +222,7 @@ export function itemWhere(id, game = null) {
   // The easiest monster that drops it at a fair rate, else the likeliest.
   const drops = srcs.filter((s) => s.kind === 'drop');
   const drop = drops.filter((s) => s.chance >= 0.01).sort((a, b) => a.level - b.level)[0] || drops[0];
-  const dropLabel = drop?.championStyle ? 'Champion drop' : 'Drop';
+  const dropLabel = drop?.championStyle || drop?.champion ? 'Champion drop' : 'Drop';
   const dropCondition = drop?.championStyle ? ` with ${CHAMPION_STYLE_NAME[drop.championStyle]}` : drop?.signature ? ' per boss loot roll' : '';
   const describeChance = drop?.signature ? dropPercent : chanceText;
   // `gap`: how many levels short you are (0 when you can now).

@@ -259,7 +259,7 @@ test('the Priest and Zealot came after the signature deal: six extra weapons eac
       assert.equal(ITEMS[a.id].signature.classId, cls);
     }
     assert.equal(mine.filter((a) => ITEMS[a.id].signature.ascended).length, 1, 'one is ascended, stronger than eternal');
-    assert.ok(!Object.values(SIGNATURE_CLASS).includes(cls), `no boss's own weapon became the ${cls}'s`);
+    assert.ok(mine.every(({ boss }) => SIGNATURE_CLASS[boss] !== cls), `the old bosses keep their primary weapon assignments`);
     const { g } = mk(cls);
     for (const a of mine) {
       g.kills = { ...(g.kills || {}), [a.boss]: 1 };

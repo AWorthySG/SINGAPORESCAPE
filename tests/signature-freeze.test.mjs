@@ -54,8 +54,8 @@ test('every boss keeps the class and weapon type its signature weapon was dealt'
     assert.equal(it.signature.classId, cls, `${it.id}'s class`);
     assert.equal(it.equip.weaponType, WEAPON[cls], `${it.id} is still a ${WEAPON[cls]}`);
   }
-  // Every boss listed is pinned (a new boss would join SIG_BOSSES at the end, dealt on from there).
-  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), pinned.map((p) => p[0]).sort());
+  assert.deepEqual(SIG_BOSSES.slice(0, pinned.length).map((b) => b[0]).sort(), pinned.map((p) => p[0]).sort(),
+    'the original deal precedes the explicit assignments for later bosses');
 });
 
 test('the ascended weapons stay as they were, and late classes only add drops of their own', () => {

@@ -80,9 +80,10 @@ test('six starter bosses from level 10 to 59, proper bosses with gentle signatur
     const m = BOSS_MECHANICS[id];
     assert.ok(m && m.name, `${id} has a mechanic`);
     if (m.type === 'adds') assert.ok(NPCS[m.id]?.attackable && NPCS[m.id].level < d.level, `${id}'s healers are small fry`);
-    // No signature weapon, so no new items (and no new item art); loot of its tier.
-    assert.deepEqual(sigDropsFor(id), []);
-    assert.ok(!SIG_BOSSES.some((b) => b[0] === id));
+    const [signature] = sigDropsFor(id);
+    assert.ok(SIG_BOSSES.some((b) => b[0] === id));
+    assert.ok(getItem(signature.id).signature?.boss === id);
+    assert.ok(Math.max(...Object.values(getItem(signature.id).equip.req)) <= d.tierLevel);
     for (const e of [...d.dropTable, ...d.alwaysDrop]) assert.doesNotThrow(() => getItem(e.id), `${id} drops a real item (${e.id})`);
     assert.ok(!d.dropTable.some((e) => e.id === 'runite_ore' || e.id === 'diamond'), `${id} keeps the big bosses' rich ore and gems for them`);
   }
