@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
+import { mascotBodySrc } from '../src/render/mascotHero.js';
 import { drawFisherVest } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
@@ -130,12 +131,28 @@ test('all Baby A-Worthling portraits update for returning players', async () => 
   for (const { id } of CLASSES) {
     const path = `assets/creatures/hero/${id}.webp`;
     const portrait = heroArtSrc(id);
-    assert.equal(portrait, path + '?v=baby-aworthling');
+    assert.equal(portrait, path + (id === 'archer' ? '?v=shortbow-cap' : '?v=baby-aworthling'));
     seed(path);
     setOffline(true);
     assert.equal(await request(portrait), previous);
     setOffline(false);
     assert.equal(await request(portrait), revised);
+    assert.equal(requests.at(-1)[1], 'reload');
+  }
+});
+
+test('both Shortbow Archer body views refresh their cached art independently of the Ranger', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  for (const rear of [false, true]) {
+    const file = `assets/creatures/hero/mascot/archer${rear ? '-back' : ''}.webp`;
+    const revisedSrc = mascotBodySrc('archer', rear);
+    assert.equal(revisedSrc, file + '?v=shortbow-cap');
+    assert.equal(mascotBodySrc('ranger', rear), file.replace('archer', 'ranger'));
+    seed(file);
+    setOffline(true);
+    assert.equal(await request(revisedSrc), previous);
+    setOffline(false);
+    assert.equal(await request(revisedSrc), revised);
     assert.equal(requests.at(-1)[1], 'reload');
   }
 });

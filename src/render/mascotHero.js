@@ -12,7 +12,9 @@ const CIVIL_POCKET = { cx: .807, cy: .744, w: .155, h: .048 };
 
 /** The single-piece bodies have no limbs. Their matching portraits include hands and feet. */
 export function mascotBodySrc(classId, rear = false) {
-  return Object.hasOwn(CLASS_BY_ID, classId) ? `assets/creatures/hero/mascot/${classId}${rear ? '-back' : ''}.webp` : null;
+  if (!Object.hasOwn(CLASS_BY_ID, classId)) return null;
+  const revision = classId === 'archer' ? '?v=shortbow-cap' : '';
+  return `assets/creatures/hero/mascot/${classId}${rear ? '-back' : ''}.webp${revision}`;
 }
 
 export function loadMascotBody(classId, rear = false) {
