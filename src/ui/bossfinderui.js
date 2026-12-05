@@ -47,7 +47,7 @@ const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tile
 export function bossCardHTML(game, e) {
   const diff = DIFFICULTY[e.diff];
   const practise = e.discovered && knownBossMove(e.id)?.hazards?.length;
-  const sig = e.sig ? `<span class="bf-tag bf-sig" title="${esc(getItem(e.sig).name)}">${itemIconSVG(e.sig, 16)} Your signature weapon</span>` : '';
+  const sig = e.sig ? `<span class="bf-tag bf-sig">${itemIconSVG(e.sig, 16)} Signature drop · ${esc(getItem(e.sig).name)}</span>` : '';
   const kc = e.kills ? `${formatNumber(e.kills)} kill${e.kills === 1 ? '' : 's'}` : 'Not yet beaten';
   return `<div class="bf-card bf-${diff.tone}${e.roaming ? ' bf-roaming' : ''}" data-id="${esc(e.id)}">` +
     `<div class="bf-row">${portraitHTML(e.id, e.discovered)}<div class="bf-main">` +
@@ -159,13 +159,15 @@ export function regionLairNote(game, region) {
 }
 
 /** Open the Boss Finder (`search`: start filtered to a region or name). */
-export function openBossFinder(ui, search = null, { back, backLabel } = {}) {
+export function openBossFinder(ui, search = null, { back, backLabel, signatureOnly = false } = {}) {
   const game = ui.game;
   const st = ui._bossFinder || (ui._bossFinder = defaultFinderState());
   if (search != null) st.search = search;
-  let list = [], listEl = null, timer = 0;
+  if (signatureOnly) Object.assign(st, { search: '', sig: true, unbeaten: false });
+  let list = [], listEl = null, best = null, timer = 0;
 
   const draw = () => {
+    best.hidden = st.sig;
     list = bossFinderList(game, st);
     listEl.innerHTML = bossListHTML(game, list);
     loadCutoutPortraits(listEl);
@@ -233,7 +235,7 @@ export function openBossFinder(ui, search = null, { back, backLabel } = {}) {
     body.appendChild(intro);
     // One tap to the boss that suits you best (or, for a new hero, the first
     // one and the level it becomes a fair fight at).
-    const best = document.createElement('div');
+    best = document.createElement('div');
     best.innerHTML = bestBossHTML(game, bestBossFor(game));
     best.addEventListener('click', (ev) => { const b = ev.target.closest?.('button[data-act]'); if (b && !b.disabled) act(b); });
     body.appendChild(best);

@@ -3938,6 +3938,7 @@ export class UI {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
         + this._skillsSection(cls)
+        + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + `<div class="cp-head"><b>Perks</b></div><div class="cp-list">${classPerks(cls.id).map((p) => `<div class="cp-row"><span class="cp-ic">${p.icon}</span><span><b>${p.label}</b> ${p.text}</span></div>`).join('')}</div>`
         // Class passives: one every 100 levels of the class's fighting skill.
         + (() => {
@@ -3949,6 +3950,10 @@ export class UI {
             + '</div>';
         })()
         + '<div class="modal-hint">Tools and Knowledge Codex learning perks are open to every class.</div></div>';
+      const finder = body.querySelector('.cb-signature-finder');
+      finder?.addEventListener('click', () => this.openBossFinder?.({
+        signatureOnly: true, back: this.rememberModal(finder), backLabel: 'Class skills and perks',
+      }));
     });
     this.modal.kind = 'classperks';
   }

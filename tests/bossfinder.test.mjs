@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave, snapshot, saveGame, loadGame } from '../src/game/save.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
+import { getItem } from '../src/data/items.js';
 import { SIGNATURE_CLASS, sigDropsFor } from '../src/data/bossWeapons.js';
 import { TICK_MS, SAVE_KEY } from '../src/config.js';
 import { nearestSpawn } from '../src/game/codex.js';
@@ -117,9 +118,10 @@ test('the signature badge shows only the bosses that drop a weapon for your clas
     // The plain signature boss of this class carries its own weapon's badge on the card.
     const own = Object.keys(SIGNATURE_CLASS).find((id) => SIGNATURE_CLASS[id] === cls);
     const e = bossFinderList(game).find((x) => x.id === own);
-    assert.match(bossCardHTML(game, e), /Your signature weapon/);
+    assert.match(bossCardHTML(game, e), /Signature drop/);
+    assert.ok(bossCardHTML(game, e).includes(getItem(e.sig).name.replaceAll("'", '&#39;')));
     const other = bossFinderList(game).find((x) => !mine.includes(x.id));
-    assert.doesNotMatch(bossCardHTML(game, other), /Your signature weapon/);
+    assert.doesNotMatch(bossCardHTML(game, other), /Signature drop/);
   }
 });
 
