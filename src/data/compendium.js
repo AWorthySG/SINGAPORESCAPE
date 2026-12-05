@@ -938,10 +938,15 @@ export const CHAPTERS = [
       },
       {
         id: 'equip-best', title: 'Equip best',
-        summary: 'One button to put on your strongest gear.',
+        summary: 'Choose a purpose and equip your strongest gear for it.',
         body: [
           `**Equip best in slot** (Bag → Worn gear) compares the gear you wear and carry as if each piece were refined to **★${MAX_REFINE}** with the best enchantments it can roll for your combat style.`,
-          'It equips the strongest eligible pieces for your current weapon style, including compatible off-hand weapons. Swapping uses your actual upgrades and the usual [[carry-over|carry-over rules]].',
+          { list: [
+            '**General** keeps your current weapon style and applies the usual [[carry-over|carry-over rules]].',
+            '**Packs** favours damage across groups of nearby monsters.',
+            '**Bosses & Champions** favours damage against a single elite enemy.',
+          ] },
+          'Choose a purpose and press **Equip best** whenever you want to switch. Packs and Bosses & Champions can pick another compatible weapon and keep each piece’s upgrades with it.',
         ],
         see: ['gear-tiers', 'weapon-grips'],
       },

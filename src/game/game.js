@@ -260,13 +260,13 @@ export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 1000;
 const COIN_SKILL_MULT = 20;
 const PLAYER_STEP_MUL = 0.7;   // the player's base step time (see player.js)
 const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker than open ground
-const DANCE_RICOCHET = 2;
+export const DANCE_RICOCHET = 2;
 // Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
 const VOLLEY_MIN_BEATS = 0.05;
-const RICOCHET_SHARE = 0.6;
+export const RICOCHET_SHARE = 0.6;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
 // Thrown weapons that bounce on: extra foes and the share of the hit each takes.
-const RICOCHET = { shuriken: { hits: 1, share: 0.6 }, chakram: { hits: 2, share: 0.45 } };
+export const RICOCHET = { shuriken: { hits: 1, share: 0.6 }, chakram: { hits: 2, share: 0.45 } };
 // Sniper rifles fire only every 1.5s, but each round hits this many times as hard.
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
@@ -307,8 +307,8 @@ export const SHORTBOW_FAN_TILES = 2;
 export const SHORTBOW_FAN_FOES = 2;
 export const SHORTBOW_FAN_SHARE = 0.3;
 const FISHER_SPLASH_TILES = 2;
-const FISHER_SPLASH_FOES = 3;
-const FISHER_SPLASH_SHARE = 0.4;
+export const FISHER_SPLASH_FOES = 3;
+export const FISHER_SPLASH_SHARE = 0.4;
 // ...or this share of what killing the monster pays (3 XP per point of its
 // life), whichever is more, so dodging keeps pace with kill XP as you climb.
 export const DODGE_KILL_SHARE = 0.04;
@@ -7186,16 +7186,17 @@ export class Game {
     return canWear(cls?.id, id);
   }
 
-  /** Put on gear with the strongest fully upgraded stats, keeping the current
-   *  weapon style. Returns how many pieces were changed. */
-  equipBest() {
+  /** Put on gear with the strongest fully upgraded stats for the given purpose.
+   *  Returns how many pieces were equipped. */
+  equipBest(purpose = 'general') {
     const before = wornSnapshot(this.equipment);
-    applyBestGear(this);
+    applyBestGear(this, purpose);
     const changes = wornChanges(before, wornSnapshot(this.equipment));
     this.bus.emit('equipBest', changes);
     const changed = changes.filter((piece) => piece.to).length;
     if (changed) this.bus.emit('sfx', 'interact:equip');
-    this.msg(changed ? `Best in slot: you put on ${changed} better piece${changed > 1 ? 's' : ''} of gear.` : 'You are already wearing your best gear.', changed ? 'level' : 'system');
+    const purposeText = { packs: ' for packs', bosses: ' for bosses and champions' }[purpose] ?? '';
+    this.msg(changed ? `Best in slot: you put on ${changed} better piece${changed > 1 ? 's' : ''} of gear${purposeText}.` : `You are already wearing your best gear${purposeText}.`, changed ? 'level' : 'system');
     return changed;
   }
 
