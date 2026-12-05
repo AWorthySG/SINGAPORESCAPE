@@ -2,6 +2,7 @@
 // badges in the game's ink and parchment palette. A label is painted once
 // into a small bitmap, cached by words, style and drawing scale, then copied
 // with one drawImage. Headless runs paint the words directly onto the context.
+import { TAG_H } from './worldlabels.js';
 
 const FONT = 'Nunito,"Trebuchet MS",sans-serif';
 const INK = '#22304A';
@@ -34,9 +35,9 @@ export const PILL_STYLES = {
   champion: { fill: '#ffedac', shade: '#eab85e', text: INK, size: 10.5, weight: 900, line: 1.25, rim: '#71502c', radius: 4 },
   boss: { fill: '#a94047', shade: '#852b36', text: '#fff6e6', size: 11, weight: 900, line: 1.5, rim: '#582833', radius: 4 },
   // Your target's tag: a navy pill, its words coloured by the matchup.
-  tagStrong: { fill: '#30405b', shade: INK, text: '#ffde82', size: 8.5, weight: 800, line: 1, rim: '#f7e5bc' },
-  tagWeak: { fill: '#30405b', shade: INK, text: '#e3dfef', size: 8.5, weight: 800, line: 1, rim: '#f7e5bc' },
-  tagEven: { fill: '#30405b', shade: INK, text: '#baffd9', size: 8.5, weight: 800, line: 1, rim: '#f7e5bc' },
+  tagStrong: { fill: '#30405b', shade: INK, text: '#ffde82', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
+  tagWeak: { fill: '#30405b', shade: INK, text: '#e3dfef', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
+  tagEven: { fill: '#30405b', shade: INK, text: '#baffd9', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
   // The "×N" badge on a damage number that stands for several hits (renderer.js _drawSplats).
   hits: { fill: '#30405b', shade: INK, text: '#fff9ea', size: 8, weight: 900, line: 1, rim: '#f7e5bc' },
   tree: nodeStyle('#245b39', '#f7f9e8', '#e6ecd4'),
@@ -79,7 +80,7 @@ function cardFace(ctx, st, y, h) {
 }
 
 /** Paint the pill centred on (cx, cy) in ctx's own units. */
-function paint(ctx, text, st, w, cx, cy) {
+function paint(ctx, text, st, w, cx, cy, badge) {
   const h = pillHeight(st), x = cx - w / 2, y = cy - h / 2, r = st.radius ?? h / 2;
   const round = (yy) => {
     ctx.beginPath();
@@ -88,40 +89,50 @@ function paint(ctx, text, st, w, cx, cy) {
   ctx.fillStyle = 'rgba(27,39,53,0.40)'; round(y + SHADOW_Y); ctx.fill();
   ctx.fillStyle = cardFace(ctx, st, y, h); round(y); ctx.fill();
   ctx.lineWidth = st.line; ctx.strokeStyle = st.rim || INK; ctx.stroke();
+  if (badge) {
+    const { image, size } = badge;
+    const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+    const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
+    ctx.drawImage(image, x + (st.padding ?? PAD_X) + (size - iw) / 2, cy - ih / 2, iw, ih);
+  }
+  if (!text) return;
   ctx.font = `${st.weight} ${st.size}px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = st.baseline ?? 'middle';
-  ctx.fillStyle = st.text; ctx.fillText(text, cx, cy + (st.offset ?? 0.5));
+  ctx.fillStyle = st.text; ctx.fillText(text, cx + (badge?.advance ?? 0) / 2, cy + (st.offset ?? 0.5));
   ctx.textBaseline = 'alphabetic';
 }
 
-/** The pill for these words in this style: { cv, w, h } (w and h in screen
- *  units; cv is null headless). Comes from the cache when it can. */
-export function namePill(ctx, text, style, res = 1) {
-  const key = `${style}|${res}|${text}`;
+/** The pill for these words and an optional leading picture: { cv, w, h }
+ *  (w and h in screen units; cv is null headless). */
+export function namePill(ctx, text, style, res = 1, image = null) {
+  const key = `${style}|${res}|${image?.src ?? ''}|${text}`;
   let p = cache.get(key);
   if (p) { cache.delete(key); cache.set(key, p); return p; }   // most recent last
   const st = PILL_STYLES[style] || PILL_STYLES.town;
   const font = `${st.weight} ${st.size}px ${FONT}`;
   const h = pillHeight(st), pad = st.padding ?? PAD_X;
+  const size = h - 3;
+  const badge = image ? { image, size, advance: size + (text ? 3 : 0) } : null;
+  const inset = pad * 2 + (badge?.advance ?? 0);
   let cv = null, w;
   if (typeof document !== 'undefined' && document.createElement) {
     cv = document.createElement('canvas');
     const g = cv.getContext && cv.getContext('2d');
     if (g) {
       g.font = font;
-      w = (st.padding ? g.measureText(text).width : Math.ceil(g.measureText(text).width)) + pad * 2;
+      w = (st.padding ? g.measureText(text).width : Math.ceil(g.measureText(text).width)) + inset;
       // Room for the hairline and the shadow round the card.
       cv.width = Math.ceil((w + 2) * res); cv.height = Math.ceil((h + SHADOW_Y + 2) * res);
       g.scale(res, res);
-      paint(g, text, st, w, (w + 2) / 2, (h + 2) / 2);
+      paint(g, text, st, w, (w + 2) / 2, (h + 2) / 2, badge);
     } else cv = null;
   }
   if (!cv) {
     ctx.font = font;
     const width = ctx.measureText(text).width;
-    w = (st.padding ? width : Math.ceil(width)) + pad * 2;
+    w = (st.padding ? width : Math.ceil(width)) + inset;
   }
-  p = { cv, w, h, text, st, res };
+  p = { cv, w, h, text, st, res, badge };
   cache.set(key, p);
   if (cache.size > PILL_CAP) cache.delete(cache.keys().next().value);
   return p;
@@ -130,7 +141,7 @@ export function namePill(ctx, text, style, res = 1) {
 /** Draw a pill from namePill centred on (cx, cy). */
 export function drawPill(ctx, p, cx, cy) {
   if (p.cv) ctx.drawImage(p.cv, cx - (p.w + 2) / 2, cy - (p.h + 2) / 2, p.cv.width / p.res, p.cv.height / p.res);
-  else paint(ctx, p.text, p.st, p.w, cx, cy);
+  else paint(ctx, p.text, p.st, p.w, cx, cy, p.badge);
 }
 
 /** Where to centre a pill `w` wide (flat units) near `x` so that it lies whole

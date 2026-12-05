@@ -158,6 +158,45 @@ test("the target's tag sits above its health bar, clear of the monster", () => {
   assert.ok(y - TAG_H / 2 >= 0, 'still on screen');
 });
 
+test('painted race art replaces the emoji when ready and keeps the combat details', (t) => {
+  const boar = Object.keys(NPCS).find((k) => NPCS[k].family === 'wild_boar' && !NPCS[k].boss);
+  const { g, foe, r, ctx, ox, oy } = fightScene(boar);
+  g.raceMatchup = () => 'strong';
+  r._lockOn = () => {};
+  const pictures = [], painted = [];
+  ctx.drawImage = (image, x, y, w, h) => painted.push({ image, w, h });
+
+  const previousDocument = globalThis.document, previousImage = globalThis.Image;
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousImage === undefined) delete globalThis.Image;
+    else globalThis.Image = previousImage;
+  });
+  globalThis.document = {};
+  globalThis.Image = class {
+    constructor() {
+      this.complete = false;
+      pictures.push(this);
+    }
+  };
+
+  r._drawOverheads(ox, oy, []);
+  assert.equal(pictures.length, 1);
+  const [image] = pictures;
+  assert.equal(image.src, 'assets/icons/race-beast.webp');
+  assert.ok(ctx.texts.some(({ s }) => s === targetTag(g, foe)));
+  assert.equal(painted.length, 0);
+
+  Object.assign(image, { complete: true, naturalWidth: 96, naturalHeight: 96 });
+  ctx.texts.length = 0;
+  r._drawOverheads(ox, oy, []);
+  assert.deepEqual(painted, [{ image, w: 15, h: 15 }]);
+  assert.equal(pictures.length, 1, 'the loaded image is reused');
+  assert.ok(ctx.texts.some(({ s }) => s === '▲ 🩸2'));
+  assert.ok(!ctx.texts.some(({ s }) => s.includes('🐾')));
+});
+
 test("an ordinary foe's charging blow keeps its \"!\" clear of the tag", () => {
   const boar = Object.keys(NPCS).find((k) => NPCS[k].family === 'wild_boar' && !NPCS[k].boss);
   const { g, foe, r, ctx, ox, oy } = fightScene(boar);

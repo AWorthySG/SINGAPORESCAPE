@@ -55,7 +55,8 @@ const ARROW_LOOK = {
   starmetal: { head: '#ffd24a', fletch: '#fff2b0', shaft: '#4a4a6a', trail: '#ffe88a', glow: '#ffd24a', size: 1.2, barbed: true },
   eternal: { head: '#c27bff', fletch: '#ecd6ff', shaft: '#3a2a5a', trail: '#d6a8ff', glow: '#a855ff', size: 1.25, barbed: true },
 };
-import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { raceBadgeImage } from './raceart.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
@@ -2567,12 +2568,14 @@ export class Renderer {
         drawPill(ctx, pill, px, py);
       }
       if (targeted) {
-        const centre = c.x - ox, feet = c.y - oy + 16 * sc + 9;
+        const centre = c.x - ox, feet = c.y - oy + 16 * sc + TAG_H / 2 + 3;
         // The matchup and status tag keeps clear of warnings and names. The
         // portrait and Codex still carry the full target details (foeDetails).
         let home = c.y - oy + targetTagY(sc, yo, n.def.sprite);
-        const m = game.raceMatchup(n);
-        const pill = namePill(ctx, targetTag(game, n), m === 'strong' ? 'tagStrong' : m === 'weak' ? 'tagWeak' : 'tagEven', this._pillRes);
+        const tag = targetTagParts(game, n);
+        const art = raceBadgeImage(tag.race);
+        const style = tag.matchup === 'strong' ? 'tagStrong' : tag.matchup === 'weak' ? 'tagWeak' : 'tagEven';
+        const pill = namePill(ctx, art ? tag.text : tag.fallback, style, this._pillRes, art);
         const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
         if (n.telegraph > 0 || moral) home = Math.min(home, c.y - oy + yo - 27 - TAG_H / 2);
         let px = centre;
