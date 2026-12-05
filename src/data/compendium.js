@@ -445,10 +445,12 @@ export const CHAPTERS = [
       },
       {
         id: 'weapon-grips', title: 'Two hands, two weapons and quivers',
-        summary: 'Two-handed grips, dual wielding and quivers.',
+        summary: 'Two-handed grips, dual wielding, quivers and tackle boxes.',
         body: [
           () => `**Two-handed** weapons fill both hands, so no shield, buckler or tome goes with them: ${[...TWO_HANDED_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. To make up for it each has a **two-handed grip**: the Defence and life of a same-tier kiteshield, plus (for most) the extras of a buckler or quiver.`,
           () => `**Quivers** can sit in the off-hand while wielding ${[...QUIVER_BOW_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. The Fletcher sells them.`,
+          '**Fishers** have a **Tackle box** slot for either a combat rod or a crossbow. Smith most tackle boxes at an anvil. Make the **Dragon tackle box** and **A-Worthy Kelong tackle box** at a crafting table.',
+          '**Fishing rods** are gathering tools used at fishing spots. **Combat rods** go in the Fisher’s weapon slot.',
           `**Dual wielding**: daggers, scimitars, pistols, kerambits and shurikens pair with a second one of the same kind in the off-hand, and a Monk's monk knuckles with its monk gloves (knuckles in the main hand, gloves in the off-hand). Each hand strikes with its own weapon; the off-hand's blow lands at ${pct(OFFHAND_SHARE)} of what that weapon would do. Ninjas fight with a shuriken in each hand and Monks with knuckles and gloves, so neither holds a shield.`,
           'A Knight\'s longsword and the toya staff are one-handed, so they keep a shield.',
           '**Reach**: most melee weapons strike from 2 tiles, longswords, halberds and two-handed swords from 3, spears from 4. Every melee weapon **cleaves** a share of each hit into foes next to the target, from a quarter for the quick blades to most of it for two-handed swords.',

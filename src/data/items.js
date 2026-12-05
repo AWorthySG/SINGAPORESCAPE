@@ -386,7 +386,7 @@ const RAW = {
   birds_nest: { name: "Bird's nest", icon: '🪺', value: 0, examine: 'Knocked from a tree while chopping — open it for a surprise.' },
 
   // ---- Fishing tools ----
-  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'For luring freshwater fish.' },
+  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'A gathering tool for catching fish at rod fishing spots.' },
   lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobster and grouper.' },
   harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'For spearing big sea creatures.' },
 
@@ -978,8 +978,10 @@ for (const { k, n, ra, m, v } of _METALS) {
   };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
-    const label = p.weapon.replaceAll('_', ' ');
-    RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v), examine: p.desc,
+    const fishingWeapon = p.weapon === 'casting_rod';
+    const label = fishingWeapon ? 'combat rod' : p.weapon.replaceAll('_', ' ');
+    RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
+      examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : p.desc,
       equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
         range: p.style === 'ranged' ? 8 : p.style === 'magic' ? 8 : 2, ...(p.style === 'ranged' && { noAmmo: true }) } };
   }

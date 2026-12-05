@@ -22,7 +22,7 @@ import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
-import { openGearComparison } from './gearcompareui.js';
+import { displayGearTier, gearSlotLabel, openGearComparison } from './gearcompareui.js';
 import { openLoadouts } from './loadoutui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
@@ -67,7 +67,7 @@ import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { openWardrobe } from './wardrobeui.js';
 import { installTouchLayout } from './touchlayout.js';
-import { EQUIP_SLOTS, canDualPair, isTwoHanded, offhandBlocked, takesQuiver } from '../game/equipment.js';
+import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
@@ -83,7 +83,7 @@ import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
 import { shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
 import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
-import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, tierOf, weaponStyle } from '../game/gear.js';
+import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
@@ -1822,7 +1822,8 @@ export class UI {
         cell.type = 'button';
         cell.className = 'equip-slot filled';
         cell.dataset.slot = slot;
-        cell.setAttribute('aria-label', `Remove ${item.name} from ${slot === 'shield' ? 'off-hand' : slot}`);
+        const label = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' ? 'off-hand' : slot);
+        cell.setAttribute('aria-label', `Remove ${item.name} from ${label.toLowerCase()}`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
         if (this.game.equipment.masteryRank(id) || this.game.equipment.refineLevel(id, copy)) cell.insertAdjacentHTML('beforeend', this._gearBadge(id, copy));
@@ -1837,7 +1838,7 @@ export class UI {
         this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">${gear ? 'Tap to remove · hold or right-click to refine or enchant' : 'Tap to remove'}</span>`, acts);
       } else {
         cell.className = 'equip-slot empty';
-        cell.textContent = capitalize(slot);
+        cell.textContent = gearSlotLabel(slot, this.game.jobClass, capitalize(slot));
       }
       layout.appendChild(cell);
       if (animate && key && previous !== key && receiptCount < 4) {
@@ -1892,7 +1893,7 @@ export class UI {
       row.dataset.slot = slot;
       row.open = openDetails.has(slot);
       row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 26)}</span>`
-        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot)}</span>`
+        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot))}</span>`
         + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
         + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
@@ -2021,7 +2022,7 @@ export class UI {
    *  a twin pair, which has its own refine and enchant lines. */
   _gearTip(id, copy = 'main', q = null) {
     const item = getItem(id), eq = item.equip;
-    const t = tierOf(id);
+    const t = displayGearTier(id);
     const req = meetsReq(id, this.game.skills);
     const reqTxt = Object.entries(eq.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
@@ -2036,7 +2037,7 @@ export class UI {
       + (lines.length ? `<div class="gt-ench">Enchanted: ${lines.map(enchantLabel).join(' · ')}</div>` : '')
       + glyphTipHTML(this.game, id)   // glyphs bound on it, and what they do (enchantui.js)
       + `<div class="gt-stats">${this._gearStats(id, false, copy, q, gearWorthNotes(this.game, id, copy, q))}</div>`
-      + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : eq.slot + ' items'}</div>`;
+      + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : isTackleBox(id) ? 'tackle boxes' : eq.slot + ' items'}</div>`;
     if (reqTxt) html += `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>`;
     if (sig && sigBarred(this.game.jobClass, id)) return html + `<div class="gt-req no">Made for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}s only: a trophy for you</div>`;
     if (eq.classId) {
@@ -2044,14 +2045,19 @@ export class UI {
       html += `<div class="gt-req ${own ? 'ok' : 'no'}">${escapeHtml(CLASS_BY_ID[eq.classId].name)} exclusive</div>`;
       if (!own) return html;
     }
+    const quiver = takesQuiver(id);
+    const tackle = takesTackleBox(id) && (this.game.jobClass === 'fisher' || !quiver);
     if (isTwoHanded(id)) {
-      html += `<div class="gt-req">Two-handed: no shield${takesQuiver(id) ? ' (a quiver fits)' : ''}</div>`;
+      html += `<div class="gt-req">Two-handed: no shield${tackle ? ' (a tackle box fits for Fishers)' : quiver ? ' (a quiver fits)' : ''}</div>`;
       // The grip bonus that stands in for the off-hand (already counted in the stats above).
       const g = eq.grip;
-      if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${takesQuiver(id) ? 'shield' : 'off-hand'})</div>`;
+      if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${tackle || quiver ? 'shield' : 'off-hand'})</div>`;
     }
-    else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id)) html += `<div class="gt-req no">Your weapon is two-handed: no shield</div>`;
     else if (shieldBarred(this.game.jobClass, id)) { html += `<div class="gt-req no">${noShieldMsg(this.game.jobClass)}</div>`; return html; }
+    else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id)) {
+      html += `<div class="gt-req no">${isTackleBox(id) ? 'Requires a combat rod or crossbow' : 'Your weapon is two-handed: no shield'}</div>`;
+    }
+    else if (tackle) html += '<div class="gt-req">Fits a Fisher’s tackle box</div>';
     // Accessories suit one fighting style. Class equipment already says who can wear it.
     if (eq.style && !eq.classId) {
       const mine = this.game.combatMode() === 'dance' ? 'melee' : this.game.combatMode();
@@ -2611,7 +2617,7 @@ export class UI {
         if (!bySlot[s].length) continue;
         const b = document.createElement('button');
         b.className = 'gear-tab' + (s === slot ? ' active' : '');
-        b.textContent = capitalize(s);
+        b.textContent = gearSlotLabel(s, g.jobClass, capitalize(s));
         b.addEventListener('click', () => { slot = mem.slot = s; render(body); });
         tabs.appendChild(b);
       }
@@ -2619,6 +2625,7 @@ export class UI {
       let ids = bySlot[slot] || [];
       const myCls = CLASS_BY_ID[g.jobClass];
       if (myCls) ids = ids.filter((id) => !getItem(id).equip.classId || getItem(id).equip.classId === myCls.id);
+      if (slot === 'shield' && g.jobClass === 'fisher') ids = ids.filter((id) => canWear(g.jobClass, id));
       if (slot === 'weapon' && myCls) {
         // A job class can only wield its own weapon type, so list just those.
         const note = document.createElement('div');

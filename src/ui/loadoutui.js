@@ -1,6 +1,7 @@
 import { PRAYER_BY_ID } from '../data/prayers.js';
 import { qualityName } from '../game/loot.js';
 import { LOADOUT_LIMIT, applyLoadout, captureLoadout, inspectLoadout } from '../game/loadouts.js';
+import { gearSlotLabel } from './gearcompareui.js';
 
 const slotName = (slot) => slot === 'shield' ? 'Off-hand' : slot[0].toUpperCase() + slot.slice(1);
 
@@ -50,7 +51,7 @@ export function openLoadouts(ui) {
       const worn = document.createElement('ul'); worn.className = 'loadout-pieces';
       for (const { slot, piece, state } of plan.entries) {
         const row = document.createElement('li');
-        const label = document.createElement('span'); label.textContent = `${slotName(slot)} · ${qualityName(piece.id, piece.q)}`;
+        const label = document.createElement('span'); label.textContent = `${gearSlotLabel(slot, game.jobClass, slotName(slot), piece.id)} · ${qualityName(piece.id, piece.q)}`;
         const badge = document.createElement('b'); badge.textContent = state;
         badge.classList.toggle('setup-warning', state !== 'Worn' && state !== 'Ready');
         row.append(label, badge); worn.append(row);

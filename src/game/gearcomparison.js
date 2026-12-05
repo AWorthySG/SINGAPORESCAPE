@@ -3,7 +3,7 @@ import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noS
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
-import { canDualPair, canDualWield, isTwoHanded, offhandBlocked } from './equipment.js';
+import { canDualPair, canDualWield, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
 import { STAT_LABELS, compareGear, swingBeats, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith } from './gearscore.js';
 import { validQuality } from './loot.js';
@@ -33,7 +33,7 @@ export function gearRequirements(game, item, slot, main) {
   if (shieldBarred(cls?.id, id)) checks.push({ label: noShieldMsg(cls.id), met: false });
   if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
   if (slot === 'shield' && offhandBlocked(main, id)) {
-    checks.push({ label: `${getItem(main).name} needs both hands`, met: false });
+    checks.push({ label: isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`, met: false });
   }
   return checks;
 }

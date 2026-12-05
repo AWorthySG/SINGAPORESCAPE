@@ -126,6 +126,7 @@ export function snapshot(game) {
     story: game.story?.serialize(),   // story chapters, lore pages, lore guardians (story.js)
     discovery: game.discovery?.serialize(),   // encyclopedia discoveries (discovery.js)
     bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver grant (game._giveBowQuiver)
+    fisherTackleGiven: !!game.fisherTackleGiven,
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
@@ -632,6 +633,8 @@ function loadFields(game, data) {
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
   game.bankKits = readBankKits(data.bankKits);
   game.loadouts = readLoadouts(data.loadouts);
+  game.fisherTackleGiven = data.fisherTackleGiven === true;
+  game._giveFisherTackle();
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;
   game.quickbarSeen = Array.isArray(data.quickbarSeen) ? data.quickbarSeen.filter((k) => typeof k === 'string') : null;

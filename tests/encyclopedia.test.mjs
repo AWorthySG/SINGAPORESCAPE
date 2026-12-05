@@ -159,6 +159,17 @@ test('item pages keep the illustration with its label and preserve undiscovered 
   assert.match(seen, /class="ency-item-copy">[\s\S]*?class="cx-examine"/);
 });
 
+test('the Codex shows the Fisher tackle box slot, progression and crafting source', () => {
+  const g = newGame();
+  const id = 'bronze_tackle_box';
+  assert.match(itemKind(id), /^Tackle box slot/);
+  const html = itemEntryHTML(g, id);
+  assert.match(html, /of 14 tackle boxes/);
+  assert.match(html, /Wear \(tackle box · Fisher/);
+  assert.match(html, /Where it comes from[\s\S]*Made[\s\S]*Smithing/);
+  assert.match(itemEntryHTML(g, 'aworthy_tackle_box'), /Where it comes from[\s\S]*Made[\s\S]*Crafting/);
+});
+
 test('the item list searches by name, shelf and found, and hides unfound names until searched for', () => {
   const g = newGame();
   const ore = searchItems(g, { cat: 'ore' });

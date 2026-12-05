@@ -50,9 +50,11 @@ export function searchItems(game, { search = '', cat = 'all', disc = 'all' } = {
 /** What an item is, in a few words: "Two-handed sword · Melee 40" or "Food · heals 12". */
 export function itemKind(id) {
   const it = getItem(id), eq = it.equip;
+  if (it.tool === 'rod') return 'Fishing tool';
   if (eq) {
     const req = Object.entries(eq.req || {}).map(([s, l]) => `${s === 'attack' ? 'Melee' : s[0].toUpperCase() + s.slice(1)} ${l}`).join(', ');
-    const what = eq.slot === 'weapon' ? `${(eq.weaponType || 'weapon').replace(/_/g, ' ')}` : `${eq.slot} slot`;
+    const what = eq.weaponType === 'casting_rod' ? 'Fisher combat weapon'
+      : eq.slot === 'weapon' ? (eq.weaponType || 'weapon').replace(/_/g, ' ') : eq.tackleBox ? 'tackle box slot' : `${eq.slot} slot`;
     return `${what[0].toUpperCase()}${what.slice(1)}${req ? ` · ${req}` : ''}`;
   }
   if (it.healPct) return `Food · heals ${Math.round(it.healPct * 100)}% of your life`;

@@ -12,6 +12,9 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_EQUIPMENT } from './aworthyEquipment.js';
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
 export const CRAFT = [
   ...PROFESSION_CRAFT,
+  // Dragon equipment has no smeltable bar tier. Reinforce this tackle box with hide and rune fittings.
+  { result: 'dragon_tackle_box', inputs: [{ id: 'rune_bar', qty: 2 }, { id: 'croc_hide', qty: 2 }],
+    level: 85, xp: 185, tool: 'chisel', upgrade: true },
   ...AWORTHY_EQUIPMENT.map(({ id, group, inputs }) => ({
     result: id, inputs: inputs.map(([id, qty]) => ({ id, qty })),
     level: AWORTHY_CRAFT_LEVEL, xp: group === 'weapon' ? 2600 : 1900, tool: 'chisel', upgrade: true,

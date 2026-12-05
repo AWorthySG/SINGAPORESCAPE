@@ -70,24 +70,26 @@ export function beginProfessionStrike(game, target, ability) {
   };
 }
 
-function reelIn(game, target) {
-  if (target.def.boss || target.def.fixed || target.champion || target.wave || target.temporary || !target.alive) return;
+/** Reel a living, mobile foe one step closer, using the normal terrain and cliff rules. */
+export function reelIn(game, target) {
+  if (!target.alive || target.hp <= 0 || target.def.boss || target.def.fixed || target.champion || target.wave || target.temporary) return false;
   const from = target.stepTile(), p = game.player;
   const [step] = findPath(game.pathCfg(), from, p, { reachAdjacent: true, maxNodes: 40 });
-  if (!step) return;
   const d = (at) => Math.max(Math.abs(at.x - p.x), Math.abs(at.y - p.y));
-  if (d(step) < d(from)) target.setPath([step]);
+  if (!step || d(step) >= d(from)) return false;
+  target.setPath([step]);
+  return true;
 }
 
 export function professionHit(game, target) {
   const s = game.professionCombat;
   const strike = s?.strike;
-  if (strike?.target !== target) return;
+  if (strike?.target !== target) return false;
   s.strike = null;
-  if (strike.pull) reelIn(game, target);
   const basic = s.hitTick === game.tickCount || game.jobClass === 'civil_servant' ? 0 : 1;
   s.hitTick = game.tickCount;
   if (basic || strike.gain) add(game, s, basic + strike.gain);
+  return !!strike.pull;
 }
 
 export function professionBlock(game, heavy) {

@@ -555,7 +555,8 @@ export function itemOtherUses(id) {
   if (POTIONS[id]) add('drink', 'Drink: a boost in a fight for a few minutes');
   if (it.equip) {
     const req = Object.entries(it.equip.req || {}).map(([s, l]) => `${s === 'attack' ? 'Melee' : s[0].toUpperCase() + s.slice(1)} ${l}`).join(', ');
-    add('wear', `Wear (${it.equip.slot}${req ? `, needs ${req}` : ''})`);
+    const slot = it.equip.tackleBox ? 'tackle box · Fisher' : it.equip.slot;
+    add('wear', `Wear (${slot}${req ? `, needs ${req}` : ''})`);
   }
   if (it.tool) {
     const skills = { axe: 'Woodcutting', pickaxe: 'Mining', hammer: 'Smithing at an anvil, and Construction', knife: 'Fletching', chisel: 'Crafting gems', tinderbox: 'Firemaking', snare: 'Hunter', divegear: 'Diving (more breath)' }[it.tool] || 'Fishing';

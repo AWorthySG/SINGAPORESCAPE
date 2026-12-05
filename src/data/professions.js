@@ -6,7 +6,7 @@ export const PROFESSIONS = [
   { id: 'hawker', name: 'Hawker', weapon: 'wok', style: 'melee', armour: 'leather', secondary: 'parang',
     weaponName: 'woks', icon: '🍳', desc: 'Build Heat with spatula taps, then spend it on a wok sweep that catches the crowd.' },
   { id: 'fisher', name: 'Fisher', weapon: 'casting_rod', style: 'ranged', armour: 'hide', secondary: 'crossbow',
-    weaponName: 'casting rods', icon: '🎣', desc: 'Keep casting at one foe to build Tension, then reel it in for a heavy hit.' },
+    weaponName: 'combat rods', icon: '🎣', desc: 'Basic casts splash into nearby foes and reel regular enemies one step closer. Keep casting at one foe to build Tension for a heavy hit.' },
   { id: 'tailor', name: 'Tailor', weapon: 'thread_spool', style: 'magic', armour: 'robes', secondary: 'wand',
     weaponName: 'thread spools', icon: '🧵', desc: 'Lay Stitches on a foe, then pull the thread to open a seam in its armour.' },
   { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'dance', armour: 'dancewear', secondary: 'fan',

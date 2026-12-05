@@ -428,6 +428,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const cane = (col, hi) => `<path d="M8 21.5 L15.6 6.4" stroke="${OL}" stroke-width="3.2" stroke-linecap="round"/><path d="M8 21.5 L15.6 6.4" stroke="${C.wood}" stroke-width="2" stroke-linecap="round"/><circle cx="16.4" cy="4.8" r="3" fill="${col}" stroke="${OL}" stroke-width="1.1"/><path d="M15 3.6 A2 2 0 0 1 17.4 3" fill="none" stroke="${hi}" stroke-width="0.9"/><rect x="13.4" y="8.4" width="3.2" height="1.6" rx="0.7" fill="${col}" stroke="${OL}" stroke-width="0.6" transform="rotate(63 15 9.2)"/>${glint(17.2, 3.8, 0.6)}`;
   // A long sniper rifle with a scope (Sniper).
   const rifle = (col, hi) => `<path d="M2 15.5 L8 13.2 L21.6 7.6 L22.4 9.2 L9.4 15 L8.6 18.6 L4.6 19.6 Z" fill="${C.wood}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M8 12.6 L22.2 6.8" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/><path d="M8 12.6 L22.2 6.8" stroke="${OL}" stroke-width="0.5" opacity=".5"/><rect x="10.2" y="7.4" width="6.4" height="2.4" rx="1.1" transform="rotate(-22 13.4 8.6)" fill="${col}" stroke="${OL}" stroke-width="0.9"/><path d="M11.4 7.8 L15.2 6.3" stroke="${hi}" stroke-width="0.7"/>`;
+  const tackleBox = (col, hi) => `
+    <path d="M7 10 V7 Q7 4.5 9.5 4.5 H14.5 Q17 4.5 17 7 V10" fill="none" stroke="${OL}" stroke-width="2.8"/>
+    <path d="M7 10 V7 Q7 4.5 9.5 4.5 H14.5 Q17 4.5 17 7 V10" fill="none" stroke="${hi}" stroke-width="1.3"/>
+    <rect x="3" y="11" width="18" height="9" rx="2.2" fill="${col}" stroke="${OL}" stroke-width="1.2"/>
+    <rect x="3" y="9" width="18" height="4.2" rx="1.2" fill="${hi}" stroke="${OL}" stroke-width="1.2"/>
+    <path d="M8.5 15.8 Q11.3 13.7 14.7 15.8 Q11.3 18.1 8.5 15.8 Z M8.5 15.8 L6.5 14.8 V16.9 Z" fill="${hi}"/>
+  `;
   const WBUILD = { dagger: blade, sword: blade, scimitar: scim, mace, longsword, battleaxe, warhammer, '2h_sword': twohander, spear, claws, katana, halberd,
     pistol, shuriken, cane, rifle,
     // Secondary weapon types: vector fallbacks borrowed from their nearest kin.
@@ -435,7 +442,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     knuckles: gloves, monk_gloves: gloves, censer: (c, hi) => ringIcon(hi, c) };
   const ABUILD = { med_helm: helm, full_helm: helm, chainbody: plate, platebody: plate, platelegs: legs, sq_shield: shield, kiteshield: shield, gauntlets: gloves, boots, plateskirt, buckler,
     scout_hood: helm, scout_jerkin: plate, scout_breeches: legs,
-    scout_boots: boots, scout_gloves: gloves, hide_boots: boots, hide_vambraces: gloves, mage_boots: boots, mage_gloves: gloves, quiver: shield };
+    scout_boots: boots, scout_gloves: gloves, hide_boots: boots, hide_vambraces: gloves, mage_boots: boots, mage_gloves: gloves, quiver: shield, tackle_box: tackleBox };
   for (const m of Object.keys(METAL_PAL)) {
     const [c, hi] = METAL_PAL[m];
     for (const t of Object.keys(WBUILD)) { const id = `${m}_${t}`; if (!I[id]) I[id] = WBUILD[t](c, hi); }
@@ -860,11 +867,29 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // SVG markup helpers (DOM use: inventory, equipment, skills, shops, tabs).
   // Items with sticker art render as an <img>; the rest stay inline vectors.
   const stickerRoot = new URL('../../assets/icons/', import.meta.url).href;
+  const ROD_BADGE = {
+    fishing: `<circle cx="8" cy="8" r="7" fill="#207c96" stroke="#16334e" stroke-width="1.4"/>
+      <path d="M8 3.3 V5.5" stroke="#f7f8e8" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="8" cy="9" r="3.5" fill="#f7f8e8"/>
+      <path d="M4.5 9 H11.5 A3.5 3.5 0 0 1 4.5 9" fill="#ee886b"/>`,
+    combat: `<path d="M2 2.3 H14 V8 C14 11 11.5 13.3 8 15 C4.5 13.3 2 11 2 8 Z" fill="#a83743" stroke="#512234" stroke-width="1.4"/>
+      <path d="M6 10.5 L11 5 M5 10 L7.7 12 M10 10.5 L5 5 M8.3 12 L11 10" fill="none" stroke="#fff1cc" stroke-width="1.5" stroke-linecap="round"/>`,
+  };
+  function rodBadge(item, size) {
+    const role = item?.tool === 'rod' ? 'fishing' : item?.equip?.weaponType === 'casting_rod' ? 'combat' : null;
+    if (!role) return '';
+    const width = Math.max(8, Math.min(20, Math.round(size * .42)));
+    return `<svg class="rod-role-${role}" aria-hidden="true" viewBox="0 0 16 16" style="width:${width}px;height:${width}px;position:absolute;right:0;bottom:0;pointer-events:none;z-index:1">${ROD_BADGE[role]}</svg>`;
+  }
   export function itemIconSVG(id, size = 28, cls) {
     if (ITEM_ART.has(id)) {
       const image = artImg(`item-${id}`, size, cls);
+      // Mark the role on item UI only. The two rod rigs still use the original stickers.
+      const badge = rodBadge(ITEMS[id], size);
       // Reuse the sticker as the mask so the glint follows its silhouette.
-      return ITEMS[id]?.aworthy ? `<span class="aworthy-icon" style="--aworthy-sticker:url('${stickerRoot}item-${id}.webp')">${image}</span>` : image;
+      if (ITEMS[id]?.aworthy) return `<span class="aworthy-icon" style="--aworthy-sticker:url('${stickerRoot}item-${id}.webp')">${image}${badge}</span>`;
+      if (badge) return `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>`;
+      return image;
     }
     const borrowed = borrowedArt(id);
     return borrowed ? artImg(`item-${borrowed.file}`, size, cls, borrowed.tint) : svg(I[id] || I.coins, size, cls);
@@ -996,8 +1021,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const id of TINKER_ITEM_IDS) ITEM_ART.add(id);
   for (const t of ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'dragon', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal']) {
     for (const w of ['pistol', 'shuriken', 'cane', 'scout_hood', 'scout_jerkin', 'scout_breeches']) ITEM_ART.add(`${t}_${w}`);
-    // Art batch 1: the secondary weapon types, quivers and the scout, hide and mage gloves and boots.
-    for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'rifle', 'quiver',
+    // Secondary weapons, quivers, Fisher tackle boxes, and scout, hide and mage gloves and boots.
+    for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'rifle', 'quiver', 'tackle_box',
       'scout_gloves', 'scout_boots', 'hide_vambraces', 'hide_boots', 'mage_gloves', 'mage_boots']) ITEM_ART.add(`${t}_${w}`);
     // The Monk's monk knuckles and monk gloves and the Zealot's censers (art pack IC-2 to IC-4).
     for (const w of ['knuckles', 'monk_gloves', 'censer']) ITEM_ART.add(`${t}_${w}`);
@@ -1129,7 +1154,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
-  export const lazyIcon = (html) => html.replace(/^(<span class="aworthy-icon"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
+  export const lazyIcon = (html) => html.replace(/^(<span class="(?:aworthy-icon|rod-item-icon)"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
   // Metal-tier items without stickers of their own can borrow another sticker,
   // tinted towards their metal's colour (BORROW), and single items can borrow
   // one as-is (BORROW_ID) until their art arrives.

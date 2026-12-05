@@ -1,4 +1,4 @@
-import { getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from '../data/items.js';
+import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from '../data/items.js';
 import { ARMOUR_SETS } from '../data/sets.js';
 import { masteryBonuses, qualityBonuses, masteryType, enchantedBonuses, rankFor, migrateOld, pointsToXp, MAX_ENCHANTS, ENCHANT_STEP, taperedLine } from './mastery.js';
 import { validQuality, QUALITY_ORDER } from './loot.js';
@@ -62,8 +62,17 @@ export const isTwoHanded = (id) => !!id && TWO_HANDED.has(getItem(id)?.equip?.we
 export const isQuiver = (id) => !!id && /_quiver$/.test(id) && getItem(id)?.equip?.slot === 'shield';
 /** Can this weapon equip a quiver in the off-hand slot? */
 export const takesQuiver = (weaponId) => !!weaponId && QUIVER_BOW_TYPES.has(getItem(weaponId)?.equip?.weaponType);
+export const isTackleBox = (id) => ITEMS[id]?.equip?.tackleBox === true;
+/** Fishers can keep their tackle when switching from a rod to a crossbow. */
+export function takesTackleBox(weaponId) {
+  const type = weaponId && getItem(weaponId).equip?.weaponType;
+  return type === 'casting_rod' || type === 'crossbow';
+}
 /** Does the weapon in hand leave no room for this off-hand item? */
-export const offhandBlocked = (weaponId, offId) => isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));
+export function offhandBlocked(weaponId, offId) {
+  if (isTackleBox(offId)) return !!weaponId && !takesTackleBox(weaponId);
+  return isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));
+}
 // Quick weapons swing faster than one combat beat: scimitars, claws, kerambits, war fans and monk
 // knuckles swing about 1.4 times a beat (a fractional cooldown carries over between beats).
 export const QUICK_WEAPON_SPEED = 0.7;
