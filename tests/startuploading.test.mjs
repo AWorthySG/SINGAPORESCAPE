@@ -8,11 +8,11 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 
 const asked = [];
-globalThis.Image = class { constructor() { this.complete = false; this.naturalWidth = 0; asked.push(this); } };
+globalThis.Image = class { constructor() { this.complete = false; this.naturalWidth = 0; this.naturalHeight = 64; asked.push(this); } };
 const arrive = () => { for (const i of asked) { i.complete = true; i.naturalWidth = 64; } };
 const srcs = (from = 0) => asked.slice(from).map((i) => i.src);
 const { heroIdleArt, warmHero, heroReady, drawClassHero, swingActor, TitleScreen } = await import('../src/ui/title.js');
-const { drawAnimBody, heroAnimFiles, animArtSrc, swingArtReady } = await import('../src/render/heroAnimArt.js');
+const { drawAnimBody, heroAnimFiles, animArtSrc } = await import('../src/render/heroAnimArt.js');
 const { CLASSES } = await import('../src/data/classes.js');
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
@@ -44,26 +44,18 @@ test('a stage hero asks only for its idle faces; the hero in the world asks for 
   assert.deepEqual(srcs(n).sort(), all.sort(), 'the player\'s own hero: swings, back view and hand too');
 });
 
-test('a preview swing waits for its painted arms, then plays', () => {
-  arrive();
-  warmHero('lancer'); arrive();
+test('a preview swing waits for its Baby A-Worthling body, then alternates on demand', () => {
   const actor = { classId: 'lancer' };
   const n = asked.length;
   swingActor(actor, 1000);
-  assert.equal(actor.attackAt, undefined, 'not yet: the arms are only now asked for');
-  assert.ok(srcs(n).some((s) => /lancer_mid\.webp$/.test(s)));
-  drawClassHero(ctx, actor, 0, 0, 1100);
   assert.equal(actor.attackAt, undefined);
+  assert.deepEqual(srcs(n), heroIdleArt(actor.classId));
+  assert.equal(drawClassHero(ctx, actor, 0, 0, 1100), false);
   arrive();
-  assert.equal(swingArtReady('lancer'), true);
-  drawClassHero(ctx, actor, 0, 0, 1200);
-  assert.equal(actor.attackAt, 1200, 'the swing starts once they are in');
-  // An arm that never arrives doesn't stop the swing for long.
-  const b = { classId: 'brawler' };
-  warmHero('brawler'); arrive();
-  swingActor(b, 0);
-  drawClassHero(ctx, b, 0, 0, 2000);
-  assert.equal(b.attackAt, 2000);
+  assert.equal(drawClassHero(ctx, actor, 0, 0, 1200), true);
+  assert.equal(actor.attackAt, 1200);
+  swingActor(actor, 1300);
+  assert.equal(actor.attackAt, 1300);
 });
 
 test('jobs for after loading wait for the bar, and run at once without a title', () => {

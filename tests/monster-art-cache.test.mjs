@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
-import { drawFisherVest, PROFESSION_RIG_PARTS, professionRigSrc } from '../src/render/professionArt.js';
+import { drawFisherVest } from '../src/render/professionArt.js';
+import { CLASSES } from '../src/data/classes.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
 
@@ -124,51 +125,17 @@ test('re-exported life-skill art loads fresh and falls back to the last cached p
   assert.equal(await request(`${seam}?v=3`), revised);
 });
 
-test('the Fisher’s portrait and slippers update for returning players', async () => {
+test('all Baby A-Worthling portraits update for returning players', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
-  const outfit = [heroArtSrc('fisher'), ...['body', 'left', 'right'].map((part) => professionRigSrc('fisher', part))];
-  for (const path of outfit) {
-    assert.match(path, /\?v=shorts-slippers$/);
-    seed(path.split('?')[0]);
-  }
-  assert.equal(heroArtSrc('hawker'), 'assets/creatures/hero/hawker.webp');
-  assert.equal(professionRigSrc('fisher', 'head'), 'assets/creatures/hero/rig/fisher-head.webp');
-  setOffline(true);
-  for (const path of outfit) assert.equal(await request(path), previous);
-  setOffline(false);
-  for (const path of outfit) {
-    assert.equal(await request(path), revised);
-    assert.equal(requests.at(-1)[1], 'reload');
-  }
-  setOffline(true);
-  for (const path of outfit) assert.equal(await request(path), revised);
-});
-
-
-test('the Civil Servant portrait loads the updated shirt for existing players', async () => {
-  const { previous, revised, request, seed, setOffline } = artworkCache();
-  const pic = heroArtSrc('civil_servant');
-  assert.equal(pic, 'assets/creatures/hero/civil_servant.webp?v=pap-shirt');
-  seed(pic.split('?')[0]);
-  setOffline(true);
-  assert.equal(await request(pic), previous);
-  setOffline(false);
-  assert.equal(await request(pic), revised);
-});
-
-test('the Tuition Teacher portrait and animation layers load the same outfit', async () => {
-  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
-  const id = 'tuition_teacher';
-  const outfit = [heroArtSrc(id), ...PROFESSION_RIG_PARTS.map((part) => professionRigSrc(id, part))];
-  for (const path of outfit) {
-    assert.match(path, /[?]v=study-look$/);
-    seed(path.split('?')[0]);
-  }
-  setOffline(true);
-  for (const path of outfit) assert.equal(await request(path), previous);
-  setOffline(false);
-  for (const path of outfit) {
-    assert.equal(await request(path), revised);
+  for (const { id } of CLASSES) {
+    const path = `assets/creatures/hero/${id}.webp`;
+    const portrait = heroArtSrc(id);
+    assert.equal(portrait, path + '?v=baby-aworthling');
+    seed(path);
+    setOffline(true);
+    assert.equal(await request(portrait), previous);
+    setOffline(false);
+    assert.equal(await request(portrait), revised);
     assert.equal(requests.at(-1)[1], 'reload');
   }
 });

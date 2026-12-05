@@ -50,14 +50,13 @@ export const FISHER_VEST_PATCH = { x: 0.400, y: 0.523, w: 0.193, h: 0.052 };
 const VEST_PATCH_COLOUR = '#f6ecd0';
 let vestLogo;
 
-export function drawFisherVest(ctx, x, y, w, h, face) {
+export function drawFisherVest(ctx, x, y, w, h, face, patch = FISHER_VEST_PATCH) {
   if (typeof Image === 'undefined') return;
   if (!vestLogo) {
     vestLogo = new Image();
     vestLogo.src = FISHER_VEST_LOGO;
   }
   if (!vestLogo.complete || !vestLogo.naturalWidth) return;
-  const patch = FISHER_VEST_PATCH;
   const width = w * patch.w, height = h * patch.h;
   ctx.save();
   ctx.translate(x + w * patch.x + width / 2, y + h * patch.y + height / 2);
@@ -75,14 +74,15 @@ export function drawFisherVest(ctx, x, y, w, h, face) {
 export const CIVIL_SERVANT_SHIRT_ART = 'assets/icons/civil-servant-pap.webp';
 let shirtLetters;
 
-function drawCivilServantShirt(ctx, x, y, w, h, face) {
+const CIVIL_SERVANT_POCKET = { cx: 113.5 / 148, cy: 156 / 256, w: 17 / 148, h: 8 / 256 };
+export function drawCivilServantShirt(ctx, x, y, w, h, face, pocket = CIVIL_SERVANT_POCKET) {
   shirtLetters ||= new Image();
   if (!shirtLetters.src) shirtLetters.src = CIVIL_SERVANT_SHIRT_ART;
   if (!shirtLetters.complete || !shirtLetters.naturalWidth) return;
-  const width = w * (17 / 148), height = h * (8 / 256);
+  const width = w * pocket.w, height = h * pocket.h;
   ctx.save();
   // Paint the pocket embroidery in the direction of the viewer.
-  ctx.translate(x + w * (113.5 / 148), y + h * (156 / 256));
+  ctx.translate(x + w * pocket.cx, y + h * pocket.cy);
   ctx.scale(face < 0 ? -1 : 1, 1);
   ctx.drawImage(heroLit(shirtLetters), -width / 2, -height / 2, width, height);
   ctx.restore();

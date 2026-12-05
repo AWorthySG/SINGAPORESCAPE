@@ -13,11 +13,9 @@
 // The DOM side only runs in a browser (main.js and ui.js call it). Everything
 // else here (the camera path, the load counter, the tips, the art slots, the
 // hero drawing) is plain code the tests drive headlessly.
-import { drawPlayer, drawShadow, heroArtSrc, PUPPET_HEROES } from '../render/sprites.js';
-import { HERO_RIG_CLASSES, HERO_RIG_PARTS, heroRigSrc } from '../render/heroRig.js';
-import { RANGED_HERO_CLASSES, RANGED_HERO_PARTS, rangedHeroSrc } from '../render/rangedHeroRig.js';
-import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_LOGO, PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigSrc } from '../render/professionArt.js';
-import { ANIM_ART, IDLE_FACES, animArtSrc, swingArtReady, warmHeroAnim } from '../render/heroAnimArt.js';
+import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
+import { loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
+import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_LOGO } from '../render/professionArt.js';
 import { sampleHeroClip, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
 import { depthTarget } from '../render/depthview.js';
@@ -160,31 +158,31 @@ export function trackImages(tracker, scope = globalThis) {
 }
 
 // ---------------- Heroes on a stage ----------------
-/** The pictures a class's hero needs to stand and idle: its painted picture,
- *  its rig's limbs and its neutral and blinking faces. Drawing alone finds
- *  them one layer at a time (the rig is only tried once the picture is in, the
- *  faces once the rig is), three round trips on a slow phone; asked for
- *  together they load side by side. Swings, the back view and the empty hand
- *  load when first needed. */
+/** The portrait and body load together before the class preview starts. */
 export function heroIdleArt(classId) {
-  const out = [];
-  const pic = heroArtSrc(classId);
-  if (pic) out.push(pic);
-  if (classId === 'fisher') out.push(FISHER_VEST_LOGO);
-  if (classId === 'civil_servant') out.push(CIVIL_SERVANT_SHIRT_ART);
-  if (PUPPET_HEROES.has(classId)) return out;
-  if (HERO_RIG_CLASSES.includes(classId)) for (const p of HERO_RIG_PARTS) out.push(heroRigSrc(p, classId));
-  if (RANGED_HERO_CLASSES.includes(classId)) for (const p of RANGED_HERO_PARTS) out.push(rangedHeroSrc(classId, p));
-  if (PROFESSION_RIG_CLASSES.includes(classId)) for (const p of PROFESSION_RIG_PARTS) out.push(professionRigSrc(classId, p));
-  for (const f of ANIM_ART[classId]?.faces || []) if (IDLE_FACES.includes(f)) out.push(animArtSrc(`${classId}_${f}`));
-  return out;
+  const portrait = heroArtSrc(classId), body = mascotBodySrc(classId);
+  if (!portrait || !body) return [];
+  const art = [portrait, body];
+  if (classId === 'fisher') art.push(FISHER_VEST_LOGO);
+  if (classId === 'civil_servant') art.push(CIVIL_SERVANT_SHIRT_ART);
+  return art;
 }
 const _heroArt = new Map();   // classId -> its idle pictures, once asked for
 /** Start loading a class's idle pictures (counted by the loading bar while it runs). */
 export function warmHero(classId) {
   if (_heroArt.has(classId) || !CLASS_BY_ID[classId]) return;
   const imgs = [];
-  if (typeof Image === 'function') for (const src of heroIdleArt(classId)) { const img = new Image(); img.src = src; imgs.push(img); }
+  if (typeof Image === 'function') {
+    const body = mascotBodySrc(classId);
+    for (const src of heroIdleArt(classId)) {
+      if (src === body) imgs.push(loadMascotBody(classId));
+      else {
+        const img = new Image();
+        img.src = src;
+        imgs.push(img);
+      }
+    }
+  }
   _heroArt.set(classId, imgs);
 }
 /** Are a class's idle pictures in (loaded or failed)? True with no browser. */
@@ -195,7 +193,6 @@ export function heroReady(classId) {
 }
 // The classes that start with a weapon in each hand show both in the previews.
 const startsDual = (classId) => !!CLASS_BY_ID[classId] && canDualWield(starterWeapon(classId));
-const previewReady = (classId) => PUPPET_HEROES.has(classId) || swingArtReady(classId);
 const IDLE_MS = HERO_CLIPS.idle.dur || 3200;
 /** How long a preview swing lasts: slower than in a fight, so it reads. */
 export function previewAttackMs(clipId) { return HERO_CLIPS[clipId]?.shot ? 520 : 640; }
@@ -214,9 +211,7 @@ export function attackClipFor(classId, n = 0) {
 export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   const cls = CLASS_BY_ID[actor.classId];
   if (!cls || !heroReady(actor.classId)) return false;
-  // A swing asked for before its painted arms were in starts once they are
-  // (or after a moment regardless, should one never arrive).
-  if (actor.swingWant != null && (previewReady(actor.classId) || now - actor.swingWant > SWING_WAIT_MS)) {
+  if (actor.swingWant != null) {
     actor.attackAt = now; actor.swingWant = null;
   }
   const dual = startsDual(actor.classId);
@@ -235,17 +230,15 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   // The renderer draws the hero 15px above its shadow (HERO_ART_FEET).
   drawPlayer(ctx, x, y - 15, {
     anim: frame, time: now, jobClass: actor.classId, hasWeapon: true, weaponType: cls.style,
-    dualWield: dual, fx: actor.fx || 1,
+    weaponId: starterWeapon(actor.classId), offhandWeaponId: held.offhand, dualWield: dual, fx: actor.fx || 1,
   });
   return true;
 }
-const SWING_WAIT_MS = 1500;
-/** Start a swing on `actor` (each one alternates clips for dual wielders). Its
- *  painted arms are asked for now; until they're in, the swing waits. */
+/** Start a swing once the preview's body has loaded. Dual wielders alternate clips. */
 export function swingActor(actor, now) {
   actor.swings = (actor.swings || 0) + 1;
   actor.clip = attackClipFor(actor.classId, actor.swings);
-  if (previewReady(actor.classId)) { actor.attackAt = now; actor.swingWant = null; } else actor.swingWant = now;
+  if (heroReady(actor.classId)) { actor.attackAt = now; actor.swingWant = null; } else actor.swingWant = now;
 }
 
 /**
@@ -686,15 +679,12 @@ export class TitleScreen {
     this.game = game;
     if (!this.splash) return;
     if (this.el.enterLabel && !game.pendingStyleChoice) this.el.enterLabel.textContent = 'Continue adventure';
-    const cast = this._cast();
     this.warm();
     if (game.jobClass) warmHero(game.jobClass);
     this.later(() => {
       if (game.pendingStyleChoice || game.pendingClassChoice) {
         for (const id of Object.keys(CLASS_BY_ID)) warmHero(id);
       }
-      for (const id of cast) previewReady(id);
-      if (game.jobClass && !PUPPET_HEROES.has(game.jobClass)) warmHeroAnim(game.jobClass);
     });
   }
 

@@ -28,6 +28,9 @@ function actor(opts, reflect = []) {
     translate(x, y) { this.x += x; this.y += y; },
     rotate(a) { this.angle += a; },
     scale(x) { this.facing *= x; },
+    ellipse(x, y, rx, ry) {
+      if (rx === 3.25 && ry === 2.85) draws.push({ src: 'mitten' });
+    },
     fill() {
       if (this.fillStyle === '#fff8dc' || this.fillStyle === '#e5fff9') reflect.push(this.globalAlpha);
     },
@@ -227,10 +230,9 @@ test('an Archer paints the equipped crossbow through aim and recoil, then the ex
     const painted = actor({ ...gear, anim, appearance: { weapon: 'oak_shortbow' } });
     assert.deepEqual(filenames(items(painted)), [icon('bronze_crossbow')]);
     const stock = painted.findIndex(({ src }) => src === icon('bronze_crossbow'));
-    const nativeHand = ({ src }) => src === 'assets/creatures/hero/anim/archer_hand.webp';
-    assert.equal(painted.slice(0, stock).filter(nativeHand).length, 2, 'both painted sleeves sit behind the stock');
-    assert.equal(painted.slice(stock + 1).filter(nativeHand).length, 2, 'both painted hands grip over the stock');
-    assert.ok(painted.every((d) => !/archer-(?:weapon|action)\.webp|archer_(?:wind|mid|follow)\.webp/.test(d.src)));
+    assert.ok(painted.slice(0, stock).some(({ src }) => src === 'assets/creatures/hero/mascot/archer.webp'));
+    assert.equal(painted.slice(stock + 1).filter(({ src }) => src === 'mitten').length, 2, 'both mittens grip the stock');
+    assert.ok(painted.every(({ src }) => !src?.includes('/hero/rig/') && !src?.includes('/hero/anim/')));
     return items(painted)[0];
   });
   assert.ok(frames[1].x > frames[0].x, 'the stock extends to aim');
@@ -305,34 +307,32 @@ test('the equipped censer swings on its chain in either caster class and an orb 
 test('Sniper’s side pose uses the modern unarmed plate with the exact weapon picture', () => {
   const opts = { jobClass: 'sniper', hasWeapon: true, weaponId: 'bronze_crossbow', offhandWeaponId: null, weaponType: 'ranged' };
   const front = filenames(actor(opts));
-  assert.ok(front.includes('assets/creatures/hero/puppet/sniper-work.webp'));
+  assert.ok(front.includes('assets/creatures/hero/mascot/sniper.webp'));
   assert.ok(front.includes(icon('bronze_crossbow')));
   assert.ok(!front.includes('assets/creatures/hero/sniper.webp'), 'the rifle baked into the preview cannot show');
   const world = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
-  assert.ok(world.includes('assets/creatures/hero/puppet/sniper-unarmed-back.webp'));
+  assert.ok(world.includes('assets/creatures/hero/mascot/sniper-back.webp'));
   assert.ok(world.includes(icon('bronze_crossbow')));
-  blocked.add('assets/creatures/hero/puppet/sniper-unarmed-back.webp');
+  blocked.add('assets/creatures/hero/mascot/sniper-back.webp');
   try {
     const fallback = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
     assert.ok(fallback.includes(icon('bronze_crossbow')));
-    assert.ok(!fallback.includes('assets/creatures/hero/puppet/sniper-back.webp'));
+    assert.ok(fallback.includes('assets/creatures/hero/mascot/sniper.webp'));
   } finally { blocked.clear(); }
 });
 
-test('a temporarily missing rig or weapon image never shows an old class weapon', () => {
+test('a temporarily missing body or weapon image never shows an old class weapon', () => {
   const gear = { jobClass: 'ranger', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null };
-  blocked.add('assets/creatures/hero/ranger.webp');
-  blocked.add('assets/creatures/hero/rig/ranger-weapon.webp');
+  const body = 'assets/creatures/hero/mascot/ranger.webp';
   try {
     const native = filenames(actor(gear));
-    assert.ok(native.some((src) => /ranger(?:-body|_normal|_blink)\.webp$/.test(src)), native.join(', '));
-    assert.ok(native.includes('assets/creatures/hero/rig/ranger-left.webp'));
+    assert.ok(native.includes(body));
     assert.ok(native.includes(icon('bronze_crossbow')));
-    blocked.add('assets/creatures/hero/rig/ranger-body.webp');
+    blocked.add(body);
     assert.deepEqual(filenames(items(actor(gear))), [icon('bronze_crossbow')], 'loading the body keeps the correct stock');
     blocked.add(icon('bronze_crossbow'));
     const partial = actor(gear);
     assert.deepEqual(items(partial), [], 'the item hand stays empty until the real picture loads');
-    assert.ok(partial.every((d) => !d.src?.includes('hero/ranger.webp')));
+    assert.ok(partial.every(({ src }) => !src?.includes('/hero/')));
   } finally { blocked.clear(); }
 });

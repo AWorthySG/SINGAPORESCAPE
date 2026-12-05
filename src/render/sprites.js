@@ -9,6 +9,7 @@ import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazi
 import { itemIconImage } from './icons.js';
 import { CROPS, CROP_ART, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
+import { CLASSES } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
@@ -16,7 +17,8 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_RIG_CLASSES, professionArtRevision, drawFisherVest, drawProfessionRig } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, drawFisherVest, drawProfessionRig } from './professionArt.js';
+import { drawMascotHero, mascotBodyImage, mascotBodySrc } from './mascotHero.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2390,10 +2392,10 @@ function townAcc(ctx, p) {
 // Job classes with their own painted hero (assets/creatures/hero/<classId>.webp)
 // use it in place of their style's art.
 export const HERO_STYLES = ['melee', 'ranged', 'magic'];
-export const CLASS_HERO_ART = new Set(['rogue', 'swordsman', 'samurai', 'berserker', 'paladin', 'sorcerer', 'dancer', 'lancer', 'juggernaut', 'brawler', 'corsair', 'ranger', 'halberdier', 'gladiator', 'pistoler', 'ninja', 'merchant', 'knight', 'archer', 'wizard', 'sniper', 'monk', 'priest', 'zealot', ...PROFESSION_RIG_CLASSES]);
+export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  return `assets/creatures/hero/${classId}.webp${professionArtRevision(classId)}`;
+  return `assets/creatures/hero/${classId}.webp?v=baby-aworthling`;
 }
 const _heroImg = {};
 function heroImage(style) {
@@ -2651,8 +2653,10 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const exact = exactWeapons(opts);
   const fancy = !opts.low && !anim?.low && !calm;
   const profession = PROFESSION_RIG_CLASSES.includes(opts.jobClass);
-  const himg = exact && !profession ? null : heroBodyImage(opts.jobClass, style);
-  const canPaint = exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
+  const hasMascot = !!mascotBodySrc(opts.jobClass);
+  const mascotFront = hasMascot ? mascotBodyImage(opts.jobClass) : null;
+  const himg = hasMascot || (exact && !profession) ? null : heroBodyImage(opts.jobClass, style);
+  const canPaint = hasMascot ? !!mascotFront : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
     : himg?.complete && himg.naturalWidth;
   staged(ctx, cx, cy, opts, (c, face) => {
     // A soft golden halo while any prayer is active — the only in-world sign
@@ -2698,7 +2702,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
       }
       const g = opts.gait;
-      const puppet = PUPPET_HEROES.has(opts.jobClass);
+      const puppet = !hasMascot && PUPPET_HEROES.has(opts.jobClass);
       const workMix = Math.min(1, anim?.ch?.mix || 0);
       const working = anim?.kind === 'skill' || workMix > 0.01;
       const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
@@ -2706,8 +2710,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
       const backReady = back?.complete && back.naturalWidth > 0;
       const workReady = work?.complete && work.naturalWidth > 0;
-      // Wait for the matching class plate before turning the Ninja or Sniper.
-      const ready = north && (puppet ? backReady : heroBackReady(opts.jobClass, opts));
+      // Wait for the back view before the turn, keeping the dressed front in place while it loads.
+      const mascotBack = hasMascot && (north || (opts.entity && g)) ? mascotBodyImage(opts.jobClass, true) : null;
+      const ready = north && (hasMascot ? !!mascotBack : puppet ? backReady : heroBackReady(opts.jobClass, opts));
       // Turn through the edge before showing the side-on work pose. A work
       // pose already in progress and tethered props need their front hand now.
       const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
@@ -2720,9 +2725,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
-      const layered = !puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
-        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face)));
-      if (!layered && pic) {
+      const mascotRear = rear && !!mascotBack;
+      const layered = hasMascot || (!puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
+        || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face))));
+      if (hasMascot) {
+        drawMascotHero(c, mascotRear ? mascotBack : mascotFront, opts, HERO_ART_FEET, face, mascotRear);
+      } else if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
@@ -2749,11 +2757,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
       if (layered || pic) {
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
-        const rearSword = exact && rear && opts.jobClass === 'swordsman';
-        if (rearSword) { c.save(); c.scale(-1, 1); }
+        const mirrorTrail = mascotRear || (exact && rear && opts.jobClass === 'swordsman');
+        if (mirrorTrail) { c.save(); c.scale(-1, 1); }
         if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
         else if (fancy && pose?.front) pose.front(c, k, t);
-        if (rearSword) c.restore();
+        if (mirrorTrail) c.restore();
         return;
       }
     }
