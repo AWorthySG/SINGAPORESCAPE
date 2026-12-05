@@ -445,6 +445,11 @@ export class UI {
     this.bus.on('autobattle', () => this.renderAutoBattle());
     this.bus.on('autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
     this.bus.on('autogather', () => this.renderAutoBattle());
+    this.bus.on('auto-upgrades', (changed) => {
+      if (this.modal?.kind !== 'improve') return;
+      this.modal.refreshAutoUpgradeStatus?.();
+      if (changed) this._refreshImprove();
+    });
     this.bus.on('karma', () => { this.renderAlignment(); this._refreshModalIfOpen(['shop']); });
     // Faith moves on every hit: draw the orb (and the Blessings panel) once per burst.
     this.bus.on('prayer', () => this._coalesce('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }));
@@ -1036,7 +1041,7 @@ export class UI {
   _initPressHold() {
     if (typeof document === 'undefined') return;
     const HELD = ['renderInventory', 'renderEquipment', 'renderSkills', 'renderCombatPanel', 'renderPrayerPanel',
-      'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_refreshModalIfOpen'];
+      'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_refreshModalIfOpen', '_refreshImprove'];
     const held = new Map();
     let pressing = false, timer = 0, since = 0;
     this._unheld = {};   // the redraws themselves, for a view coming into sight (_catchUpPanels)
@@ -4921,6 +4926,10 @@ export class UI {
 
   _refreshModalIfOpen(types) {
     if (this.modal && types.includes(this.modal.kind)) this.modal.render(this.el.modalBody);
+  }
+
+  _refreshImprove() {
+    if (this.modal?.kind === 'improve') this.modal.refreshAutoUpgradePlan?.(this.el.modalBody);
   }
 
   openBank() { openBank(this); }

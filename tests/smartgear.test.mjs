@@ -45,7 +45,7 @@ const setCount = (g, id, n) => { g.inventory.remove(id, g.inventory.count(id)); 
 /** A roll sequence that repeats `rolls` for ever. */
 const scripted = (rolls) => { let i = 0; return () => rolls[i++ % rolls.length]; };
 
-test('automatic upgrades resume after a gear dialog and remember separate settings', () => {
+test('automatic upgrades run in Improve, pause for manual choices and remember separate settings', () => {
   const g = newGame('swordsman');
   let modal = null;
   g.ui = new Proxy({}, { get: (_target, key) => key === 'modal' ? modal : () => {} });
@@ -57,13 +57,17 @@ test('automatic upgrades resume after a gear dialog and remember separate settin
   assert.equal(g.equipment.refineLevel('jade_sword'), 0);
 
   assert.equal(g.setAutoUpgrade('refine', true), true);
-  modal = { kind: 'improve' };
+  modal = { gearUpgrade: () => ({ kind: 'refine' }) };
   g.doTick();
   assert.equal(g.inventory.count('refine_scroll'), 2);
-  modal = null;
+  modal = { kind: 'improve', pauseAutoUpgrades: () => true };
+  g.doTick();
+  assert.equal(g.inventory.count('refine_scroll'), 2);
+  modal.pauseAutoUpgrades = () => false;
   g.doTick();
   assert.equal(g.equipment.refineLevel('jade_sword'), 1);
   assert.equal(g.inventory.count('refine_scroll'), 1);
+  assert.equal(g._autoUpgradeResult.refine, 'success');
   assert.equal(saveGame(g), true);
 
   const loaded = new Game();

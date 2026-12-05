@@ -469,29 +469,70 @@ function improveSig(g) {
   return s;
 }
 
-function autoUpgradeControls(game) {
+function autoUpgradeStatus(game, kind, pieces, paused) {
+  if (!game.autoUpgrade?.[kind]) return 'Off';
+  if (paused) return 'Paused for manual confirmation';
+  if (!game.player.alive) return 'Waiting for respawn';
+  if (!pieces.length) return 'Wear gear to upgrade';
+
+  const eq = game.equipment;
+  const result = game._autoUpgradeResult?.[kind];
+  if (kind === 'refine') {
+    const levels = pieces.map(({ id, copy }) => eq.refineLevel(id, copy)).filter((level) => level < MAX_REFINE);
+    if (!levels.length) return `Worn gear is fully refined at ${star(MAX_REFINE)}`;
+    const scrolls = game.inventory.count(SCROLL);
+    const affordable = levels.filter((level) => scrolls >= refineCost(null, level + 1).scrolls);
+    if (!affordable.length) return 'Waiting for refine scrolls';
+    if (affordable.every((level) => level >= SG.SAFE_REFINE) && !game.inventory.count(WARD)) return 'Waiting for a protection ward';
+    if (result === 'success') return 'Last attempt added a star';
+    if (result === 'warded') return 'A ward protected the last attempt';
+    if (result === 'fail') return 'Last attempt used scrolls and kept your stars';
+    return 'Ready to refine';
+  }
+
+  const open = pieces.filter(({ id, copy }) => eq.enchantLines(id, copy).length < MAX_ENCHANTS);
+  if (!open.length) return 'All worn enchantment lines filled';
+  if (!open.some(({ id, copy }) => game.canAffordEnchant(id, copy))) return 'Waiting for upgrade stones or coins';
+  if (result) return `Last enchantment added ${enchantLabel(result)}`;
+  return result === null ? 'Waiting for eligible gear or a useful offer' : 'Ready to enchant';
+}
+
+function autoUpgradeControls(game, st) {
   const section = el('section', 'smart-step smart-auto-upgrades');
   section.setAttribute('aria-labelledby', 'auto-upgrade-heading');
   section.appendChild(el('h3', '', 'Automatic upgrades')).id = 'auto-upgrade-heading';
-  section.appendChild(el('p', 'smart-note', 'Runs on worn gear after you close this window, when supplies are available.'));
+  section.appendChild(el('p', 'smart-note', 'Works on worn gear using supplies in your pack.'));
+  const statuses = {};
+  const update = () => {
+    const pieces = SG.wornPieces(game);
+    for (const [kind, node] of Object.entries(statuses)) {
+      const text = autoUpgradeStatus(game, kind, pieces, !!st.pending);
+      if (node.textContent !== text) node.textContent = text;
+    }
+  };
   for (const [kind, title, hint] of [
-    ['refine', 'Auto refine', `Spends only refine scrolls on attempts up to ${star(SG.SAFE_REFINE)}. A failed attempt uses scrolls and keeps your current stars.`],
-    ['enchant', 'Auto enchant', 'Spends upgrade stones and coins to fill empty enchant lines with useful offers.'],
+    ['refine', 'Auto refine', `Uses refine scrolls up to ${star(MAX_REFINE)}. From ${star(SG.SAFE_REFINE + 1)}, attempts require a ward in your pack to protect your gear.`],
+    ['enchant', 'Auto enchant', 'Spends upgrade stones and coins to fill empty enchantment lines.'],
   ]) {
     const id = `auto-upgrade-${kind}`;
     const label = el('label', 'smart-check');
     const toggle = el('input');
+    toggle.id = id;
     toggle.type = 'checkbox';
     toggle.checked = !!game.autoUpgrade?.[kind];
     toggle.setAttribute('role', 'switch');
     toggle.setAttribute('aria-labelledby', `${id}-label`);
     toggle.setAttribute('aria-describedby', `${id}-help`);
-    toggle.addEventListener('change', () => game.setAutoUpgrade(kind, toggle.checked));
+    toggle.addEventListener('change', () => { game.setAutoUpgrade(kind, toggle.checked); update(); });
     label.appendChild(toggle);
-    label.appendChild(el('span', '', `<b id="${id}-label">${esc(title)}</b><span id="${id}-help" class="smart-sub">${esc(hint)}</span>`));
+    const copy = label.appendChild(el('span', '', `<b id="${id}-label">${esc(title)}</b><span id="${id}-help" class="smart-sub">${esc(hint)}</span>`));
+    const status = copy.appendChild(el('span', 'smart-sub'));
+    status.setAttribute('role', 'status');
+    statuses[kind] = status;
     section.appendChild(label);
   }
-  return section;
+  update();
+  return { section, update };
 }
 
 /** The "Improve worn gear" window: every risk-free upgrade on everything
@@ -505,9 +546,12 @@ export function openImprove(ui) {
     const all = remember(`i*|${opts.refineTo}|${opts.maxScrolls}|${sig}`, () => SG.improvePlan(g, { ...opts, refine: true, fill: true, feed: true }));
     const scrolls = g.inventory.count(SCROLL), stones = g.inventory.count(STONE), wards = g.inventory.count(WARD), coins = g.inventory.count('coins');
     body.innerHTML = `<div class="gear-intro smart-intro"><p>Every safe upgrade for the gear you wear, in one go: nothing here can cost a level or break a piece. You carry ${plural(scrolls, 'refine scroll')}, ${plural(stones, 'upgrade stone')}, ${plural(wards, 'upgrade ward')} and ${num(coins)} coins.</p></div>`;
-    body.appendChild(autoUpgradeControls(g));
+    const basis = improveBasis(g);
+    dropStale(st, basis);
+    const { section, update } = autoUpgradeControls(g, st);
+    body.appendChild(section);
     const rerender = () => redraw(body, render);
-    dropStale(st, improveBasis(g));
+    if (ui.modal) ui.modal.refreshAutoUpgradeStatus = update;
     confirmBox(body, st, rerender);
     const footer = () => {
       const f = el('div', 'gear-view smart-foot');
@@ -585,7 +629,7 @@ export function openImprove(ui) {
     const ticked = opts.refine || opts.fill || opts.feed;
     const n = plan.count;
     body.appendChild(goButton(!ticked ? 'Tick a step to improve' : n ? `Improve ${plural(n, 'piece')}` : 'Nothing to improve', '', () => {
-      const basis = improveBasis(g);
+      if (improveSig(g) !== sig) { rerender(); return; }
       st.result = null;
       st.pending = {
         html: improveConfirmHTML(plan, g), warn: improveWarn(plan, g), label: 'Improve', basis,
@@ -600,5 +644,13 @@ export function openImprove(ui) {
     footer();
   };
   ui.openModal('Improve worn gear', render);
-  if (ui.modal) ui.modal.kind = 'improve';
+  if (ui.modal) {
+    ui.modal.kind = 'improve';
+    ui.modal.pauseAutoUpgrades = () => !!confirmState(ui).pending;
+    ui.modal.refreshAutoUpgradePlan = (body) => {
+      const focus = body.ownerDocument?.activeElement?.id;
+      redraw(body, render);
+      if (focus === 'auto-upgrade-refine' || focus === 'auto-upgrade-enchant') body.querySelector(`#${focus}`)?.focus?.({ preventScroll: true });
+    };
+  }
 }

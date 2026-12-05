@@ -903,8 +903,8 @@ export const CHAPTERS = [
         id: 'auto-upgrades', title: 'Automatic gear upgrades',
         summary: 'Use the supplies in your pack to refine or enchant worn gear over time.',
         body: [
-          'Open **Bag → Gear → Improve** to turn on **Auto refine** or **Auto enchant**. They run while you play, pause while you have a gear upgrade window open, and pick up again when you carry the supplies they need.',
-          'Auto refine spends refine scrolls on worn gear up to **★9**. From ★6 an attempt can use up scrolls without adding a star. All automatic attempts keep your current stars and leave upgrade wards in your pack.',
+          'Open **Gear → Improve** to turn on **Auto refine** or **Auto enchant** and see their status. They run while you play and wait during manual upgrade choices.',
+          'Auto refine spends refine scrolls on worn gear up to **★15**. From ★10, it requires an **upgrade ward** in your pack for each attempt. The ward is spent only if it prevents a downgrade or break.',
           'Auto enchant spends upgrade stones and coins to fill empty lines. It picks the best of the offered enchantments for your combat style and keeps all existing lines.',
         ],
         see: ['refining', 'enchanting', 'upgrade-materials'],

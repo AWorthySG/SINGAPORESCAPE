@@ -7291,6 +7291,7 @@ export class Game {
   setAutoUpgrade(kind, on) {
     if (!Object.hasOwn(this.autoUpgrade, kind) || typeof on !== 'boolean' || this.autoUpgrade[kind] === on) return false;
     this.autoUpgrade[kind] = on;
+    delete this._autoUpgradeResult?.[kind];
     this._autoUpgradeAt = this.tickCount;
     this.saveSoon = true;
     return true;
@@ -7299,11 +7300,14 @@ export class Game {
   _autoUpgradeTick() {
     const { refine, enchant } = this.autoUpgrade;
     if ((!refine && !enchant) || !this.player.alive || this.pendingStyleChoice || this.tickCount < this._autoUpgradeAt) return;
-    // Keep the offers and resource counts stable while the player chooses a manual upgrade.
+    // Keep manual offers and confirmed costs stable while the player decides.
     const modal = this.ui?.modal;
-    if (modal?.gearUpgrade || modal?.kind === 'improve') return;
+    if (modal?.gearUpgrade || modal?.pauseAutoUpgrades?.()) return;
     this._autoUpgradeAt = this.tickCount + 5;
-    runAutoUpgrades(this, this.autoUpgrade);
+    const changed = runAutoUpgrades(this, this.autoUpgrade, {
+      report: (results) => { this._autoUpgradeResult = results; },
+    });
+    this.bus.emit('auto-upgrades', changed);
   }
 
   // ---------------- Enchanting ----------------

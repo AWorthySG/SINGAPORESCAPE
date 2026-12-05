@@ -153,11 +153,12 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   assert.equal(ui.modal.kind, 'improve');
   const out = html(ui.body);
   for (const s of ['Refine to ★9', 'Fill empty enchant lines', 'Feed materials up to Master', 'scrolls', 'Mithril bar', 'What each piece gets', 'Gear mastery: piece by piece…', 'Dismantle spare gear…']) assert.ok(out.includes(s), s);
-  assert.match(out, /Auto refine.*Spends only refine scrolls on attempts up to ★9/);
-  assert.match(out, /Auto enchant.*Spends upgrade stones and coins to fill empty enchant lines/);
-  assert.match(out, /Runs on worn gear after you close this window/);
+  assert.match(out, /Auto refine.*Uses refine scrolls up to ★15.*a ward in your pack/);
+  assert.match(out, /Auto enchant.*Spends upgrade stones and coins to fill empty enchantment lines/);
+  assert.match(out, /Works on worn gear using supplies in your pack/);
   const autoToggles = (body) => all(byClass(body, 'smart-auto-upgrades')[0], (node) => node.tag === 'input');
   assert.deepEqual(autoToggles(ui.body).map((toggle) => toggle.checked), [false, false]);
+  assert.equal(ui.modal.pauseAutoUpgrades(), false);
   const plan = improvePlan(g);
   assert.ok(out.includes(`${plan.fill.stones.toLocaleString('en-US')} stones · ${plan.fill.coins.toLocaleString('en-US')} coins`), 'the fill step\'s cost');
   const stones = g.inventory.count('upgrade_stone');
@@ -166,6 +167,7 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   tap(go);
   assert.equal(g.inventory.count('upgrade_stone'), stones, 'the first tap spends nothing');
   const pending = ui.modal._smartSt.pending;
+  assert.equal(ui.modal.pauseAutoUpgrades(), true);
   assert.match(pending.html, /at most [\d,]+ refine scrolls/);
   assert.ok(pending.html.includes(`${plan.fill.stones.toLocaleString('en-US')} upgrade stones and ${plan.fill.coins.toLocaleString('en-US')} coins`));
   assert.match(pending.html, /No wards are used/);
@@ -184,6 +186,9 @@ test('Improve worn gear: three steps with their costs, a confirm naming the most
   setToggle(refine, true);
   assert.equal(h.autoUpgrade.refine, true);
   assert.equal(h.autoUpgrade.enchant, false);
+  h.inventory.remove('upgrade_ward', h.inventory.count('upgrade_ward'));
+  ui2.modal.refreshAutoUpgradeStatus();
+  assert.match(html(ui2.body), /Waiting for a protection ward/);
   setToggle(enchant, true);
   setToggle(refine, false);
   openImprove(ui2);

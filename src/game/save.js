@@ -562,6 +562,8 @@ function loadFields(game, data) {
   const lastGather = data.settings?.lastGatherObjId;
   game.lastGatherObjId = typeof lastGather === 'string' && Object.hasOwn(OBJECTS, lastGather) ? lastGather : null;
   game.autoUpgrade = { refine: data.settings?.autoUpgrade?.refine === true, enchant: data.settings?.autoUpgrade?.enchant === true };
+  game._autoUpgradeAt = game.tickCount;
+  game._autoUpgradeResult = null;
   // What auto battle learned about bosses (beaten / lost to at a fight level); older saves have none.
   {
     const br = data.bossRecord, ok = (o) => o && typeof o === 'object' && !Array.isArray(o);
