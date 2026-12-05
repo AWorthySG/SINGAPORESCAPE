@@ -9,9 +9,9 @@ import { heroCanvasPoint } from './actorlight.js';
 // uses a different baseline from raising the vertical limb of a bow.
 const STANDARD = [32, 0.28, 0.75, 0.19];
 const SHORT_HILT = [32, 0.265, 0.689, 0.19];
-// A few sword paintings don't put the handle at the standard lower corner.
+// Some paintings put their handles somewhere other than their weapon family's grip.
 // The Molten Golem blade also points the opposite way in its inventory art.
-const SWORD_POSE = {
+const STICKER_POSE = {
   bronze_sword: SHORT_HILT,
   iron_sword: SHORT_HILT,
   steel_sword: SHORT_HILT,
@@ -20,6 +20,9 @@ const SWORD_POSE = {
   dragon_sword: [32, 0.194, 0.726, 0.19],
   sig_kopitiam_roach_queen: [32, 0.223, 0.741, 0.19],
   sig_molten_golem: [32, 0.739, 0.213, Math.PI + 0.19],
+  sig_gagak_hawker_boss: [24, 0.725, 0.28125, -0.16],
+  sig_datin_berang: [34, 0.2125, 0.7875, 0.02],
+  sig_kenyalang_ubin: [26, 0.725, 0.2, -0.14],
 };
 const POSE = {
   dagger: [24, 0.29, 0.70, 0.17],
@@ -102,7 +105,7 @@ const AWORTHY_HIGHLIGHT = {
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
 const aworthy = (id) => id?.startsWith('aworthy_');
-const paintPose = (id, type) => SWORD_POSE[id] || (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+const paintPose = (id, type) => STICKER_POSE[id] || (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 
@@ -249,8 +252,10 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   if (type === 'casting_rod' && rodTip && !off && ctx.getTransform) {
     // Record the line guide through the weapon, arm, hero and camera transforms.
-    heroCanvasPoint(ctx, (.90 - gripX) * size, (.1625 - gripY) * size, rodTip);
-    clipSlackLine(ctx, size, gripX, gripY);
+    const art = id === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
+    const [x, y] = art.tip;
+    heroCanvasPoint(ctx, (x / 160 - gripX) * size, (y / 160 - gripY) * size, rodTip);
+    clipSlackLine(ctx, art.keep, size, gripX, gripY);
   }
   ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
@@ -264,12 +269,20 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   return true;
 }
 
-// All the combat rods share a silhouette. Keep the cane, reel
-// and guides from the sticker, and cut its loose line for the duration of a cast.
-const ROD_PAINT = [[0, 0], [160, 0], [160, 26], [134, 26], [119, 47], [94, 77], [98, 96], [110, 110], [110, 160], [0, 160]];
-function clipSlackLine(ctx, size, gripX, gripY) {
+// Keep the rod, reel and guides, cutting the hanging line and hook during a cast.
+// The cut and the anchor are measured on each 160px painting.
+const ROD_ART = {
+  tip: [144, 26],
+  keep: [[0, 0], [160, 0], [160, 26], [134, 26], [119, 47], [94, 77], [98, 96], [110, 110], [110, 160], [0, 160]],
+};
+const DATIN_ROD_ART = {
+  tip: [138, 27],
+  keep: [[0, 0], [160, 0], [160, 25], [144, 25], [137, 29], [137, 41], [130, 52], [122, 64],
+    [111, 76], [103, 88], [100, 96], [102, 103], [104, 111], [110, 116], [110, 160], [0, 160]],
+};
+function clipSlackLine(ctx, keep, size, gripX, gripY) {
   ctx.beginPath();
-  for (const [i, [x, y]] of ROD_PAINT.entries()) {
+  for (const [i, [x, y]] of keep.entries()) {
     const px = (x / 160 - gripX) * size, py = (y / 160 - gripY) * size;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }

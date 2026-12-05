@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { STATIONS, MRT_FARE } from '../src/data/transport.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { gearSlotLabel } from '../src/ui/gearcompareui.js';
 import { redraw } from '../src/ui/salvageui.js';
 import { UI } from '../src/ui/ui.js';
@@ -28,8 +29,11 @@ function newGame(jobClass = 'swordsman') {
   return { g, ui };
 }
 
-test('the Fisher Gear Guide names the tackle box slot and lists only tackle boxes', (t) => {
+test('the Fisher Gear Guide recommends tackle boxes and armour the class can wear', (t) => {
   const { g } = newGame('fisher');
+  assert.equal(g.equipment.get('body'), 'hide_vest');
+  assert.ok(g._canEquipNow('hide_vest'), 'the starter can put the vest back on');
+  assert.equal(g.inventory.count('studded_body'), 1, 'save the next body upgrade for later');
   const element = () => ({ children: [], appendChild(child) { this.children.push(child); }, addEventListener() {}, querySelector() { return null; } });
   const before = globalThis.document;
   globalThis.document = { createElement: element };
@@ -46,6 +50,16 @@ test('the Fisher Gear Guide names the tackle box slot and lists only tackle boxe
   assert.equal(gearSlotLabel('shield', 'archer'), 'Off-hand');
   assert.match(UI.prototype._gearTip.call(ui, 'bronze_casting_rod'), /Fits a Fisher’s tackle box/);
   assert.match(UI.prototype._gearTip.call(ui, 'bronze_crossbow'), /a tackle box fits for Fishers/);
+
+  g.skills.xp.ranged = g.skills.xp.defence = xpForLevel(150);
+  body.children.length = 0;
+  UI.prototype.openGearGuide.call(ui, 'head');
+  const helms = body.children.find((node) => node.className === 'gear-list').children.map((row) => row.innerHTML);
+  const plate = helms.find((html) => html.includes('data-guide-item="jade_full_helm"'));
+  assert.match(plate, /Not for your class/);
+  assert.doesNotMatch(plate, /★ Best/);
+  assert.match(helms.find((html) => html.includes('★ Best in slot')), /data-guide-item="aworthy_hide_coif"/);
+  assert.match(helms.find((html) => html.includes('★ Best you can wear now')), /data-guide-item="starhide_coif"/);
 });
 
 /** A stand-in for #modal-body: rebuilding its contents (as a window's render

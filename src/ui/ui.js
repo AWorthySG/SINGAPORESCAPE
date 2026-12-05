@@ -2628,7 +2628,7 @@ export class UI {
       const intro = document.createElement('div');
       intro.className = 'gear-intro';
       intro.innerHTML = `<p><b>Equip best in slot</b><br>${EQUIP_BEST_RANKING} Swapping gear uses your actual upgrades and the usual carry-over rules.</p>`
-        + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest of all, <b>★ Best you can wear now</b> the strongest you have the levels for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
+        + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest compatible item, <b>★ Best you can wear now</b> the strongest one you meet the level requirements for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
         + '<p>Select an item name to see where to get it in the Codex.</p>'
         + `<details><summary>What do the stats mean?</summary><ul>${STAT_HELP.map(([k, v]) => `<li><b>${k}</b>: ${v}</li>`).join('')}</ul></details>`;
       body.appendChild(intro);
@@ -2663,7 +2663,7 @@ export class UI {
         for (const k of ['melee', 'ranged', 'magic', 'dance']) {
           const b = document.createElement('button');
           b.className = 'gear-tab small' + (k === style ? ' active' : '');
-          b.textContent = k === 'dance' ? 'Dancer' : capitalize(k);
+          b.textContent = capitalize(k);
           b.addEventListener('click', () => { style = mem.style = k; render(body); });
           st.appendChild(b);
         }
@@ -2675,27 +2675,36 @@ export class UI {
       const styleOf = (id) => (slot === 'weapon' ? weaponStyle(id) : style);
       const score = (id) => effectiveRating(id, {}, styleOf(id));
       ids = [...ids].sort((a, b) => score(b) - score(a) || gearRating(b) - gearRating(a));
-      const bestNow = ids.find((id) => meetsReq(id, g.skills).ok);
+      const weapon = g.equipment.get('weapon');
+      const incompatibility = (id) => {
+        if (!canWear(myCls?.id, id)) return 'Not for your class';
+        if (slot === 'shield' && offhandBlocked(weapon, id)) return 'Doesn’t fit your weapon';
+        return '';
+      };
+      const best = ids.find((id) => !incompatibility(id));
+      const bestNow = ids.find((id) => !incompatibility(id) && meetsReq(id, g.skills).ok);
       const list = document.createElement('div');
       list.className = 'gear-list';
       const worn = g.equipment.get(slot);
       ids.forEach((id, i) => {
         const it = getItem(id);
         const req = meetsReq(id, g.skills);
+        const blocked = incompatibility(id);
         const reqTxt = Object.entries(it.equip.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
         let tag = '';
         if (id === worn) tag = '<span class="gear-tag worn">Wearing</span>';
         else if (g.inventory.count(id)) tag = '<span class="gear-tag own">In pack</span>';
         else if (g.bank.count(id)) tag = '<span class="gear-tag own">In bank</span>';
         if (!req.ok) tag += `<span class="gear-tag lock">Needs ${req.missing.map((m) => `${capitalize(m.skill)} ${m.lvl}`).join(', ')}</span>`;
-        if (i === 0) tag += '<span class="gear-tag best">★ Best in slot</span>';
+        if (blocked) tag += `<span class="gear-tag lock">${blocked}</span>`;
+        if (id === best) tag += '<span class="gear-tag best">★ Best in slot</span>';
         else if (id === bestNow) tag += '<span class="gear-tag best now">★ Best you can wear now</span>';
         // Which style a piece is for (jewellery, capes, gloves, boots carry one).
         const st = it.equip.style;
-        if (slot !== 'weapon' && st) tag += `<span class="gear-tag style">${st === 'melee' ? 'Melee' : st === 'ranged' ? 'Ranged' : 'Magic'}</span>`;
+        if (slot !== 'weapon' && st) tag += `<span class="gear-tag style">${capitalize(st)}</span>`;
         else if (slot !== 'weapon' && ['ring', 'amulet'].includes(slot) && !st && (it.equip.bonuses?.attack || it.equip.bonuses?.ranged || it.equip.bonuses?.magic)) tag += '<span class="gear-tag style">All styles</span>';
         const row = document.createElement('div');
-        row.className = 'gear-row' + (id === worn ? ' is-worn' : '') + (req.ok ? '' : ' locked');
+        row.className = 'gear-row' + (id === worn ? ' is-worn' : '') + (req.ok && !blocked ? '' : ' locked');
         row.innerHTML = `<span class="gear-rank">#${i + 1}</span><span class="gear-ic">${itemIconSVG(id, 28)}</span>`
           + `<div class="gear-info"><div class="gear-name"><button type="button" class="gear-source-link ency-link" data-guide-item="${escapeHtml(id)}">${escapeHtml(it.name)}</button>${tag}</div>`
           + `<div class="gear-stats">${this._gearStats(id, true)}${reqTxt && req.ok ? ` · <i>req ${reqTxt}</i>` : ''}</div></div>`
