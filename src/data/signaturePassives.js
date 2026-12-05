@@ -216,6 +216,10 @@ const professionRules = {
   firefighter: ['Containment', (i) => ['far', 6 - i % 3, 12 - i, 3]],
   staff_nurse: ['On Call', (i) => ['playerLow', 52 + i * 3, 13 - i, 3]],
   estate_technician: ['Calibrated Grip', (i) => ['armoured', 34 - i * 2, 9 - Math.floor(i / 3), 1, 9 - i]],
+  bus_captain: ['Keep to the Route', (i) => ['engaged', null, 12 - i, 3, 4]],
+  barber: ['Fine Cut', (i) => ['foeLow', 45 + i * 3, 13 - i, 3]],
+  florist: ['Fresh Stems', (i) => ['foeHigh', 67 + i * 2, 12 - i, 3]],
+  wildlife_rescuer: ['Watchful Eye', (i) => ['far', 6 - i % 3, 12 - i, 3]],
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const ranks = {};

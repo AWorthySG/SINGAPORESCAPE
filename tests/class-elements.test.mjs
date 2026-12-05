@@ -28,6 +28,7 @@ const LIGHT = ['radiance', 'grace', 'judgement', 'sanctuary'];
 const FLAME = ['holyfire', 'wrath', 'ash', 'bloodprice'];
 const SUBJECTS = ['english', 'maths', 'science', 'socialstudies'];
 const TREATMENTS = ['dressing', 'coldpack', 'compress', 'aftercare'];
+const FLOWERS = ['petals', 'jasmine', 'pollen', 'peony'];
 const SEVEN = ['wind', 'water', 'earth', 'fire', 'chaos', 'dark', 'blood'];
 
 const foe = (g, id, x, y, hp = 1e9) => {
@@ -83,8 +84,9 @@ test('each class casts only its own elements: each dedicated spellbook and the s
   for (const cls of ['wizard', 'sorcerer', 'swordsman', null]) assert.deepEqual(spellsFor(cls).map((s) => s.element), SEVEN, String(cls));
   assert.deepEqual(spellsFor('tuition_teacher').map((s) => s.element), SUBJECTS);
   assert.deepEqual(spellsFor('staff_nurse').map((s) => s.element), TREATMENTS);
+  assert.deepEqual(spellsFor('florist').map((s) => s.element), FLOWERS);
   assert.deepEqual(WIZARD_ELEMENTS, SEVEN);
-  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['tuition_teacher', SUBJECTS], ['staff_nurse', TREATMENTS], ['wizard', SEVEN]]) {
+  for (const [cls, own] of [['priest', LIGHT], ['zealot', FLAME], ['tuition_teacher', SUBJECTS], ['staff_nurse', TREATMENTS], ['florist', FLOWERS], ['wizard', SEVEN]]) {
     const { g, t } = mk(cls);
     assert.ok(own.includes(g.bestSpell().element), `${cls}: best spell ${g.bestSpell().id}`);
     assert.ok(own.includes(g._autoSpellFor(t).element), `${cls}: auto element ${g._autoSpellFor(t).id}`);
@@ -122,7 +124,7 @@ test('the eight new elements: matchups with real races, an effect, hit numbers, 
   // Every tint is its own, so the hit hook can tell the elements apart.
   assert.equal(new Set(SPELLS.map((s) => s.tint)).size, SPELLS.length);
   // The level-1 spells take only the starter kit's runes.
-  for (const cls of ['priest', 'zealot', 'staff_nurse']) assert.deepEqual(spellsFor(cls)[0].runes, { air_rune: 1, mind_rune: 1 });
+  for (const cls of ['priest', 'zealot', 'staff_nurse', 'florist']) assert.deepEqual(spellsFor(cls)[0].runes, { air_rune: 1, mind_rune: 1 });
 });
 
 test('Staff Nurse treatments use a physical projectile and their own combat effects', () => {

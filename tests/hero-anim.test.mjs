@@ -5,7 +5,7 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_WEAPON_TYPES } from '../src/data/items.js';
-import { CLASSES } from '../src/data/classes.js';
+import { CLASSES, starterWeapon } from '../src/data/classes.js';
 import { CONSTRUCT } from '../src/data/construction.js';
 import { FLETCH } from '../src/data/trades.js';
 import {
@@ -578,24 +578,23 @@ test('blended dual-pistol frames share the current clip’s hit times in hand or
   assert.ok(Object.isFrozen(offFirst.hits));
 });
 
-test('two-handed weapons are gripped by the back hand too', () => {
+test('two-handed weapons bring the far mitten to the stock throughout the strike', () => {
   const previous = globalThis.Image;
-  globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 100; this.naturalHeight = 100; } };
+  globalThis.Image = class { complete = true; naturalWidth = 100; naturalHeight = 100; };
   try {
-    const fists = (jobClass, weapon, u) => {
-      const ctx = stubCtx();
-      let arcs = 0;
-      ctx.arc = () => { arcs++; };
-      const anim = sampleHeroClip(weaponClipId(weapon), u, { jobClass, weapon, low: true });   // no swooshes: count only fists
-      drawPlayer(ctx, 50, 50, { time: 1000, entity: {}, jobClass, hasWeapon: true, weaponType: 'melee', swingK: u, anim,
-        gait: { phase: 0, move: 0, run: false, turn: 0 }, facing: { dx: 1, dy: 0 } });
-      return arcs;
+    const mittenGap = (jobClass, weapon, weaponId, u) => {
+      const ctx = stubCtx(), mittens = [];
+      ctx.ellipse = (x, y, rx, ry) => { if (rx === 3.25 && ry === 2.85) mittens.push([x, y]); };
+      const anim = sampleHeroClip(weaponClipId(weapon), u, { jobClass, weapon, low: true });
+      drawPlayer(ctx, 50, 50, { time: 1000, jobClass, weaponId, weaponType: 'melee', swingK: u, anim, low: true,
+        facing: { dx: 1, dy: 0 } });
+      assert.equal(mittens.length, 2);
+      return Math.hypot(mittens[0][0] - mittens[1][0], mittens[0][1] - mittens[1][1]);
     };
     for (const [jobClass, weapon] of [['samurai', 'katana'], ['juggernaut', 'warhammer'], ['gladiator', '2h_sword'], ['halberdier', 'halberd']]) {
-      for (const u of [0, 0.5, 0.7]) assert.ok(fists(jobClass, weapon, u) > 0, `${jobClass}: both hands on the ${weapon} at ${u}`);
+      for (const u of [0, 0.5, 0.7]) assert.ok(Math.abs(mittenGap(jobClass, weapon, starterWeapon(jobClass), u) - 5) < 1e-9, `${jobClass} at ${u}`);
     }
-    // A one-handed secondary weapon leaves the back hand free.
-    assert.equal(fists('samurai', 'parang', 0.5), 0);
+    assert.ok(mittenGap('samurai', 'parang', 'bronze_parang', 0.5) > 10);
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
 });
 

@@ -41,6 +41,10 @@ export const SPELLS = [
   { id: 'coldpack_strike', name: 'Cold Pack', level: 10, maxHit: 2, xp: 9.5, tint: '#81c7f8', critTint: '#d8f1ff', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'staff_nurse' },
   { id: 'compress_strike', name: 'Compression', level: 25, maxHit: 2, xp: 14.5, tint: '#d8b76a', critTint: '#fff1be', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'staff_nurse' },
   { id: 'aftercare_strike', name: 'Aftercare', level: 40, maxHit: 2, xp: 17.5, tint: '#c492d2', critTint: '#f5ddf6', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'staff_nurse' },
+  { id: 'petals_strike', name: 'Orchid Petals', level: 1, maxHit: 2, xp: 5.5, tint: '#e898bb', critTint: '#ffe6f4', runes: { air_rune: 1, mind_rune: 1 }, cls: 'florist' },
+  { id: 'jasmine_strike', name: 'Jasmine', level: 10, maxHit: 2, xp: 9.5, tint: '#e1dfb8', critTint: '#fffce3', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'florist' },
+  { id: 'pollen_strike', name: 'Hibiscus Pollen', level: 25, maxHit: 2, xp: 14.5, tint: '#e5aa45', critTint: '#ffecaa', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'florist' },
+  { id: 'peony_strike', name: 'Peony Bloom', level: 40, maxHit: 2, xp: 17.5, tint: '#e58279', critTint: '#ffddd3', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'florist' },
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -142,6 +146,14 @@ export const ELEMENTS = {
     effect: 'Firm Wrap: gains 18 percentage points of armour pierce', pierce: 18 },
   aftercare: { name: 'Aftercare', icon: '💜', splat: '#81438e', strong: ['spirit', 'demon', 'flora'], weak: ['avian', 'dragon'],
     effect: 'Recovery: heals you for 12% of the damage dealt, including splash', siphon: 0.12 },
+  petals: { name: 'Orchid Petals', icon: '🌸', splat: '#b0457b', strong: ['spirit', 'undead', 'avian'], weak: ['construct', 'reptile'],
+    effect: 'Light Petals: shortens cast time by 20%', castSpeed: 0.8 },
+  jasmine: { name: 'Jasmine', icon: '💮', splat: '#7e7538', strong: ['demon', 'beast', 'humanoid'], weak: ['undead', 'dragon'],
+    effect: 'Jasmine Haze: afflicted foes have an extra 25% chance to miss for three seconds', dazzle: { ticks: 5, miss: 0.25 } },
+  pollen: { name: 'Hibiscus Pollen', icon: '🌺', splat: '#9b661e', strong: ['flora', 'bug', 'reptile'], weak: ['spirit', 'aquatic'],
+    effect: 'Pollen Drift: hits foes within four tiles of the target', aoeRadius: 4 },
+  peony: { name: 'Peony Bloom', icon: '🌺', splat: '#ad4f4d', strong: ['construct', 'dragon', 'aquatic'], weak: ['bug', 'avian'],
+    effect: 'Open Bloom: deals up to 40% more damage as the target loses life', verdict: 0.4 },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)

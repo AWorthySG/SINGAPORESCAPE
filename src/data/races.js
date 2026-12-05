@@ -99,6 +99,10 @@ export const WEAPON_VS_RACE = {
   rescue_hose: { strong: ['demon', 'construct'],        weak: [] },
   first_aid_kit: { strong: ['spirit', 'undead'],         weak: [] },
   service_spanner: { strong: ['construct', 'aquatic'],  weak: [] },
+  steering_wheel: { strong: ['construct', 'humanoid'],   weak: [] },
+  barber_shears: { strong: ['flora', 'beast'],           weak: [] },
+  flower_basket: { strong: ['spirit', 'undead'],         weak: [] },
+  rescue_net: { strong: ['avian', 'beast'],              weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the

@@ -24,6 +24,7 @@ import { ORCHIDS, ORCHID_BY_ID, hybridOf, ORCHID_TICKS, POT_SHARE, CROSS_SEEDLIN
   SHADE_SIZE, SHADE_POTS, SHADE_BOARD, SHADE_TIERS, REGISTRY_PAGE } from '../data/orchids.js';
 import { HOME_W, HOME_H } from './home.js';
 import { unlockFx } from './skillunlocks.js';
+import { specialtyRate } from './lifespecialties.js';
 import { makeXp } from './skilling.js';
 import { TICK_MS } from '../config.js';
 import { TERRAIN } from '../data/world.js';
@@ -106,9 +107,9 @@ export class OrchidHouse {
 
   // ---------------- XP ----------------
   /** XP potting one of `kind` pays (before the life-skill rates Skills.addXp adds). */
-  potXp(kind) { return (ORCHID_BY_ID[kind]?.xp || 0) * POT_SHARE * orchidXpMult(this.level); }
+  potXp(kind) { return (ORCHID_BY_ID[kind]?.xp || 0) * POT_SHARE * orchidXpMult(this.level) * specialtyRate(this.game, 'tend-orchids'); }
   /** XP cutting a bloom of `kind` pays (a cross pays a cut of its hybrid's). */
-  cutXp(kind) { return (ORCHID_BY_ID[kind]?.xp || 0) * (1 - POT_SHARE) * orchidXpMult(this.level); }
+  cutXp(kind) { return (ORCHID_BY_ID[kind]?.xp || 0) * (1 - POT_SHARE) * orchidXpMult(this.level) * specialtyRate(this.game, 'tend-orchids'); }
   /** A pot's whole cycle at your level, as Skills.addXp adds it: for the window and the guide. */
   cycleXp(kind) { return this.game.skills.xpAtLevel(SKILL, this.potXp(kind) + this.cutXp(kind)); }
 

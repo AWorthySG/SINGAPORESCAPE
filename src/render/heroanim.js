@@ -723,6 +723,8 @@ Object.assign(CLIPS, {
   briefcase_swing: smashClip({ w: 0.32, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
   baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
   spanner_swing: smashClip({ w: 0.36, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
+  wheel_turn: smashClip({ w: 0.33, h: 0.52, wind: 0.90, swing: 1.36, hold: 0.07 }),
+  shears_snip: swingClip({ w: 0.25, h: 0.43, wind: 0.55, swing: 1.05, reach: 3, hold: 0.04, arc: SLASH_ARC }),
   umbrella_sweep: swingClip({ w: 0.37, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
@@ -782,6 +784,8 @@ Object.assign(CLIPS, {
   spool_stitch: handCast(0.34, true),
   spool_unpick: handCast(0.47, true, true),
   treatment_toss: handCast(0.45, true),
+  flower_cast: handCast(0.46, false),
+  net_throw: handCast(0.50, true, true),
   workbook_cast: handCast(0.46, false),
   workbook_example: handCast(0.39, false),
   workbook_quiz: handCast(0.49, false, true),
@@ -988,6 +992,7 @@ export const WEAPON_CLIP = {
   delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
+  steering_wheel: 'wheel_turn', barber_shears: 'shears_snip', flower_basket: 'flower_cast', rescue_net: 'net_throw',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

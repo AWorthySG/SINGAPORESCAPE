@@ -38,7 +38,7 @@ function recordArt() {
       y += scale * (Math.sin(angle) * dx + Math.cos(angle) * dy);
     },
     drawImage(img, dx, dy, w, h) { draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha }); },
-    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, clip() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, clip() {}, ellipse() {},
     arc(cx, cy, radius) {
       fists.push([cx, cy]);
       if (radius >= 12) trails.push(x + scale * (Math.cos(angle) * cx - Math.sin(angle) * cy));
@@ -85,17 +85,17 @@ test('painted arm cuts stay on the shoulder and keep a shared swing direction wi
 test('the Ninja waits for its matching rear outfit instead of drawing the older rig', () => withPictures((images) => {
   const opts = { jobClass: 'ninja', weaponId: 'bronze_shuriken', hasWeapon: true, facing: { dx: 0, dy: -1 }, calm: true };
   drawPlayer(recordArt(), 0, 0, opts);
-  const rear = images.get('assets/creatures/hero/puppet/ninja-unarmed-back.webp');
+  const rear = images.get('assets/creatures/hero/mascot/ninja-back.webp');
   assert.ok(rear);
   rear.complete = false;
   const loading = recordArt();
   drawPlayer(loading, 0, 0, opts);
-  assert.ok(loading.draws.some(d => d.src.endsWith('/ninja-work.webp')));
+  assert.ok(loading.draws.some(d => d.src.endsWith('/mascot/ninja.webp')));
   assert.ok(!loading.draws.some(d => d.src.endsWith('/ninja_backbody.webp')));
   rear.complete = true;
   const ready = recordArt();
   drawPlayer(ready, 0, 0, opts);
-  assert.ok(ready.draws.some(d => d.src.endsWith('/ninja-unarmed-back.webp')));
+  assert.ok(ready.draws.some(d => d.src.endsWith('/mascot/ninja-back.webp')));
 }));
 
 test('rear readiness waits for every part and the view selector can override heading', () => withPictures((images) => {
@@ -177,7 +177,7 @@ test('the Swordsman’s rear slash trail follows the sword to the other side', (
   for (const [facing, weaponId, direction] of [
     [{ dx: 1, dy: 0 }, 'bronze_sword', 1],
     [north, 'bronze_sword', -1],
-    [north, undefined, 1],
+    [north, undefined, -1],
   ]) {
     const ctx = new Proxy(recordArt(), { get: (obj, key) => key in obj ? obj[key] : () => {} });
     const anim = sampleHeroClip('slash', 0.48, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' });
@@ -271,9 +271,9 @@ test('all classes keep the original outfit as their equipped weapons fade for th
       anim.ch.mix = mix;
       drawPlayer(ctx, 0, 0, { jobClass: id, weaponId, offhandWeaponId, hasWeapon: true,
         weaponType: style, appearance: { body }, anim, facing: { dx: 1, dy: 0 }, time: 800 });
-      assert.ok(ctx.draws.some(d => d.alpha === 1 && (/[-_](?:body|work)\.webp$/.test(d.src) || d.src.endsWith(`/hero/${id}.webp`))), `${id} has its painted outfit`);
+      assert.ok(ctx.draws.some(d => d.alpha === 1 && d.src.endsWith(`/hero/mascot/${id}.webp`)), `${id} has its painted outfit`);
       const items = ctx.draws.filter(d => d.src.includes('/item-'));
-      assert.deepEqual(items.map(d => [d.src.split('/').at(-1), d.alpha]).sort(),
+      assert.deepEqual(items.map(d => [d.src.split('?')[0].split('/').at(-1), d.alpha]).sort(),
         mix < 1 ? gear.map(item => [`item-${item}.webp`, 1 - mix]).sort() : [], `${id} puts away its weapons at ${mix} mix`);
     }
   }

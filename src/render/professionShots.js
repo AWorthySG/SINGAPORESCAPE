@@ -30,7 +30,7 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     shot.castX = transform?.a ? (tip.x - transform.e) / transform.a + ox : shot.x;
     shot.castY = transform?.d ? (tip.y - transform.f) / transform.d + oy : shot.y;
   }
-  if (shot.kind === 'marking_pen' && shot.target?.alive) {
+  if ((shot.kind === 'marking_pen' || shot.kind === 'rescue_mesh') && shot.target?.alive) {
     const at = shot.target.renderCenter();
     shot.ex = at.x; shot.ey = at.y - 8;
   }
@@ -65,6 +65,14 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       if (!calm) ctx.rotate(Math.atan2(dy, dx) + t * Math.PI);
       drawTreatmentPack(ctx, shot);
     }
+  } else if (shot.kind === 'flower_petals') {
+    ctx.rotate(calm ? 0 : t * 0.7);
+    drawFlowerCast(ctx, shot, progress, contact);
+  } else if (shot.kind === 'rescue_mesh') {
+    const lift = 9 * Math.sin(t * Math.PI);
+    ctx.translate(0, -lift);
+    ctx.rotate(contact || calm ? 0 : Math.atan2(dy, dx) + t * 0.8);
+    drawRescueMesh(ctx, shot, t, progress, contact);
   } else {
     const marked = shot.ability === 'full_marks' || contact;
     const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
@@ -96,21 +104,57 @@ function drawWaterJet(ctx, shot, t, progress, contact, distance, calm) {
   ctx.beginPath(); ctx.moveTo(-tail * 0.65, 0); ctx.quadraticCurveTo(-tail * 0.2, ripple - height * 0.45, 2, -height * 0.45); ctx.stroke();
 }
 
-const treatmentArt = new Map();
-function drawTreatmentPack(ctx, shot) {
-  if (typeof Image !== 'undefined' && shot.el) {
-    if (!treatmentArt.has(shot.el)) {
-      const art = new Image();
-      art.src = `assets/icons/spell-${shot.el}_strike.webp`;
-      treatmentArt.set(shot.el, art);
-    }
-    const art = treatmentArt.get(shot.el);
-    if (art.complete && art.naturalWidth) {
-      const size = shot.ability === 'rapid_response' ? 22 : 17;
-      ctx.drawImage(art, -size / 2, -size / 2, size, size);
-      return;
-    }
+const spellProps = new Map();
+function drawSpellProp(ctx, element, size) {
+  if (typeof Image === 'undefined' || !element) return false;
+  if (!spellProps.has(element)) {
+    const art = new Image();
+    art.src = `assets/icons/spell-${element}_strike.webp`;
+    spellProps.set(element, art);
   }
+  const art = spellProps.get(element);
+  if (!art.complete || !art.naturalWidth) return false;
+  ctx.drawImage(art, -size / 2, -size / 2, size, size);
+  return true;
+}
+
+function drawFlowerCast(ctx, shot, progress, contact) {
+  const burst = shot.ability === 'full_display' || shot.ability === 'bouquet_burst';
+  const size = (burst ? 24 : 18) + (contact ? progress * 9 : 0);
+  if (contact) fxRing(ctx, 0, 2, size * 0.62, size * 0.42, shot.color || '#eda8c3', 1.3, 0.85);
+  if (drawSpellProp(ctx, shot.el, size)) return;
+  for (let i = 0; i < 5; i++) {
+    ctx.rotate(Math.PI * 0.4);
+    ctx.fillStyle = shot.color || '#eda8c3';
+    ctx.beginPath();
+    ctx.ellipse(0, size * 0.18, size * 0.11, size * 0.19, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawRescueMesh(ctx, shot, t, progress, contact) {
+  const wide = shot.ability === 'rescue_sweep';
+  const radius = (wide ? 16 : 11) * (0.52 + 0.48 * t);
+  const height = radius * (contact ? 0.62 - 0.18 * progress : 0.55);
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(0, 0, radius, height, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#c7f1d937'; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.strokeStyle = wide ? '#eac784' : '#a4ded0'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.clip();
+  ctx.strokeStyle = '#e5fff1'; ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (const offset of [-0.9, -0.45, 0, 0.45, 0.9]) {
+    const x = offset * radius;
+    ctx.moveTo(x - height, -height); ctx.lineTo(x + height, height);
+    ctx.moveTo(x + height, -height); ctx.lineTo(x - height, height);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTreatmentPack(ctx, shot) {
+  if (drawSpellProp(ctx, shot.el, shot.ability === 'rapid_response' ? 22 : 17)) return;
   const folded = shot.el === 'coldpack' || shot.el === 'compress';
   const width = shot.ability === 'rapid_response' ? 17 : 13;
   ctx.fillStyle = folded ? (shot.el === 'coldpack' ? '#81c7f8' : '#fff2d2') : '#f6f5dd';

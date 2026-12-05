@@ -33,6 +33,14 @@ export const PROFESSIONS = [
     weaponLabel: 'first-aid kit', weaponName: 'first-aid kits', icon: '🩹', desc: 'Cast treatments from your first-aid kit. Build Readiness with bandage throws and spend it on attacks that help you recover life.' },
   { id: 'estate_technician', name: 'HDB Estate Technician', weapon: 'service_spanner', style: 'melee', armour: 'leather', secondary: 'toya',
     weaponName: 'service spanners', icon: '🔧', desc: 'Build Torque with steady spanner strikes. Spend it on hits that loosen armour and keep you guarded.' },
+  { id: 'bus_captain', name: 'Bus Captain', weapon: 'steering_wheel', style: 'melee', armour: 'plate', secondary: 'toya',
+    weaponName: 'steering wheels', icon: '🚌', desc: 'Build Control with steering-wheel strikes. Spend it on wide turns through groups of foes, and brake to guard against incoming blows.' },
+  { id: 'barber', name: 'Barber', weapon: 'barber_shears', style: 'melee', armour: 'leather', secondary: 'kerambit',
+    weaponName: 'barber shears', icon: '✂️', desc: 'Build Precision with quick snips. Spend it on close cuts that leave a wound or a flurry of finishing strikes.' },
+  { id: 'florist', name: 'Florist', weapon: 'flower_basket', style: 'magic', armour: 'robes', secondary: 'wand',
+    weaponName: 'flower baskets', icon: '💐', desc: 'Send petals and blossoms from a flower basket. Build Arrangements to spread spells across groups of foes.' },
+  { id: 'wildlife_rescuer', name: 'Wildlife Rescuer', weapon: 'rescue_net', style: 'ranged', armour: 'hide', secondary: 'chakram',
+    weaponName: 'rescue nets', icon: '🦋', desc: 'Keep casting a soft rescue net at one foe to build Patience. Spend it on a cast that briefly holds the target or catches nearby foes too.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -41,6 +49,7 @@ const materials = {
   thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
   workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2], folding_umbrella: ['wool', 3],
   rescue_hose: ['wool', 4], first_aid_kit: ['wool', 3],
+  steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

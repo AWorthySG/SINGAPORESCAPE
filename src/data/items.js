@@ -1080,6 +1080,10 @@ for (const { k, n, ra, m, v } of _METALS) {
     rescue_hose: { ranged: r(11 * m), defence: r(1.5 * m), speed: 5 },
     first_aid_kit: { magic: r(4.7 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     service_spanner: { attack: r(6.4 * m), strength: r(7.3 * m), speed: 5 },
+    steering_wheel: { attack: r(6.3 * m), strength: r(7.1 * m), defence: r(2.8 * m), speed: 5 },
+    barber_shears: { attack: r(6.3 * m), strength: r(5.6 * m), speed: 4 },
+    flower_basket: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
+    rescue_net: { ranged: r(10.6 * m), speed: 5 },
   };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];

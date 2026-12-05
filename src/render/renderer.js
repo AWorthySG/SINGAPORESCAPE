@@ -99,7 +99,7 @@ import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawProfessionShot } from './professionShots.js';
-import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
+import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
@@ -780,14 +780,14 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress();
         const weapon = game.weaponType();
-        const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit';
+        const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit' || weapon === 'flower_basket';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
-          professionHand: professionCast || weapon === 'rescue_hose' ? (this._professionHand ||= {}) : null,
+          professionHand: professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
           moving: player.isMoving, swingK: sk,
@@ -1502,7 +1502,7 @@ export class Renderer {
       }
       if (e.type !== 'projectile') continue;
       const t = fxProgress(e);
-      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'marking_pen' || e.kind === 'quiz_paper' || e.kind === 'water_jet' || e.kind === 'treatment_pack') {
+      if (isProfessionShot(e)) {
         drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
         continue;
       }

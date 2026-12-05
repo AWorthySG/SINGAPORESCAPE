@@ -12,6 +12,10 @@
 // nothing, so the pool and the hit hooks can both use it.
 
 export const ELEMENT_FX = {
+  petals: { col: '#e898bb', pieces: [{ kind: 'chip', n: 5, col: '#ffe1ee', speed: 0.10, life: 400, size: 2.4 }] },
+  jasmine: { col: '#e1dfb8', pieces: [{ kind: 'cloud', n: 4, col: '#f7f2c8', speed: 0.07, life: 450, size: 4 }] },
+  pollen: { col: '#e5aa45', pieces: [{ kind: 'dot', n: 7, col: '#ffe1aa', speed: 0.10, life: 390, size: 1.7 }] },
+  peony: { col: '#e58279', pieces: [{ ring: true, r0: 3, r1: 17, col: '#ffb7a7', life: 340, w: 1.9 }] },
   dressing: { col: '#91d6c3', pieces: [{ kind: 'spark', n: 4, col: '#d9fff0', speed: 0.11, life: 320 }] },
   coldpack: { col: '#81c7f8', pieces: [{ kind: 'chip', n: 5, col: '#d8f1ff', speed: 0.12, life: 350, size: 2.7 }] },
   compress: { col: '#d8b76a', pieces: [{ ring: true, r0: 3, r1: 15, col: '#f9e4a4', life: 280, w: 1.8 }] },

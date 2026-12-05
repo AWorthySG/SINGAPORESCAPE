@@ -1,4 +1,4 @@
-import { drawGripHand, drawTheftGlint } from './heroanim.js';
+import { drawGripHand, drawPictureTool, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, releasedItem, supportPoint } from './heldWeapons.js';
@@ -13,8 +13,9 @@ const SUPPORT_FOREARM_LENGTH = 12;
 export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
   if (alpha <= 0.001) return;
   const main = opts.weaponId, off = equippedOffhand(opts, main);
+  const mascot = opts.mascot;
   // Both sleeves stay opaque while the equipment fades at the moving grips.
-  const work = opts.anim?.theft ? Math.min(1, opts.anim.ch.mix) : 0;
+  const work = opts.anim?.theft || mascot ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
   const handMotion = (id, hand, channel) => {
     const m = heldMotion(id, opts, hand);
     if (work) m.turn = m.turn * (1 - work) + opts.anim.ch[channel];
@@ -32,6 +33,15 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const arm = (part, x, y, px, py, supporting = false) => {
+    if (mascot) {
+      // The Baby A-Worthling has mittens at the grips, with no elongated human sleeves.
+      if (part !== 'fist') return false;
+      ctx.fillStyle = '#fff5df'; ctx.strokeStyle = '#131d2d'; ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 3.25, 2.85, Math.atan2(py - y, px - x) - Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      return true;
+    }
     const dx = px - x, dy = py - y, length = Math.hypot(dx, dy);
     // The torso hides the far upper arm when it reaches across the chest.
     // Keep the painted forearm at its usual size and put it next to the grip.
@@ -50,9 +60,16 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * (1 - work);
     const offhand = hand === 'off';
+    const type = weaponTypeOf(id);
+    const facing = mascot && type === 'clipboard' ? (opts.mascotFace < 0 ? -1 : 1) : m.facing;
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
-      { off: offhand, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
-    if (shown) drawHeldCue(ctx, id, px, py, m);
+      { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
+    if (shown) {
+      drawHeldCue(ctx, id, px, py, m);
+      if (mascot && opts.professionHand && type === 'rescue_hose') {
+        recordCast(...heldArtPoint(id, px, py, m.angle, .91, .31));
+      }
+    }
     ctx.globalAlpha = prev;
     return shown;
   };
@@ -67,19 +84,20 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
       px = support[0] * (1 - work) + px * work;
       py = support[1] * (1 - work) + py * work;
     }
-    if (!off) recordCast(px, py);
+    if (!off && !mascot) recordCast(px, py);
     const painted = arm('arm', bx, by, px, py, !!support);
     const shown = heldItem(off, px, py, m, 'off');
     closeGrip(shown, off, painted, bx, by, px, py);
   }
-  const swordArm = sleeveClass === 'swordsman' && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
+  const swordArm = !mascot && sleeveClass === 'swordsman' && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
   const paintedMain = swordArm || arm('arm', sx, sy, hx, hy);
   const shown = swing ? swingHeldCenser(ctx, main, hx, hy, opts, swing)
     : heldItem(main, hx, hy, motion, 'main');
+  if (work && mascot) drawPictureTool(ctx, opts.anim, { x: hx, y: hy });
   if (swordArm && shown) drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised, false, true);
   else closeGrip(shown, main, paintedMain, sx, sy, hx, hy);
   if (bracing && (shown || !paintedSupport)) arm('fist', bx, by, support[0], support[1], true);
-  if (work) drawTheftGlint(ctx, opts.anim, hx, hy);
+  if (work && !mascot) drawTheftGlint(ctx, opts.anim, hx, hy);
   ctx.restore();
 }
 

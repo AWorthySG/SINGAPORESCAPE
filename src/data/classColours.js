@@ -29,6 +29,7 @@ const COLOURS = {
   delivery_rider: '#209f9d', tuition_teacher: '#8562b7', civil_servant: '#5485bd',
   policeman: '#4677a8', ns_regular: '#768f47', unemployed: '#b88a36',
   firefighter: '#d64c35', staff_nurse: '#37ab93', estate_technician: '#98a929',
+  bus_captain: '#85476c', barber: '#a6497c', florist: '#c673a1', wildlife_rescuer: '#6c8762',
 };
 
 function paint(colour) {

@@ -29,6 +29,9 @@ export const LIFE_SPECIALTIES = {
   unemployed: xp('Archaeology', 'excavate', 'excavating heritage sites'),
   staff_nurse: xp('Herblore', 'brew-healing', 'brewing healing potions'),
   estate_technician: xp('Construction', 'saw-plank', 'sawing planks'),
+  bus_captain: xp('Agility', 'finish-lap', 'completing full obstacle courses'),
+  barber: xp('Crafting', 'make-woollens', 'making blankets, shawls and quilts'),
+  florist: xp('Orchid Breeding', 'tend-orchids', 'potting and cutting orchids'),
   merchant: xp('Crafting', 'make-jewellery', 'making jewellery'),
   archer: xp('Fletching', 'fletch-arrows', 'making arrows'),
   pistoler: xp('Tinkering', 'make-gadget', 'making cogs and gadgets'),
@@ -50,6 +53,7 @@ export function specialtyRate(game, activity) {
 }
 
 const JEWELLERY = new Set(['ring', 'amulet']);
+const WOOLLENS = new Set(['woollen_blanket', 'angora_shawl', 'cloud_quilt']);
 const COOKED_MEAT = new Set(['cooked_chicken', 'venison', 'boar_steak']);
 const MEAT_DISHES = new Set(DISHES.filter((dish) => dish.inputs.some(({ id }) => COOKED_MEAT.has(id))).map((dish) => dish.result));
 const HARDWOOD = new Set([
@@ -70,7 +74,9 @@ export function recipeSpecialtyRate(game, skill, result) {
       if (it?.tags?.includes('brick')) return specialtyRate(game, 'fire-brick');
       return it?.tags?.includes('plank') ? specialtyRate(game, 'saw-plank') : 1;
     case 'cooking': return COOKED_MEAT.has(result) || MEAT_DISHES.has(result) ? specialtyRate(game, 'cook-meat') : 1;
-    case 'crafting': return JEWELLERY.has(it?.equip?.slot) ? specialtyRate(game, 'make-jewellery') : 1;
+    case 'crafting':
+      if (WOOLLENS.has(result)) return specialtyRate(game, 'make-woollens');
+      return JEWELLERY.has(it?.equip?.slot) ? specialtyRate(game, 'make-jewellery') : 1;
     case 'archaeology': return it?.artefact ? specialtyRate(game, 'restore-relic') : 1;
     case 'fletching': return it?.arrowStr ? specialtyRate(game, 'fletch-arrows') : 1;
     case 'tinkering': return it?.gadget || it?.tags?.includes('cogs') ? specialtyRate(game, 'make-gadget') : 1;
