@@ -88,7 +88,7 @@ function upgradeKey(game) {
   const lines = (id, copy) => eqp.enchantLines(id, copy).map((l) => l.stat + l.value).join('+');
   const arrow = mode === 'ranged' ? game.inventory.slotAt(game._bestAmmoIdx())?.id : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
-  let key = `${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}|${sk.danceLevel?.() ?? ''}`
+  let key = `${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}`
     + `|${eqp.ammo?.id || ''}|${arrow || ''}|${spell}|${p.style}|${p.rangedStyle}|${p.danceStyle}|${JSON.stringify(game.attrs)}|${gearEffectsKey(game)}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);

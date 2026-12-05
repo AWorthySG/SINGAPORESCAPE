@@ -1,6 +1,5 @@
 // Attributes: Strength, Intelligence and Dexterity. You earn stat points as
-// your best fighting skill (Melee, Ranged, Magic or a Dancer's pooled
-// Agility + Ranged) grows, and spend them freely; a reset refunds them all for
+// your best fighting skill (Melee, Ranged, Magic or Agility) grows, and spend them freely; a reset refunds them all for
 // coins. Each point adds damage for its style plus one flavour bonus:
 //   Strength      melee damage, and max life
 //   Intelligence  spell damage, and spell crit chance

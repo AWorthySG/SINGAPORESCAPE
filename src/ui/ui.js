@@ -1867,7 +1867,7 @@ export class UI {
       [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Attack speed'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage'], ['mobDmg', 'Monster damage']]
         .map(([k, l]) => (b[k] ? `<div class="row off-stat"><span>${l}</span><span>+${b[k]}%</span></div>` : '')).join('') +
       // What your fighting levels add on top of your gear (see levelBonuses).
-      (() => { const lb = levelBonuses({ attack: this.game.skills.attack, ranged: this.game.skills.ranged, magic: this.game.skills.magic, agility: this.game.skills.agility, dance: this.game.skills.danceLevel() });
+      (() => { const lb = levelBonuses({ attack: this.game.skills.attack, ranged: this.game.skills.ranged, magic: this.game.skills.magic, agility: this.game.skills.agility });
         const sk = this.game.skills;
         return `<div class="row lvl-bonus"><span>From your levels</span><span>+${lb.attack} Atk/Str · +${lb.ranged} Rng · +${lb.magic} Mag (+${lb.magicStr} dmg) · +${lb.dance} Dance</span></div>`
           + `<div class="row lvl-bonus"><span>Level damage</span><span>+${levelFlatDmg(sk.attack)} melee · +${levelFlatDmg(sk.ranged)} ranged · +${levelFlatDmg(sk.magic)} magic max hit</span></div>`; })() +
@@ -3205,7 +3205,7 @@ export class UI {
   /** Every perk track: what each perk does, its rank, and when the next rank unlocks. */
   openPerks() {
     const g = this.game;
-    const NAMES = { attack: 'Melee', strength: 'Melee power', defence: 'Defence', ranged: 'Ranged', magic: 'Magic', agility: 'Agility (Dancer)' };
+    const NAMES = { attack: 'Melee', strength: 'Melee power', defence: 'Defence', ranged: 'Ranged', magic: 'Magic', agility: 'Agility' };
     let tab = PERK_SKILLS.includes(this._perksTab) ? this._perksTab : PERK_SKILLS.find((s) => g.skills.level(s) >= PERK_EVERY) || 'attack';
     const render = (body) => {
       body.innerHTML = '<div class="modal-hint">Every 20 levels in a fighting skill unlocks that skill\'s next passive perk. After level 200 the perks rank up again (Rank II at 220, III at 420...) until the skill\'s top level (9,999 for Defence, 30,000 for Agility, 99,999 for Melee, Ranged and Magic). Defence perks help in every style.</div>';
@@ -3524,7 +3524,7 @@ export class UI {
     const resource = profession ? `${profession} ${professionPoints(g)}/${PROFESSION_MAX}`
       : mode === 'dance' ? `Rhythm ${g.danceRhythm}/${RHYTHM_MAX}`
       : cls?.id === 'monk' ? `Chi ${chiStacks(g)}/${CHI.max}` : '';
-    const training = mode === 'dance' ? 'Agility and Ranged' : style;
+    const training = mode === 'dance' ? 'Agility' : style;
     const art = cls && heroArtSrc(cls.id);
     const icon = panel.querySelector('.cb-class-icon');
     const iconHtml = art ? `<img src="${art}" alt="" width="42" height="42">` : itemIconSVG(weapon || 'bronze_sword', 34);
@@ -3632,7 +3632,7 @@ export class UI {
         + (() => {
           const skill = CLASS_SKILL[cls.style] || 'attack';
           const lvl = classId === this.game.jobClass ? this.game.skills.level(skill) : 0;
-          const skName = { attack: 'Melee', ranged: 'Ranged', magic: 'Magic', agility: 'Agility', dance: 'Dance' }[skill];
+          const skName = { attack: 'Melee', ranged: 'Ranged', magic: 'Magic', agility: 'Agility' }[skill];
           return `<div class="cp-head"><b>Class passives</b> · one every 100 ${skName} levels${lvl ? ` (you: ${lvl})` : ''}</div><div class="cp-list">`
             + classPassives(cls.id, lvl).map((p) => `<div class="cp-row${p.rank ? '' : ' locked'}"><span class="cp-ic">${p.rank ? tabIconSVG('achievements', 20) : '🔒'}</span><span><b>${escapeHtml(p.name)}${p.rank > 1 ? ` (Rank ${p.rank})` : ''}</b> ${escapeHtml(p.desc)} · <i>${skName} ${p.unlockAt}${p.rank ? '' : ' to unlock'}, ranks up every 300 levels after</i></span></div>`).join('')
             + '</div>';

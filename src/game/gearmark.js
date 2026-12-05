@@ -46,7 +46,7 @@ export const gearMarkOf = (game, id) => markBaseGear(baseGearGame(game), id);
 // What the marks were worked out from: class, style, levels and worn item ids.
 function markKey(game) {
   const eqp = game.equipment, sk = game.skills;
-  let key = `${game.jobClass}|${game.combatMode()}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}|${sk.danceLevel?.() ?? ''}#`;
+  let key = `${game.jobClass}|${game.combatMode()}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}#`;
   for (const slot of EQUIP_SLOTS) key += `${eqp.get(slot) || ''},`;
   return key;
 }

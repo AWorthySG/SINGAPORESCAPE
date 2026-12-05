@@ -35,7 +35,7 @@ const seed = Number(args.seed) || 20261112;
 /** The fighting level that the class's combat XP goes into. */
 export function fightLevel(g) {
   const style = CLASS_BY_ID[g.jobClass].style;
-  return style === 'dance' ? g.skills.danceLevel() : style === 'melee' ? g.skills.attack : g.skills[style];
+  return style === 'dance' ? g.skills.agility : style === 'melee' ? g.skills.attack : g.skills[style];
 }
 
 /** Run one fresh character on auto battle; returns minutes to each level (null if not reached). */

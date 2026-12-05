@@ -27,21 +27,14 @@ export class Skills {
     return lvl;
   }
 
-  /** The Dancer's fighting level: Agility and Ranged experience pooled together
-   *  (the Dancer's combat XP is split between them), so splitting it never slows
-   *  a Dancer down and Ranged trained with a bow powers the whip as well. */
-  danceLevel() { return this._levelOf('dance', (this.xp.agility || 0) + (this.xp.ranged || 0), maxLevelFor('ranged')); }
-  get dance() { return this.danceLevel(); }
-
   // Melee is one skill: Strength mirrors Attack (shown as "Melee"), so every
   // Strength requirement, perk and formula reads the Melee level.
-  // 'dance' is the Dancer's pooled level (see danceLevel), e.g. for its class passives.
-  level(id) { if (id === 'dance') return this.danceLevel(); const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0, maxLevelFor(k)); }
+  level(id) { const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0, maxLevelFor(k)); }
 
   /** Life skills (everything outside the Combat group) earn more past 99, at the
    *  rate each level's cost grows, so a level past 99 takes about as long as
    *  98->99 did. Combat skills, Prayer and Slayer keep their combat pace.
-   *  Agility is left out: the Dancer's combat XP goes into it, so its courses
+   *  Agility is left out: Dance combat XP goes into it, so its courses
    *  and Marks of grace apply pastCapXpMult themselves (Game.resolveAgility). */
   lifeXpMult(id) {
     return SKILL_BY_ID[id]?.group !== 'combat' && id !== 'agility' ? pastCapXpMult(this.level(id)) * LIFE_XP_BOOST : 1;
@@ -128,7 +121,7 @@ export class Skills {
     const melee = 0.325 * (this.attack * 2);   // Melee counts for the old Attack + Strength, so levels don't drop
     const range = 0.325 * Math.floor(this.ranged * 1.5);
     const mage = 0.325 * Math.floor(this.magic * 1.5);
-    const dance = 0.325 * Math.floor(this.danceLevel() * 1.5);   // the Dancer fights with Agility and Ranged
+    const dance = 0.325 * Math.floor(this.agility * 1.5);
     return Math.floor(base + Math.max(melee, range, mage, dance));
   }
 
