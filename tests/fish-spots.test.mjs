@@ -45,7 +45,7 @@ const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_sa
   'raw_threadfin', 'raw_white_pomfret', 'raw_tenggiri', 'raw_longfin_trevally', 'raw_coral_trout', 'raw_diamond_trevally', 'raw_cobia',
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
   'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
-  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish'];
+  'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting'];
 const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
 
 test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {
@@ -144,7 +144,8 @@ test('the three new fisheries add safe shore spots while every old spot stays in
   const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
   const current = g.world.objects.filter((o) => o.def.type === 'fishing');
   const location = ({ objId, x, y }) => [objId, x, y];
-  assert.deepEqual(current.filter((o) => !sites.has(o.objId)).map(location), old.map(location));
+  const added = new Set([...sites.keys(), 'tiger_barb_spot', 'sand_whiting_spot']);
+  assert.deepEqual(current.filter((o) => !added.has(o.objId)).map(location), old.map(location));
   for (const [id, [region, count]] of sites) {
     const nodes = current.filter((o) => o.objId === id);
     assert.equal(nodes.length, count, id);

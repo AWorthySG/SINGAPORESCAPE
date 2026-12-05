@@ -56,10 +56,12 @@ export function spawnDanger(w, h, spawns) {
   return danger;
 }
 
-export function reachableFrom(w, h, origins, canWalk) {
+export function reachableFrom(w, h, origins, canWalk, canStep) {
   const seen = new Uint16Array(w * h), queue = new Int32Array(w * h);
   let read = 0, write = 0, group = 0;
-  const visit = (i) => { if (!seen[i] && canWalk(i)) { seen[i] = group; queue[write++] = i; } };
+  const visit = (i, from = i) => {
+    if (!seen[i] && canWalk(i) && (!canStep || from === i || canStep(from, i))) { seen[i] = group; queue[write++] = i; }
+  };
   for (const { x, y } of origins) {
     const first = y * w + x;
     if (seen[first] || !canWalk(first)) continue;
@@ -67,10 +69,10 @@ export function reachableFrom(w, h, origins, canWalk) {
     visit(first);
     while (read < write) {
       const i = queue[read++], x = i % w;
-      if (x > 0) visit(i - 1);
-      if (x < w - 1) visit(i + 1);
-      if (i >= w) visit(i - w);
-      if (i < (h - 1) * w) visit(i + w);
+      if (x > 0) visit(i - 1, i);
+      if (x < w - 1) visit(i + 1, i);
+      if (i >= w) visit(i - w, i);
+      if (i < (h - 1) * w) visit(i + w, i);
     }
   }
   return seen;

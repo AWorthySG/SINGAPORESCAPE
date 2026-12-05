@@ -88,7 +88,7 @@ test('every site is placed in its region, reachable, and the museum stands in Ch
   const zoneAt = (x, y) => w.zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
   const g = newGame();
   for (const s of DIG_SITES) {
-    const os = w.objects.filter((o) => o.objId === s.id);
+    const os = (s.supplemental ? g.world.objects : w.objects).filter((o) => o.objId === s.id);
     assert.equal(os.length, DIG_SITE_SIZE, `${s.id}: ${os.length} placed`);
     for (const o of os) {
       const region = o.art === TEACHING_DIG_ART ? 'Chinatown' : s.region;

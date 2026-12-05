@@ -952,6 +952,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'raw_peacock_bass', 'raw_pike', 'raw_red_drum', 'raw_red_snapper', 'raw_salmon', 'raw_shark',
     'raw_speckled_temensis', 'raw_stingray', 'raw_swordfish', 'raw_tenggiri', 'raw_tilapia',
     'raw_gourami', 'steamed_gourami', 'raw_striped_mullet', 'grilled_striped_mullet', 'raw_rabbitfish', 'sambal_rabbitfish',
+    'raw_tiger_barb', 'raw_sand_whiting',
     'raw_tuna', 'red_drum', 'red_snapper', 'revenant_cape', 'reward_casket_easy',
     'reward_casket_hard', 'reward_casket_medium', 'ring_of_kampong', 'ring_of_might', 'ruby',
     'ruby_amulet', 'ruby_ring', 'rune_2h_sword', 'rune_arrow', 'rune_bar', 'rune_battleaxe',

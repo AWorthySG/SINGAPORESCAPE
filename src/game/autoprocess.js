@@ -30,7 +30,7 @@ const key = ({ type, rawId, recipe, skill }) => {
   const output = `${type}:${rawId || recipe?.result || ''}`;
   // A station can make the same item from different materials. Finishing
   // one of those batches must leave the other recipe available in Do all.
-  if (recipe && (type === 'craft' || (type === 'recipe' && skill === 'construction'))) {
+  if (recipe && (type === 'craft' || (type === 'recipe' && (skill === 'construction' || skill === 'fletching')))) {
     return `${output}:${recipe.inputs.map((i) => i.id ?? i[0]).join(',')}`;
   }
   return output;
@@ -75,7 +75,7 @@ export function nextJob(game, kind, skip = new Set()) {
     job = r && { type: 'craft', recipe: r };
   } else if (Object.hasOwn(TRADE_RECIPES, kind) || kind === 'fletching' || kind === 'herblore' || kind === 'hawkering' || kind === 'archaeology' || kind === 'enchanting' || kind === 'tinkering' || kind === 'wau') {
     const r = best(tradeRecipes(kind).filter((x) => !x.upgrade && !x.choice && (!x.tool || game.hasTool(x.tool)) && lvl(kind) >= x.level
-      && x.inputs.every(([id, n]) => has(game, id, n)) && !skip.has(`recipe:${x.result}`)));
+      && x.inputs.every(([id, n]) => has(game, id, n)) && !skip.has(key({ type: 'recipe', skill: kind, recipe: x }))));
     job = r && { type: 'recipe', skill: kind, recipe: r };
   } else if (CON_KINDS.has(kind)) {
     // A workbench builds furniture; the home workbench saws planks too:

@@ -50,7 +50,7 @@ export function placeDigSites({ T, width: W, height: H, get, inB, isFree, placeO
   const teaching = TEACHING_DIG_TILES.filter(([x, y]) => walk(x, y) && GROUND.includes(get(x, y))
     && N4.filter(([dx, dy]) => walk(x + dx, y + dy)).length >= 2);
   for (const s of DIG_SITES) {
-    if (s.art) continue;   // supplemental sites are added on the finished map
+    if (s.supplemental) continue;   // supplemental sites are added on the finished map
     const [x0, y0, x1, y1] = s.rect, all = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (open(x, y)) all.push([x, y]);
     for (let tries = 0; tries < 300 && all.length; tries++) {

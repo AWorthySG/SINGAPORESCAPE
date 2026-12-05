@@ -149,13 +149,11 @@ const SITES = [
     ]],
 ];
 
-const SUPPLEMENTAL_DIG_ART = {
-  changi_village_dig: 'obj-kelong_dig',
-  mandai_kiln_dig: 'obj-plantation_dig',
-};
+const SUPPLEMENTAL_DIG_SITES = new Set(['changi_village_dig', 'mandai_kiln_dig']);
 
 export const DIG_SITES = SITES.map(([id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
-  id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, art: SUPPLEMENTAL_DIG_ART[id],
+  id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title,
+  supplemental: SUPPLEMENTAL_DIG_SITES.has(id),
   relics: relics.map(([rid, rname, value, rexamine, art, tint], i) => ({ id: rid, name: rname, value, examine: rexamine, artFrom: [art, tint],
     encrusted: `encrusted_${rid}`, weight: [55, 30, 15][i], level: level + 3 * i })),
 }));

@@ -108,14 +108,12 @@ export const OBJECTS = {
     name: 'Simpoh air tree', label: 'Simpoh', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
     skill: 'woodcutting', level: 10, tool: 'axe', gives: 'simpoh_logs', xp: 40,
     lowChance: 0.35, highChance: 0.87, depleteChance: 0.10, respawn: 10,
-    borrow: 'angsana', tint: 'hue-rotate(-14deg) saturate(1.15)',
     examine: 'Yellow flowers dot this small tree by the reservoir. (Woodcutting 10)',
   },
   nyatoh_tree: {
     name: 'Nyatoh tree', label: 'Nyatoh', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
     skill: 'woodcutting', level: 70, tool: 'axe', gives: 'nyatoh_logs', xp: 245,
     lowChance: 0.08, highChance: 0.43, depleteChance: 0.10, respawn: 46,
-    borrow: 'mahogany', tint: 'hue-rotate(18deg) saturate(0.85)',
     examine: 'A forest hardwood with copper-coloured new leaves. (Woodcutting 70)',
   },
   // ---- Endgame trees (Woodcutting 100-300) ----
@@ -996,12 +994,7 @@ for (const [id, h] of Object.entries(HUNT)) {
 
 // Fishing spots with one species each (see the Fishing block above). Each spot
 // has a picture of its own (assets/world/obj-<id>.webp: its fish's tell-tale
-// back, fin or leap) rather than the net, rod, coastal rod or harpoon spot it was
-// carved from. FISH_SPOT_BORROW lists any still waiting for theirs (none since
-// the Asian arowana pool was redrawn as a wild jungle pool), as { spotId: art }.
-const FISH_SPOT_BORROW = {
-  tiger_barb_spot: 'obj-tilapia_spot', sand_whiting_spot: 'obj-queenfish_spot',
-};
+// back, fin or leap).
 // [id, name, label, fish, level, xp, examine]
 const FISH_SPOT_KINDS = {
   net: { verb: 'Net', emoji: '🎣', tool: 'net' },
@@ -1065,7 +1058,7 @@ export const FISH_SPOTS = {
 for (const [kind, list] of Object.entries(FISH_SPOTS)) {
   const k = FISH_SPOT_KINDS[kind];
   for (const [id, name, label, fish, level, xp, examine] of list) {
-    OBJECTS[id] = { name, label, type: 'fishing', verb: k.verb, emoji: k.emoji, blocking: false, art: FISH_SPOT_BORROW[id], tint: id === 'tiger_barb_spot' ? 'hue-rotate(-15deg) saturate(1.2)' : undefined,
+    OBJECTS[id] = { name, label, type: 'fishing', verb: k.verb, emoji: k.emoji, blocking: false,
       skill: 'fishing', tool: k.tool, depleteChance: 0, respawn: 0,
       catches: [{ id: fish, level, xp, weight: 1 }], examine: `${examine} (Fishing ${level})` };
   }
@@ -1084,7 +1077,7 @@ for (const s of DIVE_SPOTS) {
 // fitted in archaeology.js, so no tuning below. Restoring is done at a bench.
 for (const s of DIG_SITES) {
   OBJECTS[s.id] = { name: s.name, label: s.label, type: 'dig', verb: 'Excavate', emoji: '⛏️', blocking: false,
-    skill: 'archaeology', tool: DIG_TAG, depleteChance: 0, respawn: 0, color: s.color, site: s.id, art: s.art,
+    skill: 'archaeology', tool: DIG_TAG, depleteChance: 0, respawn: 0, color: s.color, site: s.id,
     catches: [{ id: s.gives, level: s.level, xp: s.xp, weight: 1 }], examine: `${s.examine} (Archaeology ${s.level})` };
 }
 OBJECTS.restoration_bench = { name: 'Restoration bench', type: 'restore', verb: 'Restore at', emoji: '🖌️', blocking: true,
@@ -1205,6 +1198,7 @@ export const NODE_XP_TUNE = {
   swordfish_spot: 1.283, coral_trout_spot: 1.432, snakehead_spot: 1.493, grouper_spot: 1.438, diamond_trevally_spot: 1.299,
   cobia_spot: 1.261, hybrid_grouper_spot: 1.227, giant_trevally_spot: 1.195, stingray_spot: 0.683, arapaima_spot: 1.075,
   shark_spot: 0.685, asian_arowana_spot: 0.86, manta_spot: 0.679,
+  tiger_barb_spot: 1.065, sand_whiting_spot: 1.237,
   dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.35,
 };
 // (Mithril, adamantite and obsidian dip below the rock before them only at their own
