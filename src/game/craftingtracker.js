@@ -1,4 +1,5 @@
 import { OBJECTS } from '../data/objects.js';
+import { SMELT } from '../data/smithing.js';
 import { makeCap } from './autoprocess.js';
 import { nearestSource } from './encyclopedia.js';
 import { allRecipes, itemSources, nearestObject } from './skillguide.js';
@@ -32,9 +33,19 @@ const OLD_WAU_RECIPE_KEYS = new Map([
   ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
 ]);
 
-/** Carry saved handmade-paper projects forward to the current kite recipe. */
+const OLD_COAL_BAR_ORES = {
+  obsidian_bar: 'obsidian_shard', orichalcum_bar: 'orichalcum_ore', jade_bar: 'raw_jade',
+  starmetal_bar: 'starmetal_ore', celestial_bar: 'celestial_crystal', eternal_bar: 'eternal_ore',
+};
+const OLD_COAL_RECIPE_KEYS = new Map(SMELT.filter(({ result }) => Object.hasOwn(OLD_COAL_BAR_ORES, result))
+  .map(({ result, inputs }) => [
+    craftingRecipeKey('smithing', result, [{ id: OLD_COAL_BAR_ORES[result] }, { id: 'coal' }]),
+    craftingRecipeKey('smithing', result, inputs),
+  ]));
+
+/** Carry saved projects forward when a recipe's ingredients change. */
 export function readSavedCraftingProject(value) {
-  const key = OLD_WAU_RECIPE_KEYS.get(value?.key);
+  const key = OLD_WAU_RECIPE_KEYS.get(value?.key) || OLD_COAL_RECIPE_KEYS.get(value?.key);
   return readCraftingProject(key ? { ...value, key } : value);
 }
 
