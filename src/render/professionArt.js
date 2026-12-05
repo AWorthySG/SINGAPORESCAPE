@@ -22,6 +22,35 @@ export function professionRigSrc(id, part) {
   const revision = id === 'fisher' && FISHER_OUTFIT_PARTS.has(part) ? FISHER_OUTFIT_REV : '';
   return `assets/creatures/hero/rig/${id}-${part}.webp${revision}`;
 }
+// The vest and portrait share the same cutout coordinates. Set this patch
+// on the left chest, just above the pocket, clear of the moving sleeves.
+export const FISHER_VEST_LOGO = 'assets/logo.svg';
+export const FISHER_VEST_PATCH = { x: 0.400, y: 0.523, w: 0.193, h: 0.052 };
+const VEST_PATCH_COLOUR = '#f6ecd0';
+let vestLogo;
+
+export function drawFisherVest(ctx, x, y, w, h, face) {
+  if (typeof Image === 'undefined') return;
+  if (!vestLogo) {
+    vestLogo = new Image();
+    vestLogo.src = FISHER_VEST_LOGO;
+  }
+  if (!vestLogo.complete || !vestLogo.naturalWidth) return;
+  const patch = FISHER_VEST_PATCH;
+  const width = w * patch.w, height = h * patch.h;
+  ctx.save();
+  ctx.translate(x + w * patch.x + width / 2, y + h * patch.y + height / 2);
+  ctx.rotate(-0.045);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-width / 2, -height / 2, width, height, height * 0.18);
+  else ctx.rect(-width / 2, -height / 2, width, height);
+  ctx.fillStyle = VEST_PATCH_COLOUR; ctx.fill();
+  ctx.strokeStyle = '#48573f'; ctx.lineWidth = height * 0.09; ctx.stroke();
+  // The fabric follows the body's turn. Keep the lettering readable on it.
+  ctx.scale(face < 0 ? -1 : 1, 1);
+  ctx.drawImage(vestLogo, -width * 0.45, -height * 0.38, width * 0.90, height * 0.76);
+  ctx.restore();
+}
 const cached = new Map();
 
 // [wind-up peak, contact, cock of the tool arm, drive, off-arm reaction].
@@ -60,7 +89,7 @@ function layersFor(id) {
   return layers;
 }
 
-export function drawProfessionRig(ctx, opts, feet = 15) {
+export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
   const id = opts.jobClass;
   if (!GRIPS[id] || typeof Image === 'undefined') return false;
   const art = layersFor(id);
@@ -103,6 +132,7 @@ export function drawProfessionRig(ctx, opts, feet = 15) {
   ctx.save(); heroCarry(ctx, pose); ctx.translate(0, pose.breath);
   drawArm(true);
   paint('body');
+  if (id === 'fisher') drawFisherVest(ctx, -w / 2, feet - h, w, h, face);
   paint('head');
   drawArm(false);
   ctx.restore();

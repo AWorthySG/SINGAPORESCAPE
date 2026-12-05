@@ -9,7 +9,7 @@ export const RACES = {
   reptile:   { name: 'Reptile',      icon: '🦎', desc: 'Scaled and cold-blooded: lizards, crocodiles, snakes.' },
   dragon:    { name: 'Dragon',       icon: '🐉', desc: 'Drakes, wyrms and dragons. Thick scales, fiery breath.' },
   aquatic:   { name: 'Sea creature', icon: '🦀', desc: 'Shelled and finned: crabs, sharks, turtles, jellyfish.' },
-  bug:       { name: 'Bug',          icon: '🕷️', desc: 'Insects and arachnids: spiders, scorpions, mantises.' },
+  bug:       { name: 'Bug',          icon: '🐜', desc: 'Insects and arachnids: spiders, scorpions, mantises.' },
   avian:     { name: 'Flyer',        icon: '🦅', desc: 'Birds and bats, quick on the wing.' },
   undead:    { name: 'Undead',       icon: '💀', desc: 'Skeletons, revenants and restless corpses.' },
   spirit:    { name: 'Spirit',       icon: '👻', desc: 'Ghosts, wisps and the hantu of island folklore.' },
