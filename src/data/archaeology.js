@@ -83,6 +83,13 @@ const SITES = [
       ['celadon_bowl', 'Celadon bowl', 2300, 'A sea-green celadon bowl that travelled a long way by junk.', 'bowl', 'hue-rotate(80deg) saturate(1.3) brightness(1.1)'],
       ['glass_bead_string', 'String of glass beads', 2800, 'Bright glass trade beads, red, yellow and blue.', 'holy_beads', 'hue-rotate(300deg) saturate(2)'],
     ]],
+  ['changi_village_dig', 'Old Changi market foundations', 'Market foundations', 67, 'glazed_tile_fragment', 520, 'Changi Coast', [237, 35, 278, 74], '#b7ad8a',
+    'Broken tiles and post holes mark where traders once put up stalls near the coast.',
+    'changi_market_days', 'Changi market days', 'Market Storyteller', [
+      ['changi_scale_pan', 'Brass scale pan', 2900, 'A shallow brass pan once used to weigh dried fish.', 'gold_bar', 'saturate(0.7) brightness(1.05)'],
+      ['changi_enamel_cup', 'Green enamel cup', 3400, 'A chipped cup with green enamel and a narrow white rim.', 'bowl', 'hue-rotate(65deg) saturate(1.65)'],
+      ['changi_stall_hook', 'Market stall hook', 4000, 'A hand-forged hook bent to hold the edge of an awning.', 'chisel', 'sepia(0.7) contrast(1.15)'],
+    ]],
   ['kelong_dig', 'Old kelong posts', 'Kelong posts', 75, 'porcelain_shard', 540, 'Changi Coast', [232, 4, 296, 96], '#7ac0c8',
     'The stumps of an old kelong, a fishing hut on stilts, in the mud of the shore.',
     'kelong_days', 'Kelong days', 'Kelong Keeper', [
@@ -97,6 +104,13 @@ const SITES = [
       ['nutmeg_grater', 'Nutmeg grater', 6000, 'A little silver grater for nutmeg, made to hang on a chain.', 'ring_of_kampong', 'grayscale(0.6) brightness(1.2)'],
       ['gambier_pot', 'Gambier pot', 7000, 'A big iron pot for boiling gambier leaves.', 'pot', 'grayscale(0.7) brightness(0.7)'],
       ['tally_stick', 'Planter\'s tally stick', 8200, 'A notched stick for counting sacks of spice.', 'arrow_shaft', 'sepia(1) brightness(0.9)'],
+    ]],
+  ['mandai_kiln_dig', 'Mandai charcoal kilns', 'Charcoal kilns', 115, 'kiln_clay', 810, 'Mandai Rainforest', [442, 185, 502, 237], '#867364',
+    'Charcoal flecks and collapsed clay walls mark a woodland kiln yard.',
+    'mandai_kiln_workers', 'Mandai kiln workers', 'Kiln Keeper', [
+      ['mandai_kiln_peel', 'Wooden kiln peel', 8600, 'A long paddle scorched at the tip from tending the kiln.', 'arrow_shaft', 'sepia(0.65) brightness(0.7)'],
+      ['mandai_clay_vent', 'Clay kiln vent', 9800, 'A fired clay tube that carried air through the kiln wall.', 'pot', 'sepia(0.8) brightness(0.8)'],
+      ['mandai_charcoal_basket', 'Charcoal basket', 11400, 'A woven basket with soot still caught between its reeds.', 'lobster_pot', 'grayscale(0.65) brightness(0.7)'],
     ]],
   ['hermit_camp', 'Forest hermit\'s camp', 'Hermit\'s camp', 130, 'jade_bead', 951, 'Mandai Rainforest', [402, 182, 536, 276], '#7ab07a',
     'A clearing where a hermit once lived among the trees, growing herbs.',
@@ -135,8 +149,13 @@ const SITES = [
     ]],
 ];
 
+const SUPPLEMENTAL_DIG_ART = {
+  changi_village_dig: 'obj-kelong_dig',
+  mandai_kiln_dig: 'obj-plantation_dig',
+};
+
 export const DIG_SITES = SITES.map(([id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
-  id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title,
+  id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, art: SUPPLEMENTAL_DIG_ART[id],
   relics: relics.map(([rid, rname, value, rexamine, art, tint], i) => ({ id: rid, name: rname, value, examine: rexamine, artFrom: [art, tint],
     encrusted: `encrusted_${rid}`, weight: [55, 30, 15][i], level: level + 3 * i })),
 }));
@@ -165,6 +184,7 @@ export const RESTORE_XP_MULT = 4.5;
 export const RESTORE_TUNE = {
   kampong_ruins: 1.06, coastal_midden: 1.07, river_godowns: 1.07, ubin_dig: 1.07, fort_canning_dig: 1.08, kelong_dig: 1.08,
   plantation_dig: 1.02, hermit_camp: 0.94, old_shipyard: 0.87, stargazer_terrace: 0.84, buried_courtyard: 0.79, temasek_palace_dig: 0.82,
+  changi_village_dig: 1.08, mandai_kiln_dig: 1.02,
 };
 /** A relic of site `s` restored: its XP as listed (before the rates). */
 export const restoreXp = (s) => Math.round(RESTORE_XP_MULT * s.xp / RELIC_CHANCE * (RESTORE_TUNE[s.id] || 1));
@@ -178,6 +198,8 @@ export const museumPage = (setId) => `museum:${setId}`;
 
 // ---------------- Items ----------------
 const MATERIALS = {
+  glazed_tile_fragment: ['Glazed tile fragment', 82, 'A piece of painted floor tile from the old market.', ['molten_glass', 'hue-rotate(35deg) saturate(0.8)']],
+  kiln_clay: ['Kiln clay', 165, 'A scorched fragment of clay from an old charcoal kiln.', ['clay', 'brightness(0.7)']],
   pottery_shard: ['Pottery shard', 6, 'A broken bit of an old clay pot.', ['bowl', 'sepia(0.7) brightness(0.85)']],
   old_coin: ['Old coin', 30, 'A worn little coin. You can just make out its stamp.', ['coins', 'sepia(1) saturate(0.8) brightness(0.8)']],
   celadon_shard: ['Celadon shard', 70, 'A sea-green sliver of celadon glaze.', ['molten_glass', 'hue-rotate(70deg) saturate(0.8)']],

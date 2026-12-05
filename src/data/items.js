@@ -143,6 +143,10 @@ const RAW = {
   tembusu_logs: { name: 'Tembusu logs', icon: '🪵', value: 120, tags: ['log'], firemaking: 68, fmXp: 220, examine: 'Dense wood from a heritage tembusu.' },
   gelam_logs: { name: 'Gelam logs', icon: '🪵', value: 9, tags: ['log'], firemaking: 12, fmXp: 52, examine: 'Pale timber wrapped in layers of thin paperbark.' },
   sea_apple_logs: { name: 'Sea apple logs', icon: '🪵', value: 85, tags: ['log'], firemaking: 55, fmXp: 185, examine: 'Warm brown timber from a coastal sea apple.' },
+  simpoh_logs: { name: 'Simpoh logs', icon: '🪵', value: 8, tags: ['log'], firemaking: 10, fmXp: 45,
+    artFrom: ['angsana_logs', 'brightness(1.12)'], examine: 'Light simpoh wood suited to making arrow shafts.' },
+  nyatoh_logs: { name: 'Nyatoh logs', icon: '🪵', value: 143, tags: ['log'], firemaking: 70, fmXp: 236,
+    artFrom: ['tembusu_logs', 'saturate(1.2)'], examine: 'Dense reddish timber for durable shafts and hunting decoys.' },
   // ---- Endgame logs (Woodcutting 100-300) ----
   // They fletch the obsidian to eternal bows, staves, wands, rifles and
   // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
@@ -172,6 +176,10 @@ const RAW = {
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
   granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite. Used as flux when smelting Obsidian through Eternal bars.' },
   laterite: { name: 'Laterite', icon: '🟤', value: 18, examine: 'Rust-red earth hardened into stone. A kiln can fire it into bricks.' },
+  shale: { name: 'Shale', icon: '🪨', value: 22, tags: ['ore'], artFrom: ['sandstone', 'grayscale(0.75) brightness(0.76)'],
+    examine: 'A layered stone that can be fired into bricks at a kiln.' },
+  quartzite: { name: 'Quartzite', icon: '▫️', value: 105, tags: ['ore'], artFrom: ['quartz', 'sepia(0.25) brightness(0.92)'],
+    examine: 'A silica-rich stone that yields several lots of molten glass at a crafting table.' },
   quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
   // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----
   obsidian_shard: { name: 'Obsidian shard', icon: '⬛', value: 2400, examine: 'Glassy black rock from the Tekong Badlands. It smelts into obsidian.' },
@@ -346,6 +354,14 @@ const RAW = {
   coral_trout: { name: 'Coral trout', icon: '🐟', value: 250, heal: 16, examine: 'Steamed coral trout.' },
   raw_cobia: { name: 'Raw cobia', icon: '🐟', value: 120, tags: ['raw'], examine: 'A muscular cobia. Cook it first.' },
   cobia: { name: 'Cobia', icon: '🐟', value: 215, heal: 17, examine: 'Grilled cobia steak.' },
+  raw_tiger_barb: { name: 'Raw tiger barb', icon: '🐟', value: 37, tags: ['raw'], artFrom: ['raw_tilapia', 'sepia(0.65) saturate(1.5)'],
+    examine: 'A small freshwater fish with four dark bands.' },
+  grilled_tiger_barb: { name: 'Grilled tiger barb', icon: '🍽️', value: 70, heal: 8, artFrom: ['tilapia', 'brightness(0.9) saturate(1.1)'],
+    examine: 'Tiger barb grilled until the skin is crisp.' },
+  raw_sand_whiting: { name: 'Raw sand whiting', icon: '🐟', value: 91, tags: ['raw'], artFrom: ['raw_pomfret', 'saturate(0.5) brightness(1.09)'],
+    examine: 'A slim silver fish from sandy shallows.' },
+  steamed_sand_whiting: { name: 'Steamed sand whiting', icon: '🍽️', value: 161, heal: 14, artFrom: ['pomfret', 'brightness(1.1)'],
+    examine: 'A delicate white fish steamed until it flakes.' },
   raw_gourami: { name: 'Raw three-spot gourami', icon: '🐟', value: 22, tags: ['raw'], examine: 'A blue-green gourami with two dark spots and a dark eye.' },
   steamed_gourami: { name: 'Steamed gourami', icon: '🐟', value: 39, heal: 6, examine: 'A small gourami steamed with spring onions.' },
   raw_striped_mullet: { name: 'Raw striped mullet', icon: '🐟', value: 52, tags: ['raw'], examine: 'Silvery mullet with fine dark stripes running along its flank.' },

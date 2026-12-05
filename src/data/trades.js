@@ -196,6 +196,20 @@ export const FLETCH = [
   { result: 'bamboo_decoy', qty: 5, inputs: [['bamboo', 1], ['feather', 5]], level: 25, xp: 35, tool: 'knife' },
 ];
 
+// Turn common local woods into useful ammunition supplies at any bench.
+for (const [wood, level, qty, xp] of [
+  ['bamboo', 8, 20, 11], ['simpoh_logs', 10, 24, 14], ['angsana_logs', 22, 32, 25],
+  ['willow_logs', 30, 36, 37], ['teak_logs', 35, 38, 47], ['mangrove_logs', 40, 40, 57],
+  ['maple_logs', 45, 42, 70], ['mahogany_logs', 50, 45, 82], ['yew_logs', 60, 50, 105],
+  ['tembusu_logs', 68, 56, 123], ['nyatoh_logs', 70, 58, 132], ['magic_logs', 75, 60, 148],
+]) {
+  FLETCH.push({ result: 'arrow_shaft', qty, inputs: [[wood, 1]], level, xp, tool: 'knife' });
+}
+FLETCH.push(
+  { result: 'feather_lure', qty: 10, inputs: [['barbed_hooks', 10], ['feather', 10]], level: 25, xp: 40, tool: 'knife' },
+  { result: 'bamboo_decoy', qty: 10, inputs: [['nyatoh_logs', 1], ['feather', 10]], level: 70, xp: 156, tool: 'knife' },
+);
+
 // ---- Endgame fletching (Fletching 100-300): the bows, staves, wands, rifles
 // and crossbows that otherwise only drop, carved from the endgame logs ----
 // Rifles and crossbows also take the tier's bar (smithing.js), as do arrows.
