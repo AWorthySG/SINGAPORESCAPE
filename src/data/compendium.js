@@ -1078,7 +1078,7 @@ export const CHAPTERS = [
             '**Eat food**: never, or below 25%, 40% or 60% life.',
             '**What to fight**: anything, or one kind of monster near you. Anything attacking you is always fought.',
             '**Bosses** and **Champions**: fight them or skip them (one attacking you is always fought).',
-            '**Targets**: *Champs & bosses first* (even mid-fight, then anything else), *Champs & bosses only* (it goes looking for them; others only if they attack you), or *Nearest* (the closest by the walk there).',
+            '**Targets**: *Champs & bosses first* (even mid-fight, then anything else), *Champs & bosses only* (it goes looking for them; others only if they attack you), *Normal monsters first* (ordinary monsters first, with nearby champions and beatable bosses included as fallbacks), or *Nearest* (the closest by the walk there).',
             '**Boss attacks**: auto dodge steps out of red markers for you (each dodge trains Agility), or leave dodging to you.',
             '**Attack skills**: spend adrenaline on skills, or save it.',
           ] },

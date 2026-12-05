@@ -111,6 +111,26 @@ test('a half-beaten foe in reach is finished before a champion that turns up bes
   assert.equal(target(g), cur);
 });
 
+test('Normal monsters first hunts locally and keeps fighting a normal monster when a champion appears', (t) => {
+  const { g } = arena('swordsman');
+  const normal = foe(g, 1, 0);
+  const boss = foe(g, -10, 0, { id: 'goblin_warchief' });
+  g.autoCfg.priority = 'normal';
+  const seek = t.mock.method(g, '_autoSeekBoss', () => true);
+  g._autoBossTrip = { npc: boss, until: g.tickCount + 100 };
+  g.toggleAutoBattle(true);
+  g._autoBattleTick();
+  assert.equal(target(g), normal, 'a previous auto boss trip does not block the normal target');
+  assert.equal(g._autoBossTrip, null);
+  assert.equal(seek.mock.callCount(), 0, 'does not look for a distant boss');
+
+  const champ = foe(g, -1, 0);
+  champ.makeChampion(); champ.hp = champ.maxHp = 1e6;
+  const seen = run(g, 9);
+  assert.ok(!seen.includes(champ));
+  assert.equal(target(g), normal, 'the current normal monster stays the target');
+});
+
 test('the next foe is lined up as the current one falls, and auto battle turns straight to it', () => {
   const { g, p } = arena('swordsman');
   const first = foe(g, 1, 0, { hp: 2000 });

@@ -5819,6 +5819,7 @@ export class Game {
     const p = this.player;
     if (!this.autoBattle || !p.alive || this._driving) return;
     const bossTrip = this._followingBossTrip();
+    const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     // 0. Out of ammunition: stop rather than walking at targets it can't hit.
     const mode = this.combatMode();
     const wpnNoAmmo = !!getItem(this.equipment.get('weapon') || 'coins').equip?.noAmmo;   // pistols and shurikens
@@ -5921,7 +5922,7 @@ export class Game {
       // few ticks, and only when one is actually near).
       // (One already half beaten in reach is finished first: dropping it for the
       // champion beside it only left it to chase you through that fight.)
-      if (!bossTrip && this.autoCfg.priority !== false && !tgt.def.boss && !tgt.champion && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
+      if (!bossTrip && !normalFirst && this.autoCfg.priority !== false && !tgt.def.boss && !tgt.champion && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
         && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && (n.def.boss || n.champion)
           && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(12, this.attackRange() + 2))) {
         const up = this._autoPickTarget();
@@ -5935,7 +5936,7 @@ export class Game {
       // answered: the same call the pick makes, see autoflow.js, so the two
       // never flip-flop.)
       if (!bossTrip && !inRange && tgt.target !== p) {
-        const chosen = this.autoCfg.priority !== false && (tgt.def.boss || tgt.champion);
+        const chosen = !normalFirst && this.autoCfg.priority !== false && (tgt.def.boss || tgt.champion);
         const att = this.nearbyNpcs().find((n) => n !== tgt && n.alive && n.attackable && !n.ally && n.target === p
           && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(1, this.attackRange()) && (!chosen || mustAnswer(this, n)));
         if (att) { this._autoFight = null; this._autoLast = att; this.attackNpc(att); return; }
@@ -5993,14 +5994,14 @@ export class Game {
     // On a trip to a boss: only stop for the boss, a champion or something
     // attacking you, not every monster along the way.
     const trip = this._autoBossTrip;
-    if (trip && (!trip.npc.alive || this.tickCount > trip.until)) this._autoBossTrip = null;
+    if (trip && (normalFirst || !trip.npc.alive || this.tickCount > trip.until)) this._autoBossTrip = null;
     if (this._autoBossTrip && target && !target.def.boss && !target.champion && target.target !== p) {
       if (p.isMoving) return;
       target = null;
     }
     // "Bosses & champions first", and none in reach: go and find a boss on the map.
-    if (!(target && (target.def.boss || target.champion)) && this._autoSeekBoss()) return;
-    const weakPick = target && this._autoIsWeak(target);
+    if (!normalFirst && !(target && (target.def.boss || target.champion)) && this._autoSeekBoss()) return;
+    const weakPick = !normalFirst && target && this._autoIsWeak(target);
     if ((!target || weakPick) && this._autoTravel && p.isMoving) return;   // still on the way
     this._autoTravel = null;
     if ((!target || weakPick) && this.tickCount >= (this._autoHeadNext || 0)) {
@@ -6551,8 +6552,9 @@ export class Game {
     const cl = this.fightLevel();
     const wildZone = (x, y) => !!this.world.zoneAt(x, y)?.wilderness;
     const inWild = wildZone(p.x, p.y);
-    let best = null, bestScore = Infinity;
+    const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     const cands = [];
+    const eliteCands = normalFirst ? [] : cands;
     // Only monsters near you matter here, and pack counts only look at those (see nearbyNpcs).
     const near = this.nearbyNpcs();
     let packAt = null, bandLo;
@@ -6593,7 +6595,7 @@ export class Game {
       if (n.temporary) continue;
       if (this._autoNearDanger(n.x, n.y)) continue;   // beside something it ran from
       if (deadlyAt(this, n.x, n.y)) continue;          // in a region far above you (autoflow.js)
-      if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only) continue;
+      if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only && !normalFirst) continue;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;   // only the chosen monster type
       if (this._questTarget && n.npcId !== this._questTarget) continue;       // a quest hunt (e.g. rats for Pest Control)
@@ -6606,18 +6608,18 @@ export class Game {
         if (!inWild && wildZone(n.x, n.y)) continue;
         if (!this._autoCanBeat(n)) { this._autoSaySkip(n); continue; }
         // "Bosses & champions first": a boss outranks everything, even monsters already in reach.
-        { const tier = first ? -3000 : 0; cands.push({ n, score: d + tier, tier }); }
+        { const tier = first ? -3000 : 0; eliteCands.push({ n, score: d + tier, tier }); }
         continue;
       }
       // Then mini-bosses: gold-ringed champions within reach that you can take on.
       if (n.champion) {
-        if (this.autoCfg.champions === false && !only) continue;   // "Champions: Skip"
+        if (this.autoCfg.champions === false && !only && !normalFirst) continue;   // "Champions: Skip"
         // Auto quest leads: a champion's 30x-life fight would stall the quest, so one
         // that isn't attacking you is left alone while a quest is being followed.
         if (this.autoQuest) continue;
         if (!inWild && wildZone(n.x, n.y)) continue;
         if (!this._autoChampionOk(n)) continue;   // a slog you'd likely lose: leave it until you're stronger
-        { const tier = !first ? 0 : holds && !shootable(n, d) ? -500 : -2000; cands.push({ n, score: d + tier, tier }); }
+        { const tier = !first ? 0 : holds && !shootable(n, d) ? -500 : -2000; eliteCands.push({ n, score: d + tier, tier }); }
         continue;
       }
       if (only) continue;   // "Champions & bosses only"
@@ -6648,22 +6650,29 @@ export class Game {
     }
     // Something hitting you within reach before anything far that isn't (autoflow.js).
     favourAttackersInReach(this, cands, range);
-    // Nearest first by straight-line distance, then confirm a walkable route
-    // (and use its real length) so it never heads for something across water.
-    // The foe already marked as next keeps its place over a near tie.
-    for (const c of cands) if (c.n === this.autoNextFoe) c.score -= NEXT_STICK;
-    cands.sort((a, b) => a.score - b.score);
-    // Route checks are the costly part: only the best few candidates get one.
-    for (const { n, score, tier } of cands.slice(0, 4)) {
-      // Already in reach (or adjacent): no walking needed, so no route check.
-      if (chebyshev(p.x, p.y, n.x, n.y) <= Math.max(1, range)) { if (score < bestScore) { bestScore = score; best = n; } continue; }
-      const route = findPath(this.pathCfg(), this.playerTile(), n, { range: Math.max(1, range), maxNodes: 8000 });
-      if (!route.length) { this._autoSkip.set(n.entityId, this.tickCount + 40); continue; }
-      // Keep the priority tier (boss > something attacking you > champion > rest) over route length.
-      const real = route.length + tier - (n === this.autoNextFoe ? NEXT_STICK : 0);
-      if (real < bestScore) { bestScore = real; best = n; }
+    // With normal monsters first, try idle elites only after ordinary monsters
+    // and incoming attackers. A shorter walk to an elite can't beat that order.
+    for (const candidates of normalFirst ? [cands, eliteCands] : [cands]) {
+      let best = null, bestScore = Infinity;
+      for (const c of candidates) if (c.n === this.autoNextFoe) c.score -= NEXT_STICK;
+      candidates.sort((a, b) => a.score - b.score);
+      // Check the best few routes and temporarily skip those we couldn't reach.
+      const routeLimit = 4;
+      const reach = Math.max(1, range);
+      for (const { n, score, tier } of candidates.slice(0, routeLimit)) {
+        if (chebyshev(p.x, p.y, n.x, n.y) <= reach) {
+          if (score < bestScore) { bestScore = score; best = n; }
+          continue;
+        }
+        const route = findPath(this.pathCfg(), this.playerTile(), n, { range: reach, maxNodes: 8000 });
+        if (!route.length) { this._autoSkip.set(n.entityId, this.tickCount + 40); continue; }
+        const real = route.length + tier - (n === this.autoNextFoe ? NEXT_STICK : 0);
+        if (real < bestScore) { bestScore = real; best = n; }
+      }
+      // If a group has untested foes, check them on the next pick before falling back.
+      if (best || candidates.length > routeLimit) return best;
     }
-    return best;
+    return null;
   }
 
   /** Joystick / WASD: the held direction as an analogue vector (screen axes). */

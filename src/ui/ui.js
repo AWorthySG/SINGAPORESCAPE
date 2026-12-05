@@ -679,7 +679,7 @@ export class UI {
       const list = document.createElement('div');
       list.className = 'auto-set';
       // One labelled row per setting, its choices as a segmented control.
-      const row = (title, help, opts, cur, set) => {
+      const row = (title, help, opts, cur, set, locked = false) => {
         const r = document.createElement('div'); r.className = 'auto-set-row';
         r.innerHTML = `<div class="as-head"><b>${escapeHtml(title)}</b><span>${escapeHtml(help)}</span></div>`;
         const seg = document.createElement('div'); seg.className = 'as-seg';
@@ -687,6 +687,7 @@ export class UI {
           const btn = document.createElement('button');
           btn.className = 'as-opt' + (val === cur ? ' active' : '');
           btn.textContent = label;
+          btn.disabled = locked;
           btn.setAttribute('aria-pressed', val === cur ? 'true' : 'false');
           btn.addEventListener('click', () => { set(val); render(body); });
           seg.appendChild(btn);
@@ -704,12 +705,16 @@ export class UI {
       if (cfg.target && !near.has(cfg.target)) { try { near.set(cfg.target, getNpc(cfg.target).name); } catch { cfg.target = null; } }
       row('What to fight', 'monsters attacking you are always fought', [[null, 'Anything'], ...[...near].sort((x, y) => x[1].localeCompare(y[1])).slice(0, 12).map(([id, nm]) => [id, nm])],
         cfg.target, (v) => { cfg.target = v; });
-      row('Bosses', 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']], cfg.bosses !== false, (v) => { cfg.bosses = v; });
-      row('Champions', 'gold-ringed mini-bosses (one attacking you is always fought)', [[true, 'Fight them'], [false, 'Skip']], cfg.champions !== false, (v) => { cfg.champions = v; });
+      const normalFirst = cfg.priority === 'normal';
+      row('Bosses', normalFirst ? 'included in this target order' : 'take on bosses you can beat', [[true, 'Fight them'], [false, 'Skip']],
+        normalFirst || cfg.bosses !== false, (v) => { cfg.bosses = v; }, normalFirst);
+      row('Champions', normalFirst ? 'included in this target order' : 'gold-ringed mini-bosses (one attacking you is always fought)', [[true, 'Fight them'], [false, 'Skip']],
+        normalFirst || cfg.champions !== false, (v) => { cfg.champions = v; }, normalFirst);
       const tHelp = cfg.priority === 'only' ? 'only champions and bosses (it goes looking for them); others only if they attack you'
+        : normalFirst ? 'fight normal monsters first, with nearby champions and bosses as fallbacks'
         : cfg.priority !== false ? 'bosses and champions first, even mid-fight, then anything else' : 'the closest monster, by the walk there';
-      row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], [false, 'Nearest']],
-        cfg.priority === 'only' ? 'only' : cfg.priority !== false, (v) => { cfg.priority = v; });
+      row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
+        normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.autoNextFoe = null; });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
       row('Attack skills', 'spend adrenaline on your skills', [[true, 'Use them'], [false, 'Save adrenaline']], cfg.abilities, (v) => { cfg.abilities = v; });
       body.appendChild(list);
