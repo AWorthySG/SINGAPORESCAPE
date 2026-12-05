@@ -10,6 +10,7 @@ import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { chebyshev } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
 import { findPath } from '../engine/pathfinding.js';
+import { staggerFoe } from './combat.js';
 
 export const MECH_FIRST_TICKS = 10;   // ~6s into a fight before the first one
 export const MECH_EVERY_TICKS = 26;   // then one every ~15s (counted from when the last one ends)
@@ -268,7 +269,7 @@ export function mechAbilityUsed(game) {
   for (const n of active(game)) {
     const m = n.mech;
     if (!m || m.type !== 'cast' || !n.alive || chebyshev(p.x, p.y, n.x, n.y) > MECH_RANGE + 2) continue;
-    n.attackCooldown = Math.max(n.attackCooldown || 0, CAST_STAGGER);
+    staggerFoe(n, CAST_STAGGER);
     n.castT = 0;
     game.addHitsplat(n, 0, { text: 'Interrupted!' });
     game.spawnSparkle(n, '#7fd8ff', 16);

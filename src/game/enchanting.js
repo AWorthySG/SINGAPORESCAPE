@@ -49,6 +49,7 @@ import {
   procChance, PROC_KINDS, PROC_BUDGET, sideNames,
 } from '../data/enchanting.js';
 import { gainFaith } from './blessings.js';
+import { staggerFoe } from './combat.js';
 
 let roll = mulberry32((Date.now() ^ 0x5e1c4a77) >>> 0);
 /** Swap the generator (tests and the balance harness). */
@@ -574,7 +575,8 @@ function quake(game, blow, power) {
     quietHit(n, d);
     game.addHitsplat?.(n, d, { tint: col, aoe: true });
     if (!n.def?.boss) {
-      n.windup = 0; n.attackCooldown = Math.max(n.attackCooldown || 0, ticks * 2);
+      n.windup = 0;
+      staggerFoe(n, ticks * 2);
       game.addHitsplat?.(n, 0, { text: 'Stunned!' });
     }
     if (!n.target) n.target = p;

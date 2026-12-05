@@ -46,7 +46,7 @@ test('every article has a title, a one-line summary and a body', () => {
       const blocks = articleBlocks(a);
       assert.ok(blocks.length, `${a.id} has a body`);
       for (const b of blocks) {
-        assert.ok(typeof b === 'string' ? b.trim() : (b.list?.length || b.tip || b.keys?.length || b.table?.rows?.length), `${a.id} has no empty block`);
+        assert.ok(typeof b === 'string' ? b.trim() : (b.heading?.trim() || b.list?.length || b.tip || b.keys?.length || b.table?.rows?.length), `${a.id} has no empty block`);
         if (b.table) for (const r of b.table.rows) assert.equal(r.length, b.table.head.length, `${a.id}: a table row fits its head`);
       }
     }
@@ -55,7 +55,7 @@ test('every article has a title, a one-line summary and a body', () => {
 });
 
 test('the topics the guide promises are all there', () => {
-  for (const id of ['controls-keyboard', 'controls-phone', 'classes', 'weapon-grips', 'weakness', 'crits', 'abilities', 'prayers',
+  for (const id of ['controls-keyboard', 'controls-phone', 'classes', 'weapon-grips', 'weakness', 'crits', 'abilities', 'prayers', 'combat-debuffs',
     'monster-ranks', 'champions', 'bosses', 'boss-mechanics', 'world-bosses', 'drops', 'rare-table', 'clues', 'collection-log', 'pets',
     'gear-tiers', 'mastery', 'quality', 'enchanting', 'refining', 'upgrade-materials', 'carry-over', 'equip-best', 'salvage', 'offering-shrine',
     'golden-hours', 'skill-unlocks', 'skill-chains', 'auto-battle', 'auto-gather', 'auto-quest', 'focus-rested',
@@ -86,6 +86,7 @@ test('search finds articles by title and by body text', () => {
   // "kerambits" is only in the body of the grips article, and in the class table.
   assert.ok(ids('kerambits').includes('weapon-grips'), 'a word in the body');
   assert.ok(ids('tackle box').includes('weapon-grips'), 'the Fisher off-hand is documented with quivers');
+  assert.ok(ids('barbed hook').includes('combat-debuffs'), 'portrait effects can be found by name');
   assert.ok(!ARTICLE_BY_ID['weapon-grips'].title.toLowerCase().includes('kerambit'));
   // A word inside a generated table counts too (a station name).
   assert.ok(ids('Punggol Point').includes('mrt'));

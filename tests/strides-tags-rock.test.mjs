@@ -148,7 +148,7 @@ test("the target's tag sits above its health bar, clear of the monster", () => {
   const { g, foe, r, ctx, ox, oy } = fightScene(boar);
   r._drawOverheads(ox, oy, []);
   const tag = targetTag(g, foe);
-  assert.match(tag, /🩸2/, 'the wounds still show');
+  assert.doesNotMatch(tag, /🩸|☠/u, 'wounds are displayed on the portrait');
   const y = tagY(ctx, tag);
   assert.ok(y !== null, 'the tag is drawn');
   const c = foe.renderCenter(), cy = c.y - oy, sc = foe.def.scale || 1;
@@ -158,7 +158,7 @@ test("the target's tag sits above its health bar, clear of the monster", () => {
   assert.ok(y - TAG_H / 2 >= 0, 'still on screen');
 });
 
-test('both race badge render paths show the caption and combat cues', (t) => {
+test('both race badge render paths show the caption and matchup', (t) => {
   const boar = Object.keys(NPCS).find((k) => NPCS[k].family === 'wild_boar' && !NPCS[k].boss);
   const { g, foe, r, ctx, ox, oy } = fightScene(boar);
   g.raceMatchup = () => 'strong';
@@ -185,7 +185,7 @@ test('both race badge render paths show the caption and combat cues', (t) => {
   assert.equal(pictures.length, 1);
   const [image] = pictures;
   assert.equal(image.src, 'assets/icons/race-beast.webp');
-  assert.ok(ctx.texts.some(({ s }) => s === '🐾 Beast ▲ 🩸2'));
+  assert.ok(ctx.texts.some(({ s }) => s === '🐾 Beast ▲'));
   assert.equal(painted.length, 0);
 
   Object.assign(image, { complete: true, naturalWidth: 96, naturalHeight: 96 });
@@ -193,7 +193,7 @@ test('both race badge render paths show the caption and combat cues', (t) => {
   r._drawOverheads(ox, oy, []);
   assert.deepEqual(painted, [{ image, w: 15, h: 15 }]);
   assert.equal(pictures.length, 1, 'the loaded image is reused');
-  assert.ok(ctx.texts.some(({ s }) => s === 'Beast ▲ 🩸2'));
+  assert.ok(ctx.texts.some(({ s }) => s === 'Beast ▲'));
   assert.ok(!ctx.texts.some(({ s }) => s.includes('🐾')));
 });
 

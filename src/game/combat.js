@@ -1,5 +1,5 @@
 // Combat math, modelled on Old School RuneScape's accuracy / max-hit formulas
-// (simplified: melee only, no prayer/potions). Pure functions.
+// (simplified: melee only, no prayer/potions).
 import { randInt } from '../core/utils.js';
 import { spellBaseHit, ELEMENTS } from '../data/magic.js';
 import { BOSS_TYPES, BLUNT_TYPES } from '../data/bossTypes.js';
@@ -131,6 +131,13 @@ export const WEAKNESS_BONUS = { dmg: 1.25 };
 // stronger). It sits with the other shared damage multipliers (game.js
 // _offensiveMods, the Stats tab, the Merchant's allies), so class balance is unchanged.
 export const CLASS_POWER = 1.2;
+
+/** Delay regular attacks and track the active stagger independently of attack cadence. */
+export function staggerFoe(foe, ticks) {
+  foe.attackCooldown = Math.max(foe.attackCooldown || 0, ticks);
+  foe.stunTicks = Math.max(foe.stunTicks || 0, ticks);
+}
+
 // Brawler: every blow tears an Open Wound in the foe; each stack makes it take
 // `per` more damage (from you), up to `max` stacks. Stacks fade once the Brawler
 // has left it alone for `fadeTicks` ticks (about 8 s).

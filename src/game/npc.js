@@ -78,6 +78,7 @@ export class NPC extends Character {
 
     this.target = null;           // current foe (the player)
     this.attackCooldown = 0;      // ticks until next attack
+    this.stunTicks = 0;
     // Authored arrivals (`noDice`, e.g. Archaeology's curator and Transit
     // Road's cast) start predictably and leave the seeded world rolls alone.
     this.wanderCooldown = this.def.noDice ? 5 : randInt(2, 8);
@@ -203,6 +204,7 @@ export class NPC extends Character {
     if (this.ally) { mercTick(game, this); return; }   // a Merchant's mercenary
     if (this.recentDmg) this.recentDmg = this.recentDmg < 1 ? 0 : this.recentDmg * HEAL_WINDOW_DECAY;
     if (this.attackCooldown > 0) this.attackCooldown--;
+    if (this.stunTicks > 0) this.stunTicks--;
     if (this.repathCooldown > 0) this.repathCooldown--;
     if (this.aggroRetry > 0) this.aggroRetry--;
     if (this.combatLatch > 0) this.combatLatch--;
@@ -403,6 +405,7 @@ export class NPC extends Character {
     this.progress = 0;
     this.moving = false;
     this.attackCooldown = 0;
+    this.stunTicks = 0;
     this.combatLatch = 0;
     this._splashSplat = this._periodicSplat = undefined;
     this.enraged = false;

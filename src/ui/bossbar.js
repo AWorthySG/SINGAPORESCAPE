@@ -14,6 +14,7 @@ import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails } from '../render/worldlabels.js';
 import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
+import { foeDebuffs } from '../game/debuffs.js';
 
 /** Life read-out: "999.9M · 99.9%" (short numbers; percent to one decimal,
  *  never "0.0%" while it is still alive, nor "100.0%" once it is hurt). */
@@ -84,12 +85,17 @@ export function battleBarFoe(game) {
   return focus?.kind === 'npc' && focus.ref.alive && focus.ref.attackable && focus.ref.champion ? focus.ref : null;
 }
 
+/** A separately selected foe while the encounter card stays pinned. */
+export function battleBarTarget(game, foe) {
+  const selected = game.player?.target;
+  return foe && selected !== foe && selected?.alive && selected.attackable ? selected : null;
+}
+
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
   const armour = bossTypeOf(def);
-  const selected = game.player?.target;
-  const target = selected !== boss && selected?.attackable ? selected : null;
+  const target = battleBarTarget(game, boss);
   return {
     kind: boss.champion ? 'champion' : def.boss ? 'boss' : 'normal',
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
@@ -101,6 +107,8 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     hazard: !!game.hazards?.some((h) => h.npc === boss && !h.safe),
     target: target?.name ?? null,
     targetChampion: !!target?.champion,
+    debuffs: foeDebuffs(game, boss),
+    targetDebuffs: target ? foeDebuffs(game, target) : [],
     enraged: !!boss.enraged,
     // Its armour type and the one-line hint on how to beat it (bossTypes.js).
     armourType: armour ? { name: armour.name, icon: armour.icon, hint: armour.hint } : null,
@@ -121,17 +129,70 @@ function parts(ui) {
   nameEl.innerHTML = '<b class="bb-name"></b><span class="bb-lvl"></span>';
   ui._bb = {
     portrait: q('#boss-bar-portrait'),
+    debuffs: q('#boss-bar-debuffs'),
     name: nameEl.querySelector('.bb-name'),
     lvl: nameEl.querySelector('.bb-lvl'),
     mech: q('#boss-bar-mech'),
     hazard: q('#boss-bar-hazard'),
     target: q('#boss-bar-target'),
+    targetPortrait: q('#boss-bar-target-portrait'),
+    targetName: q('#boss-bar-target-name'),
+    targetDebuffs: q('#boss-bar-target-debuffs'),
     life: q('#boss-bar-life'),
     cast: q('#boss-bar-cast'),
     info: q('#boss-bar-info'),
     threat: null, threatAt: -99, castFor: null, sig: '',
   };
   return ui._bb;
+}
+
+const VISIBLE_DEBUFFS = 2;
+
+/** One guide button for a foe's debuffs. Its text includes overflow and every count. */
+function renderDebuffGroup(button, name, debuffs) {
+  if (!button) return;
+  button.classList.toggle('hidden', !debuffs.length);
+  if (!debuffs.length) return;
+  const summary = debuffs.map(({ name, stacks }) => `${name}${stacks > 1 ? ` ×${stacks}` : ''}`).join(', ');
+  const title = `Debuffs on ${name} · ${summary}`;
+  if (button.title === title) return;
+  button.title = title;
+  button.setAttribute('aria-label', `${title}. Open Combat Debuffs.`);
+  const badges = debuffs.slice(0, VISIBLE_DEBUFFS).map(({ icon, stacks }) => {
+    const badge = document.createElement('span');
+    badge.className = 'bb-debuff';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = icon;
+    if (stacks > 1) {
+      const count = document.createElement('b');
+      count.textContent = stacks;
+      badge.appendChild(count);
+    }
+    return badge;
+  });
+  if (debuffs.length > VISIBLE_DEBUFFS) {
+    const more = document.createElement('span');
+    more.className = 'bb-debuff bb-debuff-more';
+    more.setAttribute('aria-hidden', 'true');
+    more.textContent = `+${debuffs.length - VISIBLE_DEBUFFS}`;
+    badges.push(more);
+  }
+  button.replaceChildren(...badges);
+}
+
+function renderPortrait(button, foe, owner) {
+  const pr = portraitFor(foe.npcId, foe.def);
+  button.setAttribute('aria-label', `Open ${foe.name} in the Monster Codex`);
+  const img = button.querySelector('.bp-img');
+  img.textContent = pr ? '' : 'i';
+  img.style.backgroundImage = '';
+  if (pr) cutoutPortrait(pr.src, (src) => {
+    if (owner() === foe) img.style.backgroundImage = `url("${src}")`;
+  });
+  img.style.backgroundPosition = pr ? pr.pos : '';
+  img.style.backgroundSize = pr?.size || '';
+  img.style.filter = pr?.tint || '';
+  setText(button.querySelector('.bp-badge'), foe.champion ? '★' : foe.def?.boss ? '♛' : '');
 }
 
 /** Draw `boss` into the bar. Cheap: text and classes change only when they
@@ -158,8 +219,18 @@ export function renderBossBar(ui, boss) {
   setText(b.lvl, m.level);
   setText(b.life, m.life);
   b.hazard.classList.toggle('hidden', !m.hazard);
-  const targetText = m.target ? `Target: ${m.target}` : '';
-  setText(b.target, targetText);
+  const target = battleBarTarget(g, boss);
+  b.target?.classList.toggle('hidden', !target);
+  setText(b.targetName, target ? `Target: ${m.target}` : '');
+  renderDebuffGroup(b.debuffs, boss.name, m.debuffs);
+  renderDebuffGroup(b.targetDebuffs, m.target, m.targetDebuffs);
+  if (ui._targetPortraitFor !== target) {
+    ui._targetPortraitFor = target;
+    if (target && b.targetPortrait) {
+      b.targetPortrait.title = `Open ${target.name} in the Monster Codex`;
+      renderPortrait(b.targetPortrait, target, () => ui._targetPortraitFor);
+    }
+  }
   ui.el.bossBarFill.style.width = `${m.pct}%`;
   // Race, weakness, armour and wounds are available from the portrait.
   const info = boss.attackable ? foeDetails(g, boss) : '';
@@ -207,20 +278,7 @@ export function renderBossBar(ui, boss) {
   }
   if (ui._bossPortraitFor !== boss) {
     ui._bossPortraitFor = boss;
-    const pr = portraitFor(boss.npcId, boss.def);
-    if (pe) {
-      pe.setAttribute('aria-label', `Open ${boss.name} in the Monster Codex`);
-      const img = pe.querySelector('.bp-img');
-      img.textContent = pr ? '' : 'i';
-      img.style.backgroundImage = '';
-      if (pr) cutoutPortrait(pr.src, (src) => {
-        if (ui._bossPortraitFor === boss) img.style.backgroundImage = `url("${src}")`;
-      });
-      img.style.backgroundPosition = pr ? pr.pos : '';
-      img.style.backgroundSize = pr?.size || '';   // framed to the creature's painted area
-      img.style.filter = pr?.tint || '';   // a borrowed picture, recoloured
-      pe.querySelector('.bp-badge').textContent = boss.champion ? '★' : boss.def.boss ? '♛' : '';
-    }
+    if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same
   // keyframes take turns: switching the animation's name restarts it, where

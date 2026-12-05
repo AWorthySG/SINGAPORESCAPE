@@ -6,6 +6,7 @@
 //   'text'                       a paragraph; **bold**, and [[article-id]] or
 //                                [[article-id|words]] for a link to another article
 //   { list: [...] }              a bulleted list (each item marked up the same way)
+//   { heading: 'text' }          a subsection heading
 //   { keys: [[key, what], ...] } a table of keys and what they do
 //   { table: { head, rows } }    a table (plain cells)
 //   { tip: 'text' }              a note in a box
@@ -18,6 +19,7 @@
 // Kept free of the DOM so the tests can check it headlessly.
 import { KEYBOARD_GROUPS } from './keyboard.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
+import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from './items.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
@@ -118,6 +120,11 @@ const oneIn = (p) => (p <= 0 ? '-' : p >= 0.1 ? pct(p) : `1 in ${num(Math.round(
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const weaponName = (t) => cap(WEAPON_TYPE_NAMES[t] || t);
 const itemName = (id) => (ITEMS[id] ? getItem(id).name : id);
+const DEBUFF_GROUPS = [
+  ['damage', 'Damage over time and bursts'],
+  ['control', 'Movement and attacks'],
+  ['vulnerability', 'Damage taken and armour'],
+];
 
 // ---------------- Tables worked out from the game's data ----------------
 
@@ -534,7 +541,19 @@ export const CHAPTERS = [
           'Only aggressive monsters attack you on sight, and only one wandering monster at a time attacks you unprovoked. A monster you attack always fights back.',
           'Eat food to heal (F eats the first food in your bag); better food heals more. Your life also creeps back on its own.',
         ],
-        see: ['weakness', 'crits', 'monster-armour', 'abilities'],
+        see: ['weakness', 'crits', 'monster-armour', 'abilities', 'combat-debuffs'],
+      },
+      {
+        id: 'combat-debuffs', title: 'Combat Debuffs',
+        summary: 'What each combat debuff does, how to apply it, and which effects stack.',
+        body: [
+          'Debuff badges by the combat portraits show which effects are active. A number on a badge counts its active stacks.',
+          ...DEBUFF_GROUPS.flatMap(([group, heading]) => [
+            { heading },
+            () => ({ list: DEBUFFS.filter((effect) => effect.group === group).map(({ icon, name, desc }) => `${icon} **${name}**. ${desc}`) }),
+          ]),
+        ],
+        see: ['weakness', 'abilities', 'monster-armour', 'enchanting', 'boss-mechanics'],
       },
       {
         id: 'weakness', title: 'Weaknesses, races and elements',
@@ -549,7 +568,7 @@ export const CHAPTERS = [
           'Every spell also blasts the area round its target for the same damage. Earth\'s cracks count for every hit you land on that foe, whatever you hit it with.',
           'The **Priest** and the **Zealot** have elements of their own and cast only those: the Priest the Light path (Radiance, Grace, Judgement, Sanctuary: dazzling, warding, judging the hurt and healing), the Zealot the Flame path (Holy Fire, Wrath, Ash, Blood: brands that burst, stored wrath, cinders and life paid for much harder hits; the Zealot\'s Blood is its own, not the Wizard\'s). The Wizard and the Sorcerer cast the seven above.',
         ],
-        see: ['monster-armour', 'codex-mastery'],
+        see: ['monster-armour', 'codex-mastery', 'combat-debuffs'],
       },
       {
         id: 'monster-armour', title: 'Monster armour and armour pierce',
@@ -1543,6 +1562,7 @@ export function linksIn(text) {
 /** A block's marked-up strings (paragraph, list items, tip, key descriptions). */
 function blockStrings(b) {
   if (typeof b === 'string') return [b];
+  if (b.heading) return [b.heading];
   if (b.list) return b.list;
   if (b.tip) return [b.tip];
   if (b.keys) return b.keys.flat();
