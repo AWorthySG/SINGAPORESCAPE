@@ -122,7 +122,7 @@ export const ABILITIES = [
   // ---- Shared ----
   { ...C, id: 'brace', name: 'Brace', icon: '🛡️', cd: 6, kind: 'guard', guardTicks: 4, reduce: 0.5, counter: 0.3, desc: 'Halve incoming damage for 4 ticks and strike back 30% of every blow — counter heavy blows.' },
   { id: 'second_wind', name: 'Second Wind', key: 'V', icon: '💚', cost: 0, cd: 60, kind: 'heal', tier: 'basic',
-    unlock: 1, healFrac: 0.25, desc: 'Recover a quarter of your life in an instant (36s cooldown).' },
+    unlock: 1, healFrac: 0.25, desc: 'Recover a quarter of your life in an instant.' },
   // ---- Ultimates ----
   { ...B, id: 'onslaught', name: 'Onslaught', icon: '⚡', mode: 'melee', hits: 4, dmgMul: 0.9, guaranteed: true, bleed: 0.1,
     desc: 'Ultimate: four heavy strikes (~0.9x each) that leave the foe bleeding and spend all your adrenaline.' },
@@ -307,6 +307,9 @@ ABILITIES.push(...professionSkills);
 // already lashes everything in reach).
 export const AOE_TILES = 3;
 for (const a of ABILITIES) {
+  // Use the same shorter cooldown for the action bar, skill guide and combat.
+  // Round to a whole tick, saving at least one tick wherever possible.
+  a.cd = Math.max(1, Math.min(a.cd - 1, Math.round(a.cd * 0.8)));
   if (a.key === 'B' && a.kind === 'attack' && !a.sweep) { a.aoe = AOE_TILES; a.desc += ` Hits every monster within ${AOE_TILES} tiles of the target too.`; }
 }
 
