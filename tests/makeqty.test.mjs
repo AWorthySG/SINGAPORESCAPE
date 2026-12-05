@@ -155,7 +155,7 @@ test('smelting 1 bar uses one lot of ore and says so', () => {
   assert.ok(r.said.some((m) => /^You smelt [12] bronze bars?/.test(m)), r.said.join(' | '));
 });
 
-test('endgame smelting needs one limestone per bar, including in Smelt all', () => {
+test('endgame smelting needs one granite per bar, including in Smelt all', () => {
   const g = newGame(), furnace = station(g, 'furnace');
   const obsidian = SMELT.find((recipe) => recipe.result === 'obsidian_bar');
   standBy(g, furnace);
@@ -164,16 +164,18 @@ test('endgame smelting needs one limestone per bar, including in Smelt all', () 
   g.inventory.add('obsidian_shard', 2);
   g.inventory.add('coal', 20);
   g.inventory.add('fine_ash', 1);
+  g.inventory.add('limestone', 1);
   g.startSmelt(obsidian, furnace, Infinity);
   oneTick(g);
   assert.equal(g.inventory.count('obsidian_bar'), 0);
 
-  g.inventory.add('limestone', 1);
+  g.inventory.add('granite', 1);
   g.startAll('smelt', furnace);
   oneTick(g);
   assert.ok(g.inventory.count('obsidian_bar') >= 1);
   assert.equal(g.inventory.count('obsidian_shard'), 1);
-  assert.equal(g.inventory.count('limestone'), 0);
+  assert.equal(g.inventory.count('granite'), 0);
+  assert.equal(g.inventory.count('limestone'), 1);
   assert.equal(g.inventory.count('fine_ash'), 1);
   assert.equal(g.inventory.count('coal'), 20);
 });

@@ -45,7 +45,7 @@ const OLD_SMELTING_RECIPE_KEYS = new Map(SMELT.filter(({ result }) => Object.has
   .flatMap(({ result, inputs }) => {
     const [ore, ash] = OLD_SMELTING_INPUTS[result];
     const current = craftingRecipeKey('smithing', result, inputs);
-    return ['coal', ash].map((flux) => [
+    return ['coal', ash, 'limestone'].map((flux) => [
       craftingRecipeKey('smithing', result, [{ id: ore }, { id: flux }]), current,
     ]);
   }));

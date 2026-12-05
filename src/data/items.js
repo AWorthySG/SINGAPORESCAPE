@@ -167,10 +167,10 @@ const RAW = {
   gold_ore: { name: 'Gold ore', icon: '🟡', value: 150, examine: 'A glittering nugget of gold.' },
   // ---- More mining materials ----
   clay: { name: 'Clay', icon: '🟫', value: 6, examine: 'Soft clay, handy for crafting.' },
-  limestone: { name: 'Limestone', icon: '⬜', value: 10, examine: 'A block of pale limestone. Used as flux when smelting Obsidian through Eternal bars.' },
+  limestone: { name: 'Limestone', icon: '⬜', value: 10, examine: 'A block of pale limestone.' },
   silver_ore: { name: 'Silver ore', icon: '⚪', value: 60, examine: 'Refines into shining silver.' },
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
-  granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite.' },
+  granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite. Used as flux when smelting Obsidian through Eternal bars.' },
   laterite: { name: 'Laterite', icon: '🟤', value: 18, examine: 'Rust-red earth hardened into stone. A kiln can fire it into bricks.' },
   quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
   // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----
