@@ -841,8 +841,8 @@ for (const [k, roundStr, value] of [['bronze', 2, 1], ['iron', 3, 3], ['steel', 
   const where = ['bronze', 'iron'].includes(k) ? 'Sold at the General Store and the Archery Emporium, or smithed'
     : ['steel', 'mithril', 'adamant', 'rune'].includes(k) ? 'Sold at the Archery Emporium, or smithed' : 'Only smithed';
   RAW[`${k}_rounds`] = { name: `${n} rounds`, icon: '🔫', value, stackable: true, tags: ['ammo'], roundStr,
-    examine: `${n} rounds for Pistolers' pistols and Snipers' rifles: +${roundStr} shot power on top of the gun's own. `
-      + `They load into your ammo slot, and the gun reloads from the best rounds in your pack. A pistol uses one up about every 20 shots, a rifle about every 5. `
+    examine: `${n} rounds for pistols, sniper rifles and service carbines: +${roundStr} shot power on top of the gun's own. `
+      + `They load into your ammo slot, and the gun reloads from the best rounds in your pack. A pistol uses one up about every 20 shots, a sniper rifle every 5, and a service carbine every 8. `
       + `${where} (20 from ${aOrAn(`${k} bar`)})${RAW[`${k === 'obsidian' ? 'dragon' : k}_arrow`] ? `; monsters that drop ${k === 'obsidian' ? 'dragon' : k} arrows drop these for gun users instead` : ''}.` };
 }
 RAW.empyrean_rounds.artFrom = ['eternal_rounds', EMPYREAN_TINT];
@@ -852,7 +852,7 @@ for (const [id, name, special, effect] of [
   ['frost_rounds', 'Frost rounds', 'frost', 'one hit in five chills the foe, slowing it for 3s'],
   ['shock_rounds', 'Shock rounds', 'shock', 'one hit in five arcs into a foe nearby for half the hit'],
 ]) RAW[id] = { name, icon: '🔫', value: 80, stackable: true, tags: ['ammo'], roundStr: 16, special,
-  examine: `Special rounds for pistols and sniper rifles, as strong as rune rounds (+16 shot power), and ${effect}. `
+  examine: `Special rounds for pistols, sniper rifles and service carbines, as strong as rune rounds (+16 shot power), and ${effect}. `
     + 'Sold at the Archery Emporium and found in treasure caskets; they are never smithed.' };
 // Ranged armour sets above dragonhide.
 for (const [tier, label, lvl, mult, vmul] of [['starhide', 'Starhide', 120, 3.5, 30], ['eternalhide', 'Eternal hide', 250, 8, 300]]) {
@@ -1074,6 +1074,9 @@ for (const { k, n, ra, m, v } of _METALS) {
     delivery_bag: { attack: r(5.2 * m + 1), strength: r(6.4 * m + 1), speed: 8 },
     workbook: { magic: r(4.5 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     clipboard: { attack: r(6 * m), strength: r(7 * m), defence: r(3 * m), speed: 5 },
+    patrol_baton: { attack: r(6.8 * m), strength: r(6 * m), defence: r(2 * m), speed: 5 },
+    service_carbine: { ranged: r(8.5 * m + 2), speed: 5 },
+    folding_umbrella: { attack: r(6 * m), strength: r(6.5 * m), speed: 5 },
   };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
@@ -1082,7 +1085,8 @@ for (const { k, n, ra, m, v } of _METALS) {
     RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
       examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : p.desc,
       equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
-        range: p.style === 'ranged' ? 8 : p.style === 'magic' ? 8 : 2, ...(p.style === 'ranged' && { noAmmo: true }) } };
+        range: p.weapon === 'service_carbine' ? 9 : p.weapon === 'folding_umbrella' ? 3 : p.style === 'melee' ? 2 : 8,
+        ...(p.style === 'ranged' && { noAmmo: true }) } };
   }
 }
 
@@ -1338,7 +1342,7 @@ for (const [id, extra] of Object.entries(OFFENCE_EXTRA)) {
 // items, so the grip keeps in step if they are retuned. The grip is part of the
 // weapon's bonuses (tooltips, Equip best and the Stats tab all see it) and is
 // also kept as `grip` so the tooltip can name it.
-export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'crossbow', 'rifle', 'katana', 'warhammer', '2h_sword', 'halberd', 'claws']);
+export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'crossbow', 'rifle', 'service_carbine', 'katana', 'warhammer', '2h_sword', 'halberd', 'claws']);
 // These weapons take a real quiver in the off-hand. Their grip supplies
 // Defence and life while the worn quiver supplies its own offensive bonuses.
 export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow', 'crossbow']);
@@ -1431,7 +1435,7 @@ for (const gear of CLASS_EQUIPMENT) {
   const fightingStats = accessoryStats(fightStyle, power);
   if (classId === 'delivery_rider') delete fightingStats.dance;
   RAW[id] = { name, icon, value, classEquipment: true,
-    examine: `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1))}'s fighting style.`,
+    examine: `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1)).replace(/^The /, '')}'s fighting style.`,
     equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
       bonuses: { ...fightingStats, ...traits, defence: defence + (traits.defence || 0) } } };
 }

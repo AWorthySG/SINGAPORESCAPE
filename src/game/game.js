@@ -3787,7 +3787,7 @@ export class Game {
     const fancy = mods.spec || mods.ability;
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     const splashAt = fisherRod && !fancy ? npc.tile() : null;
-    this._swingToward(this.player, npc, fisherRod ? mods.ability?.id : null);
+    this._swingToward(this.player, npc, fisherRod || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
     // of a full arrow (half its old reach is the trade, see items.js).
@@ -4272,7 +4272,7 @@ export class Game {
    *  clock, while bullets and thrown weapons have their own effects. */
   _shotKind(wpn) {
     if (wpn?.weaponType === 'casting_rod') return 'rod_hook';
-    return wpn?.coins ? 'coin' : wpn?.weaponType === 'pistol' || wpn?.weaponType === 'rifle' ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
+    return wpn?.coins ? 'coin' : Rounds.GUN_TYPES.has(wpn?.weaponType) ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = color === '#ffd24a', extra = null) {
@@ -4304,7 +4304,7 @@ export class Game {
       thrown,
       ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
-      gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...appearance });
+      gun: kind === 'bullet' ? this.weaponType() : null, ...appearance });
     return life;
   }
 

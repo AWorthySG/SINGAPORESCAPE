@@ -1,4 +1,4 @@
-// Gun ammunition: rounds for pistols and sniper rifles.
+// Gun ammunition: rounds for pistols, sniper rifles and service carbines.
 //
 // Guns load rounds into their own ammo slot (Equipment.ammo, a stack of one
 // kind of rounds), apart from the ten gear slots, so a stack of rounds never
@@ -18,9 +18,9 @@ import { getItem, ITEMS } from '../data/items.js';
 import { CLASS_BY_ID, SECONDARY_WEAPON } from '../data/classes.js';
 
 /** The weapon types that fire rounds. */
-export const GUN_TYPES = new Set(['pistol', 'rifle']);
+export const GUN_TYPES = new Set(['pistol', 'rifle', 'service_carbine']);
 /** The chance that one shot uses up a round, by gun type. */
-export const ROUND_SPEND = { pistol: 0.05, rifle: 0.2 };
+export const ROUND_SPEND = { pistol: 0.05, rifle: 0.2, service_carbine: 0.125 };
 /** Rounds loaded into a new Pistoler's or Sniper's ammo slot, and handed once
  *  to a gun user from before rounds (see grantStarterRounds). */
 export const STARTER_ROUNDS = 999;
@@ -83,7 +83,7 @@ export function loadRounds(game, index, { quiet = false } = {}) {
   game.inventory.removeAt(index, qty);
   if (cur && cur.id !== id && cur.qty > 0) game.inventory.add(cur.id, cur.qty);
   eq.setAmmo(id, (cur && cur.id === id ? cur.qty : 0) + qty);
-  if (!quiet) game.msg(`You load ${qty} ${getItem(id).name.toLowerCase()} into your ammo slot.${isGunId(eq.get('weapon')) ? '' : ' Only guns (pistols and sniper rifles) fire rounds.'}`);
+  if (!quiet) game.msg(`You load ${qty} ${getItem(id).name.toLowerCase()} into your ammo slot.${isGunId(eq.get('weapon')) ? '' : ' Only guns fire rounds.'}`);
   return true;
 }
 

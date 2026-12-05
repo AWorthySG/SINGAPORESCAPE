@@ -21,13 +21,19 @@ export const PROFESSIONS = [
   // Keep the weapon key for existing saves, upgrades and loot tables.
   { id: 'civil_servant', name: 'Civil Servant', weapon: 'clipboard', style: 'melee', armour: 'plate', secondary: 'toya',
     weaponLabel: 'briefcase', weaponName: 'briefcases', icon: '💼', desc: 'Build Resolve by holding your ground under pressure, then swing a top-secret briefcase to close the case.' },
+  { id: 'policeman', name: 'Policeman', weapon: 'patrol_baton', style: 'melee', armour: 'plate', secondary: 'toya',
+    weaponName: 'patrol batons', icon: '🛡️', desc: 'Build Composure by landing baton strikes and blocking blows. Spend it to stun a target or break up a crowd.' },
+  { id: 'ns_regular', name: 'NS Regular', weapon: 'service_carbine', style: 'ranged', armour: 'hide', secondary: 'crossbow',
+    weaponName: 'service carbines', icon: '🎯', desc: 'Keep fire on one target to build Focus. Load rounds for stronger shots, then spend Focus on precision fire or a three-shot burst.' },
+  { id: 'unemployed', name: 'The Unemployed', weapon: 'folding_umbrella', style: 'melee', armour: 'leather', secondary: 'parang',
+    weaponName: 'folding umbrellas', icon: '🌂', desc: 'Build Ingenuity with an improvised umbrella. Use it to crack armour, shelter from a hit, or sweep through nearby foes.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
 
 const materials = {
   thread_spool: ['wool', 3], delivery_bag: ['wool', 4],
-  workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2],
+  workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2], folding_umbrella: ['wool', 3],
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

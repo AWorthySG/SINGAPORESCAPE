@@ -36,7 +36,7 @@ const IMPACT_BY_WEAPON = {
   claws: 'blade', katana: 'blade', halberd: 'blade', parang: 'blade', kerambit: 'blade', fan: 'blade',
   mace: 'blunt', warhammer: 'blunt', toya: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt',
   spear: 'pierce', shortbow: 'pierce', longbow: 'pierce', crossbow: 'pierce', shuriken: 'pierce', chakram: 'pierce',
-  pistol: 'bullet', rifle: 'bullet',
+  pistol: 'bullet', rifle: 'bullet', service_carbine: 'bullet',
   staff: 'magic', wand: 'magic', orb: 'magic', censer: 'magic',
   whip: 'whip',
   cane: 'coin',   // a Merchant throws money

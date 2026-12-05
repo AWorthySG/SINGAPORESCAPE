@@ -3501,19 +3501,20 @@ body.reduce-motion .nl-card { animation: none; }
   #sidepanel.sheet-full:not(.collapsed), #sidepanel.wide.sheet-full:not(.collapsed) { height: 85dvh; }
 }
 /* Battle strip and XP display. Encounter warnings open a row below the life track. */
-body #boss-bar { gap: 6px; padding: 3px 8px 3px 4px; border-radius: 9px; width: min(320px, 64vw); align-items: center; }
+body #boss-bar { gap: 6px; padding: 3px 8px 3px 4px; border-radius: 9px; width: min(344px, 64vw); align-items: center; }
 body #boss-bar.threat-easy, body #boss-bar.threat-easy.warn { border-color: var(--aw-grass); }
 body #boss-bar.threat-even, body #boss-bar.threat-even.warn { border-color: var(--aw-sun); }
 body #boss-bar.threat-danger, body #boss-bar.threat-danger.warn { border-color: var(--aw-accent); }
 body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait {
-  width: 26px; height: 26px; margin: 0; padding: 0; border-radius: 6px; overflow: hidden; align-self: center;
+  width: 46px; height: 46px; margin: 0; padding: 0; border-radius: 7px; overflow: hidden; align-self: center;
   border: 2px solid var(--aw-ink); box-shadow: none; background: var(--aw-muted);
 }
 body #boss-bar #boss-bar-portrait:focus-visible { outline: 2px solid var(--hud-gold, var(--aw-sun)); outline-offset: 1px; }
 body #boss-bar #boss-bar-portrait .bp-img { border-radius: 0; background-size: 170%; }
 body #boss-bar #boss-bar-portrait .bp-img:not(:empty) { display: grid; place-items: center; color: var(--aw-ink); font-size: var(--fs-sm); font-weight: 900; }
 body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: var(--fs-cap); }
-body #boss-bar.normal { width: min(240px, 56vw); }
+body #boss-bar.normal { width: min(264px, 56vw); }
+body #boss-bar.normal #boss-bar-portrait { width: 42px; height: 42px; }
 #boss-bar-main { container: battle-strip / inline-size; }
 #boss-bar-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; margin-bottom: 2px; }
 body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
@@ -3559,7 +3560,8 @@ body.reduce-motion #boss-bar.warn { animation: none; }
   body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name { flex-basis: 100%; }
 }
 @media (max-width: 540px), (max-height: 500px) {
-  body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait { width: 24px; height: 24px; }
+  body #boss-bar #boss-bar-portrait { width: 36px; height: 36px; }
+  body #boss-bar.normal #boss-bar-portrait { width: 34px; height: 34px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
   body.boss-on #quest-tracker { font-size: var(--fs-cap); max-height: 92px; overflow: hidden; }

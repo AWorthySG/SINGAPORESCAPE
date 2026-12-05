@@ -16,7 +16,7 @@
 import { drawPlayer, drawShadow, heroArtSrc, PUPPET_HEROES } from '../render/sprites.js';
 import { HERO_RIG_CLASSES, HERO_RIG_PARTS, heroRigSrc } from '../render/heroRig.js';
 import { RANGED_HERO_CLASSES, RANGED_HERO_PARTS, rangedHeroSrc } from '../render/rangedHeroRig.js';
-import { FISHER_VEST_LOGO, PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigSrc } from '../render/professionArt.js';
+import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_LOGO, PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigSrc } from '../render/professionArt.js';
 import { ANIM_ART, IDLE_FACES, animArtSrc, swingArtReady, warmHeroAnim } from '../render/heroAnimArt.js';
 import { sampleHeroClip, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
@@ -171,6 +171,7 @@ export function heroIdleArt(classId) {
   const pic = heroArtSrc(classId);
   if (pic) out.push(pic);
   if (classId === 'fisher') out.push(FISHER_VEST_LOGO);
+  if (classId === 'civil_servant') out.push(CIVIL_SERVANT_SHIRT_ART);
   if (PUPPET_HEROES.has(classId)) return out;
   if (HERO_RIG_CLASSES.includes(classId)) for (const p of HERO_RIG_PARTS) out.push(heroRigSrc(p, classId));
   if (RANGED_HERO_CLASSES.includes(classId)) for (const p of RANGED_HERO_PARTS) out.push(rangedHeroSrc(classId, p));

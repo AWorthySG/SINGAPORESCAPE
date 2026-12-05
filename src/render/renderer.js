@@ -1571,14 +1571,15 @@ export class Renderer {
         } else {
           // The Pistoler's round: a tiny brass pellet with a faint, short streak
           // (pistols fire four shots a beat, so each one stays small).
-          const tt = Math.max(0, t - 0.22);   // fast, so the faint streak trails a little further behind
+          const carbine = e.gun === 'service_carbine';
+          const tt = Math.max(0, t - (carbine ? 0.36 : 0.22));
           const tx = e.x + (e.ex - e.x) * tt - ox, ty = e.y + (e.ey - e.y) * tt - oy;
           ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y);
           if (accent) strokeAccent(ctx, accent, 2.8, 0.55);
-          ctx.globalAlpha = 0.55; ctx.strokeStyle = e.crit ? '#ffd24a' : '#fff0c0'; ctx.lineWidth = 1;
+          ctx.globalAlpha = 0.55; ctx.strokeStyle = e.crit ? '#ffd24a' : carbine ? '#dcec9f' : '#fff0c0'; ctx.lineWidth = carbine ? 1.4 : 1;
           ctx.stroke();
           ctx.globalAlpha = 1; ctx.fillStyle = e.crit ? '#ffd24a' : '#e2b04a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
-          ctx.beginPath(); ctx.arc(x, y, 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y, carbine ? 1.5 : 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
         continue;

@@ -145,6 +145,17 @@ test('the Fisher’s portrait and slippers update for returning players', async 
 });
 
 
+test('the Civil Servant portrait loads the updated shirt for existing players', async () => {
+  const { previous, revised, request, seed, setOffline } = artworkCache();
+  const pic = heroArtSrc('civil_servant');
+  assert.equal(pic, 'assets/creatures/hero/civil_servant.webp?v=pap-shirt');
+  seed(pic.split('?')[0]);
+  setOffline(true);
+  assert.equal(await request(pic), previous);
+  setOffline(false);
+  assert.equal(await request(pic), revised);
+});
+
 test('the Tuition Teacher portrait and animation layers load the same outfit', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
   const id = 'tuition_teacher';

@@ -470,11 +470,11 @@ export const CHAPTERS = [
       },
       {
         id: 'gun-rounds', title: 'Gun rounds',
-        summary: 'The bullets Pistolers and Snipers fire: what each kind adds, how fast they go and where to get them.',
+        summary: 'The bullets Pistolers, Snipers and NS Regulars fire: what each kind adds, how fast they go and where to get them.',
         body: [
-          'Pistols and sniper rifles fire **rounds**. Rounds sit in their own **ammo slot** beside your gear (they never gain mastery, quality or enchantments), and each kind adds its **shot power** to the gun\'s own power, so better rounds make every shot hit harder.',
-          () => `Most rounds are picked back up after a fight, like arrows, so only some shots use one up: a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) and a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}.`,
-          'When the slot runs dry your gun reloads from the **best rounds in your pack**. With none at all it still fires **plain shot** at its own power, so you are never left unable to fight. New Pistolers and Snipers start with a full stack.',
+          'Pistols, sniper rifles and service carbines fire **rounds**. Rounds sit in their own **ammo slot** beside your gear (they never gain mastery, quality or enchantments), and each kind adds its **shot power** to the gun\'s own power, so better rounds make every shot hit harder.',
+          () => `Most rounds are picked back up after a fight, like arrows, so only some shots use one up: a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}, and a **service carbine** about one shot in ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
+          'When the slot runs dry your gun reloads from the **best rounds in your pack**. With none at all it still fires **plain shot** at its own power, so you are never left unable to fight. New Pistolers, Snipers and NS Regulars start with a full stack.',
           () => ({ table: { head: ['Rounds', 'Shot power', 'Smithing (20 a bar)', 'Where to get them'], rows: Object.values(ITEMS).filter((it) => typeof it.roundStr === 'number' && !it.special).sort((a, b) => a.roundStr - b.roundStr).map((it) => {
             const id = Object.keys(ITEMS).find((k) => ITEMS[k] === it);
             const r = SMITH.find((x) => x.result === id);

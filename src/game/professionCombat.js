@@ -7,8 +7,9 @@ const FADE_TICKS = 12;
 export const PROFESSION_RESOURCE = {
   hawker: 'Heat', fisher: 'Tension', tailor: 'Stitches', delivery_rider: 'Momentum',
   tuition_teacher: 'Revision', civil_servant: 'Resolve',
+  policeman: 'Composure', ns_regular: 'Focus', unemployed: 'Ingenuity',
 };
-const TARGET_BOUND = new Set(['fisher', 'tailor']);
+const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular']);
 
 export function professionPoints(game, target = null) {
   const s = game.professionCombat;
@@ -93,7 +94,7 @@ export function professionHit(game, target) {
 }
 
 export function professionBlock(game, heavy) {
-  if (game.jobClass !== 'civil_servant') return;
+  if (game.jobClass !== 'civil_servant' && game.jobClass !== 'policeman') return;
   tickProfession(game);
   const s = stateFor(game);
   if (s.blockTick === game.tickCount) return;
