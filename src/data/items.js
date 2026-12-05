@@ -153,7 +153,7 @@ const RAW = {
   starwood_logs: { name: 'Starwood logs', icon: '🪵', value: 1900, tags: ['log'], firemaking: 200, fmXp: 845, ash: 'star_ash', examine: 'Wood from a banyan that grew where a star fell. It twinkles.' },
   moonwood_logs: { name: 'Moonwood logs', icon: '🪵', value: 2800, tags: ['log'], firemaking: 250, fmXp: 1145, ash: 'ghost_ash', examine: 'Silvery kapok wood, cut by moonlight on Pulau Hantu.' },
   eternal_heartwood: { name: 'Eternal heartwood', icon: '🪵', value: 4000, tags: ['log'], firemaking: 300, fmXp: 1550, ash: 'eternal_ash', examine: 'The golden heart of a keramat tree. It is warm to the touch.' },
-  // Burning endgame logs leaves ash for furnace flux, Herblore and the Offering Shrine.
+  // Ashes left by burning the endgame logs for Herblore and the Offering Shrine.
   fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya or meranti logs.' },
   ember_ash: { name: 'Ember ash', icon: '🟠', value: 300, stackable: true, tags: ['ash'], examine: 'Chengal ash that still glows with tiny embers.' },
   star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood, flecked with glittering motes.' },
@@ -167,7 +167,7 @@ const RAW = {
   gold_ore: { name: 'Gold ore', icon: '🟡', value: 150, examine: 'A glittering nugget of gold.' },
   // ---- More mining materials ----
   clay: { name: 'Clay', icon: '🟫', value: 6, examine: 'Soft clay, handy for crafting.' },
-  limestone: { name: 'Limestone', icon: '⬜', value: 10, examine: 'A block of pale limestone.' },
+  limestone: { name: 'Limestone', icon: '⬜', value: 10, examine: 'A block of pale limestone. Used as flux when smelting Obsidian through Eternal bars.' },
   silver_ore: { name: 'Silver ore', icon: '⚪', value: 60, examine: 'Refines into shining silver.' },
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
   granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite.' },

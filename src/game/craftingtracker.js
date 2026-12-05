@@ -33,19 +33,26 @@ const OLD_WAU_RECIPE_KEYS = new Map([
   ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
 ]);
 
-const OLD_COAL_BAR_ORES = {
-  obsidian_bar: 'obsidian_shard', orichalcum_bar: 'orichalcum_ore', jade_bar: 'raw_jade',
-  starmetal_bar: 'starmetal_ore', celestial_bar: 'celestial_crystal', eternal_bar: 'eternal_ore',
+const OLD_SMELTING_INPUTS = {
+  obsidian_bar: ['obsidian_shard', 'fine_ash'],
+  orichalcum_bar: ['orichalcum_ore', 'fine_ash'],
+  jade_bar: ['raw_jade', 'ember_ash'],
+  starmetal_bar: ['starmetal_ore', 'star_ash'],
+  celestial_bar: ['celestial_crystal', 'ghost_ash'],
+  eternal_bar: ['eternal_ore', 'eternal_ash'],
 };
-const OLD_COAL_RECIPE_KEYS = new Map(SMELT.filter(({ result }) => Object.hasOwn(OLD_COAL_BAR_ORES, result))
-  .map(({ result, inputs }) => [
-    craftingRecipeKey('smithing', result, [{ id: OLD_COAL_BAR_ORES[result] }, { id: 'coal' }]),
-    craftingRecipeKey('smithing', result, inputs),
-  ]));
+const OLD_SMELTING_RECIPE_KEYS = new Map(SMELT.filter(({ result }) => Object.hasOwn(OLD_SMELTING_INPUTS, result))
+  .flatMap(({ result, inputs }) => {
+    const [ore, ash] = OLD_SMELTING_INPUTS[result];
+    const current = craftingRecipeKey('smithing', result, inputs);
+    return ['coal', ash].map((flux) => [
+      craftingRecipeKey('smithing', result, [{ id: ore }, { id: flux }]), current,
+    ]);
+  }));
 
 /** Carry saved projects forward when a recipe's ingredients change. */
 export function readSavedCraftingProject(value) {
-  const key = OLD_WAU_RECIPE_KEYS.get(value?.key) || OLD_COAL_RECIPE_KEYS.get(value?.key);
+  const key = OLD_WAU_RECIPE_KEYS.get(value?.key) || OLD_SMELTING_RECIPE_KEYS.get(value?.key);
   return readCraftingProject(key ? { ...value, key } : value);
 }
 

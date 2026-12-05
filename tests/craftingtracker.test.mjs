@@ -112,7 +112,7 @@ test('saved handmade-paper kite pins resolve to their standard recipes and keep 
   assert.equal(readSavedCraftingProject({ key: keyFor('wau', 'wau_kucing', ['feather', 'logs', 'gilt_paper']), batches: 7 }), null);
 });
 
-test('saved endgame coal smelts keep their batch counts and use the current flux', () => {
+test('saved endgame smelts using coal or ash keep their batch counts and use limestone', () => {
   const bars = [
     ['obsidian_bar', 'obsidian_shard', 'fine_ash'],
     ['orichalcum_bar', 'orichalcum_ore', 'fine_ash'],
@@ -121,13 +121,15 @@ test('saved endgame coal smelts keep their batch counts and use the current flux
     ['celestial_bar', 'celestial_crystal', 'ghost_ash'],
     ['eternal_bar', 'eternal_ore', 'eternal_ash'],
   ];
-  for (const [bar, ore, flux] of bars) {
-    const legacy = { key: keyFor('smithing', bar, [ore, 'coal']), batches: 7 };
-    const current = { key: keyFor('smithing', bar, [ore, flux]), batches: 7 };
-    assert.deepEqual(readSavedCraftingProject(legacy), current);
+  for (const [bar, ore, ash] of bars) {
+    const current = { key: keyFor('smithing', bar, [ore, 'limestone']), batches: 7 };
+    for (const flux of ['coal', ash]) {
+      const legacy = { key: keyFor('smithing', bar, [ore, flux]), batches: 7 };
+      assert.deepEqual(readSavedCraftingProject(legacy), current);
+      assert.equal(readCraftingProject(legacy), null, 'the obsolete recipe cannot be newly pinned');
+      assert.equal(readSavedCraftingProject({ ...legacy, batches: 0 }), null);
+    }
     assert.deepEqual(readSavedCraftingProject(current), current);
-    assert.equal(readCraftingProject(legacy), null, 'the obsolete recipe cannot be newly pinned');
-    assert.equal(readSavedCraftingProject({ ...legacy, batches: 0 }), null);
   }
   const rune = { key: keyFor('smithing', 'rune_bar', ['runite_ore', 'coal']), batches: 7 };
   assert.deepEqual(readSavedCraftingProject(rune), rune);
