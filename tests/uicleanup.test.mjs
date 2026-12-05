@@ -59,7 +59,7 @@ function rendererFor(g) {
 }
 
 // ---------------- Hover text ----------------
-test('a monster in reach reads "Attack <name> (Lv N)", and still keeps its own Attack on touch screens', () => {
+test('a monster in reach offers Attack while the portrait identifies it', () => {
   const g = newGame();
   const p = g.player;
   const foe = g.npcs.find((n) => n.alive && n.attackable && !n.def.boss && !n.def.fixed);
@@ -67,9 +67,8 @@ test('a monster in reach reads "Attack <name> (Lv N)", and still keeps its own A
   g._near = null; g._around = null;
   const label = g._interactLabel({ kind: 'npc', ref: foe });
   assert.equal(label[0], 'Attack');
-  assert.equal(label[1], `${foe.name} (Lv ${foe.def.level})`);
+  assert.equal(label[1], '');
   assert.equal(label.length, 5, 'the fifth entry (keep the Interact button) is still there');
-  assert.ok(!/weak|resists|beast|armour/i.test(label[1]), 'the details are on the target card');
 });
 
 // ---------------- Tips ----------------
@@ -192,7 +191,7 @@ test('the Journal has no Compendium button of its own (the Codex and Settings ke
 });
 
 // ---------------- Overheads ----------------
-test('Smart labels use the battle card for the locked boss and mark it in the field while targeting another foe', () => {
+test('a locked boss keeps its name in the portrait when another foe is targeted', () => {
   const g = newGame();
   const p = g.player;
   const boss = new NPC('chilli_crab', p.x + 3, p.y, 0, {});
@@ -205,7 +204,7 @@ test('Smart labels use the battle card for the locked boss and mark it in the fi
   assert.ok(!ctx.texts.some((t) => t.s === boss.name));
   p.target = other;
   r._drawOverheads(ox, oy, []);
-  assert.ok(ctx.texts.some((t) => t.s === boss.name));
+  assert.ok(ctx.texts.every((t) => t.s !== boss.name && t.s !== other.name));
 });
 
 test('your own name is off in Smart mode, on in All and in postcard mode', () => {
@@ -225,7 +224,7 @@ test('your own name is off in Smart mode, on in All and in postcard mode', () =>
   assert.equal(mine(), 1, 'All shows it');
 });
 
-test('two champions side by side, and your target tag, are kept apart', () => {
+test('two champions side by side leave room for the target tag', () => {
   const g = newGame();
   const p = g.player;
   const a = new NPC('goblin', p.x + 3, p.y, 0, {});
@@ -242,10 +241,8 @@ test('two champions side by side, and your target tag, are kept apart', () => {
   ctx.texts.length = 0;
   g.worldLabels = 'all';
   r._drawOverheads(ox, oy, []);
-  const names = ctx.texts.filter((t) => t.s === `★ ${a.name}`);
-  assert.equal(names.length, 2, 'both champions are named');
-  assert.ok(Math.abs(names[0].y - names[1].y) >= 11, `on different lines: ${names[0].y} / ${names[1].y}`);
-  assert.ok(r._overhead.count >= 3, 'the names and the target tag are all placed');
+  assert.ok(ctx.texts.every((t) => t.s !== `★ ${a.name}`), 'All draws no champion name pills either');
+  assert.ok(r._overhead.count >= 2, 'All still draws the target health bar and tag');
   // Drawing again places afresh (the list is reused, not grown).
   const { count, boxes } = r._overhead, len = boxes.length;
   r._drawOverheads(ox, oy, []);

@@ -18,8 +18,6 @@ const nodeStyle = (text, fill, shade, focus = false) => ({
 });
 
 // fill, text colour, font size, weight and hairline width for each kind of tag.
-// Monsters are coloured by how dangerous they are to you (foeThreat): green,
-// gold or red words on a faintly tinted card; champions wear gold, bosses red.
 export const PILL_STYLES = {
   town: { fill: PARCHMENT, shade: PAPER_EDGE, text: INK, size: 9.5, weight: 800, line: 0.75, rim: '#536575', radius: 4.5 },
   townFocus: { fill: '#fff4d5', shade: '#f5dca9', text: INK, size: 10, weight: 900, line: 1, rim: '#765733', radius: 4.5 },
@@ -29,11 +27,6 @@ export const PILL_STYLES = {
   ferry: { fill: '#805344', shade: '#653b31', text: '#fff5da', size: 10.5, weight: 900, line: 1.1, rim: '#c39f6a', radius: 3 },
   warningSign: { fill: '#fff1e5', shade: '#f6d6c3', text: '#8d2c23', size: 10.5, weight: 900, line: 0.85, rim: '#9f361f', radius: 3 },
   own: { fill: '#fffdf4', shade: '#f3ead4', text: INK, size: 10.5, weight: 800, line: 1, radius: 4.5 },
-  easy: { fill: '#f1f8e9', shade: '#dcebd6', text: '#245b37', size: 9.5, weight: 800, line: 1, rim: '#496b58' },
-  even: { fill: '#fff6de', shade: '#f3e0b7', text: '#764512', size: 9.5, weight: 800, line: 1, rim: '#846032' },
-  danger: { fill: '#fff0e9', shade: '#f8ddd7', text: '#962c30', size: 9.5, weight: 900, line: 1, rim: '#963b40' },
-  champion: { fill: '#ffedac', shade: '#eab85e', text: INK, size: 10.5, weight: 900, line: 1.25, rim: '#71502c', radius: 4 },
-  boss: { fill: '#a94047', shade: '#852b36', text: '#fff6e6', size: 11, weight: 900, line: 1.5, rim: '#582833', radius: 4 },
   // Your target's tag: a navy pill, its words coloured by the matchup.
   tagStrong: { fill: '#30405b', shade: INK, text: '#ffde82', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
   tagWeak: { fill: '#30405b', shade: INK, text: '#e3dfef', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },

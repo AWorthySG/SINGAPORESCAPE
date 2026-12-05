@@ -22,7 +22,7 @@
     --auto-b: calc(var(--pad-b) + var(--hud-stick) + 8px);
     --hud-log-bottom: calc(var(--auto-b) + 50px);
     --atk: 66px;
-    --sk: 50px;
+    --sk: 56px;
   }
   #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 56px; }
   #game-root:has(#minimap-panel.collapsed) { --hud-map-bottom: 44px; }
@@ -145,25 +145,24 @@
     width: min(258px, calc(100dvw - var(--hud-left) - var(--hud-right))); max-width: none;
     height: clamp(108px, calc(100dvh - var(--hud-log-bottom) - var(--hud-tracker-top) - 18px), 158px);
   }
-  /* The open log is wider than its tab: it starts above the food slot (no
-     longer covering its top) rather than level with the folded tab. */
-  #game-root #chatbox:not(.collapsed) { bottom: max(var(--hud-log-bottom), calc(var(--pad-b) + 174px)); }
+  /* The expanded log sits above the food slot and the top of the skill arc. */
+  #game-root #chatbox:not(.collapsed) { bottom: max(var(--hud-log-bottom), calc(var(--pad-b) + 194px)); }
   #game-root #attack-btn .atk-icon { font-size: 25px; }
   #game-root #attack-btn::before { inset: -5px; }
   #game-root #target-btn {
     right: calc(var(--pad-r) + 3px); bottom: calc(var(--pad-b) + var(--atk) + 9px);
   }
   #game-root #ability-buttons .ability-btn .ab-key { display: none; }
-  #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -65px; --ay: 0px; }
-  #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -123px; --ay: -6px; }
-  #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -73px; --ay: -57px; }
-  #game-root #ability-buttons .ability-btn:nth-child(4) { --ax: -131px; --ay: -64px; }
-  #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -76px; --ay: -115px; --sk: 54px; }
+  #game-root #ability-buttons .ability-btn:nth-child(1) { --ax: -69px; --ay: 0px; }
+  #game-root #ability-buttons .ability-btn:nth-child(2) { --ax: -131px; --ay: -4px; }
+  #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -74px; --ay: -62px; }
+  #game-root #ability-buttons .ability-btn:nth-child(4) { --ax: -136px; --ay: -66px; }
+  #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -72px; --ay: -126px; --sk: 60px; }
   #game-root #interact-btn {
     right: var(--pad-r); left: auto; bottom: calc(var(--pad-b) + var(--atk) + 62px);
     width: 56px; height: 56px; min-height: 44px;
   }
-  #game-root #quick-slot { right: calc(var(--pad-r) + 139px); bottom: calc(var(--pad-b) + 124px); width: 44px; height: 44px; }
+  #game-root #quick-slot { right: calc(var(--pad-r) + 139px); bottom: calc(var(--pad-b) + 132px); width: 44px; height: 44px; }
   #game-root #aim-cancel { right: var(--pad-r); bottom: calc(var(--pad-b) + 190px); width: 44px; height: 44px; }
 }
 
@@ -228,14 +227,13 @@
   #game-root #ability-bar .auto-row { left: calc(100% + 8px); bottom: 0; flex-flow: row wrap; max-width: min(320px, calc(100dvw - 124px)); }
   #game-root #chatbox { left: calc(var(--hud-left) + var(--hud-stick) + 32px); }
   #game-root #chatbox:not(.collapsed) {
-    width: clamp(124px, calc(100dvw - var(--hud-left) - var(--hud-right) - var(--hud-stick) - 270px), 256px);
+    width: clamp(124px, calc(100dvw - var(--hud-left) - var(--hud-right) - var(--hud-stick) - 290px), 256px);
     height: min(144px, calc(100dvh - var(--pad-b) - var(--hud-top) - 46px));
     bottom: var(--hud-log-bottom);   /* the food slot is over on the right here */
   }
-  #game-root #interact-btn { right: calc(var(--pad-r) + 177px); bottom: var(--pad-b); width: 52px; height: 52px; }
-  #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -155px; --ay: -107px; }
-  #game-root #quick-slot { right: calc(var(--pad-r) + 182px); bottom: calc(var(--pad-b) + 62px); }
-  #game-root #aim-cancel { right: calc(var(--pad-r) + 181px); bottom: calc(var(--pad-b) + 116px); }
+  #game-root #interact-btn { right: calc(var(--pad-r) + 196px); bottom: var(--pad-b); width: 52px; height: 52px; }
+  #game-root #quick-slot { right: calc(var(--pad-r) + 202px); bottom: calc(var(--pad-b) + 62px); }
+  #game-root #aim-cancel { right: calc(var(--pad-r) + 202px); bottom: calc(var(--pad-b) + 116px); }
   #game-root #sidepanel:not(.collapsed), #game-root #sidepanel.wide:not(.collapsed) {
     position: fixed; inset: 0 0 0 auto; z-index: 70; width: min(424px, 68dvw);
     height: auto; max-width: none; max-height: none; transform: none;

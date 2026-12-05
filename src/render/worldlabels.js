@@ -6,12 +6,11 @@
 //   smart (the default): only what matters right now: the thing under the
 //         mouse or Interact focus, the thing you're working, and, for a few
 //         seconds as you reach them, the nearest few nodes you could work
-//         with the tools you carry; for creatures,
-//         your target, whatever is attacking you, bosses, quest NPCs and the
-//         hovered one. Champions use their gold ground ring and the HUD.
-//   all:  every label, as before (and every creature's name).
+//         with the tools you carry, and the focused and quest townsfolk.
+//   all:  every worksite and townsperson name.
 //   off:  no name labels at all (health bars, hitsplats and warnings stay).
 //
+// Monster names belong to the portrait HUD in every mode.
 // Kept free of drawing code so the rules can be tested headlessly.
 import { RACES, raceOf } from '../data/races.js';
 import { weaknessOf, armourTierOf, shatterPierce, hexStacks, bossTypeOf } from '../game/combat.js';
@@ -129,17 +128,10 @@ export function questNpcIds(game) {
   return ids;
 }
 
-/** Should this creature or townsperson show its name over its head? */
+/** Should this townsperson show their name over their head? */
 export function npcNameVisible(game, n, mode = labelMode(game)) {
-  if (!n || !n.alive || mode === 'off') return false;
-  if (mode === 'all') return true;
-  const p = game.player;
-  if (n.def?.boss) return true;
-  if (n.champion) return false;
-  if (p?.target === n || n.target === p) return true;
-  if (game.hover?.npc === n) return true;
-  // Quest givers you still need; monsters never count (a hunt task names a kind, not one foe).
-  return !n.attackable && questNpcIds(game).has(n.npcId);
+  if (!n?.alive || n.attackable || n.champion || n.def?.boss || mode === 'off') return false;
+  return mode === 'all' || game.hover?.npc === n || questNpcIds(game).has(n.npcId);
 }
 
 /** The battle strip already carries this name and health in Smart mode. */

@@ -16,6 +16,7 @@ import { enchantPool } from '../src/game/mastery.js';
 import { bestAim, improvePlan } from '../src/game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove, refineForecastText, stopText, enchantPill } from '../src/ui/smartgearui.js';
 import { openDismantle, openSacrifice, picksText } from '../src/ui/salvageui.js';
+import { handleGameShortcut } from '../src/ui/keyboard.js';
 import { watchUpgrades, equipBestNoteHTML } from '../src/ui/whatnextui.js';
 
 function newGame(cls) {
@@ -42,14 +43,22 @@ function lateGame() {
 // ---- A stand-in DOM: elements keep their listeners, and the whole tree reads back as HTML, in order ----
 function el(tag = 'div') {
   return {
-    tag, className: '', textContent: '', disabled: false, children: [], _html: '', on: {}, attrs: {},
+    tag, className: '', textContent: '', disabled: false, children: [], _html: '', on: {}, attrs: {}, dataset: {},
     get innerHTML() { return this._html; }, set innerHTML(v) { this._html = v; this.children = []; },
     appendChild(c) { this.children.push(c); return c; },
     insertAdjacentHTML(_, h) { this.children.push({ html: h }); },
     addEventListener(type, fn) { (this.on[type] ||= []).push(fn); },
     setAttribute(k, v) { this.attrs[k] = v; },
     // (One element per selector, so a filter tick's own listener can be played.)
-    querySelector(sel) { return ((this._qs ||= {})[sel] ||= el()); }, querySelectorAll: () => [],
+    querySelector(sel) {
+      if (sel.startsWith('.')) return byClass(this, sel.slice(1))[0] || null;
+      const qty = sel.match(/^\[data-sacrifice-qty="([1a])"\]$/);
+      if (qty) return all(this, (n) => n.dataset.sacrificeQty === qty[1])[0] || null;
+      return ((this._qs ||= {})[sel] ||= el());
+    },
+    querySelectorAll: () => [],
+    click() { if (!this.disabled) tap(this); },
+    focus() { this.focused = true; },
   };
 }
 const html = (n) => (n.html !== undefined ? n.html : `<${n.tag} class="${n.className}">${n._html}${n.textContent}${n.children.map(html).join('')}</${n.tag}>`);
@@ -63,8 +72,13 @@ function withDom(fn) {
 }
 /** A UI stand-in: openModal draws into a stand-in body. */
 function fakeUI(g) {
-  const ui = { game: g, calls: [] };
-  ui.openModal = (title, render) => { ui.modal = { title, render }; ui.body = el(); ui.title = title; render(ui.body); };
+  const ui = { game: g, calls: [], el: {} };
+  ui.openModal = (title, render) => {
+    ui.modal = { title, render };
+    ui.el.modalBody = ui.body = el();
+    ui.title = title;
+    render(ui.body);
+  };
   ui.openMastery = () => ui.calls.push('openMastery');
   return ui;
 }
@@ -302,6 +316,37 @@ test('Dismantle all and Sacrifice all sit above their lists, and their confirms 
   tap(byClass(ui.body, 'salvage-bulk')[0]);
   assert.match(html(ui.body), /×\d/, 'the sacrifice confirm names its kinds too');
   assert.equal(picksText([{ id: 'rune_sword', n: 1 }, { id: 'iron_sword', n: 5 }]), 'Iron sword ×5 and Rune sword ×1');
+}));
+
+test('sacrifice shortcuts preview and confirm with separate presses and honour bulk filters', () => withDom(() => {
+  const g = lateGame(), ui = fakeUI(g);
+  g.inventory.add('rune_sword', 3);
+  g.inventory.add('mithril_sword', 2);
+  g.inventory.add('rune_platebody', 1);
+  openSacrifice(ui, 'jade_sword');
+  const press = (key, { target, repeat = false } = {}) => handleGameShortcut({ key, target, repeat, preventDefault() {} }, g, ui);
+
+  const row = byClass(ui.body, 'salvage-row').find((r) => html(r).includes('Rune sword'));
+  const target = { closest: (selector) => selector === '.salvage-row' ? row : null };
+  assert.ok(press('1', { target }));
+  assert.equal(press('a'), false, 'All cannot approve a one-copy preview');
+  assert.ok(press('Enter'));
+  assert.equal(g.inventory.count('rune_sword'), 2);
+
+  assert.ok(press('a'));
+  assert.match(html(ui.body), /Sacrifice <b>4 pieces/);
+  assert.equal(g.inventory.count('rune_sword'), 2, 'preview spends nothing');
+  assert.equal(press('a', { repeat: true }), false);
+  assert.ok(press('Enter', { repeat: true }), 'held Enter cannot confirm');
+  assert.equal(g.inventory.count('rune_sword'), 2);
+
+  assert.ok(press('a'));
+  assert.equal(g.inventory.count('rune_sword'), 0);
+  assert.equal(g.inventory.count('mithril_sword'), 0);
+  assert.equal(g.inventory.count('rune_platebody'), 1);
+  assert.equal(g.inventory.count('starmetal_sword'), 1, 'higher-tier gear stays out of the batch');
+  assert.equal(press('a'), false, 'the result does not need a separate OK to keep using the shortcut');
+  assert.ok(g.equipment.masteryXp('jade_sword') > 0);
 }));
 
 test('the hint when the ticks leave nothing to take names what would let something in', () => withDom(() => {

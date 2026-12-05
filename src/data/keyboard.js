@@ -53,8 +53,9 @@ export const KEYBOARD_GROUPS = [
     ['Pickpocket', 'P'], ['Hire a mercenary (Merchant)', 'H'], ['Show keyboard controls', '?'],
   ]],
   ['Sacrifice Gear', [
-    ['Preview one or all copies of the focused item', '1', 'A'],
-    ['Confirm the preview', 'Enter'],
+    ['Preview all matching gear, or the focused stack', 'A'],
+    ['Preview one copy of the focused item', '1'],
+    ['Confirm the preview', 'Enter', 'A (all)'],
   ]],
   ['Shop and Offering Shrine', [
     ['Point at an item to select a quantity', '1', '5', 'X (10)', 'A (all)'],

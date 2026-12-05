@@ -115,19 +115,25 @@ export function bossBarOpponent(game) {
     || near.find(n => n.target === p && engaged(n) && n.attackable);
 }
 
-/** Identify the champion at Interact focus before combat, using the same card. */
-export function battleBarFoe(game) {
-  if (!game.player.alive) return null;
-  const opponent = bossBarOpponent(game);
-  if (opponent) return opponent;
+/** The monster at Interact focus, including an explicit selection in the field. */
+function focusedFoe(game) {
   const focus = game.interactTarget;
-  return focus?.kind === 'npc' && focus.ref.alive && focus.ref.attackable && focus.ref.champion ? focus.ref : null;
+  return focus?.kind === 'npc' && focus.ref.alive && focus.ref.attackable ? focus.ref : null;
 }
 
-/** A separately selected foe while the encounter card stays pinned. */
+/** Identify any focused monster before combat, using the same portrait. */
+export function battleBarFoe(game) {
+  if (!game.player.alive) return null;
+  return bossBarOpponent(game) || focusedFoe(game);
+}
+
+/** Keep the main encounter portrait visible while identifying a second foe. */
 export function battleBarTarget(game, foe) {
-  const selected = game.player?.target;
-  return foe && selected !== foe && selected?.alive && selected.attackable ? selected : null;
+  if (!foe) return null;
+  const target = game.player.target;
+  if (target !== foe && target?.alive && target.attackable) return target;
+  const selected = game.worldSelection && game.worldSelection === game.interactTarget ? focusedFoe(game) : null;
+  return selected === foe ? null : selected;
 }
 
 /** Everything the bar shows for `boss`, as plain data. */
@@ -332,6 +338,8 @@ export function renderBossBar(ui, boss) {
   }
   if (ui._bossPortraitFor !== boss) {
     ui._bossPortraitFor = boss;
+    ui._bossPortraitHp = undefined;
+    pe?.classList.remove('hit', 'hit2');
     if (pe) renderPortrait(pe, boss, () => ui._bossPortraitFor);
   }
   // A flash on the portrait when the foe takes a hit. Two classes with the same
