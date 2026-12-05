@@ -6681,9 +6681,9 @@ test('boss signature weapons: fixed primary assignments and additional class dro
   const { ASCENDED, EXPANDED_SIGS, LATE_SIGS, LATE_CLASSES, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor } = await import('../src/data/bossWeapons.js');
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
   const { NPCS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS } = await import('../src/data/npcs.js');
-  // The starter and regional wildlife bosses use tiered drops outside the fixed weapon deal.
-  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id) && !WILDLIFE_BOSS_IDS.includes(id));
-  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'each boss in the fixed deal is listed once');
+  const newBosses = new Set([...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]);
+  const SIG_BOSS_IDS = ALL_BOSS_IDS;
+  assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'each boss is listed once');
   for (const [id, lvl, , full] of SIG_BOSSES) {
     assert.equal(lvl, NPCS[id].tierLevel, `${id}'s level matches npcs.js`);
     assert.equal(full, NPCS[id].name, `${id}'s name matches npcs.js`);
@@ -6713,10 +6713,11 @@ test('boss signature weapons: fixed primary assignments and additional class dro
   // The classes are dealt from the strongest boss down: each dealt class has one of the
   // top 21, and each late class has an extra one from a boss of the eternal tier.
   const dealt = CLASSES.filter((c) => !LATE_CLASSES.includes(c.id));
-  const top = [...SIG_BOSSES].sort((a, b) => b[1] - a[1]).slice(0, dealt.length).map(([id]) => SIGNATURE_CLASS[id]);
+  const top = SIG_BOSSES.filter(([id]) => !newBosses.has(id)).sort((a, b) => b[1] - a[1]).slice(0, dealt.length).map(([id]) => SIGNATURE_CLASS[id]);
   assert.equal(new Set(top).size, dealt.length, 'every class has an endgame signature weapon');
   for (const c of LATE_CLASSES) assert.ok(LATE_SIGS.some((a) => a.classId === c && level(a.boss) >= 300), `${c} has an endgame signature weapon`);
-  assert.ok(Object.values(SIGNATURE_CLASS).every((c) => !LATE_CLASSES.includes(c)), 'no boss\'s own weapon goes to a late class');
+  assert.ok(Object.entries(SIGNATURE_CLASS).every(([id, c]) => newBosses.has(id) || !LATE_CLASSES.includes(c)),
+    'the original deal stays assigned to the original classes');
   // Deterministic: a second, fresh import deals the same, and known picks never move.
   const again = await import('../src/data/bossWeapons.js?again');
   assert.deepEqual(again.SIGNATURE_CLASS, SIGNATURE_CLASS);

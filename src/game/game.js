@@ -106,7 +106,7 @@ import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
-import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom } from '../data/classEquipment.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
@@ -4751,14 +4751,22 @@ export class Game {
     // World champions roll their own equipment once per defeat, after class
     // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
     let championDrop = null;
-    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts
-      && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
-      const [id] = championGearFor(def.tierLevel || def.level || 1, this.combatMode());
-      if (id) {
-        championDrop = [id, 1, 'epic'];
-        loot.push(championDrop);
-        consider(championDrop, 'Champion equipment', 55);
-        this.msg(`Champion equipment! ${getItem(id).name}.`, 'level');
+    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts) {
+      const level = def.tierLevel || def.level || 1;
+      if (Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
+        const [id] = championGearFor(level, this.combatMode());
+        if (id) {
+          championDrop = [id, 1, 'epic'];
+          loot.push(championDrop);
+          consider(championDrop, 'Champion equipment', 55);
+          this.msg(`Champion equipment! ${getItem(id).name}.`, 'level');
+        }
+      }
+      const [gear] = this.jobClass ? classEquipmentFromChampion(level, this.jobClass) : [];
+      if (gear && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
+        classDrop = [gear.id, 1, 'epic'];
+        loot.push(classDrop);
+        consider(classDrop, 'Class equipment', 54);
       }
     }
     // Gear quality: the copy that drops keeps it (loot.js), and it multiplies that copy's stats.

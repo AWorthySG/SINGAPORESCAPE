@@ -130,7 +130,7 @@ const MOTIFS = {
   breakwater_terrapin: ['Breakwater Roll', 3, 3, { heal: 0.11 }],
   needlewing_matriarch: ['Needlewing Flight', 5, 5, { bleed: 0.06 }],
   canopy_lantern: ['Canopy Glow', 6, 6, { heal: 0.12, holyfire: 0.04 }],
-  eclipse_archivist: ['Eclipse Seal', 9, 8, { stun: 2, pierce: 12 }],
+  eclipse_archivist: ['Eclipse Seal', 9, 8, { stun: 2, sunder: 0.12 }],
 };
 
 const pct = (part) => `${Math.round(part * 100)}%`;

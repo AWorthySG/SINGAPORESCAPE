@@ -206,7 +206,7 @@ export function codexEntryHTML(game, id) {
   const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
     `<div class="cx-note">Each world champion has a ${dropPercent(e.championDrops[0].chance)} chance to drop one piece for your current combat style.</div>` +
     `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';
-  const classHTML = e.classDrops?.length ? '<div class="cx-sec"><h4>Your class equipment <small>(chance per defeat)</small></h4>' +
+  const classHTML = e.classDrops?.length ? `<div class="cx-sec"><h4>Your class equipment <small>(chance per ${e.classDrops[0].champion ? 'world champion defeat' : 'defeat'})</small></h4>` +
     `<div class="cx-drops">${e.classDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';
   return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + classHTML + dropsHTML + championHTML;
 }

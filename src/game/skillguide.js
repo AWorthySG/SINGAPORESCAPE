@@ -36,7 +36,7 @@ import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
 import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX } from './skilling.js';
-import { CODEX_IDS, championGearDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
+import { CODEX_IDS, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS } from '../data/orchids.js';
@@ -440,10 +440,11 @@ function dropIndex() {
     const def = getNpc(npcId);
     const signatures = sigDropsFor(npcId).map(({ id, classId }) => ({ id, chance: SIGNATURE_DROP_CHANCE, min: 1, max: 1, signature: true,
       classId: PROFESSION_BY_ID[classId] ? classId : null }));
-    for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : [])]) {
+    for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
       if (!_drops.has(d.id)) _drops.set(d.id, []);
       const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
       if (d.style) source.championStyle = d.style;
+      if (d.champion) source.champion = true;
       if (d.signature) source.signature = true;
       if (d.classId) source.classId = d.classId;
       _drops.get(d.id).push(source);

@@ -417,19 +417,24 @@ export function itemPageHTML(game, id, st = {}) {
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
         const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
         const chance = who ? '' : `<i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i>`;
-        return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}<button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${d.championStyle ? ' data-champion="1"' : ''}>Go</button></div>`;
+        return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}<button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${(d.championStyle || d.champion) ? ' data-champion="1"' : ''}>Go</button></div>`;
       }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
   const drops = by('drop');
-  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle), 'allDrops', 8);
+  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion), 'allDrops', 8);
   from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId), 'allBoss', 4);
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;
   from += dropList('Boss signature drops', signatures, 'allSignatures', 4, signatureClass ? `per boss loot roll for ${signatureClass}` : 'per boss loot roll');
-  const classDrops = drops.filter((d) => d.classId && !d.signature);
+  const classDrops = drops.filter((d) => d.classId && !d.signature && d.boss);
   if (classDrops.length) {
     from += dropList('Class equipment drops', classDrops, 'allClassDrops', 4, `per defeat for the ${CLASS_BY_ID[classDrops[0].classId].name} class`);
+  }
+  const championClassDrops = drops.filter((d) => d.champion);
+  if (championClassDrops.length) {
+    from += dropList('Champion class equipment', championClassDrops, 'allChampionClassDrops', 4,
+      `per world champion kill for the ${CLASS_BY_ID[championClassDrops[0].classId].name} class`);
   }
   const champions = drops.filter((d) => d.championStyle);
   if (champions.length) {
