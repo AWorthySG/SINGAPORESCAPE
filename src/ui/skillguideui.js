@@ -599,7 +599,10 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.fold) { (ui._sgxFold || (ui._sgxFold = {}))[d.fold] = d.open !== '1'; const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.auto) { game.toggleAutoGather(); render(body); }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
-    else if (d.start) { game.startGatherPicks(); ui.closeModal(); }
+    else if (d.start) {
+      const modal = ui.modal;
+      if (game.startGatherPicks(v.skill) && ui.modal === modal) ui.closeModal();
+    }
     else if (d.fire) { ui.closeModal(); ui.askFireLogs ? ui.askFireLogs(null) : game.startFiremaking(); }
     else if (d.purse) ui.openCoinPurse?.(d.purse);
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }

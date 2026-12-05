@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { startLifeSkill, lifeShortcutHint } from '../src/game/quickbar.js';
-import { bestGatherPick, bestGatherNode } from '../src/game/whatnext.js';
+import { bestGatherPick, bestGatherNode, safeToGather } from '../src/game/whatnext.js';
 import { zoneLevel } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -20,8 +20,8 @@ import { chebyshev } from '../src/core/utils.js';
 
 const quietUi = () => new Proxy({}, { get: () => () => {} });
 /** A new game that remembers what it says; `calm`: no monster to spoil a long walk. */
-function fresh({ calm = true } = {}) {
-  const g = new Game();
+function fresh({ calm = true, layout = 'legacy' } = {}) {
+  const g = new Game({ layout });
   g.ui = quietUi();
   if (calm) g.npcs = g.npcs.filter((n) => !n.def?.attackable);
   g.said = [];
@@ -90,6 +90,78 @@ function openLand(g, hw, hh) {
 /** Every tree in the world felled for good (no timer: it never grows back), so a
  *  test's own trees are the only ones standing. */
 const fellAll = (g) => { for (const o of g.world.objects) if (o.objId === 'tree') { o.depleted = true; o.respawnTimer = 0; } };
+
+test('plain auto woodcutting skips the nearest unsafe tree after felling one', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 10, 3);
+  fellAll(g);
+  const first = g.world.addObject('tree', at.x - 1, at.y);
+  const unsafe = g.world.addObject('tree', at.x + 4, at.y);
+  const next = g.world.addObject('tree', at.x - 8, at.y);
+  g.npcs.push(new NPC('dire_goblin', at.x + 8, at.y, 1));
+  goHome(g, at);
+  assert.ok(near(unsafe, at) < near(next, at));
+  assert.equal(safeToGather(g, unsafe), false);
+  assert.equal(safeToGather(g, next), true);
+  g.inventory.add('bronze_axe', 1);
+  trickle(g);
+  first.logsLeft = 1;
+  g.toggleAutoGather(true);
+  assert.ok(g.defaultObjectAction(first));
+  g.resolvePlayerAction();
+
+  assert.equal(first.depleted, true);
+  assert.equal(g.player.action?.obj, next);
+  const dangerous = reachOf(g);
+  assert.ok(g.player.path.length && g.player.path.every((tile) => !dangerous(tile)));
+});
+
+test('plain auto woodcutting waits quietly for an axe and resumes when you get one', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 3, 3);
+  fellAll(g);
+  const tree = g.world.addObject('tree', at.x + 1, at.y);
+  goHome(g, at);
+  g.inventory.clear();
+  assert.equal(g.hasTool('axe'), false);
+  g.toggleAutoGather(true);
+  assert.ok(g.defaultObjectAction(tree));
+  g.resolvePlayerAction();
+  const messages = g.said.length;
+  assert.equal(g.player.action, null);
+
+  for (let i = 0; i < 3; i++) {
+    g._autoLifeTick();
+    assert.equal(g.player.action, null);
+  }
+  assert.equal(g.said.length, messages);
+  g.inventory.add('bronze_axe', 1);
+  g._autoLifeTick();
+  assert.equal(g.player.action?.obj, tree);
+});
+
+test('woodcutting guide Start uses its selected trees and gives them priority over combat', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 3, 3);
+  fellAll(g);
+  const tree = g.world.addObject('tree', at.x - 2, at.y);
+  g.world.addObject('copper_rock', at.x + 1, at.y);
+  goHome(g, at);
+  g.inventory.add('bronze_axe', 1);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.toggleGatherPick(['copper_rock']);
+  g.toggleGatherPick(['tree']);
+  g.autoBattle = true;
+  g.autoQuest = true;
+
+  assert.equal(g.startGatherPicks('woodcutting'), true);
+  assert.equal(g.player.action?.obj, tree);
+  assert.equal(g.autoGather, true);
+  assert.equal(g.autoBattle, false);
+  assert.equal(g.autoQuest, false);
+  assert.equal(g._nextGatherNode('tree', tree), null, 'the checked rock is not part of the woodcutting loop');
+  assert.equal(g.gatherPicks.has('copper_rock'), true, 'the Mining selection is still saved');
+});
 
 test('the tap keeps out of danger: regions far above you, and the reach of any monster that would set on you', () => {
   // The regions alone (no monsters about): Fishing 46's best catch a safe walk

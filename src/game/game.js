@@ -147,7 +147,7 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherNode, bestGatherPick, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { bestGatherNode, bestGatherPick, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
@@ -1913,15 +1913,14 @@ export class Game {
    *  while it's on joins the round (copper and tin for bronze, or rocks and
    *  trees together), up to AUTO_GATHER_KINDS of them, oldest dropped first. */
   _addAutoGatherKind(obj) {
-    if (this.gatherPicks.size || this.autoGatherBest) return;   // a ticked list (or "the best you can") decides the round instead
+    const skill = obj.def?.skill ?? OBJECTS[obj.objId]?.skill;
+    if (this.autoGatherBest || this._gatherPicksFor(skill).length) return;
     let list = this.autoGatherKinds;
     if (list.includes(obj.objId)) return;
     // Moving on to another skill (fishing, then off to chop trees) starts a new
     // round: only kinds of the same skill take turns, or auto gather kept
     // walking back to the old fishing spots between trees.
-    const skillOf = (id) => this.world.objects.find((o) => o.objId === id)?.def?.skill;
-    const skill = obj.def?.skill ?? skillOf(obj.objId);
-    if (skill && list.some((id) => skillOf(id) !== skill)) list = this.autoGatherKinds = [];
+    if (skill && list.some((id) => OBJECTS[id]?.skill !== skill)) list = this.autoGatherKinds = [];
     list.push(obj.objId);
     if (list.length > AUTO_GATHER_KINDS) list.shift();
     if (list.length > 1) this.msg(`Auto gather now takes turns at: ${list.map((id) => this._gatherKindName(id)).join(', ')}. Turn it off and on to start a new list.`, 'system');
@@ -1929,9 +1928,14 @@ export class Game {
   }
 
   /** The kinds auto gather takes turns between: the ones ticked in a skill
-   *  guide, else every kind gathered since it was switched on. */
-  _gatherRound() {
-    return this.gatherPicks.size ? [...this.gatherPicks] : (this.autoGatherKinds || []);
+   *  guide for this skill, else the kinds gathered since it was switched on. */
+  _gatherRound(skill) {
+    const picks = this._gatherPicksFor(skill);
+    return picks.length ? picks : this.autoGatherKinds;
+  }
+
+  _gatherPicksFor(skill) {
+    return [...this.gatherPicks].filter((id) => !skill || OBJECTS[id]?.skill === skill);
   }
 
   /** Tick or untick a kind of node (its object ids) for auto gather's round. */
@@ -1966,14 +1970,22 @@ export class Game {
   }
 
   /** Auto gather with a ticked list and nothing to do: head for the nearest ticked node. */
-  startGatherPicks() {
-    if (!this.player.alive || !this.gatherPicks.size) return false;
-    const candidates = this.world.objects.filter((o) => this.gatherPicks.has(o.objId) && !o.depleted
+  startGatherPicks(skill) {
+    const picks = new Set(this._gatherPicksFor(skill));
+    if (!this.player.alive || !picks.size) return false;
+    const hasAxe = this.hasTool('axe');
+    if (skill === 'woodcutting' && !hasAxe) { this.msg('Bring an axe you can use to start Auto Gather for Woodcutting.', 'system'); return false; }
+    const candidates = this.world.objects.filter((o) => picks.has(o.objId) && !o.depleted && (o.def?.type !== 'tree' || hasAxe)
       && (!o.def?.skill || (o.def.level || 1) <= this.skills.level(o.def.skill)));
     const trip = this._objectTravel(candidates);
     if (!trip) { this.msg('None of the kinds you ticked are ready and reachable yet.', 'system'); return false; }
+    if (!this.goToObject(trip.goal, null, trip)) return false;
+    if (this.autoBattle) this.toggleAutoBattle(false);
+    if (this.autoQuest) this.toggleAutoQuest(false, 'you started gathering.');
     if (!this.autoGather) this.toggleAutoGather(true);
-    return this.goToObject(trip.goal, null, trip);
+    this.autoGatherBest = null;
+    this._autoLife = { kind: 'gather', objId: trip.goal.objId };
+    return true;
   }
 
   _gatherKindName(objId) {
@@ -1991,15 +2003,17 @@ export class Game {
     // waiting for its nodes to grow back rather than dropping to a lesser one.
     if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude });
     const here = this.playerTile();
-    const def = this.world.objects.find((o) => o.objId === objId)?.def;
-    const kinds = this._gatherRound();
+    const def = OBJECTS[objId] || this.world.objects.find((o) => o.objId === objId)?.def;
+    if (def?.type === 'tree' && !this.hasTool('axe')) return null;
+    const picked = new Set(this._gatherPicksFor(def?.skill));
+    const kinds = picked.size ? [...picked] : this.autoGatherKinds;
     const i = kinds.indexOf(objId);
     const next = kinds.length > 1 && i >= 0 ? kinds[(i + 1) % kinds.length] : null;
     // A ticked list (skill guide) is strict: only the kinds you ticked, never a
     // nearby rock or tree of the same skill (that sent auto mining to tin when
     // the ticked adamantite and runite rocks were all mined out).
-    const picked = this.gatherPicks.size ? this.gatherPicks : null;
     const zone = this.world.zoneAt(here.x, here.y);
+    const reachable = this.world.layout === 'singapore' ? safeGatherReach(this) : null;
     // Two reaches: within 30 tiles first, exactly as before; only when there are
     // no nodes of the kind nearby at all does it look across the region you're in (the
     // owner asked for the whole region, so auto mining walks on to the next
@@ -2011,18 +2025,21 @@ export class Game {
     // grow back in seconds, so waiting beats a long walk to another cluster.
     let nearAny = false;
     for (const o of this.world.objects) {
-      if (picked && !picked.has(o.objId)) continue;
+      if (picked.size && !picked.has(o.objId)) continue;
       const d = chebyshev(here.x, here.y, o.x, o.y);
-      if (d <= 30 && (o.objId === objId || kinds.includes(o.objId))) nearAny = true;
-      if (o === exclude || o.depleted) continue;
+      const same = o.objId === objId, inRound = kinds.includes(o.objId);
+      const other = d <= 30 && def?.skill && o.def?.skill === def.skill && o.def.type === def.type;
+      if (!same && !inRound && !other) continue;
+      if (o.def?.skill && (o.def.level || 1) > this.skills.level(o.def.skill)) continue;
       const b = d <= 30 ? near : (zone && this.world.zoneAt(o.x, o.y) === zone ? far : null);
       if (!b) continue;
-      const lvlOk = !o.def?.skill || (o.def.level || 1) <= this.skills.level(o.def.skill);
-      if (next && o.objId === next && lvlOk && d < b.td) { b.td = d; b.turn = o; }
-      if (kinds.includes(o.objId) && o.objId !== objId && lvlOk && d < b.rd) { b.rd = d; b.round = o; }
-      if (o.objId === objId) { if (d < b.sd) { b.sd = d; b.same = o; } continue; }
-      if (b === near && def?.skill && o.def?.skill === def.skill && o.def.type === def.type
-        && (o.def.level || 1) <= this.skills.level(def.skill) && d < b.od) { b.od = d; b.other = o; }
+      if (reachable && !specialNode(o) && !reachable(o)) continue;
+      if (b === near && (same || inRound)) nearAny = true;
+      if (o === exclude || o.depleted) continue;
+      if (next && o.objId === next && d < b.td) { b.td = d; b.turn = o; }
+      if (inRound && !same && d < b.rd) { b.rd = d; b.round = o; }
+      if (same) { if (d < b.sd) { b.sd = d; b.same = o; } continue; }
+      if (other && d < b.od) { b.od = d; b.other = o; }
     }
     return near.turn || near.round || near.same || near.other || (nearAny ? null : far.turn || far.round || far.same);
   }
@@ -2093,7 +2110,7 @@ export class Game {
     const a = this.player.action, held = a && GATHER_ACTIONS.has(a.type) && a.obj?.def;
     // (Only while it has a node in hand, or a kind to go back to: never a mode that has stopped.)
     if (this.autoGatherBest && (held || this._autoLife?.kind === 'gather')) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}` + (held ? `: ${a.obj.def.name}` : '');
-    const round = this._gatherRound();
+    const round = this._gatherRound(held?.skill ?? OBJECTS[this._autoLife?.objId]?.skill);
     if (round.length > 1) return round.map((id) => capitalize(this._gatherKindName(id))).join(' + ');
     if (a && GATHER_ACTIONS.has(a.type) && a.obj?.def) return a.obj.def.name;
     if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';

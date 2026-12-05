@@ -348,7 +348,14 @@ export function gatheringPickFor(game, ids) {
 }
 /** Whether the mode may go to `node` by itself: somewhere safe, and a safe walk away. */
 export function safeToGather(game, node) {
-  return !!node && safeNodes(game)(node) && safeLandNow(game).steps(node) < Infinity;
+  return !!node && safeGatherReach(game)(node);
+}
+
+/** Share the safe walking distances across a batch of candidate nodes. */
+export function safeGatherReach(game) {
+  const safe = safeNodes(game);
+  let steps;
+  return (node) => safe(node) && (steps ||= safeLandNow(game).steps)(node) < Infinity;
 }
 /** The first pick for a Life skills shortcut: the nearest ready node of the
  *  best source you can get to safely, anywhere, with that source and the trip
