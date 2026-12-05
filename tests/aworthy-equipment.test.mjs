@@ -13,6 +13,7 @@ import { dropChances } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
 import { effectiveParts } from '../src/game/gear.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
+import { currentDps } from '../src/game/gearscore.js';
 import { bulkPicks } from '../src/game/salvage.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { resolveCraft } from '../src/game/skilling.js';
@@ -77,6 +78,27 @@ test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in i
       assert.ok(best, `${id} has a comparable alternative for ${cls.name}`);
       const score = rating(id);
       assert.ok(score >= next * 1.25, `${cls.name}: ${id} rates ${score}, below 125% of ${best} at ${next}`);
+    }
+  }
+});
+
+test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', () => {
+  const g = new Game({ wildTrees: false });
+  g.newGame();
+  for (const skill of ['attack', 'agility', 'ranged', 'magic', 'defence', 'hitpoints', 'prayer']) level(g, skill, AWORTHY_WEAR_LEVEL);
+  const weapons = Object.values(ITEMS).filter(({ equip, tool }) => equip?.slot === 'weapon' && !tool
+    && equip.weaponType !== 'monk_gloves');
+  for (const cls of CLASSES) {
+    g.jobClass = cls.id;
+    const options = weapons.filter(({ id, equip }) => canWield(cls.id, equip.weaponType) && !sigBarred(cls.id, id));
+    const scored = options.map((item) => {
+      g.equipment.set('weapon', item.id);
+      return { ...item, dps: currentDps(g) };
+    });
+    const next = scored.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    for (const item of scored.filter((item) => item.aworthy)) {
+      assert.ok(item.dps >= next.dps * 1.25,
+        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${next.dps.toFixed(1)} with ${next.id}`);
     }
   }
 });
