@@ -308,10 +308,10 @@ test('ui.js hooks', () => {
   const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   assert.match(src, /eq-improve/);
   assert.match(src, /const n = upgradeSlots\(this\.game\)\.size;/);
-  assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(id, copy\)/, 'worn slot: Refine…');
-  assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(id, null, copy\)/, 'worn slot: Enchant…');
-  assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(s\.id\)/, 'bag: Refine…');
-  assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(s\.id\)/, 'bag: Enchant…');
+  assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(id, copy, q\)/, 'worn slot: Refine uses the worn quality');
+  assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(id, null, copy, q\)/, 'worn slot: Enchant carries the worn quality');
+  assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(s\.id, 'main', s\.q \?\? null\)/, 'bag: Refine uses the selected quality');
+  assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(s\.id, null, 'main', s\.q \?\? null\)/, 'bag: Enchant carries the selected quality');
   assert.match(src, /cell\.addEventListener\('contextmenu', \(e\) => \{ e\.preventDefault\(\); this\.showContextMenu\(e\.clientX, e\.clientY, acts\(\)\); \}\);/);
   assert.match(src, /Tap to remove · hold or right-click to refine or enchant/);
   assert.match(src, /mountRefineRun\(this, body, id, copy, \(\) => redraw\(body, render\)\)/);
