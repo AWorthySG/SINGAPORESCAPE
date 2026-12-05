@@ -51,12 +51,21 @@ export const AWORTHY_EQUIPMENT = [
 ];
 
 const SCALING_STATS = new Set(['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance', 'defence', 'hp']);
-const STAT_MULT = { weapon: 1.85, armour: 1.65, guard: 1.65, jewel: 1.65 };
-export function aworthyBonuses(group, base) {
+const STAT_MULT = { weapon: 2.4, armour: 1.65, guard: 1.65, jewel: 2.05 };
+// Compare against the strongest alternative the same class can equip.
+// Slower secondary weapons need a larger bonus to compete with fast signatures.
+const SLOT_COMPETITION = {
+  aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
+  aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
+  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6,
+  aworthy_buckler: 3.2, aworthy_quiver: 4.2, aworthy_ring: 3.1,
+};
+export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };
   if (group === 'cape') return { attack: 50, strength: 58, ranged: 70, magic: 55, magicStr: 12, dance: 88, defence: 42, crit: 6, bossDmg: 10, lifesteal: 4 };
+  const multiplier = SLOT_COMPETITION[id] ?? STAT_MULT[group];
   return Object.fromEntries(Object.entries(base).map(([stat, amount]) => [
-    stat, SCALING_STATS.has(stat) ? Math.round(amount * STAT_MULT[group]) : amount,
+    stat, SCALING_STATS.has(stat) ? Math.round(amount * multiplier) : amount,
   ]));
 }
 
