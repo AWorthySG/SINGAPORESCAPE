@@ -42,7 +42,7 @@ export function throwArc(dist) {
 
 /** Whether a game effect is a shot that should cast a shadow while it flies. */
 export function airborne(e) {
-  if (!e || e.type !== 'projectile' || FLAT_SHOTS.has(e.kind)) return false;
+  if (!e || e.type !== 'projectile' || e.kind === 'rod_hook' || FLAT_SHOTS.has(e.kind)) return false;
   if (PLAIN.has(e.kind)) return true;
   // The bolt waits in the censer before it flies: no shadow to get ahead of it.
   if (e.kind === 'bolt' && e.censer) return false;

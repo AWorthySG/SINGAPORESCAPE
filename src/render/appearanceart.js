@@ -44,7 +44,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     ctx.globalAlpha = prev * (1 - work);
     const offhand = hand === 'off';
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
-      { off: offhand, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m });
+      { off: offhand, facing: m.facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
     if (shown) drawHeldCue(ctx, id, px, py, m);
     ctx.globalAlpha = prev;
     return shown;

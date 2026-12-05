@@ -2,8 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
-import { shotLift } from '../src/render/airdepth.js';
+import { airborne, shotLift } from '../src/render/airdepth.js';
 import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
+import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
 import { heroAnimFrame, projectileRelease, strikeClock } from '../src/render/heroanim.js';
 import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer } from '../src/render/renderer.js';
@@ -58,6 +59,7 @@ test('player shot arts wait for their own clip release and keep a full flight', 
     ['archer', 'iron_crossbow', 'arrow', 'crossbow'], ['sniper', 'iron_rifle', 'bullet', 'rifle'],
     ['pistoler', 'iron_pistol', 'bullet', 'pistol_one'], ['ninja', 'iron_shuriken', 'shuriken', 'throw'],
     ['ninja', 'iron_chakram', 'shuriken', 'throw_wide'], ['merchant', 'iron_cane', 'coin', 'coin_toss'],
+    ['fisher', 'bronze_casting_rod', 'rod_hook', 'throw_wide'],
     ['wizard', 'staff', 'bolt', 'cast'], ['sorcerer', 'apprentice_wand', 'bolt', 'flick'],
     ['priest', 'iron_orb', 'bolt', 'orb'], ['zealot', 'iron_censer', 'bolt', 'censer'],
   ];
@@ -85,6 +87,27 @@ test('player shot arts wait for their own clip release and keep a full flight', 
     assert.equal(shot.life, shot.maxLife);
     if (kind === 'shuriken') assert.equal(releasedItem(id, { anim: launched }), true);
   }
+});
+
+test('the hook launches at the rod tip and the line follows the moving tip during flight', () => {
+  const points = [];
+  const quad = [];
+  const translations = [];
+  const noop = () => {};
+  const ctx = { getTransform: () => ({ a: 2, d: 3, e: 9, f: 12 }), globalAlpha: 1,
+    save: noop, restore: noop, beginPath: noop, stroke: noop, arc: noop, lineTo: noop, rotate: noop, scale: noop,
+    moveTo: (...p) => points.push(p), quadraticCurveTo: (...p) => quad.push(p), translate: (...p) => translations.push(p) };
+  const shot = { type: 'projectile', kind: 'rod_hook', x: 40, y: 42, ex: 170, ey: 90, arc: 12 };
+  assert.ok(!isSpellShot(shot) && !airborne(shot), 'the compact hook uses the physical projectile layer');
+  drawRodHook(ctx, shot, 0, 10, 20, { x: 109, y: 87 }, false);
+  assert.deepEqual(points[0], [50, 25]);
+  assert.deepEqual(translations[0], [50, 25], 'the hook starts exactly at the drawn tip');
+  assert.deepEqual([shot.rodX, shot.rodY], [60, 45]);
+  points.length = quad.length = translations.length = 0;
+  drawRodHook(ctx, shot, 0.5, 20, 30, { x: 79, y: 48 }, false);
+  assert.deepEqual(points[0], [35, 12], 'the line follows the new tip after the camera and arm move');
+  assert.deepEqual(translations[0], [95, 25.5], 'the hook still flies from its original position');
+  assert.deepEqual(quad[0].slice(2), translations[0], 'the line reaches the hook eye');
 });
 
 test('alternating dual shots keep their hand order even at identical sampled swing progress', () => {

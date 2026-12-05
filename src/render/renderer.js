@@ -97,7 +97,7 @@ import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
-import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
+import { drawRodHook, drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
@@ -734,6 +734,7 @@ export class Renderer {
         if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
       } });
     }
+    if (this._rodTip) this._rodTip.x = undefined;
     if (game.player.alive) {
       const player = game.player, c = player.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
@@ -761,8 +762,11 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = game.player.swingProgress();
         if (sk >= 0 && style === 'magic') this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
+        const castLine = style === 'ranged' && game.weaponType() === 'casting_rod'
+          && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx,
+          rodTip: castLine ? (this._rodTip ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
@@ -1477,35 +1481,12 @@ export class Renderer {
       }
       if (e.type !== 'projectile') continue;
       const t = fxProgress(e);
-      const x = e.x + (e.ex - e.x) * t - ox;
-      const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'rod_hook') {
-        const lift = Math.sin(t * Math.PI) * (e.arc || 0);
-        const startX = e.x - ox, startY = e.y - oy;
-        const tipY = y - lift;
-        ctx.save();
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.globalAlpha *= Math.min(1, (1 - t) / 0.14);
-        // The line unspools into a shallow curve and pulls taut near contact.
-        ctx.beginPath(); ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo((startX + x) / 2, (startY + tipY) / 2 + lift * 0.55, x, tipY);
-        ctx.strokeStyle = '#22304a'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.strokeStyle = '#e0f3f6'; ctx.lineWidth = 0.85; ctx.stroke();
-        // The bright metal eye is tied to the line. The bend and barb give
-        // the moving hook a readable silhouette at the default camera zoom.
-        ctx.translate(x, tipY);
-        ctx.scale(e.ex < e.x ? -1 : 1, 1);
-        ctx.rotate(calm ? 0 : 0.4 - t * 0.55);
-        ctx.beginPath(); ctx.arc(0, 0, 1.35, 0, Math.PI * 2);
-        ctx.moveTo(0, 1.35); ctx.lineTo(0, 6.2);
-        ctx.quadraticCurveTo(0, 10.2, 3.5, 10.2);
-        ctx.quadraticCurveTo(7.1, 10.2, 7, 5);
-        ctx.lineTo(4.8, 7.3);
-        ctx.strokeStyle = '#22304a'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.strokeStyle = e.crit ? '#ffd66e' : '#d4e5ed'; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.restore();
+        drawRodHook(ctx, e, t, ox, oy, this._rodTip, calm);
         continue;
       }
+      const x = e.x + (e.ex - e.x) * t - ox;
+      const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'arrow') {
         const look = ARROW_LOOK[(e.ammo || '').replace(/_arrow$/, '')] || (e.crossbow ? ARROW_LOOK.crossbow : ARROW_LOOK.default);
         // Crossbow bolts have a shorter shaft and a shallower visual arc.

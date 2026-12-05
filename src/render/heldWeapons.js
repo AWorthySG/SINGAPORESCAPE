@@ -2,6 +2,7 @@ import { weaponTypeOf } from '../data/classes.js';
 import { TWO_HANDED_TYPES } from '../data/items.js';
 import { itemIconImage } from './icons.js';
 import { drawGearFinish } from './gearFinish.js';
+import { heroCanvasPoint } from './actorlight.js';
 
 // Size and grip point of the painted item sticker, then the rotation that
 // puts the art in its guard pose. Aiming straight along a crossbow's stock
@@ -231,7 +232,7 @@ export function heldMotion(id, opts, hand = 'main') {
 
 /** Paint with the sticker's grip on the actual mitten. An unloaded image
  *  leaves the mitten empty until it decodes. */
-export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion } = {}) {
+export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion, rodTip } = {}) {
   if (!id) return false;
   const image = itemIconImage(id);
   if (!image?.complete || !image.naturalWidth) return false;
@@ -246,6 +247,11 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
     ctx.scale(-1, 1);
     if (motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
   }
+  if (type === 'casting_rod' && rodTip && !off && ctx.getTransform) {
+    // Record the line guide through the weapon, arm, hero and camera transforms.
+    heroCanvasPoint(ctx, (.90 - gripX) * size, (.1625 - gripY) * size, rodTip);
+    clipSlackLine(ctx, size, gripX, gripY);
+  }
   ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
@@ -256,6 +262,19 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   ctx.restore();
   return true;
+}
+
+// All the combat rods share a silhouette. Keep the cane, reel
+// and guides from the sticker, and cut its loose line for the duration of a cast.
+const ROD_PAINT = [[0, 0], [160, 0], [160, 26], [134, 26], [119, 47], [94, 77], [98, 96], [110, 110], [110, 160], [0, 160]];
+function clipSlackLine(ctx, size, gripX, gripY) {
+  ctx.beginPath();
+  for (const [i, [x, y]] of ROD_PAINT.entries()) {
+    const px = (x / 160 - gripX) * size, py = (y / 160 - gripY) * size;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.clip();
 }
 
 /** A point on the item sticker in the same coordinates as its grip. */
