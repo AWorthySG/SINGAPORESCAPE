@@ -49,9 +49,9 @@ function moveKampongWorkshops(game, authored, npcTiles) {
   }
   const essence = [0, 4].map((dx) => world.gatheringNodeAtOrigin(circle.x + dx, circle.y + 1));
   for (let i = 0; i < moves.length; i++) {
-    const [kind, , { x, y }] = moves[i], obj = objects[i];
+    const [, , { x, y }] = moves[i], obj = objects[i];
     world.moveGatheringNode(obj, x, y);
-    if (kind !== 'essence_crystal') obj.kampongWorkshop = true;
+    obj.kampongWorkshop = true;
   }
   Object.assign(yard, nextYard);
   Object.assign(circle, nextCircle);

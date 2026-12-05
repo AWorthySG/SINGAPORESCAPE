@@ -111,7 +111,8 @@ for (const layout of ['legacy', 'singapore']) {
       assert.deepEqual(opened, [[...MENUS[id], obj]], `${id} opens its own normal station window`);
     }
 
-    const bookmarks = [...OLD_ESSENCE.legacy, ...layout === 'singapore' ? OLD_ESSENCE.singapore : [], [ex, ey + 1], [ex + 4, ey + 1]];
+    const converted = layout === 'singapore' ? OLD_ESSENCE.singapore : [];
+    const bookmarks = [...OLD_ESSENCE.legacy, ...converted, [ex, ey + 1], [ex + 4, ey + 1]];
     for (const [x, y] of bookmarks) {
       const task = readResumeTask(g, { kind: 'work', id: 'essence_crystal', ...at(x, y) });
       assert.equal(world.objectAt(task?.x, task?.y)?.objId, 'essence_crystal');
