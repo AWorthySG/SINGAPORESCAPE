@@ -780,14 +780,14 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress();
         const weapon = game.weaponType();
-        const professionCast = weapon === 'thread_spool' || weapon === 'workbook';
+        const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
-          professionHand: professionCast ? (this._professionHand ||= {}) : null,
+          professionHand: professionCast || weapon === 'rescue_hose' ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
           moving: player.isMoving, swingK: sk,
@@ -1502,7 +1502,7 @@ export class Renderer {
       }
       if (e.type !== 'projectile') continue;
       const t = fxProgress(e);
-      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'marking_pen' || e.kind === 'quiz_paper') {
+      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'marking_pen' || e.kind === 'quiz_paper' || e.kind === 'water_jet' || e.kind === 'treatment_pack') {
         drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
         continue;
       }

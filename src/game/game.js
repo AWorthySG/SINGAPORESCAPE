@@ -3776,7 +3776,7 @@ export class Game {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const shot = this._shotKind(wpn);
     this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);   // a twang, a crack, a pop, a whirr...
-    const tint = wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
+    const tint = shot === 'water_jet' ? '#91ddff' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
     const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main');
@@ -3787,7 +3787,8 @@ export class Game {
     const fancy = mods.spec || mods.ability;
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     const splashAt = fisherRod && !fancy ? npc.tile() : null;
-    this._swingToward(this.player, npc, fisherRod || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
+    const professionShot = fisherRod || shot === 'water_jet';
+    this._swingToward(this.player, npc, professionShot || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
     // of a full arrow (half its old reach is the trade, see items.js).
@@ -3819,7 +3820,7 @@ export class Game {
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
       const flight = this._projectile(npc, shotCrit ? '#ffd24a' : tint, shot, offset, shotCrit,
-        fisherRod ? { ability: mods.ability?.id, landed: dmg > 0, target: npc } : null);
+        professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc } : null);
       firstFlight ??= flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
@@ -3940,7 +3941,8 @@ export class Game {
     const ability = mods.ability?.id;
     const visualAbility = ability || (weapon === 'workbook' && mods.spec?.name === 'Pop Quiz' ? 'pop_quiz' : null);
     const shot = weapon === 'thread_spool' ? 'sewing_needle'
-      : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen') : 'bolt';
+      : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen')
+        : weapon === 'first_aid_kit' ? 'treatment_pack' : 'bolt';
     this._swingToward(this.player, npc, visualAbility);
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
@@ -4272,6 +4274,7 @@ export class Game {
    *  clock, while bullets and thrown weapons have their own effects. */
   _shotKind(wpn) {
     if (wpn?.weaponType === 'casting_rod') return 'rod_hook';
+    if (wpn?.weaponType === 'rescue_hose') return 'water_jet';
     return wpn?.coins ? 'coin' : Rounds.GUN_TYPES.has(wpn?.weaponType) ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
@@ -4291,8 +4294,9 @@ export class Game {
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
-            : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4) : 240 + Math.abs(spread) * 40;
-    const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper';
+            : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4)
+              : kind === 'water_jet' ? Math.min(320, 125 + dist / 1.55) : 240 + Math.abs(spread) * 40;
+    const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack';
     const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,

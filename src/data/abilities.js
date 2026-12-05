@@ -41,6 +41,7 @@ export const CLASS_ADRENALINE = {
   hawker: { hit: 2 }, fisher: { hit: 2 }, tailor: { hit: 2 },
   delivery_rider: { hit: 2 }, tuition_teacher: { hit: 2 }, civil_servant: { hit: 1, hurt: 4 },
   policeman: { hit: 1, hurt: 3 }, ns_regular: { hit: 2 }, unemployed: { hit: 2 },
+  firefighter: { hit: 2 }, staff_nurse: { hit: 2 }, estate_technician: { hit: 1, hurt: 3 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -312,6 +313,18 @@ const professionSkills = [
   { ...FINISH, cls: 'unemployed', mode: 'melee', id: 'make_it_work', name: 'Make It Work', icon: '🪙', dmgMul: 1.35, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Catch a weak point, dealing 10% more damage and opening the target’s armour further for each Ingenuity spent.' },
   { ...C, cls: 'unemployed', mode: 'melee', id: 'take_shelter', name: 'Take Shelter', icon: '☂️', kind: 'guard', cd: 12, guardTicks: 3, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Take cover for three ticks, halving incoming blows. The next jab builds extra Ingenuity.' },
   { ...B, cls: 'unemployed', mode: 'melee', id: 'weather_the_storm', name: 'Weather the Storm', icon: '🌦️', instant: true, aoe: 1, dmgMul: 2.28, guaranteed: true, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes for 10% more damage per Ingenuity spent. At three stacks, the sweep reaches two tiles.' },
+  { ...Z, cls: 'firefighter', mode: 'ranged', id: 'nozzle_pulse', name: 'Nozzle Pulse', icon: '💦', dmgMul: 1.2, professionGain: 1, desc: 'Fire a short jet to build extra Pressure.' },
+  { ...FINISH, cls: 'firefighter', mode: 'ranged', id: 'sweep_the_line', name: 'Sweep the Line', icon: '🌊', dmgMul: 1.30, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes for 10% more damage per Pressure spent. At three points, the sweep reaches two tiles.' },
+  { ...C, cls: 'firefighter', mode: 'ranged', id: 'protective_gear', name: 'Protective Gear', icon: '🛡️', kind: 'guard', cd: 11, guardTicks: 4, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Your next jet builds extra Pressure.' },
+  { ...B, cls: 'firefighter', mode: 'ranged', id: 'deluge', name: 'Deluge', icon: '🌊', instant: true, dmgMul: 2.45, guaranteed: true, professionSpend: 0.09, desc: 'Drench the target with 9% more damage per Pressure spent.' },
+  { ...Z, cls: 'staff_nurse', mode: 'magic', id: 'dressing_toss', name: 'Dressing Toss', icon: '🩹', dmgMul: 1.2, professionGain: 1, desc: 'Throw a roll of dressing to build extra Readiness.' },
+  { ...FINISH, cls: 'staff_nurse', mode: 'magic', id: 'stabilise', name: 'Stabilise', icon: '💚', dmgMul: 1.35, lifesteal: 0.16, professionSpend: 0.10, desc: 'Strike for 10% more damage per Readiness spent and recover life equal to 16% of the hit.' },
+  { ...C, cls: 'staff_nurse', mode: 'magic', id: 'nurse_first_aid', name: 'First Aid', icon: '🧰', kind: 'heal', healFrac: 0.18, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Recover 18% of maximum life. Your next treatment builds extra Readiness.' },
+  { ...B, cls: 'staff_nurse', mode: 'magic', id: 'rapid_response', name: 'Rapid Response', icon: '💗', instant: true, dmgMul: 2.38, guaranteed: true, lifesteal: 0.2, professionSpend: 0.09, desc: 'Strike for 9% more damage per Readiness spent and recover life equal to 20% of the main hit.' },
+  { ...Z, cls: 'estate_technician', mode: 'melee', id: 'spanner_tap', name: 'Spanner Tap', icon: '🔧', dmgMul: 1.2, professionGain: 1, desc: 'A quick spanner strike builds extra Torque.' },
+  { ...FINISH, cls: 'estate_technician', mode: 'melee', id: 'loosen_fittings', name: 'Loosen Fittings', icon: '🔩', dmgMul: 1.32, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Break the target’s armour, increasing the damage it takes. Each Torque spent adds 10% strike damage and 2.5 percentage points of armour break.' },
+  { ...C, cls: 'estate_technician', mode: 'melee', id: 'safety_check', name: 'Safety Check', icon: '⛑️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.1, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Your next strike builds extra Torque.' },
+  { ...B, cls: 'estate_technician', mode: 'melee', id: 'overtime', name: 'Overtime', icon: '🛠️', instant: true, hits: 2, dmgMul: 1.18, guaranteed: true, guard: 2, professionSpend: 0.10, desc: 'Strike twice for 10% more damage per Torque spent. Halve incoming blows for two ticks.' },
 ];
 ABILITIES.push(...professionSkills);
 

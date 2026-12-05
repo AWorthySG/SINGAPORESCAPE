@@ -8,6 +8,7 @@ export const PROFESSION_RESOURCE = {
   hawker: 'Heat', fisher: 'Tension', tailor: 'Stitches', delivery_rider: 'Momentum',
   tuition_teacher: 'Revision', civil_servant: 'Resolve',
   policeman: 'Composure', ns_regular: 'Focus', unemployed: 'Ingenuity',
+  firefighter: 'Pressure', staff_nurse: 'Readiness', estate_technician: 'Torque',
 };
 const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular']);
 

@@ -37,6 +37,9 @@ const designs = [
   ['policeman', 'Patrol badge', 'amulet', 'melee', { defence: 10, pierce: 3 }],
   ['ns_regular', 'Field gloves', 'hands', 'ranged', { pierce: 4, bossDmg: 3 }],
   ['unemployed', 'Make-do trainers', 'feet', 'melee', { hp: 8, lifesteal: 3 }],
+  ['firefighter', 'Rescue cape', 'cape', 'ranged', { defence: 8, haste: 3 }],
+  ['staff_nurse', 'Ward shoes', 'feet', 'magic', { lifesteal: 2, magPct: 3 }],
+  ['estate_technician', 'Maintenance gloves', 'hands', 'melee', { pierce: 4, atkPct: 3 }],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

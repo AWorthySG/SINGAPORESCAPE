@@ -37,6 +37,10 @@ export const SPELLS = [
   { id: 'maths_strike', name: 'Maths', level: 10, maxHit: 2, xp: 9.5, tint: '#507eb8', critTint: '#a4d3ff', runes: { earth_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'tuition_teacher' },
   { id: 'science_strike', name: 'Science', level: 25, maxHit: 2, xp: 14.5, tint: '#438d61', critTint: '#a2e3a7', runes: { chaos_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'tuition_teacher' },
   { id: 'socialstudies_strike', name: 'Social Studies', level: 40, maxHit: 2, xp: 17.5, tint: '#986229', critTint: '#edc484', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'tuition_teacher' },
+  { id: 'dressing_strike', name: 'Dressing', level: 1, maxHit: 2, xp: 5.5, tint: '#91d6c3', critTint: '#e0fff0', runes: { air_rune: 1, mind_rune: 1 }, cls: 'staff_nurse' },
+  { id: 'coldpack_strike', name: 'Cold Pack', level: 10, maxHit: 2, xp: 9.5, tint: '#81c7f8', critTint: '#d8f1ff', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'staff_nurse' },
+  { id: 'compress_strike', name: 'Compression', level: 25, maxHit: 2, xp: 14.5, tint: '#d8b76a', critTint: '#fff1be', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'staff_nurse' },
+  { id: 'aftercare_strike', name: 'Aftercare', level: 40, maxHit: 2, xp: 17.5, tint: '#c492d2', critTint: '#f5ddf6', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'staff_nurse' },
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -130,6 +134,14 @@ export const ELEMENTS = {
     effect: 'Class Experiment: hits enemies within four tiles of the target', aoeRadius: 4 },
   socialstudies: { name: 'Social Studies', icon: '🗺️', splat: '#8c5826', strong: ['humanoid', 'undead', 'demon'], weak: ['avian', 'bug'],
     effect: 'Case Study: deals 50% more damage to bosses and champions', bossStudy: 0.5 },
+  dressing: { name: 'Dressing', icon: '🩹', splat: '#317864', strong: ['bug', 'beast', 'undead'], weak: ['construct', 'demon'],
+    effect: 'Quick Dressing: shortens cast time by 15%', castSpeed: 0.85 },
+  coldpack: { name: 'Cold Pack', icon: '❄️', splat: '#316b9a', strong: ['dragon', 'reptile', 'demon'], weak: ['aquatic', 'construct'],
+    effect: 'Chill: slows the foes it hits and reduces their damage for three ticks', slowTicks: 3 },
+  compress: { name: 'Compression', icon: '🧻', splat: '#816027', strong: ['construct', 'humanoid', 'aquatic'], weak: ['spirit', 'flora'],
+    effect: 'Firm Wrap: gains 18 percentage points of armour pierce', pierce: 18 },
+  aftercare: { name: 'Aftercare', icon: '💜', splat: '#81438e', strong: ['spirit', 'demon', 'flora'], weak: ['avian', 'dragon'],
+    effect: 'Recovery: heals you for 12% of the damage dealt, including splash', siphon: 0.12 },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)
@@ -158,7 +170,7 @@ export const getSpell = (id) => {
 export const WIZARD_ELEMENTS = SPELLS.filter((s) => !s.cls).map((s) => s.element);
 const BY_CLASS = new Map();
 /** The spells a class casts, lowest level first: the Priest and the Zealot their
- *  own four, the Tuition Teacher its own subjects, and other classes the seven. */
+ *  own four, the Tuition Teacher its subjects, the Staff Nurse its treatments, and other classes the seven. */
 export function spellsFor(cls) {
   let list = BY_CLASS.get(cls);
   if (!list) {

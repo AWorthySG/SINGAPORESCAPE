@@ -27,6 +27,8 @@ export const LIFE_SPECIALTIES = {
   policeman: xp('Agility', 'finish-lap', 'completing full obstacle courses'),
   ns_regular: xp('Tinkering', 'make-gadget', 'making cogs and gadgets'),
   unemployed: xp('Archaeology', 'excavate', 'excavating heritage sites'),
+  staff_nurse: xp('Herblore', 'brew-healing', 'brewing healing potions'),
+  estate_technician: xp('Construction', 'saw-plank', 'sawing planks'),
   merchant: xp('Crafting', 'make-jewellery', 'making jewellery'),
   archer: xp('Fletching', 'fletch-arrows', 'making arrows'),
   pistoler: xp('Tinkering', 'make-gadget', 'making cogs and gadgets'),

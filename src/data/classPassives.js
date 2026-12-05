@@ -176,6 +176,21 @@ export const CLASS_PASSIVES = {
     { name: 'Second Wind', desc: '+5% damage, +2% crit chance', mods: { dmg: 0.05, crit: 0.02 } },
     { name: 'Rain or Shine', desc: '5% chance to strike another foe, +3% damage', mods: { splash: 0.05, dmg: 0.03 } },
   ],
+  firefighter: [
+    { name: 'Nozzle Control', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Water Supply', desc: '4% chance to hit another foe, +3% damage', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Rescue Line', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  staff_nurse: [
+    { name: 'Ward Routine', desc: '+4% spell damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Second Round', desc: '4% chance to strike another foe, +3% spell damage', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Night Shift', desc: '+5% spell damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  estate_technician: [
+    { name: 'Right Tool', desc: '+4% damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Bolt Check', desc: '4% chance of an extra strike, +3% damage', mods: { extra: 0.04, dmg: 0.03 } },
+    { name: 'Maintenance Call', desc: '+5% damage, +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

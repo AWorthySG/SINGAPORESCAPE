@@ -12,6 +12,10 @@
 // nothing, so the pool and the hit hooks can both use it.
 
 export const ELEMENT_FX = {
+  dressing: { col: '#91d6c3', pieces: [{ kind: 'spark', n: 4, col: '#d9fff0', speed: 0.11, life: 320 }] },
+  coldpack: { col: '#81c7f8', pieces: [{ kind: 'chip', n: 5, col: '#d8f1ff', speed: 0.12, life: 350, size: 2.7 }] },
+  compress: { col: '#d8b76a', pieces: [{ ring: true, r0: 3, r1: 15, col: '#f9e4a4', life: 280, w: 1.8 }] },
+  aftercare: { col: '#c492d2', pieces: [{ kind: 'twinkle', n: 5, col: '#f5ddf6', speed: 0.10, life: 350, size: 2.5 }] },
   fire: { col: '#ff8a3d', art: 'fx-hit-fire', pieces: [   // embers that float up and wink out
     { kind: 'dot', n: 9, speed: 0.08, life: 520, col: '#ffae3a', g: -0.00012, up: -0.03, add: true, size: 1.8 },
     { kind: 'dot', n: 4, speed: 0.05, life: 380, col: '#fff0a0', g: -0.0002, up: -0.04, add: true, size: 1.2 },

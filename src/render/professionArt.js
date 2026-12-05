@@ -1,7 +1,8 @@
 import { weaponTypeOf } from '../data/classes.js';
+import { heroCanvasPoint } from './actorlight.js';
 import { drawPictureTool } from './heroanim.js';
 import { heroLit } from './herolight.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldMotion } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion } from './heldWeapons.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 
 // [elbow x, elbow y, grip x, grip y] in the original cutout. The sleeve and
@@ -16,6 +17,9 @@ const GRIPS = {
   policeman: [[.8571, .6064, .9133, .7033], [.2092, .5962, .2041, .7062]],
   ns_regular: [[.8579, .6047, .8992, .7013], [.199, .6091, .1886, .7028]],
   unemployed: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
+  firefighter: [[.8616, .5831, .9112, .6705], [.1279, .5974, .0914, .6662]],
+  staff_nurse: [[.8564, .5635, .9244, .6547], [.2141, .5665, .1209, .6547]],
+  estate_technician: [[.8564, .5745, .9060, .6657], [.1749, .5760, .0992, .6657]],
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
@@ -93,6 +97,9 @@ const SWINGS = {
   policeman: [.27, .45, .58, -.93, .20],
   ns_regular: [.31, .43, -.65, -.91, -.18],
   unemployed: [.37, .53, .39, -1.02, .34],
+  firefighter: [.32, .49, -.44, -.78, -.24],
+  staff_nurse: [.29, .45, .31, -.82, .22],
+  estate_technician: [.36, .49, .68, -1.05, .26],
 };
 const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
@@ -153,9 +160,15 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
       const type = weaponTypeOf(item);
       const facing = type === 'clipboard' ? (face < 0 ? -1 : 1) : motion.facing;
       const carbine = type === 'service_carbine';
-      const angle = carbine ? motion.angle - armAngle + (1 - motion.raised) * .54 : motion.angle * .55;
+      const hose = type === 'rescue_hose';
+      const angle = carbine || hose ? motion.angle - armAngle + (1 - motion.raised) * .54 : motion.angle * .55;
       if (drawHeldItem(ctx, item, hx, hy, angle, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
         if (carbine) drawHeldCue(ctx, item, hx, hy, { ...motion, angle });
+        if (!off && (hose || type === 'first_aid_kit') && opts.professionHand && anim?.attackSerial && ctx.getTransform) {
+          const release = hose ? heldArtPoint(item, hx, hy, angle, .91, .31) : [hx, hy];
+          heroCanvasPoint(ctx, ...release, opts.professionHand);
+          opts.professionHand.serial = anim.attackSerial;
+        }
         // Close the painted thumb around the held item. The hand is part of
         // this same moving layer, including when the character faces left.
         ctx.beginPath(); ctx.arc(hx, hy, h * .039, 0, Math.PI * 2); ctx.clip();

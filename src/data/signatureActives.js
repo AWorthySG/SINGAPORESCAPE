@@ -39,6 +39,9 @@ const SHAPES = {
   policeman: ['Baton Sweep', 43, 150, 1, { stun: 1 }],
   ns_regular: ['Controlled Burst', 45, 88, 2, { guaranteed: true }],
   unemployed: ['Downpour', 41, 149, 1, { aoe: 1 }],
+  firefighter: ['Water Cannon', 44, 153, 1, { aoe: 1 }],
+  staff_nurse: ['Recovery', 43, 148, 1, { heal: 0.18 }],
+  estate_technician: ['Seized Bolt', 45, 155, 1, { sunder: 0.06 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]
