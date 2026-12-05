@@ -7188,7 +7188,7 @@ export class Game {
 
   /** Put on gear with the strongest fully upgraded stats for the given purpose.
    *  Returns how many pieces were equipped. */
-  equipBest(purpose = 'general') {
+  equipBest(purpose) {
     const before = wornSnapshot(this.equipment);
     applyBestGear(this, purpose);
     const changes = wornChanges(before, wornSnapshot(this.equipment));

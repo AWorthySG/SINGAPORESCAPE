@@ -942,11 +942,12 @@ export const CHAPTERS = [
         body: [
           `**Equip best in slot** (Bag → Worn gear) compares the gear you wear and carry as if each piece were refined to **★${MAX_REFINE}** with the best enchantments it can roll for your combat style.`,
           { list: [
-            '**General** keeps your current weapon style and applies the usual [[carry-over|carry-over rules]].',
+            '**General** balances damage against regular monsters and elite enemies.',
             '**Packs** favours damage across groups of nearby monsters.',
             '**Bosses & Champions** favours damage against a single elite enemy.',
           ] },
-          'Choose a purpose and press **Equip best** whenever you want to switch. Packs and Bosses & Champions can pick another compatible weapon and keep each piece’s upgrades with it.',
+          'Choose a purpose and press **Equip best** whenever you want to switch. The game can pick another compatible weapon and keeps each piece’s upgrades with it.',
+          'The Equip best shortcut upgrades your current weapon style using the usual [[carry-over|carry-over rules]].',
         ],
         see: ['gear-tiers', 'weapon-grips'],
       },

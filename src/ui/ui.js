@@ -110,7 +110,7 @@ import { CompactHud } from './compacthud.js';
 import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
-import { upgradeSlots } from '../game/bestpick.js';
+import { GEAR_PURPOSES, upgradeSlots } from '../game/bestpick.js';
 import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
@@ -128,7 +128,7 @@ import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
-import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
+import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -155,6 +155,11 @@ const EQUIP_LAYOUT = [
   'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
 ];
 const EQUIP_BEST_RANKING = `Compares the gear you wear and carry as if each piece were refined to ★${MAX_REFINE} with the best enchantments it can roll for your combat style.`;
+const EQUIP_BEST_AIMS = {
+  general: ['General', 'Balance damage across regular monsters, bosses and champions.'],
+  packs: ['Packs', 'Favour area damage against groups of regular monsters.'],
+  bosses: ['Bosses & Champions', 'Favour damage against one armoured boss or champion.'],
+};
 
 export { farewellSplit } from './dialogueui.js';
 
@@ -1999,10 +2004,32 @@ export class UI {
       bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
         + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
         + '<button type="button" class="bestiary-open gear-guide-open eq-loadouts">Loadouts</button>'
+        + '<div class="eq-best-purpose as-seg" role="group" aria-labelledby="eq-best-purpose-label">'
+        + '<span id="eq-best-purpose-label" class="eq-best-purpose-label">Gear purpose</span>'
+        + GEAR_PURPOSES.map((purpose) => {
+          const [label, hint] = EQUIP_BEST_AIMS[purpose];
+          return `<button type="button" class="as-opt" data-equip-purpose="${purpose}" title="${escapeHtml(hint)}">${escapeHtml(label)}</button>`;
+        }).join('') + '</div>'
         + '<p class="eq-best-result" role="status"></p>';
-      bar.firstChild.title = `Equip best in slot (${EQUIP_BEST_SHORTCUT})\n${EQUIP_BEST_RANKING}`;
-      showShortcutHint(bar.firstChild, this.game, EQUIP_BEST_SHORTCUT);
-      bar.firstChild.addEventListener('click', () => this.game.equipBest());
+      const best = bar.firstChild;
+      const choices = bar.querySelectorAll('[data-equip-purpose]');
+      const selectPurpose = (purpose) => {
+        this._equipBestPurpose = purpose;
+        for (const option of choices) {
+          const selected = option.dataset.equipPurpose === purpose;
+          option.classList.toggle('active', selected);
+          option.setAttribute('aria-pressed', String(selected));
+        }
+        const [label, hint] = EQUIP_BEST_AIMS[purpose];
+        best.title = `${label}: ${hint}\n${EQUIP_BEST_RANKING}`;
+      };
+      selectPurpose(this._equipBestPurpose ?? 'general');
+      for (const option of choices) option.addEventListener('click', () => {
+        if (this._equipBestPurpose === option.dataset.equipPurpose) return;
+        selectPurpose(option.dataset.equipPurpose);
+        this._updateEquipBestBar(bar);
+      });
+      best.addEventListener('click', () => this.game.equipBest(this._equipBestPurpose));
       bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
       bar.querySelector('.eq-loadouts').addEventListener('click', () => openLoadouts(this));
       layout.parentNode?.insertBefore(bar, layout);
@@ -2028,7 +2055,7 @@ export class UI {
     this._equipBestStale = false;
     this._equipBestEffects = gearEffectsKey(this.game);
     // Several candidates for the same slot still count as one upgrade.
-    const n = upgradeSlots(this.game).size;
+    const n = upgradeSlots(this.game, this._equipBestPurpose).size;
     const best = bar.firstChild, badge = best.querySelector('.eq-best-n');
     setText(badge, n ? `${n} upgrade${n > 1 ? 's' : ''}` : '');
     badge.classList.toggle('hidden', !n);
