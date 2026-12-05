@@ -30,6 +30,10 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     shot.castX = transform?.a ? (tip.x - transform.e) / transform.a + ox : shot.x;
     shot.castY = transform?.d ? (tip.y - transform.f) / transform.d + oy : shot.y;
   }
+  if (shot.kind === 'marking_pen' && shot.target?.alive) {
+    const at = shot.target.renderCenter();
+    shot.ex = at.x; shot.ey = at.y - 8;
+  }
   const dx = shot.ex - shot.castX, dy = shot.ey - shot.castY;
   const x = shot.castX + dx * t - ox, y = shot.castY + dy * t - oy;
   const contact = shot.contact && age >= flight;
@@ -46,7 +50,7 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       drawNeedle(ctx, shot, t, calm, accents);
     }
   } else if (shot.kind === 'marking_pen') {
-    if (contact) drawMark(ctx, 6 + (calm ? 0 : progress * 2));
+    if (contact) drawCross(ctx, calm ? 1 : clamp01(progress * 3.4));
     else {
       ctx.rotate(Math.atan2(dy, dx));
       drawMarkingPen(ctx, shot);
@@ -97,19 +101,33 @@ function drawStitches(ctx, shot, progress, calm) {
 }
 
 function drawMarkingPen(ctx, shot) {
-  ctx.lineWidth = 1.35;
+  ctx.lineWidth = 1.1;
   ctx.strokeStyle = INK;
-  ctx.fillStyle = shot.crit ? '#e75053' : MARK;
+  ctx.fillStyle = shot.crit ? '#ed4c51' : '#ce2638';
   ctx.beginPath();
-  ctx.moveTo(-8, -2.8); ctx.lineTo(4, -2.8); ctx.lineTo(7, -1.3);
-  ctx.lineTo(7, 1.3); ctx.lineTo(4, 2.8); ctx.lineTo(-8, 2.8);
-  ctx.quadraticCurveTo(-10, 0, -8, -2.8);
+  ctx.moveTo(-11, -1.85); ctx.lineTo(7, -1.85); ctx.lineTo(10.5, -0.85);
+  ctx.lineTo(10.5, 0.85); ctx.lineTo(7, 1.85); ctx.lineTo(-11, 1.85);
+  ctx.quadraticCurveTo(-13, 0, -11, -1.85);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e1e9ec';
-  ctx.beginPath(); ctx.moveTo(6.4, -1.1); ctx.lineTo(10, 0); ctx.lineTo(6.4, 1.1);
+  ctx.fillStyle = '#d6dce4';
+  ctx.beginPath(); ctx.moveTo(10, -0.9); ctx.lineTo(14, 0); ctx.lineTo(10, 0.9);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#ffe1d7'; ctx.lineWidth = 0.9;
-  ctx.beginPath(); ctx.moveTo(-7, -1.6); ctx.lineTo(-2, -1.6); ctx.stroke();
+  ctx.strokeStyle = '#ffb3ae'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-10.5, -1.45); ctx.lineTo(-10.5, -2.7); ctx.lineTo(-4.2, -2.7);
+  ctx.moveTo(-3.9, -0.8); ctx.lineTo(6.5, -0.8); ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.beginPath(); ctx.moveTo(-7.5, -1.55); ctx.lineTo(-7.5, 1.55); ctx.stroke();
+}
+
+function drawCross(ctx, t) {
+  const first = Math.max(0.22, clamp01(t * 2));
+  const second = clamp01(t * 2 - 1);
+  ctx.strokeStyle = PAPER; ctx.lineWidth = 3.8;
+  ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(-5 + 10 * first, -5 + 10 * first);
+  if (second > 0) { ctx.moveTo(5, -5); ctx.lineTo(5 - 10 * second, -5 + 10 * second); }
+  ctx.stroke();
+  ctx.strokeStyle = '#cf2439'; ctx.lineWidth = 2.2; ctx.stroke();
 }
 
 function drawWorksheet(ctx, shot, size, marked) {
