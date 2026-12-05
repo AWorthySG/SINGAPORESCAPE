@@ -15,6 +15,7 @@ import { placeNewFishingSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
+import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
@@ -813,6 +814,7 @@ export class Game {
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
+    installTrainingSites(this);
   }
 
   // ---------------- Lifecycle ----------------

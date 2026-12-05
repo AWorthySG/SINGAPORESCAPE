@@ -1076,7 +1076,7 @@ test('new-skills art pack: Diving, Construction, Hawkering and Archaeology wear 
   }
   // Every encrusted relic has a sticker of its own (not its restored one under a crust tint), as do the restored ones.
   const relics = Object.keys(ITEMS).filter((id) => id.startsWith('encrusted_'));
-  assert.equal(relics.length, 36);
+  assert.equal(relics.length, 42);
   for (const id of [...relics, ...relics.map((r) => r.slice('encrusted_'.length)), 'seashell', 'plank', 'brick', 'bronze_nails', 'teh_tarik', 'trowel', 'eternal_trowel']) {
     const html = itemIconSVG(id, 24);
     assert.ok(html.includes(`assets/icons/item-${id}.webp`) && !html.includes('filter:'), `${id} has its own untinted sticker`);

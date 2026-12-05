@@ -23,7 +23,7 @@ import { buildWorld } from '../src/data/world.js';
 import { TEACHING_DIG_ART, TEACHING_DIG_TILES } from '../src/data/digsites.js';
 import { DIG_SITES, DIG_SITE_SIZE, TROWELS, MUSEUM_SETS, SHOP_TROWEL_TIER, RELIC_CHANCE, RELIC_SET_BONUS, museumPage, restoreRecipes } from '../src/data/archaeology.js';
 import { resolveExcavate, setDigRand, findRelic, digJackpot, relicChance, museumSets, donateAll, setsDone } from '../src/game/archaeology.js';
-import { NODE_JACKPOT } from '../src/game/jackpot.js';
+import { jackpotBase, NODE_JACKPOT, outlevelJackpotBonus } from '../src/game/jackpot.js';
 import { LEVEL_HAUL } from '../src/game/levelhaul.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
@@ -37,12 +37,12 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
-function newGame() {
+function newGame(style = 'melee') {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game();
   g.start();
-  g.chooseStartingStyle('melee');
+  g.chooseStartingStyle(style);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the work
   return g;
@@ -88,7 +88,7 @@ test('every site is placed in its region, reachable, and the museum stands in Ch
   const zoneAt = (x, y) => w.zones.find((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
   const g = newGame();
   for (const s of DIG_SITES) {
-    const os = w.objects.filter((o) => o.objId === s.id);
+    const os = (s.supplemental ? g.world.objects : w.objects).filter((o) => o.objId === s.id);
     assert.equal(os.length, DIG_SITE_SIZE, `${s.id}: ${os.length} placed`);
     for (const o of os) {
       const region = o.art === TEACHING_DIG_ART ? 'Chinatown' : s.region;
@@ -266,7 +266,8 @@ test('an old save loads with Archaeology at level 1; a new save keeps it', () =>
 const TOOLS = { woodcutting: 'axe', mining: 'pickaxe' };
 function rate(skill, id, lvl, ticks, seed) {
   seedRandom(seed);
-  const g = newGame();
+  // Compare the base skills before the melee class's gathering bonuses.
+  const g = newGame('magic');
   setLevel(g, skill, lvl);
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   g.inventory.add(skill === 'archaeology' ? TROWELS[tier].id : toolId(TOOLS[skill], tier), 1);
@@ -323,7 +324,10 @@ test('each site out-earns the one before it; restoring what an hour of digging f
     const w = site.relics.reduce((a, x) => a + x.weight, 0);
     const perRelic = site.relics.reduce((a, x) => a + restore.get(x.id).xp * x.weight / w, 0);
     const restoring = digsAnHour * relicChance(g) * g.skills.xpAtLevel('archaeology', perRelic);
-    const x = restoring / r.perHour;
+    // Extra rich layers from outlevelling a site pay digging XP but yield no
+    // relics. Compare restoring against the rate the original balance targets.
+    const extraLayerShare = r.parts.whole * outlevelJackpotBonus(b.lvl, site.level) / jackpotBase(b.lvl, site.level);
+    const x = restoring / (r.perHour * (1 - extraLayerShare));
     // Smithing, Crafting and Fletching pay 0.99-1.01 of their gathering hour (tools/balance/productionxp.mjs): restoring is held to 0.95-1.05.
     assert.ok(x >= 0.95 && x <= 1.05, `level ${b.lvl}: restoring an hour's relics pays ${x.toFixed(3)}x the hour's digging`);
   }

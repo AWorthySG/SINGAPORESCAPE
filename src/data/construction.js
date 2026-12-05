@@ -96,6 +96,7 @@ export const CONSTRUCT = [
   ...TIERS.map((t) => ({ result: t.k, qty: 1, inputs: [[t.log, 1]], level: t.lvl, xp: t.xp, at: ['saw'] })),
   { result: BRICK, qty: 1, inputs: [['clay', 1]], level: 1, xp: 4, at: ['kiln'] },
   { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: 24, xp: 8, at: ['kiln'] },
+  { result: BRICK, qty: 3, inputs: [['shale', 1]], level: 28, xp: 12, at: ['kiln'] },
   ...TIERS.map((t) => ({ result: t.item[0], qty: 1, level: t.flvl, xp: t.fxp, at: ['build'], tool: 'hammer',
     inputs: [[t.k, t.planks], [`${t.nail}_nails`, t.nails], ...(t.bricks ? [[BRICK, t.bricks]] : [])] })),
   // Beekeeping's hive frames, at a workbench (beekeeping.js).

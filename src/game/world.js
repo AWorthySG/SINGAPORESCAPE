@@ -244,6 +244,20 @@ export class World {
     return this._gatheringOrigins.get(this.idx(x, y));
   }
 
+  /** Re-anchor a single-tile gathering node while preserving old work coordinates. */
+  moveGatheringNode(o, x, y) {
+    const from = this.idx(o.x, o.y), to = this.idx(x, y);
+    o.gatheringOrigin ||= { x: o.x, y: o.y };
+    this._gatheringOrigins.set(from, o);
+    this.objectByTile.delete(from);
+    this.objectByTile.set(to, o);
+    this.baseBlocked[from] = Number(this.terrain[from] === TERRAIN.WATER && !this.boardwalkAt(o.x, o.y));
+    this.baseBlocked[to] = Number(o.def.blocking || (this.terrain[to] === TERRAIN.WATER && !this.boardwalkAt(x, y)));
+    Object.assign(o, { x, y });
+    this._oix = this._walkComponents = null;
+    this._objRev = (this._objRev || 0) + 1;
+  }
+
   // ---------------- Spatial index ----------------
   // The world holds thousands of objects; per-frame work (what's in view, what
   // you can reach) asks for the few in a small box through a grid of

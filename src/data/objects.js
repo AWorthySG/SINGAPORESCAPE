@@ -104,6 +104,18 @@ export const OBJECTS = {
     lowChance: 0.13, highChance: 0.52, depleteChance: 0.08, respawn: 30,
     examine: 'An evergreen coastal tree with glossy leaves and small dark fruit. (Woodcutting 55)',
   },
+  simpoh_tree: {
+    name: 'Simpoh air tree', label: 'Simpoh', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 10, tool: 'axe', gives: 'simpoh_logs', xp: 40,
+    lowChance: 0.35, highChance: 0.87, depleteChance: 0.10, respawn: 10,
+    examine: 'Yellow flowers dot this small tree by the reservoir. (Woodcutting 10)',
+  },
+  nyatoh_tree: {
+    name: 'Nyatoh tree', label: 'Nyatoh', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
+    skill: 'woodcutting', level: 70, tool: 'axe', gives: 'nyatoh_logs', xp: 245,
+    lowChance: 0.08, highChance: 0.43, depleteChance: 0.10, respawn: 46,
+    examine: 'A forest hardwood with copper-coloured new leaves. (Woodcutting 70)',
+  },
   // ---- Endgame trees (Woodcutting 100-300) ----
   // Each tier's logs fletch that tier's bows, staves and wands (trades.js).
   // Every swing gives logs, so XP an hour is set by xp, how many trees share a
@@ -250,6 +262,18 @@ export const OBJECTS = {
     skill: 'mining', level: 36, tool: 'pickaxe', gives: 'quartz', xp: 51,
     lowChance: 0.25, highChance: 0.76, depleteChance: 1, respawn: 9, ore: '#dddfe0',
     examine: 'A seam of milky quartz breaking through grey granite. (Mining 36)',
+  },
+  shale_rock: {
+    name: 'Shale outcrop', label: 'Shale', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 27, tool: 'pickaxe', gives: 'shale', xp: 46,
+    lowChance: 0.31, highChance: 0.81, depleteChance: 1, respawn: 8, ore: '#756766',
+    examine: 'Thin grey layers that split easily and fire into bricks. (Mining 27)',
+  },
+  quartzite_rock: {
+    name: 'Quartzite seam', label: 'Quartzite', type: 'rock', verb: 'Mine', emoji: '🪨', blocking: true,
+    skill: 'mining', level: 88, tool: 'pickaxe', gives: 'quartzite', xp: 165,
+    lowChance: 0.08, highChance: 0.42, depleteChance: 1, respawn: 14, ore: '#d5c8b9',
+    examine: 'A hard ridge of silica-rich stone. (Mining 88)',
   },
   // ---- Endgame rocks (Mining 100-300) ----
   // Each tier's ore smelts into the bar for that tier's gear (smithing.js).
@@ -970,10 +994,7 @@ for (const [id, h] of Object.entries(HUNT)) {
 
 // Fishing spots with one species each (see the Fishing block above). Each spot
 // has a picture of its own (assets/world/obj-<id>.webp: its fish's tell-tale
-// back, fin or leap) rather than the net, rod, coastal rod or harpoon spot it was
-// carved from. FISH_SPOT_BORROW lists any still waiting for theirs (none since
-// the Asian arowana pool was redrawn as a wild jungle pool), as { spotId: art }.
-const FISH_SPOT_BORROW = {};
+// back, fin or leap).
 // [id, name, label, fish, level, xp, examine]
 const FISH_SPOT_KINDS = {
   net: { verb: 'Net', emoji: '🎣', tool: 'net' },
@@ -992,6 +1013,7 @@ export const FISH_SPOTS = {
   pool: [
     ['tilapia_spot', 'Tilapia pool', 'Tilapia', 'raw_tilapia', 12, 38, 'A warm, weedy pool. Tilapia nibble at anything.'],
     ['perch_spot', 'Climbing perch pool', 'Perch', 'raw_climbing_perch', 15, 48, 'Hardy little puyu hide in the reeds.'],
+    ['tiger_barb_spot', 'Tiger barb pool', 'Tiger barb', 'raw_tiger_barb', 23, 69, 'Striped little barbs flash between drowned branches.'],
     ['keli_spot', 'Ikan keli pool', 'Keli', 'raw_ikan_keli', 18, 52, 'Whiskers stir the mud: catfish feed down there.'],
     ['goby_spot', 'Marble goby pool', 'Goby', 'raw_marble_goby', 24, 70, 'A dark, still pool where marble goby lie in wait.'],
     ['pike_spot', 'Pike pool', 'Pike', 'raw_pike', 25, 60, 'A long shadow waits among the weeds.'],
@@ -1017,6 +1039,7 @@ export const FISH_SPOTS = {
     ['longfin_spot', 'Longfin trevally run', 'Longfin', 'raw_longfin_trevally', 50, 125, 'Longfin trevally chase each other round the reef.'],
     ['coral_trout_spot', 'Coral trout run', 'Coral', 'raw_coral_trout', 52, 135, 'Spotted coral trout hide in the reef.'],
     ['rabbitfish_spot', 'Orange-spotted rabbitfish reef', 'Rabbitfish', 'raw_rabbitfish', 56, 194.4, 'Orange-spotted rabbitfish graze around the shallow reef.'],
+    ['sand_whiting_spot', 'Sand whiting shallows', 'Sand whiting', 'raw_sand_whiting', 48, 155, 'Silver whiting pick over the sandy bottom on a rising tide.'],
     ['diamond_trevally_spot', 'Diamond trevally run', 'Diamond', 'raw_diamond_trevally', 58, 150, 'Diamond trevally glint like cut glass.'],
     ['cobia_spot', 'Cobia run', 'Cobia', 'raw_cobia', 60, 155, 'A dark cobia shadows the drifting weed.'],
     ['hybrid_grouper_spot', 'Hybrid grouper run', 'Hybrid', 'raw_hybrid_grouper', 62, 160, 'Fat hybrid groupers sulk under the wharf.'],
@@ -1035,7 +1058,7 @@ export const FISH_SPOTS = {
 for (const [kind, list] of Object.entries(FISH_SPOTS)) {
   const k = FISH_SPOT_KINDS[kind];
   for (const [id, name, label, fish, level, xp, examine] of list) {
-    OBJECTS[id] = { name, label, type: 'fishing', verb: k.verb, emoji: k.emoji, blocking: false, art: FISH_SPOT_BORROW[id],
+    OBJECTS[id] = { name, label, type: 'fishing', verb: k.verb, emoji: k.emoji, blocking: false,
       skill: 'fishing', tool: k.tool, depleteChance: 0, respawn: 0,
       catches: [{ id: fish, level, xp, weight: 1 }], examine: `${examine} (Fishing ${level})` };
   }
@@ -1175,6 +1198,7 @@ export const NODE_XP_TUNE = {
   swordfish_spot: 1.283, coral_trout_spot: 1.432, snakehead_spot: 1.493, grouper_spot: 1.438, diamond_trevally_spot: 1.299,
   cobia_spot: 1.261, hybrid_grouper_spot: 1.227, giant_trevally_spot: 1.195, stingray_spot: 0.683, arapaima_spot: 1.075,
   shark_spot: 0.685, asian_arowana_spot: 0.86, manta_spot: 0.679,
+  tiger_barb_spot: 1.065, sand_whiting_spot: 1.237,
   dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.35,
 };
 // (Mithril, adamantite and obsidian dip below the rock before them only at their own
