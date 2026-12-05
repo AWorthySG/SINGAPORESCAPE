@@ -44,17 +44,18 @@ export function resolveDive(game, action) {
   if (lvl < c.level) { game.msg(`You need a Diving level of ${c.level} to dive here.`); return false; }
   if (game.inventory.canAdd(c.id, 1) <= 0) { game.msg('Your inventory is too full to hold any more.'); return false; }
   const t = game.tickCount || 0;
-  // Up for air: the pause between dives (one tick of it at a time, however many rolls the tick holds).
-  if (action.surface > 0) {
-    if (action._bt !== t) {
-      action._bt = t;
-      action.surface--;
-      if (!action.surface) action.breath = action.maxBreath = diveBreath(game);
+  // All rolls in a tick share its breath and whether it started underwater.
+  if (action._bt !== t) {
+    action._bt = t;
+    action._underwater = !(action.surface > 0);
+    if (action._underwater) {
+      if (action.breath == null) action.breath = action.maxBreath = diveBreath(game);
+      action.breath--;
+    } else if (--action.surface === 0) {
+      action.breath = action.maxBreath = diveBreath(game);
     }
-    return true;
   }
-  if (action.breath == null) action.breath = action.maxBreath = diveBreath(game);
-  if (action._bt !== t) { action._bt = t; action.breath--; }
+  if (!action._underwater) return true;
 
   const tb = diveBonus(game);
   // Moon shells glow by moonlight: more XP at night (a bonus, never a lock).
@@ -72,7 +73,7 @@ export function resolveDive(game, action) {
   if (def.pearl && roll() < def.pearl.chance * (1 + tb.find)) findPearl(game, def.pearl);
   if (roll() < (def.chest || 1) * (1 + tb.find) / CHEST_RATE) sunkenChest(game, obj, c.level);
   diveJackpot(game, obj, { xpEach });   // now and then the whole reef bed at once
-  if (action.breath <= 0) {
+  if (action.breath <= 0 && !action.surface) {
     action.breath = 0;
     action.surface = SURFACE_TICKS;
     game.addHitsplat?.(game.player, 0, { text: 'Up for air' });

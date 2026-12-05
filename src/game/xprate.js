@@ -57,6 +57,7 @@ import { GATHER_FUN, STREAK_GAP_TICKS, streakXpMult, luckyChance, LUCKY_XP_MULT,
 import { TOOL_NAMES } from './skillguide.js';
 import { diveBreath } from './diving.js';
 import { SURFACE_TICKS, diveUptime } from '../data/diving.js';
+import { fisherGatheringRate } from '../data/professions.js';
 
 // Sailing, Photography, Textile Arts and Music are menus and taps, not ticks
 // of auto gather: their hour is each activity at its paced length, worked out
@@ -347,7 +348,7 @@ export function xpRate(game, s) {
     // resolveFish: a trophy pays its fish three times over; else a big catch
     // lands two, both paid. Either way the catch may net a whole school.
     const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t));
-    const per = 1 + quickly(t.extra);
+    const per = (1 + quickly(t.extra)) * fisherGatheringRate(game?.jobClass);
     const wild = NODE_JACKPOT.on ? jackpotChance(t.find, lvl) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
     const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) * schoolSize(lvl, t) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
     return gathered({ rolls: per * x * (trophy * TROPHY_XP_MULT + (1 - trophy) * (1 + big)), whole: per * x * wild, schools: passing * x, gatherTicks: 1 },
@@ -359,7 +360,7 @@ export function xpRate(game, s) {
     // whole reef bed at once (as Hunter's whole flock: 10-140 finds, each paid).
     const t = toolFor(game, 'divegear');
     const breath = diveBreath(game), up = diveUptime(breath);
-    const per = (1 + quickly(t.extra)) * up;
+    const per = (1 + quickly(t.extra)) * up * fisherGatheringRate(game?.jobClass);
     const reef = NODE_JACKPOT.on ? jackpotBase(lvl) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * reef, gatherTicks: up },
       `${t.id ? t.text : 'free-diving (no dive gear)'}, at your level: dives of ${breath} ticks with ${SURFACE_TICKS} up for air between, about ${fmt(per * TICKS_AN_HOUR)} finds an hour`);
