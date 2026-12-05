@@ -256,6 +256,18 @@ export const TOWN_EXPANSION_RESIDENTS = {
     greeting: 'A stiff stick makes a poor float. I use the light offcuts and sand down the corners.',
     question: 'What do you make on the benches?', answer: 'Anything small enough to hold in your lap. I’ve seen fishing floats, jewellery and a little wooden bird that actually flapped.',
   },
+  town_ubin_aminah: {
+    name: 'Mak Aminah', at: [175, 40], art: 'life_ubin_mum', tint: 'hue-rotate(34deg) saturate(0.82)', contact: true,
+    examine: 'Aminah checks the seedlings in the kampong’s shared garden.',
+    greeting: 'There’s room to plant by the tea counter. If you’ve just watered a bed, turn the little marker so the next person knows.',
+    question: 'Who uses these beds?', answer: 'Anyone who needs a few leaves for dinner. We put the tables well back from the path so people can sit without holding up the bicycles.',
+  },
+  town_ubin_siew: {
+    name: 'Auntie Siew', at: [200, 53], art: 'life_auntie_kim', tint: 'hue-rotate(-42deg) saturate(0.85)', contact: true,
+    examine: 'Siew wipes down the tables before the next boat arrives.',
+    greeting: 'The cooking range is just behind me. You can eat here and still see when your boat pulls in.',
+    question: 'What’s good to eat on the island?', answer: 'Whatever came in on the first boat. Put it on the grill, then ask Aminah if she has any pandan to spare.',
+  },
 
   // Marina Bay’s Evening Gardens
   town_marina_imran: {

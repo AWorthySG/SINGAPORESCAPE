@@ -28,15 +28,41 @@ export const TOWN_DISTRICTS = {
   },
   pulau_ubin: {
     name: 'Pulau Ubin kampong', region: 'Pulau Ubin', square: [182, 40, 198, 49],
-    annex: {
-      ground: [190, 33, 200, 40, 'WOOD'],
-      activities: [['crafting_table', 192, 35], ['fletching_bench', 198, 35]],
-      props: [['sign', 193, 39, 'Boatbuilders’ Yard'], ['kelong_net', 199, 33],
-        ['laundry_pole', 190, 37], ['bay_bench', 195, 37]],
+    grounds: [170, 31, 208, 55],
+    workSites: {
+      tree: [172, 20, 194, 30],
+      rock: [214, 31, 226, 50],
     },
-    lanes: [[196, 40, 201, 47, 'WOOD'], [196, 48, 200, 49, 'WOOD'], [197, 38, 201, 41, 'WOOD']],
-    props: [['stilt_house', 199, 40], ['rattan_chair', 197, 41], ['laundry_pole', 200, 48],
-      ['bicycle', 199, 42], ['kelong_net', 200, 47], ['heritage_lamp', 201, 41]],
+    stationMoves: [
+      ['furnace', 193, 47, 184, 35], ['anvil', 195, 48, 187, 36],
+      ['range', 186, 47, 201, 51], ['stall_food', 197, 43, 204, 50],
+    ],
+    residentMoves: [['hawker', 196, 46, 205, 52]],
+    annex: {
+      ground: [181, 31, 200, 40, 'WOOD'],
+      activities: [['sawmill', 182, 33], ['tinker_bench', 188, 33],
+        ['crafting_table', 192, 35], ['fletching_bench', 198, 35]],
+      props: [['sign', 193, 39, 'Boatbuilders’ Yard'], ['kelong_net', 199, 33],
+        ['heritage_lamp', 181, 31], ['bay_bench', 189, 37]],
+    },
+    courtyards: [
+      {
+        ground: [171, 37, 181, 46, 'STONE'],
+        activities: [['farm_patch', 173, 39], ['farm_patch', 178, 38], ['tea_counter', 175, 43]],
+        props: [['sign', 180, 43, 'Kampong Garden'], ['planter_box', 172, 38],
+          ['bay_bench', 172, 45], ['heritage_lamp', 177, 37]],
+      },
+      {
+        ground: [195, 49, 208, 55, 'WOOD'],
+        activities: [],
+        props: [['sign', 197, 52, 'Jetty Court'], ['fish_stall', 206, 54], ['bay_bench', 206, 50],
+          ['kopitiam_table', 202, 54], ['buoy_pile', 208, 55], ['heritage_lamp', 207, 51]],
+      },
+    ],
+    lanes: [[190, 42, 194, 53, 'STONE'], [171, 44, 190, 46, 'STONE'],
+      [181, 36, 187, 43, 'WOOD'], [195, 47, 207, 51, 'WOOD']],
+    props: [['stilt_house', 202, 35], ['stilt_house', 177, 36], ['laundry_pole', 199, 44],
+      ['bicycle', 199, 42], ['kelong_net', 208, 48], ['heritage_lamp', 201, 41]],
   },
   marina_bay: {
     name: 'Marina Bay', region: 'Marina Bay', square: [178, 128, 206, 147],

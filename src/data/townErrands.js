@@ -173,6 +173,22 @@ export const TOWN_ERRANDS = [
     ],
   },
   {
+    id: 'town_ubin_jetty_bench', region: 'Pulau Ubin', name: 'A Seat for the Next Boat', giver: 'town_ubin_aminah', coins: 140,
+    desc: 'Saw planks for a new waiting bench in Jetty Court.',
+    intro: 'By lunchtime, there’s usually someone sitting on a crate while they wait for the ferry.',
+    offer: 'Could you saw two plain planks at the boatbuilders’ yard? Bring them to Auntie Siew by the range and she’ll fit them to the old bench frame.',
+    thanks: 'Siew says the bench seats three. Four, if they’re friends.',
+    steps: [
+      { kind: 'give', to: 'town_ubin_siew', item: 'plank', qty: 2,
+        via: [{ need: 'logs', qty: 2, obj: 'tree' }, { obj: 'sawmill', make: true }],
+        text: 'Saw two planks for Auntie Siew', label: 'Two planks for the waiting bench.',
+        say: 'Good, the ends are square. I’ll set the bench back from the gangway so the queue can still move.',
+      { kind: 'talk', text: 'Tell Mak Aminah the bench is ready', reply: 'Siew has the boards she needs.',
+        say: 'I’ll take a pot of tea down when she’s done. Might as well try the bench while it’s new.',
+      },
+    ],
+  },
+  {
     id: 'town_ubin_gear_pots', region: 'Pulau Ubin', name: 'Pots for the Boat Shed', giver: 'town_ubin_hassan', coins: 110,
     desc: 'Craft storage pots for the wooden floats at the boatbuilders’ yard.',
     intro: 'We’ve spent the morning looking for the same cork float. It keeps rolling under the table.',
