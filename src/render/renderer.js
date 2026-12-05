@@ -57,7 +57,7 @@ const ARROW_LOOK = {
 };
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -115,6 +115,7 @@ import { bakeBudget } from './governor.js';
 // Gathering actions that show a progress ring over the node, and its colour.
 const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt: '#d08a3a' };
 const GROUND_NODE_RINGS = new Set(['rock', 'dive', 'dig']);
+const TRIM_PARTICLE_LIMIT = 36;    // keep the latest sparks and dust when busy
 // The pill over your head while a boss's signature move holds you: [words, colour].
 const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
 const ROOTED_STATUS = ['Rooted', '#6a4a2a'], STUNNED_STATUS = ['Stunned', '#7a5a9a'];
@@ -163,6 +164,17 @@ function strokeAccent(ctx, accent, width, alpha) {
 // up to TERRAIN_CHUNK_CAP chunks are kept (~4MB each).
 const TERRAIN_CHUNK = 32;
 const TERRAIN_CHUNK_CAP = 24;
+const WARM_ROUTE_TILES = 24, WARM_ROUTE_STRIDE = 8;
+const WARM_MRT_MS = 6000;
+
+/** A few views along the next walking leg, in the order the player will see them. */
+export function routeWarmPoints(path, out = []) {
+  out.length = 0;
+  const count = Math.min(path?.length || 0, WARM_ROUTE_TILES);
+  for (let i = WARM_ROUTE_STRIDE - 1; i < count; i += WARM_ROUTE_STRIDE) out.push(path[i]);
+  if (count % WARM_ROUTE_STRIDE) out.push(path[count - 1]);
+  return out;
+}
 
 // Painted ground textures (assets/world/ground-<name>.webp). Each is a seamless
 // 128px square that repeats every 4 tiles; until they load (and headless, where
@@ -243,6 +255,7 @@ export class Renderer {
       if (worked?.id !== 'serve' || !worked.target) return;
       this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: performance.now() + SERVE_RELEASE_MS };
     });
+    game.bus?.on('warm-mrt', (tile) => { this._mrtWarm = tile ? { ...tile, until: performance.now() + WARM_MRT_MS } : null; });
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -392,7 +405,7 @@ export class Renderer {
     drawTidalFlats(ctx, W.tidalRoute, ox, oy, vw, vh);
     if (game.groundMarks) {
       game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
-      drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, !!game.lowFx, calm);
+      drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, trim, calm);
     }
     drawBoardwalkSurface(ctx, W, x0, y0, x1, y1, ox, oy);
     const look = this.atmos.update(game, this._moodOf, fdt);
@@ -743,7 +756,10 @@ export class Renderer {
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
       const al = game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
-      const face = calm ? player.faceX : turnFacing(player.faceX, player.turnT / TURN_MS);
+      const look = anim?.look;
+      const faceX = look?.faceX ?? player.faceX;
+      const turn = look?.turn ?? player.turnT / TURN_MS;
+      const face = calm ? faceX : turnFacing(faceX, turn);
       const lift = Math.max(0, -(anim?.ch.by ?? 0));
       const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
       const style = game.combatMode();
@@ -762,7 +778,8 @@ export class Renderer {
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
-        const sk = game.player.swingProgress(), weapon = game.weaponType();
+        const sk = anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress();
+        const weapon = game.weaponType();
         const professionCast = weapon === 'thread_spool' || weapon === 'workbook';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
@@ -772,14 +789,13 @@ export class Renderer {
           rodTip: castLine ? (this._rodTip ||= {}) : null,
           professionHand: professionCast ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
-          time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
-          moving: game.player.isMoving, swingK: sk,
+          time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
+          moving: player.isMoving, swingK: sk,
           ...equippedWeaponAppearance(game.equipment), weaponType: style,
           prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
-          gait: { phase: game.player.walkPhase, move: game.player.animMove, run: game.player.running,
-            turn: game.player.turnT / TURN_MS },
+          gait: { phase: player.walkPhase, move: player.animMove, run: player.running, turn },
         });
-        if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, game.player.faceX);
+        if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, faceX);
         if (heroHurt > 0 && !calm) this._hurtFlash(cx + off.x, cy - 2 + off.y, 1, heroHurt);
         if (al?.halo || al?.eyes) this._auraFront(cx + off.x, cy + off.y, al, timeMs);
       } });
@@ -848,6 +864,7 @@ export class Renderer {
     this._drawHurtFlash(svw, svh);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
+    this._warmRouteArt(vw, vh, timeMs);
   }
 
   // Fold the region light, sky and weather into one inexpensive flat wash.
@@ -1308,8 +1325,8 @@ export class Renderer {
   }
   /** A foe's hit flash, held back to the strike of the blow that dealt it. */
   _heldHurt(n, now) {
-    const clock = n.hurt > 0 && n === this.game.player.action?.npc ? strikeClock(this.game) : null;
-    if (!clock) return n.hurt;
+    const clock = n.hurt > 0 ? strikeClock(this.game) : null;
+    if (clock?.blowAim?.target !== n) return n.hurt;
     const t = clock.firstHitAt;
     return now < t ? 0 : Math.min(200, n.hurt + (t - clock.blowAt));
   }
@@ -1653,9 +1670,14 @@ export class Renderer {
 
   _drawParticles(ox, oy) {
     const { ctx, game } = this;
-    if (!game.particles || !game.particles.length) return;
+    const particles = game.particles;
+    if (!particles?.length) return;
     const pj = this._pj;
-    for (const p of game.particles) {
+    // Ambient dust and extra sparks can crowd the frame. Combat impacts,
+    // projectile cues and status effects are drawn in their own passes.
+    const first = game.fxTrim && !game.lowFx ? Math.max(0, particles.length - TRIM_PARTICLE_LIMIT) : 0;
+    for (let i = first; i < particles.length; i++) {
+      const p = particles[i];
       if (p._showAt > this._now) continue;   // waiting for the weapon to land
       if (pj) applyRow(ctx, pj, p.y - oy);
       const a = Math.max(0, Math.min(1, p.life / p.maxLife));
@@ -1742,7 +1764,7 @@ export class Renderer {
   }
 
   /** Bake one TERRAIN_CHUNK x TERRAIN_CHUNK tile chunk to its own canvas. */
-  _bakeChunk(cx0, cy0) {
+  _bakeChunk(cx0, cy0, ahead = false) {
     const w = this.game.world;
     let cnv, g;
     try {
@@ -1755,7 +1777,8 @@ export class Renderer {
     const tx0 = cx0 * TERRAIN_CHUNK, ty0 = cy0 * TERRAIN_CHUNK;
     const tx1 = Math.min(w.width, tx0 + TERRAIN_CHUNK), ty1 = Math.min(w.height, ty0 + TERRAIN_CHUNK);
     const fx = this.tfx || (this.tfx = new TerrainFx());
-    this._paintTiles(g, tx0, ty0, tx1, ty1);
+    if (ahead) cnv.baseJob = this._paintTileRows(g, tx0, ty0, tx1, ty1);
+    else this._paintTiles(g, tx0, ty0, tx1, ty1);
     // Soft edges between grounds, small ground details, contact shadows and
     // the water's extras (terrainfx.js), baked into the chunk once.
     // It runs a few rows at a time over the next frames (see _polishChunk).
@@ -1787,12 +1810,12 @@ export class Renderer {
   }
 
   /** Paint tiles [tx0, tx1) x [ty0, ty1) of flat ground into `g` (its origin at tx0, ty0). */
-  _paintTiles(g, tx0, ty0, tx1, ty1) {
+  _paintTiles(g, tx0, ty0, tx1, ty1, originY = ty0) {
     const w = this.game.world, fx = this.tfx;
     for (let y = ty0; y < ty1; y++) {
       for (let x = tx0; x < tx1; x++) {
         const t = w.terrainAt(x, y);
-        const sx = (x - tx0) * TILE, sy = (y - ty0) * TILE;
+        const sx = (x - tx0) * TILE, sy = (y - originY) * TILE;
         // Water's painted texture is baked here too: the animated layer over it
         // (_drawWaterOverlay) then only adds the ripples and foam.
         if (!this._groundTile(g, t, x, y, sx, sy)) {
@@ -1809,10 +1832,25 @@ export class Renderer {
     }
   }
 
+  *_paintTileRows(g, tx0, ty0, tx1, ty1) {
+    for (let y = ty0; y < ty1; y++) {
+      this._paintTiles(g, tx0, y, tx1, y + 1, ty0);
+      yield;
+    }
+  }
+
+  /** Keep unfinished pre-bakes off the screen until every base row is painted. */
+  _baseChunkUntil(cv, end) {
+    while (cv.baseJob && performance.now() < end) if (cv.baseJob.next().done) cv.baseJob = null;
+    return !cv.baseJob;
+  }
+
   /** Carry on a chunk's polish bake for up to `ms` milliseconds; true once it's done. */
   _polishChunk(cv, ms) {
-    if (!cv.fxJob) return true;
     const end = performance.now() + ms;
+    if (!this._baseChunkUntil(cv, end)) return false;
+    if (!cv.fxJob) return true;
+    if (performance.now() >= end) return false;
     try {
       let r;
       do r = cv.fxJob.next(); while (!r.done && performance.now() < end);
@@ -1835,26 +1873,29 @@ export class Renderer {
     return `rgb(${c[0]},${c[1]},${c[2]})`;
   }
 
-  _chunk(cx, cy) {
+  _chunk(cx, cy, ahead = false) {
     const cache = this.terrainCanvas;
     // Low graphics bakes a lighter scatter: re-bake when it's switched (or new ground art arrives).
-    const sig = this.tfx ? this.tfx.signature(this.game.lowFx) : '';
+    const sig = (this.tfx ||= new TerrainFx()).signature(this.game.lowFx);
     if (cache.sig !== sig) { if (cache.sig !== undefined) { cache.chunks.clear(); cache.order.length = 0; } cache.sig = sig; }
     const k = cx + ',' + cy;
     let cv = cache.chunks.get(k);
     if (!cv) {
-      cv = this._bakeChunk(cx, cy);
+      cv = this._bakeChunk(cx, cy, ahead);
       if (!cv) return null;
       cache.chunks.set(k, cv);
       cache.order.push(k);
-      // Keep memory in check: drop the least recently baked chunks.
+      // Keep memory in check: drop the least recently used chunks.
       while (cache.order.length > TERRAIN_CHUNK_CAP) cache.chunks.delete(cache.order.shift());
+    } else if (!ahead) {
+      cache.order.splice(cache.order.indexOf(k), 1);
+      cache.order.push(k);   // previews elsewhere cannot push the current view out of the cache
+      this._baseChunkUntil(cv, Infinity);
     }
     return cv;
   }
 
-  /** Blit the visible terrain chunks, then pre-bake one neighbour so walking
-   *  into a new chunk doesn't stall a frame. */
+  /** Blit the visible terrain, then spend the remaining bake time ahead of travel. */
   _drawTerrainChunks(ox, oy, vw, vh) {
     const { ctx, game } = this;
     const span = TERRAIN_CHUNK * TILE;
@@ -1882,19 +1923,80 @@ export class Renderer {
         ctx.drawImage(cv, sx, sy, sw, sh, left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
       }
     }
-    // Polish within a small time budget per frame: chunks on screen first,
-    // then the ring around the view (low graphics gets less time per frame).
-    const budget = game.lowFx ? 3 : 5, end = performance.now() + budget;
-    let left = true;
-    for (const cv of vis) if (cv.fxJob && !(left = this._polishChunk(cv, end - performance.now()))) break;
-    // Pre-bake the first missing chunk in a ring around the view (one per frame).
+    // Visible polish first, then the destination you are considering and the
+    // next few seconds of the walk. Spend the same small budget as before.
+    const end = performance.now() + (game.lowFx || game.fxTrim ? 3 : 5);
+    for (const cv of vis) if (cv.fxJob && !this._polishChunk(cv, end - performance.now())) return;
+    if (performance.now() >= end) return;
+    const warm = (cx, cy) => {
+      if (cx < 0 || cy < 0 || cx > maxCx || cy > maxCy) return false;
+      const cv = this.terrainCanvas.chunks.get(`${cx},${cy}`);
+      if (cv && !cv.fxJob) return false;
+      const next = cv || this._chunk(cx, cy, true);
+      if (next) this._polishChunk(next, end - performance.now());
+      return true;   // at most one background chunk per frame
+    };
+    const around = ({ x, y }) => {
+      const px = (x + 0.5) * TILE, py = (y + 0.5) * TILE;
+      if (warm(Math.floor(px / span), Math.floor(py / span))) return true;
+      for (let cy = Math.floor((py - vh / 2) / span); cy <= Math.floor((py + vh / 2) / span); cy++) {
+        for (let cx = Math.floor((px - vw / 2) / span); cx <= Math.floor((px + vw / 2) / span); cx++) {
+          if (warm(cx, cy)) return true;
+        }
+      }
+      return false;
+    };
+    const destination = this._warmMrtTile();
+    if (destination && around(destination)) return;
+    for (const point of this._lookAhead()) if (around(point)) return;
+    // With no new terrain along the route, prepare the usual surrounding ring.
     for (let cy = c0y - 1; cy <= c1y + 1; cy++) {
       for (let cx = c0x - 1; cx <= c1x + 1; cx++) {
-        if (cx < 0 || cy < 0 || cx > maxCx || cy > maxCy) continue;
-        const cv = this.terrainCanvas.chunks.get(cx + ',' + cy);
-        if (!cv) { this._chunk(cx, cy); return; }
-        if (left && cv.fxJob && performance.now() < end) left = this._polishChunk(cv, end - performance.now());
+        if (warm(cx, cy)) return;
       }
+    }
+  }
+
+  _warmMrtTile() {
+    if (!this._mrtWarm) return null;
+    if (this._mrtWarm.until > performance.now()) return this._mrtWarm;
+    this._mrtWarm = null;
+    return null;
+  }
+
+  _lookAhead() {
+    const p = this.game.player;
+    return routeWarmPoints(p.alive && !p.stick ? p.path : null, this._warmPoints ||= []);
+  }
+
+  /** Load a few painted bodies and objects per frame, through their draw caches.
+   *  Inspect a bounded slice of the world population when previewing a far stop. */
+  _warmRouteArt(vw, vh, frameTime) {
+    const { game } = this, { world } = game;
+    const trim = game.lowFx || game.fxTrim;
+    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || performance.now() - frameTime > (trim ? 20 : 12)) return;
+    const destination = this._warmMrtTile(), points = this._lookAhead();
+    const point = destination || points[1] || points[0];
+    if (!point) { this._routeArt = null; return; }
+    const snap = destination ? 1 : 4;
+    const x = Math.floor(point.x / snap) * snap, y = Math.floor(point.y / snap) * snap;
+    const dx = Math.min(32, Math.ceil(vw / (2 * TILE)) + 3), dy = Math.min(32, Math.ceil(vh / (2 * TILE)) + 3);
+    const id = `${!!destination}:${x},${y}:${dx},${dy}`;
+    let job = this._routeArt;
+    if (!job || job.id !== id) {
+      const objects = world.objectsIn(x - dx, y - dy, x + dx, y + dy, this._warmObjects ||= []);
+      const npcs = (destination ? game.npcs : game.nearbyNpcs?.()) || [];
+      this._routeArt = job = { id, objects, npcs, obj: 0, npc: 0 };
+    }
+    if (job.obj >= job.objects.length && job.npc >= job.npcs.length) return;
+    let requests = trim ? 1 : 2;
+    const end = performance.now() + 1;
+    for (let checked = 0; requests && checked < 96 && performance.now() < end; checked++) {
+      const o = job.objects[job.obj++];
+      if (o && warmObjectArt(o)) requests--;
+      const n = requests && job.npcs[job.npc++];
+      if (n?.alive && Math.abs(n.x - x) <= dx && Math.abs(n.y - y) <= dy && warmCreatureArt(n.npcId, n.def)) requests--;
+      if (job.obj >= job.objects.length && job.npc >= job.npcs.length) break;
     }
   }
 
@@ -1908,12 +2010,17 @@ export class Renderer {
     // straight to the screen it cost two more full-screen blits every frame.
     // Returns true when the foam went in.
     if (typeof document !== 'undefined' && document.createElement) {
-      const dpr = (ctx.getTransform ? ctx.getTransform().a : 1) || 1;
+      const scale = (ctx.getTransform ? ctx.getTransform().a : 1) || 1;
+      // In the adaptive trim, soften only the ripple/foam layer and refresh
+      // it less often. The painted ground and hero keep the main canvas's scale.
+      const adaptive = game.fxTrim && !game.lowFx;
+      const dpr = adaptive ? Math.min(scale, 1) : scale;
+      const refreshMs = adaptive ? 260 : 90;
       const cols = x1 - x0 + 1, rows = y1 - y0 + 1;
       const wc = this._waterCache || (this._waterCache = { cv: document.createElement('canvas'), t: -1e9 });
       const g = wc.cv.getContext && wc.cv.getContext('2d');
       if (g) {
-        if (wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows || wc.dpr !== dpr || wc.still !== still || timeMs - wc.t >= 90 || timeMs < wc.t) {
+        if (wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows || wc.dpr !== dpr || wc.still !== still || timeMs - wc.t >= refreshMs || timeMs < wc.t) {
           const W = Math.ceil(cols * TILE * dpr), H = Math.ceil(rows * TILE * dpr);
           // Only the box that holds water or foam is cleared, painted and
           // copied to the screen: away from the sea that is a shoreline's
@@ -2194,18 +2301,23 @@ export class Renderer {
         ctx.strokeRect(sx + 1.5, sy + 1.5, TILE - 3, TILE - 3);
       }
     }
-    // Pulsing ground ring under the hovered target: coral for a foe, teal for
-    // friendly NPCs and usable objects — click feedback before you commit.
-    const hv = game.hover;
+    // Briefly emphasise the chosen target, then retain its normal focus ring.
+    const selected = game.selectedWorldTarget?.();
+    const last = game.actionPulse;
+    const intent = selected || (last && game.playMs - last.at < 460 ? last : null);
+    const hv = intent ? (intent.kind === 'npc' ? { npc: intent.ref } : { obj: intent.ref }) : game.hover;
     if (hv) {
-      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.12;
+      const still = !motionOK(game);
+      const emphasis = intent ? Math.max(0, 1 - (game.playMs - intent.at) / 460) : 0;
+      const pulse = still ? 1 + (intent ? 0.2 : 0) : intent
+        ? 1.18 + emphasis * 0.24 : 1 + Math.sin(performance.now() * 0.008) * 0.12;
       let cx, cy, rx, col;
       if (hv.npc && hv.npc.alive) {
         const c = hv.npc.renderCenter();
         const sc = hv.npc.def.scale || 1;
         cx = c.x - ox; cy = c.y - oy + 12 * sc; rx = 11 * sc * pulse;
         col = hv.npc.attackable ? 'rgba(255,122,90,0.85)' : 'rgba(127,224,208,0.85)';
-      } else if (hv.obj && !hv.obj.depleted && !GROUND_NODE_RINGS.has(hv.obj.def?.type)) {
+      } else if (hv.obj && !hv.obj.depleted && (intent || !GROUND_NODE_RINGS.has(hv.obj.def?.type))) {
         cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy - tileLift(game.world?.relief, hv.obj.x, hv.obj.y);
         rx = 12 * pulse; col = 'rgba(255,215,115,0.8)';
       }

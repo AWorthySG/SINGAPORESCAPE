@@ -242,11 +242,11 @@ const _speciesImg = {};
 function speciesImage(family) {
   const file = family && speciesFile(family);
   if (!file) return null;
-  if (_speciesImg[family] !== undefined) return _speciesImg[family];
-  if (typeof Image === 'undefined') { _speciesImg[family] = null; return null; }
+  if (_speciesImg[file] !== undefined) return _speciesImg[file];
+  if (typeof Image === 'undefined') return null;
   const img = new Image();
   img.src = `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`;
-  _speciesImg[family] = img;
+  _speciesImg[file] = img;
   return img;
 }
 export const speciesArt = () => new Set(SPECIES_ART);
@@ -286,11 +286,11 @@ const _bossImg = {};
 function bossImage(id) {
   const file = id && bossFile(id);
   if (!file) return null;
-  if (_bossImg[id] !== undefined) return _bossImg[id];
-  if (typeof Image === 'undefined') { _bossImg[id] = null; return null; }
+  if (_bossImg[file] !== undefined) return _bossImg[file];
+  if (typeof Image === 'undefined') return null;
   const img = new Image();
   img.src = `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`;
-  _bossImg[id] = img;
+  _bossImg[file] = img;
   return img;
 }
 export const bossArt = () => new Set(BOSS_ART);
@@ -336,13 +336,13 @@ export function townPortrait(id) {
 }
 const _townImg = {};
 function townImage(id) {
-  if (_townImg[id] !== undefined) return _townImg[id];
-  const src = townArtSrc(townFile(id));
-  if (!src) return null;
-  if (typeof Image === 'undefined') { _townImg[id] = null; return null; }
+  const file = townFile(id);
+  if (_townImg[file] !== undefined) return _townImg[file];
+  const src = townArtSrc(file);
+  if (!src || typeof Image === 'undefined') return null;
   const img = new Image();
   img.src = src;
-  _townImg[id] = img;
+  _townImg[file] = img;
   return img;
 }
 export const townArt = () => new Set(TOWN_ART);
@@ -968,6 +968,15 @@ export const creaturePuppetKind = (sprite, family) => (FAMILY_MOTION[family] ? F
 /** The sprite's rest silhouette for its ground shadow, shared with the drawing cache. */
 export function creatureCastImage(npcId, def) {
   return (def.boss && bossImage(npcId)) || speciesImage(def.family) || creatureImage(def.sprite);
+}
+
+/** Ask for the creature's painted body through the same cache used to draw it. */
+export function warmCreatureArt(npcId, def) {
+  const town = townFile(npcId), boss = def.boss && bossFile(npcId), species = speciesFile(def.family);
+  if (town) return !_townImg[town] && !!townImage(npcId);
+  if (boss) return !_bossImg[boss] && !!bossImage(npcId);
+  if (species) return !_speciesImg[species] && !!speciesImage(def.family);
+  return !_creatureImg[def.sprite] && !!creatureImage(def.sprite);
 }
 
 /** The same painted body and fit used to draw an actor, for its cast shadow. */
@@ -3328,6 +3337,13 @@ function hookBird(ctx, obj, r, time, note) {
   ctx.restore();
 }
 const ORCHID_POT_KEYS = [0, 1, 2, 3].map((i) => `obj-orchid_pot-${i}`);
+/** Ask for the current painted picture. The visible sprite can request the rest of a loop. */
+export function warmObjectArt(obj) {
+  const type = obj.def.type;
+  const key = type === 'orchid' ? ORCHID_POT_KEYS[orchidStage(obj)] : STANDS_IN[type] || worldArtKey(obj);
+  return !_worldImg[key] && !!worldImage(key);
+}
+
 /** An orchid pot's painted picture for its stage, { img, box }, once loaded (all
  *  four are asked for together, so a pot never flickers back to the drawn one
  *  as it grows); null meanwhile and headless. */

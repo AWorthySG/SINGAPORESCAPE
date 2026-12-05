@@ -607,6 +607,8 @@ export class Game {
     // fresh session opens at a sensible hour instead of always at midnight.
     this.playMs = MORNING_PHASE * DAY_CYCLE_MS;
     this.hover = null;
+    this.worldSelection = null;
+    this.actionPulse = null;
     this.currentZoneName = null;
     this.wildLevel = 0;
     this.playerStun = 0;
@@ -695,6 +697,8 @@ export class Game {
     this._armedSpec = null;
     this._preferredSpecId = null;
     this.bus.on('equipment', () => {
+      const queued = this.queuedAbility || this._queuedAbilityArm;
+      if (queued && queued.weapon !== this.equipment.get('weapon')) this.cancelQueuedAbility();
       if (!this._armedSpec && !this._preferredSpecId) return;
       const specials = this.weaponSpecials();
       if (!specials.some(({ weaponId }) => weaponId === this._preferredSpecId)) this._preferredSpecId = null;
@@ -705,6 +709,7 @@ export class Game {
     this.adrenaline = 0;
     this.armedAbility = null;     // ability armed for the next attack
     this.queuedAbility = null;    // one near-ready manual ability
+    this._queuedAbilityArm = null; // queued attack waiting for its normal hit
     this.moveInput = { x: 0, y: 0 }; // joystick / WASD vector, -1..1 on each axis
     this._driving = false;
     this._stopOnAttackRelease = false;   // the stick was let go while Attack was held
@@ -1269,6 +1274,7 @@ export class Game {
     attacker.swing = attacker.swingDur || 240;
     // Turn to face the foe so the sprite isn't swinging backwards.
     if (Math.abs(dx) > 2) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
+    if (attacker === this.player) attacker.swingAim = { target, facing: attacker.facing, faceX: attacker.faceX };
   }
 
   // ---------------- Frame update (called from RAF) ----------------
@@ -2649,10 +2655,12 @@ export class Game {
     for (const id of Object.keys(this.abilityCd)) {
       if (this.abilityCd[id] > 0) { this.abilityCd[id]--; changed = true; }
     }
-    this._fireQueuedAbility();
-    if (this.braceTicks > 0) this.braceTicks--;
+    if (this.braceTicks > 0 && --this.braceTicks === 0) { this.braceAbility = null; changed = true; }
+    if (this.buff?.until === this.tickCount || Object.values(this.stackBuffs || {}).some((buff) => buff.until === this.tickCount)) changed = true;
     // Adrenaline ebbs away once you leave a fight, so abilities are a combat tool.
     if (!this._inCombat() && this.adrenaline > 0) { this.adrenaline = Math.max(0, this.adrenaline - 4); changed = true; }
+    if (this._queuedAbilityArm && !this._canUseQueuedAbility(this._queuedAbilityArm, true)) this.cancelQueuedAbility();
+    this._fireQueuedAbility();
     if (changed) { this.bus.emit('adrenaline'); this.bus.emit('ability'); }
   }
 
@@ -2699,25 +2707,60 @@ export class Game {
   }
 
   requestAbility(ab) {
-    const cd = this.abilityCd[ab.id] || 0;
-    if (cd > 0 && cd <= ABILITY_QUEUE_TICKS && this.player.alive && this.abilityUnlocked(ab)
-      && this.currentAbilities().some((choice) => choice.id === ab.id)) {
-      this.queuedAbility = { id: ab.id, target: ab.kind === 'attack' ? this.player.target : null };
-      this.bus.emit('ability');
+    if (this.queuedAbility?.id === ab.id || this._queuedAbilityArm?.id === ab.id) {
+      this.cancelQueuedAbility();
       return;
     }
-    if (this.queuedAbility) { this.queuedAbility = null; this.bus.emit('ability'); }
+    const cd = this.abilityCd[ab.id] || 0;
+    if (cd > 0 && cd <= ABILITY_QUEUE_TICKS) {
+      const queued = {
+        id: ab.id,
+        weapon: this.equipment.get('weapon'),
+        jobClass: this.jobClass,
+        target: this.player.target || null,
+        targeted: ab.kind === 'attack' || !!ab.strike,
+        expires: this.tickCount + cd,
+      };
+      if (this._canUseQueuedAbility(queued)) {
+        this.cancelQueuedAbility();
+        this.queuedAbility = queued;
+        this.bus.emit('ability');
+        return;
+      }
+    }
+    this.cancelQueuedAbility();
     this.activateAbility(ab.id);
+  }
+
+  cancelQueuedAbility() {
+    if (!this.queuedAbility && !this._queuedAbilityArm) return;
+    if (this._queuedAbilityArm?.id === this.armedAbility) this.armedAbility = null;
+    this.queuedAbility = this._queuedAbilityArm = null;
+    this.bus.emit('ability');
+  }
+
+  _canUseQueuedAbility(queued, armed = false) {
+    if (!this.player.alive || this.playerStun > 0 || queued.jobClass !== this.jobClass || queued.weapon !== this.equipment.get('weapon')) return false;
+    const ab = this.currentAbilities().find((choice) => choice.id === queued.id);
+    if (!ab || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab)) return false;
+    if (!queued.targeted) return true;
+    const target = this.player.target || null;
+    if (armed && !queued.target) return true; // a skill armed without a foe still waits for the next hit
+    return queued.target === target && (!target || (target.alive && target.attackable && !target.ally));
   }
 
   _fireQueuedAbility() {
     const queued = this.queuedAbility;
     if (!queued) return;
-    const ab = this.currentAbilities().find((choice) => choice.id === queued.id);
-    const valid = this.player.alive && ab && (!queued.target || (queued.target === this.player.target && queued.target.alive));
-    if (valid && this.abilityCd[queued.id] > 0) return;
+    const cooling = this.abilityCd[queued.id] > 0;
+    if (!this._canUseQueuedAbility(queued) || this.tickCount > queued.expires || (cooling && this.tickCount === queued.expires)) {
+      this.cancelQueuedAbility();
+      return;
+    }
+    if (cooling) return;
     this.queuedAbility = null;
-    if (valid) this.activateAbility(queued.id);
+    this.activateAbility(queued.id);
+    if (this.armedAbility === queued.id) this._queuedAbilityArm = queued;
     this.bus.emit('ability');
   }
 
@@ -2769,6 +2812,7 @@ export class Game {
     this._abilityGains(ab);
     if (ab.kind === 'guard') {
       this.braceTicks = ab.guardTicks;
+      this.braceAbility = ab.id;
       this.braceCounter = ab.counter || 0;   // a guard that strikes back (see resolveNpcAttack)
       this.msg('You brace for impact — incoming damage halved!', 'system');
       this.spawnSparkle(this.player, '#7fd8ff', 12);
@@ -2843,6 +2887,11 @@ export class Game {
   /** Is this stacking buff (a Ranger skill) running? */
   stackBuffUp(id) { return (this.stackBuffs?.[id]?.until || 0) > this.tickCount; }
 
+  abilityActive(id) {
+    return (this.buff?.id === id && this.buff.until > this.tickCount) || this.stackBuffUp(id)
+      || (this.braceAbility === id && this.braceTicks > 0);
+  }
+
   /** Merchant: coins per coin throw (1, +1 per 10 Ranged levels). */
   coinThrowCost() { return 1 + Math.floor(this.skills.ranged / 10); }
   /** Coins a skill costs a Merchant (every skill, instead of adrenaline); 0 for everyone else. */
@@ -2883,12 +2932,17 @@ export class Game {
   }
 
   /** Consume an armed offensive ability for the current hit (spends adrenaline). */
-  _takeAbility() {
+  _takeAbility(npc) {
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
     if (this._strikeAb) { const s = this._strikeAb; this._strikeAb = null; return s; }
     if (!this.armedAbility) return null;
+    const queued = this._queuedAbilityArm;
+    if (queued?.id === this.armedAbility && (!this._canUseQueuedAbility(queued, true) || (queued.target && queued.target !== npc))) {
+      this.cancelQueuedAbility();
+      return null;
+    }
     const ab = ABILITY_BY_ID[this.armedAbility];
-    this.armedAbility = null;
+    this.armedAbility = this._queuedAbilityArm = null;
     if (!ab || ab.kind !== 'attack' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
         || (ab.mode && ab.mode !== this.combatMode()) || (ab.cls && ab.cls !== this.jobClass)) {
       this.bus.emit('ability');
@@ -2925,7 +2979,7 @@ export class Game {
   _offensiveMods(npc, mode) {
     const spec = this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
-    const ab = beginProfessionStrike(this, npc, this._takeAbility());
+    const ab = beginProfessionStrike(this, npc, this._takeAbility(npc));
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
     this._hitMode = mode === 'dance' ? 'melee' : mode;   // tags each blow that hits a weakness (_applyPlayerHit)
     // The special attack's and ability's own boosts belong to the main hand's
@@ -2991,7 +3045,10 @@ export class Game {
     this._abRider = ab && (ab.bleed || ab.sunder || ab.holyfire) ? ab : null;   // a bleed, armour break or holy fire once the blow lands
     this._signatureHit = signature && (signature.bleed || signature.sunder || signature.holyfire || (mode !== 'dance' && signature.stun))
       ? { target: npc, rider: signature, stun: mode === 'dance' ? 0 : signature.stun || 0 } : null;
-    if (ab?.guard) { if (!(this.braceTicks > 0)) this.braceCounter = 0; this.braceTicks = Math.max(this.braceTicks || 0, ab.guard); }
+    if (ab?.guard) {
+      if (!(this.braceTicks > 0)) this.braceCounter = 0;
+      if (ab.guard >= this.braceTicks) { this.braceTicks = ab.guard; this.braceAbility = ab.id; }
+    }
     if (ab?.summon && this.jobClass === 'merchant') for (let k = 0; k < ab.summon; k++) Mercs.spawnFollower(this);
     if (spec) {
       this.msg(`Special attack: ${spec.name}!`, 'combat');
@@ -6749,7 +6806,7 @@ export class Game {
    *    since they build the adrenaline the others spend.
    *  Big skills are held back from a foe that's about to drop anyway. */
   _autoSkills(tgt) {
-    if (!this.autoCfg.abilities || !tgt?.alive) return;
+    if (!this.autoCfg.abilities || !tgt?.alive || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
     const ready = (k, f = () => true) => this.currentAbilities().find((ab) => ab.key === k && f(ab) && this.abilityUnlocked(ab)
       && (!ab.professionSpend || professionPoints(this, tgt) >= (k === 'B' ? 4 : 3))
@@ -6802,6 +6859,7 @@ export class Game {
   }
 
   _autoAbility(filter, biggestFirst = false) {
+    if (this.queuedAbility || this._queuedAbilityArm) return false;
     const ready = this.currentAbilities().filter((ab) => filter(ab) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     if (!ready.length) return false;
@@ -6987,6 +7045,7 @@ export class Game {
     }
     if (!this._driving) {
       this._driving = true;
+      this.worldSelection = null;
       this._stopOnAttackRelease = false;
       this._autoLife = null;   // steering away ends any auto gather loop
       this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
@@ -7101,6 +7160,9 @@ export class Game {
     p.setAction({ type: 'attack', npc });
     this._tickAttack(p.action);   // walk only as far as weapon reach
     if (p.action?.npc !== npc) return false;
+    const queued = this.queuedAbility;
+    const armedTarget = this._queuedAbilityArm?.target;
+    if ((queued?.targeted && queued.target !== npc) || (armedTarget && armedTarget !== npc)) this.cancelQueuedAbility();
     this._tryOpeningAttack();
     return true;
   }
@@ -8798,6 +8860,12 @@ export class Game {
   }
 
   // ---------------- MRT fast travel ----------------
+  /** Preview the same landing tile a ride would use, so its art can load early. */
+  previewMrt(station) {
+    const canPreview = station && !station.access && this.player.alive && this.inventory.count('coins') >= MRT_FARE;
+    this.bus.emit('warm-mrt', canPreview ? this._nearestFree(station.x, station.y) : null);
+  }
+
   _nearestFree(x, y) {
     if (this.world.inBounds(x, y) && !this.world.isBlocked(x, y)) return { x, y };
     for (let r = 1; r <= 5; r++) {
@@ -8816,6 +8884,7 @@ export class Game {
     if (this.inventory.count('coins') < MRT_FARE) { this.msg(`You need ${MRT_FARE} coins for the MRT fare.`); return false; }
     const tile = this._nearestFree(st.x, st.y);
     if (!tile) { this.msg('That station is unreachable.'); return false; }
+    this.bus.emit('warm-mrt', tile);
     this.inventory.remove('coins', MRT_FARE);
     // A ride you choose (the world map, a station's gates) ends "the best you
     // can": it used to ride you straight back. Plain auto gather carries on where
@@ -8847,12 +8916,32 @@ export class Game {
   }
 
   // ---------------- Hover (per frame) ----------------
-  // ---------------- Interact (no clicking the world) ----------------
-  // The Interact button / E / Space acts on the nearest thing around you.
-  // Each frame we pick that thing, ring it, and label it.
+  // ---------------- Interact target ----------------
+  // A deliberate tap sets the Interact target. Otherwise the button finds
+  // and labels the nearest thing as the player moves.
+  selectedWorldTarget() {
+    const selection = this.worldSelection;
+    if (!selection) return null;
+    const { ref, kind } = selection;
+    const p = this.player;
+    if (!p.alive || chebyshev(p.x, p.y, ref.x, ref.y) > 12
+        || (kind === 'npc' ? !ref.alive : ref.depleted || this.world.objectAt(ref.x, ref.y) !== ref)) {
+      this.worldSelection = null;
+      return null;
+    }
+    return selection;
+  }
+
+  _pulseAction(target) {
+    this.actionPulse = { ...target, at: this.playMs };
+    this.worldSelection = null;
+  }
+
   _findInteract() {
     const p = this.player;
     if (!p.alive) return null;
+    const selected = this.selectedWorldTarget();
+    if (selected) return selected;
     const at = this.playerTile();
     const fx = p.facing?.dx || 0, fy = p.facing?.dy || 0;
     let best = null, bestScore = Infinity;
@@ -8898,12 +8987,11 @@ export class Game {
         // Just the name and level ("Sambar deer (Lv 25)"): the race, weakness
         // and armour are on the target card, and the long version ran the
         // hover text into the region name and the target card.
-        // On touch screens this button steps aside for the big Attack button,
-        // but that one keeps to your current foe and leaves story bosses (the
-        // Lion of Light) alone: when it would go for something else, the fifth
-        // entry keeps this one up, or the monster beside you can't be attacked.
+        // On touch screens this button steps aside when the big Attack button
+        // would go for this foe. A tap explicitly selects it for both controls.
         const a = this.player.action, cur = a?.type === 'attack' && a.npc?.alive ? a.npc : null;
-        return ['Attack', `${n.name} (Lv ${n.def.level})`, null, false, (cur || this.nearestFoe()) !== n];
+        const attackUsesAnother = t !== this.worldSelection && (cur || this.nearestFoe()) !== n;
+        return ['Attack', `${n.name} (Lv ${n.def.level})`, null, false, attackUsesAnother];
       }
       if (n.def.role === 'shop') return ['Trade with', n.name];
       if (n.def.role === 'bank') return ['Bank', n.name];
@@ -8962,13 +9050,16 @@ export class Game {
   attackNearest(dir = null) {
     const a = this.player.action;
     const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
-    const foe = (!dir && cur) || this.nearestFoe(dir);
+    const selected = !dir && this.selectedWorldTarget();
+    const picked = selected?.kind === 'npc' && selected.ref.attackable ? selected.ref : null;
+    const foe = picked || (!dir && cur) || this.nearestFoe(dir);
     if (!foe) {
       if (!this._noFoeSaid) this.msg('No enemies nearby.', 'system');
       this._noFoeSaid = true;
       return false;
     }
     this._noFoeSaid = false;
+    if (picked || foe !== cur) this._pulseAction({ kind: 'npc', ref: foe });
     if (foe !== cur) this.attackNpc(foe);
     return true;
   }
@@ -8995,9 +9086,9 @@ export class Game {
       next = foes.find((n) => n !== cur) || foes[0];
     }
     this._cycle.seen.add(next);
+    this._pulseAction({ kind: 'npc', ref: next });
     if (next !== cur) this.attackNpc(next);
     if (this.autoBattle) { this._autoLast = next; this._autoFight = null; }   // auto battle keeps fighting the one you picked
-    this.addHitsplat(next, 0, { text: 'Target' });
     return next;
   }
 
@@ -9006,11 +9097,15 @@ export class Game {
   useSkillAt(id, dir = null) {
     const ab = ABILITY_BY_ID[id];
     if (!ab) return;
+    if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
     if (ab.kind === 'attack' && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
       const foe = dir ? this.nearestFoe(dir) : (cur || this.nearestFoe());
-      if (foe && foe !== cur) this.attackNpc(foe);
+      if (foe && foe !== cur) {
+        this.attackNpc(foe);
+        if (this.player.target === foe) this.cancelQueuedAbility();
+      }
     }
     this.requestAbility(ab);
   }
@@ -9028,6 +9123,7 @@ export class Game {
   interact() {
     const t = this._findInteract();
     if (!t) { this.msg('There is nothing to interact with here.', 'system'); return; }
+    this._pulseAction(t);
     if (t.kind === 'item') this.pickup(t.ref);
     else if (t.kind === 'npc') this.defaultNpcAction(t.ref);
     else if (t.kind === 'sign') this.ui?.openWayfinding?.(t.ref);
@@ -9055,11 +9151,26 @@ export class Game {
   }
 
   // ---------------- Input entrypoints ----------------
-  // A painted street label can be read by tapping it. World movement and
-  // actions still go through the joystick, WASD and Interact.
+  // Tapping a landmark can read its sign. Other taps select actors or
+  // resources for the action controls. Steering stays on the joystick/WASD.
   onLeftClick(x, y) {
-    this.ui?.hideContextMenu();
-    if (Number.isFinite(x) && Number.isFinite(y) && !this.ui?.modal) this.ui?.readWayfindingAt?.(x, y);
+    this.ui?.hideContextMenu?.();
+    if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive || this._driving) return;
+    this.worldSelection = null;
+    this.actionPulse = null;
+    this.ui?.readWayfindingAt?.(x, y);
+    if (this.ui?.modal) return;
+    const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
+    if (!this.world.inBounds(tx, ty)) return;
+    const near = this.nearbyNpcs();
+    // The painted head and canopy can reach into the tile north of the feet.
+    for (const row of [ty, ty + 1]) {
+      if (!this.world.inBounds(tx, row)) break;
+      const npc = near.find((n) => n.alive && !n.ally && !n.temporaryAlly && n.x === tx && n.y === row);
+      if (npc) { this.worldSelection = { kind: 'npc', ref: npc, at: this.playMs }; break; }
+      const obj = this.world.objectAt(tx, row);
+      if (obj?.def.verb && !obj.depleted) { this.worldSelection = { kind: 'obj', ref: obj, at: this.playMs }; break; }
+    }
   }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }

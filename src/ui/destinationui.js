@@ -1,5 +1,28 @@
 import { destinationKey, setFavourite } from '../game/destinations.js';
 
+const pendingRoutes = new WeakMap();
+
+/** Let the route status paint before running the existing synchronous search. */
+export function showRouteRequest(status, start) {
+  const windowBody = status.closest('#modal-body') || status.parentElement;
+  const previous = pendingRoutes.get(windowBody);
+  if (previous && previous.status !== status) previous.status.hidden = true;
+  const request = { status };
+  pendingRoutes.set(windowBody, request);
+  status.hidden = false;
+  status.textContent = 'Finding route…';
+  const run = () => {
+    if (pendingRoutes.get(windowBody) !== request) return;
+    pendingRoutes.delete(windowBody);
+    if (!status.isConnected || status.hidden || status.closest('#modal-overlay.hidden')) return;
+    const started = start();
+    status.hidden = !!started;
+    status.textContent = started ? '' : 'Could not start travel. See the log for details.';
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(run));
+  else run();
+}
+
 function button(text, action) {
   const control = document.createElement('button');
   control.type = 'button'; control.textContent = text;
@@ -42,10 +65,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
         const row = document.createElement('div'); row.className = 'wm-saved-row';
         const name = document.createElement('span'); name.textContent = point.label;
         const caution = warning(point);
-        const go = button(caution ? 'Travel anyway' : 'Travel here', () => {
-          status.hidden = travel(point);
-          status.textContent = status.hidden ? '' : 'Could not start travel. See the log for details.';
-        });
+        const go = button(caution ? 'Travel anyway' : 'Travel here', () => showRouteRequest(status, () => travel(point)));
         go.classList.add(caution ? 'wm-favourite-caution' : 'wm-favourite-go');
         go.setAttribute('aria-label', `Travel to ${point.label}${caution ? ` (${caution})` : ''}`);
         row.append(name, go);

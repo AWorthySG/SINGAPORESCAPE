@@ -678,7 +678,14 @@ test('MRT fast travel moves the player and charges a fare', async () => {
   game.inventory.add('coins', 200); // stay under the Pocket Money (1k) achievement threshold
   const before = game.inventory.count('coins');
   const dest = STATION_BY_ID.sentosa;
+  const start = { x: game.player.x, y: game.player.y };
+  const warm = [];
+  game.bus.on('warm-mrt', (tile) => warm.push({ tile, x: game.player.x, y: game.player.y, coins: game.inventory.count('coins') }));
+  const hint = { tile: { x: dest.x, y: dest.y }, ...start, coins: before };
+  game.previewMrt(dest);
+  assert.deepEqual(warm, [hint], 'preview uses the landing tile without moving the player or charging the fare');
   game.travelTo('sentosa');
+  assert.deepEqual(warm, [hint, hint], 'the landing tile is confirmed before the player moves or pays');
   assert.equal(game.player.x, dest.x);
   assert.equal(game.player.y, dest.y);
   assert.equal(game.inventory.count('coins'), before - MRT_FARE, 'fare deducted');

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
-import { Renderer } from '../src/render/renderer.js';
+import { Renderer, routeWarmPoints } from '../src/render/renderer.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawShadow } from '../src/render/sprites.js';
 import { NPCS } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -34,6 +34,30 @@ function headlessGame() {
   g.camera.follow(g.player.x * 32, g.player.y * 32);
   return g;
 }
+
+test('terrain pre-bakes the selected MRT stop and the next walking leg before the surrounding ring', () => {
+  const path = Array.from({ length: 50 }, (_, i) => ({ x: 25 + i, y: 10 }));
+  assert.deepEqual(routeWarmPoints(path), [path[7], path[15], path[23]], 'only the next 24 steps are considered');
+  assert.deepEqual(routeWarmPoints(path.slice(0, 3)), [path[2]], 'a short walk still prepares its arrival');
+  const renderer = new Renderer({ player: { alive: true, path }, world: { width: 256, height: 256 } }, {}, makeCtx());
+  const chunks = new Map(), requests = [];
+  renderer.terrainCanvas = { chunks };
+  renderer._chunk = (x, y, ahead = false) => {
+    requests.push([x, y, ahead]);
+    const cv = {};
+    chunks.set(`${x},${y}`, cv);
+    return cv;
+  };
+
+  renderer._mrtWarm = { x: 101, y: 102, until: Infinity };
+  renderer._drawTerrainChunks(0, 0, 800, 600);
+  assert.deepEqual(requests, [[0, 0, false], [3, 3, true]], 'one off-screen chunk, centred on the chosen MRT stop');
+
+  requests.length = 0;
+  renderer._mrtWarm = null;
+  renderer._drawTerrainChunks(0, 0, 800, 600);
+  assert.deepEqual(requests, [[0, 0, false], [1, 0, true]], 'the next chunk on the route takes priority');
+});
 
 test('renderer.render runs without throwing (with combat/effects state)', () => {
   const game = headlessGame();

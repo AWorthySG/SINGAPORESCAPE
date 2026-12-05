@@ -41,6 +41,7 @@ import { classAccent } from '../data/classColours.js';
 import { agilityClipId } from '../data/objects.js';
 import { itemIconImage, METAL_PAL } from './icons.js';
 import { bestTool } from '../game/tools.js';
+import { TURN_MS } from '../game/character.js';
 import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } from './heroAnimArt.js';
 import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
@@ -1136,7 +1137,8 @@ export function sampleHeroClip(id, u, info = {}) {
 // 120-300ms, so they blend in far quicker, or the wind-up would be lost.
 export const CLIP_BLEND_MS = 160;
 const COMBAT_BLEND_MS = 50;
-const NO_BLEND = new Set(['arc', 'arc2', 'spin', 'trail', 'trail2', 'paint']);
+const CONTACT_SETTLE_MS = 42;
+const NO_BLEND = new Set(['arc', 'arc2', 'spin', 'trail', 'trail2', 'paint', 'impact']);
 const _states = new WeakMap();
 const _watched = new WeakSet();
 function stateOf(p) {
@@ -1145,7 +1147,8 @@ function stateOf(p) {
     st = { id: null, u: 0, t0: 0, from: null, out: null, lastTool: null, lastUpright: false, one: null, pending: null,
       prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, workClock: null, kite: null,
       swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null, photoStarted: null,
-      blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, firstHitAt: 0, stopMs: 0, hitTimes: [] };
+      blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, blowAim: null,
+      leftBlow: false, firstHitAt: 0, stopMs: 0, hitTimes: [], lookX: null, turnAt: 0, turnMs: 0 };
     _states.set(p, st);
   }
   return st;
@@ -1162,7 +1165,7 @@ export function blendHeroFrame(st, frame, now) {
   }
   st.u = frame.u;
   st.frameSerial = frame.attackSerial || 0;
-  const ms = frame.kind === 'combat' ? COMBAT_BLEND_MS : CLIP_BLEND_MS;
+  const ms = frame.kind === 'combat' ? COMBAT_BLEND_MS : frame.entryBlend ?? CLIP_BLEND_MS;
   const k = st.from ? Math.min(1, Math.max(0, (now - st.t0) / ms)) : 1;
   if (k < 1) {
     const w = EASE.io(k), ch = frame.ch, f = st.from;
@@ -1192,6 +1195,39 @@ function atWork(p, a) {
   if (a.type === 'firemake') return a.tile && p.x === a.tile.x && p.y === a.tile.y;
   const o = a.obj;
   return !!o && Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) <= 1;
+}
+
+/** Keep the first stroke on the work beat, but raise the tool from rest on arrival. */
+function workFrameClock(game, st, action, id, clip, now) {
+  if (st.workClock?.action !== action || st.workClock?.id !== id || st.workClock.recipe !== action.recipe) {
+    const left = TICK_MS - (game.tickAcc || 0);
+    const first = clip.dur === 'tick' && st.id === 'walk' && left > 0 && left < TICK_MS ? now + left : null;
+    st.workClock = { action, id, recipe: action.recipe, start: now, first };
+  }
+  const { start, first } = st.workClock;
+  if (clip.dur === 'tick') {
+    const synced = ((game.tickAcc || 0) / TICK_MS + clip.beat) % 1;
+    if (first === null) return { u: synced };
+    const u = now < first ? clip.beat * ((now - start) / (first - start)) : synced;
+    return { u, entryBlend: Math.max(28, Math.min(CLIP_BLEND_MS, first - start)) };
+  }
+  const phase = Math.max(0, now - start) / dur(clip);
+  return { u: clip.loop ? phase % 1 : Math.min(1, phase) };
+}
+
+/** Turn the drawing, leaving movement and targeting free to take another direction. */
+function heroLook(p, st, frame, now) {
+  const aim = frame.kind === 'combat' ? st.blowAim : null;
+  const faceX = aim?.faceX ?? p.faceX;
+  if (frame.calm) st.turnMs = 0;
+  else if (st.lookX != null && st.lookX !== faceX) {
+    const remaining = st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0;
+    const release = st.firstHitAt - st.blowAt;
+    st.turnMs = aim ? Math.max(36, Math.min(TURN_MS, release * 1.25)) : TURN_MS;
+    st.turnAt = now - remaining * st.turnMs;
+  }
+  st.lookX = faceX;
+  return { facing: aim?.facing ?? p.facing, faceX, turn: st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0 };
 }
 
 /** Listen once per game for the beats the clips react to. */
@@ -1245,7 +1281,7 @@ export function heroAnimFrame(game, now) {
   const jobClass = game.jobClass;
   // Continuous work finishes the motion already on screen. One-shot actions
   // explicitly report a successful pose, including those resolved on click.
-  if (st.prevAction && st.prevAction !== a && !p.isMoving) {
+  if (st.prevAction && !a && !p.isMoving) {
     const id = st.prevClip;
     if (id && st.prevAction.type !== 'fish' && st.prevAt) {
       const clip = CLIPS[id];
@@ -1302,27 +1338,32 @@ export function heroAnimFrame(game, now) {
   st.lastSk = sk;
   st.skillSwing = skillSwing && sk >= 0;
   const bu = blowU(game, st, now);
+  // A committed swing shows its contact even if Auto Battle has already left
+  // for another target. Give locomotion the remaining recovery on departure.
+  if (bu >= 0 && p.isMoving && !st.leftBlow
+    && now >= Math.max(st.firstHitAt, ...st.hitTimes) + CONTACT_SETTLE_MS) st.leftBlow = true;
+  const attacking = bu >= 0 && !st.leftBlow;
   // A lap queues its next walk on the same tick that credits the crossing.
   // Keep the clip over that departure so the animation never delays the route.
   const cross = st.crossing;
   const crossClip = cross && CLIPS[cross.id];
   const crossAge = cross?.start == null ? 0 : now - cross.start;
-  const crossing = crossClip && bu < 0 && p.alive !== false && !(game.playerStun > 0)
+  const crossing = crossClip && !attacking && p.alive !== false && !(game.playerStun > 0)
     && (a?.type === 'agility' || (!a && !p.isMoving)) && crossAge < dur(crossClip);
   if (cross && !crossing) st.crossing = null;
   const workCue = st.workCue, workClip = workCue && CLIPS[workCue.id];
   const workAge = workCue?.start == null ? 0 : now - workCue.start;
-  const cuePlaying = workClip && bu < 0 && p.alive !== false && !p.isMoving && !(game.playerStun > 0)
+  const cuePlaying = workClip && !attacking && p.alive !== false && !p.isMoving && !(game.playerStun > 0)
     && (!a || a === workCue.action) && workAge < dur(workClip);
   if (workCue && !cuePlaying) st.workCue = null;
-  const working = bu < 0 && !crossing && !cuePlaying && a && a.type !== 'agility' && st.prevClip
+  const working = !attacking && !crossing && !cuePlaying && a && a.type !== 'agility' && st.prevClip
     && !ARRIVAL.has(a.type) && !(game.playerStun > 0) && atWork(p, a);
   if (!working) st.workClock = null;
   const photo = game.photoCamera;
   const framing = photo?.state === 'framing' && p.alive !== false && !p.isMoving && !p.target && !a && !(game.playerStun > 0);
   if (!framing) st.photoStarted = null;
   let frame;
-  if (bu >= 0) {
+  if (attacking) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held });
     frame.attackSerial = st.blowSerial;
     st.one = null;
@@ -1345,19 +1386,9 @@ export function heroAnimFrame(game, now) {
     else {
       const id = a.type === 'dive' && a.surface > 0 ? 'dive_surface' : st.prevClip;
       const clip = CLIPS[id];
-      let u;
-      if (clip.dur === 'tick') {
-        st.workClock = null;
-        u = ((game.tickAcc || 0) / TICK_MS + clip.beat) % 1;
-      } else {
-        // The gesture begins on arrival, even if the game has been open for
-        // hours. A held pose can loop, while a batch finishes its one stroke.
-        const clock = st.workClock;
-        if (clock?.action !== a || clock.id !== id || clock.recipe !== a.recipe) st.workClock = { action: a, id, recipe: a.recipe, start: now };
-        const phase = Math.max(0, now - st.workClock.start) / dur(clip);
-        u = clip.loop ? phase % 1 : Math.min(1, phase);
-      }
+      const { u, entryBlend } = workFrameClock(game, st, a, id, clip, now);
       frame = sampleHeroClip(id, u, { kind: 'skill', tool: st.prop, ...held });
+      frame.entryBlend = entryBlend;
     }
     st.one = null;
   } else if (st.one && !p.isMoving && now - st.one.start < dur(CLIPS[st.one.id])) {
@@ -1382,6 +1413,7 @@ export function heroAnimFrame(game, now) {
     kite.gust = frame.id === 'wau_tug' ? EASE.out(Math.max(0, (frame.u - .24) / .76)) : 1;
     frame.kite = kite;
   } else st.kite = null;
+  frame.look = heroLook(p, st, frame, now);
   return blendHeroFrame(st, frame, now);
 }
 const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
@@ -1412,6 +1444,8 @@ function startBlow(game, st, id, now, serial) {
   st.blowAt = now; st.blowId = id; st.blowShot = !!clip.shot;
   st.blowFrom = st.attackSerial + 1;
   st.blowSerial = serial;
+  st.blowAim = game.player.swingAim || { target: game.player.target, facing: game.player.facing, faceX: game.player.faceX };
+  st.leftBlow = false;
   st.blowMs = blowMs(game, clip);
   st.stopMs = 0;
   st.hitTimes.length = 0;
@@ -1551,7 +1585,9 @@ function beatFx(game, skillId, a) {
 }
 const R = Math.random;
 export function spawnBeatFx(game, kind, x, y, stone) {
-  const push = (n, f) => { for (let i = 0; i < n; i++) game._pushParticle(f(i)); };
+  // These particles are already born on a work beat. An attack elsewhere on
+  // the same frame should not hold them for another weapon's strike.
+  const push = (n, f) => { for (let i = 0; i < n; i++) game._pushParticle({ ...f(i), _showAt: 0 }); };
   const spray = (n, cols, { up = 0.1, spread = 0.07, g = 0.0005, life = 420, size = 1.6, add = false, dy = 0 } = {}) =>
     push(n, (i) => ({ x: x + (R() - 0.5) * 6, y: y + dy + (R() - 0.5) * 4, vx: (R() - 0.5) * spread * 2, vy: -up * (0.5 + R() * 0.7),
       g, life: life * (0.7 + R() * 0.5), maxLife: life, size: size * (0.7 + R() * 0.6), color: cols[i % cols.length], add }));

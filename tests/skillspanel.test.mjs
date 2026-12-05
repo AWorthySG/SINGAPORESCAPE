@@ -30,7 +30,7 @@ test('the skill list and action bar tooltip show the shorter shared cooldown', (
   const cls = CLASSES.find((c) => c.id === 'swordsman');
   const game = {
     jobClass: cls.id, currentAbilities: () => abilitiesFor(cls.style, cls.id),
-    abilityCd: { second_wind: 48 }, abilityUnlocked: () => true, abilityCostText: () => 'free',
+    abilityCd: { second_wind: 48 }, abilityUnlocked: () => true, abilityCostText: () => 'free', abilityActive: () => false,
   };
   assert.match(UI.prototype._skillsSection.call({ game }, cls), /Second Wind<\/b>[^<]*<i[^>]*>free · 28\.8s cooldown/);
   const tip = UI.prototype._skillTipHTML.call({ game }, ABILITY_BY_ID.second_wind);

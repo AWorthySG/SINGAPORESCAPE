@@ -23,22 +23,80 @@ test('an attack order opens once on entering reach', () => {
   assert.equal(strikes, 1);
 });
 
+function abilityQueueGame(abilities) {
+  const casts = [];
+  const game = Object.assign(Object.create(Game.prototype), {
+    player: { alive: true }, equipment: { weapon: 'sword', get() { return this.weapon; } },
+    jobClass: 'swordsman', tickCount: 10, abilityCd: {}, autoCfg: { abilities: true },
+    currentAbilities: () => abilities, abilityUnlocked: () => true, canAffordAbility: () => true,
+    activateAbility(id) { if (!(this.abilityCd[id] > 0)) casts.push(id); }, bus: { emit() {} },
+  });
+  return { game, casts };
+}
+
 test('only the last manual ability is queued and it resolves when ready', () => {
   const first = { id: 'first', kind: 'guard' }, last = { id: 'last', kind: 'buff' };
-  const casts = [];
-  const game = {
-    player: { alive: true }, abilityCd: { first: 2, last: 1 }, currentAbilities: () => [first, last],
-    abilityUnlocked: () => true, activateAbility: (id) => casts.push(id), bus: { emit() {} },
-  };
-  const request = Game.prototype.requestAbility.bind(game);
-  request(first);
-  request(last);
-  Game.prototype._fireQueuedAbility.call(game);
+  const { game, casts } = abilityQueueGame([first, last]);
+  game.abilityCd = { first: 2, last: 1 };
+  game.requestAbility(first);
+  game.requestAbility(last);
+  game._fireQueuedAbility();
   assert.deepEqual(casts, []);
   game.abilityCd.last = 0;
-  Game.prototype._fireQueuedAbility.call(game);
+  game.tickCount++;
+  game._fireQueuedAbility();
   assert.deepEqual(casts, ['last']);
   assert.equal(game.queuedAbility, null);
+});
+
+test('manual ability buffering begins at two cooldown ticks and a second press cancels', () => {
+  const ability = { id: 'guard', kind: 'guard' };
+  const { game, casts } = abilityQueueGame([ability]);
+  game.abilityCd.guard = 3;
+  game.requestAbility(ability);
+  assert.ok(!game.queuedAbility);
+  game.abilityCd.guard = 2;
+  game.requestAbility(ability);
+  assert.equal(game.queuedAbility.expires, game.tickCount + 2);
+  game.requestAbility(ability);
+  game.abilityCd.guard = 0;
+  game.tickCount += 2;
+  game._fireQueuedAbility();
+  assert.equal(game.queuedAbility, null);
+  assert.deepEqual(casts, []);
+
+  game.abilityCd.guard = 1;
+  game.requestAbility(ability);
+  game.tickCount++;
+  game._fireQueuedAbility();
+  assert.equal(game.queuedAbility, null, 'a delayed cooldown must not extend the original queue');
+});
+
+test('buffered attacks drop when their original foe, weapon, class, unlock, or resources change', () => {
+  const ability = { id: 'strike', kind: 'attack' };
+  const interruptions = {
+    target: (game) => { game.player.target = { alive: true, attackable: true }; },
+    defeatedFoe: (game) => { game.player.target.alive = false; },
+    weapon: (game) => { game.equipment.weapon = 'dagger'; },
+    class: (game) => { game.jobClass = 'brawler'; },
+    unlock: (game) => { game.abilityUnlocked = () => false; },
+    cost: (game) => { game.canAffordAbility = () => false; },
+    stun: (game) => { game.playerStun = 1; },
+    defeat: (game) => { game.player.alive = false; },
+  };
+  for (const [reason, interrupt] of Object.entries(interruptions)) {
+    const { game, casts } = abilityQueueGame([ability]);
+    game.player.target = { alive: true, attackable: true };
+    game.abilityCd.strike = 1;
+    game.requestAbility(ability);
+    assert.ok(game.queuedAbility, reason);
+    interrupt(game);
+    game.abilityCd.strike = 0;
+    game.tickCount++;
+    game._fireQueuedAbility();
+    assert.deepEqual(casts, [], reason);
+    assert.equal(game.queuedAbility, null, reason);
+  }
 });
 
 test('elite XP pays once for new damage progress', () => {

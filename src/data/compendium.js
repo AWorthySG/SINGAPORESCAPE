@@ -391,7 +391,7 @@ export const CHAPTERS = [
         id: 'controls-phone', title: 'Playing on a phone',
         summary: 'The joystick, the big buttons and the sheets.',
         body: [
-          'Put your thumb anywhere on the left of the screen and drag: a joystick appears and you walk that way. Tap the ground to walk there instead, and tap a monster, tree or person to use it.',
+          'Drag on the left of the screen to steer with the joystick. Tap a monster, tree or person to select it, then press Attack or Interact. Use the map to set a walking destination.',
           { list: [
             '**Attack** (the crossed swords) locks onto the nearest enemy. Hold it to keep fighting.',
             '**Next target** (the circling arrow) switches to the next closest enemy.',

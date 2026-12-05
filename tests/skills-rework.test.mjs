@@ -115,6 +115,48 @@ test('armed casts, instant class skills and shared healing use the shorter coold
   assert.equal(g.abilityCd.second_wind, 48);
 });
 
+test('Auto Battle leaves a near-ready manual ability and its next hit available to the player', () => {
+  const { g, t } = mk('fisher');
+  g.attackNpc(t);
+  g.autoCfg.abilities = true;
+  g.abilityCd.flick_cast = 2;
+  g.activateAbilityKey('z');
+  assert.equal(g.queuedAbility?.id, 'flick_cast');
+  assert.equal(g._autoAbility(() => true), false);
+  g._autoSkills(t);
+  assert.equal(g.queuedAbility?.id, 'flick_cast');
+  assert.equal(g.armedAbility, null);
+
+  g.tickCount++;
+  g._tickCombatResources();
+  assert.equal(g.armedAbility, null);
+  g.tickCount++;
+  g._tickCombatResources();
+  assert.equal(g.queuedAbility, null);
+  assert.equal(g.armedAbility, 'flick_cast');
+  assert.equal(g._autoAbility(() => true), false);
+  assert.equal(g._takeAbility(t)?.id, 'flick_cast');
+  assert.equal(g.abilityCd.flick_cast, 1);
+});
+
+test('a buffered guard starts at full duration and stops showing as active when it ends', () => {
+  const { g } = mk('swordsman');
+  const parry = ABILITY_BY_ID.parry;
+  g.abilityCd.parry = 1;
+  g.requestAbility(parry);
+  assert.equal(g.abilityActive(parry.id), false);
+  g.tickCount++;
+  g._tickCombatResources();
+  assert.equal(g.braceTicks, parry.guardTicks);
+  assert.equal(g.abilityActive(parry.id), true);
+  for (let i = 0; i < parry.guardTicks; i++) {
+    g.tickCount++;
+    g._tickCombatResources();
+  }
+  assert.ok(g.abilityCd.parry > 0);
+  assert.equal(g.abilityActive(parry.id), false);
+});
+
 test('a threshold skill strikes at once; a free one rides on the next hit', () => {
   // Knight: Shield Wall bashes the foe straight away (and stuns it), then the buff runs.
   const k = mk('knight');

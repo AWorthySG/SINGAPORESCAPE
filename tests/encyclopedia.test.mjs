@@ -318,6 +318,25 @@ test('a Gear Guide item opens its acquisition page with a return to the guide', 
   assert.equal(ui.modal.back, undefined);
 });
 
+test('All items restores the original row and scroll after following another item', () => {
+  const ui = fakeUi(newGame());
+  let click, focus;
+  const wrap = { querySelector: () => null, addEventListener: (type, listener) => { if (type === 'click') click = listener; } };
+  ui.body.querySelector = (selector) => selector === '.ency-wrap' ? wrap : null;
+  ui.body.querySelectorAll = () => [
+    { dataset: { item: 'iron_ore' }, focus: (opts) => { focus = ['iron_ore', opts]; } },
+    { dataset: { item: 'gold_ore' }, focus: (opts) => { focus = ['gold_ore', opts]; } },
+  ];
+  const press = (dataset) => click({ target: { closest: () => ({ dataset, closest: () => null }) } });
+  renderEncyclopedia(ui, ui.body, 'items');
+  ui.body.scrollTop = 180;
+  press({ item: 'iron_ore' });
+  press({ item: 'gold_ore' });
+  press({ back: 'items' });
+  assert.equal(ui.body.scrollTop, 180);
+  assert.deepEqual(focus, ['iron_ore', { preventScroll: true }]);
+});
+
 // ---------------- Links ----------------
 test('names in text become links: monsters, items, skills and regions, longest name first', () => {
   const runs = findLinks('An Elder macaque dropped iron ore near Pulau Ubin. Woodcutting is calm.', ['Pulau Ubin']);

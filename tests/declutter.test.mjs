@@ -168,6 +168,24 @@ test('Smart overheads skip only the creature represented in the battle strip', (
   assert.equal(foeInBattleStrip({ worldLabels: 'smart' }, undefined), false);
 });
 
+test('a world tap selects a resource and Interact acknowledges the same resource', () => {
+  const g = freshGame();
+  const tree = standByNodes(g, 'tree');
+  g.ui = {};
+  g.npcs = [];
+  g.camera.screenToTile = () => ({ x: tree.x, y: tree.y - 1 });
+  g.onLeftClick(12, 16);
+  assert.equal(g.selectedWorldTarget()?.ref, tree);
+  assert.equal(g._findInteract().ref, tree);
+  assert.ok(!g.player.path.length && !g.player.action, 'selection leaves movement and work to the controls');
+  let worked;
+  g.defaultObjectAction = (o) => { worked = o; };
+  g.interact();
+  assert.equal(worked, tree);
+  assert.equal(g.selectedWorldTarget(), null);
+  assert.equal(g.actionPulse.ref, tree);
+});
+
 test('crowded champions show one name in the battle HUD on focus or attack', () => {
   const g = freshGame();
   const p = g.player;

@@ -84,10 +84,13 @@ test('the shadow tracks right under the shot across its flight', () => {
   air.drawShotShadows(ctx, { effects: [bolt], lowFx: false }, 0, 0, 0, null, spellPose);
   assert.ok(Math.abs(ctx.ellipses[0].x - 100) < 1e-6 && Math.abs(ctx.ellipses[0].y - SHOT_BASE) < 1e-6);
   assert.ok(spellPose(bolt, 0.5).y < 0, 'the bolt itself is up in the air');
-  // Low graphics: none, and nothing is drawn.
+  // Low graphics and adaptive trim both leave out the shadow pass.
   const off = recorder();
   air.drawShotShadows(off, { effects: [arrow(500)], lowFx: true }, 0, 0, 0, null, spellPose);
   assert.equal(off.ellipses.length, 0);
+  air.drawShotShadows(off, { effects: [arrow(500)], fxTrim: true }, 0, 0, 0, null, spellPose);
+  assert.equal(off.ellipses.length, 0);
+  assert.equal(air.drawn, 0);
 });
 
 // A plain open world for the ambient life to run over.
