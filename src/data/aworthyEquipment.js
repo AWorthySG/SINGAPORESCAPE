@@ -53,13 +53,14 @@ export const AWORTHY_EQUIPMENT = [
 
 const SCALING_STATS = new Set(['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance', 'defence', 'hp']);
 const STAT_MULT = { weapon: 2.4, armour: 1.65, guard: 1.65, jewel: 2.05 };
+const RANGED_OFFHAND_MULT = 4.2;
 // Compare against the strongest alternative the same class can equip.
 // Slower secondary weapons need a larger bonus to compete with fast signatures.
 const SLOT_COMPETITION = {
   aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
   aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
   aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6,
-  aworthy_buckler: 3.2, aworthy_quiver: 4.2, aworthy_ring: 3.1,
+  aworthy_buckler: 3.2, aworthy_quiver: RANGED_OFFHAND_MULT, aworthy_tackle_box: RANGED_OFFHAND_MULT, aworthy_ring: 3.1,
 };
 // Flat stats alone can leave a crest weapon behind a signature in Equip Best.
 // This multiplier includes the base's existing physical or spell damage bonus.
