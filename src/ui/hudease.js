@@ -48,28 +48,16 @@ export function saveTrackerFolded(folded) {
   try { localStorage.setItem(TRACKER_KEY, folded ? '1' : '0'); } catch { /* private window: just this visit */ }
 }
 
-/** Rows the tracker shows before the rest fold into "+N more" (a tap shows
- *  them all). Phones keep to two, so it stays clear of the minimap column. */
-export const TRACKER_ROWS = 3;
-export const TRACKER_ROWS_PHONE = 2;
-
-/** The tracker's markup: a tappable header, then the rows unless folded
- *  ("★ 2 objectives" on one line). `rows` are the row HTML strings; the XP
- *  multiplier row (.trk-xp) is not counted as an objective. Past `max` rows
- *  the rest wait behind a "+N more" button, unless `open`. */
-export function trackerHTML(rows, folded, { max = TRACKER_ROWS, open = false, starter = false } = {}) {
+/** Show the selected objective. The other objectives are available in a picker. */
+export function trackerHTML(rows, folded, { selected = 0, starter = false } = {}) {
   if (!rows.length) return '';
   if (starter && !folded) return `<div class="trk-rows">${rows[0]}</div>`;
-  const n = rows.filter((r) => !r.includes('trk-xp')).length;
   const head = `<button type="button" class="trk-title trk-fold" aria-expanded="${folded ? 'false' : 'true'}" title="${folded ? 'Show' : 'Hide'} objectives">`
-    + (folded ? `&#9733; ${n || rows.length} objective${(n || rows.length) === 1 ? '' : 's'}` : 'Objective')
+    + (folded ? `&#9733; ${rows.length} objective${rows.length === 1 ? '' : 's'}` : 'Objective')
     + `<span class="trk-chev" aria-hidden="true">${glyphArtHTML('ui-collapse', folded ? '&#9656;' : '&#9662;', 14)}</span></button>`;
   if (folded) return head;
-  const extra = rows.length - max;
-  const content = open ? rows : rows.slice(0, max);
-  const more = extra > 0 ? `<button type="button" class="trk-more" aria-expanded="${open}" aria-controls="tracked-objectives" aria-label="${open ? 'Show only the leading objective' : `Show ${extra} more objective details`}">${open ? 'Show less' : `+${extra} more`}</button>` : '';
-  const scrollable = open && extra > 0 ? ' tabindex="0" role="group" aria-label="Objective details"' : '';
-  return `${head}${more}<div id="tracked-objectives" class="trk-rows"${scrollable}>${content.join('')}</div>`;
+  const more = rows.length > 1 ? '<button type="button" class="trk-more" aria-haspopup="dialog" aria-label="Switch tracked objective">Switch</button>' : '';
+  return `${head}${more}<div id="tracked-objectives" class="trk-rows">${rows[selected] || rows[0]}</div>`;
 }
 
 /** True when the shop's sell side (your pack) is small beside its stock, so

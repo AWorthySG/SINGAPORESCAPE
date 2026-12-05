@@ -46,14 +46,6 @@
   gap: 5px;
 }
 
-#game-root #quest-tracker.show-details .trk-rows {
-  max-height: min(36dvh, 230px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  pointer-events: auto;
-  scrollbar-width: thin;
-}
-
 #game-root #quest-tracker .trk-row {
   display: block;
   margin: 0;
@@ -108,6 +100,23 @@
   white-space: nowrap;
 }
 
+#modal-body .objective-choices { display: grid; gap: 6px; }
+#modal-body .objective-choices button {
+  padding: 7px 10px;
+  min-height: 44px;
+  border: 1px solid var(--hud-line);
+  border-radius: 7px;
+  background: var(--hud-paper);
+  color: var(--hud-enamel-deep);
+  font: inherit;
+  text-align: start;
+}
+#modal-body .objective-choices button[aria-pressed="true"] {
+  border-color: var(--hud-teal);
+  background: var(--hud-enamel);
+  color: var(--hud-ivory);
+}
+
 #game-root #quest-tracker.starter-objective {
   grid-template: "rows" auto / minmax(0, 1fr);
   padding: 0; border: 0; background: none; box-shadow: none;
@@ -132,6 +141,14 @@
   border-inline-start-color: #35776f;
   padding-block: 6px;
 }
+
+#game-root #notice-lane .nl-boss-warning {
+  border-color: #a15b48;
+  border-inline-start-color: #9c3b2b;
+  background: #f9e7dc;
+  color: #632d23;
+}
+#game-root #notice-lane .nl-level { border-inline-start-color: #35776f; }
 
 #game-root #notice-lane .nl-tip .nl-text {
   display: block;
@@ -287,6 +304,11 @@
   font-weight: 650;
 }
 
+#game-root #chatbox.collapsed #chat-peek.notable-loot {
+  color: #ffe1a0;
+  font-weight: 850;
+}
+
 #game-root #chatbox:not(.collapsed) #chat-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -387,9 +409,6 @@
   body #game-root #quest-tracker { max-height: none; overflow: visible; }
   #game-root #quest-tracker :is(.trk-fold, .trk-next, .trk-more) { min-height: 44px; }
   #game-root #quest-tracker .trk-more { min-width: 44px; }
-  #game-root #quest-tracker.show-details .trk-rows {
-    max-height: min(28dvh, 150px);
-  }
   #game-root #chatbox.collapsed #chat-head { min-height: 44px; gap: 2px; }
   #game-root #chatbox #chat-collapse { min-width: 44px; min-height: 44px; }
   #game-root #chatbox :is(#chat-pin, #chat-size, #chat-latest) { min-width: 44px; min-height: 44px; }
@@ -438,9 +457,6 @@
 }
 
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #game-root #quest-tracker.show-details .trk-rows {
-    max-height: clamp(40px, calc(100dvh - var(--hud-tracker-top) - var(--auto-b) - 54px), 124px);
-  }
   #game-root #minimap-dock #xp-hud {
     inset: auto auto calc(var(--pad-b) + 52px) calc(var(--hud-left) + var(--hud-stick) + 32px);
     align-items: flex-start;
@@ -458,8 +474,8 @@
    brought back from Minimal HUD's tucked-away state; an idle XP counter stays
    hidden. With reduced motion it simply hides and shows, with no fade. */
 @keyframes hud-calm-fade { from { opacity: 1; } to { opacity: var(--hud-calm-op, .2); } }
-#game-root.hud-calm :is(#quickbar, #quick-slot, #chatbox, #xp-hud:not(.idle), #minimap-dock, #minimap-zoom, #minimap-collapse,
-  #daynight-badge, #sidepanel.collapsed, #ability-bar, #target-btn),
+#game-root.hud-calm :is(#chatbox, #xp-hud:not(.idle), #minimap-zoom, #minimap-collapse,
+  #daynight-badge, #sidepanel.collapsed, #target-btn),
 #game-root.hud-calm:not(.hud-min):not(.starter-hud) #quest-tracker {
   animation: hud-calm-fade var(--hud-calm-dur, 1.2s) ease var(--hud-calm-delay, .1s) both;
 }

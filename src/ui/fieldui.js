@@ -46,16 +46,14 @@ export function openFieldWeather(ui, back) {
     if (!root || !body.contains(root)) {
       root = document.createElement('div');
       root.className = 'field-panel field-list field-weather';
-      root.innerHTML = `<div class="field-actions"><button type="button">Back to map</button></div>
-        <section class="field-card"><strong>Island forecast</strong><p class="field-forecast"></p></section>
+      root.innerHTML = `<section class="field-card"><strong>Island forecast</strong><p class="field-forecast"></p></section>
         <section class="field-card"><strong>Bukit Timah raincaps</strong><p class="field-rain"></p><button type="button">Show forest trail</button></section>
         <section class="field-card"><strong>Sungei Buloh crossing</strong><p class="field-tide"></p><button type="button">Show crossing</button></section>`;
-      const [returnButton, patch, tide] = root.querySelectorAll('button');
-      returnButton.onclick = back;
+      const [patch, tide] = root.querySelectorAll('button');
       const site = game.world.raincapPatch, route = game.world.tidalRoute;
       patch.disabled = !site; tide.disabled = !route;
-      patch.onclick = () => ui.openWorldMap({ ...site, label: 'Bukit Timah raincap trail' });
-      tide.onclick = () => ui.openWorldMap({ ...route.start, label: 'Sungei Buloh tidal crossing' });
+      patch.onclick = () => ui.openWorldMap({ ...site, label: 'Bukit Timah raincap trail' }, { back: ui.rememberModal?.(patch) });
+      tide.onclick = () => ui.openWorldMap({ ...route.start, label: 'Sungei Buloh tidal crossing' }, { back: ui.rememberModal?.(tide) });
       body.replaceChildren(root);
     }
     const f = fieldForecast(game.playMs);
@@ -65,6 +63,6 @@ export function openFieldWeather(ui, back) {
       : f.wet ? 'Raincaps will appear after this rain' : 'Raincaps grow just after rain';
     root.querySelector('.field-tide').textContent = f.tide.low ? `Low tide · crossing open for ${duration(f.tide.inMs)}`
       : `High tide · opens in ${duration(f.tide.inMs)}`;
-  });
+  }, { back });
   ui.modal.kind = 'field-weather';
 }

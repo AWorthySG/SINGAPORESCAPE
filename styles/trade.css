@@ -205,7 +205,7 @@
 }
 .trade-name b, .recipe-head h4 { color: var(--aw-ink); font: var(--fw-title) var(--fs-lg) / 1.2 var(--font-display); }
 .trade-item small { font-size: var(--fs-md); }
-.trade-name small, .recipe-yield, .recipe-materials dd, .recipe-footer span { color: var(--trade-muted); }
+.trade-name small, .recipe-meta, .recipe-material-legend, .recipe-materials dd { color: var(--trade-muted); }
 .trade-action {
   padding: 5px 7px;
   background: #e8efe3;
@@ -261,10 +261,10 @@
 .recipe-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .recipe-card {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 7px;
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
   min-width: 0;
-  padding: 9px;
+  padding: 7px;
   border: 1px solid var(--menu-line);
   border-radius: 13px;
   background: var(--trade-card);
@@ -273,6 +273,8 @@
 }
 .recipe-head { position: relative; }
 .recipe-head h4 { margin: 0; }
+.recipe-head .item-plate-art { padding: 4px 6px; }
+.recipe-head .item-plate-copy { padding: 4px 7px; }
 #modal-body .recipe-item-link {
   min-height: 0;
   max-width: 100%;
@@ -290,29 +292,24 @@
 }
 .recipe-item-link::after { content: ''; position: absolute; inset: 0; }
 #modal-body .recipe-item-link:active:not(:disabled) { transform: none; }
-.recipe-yield, .recipe-requirements, .recipe-footer { font-size: var(--fs-md); line-height: 1.25; }
-.recipe-yield { margin-top: 2px; }
-.recipe-requirements {
+.recipe-meta {
   display: flex;
-  align-items: start;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px 5px;
   list-style: none;
+  margin: 2px 0 0;
   padding: 0;
-  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
 }
-.recipe-requirements li {
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: #e8efe3;
-  color: #234e47;
-  font-weight: 800;
-}
+.recipe-meta li + li::before { content: '·'; margin-inline-end: 5px; }
+.recipe-meta .recipe-missing { color: var(--trade-short); font-weight: 800; }
+.recipe-material-legend { margin: 0 0 4px; font-size: var(--fs-sm); text-align: end; }
 .recipe-materials {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   align-content: start;
-  padding: 5px 6px;
+  padding: 3px 5px;
   margin: 0;
   background: #f6eddb;
   border-radius: 7px;
@@ -323,20 +320,19 @@
   grid-template-columns: minmax(0, 1fr) fit-content(51%);
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 2px 4px;
+  min-height: 26px;
+  padding: 1px 4px;
   border-radius: 5px;
   font-size: var(--fs-md);
 }
 .recipe-materials dt { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 5px; font-weight: var(--fw-label); }
 .recipe-materials dd { margin: 0; text-align: end; }
-.recipe-requirements .recipe-missing, .recipe-materials .recipe-missing {
+.recipe-materials .recipe-missing {
   background: #f3dfd2;
   color: var(--trade-short);
 }
 .recipe-materials .recipe-missing dd { color: inherit; font-weight: 800; }
-.recipe-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-#modal-body .recipe-make { margin-inline-start: auto; }
+#modal-body .recipe-make { min-inline-size: 5.5em; margin-inline-start: auto; }
 
 @media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
   .trade-view .trade-tabs {
@@ -381,7 +377,7 @@
 
 /* The pinned recipe shares the station and bank panels' paper and jade. */
 #game-root #modal-window:has(.craft-plan) { width: min(700px, 94vw); }
-#modal-body :is(.recipe-pin, .craft-plan button:where(:not(.recipe-source)), .craft-plan-launch, .wm-back-to-plan) {
+#modal-body :is(.recipe-pin, .craft-plan button:where(:not(.recipe-source)), .craft-plan-launch) {
   min-height: 36px;
   padding: 5px 10px;
   border: 1px solid #aa9270;
@@ -398,9 +394,9 @@
   color: #fffaf0;
   border-color: #254b45;
 }
-.craft-plan-launch, .wm-back-to-plan { margin: 0 0 8px; }
-#modal-body :is(.craft-plan, .craft-plan-launch, .wm-back-to-plan) :focus-visible,
-#modal-body :is(.craft-plan-launch, .wm-back-to-plan):focus-visible {
+.craft-plan-launch { margin: 0 0 8px; }
+#modal-body .craft-plan :focus-visible,
+#modal-body .craft-plan-launch:focus-visible {
   outline: 2px solid #327468;
   outline-offset: 2px;
 }
@@ -525,7 +521,7 @@
 }
 @media (pointer: coarse), (max-width: 620px) {
   #modal-body .recipe-source { min-height: 32px; }
-  #modal-body :is(.recipe-pin, .craft-plan button, .craft-plan input, .craft-plan-launch, .wm-back-to-plan),
+  #modal-body :is(.recipe-pin, .craft-plan button, .craft-plan input, .craft-plan-launch),
   #game-root #quest-tracker .trk-craft-plan { min-height: 44px; }
 }
 .saved-setup { margin-block: 8px; padding: 8px; border: 1px solid var(--hud-line); border-radius: 9px; }

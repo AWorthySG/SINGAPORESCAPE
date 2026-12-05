@@ -55,7 +55,7 @@ const ARROW_LOOK = {
   starmetal: { head: '#ffd24a', fletch: '#fff2b0', shaft: '#4a4a6a', trail: '#ffe88a', glow: '#ffd24a', size: 1.2, barbed: true },
   eternal: { head: '#c27bff', fletch: '#ecd6ff', shaft: '#3a2a5a', trail: '#d6a8ff', glow: '#a855ff', size: 1.25, barbed: true },
 };
-import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
+import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTag, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
@@ -2465,12 +2465,11 @@ export class Renderer {
       if ((lx < -90 && mx < -90) || (lx > vw + 90 && mx > vw + 90) || (ly < -90 && my < -90) || (ly > vh + 60 && my > vh + 60)) continue;
       const boss = n.def.boss;
       const targeted = n === target;
-      // The lock-on ring already locates the boss named in the battle card.
-      const bossInCard = boss && targeted && smart && !game.photoMode && game.ui?._battleCardFoe === n;
+      const inBattleStrip = foeInBattleStrip(game, n, mode);
       const incidental = fight && !targeted && n.attackable && !boss && nearBoss(n, fight);
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
       // Smart world labels leave champion names to the hover hint and battle bar.
-      const named = !bossInCard && !incidental && npcNameVisible(game, n, mode);
+      const named = !inBattleStrip && !incidental && npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
       // A lifted or lunging sprite can still draw outside the view.
@@ -2488,7 +2487,7 @@ export class Renderer {
 
       // These cues must keep their space even when another creature is drawn first.
       const x = c.x - ox, y = c.y - oy;
-      if (!bossInCard && (boss || targeted || (!incidental && n.combatLatch > 0))) {
+      if (!inBattleStrip && (boss || targeted || (!incidental && n.combatLatch > 0))) {
         this._overheadRow(y + 12);
         this._place(x, y + yo + 3, boss ? 31 : 16, 4);
         this._healthBar(x, y + yo, n.hp / n.maxHp, boss);
@@ -2569,7 +2568,7 @@ export class Renderer {
       if (targeted) {
         const centre = c.x - ox, feet = c.y - oy + 16 * sc + 9;
         // The matchup and status tag keeps clear of warnings and names. The
-        // battle bar still carries the full target details (foeDetails).
+        // portrait and Codex still carry the full target details (foeDetails).
         let home = c.y - oy + targetTagY(sc, yo, n.def.sprite);
         const m = game.raceMatchup(n);
         const pill = namePill(ctx, targetTag(game, n), m === 'strong' ? 'tagStrong' : m === 'weak' ? 'tagWeak' : 'tagEven', this._pillRes);

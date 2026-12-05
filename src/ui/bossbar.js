@@ -85,8 +85,9 @@ export function battleBarFoe(game) {
 }
 
 /** Everything the bar shows for `boss`, as plain data. */
-export function bossBarModel(game, boss) {
+export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
+  const armour = bossTypeOf(def);
   const selected = game.player?.target;
   const target = selected !== boss && selected?.attackable ? selected : null;
   return {
@@ -95,14 +96,14 @@ export function bossBarModel(game, boss) {
     level: `Lv ${def.level || 1}`,
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
-    threat: foeThreat(game, boss),
+    threat,
     mech: mechBadge(game, boss),
     hazard: !!game.hazards?.some((h) => h.npc === boss && !h.safe),
     target: target?.name ?? null,
     targetChampion: !!target?.champion,
     enraged: !!boss.enraged,
     // Its armour type and the one-line hint on how to beat it (bossTypes.js).
-    armourType: bossTypeOf(def) ? { name: bossTypeOf(def).name, icon: bossTypeOf(def).icon, hint: bossTypeOf(def).hint } : null,
+    armourType: armour ? { name: armour.name, icon: armour.icon, hint: armour.hint } : null,
   };
 }
 
@@ -144,8 +145,7 @@ export function renderBossBar(ui, boss) {
     b.threatFor = boss; b.threatAt = g.tickCount;
     b.threat = foeThreat(g, boss);
   }
-  const m = bossBarModel(g, boss);
-  m.threat = b.threat;
+  const m = bossBarModel(g, boss, b.threat);
   bar.classList.toggle('champion', m.kind === 'champion');
   bar.classList.toggle('target-champion', m.targetChampion);
   bar.classList.toggle('normal', m.kind === 'normal');
@@ -153,6 +153,7 @@ export function renderBossBar(ui, boss) {
   bar.classList.toggle('enraged', m.enraged);
   bar.classList.toggle('warn', !!m.mech || m.hazard);
   bar.classList.toggle('dual-warn', !!m.mech && m.hazard);
+  bar.classList.toggle('has-target', !!m.target);
   setText(b.name, m.name);
   setText(b.lvl, m.level);
   setText(b.life, m.life);
@@ -160,13 +161,10 @@ export function renderBossBar(ui, boss) {
   const targetText = m.target ? `Target: ${m.target}` : '';
   setText(b.target, targetText);
   ui.el.bossBarFill.style.width = `${m.pct}%`;
-  // Race, weakness, armour and wounds: a slim line (hidden on phones).
-  if (b.info) {
-    const info = boss.attackable ? foeDetails(g, boss) : '';
-    setText(b.info, info);
-    const hint = m.armourType?.hint || '';
-    if (b.info.title !== hint) b.info.title = hint;
-  }
+  // Race, weakness, armour and wounds are available from the portrait.
+  const info = boss.attackable ? foeDetails(g, boss) : '';
+  const details = [info, m.armourType?.hint].filter(Boolean).join(' · ');
+  if (b.info) setText(b.info, details);
   // The mechanic badge.
   const mc = m.mech;
   if (b.mech) {
@@ -203,12 +201,17 @@ export function renderBossBar(ui, boss) {
   }
   // The portrait: set once per foe (it only changes when the foe does).
   const pe = b.portrait;
+  if (pe) {
+    const title = [m.name, m.level, details, 'Open Monster Codex'].filter(Boolean).join(' · ');
+    if (pe.title !== title) pe.title = title;
+  }
   if (ui._bossPortraitFor !== boss) {
     ui._bossPortraitFor = boss;
     const pr = portraitFor(boss.npcId, boss.def);
     if (pe) {
-      pe.classList.toggle('none', !pr);
+      pe.setAttribute('aria-label', `Open ${boss.name} in the Monster Codex`);
       const img = pe.querySelector('.bp-img');
+      img.textContent = pr ? '' : 'i';
       img.style.backgroundImage = '';
       if (pr) cutoutPortrait(pr.src, (src) => {
         if (ui._bossPortraitFor === boss) img.style.backgroundImage = `url("${src}")`;

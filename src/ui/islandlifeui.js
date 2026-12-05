@@ -63,8 +63,8 @@ export function displayIslandPrint(game, id) {
   return true;
 }
 
-export function openIslandSkill(ui, skill) {
-  if (skill === 'music') return openIslandMusic(ui, (next) => openIslandSkill(ui, next));
+export function openIslandSkill(ui, skill, { back } = {}) {
+  if (skill === 'music') return openIslandMusic(ui, (next) => openIslandSkill(ui, next), { back });
   const game = ui.game, info = ISLAND_BY_ID[skill];
   if (!info) return false;
   const book = islandBook(game);
@@ -262,6 +262,6 @@ export function openIslandSkill(ui, skill) {
       });
     }
   };
-  ui.openModal(info.name, render);
+  ui.openModal(info.name, render, { back });
   return true;
 }

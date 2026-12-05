@@ -30,6 +30,30 @@
 }
 
 #game-root #sidepanel #panel-head { min-height: 40px; }
+#game-root #sidepanel #panel-title {
+  margin-inline-end: auto;
+  min-width: 0;
+}
+
+#panel-pin {
+  flex: none;
+  min-width: 35px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid #7e9c9a;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hud-ivory);
+  font: 800 var(--fs-xs) / 1 var(--font);
+  cursor: var(--cur-pointer);
+}
+
+#panel-pin[aria-pressed="true"] { background: #396962; border-color: var(--hud-gold); }
+#panel-pin:focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 2px; }
+
+@media (pointer: coarse) {
+  #panel-pin { min-width: 44px; min-height: 44px; }
+}
 #game-root #sidepanel .sheet-handle::before { background: var(--hud-gold); }
 #game-root #sidepanel #panel-title {
   font: 900 var(--fs-md) / 1.2 var(--font);
@@ -105,14 +129,6 @@
   border-color: var(--menu-line);
   color: var(--menu-ink);
 }
-
-#game-root #sidepanel #panel-subtabs[data-tab="inventory"] {
-  justify-content: stretch;
-  border-bottom: 1px solid var(--menu-line);
-  background: #f7ecda;
-}
-
-#game-root #sidepanel #panel-subtabs[data-tab="inventory"] .subtab-btn { flex: 1; min-width: 0; }
 
 #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn {
   display: flex;

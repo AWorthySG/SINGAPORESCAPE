@@ -78,7 +78,7 @@ function displayBeat(cue, attempt) {
   requestAnimationFrame(draw);
 }
 
-export function openIslandMusic(ui, openSkill) {
+export function openIslandMusic(ui, openSkill, { back } = {}) {
   const game = ui.game, book = islandBook(game);
   let attempt = null, message = '', cancelPreview = () => {};
   const go = (stage) => button('Go', `go:${stage.id}`, game.skills.level('music') < stage.level);
@@ -188,6 +188,6 @@ export function openIslandMusic(ui, openSkill) {
     body.scrollTop = act === 'play' ? 0 : top;
   }
 
-  ui.openModal('Music', render);
+  ui.openModal('Music', render, { back });
   return true;
 }

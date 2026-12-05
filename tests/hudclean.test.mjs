@@ -1,6 +1,5 @@
 // A tidier screen: names never print over the hero's, the side panel folds to
-// its tab icons on desktop (and starts folded on short laptop screens), and
-// the top-centre area name only shows on arrival (the minimap names the area).
+// its tab icons on desktop, and the area caption stays alongside the minimap.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,21 +93,20 @@ test('direction signs use world nameplates and keep a distinct Wilderness warnin
   assert.notEqual(PILL_STYLES.sign.text, PILL_STYLES.warningSign.text);
 });
 
-test('desktop folds the side panel to its tab icons when you fold it, starts with it open, and the area name only shows on arrival', () => {
+test('desktop starts with the side panel folded to its shortcuts', () => {
   const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(pointer: fine\) and \(min-width: 541px\) and \(min-height: 501px\) \{\s*#sidepanel\.collapsed \{[^}]*grid-template-areas: "tabs"/);
-  assert.match(css, /#region-label:not\(\.fresh\) \{ opacity: 0;/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
-  assert.ok(!/laptop && key === 'panel'/.test(ui), 'computers no longer start with the menu folded');
-  assert.equal(COLLAPSE_V, 2);
+  assert.match(ui, /apply\(this\._collapse\[key\] \?\? \(key === 'panel'\)\)/);
+  assert.equal(COLLAPSE_V, 3);
   assert.match(ui, /if \(c\.v !== COLLAPSE_V\) \{ delete c\.panel; c\.v = COLLAPSE_V; \}/, 'a fold saved before is cleared once');
 });
 
 test('Minimal HUD folds the menu to its tab icons instead of hiding it', () => {
   const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
   assert.ok(!/#game-root\.hud-min #sidepanel:not\(:hover\) \{ opacity: 0; \}/.test(css), 'the menu no longer fades out entirely');
-  assert.match(css, /@media \(pointer: fine\) \{\s*#game-root\.hud-min #sidepanel:not\(:hover\):not\(\.collapsed\) \{[^}]*grid-template-areas: "tabs"/);
-  assert.match(css, /#game-root\.hud-min #sidepanel:not\(:hover\):not\(\.collapsed\) #panel-body \{ display: none; \}/);
+  assert.match(css, /@media \(pointer: fine\) \{\s*#game-root\.hud-min #sidepanel:not\(:hover, :focus-within, \.collapsed, \.panel-pinned\) \{[^}]*grid-template-areas: "tabs"/);
+  assert.match(css, /#game-root\.hud-min #sidepanel:not\(:hover, :focus-within, \.collapsed, \.panel-pinned\) #panel-body \{ display: none; \}/);
 });
 
 test('item descriptions stay up: through the bag redrawing under the mouse, and a moment after it leaves', async () => {

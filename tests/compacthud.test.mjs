@@ -5,71 +5,45 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { autoLabel, lootExcerpt, regionShown, CompactHud, LOOT_PEEK_MS, REGION_SHOW_MS } from '../src/ui/compacthud.js';
+import { autoHudActivity, lootExcerpt, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
 
 const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('the Auto button names what is switched on, and a waiting grave', () => {
-  assert.equal(autoLabel({}), 'Auto');
-  assert.equal(autoLabel({ battle: true }), 'Auto Battle');
-  assert.equal(autoLabel({ gather: true }), 'Auto Gather');
-  assert.equal(autoLabel({ quest: true }), 'Auto Quest');
-  assert.equal(autoLabel({ battle: true, quest: true }), 'Battle + Quest');
-  assert.equal(autoLabel({ battle: true, gather: true, quest: true }), 'Auto: all');
-  assert.equal(autoLabel({ grave: true }), 'Auto · Grave');
+test('the Auto button shows the current job when several modes are enabled', () => {
+  const statuses = { battle: 'Fighting Slime', gather: 'Chopping oak', quest: 'A First Day in Kampong Glam' };
+  assert.deepEqual(autoHudActivity({}), { mode: null, text: 'Auto' });
+  assert.deepEqual(autoHudActivity({ grave: true }), { mode: null, text: 'Auto · Grave' });
+  const all = { battle: true, gather: true, quest: true, statuses };
+  assert.deepEqual(autoHudActivity({ ...all, gathering: true }), { mode: 'gather', text: 'Chopping oak' });
+  assert.deepEqual(autoHudActivity({ ...all, gathering: true, fighting: true }), { mode: 'battle', text: 'Fighting Slime' });
+  assert.deepEqual(autoHudActivity(all), { mode: 'quest', text: statuses.quest });
+  assert.deepEqual(autoHudActivity({ gather: true, statuses: { gather: 'Need an axe' } }), { mode: 'gather', text: 'Need an axe' });
 });
 
-test('the folded Auto button shows the artwork of its sole active mode', () => {
+test('the folded Auto button shows the icon and accessible status for its active job', () => {
   const caption = { textContent: 'Auto' };
-  const icons = ['battle', 'gather', 'quest'].map((autoMode) => ({ dataset: { autoMode }, hidden: true }));
-  const visible = () => icons.filter((icon) => !icon.hidden).map((icon) => icon.dataset.autoMode);
-  const classes = new Set();
+  const icon = { dataset: { autoMode: 'gather' }, hidden: true };
+  const attributes = {};
   const button = {
-    querySelector: (selector) => selector === '.am-text' ? caption : null,
-    querySelectorAll: (selector) => selector === '.am-mark [data-auto-mode]' ? icons : [],
-    setAttribute() {},
-    classList: { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) },
+    querySelector: () => caption,
+    querySelectorAll: () => [icon],
+    setAttribute(name, value) { attributes[name] = value; },
+    classList: { toggle() {} },
   };
   const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-menu-btn': button };
-  const game = { bus: { on() {} } };
-  const hud = new CompactHud({ game });
+  const game = { bus: { on() {} }, autoGather: true, play: { grave: {} } };
+  const hud = new CompactHud({ game, _autoStatuses: { gather: 'Chopping oak' } });
   globalThis.document = { getElementById: (id) => elements[id] };
   try {
-    for (const [flag, label, mode] of [
-      ['autoBattle', 'Auto Battle', 'battle'],
-      ['autoGather', 'Auto Gather', 'gather'],
-      ['autoQuest', 'Auto Quest', 'quest'],
-    ]) {
-      game[flag] = true;
-      hud.tick();
-      assert.equal(caption.textContent, label);
-      assert.deepEqual(visible(), [mode]);
-      assert.ok(classes.has('running'));
-      game[flag] = false;
-    }
-
-    game.autoGather = true;
-    game.play = { grave: {} };
     hud.tick();
-    assert.equal(caption.textContent, 'Auto Gather · Grave');
-    assert.deepEqual(visible(), ['gather']);
-    assert.ok(classes.has('grave'));
-    game.autoBattle = true;
-    game.play.grave = null;
+    assert.equal(caption.textContent, 'Chopping oak');
+    assert.equal(icon.hidden, false);
+    assert.match(attributes['aria-label'], /Chopping oak.*Gravestone waiting/);
+    game.autoGather = false;
     hud.tick();
-    assert.equal(caption.textContent, 'Battle + Gather');
-    assert.deepEqual(visible(), []);
-    assert.ok(classes.has('running'));
-    game.autoQuest = true;
-    hud.tick();
-    assert.equal(caption.textContent, 'Auto: all');
-    assert.deepEqual(visible(), []);
-    game.autoBattle = game.autoGather = game.autoQuest = false;
-    hud.tick();
-    assert.equal(caption.textContent, 'Auto');
-    assert.deepEqual(visible(), []);
-    assert.equal(classes.size, 0);
+    assert.equal(caption.textContent, 'Auto · Grave');
+    assert.equal(icon.hidden, true);
   } finally {
     delete globalThis.document;
   }
@@ -84,13 +58,12 @@ test('the folded log previews pickups and named drops', () => {
   assert.equal(lootExcerpt(null), '');
 });
 
-test('the area name shows on arrival, and always while the minimap is folded', () => {
-  assert.equal(regionShown({ now: 1000, changedAt: 0 }), true);
-  assert.equal(regionShown({ now: REGION_SHOW_MS + 1, changedAt: 0 }), false);
-  assert.equal(regionShown({ now: REGION_SHOW_MS * 9, changedAt: 0, minimapFolded: true }), true);
+test('the open and folded area captions both live with the minimap', () => {
+  assert.match(html, /id="minimap-panel"[^>]*>\s*<div id="region-label"/);
+  assert.match(html, /id="minimap-dock"[^>]*>\s*<div id="minimap-region"/);
 });
 
-test('routine chatter leaves the loot preview and the log state alone', () => {
+test('routine loot is grouped without overriding a named drop or opening the log', () => {
   const handlers = {};
   const classes = new Set(['collapsed']);
   const root = { classList: { toggle() {} } };
@@ -98,7 +71,8 @@ test('routine chatter leaves the loot preview and the log state alone', () => {
   const peek = {};
   const elements = { 'game-root': root, chatbox: chat, 'chat-head': { querySelector: () => ({ after() {} }) } };
   const game = { bus: { on: (event, fn) => { handlers[event] = fn; } } };
-  const hud = new CompactHud({ game });
+  let t = 0;
+  const hud = new CompactHud({ game }, { clock: () => t });
   globalThis.document = { getElementById: (id) => elements[id], createElement: () => peek };
   peek.setAttribute = () => {};
   try {
@@ -106,7 +80,18 @@ test('routine chatter leaves the loot preview and the log state alone', () => {
     assert.equal(peek.textContent, 'Loot · 2 x Copper ore');
     handlers.chat({ text: 'You deal 14 damage.', cls: 'combat' });
     assert.equal(peek.textContent, 'Loot · 2 x Copper ore');
-    hud._lootAt -= LOOT_PEEK_MS + 1;
+    t = 500;
+    handlers.chat({ text: 'You pick up a Rusty sword.', cls: 'game' });
+    assert.equal(peek.textContent, 'Loot · 2 pickups');
+    t = 1000;
+    handlers.chat({ text: 'Signature drop! Crown (for Guardian)', cls: 'level' });
+    t = 1500;
+    handlers.chat({ text: 'You loot: 2 x Copper ore.', cls: 'game' });
+    assert.equal(peek.textContent, 'Signature drop! Crown (for Guardian)');
+    t = 1001 + LOOT_PEEK_MS;
+    handlers.tick();
+    assert.equal(peek.textContent, 'Loot · 3 pickups');
+    t = 1501 + LOOT_PEEK_MS;
     handlers.tick();
     assert.equal(peek.textContent, '');
     assert.deepEqual([...classes], ['collapsed']);

@@ -12,7 +12,7 @@ import { NPC } from '../src/game/npc.js';
 import { Renderer } from '../src/render/renderer.js';
 import {
   labelMode, nextLabelMode, objectLabelVisible, npcNameVisible, isLabelledObject,
-  targetTag, foeDetails, NEAR_LABEL_TILES, NEAR_LABEL_MAX, NEAR_LABEL_MS, objectLabelAlpha,
+  foeInBattleStrip, targetTag, foeDetails, NEAR_LABEL_TILES, NEAR_LABEL_MAX, NEAR_LABEL_MS, objectLabelAlpha,
 } from '../src/render/worldlabels.js';
 import { TIPS, nextTip, markTipSeen, markAllTipsSeen } from '../src/ui/tips.js';
 import { battleBarFoe, bossBarModel, bossBarOpponent } from '../src/ui/bossbar.js';
@@ -154,6 +154,17 @@ test('world labels: Smart names bosses, quest NPCs and foes you are interacting 
   g.tickCount++;
   assert.equal(npcNameVisible(g, named), true, 'the quest NPC is named');
   assert.ok(folk.filter((n) => npcNameVisible(g, n)).length < folk.length / 2, 'most townsfolk stay unnamed');
+});
+
+test('Smart overheads skip only the creature represented in the battle strip', () => {
+  const foe = {};
+  const game = { worldLabels: 'smart', ui: { _battleCardFoe: foe } };
+  assert.equal(foeInBattleStrip(game, foe), true);
+  assert.equal(foeInBattleStrip(game, {}), false);
+  assert.equal(foeInBattleStrip(game, foe, 'all'), false);
+  game.photoMode = true;
+  assert.equal(foeInBattleStrip(game, foe), false);
+  assert.equal(foeInBattleStrip({ worldLabels: 'smart' }, undefined), false);
 });
 
 test('crowded champions show one name in the battle HUD on focus or attack', () => {

@@ -61,9 +61,14 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
   card.className = 'recipe-card';
   const head = document.createElement('div');
   head.className = 'recipe-head item-plate';
-  head.innerHTML = `<span class="item-plate-art">${lazyIcon(itemIconSVG(details.result, 42))}</span>
-    <div class="item-plate-copy"><h4 class="item-plate-title"></h4><div class="recipe-yield">${format(details.yield)} per batch · ${format(details.xp)} XP</div></div>`;
-  head.querySelector('h4').append(recipeItemLink(details.result, details.label, openSource));
+  const art = document.createElement('span');
+  art.className = 'item-plate-art';
+  art.innerHTML = lazyIcon(itemIconSVG(details.result, 34));
+  const copy = document.createElement('div');
+  copy.className = 'item-plate-copy';
+  const name = document.createElement('h4');
+  name.className = 'item-plate-title';
+  name.append(recipeItemLink(details.result, details.label, openSource));
   const key = craftingRecipeKey(skill, details.result, details.inputs);
   const pin = action('', () => {
     const game = ui.game;
@@ -72,23 +77,29 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
       if (!setCraftingProject(game, { key, batches: Number.isFinite(amount) ? makeCap({ limit: amount }) : 1 })) return;
       ui.renderTracker();
     }
-    openCraftingTracker(ui);
+    openCraftingTracker(ui, { back: ui.rememberModal?.(pin), backLabel: ui.modal?.title });
   });
   pin.className = 'recipe-pin';
 
-  const req = document.createElement('ul');
-  req.className = 'recipe-requirements';
+  const meta = document.createElement('ul');
+  meta.className = 'recipe-meta';
+  const yieldInfo = document.createElement('li');
+  yieldInfo.textContent = `${format(details.yield)} per batch · ${format(details.xp)} XP`;
   const level = document.createElement('li');
   const unlocked = details.level >= details.requiredLevel;
-  level.textContent = `${SKILL_BY_ID[skill].name} level ${format(details.requiredLevel)}${unlocked ? '' : ` · Yours ${format(details.level)}`}`;
+  const requiredLevel = `${SKILL_BY_ID[skill].name} ${format(details.requiredLevel)}`;
+  level.textContent = unlocked ? requiredLevel : `${requiredLevel} needed`;
+  if (!unlocked) level.title = `Your ${SKILL_BY_ID[skill].name} level is ${format(details.level)}`;
   level.classList.toggle('recipe-missing', !unlocked);
-  req.append(level);
+  meta.append(yieldInfo, level);
   if (details.tool) {
     const tool = document.createElement('li');
-    tool.textContent = `${details.tool.name} · ${details.tool.ready ? 'ready' : 'required'}`;
+    tool.textContent = details.tool.ready ? details.tool.name : `${details.tool.name} needed`;
     tool.classList.toggle('recipe-missing', !details.tool.ready);
-    req.append(tool);
+    meta.append(tool);
   }
+  copy.append(name, meta);
+  head.append(art, copy);
 
   const materials = document.createElement('dl');
   materials.className = 'recipe-materials';
@@ -99,24 +110,21 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
     name.innerHTML = lazyIcon(itemIconSVG(id, 18));
     name.append(recipeItemLink(id, getItem(id).name, openSource));
     const amount = document.createElement('dd');
-    amount.textContent = `Need ${format(qty)} · ${format(available)} in pack`;
+    amount.textContent = `${format(available)} / ${format(qty)}`;
+    amount.setAttribute('aria-label', `${format(available)} in pack, ${format(qty)} needed per batch`);
     part.append(name, amount);
     materials.append(part);
   }
 
-  const footer = document.createElement('div');
-  footer.className = 'recipe-footer';
-  const count = document.createElement('span');
   const make = action('', onMake);
   make.className = 'recipe-make';
   make.disabled = !details.ready;
-  const buttons = document.createElement('div');
+  const buttons = document.createElement('footer');
   buttons.className = 'recipe-card-actions';
   buttons.append(pin);
   if (canCompareGear(details.result)) buttons.append(gearCompareButton(ui, details.result, 'recipe'));
   buttons.append(make);
-  footer.append(count, buttons);
-  card.append(head, req, materials, footer);
+  card.append(head, materials, buttons);
 
   return {
     card,
@@ -126,11 +134,8 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
       pin.textContent = tracked ? 'View tracker' : 'Pin recipe';
       pin.setAttribute('aria-label', tracked ? `View tracker for ${details.label}` : `Pin recipe for ${details.label}`);
       pin.classList.toggle('recipe-pinned', tracked);
-      const n = Math.min(makeCap({ limit: makeQtyOf(game) }), details.batches);
-      count.textContent = details.ready
-        ? `${format(n)} ${n === 1 ? 'batch' : 'batches'} with your materials`
-        : details.batches === 0 ? 'Missing materials' : 'Requirements unmet';
-      make.textContent = makeLabel(game, details.ready ? details.batches : 0, verb);
+      make.textContent = details.ready ? makeLabel(game, details.batches, verb)
+        : !unlocked ? 'Level required' : details.tool && !details.tool.ready ? 'Tool required' : 'Missing materials';
       make.setAttribute('aria-label', `${make.textContent} · ${details.label}`);
     },
   };
@@ -147,6 +152,9 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
     toolbar.className = 'recipe-toolbar';
     const list = document.createElement('div');
     list.className = 'recipe-groups';
+    const materialLegend = document.createElement('p');
+    materialLegend.className = 'recipe-material-legend';
+    materialLegend.textContent = 'Materials in pack / needed per batch';
     const message = document.createElement('p');
     message.className = 'trade-empty';
     message.setAttribute('role', 'status');
@@ -205,6 +213,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
         section.hidden = visible === 0;
         shown += visible;
       }
+      materialLegend.hidden = shown === 0;
       message.hidden = shown > 0;
       message.textContent = readyOnly ? 'No recipes ready. Clear the filter to see requirements.' : empty;
     }
@@ -215,7 +224,7 @@ function openStation(ui, object, { title, skill, mode, verb, groups, empty = 'No
     // A station's own windows beside its recipes (the tinker's bench's Take apart and Your gadgets, the enchanting table's Bind glyphs).
     for (const [label, fn] of extras) actions.append(action(label, fn));
     toolbar.append(makeQtyRow(game, redraw), actions);
-    root.append(toolbar, list, message);
+    root.append(toolbar, materialLegend, list, message);
     body.replaceChildren(root);
     redraw();
   });

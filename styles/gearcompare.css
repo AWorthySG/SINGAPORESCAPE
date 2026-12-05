@@ -1,7 +1,7 @@
 /* Gear comparisons use the same enamel, paper and illustrated item icons as the shops. */
 #game-root #modal-window:has(.gc-view) { width: min(680px, 94vw); }
 
-#modal-body :is(.gc-trigger, .gc-back, .gc-slots button) {
+#modal-body :is(.gc-trigger, .gc-slots button) {
   min-height: 36px;
   padding: 5px 10px;
   border: 1px solid #aa9270;
@@ -12,13 +12,13 @@
   cursor: var(--cur-pointer);
 }
 
-#modal-body :is(.gc-trigger:hover, .gc-back:hover, .gc-slots button[aria-pressed="true"]) {
+#modal-body :is(.gc-trigger:hover, .gc-slots button[aria-pressed="true"]) {
   border-color: #254b45;
   background: var(--menu-action);
   color: #fffaf0;
 }
 
-#modal-body :is(.gc-trigger, .gc-back, .gc-slots button):focus-visible {
+#modal-body :is(.gc-trigger, .gc-slots button):focus-visible {
   outline: 2px solid #327468;
   outline-offset: 2px;
 }
@@ -47,7 +47,6 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.gc-back { justify-self: start; }
 .gc-slots { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 900; }
 .gc-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .gc-piece:nth-child(2) { --item-plate-rule: #a8b9a4; --item-plate-paper: #f3f5e9; --item-plate-field: #e2ebd7; }
@@ -127,7 +126,7 @@
   }
 }
 @media (pointer: coarse), (max-width: 620px) {
-  #modal-body :is(.gc-trigger, .gc-back, .gc-slots button) { min-height: 44px; }
+  #modal-body :is(.gc-trigger, .gc-slots button) { min-height: 44px; }
   #game-root #modal-window:has(.gc-view) #modal-body { padding: 8px 10px 12px; }
 }
 

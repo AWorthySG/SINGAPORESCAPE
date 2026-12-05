@@ -235,10 +235,11 @@ const VIEW_TITLE = { monsters: 'Monster Codex', compendium: 'Compendium', items:
  *  has two sections, switched at its top: the Monsters list and the
  *  Compendium (compendiumui.js). `view: 'compendium'` opens on the latter, at
  *  `article` if one is named. */
-export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}) {
+export function openCodex(ui, id = null, { view, article, back, backLabel } = {}) {
   const game = ui.game;
-  const st = ui._codex || (ui._codex = defaultCodexState());
-  const cst = ui._compendium || (ui._compendium = defaultCompendiumState());
+  const savedCodex = ui._codex || defaultCodexState(), savedCompendium = ui._compendium || defaultCompendiumState();
+  const st = ui._codex = back ? { ...savedCodex } : savedCodex;
+  const cst = ui._compendium = back ? { ...savedCompendium } : savedCompendium;
   st.id = id && CODEX_SET.has(id) ? id : null;
   // No section asked for: the one it was left on (remembered: windowease.js).
   st.view = st.id ? 'monsters' : view || st.view || 'monsters';
@@ -277,7 +278,7 @@ export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}
     // Every boss on one page, with where each is and Go (bossfinderui.js).
     if (ui.openBossFinder) {
       const finder = control('button', 'wm-go cx-bossfinder', { type: 'button', textContent: 'Boss Finder: where every boss is' });
-      finder.addEventListener('click', () => ui.openBossFinder());
+      finder.addEventListener('click', () => ui.openBossFinder({ back: ui.rememberModal?.(finder), backLabel: 'Monster Codex' }));
       body.appendChild(finder);
     }
     // The search on a row of its own; under it a Filters chip (with how many
@@ -331,9 +332,17 @@ export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}
   const renderEntry = (body) => {
     const id = st.id;
     body.innerHTML = '';
-    const back = control('button', 'cx-back', { type: 'button', innerHTML: '&#8592; All creatures' });
-    back.addEventListener('click', () => { st.id = null; render(body); body.scrollTop = st.listScroll || 0; });
-    body.appendChild(back);
+    const allCreatures = () => {
+      st.id = null;
+      render(body);
+      body.scrollTop = st.listScroll || 0;
+      (body.querySelector(`.cx-row[data-id="${id}"]`) || body.querySelector('.cx-search'))?.focus({ preventScroll: true });
+    };
+    if (back) {
+      const browse = control('button', 'cx-back', { type: 'button', textContent: 'All creatures' });
+      browse.addEventListener('click', allCreatures);
+      body.appendChild(browse);
+    } else ui.setModalBack?.(allCreatures, 'All creatures');
     const page = control('div', 'cx-entry');
     page.innerHTML = codexEntryHTML(game, id);
     page.addEventListener('click', (event) => {
@@ -357,7 +366,7 @@ export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}
       const go = control('button', 'wm-go', { type: 'button', textContent: 'Go', title: 'Travel to the nearest one (by MRT and on foot)' });
       go.addEventListener('click', () => { ui.closeModal(); codexGo(game, id, spot); });
       const map = control('button', 'wm-go cx-map', { type: 'button', textContent: 'Show on map' });
-      map.addEventListener('click', () => ui.openWorldMap({ x: spot.x, y: spot.y, label }));
+      map.addEventListener('click', () => ui.openWorldMap({ x: spot.x, y: spot.y, label }, { back: ui.rememberModal?.(map) }));
       row.appendChild(map);
       row.appendChild(go);
     }
@@ -367,10 +376,11 @@ export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}
   const flip = (body, v) => { st.view = v; render(body); body.scrollTop = 0; };
   const render = (body) => {
     const title = VIEW_TITLE[st.view] || 'Monster Codex';
+    ui.setModalBack?.(back, backLabel);
     if (ui.modal) ui.modal.title = title;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title;
     if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v)); return; }
-    if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v), { backToGearGuide }); return; }
+    if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v), { back }); return; }
     if (st.id) { renderEntry(body); return; }
     renderList(body);
     body.insertAdjacentHTML('afterbegin', codexSwitchHTML('monsters'));
@@ -379,9 +389,12 @@ export function openCodex(ui, id = null, { view, article, backToGearGuide } = {}
       if (v && v !== 'monsters') flip(body, v);
     });
   };
-  ui.openModal(VIEW_TITLE[st.view] || 'Monster Codex', render);
-  if (backToGearGuide && ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;
-  if (ui.modal) ui.modal.kind = 'codex';
+  ui.openModal(VIEW_TITLE[st.view] || 'Monster Codex', render, { back, backLabel });
+  if (back && ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;
+  if (ui.modal) {
+    ui.modal.kind = 'codex';
+    ui.modal.resume = () => { ui._codex = st; ui._compendium = cst; };
+  }
 }
 
 /** Open the Codex window on the Compendium: its contents, or one article. */

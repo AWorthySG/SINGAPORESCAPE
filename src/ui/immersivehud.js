@@ -1,9 +1,8 @@
 // Immersive HUD (Settings > Immersive HUD, on by default): while the hero is
 // out walking (a few quiet seconds in: no fight, nothing open, no recent touch
 // on the HUD) the secondary HUD fades low so the island fills the screen: the
-// quest tracker, quick bar, log, XP counter, the minimap's buttons, the Auto
-// and ability buttons. The life bar, joystick, Attack / Talk buttons, the
-// minimap itself and the boss bar stay. It comes back by itself once the hero
+// quest tracker, log, XP counter and the minimap's auxiliary controls. Life,
+// quick slots, Auto, the minimap and the combat controls stay visible. It comes back by itself once the hero
 // has stood still for a moment, and at once on a fight, a hit, low life, a
 // window or dialogue, a notice, a level-up, quest or rare drop, a touch on the
 // HUD or a key press. Short stops and starts don't flicker it: it only fades

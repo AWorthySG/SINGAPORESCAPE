@@ -67,7 +67,9 @@ export function installLinks(ui) {
     ev.preventDefault();
     ev.stopPropagation();
     ui.hideContextMenu?.();
-    openEntry(ui, kind, rest.join(':'));
+    const linked = kind === 'skill' || (kind === 'item' && ui.modal?.kind !== 'codex');
+    const back = linked && ui.el?.modalBody?.contains(t) ? ui.rememberModal?.(t) : undefined;
+    openEntry(ui, kind, rest.join(':'), { back, backLabel: back && ui.modal.title });
   };
   document.addEventListener('click', open, true);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); }, true);

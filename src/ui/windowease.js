@@ -94,7 +94,7 @@ const HOLDERS = {
 };
 
 /** The light, saveable part of the windows' memory, as a plain object. */
-export function snapshotUiMemory(ui, panelTab = null) {
+export function snapshotUiMemory(ui, panelTab = null, panelScroll = null) {
   const win = {};
   for (const [k, h] of Object.entries(HOLDERS)) {
     const v = h.get(ui);
@@ -102,6 +102,7 @@ export function snapshotUiMemory(ui, panelTab = null) {
   }
   const out = { win };
   if (panelTab) out.panelTab = panelTab;
+  if (panelScroll) out.panelScroll = Object.fromEntries(panelScroll);
   return out;
 }
 
@@ -127,7 +128,13 @@ export class WindowMemory {
     // The side panel body's scroll as its scroll events leave it (panelTop).
     this._top = 0;
     const body = typeof document !== 'undefined' ? document.getElementById?.('panel-body') : null;
-    body?.addEventListener?.('scroll', () => { this._top = body.scrollTop; }, { passive: true });
+    body?.addEventListener?.('scroll', () => {
+      if (!this.panelView || this.panelTop() === null) return;
+      this._top = body.scrollTop;
+      this.panelScroll.set(this.panelView, this._top);
+      const memory = this.ui.game?.uiMemory;
+      if (memory === this._applied && memory?.panelScroll) memory.panelScroll[this.panelView] = this._top;
+    }, { passive: true });
   }
 
   /** Where the side panel body is scrolled, without asking the page: reading
@@ -146,7 +153,18 @@ export class WindowMemory {
     if (m === this._applied) return;
     this._applied = m;
     applyUiMemory(this.ui, m);
-    if (m && PANEL_TABS[m.panelTab] && m.panelTab !== this.panelTab) this._showPanelTab(m.panelTab);
+    this.panelScroll.clear();
+    for (const view of Object.values(PANEL_TABS).flat()) {
+      const top = m?.panelScroll?.[view];
+      if (Number.isFinite(top) && top >= 0) this.panelScroll.set(view, top);
+    }
+    const tab = m?.panelTab === 'inventory' && this.ui._legacyBagView ? 'equipment' : m?.panelTab;
+    if (m?.panelTab) this.ui._legacyBagView = false;
+    if (PANEL_TABS[tab] && tab !== this.panelTab) {
+      this.panelView = null;
+      this._showPanelTab(tab);
+    }
+    if (this.panelTop() !== null && this.panelScroll.has(this.panelView)) this.panelUnfold();
   }
 
   /** Copy the current choices into game.uiMemory, ready for the next save. */
@@ -154,7 +172,7 @@ export class WindowMemory {
     const g = this.ui.game;
     if (!g) return;
     this.recall();   // never overwrite a save's memory before it's been read
-    g.uiMemory = snapshotUiMemory(this.ui, this.panelTab);
+    g.uiMemory = snapshotUiMemory(this.ui, this.panelTab, this.panelScroll);
     this._applied = g.uiMemory;
   }
 
@@ -174,14 +192,29 @@ export class WindowMemory {
 
   closed() { this.store(); }
 
+  panelFold() {
+    if (!this.panelView) return;
+    const top = this.panelTop();
+    if (top !== null) this.panelScroll.set(this.panelView, top);
+    this.store();
+  }
+
+  panelUnfold() {
+    const body = typeof document !== 'undefined' ? document.getElementById('panel-body') : null;
+    if (!body) return;
+    this._top = this.panelScroll.get(this.panelView) || 0;
+    body.scrollTop = this._top;
+  }
+
   /** The side panel switched view: keep each view's own scroll, and its tab. */
   panelShown(tab, view, previousScroll) {
     const body = typeof document !== 'undefined' ? document.getElementById('panel-body') : null;
     if (body && this.panelView !== view) {
-      if (this.panelView) this.panelScroll.set(this.panelView, previousScroll ?? body.scrollTop ?? 0);
+      if (this.panelView && previousScroll !== null) this.panelScroll.set(this.panelView, previousScroll ?? body.scrollTop ?? 0);
       // Only a change is written: setting scrollTop lays the panel out there and then.
       const top = this.panelScroll.get(view) || 0;
       if (top !== previousScroll) body.scrollTop = top;
+      this._top = top;
     }
     this.panelView = view;
     if (this.panelTab !== tab) { this.panelTab = tab; this.store(); }
@@ -232,6 +265,7 @@ export function closeTopWindow(ui) {
   if (ui._cardOpen) { ui.closeTouchCard(); return 'card'; }
   if (ui.modal && !ui.modal.locked) { ui.closeModal(); return 'window'; }
   if (!ui.modal && ui._closeAutoMenu?.(true)) return 'auto';
+  if (!ui.modal && ui._closeSidePanel?.()) return 'panel';
   return null;
 }
 

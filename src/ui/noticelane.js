@@ -20,7 +20,7 @@ export const LANE_LIST_MS = 8000;
  *  while others wait (tips, which need reading, keep theirs). Pure, for the tests. */
 export function laneTtl(item, waiting) {
   if (!waiting || item.kind === 'tip') return item.ttl;
-  return Math.min(item.ttl, item.kind === 'celebration' ? 4300 : LANE_CYCLE_MS);
+  return Math.min(item.ttl, item.kind === 'celebration' || item.kind === 'boss-warning' ? 4300 : LANE_CYCLE_MS);
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());

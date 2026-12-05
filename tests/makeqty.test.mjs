@@ -186,10 +186,11 @@ test('the window helpers: how many you can make, and the button label', () => {
   const max = recipeDetails(g, 'smithing', 'smith', smith).batches;
   assert.equal(max, 37);
   assert.equal(makeQtyOf(g), Infinity, 'All until you choose');
-  assert.equal(makeLabel(g, max), 'Make all');
+  assert.equal(makeLabel(g, max), 'Make 37 batches');
   g.makeQty = 5;
-  assert.equal(makeLabel(g, max), 'Make 5');
-  assert.equal(makeLabel(g, 3), 'Make up to 5', 'a short pack may limit the selected amount');
+  assert.equal(makeLabel(g, max), 'Make 5 batches');
+  assert.equal(makeLabel(g, 3), 'Make 3 batches', 'the button shows the amount allowed by the pack');
+  assert.equal(makeLabel(g, 1), 'Make 1 batch');
   assert.equal(makeLabel(g, 0), 'Unavailable');
   g.inventory.add('raw_sardine', 4);
   assert.equal(recipeDetails(g, 'cooking', 'cook', 'raw_sardine').batches, 4);
@@ -256,6 +257,7 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   const ui = { game: g, el: { modalBody: body, modalTitle: {} } };
   ui.openModal = (title, render) => { ui.modal = { title, render }; ui.el.modalTitle.textContent = title; render(body); };
   ui.closeModal = () => { ui.modal = null; body.replaceChildren(); };
+  ui.setModalBack = (back, backLabel) => { Object.assign(ui.modal, { back, backLabel }); };
   const pressSourceAction = (dataset) => {
     const [panel] = body.children;
     const button = element('button');
@@ -269,31 +271,35 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   const [recipes] = body.children;
   const filter = find(recipes, (node) => node.textContent === 'Ready only');
   click(filter);
-  click(find(recipes, (node) => node.tag === 'button' && node.textContent === '5'));
+  click(find(recipes, (node) => node.tag === 'button' && node.textContent === '10'));
   body.scrollTop = 300;
 
   const kaolin = find(recipes, (node) => node.dataset.recipeItem === 'kaolin');
   const product = find(recipes, (node) => node.dataset.recipeItem === 'porcelain_tea_cup');
   assert.equal(kaolin.attrs['aria-label'], 'Where to get Kaolin');
+  const card = product.parentNode.parentNode.parentNode.parentNode;
+  assert.equal(find(card, (node) => node.className === 'recipe-make').textContent, 'Fire 5 batches');
+  assert.equal(find(kaolin.parentNode.parentNode, (node) => node.tag === 'dd').textContent, '10 / 2');
+  assert.equal(find(card, (node) => node.textContent === 'Pottery 55').parentNode.className, 'recipe-meta');
   click(kaolin);
   const [source] = body.children;
   assert.equal(ui.modal, modal, 'item sources open in the station window');
   assert.match(source.innerHTML, /Kaolin seam/);
   assert.match(source.innerHTML, /data-go="kaolin_seam"/);
-  assert.match(source.innerHTML, /data-item-source-back/);
+  assert.equal(ui.modal.backLabel, 'Pottery');
 
-  pressSourceAction({ itemSourceBack: '1' });
+  ui.modal.back();
   assert.equal(body.children[0], recipes);
   assert.equal(ui.modal.kind, 'pottery');
   assert.equal(body.scrollTop, 300);
   assert.equal(kaolin.focused, true);
   assert.equal(filter.attrs['aria-pressed'], 'true');
-  assert.equal(g.makeQty, 5);
+  assert.equal(g.makeQty, 10);
 
   click(product);
   assert.match(body.children[0].innerHTML, /Porcelain tea cup/);
   assert.match(body.children[0].innerHTML, /<h4>Made<\/h4>/);
-  pressSourceAction({ itemSourceBack: '1' });
+  ui.modal.back();
   click(kaolin);
   let destination;
   g.goToNearest = (ids) => { destination = ids; return true; };

@@ -512,12 +512,12 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
 }
 
 /** Source buttons may be rendered by the guide, Codex, or recipe panel. */
-export function handleItemSourceAction(ui, d, { onMapBack, showStatus } = {}) {
+export function handleItemSourceAction(ui, d, { trigger, showStatus } = {}) {
   const game = ui.game;
   const report = (message) => (showStatus ? showStatus(message) : game.msg?.(message, 'system'));
   const map = (spot, label) => {
     if (!spot) report('There is no marked location for this source.');
-    else ui.openWorldMap?.({ x: spot.x, y: spot.y, label }, { back: onMapBack });
+    else ui.openWorldMap?.({ x: spot.x, y: spot.y, label }, { back: ui.rememberModal?.(trigger) });
   };
   const travel = (go) => {
     const modal = ui.modal;
@@ -557,9 +557,9 @@ export function itemSourceButtonHTML(id, label = 'Find sources') {
 }
 
 /** Replace the current modal contents while leaving its recipe state intact. */
-export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger } = {}) {
+export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger, standalone = false } = {}) {
   if (!body || !ui.modal || !Object.hasOwn(ITEMS, itemId)) return false;
-  const previous = ui.modal, settings = { kind: previous.kind, render: previous.render, title: previous.title };
+  const previous = ui.modal, settings = { ...previous };
   const contents = [...body.childNodes], previousScroll = body.scrollTop;
   const opener = trigger || body.ownerDocument.activeElement;
   const stack = [{ id: itemId }];
@@ -567,38 +567,50 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
   const title = () => iname(top().id);
   const root = body.ownerDocument.createElement('div');
   root.className = 'item-source-panel cx-entry sgx-page';
+  const updateTitle = () => {
+    const parent = stack[stack.length - 2];
+    ui.setModalBack?.(parent || !standalone || onBack ? back : null, parent ? iname(parent.id) : backLabel);
+    ui.modal.title = title();
+    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title();
+  };
   const draw = () => {
     ui.modal.kind = 'item-source';
     ui.modal.render = draw;
-    ui.modal.title = title();
-    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title();
-    root.innerHTML = `<button type="button" class="cx-back" data-item-source-back="1">&#8592; ${esc(stack.length > 1 ? iname(stack[stack.length - 2].id) : backLabel)}</button>`
-      + '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
+    updateTitle();
+    root.innerHTML = '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
     if (root.parentNode !== body) body.replaceChildren(root);
   };
   const restore = () => {
+    if (standalone) { onBack?.(); return; }
     Object.assign(previous, settings);
     ui.modal = previous;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = settings.title || '';
+    ui.setModalBack?.(settings.back, settings.backLabel);
     body.replaceChildren(...contents);
     body.scrollTop = previousScroll;
     if (opener?.isConnected) opener.focus?.({ preventScroll: true });
     onBack?.();
+  };
+  const back = () => {
+    if (stack.length === 1) { restore(); return; }
+    stack.pop();
+    const page = top();
+    updateTitle();
+    root.replaceChildren(...page.nodes);
+    body.scrollTop = page.scroll;
+    page.trigger.focus({ preventScroll: true });
   };
   root.addEventListener('click', (event) => {
     const button = event.target.closest?.('button');
     if (!button || button.disabled || !root.contains(button) || ui.modal?.kind !== 'item-source') return;
     event.stopPropagation();
     const d = button.dataset;
-    if (d.itemSourceBack) {
-      if (stack.length === 1) restore();
-      else { stack.pop(); draw(); body.scrollTop = top().scroll || 0; }
-    } else if (d.item && Object.hasOwn(ITEMS, d.item)) {
-      top().scroll = body.scrollTop;
+    if (d.item && Object.hasOwn(ITEMS, d.item)) {
+      Object.assign(top(), { nodes: [...root.childNodes], scroll: body.scrollTop, trigger: button });
       stack.push({ id: d.item });
       draw();
       body.scrollTop = 0;
-      root.querySelector('[data-item-source-back]')?.focus({ preventScroll: true });
+      ui.el?.modalBack?.focus({ preventScroll: true });
     } else if (d.all) {
       const scroll = body.scrollTop;
       top()[d.all] = true;
@@ -607,19 +619,15 @@ export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', o
     } else {
       const status = root.querySelector('.item-source-status');
       if (status) status.textContent = '';
-      const scroll = body.scrollTop;
       handleItemSourceAction(ui, d, {
-        onMapBack: () => {
-          ui.openModal(title(), draw);
-          body.scrollTop = scroll;
-        },
+        trigger: button,
         showStatus: (message) => { if (status) status.textContent = message; },
       });
     }
   });
   draw();
   body.scrollTop = 0;
-  root.querySelector('[data-item-source-back]')?.focus({ preventScroll: true });
+  if (!standalone || onBack) ui.el?.modalBack?.focus({ preventScroll: true });
   return true;
 }
 
@@ -630,8 +638,7 @@ export function openItemSourceFromButton(ui, body, button, backLabel) {
 export function openItemSourcePanel(ui, itemId, { backLabel, onBack } = {}) {
   if (!Object.hasOwn(ITEMS, itemId)) return false;
   ui.openModal(iname(itemId), (body) => mountItemSourcePanel(ui, body, itemId, {
-    backLabel: backLabel || (onBack ? 'Recipe' : 'Close'),
-    onBack: onBack || (() => ui.closeModal()),
+    backLabel, onBack, standalone: true,
   }));
   return true;
 }
@@ -639,8 +646,8 @@ export function openItemSourcePanel(ui, itemId, { backLabel, onBack } = {}) {
 // ---------------- The window ----------------
 
 /** Open a skill's guide (skill set) or the Resources index (skill null, maybe at an item). */
-export function openSkillGuide(ui, skill, { itemId = null } = {}) {
-  if (openIslandSkill(ui, skill)) return;
+export function openSkillGuide(ui, skill, { itemId = null, back } = {}) {
+  if (openIslandSkill(ui, skill, { back })) return;
   const game = ui.game;
   // The views stack: Back pops one. Each view keeps its own search, filter and page.
   const stack = [];
@@ -656,15 +663,36 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     if (!listEl) return;
     listEl.innerHTML = v.view === 'skill' ? skillListHTML(game, v.skill, v).html : resourcesListHTML(game, v).html;
   };
-  const push = (v, body) => { top().scroll = body.scrollTop; stack.push(v); render(body); body.scrollTop = 0; };
+  const push = (v, body, trigger) => {
+    Object.assign(top(), { nodes: [...body.childNodes], scroll: body.scrollTop, trigger });
+    stack.push(v);
+    render(body);
+    body.scrollTop = 0;
+    ui.el?.modalBack?.focus({ preventScroll: true });
+  };
+  const pop = () => {
+    const body = ui.el.modalBody;
+    stack.pop();
+    const v = top();
+    if (!v.nodes) { render(body); body.scrollTop = 0; return; }
+    body.replaceChildren(...v.nodes);
+    listEl = body.querySelector('.sgx-list');
+    updateTitle();
+    body.scrollTop = v.scroll;
+    v.trigger.focus({ preventScroll: true });
+  };
+  const updateTitle = () => {
+    const title = titleFor(top()), parent = stack[stack.length - 2];
+    ui.setModalBack?.(parent ? pop : back, parent ? titleFor(parent) : '');
+    if (ui.modal) ui.modal.title = title;
+    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title;
+  };
 
   const render = (body) => {
     const v = top();
-    if (ui.modal) ui.modal.title = titleFor(v);
-    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = titleFor(v);
+    updateTitle();
     body.innerHTML = '';
     listEl = null;
-    if (stack.length > 1) body.insertAdjacentHTML('beforeend', `<button type="button" class="cx-back" data-back="1">&#8592; ${esc(titleFor(stack[stack.length - 2]))}</button>`);
     if (v.view === 'skill') renderSkill(body, v);
     else if (v.view === 'resources') {
       body.insertAdjacentHTML('beforeend', '<div class="modal-hint sgx-intro">Every material and product in the game. Tap one to see where it comes from and what it makes.</div>'
@@ -737,9 +765,8 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     const t = ev.target.closest?.('button, input[type="checkbox"]');
     if (!t || !body || !body.contains(t) || ui.modal?.kind !== 'skillguide') return;
     const v = top(), d = t.dataset;
-    if (d.back) { stack.pop(); render(body); body.scrollTop = top().scroll || 0; }
-    else if (d.item) push({ view: 'item', id: d.item }, body);
-    else if (d.resources) push({ view: 'resources', cat: 'all', search: '', shown: PAGE }, body);
+    if (d.item) push({ view: 'item', id: d.item }, body, t);
+    else if (d.resources) push({ view: 'resources', cat: 'all', search: '', shown: PAGE }, body, t);
     else if (d.more) { v.shown = (v.shown || PAGE) + PAGE; drawList(); }
     else if (d.all) { v[d.all] = true; const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.allthen) { v.allThen = true; render(body); }
@@ -759,30 +786,21 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.grove || d.gmap) {
       // A grove's trees stand on every other tile from its corner (x0, y0); Go heads for the nearest one.
       const g = (game.world.groves || []).find((x) => x.id === (d.grove || d.gmap));
-      if (g && d.gmap) ui.openWorldMap({ x: g.cx, y: g.cy, label: g.name });
+      if (g && d.gmap) ui.openWorldMap({ x: g.cx, y: g.cy, label: g.name }, { back: ui.rememberModal?.(t) });
       else if (g) {
         const here = game.playerTile(), mine = game.world.objects.filter((o) => o.objId === g.objId && o.x >= g.x0 && o.x <= g.x1 && o.y >= g.y0 && o.y <= g.y1);
         const o = mine.sort((a, b) => Math.hypot(a.x - here.x, a.y - here.y) - Math.hypot(b.x - here.x, b.y - here.y))[0];
         if (o) game.goToObject(o);
       }
     }
-    else {
-      const scroll = body.scrollTop;
-      handleItemSourceAction(ui, d, {
-        onMapBack: () => {
-          ui.openModal(titleFor(top()), render);
-          ui.modal.kind = 'skillguide';
-          body.scrollTop = scroll;
-        },
-      });
-    }
+    else handleItemSourceAction(ui, d, { trigger: t });
   };
 
   ui.openModal(skill ? `${skillName(skill)} guide` : 'Resources', render);
   ui.modal.kind = 'skillguide';
+  ui.modal.guideClick = onClick;
   if (ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;   // the body is shared: don't open where the last window was scrolled to
   // The modal body outlives this window, so the listener is set once and checks which window is open.
   const body = ui.el?.modalBody;
-  if (body && !body._sgxWired) { body._sgxWired = true; body.addEventListener('click', (ev) => ui._sgxClick?.(ev)); }
-  ui._sgxClick = onClick;
+  if (body && !body._sgxWired) { body._sgxWired = true; body.addEventListener('click', (ev) => ui.modal?.guideClick?.(ev)); }
 }

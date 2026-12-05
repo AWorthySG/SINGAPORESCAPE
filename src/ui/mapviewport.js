@@ -204,5 +204,11 @@ export class MapViewport {
   destroy() {
     cancelAnimationFrame(this.raf);
     this.resize.disconnect();
+    this.pointers.clear();
+  }
+
+  resume() {
+    this.resize.observe(this.el);
+    this.move(this.target, false);
   }
 }

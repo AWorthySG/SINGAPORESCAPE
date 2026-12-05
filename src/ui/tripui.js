@@ -22,11 +22,12 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
       const stops = game.tripStops || [];
       const root = document.createElement('div');
       root.className = 'field-panel trip-panel';
-      const top = document.createElement('div');
-      top.className = 'field-actions';
-      top.append(button('Back to map', back));
-      if (stops.some((s) => !s.done)) top.append(button('Show routes', () => { planned = true; draw(); }));
-      root.append(top);
+      if (stops.some((s) => !s.done)) {
+        const top = document.createElement('div');
+        top.className = 'field-actions';
+        top.append(button('Show routes', () => { planned = true; draw(); }));
+        root.append(top);
+      }
       if (!stops.length) {
         const hint = document.createElement('p');
         hint.textContent = 'Select a landmark or tile on the playable map and choose Add stop.';
@@ -49,7 +50,8 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
         if (!stop.done) actions.append(button(game.tripTarget?.index === i ? 'Resume' : 'Go to stop', () => {
           if (goTripStop(game, i)) ui.closeModal();
         }, `Go to ${stop.label}`));
-        actions.append(button('Show on map', () => ui.openWorldMap(stop), `Show ${stop.label} on map`));
+        const map = button('Show on map', () => ui.openWorldMap(stop, { back: ui.rememberModal?.(map) }), `Show ${stop.label} on map`);
+        actions.append(map);
         if (i) actions.append(button('Move up', () => edit((copy) => { [copy[i - 1], copy[i]] = [copy[i], copy[i - 1]]; }), `Move ${stop.label} up`));
         actions.append(button('Remove', () => edit((copy) => copy.splice(i, 1)), `Remove ${stop.label}`));
         row.append(caption, info, actions);
@@ -62,6 +64,6 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
       body.replaceChildren(root);
     };
     draw();
-  });
+  }, { back });
   ui.modal.kind = 'trip-planner';
 }

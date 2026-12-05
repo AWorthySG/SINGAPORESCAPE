@@ -18,14 +18,13 @@ import { levelProgress, xpToNext, maxLevelFor, levelForXp } from '../data/xp.js'
 import { SKILLS } from '../data/skills.js';
 import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
-import { countUp } from './uifx.js';
-import { bump } from './motion.js';
+import { countUp, setText } from './uifx.js';
 import { sheetBounds } from './noticelane.js';
 
 const RING_C = 2 * Math.PI * 15;       // the ring's circumference (r = 15 in a 36 box)
 const RING_LINGER_MS = 60 * 1000;      // the ring stays (dimmed) this long after the last gain
 const PILL_MERGE_MS = 800;
-const COMBAT_XP_MS = 1200;
+const XP_GROUP_MS = 1200;
 const skillName = (id) => SKILLS.find((s) => s.id === id)?.name || id;
 const fmtXp = (n) => (n < 1e6 ? Math.round(n).toLocaleString('en-GB') : hudNumber(n));
 
@@ -36,7 +35,6 @@ export class XpDisplay {
     this.track = new XpTracker();
     this.el = null;
     this._dirty = false;
-    this._shown = 0;           // the total the counter last showed
     this._skillsSig = '';
     this._ringSkill = null;
     this._pills = {};
@@ -108,18 +106,16 @@ export class XpDisplay {
   /** The bus's 'xp' event: { skill, amount, total }. */
   onXp({ skill, amount }) {
     const now = this._now();
-    const wasActive = this.track.active(now);
     this.track.add(skill, amount, now);
     const mode = xpDisplayMode(this.game);
     if (mode === 'off' || !this._root()) return;
-    if (!wasActive) this._shown = 0;
     const combat = this.ui._combatHud;
     if (mode === 'skill') {
       if (combat || this._combatGains.size) this._combatGains.set(skill, (this._combatGains.get(skill) || 0) + amount);
       else this._pill(skill, amount, now);
     }
     this._dirty = true;
-    this.ui._soon('xp-hud', () => this._flush(), combat ? COMBAT_XP_MS : 0);
+    this.ui._soon('xp-hud', () => this._flush(), combat || mode === 'combined' ? XP_GROUP_MS : 0);
   }
 
   /** Redraw after a burst of gains (once a frame at most). */
@@ -135,15 +131,13 @@ export class XpDisplay {
     if (mode === 'skill') for (const [skill, amount] of this._combatGains) this._pill(skill, amount, now);
     this._combatGains.clear();
     if (mode === 'combined' && run) {
-      const sig = run.skills.join(',');
+      const skills = [...run.skills].sort();
+      const sig = skills.join(',');
       if (sig !== this._skillsSig) {
         this._skillsSig = sig;
-        P.skills.innerHTML = run.skills.map((s) => hudSkillIcon(s, 16)).join('');
+        P.skills.innerHTML = skills.map((s) => hudSkillIcon(s, 16)).join('');
       }
-      const to = Math.round(run.total);
-      countUp(P.amt, 'xp-hud', to, (n) => `+${fmtXp(n)} XP`, this.ui._combatHud ? to : this._shown);
-      if (!this.ui._combatHud && to > this._shown) bump(P.amt.parentNode, 'ui-bump', this.game);
-      this._shown = to;
+      setText(P.amt, `+${fmtXp(run.total)} XP`);
     }
     this._renderRing();
     if (this._tipOpen) this._renderTip();
@@ -176,9 +170,11 @@ export class XpDisplay {
     const lvl = levelForXp(xp, cap);
     const left = xpToNext(xp, cap);
     const rate = this.track.ratePerHour(skill, this._now());
+    const bonus = this.game.xpBreakdown?.();
     this.parts.tip.innerHTML = `<b>${skillName(skill)}</b> level ${lvl}`
       + (lvl < cap ? `<br>${fmtXp(Math.ceil(left))} XP to ${lvl + 1}` : '<br>Maxed')
-      + `<br>${rate ? hudNumber(rate) : '—'} XP/h`;
+      + `<br>${rate ? hudNumber(rate) : '—'} XP/h`
+      + (bonus?.total > 1.001 ? `<br>Combat XP bonus ×${bonus.total.toFixed(2)}` : '');
   }
 
   /** Per skill mode: one small pill per skill; quick gains merge into it. */

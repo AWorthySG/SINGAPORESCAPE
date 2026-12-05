@@ -159,7 +159,7 @@ export function regionLairNote(game, region) {
 }
 
 /** Open the Boss Finder (`search`: start filtered to a region or name). */
-export function openBossFinder(ui, search = null) {
+export function openBossFinder(ui, search = null, { back, backLabel } = {}) {
   const game = ui.game;
   const st = ui._bossFinder || (ui._bossFinder = defaultFinderState());
   if (search != null) st.search = search;
@@ -215,10 +215,10 @@ export function openBossFinder(ui, search = null) {
       }
       case 'map': {
         refreshEntry(game, e);
-        if (e.x != null) return ui.openWorldMap({ x: e.x, y: e.y, label });
+        if (e.x != null) return ui.openWorldMap({ x: e.x, y: e.y, label }, { back: ui.rememberModal?.(btn) });
         return;
       }
-      case 'codex': return openCodex(ui, id);
+      case 'codex': return openCodex(ui, id, { back: ui.rememberModal?.(btn), backLabel: 'Boss Finder' });
       case 'practise': return openBossPractice(ui, id);
       default:
     }
@@ -274,15 +274,18 @@ export function openBossFinder(ui, search = null) {
     draw();
     timer = setInterval(tick, 1000);
   };
-  ui.openModal('Boss Finder', render);
-  if (ui.modal) ui.modal.kind = 'bossfinder';
+  ui.openModal('Boss Finder', render, { back, backLabel });
+  if (ui.modal) {
+    ui.modal.kind = 'bossfinder';
+    ui.modal.resume = () => { clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
+  }
 }
 
 /** Wire the Boss Finder into the UI: ui.openBossFinder (the quick bar's and
  *  command search's action, the Codex's button) and the boss alerts, posted to
  *  the notification lane with a Go button. */
 export function installBossFinder(ui) {
-  ui.openBossFinder ??= () => openBossFinder(ui);
+  ui.openBossFinder ??= (options) => openBossFinder(ui, null, options);
   const previous = ui.noticeAct;
   ui.noticeAct = (action) => {
     if (action.startsWith('bossgo:')) {
@@ -322,7 +325,7 @@ export function installBossFinder(ui) {
     }
     const a = bossAlertCheck(g);
     if (!a) return;
-    ui.lane?.push({ kind: 'note', key: `bossalert:${a.id}`, tag: 'bossalert', priority: 2, ttl: 12000,
+    ui.lane?.push({ kind: 'boss-warning', key: `bossalert:${a.id}`, tag: 'bossalert', priority: 5, ttl: 12000,
       html: `<b>${esc(a.text)}</b> <button type="button" class="nl-act" data-act="bossgo:${esc(a.id)}">Go</button>` });
   });
 }
