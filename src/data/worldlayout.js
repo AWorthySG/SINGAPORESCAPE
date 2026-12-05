@@ -59,6 +59,15 @@ const ZONE_PARCELS = {
   'Temasek Ruins': 'temasek', 'The Celestial Peaks': 'celestial_peaks',
 };
 
+// The ruined plaza and its lagoon path are a small training ground beside
+// the Pulau Hantu ferry. The rest of the island still uses wilderness rules.
+const WRAITH_RUN = {
+  wraith_run_gravestones: [125, 41],
+  wraith_run_broken_pier: [135, 41],
+  wraith_run_lantern_swing: [135, 51],
+  wraith_run_ghost_bridge: [125, 51],
+};
+
 let forward, inverse;
 function tileIndex() {
   if (forward) return;
@@ -437,7 +446,11 @@ export function geographicWorld(legacy) {
   const mainland = new Uint8Array(terrain.length);
   fillMainland(terrain, mainland);
   for (let i = 0; i < forward.length; i++) terrain[forward[i]] = legacy.terrain[i];
-  const objects = legacy.objects.map(movedPoint), npcSpawns = legacy.npcSpawns.map(movedPoint);
+  const objects = legacy.objects.map((o) => {
+    const site = WRAITH_RUN[o.objId];
+    return site ? { ...o, ...geographicTile(...site) } : movedPoint(o);
+  });
+  const npcSpawns = legacy.npcSpawns.map(movedPoint);
   const zones = legacy.zones.map((z) => {
     if (z.name === 'Southern Islands') return { ...z, x0: 297, y0: 485, x1: 696, y1: 615 };
     const moved = movedRect(z, DISTRICTS[ZONE_PARCELS[z.name]]);
@@ -445,6 +458,9 @@ export function geographicWorld(legacy) {
     if (z.name === 'Kampong Glam') moved.y1 = moved.y0 + 38;
     return moved;
   });
+  zones.unshift(movedRect({
+    name: 'Wraith Run, Pulau Hantu', x0: 125, y0: 39, x1: 137, y1: 56,
+  }, DISTRICTS.pulau_hantu));
   const towns = legacy.towns.map(([x0, y0, x1, y1]) => {
     const a = geographicTile(x0, y0), b = geographicTile(x1, y1);
     return [a.x, a.y, b.x, b.y];

@@ -35,12 +35,8 @@ export function combatLevelXpMult(level) {
   const { from, to, max } = COMBAT_LEVEL_XP;
   return 1 + (max - 1) * Math.min(1, Math.max(0, ((level || 1) - from) / (to - from)));
 }
-// The Dancer ('dance') fights with a whip that reaches like a short bow: its
-// fighting-skill XP is split evenly between Agility and Ranged.
 const spread = (skill, amount) => [
-  ...(skill === 'dance'
-    ? [{ skill: 'agility', xp: amount * RATES.skill / 2 }, { skill: 'ranged', xp: amount * RATES.skill / 2 }]
-    : [{ skill, xp: amount * (skill === 'magic' ? RATES.magic : RATES.skill) }]),
+  { skill, xp: amount * (skill === 'magic' ? RATES.magic : RATES.skill) },
   { skill: 'defence', xp: amount * RATES.defence },
   { skill: 'hitpoints', xp: amount * RATES.hitpoints },
 ];
@@ -394,7 +390,7 @@ export function levelBonuses(skills = {}) {
     attack: half(skills.attack), strength: half(skills.attack),
     ranged: half(skills.ranged),
     magic: half(skills.magic), magicStr: Math.floor(lv(skills.magic) / 10),
-    dance: half(skills.dance ?? skills.agility),
+    dance: half(skills.agility),
   };
 }
 function withLevelBonus(b, skills) {
@@ -468,8 +464,7 @@ export const RHYTHM_DMG = 0.08;       // +8% damage per stack
 export function playerDanceVsNpc(skills, equip, styleId, npc, rhythm = 0) {
   const st = DANCE_STYLES.balanced;
   const b = withLevelBonus(equip.bonuses(), skills);
-  // The whip's power comes from Agility and Ranged together (see Skills.danceLevel).
-  const lvl = skills.dance ?? skills.agility;
+  const lvl = skills.agility;
   return {
     max: Math.max(1, Math.round((Math.round(maxHit(lvl, st.str, b.dance) * DANCE_BONUS.dmg * weaponDmgMult(equip) * (1 + Math.min(RHYTHM_MAX, rhythm) * RHYTHM_DMG)) + 1) * damageTaper(lvl) / numScale(npc))),
   };
@@ -485,7 +480,7 @@ export function danceEvade(agility, styleId) {
   return Math.min(DANCE_EVADE_MAX, Math.min(0.4, early) + late);
 }
 
-export function combatXpDance(styleId, damage) { return fightXp('dance', damage); }
+export function combatXpDance(styleId, damage) { return fightXp('agility', damage); }
 
 // ----- Magic -----
 export const MAGIC_LEVEL_DIV = 80;

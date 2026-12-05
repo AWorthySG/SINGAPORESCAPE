@@ -16,7 +16,7 @@ import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
-import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle, reqLevel } from './gear.js';
+import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
 import { baseGearGame } from './gearscore.js';
@@ -518,7 +518,7 @@ export class Game {
     if (isGeographic) this.world.setRelief(buildRelief(this.world));
     setActiveRelief(this.world.relief);
 
-    this.skills = new Skills(this.bus);
+    this.skills = new Skills(this.bus, () => CLASS_BY_ID[this.jobClass]?.style === 'dance');
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
     this.skills.timeMult = (id) => goldenMult(id, this.gameHour()) * Play.xpMult(this) * (this.gathering?.xpMult(id) ?? 1);   // golden hours (skillhours.js), rested and tired, gathering streaks
     this.inventory = new Inventory(this.bus);
@@ -973,7 +973,7 @@ export class Game {
   /** Stat points earned so far: from your best fighting skill. */
   statPoints() {
     const sk = this.skills;
-    return statPointsAt(Math.max(sk.attack, sk.ranged, sk.magic, sk.danceLevel ? sk.danceLevel() : sk.agility));
+    return statPointsAt(Math.max(sk.attack, sk.ranged, sk.magic, sk.agilityForCombatRating()));
   }
   spentPoints() { return ATTRS.reduce((t, k) => t + (this.attrs[k] || 0), 0); }
   unspentPoints() { return Math.max(0, this.statPoints() - this.spentPoints()); }
@@ -2509,14 +2509,14 @@ export class Game {
 
   /** The level you fight at, on the same scale as monster levels: your combat
    *  level, or the level of the skill you fight with (Melee, Ranged, Magic, or
-   *  a Dancer's pooled Agility and Ranged) when that's higher. Combat level is compressed past
+   *  Agility) when that's higher. Combat level is compressed past
    *  100 (it tops out near 1,700) while monsters reach ~5,000 and bosses 9,999,
    *  so comparing monsters with combat level alone left late-game players unable
    *  to find, or be found by, anything their size. Auto battle's level band,
    *  monster aggression, bounties, world bosses and goal hunts all use this. */
   fightLevel() {
     const mode = this.combatMode();
-    const lvl = mode === 'dance' ? this.skills.danceLevel() : this.skills.level(mode === 'ranged' || mode === 'magic' ? mode : 'attack');
+    const lvl = mode === 'dance' ? this.skills.agility : this.skills.level(mode === 'ranged' || mode === 'magic' ? mode : 'attack');
     return Math.max(this.skills.combatLevel(), lvl);
   }
 
@@ -4349,7 +4349,7 @@ export class Game {
     // The kill reward: most of a monster's combat XP comes when it dies, worth
     // its full life, in the style you fight with (see killXp in combat.js).
     { const mode = this.combatMode(), m = this.combatXpMult();
-      const skill = mode === 'ranged' ? 'ranged' : mode === 'magic' ? 'magic' : mode === 'dance' ? 'dance' : 'attack';
+      const skill = CLASS_SKILL[mode] || 'attack';
       // Life is shown smaller on big monsters (hpScale), so the reward is worked out on
       // its real size, plus the per-hit share that the smaller hits no longer pay.
       const hs = npc.def.hpScale || 1, real = npc.maxHp * hs;
@@ -4362,17 +4362,11 @@ export class Game {
       // A boss kill is a big payday: bonus XP in your combat style and Hitpoints.
       // A late boss's siege (npcs.js bossSiegeScale) lasts longer, so its bonus grows to match.
       const xp = Math.round((npc.def.level || 1) * BOSS_XP_PER_LEVEL * (npc.def.siege || 1) * this.combatXpMult());
-      const mode = this.combatMode();
+      const skill = CLASS_SKILL[this.combatMode()] || 'attack';
       // The line names what each skill really gained (rested XP, golden hours and all).
       const gain = (s, n) => `+${xpText(this.skills.addXp(s, n))} ${SKILL_BY_ID[s].name}`;
-      if (mode === 'dance') {   // a Dancer's bonus is split between Agility and Ranged
-        const a = gain('agility', xp / 2), r = gain('ranged', xp / 2), h = gain('hitpoints', Math.round(xp / 3));
-        this.msg(`Boss slain! ${a}, ${r} and ${h} XP.`, 'level');
-      } else {
-        const skill = mode === 'ranged' ? 'ranged' : mode === 'magic' ? 'magic' : 'attack';
-        const a = gain(skill, xp), h = gain('hitpoints', Math.round(xp / 3));
-        this.msg(`Boss slain! ${a} and ${h} XP.`, 'level');
-      }
+      const a = gain(skill, xp), h = gain('hitpoints', Math.round(xp / 3));
+      this.msg(`Boss slain! ${a} and ${h} XP.`, 'level');
     }
     if ((npc.def.boss && this.quests.island_defender.state === 'active') ||
         this.quests.big_game_hunter.state === 'active') this.bus.emit('quest');
@@ -4482,7 +4476,7 @@ export class Game {
   /** The level of the fighting skill your weapon trains (Melee, Ranged, Magic or the Dancer's pooled level). */
   fightingLevel() {
     const m = this.combatMode();
-    return m === 'ranged' ? this.skills.ranged : m === 'magic' ? this.skills.magic : m === 'dance' ? this.skills.danceLevel() : this.skills.attack;
+    return m === 'ranged' ? this.skills.ranged : m === 'magic' ? this.skills.magic : m === 'dance' ? this.skills.agility : this.skills.attack;
   }
   xpBreakdown() {
     const night = this.isNight() ? 1.5 : 1;
@@ -6980,7 +6974,7 @@ export class Game {
   _canEquipNow(id) {
     const it = getItem(id), eq = it.equip;
     if (!eq || it.tool) return false;
-    for (const [sk, lvl] of Object.entries(eq.req || {})) if (reqLevel(id, sk, this.skills) < lvl) return false;   // a Dancer's gear: its pooled dance level
+    for (const [sk, lvl] of Object.entries(eq.req || {})) if (this.skills.level(sk) < lvl) return false;
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     if (cls && eq.weaponType && !canWield(cls.id, eq.weaponType)) return false;
     if (cls && sigBarred(cls.id, id)) return false;   // another class's signature weapon
@@ -7044,7 +7038,7 @@ export class Game {
     const eq = item.equip;
     if (!eq) { this.msg(`You can't wield the ${item.name.toLowerCase()}.`); return; }
     for (const [sk, lvl] of Object.entries(eq.req || {})) {
-      if (reqLevel(s.id, sk, this.skills) < lvl) {
+      if (this.skills.level(sk) < lvl) {
         this.msg(`You need ${capitalize(sk)} level ${lvl} to wear this.`);
         return;
       }

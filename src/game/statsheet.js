@@ -40,7 +40,7 @@ const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
 const SHORTBOW_ARROWS = 3, SHORTBOW_ARROW_DMG = 0.5;
 // Under this many beats between attacks each attack lands as a volley (game.js VOLLEY_MIN_BEATS).
 const VOLLEY_BEATS = 0.05;
-const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Whip (Dance)' };
+const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
 
 // ---- Small formatters (plain text; the panel escapes nothing it doesn't need to) ----
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -400,7 +400,7 @@ export function statSheet(game) {
     const pd = defPerks.get('dodge'), buff = game.buffMod('dodge'), monk = Monk.dodge(game);
     const tot = 1 - (1 - dance) * (1 - (pd.total + buff + monk));
     if (tot > 0) defence.push(row('dodge', 'Dodge chance %', fracPct(tot, false),
-      [...(dance ? [["Dancer's evasion (Agility)", fracPct(dance)]] : []), ...perkLines(pd), ...(buff ? [['Class buff', fracPct(buff)]] : []),
+      [...(dance ? [['Dance evasion (Agility)', fracPct(dance)]] : []), ...perkLines(pd), ...(buff ? [['Class buff', fracPct(buff)]] : []),
         ...(monk ? [['Light on your feet (Monk)', fracPct(monk)]] : [])],
       'Halved against heavy, telegraphed blows.'));
   }

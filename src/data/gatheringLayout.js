@@ -148,6 +148,15 @@ const SHORE_GROVES = [
 ];
 const SHORE_REGIONS = new Set(['Sungei Buloh Wetlands', 'Punggol Waterway', 'MacRitchie Reservoir']);
 const LOCAL_SHORE_REACH = 12;
+const FISHERY_REGIONS = {
+  tenggiri_spot: ['Southern Islands', 'Sentosa Beach', 'Changi Coast'],
+  diamond_trevally_spot: ['Tuas Docklands', 'Southern Islands', 'Changi Coast'],
+  hybrid_grouper_spot: ['Tuas Docklands', 'Southern Islands', 'Changi Coast'],
+  giant_trevally_spot: ['Coney Island', 'Changi Coast', 'Southern Islands'],
+  stingray_spot: ['Coney Island', 'Changi Coast', 'Southern Islands'],
+  asian_arowana_spot: ['Sungei Buloh Wetlands', 'Punggol Waterway', 'Mandai Rainforest'],
+  rift_eel_spot: ['The Shadow Rift', 'Wraith Run, Pulau Hantu'],
+};
 
 function worksiteGroups(objects, workAreas, zoneAt, terrain, idx, water) {
   const groups = new Map();
@@ -374,10 +383,9 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
   }
 
   const scenery = [], spawn = origins[0];
-  for (const o of objects) {
-    const d = getObject(o.objId);
-    if (!gatheringSource(d) || keep.has(o)) continue;
-    const fromZone = zoneAt(o.x, o.y), i = idx(o.x, o.y);
+  const moveSource = (o, d, named = false) => {
+    const origin = named && o.gatheringOrigin ? o.gatheringOrigin : o;
+    const fromZone = zoneAt(origin.x, origin.y), i = idx(o.x, o.y);
     const wet = terrain[i] === T.WATER;
     const lv = d.catches?.[0]?.level ?? d.level ?? 1;
     const canUse = (p) => {
@@ -387,8 +395,16 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
       return wet || !d.blocking || (!stand[at] && keepsLane(p.x, p.y, w, walk));
     };
     const desired = wet ? (sea[i] ? 3 : 2) : d.type === 'rock' ? 1 : 0;
-    const dest = findGround(o, d, desired, pools, zones, canUse, fromZone);
-    if (!dest) continue;
+    const regions = FISHERY_REGIONS[o.objId];
+    const preferred = (p) => {
+      const zone = zoneAt(p.x, p.y);
+      return (regions ? regions.includes(zone?.name) : zone && zone === fromZone) && canUse(p);
+    };
+    const local = named && (regions || (fromZone && gatheringFits(d, fromZone)))
+      && findGround(origin, d, desired, pools, zones, preferred, fromZone);
+    const dest = local || findGround(origin, d, desired, pools, zones,
+      named ? (p) => !!zoneAt(p.x, p.y) && canUse(p) : canUse, fromZone);
+    if (!dest) return;
     if (d.type === 'tree' && !wet) scenery.push({ objId: 'forest_tree', x: o.x, y: o.y, art: `tree-${o.objId}` });
     else blocked[i] = 0;
     const at = idx(dest.x, dest.y);
@@ -400,6 +416,18 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
     for (let n = 0; n < roomNeeded(d); n++) stand[steps[n]] = 1;
     o.gatheringOrigin ||= { x: o.x, y: o.y };
     Object.assign(o, dest);
+  };
+  for (const o of objects) {
+    const d = getObject(o.objId);
+    if (gatheringSource(d) && !keep.has(o)) moveSource(o, d);
+  }
+  // If a fishery or trail ended up wholly outside named regions, settle it
+  // on another reachable bank or patch so the guide can lead players there.
+  const namedTypes = new Set(objects.filter((o) => zoneAt(o.x, o.y)).map((o) => o.objId));
+  for (const o of objects) {
+    if (namedTypes.has(o.objId)) continue;
+    const d = getObject(o.objId);
+    if (d.type === 'fishing' || d.type === 'hunt') moveSource(o, d, true);
   }
   objects.push(...scenery);
 

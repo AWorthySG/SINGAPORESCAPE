@@ -3,8 +3,7 @@
 // tests/balance.test.mjs (a quick guard).
 //
 // Set-up for a class at level L:
-//  - its fighting skill at L (a Dancer's Agility and Ranged XP split evenly, so
-//    its pooled dance level is L); Defence, Hitpoints and Prayer at L; every
+//  - its fighting skill at L (Agility for Dance); Defence, Hitpoints and Prayer at L; every
 //    class gets the same Agility (half of L's XP) for its attack-speed bonus;
 //    stat points spent with spendAllStats();
 //  - per slot, the best piece the class can wear at L by the game's own
@@ -82,7 +81,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   if (style === 'melee') { sx.attack = x; if ('strength' in sx) sx.strength = x; }
   else if (style === 'ranged') sx.ranged = x;
   else if (style === 'magic') sx.magic = x;
-  else if (style === 'dance') { sx.ranged = x / 2; sx.agility = x / 2; }
+  else if (style === 'dance') sx.agility = x;
   const eq = g.equipment;
   for (const s of EQUIP_SLOTS) eq.slots[s] = null;
   const cands = {}, seconds = [];

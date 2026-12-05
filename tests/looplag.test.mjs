@@ -84,12 +84,10 @@ test('every monster has one object shape (the frame loop reads hundreds of them)
 test('skill levels are kept until the XP changes, however it changes', () => {
   const s = new Skills(new EventBus());
   for (const xp of [0, 83, 1e3, 13034431, 2e7, 5e8, 3.7e9]) {
-    for (const id of ['mining', 'attack', 'strength', 'ranged', 'magic', 'defence']) {
+    for (const id of ['mining', 'attack', 'strength', 'ranged', 'magic', 'defence', 'agility']) {
       s.xp[id === 'strength' ? 'attack' : id] = xp;
       assert.equal(s.level(id), levelForXp(xp, maxLevelFor(id === 'strength' ? 'attack' : id)), `${id} at ${xp} XP`);
     }
-    s.xp.agility = xp / 3;
-    assert.equal(s.danceLevel(), levelForXp(s.xp.agility + s.xp.ranged, maxLevelFor('ranged')));
   }
   s.xp.mining = xpForLevel(50);
   assert.equal(s.level('mining'), 50);

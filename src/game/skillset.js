@@ -7,8 +7,9 @@ export const xpText = (n) => Math.round(n).toLocaleString('en-GB');
 
 // Tracks XP per skill and derives levels. Emits 'xp' and 'levelup' on the bus.
 export class Skills {
-  constructor(bus) {
+  constructor(bus, agilityOnly = () => false) {
     this.bus = bus;
+    this.agilityOnly = agilityOnly;
     this.xp = {};
     for (const id of SKILL_IDS) this.xp[id] = xpForLevel(startLevel(id));
     // The last level worked out for each skill, with the XP it was for: levels
@@ -27,21 +28,14 @@ export class Skills {
     return lvl;
   }
 
-  /** The Dancer's fighting level: Agility and Ranged experience pooled together
-   *  (the Dancer's combat XP is split between them), so splitting it never slows
-   *  a Dancer down and Ranged trained with a bow powers the whip as well. */
-  danceLevel() { return this._levelOf('dance', (this.xp.agility || 0) + (this.xp.ranged || 0), maxLevelFor('ranged')); }
-  get dance() { return this.danceLevel(); }
-
   // Melee is one skill: Strength mirrors Attack (shown as "Melee"), so every
   // Strength requirement, perk and formula reads the Melee level.
-  // 'dance' is the Dancer's pooled level (see danceLevel), e.g. for its class passives.
-  level(id) { if (id === 'dance') return this.danceLevel(); const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0, maxLevelFor(k)); }
+  level(id) { const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0, maxLevelFor(k)); }
 
   /** Life skills (everything outside the Combat group) earn more past 99, at the
    *  rate each level's cost grows, so a level past 99 takes about as long as
    *  98->99 did. Combat skills, Prayer and Slayer keep their combat pace.
-   *  Agility is left out: the Dancer's combat XP goes into it, so its courses
+   *  Agility is left out: Dance combat XP goes into it, so its courses
    *  and Marks of grace apply pastCapXpMult themselves (Game.resolveAgility). */
   lifeXpMult(id) {
     return SKILL_BY_ID[id]?.group !== 'combat' && id !== 'agility' ? pastCapXpMult(this.level(id)) * LIFE_XP_BOOST : 1;
@@ -107,6 +101,13 @@ export class Skills {
   get magic() { return this.level('magic'); }
   get slayer() { return this.level('slayer'); }
 
+  /** Use Agility for Dance classes. Other classes retain their existing
+   *  overall combat rating and attribute point progression. */
+  agilityForCombatRating() {
+    if (this.agilityOnly()) return this.agility;
+    return this._levelOf('legacyDance', this.xp.agility + this.xp.ranged, maxLevelFor('ranged'));
+  }
+
   /** Combat level: the RuneScape formula up to 100, then it climbs much more
    *  slowly (100 + 6 x the square root of the rest), so bosses that scale with
    *  it (see Game._scaleBoss) don't run away from you as your skills soar.
@@ -128,7 +129,7 @@ export class Skills {
     const melee = 0.325 * (this.attack * 2);   // Melee counts for the old Attack + Strength, so levels don't drop
     const range = 0.325 * Math.floor(this.ranged * 1.5);
     const mage = 0.325 * Math.floor(this.magic * 1.5);
-    const dance = 0.325 * Math.floor(this.danceLevel() * 1.5);   // the Dancer fights with Agility and Ranged
+    const dance = 0.325 * Math.floor(this.agilityForCombatRating() * 1.5);
     return Math.floor(base + Math.max(melee, range, mage, dance));
   }
 

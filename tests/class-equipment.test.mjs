@@ -86,14 +86,18 @@ test('off-class gear is visible in Compare and skipped by automatic gear actions
   assert.ok(!bulkPicks(g, { offClass: true, below: 'any' }).some((p) => p.id === other));
 });
 
-test('Dancer equipment uses the pooled fighting level', () => {
-  const g = hero('dancer'), id = 'class_gear_dancer';
-  level(g, 'agility', 24);
-  level(g, 'ranged', 80);
-  assert.ok(g.skills.danceLevel() >= 60);
-  assert.ok(g._canEquipNow(id));
-  assert.ok(gearComparison(g, id).ready);
-  assert.ok(getItem(id).equip.bonuses.dance > 0);
+test('Dance class equipment requires Agility in equipment checks and comparisons', () => {
+  for (const classId of ['dancer', 'delivery_rider']) {
+    const g = hero(classId), id = `class_gear_${classId}`;
+    level(g, 'agility', 59);
+    level(g, 'ranged', 80);
+    assert.ok(!g._canEquipNow(id));
+    assert.ok(!gearComparison(g, id).ready);
+    level(g, 'agility', 60);
+    assert.ok(g._canEquipNow(id));
+    assert.ok(gearComparison(g, id).ready);
+    assert.ok(getItem(id).equip.bonuses.dance > 0);
+  }
 });
 
 test('bosses roll one own-class piece, and the Codex and Collection Log agree', () => {

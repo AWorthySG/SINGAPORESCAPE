@@ -415,7 +415,7 @@ export const CHAPTERS = [
         id: 'levels-xp', title: 'Levels and XP',
         summary: 'How skills level up, and what boosts your XP.',
         body: [
-          'Every skill levels from XP on an old-school curve, and the climb goes on past 99. Fighting trains your fighting skill (Melee, Ranged, Magic, or Agility and Ranged for the Dancer) plus Defence and Hitpoints. A quarter of combat XP comes as you deal damage and the rest when a monster dies.',
+          'Every skill levels from XP on an old-school curve, and the climb goes on past 99. Fighting trains your fighting skill (Melee, Ranged, Magic, or Agility for the Dancer and Delivery Rider) plus Defence and Hitpoints. A quarter of combat XP comes as you deal damage and the rest when a monster dies.',
           'Your **fight level** is the higher of your combat level and the skill your weapon trains. Monsters, bounties, events and auto battle all measure you by it.',
           'Combat XP is boosted by:',
           { list: [
@@ -492,7 +492,7 @@ export const CHAPTERS = [
         summary: 'Two classes that play differently from the rest.',
         body: [
           'The **Merchant** throws money with a cane: every attack and skill costs coins, but its coin throws and allies hit about twice as hard as other classes (a little more as Ranged rises). It hires mercenaries (H) and calls up A-Worthling mirror images.',
-          'The **Dancer** lashes with whips from 3 tiles away, builds **Rhythm** as its lashes land, and dodges blows. Its whip ricochets into nearby monsters, one more bounce at full Rhythm. Its fighting XP is split between Agility and Ranged.',
+          'The **Dancer** lashes with whips from 3 tiles away, builds **Rhythm** as its lashes land, and dodges blows. Its whip ricochets into nearby monsters, one more bounce at full Rhythm. Both the Dancer and Delivery Rider train Agility in combat.',
         ],
         see: ['classes', 'abilities'],
       },
