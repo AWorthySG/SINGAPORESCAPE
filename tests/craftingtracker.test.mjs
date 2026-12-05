@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SAVE_KEY } from '../src/config.js';
 import { CRAFT } from '../src/data/crafting.js';
+import { ENCHANT_RECIPES } from '../src/data/enchanting.js';
+import { TRADE_RECIPES } from '../src/data/islandTrades.js';
 import { getNpc } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { TINKER_RECIPES } from '../src/data/tinkering.js';
 import { Game } from '../src/game/game.js';
 import { setCraftingProject, readCraftingProject, readSavedCraftingProject, craftingChecklist, craftingRecipeKey, craftingIngredientSource } from '../src/game/craftingtracker.js';
 import { loadGame, saveGame } from '../src/game/save.js';
+import { makeInputs } from '../src/ui/makeqty.js';
 
 const keyFor = (skill, result, ids) => craftingRecipeKey(skill, result, ids.map((id) => ({ id })));
 
@@ -46,6 +50,23 @@ test('the same output from different ingredients keeps the chosen recipe and yie
   assert.equal(g.craftingProject.key, b);
 });
 
+test('all recipe cards at the enchanting, tinkering and island workshops can be pinned', () => {
+  const g = { inventory: { count: () => 0 }, bank: { count: () => 0 }, skills: { level: () => 1 } };
+  const stations = { enchanting: ENCHANT_RECIPES, tinkering: TINKER_RECIPES, ...TRADE_RECIPES };
+  for (const [skill, recipes] of Object.entries(stations)) {
+    for (const recipe of recipes) {
+      const inputs = makeInputs('recipe', recipe);
+      const pin = { key: craftingRecipeKey(skill, recipe.result, inputs), batches: 5 };
+      assert.deepEqual(setCraftingProject(g, pin), pin, recipe.result);
+      const plan = craftingChecklist(g);
+      assert.equal(plan.recipe.skill, skill, recipe.result);
+      assert.deepEqual(plan.recipe.output, { id: recipe.result, qty: recipe.qty || 1 });
+      assert.deepEqual(plan.materials.map(({ id, needed }) => ({ id, needed })), inputs.map(({ id, qty }) => ({ id, needed: 5 * qty })));
+    }
+  }
+  assert.equal(readCraftingProject({ key: keyFor('farming', 'chilli', ['chilli_seed']), batches: 1 }), null);
+});
+
 test('materials use their game-world gathering spots, shops and stations', () => {
   const object = (objId, x, y) => ({ objId, def: OBJECTS[objId], x, y });
   const g = {
@@ -72,12 +93,15 @@ test('the character save restores a pin and accepts an older save without one', 
     const g = new Game();
     g.start();
     g.chooseStartingStyle('melee');
-    const pin = { key: keyFor('crafting', 'pot', ['clay']), batches: 4 };
-    setCraftingProject(g, pin);
-    assert.equal(saveGame(g), true);
-    setCraftingProject(g, null);
-    assert.equal(loadGame(g), true);
-    assert.deepEqual(g.craftingProject, pin);
+    const glyph = ENCHANT_RECIPES.find((r) => r.group === 'glyphs');
+    for (const key of [keyFor('crafting', 'pot', ['clay']), craftingRecipeKey('enchanting', glyph.result, makeInputs('recipe', glyph))]) {
+      const pin = { key, batches: 4 };
+      assert.deepEqual(setCraftingProject(g, pin), pin);
+      assert.equal(saveGame(g), true);
+      setCraftingProject(g, null);
+      assert.equal(loadGame(g), true);
+      assert.deepEqual(g.craftingProject, pin);
+    }
     const older = JSON.parse(store.get(SAVE_KEY));
     older.craftingProject = { key: keyFor('wau', 'wau_kucing', ['feather', 'logs', 'reed_paper']), batches: 3 };
     store.set(SAVE_KEY, JSON.stringify(older));
