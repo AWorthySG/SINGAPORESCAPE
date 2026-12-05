@@ -5,10 +5,51 @@
 // HTML builders return plain strings so the tests can render them headlessly.
 import { EVENT_KINDS } from '../data/worldevents.js';
 import { playIconHTML, EVENT_ICON } from '../render/icons.js';
+import { chebyshev } from '../core/utils.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pctOf = (a, b) => (b ? Math.max(0, Math.min(100, Math.floor((a / b) * 100))) : 0);
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const gatherLabel = { meteor: 'Mine', shoal: 'Fish', grove: 'Chop' };
+
+/** One live, exact destination for all event controls. */
+export function eventDestination(game, id) {
+  const ev = game.worldEvents?.current(id);
+  return ev ? { x: ev.x, y: ev.y, label: ev.name, eventId: ev.id } : null;
+}
+
+/** The minimap dock keeps this card available after the announcement closes. */
+export function eventHudHTML(game) {
+  const we = game.worldEvents, ev = we?.current();
+  if (!ev) return '';
+  const where = esc(game.world.zoneAt(ev.x, ev.y)?.name || ev.place);
+  const distance = chebyshev(game.player.x, game.player.y, ev.x, ev.y);
+  const travelling = we.ownsTravel(ev);
+  const gathering = ev.objs.includes(game.player.action?.obj) && !game.player.isMoving;
+  const verb = gatherLabel[ev.kind], name = esc(ev.name);
+  const label = gathering ? 'Gathering' : travelling ? 'On the way' : verb || 'Go';
+  const at = travelling ? 'En route' : distance <= 1 ? 'Here' : `${distance} tiles`;
+  const disabled = !game.player.alive || travelling || gathering;
+  return `<div class="we-hud-title">${playIconHTML(EVENT_ICON[ev.kind], 18)} <strong>${name}</strong></div>`
+    + `<div class="we-hud-place">${where}</div><small>${at} · ${clock(we.secondsLeft())} left</small>`
+    + `<div class="we-hud-actions"><button type="button" data-act="${verb ? 'eventjoin' : 'eventgo'}:${ev.id}"${disabled ? ' disabled' : ''}`
+    + ` aria-label="${verb ? `${verb} at` : 'Go to'} ${name}">${label}</button>`
+    + `<button type="button" data-act="eventmap:${ev.id}" aria-label="Show ${name} on the map">Map</button></div>`;
+}
+
+export function renderEventHud(ui) {
+  const card = ui.el.worldEventHud;
+  if (!card) return;
+  const html = eventHudHTML(ui.game);
+  if (html === ui._eventHudHTML) return;
+  ui._eventHudHTML = html;
+  const focused = card.ownerDocument?.activeElement;
+  const action = focused && card.contains(focused) ? focused.dataset.act : null;
+  card.hidden = !html;
+  card.innerHTML = html;
+  if (action) (card.querySelector(`[data-act="${action}"]:enabled`) || card.querySelector('button:enabled')
+    || ui.el.mapBtn)?.focus({ preventScroll: true });
+}
 
 /** The quest journal's world event and weekly challenge cards (a string). */
 export function eventsPanelHTML(game) {
@@ -44,7 +85,7 @@ export function eventsPanelHTML(game) {
 
 /** Shared by the journal, tracker and notice lane. An old control never points to the next event. */
 export function runWorldEventNotice(ui, action) {
-  const match = /^(eventgo|eventmap):(\d+)$/.exec(action);
+  const match = /^(eventgo|eventmap|eventjoin):(\d+)$/.exec(action);
   if (!match) return false;
   const we = ui.game.worldEvents, id = Number(match[2]);
   const ev = we?.current(id);
@@ -54,7 +95,7 @@ export function runWorldEventNotice(ui, action) {
     const back = ui.rememberModal?.();
     ui.openWorldMap({ x: ev.x, y: ev.y, label: ev.name, eventId: ev.id }, { back });
     if (back) ui.setModalBack?.(back, backLabel);
-  } else we.travel(id);
+  } else we.travel(id, { interact: match[1] === 'eventjoin' });
   return true;
 }
 

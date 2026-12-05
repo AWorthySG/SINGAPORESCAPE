@@ -40,6 +40,7 @@ const SECS_TO_TICKS = 1 / 0.6;
 const between = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
 const BANNER = 'worldevent';
 const GATHER_KINDS = new Set(['shoal', 'meteor', 'grove']);
+const GATHER_ACTION = { shoal: 'fish', meteor: 'mine', grove: 'woodcut' };
 const METEOR_GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE]);
 const CARDINAL = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -593,7 +594,7 @@ export class WorldEvents {
   }
 
   /** Walk to an accessible tile beside the event, taking normal transit where useful. */
-  travel(id = this.active?.id) {
+  travel(id = this.active?.id, { interact = false } = {}) {
     const ev = this.current(id), g = this.game;
     if (!ev) { g.msg('That world event has ended.', 'system'); return false; }
     if (!g.player.alive) return false;
@@ -608,7 +609,8 @@ export class WorldEvents {
 
     const trip = planTravel(g, [target], { range: 1 });
     if (!trip) { g.msg(`I can't find a path to the ${ev.name.toLowerCase()}.`, 'system'); return false; }
-    if (!trip.path.length && !trip.st && !trip.ferry && !trip.boarding) {
+    const action = interact && GATHER_ACTION[ev.kind];
+    if (!action && !trip.path.length && !trip.st && !trip.ferry && !trip.boarding) {
       if (g.player.path.length) {
         g._autoLife = null;
         g.autoGatherBest = null;
@@ -618,7 +620,8 @@ export class WorldEvents {
       return true;
     }
     const previous = g.activeRoute;
-    const ok = g._followTravel(trip, (path) => g._startWalk(path), () => this.current(id) && this.travel(id), { label: ev.name });
+    const finish = (path) => action ? g.beginAction({ type: action, obj: target }, target, true, path) : g._startWalk(path);
+    const ok = g._followTravel(trip, finish, () => this.current(id) && this.travel(id, { interact }), { label: ev.name });
     if (!ok) return false;
     g._autoLife = null;
     g.autoGatherBest = null;
