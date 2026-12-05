@@ -960,6 +960,8 @@ for (const M of _METALS) {
     equip: { slot: 'weapon', combatType: 'dance', req: { agility: r }, bonuses: { dance: R(5 * m + 1), crit: 2 + Math.floor(r / 60), speed: 4 }, range: 2 } });
   add(`${k}_quiver`, { name: `${n}-studded quiver`, icon: '🎒', value: R(24 * v), examine: `A quiver with ${tag} studs: steadier, quicker shots.`,
     equip: { slot: 'shield', style: 'ranged', req: { ranged: r }, bonuses: { ranged: R(3 * m), atkPct: 2 * (1 + Math.floor(r / 60)), haste: 1 + Math.floor(r / 100) } } });
+  add(`${k}_tackle_box`, { name: `${n} tackle box`, icon: '🧰', value: R(24 * v), examine: `A Fisher’s box of hooks, lines and lures with ${tag} fittings for steadier, quicker casts.`,
+    equip: { ...RAW[`${k}_quiver`].equip, classId: 'fisher', tackleBox: true } });
 }
 
 // Everyday equipment follows the usual material ladder, so boss class drops,
