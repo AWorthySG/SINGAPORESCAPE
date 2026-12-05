@@ -41,20 +41,20 @@ export function captureLoadout(game, name) {
   return readLoadout({ name, gear, blessings: [...game.activePrayers] });
 }
 
-export function inspectLoadout(game, loadout) {
+function inspectGearOutfit(game, gear, includeBank = false) {
   const available = new Map(), banked = new Map();
   const current = Object.fromEntries(EQUIP_SLOTS.map((slot) => [slot, worn(game, slot)]));
-  const changes = EQUIP_SLOTS.filter((slot) => !same(current[slot], loadout.gear[slot]));
-  for (const [pieces, counts] of [[game.inventory.slots, available], [game.bank.items, banked]]) {
+  const changes = EQUIP_SLOTS.filter((slot) => !same(current[slot], gear[slot]));
+  for (const [pieces, counts] of [[game.inventory.slots, available], [includeBank ? game.bank.items : [], banked]]) {
     for (const piece of pieces) if (piece) counts.set(key(piece), (counts.get(key(piece)) || 0) + piece.qty);
   }
   for (const slot of changes) {
     const piece = current[slot];
     if (piece) available.set(key(piece), (available.get(key(piece)) || 0) + 1);
   }
-  const main = loadout.gear.weapon?.id;
+  const main = gear.weapon?.id;
   const entries = EQUIP_SLOTS.flatMap((slot) => {
-    const piece = loadout.gear[slot];
+    const piece = gear[slot];
     if (!piece) return [];
     const { id } = piece;
     const k = key(piece), item = ITEMS[id];
@@ -68,17 +68,17 @@ export function inspectLoadout(game, loadout) {
     else state = 'Missing';
     return [{ slot, piece, state }];
   });
-  const blessings = trimBlessings(game.skills.prayer, loadout.blessings);
-  const blessingsFit = blessings.length === loadout.blessings.length;
-  return { current, changes, entries, blessings, blessingsFit,
-    ready: blessingsFit && entries.every(({ state }) => state === 'Worn' || state === 'Ready') };
+  return { current, changes, entries, ready: entries.every(({ state }) => state === 'Worn' || state === 'Ready') };
 }
 
-/** A deliberate outfit change reserves exact quality copies before moving
- *  anything. Refines and enchantments stay with their item and copy records. */
-export function applyLoadout(game, loadout) {
-  const plan = inspectLoadout(game, loadout);
-  if (!game.player.alive || !plan.ready) return false;
+export function inspectLoadout(game, loadout) {
+  const plan = inspectGearOutfit(game, loadout.gear, true);
+  const blessings = trimBlessings(game.skills.prayer, loadout.blessings);
+  const blessingsFit = blessings.length === loadout.blessings.length;
+  return { ...plan, blessings, blessingsFit, ready: blessingsFit && plan.ready };
+}
+
+function changeOutfit(game, gear, plan, blessings) {
   const held = game.inventory.hold();
   try {
     for (const slot of plan.changes) {
@@ -86,16 +86,31 @@ export function applyLoadout(game, loadout) {
       if (piece) game.inventory.add(piece.id, 1, piece.q);
     }
     for (const slot of plan.changes) {
-      const piece = loadout.gear[slot];
+      const piece = gear[slot];
       if (piece) game.inventory.remove(piece.id, 1, piece.q);
     }
-    game.activePrayers = new Set(plan.blessings);
-    if (plan.changes.length) game.equipment.setOutfit(loadout.gear);
+    if (blessings) game.activePrayers = new Set(blessings);
+    if (plan.changes.length) game.equipment.setOutfit(gear);
   } finally {
     if (held) game.inventory.release();
   }
+  game.saveSoon = true;
+}
+
+/** Reserve exact quality copies before swapping. Upgrades stay with the
+ *  pieces and a gear-only change leaves the active blessings alone. */
+export function applyGearOutfit(game, gear) {
+  const plan = inspectGearOutfit(game, gear);
+  if (!game.player.alive || !plan.ready || !plan.changes.length) return false;
+  changeOutfit(game, gear, plan);
+  return true;
+}
+
+export function applyLoadout(game, loadout) {
+  const plan = inspectLoadout(game, loadout);
+  if (!game.player.alive || !plan.ready) return false;
+  changeOutfit(game, loadout.gear, plan, plan.blessings);
   game.bus.emit('prayer');
   game.bus.emit('sfx', 'interact:equip');
-  game.saveSoon = true;
   return true;
 }

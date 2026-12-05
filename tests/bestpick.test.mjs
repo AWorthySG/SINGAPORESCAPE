@@ -44,6 +44,79 @@ function lateGame() {
 }
 const chatOf = (g) => { const out = []; g.bus.on('chat', (m) => out.push(m.text)); return out; };
 
+test('purpose gear can switch class weapon while retaining a compatible tackle box and upgrades', () => {
+  const g = newGame('fisher'), eq = g.equipment;
+  for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
+  g.inventory.clear();
+  g.skills.xp.ranged = xpForLevel(450);
+  eq.set('weapon', 'bronze_casting_rod');
+  eq.set('shield', 'bronze_tackle_box');
+  const lines = [{ stat: 'pierce', value: 1 }];
+  eq.refines.bronze_casting_rod = 8;
+  eq.enchants.bronze_casting_rod = lines;
+  g.inventory.add('aworthy_crossbow', 1, 'epic');
+  g.inventory.add('aworthy_longbow', 1, 'mythic');
+
+  assert.equal(g.equipBest(), 0, 'quick equip keeps the existing weapon type');
+  assert.deepEqual([...upgradeSlots(g, 'general')], ['weapon']);
+  assert.equal(eq.get('weapon'), 'bronze_casting_rod', 'a preview never changes the live outfit');
+  assert.equal(g.equipBest('general'), 1);
+  assert.equal(eq.get('weapon'), 'aworthy_crossbow');
+  assert.equal(eq.qualityIn('weapon'), 'epic');
+  assert.equal(eq.get('shield'), 'bronze_tackle_box');
+  assert.equal(eq.refines.bronze_casting_rod, 8);
+  assert.deepEqual(eq.enchants.bronze_casting_rod, lines);
+  assert.equal(eq.refineLevel('aworthy_crossbow'), 0);
+  assert.equal(g.inventory.count('bronze_casting_rod'), 1);
+  assert.equal(g.equipBest('general'), 0);
+});
+
+test('purpose gear reserves the exact quality and number of paired weapons', () => {
+  const g = newGame('ninja'), eq = g.equipment;
+  for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
+  g.inventory.clear();
+  eq.set('weapon', 'bronze_shuriken');
+  eq.set('shield', 'bronze_shuriken');
+  g.inventory.add('starmetal_shuriken', 1, 'mythic');
+  g.inventory.add('starmetal_shuriken', 1, 'fine');
+
+  g.equipBest('bosses');
+  assert.equal(eq.get('weapon'), 'starmetal_shuriken');
+  assert.equal(eq.get('shield'), 'starmetal_shuriken');
+  assert.deepEqual([eq.qualityIn('weapon'), eq.qualityIn('shield')].sort(), ['fine', 'mythic']);
+  assert.equal(g.inventory.count('starmetal_shuriken'), 0);
+  assert.equal(g.inventory.count('bronze_shuriken'), 2);
+
+  g.inventory.add('starmetal_shuriken', 1, 'mythic');
+  assert.equal(g.equipBest('bosses'), 1);
+  assert.equal(eq.qualityIn('weapon'), 'mythic');
+  assert.equal(eq.qualityIn('shield'), 'mythic');
+  assert.equal(g.inventory.countQ('starmetal_shuriken', 'fine'), 1);
+});
+
+test('purpose gear avoids weapons without their ammo or runes', () => {
+  const archer = newGame('archer');
+  archer.inventory.clear();
+  archer.equipment.set('weapon', 'starmetal_bow');
+  archer.inventory.add('bronze_crossbow', 1);
+  assert.ok(upgradeSlots(archer, 'packs').has('weapon'));
+  archer.equipBest('packs');
+  assert.equal(archer.equipment.get('weapon'), 'bronze_crossbow');
+
+  const wizard = newGame('wizard');
+  wizard.skills.xp.magic = xpForLevel(300);
+  wizard.inventory.clear();
+  wizard.equipment.set('weapon', 'eternal_staff');
+  wizard.player.spell = 'wind_strike';
+  wizard.inventory.add('air_staff', 1);
+  assert.ok(!upgradeSlots(wizard, 'bosses').has('weapon'));
+  wizard.inventory.add('mind_rune', 1);
+  assert.ok(upgradeSlots(wizard, 'bosses').has('weapon'), 'the preview notices a now-usable staff');
+  wizard.equipBest('bosses');
+  assert.equal(wizard.equipment.get('weapon'), 'air_staff');
+  assert.equal(wizard.inventory.count('mind_rune'), 1);
+});
+
 // (Recorded on main before the move. One pick changed since, on purpose: the
 // Legendary Champion's helm no longer replaces the jade full helm. Its Attack
 // and boss damage scored higher on the old hand-weighted sum, but tried on

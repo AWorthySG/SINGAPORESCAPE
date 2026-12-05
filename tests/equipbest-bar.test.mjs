@@ -13,7 +13,7 @@ const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8')
 test('the Equip best bar is built above the worn slots and counts the upgrades', () => {
   assert.match(ui, /this\._equipBestBar\(layout\);\n    layout\.innerHTML = '';/);
   assert.match(ui, /layout\.parentNode\?\.insertBefore\(bar, layout\)/);
-  assert.match(ui, /const n = upgradeSlots\(this\.game\)\.size;/);
+  assert.match(ui, /const n = upgradeSlots\(this\.game, this\._equipBestPurpose\)\.size;/);
   assert.doesNotMatch(ui, /this\.el\.equipBonuses\.prepend\(bis\)/, 'no second Equip best button further down');
 });
 
@@ -23,6 +23,43 @@ test('it stays pinned while the Gear view scrolls, just under the Bag / Gear swi
   // one (panelsize.js), so the gap under the switch is already in the panel's px.
   assert.match(ui, /bar\.style\.top = `\$\{Math\.round\(under - pad\)\}px`/);
   assert.doesNotMatch(ui, /currentCSSZoom/);
+});
+
+test('Gear changes the Equip best purpose without equipping until the action is pressed', (t) => {
+  const button = (purpose) => ({
+    dataset: purpose ? { equipPurpose: purpose } : {}, attrs: {}, classList: { toggle() {} },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    addEventListener(type, listener) { if (type === 'click') this.click = listener; },
+  });
+  const best = button(), buttons = ['general', 'packs', 'bosses'].map(button);
+  const bar = { firstChild: best, querySelectorAll: () => buttons, querySelector: () => button() };
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => bar };
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+
+  const hud = Object.create(UI.prototype);
+  const equipped = [], previews = [];
+  hud.game = { equipBest: (purpose) => equipped.push(purpose) };
+  hud._updateEquipBestBar = () => previews.push(hud._equipBestPurpose);
+  const layout = {};
+  hud._equipBestBar(layout);
+  assert.match(bar.innerHTML, /Gear purpose/);
+  assert.match(bar.innerHTML, /Bosses &amp; Champions/);
+  assert.deepEqual(buttons.map((choice) => choice.attrs['aria-pressed']), ['true', 'false', 'false']);
+  assert.match(best.title, /^General: Balance damage/);
+  best.click();
+
+  buttons[1].click();
+  assert.deepEqual(equipped, ['general']);
+  assert.deepEqual(buttons.map((choice) => choice.attrs['aria-pressed']), ['false', 'true', 'false']);
+  assert.match(best.title, /^Packs: Favour area damage/);
+  hud._equipBestBar(layout);
+  best.click();
+  buttons[2].click();
+  best.click();
+
+  assert.deepEqual(previews, ['general', 'packs', 'packs', 'bosses']);
+  assert.deepEqual(equipped, ['general', 'packs', 'bosses']);
 });
 
 test('pack and level refreshes update the visible Gear bar once without rebuilding worn gear', () => {

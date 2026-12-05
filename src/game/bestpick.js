@@ -2,21 +2,28 @@
 // Equip best weighs the potential of each copy at maximum upgrades.
 // Base comparisons and salvage's current-stat check use the same slot rules.
 import { getItem } from '../data/items.js';
+import { spellsFor } from '../data/magic.js';
 import { EventBus } from '../core/events.js';
 import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
 import { Inventory } from './inventory.js';
 import { gearRating, weaponStyle } from './gear.js';
-import { fullyUpgradedScore, gearEffectsKey, gearScore } from './gearscore.js';
+import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearScore } from './gearscore.js';
 import { scoreAfterCarry } from './carry.js';
+import { applyGearOutfit } from './loadouts.js';
 import { currentSpell } from './statsheet.js';
-import { isGunId, loadBestRounds } from './rounds.js';
+import { bestRoundsIdx, isGunId, loadBestRounds } from './rounds.js';
 
-function slotGain(game, s, slot, basis) {
+export const GEAR_PURPOSES = Object.freeze(['general', 'packs', 'bosses']);
+
+function slotGain(game, s, slot, basis, purpose) {
   const eqp = game.equipment, worn = eqp.get(slot), q = s.q || null;
-  // Score the candidate with the glyphs it would wear after the swap.
+  // A purpose switches outfits with their original upgrades. Quick Equip
+  // Best and salvage comparisons account for the upgrades a swap transfers.
   const score = basis === 'potential' ? fullyUpgradedScore : gearScore;
-  const candidate = scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q, { potential: basis === 'potential' });
-  return candidate - score(game, slot, worn, eqp.qualityIn(slot));
+  const candidate = purpose
+    ? score(game, slot, s.id, q, purpose)
+    : scoreAfterCarry(eqp, s.id, slot, (id) => score(game, slot, id, q), q, { potential: basis === 'potential' });
+  return candidate - score(game, slot, worn, eqp.qualityIn(slot), purpose);
 }
 
 /** Equip best's test of one copy (a pack slot `s`, { id, q }): null when it
@@ -61,7 +68,14 @@ export const wouldWear = (game, s, basis) => (pickGain(game, s, basis)?.rank || 
 
 /** Put on one improvement at a time, with both hands scored as worn.
  *  Main-hand and armour picks go first so their swaps can free up a new off-hand choice. */
-export function applyBestGear(game) {
+export function applyBestGear(game, purpose) {
+  if (GEAR_PURPOSES.includes(purpose)) {
+    if (!game.player.alive) return;
+    const plan = purposeGearPlan(game, purpose);
+    applyGearOutfit(game, plan.gear);
+    if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+    return;
+  }
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null, off = null;
@@ -79,14 +93,99 @@ export function applyBestGear(game) {
   }
 }
 
+const currentOutfit = (eq) => Object.fromEntries(EQUIP_SLOTS.map((slot) => {
+  const id = eq.get(slot);
+  return [slot, id ? { id, q: eq.qualityIn(slot) } : null];
+}));
+const pieceKey = (piece) => `${piece.id}|${piece.q || ''}`;
+
+function handStock(game, gear) {
+  const stock = new Map();
+  for (const piece of [gear.weapon, gear.shield, ...game.inventory.slots]) {
+    if (!piece || !game._canEquipNow(piece.id)) continue;
+    const { slot } = getItem(piece.id).equip;
+    if (slot !== 'weapon' && slot !== 'shield') continue;
+    const key = pieceKey(piece), entry = stock.get(key);
+    if (entry) entry.qty += piece.qty || 1;
+    else stock.set(key, { id: piece.id, q: piece.q || null, qty: piece.qty || 1 });
+  }
+  return [...stock.values()];
+}
+
+// Inspect the best few main hands of each usable type with every compatible
+// off-hand. A strong pair can beat a stronger single weapon, and the search
+// cost grows with the bag rather than with every permutation of both hands.
+const MAIN_CANDIDATES_PER_TYPE = 3;
+
+function bestHands(game, gear, purpose) {
+  const stock = handStock(game, gear), eq = game.equipment, originalAmmo = eq.ammo;
+  const rounds = game.inventory.slotAt(bestRoundsIdx(game.inventory));
+  if (rounds && (!originalAmmo?.qty || getItem(rounds.id).roundStr > getItem(originalAmmo.id).roundStr)) eq.ammo = rounds;
+  try {
+    const mainsByType = new Map();
+    for (const main of stock) {
+      const { slot, weaponType } = getItem(main.id).equip;
+      if (slot !== 'weapon') continue;
+      const score = fullyUpgradedHandsScore(game, main, null, purpose);
+      if (score === -Infinity) continue;
+      if (!mainsByType.has(weaponType)) mainsByType.set(weaponType, []);
+      mainsByType.get(weaponType).push({ main, score });
+    }
+    const mains = [...mainsByType.values()].flatMap((list) => list.sort((a, b) => b.score - a.score).slice(0, MAIN_CANDIDATES_PER_TYPE));
+    if (gear.weapon && !mains.some(({ main }) => pieceKey(main) === pieceKey(gear.weapon))) {
+      const score = fullyUpgradedHandsScore(game, gear.weapon, null, purpose);
+      if (score > -Infinity) mains.push({ main: gear.weapon, score });
+    }
+    let best = {
+      weapon: gear.weapon, shield: gear.shield,
+      score: gear.weapon ? fullyUpgradedHandsScore(game, gear.weapon, gear.shield, purpose) : -Infinity,
+    };
+    for (const { main, score } of mains) {
+      if (score > best.score) best = { weapon: main, shield: null, score };
+      for (const off of stock) {
+        if (pieceKey(main) === pieceKey(off) && off.qty < 2) continue;
+        const { slot } = getItem(off.id).equip;
+        if (slot === 'weapon' && (!canDualPair(main.id, off.id) || takesMainHand(game.jobClass, off.id, main.id))) continue;
+        if (offhandBlocked(main.id, off.id)) continue;
+        const pairScore = fullyUpgradedHandsScore(game, main, off, purpose);
+        if (pairScore > best.score) best = { weapon: main, shield: off, score: pairScore };
+      }
+    }
+    return { weapon: best.weapon, shield: best.shield };
+  } finally {
+    eq.ammo = originalAmmo;
+  }
+}
+
+function selectPurposeGear(game, purpose) {
+  if (!game.player.alive) return;
+  const initial = currentOutfit(game.equipment);
+  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) });
+  if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  for (let guard = 0; guard < 30; guard++) {
+    let best = null;
+    for (const piece of game.inventory.slots) {
+      if (!piece) continue;
+      const slot = getItem(piece.id).equip?.slot;
+      if (!slot || slot === 'weapon' || slot === 'shield' || !game._canEquipNow(piece.id)) continue;
+      const gain = slotGain(game, piece, slot, 'potential', purpose);
+      if (gain > (best?.gain || 0)) best = { piece, slot, gain };
+    }
+    if (!best) break;
+    const gear = currentOutfit(game.equipment);
+    gear[best.slot] = best.piece;
+    if (!applyGearOutfit(game, gear)) break;
+  }
+}
+
 // Remember the preview while the pack's usable copies and the player's gear
 // and combat inputs stay the same. The Gear view redraws with every pickup.
-function upgradeKey(game) {
+function upgradeKey(game, purpose) {
   const eqp = game.equipment, sk = game.skills, p = game.player, mode = game.combatMode();
   const lines = (id, copy) => eqp.enchantLines(id, copy).map((l) => l.stat + l.value).join('+');
   const arrow = mode === 'ranged' ? game.inventory.slotAt(game._bestAmmoIdx())?.id : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
-  let key = `${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}`
+  let key = `${purpose || ''}|${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}`
     + `|${eqp.ammo?.id || ''}|${arrow || ''}|${spell}|${p.style}|${p.rangedStyle}|${p.danceStyle}|${JSON.stringify(game.attrs)}|${gearEffectsKey(game)}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);
@@ -97,14 +196,24 @@ function upgradeKey(game) {
     if (!s) continue;
     const it = getItem(s.id);
     key += it.equip ? `${s.id}:${Math.min(2, s.qty)}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}:${eqp.refineLevel(s.id, 'off')}:${lines(s.id, 'off')},`
-      : it.roundStr != null ? `${s.id}*,` : '';
+      : it.roundStr != null || (purpose && it.arrowStr != null) ? `${s.id}*,` : '';
+  }
+  if (purpose) {
+    key += `|alive:${p.alive}|`;
+    const costs = new Map();
+    for (const spell of spellsFor(game.jobClass)) {
+      if (spell.level > sk.magic) continue;
+      for (const [id, qty] of Object.entries(spell.runes)) costs.set(id, Math.max(qty, costs.get(id) || 0));
+    }
+    for (const [id, qty] of costs) key += `${id}:${Math.min(qty, game.inventory.count(id))},`;
+    if (game.jobClass === 'merchant') key += `|coins:${game.inventory.count('coins') >= game.coinThrowCost()}`;
   }
   return key + JSON.stringify(game.enchanting?.glyphs || {});
 }
 
 // Run the real selection on a private copy of the worn gear and bag. A main
 // hand swap can return the very weapon that fills the off-hand next.
-function previewBestGear(game) {
+function previewBestGear(game, purpose) {
   const view = Object.create(game), bus = new EventBus();
   view.bus = bus;
   view.msg = () => {};
@@ -118,16 +227,29 @@ function previewBestGear(game) {
     view.enchanting = Object.assign(Object.create(game.enchanting), { game: view, glyphs: { ...game.enchanting.glyphs }, _fx: null });
     bus.on('equipment', () => { view.enchanting._fx = null; });
   }
-  applyBestGear(view);
+  if (GEAR_PURPOSES.includes(purpose)) selectPurposeGear(view, purpose);
+  else applyBestGear(view);
   return view.equipment;
+}
+
+function purposeGearPlan(game, purpose) {
+  const key = upgradeKey(game, purpose);
+  if (game._purposeGearPlan?.key === key) return game._purposeGearPlan;
+  const eq = previewBestGear(game, purpose);
+  const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(eq));
+  const slots = new Set(changes.filter((change) => change.to).map((change) => change.slot));
+  const plan = { key, gear: currentOutfit(eq), slots };
+  game._purposeGearPlan = plan;
+  return plan;
 }
 
 /** The slots Equip best would change: a Set of slot names ('ammo' for
  *  better rounds). Three better shields are one slot, one upgrade. */
-export function upgradeSlots(game) {
-  const key = upgradeKey(game), c = game._upSlots;
+export function upgradeSlots(game, purpose) {
+  if (GEAR_PURPOSES.includes(purpose)) return new Set(purposeGearPlan(game, purpose).slots);
+  const key = upgradeKey(game, purpose), c = game._upSlots;
   if (c && c.key === key) return new Set(c.set);
-  const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(previewBestGear(game)));
+  const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(previewBestGear(game, purpose)));
   const out = new Set(changes.filter((c) => c.to).map((c) => c.slot));
   game._upSlots = { key, set: new Set(out) };
   return out;
