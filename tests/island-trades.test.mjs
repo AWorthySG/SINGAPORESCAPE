@@ -2,18 +2,22 @@ import './seed.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync } from 'node:fs';
+import { chebyshev } from '../src/core/utils.js';
+import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
 import { getItem } from '../src/data/items.js';
 import { gatheringSource } from '../src/data/gatheringLayout.js';
 import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { POTIONS, cropFor } from '../src/data/trades.js';
-import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
+import { LOOM, PHOTO_ASSIGNMENTS, STAGES } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { recordIslandPhoto } from '../src/game/islandlife.js';
-import { LIFE_SHORTCUTS, startLifeSkill } from '../src/game/quickbar.js';
+import { musicStage, recordIslandPhoto, textileWorkshop } from '../src/game/islandlife.js';
+import { goSkill, LIFE_SHORTCUTS, startLifeSkill } from '../src/game/quickbar.js';
+import { readResumeTask } from '../src/game/resumetask.js';
 import { guideEntries, itemSources, recipesUsing } from '../src/game/skillguide.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { SKILL_PETS } from '../src/game/pets.js';
+import { safeRouteCfg } from '../src/game/whatnext.js';
 import { petArtSrc } from '../src/render/petsprite.js';
 import { skillIconSVG } from '../src/render/icons.js';
 
@@ -51,6 +55,47 @@ test('all four life skills have world entry points, guides, shortcuts, and paint
       assert.ok(LIFE_SHORTCUTS.includes(id));
       assert.ok(skillIconSVG(id).includes(`skill-${id}.webp`));
       assert.ok(existsSync(new URL(`../${petArtSrc(SKILL_PETS[id].id)}`, import.meta.url)));
+    }
+  }
+});
+
+test('Kampong Glam’s relocated stations are spaced apart and a safe walk from spawn', () => {
+  const sites = [
+    [STAGES[0], 'busker_stage', musicStage],
+    [LOOM, 'batik_loom', textileWorkshop],
+    [TRADE_WORKSHOPS.pottery, 'pottery_wheel'],
+    [TRADE_WORKSHOPS.papermaking, 'paper_press'],
+  ];
+  for (const layout of ['legacy', 'singapore']) {
+    const game = new Game({ layout });
+    const { world } = game, spawn = world.spawnPoint;
+    const cfg = safeRouteCfg(game);
+    const stations = [];
+    for (const [site, id, activity] of sites) {
+      const { x, y } = world.authoredTile(site);
+      const obj = world.objectAt(x, y);
+      assert.equal(obj?.objId, id, site.name);
+      assert.equal(world.zoneAt(x, y)?.name, 'Kampong Glam', site.name);
+      for (const other of stations) {
+        assert.ok(chebyshev(x, y, other.x, other.y) >= 6, `${site.name} and ${other.def.name} have space between them`);
+      }
+      stations.push(obj);
+
+      const walking = findPath(cfg, spawn, obj, { range: 1 });
+      assert.ok(walking.length > 0 && walking.length <= 18, `${site.name} has a short, safe walk`);
+      assert.ok(!world.isBlocked(x, y), `${site.name} keeps its tile passable`);
+      assert.deepEqual(readResumeTask(game, { kind: 'walk', x, y }), { kind: 'walk', x, y, id: undefined });
+
+      game._placePlayer(spawn.x, spawn.y);
+      if (activity) {
+        assert.ok(game.travelToTile({ x, y }), site.name);
+        assert.deepEqual(game.player.path.at(-1), { x, y });
+        game._placePlayer(x, y);
+        assert.equal(activity(game), site);
+      } else {
+        assert.ok(goSkill(game, obj.def.skill), site.name);
+        assert.equal(game.player.action?.obj, obj, `${site.name} is where the skill guide sends you`);
+      }
     }
   }
 });

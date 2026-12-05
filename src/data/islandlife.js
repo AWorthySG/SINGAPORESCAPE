@@ -8,10 +8,10 @@ export const ISLAND_LIFE = [
 ];
 
 export const ISLAND_BY_ID = Object.fromEntries(ISLAND_LIFE.map((s) => [s.id, s]));
-export const LOOM = { x: 63, y: 61, name: 'Kampong Glam market', level: 1 };
+export const LOOM = { x: 69, y: 49, name: 'Kampong Glam market', level: 1 };
 export const LOOMS = [LOOM, { x: 75, y: 53, name: 'Chinatown textile workshop', level: 8 }];
 export const STAGES = [
-  { id: 'kampong', x: 60, y: 59, name: 'Kampong Glam hawker lane', level: 1 },
+  { id: 'kampong', x: 64, y: 56, name: 'Kampong Glam hawker lane', level: 1 },
   { id: 'marina', x: 194, y: 144, name: 'Marina Bay hawker centre', level: 3 },
   { id: 'sentosa', x: 58, y: 93, name: 'Sentosa beach stage', level: 10 },
   { id: 'evening_gardens', x: 169, y: 135, name: 'Marina Bay Evening Gardens', level: 1 },
