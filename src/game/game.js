@@ -26,6 +26,7 @@ import { dayKey, prevDayKey, makeBounties, streakMult } from './bounty.js';
 import { ATTRS, ATTR_NAMES, statPointsAt, attrForMode, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX, RESET_COST_PER_POINT } from './attributes.js';
 import { MASTERY_RANKS, BANNER_RANK, BATTLE_CAP, TOP_XP, MAX_ENCHANTS, killMastery, isWorldBoss, masteryType, masteryTypeName, enchantCost, rollEnchantOffers, enchantLabel, STONE as UP_STONE, WARD as UP_WARD } from './mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, rollRefine, refineTag, refineScrollDrop } from './refine.js';
+import { runAutoUpgrades } from './autoupgrade.js';
 import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
@@ -697,6 +698,8 @@ export class Game {
     this.autoGather = false;      // auto gather: when a node runs dry, move on to the next one
     this.autoGatherKinds = [];    // ...cycling through every kind of node you've gathered since turning it on
     this.autoGatherBest = null;   // ...or, from the Life skills shortcuts, always the best a skill offers you (not saved)
+    this.autoUpgrade = { refine: false, enchant: false };
+    this._autoUpgradeAt = 0;
     this.gatherPicks = new Set(); // ...or exactly the kinds you ticked in a skill guide (kept between sessions)
     this.autoQuest = false;       // auto quest: work through quests by yourself (see _autoQuestTick)
     this.autoQuestId = null;      // the quest auto quest is on (the one you last pressed Go on)
@@ -1492,6 +1495,7 @@ export class Game {
     // A full bar of Faith fires the Faith Burst by itself in any fight, with or
     // without auto battle (blessings.js shouldAutoBurst). autoCfg.burst = false turns it off.
     if (this.autoCfg?.burst !== false && Bless.shouldAutoBurst(this)) this.prayerBurst();
+    this._autoUpgradeTick();
 
     if (this.tickCount % 100 === 1) this.ensureBounties();   // roll over at local midnight
     // Big moments (a class picked, a quest done, anything with a banner) save on
@@ -7217,6 +7221,24 @@ export class Game {
     if (slot === 'weapon' && this.equipment.get('shield') && offhandBlocked(s.id, this.equipment.get('shield'))) this._stowShield();
     this.msg(`You ${eq.slot === 'weapon' ? 'wield' : 'wear'} the ${item.name.toLowerCase()}.`);
     verdict();
+  }
+
+  setAutoUpgrade(kind, on) {
+    if (!Object.hasOwn(this.autoUpgrade, kind) || typeof on !== 'boolean' || this.autoUpgrade[kind] === on) return false;
+    this.autoUpgrade[kind] = on;
+    this._autoUpgradeAt = this.tickCount;
+    this.saveSoon = true;
+    return true;
+  }
+
+  _autoUpgradeTick() {
+    const { refine, enchant } = this.autoUpgrade;
+    if ((!refine && !enchant) || !this.player.alive || this.pendingStyleChoice || this.tickCount < this._autoUpgradeAt) return;
+    // Keep the offers and resource counts stable while the player chooses a manual upgrade.
+    const modal = this.ui?.modal;
+    if (modal?.gearUpgrade || modal?.kind === 'improve') return;
+    this._autoUpgradeAt = this.tickCount + 5;
+    runAutoUpgrades(this, this.autoUpgrade);
   }
 
   // ---------------- Enchanting ----------------

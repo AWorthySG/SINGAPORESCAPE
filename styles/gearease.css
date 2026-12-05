@@ -113,6 +113,10 @@
 .smart-step > .smart-sub { margin: 2px 0 0 25px; line-height: 1.3; }
 .smart-step .smart-grid { margin: 6px 0 0; }
 .smart-intro p { font-size: var(--fs-sm); line-height: 1.4; }
+.smart-auto-upgrades { display: grid; gap: 6px; }
+.smart-auto-upgrades h3 { margin: 0; font-size: var(--fs-md); }
+.smart-auto-upgrades :is(.smart-check, .smart-note) { margin: 0; }
+.smart-auto-upgrades .smart-sub { display: block; font-weight: var(--fw-read); }
 .smart-step .smart-more { margin: 6px 0 0 25px; }
 .smart-pieces { margin: 2px 0 8px; font-size: var(--fs-sm); }
 .smart-pieces > summary { padding: 6px 0; font-weight: 800; color: var(--aw-ink); cursor: var(--cur-pointer); }

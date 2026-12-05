@@ -4,14 +4,11 @@
 // (openRefine, openEnchant) and opens the window (the Gear bar's ✦ Improve,
 // Gear Mastery's top row, the quick bar and search).
 //
-// The rule for every button here: the first tap never spends anything. It
-// shows, in the window, what the run could spend at most, and a second tap
-// (Refine / Enchant / Improve) does it; Cancel, the ✕, a swipe down or Esc
-// spend nothing (salvageui.js confirmBox, which windowease.js also respects:
-// an outside tap leaves a window with a confirm on show alone). Afterwards a
-// green box says what happened, and one line goes to the chat.
-// Choices made here (targets, limits, aims, ticks) last until the game is
-// closed; none of it is saved.
+// Manual runs first show what they could spend at most. A second tap confirms
+// the run, while cancelling or closing leaves supplies in the pack. Afterwards
+// the window and chat show what changed.
+// Manual targets, limits and aims last for the session. The automatic upgrade
+// switches are saved with the character.
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { MAX_REFINE, SCROLL, refineCost, refineTag } from '../game/refine.js';
@@ -472,6 +469,31 @@ function improveSig(g) {
   return s;
 }
 
+function autoUpgradeControls(game) {
+  const section = el('section', 'smart-step smart-auto-upgrades');
+  section.setAttribute('aria-labelledby', 'auto-upgrade-heading');
+  section.appendChild(el('h3', '', 'Automatic upgrades')).id = 'auto-upgrade-heading';
+  section.appendChild(el('p', 'smart-note', 'Runs on worn gear after you close this window, when supplies are available.'));
+  for (const [kind, title, hint] of [
+    ['refine', 'Auto refine', `Spends only refine scrolls on attempts up to ${star(SG.SAFE_REFINE)}. A failed attempt uses scrolls and keeps your current stars.`],
+    ['enchant', 'Auto enchant', 'Spends upgrade stones and coins to fill empty enchant lines with useful offers.'],
+  ]) {
+    const id = `auto-upgrade-${kind}`;
+    const label = el('label', 'smart-check');
+    const toggle = el('input');
+    toggle.type = 'checkbox';
+    toggle.checked = !!game.autoUpgrade?.[kind];
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-labelledby', `${id}-label`);
+    toggle.setAttribute('aria-describedby', `${id}-help`);
+    toggle.addEventListener('change', () => game.setAutoUpgrade(kind, toggle.checked));
+    label.appendChild(toggle);
+    label.appendChild(el('span', '', `<b id="${id}-label">${esc(title)}</b><span id="${id}-help" class="smart-sub">${esc(hint)}</span>`));
+    section.appendChild(label);
+  }
+  return section;
+}
+
 /** The "Improve worn gear" window: every risk-free upgrade on everything
  *  worn (refine to ★9, fill empty lines, feed to Master), after one confirm. */
 export function openImprove(ui) {
@@ -483,6 +505,7 @@ export function openImprove(ui) {
     const all = remember(`i*|${opts.refineTo}|${opts.maxScrolls}|${sig}`, () => SG.improvePlan(g, { ...opts, refine: true, fill: true, feed: true }));
     const scrolls = g.inventory.count(SCROLL), stones = g.inventory.count(STONE), wards = g.inventory.count(WARD), coins = g.inventory.count('coins');
     body.innerHTML = `<div class="gear-intro smart-intro"><p>Every safe upgrade for the gear you wear, in one go: nothing here can cost a level or break a piece. You carry ${plural(scrolls, 'refine scroll')}, ${plural(stones, 'upgrade stone')}, ${plural(wards, 'upgrade ward')} and ${num(coins)} coins.</p></div>`;
+    body.appendChild(autoUpgradeControls(g));
     const rerender = () => redraw(body, render);
     dropStale(st, improveBasis(g));
     confirmBox(body, st, rerender);
