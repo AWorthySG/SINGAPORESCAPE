@@ -41,6 +41,7 @@
 //    see playbalance.js. A full bar lasts hours, so the badge doesn't say.)
 //
 // Kept out of game.js; tests/xprate.test.mjs checks it against headless runs.
+import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { XP_RATE, TICK_MS } from '../config.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
@@ -86,7 +87,12 @@ function listedXp(game, s) {
   if (s.key === 'pickpocket') xp = pickpocketXp(lvl);   // anyone's pocket pays more up to level 99 (Game.pickpocket)
   if (s.skill === 'agility' && game?.agilityXpScale) xp *= game.agilityXpScale(lvl);   // Game.resolveAgility scales obstacles itself
   if (s.skill === 'hunter') xp *= hunterXpMult(game);   // Stewardship and the mosquito-net cape (culling.js)
-  if (s.skill === 'thieving') xp *= thievingXpMult(lvl);   // Thieving's parity multiple (thieving.js)
+  if (s.skill === 'thieving') {
+    xp *= thievingXpMult(lvl);
+    if (s.npcId || s.key === 'pickpocket') xp *= specialtyRate(game, 'pickpocket');
+  }
+  if (s.skill === 'fishing' && s.tool === 'harpoon') xp *= specialtyRate(game, 'harpoon');
+  if (s.skill === 'archaeology' && s.objIds?.length) xp *= specialtyRate(game, 'excavate');
   return xp;
 }
 const rateOf = (game, skill) => XP_RATE * (game?.skills?.lifeXpMult ? game.skills.lifeXpMult(skill) : 1);
@@ -318,7 +324,7 @@ export function xpRate(game, s) {
   // Class bonuses and skill unlocks both increase the rolls per active tick.
   const speed = classRate * (1 + (fx.quick || 0));
   const quickly = (extra) => speed === 1 ? extra : (1 + extra) * speed - 1;
-  const haul = LEVEL_HAUL.on ? levelHaulPct(lvl) / 100 : 0;   // a tick's chance of the bonus haul (its XP as listed: s.xp)
+  const haul = LEVEL_HAUL.on && s.skill !== 'foraging' ? levelHaulPct(lvl) / 100 : 0;
   const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
 
   // A gathering hour from its pieces, each in XP a tick before the rates: what
@@ -394,6 +400,12 @@ export function xpRate(game, s) {
     const gem = mine && !def.gemRock ? Math.min(1, gemChance(lvl, t)) * GEM_XP : 0;   // a lucky gem's XP a swing, on average (resolveMine)
     return worked(t, v, def.respawn || s.respawn || 0, gem, mine ? 'grow back' : 'regrow');
   }
+  if (s.skill === 'foraging' && def?.picks > 0) {
+    const extra = quickly(0), keep = Math.min(fx.keep || 0, KEEP_MOST);
+    // A patch holds a fixed number of picks, and Gentle hands can leave it ready again.
+    const v = cached(`forage:${def.picks}:${keep}:${extra}`, () => visitPace((n) => keep ** Math.floor(n / def.picks), extra));
+    return worked({ text: 'picking by hand' }, v, def.respawn || 0, 0, 'regrow');
+  }
   if (s.skill === 'hunter' && def?.depleteChance) {
     const t = toolFor(game, 'snare');
     const extra = quickly(t.extra);
@@ -413,7 +425,7 @@ export function xpRate(game, s) {
     // Game.stealFromStall: a theft empties the stall for `respawn` ticks (an
     // unlock may leave it stocked); a failed try stuns you, then you try again.
     const sure = stallChance(def, lvl);
-    const keep = fx.keep || 0, restock = def.respawn || 5;
+    const keep = fx.keep || 0, restock = stallRestockTicks(game, def);
     const ticks = (1 - keep) * restock + keep + (1 - sure) / sure * CAUGHT_TICKS;
     return done(1 / ticks, `At your level: you get away with ${Math.round(sure * 100)}% of tries, the stall restocks ${fmtS(restock)} after each theft, and a failed try stuns you. ${onTop(s, def)}`);
   }

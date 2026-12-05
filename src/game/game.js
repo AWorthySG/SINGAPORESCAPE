@@ -1,3 +1,4 @@
+import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
 import { updateFirstJourney } from './firstjourney.js';
 import { agilityClipId, getObject, OBJECTS } from '../data/objects.js';   // quest guides read node levels
@@ -1774,15 +1775,17 @@ export class Game {
     const gather = GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate';
     const before = gather ? this._bagCounts() : null;
     const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
-    const canSpeedUp = GATHER_FAST.has(a.type) && !(a.type === 'dive' && a.surface > 0);
+    const foraging = a.type === 'forage';
+    const canSpeedUp = (GATHER_FAST.has(a.type) || foraging) && !(a.type === 'dive' && a.surface > 0);
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = MAKE_FAST.has(a.type) ? resolver() : runSkillAction(this, a, resolver);
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
     if (going && canSpeedUp) {
       const classRate = classGatheringRate(this.jobClass, actionSkill(a));
-      const rate = (GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED)) * classRate;
-      a._quick = (a._quick || 0) + (rate - 1);
+      // Foraging is untiered and normally picks once per tick.
+      const baseRate = foraging ? 1 : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
+      a._quick = (a._quick || 0) + (baseRate * classRate - 1);
       // Fishing and diving check for room in their resolvers, including existing stacks.
       while (going && a._quick >= 1 && (fishingOrDiving || MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) {
         a._quick -= 1;
@@ -4991,7 +4994,7 @@ export class Game {
       const qty = pick.min ? randInt(pick.min, pick.max) : 1;
       this.inventory.add(pick.id, qty);
       this.collection.onGather('thieve', pick.id, qty);
-      const purse = payTheft(this, t.xp, lvl);   // XP and Light fingers' coins (thieving.js)
+      const purse = payTheft(this, t.xp, lvl, specialtyRate(this, 'pickpocket'));   // XP and Light fingers' coins (thieving.js)
       this.addEvil(1); // theft tips you toward evil
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
       this.msg(`You pick the ${npc.name}'s pocket and steal ${qty > 1 ? qty + ' x ' : ''}${getItem(pick.id).name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
@@ -5005,7 +5008,7 @@ export class Game {
       // XP grows with level only up to 99; past that the life-skill rate in
       // addXp takes over (it used to keep growing, on top of the steeper curve).
       // Thieving's own multiple and Light fingers' coins: thieving.js.
-      coins += payTheft(this, pickpocketXp(lvl), lvl);
+      coins += payTheft(this, pickpocketXp(lvl), lvl, specialtyRate(this, 'pickpocket'));
       this.addEvil(1); // theft tips you toward evil
       this.bus.emit('skillpose', { id: 'pickpocket', target: npc });
       this.msg(`You pick the ${npc.name}'s pocket and steal ${coins} coins.`, 'system');
@@ -5041,7 +5044,7 @@ export class Game {
     const lap = agilityLapKey(course);
     if (!course.some((o) => this._agilityLap.has(o.uid))) this._fieldLap = { lap, began: this.tickCount };
     this._agilityLap.add(obj.uid);
-    let mark = Math.random() < d.markChance;
+    let mark = Math.random() < agilityMarkChance(this, d.markChance);
     const usable = course.filter((o) => !o.def.level || lvl >= o.def.level);
     const left = usable.filter((o) => !this._agilityLap.has(o.uid));
     if (!left.length) {
@@ -5049,7 +5052,7 @@ export class Game {
       if (usable.length === course.length) {
         // A full lap: a bonus worth 60% of the last obstacle, and a guaranteed
         // mark. (Below the level for every obstacle you just go round again.)
-        this.skills.addXp('agility', Math.round((d.xp || 30) * 0.6 * xpScale));
+        this.skills.addXp('agility', Math.round((d.xp || 30) * 0.6 * xpScale) * specialtyRate(this, 'finish-lap'));
         mark = true;
         this.msg('You complete a lap of the course!', 'system');
         if (this._fieldLap?.lap === lap) recordAgilityLap(this, lap, this._fieldLap.began, obj);
@@ -5134,7 +5137,11 @@ export class Game {
       this.addEvil(1); // stealing from stalls is an evil deed
       const name = getItem(pick.id).name;
       this.msg(`You steal ${qty > 1 ? qty + ' x ' : ''}${name} from the ${d.name}${purse ? ` (and ${purse.toLocaleString('en-GB')} coins)` : ''}.`, 'system');
-      obj.depleted = true; obj.respawnTimer = d.respawn || 5; // the stall is emptied briefly
+      obj.depleted = true;
+      // Carry the fractional tick across thefts so even short restocks gain speed.
+      const restock = Math.round((stallRestockTicks(this, d) + (obj._restockCarry || 0)) * 1000) / 1000;
+      obj.respawnTimer = Math.floor(restock);
+      obj._restockCarry = restock - obj.respawnTimer;
       this.bus.emit('sfx', 'interact:stall');
       this.bus.emit('skillpose', { id: 'stall', target: obj });
       if (a) { a.stealing = true; return true; }

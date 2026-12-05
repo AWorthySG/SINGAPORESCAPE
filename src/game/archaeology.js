@@ -5,6 +5,7 @@
 // streaks, lucky finds and the level haul all work a dig site as they do a
 // spot. Restoring is an ordinary recipe at the restoration bench (trades-style,
 // resolveRecipe), so "Restore all" and the making batches come with it.
+import { specialtyRate } from './lifespecialties.js';
 import { getItem, ITEMS } from '../data/items.js';
 import { TILE } from '../config.js';
 import { aOrAn, weightedPick } from '../core/utils.js';
@@ -38,7 +39,8 @@ export function resolveExcavate(game, action) {
   if (game.inventory.canAdd(c.id, 1) <= 0) { game.msg('Your inventory is too full to hold any more.'); return false; }
   const tb = digBonus(game);
   game.inventory.add(c.id, 1);
-  game.skills.addXp('archaeology', c.xp);
+  const xpEach = c.xp * specialtyRate(game, 'excavate');
+  game.skills.addXp('archaeology', xpEach);
   // A better trowel: now and then a second one (no XP for it, as a Hunter's second catch).
   let n = 1;
   if (tb.yield > 0 && roll() < tb.yield) { game.inventory.add(c.id, 1); n++; }
@@ -49,7 +51,7 @@ export function resolveExcavate(game, action) {
   game.msg(n > 1 ? `You dig up two ${many(name)}.` : `You dig up ${aOrAn(name)}.`);
   const site = DIG_SITE_BY_ID[def.site || obj.objId];
   if (site && roll() < relicChance(game, tb)) findRelic(game, site, lvl);
-  digJackpot(game, obj, { xpEach: c.xp });   // now and then the whole trench at once
+  digJackpot(game, obj, { xpEach });   // now and then the whole trench at once
   return true;   // sites never run dry
 }
 

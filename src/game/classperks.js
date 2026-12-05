@@ -2,6 +2,7 @@
 // the Combat tab: the class's signature trait, then its weapon's numbers (swing
 // speed, reach, cleave, dual wielding, crit) and its strong and weak matchups.
 // Built from the same data the combat code uses, so it stays true.
+import { LIFE_SPECIALTIES } from './lifespecialties.js';
 import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { WEAPON_VS_RACE, RACES, weaponTypeName } from '../data/races.js';
@@ -69,6 +70,14 @@ export function classPerks(classId) {
   const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
   const miningRate = classGatheringRate(classId, 'mining');
   if (miningRate > 1) out.push({ icon: '⛏️', label: 'Gathering', text: `${pct(miningRate - 1)}% faster Mining and Woodcutting` });
+  const hunterRate = classGatheringRate(classId, 'hunter');
+  const foragingRate = classGatheringRate(classId, 'foraging');
+  if (hunterRate > 1) {
+    const foraging = hunterRate === foragingRate ? 'Foraging' : `${pct(foragingRate - 1)}% faster Foraging`;
+    out.push({ icon: '🌿', label: 'Gathering', text: `${pct(hunterRate - 1)}% faster trapping and ${foraging}` });
+  }
+  const specialty = LIFE_SPECIALTIES[classId];
+  if (specialty) out.push({ icon: '★', label: specialty.skill, text: specialty.text });
   // Swing speed in seconds (a combat beat is 0.3s; spells take half a swing, so wands cast quickest).
   let beats = swingBeats(w);
   if (cls.style === 'magic') beats *= 0.5;

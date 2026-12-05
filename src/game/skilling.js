@@ -1,3 +1,4 @@
+import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
@@ -301,7 +302,8 @@ export function resolveFish(game, action) {
   const baited = game.inventory.count('fishing_bait') > 0;
   const pick = weightedPick(eligible);
   // Moonfish rise by moonlight: more XP at night (a bonus, never a lock).
-  const xpEach = def.night && game.isNight() ? pick.xp * NIGHT_TREE_BONUS : pick.xp;
+  const xpEach = (def.night && game.isNight() ? pick.xp * NIGHT_TREE_BONUS : pick.xp)
+    * (tool === 'harpoon' ? specialtyRate(game, 'harpoon') : 1);
   // Purely cosmetic: the hero's haul animation lands this very fish (heroanim.js).
   game.bus.emit('fishcatch', { id: pick.id, objId: obj.objId, action });
   // Every cast catches a fish (life skills never fail).
@@ -408,7 +410,7 @@ export function makeXpMult(skill, lvl) {
 /** The XP one make of a recipe listed at `xp` in `skill` pays you now, before
  *  the rates Skills.addXp adds. Every make, and every recipe's shown XP, goes
  *  through this, so what a menu or the skill guide shows is what lands. */
-export const makeXp = (game, skill, xp) => xp * makeXpMult(skill, game?.skills?.level?.(skill) || 1);
+export const makeXp = (game, skill, xp, result) => xp * makeXpMult(skill, game?.skills?.level?.(skill) || 1) * recipeSpecialtyRate(game, skill, result);
 
 export function resolveCook(game, action) {
   const cook = COOKING[action.rawId];
@@ -436,14 +438,14 @@ export function resolveCook(game, action) {
     if (!t && action.obj) game.bus.emit('mealready', { id: cook.result, station: action.obj });
     // Perfectly cooked: an occasional flawless dish grants bonus XP.
     if (Math.random() < 0.08) {
-      game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5)));
+      game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5), cook.result));
       if (t) t.bonus++;
       else {
         game.spawnSparkle(game.player, '#ffd24a', 6);
         game.msg(`Perfectly cooked! A flawless ${getItem(cook.result).name.toLowerCase()}.`, 'level');
       }
     } else {
-      game.skills.addXp('cooking', makeXp(game, 'cooking', cook.xp));
+      game.skills.addXp('cooking', makeXp(game, 'cooking', cook.xp, cook.result));
       if (!t) game.msg(`You cook the ${getItem(cook.result).name.toLowerCase()}.`);
     }
   }
@@ -520,7 +522,7 @@ export function resolveDish(game, action) {
   if (game.inventory.canAdd(r.result, 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
   game.inventory.add(r.result, 1);
-  game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp));
+  game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp, r.result));
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   if (action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.msg(`You prepare ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
@@ -555,7 +557,7 @@ export function resolveCraft(game, action) {
   if (game.inventory.canAdd(r.result, n) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
   addMadeEquipment(game, action, r.result, n);
-  game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp));
+  game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp, r.result));
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   game.spawnSparkle(game.player, '#caa15a', 6);
   game.msg(n > 1 ? `You craft ${n} ${getItem(r.result).name.toLowerCase()}s.` : `You craft ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
@@ -571,7 +573,7 @@ export function resolveSmith(game, action) {
   }
   game.inventory.remove(r.bar, r.barCount);
   addMadeEquipment(game, action, r.result, r.qty || 1);   // upgrade stones come several to a bar
-  game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp));
+  game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp, r.result));
   const t = action.tally;   // a batch (makeBatch) counts the extras and says it once
   if (!t) game.bus.emit('sfx', 'make:smithing');
   const lvl = game.skills.level('smithing');
@@ -684,7 +686,7 @@ export function resolveRecipe(game, action) {
   if (game.inventory.canAdd(r.result, r.qty || 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const [id, n] of r.inputs) game.inventory.remove(id, n);
   addMadeEquipment(game, action, r.result, r.qty || 1);
-  game.skills.addXp(skill, makeXp(game, skill, r.xp));   // (Herblore: as listed)
+  game.skills.addXp(skill, makeXp(game, skill, r.xp, r.result));
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
   if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.spawnSparkle(game.player, skill === 'herblore' ? '#7ad08a' : '#caa15a', 6);

@@ -23,6 +23,7 @@
 // about what an hour of Mining, Woodcutting or Fishing does there (the in-play
 // figure tools/balance/productionxp.mjs uses). Fitted with
 // `node tools/balance/islandxp.mjs --fit`; tests/islandxp.test.mjs holds it.
+import { islandSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { TICK_MS } from '../config.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
@@ -43,7 +44,7 @@ export const MUSIC_PACE = 0.8;        // of a chart's beats (one note a beat) or
 export const islandClock = (game) => (game?.tickCount || 0) * TICK_MS + (game?.tickAcc || 0);
 
 export const sailingPaceMs = (legs) => Math.max(1, legs) * SAIL_LEG_MS;
-export const textilePaceMs = (steps) => (Math.max(1, steps) + 1) * TEXTILE_STEP_MS;
+export const textilePaceMs = (steps, game) => (Math.max(1, steps) + 1) * TEXTILE_STEP_MS / specialtyRate(game, 'print-textile');
 export const musicPaceMs = (beats, bpm) => MUSIC_PACE * Math.max(1, beats) * 60000 / bpm;
 /** A piano score's length in beats (a minim is two). */
 export const scoreBeats = (score) => score.notes.reduce((a, n) => a + (n.beats || 1), 0);
@@ -105,7 +106,7 @@ export function pianoScoreXp(game, score) {
 export function islandRunXp(game, skill, xp) {
   const lvl = game?.skills?.level?.(skill) || 1;
   const fx = 1 + (unlockFx(game, skill).activityXp || 0);
-  const each = xp * islandXpMult(skill, lvl) * fx;
+  const each = xp * islandXpMult(skill, lvl) * fx * islandSpecialtyRate(game, skill);
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, each) : each;
 }
 
@@ -126,8 +127,8 @@ export function islandMethods(game, skill) {
     for (const s of PIANO_SCORES) add('piano:' + s.id, s.name, s.level, pianoScoreXp(game, s), musicPaceMs(scoreBeats(s), s.bpm));
   }
   if (skill === 'textile_arts') {
-    for (const p of PATTERNS) add('print:' + p.id, p.name + ' scarf', p.level, p.xp, textilePaceMs(1));
-    for (const p of TEXTILE_PROJECTS) if (!p.free) add('project:' + p.id, p.name, p.level, p.xp, textilePaceMs(p.steps.length));
+    for (const p of PATTERNS) add('print:' + p.id, p.name + ' scarf', p.level, p.xp, textilePaceMs(1, game));
+    for (const p of TEXTILE_PROJECTS) if (!p.free) add('project:' + p.id, p.name, p.level, p.xp, textilePaceMs(p.steps.length, game));
   }
   // Framed shots, at any hour: a dusk subject framed in daylight scores 0.7 (photowalk.js).
   if (skill === 'photography') for (const w of PHOTO_WALKS) add(w.id, w.name, w.level, w.xp, w.stops.length * PHOTO_STOP_MS, 1 + 0.25 * w.stops.reduce((a, st) => a + (st.dusk ? 0.7 : 1), 0) / w.stops.length);
