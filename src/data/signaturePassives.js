@@ -7,6 +7,19 @@ import { PROFESSION_BY_ID } from './professions.js';
 // Rules use whole percentages for authoring. Only the active rules on the
 // striking weapon are returned, and a second rule can add a follow-up bonus.
 const DEFINITIONS = {
+  sig_jago_rooster_king: ['Before Sunrise', ['unengaged', null, 5, 2]],
+  sig_datin_berang: ['Guard the Raft', ['close', 3, 4, 3]],
+  sig_sergeant_ketam: ['Marching Orders', ['engaged', null, 5, 0, 3]],
+  sig_kenyalang_ubin: ['Clear the Canopy', ['foeHigh', 75, 6, 2]],
+  sig_biawak_besar: ['Watch the Waterline', ['unengaged', null, 5, 3]],
+  sig_gagak_hawker_boss: ['Last Plate', ['foeLow', 35, 7]],
+  sig_bellroot_warden: ['Keep the Bell Ringing', ['engaged', null, 5, 4]],
+  sig_porcelain_tide_queen: ['Porcelain Fault', ['sundered', null, 9, 0, 3]],
+  sig_monsoon_weaver: ['Through the Monsoon', ['weakness', null, 10, 3]],
+  sig_breakwater_terrapin: ['Read the Breakers', ['armoured', 14, 6, 0, 4]],
+  sig_needlewing_matriarch: ['Dusk in the Pines', ['far', 6, 6, 4]],
+  sig_canopy_lantern: ['Glow Beneath the Leaves', ['race', 'insect', 10, 3]],
+  sig_eclipse_archivist: ['Recorded in Shadow', ['elite', null, 8, 0, 6], ['sundered', null, 6]],
   // Rogue daggers favour openers, weak points and finishing wounds.
   sig_spirit_of_badang_rogue: ['Mountain Splinter', ['unengaged', null, 12, 6], ['foeLow', 25, 8]],
   sig_harimau_jadian: ['Were-Tiger Ambush', ['unengaged', null, 10, 5]],

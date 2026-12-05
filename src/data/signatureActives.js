@@ -118,6 +118,19 @@ const MOTIFS = {
   kopitiam_roach_queen: ['Kopitiam Rush', 3, 6, { aoe: 1 }],
   ubin_quarry_python: ['Quarry Coil', 3, 1, { bleed: 0.05, sunder: 0.05 }],
   toman_tyrant: ['Toman Current', 3, 5, { execute: 0.22 }],
+  jago_rooster_king: ['First Light', -6, 3, { pierce: 5 }],
+  datin_berang: ['River Roll', -5, 2, { heal: 0.08 }],
+  sergeant_ketam: ['Marshal’s Pinch', -3, 1, { sunder: 0.07 }],
+  kenyalang_ubin: ['Hornbill’s Flight', -2, 4, { pierce: 8 }],
+  biawak_besar: ['Boardwalk Ambush', -4, 5, { guaranteed: true }],
+  gagak_hawker_boss: ['Crow’s Table', -4, 0, { aoe: 2 }],
+  bellroot_warden: ['Bellroot Peal', 3, 2, { stun: 1 }],
+  porcelain_tide_queen: ['Porcelain Break', 7, -4, { sunder: 0.11 }],
+  monsoon_weaver: ['Monsoon Fold', 8, 7, { aoe: 2, pierce: 9 }],
+  breakwater_terrapin: ['Breakwater Roll', 3, 3, { heal: 0.11 }],
+  needlewing_matriarch: ['Needlewing Flight', 5, 5, { bleed: 0.06 }],
+  canopy_lantern: ['Canopy Glow', 6, 6, { heal: 0.12, holyfire: 0.04 }],
+  eclipse_archivist: ['Eclipse Seal', 9, 8, { stun: 2, pierce: 12 }],
 };
 
 const pct = (part) => `${Math.round(part * 100)}%`;
