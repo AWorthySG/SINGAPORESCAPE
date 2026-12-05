@@ -625,7 +625,10 @@ export class WorldEvents {
     if (!ok) return false;
     g._autoLife = null;
     g.autoGatherBest = null;
-    if (g.activeRoute !== previous) ev.travelRoute = g.activeRoute;
+    if (g.activeRoute && g.activeRoute !== previous) {
+      ev.travelRoute = g.activeRoute;
+      ev.travelRoute.eventId = ev.id;
+    }
     g.msg(`You set off for the ${ev.name.toLowerCase()} in ${ev.place}.`, 'system');
     return true;
   }

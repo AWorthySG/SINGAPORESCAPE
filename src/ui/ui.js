@@ -5542,6 +5542,23 @@ export class UI {
       };
       updateDestination();
       body.appendChild(destinationButton);
+      const eventButton = document.createElement('button');
+      eventButton.type = 'button';
+      eventButton.className = 'wm-current-destination wm-current-event';
+      eventButton.onclick = () => {
+        const point = eventDestination(game);
+        if (!point) return;
+        if (mode === 'terrain') this._mapViewport?.showEvent?.(point);
+        else { selected = point; mode = 'terrain'; render(body); }
+        body.querySelector('.wm-info .wm-go')?.focus({ preventScroll: true });
+      };
+      const updateEvent = () => {
+        const point = eventDestination(game);
+        eventButton.hidden = !point;
+        if (point) setText(eventButton, `World event · ${point.label}`);
+      };
+      updateEvent();
+      body.appendChild(eventButton);
       const tools = document.createElement('div');
       tools.className = 'field-actions map-field-actions';
       const trips = document.createElement('button');
@@ -5585,7 +5602,7 @@ export class UI {
         });
       }
       const refreshRoute = this._mapViewport?.refreshRoute;
-      if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); refreshRoute?.(); };
+      if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); updateEvent(); refreshRoute?.(); };
       body.append(tools);
       this.modal.resume = () => { setTripLabel(); this._mapViewport?.refreshFavourite?.(); };
     };
