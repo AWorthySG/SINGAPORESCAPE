@@ -236,13 +236,13 @@ test('the notification lane: top centre on a desktop, under the objectives on a 
   assert.deepEqual(withStick, { top: 70, left: 110, width: 290 }, 'the notice clears the joystick as well');
 });
 
-test('phone sheet: the five tabs share one row, and the body is not size-contained', () => {
+test('phone sheet: the six tabs share one row, and the body is not size-contained', () => {
   const phones = mediaBlock('(pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px)');
   const tabs = (html.match(/<button class="tab-btn[^"]*" data-view=/g) || []).length;
-  assert.equal(tabs, 5, 'five panel tabs');
+  assert.equal(tabs, 6, 'six panel tabs');
   // Equal columns, one per tab, instead of a row that scrolls (and on iPhone
-  // dropped taps); with five, each is a big target with its label showing.
-  assert.match(phones, /#sidepanel:not\(\.collapsed\) #panel-tabs \{\s*display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  // dropped taps); each is a big target with its label showing.
+  assert.match(phones, /#sidepanel:not\(\.collapsed\) #panel-tabs \{\s*display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/);
   assert.match(phones, /#sidepanel:not\(\.collapsed\) \.tab-btn \{[^}]*min-height: 56px;/);
   assert.match(phones, /#sidepanel:not\(\.collapsed\) \.tab-btn \.tab-label \{ display: block;/);
   assert.match(mediaBlock('(pointer: coarse)'), /\.subtab-btn \{ min-height: 44px; \}/, 'sub-tabs are full-size touch targets');
@@ -373,20 +373,21 @@ test('a quick second tap on the tab just opened does not fold the phone sheet', 
   }
 });
 
-test('five panel tabs: every view sits in exactly one tab, and the number keys pick the tabs', async () => {
+test('six panel tabs: every view sits in exactly one tab, and the number keys pick the tabs', async () => {
   const { PANEL_TABS, tabOfView } = await import('../src/ui/ui.js');
   const tabViews = [...html.matchAll(/<button class="tab-btn[^"]*" data-view="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabViews, Object.keys(PANEL_TABS), 'Bag, Skills, Combat, Journal, Settings, in that order');
+  assert.deepEqual(tabViews, Object.keys(PANEL_TABS), 'Bag, Gear, Skills, Combat, Journal, Settings, in that order');
   const panelViews = [...html.matchAll(/<section class="panel-view[^"]*" data-view="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(Object.values(PANEL_TABS).flat().sort(), [...panelViews].sort(), 'each view in one tab, none lost');
-  assert.deepEqual(PANEL_TABS.inventory, ['inventory', 'equipment']);
+  assert.deepEqual(PANEL_TABS.inventory, ['inventory']);
+  assert.deepEqual(PANEL_TABS.equipment, ['equipment']);
   assert.deepEqual(PANEL_TABS.combat, ['combat', 'prayer', 'stats']);
   assert.deepEqual(PANEL_TABS.quests, ['quests', 'achievements', 'story']);
   assert.equal(tabOfView('prayer'), 'combat');
   assert.equal(tabOfView('achievements'), 'quests');
   assert.match(html, /<div id="panel-body">\s*<div id="panel-subtabs"/, 'the sub-tab row heads the panel body');
   const { PANEL_SHORTCUTS } = await import('../src/data/keyboard.js');
-  assert.deepEqual(tabViews.map((view) => PANEL_SHORTCUTS[view]), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(tabViews.map((view) => PANEL_SHORTCUTS[view]), ['1', '6', '2', '3', '4', '5']);
   assert.deepEqual(Object.keys(PANEL_SHORTCUTS).sort(), panelViews.sort(), 'every view has a direct shortcut');
 });
 

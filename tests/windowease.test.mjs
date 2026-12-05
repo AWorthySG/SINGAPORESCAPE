@@ -119,6 +119,25 @@ test('switching side panel views writes the scroll only when it changes', (t) =>
   assert.equal(writes, 2);
 });
 
+test('a folded side panel restores the scroll when reopened', (t) => {
+  const previous = globalThis.document;
+  const body = { scrollTop: 0 };
+  const game = { uiMemory: null };
+  const panel = { classList: classes(false) };
+  globalThis.document = { getElementById: (id) => id === 'panel-body' ? body : null };
+  t.after(() => { globalThis.document = previous; });
+  const memory = new WindowMemory({ game, el: { sidepanel: panel } });
+  memory.panelShown('skills', 'skills', 0);
+  memory._top = 380;
+  memory.panelFold();
+  panel.classList.add('collapsed');
+  assert.equal(game.uiMemory.panelScroll.skills, 380);
+  assert.equal(memory.panelTop(), null);
+  panel.classList.remove('collapsed');
+  memory.panelUnfold();
+  assert.equal(body.scrollTop, 380);
+});
+
 test('opening and swapping shared dialogs keeps focus inside and remembers the original opener', () => {
   const ui = fakeUI(newGame());
   const ownerDocument = {};
@@ -138,6 +157,48 @@ test('opening and swapping shared dialogs keeps focus inside and remembers the o
   ui.modal.locked = false;
   ui.closeModal();
   assert.equal(ownerDocument.activeElement, opener);
+});
+
+test('Back returns to the same linked window and controls, while Close dismisses the chain', () => {
+  const ui = fakeUI(newGame());
+  const body = ui.el.modalBody;
+  body.childNodes = [];
+  body.replaceChildren = (...nodes) => { body.childNodes = nodes; body.scrollTop = 0; };
+  body.contains = (node) => body.childNodes.includes(node);
+  ui.el.modalBack = { classList: classes() };
+  ui.rememberModal = UI.prototype.rememberModal;
+
+  const focus = { focus(options) { this.options = options; } };
+  const search = { value: 'kaolin' };
+  ui.openModal('Pottery guide', (body) => body.replaceChildren(search, focus));
+  const guide = ui.modal;
+  body.scrollTop = 236;
+  ui.openModal('World Map', (body) => body.replaceChildren(), { back: ui.rememberModal(focus) });
+  let resumed = 0;
+  const viewport = { destroy() {}, resume() { resumed++; } };
+  ui._mapViewport = viewport;
+  const weather = { focus() {} };
+  body.replaceChildren(weather);
+  body.scrollTop = 120;
+  ui.openModal('Weather and tides', (body) => body.replaceChildren(), { back: ui.rememberModal(weather) });
+
+  assert.equal(ui.el.modalBack.classList.contains('hidden'), false);
+  ui.modal.back();
+  assert.equal(ui._mapViewport, viewport);
+  assert.equal(resumed, 1);
+  assert.equal(body.scrollTop, 120);
+  ui.modal.back();
+  assert.equal(ui.modal, guide);
+  assert.equal(body.childNodes[0], search);
+  assert.equal(search.value, 'kaolin');
+  assert.equal(body.scrollTop, 236);
+  assert.deepEqual(focus.options, { preventScroll: true });
+  assert.equal(ui.el.modalBack.classList.contains('hidden'), true);
+
+  ui.openModal('Item', (body) => body.replaceChildren(), { back: ui.rememberModal(focus) });
+  assert.equal(closeTopWindow(ui), 'window');
+  assert.equal(ui.modal, null);
+  assert.equal(ui.el.modalBack.classList.contains('hidden'), true);
 });
 
 test('the bank search and the Codex section and filters come back after a reload', () => {

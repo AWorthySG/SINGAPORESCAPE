@@ -8,12 +8,9 @@ import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.j
 
 const num = (n) => n.toLocaleString('en-GB');
 
-export function openCraftingTracker(ui) {
+export function openCraftingTracker(ui, { back, backLabel } = {}) {
   const game = ui.game;
   let view;
-  const showMap = (target, label) => {
-    ui.openWorldMap({ x: target.x, y: target.y, label }, { back: () => openCraftingTracker(ui) });
-  };
 
   function materialRow(material, root) {
     const name = getItem(material.id).name;
@@ -69,7 +66,7 @@ export function openCraftingTracker(ui) {
     const bank = root.querySelector('.craft-plan-bank');
     bank.onclick = () => {
       const at = nearestObject(game, ['bank_booth']);
-      if (at) showMap(at, 'Bank of Singapore');
+      if (at) ui.openWorldMap({ x: at.x, y: at.y, label: 'Bank of Singapore' }, { back: ui.rememberModal?.(bank) });
     };
     root.querySelector('.craft-plan-unpin').onclick = () => {
       setCraftingProject(game, null);
@@ -111,6 +108,6 @@ export function openCraftingTracker(ui) {
     view.bank.hidden = !materials.some((m) => m.toWithdraw > 0) || !nearestObject(game, ['bank_booth']);
   }
 
-  ui.openModal('Crafting tracker', render);
+  ui.openModal('Crafting tracker', render, { back, backLabel });
   ui.modal.kind = 'crafting-tracker';
 }

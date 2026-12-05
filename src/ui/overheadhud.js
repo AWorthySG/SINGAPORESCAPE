@@ -1,7 +1,7 @@
 import { afterLayout } from './noticelane.js';
 
 const BLOCKERS = [
-  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label.fresh',
+  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#minimap-panel.collapsed #region-label',
   '#chatbox', '#sidepanel:not(.collapsed)', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
   '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-menu-btn', '#auto-row',
   '#xp-hud:not(.idle)', '#attack-btn', '#target-btn', '#interact-btn', '#joystick',

@@ -142,6 +142,11 @@ export function npcNameVisible(game, n, mode = labelMode(game)) {
   return !n.attackable && questNpcIds(game).has(n.npcId);
 }
 
+/** The battle strip already carries this name and health in Smart mode. */
+export function foeInBattleStrip(game, n, mode = labelMode(game)) {
+  return !!n && mode === 'smart' && !game.photoMode && game.ui?._battleCardFoe === n;
+}
+
 /** The compact tag drawn under your target's health bar: race icon, ▲/▼ for
  *  how your weapon fares, and one status (the biggest wound stack) if any.
  *  The long version lives in the battle bar and the hover text (foeDetails). */

@@ -14,18 +14,23 @@ import { skillIconSVG, uiIconHTML } from '../render/icons.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const skillName = (id) => SKILL_BY_ID[id]?.name || id;
 
-/** Tracker lines: a running gathering streak and today's unfinished contracts. */
-export function lifeTrackerRows(ui) {
+/** Optional tracker objectives for gathering and today's unfinished contracts. */
+export function lifeTrackObjectives(ui) {
   const g = ui.game, rows = [];
   const s = g.gathering?.streak;
   if (s && s.count >= 5) {
     const tier = streakTier(s.count);
-    rows.push(`<div class="trk-row"><span class="trk-ic">${skillIconSVG(s.skill, 14)}</span>${esc(skillName(s.skill))} streak <span class="trk-prog">${s.count}${tier ? ` · +${Math.round(tier * STREAK_XP_STEP * 100)}% XP` : ''}</span></div>`);
+    const label = `${skillName(s.skill)} streak`;
+    rows.push({ id: `streak:${s.skill}`, label,
+      html: `<div class="trk-row"><span class="trk-ic">${skillIconSVG(s.skill, 14)}</span>${esc(label)} <span class="trk-prog">${s.count}${tier ? ` · +${Math.round(tier * STREAK_XP_STEP * 100)}% XP` : ''}</span></div>` });
   }
   const c = g.gathering?.contracts;
   if (c && c.day === g.todayKey?.()) {
-    for (const k of c.list.filter((x) => !x.done).slice(0, 2)) {
-      rows.push(`<div class="trk-row"><span class="trk-ic">${skillIconSVG(k.skill, 14)}</span>${esc(Gathering.contractText(k))} <span class="trk-prog">${k.have}/${k.need}</span></div>`);
+    for (const [index, k] of c.list.entries()) {
+      if (k.done) continue;
+      const label = Gathering.contractText(k);
+      rows.push({ id: `skilling:${c.day}:${index}`, label,
+        html: `<div class="trk-row"><span class="trk-ic">${skillIconSVG(k.skill, 14)}</span>${esc(label)} <span class="trk-prog">${k.have}/${k.need}</span></div>` });
     }
   }
   return rows;

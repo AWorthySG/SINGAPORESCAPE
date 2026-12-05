@@ -259,6 +259,7 @@
     'src/game/memory.js',
     'src/render/sprites.js',
     'src/game/wayfinding.js',
+    'src/ui/inventorytypes.js',
     'src/game/skillguide.js',
     'src/ui/skillguideui.js',
     'src/game/hawker.js',
@@ -303,7 +304,6 @@
     'src/ui/noticelane.js',
     'src/ui/hudease.js',
     'src/ui/quickbar.js',
-    'src/data/districtVisuals.js',
     'src/data/keyboard.js',
     'src/ui/cmdsearch.js',
     'src/ui/collectionui.js',
@@ -450,6 +450,7 @@
     'src/ui/islandlifeui.js',
     'src/ui/islandmusicui.js',
     'src/ui/islandprogressui.js',
+    'src/data/districtVisuals.js',
     'src/ui/slotgrid.js',
     'src/ui/bankkeepui.js',
     'src/ui/bankkitsui.js',
@@ -516,22 +517,19 @@
     <!-- On-screen objective tracker (active quest + Slayer task) -->
     <div id="quest-tracker" class="hidden"></div>
 
-    <!-- Current region / zone label (top-centre) -->
-    <div id="region-label"></div>
-
-    <!-- Boss battle bar (top-centre, shown while engaged with a boss) -->
+    <!-- Battle health strip with encounter warnings -->
     <div id="boss-bar" class="hidden">
-      <div id="boss-bar-portrait" aria-hidden="true"><div class="bp-img"></div><span class="bp-badge"></span></div>
+      <button type="button" id="boss-bar-portrait" aria-label="Examine target" aria-describedby="boss-bar-info"><span class="bp-img" aria-hidden="true"></span><span class="bp-badge" aria-hidden="true"></span></button>
       <div id="boss-bar-main">
-      <div id="boss-bar-head">
-        <div id="boss-bar-name"></div>
-        <span id="boss-bar-mech" class="hidden"></span>
-        <span id="boss-bar-hazard" class="hidden" role="status" title="Get out of the marked area!"><i aria-hidden="true">⚠</i> Move!</span>
-      </div>
-      <div id="boss-bar-track"><div id="boss-bar-fill"></div><div id="boss-bar-ticks"></div><span id="boss-bar-life"></span></div>
-      <div id="boss-bar-cast"><i></i></div>
-      <div id="boss-bar-target"></div>
-      <div id="boss-bar-info"></div>
+        <div id="boss-bar-head"><div id="boss-bar-name"></div><span id="boss-bar-life"></span></div>
+        <div id="boss-bar-track" aria-hidden="true"><div id="boss-bar-fill"></div><div id="boss-bar-ticks"></div></div>
+        <div id="boss-bar-cast"><i></i></div>
+        <div id="boss-bar-warnings">
+          <span id="boss-bar-hazard" class="hidden" role="status" title="Get out of the marked area!"><i aria-hidden="true">⚠</i> Move!</span>
+          <span id="boss-bar-mech" class="hidden"></span>
+          <div id="boss-bar-target"></div>
+        </div>
+        <div id="boss-bar-info" hidden></div>
       </div>
     </div>
 
@@ -540,6 +538,7 @@
 
     <!-- Minimap (top-right) -->
     <div id="minimap-panel">
+      <div id="region-label"></div>
       <button id="minimap-collapse" class="close-x" title="Collapse minimap" aria-label="Collapse minimap">&#9662;</button>
       <canvas id="minimap-canvas" width="160" height="160"></canvas>
       <button type="button" id="minimap-zoom" title="Change minimap zoom" aria-label="Change minimap zoom, currently 100%">1×</button>
@@ -582,7 +581,7 @@
       <!-- Phones: drag handle of the bottom sheet (swipe down or tap to fold) -->
       <div class="sheet-handle" aria-hidden="true"></div>
       <button type="button" id="panel-menu" aria-expanded="false" aria-controls="panel-body panel-tabs">Menu</button>
-      <div id="panel-head"><span id="panel-title">Inventory</span><button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?">?</button><button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button></div>
+      <div id="panel-head"><span id="panel-title">Inventory</span><button type="button" id="panel-pin" aria-pressed="false" aria-label="Keep menu open" title="Keep the panel open while playing">Pin</button><button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?">?</button><button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button></div>
       <div id="panel-body">
         <div id="panel-subtabs" class="hidden" role="tablist"></div>
         <section class="panel-view" data-view="inventory">
@@ -637,9 +636,8 @@
         </section>
       </div>
       <div id="panel-tabs">
-        <!-- Five tabs; Bag, Combat and Journal each hold two or three views,
-             switched by the sub-tab row at the top of the panel body (ui.js: PANEL_TABS). -->
-        <button class="tab-btn active" data-view="inventory" title="Bag and worn equipment"></button>
+        <button class="tab-btn active" data-view="inventory" title="Bag"></button>
+        <button class="tab-btn" data-view="equipment" title="Worn equipment"></button>
         <button class="tab-btn" data-view="skills" title="Skills"></button>
         <button class="tab-btn" data-view="combat" title="Combat, prayers and stats"></button>
         <button class="tab-btn" data-view="quests" title="Quest journal and achievements"></button>
@@ -718,6 +716,7 @@
       <div id="modal-window" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div id="modal-title"></div>
+        <button id="modal-back" class="hidden" type="button"><span aria-hidden="true">←</span> Back</button>
         <button id="modal-close" class="close-x" title="Close" aria-label="Close"><img class="ui-ic gl-art x-art" src="assets/icons/ui-close.webp" width="40" height="40" alt="" draggable="false" onerror="this.remove()" /><span class="gl" aria-hidden="true">✕</span></button>
         <div id="modal-body"></div>
       </div>

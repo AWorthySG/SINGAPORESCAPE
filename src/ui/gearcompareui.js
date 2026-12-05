@@ -115,7 +115,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
   const controls = () => [...body.querySelectorAll('[data-gear-compare]')];
   const originalIndex = origin ? controls().indexOf(trigger) : -1;
   const returnToOrigin = () => {
-    ui.openModal(origin.title, origin.render, { locked: origin.locked });
+    ui.openModal(origin.title, origin.render, { locked: origin.locked, back: origin.back, backLabel: origin.backLabel });
     Object.assign(ui.modal, origin);
     body.scrollTop = scroll;
     const buttons = controls();
@@ -128,14 +128,6 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
   ui.openModal('Compare gear', (body) => {
     const root = document.createElement('div');
     root.className = 'gc-view';
-    if (origin) {
-      const back = document.createElement('button');
-      back.type = 'button';
-      back.className = 'gc-back';
-      back.textContent = source === 'shop' ? 'Back to shop' : source === 'recipe' ? 'Back to recipes' : 'Back to drops';
-      back.onclick = returnToOrigin;
-      root.append(back);
-    }
     const picker = document.createElement('div');
     picker.className = 'gc-slots';
     picker.setAttribute('role', 'group');
@@ -188,7 +180,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       }
     }
     draw();
-  });
+  }, { back: origin && ui.rememberModal?.(trigger), backLabel: origin?.title });
   ui.modal.kind = 'gear-compare';
   return true;
 }

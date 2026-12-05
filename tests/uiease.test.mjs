@@ -80,6 +80,16 @@ test('duplicates merge into one card with a count, and a repeat keeps it up long
   assert.equal(q.items.filter((x) => x.html === 'b').length, 1);
 });
 
+test('a boss warning takes the visible notice slot and leaves the earlier notice queued', () => {
+  const q = new NoticeQueue({ max: 1 });
+  const earlier = q.push({ kind: 'level', html: 'Ranged level up', priority: 1 }, 0);
+  const warning = q.push({ kind: 'boss-warning', html: 'A boss is nearby', priority: 5 }, 10);
+  assert.deepEqual(q.visible(), [warning]);
+  assert.deepEqual(q.queued(), [earlier]);
+  q.dismiss(warning.id, 20);
+  assert.deepEqual(q.visible(), [earlier]);
+});
+
 test('tap to dismiss, tags clear only their own cards, and priority and the backlog cap', () => {
   const q = new NoticeQueue();
   const a = q.push({ html: 'Wave 1', tag: 'waves' }, 0);
@@ -157,12 +167,12 @@ test('quick use picks the food or healing potion that best fits the wound', () =
 // ---------------- Objectives fold ----------------
 test('the objectives fold to one line, remembered per viewer', () => {
   globalThis.localStorage = fakeStorage();
-  const rows = ['<div class="trk-row trk-xp">XP x1.5</div>', '<div class="trk-row">Wild Macaque 0/11</div>', '<div class="trk-row">Young Bandit 0/18</div>'];
+  const rows = ['<div class="trk-row">Wild Macaque 0/11</div>', '<div class="trk-row">Young Bandit 0/18</div>'];
   const open = trackerHTML(rows, false);
   assert.match(open, /class="trk-title trk-fold" aria-expanded="true"/);
-  assert.ok(open.includes('Wild Macaque') && open.includes('Young Bandit'));
+  assert.ok(open.includes('Wild Macaque') && !open.includes('Young Bandit'));
   const folded = trackerHTML(rows, true);
-  assert.match(folded, /&#9733; 2 objectives/, 'counts objectives, not the XP row');
+  assert.match(folded, /&#9733; 2 objectives/, 'counts both choices');
   assert.ok(!folded.includes('Wild Macaque'), 'one line only');
   assert.match(trackerHTML([rows[1]], true), /1 objective</);
   assert.equal(trackerHTML([], true), '');
@@ -179,21 +189,27 @@ test('the objectives fold to one line, remembered per viewer', () => {
   globalThis.localStorage = fakeStorage();
 });
 
-test('renderTracker draws the folded line and a tap on the header toggles it', () => {
+test('renderTracker keeps one selected objective and a tap on the header folds it', () => {
   globalThis.localStorage = fakeStorage();
   const g = newGame();
   const cls = new Set();
   let onClick = null;
   const el = { innerHTML: '', classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) }, addEventListener: (t, fn) => { if (t === 'click') onClick = fn; } };
-  const ui = { game: g, el: { tracker: el }, _trkPointer: () => '' };
+  let pickerOpened = false;
+  const ui = { game: g, el: { tracker: el }, _trkPointer: () => '', openObjectivePicker: () => { pickerOpened = true; } };
   ui.renderTracker = () => UI.prototype.renderTracker.call(ui);
   ui.renderTracker();
   assert.ok(!cls.has('hidden'), 'the starter bounties show');
   assert.ok(!cls.has('folded'));
   assert.equal((el.innerHTML.match(/class="trk-row[ "]/g) || []).length, 1, 'only the lead objective is visible');
   onClick({ target: { closest: (s) => (s === '.trk-more' ? {} : null) } });
-  assert.ok(cls.has('show-details'));
-  assert.ok((el.innerHTML.match(/class="trk-row[ "]/g) || []).length > 1, 'the full tracker is available on demand');
+  assert.ok(pickerOpened);
+  const selected = ui._trkObjectives[1];
+  ui._trkChoice = selected.id;
+  ui.renderTracker();
+  assert.equal(ui._trkPrimary, selected.id);
+  assert.ok(el.innerHTML.includes(selected.html));
+  assert.equal((el.innerHTML.match(/class="trk-row[ "]/g) || []).length, 1, 'switching keeps one row');
   onClick({ target: { closest: (s) => (s === '.trk-fold' ? {} : null) } });
   assert.ok(cls.has('folded'));
   assert.match(el.innerHTML, /objectives?</);

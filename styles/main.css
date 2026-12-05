@@ -540,6 +540,20 @@ body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   position: absolute; top: 9px; right: 9px; width: 27px; height: 27px;
   cursor: var(--cur-pointer);
 }
+#modal-back {
+  position: absolute; top: 7px; left: 8px; z-index: 31;
+  min-height: 36px; padding: 0 8px; border-radius: var(--r-control, 8px);
+  background: var(--aw-card); color: var(--aw-text); border: 1px solid var(--aw-ink);
+  font-family: inherit; font-weight: 800; font-size: var(--fs-sm); white-space: nowrap;
+  cursor: var(--cur-pointer);
+}
+#modal-back:hover { background: var(--aw-hover); }
+#modal-back:focus-visible { outline: 3px solid var(--aw-sun); outline-offset: 2px; }
+#modal-window:has(#modal-back:not(.hidden)) #modal-title { padding-inline: 76px; }
+@media (pointer: coarse) {
+  #modal-back { min-height: 44px; }
+  #modal-window:has(.sheet-handle) #modal-back { top: calc(7px + var(--modal-handle-height, 0px)); }
+}
 #modal-body { overflow-y: auto; color: var(--aw-text); }
 
 .item-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
@@ -1657,7 +1671,6 @@ body.boss-on #tip-toast { top: 132px; }
   border-radius: 50%; background: var(--aw-bg);
   border: 3px solid var(--aw-accent); box-shadow: 0 0 0 2.5px var(--aw-ink), 0 4px 10px rgba(34,48,74,.25);
 }
-#boss-bar-portrait.none { display: none; }
 #boss-bar-portrait .bp-img {
   position: absolute; inset: 0; border-radius: 50%; background-repeat: no-repeat; background-size: 165%;
 }
@@ -2191,9 +2204,9 @@ body.boss-on #tip-toast { top: 132px; }
 /* Mouse screens only: phones and tablets keep their own launcher and never
    fold an open sheet (see the touch layout below). */
 @media (pointer: fine) {
-  #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) { width: auto; grid-template-columns: var(--rail-w); grid-template-areas: "tabs"; }
-  #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) #panel-head,
-  #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) #panel-body { display: none; }
+  #game-root.hud-min #sidepanel:not(:hover, :focus-within, .collapsed, .panel-pinned) { width: auto; grid-template-columns: var(--rail-w); grid-template-areas: "tabs"; }
+  #game-root.hud-min #sidepanel:not(:hover, :focus-within, .collapsed, .panel-pinned) #panel-head,
+  #game-root.hud-min #sidepanel:not(:hover, :focus-within, .collapsed, .panel-pinned) #panel-body { display: none; }
 }
 #game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) #chat-log,
 #game-root.hud-min #chatbox:not(:hover, :focus-within, .reading) #chat-tabs,
@@ -2536,12 +2549,9 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   }
   #sidepanel:not(.collapsed) .sheet-handle { display: block; }
   #panel-head, #modal-title { touch-action: none; }
-  /* The five tabs share one row in equal columns, so none hides off the edge
-     of a 375-390px phone (a scrolling row dropped taps on iPhone). Each is
-     about 70px wide and 56px tall with its label under the icon, and they sit
-     2px apart, so the row is one continuous strip of tap area. */
+  /* All six tabs fit in one row with a full-height touch target. */
   #sidepanel:not(.collapsed) #panel-tabs {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; overflow: visible; padding: 4px 6px;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; overflow: visible; padding: 4px 6px;
     border-left: 0; border-bottom: 2px dashed var(--aw-ink-faint);
   }
   #sidepanel:not(.collapsed) .tab-btn { min-width: 0; min-height: 56px; padding: 3px 0; border-radius: 12px; border-bottom: 0; }
@@ -2564,6 +2574,7 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   /* Big windows (bank, shop, codex, shrine, quest journal...) slide up as
      sheets too; a tap on the dimmed game above, or a swipe down, closes them. */
   #modal-window .sheet-handle { display: block; }
+  #modal-window { --modal-handle-height: 15px; }
   #modal-close { top: 18px; right: 8px; }
 }
 
@@ -2698,6 +2709,7 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   #sidepanel:not(.collapsed) .sheet-handle::before { top: 50%; left: 9px; width: 5px; height: 44px; margin: -22px 0 0; }
   /* Windows stay centred (there's no height for a sheet), with room to close. */
   #modal-window .sheet-handle { display: none; }
+  #modal-window { --modal-handle-height: 0px; }
   #modal-close { top: 5px; }
 }
 
@@ -3451,33 +3463,32 @@ body.reduce-motion .nl-card { animation: none; }
   #sidepanel:not(.collapsed), #sidepanel.wide:not(.collapsed) { height: 50dvh; transition: height .18s ease-out; }
   #sidepanel.sheet-full:not(.collapsed), #sidepanel.wide.sheet-full:not(.collapsed) { height: 85dvh; }
 }
-/* ==========================================================================
-   Compact boss bar and XP display (Claude, ui-boss-xp; src/ui/bossbar.js,
-   src/ui/xpdisplay.js). The battle bar is one slim card: a small portrait
-   inset at its left end, name + level and the mechanic badge on one row, the
-   life bar with its short read-out inside it, and a thin cast bar under it.
-   Its frame is coloured by threat. "body #boss-bar" outranks the older
-   boss bar rules above; the phone strip rules keep placing it.
-   ========================================================================== */
-body #boss-bar { gap: 8px; padding: 5px 10px 6px 5px; border-radius: 12px; width: min(400px, 64vw); align-items: center; }
+/* Battle strip and XP display. Encounter warnings open a row below the life track. */
+body #boss-bar { gap: 6px; padding: 3px 8px 3px 4px; border-radius: 9px; width: min(320px, 64vw); align-items: center; }
 body #boss-bar.threat-easy, body #boss-bar.threat-easy.warn { border-color: var(--aw-grass); }
 body #boss-bar.threat-even, body #boss-bar.threat-even.warn { border-color: var(--aw-sun); }
 body #boss-bar.threat-danger, body #boss-bar.threat-danger.warn { border-color: var(--aw-accent); }
-body #boss-bar #boss-bar-portrait {
-  width: 40px; height: 40px; margin: 0; border-radius: 9px; overflow: hidden; align-self: center;
+body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait {
+  width: 26px; height: 26px; margin: 0; padding: 0; border-radius: 6px; overflow: hidden; align-self: center;
   border: 2px solid var(--aw-ink); box-shadow: none; background: var(--aw-muted);
 }
+body #boss-bar #boss-bar-portrait:focus-visible { outline: 2px solid var(--hud-gold, var(--aw-sun)); outline-offset: 1px; }
 body #boss-bar #boss-bar-portrait .bp-img { border-radius: 0; background-size: 170%; }
-body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: var(--fs-xs); }
-body #boss-bar.normal #boss-bar-portrait { width: 30px; height: 30px; border-radius: 7px; border-width: 1.5px; }
-body #boss-bar.normal { width: min(300px, 56vw); padding: 4px 8px 5px 4px; }
-#boss-bar-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 3px; }
-body #boss-bar #boss-bar-name {
-  flex: 1; min-width: 0; margin: 0; text-align: left; font-size: var(--fs-sm); line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: none;
+body #boss-bar #boss-bar-portrait .bp-img:not(:empty) { display: grid; place-items: center; color: var(--aw-ink); font-size: var(--fs-sm); font-weight: 900; }
+body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: var(--fs-cap); }
+body #boss-bar.normal { width: min(240px, 56vw); }
+#boss-bar-main { container: battle-strip / inline-size; }
+#boss-bar-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; margin-bottom: 2px; }
+body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
+  display: flex; align-items: baseline; gap: 4px; flex: 1; min-width: 0; margin: 0;
+  text-align: left; font-size: var(--fs-xs); line-height: 1.2; animation: none;
 }
-#boss-bar-name .bb-lvl { margin-left: 5px; font-size: var(--fs-xs); font-weight: 800; color: var(--aw-text-sec); }
-body #boss-bar.normal #boss-bar-name { font-size: var(--fs-xs); }
+#boss-bar-name .bb-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#boss-bar-name .bb-lvl { flex: none; white-space: nowrap; font-size: var(--fs-cap); font-weight: 800; color: var(--aw-text-sec); }
+#boss-bar-warnings { display: none; }
+#boss-bar:is(.warn, .has-target) #boss-bar-warnings {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 2px;
+}
 #boss-bar-mech, #boss-bar-hazard {
   flex: none; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
   font-size: var(--fs-xs); font-weight: 900; line-height: 1.35; color: var(--aw-white); background: var(--aw-ink);
@@ -3490,48 +3501,29 @@ body #boss-bar.normal #boss-bar-name { font-size: var(--fs-xs); }
 #boss-bar-mech.mk-cast { background: var(--aw-sky-deep); }
 #boss-bar-hazard { background: #a43239; }
 #boss-bar-target {
-  margin-top: 3px; color: #fff4df; font-size: var(--fs-cap); font-weight: 900;
+  flex: 1 1 100%; min-width: 0; color: #fff4df; font-size: var(--fs-cap); font-weight: 900;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
 }
-#boss-bar-target:empty, #boss-bar-target:not(:empty) + #boss-bar-info { display: none; }
-/* Long champion names move here from the playfield. Let them use a second
-   line when the minimap or a boss warning leaves a narrow strip. */
-body #boss-bar.champion #boss-bar-name, #boss-bar.target-champion #boss-bar-target {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  white-space: normal; overflow-wrap: anywhere;
-}
-#boss-bar.champion .bb-lvl { white-space: nowrap; }
-body #boss-bar #boss-bar-track { height: 14px; border-radius: 7px; }
-body #boss-bar.normal #boss-bar-track { height: 12px; }
+#boss-bar-target:empty { display: none; }
+body #boss-bar #boss-bar-track, body #boss-bar.normal #boss-bar-track { height: 6px; border-radius: 4px; }
 #boss-bar-life {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  flex: none; white-space: nowrap;
   font-size: var(--fs-cap); font-weight: 900; line-height: 1; color: var(--aw-ink); font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 2px var(--aw-white), 0 0 2px var(--aw-white), 0 0 1px var(--aw-white);
 }
-#boss-bar-cast { display: none; height: 4px; margin-top: 3px; border-radius: 3px; overflow: hidden; background: var(--aw-muted); box-shadow: inset 0 0 0 1px var(--aw-ink-faint); }
+#boss-bar-cast { display: none; height: 3px; margin-top: 2px; border-radius: 2px; overflow: hidden; background: var(--aw-muted); box-shadow: inset 0 0 0 1px var(--aw-ink-faint); }
 #boss-bar-cast.on { display: block; }
 #boss-bar-cast i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--aw-sky), var(--aw-sky-deep)); }
 @keyframes bbCast { from { width: var(--bb-from, 0%); } to { width: 100%; } }
-body #boss-bar #boss-bar-info { text-align: left; font-size: var(--fs-cap); margin: 3px 0 0; }
 body.reduce-motion #boss-bar.warn { animation: none; }
-/* Phones: the strip holds name, life and the cast bar; the foe read-out goes
-   (examine the portrait for it), and the objectives shrink under the bar. */
+@container battle-strip (max-width: 128px) {
+  #boss-bar-head { flex-wrap: wrap; row-gap: 1px; }
+  body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name { flex-basis: 100%; }
+}
 @media (max-width: 540px), (max-height: 500px) {
-  body #boss-bar #boss-bar-info { display: none; }
-  body #boss-bar #boss-bar-portrait { width: 34px; height: 34px; }
-  body #boss-bar.normal #boss-bar-portrait { width: 28px; height: 28px; }
-  body #boss-bar #boss-bar-name { font-size: var(--fs-xs); }
+  body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait { width: 24px; height: 24px; }
   #boss-bar-mech, #boss-bar-hazard { font-size: var(--fs-cap); padding: 0 5px 0 4px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
-  #game-root:has(#boss-bar:is(.dual-warn, .target-champion):not(.hidden)) { --hud-boss-row: 72px; }
-  body #game-root #boss-bar:is(.dual-warn, .target-champion) { height: 64px; }
-  #game-root:has(#boss-bar.dual-warn.target-champion:not(.hidden)) { --hud-boss-row: 96px; }
-  body #game-root #boss-bar.dual-warn.target-champion { height: 88px; }
-  #boss-bar.dual-warn #boss-bar-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; }
-  #boss-bar.dual-warn #boss-bar-name { grid-column: 1 / -1; }
-  #boss-bar.dual-warn #boss-bar-mech { justify-self: start; }
-  #boss-bar.dual-warn #boss-bar-hazard { justify-self: end; }
   body.boss-on #quest-tracker { font-size: var(--fs-cap); max-height: 92px; overflow: hidden; }
   body.boss-on #quest-tracker .trk-title { display: none; }
   /* Under the minimap sit its caption and the row of orbs, then the panel
@@ -3539,6 +3531,7 @@ body.reduce-motion #boss-bar.warn { animation: none; }
   body #xp-hud { top: calc(100% + 100px); right: 64px; }
 }
 @media (max-width: 380px) and (orientation: portrait) {
+  #boss-bar-name .bb-lvl { display: none; }
   #boss-bar.dual-warn #boss-bar-mech i { display: none; }
 }
 
@@ -3913,11 +3906,6 @@ input[type="range"]:focus-visible { outline: 3px solid var(--aw-sun); outline-of
   #sidepanel.collapsed #panel-head { display: none; }
   #sidepanel.collapsed #panel-tabs { display: flex; }
 }
-
-/* The top-centre area name shows on arrival (CompactHud adds .fresh for a
-   few seconds, or while the minimap is folded); otherwise the minimap's own
-   label names the area. */
-#region-label:not(.fresh) { opacity: 0; pointer-events: none; }
 
 /* Skill guides: the XP each log, fish, ore or make really gives, as a badge.
    (Under .sg-text, so its colour beats .sg-text span's grey.) */

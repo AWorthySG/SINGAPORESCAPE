@@ -823,7 +823,7 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
     max-height: calc(100dvh - 252px);
   }
   #sidepanel.collapsed,
-  #game-root.hud-min #sidepanel:not(:hover):not(.collapsed) {
+  #game-root.hud-min #sidepanel:not(:hover, :focus-within, .collapsed, .panel-pinned) {
     width: var(--panel-w);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;

@@ -53,15 +53,19 @@ export function stewardLineHTML(game) {
 
 /** Rows for the objectives tracker: today's open contracts (up to two), and
  *  one asking you to hand in what's finished. `ui` gives the pointer arrow. */
-export function contractTrackerRows(ui) {
+export function contractTrackerRows(ui, { withObjectives = false } = {}) {
   const g = ui.game, rows = [];
   const list = activeContracts(g);
-  for (const c of list.filter((x) => !x.done).slice(0, 2)) {
-    rows.push(`<div class="trk-row"><span class="trk-ic trk-pest" title="Pest Control contract">&#10047;</span>${esc(cap(plural(c.name)))} <span class="trk-prog">${n(c.have)}/${n(c.need)}</span>${ui._trkPointer ? ui._trkPointer((m) => m.npcId === c.id, `id:${c.id}`) : ''}</div>`);
+  const unfinished = list.filter((x) => !x.done);
+  for (const c of withObjectives ? unfinished : unfinished.slice(0, 2)) {
+    const name = cap(plural(c.name));
+    rows.push({ id: `pest:${c.id}`, label: `Pest Control · ${name}`,
+      html: `<div class="trk-row"><span class="trk-ic trk-pest" title="Pest Control contract">&#10047;</span>${esc(name)} <span class="trk-prog">${n(c.have)}/${n(c.need)}</span>${ui._trkPointer ? ui._trkPointer((m) => m.npcId === c.id, `id:${c.id}`) : ''}</div>` });
   }
   const ready = list.filter((x) => x.done && !x.claimed).length;
-  if (ready) rows.push(`<div class="trk-row"><span class="trk-ic trk-pest">&#10047;</span>Hand in ${ready} contract${ready > 1 ? 's' : ''} to Officer Aziz</div>`);
-  return rows;
+  if (ready) rows.push({ id: 'pest:hand-in', label: 'Hand in contracts to Officer Aziz',
+    html: `<div class="trk-row"><span class="trk-ic trk-pest">&#10047;</span>Hand in ${ready} contract${ready > 1 ? 's' : ''} to Officer Aziz</div>` });
+  return withObjectives ? rows : rows.map((row) => row.html);
 }
 
 /** Officer Aziz: today's contracts, hand-in, the token shop and Stewardship. */

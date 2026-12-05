@@ -116,7 +116,7 @@ import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against
 import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
 import { improveCount, wornPieces } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
-export const COLLAPSE_V = 2;   // the saved fold states' version (see _loadCollapse)
+export const COLLAPSE_V = 3;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
 // While the stylesheets hide the hover line (touch screens), it is looked at again this often (setHoverText).
 const HOVER_RECHECK_MS = 2000;
@@ -128,7 +128,6 @@ import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
-import { districtVisual } from '../data/districtVisuals.js';
 import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, EQUIP_BEST_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
@@ -147,7 +146,7 @@ import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
 import { regionDialogue } from '../game/regionquests.js';
-import { installLifeSkillUI, lifeTrackerRows } from './lifeskillui.js';
+import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
 import { isRound, isGunId } from '../game/rounds.js';
 
 const EQUIP_LAYOUT = [
@@ -162,11 +161,12 @@ export { farewellSplit } from './dialogueui.js';
 // Everything a finger means to press rather than drag. A phone sheet's drag
 // (see _initSheets) never starts on one of these, so it never captures the
 // pointer away from a tab, slot, row or button and eats its tap.
-// The side panel's five tabs, each named by its first view (the tab button's
+// The side panel's tabs, each named by its first view (the tab button's
 // data-view), and the views it holds. A tab with more than one view shows a
 // row of sub-tabs at the top of the panel body to switch between them.
 export const PANEL_TABS = {
-  inventory: ['inventory', 'equipment'],
+  inventory: ['inventory'],
+  equipment: ['equipment'],
   skills: ['skills'],
   combat: ['combat', 'prayer', 'stats'],
   quests: ['quests', 'achievements', 'story'],
@@ -227,6 +227,7 @@ export class UI {
       modalWindow: id('modal-window'),
       modalTitle: id('modal-title'),
       modalBody: id('modal-body'),
+      modalBack: id('modal-back'),
       modalClose: id('modal-close'),
       bossBar: id('boss-bar'),
       bossBarName: id('boss-bar-name'),
@@ -254,11 +255,10 @@ export class UI {
     this.minimapCtx = this.el.minimap.getContext('2d');
 
     // Tab buttons: the mascot icon plus a short label, so each tab is easy to find.
-    const TAB_LABELS = { inventory: 'Bag', skills: 'Skills', combat: 'Combat', quests: 'Journal', settings: 'Settings' };
+    const TAB_LABELS = { inventory: 'Bag', equipment: 'Gear', skills: 'Skills', combat: 'Combat', quests: 'Journal', settings: 'Settings' };
     document.querySelectorAll('#panel-tabs .tab-btn').forEach((b) => {
       const view = b.dataset.view, key = PANEL_SHORTCUTS[view];
-      b.innerHTML = tabIconSVG(view, 32) + `<span class="tab-label">${TAB_LABELS[view] || ''}</span>`
-        + `<kbd class="panel-key" aria-hidden="true">${key}</kbd>`;
+      b.innerHTML = tabIconSVG(view, 32) + `<span class="tab-label">${TAB_LABELS[view] || ''}</span>`;
       b.setAttribute('aria-label', TAB_LABELS[view] || view);
       b.title = `${b.title} (${key})`;
       showShortcutHint(b, this.game, key);
@@ -280,22 +280,22 @@ export class UI {
     this.el.panelTitle = document.getElementById('panel-title');
     this.el.panelCollapse = document.getElementById('panel-collapse');
     this.el.panelMenu = document.getElementById('panel-menu');
+    this.el.panelPin = document.getElementById('panel-pin');
     this.el.sidepanel = document.getElementById('sidepanel');
     // Its window size: Normal / Large / Extra large / Full height, the − / + buttons and the grips (panelsize.js).
     this.panelSize = new PanelSizer(this.el.sidepanel, this.el.panelHead);
     this._setPanelTitle('inventory');
-    // Touch and small windows let the active tab fold the menu on a second tap.
     if (typeof matchMedia === 'function') {
       this._touchLayout = matchMedia('(pointer: coarse)');
-      const mq = matchMedia(COMPACT_MENU);
-      const set = () => this.el.sidepanel?.classList.toggle('compact-ui', mq.matches);
-      set(); mq.addEventListener?.('change', set);
+      const compact = matchMedia(COMPACT_MENU);
+      const set = () => this.el.sidepanel.classList.toggle('compact-ui', compact.matches);
+      set();
+      compact.addEventListener?.('change', set);
     }
     this._initCollapsibles();
 
     this._bindTabs();
-    // The Bag tab opens on whichever of Bag / Gear it showed last time.
-    this._showPanelView(PANEL_TABS.inventory.includes(this._subView?.inventory) ? this._subView.inventory : 'inventory');
+    this._showPanelView('inventory');
     this._bindChatTabs();
     this._buildCombatPanel();
     this._buildPrayerPanel();
@@ -369,6 +369,7 @@ export class UI {
       portrait.title = 'Look it up in the Monster Codex';
       portrait.addEventListener('click', () => { if (this._bossPortraitFor) this.openBestiary(this._bossPortraitFor.npcId); });
     }
+    this.el.modalBack?.addEventListener('click', () => this.modal?.back?.());
     this.el.modalClose.addEventListener('click', () => this.closeModal());
     initWindowEase(this);   // a tap outside closes the window (and walks there); swipe the title down (windowease.js)
     document.addEventListener('mousedown', (e) => {
@@ -400,7 +401,7 @@ export class UI {
     this.bus.on('tick', () => this.lane.placeSoon());
     this.bus.on('tick', () => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
-    this.compactHud = new CompactHud(this);   // Auto caption, quiet chat, area name on arrival (compacthud.js)
+    this.compactHud = new CompactHud(this);   // Auto status and quiet chat (compacthud.js)
     this.haptics = new Haptics(this.game).attach();   // short buzzes on the big moments (haptics.js)
     this.immersiveHud = new ImmersiveHud(this);   // the HUD fades while you explore (immersivehud.js)
     this.cmdSearch = new CmdSearch(this);   // the / or Ctrl+K search box (cmdsearch.js)
@@ -413,10 +414,6 @@ export class UI {
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', () => this.scheduleInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)
-    // Loot landing: the Bag tab (or the phone's folded menu button) gives a little hop.
-    this.bus.on('sfx', (n) => {
-      if (n === 'pickup' || n === 'gather:farming' || n === 'interact:stall') this._soon('lootBump', () => this._lootBump());
-    });
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
     this.bus.on('equipment', () => { this._soon('equipment', () => this.renderEquipment()); this._soon('combat', () => this.renderCombatPanel()); this.scheduleInventory(); });
     // Busy events (every hit gives XP, adrenaline, rhythm) only mark a panel to
@@ -656,19 +653,20 @@ export class UI {
   // with its own on/off and a one-line status. Runs every tick.
   renderAutoBattle() {
     const g = this.game;
-    const modes = [['auto-battle-btn', g.autoBattle, () => g.autoStatus()],
-      ['auto-gather-btn', g.autoGather, () => g.autoGatherStatus()],
-      ['auto-quest-btn', g.autoQuest, () => g.autoQuestStatus()]];
+    const modes = [['battle', g.autoBattle, () => g.autoStatus()],
+      ['gather', g.autoGather, () => g.autoGatherStatus()],
+      ['quest', g.autoQuest, () => g.autoQuestStatus()]];
     this.el.autoBtns ||= {};
-    for (const [id, on, status] of modes) {
-      const btn = this.el.autoBtns[id] || (this.el.autoBtns[id] = document.getElementById(id));
+    this._autoStatuses ||= {};
+    for (const [mode, on, status] of modes) {
+      const text = on ? status() : 'Off';
+      this._autoStatuses[mode] = text;
+      const btn = this.el.autoBtns[mode] || (this.el.autoBtns[mode] = document.getElementById(`auto-${mode}-btn`));
       if (!btn) continue;
       btn.classList.toggle('active', on);
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      const st = btn.querySelector('.ab-status');
-      const text = status();
-      setText(st, text);
+      setText(btn.querySelector('.ab-status'), text);
     }
   }
 
@@ -769,48 +767,56 @@ export class UI {
     const g = this.game;
     if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
     const rows = [];
-    const activeQuest = (q) => g.quests[q.id]?.state === 'active';
-    const quest = QUESTS.find((q) => q.id === g.autoQuestId && activeQuest(q)) || QUESTS.find(activeQuest);
-    if (quest) {
-      const progress = quest.progress?.(g);
-      rows.push(`<div class="trk-row"><span class="trk-ic trk-quest">!</span>${escapeHtml(quest.name)}${progress ? ` <span class="trk-prog">${escapeHtml(progress)}</span>` : ''}</div>`);
-    }
-    if (g.slayer && g.slayer.task) {
-      const t = g.slayer.task;
-      rows.push(`<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`);
-    }
-    rows.push(...eventTrackerRows(this));     // a world event under way
-    const next = whatNextTrackerRows(this);  // the first "What next?" goal, tap to start (whatnextui.js)
-    if (this._wnTrack?.goal?.kind === 'journey') rows.unshift(...next);
-    else rows.push(...next);
-    // Today's unfinished bounties (up to two), each with a pointer to the nearest target.
-    for (const t of (g.bounties?.list || []).filter((x) => !x.done).slice(0, 2)) {
-      rows.push(`<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`);
-    }
-    rows.push(...contractTrackerRows(this));   // today's Pest Control contracts
-    rows.push(...lifeTrackerRows(this));       // a gathering streak, today's skilling contracts (lifeskillui.js)
-    const xb = g.xpBreakdown();
-    if (xb.total > 1.001) {
-      const parts = [];
-      if (xb.wildLevel) parts.push(`Wild lvl ${xb.wildLevel}`);
-      if (xb.streakKills > 1) parts.push(`streak ${xb.streakKills}`);
-      if (xb.night > 1) parts.push('night');
-      if (xb.blessed > 1) parts.push('blessed');
-      rows.push(`<div class="trk-row trk-xp"><span class="trk-ic">&#10022;</span><b>XP &times;${xb.total.toFixed(2)}</b> <span class="trk-prog">${parts.join(' · ')}</span></div>`);
-    }
+    const add = (id, label, html) => { if (html) rows.push({ id, label, html }); };
+    const [boss] = bossTrackRows(this);
+    const bossId = boss ? `boss:${g.bossTrack.id}` : null;
+    if (boss) add(bossId, 'Boss route', boss);
+
     const plan = craftingChecklist(g);
+    const planId = plan ? `craft:${plan.pin.key}` : null;
     if (plan) {
-      const name = escapeHtml(getItem(plan.recipe.output.id).name);
-      rows.unshift(`<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${name}"><span class="trk-ic" aria-hidden="true">&#9733;</span><b>${name}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
+      const name = getItem(plan.recipe.output.id).name;
+      add(planId, `Crafting · ${name}`, `<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${escapeHtml(name)}"><span class="trk-ic" aria-hidden="true">&#9733;</span><b>${escapeHtml(name)}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
     }
-    rows.unshift(...bossTrackRows(this));   // a boss you set off for (Go): on top until you get there (bossfinderui.js)
+
+    const [next] = whatNextTrackerRows(this);
+    const goal = this._wnTrack?.goal;
+    const starter = !plan && !boss && !!this._starterHud && goal?.kind === 'journey';
+    if (starter) add(`next:${goal.key}`, 'Your first quest', next);
+    const activeQuests = QUESTS.filter((q) => g.quests[q.id]?.state === 'active');
+    activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
+    for (const quest of activeQuests) {
+      const progress = quest.progress?.(g);
+      add(`quest:${quest.id}`, quest.name, `<div class="trk-row"><span class="trk-ic trk-quest">!</span>${escapeHtml(quest.name)}${progress ? ` <span class="trk-prog">${escapeHtml(progress)}</span>` : ''}</div>`);
+    }
+    if (g.slayer?.task) {
+      const t = g.slayer.task;
+      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`);
+    }
+    const event = g.worldEvents?.active;
+    if (event) add(`event:${event.kind}:${event.x},${event.y}`, event.name, eventTrackerRows(this)[0]);
+    if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
+    for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`);
+    }
+    rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
+
+    // Starting a boss route or pinning a recipe is itself a choice to track it.
+    if (bossId && bossId !== this._trkBoss) this._trkChoice = bossId;
+    else if (planId && planId !== this._trkPlan) this._trkChoice = planId;
+    this._trkBoss = bossId;
+    this._trkPlan = planId;
+    const selected = rows.findIndex((row) => row.id === this._trkChoice);
+    if (selected < 0) this._trkChoice = null;
+    this._trkObjectives = rows;
+    this._trkPrimary = rows[starter ? 0 : Math.max(0, selected)]?.id;
+
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
       el.addEventListener?.('click', (e) => {
         if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
-        // "+N more" shows every row (and "Show less" puts them away again).
-        if (e.target.closest?.('.trk-more')) { this._trkOpen = !this._trkOpen; this.renderTracker(); return; }
+        if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
         if (!e.target.closest?.('.trk-fold')) return;
         this._trkFolded = !this._trkFolded;
         saveTrackerFolded(this._trkFolded);
@@ -819,22 +825,35 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const starter = !plan && !g.bossTrack && !!this._starterHud && this._wnTrack?.goal?.kind === 'journey';
-    const html = trackerHTML(rows, this._trkFolded, { max: 1, open: !!this._trkOpen, starter });
+    const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { selected, starter });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
-      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-rows'].find((cls) => active.classList.contains(cls));
-      const scrollTop = el.querySelector?.('.trk-rows')?.scrollTop || 0;
+      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop'].find((cls) => active.classList.contains(cls));
       this._trkHTML = html;
       el.innerHTML = html;
-      const scroller = scrollTop && el.querySelector('.trk-rows');
-      if (scroller) scroller.scrollTop = scrollTop;
       if (focused) (el.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
     }
     el.classList.toggle('hidden', rows.length === 0);
     el.classList.toggle('folded', !!this._trkFolded);
     el.classList.toggle('starter-objective', starter && !this._trkFolded);
-    el.classList.toggle('show-details', !starter && !this._trkFolded && !!this._trkOpen && rows.length > 1);
+  }
+
+  openObjectivePicker() {
+    const render = (body) => {
+      body.innerHTML = '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
+        const primary = id === this._trkPrimary;
+        return `<button type="button" data-objective="${escapeHtml(id)}" aria-pressed="${primary}">${escapeHtml(label)}</button>`;
+      }).join('') + '</div>';
+      body.onclick = (event) => {
+        const id = event.target.closest?.('[data-objective]')?.dataset.objective;
+        if (!id) return;
+        if (!this._trkObjectives.some((row) => row.id === id) && this._trkObjectives.length) { render(body); return; }
+        this._trkChoice = id;
+        this.closeModal();
+        this.renderTracker();
+      };
+    };
+    this.openModal('Track an objective', render);
   }
 
   /** Arrow + distance from the player to the nearest living monster matching `pred`.
@@ -900,15 +919,35 @@ export class UI {
       this._collapseApply.panel(false);
       this.el.sidepanel.querySelector('.tab-btn.active')?.focus({ preventScroll: true });
     });
+    const pin = this.el.panelPin;
+    const showPin = () => {
+      const pinned = !!this._collapse.panelPinned;
+      this.el.sidepanel.classList.toggle('panel-pinned', pinned);
+      pin?.setAttribute('aria-pressed', String(pinned));
+    };
+    showPin();
+    pin?.addEventListener('click', () => {
+      this._collapse.panelPinned = !this._collapse.panelPinned;
+      showPin();
+      this._saveCollapse();
+    });
+    // The world tap still goes through to movement or the tapped object.
+    for (const target of [id('game-canvas'), id('joystick')]) {
+      target?.addEventListener('pointerdown', () => {
+        const panel = this.el.sidepanel;
+        if (!this._collapse.panelPinned && !panel.classList.contains('collapsed')) this._collapseApply.panel(true);
+      });
+    }
   }
 
   _wireCollapse(key, panel, btn, label) {
     if (!panel || !btn) return;
     let wired = false;
     const apply = (collapsed) => {
+      const foldingPanel = key === 'panel' && collapsed && !panel.classList.contains('collapsed');
       if (key === 'panel') this.xpHud?.closeTip();
-      const focusMenu = key === 'panel' && collapsed && this._touchLayout?.matches
-        && panel.contains(panel.ownerDocument?.activeElement);
+      if (foldingPanel) this.winMem?.panelFold();
+      const focusMenu = foldingPanel && panel.contains(panel.ownerDocument?.activeElement);
       const focusLog = key === 'chat' && collapsed && panel.ownerDocument?.activeElement && panel.contains(panel.ownerDocument.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
       if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
@@ -916,7 +955,10 @@ export class UI {
       if (collapsed) panel.classList.remove('sheet-full');   // a phone sheet always reopens at half height
       if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
-      if (key === 'panel' && !collapsed) this._catchUpPanels();   // and so did the Gear, Combat, Journal and Awards views
+      if (key === 'panel' && !collapsed) {
+        this._catchUpPanels();
+        this.winMem?.panelUnfold();
+      }
       if (key === 'chat' && collapsed && this.el?.chatTitle) this._renderChatTitle();
       if (key === 'chat' && !collapsed) this._drawChat(!!this._combatHud);
       btn.innerHTML = glyphArtHTML('ui-collapse', collapsed ? '&#9656;' : '&#9662;', 16); // ▸ collapsed / ▾ expanded (the painted chevron turns, styles/compact.css)
@@ -924,14 +966,17 @@ export class UI {
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
-      if (focusMenu) this.el.panelMenu?.focus({ preventScroll: true });
+      if (key === 'panel') this.el.panelMenu?.setAttribute('aria-expanded', String(!collapsed));
+      if (focusMenu) {
+        const focus = this._touchLayout?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
+        focus?.focus({ preventScroll: true });
+      }
       if (focusLog) btn.focus({ preventScroll: true });
       this.lane?.placeSoon?.();
     };
-    // Start with the activity log closed. Small windows fold the side panel too.
-    const compact = typeof matchMedia === 'function' && matchMedia(COMPACT_MENU).matches;
-    if (this._collapse[key] === undefined && (key === 'chat' || (compact && key === 'panel'))) this._collapse[key] = true;
-    apply(!!this._collapse[key]);
+    // Start with just the menu shortcuts and the folded activity log.
+    if (key === 'chat') this._collapse.chat ??= true;
+    apply(this._collapse[key] ?? (key === 'panel'));
     wired = true;
     this._collapseApply = this._collapseApply || {};
     this._collapseApply[key] = (c) => { this._collapse[key] = c; apply(c); this._saveCollapse(); };
@@ -1127,12 +1172,19 @@ export class UI {
     this._collapseApply?.panel?.(!p.classList.contains('collapsed'));
   }
 
+  _closeSidePanel() {
+    const panel = this.el.sidepanel;
+    if (!panel || panel.classList.contains('collapsed')) return false;
+    if (this._collapse.panelPinned && !panel.contains(panel.ownerDocument?.activeElement)) return false;
+    this._collapseApply.panel(true);
+    return true;
+  }
+
   _loadCollapse() {
     let c;
     try { c = JSON.parse(localStorage.getItem('ss_ui_collapse')) || {}; } catch { c = {}; }
-    // For a day, laptops started with the side panel folded, and that fold
-    // could be saved without the player choosing it (it read as the menu
-    // vanishing). Clear it once, so the menu opens; later choices are kept.
+    // Reset the old panel default once when upgrading to the shortcut dock.
+    // The minimap and log keep their saved layouts.
     if (c.v !== COLLAPSE_V) { delete c.panel; c.v = COLLAPSE_V; }
     return c;
   }
@@ -1145,6 +1197,7 @@ export class UI {
     const tabs = document.querySelectorAll('#panel-tabs .tab-btn');
     // The sub-tab each tab last showed, remembered per viewer (it is only a convenience).
     try { this._subView = JSON.parse(localStorage.getItem('ss_ui_subtab')) || {}; } catch { this._subView = {}; }
+    this._legacyBagView = this._subView.inventory === 'equipment';
     tabs.forEach((btn) => {
       btn.addEventListener('click', () => {
         this._dropTips();   // switching tabs never leaves an item's description behind
@@ -1156,12 +1209,15 @@ export class UI {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const quick = this._tabTap?.btn === btn && now - this._tabTap.t < 450;
         this._tabTap = { btn, t: now };
-        if (folded) this._collapseApply?.panel?.(false);
-        else if (btn.classList.contains('active') && panel?.classList.contains('compact-ui')) { if (!quick) this._collapseApply?.panel?.(true); return; }
+        if (!folded && btn.classList.contains('active')) {
+          if (!quick) this._collapseApply?.panel?.(true);
+          return;
+        }
         tabs.forEach((b) => b.classList.toggle('active', b === btn));
         const tab = btn.dataset.view;
         const views = PANEL_TABS[tab] || [tab];
         this._showPanelView(views.includes(this._subView?.[tab]) ? this._subView[tab] : views[0]);
+        if (folded) this._collapseApply?.panel?.(false);
       });
     });
   }
@@ -1207,7 +1263,7 @@ export class UI {
   _fullForBag() {
     const p = this.el?.sidepanel;
     if (!p || p.classList.contains('collapsed') || !p.classList.contains('compact-ui')) return;
-    if (['inventory', 'skills'].includes(tabOfView(this._panelView))) p.classList.add('sheet-full');
+    if (['inventory', 'equipment', 'skills'].includes(this._panelView)) p.classList.add('sheet-full');
   }
 
   /** True while `el`, inside a side-panel view, can't be seen: the panel is
@@ -1290,8 +1346,8 @@ export class UI {
     const tab = tabOfView(view);
     if (!tab) return;
     document.querySelectorAll('#panel-tabs .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === tab));
-    if (document.getElementById('sidepanel')?.classList.contains('collapsed')) this._collapseApply?.panel?.(false);
     this._showPanelView(view);
+    if (document.getElementById('sidepanel')?.classList.contains('collapsed')) this._collapseApply?.panel?.(false);
   }
 
   _bindChatTabs() {
@@ -1340,32 +1396,12 @@ export class UI {
     if (key === this._regionKey) return;
     this._regionKey = key;
     const wild = wildLevel > 0;
-    const visual = districtVisual(name);
+    const caption = wild ? `${name} (Lvl ${wildLevel})` : name;
     for (const label of [this.el.region, this.el.minimapRegion]) {
-      if (!label?.style) continue;
-      if (visual) {
-        label.style.setProperty('--district-ink', visual[0]);
-        label.style.setProperty('--district-paper', visual[1]);
-      } else {
-        label.style.removeProperty('--district-ink');
-        label.style.removeProperty('--district-paper');
-      }
-    }
-    if (this.el.region) {
-      const [, , feature, art] = visual || [];
-      const badge = art ? `<img class="district-art" alt="" src="assets/world/${art}">` : '<span class="loc-pin" aria-hidden="true">&#128205;</span>';
-      this.el.region.innerHTML = `<span class="district-caption"><span class="district-medallion" aria-hidden="true">${badge}</span>` +
-        `<span class="district-text"><b class="district-name">${escapeHtml(name)}` +
-        (wild ? ` <span class="wild-lvl">Lvl ${wildLevel}</span>` : '') + '</b>' +
-        (feature ? `<small>${escapeHtml(feature)}</small>` : '') + '</span></span>';
-      this.el.region.classList.toggle('wild', wild);
-    }
-    if (this.el.minimapRegion) {
-      const label = wild ? `${name} (Lvl ${wildLevel})` : name;
-      this.el.minimapRegion.textContent = label;
-      this.el.minimapRegion.classList.toggle('wild', wild);
-      // A long name ("The Wilderness (Lvl 3)") ran over the HP orb: set smaller (minimap.css).
-      this.el.minimapRegion.classList.toggle('long', label.length > MINIMAP_LONG_NAME);
+      if (!label) continue;
+      label.textContent = caption;
+      label.classList.toggle('wild', wild);
+      label.classList.toggle('long', caption.length > MINIMAP_LONG_NAME);
     }
   }
 
@@ -2727,23 +2763,7 @@ export class UI {
       list.addEventListener('click', (event) => {
         const link = event.target.closest('[data-guide-item]');
         if (!link) return;
-        const id = link.dataset.guideItem;
-        const scrollTop = body.scrollTop;
-        const statsOpen = intro.querySelector('details').open;
-        openEntry(this, 'item', id, { backToGearGuide: () => {
-          this.openModal('Gear Guide', render);
-          body.querySelector('.gear-intro details').open = statsOpen;
-          body.scrollTop = scrollTop;
-          const itemLink = body.querySelector(`[data-guide-item="${CSS.escape(id)}"]`);
-          itemLink?.focus({ preventScroll: true });
-          // Keep the selected item visible after the modal lays out the guide again.
-          const restoreScroll = () => {
-            if (!itemLink?.isConnected) return;
-            body.scrollTop = scrollTop;
-            itemLink.scrollIntoView({ block: 'nearest' });
-          };
-          if (!afterLayout(restoreScroll)) requestAnimationFrame(restoreScroll);
-        } });
+        openEntry(this, 'item', link.dataset.guideItem, { back: this.rememberModal(link), backLabel: 'Gear Guide' });
       });
       // Start the list at the piece you're wearing, so the next upgrades sit just above it.
       const mine = list.querySelector('.is-worn');
@@ -3794,7 +3814,7 @@ export class UI {
     // Clear the default desktop Bag when the player has chosen what to do.
     // An explicitly used or remembered panel keeps the player's layout.
     if (!this._starterBagTouched && this._collapse.panel === undefined && this._panelView === 'inventory'
-      && !this.el.sidepanel?.classList.contains('compact-ui')) this._collapseApply.panel(true);
+      && !this.el.sidepanel?.classList.contains('collapsed')) this._collapseApply.panel(true);
     this._minimalHudTick();
   }
 
@@ -4438,17 +4458,6 @@ export class UI {
     q.clear();
   }
 
-  /** Loot just went into the bag: hop the Bag tab if it shows, else the
-   *  phone's folded menu button (it shows one tab: the way to the bag). */
-  _lootBump() {
-    if (typeof document === 'undefined') return;
-    const tabs = document.querySelectorAll('#panel-tabs .tab-btn');
-    const bag = [...tabs].find((b) => b.dataset.view === 'inventory' && b.offsetParent !== null);
-    const btn = bag || [...tabs].find((b) => b.offsetParent !== null && b.classList.contains('active'))
-      || (this.el.panelMenu?.offsetParent ? this.el.panelMenu : null);
-    if (btn) bump(btn, 'ui-bump', this.game);
-  }
-
   // Banners go to the one notification lane (noticelane.js): a small card,
   // a couple at a time, the same one twice shown once as "x2".
   showBanner(html, tag = null) {
@@ -4651,7 +4660,7 @@ export class UI {
   }
 
   // ---------------- Modals ----------------
-  openModal(title, render, { locked = false } = {}) {
+  openModal(title, render, { locked = false, back = null, backLabel = '' } = {}) {
     this._dropTips();
     this.immersiveHud?.wake();   // so does a window or a dialogue, at once
     this.winMem?.leave();   // a window opened from another: remember where that one was
@@ -4660,8 +4669,10 @@ export class UI {
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
     if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
-    this.modal = { title, render, locked };
+    this.modal = { title, render, locked, back, backLabel };
     this.el.modalTitle.textContent = title;
+    this.el.modalBack?.classList.toggle('hidden', locked || !back);
+    this.el.modalBack?.setAttribute?.('aria-label', backLabel ? `Back to ${backLabel}` : 'Back');
     this.el.modalClose?.classList.toggle('hidden', locked);
     this.el.modalOverlay.classList.remove('hidden');
     this.lane?.placeSoon();
@@ -4678,6 +4689,36 @@ export class UI {
     // sections rise in one after another (motion.js; both only visual).
     if (swap) swapIn(this.el.modalBody, this.game);
     else staggerIn(this.el.modalBody, this.game);
+  }
+
+  setModalBack(back, backLabel = '') {
+    if (!this.modal) return;
+    this.modal.back = back;
+    this.modal.backLabel = backLabel;
+    this.el.modalBack?.classList.toggle('hidden', this.modal.locked || !back);
+    this.el.modalBack?.setAttribute?.('aria-label', backLabel ? `Back to ${backLabel}` : 'Back');
+  }
+
+  /** A linked window can return to the same controls and scroll position. */
+  rememberModal(trigger) {
+    const modal = this.modal, body = this.el.modalBody;
+    if (!modal || modal.locked || !body) return;
+    const nodes = [...body.childNodes], scroll = body.scrollTop;
+    const opener = trigger || body.ownerDocument?.activeElement;
+    const viewport = this._mapViewport;
+    return () => {
+      this.openModal(modal.title, (body) => {
+        this.modal = modal;
+        body.replaceChildren(...nodes);
+      }, { back: modal.back, backLabel: modal.backLabel });
+      if (viewport) {
+        this._mapViewport = viewport;
+        viewport.resume();
+      }
+      modal.resume?.();
+      body.scrollTop = scroll;
+      if (opener && body.contains(opener)) opener.focus?.({ preventScroll: true });
+    };
   }
 
   /** One-time, non-dismissible prompt: pick a job class. A new character gets its
@@ -4871,6 +4912,7 @@ export class UI {
     // Removed cells never fire mouseleave, and the hover tip now sits above
     // the modal, so drop it here rather than leave it floating over the game.
     this.hideTooltip();
+    this.el.modalBack?.classList.add('hidden');
     if (this.el.modalClose) this.el.modalClose.classList.remove('hidden');
     const opener = this._modalOpener;
     this._modalOpener = null;
@@ -5147,14 +5189,6 @@ export class UI {
     const render = (body) => {
       this._mapViewport?.destroy();
       body.replaceChildren();
-      if (back) {
-        const returnButton = document.createElement('button');
-        returnButton.type = 'button';
-        returnButton.className = 'wm-go wm-back-to-plan';
-        returnButton.textContent = 'Back to crafting tracker';
-        returnButton.addEventListener('click', back);
-        body.append(returnButton);
-      }
       const switcher = document.createElement('div');
       switcher.className = 'wm-view-switch';
       switcher.setAttribute('role', 'group');
@@ -5182,16 +5216,15 @@ export class UI {
       trips.type = weather.type = 'button';
       setTripLabel();
       weather.textContent = 'Weather and tides';
-      const returnToMap = () => this.openWorldMap(selected, { back, view: mode, local });
-      trips.onclick = () => openTripPlanner(this, returnToMap);
-      weather.onclick = () => openFieldWeather(this, returnToMap);
+      trips.onclick = () => openTripPlanner(this, this.rememberModal(trips));
+      weather.onclick = () => openFieldWeather(this, this.rememberModal(weather));
       // Every boss and where it lives, a tap from the map (bossfinderui.js).
       const bosses = document.createElement('button');
       bosses.type = 'button';
       bosses.className = 'wm-bossfinder';
       bosses.textContent = 'Boss Finder';
       bosses.title = `Open Boss Finder (${BOSS_FINDER_SHORTCUT})`;
-      bosses.onclick = () => this.openBossFinder?.();
+      bosses.onclick = () => this.openBossFinder?.({ back: this.rememberModal(bosses), backLabel: 'World Map' });
       tools.append(trips, weather, bosses);
       if (mode === 'atlas') {
         const refreshSaved = mountSavedDestinations(body, game, onTravel, (target) => mapTravelWarning(game, target),
@@ -5217,8 +5250,9 @@ export class UI {
         });
       }
       body.append(tools);
+      this.modal.resume = () => { setTripLabel(); this._mapViewport?.refreshFavourite?.(); };
     };
-    this.openModal('World Map — Singapore', render);
+    this.openModal('World Map — Singapore', render, { back });
     this.modal.kind = 'worldmap';
   }
 

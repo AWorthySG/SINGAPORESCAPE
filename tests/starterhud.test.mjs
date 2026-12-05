@@ -25,7 +25,7 @@ test('choosing a first task folds only an untouched default desktop Bag', () => 
     const ui = {
       game, _starterHud: starter, _starterBagTouched: touched, _panelView: 'inventory',
       _collapse: { panel: preference }, _collapseApply: { panel: (value) => folded.push(value) },
-      el: { sidepanel: { classList: { contains: () => compact } } }, _minimalHudTick() {},
+      el: { sidepanel: { classList: { contains: (name) => name === 'collapsed' && compact } } }, _minimalHudTick() {},
     };
     game.bus.emit = () => UI.prototype._finishStarterHud.call(ui);
     return { game, ui, folded };

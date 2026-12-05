@@ -65,7 +65,7 @@ function reload(g, edit = null) {
 /** A stand-in UI: openModal draws into a fake body that keeps the HTML. */
 function fakeUi(game) {
   const body = { innerHTML: '', scrollTop: 0, querySelector: () => null, insertAdjacentHTML() {} };
-  return { game, body, modal: null, el: {}, closed: 0, openModal(title, render) { this.modal = { title, render }; render(body); }, closeModal() { this.closed++; }, openWorldMap() {} };
+  return { game, body, modal: null, el: {}, closed: 0, openModal(title, render, { back, backLabel } = {}) { this.modal = { title, render, back, backLabel }; render(body); }, closeModal() { this.closed++; }, openWorldMap() {} };
 }
 
 // ---------------- Discovery ----------------
@@ -304,19 +304,18 @@ test('a Gear Guide item opens its acquisition page with a return to the guide', 
   ui.body.querySelector = (selector) => selector === '.ency-wrap' ? wrap : null;
   const press = (dataset) => click({ target: { closest: () => ({ dataset, closest: () => null }) } });
   let returned = false;
-  openEntry(ui, 'item', 'bronze_sword', { backToGearGuide: () => { returned = true; } });
+  openEntry(ui, 'item', 'bronze_sword', { back: () => { returned = true; }, backLabel: 'Gear Guide' });
   assert.equal(ui.modal.title, 'Item Encyclopedia');
   assert.equal(encyState(ui).items.id, 'bronze_sword');
   assert.match(ui.body.innerHTML, /Where it comes from/);
   assert.match(ui.body.innerHTML, /<h4>Made<\/h4>/);
-  assert.match(ui.body.innerHTML, /data-back="gear-guide"/);
+  assert.equal(ui.modal.backLabel, 'Gear Guide');
   press({ back: 'items' });
   assert.equal(encyState(ui).items.id, null);
-  assert.match(ui.body.innerHTML, /data-back="gear-guide"/);
-  press({ back: 'gear-guide' });
+  ui.modal.back();
   assert.ok(returned);
   openEntry(ui, 'item', 'iron_ore');
-  assert.doesNotMatch(ui.body.innerHTML, /data-back="gear-guide"/);
+  assert.equal(ui.modal.back, undefined);
 });
 
 // ---------------- Links ----------------

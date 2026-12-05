@@ -30,6 +30,32 @@
   color: var(--hud-ivory);
 }
 #minimap-panel.collapsed #minimap-dock { display: none; }
+/* The area stays with the minimap, including when only its toggle is shown. */
+#game-root #minimap-panel #region-label { display: none; }
+#game-root #minimap-panel.collapsed #region-label:not(:empty) {
+  display: block;
+  top: 0;
+  left: auto;
+  right: calc(100% + 6px);
+  width: max-content;
+  max-width: min(150px, 34vw);
+  margin: 0;
+  padding: 4px 8px;
+  transform: none;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: var(--hud-shell);
+  color: var(--hud-ivory);
+  font: 850 var(--fs-xs) / 1.2 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+#game-root #minimap-panel.collapsed #region-label.wild { color: #ffc2ad; }
+
 #minimap-panel #minimap-dock #minimap-region {
   position: static;
   margin: 0 0 4px;

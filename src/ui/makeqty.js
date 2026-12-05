@@ -18,10 +18,8 @@ export function makeInputs(kind, recipe) {
 
 export function makeLabel(game, max, verb = 'Make') {
   if (max <= 0) return 'Unavailable';
-  const limit = makeQtyOf(game);
-  if (limit === Infinity) return `${verb} all`;
-  const q = makeCap({ limit });
-  return `${verb} ${q > max ? 'up to ' : ''}${number.format(q)}`;
+  const count = Math.min(max, makeCap({ limit: makeQtyOf(game) }));
+  return `${verb} ${number.format(count)} ${count === 1 ? 'batch' : 'batches'}`;
 }
 
 export function makeQtyRow(game, redraw) {

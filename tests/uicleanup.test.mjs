@@ -14,7 +14,7 @@ import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { TIP_MS } from '../src/ui/tips.js';
-import { trackerHTML, TRACKER_ROWS, TRACKER_ROWS_PHONE } from '../src/ui/hudease.js';
+import { trackerHTML } from '../src/ui/hudease.js';
 import { slotKeyLabel } from '../src/ui/quickbar.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -85,21 +85,16 @@ test('a tip card puts itself away after about six seconds', () => {
 });
 
 // ---------------- Objectives ----------------
-test('the leading objective stays visible while details expand on demand', () => {
+test('the tracker shows one objective and offers to switch only when there are alternatives', () => {
   const rows = [1, 2, 3, 4, 5].map((i) => `<div class="trk-row">Row ${i}</div>`);
-  const short = trackerHTML(rows, false);
-  assert.equal(TRACKER_ROWS, 3);
-  assert.ok(short.includes('Row 3') && !short.includes('Row 4'), 'three rows');
-  assert.match(short, /class="trk-more"[^>]*>\+2 more</);
-  const all = trackerHTML(rows, false, { open: true });
-  assert.ok(all.includes('Row 5') && all.includes('Show less'), 'a tap shows them all');
-  const phone = trackerHTML(rows, false, { max: TRACKER_ROWS_PHONE });
-  assert.ok(phone.includes('Row 2') && !phone.includes('Row 3') && phone.includes('+3 more'), 'two on a phone');
-  const leading = trackerHTML(rows, false, { max: 1 });
-  assert.ok(leading.includes('Row 1') && !leading.includes('Row 2'));
-  assert.match(leading, /aria-expanded="false" aria-controls="tracked-objectives"[^>]*>\+4 more</);
-  assert.match(all, /id="tracked-objectives" class="trk-rows" tabindex="0"/);
-  assert.ok(!trackerHTML(rows.slice(0, 3), false).includes('trk-more'), 'nothing to fold at three');
+  const leading = trackerHTML(rows, false);
+  assert.match(leading, /Row 1/);
+  assert.doesNotMatch(leading, /Row [2-5]/);
+  assert.match(leading, /class="trk-more"[^>]*aria-haspopup="dialog"[^>]*>Switch</);
+  const selected = trackerHTML(rows, false, { selected: 4 });
+  assert.match(selected, /Row 5/);
+  assert.doesNotMatch(selected, /Row [1-4]/);
+  assert.ok(!trackerHTML(rows.slice(0, 1), false).includes('trk-more'), 'nothing to switch to');
   assert.ok(!trackerHTML(rows, true).includes('trk-more'), 'a folded tracker is one line');
 });
 
