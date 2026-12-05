@@ -495,7 +495,7 @@ function migrateDeliveryRider(game, data) {
   if (typeof data.player?.hp === 'number' && data.player.hp > 0) game.player.hp = Math.min(data.player.hp, game.maxHp());
   game.saveSoon = true;
   game.msg('Delivery Riders now fight with Strength. Your previous combat progress carries over to Melee, and your Dexterity points are available to spend again.', 'system');
-  if (converted.size) game.msg('Your old Dancewear and war fan went to the bank. Your current outfit has matching melee gear.', 'system');
+  if (converted.size) game.msg('Your replaced equipment is in the bank. Your current outfit has matching melee gear.', 'system');
 }
 
 function loadFields(game, data) {
