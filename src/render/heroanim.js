@@ -744,6 +744,49 @@ Object.assign(CLIPS, {
   censer: castClip({ gather: 0.36, fling: 0.48, rise: 3 }),
 });
 
+// These casts use the free hand for the reel, thread or page. Both feet
+// settle at the same height, and the projectile leaves on the release key.
+const rodCast = (h, reel = false, heavy = false) => {
+  const coil = h - 0.12;
+  return { shot: true, hits: [h], tracks: {
+    sword: [[0, 0], [coil, heavy ? -1.05 : -0.75], [h, 0.78, 'snap'], [0.77, reel ? -0.26 : 0.52], [1, 0]],
+    strike: [[0, 0], [coil, 0], [h, 1, 'snap'], [0.81, 0.6], [1, 0]],
+    reach: [[0, 0], [h, 4, 'snap'], [0.76, reel ? 0 : 2], [1, 0]],
+    lean: [[0, 0], [coil, heavy ? -0.16 : -0.09], [h, 0.12, 'snap'], [0.77, reel ? -0.09 : 0.06], [1, 0]],
+    bend: [[0, 0], [coil, heavy ? -0.9 : -0.6], [h, 0.34, 'snap'], [0.76, reel ? 0.85 : 0.15], [1, 0]],
+    strike2: [[0, 0], [h, 0], [0.58, reel ? 0.85 : 0.28], [0.83, reel ? 1 : 0.2], [1, 0]],
+    back: reel ? [[0, 0], [h, 0], [0.59, 0.38], [0.71, -0.27], [0.84, 0.38], [1, 0]] : [[0, 0], [1, 0]],
+  } };
+};
+const handCast = (h, thread, heavy = false) => {
+  const coil = h - 0.16;
+  return { shot: true, hits: [h], tracks: {
+    charge: [[0, 0], [coil, 0.85], [h, 0.75], [0.78, 0.4], [1, 0]],
+    cast: [[0, 0], [coil, 0], [h, thread ? 0.75 : 0.45, 'snap'], [0.76, 0.35], [1, 0]],
+    strike2: [[0, 0], [coil, 0.4], [h, 1, 'snap'], [0.74, heavy ? 0.8 : 0.55], [1, 0]],
+    back: [[0, 0], [coil, thread ? -0.1 : 0.36], [h, thread ? 0.65 : 0.35, 'snap'], [0.8, 0.25], [1, 0]],
+    lean: [[0, 0], [coil, heavy ? -0.10 : -0.045], [h, thread ? 0.14 : 0.08, 'snap'], [0.8, 0.03], [1, 0]],
+  } };
+};
+Object.assign(CLIPS, {
+  rod_cast: rodCast(0.44),
+  rod_flick: rodCast(0.34),
+  rod_reel: rodCast(0.40, true),
+  rod_prize: rodCast(0.51, true, true),
+  spool_cast: handCast(0.40, true),
+  spool_stitch: handCast(0.34, true),
+  spool_unpick: handCast(0.47, true, true),
+  workbook_cast: handCast(0.46, false),
+  workbook_example: handCast(0.39, false),
+  workbook_quiz: handCast(0.49, false, true),
+  workbook_marks: handCast(0.53, false, true),
+});
+const PROFESSION_ATTACK_CLIPS = {
+  casting_rod: { flick_cast: 'rod_flick', reel_in: 'rod_reel', prize_catch: 'rod_prize' },
+  thread_spool: { running_stitch: 'spool_stitch', unpick_seam: 'spool_unpick', seam_ripper: 'spool_unpick' },
+  workbook: { worked_example: 'workbook_example', pop_quiz: 'workbook_quiz', full_marks: 'workbook_marks' },
+};
+
 // ---------------- Dual wielding: both hands strike ----------------
 // The main hand acts on sword/strike/reach/arc, the off hand on back (the back
 // arm's swing; negative is forward), strike2, reach2 and arc2. The game deals
@@ -923,8 +966,8 @@ export const WEAPON_CLIP = {
   shortbow: 'bow_quick', longbow: 'bow', crossbow: 'crossbow', pistol: 'pistol_one', rifle: 'rifle',
   staff: 'cast', wand: 'flick', orb: 'orb',
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
-  wok: 'sweep', casting_rod: 'throw_wide', thread_spool: 'flick',
-  delivery_bag: 'smash_light', workbook: 'orb', clipboard: 'slash',
+  wok: 'sweep', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
+  delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'slash',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.
@@ -1252,7 +1295,8 @@ export function heroAnimFrame(game, now) {
   const newAttack = serial ? serial !== st.attackSerial : st.lastSk < 0 || sk < st.lastSk - 0.05 || (st.skillSwing && p.target);
   if (!skillSwing && sk >= 0 && newAttack) {
     st.swings++;
-    startBlow(game, st, weaponClipId(type, dual, st.swings - 1), now, serial);
+    const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual, st.swings - 1);
+    startBlow(game, st, clip, now, serial);
   }
   st.attackSerial = serial;
   st.lastSk = sk;

@@ -30,7 +30,7 @@ const SHADE = '#22304a';   // the sticker ink, as every shadow in the game
 export const SHOT_BASE = 19;
 // Shots that never arc: bullets streak flat, and these spells are beams, a
 // blade falling from above, or a circle on the ground (fxdepth.js spellPose).
-const FLAT_SHOTS = new Set(['bullet']);
+const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'quiz_paper', 'bullet']);
 const GROUNDED_SPELLS = new Set(['grace', 'holyfire', 'wrath', 'ash', 'bloodprice', 'judgement', 'sanctuary', 'radiance']);
 const PLAIN = new Set(['arrow', 'coin', 'shuriken']);
 
@@ -42,7 +42,7 @@ export function throwArc(dist) {
 
 /** Whether a game effect is a shot that should cast a shadow while it flies. */
 export function airborne(e) {
-  if (!e || e.type !== 'projectile' || e.kind === 'rod_hook' || FLAT_SHOTS.has(e.kind)) return false;
+  if (!e || e.type !== 'projectile' || FLAT_SHOTS.has(e.kind)) return false;
   if (PLAIN.has(e.kind)) return true;
   // The bolt waits in the censer before it flies: no shadow to get ahead of it.
   if (e.kind === 'bolt' && e.censer) return false;

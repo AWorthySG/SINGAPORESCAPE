@@ -208,12 +208,25 @@ export function heldMotion(id, opts, hand = 'main') {
       angle: 0.27 * (1 - raised) + recoil * 0.15, raised, recoil, draw, handDraw, twang,
       string: draw > .14 || Math.abs(twang) > .12, loaded: eased((draw - .18) / .32) };
   }
+  const casting = opts.anim?.weapon;
+  if (opts.anim?.kind === 'combat') {
+    if (!off && (type === 'thread_spool' || type === 'workbook')) {
+      const charge = ch.charge || 0, forward = ch.cast || 0;
+      return { turn: 0.48 + charge * 0.48 + forward * 0.16, length: 9 + charge * 1.3,
+        angle: charge * -0.26 + forward * 0.18, raised: forward, recoil: 0 };
+    }
+    if (off && !id && (casting === 'thread_spool' || casting === 'workbook' || casting === 'casting_rod')) {
+      const reach = ch.strike2 || 0;
+      const reel = casting === 'casting_rod';
+      return { turn: -0.50 + reach * (reel ? 2.12 : 2.60) + (calm ? 0 : ch.back || 0),
+        length: 9 + reach * (reel ? 2.8 : 5.3), angle: 0, raised: reach, recoil: 0 };
+    }
+  }
   if (CASTERS.has(type)) {
     const cast = ch?.cast ?? swing, charge = ch?.charge || 0;
     return { turn: side * (0.54 - charge * 0.25 + cast * 0.98 + carry * (1 - cast)),
       length: 9 - charge * 1.3 + cast * 4.5, angle: cast * 0.65 - charge * 0.42, raised: cast, recoil: 0 };
   }
-  const casting = opts.anim?.weapon;
   if (off && !id && (casting === 'wand' || casting === 'orb') && opts.anim.kind === 'combat') {
     // The free hand cups the charge, then opens away from the cast. Once
     // released, the fading charge must not pull the empty hand in again.
@@ -250,14 +263,10 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
     ctx.scale(-1, 1);
     if (motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
   }
-  if (type === 'casting_rod' && rodTip && !off && ctx.getTransform) {
-    // Record the line guide through the weapon, arm, hero and camera transforms.
+  if (type === 'casting_rod' && !off && (rodTip || anim?.kind === 'combat')) {
     const art = id === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
-    const [x, y] = art.tip;
-    heroCanvasPoint(ctx, (x / 160 - gripX) * size, (y / 160 - gripY) * size, rodTip);
-    clipSlackLine(ctx, art.keep, size, gripX, gripY);
-  }
-  ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+    drawCombatRod(ctx, image, art, size, gripX, gripY, (anim?.ch.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
+  } else ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
     const beat = anim?.hits?.[off ? 1 : 0];
@@ -288,6 +297,31 @@ function clipSlackLine(ctx, keep, size, gripX, gripY) {
   }
   ctx.closePath();
   ctx.clip();
+}
+
+// Keep the painted handle and bend only the upper shaft. The tip is sampled
+// in the bent transform so the line stays on the last guide during the cast.
+function drawCombatRod(ctx, image, art, size, gripX, gripY, bend, tip) {
+  ctx.save();
+  const dx = (art.tip[0] / 160 - gripX) * size, dy = (art.tip[1] / 160 - gripY) * size;
+  const angle = Math.atan2(dy, dx), length = Math.hypot(dx, dy), joint = length * 0.56;
+  const piece = (left, right) => {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left, -size, right - left, size * 2); ctx.clip();
+    ctx.rotate(-angle);
+    clipSlackLine(ctx, art.keep, size, gripX, gripY);
+    ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+    ctx.restore();
+  };
+  ctx.rotate(angle);
+  if (Math.abs(bend) > 0.01 && ctx.transform) {
+    piece(-size, joint + 0.35);
+    // Shear the outer shaft around the split so every point on the seam stays put.
+    ctx.transform(1, bend, 0, 1, 0, -bend * joint);
+    piece(joint, size * 2);
+  } else piece(-size, size * 2);
+  if (tip && ctx.getTransform) heroCanvasPoint(ctx, length, 0, tip);
+  ctx.restore();
 }
 
 /** A point on the item sticker in the same coordinates as its grip. */

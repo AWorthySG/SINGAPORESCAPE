@@ -98,7 +98,8 @@ import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
-import { drawRodHook, drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
+import { drawProfessionShot } from './professionShots.js';
+import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
@@ -761,13 +762,15 @@ export class Renderer {
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
-        const sk = game.player.swingProgress();
-        if (sk >= 0 && style === 'magic') this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
-        const castLine = style === 'ranged' && game.weaponType() === 'casting_rod'
+        const sk = game.player.swingProgress(), weapon = game.weaponType();
+        const professionCast = weapon === 'thread_spool' || weapon === 'workbook';
+        if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
+        const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
+          professionHand: professionCast ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: game.player.facing, fx: game.player.faceX, entity: game.player, hurt: heroHurt,
           moving: game.player.isMoving, swingK: sk,
@@ -1482,8 +1485,8 @@ export class Renderer {
       }
       if (e.type !== 'projectile') continue;
       const t = fxProgress(e);
-      if (e.kind === 'rod_hook') {
-        drawRodHook(ctx, e, t, ox, oy, this._rodTip, calm);
+      if (e.kind === 'rod_hook' || e.kind === 'sewing_needle' || e.kind === 'quiz_paper') {
+        drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
         continue;
       }
       const x = e.x + (e.ex - e.x) * t - ox;

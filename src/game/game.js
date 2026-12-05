@@ -124,6 +124,7 @@ import { Pets } from './pets.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
+import { FISHER_BLEED } from '../data/professions.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
@@ -291,10 +292,11 @@ export const SHORTBOW_ARROWS = 3;
 export const WOUNDS = {
   poison: { chance: 0.35, share: 0.06, secs: 8, stacks: 5, color: '#6cc24a', label: 'Poisoned' },
   bleed: { chance: 0.4, share: 0.1, secs: 4, stacks: 3, color: '#d23a3a', label: 'Bleeding' },
+  fisherBleed: { ...FISHER_BLEED, color: '#d23a3a', label: 'Bleeding', exact: true },
   holyfire: { chance: 1, ...Zealot.HOLY_FIRE, color: '#ffc93a', label: 'Holy fire', magic: true, exact: true },   // (zealot.js)
 };
-/** One stack's damage a second: `share` of the hit, at least 1 and whole for a
- *  poison or a bleed, exact for holy fire (WOUNDS.exact, carried over in _tickWounds). */
+/** One stack's damage a second: `share` of the hit. Exact wounds carry
+ *  fractions across seconds rather than rounding each stack up to 1. */
 const woundPerSec = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
 export const WOUND_BY_WEAPON = { dagger: 'poison', claws: 'bleed', censer: 'holyfire' };
 export const SHORTBOW_ARROW_DMG = 0.5;
@@ -1227,7 +1229,7 @@ export class Game {
   }
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
-  _swingToward(attacker, target) {
+  _swingToward(attacker, target, ability = null) {
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
     const dx = to.x - c.x, dy = to.y - c.y;
@@ -1239,6 +1241,7 @@ export class Game {
     if (attacker === this.player) {
       attacker.swingDur = Math.max(120, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;
+      attacker.swingAbility = ability;
     }
     attacker.swing = attacker.swingDur || 240;
     // Turn to face the foe so the sprite isn't swinging backwards.
@@ -3060,7 +3063,7 @@ export class Game {
     // blows, which read as a miss (the owner's call: attacks never miss).
     const slip = dmg > 0 && !opts.aoe ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
-    if (dmg > 0 && !opts.aoe) this._woundFoe(npc, dmg);   // daggers may poison, claws may make it bleed
+    if (dmg > 0 && !opts.aoe) this._woundFoe(npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
       const now = this.playMs || 0, had = openWoundStacks(npc, this.tickCount);
@@ -3368,12 +3371,13 @@ export class Game {
 
   /** Area abilities deal full damage. Signature areas spread 45% of the
    *  main hand's pre-crit damage wherever the class ability did not hit. */
-  _abilityAoe(target, raw, mode, signatureRaw = raw, swept = null) {
+  _abilityAoe(target, raw, mode, signatureRaw = raw, swept = null, quiz = null) {
     const ability = this._abAoe, signature = this._sigAoe;
     this._abAoe = this._sigAoe = 0;
     const radius = Math.max(ability || 0, signature || 0);
     if (!radius || raw <= 0) return;
     const p = this.player, m = this.combatXpMult();
+    let papers = 0;
     for (const o of this.nearbyNpcs()) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
       const distance = chebyshev(o.x, o.y, target.x, target.y);
@@ -3383,6 +3387,10 @@ export class Game {
       if (!(damage > 0)) continue;
       const c = this._aoeCrit(this._aoeShare(damage, target, o));
       const d = Math.min(o.hp, c.dmg);
+      if (quiz && distance <= ability && d > 0 && papers < 3) {
+        this._projectile(o, quiz.tint, 'quiz_paper', 0, false,
+          { origin: quiz.origin, shotDelay: quiz.flight + papers++ * 35, landed: true });
+      }
       o.takeDamage(d);
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
       this.spawnHitSparks(o, '#ffd9a0');
@@ -3581,7 +3589,7 @@ export class Game {
     const fancy = mods.spec || mods.ability;
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     const splashAt = fisherRod && !fancy ? npc.tile() : null;
-    this._swingToward(this.player, npc);
+    this._swingToward(this.player, npc, fisherRod ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
     // of a full arrow (half its old reach is the trade, see items.js).
@@ -3610,7 +3618,10 @@ export class Game {
         : rollHit(effMax);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
-      const flight = this._projectile(npc, (c.crit || fancy) ? '#ffd24a' : tint, shot, shots > 1 ? (i % (spread > 1 ? spread : shots)) - ((spread > 1 ? spread : shots) - 1) / 2 : 0);
+      const shotCrit = c.crit || (!fisherRod && !!fancy);
+      const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
+      const flight = this._projectile(npc, shotCrit ? '#ffd24a' : tint, shot, offset, shotCrit,
+        fisherRod ? { ability: mods.ability?.id, landed: dmg > 0, target: npc } : null);
       firstFlight ??= flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
@@ -3727,10 +3738,14 @@ export class Game {
     if (el.chaos) dmg = Math.max(1, Math.round(dmg * (el.chaos.min + Math.random() * (el.chaos.max - el.chaos.min))));
     const raw = dmg;   // the splash rolls its own crits
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
-    this._swingToward(this.player, npc);
-    // (`el` lets the renderer draw a Priest's beam, falling blade or ground circle, a stored Wrath's swell: render/classfx.js.)
-    this._projectile(npc, (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint, 'bolt', 0, !!(c.crit || fancy),   // the element's colour, brighter and bigger for a crit
-      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: this.weaponType() === 'censer' });
+    const weapon = this.weaponType();
+    const shot = weapon === 'thread_spool' ? 'sewing_needle' : weapon === 'workbook' ? 'quiz_paper' : 'bolt';
+    const ability = mods.ability?.id;
+    this._swingToward(this.player, npc, ability);
+    // The profession shots keep the selected spell's tint and combat effects.
+    const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
+    const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
+      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability, landed: dmg > 0 });
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -3745,7 +3760,9 @@ export class Game {
       this.bus.emit('hp');
     }
     const splashed = dmg > 0 ? this._spellSplash(npc, raw, spell) : 0;
-    this._abilityAoe(npc, raw, 'magic');
+    const quiz = shot === 'quiz_paper' && ability === 'pop_quiz' && mods.ability.aoe
+      ? { origin: npc.renderCenter(), flight, tint: colour } : null;
+    this._abilityAoe(npc, raw, 'magic', raw, null, quiz);
     if (dmg > 0 && el.slowTicks) this._slowFoe(npc, el.slowTicks);   // Water's Tide
     // Fire's Ignite: the burn is a share of the hit before its crit, since every
     // burn tick rolls its own crit (a crit's burn critting again made Fire twice
@@ -3866,8 +3883,21 @@ export class Game {
    *  while. Poison is slow and stacks deep; bleeding is shorter and sharper.
    *  Both get past armour (the damage is already inside). */
   _woundFoe(npc, hit) {
+    if (!npc.alive || npc.hp <= 0) return;
+    if (this.jobClass === 'fisher') {
+      const W = WOUNDS.fisherBleed;
+      const w = npc.wounds || (npc.wounds = {}), list = w.fisherBleed || (w.fisherBleed = []);
+      if (!list.length) {
+        w.fisherBleedRest = 0;
+        this.spawnSparkle(npc, W.color, 5);
+      }
+      if (list.length >= W.stacks) list.shift();
+      list.push({ perSec: woundPerSec(W, hit, W.share), left: W.secs });
+      for (const stack of list) stack.left = W.secs;
+      return;
+    }
     const kind = WOUND_BY_WEAPON[this.weaponType()];
-    if (!kind || !npc.alive || npc.hp <= 0) return;
+    if (!kind) return;
     const W = WOUNDS[kind];
     if (Math.random() >= W.chance) return;
     const w = npc.wounds || (npc.wounds = {});
@@ -3896,7 +3926,7 @@ export class Game {
           const list = w[kind];
           if (!list?.length || n.hp <= 0) continue;
           let d = list.reduce((t, s) => t + s.perSec, 0);
-          // An exact burn (holy fire) deals whole points and carries the fraction to the next second.
+          // Exact wounds deal whole points and carry the fraction to the next second.
           if (WOUNDS[kind].exact) { const r = d + (w[kind + 'Rest'] || 0); d = Math.floor(r); w[kind + 'Rest'] = r - d; }
           d = Math.min(n.hp, d);
           for (const s of list) s.left--;
@@ -4047,7 +4077,8 @@ export class Game {
   }
 
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = color === '#ffd24a', extra = null) {
-    const from = this.player.renderCenter();
+    const { origin, ...appearance } = extra || {};
+    const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();
     // `spread` fans a volley (Snapshot, Arrow Storm) so each arrow is visible.
     const off = spread * 5;
@@ -4061,7 +4092,9 @@ export class Game {
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
-    this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6, color, life, maxLife: life,
+    const contact = (kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'quiz_paper') && appearance.landed ? 135 : 0;
+    this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
+      color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
       arc: kind === 'arrow' || kind === 'rod_hook' ? Math.min(22, dist * 0.09) : 0,
       // Which arrows were loosed (bronze ... eternal): the renderer draws each kind its own way.
@@ -4069,7 +4102,7 @@ export class Game {
       crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
       thrown,
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
-      gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...extra });
+      gun: kind === 'bullet' ? (this.weaponType() === 'rifle' ? 'rifle' : 'pistol') : null, ...appearance });
     return life;
   }
 
