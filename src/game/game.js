@@ -3069,7 +3069,8 @@ export class Game {
     dmgM *= CLASS_POWER;   // every class 20% stronger
     const sharedM = dmgM;   // what both hands share
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
-    dmgM *= abM * gearM(gb, (mainPassive?.pierce || 0) + (signature?.pierce || 0)) * (1 + (mainPassive?.damage || 0));
+    const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
+    dmgM *= abM * gearM(gb, (mainPassive?.pierce || 0) + (signature?.pierce || 0) + spellPierce) * (1 + (mainPassive?.damage || 0));
     const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
     perk._echo = mode === 'magic' && bonusHit;
     const hits = Math.min(maxHits, Math.max(spec ? spec.hits || 1 : 1, ab ? ab.hits || 1 : 1)) + (bonusHit && mode !== 'magic' ? 1 : 0);
@@ -3939,13 +3940,14 @@ export class Game {
     const raw = dmg;   // the splash rolls its own crits
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
     const weapon = this.weaponType();
-    const shot = weapon === 'thread_spool' ? 'sewing_needle' : weapon === 'workbook' ? 'quiz_paper' : 'bolt';
     const ability = mods.ability?.id;
-    this._swingToward(this.player, npc, ability);
-    // The profession shots keep the selected spell's tint and combat effects.
+    const visualAbility = ability || (weapon === 'workbook' && mods.spec?.name === 'Pop Quiz' ? 'pop_quiz' : null);
+    const shot = weapon === 'thread_spool' ? 'sewing_needle'
+      : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen') : 'bolt';
+    this._swingToward(this.player, npc, visualAbility);
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
-      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability, landed: dmg > 0 });
+      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 });
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -4292,7 +4294,8 @@ export class Game {
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4) : 240 + Math.abs(spread) * 40;
-    const contact = (kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'quiz_paper') && appearance.landed ? 135 : 0;
+    const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper';
+    const contact = hasContact && appearance.landed ? 135 : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
@@ -6583,7 +6586,8 @@ export class Game {
     // (Your gear's totals and attack interval, looked up once for the whole estimate:
     // auto battle asks this of every champion and attacker near you, after every kill.)
     const gb = this.equipment.bonuses(), iv = this.attackInterval();
-    max *= armourMult(armourOf(def, { champion: n.champion, fightLevel: cl }), gb.pierce, weak);   // its armour
+    const spellPierce = ELEMENTS[sp?.element]?.pierce || 0;
+    max *= armourMult(armourOf(def, { champion: n.champion, fightLevel: cl }), gb.pierce + spellPierce, weak);   // its armour
     // ...and every lasting damage bonus a real hit gets (see _offensiveMods): its
     // weakness and your weapon's race match-up, stats, passive perks and boss
     // damage, Physical / Magic damage bonus %, and any class buff running. Leaving
@@ -6594,7 +6598,7 @@ export class Game {
     max *= bossTypeDmgMult(def, { mode, weaponType: this.weaponType(), interval: iv }) * bossGrazeMult(def, iv);
     // (A spell is judged by its element, not by the staff: see raceMatchup.)
     const race = sp ? elementMatchup(sp.element, raceOf(def, n.npcId)) : this.raceMatchup(n);
-    if (sp) max *= elementMult(race);
+    if (sp) max *= elementMult(race) * (1 + (def.boss || n.champion ? ELEMENTS[sp.element]?.bossStudy || 0 : 0));
     else if (race === 'strong') max *= RACE_BONUS.dmg; else if (race === 'weak') max *= RACE_PENALTY.dmg;
     max *= 1 + (this.attrs[attrForMode(mode)] || 0) * DMG_PER_POINT;
     max *= 1 + (perk.dmg || 0) + this.learning.perks().dmg + (perk.boss || 0) + gb.bossDmg / 100;
@@ -6759,6 +6763,8 @@ export class Game {
       if (el.siphon) v *= 1 + el.siphon * hurt;
       // The Light and Flame paths (classelements.js): their power, and each effect's worth.
       if (el.power) v *= el.power;
+      if (el.bossStudy && (tgt.def.boss || tgt.champion)) v *= 1 + el.bossStudy;
+      if (el.pierce) v *= armourMult(armour, gb.pierce + el.pierce, weak) / armourMult(armour, gb.pierce, weak);
       // Verdict: the foe's missing life from now to its death, about halfway on average.
       if (el.verdict) v *= 1 + el.verdict * (1 + Math.max(0, 1 - tgt.hp / Math.max(1, tgt.maxHp))) / 2;
       // Dazzle and Ward guard you, Consecrate heals: worth a little, more the more hurt you are.

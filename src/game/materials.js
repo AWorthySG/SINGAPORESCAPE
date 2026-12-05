@@ -14,8 +14,9 @@ import { MASTERY_RANKS } from './mastery.js';
 // smelted count: no gear, food, potions, seeds or bones (Prayer has those).
 const ORES = new Set(['copper_ore', 'tin_ore', 'iron_ore', 'coal', 'mithril_ore', 'adamantite_ore', 'runite_ore',
   'gold_ore', 'silver_ore', 'clay', 'limestone', 'sandstone', 'granite', 'laterite', 'quartz', 'ochre_clay',
-  'obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore', 'empyrean_ore']);
-const GEMS = new Set(['sapphire', 'emerald', 'ruby', 'diamond', 'pearl', 'moonstone']);
+  'obsidian_shard', 'orichalcum_ore', 'raw_jade', 'starmetal_ore', 'celestial_crystal', 'eternal_ore', 'empyrean_ore',
+  'brine_clay', 'rough_mandai_garnet']);
+const GEMS = new Set(['sapphire', 'emerald', 'ruby', 'diamond', 'pearl', 'moonstone', 'polished_mandai_garnet']);
 const TROPHIES = new Set(['hornbill_casque', 'qilin_mane',   // Hunter's rarest catches count as hides
   'pangolin_scales', 'colugo_fur', 'tiger_whisker', 'garuda_plume', 'naga_scale', 'sunbird_feather', 'phoenix_ember', 'simurgh_pinions']);
 

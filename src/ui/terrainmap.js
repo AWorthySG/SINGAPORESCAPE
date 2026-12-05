@@ -19,9 +19,11 @@ const FILTERS = [
   { id: 'tree', name: 'Trees', colour: '#95cd72', types: ['tree'] },
   { id: 'rock', name: 'Rocks', colour: '#c6ccd2', types: ['rock'] },
   { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
+  { id: 'forage', name: 'Foraging', colour: '#8aba91', types: ['forage'] },
+  { id: 'dig', name: 'Excavation', colour: '#c3976b', types: ['dig'] },
   { id: 'hunt', name: 'Traps', colour: '#dcac79', types: ['hunt'] },
   { id: 'farm', name: 'Farms', colour: '#c5db80', types: ['farm'] },
-  { id: 'station', name: 'Crafting', colour: '#eab77a', types: ['furnace', 'anvil', 'range', 'craft', 'fletch', 'herblore', 'restore', 'saw', 'kiln', 'build', 'homebench'] },
+  { id: 'station', name: 'Workshops', colour: '#eab77a', types: ['furnace', 'anvil', 'range', 'craft', 'fletch', 'herblore', 'restore', 'saw', 'kiln', 'build', 'homebench', 'islandworkshop'] },
 ];
 const filterByType = new Map(FILTERS.flatMap((f) => (f.types || []).map((type) => [type, f.id])));
 const markerStyle = Object.fromEntries(FILTERS.map((f) => [f.id, f]));

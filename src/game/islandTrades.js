@@ -1,5 +1,6 @@
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
-import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS,
+  REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES } from '../data/islandTrades.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
 import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
@@ -48,8 +49,13 @@ function placeIslandSites(world, groups, supplemental = false) {
       }
     }
   };
-  for (const { objId, sites } of groups) {
-    for (const [x, y] of sites) site(objId, x, y);
+  for (const { objId, sites, id, name } of groups) {
+    const nodes = sites.map(([x, y]) => site(objId, x, y)).filter(Boolean);
+    if (!id || !nodes.length) continue;
+    const [first] = nodes, xs = nodes.map((o) => o.x), ys = nodes.map((o) => o.y);
+    world.groves.push({ id, name, objId, kind: OBJECTS[objId].type === 'rock' ? 'quarry' : 'grove', count: nodes.length,
+      region: world.zoneAt(first.x, first.y)?.name, cx: first.x, cy: first.y,
+      x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
   }
   if (supplemental) return;
 
@@ -83,7 +89,7 @@ export function placeIslandTrades(world) {
 
 // Install new sites after historical scenery and resource placement.
 export function placeSupplementalIslandTrades(world) {
-  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES], true);
+  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES], true);
 }
 
 export function resolveForage(game, { obj }) {

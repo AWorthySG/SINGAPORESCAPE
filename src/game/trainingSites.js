@@ -16,6 +16,8 @@ const SITES = [
     extraBank: { region: 'Kranji Farmlands', rect: [486, 95, 529, 120], anchor: [510, 105] } },
   { id: 'sand_whiting_spot', region: 'Sentosa Beach', rect: [2, 85, 93, 102], anchor: [64, 97] },
   ...DIG_SITES.filter((s) => s.supplemental),
+  { id: 'ubin_grunter_run', region: 'Pulau Ubin', rect: [161, 4, 227, 97], anchor: [216, 71] },
+  { id: 'changi_squid_run', region: 'Changi Coast', rect: [232, 4, 296, 96], anchor: [283, 69] },
 ];
 
 function forEachTile([x0, y0, x1, y1], fn) {

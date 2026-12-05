@@ -30,7 +30,7 @@ const SHADE = '#22304a';   // the sticker ink, as every shadow in the game
 export const SHOT_BASE = 19;
 // Shots that never arc: bullets streak flat, and these spells are beams, a
 // blade falling from above, or a circle on the ground (fxdepth.js spellPose).
-const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'quiz_paper', 'bullet']);
+const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'bullet']);
 const GROUNDED_SPELLS = new Set(['grace', 'holyfire', 'wrath', 'ash', 'bloodprice', 'judgement', 'sanctuary', 'radiance']);
 const PLAIN = new Set(['arrow', 'coin', 'shuriken']);
 

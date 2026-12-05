@@ -4,6 +4,7 @@
 // exist. Higher Slayer level unlocks tougher families.
 import { NPCS, ALL_MONSTER_IDS } from './npcs.js';
 import { BESTIARY_SPECIES } from './bestiary.js';
+import { WILDLIFE } from './wildlife.js';
 
 // Pretty plural names for the families we want to assign (keyed by family slug).
 const FAMILY_NAMES = {
@@ -58,7 +59,8 @@ function buildTasks() {
   return tasks;
 }
 
-export const SLAYER_TASKS = buildTasks();
+export const SLAYER_TASKS = [...buildTasks(), ...WILDLIFE.filter(({ task }) => task)
+  .map(({ family, task }) => ({ family, ...task }))];
 
 /** Tasks the player is high enough Slayer level to be assigned. */
 export function eligibleTasks(slayerLevel) {

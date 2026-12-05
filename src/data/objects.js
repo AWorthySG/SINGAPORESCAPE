@@ -1081,6 +1081,7 @@ export const FISH_SPOTS = {
     ['pomfret_spot', 'White pomfret run', 'Pomfret', 'raw_white_pomfret', 46, 120, 'Flat white pomfret drift by like silver plates.'],
     ['tenggiri_spot', 'Tenggiri run', 'Tenggiri', 'raw_tenggiri', 48, 120, 'Fast tenggiri slice through the open water.'],
     ['longfin_spot', 'Longfin trevally run', 'Longfin', 'raw_longfin_trevally', 50, 125, 'Longfin trevally chase each other round the reef.'],
+    ['ubin_grunter_run', 'Crescent grunter run', 'Grunter', 'raw_crescent_grunter', 51, 153, 'Crescent grunters nose around the sandy channels off Ubin.'],
     ['coral_trout_spot', 'Coral trout run', 'Coral', 'raw_coral_trout', 52, 135, 'Spotted coral trout hide in the reef.'],
     ['rabbitfish_spot', 'Orange-spotted rabbitfish reef', 'Rabbitfish', 'raw_rabbitfish', 56, 194.4, 'Orange-spotted rabbitfish graze around the shallow reef.'],
     ['sand_whiting_spot', 'Sand whiting shallows', 'Sand whiting', 'raw_sand_whiting', 48, 155, 'Silver whiting pick over the sandy bottom on a rising tide.'],
@@ -1088,6 +1089,7 @@ export const FISH_SPOTS = {
     ['cobia_spot', 'Cobia run', 'Cobia', 'raw_cobia', 60, 155, 'A dark cobia shadows the drifting weed.'],
     ['hybrid_grouper_spot', 'Hybrid grouper run', 'Hybrid', 'raw_hybrid_grouper', 62, 160, 'Fat hybrid groupers sulk under the wharf.'],
     ['giant_trevally_spot', 'Giant trevally run', 'GT', 'raw_giant_trevally', 65, 165, 'Giant trevally smash the surface. Hold on tight.'],
+    ['changi_squid_run', 'Longfin squid run', 'Longfin squid', 'raw_longfin_squid', 67, 192, 'Squid hang over the sand and colour the water with clouds of ink.'],
   ],
   cage: [
     ['grouper_spot', 'Grouper reef', 'Grouper', 'raw_grouper', 55, 135, 'Groupers lurk in the reef. Set a lobster pot.'],
@@ -1109,6 +1111,8 @@ for (const [kind, list] of Object.entries(FISH_SPOTS)) {
       catches: [{ id: fish, level, xp, weight: 1 }], examine: `${examine} (Fishing ${level})` };
   }
 }
+Object.assign(OBJECTS.ubin_grunter_run, { art: 'obj-threadfin_spot', tint: 'saturate(.72) brightness(1.14)' });
+Object.assign(OBJECTS.changi_squid_run, { art: 'obj-rod_spot', tint: 'hue-rotate(-19deg) saturate(.72)' });
 
 // Diving's reefs (diving.js): each holds one catch, like a fishing spot, and
 // never runs dry. Their xp is fitted in diving.js, so no tuning below.
@@ -1185,6 +1189,18 @@ for (const { objId, sites, ...seam } of TRADE_MINERALS) {
     respawn: 8,
     examine: 'A bed of clay for the pottery wheel.' };
 }
+OBJECTS.rhu_tree = { ...OBJECTS.sea_apple_tree, name: 'Rhu tree', label: 'Rhu', borrow: 'sea_apple_tree',
+  tint: 'hue-rotate(-16deg) saturate(.65)', gives: 'rhu_logs', level: 46, xp: 117,
+  examine: 'A straight coastal tree with fine, needle-like branchlets. Its timber bends without splitting. (Woodcutting 46)' };
+OBJECTS.damar_tree = { ...OBJECTS.meranti_tree, name: 'Damar tree', label: 'Damar', borrow: 'meranti_tree',
+  tint: 'hue-rotate(15deg) saturate(.86)', gives: 'damar_logs', level: 118, xp: 825,
+  examine: 'Beads of amber resin cling to the trunk of this tall canopy tree. (Woodcutting 118)' };
+OBJECTS.brine_clay_seam = { ...OBJECTS.clay_rock, name: 'Brine clay seam', label: 'Brine clay', borrow: 'clay_rock',
+  tint: 'sepia(.32) brightness(.9)', gives: 'brine_clay', level: 57, xp: 68, ore: '#8a7058',
+  examine: 'Clay veined with salt from the high tide. It fires into salt-glaze jars. (Mining 57)' };
+OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam', label: 'Garnet', borrow: 'quartz_rock',
+  tint: 'sepia(.55) hue-rotate(-22deg) saturate(1.2)', gives: 'rough_mandai_garnet', level: 109, xp: 114, ore: '#87354c',
+  examine: 'Small garnets glint dark red where iron-rich earth has weathered away. (Mining 109)' };
 OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry', borrow: 'oak',
   gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
 for (const [skill, { objId, name, verb }] of Object.entries(TRADE_WORKSHOPS)) {

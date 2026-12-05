@@ -45,6 +45,7 @@ export function castMult(game, npc, element) {
   let m = el.power || 1;
   if (el.verdict && npc?.maxHp > 0) m *= 1 + el.verdict * Math.max(0, Math.min(1, 1 - npc.hp / npc.maxHp));
   if (el.retribution) m *= 1 + wrathBonus(game);
+  if (el.bossStudy && (npc?.def?.boss || npc?.champion)) m *= 1 + el.bossStudy;
   if (el.sacrifice && lifeCost(game, el.sacrifice.life) > 0) m *= 1 + el.sacrifice.dmg;
   return m;
 }

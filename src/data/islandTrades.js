@@ -42,7 +42,26 @@ export const SUPPLEMENTAL_FORAGE_PATCHES = [
   { objId: 'dawnfern_hollow', name: 'Dawnfern hollow', label: 'Dawnfern', level: EMPYREAN_LEVEL, xp: 9700, gives: 'dawnfern_frond', fibre: 'dawn_silk', picks: 8, respawn: 22,
     art: 'obj-coastal_herb_bank', tint: 'hue-rotate(-88deg) saturate(1.35) brightness(1.14)', sites: [[481, 318], [468, 330], [464, 330], [460, 330]] },
 ];
-export const FORAGE_PATCHES = [...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES].sort((a, b) => a.level - b.level);
+export const REGIONAL_FORAGE_PATCHES = [
+  { objId: 'changi_purslane_bank', name: 'Sea purslane bank', label: 'Sea purslane', level: 61, xp: 490,
+    gives: 'sea_purslane', fibre: 'saltgrass_fibre', picks: 8, respawn: 15,
+    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(40deg) saturate(.78)', sites: [[265, 69], [268, 72], [272, 71], [279, 66]] },
+  { objId: 'damar_understory', name: 'Damar understory', label: 'Damar understory', level: 118, xp: 1730,
+    gives: 'glade_ginger', fibre: 'damar_resin', picks: 8, respawn: 18,
+    art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(18deg) brightness(.9)', sites: [[478, 212], [481, 215], [485, 210], [490, 215]] },
+];
+export const FORAGE_PATCHES = [...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES].sort((a, b) => a.level - b.level);
+
+// These anchors are translated onto the Singapore map before placement.
+export const REGIONAL_WORKSITES = [
+  { id: 'ubin_rhu_grove', name: 'Ubin Rhu Grove', objId: 'rhu_tree', sites: [[212, 22], [215, 24], [213, 27], [207, 26], [205, 22], [218, 25]] },
+  { id: 'changi_brine_clay_seams', name: 'Changi Brine Clay Seams', objId: 'brine_clay_seam', sites: [[273, 72], [276, 75], [279, 72], [283, 75], [286, 70], [281, 77]] },
+  { id: 'mandai_damar_stand', name: 'Mandai Damar Stand', objId: 'damar_tree', sites: [[475, 210], [479, 205], [482, 208], [485, 205], [488, 210], [491, 206]] },
+  { id: 'mandai_garnet_cut', name: 'Mandai Garnet Cut', objId: 'mandai_garnet_seam', sites: [[465, 222], [469, 223], [465, 227], [461, 226], [460, 221], [470, 227]] },
+  { objId: 'pottery_wheel', sites: [[263, 55]] },
+  { objId: 'paper_press', sites: [[267, 55]] },
+  { objId: 'tea_counter', sites: [[471, 215]] },
+];
 
 export const TRADE_MINERALS = [
   { objId: 'river_clay_bank', name: 'River clay bank', gives: 'river_clay', level: 20, xp: 31, ore: '#a96649', sites: [[62, 65], [64, 66], [66, 64]] },
@@ -57,6 +76,7 @@ const pottery = [
   { result: 'terracotta_teacup', level: 1, xp: 26, qty: 2, inputs: [['clay', 1]] },
   { result: 'red_clay_teapot', level: 25, xp: 92, qty: 2, inputs: [['river_clay', 2], ['oak_logs', 1]] },
   { result: 'porcelain_tea_cup', level: 55, xp: 235, qty: 2, inputs: [['kaolin', 2], ['coal', 1]] },
+  { result: 'changi_salt_jar', level: 62, xp: 290, qty: 2, inputs: [['brine_clay', 2], ['coal', 1]] },
   { result: 'celadon_tea_jar', level: 95, xp: 530, qty: 3, inputs: [['celadon_clay', 2], ['kaolin', 1], ['fine_ash', 1]] },
 ];
 const tea = [
@@ -66,6 +86,7 @@ const tea = [
   { result: 'coastal_pandan_tea', level: 55, xp: 260, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
   { result: 'finger_lime_tea', level: 70, xp: 380, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
   { result: 'golden_jasmine_tea', level: 95, xp: 560, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
+  { result: 'damar_glade_tea', level: 121, xp: 910, qty: 4, inputs: [['glade_ginger', 2], ['wildflower_honey', 1], ['changi_salt_jar', 1], ['changi_ink_paper', 1]] },
   { result: 'silverleaf_tea', level: 150, xp: 1250, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
   { result: 'sunfruit_tea', level: 275, xp: 2650, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
   { result: 'dawn_lily_tea', level: EMPYREAN_LEVEL, xp: 5100, qty: 4, inputs: [['dawn_lily', 1], ['dawnfern_frond', 2], ['celadon_tea_jar', 1], ['dawn_silk_paper', 1]] },
@@ -75,6 +96,7 @@ const paper = [
   { result: 'rattan_paper', level: 18, xp: 66, qty: 3, inputs: [['rattan_fibre', 2], ['paper_reed', 1]] },
   { result: 'mulberry_paper', level: 22, xp: 84, qty: 3, inputs: [['mulberry_log', 1], ['paper_reed', 2]] },
   { result: 'indigo_paper', level: 55, xp: 215, qty: 3, inputs: [['mulberry_paper', 2], ['cloudleaf', 1], ['butterfly_pea', 1]] },
+  { result: 'changi_ink_paper', level: 65, xp: 297, qty: 3, inputs: [['saltgrass_fibre', 2], ['reef_squid_ink', 1], ['reed_paper', 1]] },
   { result: 'rush_paper', level: 70, xp: 330, qty: 3, inputs: [['rush_fibre', 2], ['mulberry_paper', 1]] },
   { result: 'gilt_paper', level: 95, xp: 495, qty: 3, inputs: [['indigo_paper', 1], ['golden_bark', 2], ['gold_ore', 1]] },
   { result: 'silverreed_paper', level: 150, xp: 1080, qty: 3, inputs: [['silverreed', 2], ['reed_paper', 1]] },
@@ -94,9 +116,20 @@ export const TRADE_DISHES = [
   { result: 'myrtle_quail_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'red_rice', qty: 1 }, { id: 'lemon_myrtle_leaf', qty: 1 }, { id: 'raw_quail', qty: 1 }], level: 28, xp: 160 },
   { result: 'calamansi_trout', inputs: [{ id: 'trout', qty: 1 }, { id: 'calamansi', qty: 1 }, { id: 'beach_pandan', qty: 1 }], level: 40, xp: 195 },
   { result: 'roselle_honey_cake', inputs: [{ id: 'pie_dish', qty: 1 }, { id: 'roselle_calyx', qty: 2 }, { id: 'wildflower_honey', qty: 1 }, { id: 'egg', qty: 1 }], level: 60, xp: 265 },
+  { result: 'ubin_grunter_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'grilled_crescent_grunter', qty: 1 }, { id: 'rice', qty: 1 }, { id: 'calamansi', qty: 1 }], level: 54, xp: 236 },
+  { result: 'changi_purslane_squid', inputs: [{ id: 'changi_salt_jar', qty: 1 }, { id: 'grilled_longfin_squid', qty: 1 }, { id: 'sea_purslane', qty: 2 }], level: 71, xp: 268 },
 ];
 
 export const TRADE_ITEMS = {
+  sea_purslane: ['Sea purslane', '🌿', 95, 0, 0, ['wild_mint', 'saturate(.82) hue-rotate(20deg)']],
+  saltgrass_fibre: ['Saltgrass fibre', '🌾', 88, 0, 0, ['paper_reed', 'hue-rotate(28deg) brightness(1.04)']],
+  glade_ginger: ['Glade ginger', '🫚', 390, 0, 0, ['blue_galangal', 'sepia(.58) brightness(1.12)']],
+  damar_resin: ['Damar resin', '💧', 365, 0, 0, ['sapphire', 'sepia(1) saturate(1.8) hue-rotate(-18deg)']],
+  changi_salt_jar: ['Changi salt-glaze jar', '🏺', 195, 0, 0, ['celadon_tea_jar', 'sepia(.38) saturate(.62)']],
+  changi_ink_paper: ['Changi ink paper', '📜', 120, 0, 0, ['indigo_paper', 'saturate(.47) brightness(.88)']],
+  damar_glade_tea: ['Damar glade tea', '🍵', 870, 84, .28, ['golden_jasmine_tea', 'hue-rotate(28deg) saturate(.75)']],
+  ubin_grunter_rice: ['Ubin grunter rice', '🍚', 282, 36, .16, ['mint_rice_bowl', 'sepia(.25)']],
+  changi_purslane_squid: ['Changi purslane squid', '🍲', 580, 44, .2, ['seafood_stew', 'hue-rotate(18deg) saturate(.72)']],
   wild_mint: ['Wild mint', '🌿', 11], paper_reed: ['Paper reed', '🌾', 10],
   roselle_calyx: ['Roselle calyx', '🌺', 34], beach_pandan: ['Beach pandan', '🌿', 32],
   blue_galangal: ['Blue galangal', '🫚', 90], cloudleaf: ['Cloudleaf', '🌿', 88],

@@ -1141,6 +1141,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
         'changi_scale_pan', 'encrusted_changi_scale_pan', 'changi_enamel_cup', 'encrusted_changi_enamel_cup',
     'changi_stall_hook', 'encrusted_changi_stall_hook', 'mandai_kiln_peel', 'encrusted_mandai_kiln_peel',
     'mandai_clay_vent', 'encrusted_mandai_clay_vent', 'mandai_charcoal_basket', 'encrusted_mandai_charcoal_basket',
+    'carved_net_shuttle', 'encrusted_carved_net_shuttle', 'celadon_mesh_gauge', 'encrusted_celadon_mesh_gauge',
+    'slate_tide_board', 'encrusted_slate_tide_board',
     'encrusted_temasek_coin_hoard', 'surveyors_rain_gauge', 'encrusted_surveyors_rain_gauge',
     'etched_cloud_atlas', 'encrusted_etched_cloud_atlas', 'empyrean_survey_lens', 'encrusted_empyrean_survey_lens',
   ]) ITEM_ART.add(id);

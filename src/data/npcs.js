@@ -629,6 +629,8 @@ for (const w of WILDLIFE) {
     mob.scale = id === w.family ? 0.95 : 1.19;
     mob.examine = `${w.lore} (level ${level})`;
     mob.dropTable.push({ id: w.drop, min: 1, max: 4, weight: 16 });
+    if (w.material) mob.alwaysDrop.push({ id: w.material });
+    if (w.gear) mob.dropTable.push({ id: w.gear, weight: id === w.family ? 2 : 4 });
     _mobs[id] = mob;
     WILDLIFE_MONSTER_IDS.push(id);
   }
