@@ -17,8 +17,8 @@ const fresh = (id) => {
   game.chooseClass(id);
   return game;
 };
-const dummy = (game, id = 'goblin') => {
-  const foe = new NPC(id, game.player.x + 1, game.player.y, 0, {});
+const dummy = (game, id = 'goblin', dx = 1, dy = 0) => {
+  const foe = new NPC(id, game.player.x + dx, game.player.y + dy, 0, {});
   foe.hp = foe.maxHp = 1000000;
   return foe;
 };
@@ -73,6 +73,83 @@ test('Fisher and Tailor cannot carry target-bound points to a new foe', () => {
     assert.equal(professionPoints(g), 0, 'defeated targets lose the resource');
     second.hp = 15;
   }
+});
+
+function fishingArena() {
+  const game = fresh('fisher');
+  const { width, height } = game.world;
+  const place = (dx, dy = 0, id = 'goblin') => dummy(game, id, dx, dy);
+  const terrain = (isBlocked) => { game.pathCfg = () => ({ width, height, isBlocked }); };
+  const distance = ({ x, y }) => Math.max(Math.abs(x - game.player.x), Math.abs(y - game.player.y));
+  terrain(() => false);
+  return { game, place, terrain, distance };
+}
+
+test('a basic casting rod hit splashes and reels nearby foes while gaining one Tension', (t) => {
+  const { game, place, distance } = fishingArena();
+  const target = place(5), sides = [place(5, 1), place(6), place(6, 1)];
+  const fourth = place(7), far = place(5, 3), idleBoss = place(5, -1, 'chilli_crab');
+  game.npcs = [target, fourth, far, idleBoss, ...sides];
+  for (const foe of [...sides, fourth, far]) foe.target = game.player;
+  t.mock.method(Math, 'random', () => 0.8);
+
+  game.doPlayerAttack(target);
+
+  const directDamage = target.maxHp - target.hp;
+  assert.ok(directDamage > 0, 'the main target takes a direct hit');
+  assert.equal(professionPoints(game, target), 1, 'the splash does not build extra Tension');
+  for (const foe of sides) assert.equal(foe.maxHp - foe.hp, Math.max(1, Math.round(directDamage * 0.4)));
+  for (const foe of [fourth, far, idleBoss]) {
+    assert.equal(foe.hp, foe.maxHp, 'foes beyond the splash cap or radius and idle bosses are left alone');
+    assert.equal(foe.moving, false);
+  }
+  for (const foe of [target, ...sides]) {
+    assert.equal(distance(foe.stepTile()), distance(foe) - 1, 'each surviving struck foe reels one step inward');
+    assert.ok(foe.knockDX < 0, 'the impact slides towards the caster');
+    foe.update(foe.moveDuration);
+  }
+  const after = distance(target);
+  game.tickCount++;
+  game.doPlayerAttack(target);
+  assert.equal(distance(target.stepTile()), after - 1, 'the next basic attack reels the same foe again');
+});
+
+test('the casting rod deals damage with no pull through a wall or on anchored enemies', (t) => {
+  const { game, place, terrain } = fishingArena();
+  const { x, y } = game.player;
+  const blocked = place(5), boss = place(2, 0, 'chilli_crab'), champion = place(2, 1), fixed = place(2, -1);
+  champion.makeChampion();
+  fixed.def = { ...fixed.def, fixed: true };
+  terrain((tx, ty) => tx === x + 3 || tx < x - 3 || tx > x + 8 || Math.abs(ty - y) > 3);
+  t.mock.method(Math, 'random', () => 0.8);
+
+  for (const foe of [blocked, boss, champion, fixed]) {
+    game.npcs = [foe];
+    game.doPlayerAttack(foe);
+    assert.ok(foe.hp < foe.maxHp, `${foe.name} still takes damage`);
+    assert.equal(foe.moving, false, `${foe.name} cannot be reeled`);
+  }
+});
+
+test('a Fisher crossbow leaves basic attacks single-target and can still Reel In with Tension', (t) => {
+  const { game, place, distance } = fishingArena();
+  game.equipment.set('weapon', 'bronze_crossbow');
+  const target = place(5), side = place(6);
+  game.npcs = [target, side];
+  game.player.action = { type: 'attack', npc: target };
+  t.mock.method(Math, 'random', () => 0.8);
+
+  game.doPlayerAttack(target);
+  game.tickCount++;
+  game.doPlayerAttack(target);
+  assert.ok(target.hp < target.maxHp);
+  assert.equal(target.moving, false, 'the crossbow has no passive pull');
+  assert.equal(side.hp, side.maxHp, 'the crossbow has no passive splash');
+  assert.equal(professionPoints(game, target), 2);
+  game.adrenaline = 100;
+  game.activateAbility('reel_in');
+  assert.equal(distance(target.stepTile()), distance(target) - 1, 'spending Tension still reels the primary foe');
+  assert.equal(side.hp, side.maxHp);
 });
 
 test('Delivery Rider movement adds Momentum between attacks against the same foe', () => {

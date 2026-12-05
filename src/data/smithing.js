@@ -130,6 +130,11 @@ for (const M of [..._SMETALS, ..._ENDGAME]) {
   SMITH.push({ result: `${M.k}_rounds`, qty: ROUNDS_PER_BAR, bar: `${M.k}_bar`, barCount: 1, level: M.base + 2, xp: M.xp });
 }
 
+// Fisher off-hand gear uses the same metal ladder as the casting rod.
+TOOL_TIERS.forEach(({ metal, level }, i) => {
+  SMITH.push({ result: `${metal}_tackle_box`, bar: `${metal}_bar`, barCount: 2, level: i ? level + 2 : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true });
+});
+
 // ---- Nails for Construction (construction.js): fifteen from a bar, at every bar tier ----
 // At the bar's own level, for four fifths of a bar's XP: a material for
 // Construction, never Smithing's best hour.

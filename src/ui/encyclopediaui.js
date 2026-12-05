@@ -31,9 +31,10 @@ import { regionPageHTML, regionListHTML } from './regionui.js';
 import { forYouHTML } from './foryouui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
 import { correctQuery } from '../game/lookup.js';
-import { STAT_LABELS, swingBeats, tierOf, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
+import { isTackleBox } from '../game/equipment.js';
+import { STAT_LABELS, swingBeats, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
 import { baseGearGame } from '../game/gearscore.js';
-import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
+import { displayGearTier, gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 
 export const ITEM_PAGE = 40;
@@ -139,8 +140,11 @@ export function gearFactsHTML(game, id) {
   const stats = Object.entries(eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k])
     .map(([k, v]) => [`${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))}`, STAT_LABELS[k]]);
   if (eq.slot === 'weapon') stats.push([`${(swingBeats(id) * 0.3).toFixed(1).replace(/\.0$/, '')}s`, 'a swing']);
-  const t = tierOf(id);
-  const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : `${eq.slot} pieces`}` : '';
+  const t = displayGearTier(id);
+  const tackle = isTackleBox(id);
+  const slot = tackle ? 'tackle box' : eq.slot;
+  const kind = eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : tackle ? 'tackle boxes' : `${slot} pieces`;
+  const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${kind}` : '';
   let wear = '';
   if (game?.skills) {
     const m = meetsReq(id, game.skills);
@@ -154,7 +158,7 @@ export function gearFactsHTML(game, id) {
     const worn = cmp.worn ? getItem(cmp.worn).name : '';
     const d = cmp.deltas.length ? ` · ${deltaText(cmp.deltas)}` : '';
     vs = cmp.verdict === 'worn' ? 'You are wearing it.'
-      : cmp.verdict === 'empty' ? `Your ${eq.slot} slot is empty: this would fill it${esc(d)}.`
+      : cmp.verdict === 'empty' ? `Your ${slot} slot is empty: this would fill it${esc(d)}.`
         : cmp.verdict === 'style' ? `A ${STYLE_NAME[weaponStyle(id)] || ''} weapon; your ${esc(worn)} fights another way${esc(d)}.`
           : `Against your ${esc(worn)}: <b class="ency-${cmp.verdict}">${{ upgrade: '▲ better', downgrade: '▼ weaker', same: 'about the same' }[cmp.verdict]}</b>${cmp.otherType ? ' (another weapon type)' : ''}${esc(d)}.`;
   }

@@ -1,4 +1,4 @@
-import { getItem } from '../data/items.js';
+import { ITEMS, getItem } from '../data/items.js';
 import { WEAPON_TYPE_NAMES } from '../data/classes.js';
 import { QUALITY } from './loot.js';
 
@@ -91,6 +91,7 @@ export function masteryType(id) {
 
 /** A gear type's name for the player: "Sword", "Plate body", "Ring". */
 export function masteryTypeName(id) {
+  if (ITEMS[id]?.equip?.tackleBox) return 'Tackle box';
   const [slot, kind] = masteryType(id).split(':');
   if (slot === 'weapon') {
     if (kind === 'tool') return 'Tool';

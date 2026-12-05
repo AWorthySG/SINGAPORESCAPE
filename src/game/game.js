@@ -39,7 +39,7 @@ import {
 import { World } from './world.js';
 import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
-import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand } from './equipment.js';
+import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
 import { NPC } from './npc.js';
@@ -121,7 +121,7 @@ import { Pets } from './pets.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
-import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, tickProfession } from './professionCombat.js';
+import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
 import { PROFESSION_BY_ID } from '../data/professions.js';   // the Monk's Chi and light feet
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
@@ -301,6 +301,9 @@ export const SHORTBOW_ARROW_DMG = 0.5;
 export const SHORTBOW_FAN_TILES = 2;
 export const SHORTBOW_FAN_FOES = 2;
 export const SHORTBOW_FAN_SHARE = 0.3;
+const FISHER_SPLASH_TILES = 2;
+const FISHER_SPLASH_FOES = 3;
+const FISHER_SPLASH_SHARE = 0.4;
 // ...or this share of what killing the monster pays (3 XP per point of its
 // life), whichever is more, so dodging keeps pace with kill XP as you climb.
 export const DODGE_KILL_SHARE = 0.04;
@@ -877,6 +880,7 @@ export class Game {
       }
       const starter = starterWeapon(classId);
       if (!this.equipment.get('weapon')) this.equipment.set('weapon', starter); else this.inventory.add(starter, 1);
+      this._giveFisherTackle();
       if (this.equipment.get('shield') && offhandBlocked(this.equipment.get('weapon'), this.equipment.get('shield'))) this._stowShield();
       this._bankNinjaShield();
       this._giveBowQuiver();
@@ -892,6 +896,7 @@ export class Game {
     if (style === 'ranged') {
       this.equipment.set('weapon', starter);
       if (canDualWield(starter)) this.equipment.set('shield', starter);   // Pistolers and Ninjas start with a pair
+      else if (classId === 'fisher') this._giveFisherTackle();
       else if (takesQuiver(starter)) this.equipment.set('shield', 'bronze_quiver');   // Archers and Rangers start with a quiver
       if (ARMOUR_FAMILY[classId] === 'leather') {   // the Ninja wears scout leather, not hide
         this.equipment.set('head', 'bronze_scout_hood');
@@ -2986,9 +2991,10 @@ export class Game {
       npc.openWounds = n; npc.openWoundsAt = this.tickCount;   // any blow keeps the wounds open
       if (n % 10 === 0 && npc._openWoundsSaid !== n) { npc._openWoundsSaid = n; this.addHitsplat(npc, 0, { text: `Open wounds ×${n}` }); }
     }
+    let professionPull = false;
     if (dmg > 0 && !opts.aoe) {
       Monk.onHit(this);
-      if (this._hand !== 'off') professionHit(this, npc);
+      if (this._hand !== 'off') professionPull = professionHit(this, npc);
     }   // a Monk's blows build Chi (monk.js)
     if (dmg > 0) {
       // A signature rider is earned once by a direct hit on the primary target.
@@ -3045,7 +3051,7 @@ export class Game {
       if (perk.lifesteal) { const p = this.player; const heal = Math.max(1, Math.round(realDmg * perk.lifesteal)); if (p.hp < this.maxHp()) { p.hp = Math.min(this.maxHp(), p.hp + heal); this.bus.emit('hp'); } }
       if (perk.stun && npc.hp > 0 && Math.random() < perk.stun) { npc.windup = 0; npc.attackCooldown = Math.max(npc.attackCooldown || 0, 3); this.addHitsplat(npc, 0, { text: 'Stunned!' }); }
     }
-    if (dmg > 0) this._knock(npc, this.player);
+    if (dmg > 0) this._knock(npc, this.player, (opts.reel || professionPull) && reelIn(this, npc));
     // Effective blows land in gold, resisted ones in grey (unless something else tints them).
     const rm = dmg > 0 && !opts.tint ? this.raceMatchup(npc) : null;
     if (rm) opts = { ...opts, tint: rm === 'strong' ? '#f5b82e' : '#9aa3b2' };
@@ -3253,6 +3259,32 @@ export class Game {
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
       }
+    }
+  }
+
+  /** A casting rod's ordinary splash catches the closest foes around its hook. */
+  _fisherSplash(target, at, raw, style) {
+    const p = this.player, xp = this.combatXpMult(), splash = raw * FISHER_SPLASH_SHARE;
+    const nearby = [];
+    for (const o of this.nearbyNpcs()) {
+      if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
+      const distance = chebyshev(o.x, o.y, at.x, at.y);
+      if (distance <= FISHER_SPLASH_TILES) nearby.push({ o, distance });
+    }
+    nearby.sort((a, b) => a.distance - b.distance);
+    let struck = 0;
+    for (const { o } of nearby) {
+      if (this._aoeSpares(o)) continue;
+      const c = this._aoeCrit(this._aoeShare(splash, target, o));
+      const d = Math.min(o.hp, c.dmg);
+      o.takeDamage(d);
+      if (reelIn(this, o)) this._knock(o, p, true);
+      this.addHitsplat(o, d, { aoe: true, tint: '#7bd9e8', critX: c.critX });
+      this.spawnHitSparks(o, '#b2e8ee');
+      for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * xp);
+      if (!o.target) o.target = p;
+      if (o.hp <= 0) this.killNpc(o);
+      if (++struck === FISHER_SPLASH_FOES) break;
     }
   }
 
@@ -3469,6 +3501,8 @@ export class Game {
     const baseMax = Math.round(max * pr * (wpn.weaponType === 'longbow' ? LONGBOW_DMG : wpn.weaponType === 'rifle' ? RIFLE_DMG : 1));
     const mods = this._offensiveMods(npc, 'ranged');
     const fancy = mods.spec || mods.ability;
+    const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
+    const splashAt = fisherRod && !fancy ? npc.tile() : null;
     this._swingToward(this.player, npc);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
@@ -3500,7 +3534,7 @@ export class Game {
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const flight = this._projectile(npc, (c.crit || fancy) ? '#ffd24a' : tint, shot, shots > 1 ? (i % (spread > 1 ? spread : shots)) - ((spread > 1 ? spread : shots) - 1) / 2 : 0);
       firstFlight ??= flight;
-      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1 });   // each arrow of a spread shows its own number
+      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0'); for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
       total += dmg;
@@ -3508,6 +3542,7 @@ export class Game {
     // After the target's arrows (so its own rolls are just as before), each
     // spread loosed flings its extra arrows into the foes around it.
     if (fan.length && spreads) this._fanArrows(npc, fan, spreads, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style);
+    if (splashAt && raw > 0) this._fisherSplash(npc, splashAt, raw, style);
     // Dual pistols (and shurikens): the off-hand one fires its own shot, with its own power.
     let offRaw = 0;
     if (mods.off && npc.hp > 0) {
@@ -3920,9 +3955,9 @@ export class Game {
     return !t || (t !== 'attack' && !LIFE_SKILL_ACTIONS.has(t));
   }
 
-  _knock(victim, from) {
+  _knock(victim, from, inward = false) {
     const a = victim.renderCenter(), b = from.renderCenter();
-    const dx = a.x - b.x, dy = a.y - b.y, m = Math.hypot(dx, dy) || 1;
+    const dx = a.x - b.x, dy = a.y - b.y, m = (Math.hypot(dx, dy) || 1) * (inward ? -1 : 1);
     victim.knockDX = dx / m; victim.knockDY = dy / m; victim.knock = 160;
   }
 
@@ -6946,7 +6981,7 @@ export class Game {
    *  one, their off-hand is empty and they have never received this grant. */
   _giveBowQuiver() {
     const w = this.equipment.get('weapon');
-    if (!takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
+    if (this.jobClass === 'fisher' || !takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
     this.bowQuiverGiven = true;
     const owns = (id) => this.inventory.has(id) || this.bank?.count?.(id) > 0;
     if (Object.keys(ITEMS).some((id) => /_quiver$/.test(id) && owns(id))) return;
@@ -6955,6 +6990,36 @@ export class Game {
     const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
     this.equipment.set('shield', q);
     this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');
+  }
+
+  /** Issue tackle once and put a Fisher's retired off-hand gear in the pack. */
+  _giveFisherTackle() {
+    if (this.jobClass !== 'fisher') return;
+    const old = this.equipment.get('shield');
+    if (old && !isTackleBox(old)) {
+      const quality = this.equipment.qualityIn('shield');
+      this.equipment.clearSlot('shield');
+      this.inventory.add(old, 1, quality);
+      this.msg(`Your ${getItem(old).name.toLowerCase()} was put in your pack. Fishers wear tackle boxes in that slot.`, 'system');
+    }
+    if (this.fisherTackleGiven) return;
+    this.fisherTackleGiven = true;
+    this.saveSoon = true;
+    const owns = (id) => this.equipment.get('shield') === id || this.inventory.has(id) || this.bank?.count?.(id) > 0;
+    if (!Object.values(ITEMS).some((it) => it.equip?.tackleBox && owns(it.id))) {
+      const matching = old?.replace(/_quiver$/, '_tackle_box');
+      const id = matching && ITEMS[matching]?.equip?.tackleBox && this._canEquipNow(matching) ? matching : 'bronze_tackle_box';
+      if (offhandBlocked(this.equipment.get('weapon'), id)) this.inventory.add(id, 1);
+      else this.equipment.set('shield', id);
+    }
+    // Keep named outfits usable when their old accessory no longer fits.
+    for (const set of this.loadouts || []) {
+      const saved = set.gear.shield;
+      if (!saved || isTackleBox(saved.id)) continue;
+      const box = this.equipment.get('shield');
+      set.gear.shield = box && !offhandBlocked(set.gear.weapon?.id, box)
+        ? { id: box, q: this.equipment.qualityIn('shield') } : null;
+    }
   }
 
   /** Take off the shield (a two-handed weapon is in hand) and put it in the pack. */
@@ -6986,7 +7051,7 @@ export class Game {
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     if (cls && eq.weaponType && !canWield(cls.id, eq.weaponType)) return false;
     if (cls && sigBarred(cls.id, id)) return false;   // another class's signature weapon
-    return !cls || canWear(cls.id, id);
+    return canWear(cls?.id, id);
   }
 
   /** Put on gear with the strongest fully upgraded stats, keeping the current
@@ -7059,7 +7124,7 @@ export class Game {
     }
     // A signature weapon is made for one class, even when its type is yours too.
     if (cls && sigBarred(cls.id, s.id)) { this.msg(`The ${item.name} was made for ${aOrAn(CLASS_BY_ID[item.signature.classId].name)}'s hand: it's a trophy for you, or something to trade.`); return; }
-    if (cls && eq.classId && cls.id !== eq.classId) {
+    if (eq.classId && cls?.id !== eq.classId && (cls || eq.tackleBox)) {
       this.msg(`${item.name} is reserved for the ${CLASS_BY_ID[eq.classId].name} class.`, 'system');
       return;
     }
@@ -7078,7 +7143,8 @@ export class Game {
     if (opts.offhand && !offhand) { this.msg('Only a second weapon of the same dual-wield kind (daggers, scimitars, kerambits, pistols, shurikens, or monk knuckles and gloves) can go in your off-hand.'); return; }
     const slot = offhand ? 'shield' : eq.slot;
     if (slot === 'shield' && offhandBlocked(main, s.id)) {
-      this.msg(takesQuiver(main) ? `Your ${getItem(main).name.toLowerCase()} needs both hands: only a quiver can go with it.`
+      this.msg(isTackleBox(s.id) ? 'A tackle box goes with a combat rod or a crossbow.'
+        : takesQuiver(main) ? `Your ${getItem(main).name.toLowerCase()} needs both hands: only a quiver can go with it.`
         : `Your ${getItem(main).name.toLowerCase()} needs both hands, so you can't hold a shield with it.`);
       return;
     }

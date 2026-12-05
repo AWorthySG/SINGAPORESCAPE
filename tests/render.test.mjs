@@ -833,6 +833,27 @@ test('A-Worthy equipment icons use their own sticker as a glint mask and still l
   }
 });
 
+test('rod icons distinguish fishing tools from combat gear without changing their art', async () => {
+  const { ITEMS } = await import('../src/data/items.js');
+  const { itemArtSrc, itemIconSVG, lazyIcon } = await import('../src/render/icons.js');
+  const rods = {
+    fishing: Object.keys(ITEMS).filter((id) => ITEMS[id].tool === 'rod'),
+    combat: Object.keys(ITEMS).filter((id) => ITEMS[id].equip?.weaponType === 'casting_rod'),
+  };
+  assert.ok(rods.fishing.includes('fishing_rod') && rods.combat.includes('aworthy_casting_rod'));
+  for (const [role, ids] of Object.entries(rods)) {
+    for (const id of ids) {
+      const html = lazyIcon(itemIconSVG(id));
+      assert.deepEqual(html.match(/rod-role-\w+/g), [`rod-role-${role}`], id);
+      assert.ok(html.includes('<img loading="lazy" decoding="async"'), id);
+      assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, id);
+    }
+  }
+  for (const id of ['harpoon', 'bronze_crossbow', 'bronze_tackle_box']) {
+    assert.doesNotMatch(itemIconSVG(id), /rod-role-/);
+  }
+});
+
 test('art batch 1: weapon and armour types, signature weapons, bones and trinkets use their own stickers', async () => {
   const { itemIconSVG } = await import('../src/render/icons.js');
   const { ITEMS } = await import('../src/data/items.js');

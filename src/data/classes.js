@@ -61,19 +61,21 @@ export const ARMOUR_FAMILY = {
 // Nor for Monks: monk knuckles on one hand and monk gloves on the other.
 export const NO_SHIELD_CLASSES = new Set(['ninja', 'monk']);
 export const NO_SHIELD_MSG = 'Ninjas fight with a shuriken in each hand: no shields.';
-const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on each hand: no shields.' };   // other shieldless classes' own reasons
+const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on each hand: no shields.',
+  fisher: 'Fishers wear a tackle box in the off-hand slot.' };
 /** Why this class holds no shield (NO_SHIELD_MSG is the Ninja's). */
 export const noShieldMsg = (classId) => NO_SHIELD_MSGS[classId] || NO_SHIELD_MSG;
 /** Is this a shield-slot piece (not an off-hand weapon) this class can't hold? */
 export function shieldBarred(classId, id) {
   const eq = ITEMS[id]?.equip;
-  return NO_SHIELD_CLASSES.has(classId) && eq?.slot === 'shield' && !eq.weaponType;
+  return eq?.slot === 'shield' && !eq.weaponType
+    && (NO_SHIELD_CLASSES.has(classId) || (classId === 'fisher' && !eq.tackleBox));
 }
 /** Can this class wear this item, by armour family and any class restriction? */
 export function canWear(classId, id) {
   if (shieldBarred(classId, id)) return false;
   const eq = ITEMS[id]?.equip;
-  if (classId && eq?.classId && eq.classId !== classId) return false;
+  if (eq?.classId && eq.classId !== classId && (classId || eq.tackleBox)) return false;
   return !eq?.family || !classId || ARMOUR_FAMILY[classId] === eq.family;
 }
 // Each class also wields one secondary weapon type of its own fighting style

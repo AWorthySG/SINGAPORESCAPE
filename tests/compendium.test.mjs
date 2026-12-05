@@ -85,6 +85,7 @@ test('search finds articles by title and by body text', () => {
   assert.ok(ids('Gravestone').includes('death'), 'case does not matter');
   // "kerambits" is only in the body of the grips article, and in the class table.
   assert.ok(ids('kerambits').includes('weapon-grips'), 'a word in the body');
+  assert.ok(ids('tackle box').includes('weapon-grips'), 'the Fisher off-hand is documented with quivers');
   assert.ok(!ARTICLE_BY_ID['weapon-grips'].title.toLowerCase().includes('kerambit'));
   // A word inside a generated table counts too (a station name).
   assert.ok(ids('Punggol Point').includes('mrt'));

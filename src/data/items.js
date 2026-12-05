@@ -386,7 +386,7 @@ const RAW = {
   birds_nest: { name: "Bird's nest", icon: '🪺', value: 0, examine: 'Knocked from a tree while chopping — open it for a surprise.' },
 
   // ---- Fishing tools ----
-  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'For luring freshwater fish.' },
+  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'A gathering tool for catching fish at rod fishing spots.' },
   lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobster and grouper.' },
   harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'For spearing big sea creatures.' },
 
@@ -960,6 +960,8 @@ for (const M of _METALS) {
     equip: { slot: 'weapon', combatType: 'dance', req: { agility: r }, bonuses: { dance: R(5 * m + 1), crit: 2 + Math.floor(r / 60), speed: 4 }, range: 2 } });
   add(`${k}_quiver`, { name: `${n}-studded quiver`, icon: '🎒', value: R(24 * v), examine: `A quiver with ${tag} studs: steadier, quicker shots.`,
     equip: { slot: 'shield', style: 'ranged', req: { ranged: r }, bonuses: { ranged: R(3 * m), atkPct: 2 * (1 + Math.floor(r / 60)), haste: 1 + Math.floor(r / 100) } } });
+  add(`${k}_tackle_box`, { name: `${n} tackle box`, icon: '🧰', value: R(24 * v), examine: `A Fisher’s box of hooks, lines and lures with ${tag} fittings for steadier, quicker casts.`,
+    equip: { ...RAW[`${k}_quiver`].equip, classId: 'fisher', tackleBox: true } });
 }
 
 // Everyday equipment follows the usual material ladder, so boss class drops,
@@ -976,8 +978,10 @@ for (const { k, n, ra, m, v } of _METALS) {
   };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
-    const label = p.weapon.replaceAll('_', ' ');
-    RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v), examine: p.desc,
+    const fishingWeapon = p.weapon === 'casting_rod';
+    const label = fishingWeapon ? 'combat rod' : p.weapon.replaceAll('_', ' ');
+    RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
+      examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : p.desc,
       equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
         range: p.style === 'ranged' ? 8 : p.style === 'magic' ? 8 : 2, ...(p.style === 'ranged' && { noAmmo: true }) } };
   }

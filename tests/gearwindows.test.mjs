@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { STATIONS, MRT_FARE } from '../src/data/transport.js';
+import { gearSlotLabel } from '../src/ui/gearcompareui.js';
 import { redraw } from '../src/ui/salvageui.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -16,16 +17,36 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
-function newGame() {
+function newGame(jobClass = 'swordsman') {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game();
   g.start();
-  g.chooseClass('swordsman');
+  g.chooseClass(jobClass);
   const ui = { closed: 0 };
   g.ui = new Proxy(ui, { get: (t, k) => (k === 'closeModal' ? () => { t.closed++; } : k in t ? t[k] : () => {}) });
   return { g, ui };
 }
+
+test('the Fisher Gear Guide names the tackle box slot and lists only tackle boxes', (t) => {
+  const { g } = newGame('fisher');
+  const element = () => ({ children: [], appendChild(child) { this.children.push(child); }, addEventListener() {}, querySelector() { return null; } });
+  const before = globalThis.document;
+  globalThis.document = { createElement: element };
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const body = element();
+  const ui = { game: g, _gearStats: UI.prototype._gearStats, openModal: (_title, render) => render(body) };
+  UI.prototype.openGearGuide.call(ui, 'shield');
+  const tabs = body.children.find((node) => node.className === 'gear-tabs');
+  assert.equal(tabs.children.find((button) => button.className.endsWith(' active')).textContent, 'Tackle box');
+  const rows = body.children.find((node) => node.className === 'gear-list').children;
+  const itemIds = rows.map((row) => row.innerHTML.match(/data-guide-item="([^"]+)"/)[1]);
+  assert.ok(itemIds.includes('bronze_tackle_box') && itemIds.includes('aworthy_tackle_box'));
+  assert.ok(itemIds.every((id) => id.endsWith('_tackle_box')));
+  assert.equal(gearSlotLabel('shield', 'archer'), 'Off-hand');
+  assert.match(UI.prototype._gearTip.call(ui, 'bronze_casting_rod'), /Fits a Fisher’s tackle box/);
+  assert.match(UI.prototype._gearTip.call(ui, 'bronze_crossbow'), /a tackle box fits for Fishers/);
+});
 
 /** A stand-in for #modal-body: rebuilding its contents (as a window's render
  *  does) throws the scroll back to the top, as a browser does. */

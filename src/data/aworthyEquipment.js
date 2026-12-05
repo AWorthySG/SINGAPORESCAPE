@@ -13,7 +13,7 @@ const weapon = [
   ['wand', 'Firstlight wand'], ['orb', 'Daybreak orb'], ['censer', 'Vigilfire censer'], ['whip', 'Ribbonlight whip'],
   ['parang', 'Rainforest parang'], ['kerambit', 'Crescent kerambit'], ['toya', 'Wayfarer toya'], ['crossbow', 'Windlass crossbow'],
   ['chakram', 'Sunwheel chakram'], ['fan', 'Starpetal war fan'], ['monk_gloves', 'Open Palm gloves'],
-  ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong casting rod'], ['thread_spool', 'Golden Seam spool'],
+  ['wok', 'Evening Market wok'], ['casting_rod', 'Kelong combat rod'], ['thread_spool', 'Golden Seam spool'],
   ['delivery_bag', 'Island Route bag'], ['workbook', 'Full Marks workbook'], ['clipboard', 'Town Hall clipboard'],
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard']);
@@ -44,6 +44,7 @@ export const AWORTHY_EQUIPMENT = [
   gear('kiteshield', 'Bastion kite shield', 'eternal_kiteshield', 'guard', 2, [['eternal_bar', 5]]),
   gear('buckler', 'Duelcrest buckler', 'eternal_buckler', 'guard', 2, [['eternal_bar', 4], ['eternal_heartwood', 2]]),
   gear('quiver', 'Windrunner quiver', 'eternal_quiver', 'guard', 2, [['naga_scale', 5], ['eternal_heartwood', 3]]),
+  gear('tackle_box', 'Kelong tackle box', 'eternal_tackle_box', 'guard', 2, [['eternal_bar', 3], ['eternal_heartwood', 3]]),
   gear('tome', 'Beacon tome', 'merlion_tome', 'tome', 2, [['gilt_paper', 8], ['eternal_bar', 2]]),
   gear('ring', 'Founders’ signet', 'celestial_ring', 'jewel', 2, [['eternal_bar', 3], ['diamond', 2]]),
   gear('amulet', 'Daystar amulet', 'eternal_amulet', 'jewel', 2, [['eternal_bar', 3], ['celestial_crystal', 2]]),

@@ -1,7 +1,8 @@
 import { getItem } from '../data/items.js';
 import { carrySummary } from '../game/carry.js';
 import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
-import { canDualPair } from '../game/equipment.js';
+import { canDualPair, isTackleBox } from '../game/equipment.js';
+import { gearBySlot, tierOf } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
@@ -10,6 +11,20 @@ const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
   shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
 };
+
+/** The Fisher's tackle boxes occupy the same saved slot as off-hand gear. */
+export function gearSlotLabel(slot, classId, fallback = SLOT_NAMES[slot], itemId = null) {
+  return slot === 'shield' && (classId === 'fisher' || isTackleBox(itemId)) ? 'Tackle box' : fallback;
+}
+
+/** Rank tackle boxes and other off-hand gear within their own progression. */
+export function displayGearTier(id) {
+  if (getItem(id).equip?.slot !== 'shield') return tierOf(id);
+  const isBox = isTackleBox(id);
+  const list = gearBySlot().shield.filter((piece) => isTackleBox(piece) === isBox);
+  return { rank: list.indexOf(id) + 1, of: list.length };
+}
+
 const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 const statValue = (n, unit) => n == null ? '—' : `${number.format(n)}${unit}`;
 const esc = (value) => String(value).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -129,6 +144,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
     details.className = 'gc-details';
     root.append(picker, details);
     body.replaceChildren(root);
+    const slotLabel = (slot) => gearSlotLabel(slot, ui.game.jobClass, SLOT_NAMES[slot], id);
     function draw() {
       const data = gearComparison(ui.game, id, quality, wantedSlot);
       wantedSlot = data.slot;
@@ -136,7 +152,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       for (const slot of data.slots) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = SLOT_NAMES[slot];
+        button.textContent = slotLabel(slot);
         button.setAttribute('aria-pressed', String(slot === wantedSlot));
         button.onclick = () => {
           if (wantedSlot === slot) return;
@@ -149,7 +165,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       if (data.slots.length === 1) {
         picker.removeAttribute('role');
         picker.removeAttribute('aria-label');
-        picker.textContent = SLOT_NAMES[data.slot];
+        picker.textContent = slotLabel(data.slot);
       }
       details.innerHTML = detailsHTML(data, source);
       // One tap to put it on, when you carry this copy and can wear it: the
@@ -160,7 +176,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         const equip = document.createElement('button');
         equip.type = 'button';
         equip.className = `gc-equip${mark ? ` ${mark}` : ''}`;
-        const hand = data.slots.length > 1 ? ` in ${SLOT_NAMES[data.slot].toLowerCase()}` : '';
+        const hand = data.slots.length > 1 ? ` in ${slotLabel(data.slot).toLowerCase()}` : '';
         equip.textContent = `${mark === 'up' ? '▲ ' : ''}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${hand}`;
         equip.onclick = () => {
           if (!equipFromComparison(ui.game, data)) return;
