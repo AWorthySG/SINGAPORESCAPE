@@ -11,8 +11,9 @@
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import { ORCHID_BY_ID, HYBRIDS, SHADE_TIERS, CROSS_SEEDLINGS } from '../data/orchids.js';
-import { costText } from '../game/home.js';
+import { getItem } from '../data/items.js';
 import { TICK_MS } from '../config.js';
+import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABS = [{ id: 'pots', name: 'Pots' }, { id: 'cross', name: 'Cross' }, { id: 'nursery', name: 'Nursery' }, { id: 'shade', name: 'Shade-house' }];
@@ -76,7 +77,9 @@ function shadeHTML(game) {
   const h = game.orchids, cur = SHADE_TIERS[h.shade], next = h.nextShade(), why = h.whyNotShade();
   let html = `<div class="home-row"><span><b>${esc(cur.name)}</b><small>${esc(cur.desc)}</small></span></div>`;
   if (!next) return `${html}<div class="modal-hint">${esc(why)}</div>`;
-  html += `<div class="home-row"><span><b>Next: ${esc(next.name)}</b><small>${esc(next.desc)} · Construction ${next.level} · ${esc(costText(next.cost))}</small></span>`
+  const costs = Object.entries(next.cost.items || {}).map(([id, n]) => `${formatNumber(n)} × ${itemSourceButtonHTML(id, getItem(id).name)}`);
+  if (next.cost.coins) costs.unshift(`${formatNumber(next.cost.coins)} coins`);
+  html += `<div class="home-row"><span><b>Next: ${esc(next.name)}</b><small>${esc(next.desc)} · Construction ${next.level} · ${costs.join(', ')}</small></span>`
     + `<button type="button" class="wm-go home-buy" data-build="1"${why ? ' disabled' : ''}>Build</button></div>`;
   if (why) html += `<div class="modal-hint">${esc(why)}</div>`;
   return html;
@@ -96,6 +99,7 @@ export function openOrchids(ui, house = 'botanic', tab = 'pots') {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'orchids') return;
       const d = b.dataset, h = game.orchids, pots = h.pots[house] || [];
+      if (d.itemSource) { openItemSourceFromButton(ui, body, b, 'Orchid house'); return; }
       if (d.tab) cur = d.tab;
       else if (d.auto) game.toggleAutoGather(!game.autoGather);
       else if (d.cut) h.start(pots[Number(d.cut)], 'cut');

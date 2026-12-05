@@ -16,7 +16,7 @@ import { SMELT, SMITH } from '../src/data/smithing.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { tradeRecipes, makeCap } from '../src/game/autoprocess.js';
 import { makeLabel, makeQtyOf } from '../src/ui/makeqty.js';
-import { recipeDetails } from '../src/ui/stationui.js';
+import { openTradeStation, recipeDetails } from '../src/ui/stationui.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -218,4 +218,85 @@ test('station requirements report yield, missing materials, tool and skill indep
   details = recipeDetails(g, 'fletching', 'recipe', recipe);
   assert.equal(details.ready, true);
   assert.equal(details.batches, 3);
+});
+
+test('Pottery item sources return to the same recipe cards, focus and settings', (t) => {
+  const g = newGame();
+  setLevel(g, 'pottery', 55);
+  setLevel(g, 'mining', 50);
+  g.inventory.add('kaolin', 10);
+  g.inventory.add('coal', 5);
+  const element = (tag) => ({
+    tag, dataset: {}, attrs: {}, children: [], handlers: {}, classList: { toggle() {} },
+    get childNodes() { return this.children; },
+    get isConnected() { return this.parentNode?.isConnected ?? !!this.connected; },
+    append(...nodes) { for (const node of nodes) { node.parentNode = this; this.children.push(node); } },
+    replaceChildren(...nodes) {
+      for (const child of this.children) child.parentNode = null;
+      this.children = []; this.scrollTop = 0; this.append(...nodes);
+    },
+    querySelector(selector) {
+      if (selector !== 'h4' && selector !== 'input') return null;
+      const node = element(selector); this.append(node); return node;
+    },
+    contains(node) { return node === this || this.children.some((child) => child.contains(node)); },
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    focus() { this.focused = true; },
+  });
+  const find = (node, match) => match(node) ? node : node.children.map((child) => find(child, match)).find(Boolean);
+  const click = (node, target = node) => node.handlers.click({ target, stopPropagation() {} });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: element };
+  t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
+
+  const body = element('div');
+  body.ownerDocument = globalThis.document;
+  body.connected = true;
+  const ui = { game: g, el: { modalBody: body, modalTitle: {} } };
+  ui.openModal = (title, render) => { ui.modal = { title, render }; ui.el.modalTitle.textContent = title; render(body); };
+  ui.closeModal = () => { ui.modal = null; body.replaceChildren(); };
+  const pressSourceAction = (dataset) => {
+    const [panel] = body.children;
+    const button = element('button');
+    button.dataset = dataset;
+    button.closest = () => button;
+    panel.append(button);
+    click(panel, button);
+  };
+  openTradeStation(ui, 'pottery');
+  const modal = ui.modal;
+  const [recipes] = body.children;
+  const filter = find(recipes, (node) => node.textContent === 'Ready only');
+  click(filter);
+  click(find(recipes, (node) => node.tag === 'button' && node.textContent === '5'));
+  body.scrollTop = 300;
+
+  const kaolin = find(recipes, (node) => node.dataset.recipeItem === 'kaolin');
+  const product = find(recipes, (node) => node.dataset.recipeItem === 'porcelain_tea_cup');
+  assert.equal(kaolin.attrs['aria-label'], 'Where to get Kaolin');
+  click(kaolin);
+  const [source] = body.children;
+  assert.equal(ui.modal, modal, 'item sources open in the station window');
+  assert.match(source.innerHTML, /Kaolin seam/);
+  assert.match(source.innerHTML, /data-go="kaolin_seam"/);
+  assert.match(source.innerHTML, /data-item-source-back/);
+
+  pressSourceAction({ itemSourceBack: '1' });
+  assert.equal(body.children[0], recipes);
+  assert.equal(ui.modal.kind, 'pottery');
+  assert.equal(body.scrollTop, 300);
+  assert.equal(kaolin.focused, true);
+  assert.equal(filter.attrs['aria-pressed'], 'true');
+  assert.equal(g.makeQty, 5);
+
+  click(product);
+  assert.match(body.children[0].innerHTML, /Porcelain tea cup/);
+  assert.match(body.children[0].innerHTML, /<h4>Made<\/h4>/);
+  pressSourceAction({ itemSourceBack: '1' });
+  click(kaolin);
+  let destination;
+  g.goToNearest = (ids) => { destination = ids; return true; };
+  pressSourceAction({ go: 'kaolin_seam' });
+  assert.deepEqual(destination, ['kaolin_seam']);
 });

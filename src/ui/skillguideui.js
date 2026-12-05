@@ -28,6 +28,7 @@ import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
+import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
@@ -153,7 +154,19 @@ function sourceRowHTML(game, s, st) {
       : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
 }
 
-function recipeRowHTML(game, r, { showSkill = false } = {}) {
+function sourceObjectButtons(ids, label, { unlocked = true, tool } = {}) {
+  const objects = esc(ids.join(','));
+  return `<span class="sgx-btns"><button type="button" class="wm-go" data-go="${objects}"${tool ? ` data-gather-tool="${esc(tool)}"` : ''}${unlocked ? '' : ' disabled'}>Go</button>`
+    + `<button type="button" class="wm-go cx-map" data-map="${objects}" data-label="${esc(label)}">Map</button></span>`;
+}
+
+function sourceNpcButtons(id, label, champion = false) {
+  const kind = champion ? ' data-champion="1"' : '';
+  return `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(id)}" data-label="${esc(label)}"${kind}>Go</button>`
+    + `<button type="button" class="wm-go cx-map" data-npcmap="${esc(id)}" data-label="${esc(label)}"${kind}>Map</button></span>`;
+}
+
+function recipeRowHTML(game, r, { showSkill = false, sourceActions = false } = {}) {
   const c = canMake(game, r);
   const ins = c.inputs.map((i) => {
     const enough = i.bag >= i.qty ? 'have' : i.bag + i.bank >= i.qty ? 'bank' : 'short';
@@ -166,9 +179,11 @@ function recipeRowHTML(game, r, { showSkill = false } = {}) {
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
   const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
+  const stations = sourceActions && r.stations.filter((id) => nearestObject(game, [id]));
+  const actions = stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
     + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : r.kind === 'pen' ? 'Experience for feeding the animals, then for each thing they give you' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : r.kind === 'pen' ? 'collected' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, baseXp, r.output?.id))}${status}</span><span>${esc(facts)}</span>`
-    + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span></div>`;
+    + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
 }
 
 function npcRegions(game, npcId) {
@@ -395,7 +410,7 @@ export function resourcesListHTML(game, st) {
 }
 
 /** One item's page: where it comes from and what it goes into. */
-export function itemPageHTML(game, id, st = {}) {
+export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const e = itemEntry(id);
   const it = getItem(id);
   const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
@@ -413,11 +428,18 @@ export function itemPageHTML(game, id, st = {}) {
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
       return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp each${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
-        + `<span class="sgx-btns">${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>` : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
+        + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
   }
   const made = by('recipe');
-  if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true })).join('');
+  if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true, sourceActions: true })).join('');
+  const shops = by('shop');
+  if (shops.length) from += '<h4>Bought</h4><div class="sgx-drops">' + shops.map((s) => {
+    const location = nearestShopkeeper(game, s.shopId);
+    const buttons = location ? `<span class="sgx-btns"><button type="button" class="wm-go" data-shopgo="${esc(s.shopId)}" data-label="${esc(s.name)}">Go</button>`
+      + `<button type="button" class="wm-go cx-map" data-shopmap="${esc(s.shopId)}" data-label="${esc(s.name)}">Map</button></span>` : '';
+    return `<div class="sgx-drop"><span><b>${esc(s.name)}</b> <small>${formatNumber(s.price)} coins</small></span>${buttons}</div>`;
+  }).join('') + '</div>';
   // Monsters and bosses apart: a boss's ten rolls a kill would otherwise bury
   // the everyday creatures you can farm.
   const hab = codexHabitats(game);
@@ -431,7 +453,8 @@ export function itemPageHTML(game, id, st = {}) {
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
         const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
         const chance = who ? '' : `<i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i>`;
-        return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}<button type="button" class="wm-go" data-npc="${esc(d.npcId)}"${(d.championStyle || d.champion) ? ' data-champion="1"' : ''}>Go</button></div>`;
+        return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}`
+          + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion)) + '</div>';
       }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
@@ -462,7 +485,6 @@ export function itemPageHTML(game, id, st = {}) {
       ? '<small>Completed</small>' : `<button type="button" class="wm-go" data-questgo="${esc(q.questId)}">Go</button>`}</div>`).join('') + '</div>';
   const misc = [];
   for (const s of by('raredrop')) misc.push(`The rare drop table: a small chance on any kill (${chanceText(s.chance)} of its rolls)`);
-  for (const s of by('shop')) misc.push(`Bought at ${esc(s.name)} for ${formatNumber(s.price)} coins`);
   for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
   for (const s of by('casket')) misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} a roll)`);
@@ -472,6 +494,7 @@ export function itemPageHTML(game, id, st = {}) {
   for (const s of by('slayer')) misc.push(`Slayer rewards: ${formatNumber(s.qty)} for ${s.cost} points`);
   if (misc.length) from += `<h4>Other ways</h4><ul class="sgx-ul">${misc.map((m) => `<li>${m}</li>`).join('')}</ul>`;
   html += `<div class="cx-sec"><h3 class="sgx-h3">Where it comes from</h3>${from || '<div class="modal-hint">No acquisition source is listed for this item.</div>'}</div>`;
+  if (sourcesOnly) return html;
   // ---- What it's used in ----
   let used = '';
   if (e.recipes.length) {
@@ -486,6 +509,131 @@ export function itemPageHTML(game, id, st = {}) {
   if (e.noUse) used = '<div class="sgx-nouse">Used in: nothing (sell it or offer it at the shrine)</div>' + used;
   html += `<div class="cx-sec"><h3 class="sgx-h3">Used in${e.recipes.length ? ` <small>(${e.recipes.length} recipe${e.recipes.length === 1 ? '' : 's'})</small>` : ''}</h3>${used}</div>`;
   return html;
+}
+
+/** Source buttons may be rendered by the guide, Codex, or recipe panel. */
+export function handleItemSourceAction(ui, d, { onMapBack, showStatus } = {}) {
+  const game = ui.game;
+  const report = (message) => (showStatus ? showStatus(message) : game.msg?.(message, 'system'));
+  const map = (spot, label) => {
+    if (!spot) report('There is no marked location for this source.');
+    else ui.openWorldMap?.({ x: spot.x, y: spot.y, label }, { back: onMapBack });
+  };
+  const travel = (go) => {
+    const modal = ui.modal;
+    if (go()) {
+      if (ui.modal === modal) ui.closeModal?.();
+    } else showStatus?.('There is no route to this source right now. Check its location on the map.');
+  };
+  if (d.gosrc) travel(() => goToSource(game, d.gosrc));
+  else if (d.questgo) travel(() => game.questTravel(d.questgo));
+  else if (d.go) {
+    if (d.gatherTool && !game.hasTool?.(d.gatherTool)) {
+      report(`Bring ${TOOL_NAMES[d.gatherTool] || d.gatherTool} you can use to gather here.`);
+    } else travel(() => game.goToNearest(d.go.split(',')));
+  } else if (d.map) map(nearestObject(game, d.map.split(',')), d.label || '');
+  else if (d.npc || d.npcmap) {
+    const id = d.npc || d.npcmap, championOnly = d.champion === '1';
+    const spot = nearestSpawn(game, id, { region: d.region, championOnly }) || nearestSpawn(game, id, { championOnly });
+    const label = d.label || getNpc(id).name;
+    if (d.npcmap) map(spot, label);
+    else if (spot) travel(() => game.travelToTile(spot, { label }));
+    else report('There is no known habitat for this source.');
+  } else if (d.shopgo || d.shopmap) {
+    const id = d.shopgo || d.shopmap, spot = nearestShopkeeper(game, id);
+    if (d.shopmap) map(spot, d.label || '');
+    else if (spot) {
+      const keeper = (game.npcs || []).find((n) => n.alive && n.def?.shop === id && n.npcId === spot.npcId
+        && (n.spawnX ?? n.x) === spot.x && (n.spawnY ?? n.y) === spot.y);
+      travel(() => keeper ? game.goToNpc(keeper) : game.travelToTile(spot, { label: d.label || '' }));
+    } else report('There is no map location for this shop.');
+  } else return false;
+  return true;
+}
+
+export function itemSourceButtonHTML(id, label = 'Find sources') {
+  return Object.hasOwn(ITEMS, id)
+    ? `<button type="button" class="recipe-source" data-item-source="${esc(id)}" title="Find sources for ${esc(iname(id))}">${esc(label)}</button>` : '';
+}
+
+/** Replace the current modal contents while leaving its recipe state intact. */
+export function mountItemSourcePanel(ui, body, itemId, { backLabel = 'Recipe', onBack, trigger } = {}) {
+  if (!body || !ui.modal || !Object.hasOwn(ITEMS, itemId)) return false;
+  const previous = ui.modal, settings = { kind: previous.kind, render: previous.render, title: previous.title };
+  const contents = [...body.childNodes], previousScroll = body.scrollTop;
+  const opener = trigger || body.ownerDocument.activeElement;
+  const stack = [{ id: itemId }];
+  const top = () => stack[stack.length - 1];
+  const title = () => iname(top().id);
+  const root = body.ownerDocument.createElement('div');
+  root.className = 'item-source-panel cx-entry sgx-page';
+  const draw = () => {
+    ui.modal.kind = 'item-source';
+    ui.modal.render = draw;
+    ui.modal.title = title();
+    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title();
+    root.innerHTML = `<button type="button" class="cx-back" data-item-source-back="1">&#8592; ${esc(stack.length > 1 ? iname(stack[stack.length - 2].id) : backLabel)}</button>`
+      + '<div class="item-source-status" role="status"></div>' + itemPageHTML(ui.game, top().id, top(), { sourcesOnly: true });
+    if (root.parentNode !== body) body.replaceChildren(root);
+  };
+  const restore = () => {
+    Object.assign(previous, settings);
+    ui.modal = previous;
+    if (ui.el?.modalTitle) ui.el.modalTitle.textContent = settings.title || '';
+    body.replaceChildren(...contents);
+    body.scrollTop = previousScroll;
+    if (opener?.isConnected) opener.focus?.({ preventScroll: true });
+    onBack?.();
+  };
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button');
+    if (!button || button.disabled || !root.contains(button) || ui.modal?.kind !== 'item-source') return;
+    event.stopPropagation();
+    const d = button.dataset;
+    if (d.itemSourceBack) {
+      if (stack.length === 1) restore();
+      else { stack.pop(); draw(); body.scrollTop = top().scroll || 0; }
+    } else if (d.item && Object.hasOwn(ITEMS, d.item)) {
+      top().scroll = body.scrollTop;
+      stack.push({ id: d.item });
+      draw();
+      body.scrollTop = 0;
+      root.querySelector('[data-item-source-back]')?.focus({ preventScroll: true });
+    } else if (d.all) {
+      const scroll = body.scrollTop;
+      top()[d.all] = true;
+      draw();
+      body.scrollTop = scroll;
+    } else {
+      const status = root.querySelector('.item-source-status');
+      if (status) status.textContent = '';
+      const scroll = body.scrollTop;
+      handleItemSourceAction(ui, d, {
+        onMapBack: () => {
+          ui.openModal(title(), draw);
+          body.scrollTop = scroll;
+        },
+        showStatus: (message) => { if (status) status.textContent = message; },
+      });
+    }
+  });
+  draw();
+  body.scrollTop = 0;
+  root.querySelector('[data-item-source-back]')?.focus({ preventScroll: true });
+  return true;
+}
+
+export function openItemSourceFromButton(ui, body, button, backLabel) {
+  return mountItemSourcePanel(ui, body, button?.dataset?.itemSource, { backLabel, trigger: button });
+}
+
+export function openItemSourcePanel(ui, itemId, { backLabel, onBack } = {}) {
+  if (!Object.hasOwn(ITEMS, itemId)) return false;
+  ui.openModal(iname(itemId), (body) => mountItemSourcePanel(ui, body, itemId, {
+    backLabel: backLabel || (onBack ? 'Recipe' : 'Close'),
+    onBack: onBack || (() => ui.closeModal()),
+  }));
+  return true;
 }
 
 // ---------------- The window ----------------
@@ -608,8 +756,6 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
     else if (d.purse) ui.openCoinPurse?.(d.purse);
     else if (d.pick) { game.toggleGatherPick(d.pick.split(',')); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.skilltp) { if (skillTeleport(game, d.skilltp)) ui.closeModal(); }
-    else if (d.questgo) { ui.closeModal(); game.questTravel(d.questgo); }
-    else if (d.go) game.goToNearest(d.go.split(','));
     else if (d.grove || d.gmap) {
       // A grove's trees stand on every other tile from its corner (x0, y0); Go heads for the nearest one.
       const g = (game.world.groves || []).find((x) => x.id === (d.grove || d.gmap));
@@ -620,11 +766,15 @@ export function openSkillGuide(ui, skill, { itemId = null } = {}) {
         if (o) game.goToObject(o);
       }
     }
-    else if (d.map) { const spot = nearestObject(game, d.map.split(',')); if (spot) ui.openWorldMap({ x: spot.x, y: spot.y, label: d.label || '' }); }
-    else if (d.npc) {
-      const championOnly = d.champion === '1';
-      const spot = nearestSpawn(game, d.npc, { region: d.region, championOnly }) || nearestSpawn(game, d.npc, { championOnly });
-      if (spot) { ui.closeModal(); game.travelToTile({ x: spot.x, y: spot.y }); } else game.msg?.("I can't find one of those anywhere.", 'system');
+    else {
+      const scroll = body.scrollTop;
+      handleItemSourceAction(ui, d, {
+        onMapBack: () => {
+          ui.openModal(titleFor(top()), render);
+          ui.modal.kind = 'skillguide';
+          body.scrollTop = scroll;
+        },
+      });
     }
   };
 

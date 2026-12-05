@@ -22,6 +22,7 @@ import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { HOME_PRICE, HOME_UPGRADES, ROOMS } from '../game/home.js';
 import { islandBook, islandPractised } from '../game/islandlife.js';
 import { makeXp } from '../game/skilling.js';
+import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 /** 1,234 / 12.3K / 4.5M / 1.2B: short enough for a pill. */
 const shortXp = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : formatNumber(n));
@@ -43,7 +44,7 @@ function buyHTML(game) {
 function matChip(game, id, need) {
   const have = id === 'coins' ? game.inventory.count('coins') : game.inventory.count(id) + game.bank.count(id);
   const ok = have >= need;
-  const name = id === 'coins' ? '' : ` <i>${esc(getItem(id).name)}</i>`;   // named: an icon alone is a guess on a phone
+  const name = id === 'coins' ? '' : ` ${itemSourceButtonHTML(id, getItem(id).name)}`;
   return `<span class="bld-mat${ok ? ' ok' : ''}" title="${esc(getItem(id).name)}">${itemIconSVG(id, 22)}<span>${formatNumber(Math.min(have, need))}/${formatNumber(need)}${name}</span></span>`;
 }
 
@@ -141,6 +142,7 @@ export function openHome(ui, tab = 'build') {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'home') return;
       const d = b.dataset, h = game.home;
+      if (d.itemSource) { openItemSourceFromButton(ui, body, b, 'Kampong home'); return; }
       if (d.tab) cur = d.tab;
       else if (d.song) {
         const chart = songs.find(({ key }) => key === d.song);

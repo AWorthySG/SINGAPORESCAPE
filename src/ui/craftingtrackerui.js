@@ -1,13 +1,12 @@
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { makeCap } from '../game/autoprocess.js';
-import { craftingChecklist, craftingIngredientSource, setCraftingProject } from '../game/craftingtracker.js';
+import { craftingChecklist, setCraftingProject } from '../game/craftingtracker.js';
 import { nearestObject } from '../game/skillguide.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
-import { openEntry } from './encyclopediaui.js';
+import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 const num = (n) => n.toLocaleString('en-GB');
-const sourceVerb = { node: 'Gather at', shop: 'Buy from', drop: 'Drop from', recipe: 'Make at' };
 
 export function openCraftingTracker(ui) {
   const game = ui.game;
@@ -20,19 +19,12 @@ export function openCraftingTracker(ui) {
     const name = getItem(material.id).name;
     const row = document.createElement('li');
     row.className = 'craft-plan-material';
-    row.innerHTML = `<div class="craft-plan-item"><span class="trade-icon">${lazyIcon(itemIconSVG(material.id, 30))}</span><h4></h4></div>
+    row.innerHTML = `<div class="craft-plan-item"><span class="trade-icon">${lazyIcon(itemIconSVG(material.id, 30))}</span><h4>${itemSourceButtonHTML(material.id, name)}</h4></div>
       <dl class="craft-plan-stock">
         <div><dt>Need</dt><dd></dd></div><div><dt>Backpack</dt><dd></dd></div><div><dt>Bank</dt><dd></dd></div>
-      </dl><div class="craft-plan-material-foot"><span class="craft-plan-material-state"></span><button type="button"></button></div>`;
-    row.querySelector('h4').textContent = name;
+      </dl><div class="craft-plan-material-foot"><span class="craft-plan-material-state"></span></div>`;
     const values = [...row.querySelectorAll('dd')];
     const state = row.querySelector('.craft-plan-material-state');
-    const button = row.querySelector('button');
-    let source;
-    button.onclick = () => {
-      if (!source) openEntry(ui, 'item', material.id);
-      else showMap(source, `${name} · ${source.label}`);
-    };
     root.append(row);
 
     return ({ needed, backpack, bank, toWithdraw, missing }) => {
@@ -44,20 +36,6 @@ export function openCraftingTracker(ui) {
         toWithdraw ? `Withdraw ${num(toWithdraw)}` : '',
         missing ? `Missing ${num(missing)}` : '',
       ].filter(Boolean).join(' · ') || 'Ready in backpack';
-      button.hidden = missing === 0;
-      if (missing > 0 && source === undefined) {
-        source = craftingIngredientSource(game, material.id);
-        button.textContent = source ? 'Find on map' : 'See sources';
-        button.setAttribute('aria-label', source ? `Find ${name} on map` : `See sources for ${name}`);
-        if (source) {
-          const hint = document.createElement('p');
-          hint.className = 'craft-plan-source';
-          hint.textContent = `${sourceVerb[source.kind]} ${source.label}`;
-          row.append(hint);
-        }
-      }
-      const hint = row.querySelector('.craft-plan-source');
-      if (hint) hint.hidden = missing === 0;
     };
   }
 
@@ -66,14 +44,17 @@ export function openCraftingTracker(ui) {
     const root = document.createElement('div');
     root.className = 'craft-plan';
     root.innerHTML = `<div class="craft-plan-header">
-      <div class="craft-plan-item"><span class="trade-icon">${lazyIcon(itemIconSVG(recipe.output.id, 32))}</span><div><h3></h3><p class="craft-plan-yield"></p></div></div>
+      <div class="craft-plan-item"><span class="trade-icon">${lazyIcon(itemIconSVG(recipe.output.id, 32))}</span><div><h3>${itemSourceButtonHTML(recipe.output.id, getItem(recipe.output.id).name)}</h3><p class="craft-plan-yield"></p></div></div>
       <form class="craft-plan-amount"><label>Batches <input type="number" inputmode="numeric" min="1" max="${makeCap({})}" step="1" required enterkeyhint="done"></label>
         <button type="submit">Update</button></form></div>
       <p class="craft-plan-progress" role="status"></p><p class="craft-plan-requirements"></p>
       <ul class="craft-plan-list" aria-label="Ingredients"></ul>
       <div class="craft-plan-actions"><button type="button" class="craft-plan-bank">Find bank on map</button>
         <button type="button" class="craft-plan-unpin">Unpin recipe</button></div>`;
-    root.querySelector('h3').textContent = getItem(recipe.output.id).name;
+    root.addEventListener('click', (event) => {
+      const item = event.target.closest?.('[data-item-source]');
+      if (item) openItemSourceFromButton(ui, body, item, 'Crafting tracker');
+    });
     const input = root.querySelector('input');
     input.value = String(pin.batches);
     root.querySelector('form').onsubmit = (event) => {
