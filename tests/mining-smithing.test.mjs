@@ -99,16 +99,21 @@ test('endgame rocks: mined at the right level for their ore, refused below it', 
   }
 });
 
-test('endgame bars: smelt at a furnace from ore and coal, at their Smithing level', () => {
+test('endgame bars smelt at a furnace from ore and granite at their Smithing level', () => {
   const g = newGame();
   const furnace = g.world.objects.find((o) => o.def.type === 'furnace');
   standBy(g, furnace);
+  const granite = OBJECTS.granite_rock;
+  assert.equal(granite.skill, 'mining');
+  assert.equal(granite.level, 45);
+  assert.equal(granite.gives, 'granite');
+  assert.ok(g.world.objects.some((o) => o.objId === 'granite_rock'));
   let prevXp = SMELT.find((r) => r.result === 'rune_bar').xp;
   for (const t of TIERS) {
     const r = SMELT.find((s) => s.result === t.bar);
     assert.ok(r, `${t.bar} has a smelting recipe`);
     assert.equal(r.level, t.lvl);
-    assert.ok(r.inputs.some((i) => i.id === t.ore), `${t.bar} is smelted from ${t.ore}`);
+    assert.deepEqual(r.inputs, [{ id: t.ore, qty: 1 }, { id: 'granite', qty: 1 }]);
     assert.ok(r.xp >= prevXp * 1.3, `${t.bar} smelts for about 35% more xp than the tier before`);
     prevXp = r.xp;
     for (const i of r.inputs) g.inventory.add(i.id, i.qty * 3);

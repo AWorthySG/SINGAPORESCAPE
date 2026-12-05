@@ -153,7 +153,7 @@ const RAW = {
   starwood_logs: { name: 'Starwood logs', icon: '🪵', value: 1900, tags: ['log'], firemaking: 200, fmXp: 845, ash: 'star_ash', examine: 'Wood from a banyan that grew where a star fell. It twinkles.' },
   moonwood_logs: { name: 'Moonwood logs', icon: '🪵', value: 2800, tags: ['log'], firemaking: 250, fmXp: 1145, ash: 'ghost_ash', examine: 'Silvery kapok wood, cut by moonlight on Pulau Hantu.' },
   eternal_heartwood: { name: 'Eternal heartwood', icon: '🪵', value: 4000, tags: ['log'], firemaking: 300, fmXp: 1550, ash: 'eternal_ash', examine: 'The golden heart of a keramat tree. It is warm to the touch.' },
-  // Ashes left by burning the endgame logs. Shrine materials for now; Herblore will use them later.
+  // Ashes left by burning the endgame logs for Herblore and the Offering Shrine.
   fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya or meranti logs.' },
   ember_ash: { name: 'Ember ash', icon: '🟠', value: 300, stackable: true, tags: ['ash'], examine: 'Chengal ash that still glows with tiny embers.' },
   star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood, flecked with glittering motes.' },
@@ -170,7 +170,7 @@ const RAW = {
   limestone: { name: 'Limestone', icon: '⬜', value: 10, examine: 'A block of pale limestone.' },
   silver_ore: { name: 'Silver ore', icon: '⚪', value: 60, examine: 'Refines into shining silver.' },
   sandstone: { name: 'Sandstone', icon: '🟨', value: 14, examine: 'A gritty block of sandstone.' },
-  granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite.' },
+  granite: { name: 'Granite', icon: '🪨', value: 50, examine: 'A heavy slab of speckled granite. Used as flux when smelting Obsidian through Eternal bars.' },
   laterite: { name: 'Laterite', icon: '🟤', value: 18, examine: 'Rust-red earth hardened into stone. A kiln can fire it into bricks.' },
   quartz: { name: 'Quartz', icon: '▫️', value: 16, examine: 'Milky quartz chipped from a granite seam. Use it to make molten glass.' },
   // ---- Endgame ores (Mining 100-300), smelted into the endgame bars ----

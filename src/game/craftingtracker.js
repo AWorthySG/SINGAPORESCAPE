@@ -1,4 +1,5 @@
 import { OBJECTS } from '../data/objects.js';
+import { SMELT } from '../data/smithing.js';
 import { makeCap } from './autoprocess.js';
 import { nearestSource } from './encyclopedia.js';
 import { allRecipes, itemSources, nearestObject } from './skillguide.js';
@@ -32,9 +33,26 @@ const OLD_WAU_RECIPE_KEYS = new Map([
   ['wau:wau_bayan:feather,gilt_paper,rune_bar,seraya_logs', 'wau:wau_bayan:feather,rune_bar,seraya_logs'],
 ]);
 
-/** Carry saved handmade-paper projects forward to the current kite recipe. */
+const OLD_SMELTING_INPUTS = {
+  obsidian_bar: ['obsidian_shard', 'fine_ash'],
+  orichalcum_bar: ['orichalcum_ore', 'fine_ash'],
+  jade_bar: ['raw_jade', 'ember_ash'],
+  starmetal_bar: ['starmetal_ore', 'star_ash'],
+  celestial_bar: ['celestial_crystal', 'ghost_ash'],
+  eternal_bar: ['eternal_ore', 'eternal_ash'],
+};
+const OLD_SMELTING_RECIPE_KEYS = new Map(SMELT.filter(({ result }) => Object.hasOwn(OLD_SMELTING_INPUTS, result))
+  .flatMap(({ result, inputs }) => {
+    const [ore, ash] = OLD_SMELTING_INPUTS[result];
+    const current = craftingRecipeKey('smithing', result, inputs);
+    return ['coal', ash, 'limestone'].map((flux) => [
+      craftingRecipeKey('smithing', result, [{ id: ore }, { id: flux }]), current,
+    ]);
+  }));
+
+/** Carry saved projects forward when a recipe's ingredients change. */
 export function readSavedCraftingProject(value) {
-  const key = OLD_WAU_RECIPE_KEYS.get(value?.key);
+  const key = OLD_WAU_RECIPE_KEYS.get(value?.key) || OLD_SMELTING_RECIPE_KEYS.get(value?.key);
   return readCraftingProject(key ? { ...value, key } : value);
 }
 
