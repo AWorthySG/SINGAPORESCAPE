@@ -84,13 +84,22 @@ export function rollAttack(atkRoll, defRoll, max) {
 /** The player's attacks always land: a blow rolls between a quarter of the max
  *  hit and the max (never 0), so there is no miss for the player. Monsters still
  *  roll against your Defence with rollAttack. */
-export function rollHit(max) {
-  return randInt(Math.max(1, Math.floor(max / 4)), Math.max(1, max));
-}
+export const hitRollMin = (max) => Math.max(1, Math.floor(max / 4));
+export function rollHit(max) { return randInt(hitRollMin(max), Math.max(1, max)); }
 
 /** A guaranteed hit (e.g. the Power Strike ability): rolls high, at least half the max. */
 export function rollGuaranteed(max) {
   return randInt(Math.max(1, Math.ceil(max / 2)), Math.max(1, max));
+}
+
+/** Add at least a tenth of a basic strike to the skill, and enough to beat
+ *  the strongest basic roll. Split the increase between the blows that can
+ *  land. Chaos keeps its full surge range, and crits roll after this bonus. */
+export function skillDamageBoost(max, basicMax, hits, guaranteed, chaos) {
+  const low = guaranteed ? Math.ceil(max / 2) : hitRollMin(max);
+  const weakest = Math.max(1, Math.round(low * (chaos?.min ?? 1)));
+  const strongestBasic = Math.round(basicMax * (chaos?.max ?? 1));
+  return Math.max(Math.ceil(strongestBasic / (10 * hits)), Math.ceil((strongestBasic + 1) / hits) - weakest);
 }
 
 /** Damage multiplier applied on a critical hit. */

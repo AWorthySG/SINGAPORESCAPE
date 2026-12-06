@@ -65,7 +65,7 @@ import { bossTrackTick } from './bossfinder.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
-  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
+  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
@@ -2527,10 +2527,13 @@ export class Game {
     const fancy = mods.spec || mods.ability;
     this._slash(npc, fancy ? '#ffd24a' : '#eef2f6');
     this.bus.emit('sfx', `atk:${this.weaponType() || 'unarmed'}`);   // each weapon kind has its own swing sound
+    const offMax = mods.ability && mods.off ? this._offHandMax(
+      playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'off').max * pm.str, mods.off.dmgM) : 0;
+    const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
+    const boost = this._skillDamageBoost(mods, baseMax, effMax, mods.hits, 1, offMax ? offMax - hitRollMin(offMax) : 0);
     let total = 0, raw = 0;   // raw: before crits, so each cleaved foe rolls its own
     for (let i = 0; i < mods.hits && npc.hp > 0; i++) {
-      const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
-      let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
+      let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
@@ -2558,14 +2561,15 @@ export class Game {
     this._postAttack(npc);
   }
 
-  /** A dual wielder's off-hand blow, from the off-hand weapon's own max hit
-   *  (`max`, prayers included): OFFHAND_SHARE of it, with that weapon's damage
-   *  stats and crit chance (mods.off), its own crit roll, hitsplat, sparks and
+  _offHandMax(baseMax, dmgM) { return Math.max(1, Math.round(baseMax * OFFHAND_SHARE * dmgM)); }
+
+  /** A dual wielder's off-hand blow, from the off-hand weapon's own max hit,
+   *  with that weapon's crit chance (mods.off), its own crit roll, hitsplat, sparks and
    *  XP, and the on-hit effects every blow gets (wounds, lifesteal, perks).
    *  `fx` draws the swing or shot. Returns the damage and its pre-crit roll. */
   _offHandBlow(npc, max, mods, fx) {
     this._hand = 'off';
-    const offMax = Math.max(1, Math.round(max * OFFHAND_SHARE * mods.off.dmgM));
+    const offMax = this._offHandMax(max, mods.off.dmgM);
     let dmg = rollHit(offMax);
     const raw = dmg;
     const c = this._critHit(dmg, mods.off.critCh); dmg = c.dmg;
@@ -2580,6 +2584,14 @@ export class Game {
     this._aoeCritCh = mods.critCh;
     this._hand = 'main';
     return { dmg, raw };
+  }
+
+  /** Compare base damage for a full attack on this target with the same gear.
+   *  `offGap` covers an off-hand roll at either end of its range. */
+  _skillDamageBoost(mods, baseMax, effMax, hits, spread = 1, offGap = 0, chaos = null) {
+    if (!mods.ability) return 0;
+    const basicMax = Math.max(1, Math.round(baseMax * mods.basicDmgM)) * spread + offGap;
+    return skillDamageBoost(effMax, basicMax, hits, mods.guaranteed, chaos);
   }
 
   /** A dual wielder's max hit with each hand (prayers included; before crits,
@@ -3111,7 +3123,10 @@ export class Game {
     const sharedM = dmgM;   // what both hands share
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
     const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
-    dmgM *= abM * gearM(gb, (mainPassive?.pierce || 0) + (signature?.pierce || 0) + spellPierce) * (1 + (mainPassive?.damage || 0));
+    const basicPierce = (mainPassive?.pierce || 0) + spellPierce;
+    const mainGear = gearM(gb, basicPierce), mainPower = 1 + (mainPassive?.damage || 0);
+    const basicDmgM = sharedM * mainGear * mainPower;
+    dmgM *= abM * (signature?.pierce ? gearM(gb, basicPierce + signature.pierce) : mainGear) * mainPower;
     const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
     perk._echo = mode === 'magic' && bonusHit;
     const hits = Math.min(maxHits, Math.max(spec ? spec.hits || 1 : 1, ab ? ab.hits || 1 : 1)) + (bonusHit && mode !== 'magic' ? 1 : 0);
@@ -3169,7 +3184,7 @@ export class Game {
       off = { dmgM: sharedM * (raceM(offRace) / raceM(race)) * gearM(go, offPassive?.pierce) * (1 + (offPassive?.damage || 0)),
         critCh: critChance(lvl, go.crit) + critRest + (offPassive?.crit || 0) };
     }
-    return { dmgM, hits, guaranteed, heal, spec, ability: ab, weak, race, critCh, off };
+    return { dmgM, basicDmgM, hits, guaranteed, heal, spec, ability: ab, weak, race, critCh, off };
   }
 
   /** The type of the weapon in hand ('dagger', 'longbow', ...), or null bare-handed. */
@@ -3433,9 +3448,11 @@ export class Game {
     for (const t of targets) {
       const { max } = playerDanceVsNpc(this.skills, this.equipment, style, t.def, this.danceRhythm);
       this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
+      const baseMax = max * pm.str;
+      const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
+      const boost = this._skillDamageBoost(mods, baseMax, effMax, mods.hits);
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
-        const effMax = Math.max(1, Math.round(max * pm.str * mods.dmgM));
-        let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
+        let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
         if (t === npc) raw += dmg;
         const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
         this._applyPlayerHit(t, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
@@ -3834,6 +3851,24 @@ export class Game {
     // The spread also flings an extra arrow into each of the nearest other foes
     // around the target (see _shortbowFan); the target still takes all three.
     const fan = spread > 1 ? this._shortbowFan(npc, SHORTBOW_FAN_FOES) : [];
+    const offWeapon = mods.off ? getItem(this.equipment.get('shield')).equip : null;
+    const effMax = Math.max(1, Math.round(baseMax * mods.dmgM * arrowDmg));
+    let boost = 0;
+    if (mods.ability) {
+      // Even the last arrow must deliver the promised boost. Recovered
+      // arrows may let the remaining shots fire too.
+      const guaranteedShots = !noAmmo && this.inventory.slotAt(arrowIdx).qty < mods.hits
+        ? Math.min(mods.hits, this.inventory.slots.reduce((n, slot) => n + (slot && Rounds.isArrow(slot.id) ? slot.qty : 0), 0)) * spread
+        : shots;
+      let offGap = 0;
+      if (offWeapon) {
+        const offStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
+        const offMax = this._offHandMax(playerRangedVsNpc(this.skills, this.equipment, style, npc.def, offStr, 'off').max * pr, mods.off.dmgM);
+        // A gun's off-hand may fire plain shot by the end of the skill.
+        offGap = offMax - (gun ? 1 : hitRollMin(offMax));
+      }
+      boost = this._skillDamageBoost(mods, baseMax * arrowDmg, effMax, guaranteedShots, spread, offGap);
+    }
     let spreads = 0, firstFlight;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
@@ -3847,10 +3882,7 @@ export class Game {
       if (i % spread === 0) spreads++;
       if (gun) Rounds.spendRound(this, wpn.weaponType);
       this._shotAmmo = noAmmo ? null : this.inventory.slotAt(this._bestAmmoIdx())?.id || this._shotAmmo;   // the arrow being drawn
-      const effMax = Math.max(1, Math.round(baseMax * mods.dmgM * arrowDmg));
-      let dmg = mods.guaranteed ? rollGuaranteed(effMax)
-        : wpn.weaponType === 'rifle' ? randInt(Math.max(1, Math.floor(effMax / 4)), effMax)   // sniper rounds always land
-        : rollHit(effMax);
+      let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
@@ -3869,9 +3901,8 @@ export class Game {
     if (splashAt && raw > 0) this._fisherSplash(npc, splashAt, raw, style);
     // Dual pistols (and shurikens): the off-hand one fires its own shot, with its own power.
     let offRaw = 0;
-    if (mods.off && npc.hp > 0) {
-      const ow = getItem(this.equipment.get('shield')).equip;
-      const oStr = ow.noAmmo ? Rounds.gunShotStr(this.equipment, ow) : arrowStr;
+    if (offWeapon && npc.hp > 0) {
+      const oStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
       const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off').max * pr;
       const r = this._offHandBlow(npc, max, mods, (crit) => this._projectile(npc, crit ? '#ffd24a' : '#fff2b0', shot, 0.6));
       total += r.dmg; offRaw = r.raw || 0;
@@ -3966,11 +3997,13 @@ export class Game {
     const fancy = mods.spec || mods.ability;
     // The Mystic blessings (and a Faith Burst's zeal) boost spells as the Strength
     // and Ranged ones boost blows and arrows (they used to be left out of spells).
-    const effMax = Math.max(1, Math.round(max * this.prayerMult().magic * mods.dmgM));
+    const baseMax = max * this.prayerMult().magic;
+    const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
     const el = ELEMENTS[spell.element] || {};
     let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
     // Chaos's Wild Surge: anywhere from half to double the roll (splash and burns too).
     if (el.chaos) dmg = Math.max(1, Math.round(dmg * (el.chaos.min + Math.random() * (el.chaos.max - el.chaos.min))));
+    dmg += this._skillDamageBoost(mods, baseMax, effMax, 1, 1, 0, el.chaos);
     const raw = dmg;   // the splash rolls its own crits
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
     const weapon = this.weaponType();
