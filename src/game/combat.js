@@ -306,7 +306,8 @@ const scaledFlat = (level, equip, castMult) => Math.round(levelFlatDmg(level) * 
 export const WEAPON_DMG_MULT = {
   // (The two-handed types, the crossbow too, were trimmed by up to 12% when they gained the two-handed grip, the
   // off-hand's atkPct, haste and Ranged built into the weapon: see items.js.)
-  dagger: 0.55, sword: 2.35, scimitar: 0.27, mace: 2.62, longsword: 2.13, battleaxe: 1.72, warhammer: 2.8,
+  // Scimitars hit harder now that Corsairs can also dual wield parangs of the same tier.
+  dagger: 0.55, sword: 2.35, scimitar: 0.58, mace: 2.62, longsword: 2.13, battleaxe: 1.72, warhammer: 2.8,
   '2h_sword': 2.55, spear: 2.05, claws: 0.18, katana: 1.41, halberd: 3.18, cane: 0.78, shortbow: 0.53,
   // (Staves, wands and orbs came down by 15% when the Mystic blessings began to count
   // for spells, elements began to bite harder and Magic gained its attunement below.)
