@@ -140,7 +140,7 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     labels.click();
     assert.notEqual(labels.querySelector('.set-val').textContent, before);
     // The side panel's window size: a chip that steps Normal → Large → Extra
-    // large → Full height (mouse screens), and the separate Bigger menu text
+    // large → Full height → Maximised (mouse screens), and the separate Bigger menu text
     // switch (off unless chosen).
     const size = row('Side panel size');
     assert.ok(size.classList.contains('set-cycle') && size.classList.contains('set-ps-desk'));

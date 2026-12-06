@@ -20,27 +20,30 @@ const memStore = () => {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
 };
-const N = { w: 0, h: 0 }, L = { w: 400, h: 640 }, XL = { w: 480, h: 760 }, FULL = { w: 520, h: PANEL_FULL };
+const N = { w: 0, h: 0 }, L = { w: 400, h: 640 }, XL = { w: 480, h: 760 };
+const FULL = { w: 520, h: PANEL_FULL }, MAX = { w: PANEL_MAX_W, h: PANEL_FULL };
 
-test('four steps that grow the window: Normal, Large, Extra large, Full height', () => {
+test('the menu grows from Normal through Full height to Maximised', () => {
   assert.deepEqual(PANEL_STEPS.map((s) => [s.name, s.w, s.h]),
-    [['Normal', 0, 0], ['Large', 400, 640], ['Extra large', 480, 760], ['Full height', 520, PANEL_FULL]]);
-  // Each step is bigger than the last both ways.
+    [['Normal', 0, 0], ['Large', 400, 640], ['Extra large', 480, 760], ['Full height', 520, PANEL_FULL], ['Maximised', PANEL_MAX_W, PANEL_FULL]]);
+  // The final step keeps the full height and gives the panel more width.
   for (let i = 1; i < PANEL_STEPS.length; i++) {
-    assert.ok(PANEL_STEPS[i].w > PANEL_STEPS[i - 1].w && PANEL_STEPS[i].h > PANEL_STEPS[i - 1].h);
+    assert.ok(PANEL_STEPS[i].w > PANEL_STEPS[i - 1].w && PANEL_STEPS[i].h >= PANEL_STEPS[i - 1].h);
   }
   assert.deepEqual(stepSize(N, 1), L);
   assert.deepEqual(stepSize(L, 1), XL);
   assert.deepEqual(stepSize(XL, 1), FULL);
-  assert.deepEqual(stepSize(FULL, 1), FULL, '+ stops at Full height');
-  assert.deepEqual(stepSize(FULL, 1, true), N, 'the Settings chip goes round to Normal');
+  assert.deepEqual(stepSize(FULL, 1), MAX);
+  assert.deepEqual(stepSize(MAX, 1), MAX, '+ stops at Maximised');
+  assert.deepEqual(stepSize(MAX, -1), FULL);
+  assert.deepEqual(stepSize(MAX, 1, true), N, 'the Settings chip goes round to Normal');
   assert.deepEqual(stepSize(L, -1), N);
   assert.deepEqual(stepSize(N, -1), N);
   // A dragged size steps to the step past it, or back to the one under it.
   assert.deepEqual(stepSize({ w: 430, h: 700 }, 1), XL);
   assert.deepEqual(stepSize({ w: 430, h: 700 }, -1), L);
   assert.equal(stepIndex({ w: 430, h: 700 }), -1);
-  assert.deepEqual([N, L, XL, FULL, { w: 430, h: 700 }].map(sizeName), ['Normal', 'Large', 'Extra large', 'Full height', 'Custom']);
+  assert.deepEqual([N, L, XL, FULL, MAX, { w: 430, h: 700 }].map(sizeName), ['Normal', 'Large', 'Extra large', 'Full height', 'Maximised', 'Custom']);
   // Saved numbers kept sane.
   assert.equal(cleanW('nonsense'), 0);
   assert.equal(cleanW(-5), 0);
@@ -66,11 +69,12 @@ test('the fit keeps a bigger panel clear of the minimap and the bottom-centre co
 
 test('each step at the common desktop windows: bigger than Normal, cut where the window is small', () => {
   const at = (vw, vh, size) => resolvePanelSize(size, panelFit(vw, vh), 320);
-  // 2000x1300 (the owner's window): every step fits; Full height takes the whole free column.
+  // A wide desktop has room to grow sideways after reaching full height.
   assert.deepEqual(at(2000, 1300, N), { w: 320, h: 0, big: false, cut: false }, 'Normal: the CSS as it was');
   assert.deepEqual(at(2000, 1300, L), { w: 400, h: 640, big: true, cut: false });
   assert.deepEqual(at(2000, 1300, XL), { w: 480, h: 760, big: true, cut: false });
   assert.deepEqual(at(2000, 1300, FULL), { w: 520, h: 982, big: true, cut: false });
+  assert.deepEqual(at(2000, 1300, MAX), { w: 720, h: 982, big: true, cut: false });
   // 1920x1080: Extra large just fits; Full height is all the room there is.
   assert.deepEqual(at(1920, 1080, XL), { w: 480, h: 760, big: true, cut: false });
   assert.deepEqual(at(1920, 1080, FULL), { w: 520, h: 762, big: true, cut: false });
@@ -128,6 +132,8 @@ test('the sizer remembers its size headless, and puts the sizes and classes on t
     assert.deepEqual(sizer.chosen, XL);
     sizer.step(1, true);
     sizer.step(1, true);
+    assert.deepEqual(sizer.chosen, MAX);
+    sizer.step(1, true);
     assert.deepEqual(sizer.chosen, N, 'Settings goes round');
     sizer.set({ w: 430, h: 700 });
     assert.equal(sizer.label(), 'Custom (430 wide, 700 tall)');
@@ -150,6 +156,32 @@ test('the sizer remembers its size headless, and puts the sizes and classes on t
   assert.ok(!cls.has('ps-big') && !cls.has('ps-tall'), 'Normal: the size rules stay off');
   assert.equal(props['--ps-h'], undefined);
   assert.ok(cls.has('menu-big'), 'bigger menu text');
+});
+
+test('the plus button widens a full-height desktop menu up to the available space', () => {
+  const sizer = new PanelSizer(null, null);
+  sizer._minus = {};
+  sizer._plus = { setAttribute() {} };
+
+  // The same saved preset can have more room to grow in a larger browser window.
+  sizer.fit = () => panelFit(1938, 1032);
+  sizer.set(FULL);
+  assert.equal(sizer._plus.disabled, false);
+  assert.match(sizer._plus.title, /Maximised/);
+  sizer.step(1);
+  assert.equal(sizer.shown.w, PANEL_MAX_W);
+  assert.equal(sizer.shown.h, sizer.fit().h);
+  assert.equal(sizer._plus.disabled, true);
+  assert.match(sizer._plus.title, /maximum size for this window/);
+
+  sizer.set({ w: 600, h: 640 });
+  sizer.step(1);
+  assert.deepEqual(sizer.chosen, MAX, 'the plus button skips narrower presets after dragging');
+
+  sizer.fit = () => panelFit(1366, 768);
+  sizer.set(FULL);
+  assert.equal(sizer.shown.w, sizer.fit().w);
+  assert.equal(sizer._plus.disabled, true, 'the next step would look identical here');
 });
 
 test('compact.css sizes the window, not the text: no zoom, the bag keeps its cell size', () => {
