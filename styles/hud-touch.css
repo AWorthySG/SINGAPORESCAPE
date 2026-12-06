@@ -14,6 +14,8 @@
     --hud-strip-width: min(320px, calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px));
     --hud-boss-top: calc(var(--hud-top) + 36px);
     --hud-boss-row: 0px;
+    --hud-boss-portrait-growth: 44px;
+    --hud-boss-target-space: 60px;
     --hud-wave-row: 0px;
     --hud-tracker-top: calc(var(--hud-boss-top) + var(--hud-boss-row) + var(--hud-wave-row));
     --hud-stick: clamp(92px, 25dvw, 114px);
@@ -52,7 +54,7 @@
     margin: 0; padding: 3px 5px; gap: 4px;
   }
   #game-root #boss-bar #boss-bar-portrait,
-  #game-root #boss-bar.normal #boss-bar-portrait { width: 44px; height: 44px; margin: 0; }
+  #game-root #boss-bar.normal #boss-bar-portrait { width: 88px; height: 88px; margin: 0; }
   #game-root #wave-hud {
     top: calc(var(--hud-boss-top) + var(--hud-boss-row)); left: var(--hud-left);
     width: var(--hud-strip-width); min-width: 0; max-width: none; height: 50px;
@@ -269,9 +271,9 @@
 
 @media (pointer: coarse), (pointer: fine) and (max-width: 540px) {
   #game-root:has(#boss-bar:not(.hidden) #boss-bar-debuffs:not(.hidden)) { --hud-boss-debuff-row: 18px; }
-  #game-root:has(#boss-bar:not(.hidden).has-target) { --hud-boss-target-row: 16px; }
+  #game-root:has(#boss-bar:not(.hidden).has-target) { --hud-boss-target-row: var(--hud-boss-target-space, 48px); }
   #game-root:has(#boss-bar:not(.hidden)) {
-    --hud-boss-padding: calc(var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
+    --hud-boss-padding: calc(var(--hud-boss-portrait-growth, 36px) + var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
     --hud-boss-fallback: calc(50px + var(--hud-boss-padding));
     --hud-boss-row: var(--hud-boss-height, var(--hud-boss-fallback));
   }

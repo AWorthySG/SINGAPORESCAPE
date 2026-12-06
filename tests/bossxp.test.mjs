@@ -261,6 +261,16 @@ test('the boss bar markup and styles: inset portrait, life read-out, cast bar, t
   assert.ok(css.includes('#xp-hud.idle'), 'the XP counter fades');
 });
 
+test('the combat bar doubles both portraits and gives narrow cards full-width labels', () => {
+  const hud = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
+  const touch = readFileSync(new URL('../styles/hud-touch.css', import.meta.url), 'utf8');
+  assert.match(css, /#boss-bar-portrait\s*\{\s*width: 92px; height: 92px;/);
+  assert.match(css, /body #boss-bar\.normal #boss-bar-portrait\s*\{\s*width: 84px; height: 84px;/);
+  assert.match(hud, /#boss-bar-target-portrait\s*\{[^}]*width: 76px;\s*height: 76px;/);
+  assert.match(touch, /#boss-bar-portrait\s*\{\s*width: 88px; height: 88px;/);
+  assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar-main, #boss-bar #boss-bar-target-name\s*\{\s*grid-column: 1 \/ -1;/);
+});
+
 test('growing and hiding a target card updates the space under it', (t) => {
   const before = globalThis.ResizeObserver;
   t.after(() => { globalThis.ResizeObserver = before; });
