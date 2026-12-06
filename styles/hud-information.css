@@ -485,7 +485,7 @@
 @media (max-width: 540px) and (pointer: fine) {
   #game-root #chatbox:not(.collapsed):not(.quiet) {
     width: calc(100vw - 12px - var(--sa-l) - var(--sa-r));
-    max-width: none;
+    max-width: calc(100vw - 12px - var(--sa-l) - var(--sa-r));
   }
 }
 
