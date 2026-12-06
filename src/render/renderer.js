@@ -855,7 +855,7 @@ export class Renderer {
     this._drawProjectiles(ox, oy, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
-    // Impacts, crit stars, death poofs, coin sparkles, level-up light (combatfx.js).
+    // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
     game.cfx.draw(ctx, ox, oy, pj, !trim, calm);
     if (pj) applyScreen(ctx, pj);
     this._drawOverheads(ox, oy, visObjs, calm);

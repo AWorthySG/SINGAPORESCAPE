@@ -55,7 +55,7 @@ import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
-import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, deathFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
+import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
 import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
@@ -1371,12 +1371,9 @@ export class Game {
   }
 
   _deathBurst(npc) {
-    const c = npc.renderCenter();
     this.spawnHitSparks(npc, '#ffd9b0', null);
-    this.spawnPoof(c.x, c.y - 4, npc.def.color || '#caa15a');
     this.bus.emit('sfx', npc.def.boss ? 'bossdie' : 'die', npc);   // heard from where it fell
-    deathFx(this, npc);   // a puff of stars and a sticker "poof" as it falls
-    if (npc.def.boss) { this.spawnSparkle(npc, '#ffd24a', 20); this.spawnPoof(c.x, c.y - 8, '#ff7a3a'); this.addShake(5, 340); }
+    if (npc.def.boss) { this.spawnSparkle(npc, '#ffd24a', 20); this.addShake(5, 340); }
   }
 
   /** A burst of tumbling paper confetti in the brand's marker colours. */

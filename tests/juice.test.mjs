@@ -117,7 +117,6 @@ test('every juice effect comes from the fixed pool, which stays bounded under a 
   const slots = fx.slots, n0 = slots.length;
   for (let i = 0; i < 300; i++) {
     spawnElement(fx, ['fire', 'ice', 'lightning', 'earth', 'water', 'wind', 'poison', 'holy', 'shadow', 'banana'][i % 10], 100, 100, i % 3 === 0);
-    fx.deathPoof(100, 100, 1.5);
     fx.levelPop(100, 100, 'Attack 42!', i % 2 === 0);
     fx.confetti(100, 100, 30);
     assert.ok(fx.live <= MAX_FX);
@@ -126,7 +125,7 @@ test('every juice effect comes from the fixed pool, which stays bounded under a 
   assert.equal(slots.length, n0, '...never grown');
   assert.equal(fx.live, MAX_FX, 'full, recycling the oldest');
   fx.low = true; fx.clear();
-  for (let i = 0; i < 200; i++) fx.deathPoof(100, 100, 2);
+  for (let i = 0; i < 200; i++) fx.critStars(100, 100, { big: true });
   assert.ok(fx.live <= MAX_FX_LOW, 'a lower cap on low graphics (and when the governor trims)');
   for (let t = 0; t < 4000; t += 50) fx.update(50);
   assert.equal(fx.live, 0, 'all spent and freed');
@@ -217,14 +216,11 @@ test('an ability hit gets a swoosh, an ultimate a flourish with its name, once p
   assert.ok(!liveKinds(g.cfx).has(FX_KIND.ARC), 'a basic attack: none');
 });
 
-test('every level-up gets stars, confetti and a "<Skill> <level>!" sticker; a kill gets confetti', () => {
+test('every level-up gets stars, confetti and a "<Skill> <level>!" sticker', () => {
   const g = freshGame();
   g.cfx.clear();
   g.bus.emit('levelup', { skill: 'attack', level: 23 });
   const k = liveKinds(g.cfx);
   assert.ok(k.has(FX_KIND.STAR) && k.has(FX_KIND.CONFETTI) && k.has(FX_KIND.LABEL));
   assert.ok(g.cfx.slots.slice(0, g.cfx.live).some((s) => s.k === FX_KIND.LABEL && s.txt === 'Attack 23!'));
-  g.cfx.clear();
-  g.cfx.deathPoof(0, 0, 1);
-  assert.ok(liveKinds(g.cfx).has(FX_KIND.CONFETTI) && liveKinds(g.cfx).has(FX_KIND.POOF), 'the POOF stays, with sticker confetti');
 });
