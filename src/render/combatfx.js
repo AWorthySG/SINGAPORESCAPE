@@ -33,9 +33,9 @@ const GOLD = '#ffd24a';
 // element and whips crack.
 const IMPACT_BY_WEAPON = {
   dagger: 'blade', sword: 'blade', scimitar: 'blade', longsword: 'blade', battleaxe: 'blade', '2h_sword': 'blade',
-  claws: 'blade', katana: 'blade', halberd: 'blade', parang: 'blade', kerambit: 'blade', fan: 'blade', barber_shears: 'blade',
+  claws: 'blade', katana: 'blade', halberd: 'blade', parang: 'blade', kerambit: 'blade', fan: 'blade',
   mace: 'blunt', warhammer: 'blunt', toya: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt',
-  spear: 'pierce', shortbow: 'pierce', longbow: 'pierce', crossbow: 'pierce', shuriken: 'pierce', chakram: 'pierce',
+  spear: 'pierce', barber_shears: 'pierce', shortbow: 'pierce', longbow: 'pierce', crossbow: 'pierce', shuriken: 'pierce', chakram: 'pierce',
   pistol: 'bullet', rifle: 'bullet', service_carbine: 'bullet',
   staff: 'magic', wand: 'magic', orb: 'magic', censer: 'magic',
   whip: 'whip',
@@ -871,7 +871,7 @@ export function hitImpact(game, npc, color, jobClass = game.jobClass) {
   fx.low = lowOf(game);
   const kind = impactKind(game.weaponType?.(), game.combatMode?.());
   const b = blowAt(game, npc, kind);
-  // A spear's thrust has no flight time; its puncture lands with the swing.
+  // A melee thrust has no flight time; its puncture lands on contact.
   if (b.melee) b.delay = 0;
   fx.impact(kind, b.x, b.y, { from: b.from, delay: b.delay, melee: b.melee, crit: color === GOLD, element: attackElement(game, color, kind),
     gun: kind === 'bullet' ? game.weaponType?.() : null, jobClass });

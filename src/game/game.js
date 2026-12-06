@@ -1250,9 +1250,9 @@ export class Game {
   _slash(target, color) {
     const c = target.renderCenter ? target.renderCenter() : target;
     const jobClass = target === this.player ? null : this.jobClass;
-    // A spear doesn't sweep: its hit is a straight streak along the thrust,
-    // from you through the target.
-    if (this.weaponType() === 'spear' && target !== this.player) {
+    // Thrusts leave a straight streak from the player through the target.
+    const weapon = this.weaponType();
+    if ((weapon === 'spear' || weapon === 'barber_shears') && target !== this.player) {
       const pc = this.player.renderCenter();
       this.effects.push({ type: 'slash', thrust: true, x: c.x, y: c.y - 6, ang: Math.atan2(c.y - pc.y, c.x - pc.x), color, jobClass, life: 170, maxLife: 170 });
       return;
