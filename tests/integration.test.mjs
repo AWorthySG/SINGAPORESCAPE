@@ -2701,7 +2701,7 @@ test('Hybrid combat XP: a trickle per hit, most of it as a kill reward worth the
   assert.ok(gained >= expect - 1, `kill reward ${gained} >= 3 x ${npc.maxHp} life (${expect})`);
 });
 
-test('Auto battle rotation: builds with basics, saves big skills for fights worth them, defends when a blow winds up', async () => {
+test('Auto Battle uses offensive skills on any foe and still answers heavy blows', async () => {
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
@@ -2715,17 +2715,19 @@ test('Auto battle rotation: builds with basics, saves big skills for fights wort
   g.adrenaline = 0;
   g._autoSkills(t);
   assert.equal(g.armedAbility, 'riposte', 'the basic skill is used whenever it is ready');
-  // A foe about to drop: the full bar is kept for the next fight.
+  // Low-life enemies are eligible for an ultimate whenever it is affordable.
   g.armedAbility = null; g.abilityCd = { riposte: 99 }; g.adrenaline = 100;
-  g._autoHitAvg = 50; t.hp = 40;
+  t.hp = 1;
   g._autoSkills(t);
-  assert.notEqual(g.armedAbility, 'heroic_strike', 'no ultimate on a foe one hit from death');
-  // (With the ultimate held, the full bar went on Battle Focus instead of sitting capped.)
-  assert.ok(g.buff?.id === 'battle_focus', 'a capped bar is spent on the threshold skill');
-  // A healthy foe: the ultimate goes off.
-  t.hp = 1000; g.adrenaline = 100; g.abilityCd = { riposte: 99 };
-  g._autoSkills(t);
-  assert.equal(g.armedAbility, 'heroic_strike', 'the ultimate on a fight worth it');
+  assert.equal(g.armedAbility, 'heroic_strike');
+  assert.ok(!g.abilityCd.battle_focus, 'the ultimate gets the shared adrenaline first');
+
+  // On the next attack, a threshold uses the half bar and provides bonus damage.
+  t.hp = 1000; g.armedAbility = null; g.adrenaline = 50;
+  g.player.setAction({ type: 'attack', npc: t });
+  g._combatBeat(0);
+  assert.equal(g.buff?.id, 'battle_focus');
+  assert.ok(g.abilityCd.battle_focus > 0);
   // A heavy blow winding up: the class's defensive move (Parry) answers it.
   g.armedAbility = null; g.abilityCd = {}; g.adrenaline = 0;
   t.target = g.player; t.windup = 2;

@@ -274,8 +274,8 @@ const CLASS_ABILITIES = [
 ];
 ABILITIES.push(...CLASS_ABILITIES);
 
-// The resource multiplies the finishing strike by its per-point value. All
-// finishers work on an empty meter, and Auto Battle waits for a few points.
+// The resource multiplies the finishing strike by its per-point value.
+// Finishers still deal their base damage on an empty meter.
 const FINISH = { ...BF, kind: 'attack', instant: true, guaranteed: true };
 const professionSkills = [
   { ...Z, cls: 'hawker', mode: 'melee', id: 'spatula_tap', name: 'Spatula Tap', icon: '🍳', dmgMul: 1.15, professionGain: 1, desc: 'A quick spatula tap builds an extra Heat.' },

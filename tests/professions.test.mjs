@@ -71,6 +71,23 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
   });
 }
 
+test('Auto Battle uses a ready finisher with zero stacks and a damaging utility at full life', () => {
+  const g = fresh('tuition_teacher'), foe = dummy(g);
+  g.npcs = [foe];
+  g.player.setAction({ type: 'attack', npc: foe });
+  g.player.hp = g.maxHp();
+  g.adrenaline = 50;
+  assert.equal(professionPoints(g, foe), 0);
+  g._autoSkills(foe);
+  assert.ok(g.abilityCd.pop_quiz > 0);
+  assert.ok(!g.abilityCd.study_break, 'the paid strike goes first');
+  g._autoSkills(foe);
+  assert.ok(g.abilityCd.study_break > 0, 'the full-life heal still enhances the next attack');
+  assert.equal(g._takeAbility(foe)?.id, 'study_break');
+  g._autoSkills(foe);
+  assert.equal(g.armedAbility, 'worked_example', 'the free basic follows the utility');
+});
+
 test('the new classes keep their own weapon families and have starter, craftable and endgame options', () => {
   for (const [classId, type, armour, stat, clip, recipe, specialty] of [
     ['policeman', 'patrol_baton', 'plate', 'Strength', 'baton_swing', SMITH, 'finish-lap'],

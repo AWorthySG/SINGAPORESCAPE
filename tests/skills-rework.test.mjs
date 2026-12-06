@@ -219,8 +219,9 @@ test('riders: a bleed, an armour break, and guards and thorny buffs strike back'
 
 test('auto battle: guards still answer a telegraphed blow; a short defensive buff never replaces the threshold buff while healthy', () => {
   const k = mk('knight');
-  k.g.autoBattle = true; k.g.autoCfg.abilities = true; k.g.abilityUnlocked = () => true;
+  k.g.autoCfg.abilities = true; k.g.abilityUnlocked = () => true;
   k.g.attackNpc(k.t);
+  k.g.autoBattle = true;
   k.g.activateAbility('shield_wall');
   k.t.target = k.g.player; k.t.windup = 2;
   k.g._autoSkills(k.t);
@@ -228,8 +229,9 @@ test('auto battle: guards still answer a telegraphed blow; a short defensive buf
   assert.equal(k.g.buff.id, 'shield_wall', 'the guard leaves the buff alone');
   // Berserker: Blood Frenzy (a defensive buff) waits while Berserk Rage runs...
   const b = mk('berserker');
-  b.g.autoBattle = true; b.g.autoCfg.abilities = true; b.g.abilityUnlocked = () => true;
+  b.g.autoCfg.abilities = true; b.g.abilityUnlocked = () => true;
   b.g.attackNpc(b.t);
+  b.g.autoBattle = true;
   b.g.activateAbility('berserk_rage');
   b.t.target = b.g.player; b.t.windup = 2;
   b.g._autoSkills(b.t);
