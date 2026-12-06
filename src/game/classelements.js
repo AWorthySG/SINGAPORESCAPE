@@ -124,7 +124,7 @@ function brandFoe(game, npc, dmg, raw, spell) {
   if (n < B.max) { npc.brand = { n, until: t + B.ticks }; return; }
   npc.brand = null;
   const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * B.burst)));
-  npc.takeDamage(d);
+  game._damageFoeFromAttack(npc, d);
   game.addHitsplat(npc, d, { tint: ELEMENTS[spell.element].splat, crit: true });
   game.addHitsplat(npc, 0, { text: 'Brands burst!' });
   fx(game, 'flare', npc, 560);
@@ -147,7 +147,7 @@ export function onKill(game, npc) {
   if (!burning) return;
   const spell = getSpell('ash_strike'), d = Math.round((npc.lastHit || 0) * ELEMENTS[spell.element].cinders.share);
   fx(game, 'ash', npc, 640);
-  if (d > 0) game._spellSplash(npc, d, spell);   // AOE_RADIUS (2 tiles) round the body
+  if (d > 0) game._spellSplash(npc, d, spell, false);   // AOE_RADIUS (2 tiles) round the body
 }
 
 /** Every game tick: the Ward fades once it has gone `ticks` without a top-up. */

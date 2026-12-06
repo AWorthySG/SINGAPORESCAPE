@@ -129,7 +129,7 @@ function fightScene(id, dy = 0) {
   const p = g.player;
   const foe = new NPC(id, p.x + 1, p.y + dy, 0, {});
   foe.hp = foe.maxHp = 1e6;
-  foe.wounds = { bleed: [{ perSec: 1, left: 9 }, { perSec: 1, left: 9 }], poison: [{ perSec: 1, left: 9 }] };
+  foe.wounds = { bleed: [{ damage: 1, until: 9000 }, { damage: 1, until: 9000 }], poison: [{ damage: 1, until: 9000 }] };
   g.npcs.push(foe);
   g._near = null; g._around = null;
   p.target = foe;

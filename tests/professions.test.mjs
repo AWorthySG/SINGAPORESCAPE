@@ -488,15 +488,17 @@ test('Barbed Hook stacks on each direct hit, refreshes at 30, and expires', () =
 
   for (let i = 0; i < 30; i++) game._applyPlayerHit(target, 100);
   assert.equal(target.wounds.fisherBleed.length, FISHER_BLEED.stacks);
-  target.wounds.fisherBleed[0].left = 1;
+  for (const stack of target.wounds.fisherBleed) stack.until = game.playMs + 1000;
+  const hp = target.hp;
   game._applyPlayerHit(target, 100);
-  assert.ok(target.wounds.fisherBleed.every(({ left }) => left === FISHER_BLEED.secs));
+  assert.ok(target.wounds.fisherBleed.every(({ until }) => until === game.playMs + FISHER_BLEED.secs * 1000));
+  assert.equal(hp - target.hp, 100 + 30, 'all 30 active stacks tick on the hit');
   game._applyPlayerHit(target, 0);
   assert.equal(target.wounds.fisherBleed.length, FISHER_BLEED.stacks);
 
-  const hp = target.hp;
-  for (let i = 0; i < 15; i++) game._tickWounds();
-  assert.equal(target.hp, hp - 30 * 8, 'the stacks deal damage on the ordinary wound clock');
+  const after = target.hp;
+  game.update(FISHER_BLEED.secs * 1000);
+  assert.equal(target.hp, after, 'the stacks expire without another tick');
   assert.equal(target.wounds, null);
 });
 

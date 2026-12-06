@@ -49,7 +49,7 @@ import {
   procChance, PROC_KINDS, PROC_BUDGET, sideNames,
 } from '../data/enchanting.js';
 import { gainFaith } from './blessings.js';
-import { staggerFoe } from './combat.js';
+import { staggerFoe, expireDamageStacks } from './combat.js';
 
 let roll = mulberry32((Date.now() ^ 0x5e1c4a77) >>> 0);
 /** Swap the generator (tests and the balance harness). */
@@ -162,7 +162,6 @@ export class Enchanting {
     this._mend = 0;        // Renewal's fraction of a point carried to the next tick
     this._leech = 0;       // Leech's fraction of a point carried to the next blow
     this._burning = new Set();   // foes an Ember or Venom glyph has set alight or poisoned (see burn)
-    this._burnAcc = 0;
     this.circles = placeEnchantCircles(game);
     game.bus?.on('equipment', () => { this._fx = null; });
     game.bus?.on('tick', () => this.tick());
@@ -360,7 +359,7 @@ export class Enchanting {
       this.charm = null; this._fx = null;
       g.bus?.emit('potions');
     }
-    if (this._burning.size) this._tickBurns();
+    for (const npc of this._burning) this._expireBurns(npc);
     // Renewal: life mends on its own while you fight.
     const P = this.power(), p = g.player;
     if (P.renewal && p?.alive) {
@@ -376,12 +375,12 @@ export class Enchanting {
   }
 
   // ---------------- Ember's burns and Venom's poison ----------------
-  /** Set `npc` alight (or, `kind` 'venom', poison it): `perSec` a second for the
-   *  kind's `secs` seconds (at most `stacks` at once, the strongest kept). */
-  burn(npc, perSec, kind = 'ember') {
+  /** Add a glyph stack that deals damage on later player hits until it expires. */
+  burn(npc, damage, kind = 'ember') {
+    this._expireBurns(npc);
     const F = GLYPH_FX[kind], key = DOTS[kind].list, list = npc[key] || (npc[key] = []);
-    list.push({ perSec, left: F.secs });
-    if (list.length > F.stacks) list.sort((a, b) => b.perSec - a.perSec).length = F.stacks;   // keep the strongest
+    list.push({ damage, until: this.game.playMs + F.secs * 1000 });
+    if (list.length > F.stacks) list.sort((a, b) => b.damage - a.damage).length = F.stacks;
     if (list.length === 1) {
       this.game.spawnSparkle?.(npc, GLYPH_KINDS[kind].color, 5);
       if (kind === 'venom') this.game.addHitsplat?.(npc, 0, { text: 'Poisoned!', tint: GLYPH_KINDS.venom.color });
@@ -389,39 +388,30 @@ export class Enchanting {
     this._burning.add(npc);
   }
 
-  /** Once a second, every burning foe takes its burns (whole points, the fraction
-   *  carried), with combat XP in the style you fight with, as a dagger's poison
-   *  pays. A burn's tick doesn't set off a Fire spell's Ignite on the same foe
-   *  (that goes off on any damage it takes, and a glyph's burn multiplied it). */
-  _tickBurns() {
-    const g = this.game;
-    this._burnAcc += TICK_MS;
-    if (this._burnAcc < 1000) return;
-    this._burnAcc -= 1000;
-    let xp = 0;
-    for (const n of this._burning) {
-      if (!n.alive || n.hp <= 0) { for (const D of Object.values(DOTS)) n[D.list] = null; this._burning.delete(n); continue; }
-      let left = false;
-      for (const [kind, D] of Object.entries(DOTS)) {
-        const list = n[D.list];
-        if (!list?.length || n.hp <= 0) { n[D.list] = null; continue; }
-        const sum = list.reduce((t, b) => t + b.perSec, 0) + (n[D.rest] || 0);
-        const d = Math.min(n.hp, Math.floor(sum));
-        n[D.rest] = sum - Math.floor(sum);
-        for (const b of list) b.left--;
-        n[D.list] = list.filter((b) => b.left > 0);
-        if (!n[D.list].length) { n[D.list] = null; n[D.rest] = 0; } else left = true;
-        if (d <= 0) continue;
-        quietHit(n, d);
-        g.addHitsplat?.(n, d, { tint: GLYPH_KINDS[kind].color, aoe: true });
-        g.spawnSparkle?.(n, GLYPH_KINDS[kind].color, 2);
-        xp += d;
-        if (!n.target) n.target = g.player;
-      }
-      if (!left) this._burning.delete(n);
-      if (n.hp <= 0) { this._burning.delete(n); for (const D of Object.values(DOTS)) n[D.list] = null; g.killNpc?.(n); }
+  _expireBurns(npc) {
+    let active = false;
+    for (const [, D] of DOT_KINDS) {
+      if (npc.alive && npc.hp > 0 && npc[D.list] && expireDamageStacks(npc[D.list], this.game.playMs)) active = true;
+      else { npc[D.list] = null; npc[D.rest] = 0; }
     }
-    if (xp && g._styleXp) { const m = g.combatXpMult?.() || 1; for (const x of g._styleXp(xp)) g.skills.addXp(x.skill, x.xp * m); }
+    if (!active) this._burning.delete(npc);
+  }
+
+  /** Pay out active glyph damage and carry fractions until the next hit. */
+  triggerBurns(npc, count) {
+    if (!this._burning.has(npc)) return 0;
+    this._expireBurns(npc);
+    let dealt = 0;
+    for (const [kind, D] of DOT_KINDS) {
+      const list = npc[D.list];
+      if (!list || npc.hp <= 0) continue;
+      const base = list.reduce((total, stack) => total + stack.damage, 0);
+      const sum = base * count + (npc[D.rest] || 0);
+      const damage = Math.floor(sum);
+      npc[D.rest] = sum - damage;
+      dealt += this.game._applyAttackDot(npc, damage, GLYPH_KINDS[kind].color);
+    }
+    return dealt;
   }
 
   // ---------------- Saves ----------------
@@ -450,6 +440,7 @@ export class Enchanting {
 function gearSideSafe(id) { try { return gearSide(id); } catch { return null; } }
 // The damage-over-time kinds and where each keeps its doses on a foe.
 const DOTS = { ember: { list: '_emberBurns', rest: '_emberRest' }, venom: { list: '_venomDoses', rest: '_venomRest' } };
+const DOT_KINDS = Object.entries(DOTS);
 
 /** What a stat kind adds now where game.js works the stat out: Precision's crit
  *  chance (a fraction), Sunder's armour pierce (points), Gale's attack speed (%)
@@ -460,12 +451,6 @@ export function glyphMod(game, kind) {
 }
 
 // ---------------- In a fight ----------------
-/** Damage from a glyph, without setting off a Fire spell's Ignite on the foe
- *  (its burns go off on any damage taken; glyph damage would multiply them). */
-function quietHit(npc, d) {
-  const ig = npc.ignite;
-  npc.ignite = null; npc.takeDamage(d); npc.ignite = ig;
-}
 const center = (e) => (e?.renderCenter ? e.renderCenter() : { x: (e?.x || 0) * TILE + TILE / 2, y: (e?.y || 0) * TILE + TILE / 2 });
 
 /** A blow of yours (`dmg`, in the foe's own units) has landed on `npc`: Ember,
@@ -474,13 +459,13 @@ export function onPlayerHit(game, npc, dmg) {
   const P = game.enchanting?.power();
   if (!P?._off || !(dmg > 0) || !npc.alive) return;
   const C = P._chance;
-  if (P.ember && roll() < C.ember) game.enchanting.burn(npc, dmg * GLYPH_FX.ember.share * P.ember / GLYPH_FX.ember.secs);
+  if (P.ember && npc.hp > 0 && roll() < C.ember) game.enchanting.burn(npc, dmg * GLYPH_FX.ember.share * P.ember / GLYPH_FX.ember.secs);
   if (P.frost) {
     const F = GLYPH_FX.frost;
     // Brittle: a chilled foe takes a little more from every blow.
     if (npc.slowTicks > 0 && npc.hp > 0) {
       const extra = Math.round(dmg * F.brittle * P.frost);
-      if (extra >= 1) { quietHit(npc, Math.min(npc.hp, extra)); game.addHitsplat?.(npc, extra, { tint: GLYPH_KINDS.frost.color, aoe: true }); }
+      if (extra >= 1) { npc.takeDamage(Math.min(npc.hp, extra)); game.addHitsplat?.(npc, extra, { tint: GLYPH_KINDS.frost.color, aoe: true }); }
     }
     if (roll() < C.frost && npc.hp > 0) game._slowFoe?.(npc, F.ticks + Math.round(P.frost / 3));
   }
@@ -489,7 +474,7 @@ export function onPlayerHit(game, npc, dmg) {
   // Echo: the blow rings out again, a violet ring round the foe.
   if (P.echo && npc.hp > 0 && roll() < C.echo) {
     const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * GLYPH_FX.echo.share))), col = GLYPH_KINDS.echo.color, a = center(npc);
-    quietHit(npc, d);
+    npc.takeDamage(d);
     game.addHitsplat?.(npc, d, { tint: col, aoe: true });
     if (game.effects) game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 420, maxLife: 420, r0: 10, r1: 26 });
     if (npc.hp <= 0) game.killNpc?.(npc);
@@ -511,7 +496,7 @@ export function onPlayerHit(game, npc, dmg) {
  *  nearest other foe within reach, and a flash between them. */
 function storm(game, npc, spark) {
   const col = GLYPH_KINDS.storm.color;
-  quietHit(npc, Math.min(npc.hp, spark));
+  npc.takeDamage(Math.min(npc.hp, spark));
   game.addHitsplat?.(npc, spark, { tint: col, aoe: true });
   const a = center(npc);
   if (game.effects) game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 360, maxLife: 360, r0: 4, r1: 22 });
@@ -525,7 +510,7 @@ function storm(game, npc, spark) {
   }
   if (!other) return;
   const d = Math.min(other.hp, game._aoeShare ? game._aoeShare(spark, npc, other) : spark);
-  quietHit(other, d);
+  other.takeDamage(d);
   game.addHitsplat?.(other, d, { tint: col, aoe: true });
   game.spawnSparkle?.(other, col, 4);
   if (!other.target) other.target = game.player;
@@ -543,7 +528,7 @@ export function onPlayerHurt(game, npc, dmg, blow = dmg) {
   if (P.bulwark && dmg > 0 && (npc?.def?.boss || npc?.champion)) dmg = Math.floor(dmg * (1 - GLYPH_FX.bulwark.per * P.bulwark));
   if (P.thorns && blow > 0 && npc?.alive && npc.hp > 0) {
     const back = Math.max(1, Math.round(blow * GLYPH_FX.thorns.per * P.thorns / (npc.def?.hpScale || 1)));
-    quietHit(npc, Math.min(npc.hp, back));
+    npc.takeDamage(Math.min(npc.hp, back));
     game.addHitsplat?.(npc, back, { tint: GLYPH_KINDS.thorns.color, aoe: true });
     if (npc.hp <= 0) game.killNpc?.(npc);
   }
@@ -551,7 +536,7 @@ export function onPlayerHurt(game, npc, dmg, blow = dmg) {
   // Riposte: you strike straight back.
   if (P.riposte && blow > 0 && npc?.alive && npc.hp > 0 && roll() < C.riposte) {
     const F = GLYPH_FX.riposte, back = Math.max(1, Math.round(blow * (F.share + F.sharePer * P.riposte) / (npc.def?.hpScale || 1)));
-    quietHit(npc, Math.min(npc.hp, back));
+    npc.takeDamage(Math.min(npc.hp, back));
     game.addHitsplat?.(npc, back, { tint: GLYPH_KINDS.riposte.color, aoe: true });
     game.addHitsplat?.(game.player, 0, { text: 'Riposte!' });
     game.spawnSparkle?.(npc, GLYPH_KINDS.riposte.color, 4);

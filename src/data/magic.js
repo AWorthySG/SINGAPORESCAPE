@@ -91,7 +91,7 @@ export const ELEMENT_MATCHUP = { strong: 1.5, weak: 0.7 };
 // a weak cast unpaid) and the Zealot sits at 103-117% of the Wizard's
 // single-target damage at 50-200, 86% at 300 (kill 89-116%), as before.
 export const LIGHT_POWER = 0.85, FLAME_POWER = 0.7, BLOOD_POWER = 0.5;
-const PATH_BURN = { share: 0.15, secs: 5, tickMs: 500, max: 20 };
+const PATH_BURN = { share: 0.15, secs: 5, max: 20 };
 export const ELEMENTS = {
   wind:  { name: 'Wind',  icon: '🌪️', splat: '#2f9a6a', strong: ['avian', 'spirit', 'bug'], weak: ['construct', 'dragon'],
     effect: 'Gale: casts 65% faster and +15% critical chance', castSpeed: 0.6, crit: 0.15 },
@@ -100,7 +100,7 @@ export const ELEMENTS = {
   earth: { name: 'Earth', icon: '🪨', splat: '#8a6a3a', strong: ['beast', 'reptile', 'humanoid', 'aquatic'], weak: ['avian', 'spirit'],
     effect: 'Quake: blasts everything within 5 tiles. Shatter: each hit cracks the foe\'s armour, +6% armour pierce against it (up to 5 cracks, 6s) for every hit you land on it', aoeRadius: 5, shatter: { per: 6, max: 5, ticks: 10 } },
   fire:  { name: 'Fire',  icon: '🔥', splat: '#e0602a', strong: ['flora', 'undead', 'bug'], weak: ['aquatic', 'dragon', 'demon'],
-    effect: 'Ignite: every hit adds a burn of 15% of the hit for 5s (up to 20 at once). A burning foe\'s burns all go off every 0.5s, and again every time it takes damage, burn ticks included; every burn can crit', ignite: { share: 0.15, secs: 5, tickMs: 500, max: 20 } },
+    effect: 'Ignite: every hit adds a burn of 15% of the hit for 5s (up to 20 at once). Your later hits trigger all active burns, which can crit', ignite: { share: 0.15, secs: 5, max: 20 } },
   chaos: { name: 'Chaos', icon: '✴️', splat: '#a43ad0', strong: ['construct', 'dragon', 'spirit'], weak: ['demon', 'flora'],
     effect: 'Wild Surge: every cast hits for anywhere from half to double (1.25x on average), and one cast in four also burns, chills or cracks the foe at random', chaos: { min: 0.5, max: 2, surge: 0.25 } },
   dark:  { name: 'Dark',  icon: '🌑', splat: '#5a3a9a', strong: ['humanoid', 'avian', 'flora'], weak: ['undead', 'spirit'],

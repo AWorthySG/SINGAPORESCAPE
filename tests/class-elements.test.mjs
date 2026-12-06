@@ -342,7 +342,7 @@ test('Ash (Cinders): a foe struck by Ash that dies branded or burning bursts for
   // Not struck by Ash: no cinders either, burning or not.
   const plain = mk('zealot');
   const o3 = foe(plain.g, 'goblin', plain.t.x + 1, plain.t.y); o3.target = plain.g.player; plain.g.npcs.push(o3);
-  plain.t.wounds = { holyfire: [{ perSec: 1, left: 5 }] };
+  plain.t.wounds = { holyfire: [{ damage: 1, until: plain.g.playMs + 5000 }] };
   plain.t.hp = 1000; plain.t.takeDamage(1000); plain.g.killNpc(plain.t);
   assert.equal(o3.hp, o3.maxHp);
   assert.equal(AOE_RADIUS, 2, 'the cinders reach 2 tiles (the spell splash)');

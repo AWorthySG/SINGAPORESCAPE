@@ -182,10 +182,6 @@ export class NPC extends Character {
     this.combatLatch = 12;
     // Damage taken lately (fades each tick): a boss's heal is capped by it.
     this.recentDmg = (this.recentDmg || 0) + (before - this.hp);
-    // Fire's Ignite: any damage sets a burning foe's burns off again, worth what
-    // they hold now (game.js _tickIgnites pays it out on the next combat beat).
-    const ig = this.ignite;
-    if (ig && dmg > 0 && this.hp > 0) { ig.owed += ig.sum; ig.owedN++; }
     return this.hp;
   }
 
@@ -379,7 +375,8 @@ export class NPC extends Character {
     this.stopNow();
     this.respawnTimer = this.def.respawn || 15;
     this.deathT = 420; // ms of fall-over + fade-out animation
-    this.ignite = null;   // its burns go out with it (and don't come back with the respawn)
+    this.ignite = null;   // effects go out with it and stay off after respawn
+    this.wounds = null;
     this.brand = null;    // ...and so do Holy Fire's brands
   }
 

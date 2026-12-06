@@ -76,10 +76,10 @@ test('a Priest\'s spells heal 8% of each hit; splashes and burns heal nothing; a
   g.player.hp = 1;
   g._spellSplash(t, 50, { element: 'air', tint: '#fff' });
   assert.ok(other.hp < 1e9, 'the splash landed');
-  t.ignite = { burns: [{ dmg: 40, left: 5000 }], sum: 40, owed: 0, owedN: 0, acc: 0, tickMs: 1000, critCh: 0 };
+  g._igniteFoe(t, 400, { share: 0.1 });
   const before = t.hp;
-  g._tickIgnites(1000);
-  assert.ok(t.hp < before, 'the burn went off');
+  g._damageFoeFromAttack(t, 1);
+  assert.ok(before - t.hp >= 41, 'the burn went off with the hit');
   assert.equal(g.player.hp, 1, 'and neither healed');
   // A Wizard's spell heals nothing.
   const w = mk('wizard');
@@ -159,24 +159,22 @@ test('Fervour: x1 at full life, x1.15 at half, x1.3 with none left; the Zealot\'
   assert.equal(orbShare(w.g), 1, 'a Wizard\'s orb is its own');
 });
 
-test('holy fire: a censer\'s every spell sets a burn that ticks once a second and pays Magic XP; a Priest with a censer burns too', () => {
+test('holy fire: a censer\'s every spell sets a burn that ticks on later hits and pays Magic XP; a Priest with a censer burns too', () => {
   for (const cls of ['zealot', 'priest']) {
     const { g, t } = mk(cls);
     if (cls === 'priest') g.equipment.set('weapon', 'bronze_censer');
     const [dmg] = attack(g, t);
     const fire = t.wounds?.holyfire;
     assert.equal(fire?.length, 1, `${cls}: one holy fire`);
-    // Exactly 3% of the hit a second (15% in all), not rounded up to 1: a new Zealot's
-    // weak spells would otherwise burn for most of their hit.
-    assert.deepEqual(fire[0], { perSec: dmg * HOLY_FIRE.share, left: HOLY_FIRE.secs });
-    fire[0].perSec = 2.5;   // whole points a second, the fraction carried on
+    assert.deepEqual(fire[0], { damage: dmg * HOLY_FIRE.share, until: g.playMs + HOLY_FIRE.secs * 1000 });
+    fire[0].damage = 2.5;
     const melee0 = g.skills.xp.attack + g.skills.xp.strength, magic0 = g.skills.xp.magic, hp0 = t.hp;
-    g._tickWounds();   // 0.6s: not yet
-    assert.equal(t.hp, hp0);
-    g._tickWounds();   // 1.2s: one burn
-    assert.equal(hp0 - t.hp, 2, 'burned once: 2 of the 2.5');
-    g._tickWounds(); g._tickWounds();   // 2.4s: the second burn takes the half carried over
-    assert.equal(hp0 - t.hp, 5, 'two burns: 5 in all');
+    g.update(1200);
+    assert.equal(t.hp, hp0, 'the clock alone deals no damage');
+    g._damageFoeFromAttack(t, 1);
+    assert.equal(hp0 - t.hp, 3, 'two burn damage and the triggering hit');
+    g._damageFoeFromAttack(t, 1);
+    assert.equal(hp0 - t.hp, 7, 'the fraction carries and the second burn deals three');
     assert.ok(g.skills.xp.magic > magic0, 'Magic XP');
     assert.equal(g.skills.xp.attack + g.skills.xp.strength, melee0, 'no Melee XP');
     // The fires stack, a burn for every spell.
@@ -228,7 +226,7 @@ test('Pillar of Flame: a fifth of your life for a heavy blow that leaves holy fi
   assert.ok(t.hp < life && other.hp < by, 'the target and the foe beside it were struck');
   const fire = t.wounds.holyfire;
   assert.equal(fire.length, fires + 2, 'the censer\'s fire and the pillar\'s');
-  assert.ok(fire.at(-1).perSec > fire.at(-2).perSec, 'the pillar\'s burns fiercer');
+  assert.ok(fire.at(-1).damage > fire.at(-2).damage, 'the pillar\'s burns fiercer');
 });
 
 test('Rekindle: a fifth of your life back, 10 adrenaline, and the next spell sears', () => {
@@ -304,14 +302,11 @@ test('a signature orb or censer is made for one class: the others who share its 
   }
 });
 
-test('holy fire adds about 15% of a weak spell, not more (no burn rounded up to 1 a second)', () => {
+test('holy fire carries fractional damage from weak spells between attacks', () => {
   const { g, t } = mk('zealot');
-  let dealt = 0;
-  for (let i = 0; i < 20; i++) dealt += attack(g, t).reduce((a, b) => a + b, 0);
-  const hp0 = t.hp;
-  for (let i = 0; i < 20; i++) g._tickWounds();   // 12 s: every fire has burnt out
-  const burnt = hp0 - t.hp;
-  assert.ok(dealt > 0 && dealt / 20 < 30, `a new Zealot's spells are weak (${dealt / 20} a cast)`);
-  const share = burnt / dealt, want = HOLY_FIRE.share * HOLY_FIRE.secs;
-  assert.ok(share <= want + 1e-9 && share >= want - 1 / dealt, `holy fire burnt ${Math.round(share * 100)}% of the hits`);
+  const hit = 5, followUps = 10;
+  g._woundFoe(t, hit);
+  const hp = t.hp;
+  for (let i = 0; i < followUps; i++) g._damageFoeFromAttack(t, 1);
+  assert.equal(hp - t.hp - followUps, Math.floor(hit * HOLY_FIRE.share * followUps));
 });

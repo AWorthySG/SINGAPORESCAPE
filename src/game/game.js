@@ -69,7 +69,7 @@ import {
   playerRangedVsNpc, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
-  bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe } from './combat.js';
+  bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
@@ -291,20 +291,21 @@ export const DODGE_AGILITY_XP = 2;
 export const SHORTBOW_ARROWS = 3;
 // Wounds from blades: daggers poison, claws open bleeding wounds, and a censer's
 // spells set the foe they strike alight with holy fire. On a blow, `chance` to
-// add a stack dealing `share` of that hit every second for `secs` seconds, up to
+// add a stack dealing `share` of that hit on later attacks for `secs` seconds, up to
 // `stacks` at once. A skill's `holyfire` rider (abilities.js) sets a fiercer one.
 // Holy fire is a spell's burn, so it pays Magic XP (`magic`). It is also kept
 // exact (`exact`): every spell lights one, so rounding a weak spell's burn up to 1
-// a second made a new Zealot's fire worth most of its hit, not 15% of it.
+// per hit made a new Zealot's fire worth most of its hit, not 15% of it.
 export const WOUNDS = {
   poison: { chance: 0.35, share: 0.06, secs: 8, stacks: 5, color: '#6cc24a', label: 'Poisoned' },
   bleed: { chance: 0.4, share: 0.1, secs: 4, stacks: 3, color: '#d23a3a', label: 'Bleeding' },
   fisherBleed: { ...FISHER_BLEED, color: '#d23a3a', label: 'Bleeding', exact: true },
   holyfire: { chance: 1, ...Zealot.HOLY_FIRE, color: '#ffc93a', label: 'Holy fire', magic: true, exact: true },   // (zealot.js)
 };
-/** One stack's damage a second: `share` of the hit. Exact wounds carry
- *  fractions across seconds rather than rounding each stack up to 1. */
-const woundPerSec = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
+/** One stack's damage per attack: `share` of the hit. Exact wounds carry
+ *  fractions across hits rather than rounding each stack up to 1. */
+const woundDamage = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
+const WOUND_KINDS = Object.keys(WOUNDS);
 export const WOUND_BY_WEAPON = { dagger: 'poison', claws: 'bleed', censer: 'holyfire' };
 export const SHORTBOW_ARROW_DMG = 0.5;
 // Each spread also flings an extra arrow into up to SHORTBOW_FAN_FOES other foes
@@ -821,7 +822,6 @@ export class Game {
     this.bus.on('quest', () => { this.checkAchievements(); this.saveSoon = true; });
 
     this.tickAcc = 0;
-    this.beatAcc = 0;             // player combat runs on a faster beat than the world tick
     this.tickCount = 0;
     this.regenCounter = 0;
     this.autosaveCounter = 0;
@@ -1315,12 +1315,6 @@ export class Game {
       this.doTick();
     }
     this._combatBeat(0);
-    this.beatAcc += dt;
-    guard = 0;
-    while (this.beatAcc >= COMBAT_BEAT_MS && guard++ < 10) {
-      this.beatAcc -= COMBAT_BEAT_MS;
-      this._tickIgnites();   // Fire's periodic damage still uses the world clock.
-    }
     if (this._autoRetarget) { this._autoRetarget = false; if (this.autoBattle && this.player.alive) this._autoRun(() => this._autoBattleTick()); }
     this._holdAttack();
 
@@ -1478,7 +1472,6 @@ export class Game {
     this._tickGreetings();
     Life.tickLife(this);   // routines, chats, remarks, reputation (npclife.js)
     this.cine.tick(this);   // fight push-in, and a boss's entrance the first time it engages
-    this._tickWounds();
     if (this.killStreak && this.tickCount - this._lastKillTick > STREAK_WINDOW_TICKS) {
       this.msg(`Your kill streak of ${this.killStreak} ends.`, 'system');
       this.killStreak = 0; this.bus.emit('xpbonus');
@@ -1495,6 +1488,7 @@ export class Game {
     const ticking = this._npcsAround(index).filter((n) => n.ally || (Math.abs(n.x - px) <= 46 && Math.abs(n.y - py) <= 46));
     const cl = this.skills.squashedCombatLevel();   // bosses' scaling was tuned on the squashed level
     for (const n of ticking) {
+      if (n.ignite || n.wounds) this._expireAttackDots(n);
       if (n.def.boss && !n.wave) this._scaleBoss(n, cl);   // a wave boss is already scaled to its wave
       n.tick(this);
     }
@@ -3314,7 +3308,6 @@ export class Game {
     // blows, which read as a miss (the owner's call: attacks never miss).
     const slip = dmg > 0 && !opts.aoe ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
-    if (dmg > 0 && !opts.aoe) this._woundFoe(npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
       const now = this.playMs || 0, had = openWoundStacks(npc, this.tickCount);
@@ -3328,6 +3321,7 @@ export class Game {
       Monk.onHit(this);
       if (this._hand !== 'off') professionPull = professionHit(this, npc);
     }   // a Monk's blows build Chi (monk.js)
+    let rider = null;
     if (dmg > 0) {
       // A signature rider is earned once by a direct hit on the primary target.
       const signature = !opts.aoe && this._hand !== 'off' && this._signatureHit?.target === npc ? this._signatureHit : null;
@@ -3339,12 +3333,11 @@ export class Game {
         this._abRider = null;
         // A class ability and a signature can trigger together. A shared
         // condition takes the stronger rider, using one stack for the blow.
-        const rider = ab && spec ? {
+        rider = ab && spec ? {
           bleed: Math.max(ab.bleed || 0, spec.bleed || 0),
           holyfire: Math.max(ab.holyfire || 0, spec.holyfire || 0),
           sunder: Math.max(ab.sunder || 0, spec.sunder || 0),
         } : ab || spec;
-        this._applyRider(npc, dmg, rider);
       }
     }
     // A crit rolled just before this hit: show it as a big red ×2 / ×4 number.
@@ -3366,7 +3359,11 @@ export class Game {
       this.bus.emit('hp');
       if (this.player.hp <= 0) this.playerDeath();
     }
-    npc.takeDamage(dmg);
+    this._damageFoeFromAttack(npc, dmg);
+    if (dmg > 0 && !opts.aoe && npc.hp > 0) {
+      this._woundFoe(npc, dmg);
+      if (rider) this._applyRider(npc, dmg, rider);
+    }
     // Lifesteal from gear: heal a share of the damage dealt.
     // Lifesteal heals in your own life's units: a hit on a big monster counts at its real size.
     const realDmg = dmg * (npc.def?.hpScale || 1);
@@ -3399,7 +3396,7 @@ export class Game {
     const perk = this._perkCtx;
     if (perk && this._lastHitDmg > 0) {
       // Spell Echo: the spell lands a second time.
-      if (perk._echo && npc.hp > 0) { const d = this._lastHitDmg; npc.takeDamage(d); this.addHitsplat(npc, d, { tint: '#9a52ad' }); this.spawnSparkle(npc, '#c890f0', 6); }
+      if (perk._echo && npc.hp > 0) { const d = this._lastHitDmg; this._damageFoeFromAttack(npc, d); this.addHitsplat(npc, d, { tint: '#9a52ad' }); this.spawnSparkle(npc, '#c890f0', 6); }
       // Cleave / Multishot / Chain Spell / Spin: a share of the hit lands on another monster nearby.
       if (perk.splash && Math.random() < perk.splash) this._perkSplash(npc, Math.max(1, Math.round(this._lastHitDmg * 0.6)));
     }
@@ -3407,7 +3404,10 @@ export class Game {
     this._perkCtx = null;
     this._signatureHit = null;
     if (!npc.target) npc.target = this.player; // provoke retaliation
-    if (npc.hp <= 0) { this.killNpc(npc); this.player.clearAction(); }
+    if (npc.hp <= 0) {
+      if (npc.alive) this.killNpc(npc);
+      this.player.clearAction();
+    }
   }
 
   /** A monster is winding up a heavy blow — flash a warning the player can react to. */
@@ -3498,7 +3498,7 @@ export class Game {
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
       const c = this._aoeCrit(raw);
       const d = Math.min(o.hp, c.dmg);
-      o.takeDamage(d);
+      this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#ffe28a', critX: c.critX });
       this.spawnHitSparks(o, '#ffe28a');
       for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
@@ -3539,7 +3539,7 @@ export class Game {
     for (const [, o] of hits) {
       const c = this._aoeCrit(this._aoeShare(raw * LONGBOW_PIERCE_SHARE, target, o));
       const d = Math.min(o.hp, c.dmg);
-      o.takeDamage(d);
+      this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#d9c45a', critX: c.critX });
       this.spawnHitSparks(o, '#cfe0a0');
       for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
@@ -3580,7 +3580,7 @@ export class Game {
         const c = this._aoeCrit(this._aoeShare(Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE)), target, o));
         const d = Math.min(o.hp, c.dmg);
         this._projectile(o, c.critX ? '#ffd24a' : tint, shot, 0);
-        o.takeDamage(d);
+        this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
         this.spawnHitSparks(o, '#cfe0a0');
         for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
@@ -3605,7 +3605,7 @@ export class Game {
       if (this._aoeSpares(o)) continue;
       const c = this._aoeCrit(this._aoeShare(splash, target, o));
       const d = Math.min(o.hp, c.dmg);
-      o.takeDamage(d);
+      this._damageFoeFromAttack(o, d);
       if (reelIn(this, o)) this._knock(o, p, true);
       this.addHitsplat(o, d, { aoe: true, tint: '#7bd9e8', critX: c.critX });
       this.spawnHitSparks(o, '#b2e8ee');
@@ -3638,7 +3638,7 @@ export class Game {
         this._projectile(o, quiz.tint, 'quiz_paper', 0, false,
           { origin: quiz.origin, shotDelay: quiz.flight + papers++ * 35, landed: true });
       }
-      o.takeDamage(d);
+      this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
       this.spawnHitSparks(o, '#ffd9a0');
       const xp = mode === 'ranged' ? combatXpRanged(p.style, d) : mode === 'magic'
@@ -3672,7 +3672,7 @@ export class Game {
       const c = this._aoeCrit(Math.max(1, Math.round(raw * RICOCHET_SHARE)));
       const d = Math.min(next.hp, c.dmg);
       this._lash(next, '#ff8ac0', prev);
-      next.takeDamage(d);
+      this._damageFoeFromAttack(next, d);
       this.addHitsplat(next, d, { aoe: true, tint: '#ff8ac0', critX: c.critX });
       this.spawnHitSparks(next, '#ffb0d8');
       for (const x of combatXpDance(p.danceStyle, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
@@ -3735,7 +3735,7 @@ export class Game {
       if (this._aoeSpares(o)) continue;     // bosses aren't dragged in
       const c = this._aoeCrit(this._aoeShare(dmg * share, target, o));
       const d = Math.min(o.hp, c.dmg);
-      o.takeDamage(d);
+      this._damageFoeFromAttack(o, d);
       // Cleave damage earns combat XP like any other hit.
       for (const x of combatXp(this.player.style, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
@@ -3778,7 +3778,7 @@ export class Game {
     }
     if (!other) return;
     const c = this._aoeCrit(this._aoeShare(dmg, from, other)); dmg = Math.min(other.hp, c.dmg);
-    other.takeDamage(dmg);
+    this._damageFoeFromAttack(other, dmg);
     this.addHitsplat(other, dmg, { aoe: true, tint: '#f5b82e', critX: c.critX });
     this.spawnHitSparks(other, '#ffe89a');
     if (!other.target) other.target = this.player;
@@ -3919,7 +3919,7 @@ export class Game {
         hit.add(o);
         const c = this._aoeCrit(Math.max(1, Math.round((raw + offRaw) * rc.share)));
         const d = Math.min(o.hp, c.dmg);
-        o.takeDamage(d);
+        this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, tint: '#cfd8e6', critX: c.critX });
         for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
         if (!o.target) o.target = p;
@@ -3928,7 +3928,7 @@ export class Game {
     }
     if (mods.heal && total > 0) { this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.round(total * mods.heal * (npc.def?.hpScale || 1))); this.bus.emit('hp'); }
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
-    if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw);
+    if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
     if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, firstFlight);
@@ -3949,7 +3949,7 @@ export class Game {
 
   /** Every spell is an area attack: each other monster within AOE_RADIUS tiles
    *  of the target takes the same damage (100%), and it all earns Magic XP. */
-  _spellSplash(target, dmg, spell) {
+  _spellSplash(target, dmg, spell, triggerDots = true) {
     const p = this.player;
     const radius = ELEMENTS[spell.element]?.aoeRadius || AOE_RADIUS;   // Earth's Quake reaches further
     let xp = 0, real = 0;
@@ -3960,7 +3960,7 @@ export class Game {
       const c = this._aoeCrit(dmg);
       const d = Math.min(o.hp, c.dmg);
       ClassEl.markFoe(this, o, spell);   // Dazzle, Ash's mark, Consecrate's count
-      o.takeDamage(d);
+      if (triggerDots) this._damageFoeFromAttack(o, d); else o.takeDamage(d);
       this.addHitsplat(o, d, { aoe: true, tint: spell.tint, critX: c.critX });
       if (ELEMENTS[spell.element]?.slowTicks) this._slowFoe(o, ELEMENTS[spell.element].slowTicks);
       if (ELEMENTS[spell.element]?.ignite && d > 0) this._igniteFoe(o, dmg, ELEMENTS[spell.element].ignite);   // from the hit before its crit (see _magicAttack)
@@ -4053,66 +4053,81 @@ export class Game {
     this._postAttack(npc);
   }
 
-  /** Fire's Ignite: every hit adds its own burn, worth `share` of the hit, for
-   *  `secs` seconds (at most `max` at once: the oldest goes out first). A
-   *  burning foe's burns all go off together every `tickMs` (half a second), and
-   *  again every time it takes damage from anyone: your hits and splashes,
-   *  allies, and the half-second burn ticks too (the owner's rules). The burns
-   *  set off by damage don't set themselves off again, or one burn would never
-   *  stop. Burns used to tick once a second and nothing else; before that they
-   *  lasted until the foe died, which let Fire's damage climb for ever. */
-  _igniteFoe(npc, hit, { share, secs = 5, tickMs = 1000, max = Infinity }) {
+  /** Ignite adds a burn on impact. Each later player hit triggers the active burns. */
+  _igniteFoe(npc, hit, { share, secs = 5, max = Infinity }) {
     if (!npc.alive || npc.hp <= 0) return;
-    const ig = npc.ignite || (npc.ignite = { burns: [], sum: 0, owed: 0, owedN: 0, acc: 0, tickMs, critCh: 0 });
-    const dmg = Math.max(1, Math.round(hit * share));
-    ig.burns.push({ dmg, left: secs * 1000 });
-    ig.sum += dmg;
-    if (ig.burns.length > max) ig.sum -= ig.burns.shift().dmg;
-    ig.tickMs = tickMs;
-    ig.critCh = this._aoeCritCh || 0;   // every burn can crit, at the casting spell's crit chance
+    const ig = npc.ignite || (npc.ignite = { burns: [], critCh: 0 });
+    ig.burns.push({ dmg: Math.max(1, Math.round(hit * share)), until: this.playMs + secs * 1000 });
+    if (ig.burns.length > max) ig.burns.shift();
+    ig.critCh = this._aoeCritCh || 0;
   }
 
-  /** Every combat beat: burning foes near the player take what their burns owe
-   *  (the half-second ticks, and the hits they took since the last beat; see
-   *  NPC.takeDamage), in one number a beat however many hits there were, with
-   *  Magic XP like any spell damage, and their burns run down. */
-  _tickIgnites(stepMs = COMBAT_BEAT_MS) {
-    const p = this.player;
-    let xp = 0;
-    for (const n of this.nearbyNpcs()) {
-      const ig = n.ignite;
-      if (!ig) continue;
-      if (!n.alive || n.hp <= 0) { n.ignite = null; continue; }
-      // Like the rest of the world, foes far from the player wait (still alight) until you return.
-      if (Math.abs(n.x - p.x) > 46 || Math.abs(n.y - p.y) > 46) continue;
-      // The half-second tick, which counts as a hit too, so it sets the burns off a second time.
-      ig.acc += stepMs;
-      while (ig.acc >= ig.tickMs) { ig.acc -= ig.tickMs; ig.owed += 2 * ig.sum; ig.owedN += 2; }
-      if (ig.owedN > 0 && ig.owed > 0) {
-        // Each burn going off rolls its own crit (x2, or x4 on a mega crit, plus gear crit damage).
-        const saved = this._aoeCritCh; this._aoeCritCh = ig.critCh || 0;
-        const each = ig.owed / ig.owedN;
-        let dmg = 0, critX = 0;
-        for (let i = 0; i < ig.owedN; i++) { const c = this._aoeCrit(each, false); dmg += c.dmg; if (c.critX > critX) critX = c.critX; }
-        this._aoeCritCh = saved;
-        ig.owed = 0; ig.owedN = 0;
-        const d = Math.min(n.hp, Math.max(1, Math.round(dmg)));
-        n.ignite = null; n.takeDamage(d); n.ignite = ig;   // a flare-up doesn't set the burns off again
-        // Drawn apart from your blows like splash damage (an orange tag), and with no
-        // shake or hit-stop: burns go off several times a second.
-        this.addHitsplat(n, d, { tint: '#ff8a3d', critX, aoe: true, periodic: true });
-        this.spawnSparkle(n, '#ff9a4a', 2);
-        xp += d;
-        if (!n.target) n.target = p;
-        if (n.hp <= 0) { this.killNpc(n); n.ignite = null; continue; }
-      }
-      // The burns run down, and go out after their `secs`.
-      let k = 0, sum = 0;
-      for (const b of ig.burns) { b.left -= stepMs; if (b.left > 0) { ig.burns[k++] = b; sum += b.dmg; } }
-      ig.burns.length = k; ig.sum = sum;
-      if (!k) n.ignite = null;   // burnt out
+  _expireAttackDots(npc) {
+    const now = this.playMs;
+    if (npc.ignite && !expireDamageStacks(npc.ignite.burns, now)) npc.ignite = null;
+    const w = npc.wounds;
+    if (!w) return;
+    let active = false;
+    for (const kind of WOUND_KINDS) {
+      if (!w[kind]) continue;
+      if (expireDamageStacks(w[kind], now)) active = true;
+      else { delete w[kind]; delete w[kind + 'Rest']; }
     }
-    if (xp) { const m = this.combatXpMult(); for (const x of magicXp(xp)) this.skills.addXp(x.skill, x.xp * m); }
+    if (!active) npc.wounds = null;
+  }
+
+  /** Resolve the hit and then trigger effects already on this foe. The caller
+   *  handles the kill after the attack, including when an effect finishes it. */
+  _damageFoeFromAttack(npc, dmg) {
+    if (npc.ignite || npc.wounds) this._expireAttackDots(npc);
+    npc.takeDamage(dmg);
+    if (dmg <= 0 || npc.hp <= 0) return;
+
+    // Very fast attacks share a volley. Scale the tick by the same number
+    // of attacks as the hit they were combined into.
+    const count = this._volley || 1;
+    let magic = 0, style = 0;
+    const ig = npc.ignite;
+    if (ig) {
+      const saved = this._aoeCritCh;
+      this._aoeCritCh = ig.critCh;
+      const base = ig.burns.reduce((sum, burn) => sum + burn.dmg, 0);
+      const c = this._aoeCrit(Math.round(base * count), false);
+      this._aoeCritCh = saved;
+      magic += this._applyAttackDot(npc, c.dmg, '#ff8a3d', c.critX);
+    }
+    const w = npc.wounds;
+    if (w) {
+      for (const kind of WOUND_KINDS) {
+        const list = w[kind];
+        if (!list?.length || npc.hp <= 0) continue;
+        const W = WOUNDS[kind];
+        let damage = list.reduce((sum, stack) => sum + stack.damage, 0) * count;
+        if (W.exact) {
+          const rest = kind + 'Rest';
+          damage += w[rest] || 0;
+          w[rest] = damage - Math.floor(damage);
+          damage = Math.floor(damage);
+        } else damage = Math.round(damage);
+        const dealt = this._applyAttackDot(npc, damage, W.color);
+        if (W.magic) magic += dealt; else style += dealt;
+      }
+    }
+    if (npc.hp > 0) style += this.enchanting.triggerBurns(npc, count);
+    if (magic || style) {
+      const mult = this.combatXpMult();
+      if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
+      if (style) for (const x of this._styleXp(style)) this.skills.addXp(x.skill, x.xp * mult);
+    }
+  }
+
+  _applyAttackDot(npc, damage, tint, critX = 0) {
+    const dealt = Math.min(npc.hp, damage);
+    if (!(dealt > 0)) return 0;
+    npc.takeDamage(dealt);
+    this.addHitsplat(npc, dealt, { tint, critX, aoe: true, periodic: true });
+    this.spawnSparkle(npc, tint, 2);
+    return dealt;
   }
 
   _stunFoe(npc, ticks) {
@@ -4122,21 +4137,21 @@ export class Game {
   }
 
   /** A skill's rider on the first blow that lands: a sure bleeding wound
-   *  (`bleed` of the blow a second, like a claw's), a holy fire (`holyfire` of
-   *  it a second, WOUNDS.holyfire) and/or broken armour (the foe takes `sunder`
+   *  (`bleed` of the blow on a later hit, like a claw's), a holy fire (`holyfire` of
+   *  it on a later hit, WOUNDS.holyfire) and/or broken armour (the foe takes `sunder`
    *  more damage from you for SUNDER_TICKS ticks). */
   _applyRider(npc, hit, ab) {
     if (!npc.alive) return;
     if (ab.bleed) {
       const w = npc.wounds || (npc.wounds = {}), list = w.bleed || (w.bleed = []);
-      list.push({ perSec: Math.max(1, Math.round(hit * ab.bleed)), left: WOUNDS.bleed.secs });
-      if (list.length > WOUNDS.bleed.stacks) list.sort((a, b) => b.perSec - a.perSec).length = WOUNDS.bleed.stacks;
+      list.push({ damage: Math.max(1, Math.round(hit * ab.bleed)), until: this.playMs + WOUNDS.bleed.secs * 1000 });
+      if (list.length > WOUNDS.bleed.stacks) list.sort((a, b) => b.damage - a.damage).length = WOUNDS.bleed.stacks;
       this.spawnSparkle(npc, WOUNDS.bleed.color, 5);
     }
     if (ab.holyfire) {
       const W = WOUNDS.holyfire, w = npc.wounds || (npc.wounds = {}), list = w.holyfire || (w.holyfire = []);
-      list.push({ perSec: woundPerSec(W, hit, ab.holyfire), left: W.secs });
-      if (list.length > W.stacks) list.sort((a, b) => b.perSec - a.perSec).length = W.stacks;
+      list.push({ damage: woundDamage(W, hit, ab.holyfire), until: this.playMs + W.secs * 1000 });
+      if (list.length > W.stacks) list.sort((a, b) => b.damage - a.damage).length = W.stacks;
       this.spawnSparkle(npc, W.color, 5);
     }
     if (ab.sunder) {
@@ -4147,7 +4162,7 @@ export class Game {
   }
 
   /** Daggers poison and claws open bleeding wounds: a chance on each blow
-   *  (WOUNDS) to add a stack that deals a share of that hit every second for a
+   *  (WOUNDS) to add a stack that deals a share of that hit on each later hit for a
    *  while. Poison is slow and stacks deep; bleeding is shorter and sharper.
    *  Both get past armour (the damage is already inside). */
   _woundFoe(npc, hit) {
@@ -4160,8 +4175,9 @@ export class Game {
         this.spawnSparkle(npc, W.color, 5);
       }
       if (list.length >= W.stacks) list.shift();
-      list.push({ perSec: woundPerSec(W, hit, W.share), left: W.secs });
-      for (const stack of list) stack.left = W.secs;
+      const until = this.playMs + W.secs * 1000;
+      list.push({ damage: woundDamage(W, hit, W.share), until });
+      for (const stack of list) stack.until = until;
       return;
     }
     const kind = WOUND_BY_WEAPON[this.weaponType()];
@@ -4170,48 +4186,9 @@ export class Game {
     if (Math.random() >= W.chance) return;
     const w = npc.wounds || (npc.wounds = {});
     const list = w[kind] || (w[kind] = []);
-    list.push({ perSec: woundPerSec(W, hit, W.share), left: W.secs });
-    if (list.length > W.stacks) list.sort((a, b) => b.perSec - a.perSec).length = W.stacks;   // keep the strongest
+    list.push({ damage: woundDamage(W, hit, W.share), until: this.playMs + W.secs * 1000 });
+    if (list.length > W.stacks) list.sort((a, b) => b.damage - a.damage).length = W.stacks;   // keep the strongest
     if (list.length === 1) this.spawnSparkle(npc, W.color, 5);
-  }
-
-  /** Poisoned and bleeding foes near the player take their wounds' damage once
-   *  a second (XP in the style you fight with, like the blow that caused it;
-   *  Magic XP for holy fire, a spell's burn) until the wounds run out. A bleed
-   *  from a Ninja's Shadow Stars used to pay Melee XP, so a Ninja levelled
-   *  Melee now and then (the owner noticed, Nov 2026). */
-  _tickWounds() {
-    const p = this.player, m = this.combatXpMult();
-    let xp = 0, mxp = 0;
-    for (const n of this.nearbyNpcs()) {
-      const w = n.wounds;
-      if (!w) continue;
-      if (!n.alive || n.hp <= 0) { n.wounds = null; continue; }
-      w.acc = (w.acc || 0) + TICK_MS / 1000;
-      while (w.acc >= 1 && n.hp > 0) {
-        w.acc -= 1;
-        for (const kind of Object.keys(WOUNDS)) {
-          const list = w[kind];
-          if (!list?.length || n.hp <= 0) continue;
-          let d = list.reduce((t, s) => t + s.perSec, 0);
-          // Exact wounds deal whole points and carry the fraction to the next second.
-          if (WOUNDS[kind].exact) { const r = d + (w[kind + 'Rest'] || 0); d = Math.floor(r); w[kind + 'Rest'] = r - d; }
-          d = Math.min(n.hp, d);
-          for (const s of list) s.left--;
-          w[kind] = list.filter((s) => s.left > 0);
-          if (d <= 0) continue;
-          n.takeDamage(d);
-          this.addHitsplat(n, d, { tint: WOUNDS[kind].color, periodic: true });
-          this.spawnSparkle(n, WOUNDS[kind].color, 2);
-          if (WOUNDS[kind].magic) mxp += d; else xp += d;
-          if (!n.target) n.target = p;
-          if (n.hp <= 0) { this.killNpc(n); n.wounds = null; }
-        }
-      }
-      if (n.wounds && !Object.keys(WOUNDS).some((k) => n.wounds[k]?.length)) n.wounds = null;
-    }
-    if (xp) for (const x of this._styleXp(xp)) this.skills.addXp(x.skill, x.xp * m);
-    if (mxp) for (const x of magicXp(mxp)) this.skills.addXp(x.skill, x.xp * m);
   }
 
   /** Combat XP for `d` damage in the style you fight with now (a wound's
@@ -6819,19 +6796,16 @@ export class Game {
       const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * 0.625;
       const casts = 1000 / (this.attackInterval(sp) * COMBAT_BEAT_MS);   // a second
       const d = Math.max(1, hit * elementMult(m) * casts);
-      // Fire's Ignite: every cast adds a burn of share x its hit for `secs`
-      // seconds (at most `max` at once), and a burning foe's burns all go off
-      // twice every tick (the tick, and the flare-up it sets off) and once more
-      // for every hit. So up to min(max, casts x secs) burns are going, each
-      // going off 2/tick + casts times a second. They build up over the first
-      // `secs` seconds, and those still going when the foe dies are wasted (T,
-      // the fight's length on the casts alone, hp/d): a quick kill favours
-      // Wind's quick casts, a longer fight Fire's burns.
+      // Ignite builds one stack per cast and pays out the active stacks on
+      // each later cast. Short fights end before it can build many stacks.
       let v = d;
       if (el.ignite) {
-        const { share, secs = 5, tickMs = 1000, max = Infinity } = el.ignite, T = Math.max(1, tgt.hp) / d;
-        const ramp = T <= secs ? T / (2 * secs) : 1 - secs / (2 * T);
-        v = d * (1 + share * Math.min(max, casts * secs) * ramp * (2000 / tickMs + casts) / casts);
+        const { share, secs = 5, max = Infinity } = el.ignite;
+        const T = Math.max(1, tgt.hp) / d;
+        const buildSecs = Math.max(0, Math.min(secs, max / casts));
+        const ramp = Math.min(buildSecs, T);
+        const stacks = Math.max(0, casts * ramp * (1 - ramp / (2 * T)) - 0.5);
+        v = d * (1 + share * stacks);
       }
       // A crit lands x2 (x4 one time in four): +1% crit chance is about +1.5% damage.
       if (el.crit) v *= 1 + 1.5 * Math.min(el.crit, Math.max(0, 1 - critNow));

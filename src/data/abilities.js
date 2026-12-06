@@ -73,7 +73,7 @@ export const EXECUTE_BELOW = 0.35;
 //           threshold skill (X) lands it at once on the foe you're fighting; a
 //           free skill (C) rides on your next hit instead (never a free extra attack).
 //   bleed   the first blow that lands opens a wound that bleeds this share of
-//           that blow every second for 4s (WOUNDS.bleed in game.js).
+//           that blow on later hits for 4s (WOUNDS.bleed in game.js).
 //   sunder  breaks the foe's armour: it takes `sunder` more damage from you for
 //           SUNDER_TICKS ticks.
 //   thorns  (in a buff) and counter (on a guard): that share of each blow struck
@@ -266,7 +266,7 @@ const CLASS_ABILITIES = [
   { ...C, id: 'sanctuary', cls: 'priest', mode: 'magic', name: 'Sanctuary', icon: '🔆', cd: 11, kind: 'guard', guardTicks: 5, build: 5, counter: 0.3, healFrac: 0.12, desc: 'A dome of light: halve damage for 5 ticks, restore 12% of your life and burn back 30% of every blow.' },
   { ...B, id: 'judgement', cls: 'priest', mode: 'magic', name: 'Judgement', icon: '☀️', dmgMul: 4, guaranteed: true, instant: true, lifesteal: 0.4, unholy: 0.5, desc: 'Ultimate: a pillar of light (~4x, +50% on undead, spirits and demons) that heals you 40% of it.' },
   // Zealot: a burning censer. Holy fire on every spell (zealot.js); these burn hotter, and two are paid for in life.
-  { ...Z, id: 'searing_swing', cls: 'zealot', mode: 'magic', name: 'Searing Swing', icon: '⛓️', dmgMul: 1.56, guaranteed: true, holyfire: 0.05, desc: 'Swing the censer hard (~1.56x): the blow sets a fierce holy fire burning (5% of it a second for 5s).' },
+  { ...Z, id: 'searing_swing', cls: 'zealot', mode: 'magic', name: 'Searing Swing', icon: '⛓️', dmgMul: 1.56, guaranteed: true, holyfire: 0.05, desc: 'Swing the censer hard (~1.56x): the blow sets a fierce holy fire burning (5% of it on later hits for 5s).' },
   { ...BF, id: 'burning_oath', cls: 'zealot', mode: 'magic', name: 'Burning Oath', icon: '❤️‍🔥', lifeCost: 0.15, buff: { dmg: 0.45, haste: 30 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Trade 15% of your life for a blazing swing (~1.84x) at once, then +45% spell damage and +30% cast speed for 9s.' },
   { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Breathe in the censer\'s smoke: restore 20% of your life, gain 10 adrenaline, and your next swing sears (~1.5x, a fresh holy fire).' },
   { ...B, id: 'pillar_of_flame', cls: 'zealot', mode: 'magic', name: 'Pillar of Flame', icon: '🔥', lifeCost: 0.2, dmgMul: 4.75, guaranteed: true, instant: true, holyfire: 0.06, desc: 'Ultimate: trade a fifth of your life for a pillar of holy fire (~4.75x) that leaves the foe burning.' },

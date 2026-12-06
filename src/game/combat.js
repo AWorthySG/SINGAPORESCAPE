@@ -538,3 +538,11 @@ export function playerMagicVsNpc(skills, equip, spell, npc) {
       * magicAttunement(skills.magic) / numScale(npc))),   // plus the flat damage every Magic level adds, and attunement
   };
 }
+
+/** Remove expired attack-triggered stacks in place, preserving their order. */
+export function expireDamageStacks(stacks, now) {
+  let live = 0;
+  for (const stack of stacks) if (stack.until > now) stacks[live++] = stack;
+  stacks.length = live;
+  return live;
+}
