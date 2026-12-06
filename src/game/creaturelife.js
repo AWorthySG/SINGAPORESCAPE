@@ -1,7 +1,7 @@
 // Creature life: wild monsters that behave like animals, not training dummies.
 //
 //   - Day and night habits. Daytime creatures (birds, most beasts, monkeys,
-//     dogs, lizards...) doze off after dark: they stand still with a "Zzz..."
+//     dogs, lizards...) doze off after dark: they stand still
 //     and don't come for you unless you hit them or walk right up to them.
 //     Night creatures (bats, ghosts, the undead, wisps, owls, moths, civets...)
 //     wander about more once it is dark.
@@ -24,7 +24,6 @@
 import { findPath } from '../engine/pathfinding.js';
 import { chebyshev } from '../core/utils.js';
 import { AGGRO_FORGET_TILES, TICK_MS } from '../config.js';
-import { SLEEP_LINE } from '../data/npcchatter.js';
 
 export const FLEE_AT = 0.15;         // prey bolts below this share of its life...
 export const FLEE_TILES = 3;         // ...at most this many tiles away...
@@ -34,7 +33,6 @@ export const PACK_MAX = 2;           // and never more than this many of them
 const PACK_HURT = 0.4;               // nobody joins a fight while you're below this share of your life
 const SLEEPY_SHARE = 0.85;           // most day creatures sleep at night; a few keep watch
 const WAKE_HOLD = 50;                // woken by someone walking up: stays up ~30s
-const ZZZ_HEAR = 10;                 // "Zzz..." only shows when you're near enough to see it
 
 // Body types (def.sprite) and species (def.family) by habit.
 const DAY_SPRITES = new Set(['fowl', 'rodent', 'primate', 'reptile', 'beast', 'hound', 'turtle']);
@@ -122,12 +120,10 @@ export function creatureTick(game, n) {
   if (s.asleep) {
     const near = p.alive && chebyshev(n.x, n.y, p.x, p.y) <= 1;
     if (n.target || n.hp < s.sleepHp || !night || near) {
-      wake(n, s);
+      s.asleep = false;
+      if (s.act === 'sleep') s.act = null;
       if (near && !n.target) s.wakeUntil = tick + WAKE_HOLD;   // startled awake: it stays up a while
     } else {
-      if (n.chatTimer <= 0 && roll(n, tick, 3) < 0.25 && chebyshev(n.x, n.y, p.x, p.y) <= ZZZ_HEAR) {
-        n.chatText = SLEEP_LINE; n.chatTimer = 3;
-      }
       return true;   // stands still and leaves you be
     }
   }
@@ -155,12 +151,6 @@ export function creatureTick(game, n) {
   if (night && t.night && n.wanderCooldown > 1) n.wanderCooldown--;
   if (t.idle || t.basks) idleTick(game, n, s, t, tick, night);
   return false;
-}
-
-function wake(n, s) {
-  s.asleep = false;
-  if (s.act === 'sleep') s.act = null;
-  if (n.chatText === SLEEP_LINE) n.chatTimer = 0;
 }
 
 // Bolt up to FLEE_TILES tiles straight away from the player (or a little to
