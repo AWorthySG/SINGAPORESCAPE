@@ -37,6 +37,31 @@ export function setText(el, text) {
   if (String(el.textContent) !== s) el.textContent = text;
 }
 
+// Setting an attribute to the value it already has (`el.hidden = true` on a
+// hidden element, the same aria-pressed again) still counts as a change to the
+// browser: it restyles the element, and through the stylesheets' :has() rules
+// often the whole HUD. The HUD's tick redraws set most things to what they
+// already were, so these write only when the value is new.
+
+/** Hide or show `el`, touching it only when that changes. */
+export function setHidden(el, hidden) {
+  if (el && el.hidden !== !!hidden) el.hidden = !!hidden;
+}
+
+/** Set attribute `name` to `value` only when it differs. */
+export function setAttr(el, name, value) {
+  if (!el) return;
+  const v = String(value);
+  if (el.getAttribute(name) !== v) el.setAttribute(name, v);
+}
+
+/** Set one inline style property only when it differs from what is there. */
+export function setStyle(el, prop, value) {
+  if (!el) return;
+  const v = String(value);
+  if (el.style[prop] !== v) el.style[prop] = v;
+}
+
 // The last number each counter showed, so a window that redraws (the shop
 // after a sale) counts from where it was rather than from zero.
 const shown = new Map();

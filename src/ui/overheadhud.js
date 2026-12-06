@@ -15,9 +15,20 @@ export function installOverheadHud(ui) {
   const touch = ui._touchLayout;
   if (!root || !canvas || !touch) return;
 
-  let pending = false;
+  // The HUD only moves when the page changes (or the window does, or a
+  // transition or animation ends): a tick with no change since the last
+  // measure keeps the boxes it has, rather than reading thirty elements'
+  // places again (a forced look at the layout, every 0.6 s).
+  let pending = false, changed = true;
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(() => { changed = true; });
+    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    // (Classes on <body> and <html> move the HUD too: a boss fight, text size.)
+    for (const el of [document.body, document.documentElement]) if (el && el !== root) watch.observe(el, { attributes: true });
+  }
   const measure = () => {
     pending = false;
+    changed = false;
     if (!touch.matches) { ui.game.overheadHud = null; return; }
     const origin = canvas.getBoundingClientRect();
     const boxes = [];
@@ -31,16 +42,19 @@ export function installOverheadHud(ui) {
     }
     ui.game.overheadHud = boxes;
   };
-  const schedule = () => {
-    if (pending) return;
+  const schedule = (e) => {
+    if (e) changed = true;   // a resize, a transition's end, a touch: look again
+    if (pending || !changed) return;
     pending = true;
     if (!afterLayout(measure)) requestAnimationFrame(measure);
   };
 
-  ui.game.bus.on('tick', schedule);
-  touch.addEventListener?.('change', schedule);
-  window.addEventListener('resize', schedule);
-  root.addEventListener('transitionend', schedule);
-  root.addEventListener('pointerup', schedule);
+  ui.game.bus.on('tick', () => schedule());
+  const again = () => schedule(true);
+  touch.addEventListener?.('change', again);
+  window.addEventListener('resize', again);
+  root.addEventListener('transitionend', again);
+  root.addEventListener('animationend', again);
+  root.addEventListener('pointerup', again);
   schedule();
 }

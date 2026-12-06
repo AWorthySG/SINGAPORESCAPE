@@ -53,7 +53,10 @@ export function nextTip(game) {
   if (game.cine?.title || game.cine?.intro) return null;
   if (want('move', () => game.tickCount > 3)) return 'move';
   if (want('calm', () => game.hudCalmed === true)) return 'calm';
-  if (want('champion', () => game.npcs.some((n) => n.alive && n.champion && Math.abs(n.x - p.x) <= 10 && Math.abs(n.y - p.y) <= 10))) return 'champion';
+  // (Only the crowd near you: the whole world's monsters, every tick, was one
+  // of the costliest things an idle game did.)
+  const near = () => (game.nearbyNpcs ? game.nearbyNpcs() : game.npcs);
+  if (want('champion', () => near().some((n) => n.alive && n.champion && Math.abs(n.x - p.x) <= 10 && Math.abs(n.y - p.y) <= 10))) return 'champion';
   if (want('auto', () => game.totalKills >= 1)) return 'auto';
   if (want('gear', () => {
     if (game.tickCount % 5 !== 0) return false;
