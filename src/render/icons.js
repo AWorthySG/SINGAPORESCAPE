@@ -870,7 +870,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Items with sticker art render as an <img>; the rest stay inline vectors.
   const briefcaseArtRevision = '?v=top-secret-briefcase';
   const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : '';
-  const stickerRoot = new URL('../../assets/icons/', import.meta.url).href;
+  // Page-relative in a browser: the published site bundles this module into
+  // js/ (tools/build-site.mjs), where a module-relative path would miss.
+  // Headless (tests) there is no page, so it stays module-relative.
+  const stickerRoot = globalThis.document?.baseURI
+    ? new URL('assets/icons/', globalThis.document.baseURI).href
+    : new URL('../../assets/icons/', import.meta.url).href;
   const ROD_BADGE = {
     fishing: `<circle cx="8" cy="8" r="7" fill="#207c96" stroke="#16334e" stroke-width="1.4"/>
       <path d="M8 3.3 V5.5" stroke="#f7f8e8" stroke-width="1.2" stroke-linecap="round"/>

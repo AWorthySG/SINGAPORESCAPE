@@ -89,7 +89,41 @@ Known gaps, none urgent. Each should be its own small PR with a test.
 - **#196 [Claude] Classes: weekly class raid and effort leaderboard (Vercel API):**
   stale draft from October; ask the owner whether to close it.
 
-## 4. How the owner likes to work
+## 4. Publishing (the site is built, not copied)
+
+The published site is `_site/`, made by **`node tools/build-site.mjs`**: the
+game bundled with esbuild into hashed files in `js/`, one joined stylesheet,
+and `index.html` / `sw.js` pointed at them. The source stays unbundled.
+
+- `main` publishes through `.github/workflows/deploy.yml` (GitHub Pages) and
+  Vercel (`vercel.json`'s `buildCommand`; Vercel serves adventure.a-worthy.com).
+  Both run the script.
+- **Release branches** (`codex/pages-release-NNN`, which rewrite `deploy.yml`
+  to publish a pinned SHA) must build the same way. Their build job:
+
+  ```yaml
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: <pinned sha>
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Build static site
+      run: node tools/build-site.mjs
+    - uses: actions/configure-pages@v5
+      with:
+        enablement: true
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        path: _site
+  ```
+
+  The pinned SHA must contain `tools/build-site.mjs` (any commit after the PR
+  that added it). Never go back to `cp -r index.html ... src assets _site/`.
+- To check a build locally: `node tools/build-site.mjs && PORT=8981 node serve.mjs --root _site`.
+
+## 5. How the owner likes to work
 
 - The owner plays on a phone; check every visual change at phone size.
 - "Merge when done" means: get CI green on all 8 shards, squash-merge, confirm
