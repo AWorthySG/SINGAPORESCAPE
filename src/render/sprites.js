@@ -2395,7 +2395,8 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  return `assets/creatures/hero/${classId}.webp?v=baby-aworthling`;
+  const revision = classId === 'archer' ? 'shortbow-cap' : 'baby-aworthling';
+  return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
 const _heroImg = {};
 function heroImage(style) {
