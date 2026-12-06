@@ -2337,8 +2337,8 @@ export class UI {
     if (offCmp?.worn) html += `<div class="gt-verdict ${offCmp.verdict}">Off-hand base stats: ${{ upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength' }[offCmp.verdict] || ''} vs ${escapeHtml(getItem(offCmp.worn).name)}</div>`;
     // Say what a better piece would take over from the worn one (carry.js).
     for (const [s, pre] of [[slot, ''], ...(dualOff ? [['shield', 'Off-hand: ']] : [])]) {
-      const plan = planCarry(eqp, id, s, q);
-      if (plan) html += `<div class="gt-carry">${pre}Equipping carries over ${escapeHtml(carrySummary(plan))}</div>`;
+      const summary = carrySummary(planCarry(eqp, id, s, q));
+      if (summary) html += `<div class="gt-carry">${pre}Equipping carries over ${escapeHtml(summary)}</div>`;
     }
     return html;
   }

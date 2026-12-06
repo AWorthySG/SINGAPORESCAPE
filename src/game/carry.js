@@ -1,4 +1,5 @@
 import { getItem } from '../data/items.js';
+import { weaponTypeOf } from '../data/classes.js';
 import { EQUIP_SLOTS, canDualPair, corsairParang } from './equipment.js';
 import { MAX_ENCHANTS, ENCHANT_STEP, enchantPool, enchantLabel } from './mastery.js';
 import { refineTag } from './refine.js';
@@ -81,7 +82,7 @@ function planEnchantCarry(oldId, newId, oldLines, newLines) {
 }
 
 /** What would move if `newId` (a copy of quality `q`) went into `slot` now (call it before the swap).
- *  Returns null when nothing would. In a plan, refine, enchants and glyphs
+ *  Returns null when no upgrades move and the active records stay in place. Refine, enchants and glyphs
  *  are each null when that part doesn't move. `upgrade` allows Equip best to
  *  try carry on a compatible swap whose merit is decided by its own score.
  *  A save migration can convert the class of a piece in the same slot. */
@@ -116,9 +117,9 @@ export function planCarry(equipment, newId, slot, q = null, {
   const enchants = planEnchantCarry(oldId, newId, equipment.enchantLines(oldId, fromCopy), equipment.enchantLines(newId, toCopy));
   // A retired twin pair sends its shared glyphs with the main hand only.
   const glyphs = stillWorn || (hands && fromCopy === 'off') ? null : planGlyphCarry(equipment.game?.enchanting, oldId, newId);
-  if (!refine && !enchants && !glyphs) return null;
-  return { from: oldId, to: newId, slot, fromCopy, toCopy, refine, enchants, glyphs,
-    swapRecords: [breakingTwin && oldId, formingTwin && newId].filter(Boolean) };
+  const swapRecords = [breakingTwin && oldId, formingTwin && newId].filter(Boolean);
+  if (!refine && !enchants && !glyphs && !swapRecords.length) return null;
+  return { from: oldId, to: newId, slot, fromCopy, toCopy, refine, enchants, glyphs, swapRecords };
 }
 
 const HAND_SLOTS = ['weapon', 'shield'];
@@ -127,15 +128,15 @@ const HAND_SLOTS = ['weapon', 'shield'];
  *  retired weapons. In particular, promoting a parang cannot consume upgrades
  *  that belong to the weapon kept by the outfit. */
 function parangReplacements(equipment, hands) {
-  const remaining = new Set(HAND_SLOTS), incoming = new Set(HAND_SLOTS);
+  const remaining = new Set(HAND_SLOTS.filter((slot) => equipment.get(slot)));
+  const incoming = new Set(HAND_SLOTS.filter((slot) => hands[slot]));
   for (const sameHand of [true, false]) {
     for (const slot of incoming) {
-      const id = hands[slot]?.id;
-      const from = id && [...remaining].find((s) => (s === slot) === sameHand && equipment.get(s) === id);
+      const from = [...remaining].find((s) => (s === slot) === sameHand && equipment.get(s) === hands[slot].id);
       if (from) { remaining.delete(from); incoming.delete(slot); }
     }
   }
-  return [...incoming].filter((slot) => hands[slot]).flatMap((slot) => {
+  return [...incoming].flatMap((slot) => {
     const fromSlot = remaining.has(slot) ? slot : remaining.values().next().value;
     if (!fromSlot) return [];
     remaining.delete(fromSlot);
@@ -146,17 +147,19 @@ function parangReplacements(equipment, hands) {
 /** Keep transfers attached to the two final hands, including their twin-copy
  *  records. The selector only projects glyphs because it supplies ★15 and
  *  projected enchantments itself. */
-export function carryHandUpgrades(equipment, hands, glyphsOnly = false, parangsOnly = false) {
+export function carryHandUpgrades(equipment, hands, { glyphsOnly = false, parangsOnly = false } = {}) {
   const cls = equipment.game?.jobClass;
-  const parang = (id) => corsairParang(id, cls);
-  const replacements = HAND_SLOTS.some((slot) => parang(equipment.get(slot)) || parang(hands[slot]?.id))
+  const parang = (id) => weaponTypeOf(id) === 'parang';
+  const pairedParangs = cls === 'corsair' && HAND_SLOTS.some((slot) => parang(equipment.get(slot)) || parang(hands[slot]?.id));
+  const replacements = pairedParangs
     ? parangReplacements(equipment, hands) : HAND_SLOTS.map((slot) => ({ slot, fromSlot: slot }));
   for (const { slot, fromSlot } of replacements) {
     const piece = hands[slot];
     const oldId = equipment.get(fromSlot);
-    if (!piece || (parangsOnly && !(parang(oldId) && parang(piece.id)))
+    if (!piece || (parangsOnly && !(parang(oldId) || parang(piece.id)))
       || (glyphsOnly && !equipment.game?.enchanting?.has(oldId))) continue;
-    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade: !parangsOnly, hands, fromSlot });
+    const upgrade = !parangsOnly || (parang(oldId) && parang(piece.id));
+    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade, hands, fromSlot });
     if (!plan || (glyphsOnly && !plan.glyphs)) continue;
     applyCarry(equipment, glyphsOnly ? { ...plan, refine: null, enchants: null, swapRecords: [] } : plan, { quiet: true });
   }
@@ -171,7 +174,7 @@ export function scoreAfterCarry(equipment, newId, slot, score, q = null, { poten
   const plan = planCarry(equipment, newId, slot, q, { upgrade: potential });
   if (!plan || (potential && !plan.glyphs)) return score(newId);
   const trial = potential ? { ...plan, refine: null, enchants: null, swapRecords: [] } : plan;
-  const keep = trial.refine || trial.enchants
+  const keep = trial.refine || trial.enchants || trial.swapRecords.length
     ? { r: { ...equipment.refines }, e: { ...equipment.enchants }, or: { ...equipment.offRefines }, oe: { ...equipment.offEnchants } }
     : null;
   const bindings = trial.glyphs ? enchanting.glyphs : null;
@@ -228,15 +231,16 @@ export function carrySummary(plan) {
   if (plan.refine) parts.push(`${refineTag(plan.refine.carried)} refine`);
   if (plan.enchants) parts.push(...plan.enchants.moved.map((l) => `${enchantLabel(l)} enchant`));
   if (plan.glyphs) parts.push(...plan.glyphs.moved.map((g) => `${glyphLabel(g)} glyph`));
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || '';
 }
 
 /** The chat lines for a carry that has just happened. */
 export function carryMessages(plan) {
-  if (!plan) return [];
+  const summary = carrySummary(plan);
+  if (!summary) return [];
   const to = getItem(plan.to).name.toLowerCase(), from = getItem(plan.from).name.toLowerCase();
   const n = Number(!!plan.refine) + (plan.enchants?.moved.length || 0) + (plan.glyphs?.moved.length || 0);
-  const out = [`Your ${carrySummary(plan)} ${n > 1 ? 'carry' : 'carries'} over to your ${to}.`];
+  const out = [`Your ${summary} ${n > 1 ? 'carry' : 'carries'} over to your ${to}.`];
   const left = [];
   if (plan.refine?.oldLeft) left.push(refineTag(plan.refine.oldLeft));
   // Incompatible lines are listed separately below.

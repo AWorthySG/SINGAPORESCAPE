@@ -92,7 +92,7 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
     }
     if (blessings) game.activePrayers = new Set(blessings);
     if (plan.changes.length) {
-      if (carryHands) carryHandUpgrades(game.equipment, gear, false, carryHands === 'parangs');
+      if (carryHands) carryHandUpgrades(game.equipment, gear, { parangsOnly: carryHands === 'parangs' });
       game.equipment.setOutfit(gear);
     }
   } finally {

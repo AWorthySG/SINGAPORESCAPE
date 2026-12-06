@@ -99,10 +99,11 @@ function detailsHTML(data, source) {
     ...data.gainedSets.map((name) => `Completes ${name} set`),
     ...data.lostSets.map((name) => `Removes ${name} set bonus`),
   ].filter(Boolean);
+  const carried = carrySummary(carry);
   const secondary = [
     data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
     data.style && data.styleFits ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory` : '',
-    carry ? `Carries over ${carrySummary(carry)}` : '',
+    carried && `Carries over ${carried}`,
     data.glyphs?.next.length ? `${carry?.glyphs ? 'Glyphs after equipping' : 'Glyphs on it'}: ${data.glyphs.next.join(', ')}` : '',
     data.glyphs?.worn.length ? `Currently equipped glyphs: ${data.glyphs.worn.join(', ')}` : '',
   ].filter(Boolean);
