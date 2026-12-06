@@ -46,6 +46,8 @@ const SHAPES = {
   barber: ['Scissor Work', 42, 87, 2, { bleed: 0.04 }],
   florist: ['Petal Shower', 44, 150, 1, { aoe: 1 }],
   wildlife_rescuer: ['Net Sweep', 43, 154, 1, { stun: 1 }],
+  social_influencer: ['Story Time', 44, 152, 1, { aoe: 1 }],
+  financial_advisor: ['Quarterly Review', 43, 150, 1, { stun: 1 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

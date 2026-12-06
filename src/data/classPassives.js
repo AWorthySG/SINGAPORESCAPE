@@ -211,6 +211,16 @@ export const CLASS_PASSIVES = {
     { name: 'Ready Net', desc: '+6% damage to bosses, +2% damage', mods: { boss: 0.06, dmg: 0.02 } },
     { name: 'Calm Under Pressure', desc: '+5% damage, 3% chance of an extra cast', mods: { dmg: 0.05, extra: 0.03 } },
   ],
+  social_influencer: [
+    { name: 'Main Character Energy', desc: '+4% damage, +2% crit chance. Every fight is about you, apparently', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Algorithm Boost', desc: '4% chance to hit another foe, +3% damage. Nobody knows how it works', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Brand Deal', desc: '+5% damage, +4% damage to bosses. Bosses are great for engagement', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  financial_advisor: [
+    { name: 'Totally Not a Pyramid', desc: '4% chance to strike another foe, +3% spell damage. Each hit recruits a friend', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Blue-Chip Portfolio', desc: '+4% spell damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Management Fee', desc: '+5% spell damage, +4% damage to bosses. Fee: 0% (introductory rate)', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

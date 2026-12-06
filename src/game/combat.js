@@ -347,6 +347,7 @@ export const WEAPON_DMG_MULT = {
   patrol_baton: 2.45, service_carbine: 3.4, folding_umbrella: 2.35,
   rescue_hose: 4.40, first_aid_kit: 0.75, service_spanner: 2.36,
   steering_wheel: 2.40, barber_shears: 1.62, flower_basket: 0.72, rescue_net: 4.45,
+  selfie_stick: 4.40, calculator: 0.72,
   // The Zealot's censer: an orb's pace, with its holy fire (game.js WOUNDS) adding a
   // share of every hit and Fervour more as the Zealot's life runs low (zealot.js).
   // Tuned with tools/balance/classes.mjs: the Zealot deals 112% of the Wizard's

@@ -658,7 +658,7 @@ export class UI {
     const wt = g.weaponType(), spell = classSpell(g.jobClass, g.player.spell);
     const magic = mode === 'magic';
     const match = magic ? ELEMENTS[spell.element] : WEAPON_VS_RACE[wt];
-    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : g.jobClass === 'florist' ? 'flower' : 'element';
+    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : g.jobClass === 'florist' ? 'flower' : g.jobClass === 'financial_advisor' ? 'pitch' : 'element';
     const title = magic ? (g.player.spellAuto ? `${spell.name} · current ${spellType}` : spell.name) : wt ? capitalize(weaponTypeName(wt)) : 'Unarmed';
     const races = (ids) => ids.map((id) => `<span class="cb-race-chip"><span aria-hidden="true">${RACES[id].icon}</span> ${escapeHtml(RACES[id].name)}</span>`).join('');
     const strength = Math.round(((magic ? ELEMENT_MATCHUP.strong : RACE_BONUS.dmg) - 1) * 100);
@@ -3911,7 +3911,7 @@ export class UI {
         </span>
       </button>`;
     }).join('');
-    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : g.jobClass === 'florist' ? 'flower' : 'element';
+    const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : g.jobClass === 'florist' ? 'flower' : g.jobClass === 'financial_advisor' ? 'pitch' : 'element';
     const auto = `<button type="button" class="style-btn spell spell-auto cb-spell${p.spellAuto ? ' active' : ''}" data-spell="auto" data-ready="true" aria-pressed="${!!p.spellAuto}">
       <span class="sp-ic" aria-hidden="true">${skillIconSVG('magic', 28)}</span>
       <span class="sp-text"><span class="cb-spell-name">Auto ${spellType}</span>

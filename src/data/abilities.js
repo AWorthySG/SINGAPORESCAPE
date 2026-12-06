@@ -43,6 +43,7 @@ export const CLASS_ADRENALINE = {
   policeman: { hit: 1, hurt: 3 }, ns_regular: { hit: 2 }, unemployed: { hit: 2 },
   firefighter: { hit: 2 }, staff_nurse: { hit: 2 }, estate_technician: { hit: 1, hurt: 3 },
   bus_captain: { hit: 1, hurt: 3 }, barber: { hit: 2 }, florist: { hit: 2 }, wildlife_rescuer: { hit: 2 },
+  social_influencer: { hit: 2 }, financial_advisor: { hit: 2 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -341,6 +342,16 @@ const professionSkills = [
   { ...FINISH, cls: 'wildlife_rescuer', mode: 'ranged', id: 'soft_capture', name: 'Soft Capture', icon: '🥅', dmgMul: 1.56, stun: 2, professionSpend: 0.10, desc: 'Gain 10% damage per Patience spent and hold your target for two ticks. Base damage is ~1.56x.' },
   { ...C, cls: 'wildlife_rescuer', mode: 'ranged', id: 'field_gloves', name: 'Field Gloves', icon: '🧤', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks. Your next net cast builds extra Patience. Base damage is ~1.26x.' },
   { ...B, cls: 'wildlife_rescuer', mode: 'ranged', id: 'rescue_sweep', name: 'Rescue Sweep', icon: '🐾', instant: true, dmgMul: 3.15, guaranteed: true, professionSpend: 0.09, desc: 'Cast a wide net for 9% more damage per Patience spent. Base damage is ~3.15x.' },
+  // The Social Influencer: Hype from ring-light flashes, spent going viral.
+  { ...Z, cls: 'social_influencer', mode: 'ranged', id: 'ring_light_flash', name: 'Ring Light Flash', icon: '💡', dmgMul: 1.45, professionGain: 1, slowTicks: 2, desc: 'Point the ring light at the target to build extra Hype. The flash slows it for two ticks. It dazzles you a little too, but the lighting is incredible. Base damage is ~1.45x.' },
+  { ...FINISH, cls: 'social_influencer', mode: 'ranged', id: 'going_viral', name: 'Going Viral', icon: '📈', dmgMul: 1.52, sunder: 0.05, viral: 0.05, professionSpend: 0.10, professionRadius: 2, desc: 'Spend Hype for 10% more damage per point and break the target’s armour. At three Hype it goes viral: foes within two tiles are hit and catch the armour break too, for about two attention spans (six seconds). Base damage is ~1.52x.' },
+  { ...C, cls: 'social_influencer', mode: 'ranged', id: 'sponsored_content', name: 'Sponsored Content', icon: '📦', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: '#ad', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'A brand sent you a free cushion: take 30% less damage for four seconds while #ad hovers over your head. Your next flash builds extra Hype. Base damage is ~1.26x.' },
+  { ...B, cls: 'social_influencer', mode: 'ranged', id: 'like_comment_subscribe', name: 'Like, Comment, Subscribe', icon: '🔔', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Beg every monster nearby to engage: 9% more damage per Hype spent, landing on the foes around the target too. Don’t forget to smash that like button. Base damage is ~3.1x.' },
+  // The Financial Advisor: Interest from steady casts at one foe, compounding slowly.
+  { ...Z, cls: 'financial_advisor', mode: 'magic', id: 'dollar_cost_averaging', name: 'Dollar-Cost Averaging', icon: '🧮', dmgMul: 1.4, guaranteed: true, professionGain: 1, desc: 'Invest the same amount on every cast, whatever the market does: a steady hit that never rolls low and builds extra Interest. Base damage is ~1.4x.' },
+  { ...FINISH, cls: 'financial_advisor', mode: 'magic', id: 'compound_interest', name: 'Compound Interest', icon: '📈', dmgMul: 1.55, compound: true, professionSpend: 0.10, desc: 'Spend Interest for 10% more damage per point. The hit also grows by half a percent for every tick you’ve stayed invested in this foe, up to 15%. Very. Slowly. Base damage is ~1.55x.' },
+  { ...C, cls: 'financial_advisor', mode: 'magic', id: 'diversify', name: 'Diversify', icon: '🥧', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1, aoe: 1 }, desc: 'Spread your risk: halve incoming blows for four ticks. Your next cast splits off into every foe beside the target, including the ones you didn’t want to fight. Base damage is ~1.26x.' },
+  { ...B, cls: 'financial_advisor', mode: 'magic', id: 'past_performance', name: 'Past Performance', icon: '📊', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Present last year’s returns for 9% more damage per Interest spent. Past performance does not guarantee future results. Base damage is ~3.06x.' },
 ];
 ABILITIES.push(...professionSkills);
 

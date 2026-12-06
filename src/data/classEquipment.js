@@ -44,6 +44,8 @@ const designs = [
   ['barber', 'Three-cut cape', 'cape', 'melee', { crit: 3, pierce: 4 }],
   ['florist', 'Orchid pendant', 'amulet', 'magic', { magPct: 3, lifesteal: 2 }],
   ['wildlife_rescuer', 'Field rescue gloves', 'hands', 'ranged', { haste: 3, pierce: 3 }],
+  ['social_influencer', 'Phone lanyard', 'amulet', 'ranged', { haste: 3, crit: 3 }, 'A phone on a sparkly lanyard. Phone at 4% battery, as always.'],
+  ['financial_advisor', 'Laminated business cards', 'amulet', 'magic', { magPct: 3, bossDmg: 3 }, 'Business cards (laminated), worn on a lanyard. Hands one to every monster, whether it asked or not.'],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);
@@ -55,9 +57,9 @@ const bases = {
   hands: [7, 19], feet: [6, 16], amulet: [15, 33], cape: [8, 18], ring: [7, 15],
 };
 
-export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits]) => {
+export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits, examine]) => {
   return {
-    id: `${tier.prefix}class_gear_${classId}`, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style,
+    id: `${tier.prefix}class_gear_${classId}`, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style, ...(examine && { examine }),
     power: bases[slot][index], defence: ['hands', 'feet'].includes(slot) ? (index ? 23 : 11) : (index ? 7 : 3),
     traits: Object.fromEntries(Object.entries(traits).map(([stat, value]) => [stat, Math.round(value * (index ? 1.8 : 1))])),
     wear: tier.wear, value: tier.value, bosses: tier.bosses,

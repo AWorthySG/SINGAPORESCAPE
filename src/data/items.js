@@ -1084,13 +1084,16 @@ for (const { k, n, ra, m, v } of _METALS) {
     barber_shears: { attack: r(6.3 * m), strength: r(5.6 * m), speed: 4 },
     flower_basket: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     rescue_net: { ranged: r(10.6 * m), speed: 5 },
+    selfie_stick: { ranged: r(10.6 * m), speed: 5 },
+    calculator: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
   };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
     const fishingWeapon = p.weapon === 'casting_rod';
     const label = fishingWeapon ? 'combat rod' : (p.weaponLabel || p.weapon.replaceAll('_', ' '));
     RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
-      examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : p.desc,
+      // A starter weapon can carry a line of its own (the Influencer's phone battery).
+      examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : k === 'bronze' && p.starterNote ? `${p.starterNote} ${p.desc}` : p.desc,
       equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
         range: p.weapon === 'service_carbine' ? 9 : p.weapon === 'folding_umbrella' ? 3 : p.style === 'melee' ? 2 : 8,
         ...(p.style === 'ranged' && { noAmmo: true }) } };
@@ -1435,14 +1438,14 @@ for (const { id, name, slot, style, minLevel, defenceLevel, power, mobDmg, value
 }
 
 for (const gear of CLASS_EQUIPMENT) {
-  const { id, name, slot, classId, style, wear, power, traits, defence, value } = gear;
+  const { id, name, slot, classId, style, wear, power, traits, defence, value, examine } = gear;
   const fightStyle = style === 'dance' ? 'melee' : style;
   const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[style];
   const icon = { ring: '💍', amulet: '📿', cape: '🧣', hands: '🧤', feet: '🥾' }[slot];
   const fightingStats = accessoryStats(fightStyle, power);
   if (classId === 'delivery_rider') delete fightingStats.dance;
   RAW[id] = { name, icon, value, classEquipment: true,
-    examine: `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1)).replace(/^The /, '')}'s fighting style.`,
+    examine: examine || `Made for the ${(PROFESSIONS.find((p) => p.id === classId)?.name || classId[0].toUpperCase() + classId.slice(1)).replace(/^The /, '')}'s fighting style.`,
     equip: { classId, slot, style: fightStyle, req: { [skill]: wear },
       bonuses: { ...fightingStats, ...traits, defence: defence + (traits.defence || 0) } } };
 }

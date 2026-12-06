@@ -103,6 +103,8 @@ export const WEAPON_VS_RACE = {
   barber_shears: { strong: ['flora', 'beast'],           weak: [] },
   flower_basket: { strong: ['spirit', 'undead'],         weak: [] },
   rescue_net: { strong: ['avian', 'beast'],              weak: [] },
+  selfie_stick: { strong: ['avian', 'humanoid'],         weak: [] },   // the birds and the crowd love a flash
+  calculator: { strong: ['construct', 'humanoid'],       weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the
