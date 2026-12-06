@@ -97,12 +97,11 @@ export const SUNDER_TICKS = 10;
 export const LIFE_COST_FLOOR = 0.01;
 // The Ranger's skills are all damage buffs (see the Ranger's entries below):
 // Focused Draw's and Steady Aim's +damage, Camouflage's armour pierce (in %)
-// and Deadeye's +damage on top of sure crits. Tuned so a Ranger's damage over
-// a fight stays about where its old strikes left it: +6-11% on classlab's
-// dummies (where crits aren't yet capped), -5% in real boss fights with a
-// typical build (tests/ranger-buffs.test.mjs, tools/balance/bossfight.mjs).
+// and Deadeye's +damage on top of sure crits.
 export const RANGER_BUFF = { draw: 0.12, aim: 0.36, pierce: 15, deadeye: 0.4 };
 // Tiers: Z basic attack, X threshold skill, C basic utility, B ultimate.
+// Direct skills should reward replacing a normal strike even before crits,
+// resource bonuses and riders. The listed modifier is per hit.
 // Cooldowns were cut by a quarter to a third in the skills rework (Z 3 -> 2,
 // X 20 -> 15, C 25 -> 19, B 30 -> 24 ticks); the ultimate stays gated by a full bar.
 const Z = { key: 'Z', cost: 0, build: 12, cd: 2, kind: 'attack', unlock: 1, tier: 'basic' };
@@ -181,7 +180,7 @@ const CLASS_ABILITIES = [
   // Berserker: battleaxes. Rage: builds faster when hurt and on every kill.
   { ...Z, id: 'axe_cleave', cls: 'berserker', mode: 'melee', name: 'Great Cleave', icon: '🪓', dmgMul: 1.56, cleave: 2, bleed: 0.05, desc: 'A huge chop (~1.56x) that cleaves twice as hard into the pack and leaves the foe bleeding.' },
   { ...BF, id: 'berserk_rage', cls: 'berserker', mode: 'melee', name: 'Berserk Rage', icon: '😡', buff: { dmg: 0.45, haste: 40 }, strike: { hits: 2, dmgMul: 0.81, cleave: 2 }, desc: 'Lose yourself in rage with a frenzied double chop (~0.81x each, cleaving) at once: +45% damage and +40% attack speed for 9s.' },
-  { ...C, id: 'blood_frenzy', cls: 'berserker', mode: 'melee', name: 'Blood Frenzy', icon: '🩸', kind: 'buff', ticks: 8, buff: { lifesteal: 0.25, dmg: 0.2 }, desc: 'Drink deep: heal 25% of the damage you deal and +20% damage for 5s.' },
+  { ...C, id: 'blood_frenzy', cls: 'berserker', mode: 'melee', name: 'Blood Frenzy', icon: '🩸', kind: 'buff', ticks: 8, buff: { lifesteal: 0.25, dmg: 0.25 }, desc: 'Drink deep: heal 25% of the damage you deal and +25% damage for 5s.' },
   { ...B, id: 'rampage', cls: 'berserker', mode: 'melee', name: 'Rampage', icon: '😡', hits: 4, dmgMul: 1.19, guaranteed: true, cleave: 2, bleed: 0.06, desc: 'Ultimate: four heavy chops (~1.19x each), each cleaving twice as hard, that leave the foe bleeding.' },
   // Juggernaut: warhammers. Stuns and soaks: builds when struck.
   { ...Z, id: 'earthshaker', cls: 'juggernaut', mode: 'melee', name: 'Earthshaker', icon: '🌋', cd: 3, dmgMul: 1.56, stun: 1, cleave: 1.5, desc: 'Slam the ground (~1.56x): stuns the foe and cleaves wider.' },
@@ -231,7 +230,7 @@ const CLASS_ABILITIES = [
   // Ranger: longbows. Patient shots; crits build. Every Ranger skill is a timed
   // damage buff, not a strike (the owner's call): each runs alongside the others
   // (`stack`, see Game.activateAbility), so the Ranger keeps them all up and
-  // lets the longbow do the hitting. Sized to deal about what the old strikes did.
+  // lets the longbow do the hitting.
   { ...Z, id: 'aimed_shot', cls: 'ranger', mode: 'ranged', name: 'Focused Draw', icon: '🎯', kind: 'buff', stack: true, ticks: 4, buff: { dmg: RANGER_BUFF.draw }, desc: `Draw slow and steady: +${Math.round(RANGER_BUFF.draw * 100)}% damage for 2.4s. Free, and builds adrenaline.` },
   { ...BF, id: 'steady_aim', cls: 'ranger', mode: 'ranged', name: 'Steady Aim', icon: '🎯', stack: true, buff: { dmg: RANGER_BUFF.aim }, desc: `Breathe and settle: +${Math.round(RANGER_BUFF.aim * 100)}% damage for 9s.` },
   { ...C, id: 'camouflage', cls: 'ranger', mode: 'ranged', name: 'Camouflage', icon: '🌿', kind: 'buff', stack: true, ticks: 10, buff: { dodge: 0.5, pierce: RANGER_BUFF.pierce }, desc: `Fade into the brush: dodge half of all attacks, and shots from cover find the gaps (+${RANGER_BUFF.pierce}% armour pierce), for 6s.` },

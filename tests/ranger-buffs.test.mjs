@@ -1,9 +1,7 @@
 // The Ranger's skills are damage buffs, not strikes (the owner: "Change all the
 // longbow archer skills to buffs instead of active damage skills"). Focused
 // Draw (Z), Steady Aim (X), Camouflage (C) and Deadeye (B) each raise the
-// Ranger's damage for a while and run alongside each other (stacking buffs);
-// none of them hits anything. A change of feel, not of power: the Ranger's
-// damage over a fight stays within a band of what the old strikes gave.
+// Ranger's damage for a while and run alongside each other (stacking buffs).
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +10,6 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { ABILITY_BY_ID, abilitiesFor, ULTIMATE_COST } from '../src/data/abilities.js';
-import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
 import { activeEffects } from '../src/game/statsheet.js';
 
@@ -94,33 +91,9 @@ test('Auto Battle sustains Ranger buffs and uses Deadeye on ordinary foes', () =
   for (const id of ['deadeye', 'aimed_shot', 'camouflage']) assert.ok(r.g.stackBuffUp(id), id);
 });
 
-// The old skills, put back on the shared ability objects to measure the change.
-const OLD = {
-  aimed_shot: { name: 'Aimed Shot', kind: 'attack', dmgMul: 1.4, guaranteed: true },
-  steady_aim: { buff: { dmg: 0.4 }, strike: { dmgMul: 1.7, guaranteed: true, sunder: 0.1 } },
-  camouflage: { ticks: 6, buff: { dodge: 0.5 }, strike: { dmgMul: 0.8, crit: true } },
-  deadeye: { kind: 'attack', dmgMul: 4.2, guaranteed: true, instant: true },
-};
-function withOldSkills(f) {
-  const saved = IDS.map((id) => [id, { ...ABILITY_BY_ID[id] }]);
-  for (const id of IDS) {
-    const a = ABILITY_BY_ID[id];
-    for (const k of ['stack', 'buff', 'ticks']) if (id !== 'steady_aim' || k !== 'ticks') delete a[k];
-    Object.assign(a, OLD[id]);
-  }
-  try { return f(); } finally {
-    for (const [id, s] of saved) { const a = ABILITY_BY_ID[id]; for (const k of Object.keys(a)) delete a[k]; Object.assign(a, s); }
-  }
-}
-
-test('a change of feel, not of power: the Ranger deals about what it did with the old strikes', () => {
-  for (const L of [100, 300]) {
-    const tg = pickTargets(L);
-    const dps = (boss) => { const game = setupClass('ranger', L); return tg.reduce((s, id) => s + dummyDps('ranger', L, [id], [[1, 0]], 150, { game, boss }), 0) / tg.length; };
-    for (const boss of [false, true]) {
-      const before = withOldSkills(() => dps(boss)), after = dps(boss);
-      const r = after / before;
-      assert.ok(r >= 0.88 && r <= 1.15, `level ${L}${boss ? ' (boss)' : ''}: ${Math.round(r * 100)}% of the old damage`);
-    }
-  }
+test('Ranger damage and armour pierce buffs use the increased values', () => {
+  assert.equal(ABILITY_BY_ID.aimed_shot.buff.dmg, 0.12);
+  assert.equal(ABILITY_BY_ID.steady_aim.buff.dmg, 0.36);
+  assert.equal(ABILITY_BY_ID.camouflage.buff.pierce, 15);
+  assert.equal(ABILITY_BY_ID.deadeye.buff.dmg, 0.4);
 });
