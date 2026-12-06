@@ -10,6 +10,9 @@ import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
+import { ELEMENTS, spellsFor } from '../src/data/magic.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
 
@@ -69,6 +72,25 @@ test('direct skills exceed one basic main-hand hit even before crits and other e
     const hits = a.mode === 'magic' ? 1 : strike.hits || 1;
     assert.ok(strike.dmgMul * hits + 1e-9 >= minimum[a.key], `${a.id} has a stronger base strike`);
     assert.ok(a.desc.includes(`${strike.dmgMul}x`), `${a.id} describes its damage per hit`);
+  }
+});
+
+test('every class’s direct skills beat a max basic roll even at minimum damage', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  for (const { id, style } of CLASSES) {
+    for (const ab of abilitiesFor(style, id)) {
+      const strike = ab.kind === 'attack' ? ab : ab.strike;
+      if (!strike) continue;
+      const hits = style === 'magic' ? 1 : strike.hits || 1;
+      const chaos = style === 'magic' ? ELEMENTS.chaos.chaos : null;
+      for (const basic of [1, 20, 5000]) {
+        const max = Math.max(1, Math.round(basic * strike.dmgMul));
+        const raw = strike.guaranteed ? rollGuaranteed(max) : rollHit(max);
+        const lowest = Math.max(1, Math.round(raw * (chaos?.min ?? 1)));
+        const boost = skillDamageBoost(max, basic, hits, strike.guaranteed, chaos);
+        assert.ok((lowest + boost) * hits > basic * (chaos?.max ?? 1), `${id}/${ab.id} at ${basic} base damage`);
+      }
+    }
   }
 });
 
@@ -191,7 +213,7 @@ test('riders: a bleed, an armour break, and guards and thorny buffs strike back'
   assert.ok(Math.abs(k.g._offensiveMods(k.t, 'melee').dmgM / base - 1.15) < 1e-9, '+15% damage while it lasts');
   k.g.tickCount += SUNDER_TICKS + 1;
   assert.ok(Math.abs(k.g._offensiveMods(k.t, 'melee').dmgM / base - 1) < 1e-9, 'and it wears off');
-  // Parry halves the blow and cuts back 50% of it as it came.
+  // Parry halves the blow and cuts back 60% of it as it came.
   const s = mk('swordsman');
   const foe = s.t; foe.def = { ...foe.def, maxHit: 200 }; foe.maxHp = foe.hp = 999999;
   s.g.player.hp = s.g.maxHp(); s.g.skills.xp.defence = 0;
@@ -203,7 +225,7 @@ test('riders: a bleed, an armour break, and guards and thorny buffs strike back'
   const w = mk('wizard');
   w.t.def = { ...w.t.def, maxHit: 200 };
   w.g.activateAbility('mana_shield');
-  assert.equal(w.g.buffMod('thorns'), 0.38);
+  assert.equal(w.g.buffMod('thorns'), 0.45);
   for (let i = 0; i < 30 && w.t.hp === 999999; i++) { w.g.player.hp = w.g.maxHp(); w.g.resolveNpcAttack(w.t, { heavy: true }); }
   assert.ok(w.t.hp < 999999, 'Mana Shield shocked the attacker');
 });
@@ -248,5 +270,40 @@ test('using skills deals more damage than basic attacks alone across combat styl
     };
     const basic = dps(false), rotation = dps(true);
     assert.ok(rotation > basic, `${cls}: ${rotation.toFixed(1)} DPS with skills vs ${basic.toFixed(1)} basic DPS`);
+  }
+});
+
+test('minimum skill rolls win through the live attack paths, including an Archer’s last arrow', (context) => {
+  const chaosSpell = spellsFor('wizard').find((spell) => spell.element === 'chaos');
+  for (const [cls, id] of [['corsair', 'cutlass_flurry'], ['archer', 'arrow_rain'], ['wizard', 'elemental_bolt'], ['dancer', 'crack']]) {
+    const damage = (useSkill) => {
+      const { g, t: foe } = mk(cls);
+      if (cls === 'archer') {
+        g.inventory.clear();
+        g.inventory.add('bronze_arrow', 1);
+        g._spendArrow = (index) => g.inventory.removeAt(index, 1);
+      } else if (cls === 'wizard') {
+        g.player.spell = chaosSpell.id;
+        g.skills.xp.magic = xpForLevel(chaosSpell.level);
+        g._hasRunes = () => true;
+        g._consumeRunes = () => {};
+      }
+      g.abilityUnlocked = () => true;
+      g._critHit = (dmg) => ({ dmg, crit: false });
+      let total = 0;
+      g._applyPlayerHit = (npc, dmg) => { if (npc === foe) total += dmg; };
+      g.player.setAction({ type: 'attack', npc: foe });
+      const random = context.mock.method(Math, 'random', () => useSkill ? 0 : .999999);
+      try {
+        const ab = ABILITY_BY_ID[id];
+        if (useSkill) g.activateAbility(id);
+        if (!useSkill || !ab.instant) g.doPlayerAttack(foe);
+      } finally {
+        random.mock.restore();
+      }
+      return total;
+    };
+    const basic = damage(false), skill = damage(true);
+    assert.ok(basic > 0 && skill > basic, `${id}: ${skill} minimum skill damage vs ${basic} maximum basic damage`);
   }
 });

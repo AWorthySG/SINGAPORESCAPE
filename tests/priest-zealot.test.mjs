@@ -126,13 +126,13 @@ test('Uplift: every blessing counts half as much again, a quarter of the Faith b
   assert.equal(g.adrenaline, 50);
 });
 
-test('Sanctuary: halves blows for 5 ticks, restores 12% of your life and burns back 25%', () => {
+test('Sanctuary: halves blows for 5 ticks, restores 12% of your life and burns back 30%', () => {
   const { g } = mk('priest');
   g.player.hp = Math.round(g.maxHp() / 2);
   const hp0 = g.player.hp;
   g.activateAbility('sanctuary');
   assert.equal(g.braceTicks, 5);
-  assert.equal(g.braceCounter, 0.25);
+  assert.equal(g.braceCounter, 0.3);
   assert.equal(g.player.hp, Math.min(g.maxHp(), hp0 + Math.max(1, Math.round(g.maxHp() * 0.12))));
 });
 

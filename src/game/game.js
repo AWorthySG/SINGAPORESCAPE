@@ -2530,7 +2530,7 @@ export class Game {
     const offMax = mods.ability && mods.off ? this._offHandMax(
       playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'off').max * pm.str, mods.off.dmgM) : 0;
     const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
-    const boost = this._skillDamageBoost(mods, baseMax, effMax, mods.hits, 1, offMax ? offMax - hitRollMin(offMax) : 0);
+    const boost = this._skillDamageBoost(mods, baseMax, effMax, { offGap: offMax ? offMax - hitRollMin(offMax) : 0 });
     let total = 0, raw = 0;   // raw: before crits, so each cleaved foe rolls its own
     for (let i = 0; i < mods.hits && npc.hp > 0; i++) {
       let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
@@ -2588,9 +2588,9 @@ export class Game {
 
   /** Compare base damage for a full attack on this target with the same gear.
    *  `offGap` covers an off-hand roll at either end of its range. */
-  _skillDamageBoost(mods, baseMax, effMax, hits, spread = 1, offGap = 0, chaos = null) {
+  _skillDamageBoost(mods, baseMax, effMax, { hits = mods.hits, spread = 1, hitScale = 1, offGap = 0, chaos } = {}) {
     if (!mods.ability) return 0;
-    const basicMax = Math.max(1, Math.round(baseMax * mods.basicDmgM)) * spread + offGap;
+    const basicMax = Math.max(1, Math.round(baseMax * mods.basicDmgM * hitScale)) * spread + offGap;
     return skillDamageBoost(effMax, basicMax, hits, mods.guaranteed, chaos);
   }
 
@@ -3125,7 +3125,7 @@ export class Game {
     const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
     const basicPierce = (mainPassive?.pierce || 0) + spellPierce;
     const mainGear = gearM(gb, basicPierce), mainPower = 1 + (mainPassive?.damage || 0);
-    const basicDmgM = sharedM * mainGear * mainPower;
+    const basicDmgM = sharedM * (mainGear * mainPower);
     dmgM *= abM * (signature?.pierce ? gearM(gb, basicPierce + signature.pierce) : mainGear) * mainPower;
     const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
     perk._echo = mode === 'magic' && bonusHit;
@@ -3450,7 +3450,7 @@ export class Game {
       this._lash(t, fancy ? '#ffd24a' : '#ff8ac0');
       const baseMax = max * pm.str;
       const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
-      const boost = this._skillDamageBoost(mods, baseMax, effMax, mods.hits);
+      const boost = this._skillDamageBoost(mods, baseMax, effMax);
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
         let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
         if (t === npc) raw += dmg;
@@ -3867,7 +3867,7 @@ export class Game {
         // A gun's off-hand may fire plain shot by the end of the skill.
         offGap = offMax - (gun ? 1 : hitRollMin(offMax));
       }
-      boost = this._skillDamageBoost(mods, baseMax * arrowDmg, effMax, guaranteedShots, spread, offGap);
+      boost = this._skillDamageBoost(mods, baseMax, effMax, { hits: guaranteedShots, spread, hitScale: arrowDmg, offGap });
     }
     let spreads = 0, firstFlight;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
@@ -4003,7 +4003,7 @@ export class Game {
     let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
     // Chaos's Wild Surge: anywhere from half to double the roll (splash and burns too).
     if (el.chaos) dmg = Math.max(1, Math.round(dmg * (el.chaos.min + Math.random() * (el.chaos.max - el.chaos.min))));
-    dmg += this._skillDamageBoost(mods, baseMax, effMax, 1, 1, 0, el.chaos);
+    dmg += this._skillDamageBoost(mods, baseMax, effMax, { chaos: el.chaos });
     const raw = dmg;   // the splash rolls its own crits
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
     const weapon = this.weaponType();
