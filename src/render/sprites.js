@@ -991,8 +991,7 @@ export function creatureCastArt(npcId, def, out) {
   return out;
 }
 
-/** A boss or champion's portrait for the battle bar: its painted art and where
- *  in the picture its head is (as a CSS background-position), or null. */
+/** A creature's painted portrait and optional close-up framing for other UI. */
 export function portraitFor(npcId, def) {
   const boss = def.boss && bossFile(npcId);
   const file = boss || speciesFile(def.family);

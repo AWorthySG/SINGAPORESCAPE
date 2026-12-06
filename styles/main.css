@@ -1664,9 +1664,6 @@ body.boss-on #tip-toast { top: 132px; }
   border-radius: 50%; background: var(--aw-bg);
   border: 3px solid var(--aw-accent); box-shadow: 0 0 0 2.5px var(--aw-ink), 0 4px 10px rgba(34,48,74,.25);
 }
-#boss-bar-portrait .bp-img {
-  position: absolute; inset: 0; border-radius: 50%; background-repeat: no-repeat; background-size: 165%;
-}
 #boss-bar-portrait .bp-badge {
   position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
   font-size: var(--fs-lead); line-height: 1; color: var(--aw-sun); text-shadow: 0 0 0 var(--aw-ink), -1px -1px 0 var(--aw-ink), 1px -1px 0 var(--aw-ink), -1px 1px 0 var(--aw-ink), 1px 1px 0 var(--aw-ink);
@@ -3501,7 +3498,6 @@ body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait {
   border: 2px solid var(--aw-ink); box-shadow: none; background: var(--aw-muted);
 }
 body #boss-bar #boss-bar-portrait:focus-visible { outline: 2px solid var(--hud-gold, var(--aw-sun)); outline-offset: 1px; }
-body #boss-bar #boss-bar-portrait .bp-img { border-radius: 0; background-size: 170%; }
 body #boss-bar #boss-bar-portrait .bp-img:not(:empty) { display: grid; place-items: center; color: var(--aw-ink); font-size: calc(var(--fs-sm) * var(--boss-card-scale)); font-weight: 900; }
 body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: calc(var(--fs-cap) * var(--boss-card-scale)); }
 body #boss-bar.normal { width: min(368px, 56vw); }

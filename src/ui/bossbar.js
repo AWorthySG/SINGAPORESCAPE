@@ -16,7 +16,7 @@ import { raceBadgeSrc } from '../render/raceart.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
-import { debuffCaption, foeDebuffs } from '../game/debuffs.js';
+import { debuffCaption, debuffTooltip, foeDebuffs } from '../game/debuffs.js';
 
 /** Life read-out: "999.9M · 99.9%" (short numbers; percent to one decimal,
  *  never "0.0%" while it is still alive, nor "100.0%" once it is hurt). */
@@ -212,25 +212,35 @@ function renderDebuffGroup(button, name, debuffs) {
   if (button.title === title) return;
   button.title = title;
   button.setAttribute('aria-label', `${title}. Open Combat Debuffs.`);
-  const badges = debuffs.slice(0, VISIBLE_DEBUFFS).map((debuff) => {
-    const badge = document.createElement('span');
-    badge.className = 'bb-debuff';
-    badge.setAttribute('aria-hidden', 'true');
-    const icon = document.createElement('img');
-    icon.className = 'bb-debuff-icon';
-    icon.src = debuff.icon;
-    icon.alt = '';
-    badge.append(icon, debuffCaption(debuff));
-    return badge;
-  });
-  if (debuffs.length > VISIBLE_DEBUFFS) {
-    const more = document.createElement('span');
-    more.className = 'bb-debuff bb-debuff-more';
-    more.setAttribute('aria-hidden', 'true');
-    more.textContent = `+${debuffs.length - VISIBLE_DEBUFFS}`;
-    badges.push(more);
+  const visible = debuffs.slice(0, VISIBLE_DEBUFFS);
+  const effectIds = debuffs.map(({ id }) => id).join(' ');
+  // Stack counts can change every hit. Keep the hovered badge in place while they update.
+  if (button.dataset.effectIds !== effectIds) {
+    button.dataset.effectIds = effectIds;
+    const badges = visible.map((debuff) => {
+      const badge = document.createElement('span');
+      badge.className = 'bb-debuff';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.title = debuffTooltip(debuff);
+      const icon = document.createElement('img');
+      icon.className = 'bb-debuff-icon';
+      icon.src = debuff.icon;
+      icon.alt = '';
+      badge.append(icon, document.createElement('span'));
+      return badge;
+    });
+    if (debuffs.length > VISIBLE_DEBUFFS) {
+      const extra = debuffs.slice(VISIBLE_DEBUFFS);
+      const more = document.createElement('span');
+      more.className = 'bb-debuff bb-debuff-more';
+      more.setAttribute('aria-hidden', 'true');
+      more.textContent = `+${extra.length}`;
+      more.title = extra.map(debuffTooltip).join('\n\n');
+      badges.push(more);
+    }
+    button.replaceChildren(...badges);
   }
-  button.replaceChildren(...badges);
+  visible.forEach((debuff, index) => setText(button.children[index].lastElementChild, debuffCaption(debuff)));
 }
 
 function renderPortrait(button, foe, owner) {
@@ -245,8 +255,6 @@ function renderPortrait(button, foe, owner) {
   if (pr) cutoutPortrait(pr.src, (src) => {
     if (owner() === foe) img.style.backgroundImage = `url("${src}")`;
   });
-  img.style.backgroundPosition = pr ? pr.pos : '';
-  img.style.backgroundSize = pr?.size || '';
   img.style.filter = pr?.tint || '';
   setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : kind === 'boss' ? '♛' : '');
 }

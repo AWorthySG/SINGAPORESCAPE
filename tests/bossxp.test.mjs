@@ -282,11 +282,21 @@ test('the combat bar keeps its larger text and gives portraits their own scale',
   assert.match(css, /#boss-bar-track\s*\{\s*height: calc\(9px \* var\(--boss-card-scale\)\);/);
   assert.match(hud, /#boss-bar #boss-bar-target-portrait\s*\{[^}]*width: calc\(28px \* var\(--boss-portrait-scale\)\);/);
   assert.match(hud, /:is\(#boss-bar-portrait, #boss-bar-target-portrait\)\[data-foe-kind\]/);
+  assert.match(hud, /:is\(#boss-bar-portrait, #boss-bar-target-portrait\) \.bp-img\s*\{[^}]*background: center \/ contain no-repeat;/);
+  const render = readFileSync(new URL('../src/ui/bossbar.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(render, /img\.style\.background(Size|Position)\s*=/, 'a zoomed crop cannot override the fitted art');
   assert.match(hud, /\[data-foe-kind="champion"\]\s*\{/);
   assert.match(hud, /\[data-foe-kind="boss"\]::after\s*\{/);
   assert.match(html, /id="boss-bar-target-role">Boss healer</);
   assert.match(touch, /width: min\(440px, var\(--hud-strip-room\)\);/);
   assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar #boss-bar-main\s*\{\s*grid-column: 1 \/ -1;/);
+});
+
+test('debuff badges use per-effect descriptions and retain their nodes across stack changes', () => {
+  const render = readFileSync(new URL('../src/ui/bossbar.js', import.meta.url), 'utf8');
+  assert.match(render, /if \(button\.dataset\.effectIds !== effectIds\) \{[^]*?badge\.title = debuffTooltip\(debuff\);/);
+  assert.match(render, /more\.title = extra\.map\(debuffTooltip\)/);
+  assert.match(render, /visible\.forEach\(\(debuff, index\) => setText\(button\.children\[index\]\.lastElementChild, debuffCaption\(debuff\)\)\)/);
 });
 
 test('growing and hiding a target card updates the space under it', (t) => {

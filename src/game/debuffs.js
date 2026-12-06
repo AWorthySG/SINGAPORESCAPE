@@ -57,6 +57,7 @@ export const DEBUFFS = [
 const byId = Object.fromEntries(DEBUFFS.map((effect) => [effect.id, effect]));
 
 export const debuffCaption = ({ name, stacks }) => `${name}${stacks > 1 ? ` ×${stacks}` : ''}`;
+export const debuffTooltip = ({ name, desc }) => `${name}\n${desc}`;
 
 /** Every active effect on this foe, with its actual stack count. */
 export function foeDebuffs(game, foe) {

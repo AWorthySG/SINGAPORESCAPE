@@ -1,4 +1,4 @@
-// Round monster portraits (battle bar, story speakers) are framed from each
+// Close-up monster portraits are framed from each
 // picture's measured painted area (src/data/portraitcrops.js, made by
 // tools/portrait_crops.py). These keep that table in step with the art files.
 import { test } from 'node:test';
