@@ -35,6 +35,10 @@ const knownStops = {
 const within = ({ x, y }, [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const onMap = (world, x, y) => world.authoredTile({ x, y });
+function worksiteAt(world, id, { x, y }) {
+  const obj = world.objectAt(x, y);
+  return obj?.objId === id ? obj : world.gatheringNodeAtOrigin(x, y);
+}
 const activityActions = {
   range: 'cookmenu',
   farm_patch: 'farm',
@@ -77,8 +81,8 @@ for (const layout of ['legacy', 'singapore']) {
       assert.ok(arrival && !world.isBlocked(arrival.x, arrival.y), `${name} arrival stays open`);
 
       const [stop, sx, sy] = knownStops[id];
-      const service = onMap(world, sx, sy);
-      assert.equal(world.objectAt(service.x, service.y)?.objId, stop, `${name} keeps its existing ${stop}`);
+      const service = worksiteAt(world, stop, onMap(world, sx, sy));
+      assert.equal(service?.objId, stop, `${name} keeps its existing ${stop}`);
       assert.ok(hasShortWalk(walk, arrival, service, 1), `${name} keeps its route to ${stop}`);
 
       const newStreet = new Map();
@@ -133,9 +137,9 @@ for (const layout of ['legacy', 'singapore']) {
       }
       assert.ok(room >= 16, `${name} gains a walkable public space outside the previous streets (got ${room} tiles)`);
       for (const [objId, x, y] of annex.activities) {
-        const t = onMap(world, x, y), obj = world.objectAt(t.x, t.y);
+        const obj = worksiteAt(world, objId, onMap(world, x, y));
         assert.equal(obj?.objId, objId, `${name} has its new ${objId}`);
-        assert.ok(hasShortWalk(safeWalk, arrival, t, 1), `${name} has a safe walk to ${objId}`);
+        assert.ok(hasShortWalk(safeWalk, arrival, obj, 1), `${name} has a safe walk to ${objId}`);
         game._placePlayer(arrival.x, arrival.y);
         assert.ok(game.defaultObjectAction(obj), `${objId} can be used directly`);
         assert.equal(game.player.action?.type, activityActions[objId]);
