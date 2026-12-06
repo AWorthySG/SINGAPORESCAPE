@@ -2,7 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES, ARMOUR_FAMILY, classGatheringRate, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
-import { heroAnimFrame, weaponClipId } from '../src/render/heroanim.js';
+import { heroAnimFrame, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
+import { heldArtPoint, heldMotion } from '../src/render/heldWeapons.js';
+import { impactKind } from '../src/render/combatfx.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { CRAFT } from '../src/data/crafting.js';
@@ -97,7 +99,7 @@ test('the new classes keep their own weapon families and have starter, craftable
     ['staff_nurse', 'first_aid_kit', 'robes', 'Intelligence', 'treatment_toss', CRAFT, 'brew-healing'],
     ['estate_technician', 'service_spanner', 'leather', 'Strength', 'spanner_swing', SMITH, 'saw-plank'],
     ['bus_captain', 'steering_wheel', 'plate', 'Strength', 'wheel_turn', CRAFT, 'finish-lap'],
-    ['barber', 'barber_shears', 'leather', 'Strength', 'shears_snip', SMITH, 'make-woollens'],
+    ['barber', 'barber_shears', 'leather', 'Strength', 'shears_thrust', SMITH, 'make-woollens'],
     ['florist', 'flower_basket', 'robes', 'Intelligence', 'flower_cast', CRAFT, 'tend-orchids'],
     ['wildlife_rescuer', 'rescue_net', 'hide', 'Dexterity', 'net_throw', CRAFT],
   ]) {
@@ -496,6 +498,25 @@ test('Barbed Hook stacks on each direct hit, refreshes at 30, and expires', () =
   for (let i = 0; i < 15; i++) game._tickWounds();
   assert.equal(target.hp, hp - 30 * 8, 'the stacks deal damage on the ordinary wound clock');
   assert.equal(target.wounds, null);
+});
+
+test('Barber shears travel points-first and land with a piercing impact', () => {
+  const weapon = 'barber_shears', clip = weaponClipId(weapon), id = starterWeapon('barber');
+  const frame = (u) => sampleHeroClip(clip, u, { jobClass: 'barber', kind: 'combat', weapon });
+  const tip = (u) => {
+    const motion = heldMotion(id, { jobClass: 'barber', anim: frame(u) });
+    return heldArtPoint(id, Math.sin(motion.turn) * motion.length, Math.cos(motion.turn) * motion.length, motion.angle, .93, .04);
+  };
+  const wind = tip(.27), strike = tip(frame(0).hits[0]);
+  assert.ok(strike[0] > wind[0] + 8, 'the points drive out in front');
+  assert.ok(Math.abs(strike[1] - wind[1]) < .1, 'the points stay at the same height through the thrust');
+  assert.equal(frame(0).trail.kind, 'line');
+  assert.equal(impactKind(weapon), 'pierce');
+
+  const game = fresh('barber'), foe = dummy(game, 'goblin', 2);
+  game.npcs = [foe];
+  game.doPlayerAttack(foe);
+  assert.ok(game.effects.some((effect) => effect.type === 'slash' && effect.thrust && Math.abs(effect.ang) < .01));
 });
 
 test('profession attacks choose their own projectiles and ability poses at the real cast entry point', (t) => {

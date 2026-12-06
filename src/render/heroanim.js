@@ -619,14 +619,15 @@ function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08 }) {
  *  ground with a lunge, no arc at all (the arm barely turns: tween 0.25).
  *  The spear is lowered from its upright guard into the aim (guardIn) rather
  *  than flicking from upright to level in a frame. */
-function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07 }) {
+function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07, lunge = 8,
+  trail = { kind: 'line', x0: 24, x1: 58, y: -5 } }) {
   const f = hit + hold, r = Math.min(0.95, f + 0.3);
-  return { trail: { kind: 'line', x0: 24, x1: 58, y: -5 }, tween: 0.25, guardIn: true, hits: [hit], tracks: {
+  return { trail, tween: 0.25, guardIn: true, hits: [hit], tracks: {
     arc: T([[0, 0], [0.2, 1, 'io'], [draw, 1], [hit, 3, 'lin'], [f, 3], [r - 0.004, 4, 'io'], [r, 0, 'step'], [1, 0]]),
     strike: T([[0, 0], [0.1, 1], [0.82, 1], [1, 0]]),
     reach: T([[0, 0], [0.12, -1], [draw, -pull, 'io'], [hit, reach, 'in'], [f, reach], [f + 0.1, reach * 0.8], [1, 0, 'io']]),
     back: T([[0, 0], [draw, -0.15], [hit, 0.3, 'in'], [1, 0, 'io']]),
-    bx: T([[0, 0], [draw, -2.5, 'io'], [hit, 8, 'in'], [hit + 0.035, 6.8, 'out'], [f + 0.05, 7.2], [1, 0, 'io']]),
+    bx: T([[0, 0], [draw, -2.5, 'io'], [hit, lunge, 'in'], [hit + 0.035, lunge - 1.2, 'out'], [f + 0.05, lunge - 0.8], [1, 0, 'io']]),
     lean: T([[0, 0], [draw, -0.1, 'io'], [hit, 0.16, 'in'], [f, 0.14], [1, 0, 'io']]),
     crouch: T([[0, 0], [draw, 1.8, 'io'], [hit, 1.2, 'in'], [1, 0, 'io']]),
     squash: T([[0, 0], [draw, 0.06], [hit - 0.01, -0.08, 'in'], [hit + 0.03, 0.05, 'snap'], [0.8, 0], [1, 0]]),
@@ -724,7 +725,7 @@ Object.assign(CLIPS, {
   baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
   spanner_swing: smashClip({ w: 0.36, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
   wheel_turn: smashClip({ w: 0.33, h: 0.52, wind: 0.90, swing: 1.36, hold: 0.07 }),
-  shears_snip: swingClip({ w: 0.25, h: 0.43, wind: 0.55, swing: 1.05, reach: 3, hold: 0.04, arc: SLASH_ARC }),
+  shears_thrust: thrustClip({ draw: 0.27, hit: 0.43, reach: 10, hold: 0.04, lunge: 5, trail: { kind: 'line', x0: 26, x1: 54, y: -6 } }),
   umbrella_sweep: swingClip({ w: 0.37, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
@@ -999,7 +1000,7 @@ export const WEAPON_CLIP = {
   delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
-  steering_wheel: 'wheel_turn', barber_shears: 'shears_snip', flower_basket: 'flower_cast', rescue_net: 'net_throw',
+  steering_wheel: 'wheel_turn', barber_shears: 'shears_thrust', flower_basket: 'flower_cast', rescue_net: 'net_throw',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

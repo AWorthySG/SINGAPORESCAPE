@@ -222,6 +222,14 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
+    if (!off && type === 'barber_shears') {
+      // Level the diagonal sticker before contact, then move the grip along
+      // the thrust at one height until the shears start to lower again.
+      const aim = ch.strike || 0;
+      const x = 4.3 + 2.6 * aim + (ch.reach || 0) * (calm ? 0.54 : 0.72);
+      const y = 7.9 - 6.8 * aim;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: .95 * aim, raised: aim, recoil: 0 };
+    }
     if (!off && (type === 'thread_spool' || type === 'workbook')) {
       const charge = ch.charge || 0, forward = ch.cast || 0;
       return { turn: 0.48 + charge * 0.48 + forward * 0.16, length: 9 + charge * 1.3,
