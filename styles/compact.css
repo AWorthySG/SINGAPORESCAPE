@@ -582,8 +582,8 @@ body.reduce-motion :is(#hover-text, #region-label, #notice-lane .nl-card, #rep-p
    views reflow, so more fits without scrolling. panelsize.js sets --ps-w (the
    width), --ps-h (the body's height) and --ps-dw (the width added to Normal's).
    The panel grows up and to the left, stopping under the minimap, orbs and the
-   XP counter below them (272px, plus its 10px margin) and, across, short of
-   the quick bar (panelsize.js panelFit works out the largest that fits).
+   XP counter below them (272px, plus its 10px margin). The combat dock uses
+   the same --ps-w to stay clear of the open panel.
    Touch screens keep the sheet. Bigger menu text is a separate saved choice. */
 .ps-btns, .ps-grip, .ps-grip-top, .ps-grip-corner, #settings-panel .set-ps-desk { display: none; }
 @media (hover: hover) and (pointer: fine) { #settings-panel .set-ps-desk { display: flex; } }

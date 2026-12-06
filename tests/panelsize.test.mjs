@@ -54,17 +54,18 @@ test('the menu grows from Normal through Full height to Maximised', () => {
 
 test('the fit keeps a bigger panel clear of the minimap and the bottom-centre column', () => {
   // [window, the widest it can be, the tallest its body can be]
-  const cases = [[1366, 768, 509, 450], [1440, 900, 546, 582], [1920, 1080, 720, 762], [2000, 1300, 720, 982]];
+  const cases = [[1366, 768, 586, 450], [1440, 900, 660, 582], [1920, 1080, 960, 762], [2000, 1300, 960, 982]];
   for (const [vw, vh, w, h] of cases) {
     const fit = panelFit(vw, vh);
     assert.deepEqual(fit, { w, h }, `${vw}x${vh}`);
-    // Its left edge stays right of the quick bar (centred, 304px wide) ...
-    assert.ok(vw - 10 - fit.w >= vw / 2 + 152 + 10, `${vw}x${vh}: clear of the quick bar`);
+    const dockRight = Math.min((vw + 584) / 2, vw - fit.w - 24);
+    assert.ok(vw - 10 - fit.w >= dockRight + 14, `${vw}x${vh}: clear of the combat dock`);
+    assert.ok(dockRight - 584 >= 172, `${vw}x${vh}: room for the activity log`);
     // ... and its header and body fit under the minimap, orbs and XP counter.
     assert.ok(vh - 10 - 36 - fit.h >= 272, `${vw}x${vh}: clear of the minimap and the XP counter`);
   }
   assert.equal(panelFit(390, 844).w, 320, 'never narrower than Normal');
-  assert.equal(panelFit(950, 900, 244).w, 301, 'a narrower window: the room right of the quick bar');
+  assert.equal(panelFit(950, 900, 244).w, 301, 'a narrower window keeps the compact fit');
 });
 
 test('each step at the common desktop windows: bigger than Normal, cut where the window is small', () => {
@@ -74,7 +75,7 @@ test('each step at the common desktop windows: bigger than Normal, cut where the
   assert.deepEqual(at(2000, 1300, L), { w: 400, h: 640, big: true, cut: false });
   assert.deepEqual(at(2000, 1300, XL), { w: 480, h: 760, big: true, cut: false });
   assert.deepEqual(at(2000, 1300, FULL), { w: 520, h: 982, big: true, cut: false });
-  assert.deepEqual(at(2000, 1300, MAX), { w: 720, h: 982, big: true, cut: false });
+  assert.deepEqual(at(2000, 1300, MAX), { w: 960, h: 982, big: true, cut: false });
   // 1920x1080: Extra large just fits; Full height is all the room there is.
   assert.deepEqual(at(1920, 1080, XL), { w: 480, h: 760, big: true, cut: false });
   assert.deepEqual(at(1920, 1080, FULL), { w: 520, h: 762, big: true, cut: false });
@@ -82,11 +83,11 @@ test('each step at the common desktop windows: bigger than Normal, cut where the
   assert.deepEqual(at(1440, 900, L), { w: 400, h: 582, big: true, cut: true });
   assert.deepEqual(at(1440, 900, FULL), { w: 520, h: 582, big: true, cut: false }, 'Full height is never "cut"');
   assert.deepEqual(at(1366, 768, XL), { w: 480, h: 450, big: true, cut: true });
-  assert.deepEqual(at(1366, 768, FULL), { w: 509, h: 450, big: true, cut: true }, 'and too narrow for its width');
+  assert.deepEqual(at(1366, 768, FULL), { w: 520, h: 450, big: true, cut: false });
   // Normal's body at 1366x768 is min(520, 768 - 420) = 348: Large is still taller.
   assert.ok(at(1366, 768, L).h > 348);
   // A drag past the window holds at the fit; a width-only drag keeps Normal's height.
-  assert.deepEqual(at(1366, 768, { w: 700, h: 0 }), { w: 509, h: 0, big: true, cut: true });
+  assert.deepEqual(at(1366, 768, { w: 700, h: 0 }), { w: 586, h: 0, big: true, cut: true });
 });
 
 test('a drag settles on a step, Normal or Full height when it ends near one', () => {
@@ -143,13 +144,17 @@ test('the sizer remembers its size headless, and puts the sizes and classes on t
     assert.equal(new PanelSizer(null, null).bigText, true, 'a new page starts where the last left off');
   } finally { globalThis.localStorage = was; }
   // The stand-in panel: a style with setProperty / removeProperty and a classList.
-  const props = {}, cls = new Set();
+  const props = {}, rootProps = {}, cls = new Set();
+  const root = { style: { setProperty: (k, v) => { rootProps[k] = v; } } };
   const panel = {
+    closest: (selector) => selector === '#game-root' ? root : null,
     style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } },
     classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) },
   };
   applyPanelSize(panel, { w: 480, h: 760, big: true }, 320, false);
-  assert.deepEqual(props, { '--ps-w': '480px', '--ps-dw': '160px', '--ps-h': '760px' });
+  assert.deepEqual(rootProps, { '--ps-w': '480px' }, 'the dock reads the same width as the panel');
+  assert.deepEqual(props, { '--ps-dw': '160px', '--ps-h': '760px' });
+  assert.match(read('styles/hud-desktop.css'), /--dock-panel-w: var\(--ps-w, var\(--panel-w\)\)/);
   assert.ok(cls.has('ps-big') && cls.has('ps-tall') && !cls.has('menu-big'));
   assert.ok(!Object.keys(props).some((k) => k === '--ps'), 'no zoom factor any more');
   applyPanelSize(panel, { w: 320, h: 0, big: false }, 320, true);
@@ -178,7 +183,7 @@ test('the plus button widens a full-height desktop menu up to the available spac
   sizer.step(1);
   assert.deepEqual(sizer.chosen, MAX, 'the plus button skips narrower presets after dragging');
 
-  sizer.fit = () => panelFit(1366, 768);
+  sizer.fit = () => panelFit(1100, 768);
   sizer.set(FULL);
   assert.equal(sizer.shown.w, sizer.fit().w);
   assert.equal(sizer._plus.disabled, true, 'the next step would look identical here');
