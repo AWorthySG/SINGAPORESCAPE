@@ -142,8 +142,11 @@ test('alternating dual shots keep their hand order even at identical sampled swi
   assert.equal(heroAnimFrame(game, 1500).kind, 'pose');
   game._swingToward(game.player, target);
   assert.equal(heroAnimFrame(game, 1516).id, 'pistols');
+  const marker = { attackSerial: game.player.attackSerial };
+  const afterContact = Math.max(projectileRelease(game, marker).time,
+    projectileRelease(game, { ...marker, shotHand: 'off' }).time) + 50;
   // Both frames read swingProgress() === 0. The attack marker still restarts
-  // the animation, and groups the shots from attacks between those frames.
+  // after the release, and groups the shots from attacks between frames.
   game._swingToward(game.player, target);
   game._projectile(target, '#fff', 'bullet');
   game._swingToward(game.player, target);
@@ -151,7 +154,7 @@ test('alternating dual shots keep their hand order even at identical sampled swi
   game._projectile(target, '#fff', 'bullet');
   game._hand = null;
   const [main, off] = game.effects;
-  const frame = heroAnimFrame(game, 1532);
+  const frame = heroAnimFrame(game, afterContact);
   assert.equal(frame.id, 'pistols_b');
   assert.equal(frame.u, 0);
   assert.equal(main.shotHand, 'main');

@@ -876,21 +876,38 @@ test('a moving Fisher keeps the hook release clock during the step out of the ca
   assert.deepEqual(projectileRelease(game, hook), release);
 });
 
+test('rapid attacks let the visible swing reach the foe before restarting', () => {
+  const { game, swing } = swingingGame('sword', 0.1);
+  const p = game.player;
+  p.attackSerial = 1;
+  swing(0);
+  heroAnimFrame(game, 1000);
+  const clock = strikeClock(game);
+  const contact = clock.firstHitAt;
+  p.attackSerial = 2;
+  assert.equal(heroAnimFrame(game, 1016).attackSerial, 1);
+  p.attackSerial = 3;
+  assert.equal(heroAnimFrame(game, contact + 1).attackSerial, 1);
+  assert.equal(strikeClock(game).firstHitAt, contact);
+  p.attackSerial = 4;
+  assert.equal(heroAnimFrame(game, contact + 42).attackSerial, 4);
+});
+
 test('every attack clip fits inside its weapon\'s swing interval, wind-up held and strike quick', () => {
   const ids = new Set([...Object.values(WEAPON_CLIP), ...Object.values(DUAL_CLIPS).flat()]);
   for (const id of ids) {
     const clip = HERO_CLIPS[id];
     assert.ok(clip.hits?.length, `${id}: says when its blows land`);
     for (const h of clip.hits) assert.ok(h > 0.25 && h < 0.8, `${id}: a blow lands after a wind-up and before the recovery (${h})`);
-    // Fast weapons compress the clip into one combat beat; slow ones take
-    // longer, but the clip always ends before the next attack can begin.
+    // Fast weapons shorten the clip to the new cadence. At the visual
+    // minimum, several attacks share that swing so its contact stays visible.
     for (const iv of [0.25, 0.34, 0.5, 1, 1.5, 2, 4.7]) {
       const { game } = swingingGame('sword', iv);
       const ms = blowMs(game, clip);
       if (clip.shot) assert.equal(ms, game.player.swingDur, `${id}: a shot keeps the game's swing time`);
       else {
         assert.ok(ms >= game.player.swingDur, `${id} @${iv}: never shorter than the game's swing`);
-        assert.ok(ms <= Math.max(1, iv) * COMBAT_BEAT_MS, `${id} @${iv}: ends before the next attack (${ms}ms)`);
+        assert.ok(ms <= Math.max(game.player.swingDur, iv * COMBAT_BEAT_MS), `${id} @${iv}: fits the visible swing (${ms}ms)`);
       }
     }
     // Melee blows: the painted arm holds its wind-up (arc 0.85..1) for a good

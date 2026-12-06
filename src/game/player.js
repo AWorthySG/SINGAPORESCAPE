@@ -36,7 +36,7 @@ export class Player extends Character {
     this.alive = true;
 
     this.target = null;        // NPC being attacked
-    this.attackCooldown = 0;   // combat beats (300ms) until next swing
+    this.attackCooldown = 0;   // time until next swing, in weapon-speed units of 300ms
     this.attackSerial = 0;     // renderer: a new attack can start between two frame samples
     this.swingAim = null;      // its direction and target until the rendered contact
     this.action = null;        // pending interaction (resolved on arrival / each tick)

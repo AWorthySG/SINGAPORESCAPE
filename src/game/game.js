@@ -1297,9 +1297,7 @@ export class Game {
     const wdt = dt * this.cine.timeScale();   // monsters' own time: a hit-stop slows only the sprite struck (juice.js)
     // Your own walking never freezes, though: stalling mid-stride on every kill
     // made moving between fights (auto battle above all) stutter.
-    this.player.update(this.player.moving ? dt : adt);
-    this._keepChasing();
-    this._holdAttack();
+    this.player.update(this.player.moving || this.player.stick ? dt : adt);
     // Only NPCs near the player animate and walk (the rest are frozen until you
     // come close, like their AI), so a fuller world costs no more per frame.
     { const px = this.player.x, py = this.player.y;
@@ -1307,21 +1305,23 @@ export class Game {
     this.playMs += dt;
     this._tickPotions(dt);
 
+    this._keepChasing();
+    this._advanceAttackCooldown(dt / COMBAT_BEAT_MS);
     this.tickAcc += dt;
     let guard = 0;
     while (this.tickAcc >= TICK_MS && guard++ < 5) {
       this.tickAcc -= TICK_MS;
       this.doTick();
     }
+    this._combatBeat(0);
     this.beatAcc += dt;
     guard = 0;
     while (this.beatAcc >= COMBAT_BEAT_MS && guard++ < 10) {
       this.beatAcc -= COMBAT_BEAT_MS;
-      this._combatBeat();
-      this._tickIgnites();   // Fire's burns go off on the beat (every half second, and after hits)
+      this._tickIgnites();   // Fire's periodic damage still uses the world clock.
     }
-    this._tryOpeningAttack();
     if (this._autoRetarget) { this._autoRetarget = false; if (this.autoBattle && this.player.alive) this._autoRun(() => this._autoBattleTick()); }
+    this._holdAttack();
 
     // The camera follows a little ahead of you (and toward a boss making its entrance).
     const c = this.story.camera(this.cine.update(this, dt), dt);   // a story scene leans toward its speaker
@@ -2404,10 +2404,10 @@ export class Game {
   _tickAttack(a) {
     const p = this.player;
     const npc = a.npc;
-    if (!npc || !npc.alive) { p.clearAction(); return; }
+    if (!npc || !npc.alive) { p.stop(); p.clearAction(); return; }
     const range = this.attackRange();
     // Steering or dodging: movement is yours; keep shooting whenever in reach.
-    if (this._driving || this._dodging) return;
+    if (this._driving || this._dodging || this.playerStun > 0 || this.playerRoot > 0) return;
     if (chebyshev(p.x, p.y, npc.x, npc.y) > range) {
       const avoid = this.autoBattle && this.autoCfg.dodge !== false && this.hazards.length > 0;
       const from = this.playerTile(), end = p.path.at(-1) || from;
@@ -2416,7 +2416,7 @@ export class Game {
       const sameTile = a.lastNpcTile?.x === npc.x && a.lastNpcTile.y === npc.y;
       // A moving target may still be in reach from the existing destination.
       // Keep the route in that case so small movements don't reverse a step.
-      const stillInReach = this.autoBattle && chebyshev(end.x, end.y, npc.x, npc.y) <= range;
+      const stillInReach = chebyshev(end.x, end.y, npc.x, npc.y) <= range;
       if (p.isMoving && a.lastNpcTile && !pathUnsafe && (sameTile || stillInReach)) return;
       const cfg = this.pathCfg(), opts = { range, maxNodes: 4000 };
       let path = this._plannedWalk(npc, range) ?? findPath(cfg, from, npc, opts);
@@ -2439,49 +2439,54 @@ export class Game {
     p.stop();
   }
 
-  /** A new attack order can strike on arrival, without waiting for the next beat. */
-  _tryOpeningAttack() {
-    const p = this.player, a = p.action;
-    if (!p.alive || a?.type !== 'attack' || a.opened || !a.npc?.attackable || this.playerStun > 0 || p.attackCooldown > 0
-      || chebyshev(p.x, p.y, a.npc.x, a.npc.y) > this.attackRange()) return;
-    if (!this._driving && !this._dodging) p.stop();
-    this.doPlayerAttack(a.npc);
-  }
-
-  /** Between ticks: a chase whose route ran out short of reach (the target
-   *  stepped away) re-plans at once instead of standing still until the next
-   *  0.6s tick. Throttled so an awkward target can't cost a path search a frame. */
+  /** Stop at weapon reach, even during recovery. If a foe stepped away from
+   *  the end of the route, retry between ticks without pathfinding every frame. */
   _keepChasing() {
     const p = this.player, a = p.action;
-    if (p.moving || !p.alive || !a || a.type !== 'attack' || !a.npc?.alive) return;
-    if (this._driving || this._dodging || a.waitingForHazard || this.playerStun > 0 || this.playerRoot > 0) return;
-    if (chebyshev(p.x, p.y, a.npc.x, a.npc.y) <= this.attackRange()) return;
+    if (!p.alive || a?.type !== 'attack' || this._driving || this._dodging) return;
+    if (!a.npc?.alive || chebyshev(p.x, p.y, a.npc.x, a.npc.y) <= this.attackRange()) {
+      if (p.path.length) p.stop();
+      return;
+    }
+    if (p.moving || (a.waitingForHazard && this.hazards.length) || this.playerStun > 0 || this.playerRoot > 0) return;
     if (this.playMs < (this._chaseRetryAt || 0)) return;
     this._chaseRetryAt = this.playMs + 150;
     this._tickAttack(a);
   }
 
-  // Player swings run on a 300ms beat (twice the world tick), so weapon speeds
-  // are counted in beats: the quickest weapons strike every 0.3s.
-  _combatBeat() {
+  // Cooldowns still use weapon-speed units (300ms). Expire them on the
+  // current frame, before a world tick can choose a new target or retarget.
+  _advanceAttackCooldown(elapsedBeats) {
+    const p = this.player;
+    if (!p.alive || !(p.attackCooldown > 0)) return;
+    p.attackCooldown -= elapsedBeats;
+    const a = p.action, npc = a?.npc;
+    if (p.attackCooldown < 0 && (!a?.opened || !npc?.alive || this.playerStun > 0
+      || chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange())) p.attackCooldown = 0;
+  }
+
+  // Retain a frame's overshoot during a fight so fractional intervals keep
+  // their intended rate. Very fast attacks share a volley.
+  _combatBeat(elapsedBeats = 1) {
     const p = this.player;
     if (!p.alive) return;
-    if (p.attackCooldown > 0) p.attackCooldown--;
-    // Melee weapons have cooldowns under one beat, so the leftover carries over
-    // and several swings can fit in one beat (up to 3 for the quickest).
-    // No cap on attack speed. Past 20 attacks a beat, each attack call stands
-    // for a volley of several (its damage multiplied to match), so the number
-    // of hits a second keeps growing with attack speed without freezing the game.
-    const iv = Math.max(1e-9, this.attackInterval());
-    this._volley = iv < VOLLEY_MIN_BEATS ? VOLLEY_MIN_BEATS / iv : 1;
-    for (let swings = 0; swings < 24; swings++) {
-      if (this.playerStun > 0 || p.attackCooldown > 0) break;
-      const a = p.action;
-      if (!a || a.type !== 'attack' || !a.npc || !a.npc.alive) break;
-      if (chebyshev(p.x, p.y, a.npc.x, a.npc.y) > this.attackRange()) break;
-      this.doPlayerAttack(a.npc);
+    if (elapsedBeats) this._advanceAttackCooldown(elapsedBeats);
+    if (p.attackCooldown > 1e-9) return;
+    try {
+      for (let swings = 0; swings < 24 && p.attackCooldown <= 1e-9; swings++) {
+        const a = p.action, npc = a?.npc;
+        if (this.playerStun > 0 || a?.type !== 'attack' || !npc?.alive || !npc.attackable
+          || chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange()) break;
+        const before = p.attackCooldown;
+        this._volley = Math.max(1, VOLLEY_MIN_BEATS / Math.max(1e-9, this.attackInterval()));
+        this.doPlayerAttack(npc);
+        if (p.action !== a || !npc.alive || p.attackCooldown <= before) break;
+      }
+    } finally {
+      this._volley = 1;
+      // Time spent away from a valid target never charges up extra swings.
+      p.attackCooldown = Math.max(0, p.attackCooldown);
     }
-    this._volley = 1;
   }
 
   // ---------------- Combat resolution ----------------
@@ -2499,7 +2504,7 @@ export class Game {
 
   doPlayerAttack(npc) {
     const action = this.player.action;
-    if (action?.npc === npc && action.type === 'attack') action.opened = true;
+    if (action?.type === 'attack' && action.npc === npc) action.opened = true;
     const mode = this.combatMode();
     if (mode === 'ranged') return this._rangedAttack(npc);
     if (mode === 'magic') return this._magicAttack(npc);
@@ -3175,9 +3180,6 @@ export class Game {
   }
 
   /** Roll a critical hit on a landed blow: crits multiply damage by CRIT_MULT. */
-  /** Time until the next attack. A cooldown that doesn't land on a whole beat
-   *  keeps its leftover (never banking more than one beat), so fractional speeds
-   *  from quick weapons and haste really are faster. */
   /** Combat beats between attacks in the current style, with no floor: the
    *  weapon's speed (attack speed % included), and for spells half that (spells
    *  come off quicker than a swing) times the element's cast speed. */
@@ -7236,21 +7238,22 @@ export class Game {
     return !!ok;
   }
 
-  attackNpc(npc) {
-    if (!this.player.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
+  attackNpc(npc, { swingNow = true } = {}) {
+    if (!this.player.alive || !npc?.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
     if (this._followingBossTrip()) {
       // A one-hit encounter can finish before the tracker sees an attack target.
       this.bossTrack.fought = true;
       this.bossTrack.idle = 0;
     }
     const p = this.player;
+    p.attackCooldown = Math.max(0, p.attackCooldown);
     p.setAction({ type: 'attack', npc });
     this._tickAttack(p.action);   // walk only as far as weapon reach
     if (p.action?.npc !== npc) return false;
     const queued = this.queuedAbility;
     const armedTarget = this._queuedAbilityArm?.target;
     if ((queued?.targeted && queued.target !== npc) || (armedTarget && armedTarget !== npc)) this.cancelQueuedAbility();
-    this._tryOpeningAttack();
+    if (swingNow) this._combatBeat(0);
     return true;
   }
 
@@ -9146,8 +9149,7 @@ export class Game {
     }
     this._noFoeSaid = false;
     if (picked || foe !== cur) this._pulseAction({ kind: 'npc', ref: foe });
-    if (foe !== cur) this.attackNpc(foe);
-    return true;
+    return foe === cur || this.attackNpc(foe);
   }
 
   /** Next target (the round button by Attack, or Tab): switch to the next
@@ -9184,16 +9186,18 @@ export class Game {
     const ab = ABILITY_BY_ID[id];
     if (!ab) return;
     if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
+    let switched = false;
     if (ab.kind === 'attack' && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
       const foe = dir ? this.nearestFoe(dir) : (cur || this.nearestFoe());
       if (foe && foe !== cur) {
-        this.attackNpc(foe);
-        if (this.player.target === foe) this.cancelQueuedAbility();
+        switched = this.attackNpc(foe, { swingNow: false });
+        if (switched) this.cancelQueuedAbility();
       }
     }
     this.requestAbility(ab);
+    if (switched) this._combatBeat(0);
   }
 
   /** Holding the Attack button: when the foe falls, move straight on to the next. */
@@ -9202,8 +9206,7 @@ export class Game {
     const a = this.player.action;
     if (a && a.type === 'attack' && a.npc && a.npc.alive) return;
     if (this.playMs < (this._holdRetryAt || 0)) return;
-    this._holdRetryAt = this.playMs + 250;
-    this.attackNearest();
+    if (!this.attackNearest()) this._holdRetryAt = this.playMs + 250;
   }
 
   interact() {
