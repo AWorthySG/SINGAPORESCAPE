@@ -126,6 +126,16 @@
   #game-root #panel-head :is(#keyboard-help, #panel-collapse, .ps-btn) { width: 30px; height: 30px; }
   #game-root #panel-head #panel-pin { min-height: 30px; }
 }
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #sidepanel #panel-tabs {
+    --panel-tab-icon-size: 34px;
+    gap: 4px;
+    padding: 6px;
+  }
+  #game-root #sidepanel #panel-tabs .tab-btn { min-height: 60px; gap: 3px; }
+  #game-root #sidepanel #panel-tabs .tab-label { font-size: max(14px, var(--fs-sm)); }
+  #game-root #sidepanel #panel-title { font-size: max(17px, var(--fs-md)); }
+}
 @media (max-width: 360px) {
   #game-root #sidepanel #panel-tabs .tab-label { font-size: max(11px, var(--fs-cap)); }
 }

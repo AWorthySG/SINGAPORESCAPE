@@ -270,16 +270,17 @@ test('the boss bar markup and styles: inset portrait, life read-out, cast bar, t
   assert.ok(css.includes('#xp-hud.idle'), 'the XP counter fades');
 });
 
-test('the full combat bar doubles on roomy desktops and fits narrow HUDs', () => {
+test('the combat bar keeps its larger text and gives portraits their own scale', () => {
   const hud = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
   const desktop = readFileSync(new URL('../styles/hud-desktop.css', import.meta.url), 'utf8');
   const touch = readFileSync(new URL('../styles/hud-touch.css', import.meta.url), 'utf8');
   assert.match(desktop, /--dock-target-width: min\(732px,/);
   assert.match(desktop, /--dock-target-width: min\(564px,/);
-  assert.match(desktop, /#boss-bar\s*\{\s*--boss-card-scale: 2;/);
-  assert.match(css, /width: calc\(var\(--boss-portrait-edge\) \* var\(--boss-card-scale\)\);/);
+  assert.match(desktop, /#boss-bar\s*\{\s*--boss-card-scale: 2;\s*--boss-portrait-scale: 1\.75;/);
+  assert.match(css, /--boss-portrait-scale: var\(--boss-card-scale\);/);
+  assert.match(css, /width: calc\(var\(--boss-portrait-edge\) \* var\(--boss-portrait-scale\)\);/);
   assert.match(css, /#boss-bar-track\s*\{\s*height: calc\(9px \* var\(--boss-card-scale\)\);/);
-  assert.match(hud, /#boss-bar #boss-bar-target-portrait\s*\{[^}]*width: calc\(28px \* var\(--boss-card-scale\)\);/);
+  assert.match(hud, /#boss-bar #boss-bar-target-portrait\s*\{[^}]*width: calc\(28px \* var\(--boss-portrait-scale\)\);/);
   assert.match(hud, /:is\(#boss-bar-portrait, #boss-bar-target-portrait\)\[data-foe-kind\]/);
   assert.match(hud, /\[data-foe-kind="champion"\]\s*\{/);
   assert.match(hud, /\[data-foe-kind="boss"\]::after\s*\{/);

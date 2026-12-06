@@ -171,7 +171,14 @@
 }
 
 @media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  #game-root #boss-bar { --boss-card-scale: 2; }
+  #game-root #boss-bar {
+    --boss-card-scale: 2;
+    --boss-portrait-scale: 1.75;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  :root { --panel-w: 400px; }
 }
 
 @media (pointer: fine) {
