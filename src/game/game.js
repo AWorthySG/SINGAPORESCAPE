@@ -18,6 +18,7 @@ import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishs
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
+import { spaceTownWorksites } from './townWorksites.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
@@ -847,6 +848,7 @@ export class Game {
     placeSupplementalIslandTrades(this.world);
     placeSupplementalWaterSites(this.world, TERRAIN.WATER);
     spaceGatheringNodes(this.world, this.npcs);
+    spaceTownWorksites(this);
   }
 
   // ---------------- Lifecycle ----------------

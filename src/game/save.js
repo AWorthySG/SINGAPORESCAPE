@@ -610,7 +610,8 @@ function loadFields(game, data) {
   game.festivals?.load(data.festivals);   // older saves have none: nothing greeted or given yet
   if (Array.isArray(data.farms)) {
     for (const f of data.farms) {
-      const o = game.world.objectAt(f.x, f.y);
+      const current = game.world.objectAt(f.x, f.y);
+      const o = current?.def.type === 'farm' ? current : game.world.gatheringNodeAtOrigin(f.x, f.y);
       if (o && o.def.type === 'farm' && CROP_BY_ID[f.crop]) {
         o.crop = f.crop;
         o.growLeft = Math.max(0, Number(f.left) || 0);
