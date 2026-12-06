@@ -127,13 +127,15 @@ export function battleBarFoe(game) {
   return bossBarOpponent(game) || focusedFoe(game);
 }
 
-/** Keep the main encounter portrait visible while identifying a second foe. */
+/** Only a live healer from this boss's current phase gets a second portrait. */
 export function battleBarTarget(game, foe) {
-  if (!foe) return null;
+  const phase = foe?.mech;
+  if (!foe?.def?.boss || phase?.type !== 'adds' || phase.until <= game.tickCount) return null;
+  const isHealer = (n) => n?.alive && n.hp > 0 && n.attackable && phase.adds.includes(n);
   const target = game.player.target;
-  if (target !== foe && target?.alive && target.attackable) return target;
-  const selected = game.worldSelection && game.worldSelection === game.interactTarget ? focusedFoe(game) : null;
-  return selected === foe ? null : selected;
+  if (isHealer(target)) return target;
+  const selected = game.worldSelection === game.interactTarget ? focusedFoe(game) : null;
+  return isHealer(selected) ? selected : null;
 }
 
 /** Everything the bar shows for `boss`, as plain data. */
@@ -150,7 +152,6 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     threat,
     warning: encounterWarning(game, boss),
     target: target?.name ?? null,
-    targetChampion: !!target?.champion,
     debuffs: foeDebuffs(game, boss),
     targetDebuffs: target ? foeDebuffs(game, target) : [],
     enraged: !!boss.enraged,
@@ -268,7 +269,6 @@ export function renderBossBar(ui, boss) {
   }
   const m = bossBarModel(g, boss, b.threat);
   bar.classList.toggle('champion', m.kind === 'champion');
-  bar.classList.toggle('target-champion', m.targetChampion);
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);
@@ -279,7 +279,7 @@ export function renderBossBar(ui, boss) {
   setText(b.life, m.life);
   const target = battleBarTarget(g, boss);
   b.target?.classList.toggle('hidden', !target);
-  setText(b.targetName, target ? `Target: ${m.target}` : '');
+  setText(b.targetName, m.target ?? '');
   renderDebuffGroup(b.debuffs, boss.name, m.debuffs);
   renderDebuffGroup(b.targetDebuffs, m.target, m.targetDebuffs);
   if (ui._targetPortraitFor !== target) {
