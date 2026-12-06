@@ -1,5 +1,5 @@
 // Your own life at a glance: the overhead bar shows in a fight or while hurt
-// (not only with a target), with colour bands and a drain trail; the HUD bar
+// (not only with a target), with colour bands and a drain trail; the HUD heart
 // reads "1,234 / 2,000"; the notice lane steers round it. Headless.
 import './seed.mjs';
 import { test } from 'node:test';
@@ -55,20 +55,23 @@ test('the bar goes green, amber, red; the lost chunk drains away in about 0.4s',
   assert.equal(drainTrail(st, 0.9, 2000), 0.9, 'a heal drops the trail at once');
 });
 
-test('the HUD bar reads "hp / max" and the notice lane goes under it on a phone', () => {
+test('the HUD heart reads "hp / max" and the notice lane goes under it on a phone', () => {
+  assert.equal(hpText(65, 65), '65 / 65');
   assert.equal(hpText(1234, 2000), '1,234 / 2,000');
   assert.equal(hpText(-3, 99), '0 / 99');
   const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
-  const lane = placeLane({ 'hp-bar': rect(6, 6, 240, 26), 'minimap-panel': rect(256, 6, 128, 128) }, 390, 'phone');
-  assert.ok(lane.top >= 32, `the lane sits under the life bar (top ${lane.top})`);
+  const lane = placeLane({ 'hp-bar': rect(6, 6, 110, 28), 'minimap-panel': rect(256, 6, 128, 128) }, 390, 'phone');
+  assert.ok(lane.top >= 34, `the lane sits under the heart meter (top ${lane.top})`);
   const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
   assert.match(css, /body\.cb-safe #hp-bar\.low::after/, 'colour-blind colours add a "!" when low');
   assert.match(css, /#hp-bar\.low \{ animation: hpBarLow/, 'low life pulses');
+  assert.match(css, /#hp-bar \.hpb-track \{[^}]*clip-path: polygon/);
+  assert.match(css, /\.hpb-fill, #hp-bar \.hpb-trail \{[^}]*transform-origin: center bottom;/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   assert.match(ui, /renderHpBar\(this, hp, max/, 'renderHp draws it');
 });
 
-test('the HUD damage trail settles with transform, using immediate values and retaining the trail through ward changes', () => {
+test('the HUD heart empties from the top and retains the damage trail through ward changes', () => {
   const classes = new Set(), attrs = new Map();
   const style = () => ({ style: {} });
   const { fill, trail } = { fill: style(), trail: style() };
@@ -79,7 +82,7 @@ test('the HUD damage trail settles with transform, using immediate values and re
   renderHpBar(ui, 90, 100);
   assert.ok(classes.has('heal'), 'an injured save does not animate fake damage on opening');
   renderHpBar(ui, 61, 100);
-  assert.deepEqual(fill.style, { transform: 'scaleX(0.610)' });
+  assert.deepEqual(fill.style, { transform: 'scaleY(0.610)' });
   assert.deepEqual(trail.style, fill.style);
   assert.equal(attrs.get('aria-valuenow'), '61');
   assert.ok(!classes.has('heal'));
@@ -87,4 +90,8 @@ test('the HUD damage trail settles with transform, using immediate values and re
   assert.ok(!classes.has('heal'), 'a ward alone does not cut the damage trail short');
   renderHpBar(ui, 75, 100, true, 5);
   assert.ok(classes.has('heal'), 'real healing catches both layers up immediately');
+  renderHpBar(ui, 100, 100);
+  assert.equal(fill.style.transform, 'scaleY(1.000)', 'full life shades the whole heart');
+  renderHpBar(ui, 0, 100, false);
+  assert.equal(fill.style.transform, 'scaleY(0.000)', 'no life leaves the heart unshaded');
 });

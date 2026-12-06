@@ -46,7 +46,7 @@
 
   #game-root #hp-bar {
     top: var(--hud-top); left: var(--hud-left); bottom: auto;
-    width: var(--hud-strip-width); height: 28px; transform: none;
+    max-width: var(--hud-strip-width); height: 28px; transform: none;
   }
   #game-root #boss-bar {
     top: var(--hud-boss-top); left: var(--hud-left); width: min(440px, var(--hud-strip-room));
@@ -253,7 +253,7 @@
     --hud-wave-row: 0px;
   }
   #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 54px; }
-  #game-root #hp-bar { top: 8px; left: 8px; bottom: auto; transform: none; width: var(--hud-strip-width); }
+  #game-root #hp-bar { top: 8px; left: 8px; bottom: auto; transform: none; max-width: var(--hud-strip-width); }
   #game-root #minimap-panel { top: 8px; right: 8px; transform: none; }
   body #game-root #boss-bar { top: 40px; left: 8px; width: var(--hud-strip-width); height: auto; transform: none; }
   #game-root #wave-hud { top: calc(40px + var(--hud-boss-row)); left: 8px; width: var(--hud-strip-width); min-width: 0; height: 48px; }
@@ -267,6 +267,12 @@
   }
   #game-root #sidepanel:not(.collapsed) #panel-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #game-root #sidepanel:not(.collapsed) #panel-body { height: auto; min-height: 0; max-height: none; contain: none; }
+}
+
+@media (max-width: 540px) {
+  #hp-bar .hpb-num { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #hp-bar #warm-chip { padding-inline: 2px; }
+  #hp-bar #warm-chip .wc-t { display: none; }
 }
 
 @media (pointer: coarse), (pointer: fine) and (max-width: 540px) {

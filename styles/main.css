@@ -3127,12 +3127,12 @@ body.cb-safe #hp-orb.low::after {
 @media (hover: none) and (pointer: coarse) {   /* not plain (pointer: coarse): layout.test reads the last block of that name */
   #play-hud .ph-focus, #play-hud .ph-rested, #play-hud .ph-grave { min-height: 44px; }
 }
-/* A fire's warmth (src/ui/warmthchip.js): a flame tag on the end of the life
-   bar. The bar ignores taps; the tag takes them, through a hit area taller
+/* A fire's warmth (src/ui/warmthchip.js): a flame tag beside the heart meter.
+   The meter ignores taps; the tag takes them, through a hit area taller
    than it looks. It pops once when the warmth starts or grows. */
 #hp-bar #warm-chip {
   position: relative; z-index: 1; pointer-events: auto; cursor: var(--cur-pointer);
-  margin: 0 -4px 0 auto; flex: none; display: inline-flex; align-items: center; gap: 2px;
+  margin-inline-start: 2px; flex: none; display: inline-flex; align-items: center; gap: 2px;
   height: 18px; padding: 0 6px 0 2px; box-sizing: border-box;
   font-family: inherit; font-size: 11px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
   color: #7a2f08; background: #ffd9a3; border: 1.5px solid var(--aw-ink); border-radius: 999px;
