@@ -12,7 +12,9 @@
     --map-clearance: 258px;
     --map-grave-row: 0px;
     --map-event-row: 0px;
+    --dock-target-width: min(732px, calc(100vw - 432px));
   }
+  #game-root:has(#boss-bar.normal) { --dock-target-width: min(564px, calc(100vw - 432px)); }
   #game-root:has(#minimap-panel.collapsed) { --map-clearance: 66px; }
   #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: 40px; }
   #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: 100px; }
@@ -164,9 +166,12 @@
   #game-root #sidepanel {
     max-height: max(74px, calc(100dvh - var(--map-clearance) - var(--map-grave-row) - var(--map-event-row) - 12px));
   }
-  #game-root #boss-bar { width: min(366px, calc(100vw - 432px)); box-sizing: border-box; }
-  #game-root #boss-bar.normal { width: min(282px, calc(100vw - 432px)); }
-  body.boss-on #game-root #quest-tracker { max-width: min(270px, calc((100vw - 400px) / 2 - 22px)); }
+  #game-root #boss-bar { --boss-card-scale: 1.5; width: var(--dock-target-width); box-sizing: border-box; }
+  body.boss-on #game-root :is(#quest-tracker, #wave-hud) { max-width: min(270px, calc((100vw - var(--dock-target-width)) / 2 - 22px)); }
+}
+
+@media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #boss-bar { --boss-card-scale: 2; }
 }
 
 @media (pointer: fine) {
@@ -228,7 +233,7 @@
 @media (min-width: 541px) and (max-width: 760px) and (hover: hover) and (pointer: fine) {
   #game-root #boss-bar, #game-root #boss-bar.normal {
     left: var(--dock-edge);
-    width: min(346px, calc(100vw - 210px));
+    width: min(520px, calc(100vw - 210px));
     transform: none;
     animation: none;
   }
@@ -245,6 +250,7 @@
 }
 
 @media (min-width: 541px) and (max-height: 500px) and (hover: hover) and (pointer: fine) {
+  #game-root #boss-bar { --boss-card-scale: 1.2; }
   #game-root { --map-clearance: 187px; }
   #game-root #minimap-panel:not(.collapsed) { scale: .85; transform-origin: top right; }
   #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: 30px; }
