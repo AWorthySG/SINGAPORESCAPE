@@ -44,6 +44,7 @@ export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
   }
 }
 
+const AUTO_LABELS = { battle: 'Battle', gather: 'Gather', quest: 'Quest', refine: 'Refine', enchant: 'Enchant' };
 const AUTO_TASKS = { battle: 'Auto Battle', gather: 'Auto Gather', quest: 'Auto Quest', refine: 'Auto Refine', enchant: 'Auto Enchant' };
 
 /** A short excerpt of the game's pickup and named drop messages. */
@@ -134,9 +135,11 @@ export class CompactHud {
       if (key !== this._autoKey) {
         this._autoKey = key;
         const caption = btn.querySelector('.am-text');
-        if (caption) setText(caption, text);
+        const label = pause ? 'Paused' : AUTO_LABELS[mode] || (grave ? 'Grave' : 'Auto');
+        if (caption) setText(caption, label);
         for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) icon.hidden = icon.dataset.autoMode !== mode;
-        btn.title = text === 'Auto' ? 'Auto modes' : `${text} · ${pause ? AUTO_TASKS[mode] : 'Auto modes'}${grave && mode ? ' · Gravestone waiting' : ''}`;
+        const status = mode && text !== 'Auto' ? `${AUTO_TASKS[mode]} · ${text}` : AUTO_TASKS[mode] || 'Auto modes';
+        btn.title = grave ? `${status} · Gravestone waiting` : status;
         btn.setAttribute('aria-label', btn.title);
         btn.classList.toggle('running', !!mode);
         btn.classList.toggle('paused', !!pause);

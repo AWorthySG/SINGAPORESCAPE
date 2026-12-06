@@ -536,8 +536,11 @@
         <button type="button" id="boss-bar-debuffs" class="bb-debuffs hidden" aria-label="Open Combat Debuffs"></button>
       </div>
       <div id="boss-bar-main">
-        <div id="boss-bar-head"><div id="boss-bar-name"></div><span id="boss-bar-life"></span></div>
-        <div id="boss-bar-track" aria-hidden="true"><div id="boss-bar-fill"></div><div id="boss-bar-ticks"></div></div>
+        <div id="boss-bar-head"><div id="boss-bar-name"></div></div>
+        <div id="boss-bar-vitals">
+          <div id="boss-bar-track" aria-hidden="true"><div id="boss-bar-fill"></div><div id="boss-bar-ticks"></div></div>
+          <span id="boss-bar-life"></span>
+        </div>
         <div id="boss-bar-cast"><i></i></div>
         <div id="boss-bar-warnings">
           <span id="boss-bar-action" hidden>
@@ -699,7 +702,7 @@
             <img class="hud-control-art" data-auto-mode="quest" src="assets/icons/ui-auto-quest.webp" width="20" height="20" alt="" draggable="false" hidden onload="this.classList.add('paint-ready')" onerror="this.remove()" />
             <span class="am-dot"></span>
           </span>
-          <span class="am-text">Auto</span>
+          <span class="am-text">Auto</span><span class="am-chevron" aria-hidden="true"></span>
         </button>
         <div class="auto-row" id="auto-row">
           <button id="auto-battle-btn" aria-keyshortcuts="T" class="ab-btn" aria-pressed="false" title="Auto battle (T): hunt monsters, eat when hurt and use your skills">

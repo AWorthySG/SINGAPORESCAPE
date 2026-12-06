@@ -244,10 +244,16 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
   box-shadow: 0 0 0 1px var(--hud-enamel-deep);
 }
 #game-root #auto-menu-btn .am-text {
-  white-space: normal;
+  white-space: nowrap;
   line-height: 1.1;
   text-align: center;
 }
+#auto-menu-btn .am-chevron {
+  width: 5px; height: 5px; flex: none;
+  border: solid currentColor; border-width: 2px 2px 0 0;
+  transform: rotate(-45deg);
+}
+#auto-menu-btn[aria-expanded="true"] .am-chevron { transform: rotate(135deg); }
 #ability-bar .auto-row {
   background: var(--hud-paper);
   border: 1px solid var(--hud-line);
