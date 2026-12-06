@@ -1,7 +1,7 @@
 // Small readouts that change with play: Auto activity, the folded log's
 // loot preview and whether an empty adrenaline bar can hide. The full log
 // opens on request and keeps the background chat.
-import { setText } from './uifx.js';
+import { setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
@@ -186,12 +186,12 @@ export class CompactHud {
     // focus to the stable Auto button before that action is hidden.
     if (!activity && !bar.hidden && bar.contains(document.activeElement)) this._auto?.focus({ preventScroll: true });
     if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._auto?.focus({ preventScroll: true });
-    bar.hidden = !activity;
+    setHidden(bar, !activity);
     root.classList.toggle('life-active', !!activity);
     if (activity) {
       const label = activity.target ? `${activity.name} · ${activity.target}` : activity.name;
       setText(this._lifeCurrent, label);
-      this._lifeCurrent.title = `${label} · open ${activity.name} guide`;
+      setAttr(this._lifeCurrent, 'title', `${label} · open ${activity.name} guide`);
     }
   }
 }

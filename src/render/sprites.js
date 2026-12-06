@@ -3108,8 +3108,17 @@ const BED_TINTS = {
   'obj-flower': [[null, 0.48], ['hue-rotate(-40deg)', 0.2], ['hue-rotate(24deg) saturate(1.05)', 0.18], ['saturate(0.3) brightness(1.1)', 0.14]],
   'obj-bush': [[null, 0.6], ['hue-rotate(-14deg) brightness(1.04)', 0.24], ['hue-rotate(10deg) brightness(0.95)', 0.16]],
 };
-/** The look of the flowerbed or shrub `obj`: { key, tint, s, flip }, the same every time for its tile. */
+/** The look of the flowerbed or shrub `obj`: { key, tint, s, flip }, the same every time for its tile.
+ *  (Worked out once per bed: it was asked for several times a frame for each bed in view.) */
+const _bedLooks = new WeakMap();
 export function bedLook(obj) {
+  const kept = _bedLooks.get(obj);
+  if (kept && kept.x === obj.x && kept.y === obj.y && kept.objId === obj.objId) return kept.look;
+  const look = bedLookOf(obj);
+  _bedLooks.set(obj, { x: obj.x, y: obj.y, objId: obj.objId, look });
+  return look;
+}
+function bedLookOf(obj) {
   const b = BED_LOOKS[obj.objId];
   const kind = tileHash(obj.x, obj.y, 61) < b.swap ? b.other : `obj-${obj.objId}`;
   const v = Math.floor(tileHash(obj.x, obj.y, 65) * BED_VARIANTS);

@@ -14,6 +14,7 @@ import { cutoutPortrait } from '../render/worldcutout.js';
 import { choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // each chapter's Good / Evil choice
 import { keepTabInDialog } from './windowease.js';
 import { motionOff, swapIn } from './motion.js';
+import { setText, setAttr } from './uifx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const chip = (state, text) => `<span class="q-chip ${state === 'done' ? 'done' : state === 'active' ? 'active' : 'todo'}">${esc(text)}</span>`;
@@ -186,18 +187,20 @@ export function installStoryUI(ui) {
     }
     el.classList.toggle('on', s.phase !== 'out');
     el.classList.toggle('letter', !!s.letter);
-    skip.disabled = s.phase === 'out';
+    // Redrawn on every camera move of a scene: only what reads differently is
+    // written (the same words again still restyle the HUD, see uifx.js).
+    if (skip.disabled !== (s.phase === 'out')) skip.disabled = s.phase === 'out';
     const line = s.line;
     bubble.classList.toggle('shown', !!line);
     if (!line && el.contains(document.activeElement) && document.activeElement !== el) el.focus({ preventScroll: true });
     bubble.inert = !line;
     if (!line) return;
-    back.disabled = s.i === 0;
+    if (back.disabled !== (s.i === 0)) back.disabled = s.i === 0;
     if (back.disabled && document.activeElement === back) next.focus({ preventScroll: true });
-    pause.textContent = s.paused ? 'Resume' : 'Pause';
-    pause.setAttribute('aria-label', s.paused ? 'Resume automatic advance' : 'Pause automatic advance');
-    next.textContent = s.i < s.lines.length - 1 ? 'Next' : 'Finish';
-    count.textContent = `${s.i + 1} / ${s.lines.length}`;
+    setText(pause, s.paused ? 'Resume' : 'Pause');
+    setAttr(pause, 'aria-label', s.paused ? 'Resume automatic advance' : 'Pause automatic advance');
+    setText(next, s.i < s.lines.length - 1 ? 'Next' : 'Finish');
+    setText(count, `${s.i + 1} / ${s.lines.length}`);
     if (line !== shownLine) {
       shownLine = line;
       name.textContent = line.name;

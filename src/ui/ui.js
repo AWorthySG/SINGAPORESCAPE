@@ -140,7 +140,7 @@ import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from 
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
-import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.js';
+import { applyAccessibility, playCloseGhost, inlineIcon, setText, setHidden, setAttr, setStyle } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
@@ -733,7 +733,7 @@ export class UI {
       if (!btn) continue;
       btn.classList.toggle('active', on);
       btn.classList.toggle('on', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      setAttr(btn, 'aria-pressed', on ? 'true' : 'false');
       btn.classList.toggle('auto-paused', !!this._autoPauses[mode]);
       setText(btn.querySelector('.ab-status'), text);
     }
@@ -800,7 +800,7 @@ export class UI {
 
   renderAbilities() {
     const g = this.game;
-    if (this.el.adrenalineFill) this.el.adrenalineFill.style.width = `${Math.round(g.adrenaline)}%`;
+    setStyle(this.el.adrenalineFill, 'width', `${Math.round(g.adrenaline)}%`);
     setText(this.el.adrenalineVal, `${Math.round(g.adrenaline)}%`);
     if (!this._abilityBtns) return;
     const set = g.currentAbilities();
@@ -825,7 +825,7 @@ export class UI {
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
       const stateBadge = btn.querySelector('.ab-state');
       setText(stateBadge, state);
-      stateBadge.hidden = !state;
+      setHidden(stateBadge, !state);
       if (btn._queuedAbility !== queued) {
         btn._queuedAbility = queued;
         const progress = btn.querySelector('.ab-queue-progress');
@@ -836,8 +836,8 @@ export class UI {
       if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
       const cdEl = btn.querySelector('.ab-cd');
       if (cdEl) {
-        if (!unlocked) { cdEl.style.height = ''; setText(cdEl, `Lv ${ab.unlock}`); }
-        else { cdEl.style.height = cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'; setText(cdEl, cd > 0 ? String(cd) : ''); }
+        if (!unlocked) { setStyle(cdEl, 'height', ''); setText(cdEl, `Lv ${ab.unlock}`); }
+        else { setStyle(cdEl, 'height', cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'); setText(cdEl, cd > 0 ? String(cd) : ''); }
       }
     }
   }
@@ -4515,10 +4515,20 @@ export class UI {
     }
     const night = g.isNight();
     this.el.daynightBadge.classList.toggle('night', night);
-    this.el.daynightSun.style.opacity = night ? 0 : 1;
-    this.el.daynightMoon.style.opacity = night ? 1 : 0;
+    setStyle(this.el.daynightSun, 'opacity', night ? 0 : 1);
+    setStyle(this.el.daynightMoon, 'opacity', night ? 1 : 0);
     const when = `${night ? 'Night' : 'Day'} · ${g.clockLabel()}`;
-    if (this.el.daynightBadge.title !== when) this.el.daynightBadge.title = when;
+    // The badge's tooltip only matters while pointed at: the clock moves every
+    // tick, and rewriting the title each time restyled the HUD as often.
+    const badge = this.el.daynightBadge;
+    this._dnWhen = when;
+    if (!this._dnHover) {
+      this._dnHover = true;
+      const show = () => { if (badge.title !== this._dnWhen) badge.title = this._dnWhen; };
+      badge.addEventListener('pointerenter', show);
+      badge.addEventListener('focus', show);
+      show();
+    } else if (badge.title !== when && badge.matches(':hover')) badge.title = when;
     const cl = this._clockLine;
     if (cl && cl._when !== when) { cl._when = when; setText(cl, `${night ? '🌙' : '☀️'} Time of day: ${when}`); }
   }
@@ -5458,11 +5468,11 @@ export class UI {
     const card = document.getElementById('active-route');
     if (!card) return;
     const route = this.game.travelDestination();
-    card.hidden = !route;
+    setHidden(card, !route);
     if (!route) return;
     setText(card.querySelector('strong'), route.label);
     setText(card.querySelector('small'), route.leg || 'Walking');
-    card.querySelector('#route-cancel').hidden = !route.manualTravel;
+    setHidden(card.querySelector('#route-cancel'), !route.manualTravel);
   }
 
   setSourceReturn(task) {
@@ -5682,7 +5692,15 @@ export class UI {
     const radius = Math.ceil(MR / scale);
     const px = game.player.x, py = game.player.y;
     // A small minimap (phones) keeps only the badges you look for most.
-    const small = (this.el.minimap.clientWidth || W) < 130;
+    // (Its drawn width is read again only when it changes size: a read every
+    // redraw made the browser lay the page out there and then, mid-frame.)
+    if (this._mmWide === undefined && typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => { this._mmWide = null; }).observe(this.el.minimap);
+      this._mmWide = null;
+    }
+    if (this._mmWide == null) this._mmWide = this.el.minimap.clientWidth;
+    const small = (this._mmWide || W) < 130;
+    if (typeof ResizeObserver !== 'function') this._mmWide = undefined;   // (no way to hear of a change: read each time)
     const pulse = still ? 0.5 : (Math.sin(now / 260) + 1) / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);

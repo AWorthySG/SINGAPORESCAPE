@@ -230,8 +230,10 @@ export function renderFaithOrb(ui) {
   const frac = faithFrac(game), full = faithFull(game);
   setText(ui.el.prayerOrbVal, Math.floor(frac * 100));
   if (!orb) return;
-  orb.style.setProperty('--fill', frac.toFixed(3));
+  // Drawn on every Faith change: write only what reads differently (uifx.js).
+  const fill = frac.toFixed(3);
+  if (orb.style.getPropertyValue?.('--fill') !== fill) orb.style.setProperty('--fill', fill);
   orb.classList.toggle('ready', full);
   orb.classList.toggle('active', !!game.burstActive?.());
-  orb.title = full ? `Faith full: click (or press ${BURST_KEY}) for a Faith Burst` : `Faith ${Math.floor(frac * 100)}%: it fills as you fight. Full, it powers a Faith Burst (${BURST_KEY})`;
+  setAttr(orb, 'title', full ? `Faith full: click (or press ${BURST_KEY}) for a Faith Burst` : `Faith ${Math.floor(frac * 100)}%: it fills as you fight. Full, it powers a Faith Burst (${BURST_KEY})`);
 }
