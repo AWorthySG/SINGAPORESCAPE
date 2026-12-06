@@ -10,10 +10,16 @@
 
 #game-root #sidepanel {
   --bag-cell: 52px;
+  --panel-copy: max(15px, var(--fs-md));
+  --panel-caption: max(13px, var(--fs-sm));
   font-family: var(--font);
 }
 
-#game-root #sidepanel.menu-big { --bag-cell: 58px; }
+#game-root #sidepanel.menu-big {
+  --bag-cell: 58px;
+  --panel-copy: max(17px, var(--fs-lg));
+  --panel-caption: max(15px, var(--fs-md));
+}
 
 #game-root :is(#sidepanel:not(.collapsed), #modal-window) {
   border-color: var(--hud-gold);
@@ -29,7 +35,7 @@
   text-shadow: none;
 }
 
-#game-root #sidepanel #panel-head { min-height: 40px; }
+#game-root #sidepanel #panel-head { min-height: 42px; }
 #game-root #sidepanel #panel-title {
   margin-inline-end: auto;
   min-width: 0;
@@ -47,7 +53,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--hud-ivory);
-  font: 800 var(--fs-xs) / 1 var(--font);
+  font: 800 var(--panel-caption) / 1 var(--font);
   cursor: var(--cur-pointer);
 }
 
@@ -74,6 +80,28 @@
   background: var(--menu-paper);
   scrollbar-color: #9b815c var(--menu-well);
   overscroll-behavior: contain;
+}
+
+#game-root #sidepanel #panel-body {
+  font-size: var(--panel-copy);
+  line-height: 1.42;
+  scrollbar-width: auto;
+}
+
+#game-root #sidepanel #panel-body :is(.skill-name, .quest-head, .q-top b, .st-name, .st-val) {
+  font-size: var(--panel-copy);
+}
+
+#game-root #sidepanel #panel-body :is(.skill-desc, .skill-perks, .q-desc, .q-desc .ency-link, .st-eff) {
+  font-size: var(--panel-caption);
+  line-height: 1.4;
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (hover: hover) and (pointer: fine) {
+  #game-root #sidepanel.ps-paired:not(.collapsed) #panel-body {
+    box-sizing: border-box;
+    max-height: var(--ps-paired-body);
+  }
 }
 
 #modal-body .feature-intro {
@@ -123,8 +151,8 @@
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  #game-root #panel-head :is(#keyboard-help, #panel-collapse, .ps-btn) { width: 30px; height: 30px; }
-  #game-root #panel-head #panel-pin { min-height: 30px; }
+  #game-root #panel-head :is(#keyboard-help, #panel-collapse, .ps-btn) { width: 34px; height: 34px; }
+  #game-root #panel-head #panel-pin { min-height: 34px; }
 }
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root #sidepanel #panel-tabs {
@@ -487,7 +515,7 @@
 }
 
 #game-root #settings-panel {
-  --set-gap: 8px;
+  --set-gap: 10px;
 }
 #game-root #settings-panel .set-jump {
   position: sticky;
@@ -505,7 +533,7 @@
 #game-root #settings-panel .set-jump button {
   flex: 1 1 auto;
   width: auto;
-  min-height: 31px;
+  min-height: 36px;
   margin: 0;
   padding: 3px 7px;
   border: 1px solid var(--menu-line);
@@ -513,7 +541,7 @@
   background: #fffaf0;
   color: var(--menu-ink);
   box-shadow: none;
-  font-size: var(--fs-xs);
+  font-size: var(--panel-caption);
 }
 #game-root #settings-panel .set-group {
   margin-block-end: var(--set-gap);
@@ -530,30 +558,54 @@
   border-radius: 8px 8px 0 0;
   background: var(--menu-well);
   color: var(--menu-ink);
-  font: 900 var(--fs-sm) / 1.2 var(--font);
+  font: 850 var(--panel-copy) / 1.25 var(--font);
   letter-spacing: 0;
   text-transform: none;
 }
 #game-root #settings-panel .set-row {
-  min-height: 40px;
+  min-height: 43px;
+  padding-block: 8px;
   border-top: 1px solid #e9deca;
   color: var(--menu-ink);
+  font-size: var(--panel-copy);
+  line-height: 1.35;
 }
 #game-root #settings-panel .set-section + .set-row { border-top: 0; }
 #game-root #settings-panel .set-row.on .ab-switch { background: #327166; }
 #game-root #settings-panel .set-segs button.on { background: #327166; }
 #game-root #settings-panel .set-val {
+  max-inline-size: 52%;
   border: 1px solid #c4aa7f;
   border-radius: 6px;
   color: var(--menu-ink);
   background: var(--menu-well);
+  font-size: var(--panel-caption);
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 #game-root #settings-panel :is(.set-act,.acct-open) {
+  min-height: 40px;
   border: 1px solid var(--menu-line);
   border-radius: 8px;
   color: var(--menu-ink);
   background: var(--menu-paper);
   box-shadow: none;
+  font-size: var(--panel-copy);
+  line-height: 1.3;
+}
+#game-root #settings-panel .set-slider {
+  margin-block: 10px;
+  font-size: var(--panel-copy);
+}
+#game-root #settings-panel :is(.hint, .acct-hint, .set-segs button) {
+  font-size: var(--panel-caption);
+}
+#game-root #settings-panel .set-seg { flex-wrap: wrap; }
+#game-root #settings-panel .set-lbl { overflow-wrap: anywhere; }
+#game-root #settings-panel .set-segs {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
 }
 #game-root #settings-panel .set-act.danger { background: #fff2ed; color: #923526; }
 #game-root #settings-panel .set-row:focus-visible,

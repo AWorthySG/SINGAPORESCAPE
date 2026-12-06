@@ -1047,6 +1047,7 @@ export class UI {
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
       if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
       panel.classList.toggle('collapsed', collapsed);
+      if (key === 'chat') this.panelSize?.setLogLayout(panel);
       if (collapsed) panel.classList.remove('sheet-full');   // a phone sheet always reopens at half height
       if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
@@ -1454,6 +1455,7 @@ export class UI {
     const size = document.getElementById('chat-size');
     const setSize = (large) => {
       log.parentElement.classList.toggle('reading', large);
+      this.panelSize?.setLogLayout(log.parentElement);
       size.setAttribute('aria-pressed', String(large));
       if (this._chatFollowing !== false) this._chatToLatest();
     };
