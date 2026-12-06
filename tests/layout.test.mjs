@@ -53,6 +53,8 @@ test('the combat HUD gives ability artwork larger slots across its layouts', () 
   const touch = readFileSync(new URL('../styles/hud-touch.css', import.meta.url), 'utf8');
   assert.match(hud, /#ability-buttons \.ab-icon :is\(img, svg\) \{ width: 100%; height: 100%;/);
   assert.match(desktop, /\.ability-btn \{ width: 64px; height: 64px; \}/);
+  assert.match(desktop, /--dock-width: min\(732px, calc\(100vw - var\(--dock-right\) - var\(--dock-edge\) - 160px\)\);/);
+  assert.match(desktop, /\.ability-btn \{ width: 84px; min-width: 0; height: auto; aspect-ratio: 1; \}/);
   assert.match(desktop, /\.ability-btn \{ width: 100%; height: 54px; \}/);
   assert.match(touch, /--sk: 56px;/);
   assert.match(touch, /nth-child\(5\) \{[^}]*--sk: 60px;/);

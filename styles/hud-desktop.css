@@ -29,12 +29,12 @@
     z-index: 25;
     display: flex;
     flex-flow: row wrap;
-    gap: 6px 8px;
+    gap: var(--dock-gap, 6px 8px);
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
     width: var(--dock-width);
-    padding: 8px;
+    padding: var(--dock-padding, 8px);
     border: 1px solid var(--hud-line);
     border-radius: 13px;
     background: var(--hud-shell);
@@ -49,10 +49,9 @@
     transform: none;
   }
   #game-root #centre-hud > #hp-bar {
-    flex: 1 0 116px;
+    flex: 0 1 auto;
     position: relative;
-    width: auto;
-    min-width: 0;
+    max-width: 100%;
     height: 30px;
     justify-content: center;
     white-space: nowrap;
@@ -179,6 +178,40 @@
 
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   :root { --panel-w: 400px; }
+  #game-root {
+    /* Match the boss card's width when the menu leaves room for the log. */
+    --dock-width: min(732px, calc(100vw - var(--dock-right) - var(--dock-edge) - 160px));
+    --dock-padding: 12px;
+    --dock-gap: 8px 10px;
+    --dock-auto-room: 206px;
+  }
+  #game-root #centre-hud { container-type: inline-size; }
+  #game-root #centre-hud > #hp-bar { height: 44px; gap: 7px; padding-inline: 10px; }
+  #game-root #centre-hud #hp-bar .hpb-heart { width: 34px; height: 31px; }
+  #game-root #centre-hud #hp-bar .hpb-num { font-size: max(20px, var(--fs-md)); }
+  #game-root #centre-hud #hp-bar .hpb-ward { font-size: max(14px, var(--fs-sm)); }
+  #game-root #centre-hud > #quick-slot { width: 46px; height: 46px; }
+  #quick-slot :is(img, svg) { width: 29px; height: 29px; }
+  #quick-slot .qs-n { font-size: var(--fs-xs); }
+  #quickbar > .qb-btn:not(.qb-edit) { width: 44px; height: 44px; }
+  #quickbar > .qb-btn :is(.ui-ic, svg) { width: 28px; height: 28px; }
+  #game-root #quickbar.open .qb-pop { max-height: calc(100dvh - var(--dock-auto-room)); }
+
+  #game-root #centre-hud > #ability-bar {
+    grid-template-columns: clamp(76px, 14cqi, 98px) minmax(0, 1fr) clamp(115px, 22cqi, 148px);
+    gap: 4px 10px;
+  }
+  #game-root #ability-bar #auto-menu-btn { height: 58px; font-size: max(15px, var(--fs-sm)); }
+  #auto-menu-btn .hud-control-art { width: 25px; height: 25px; }
+  #ability-bar #ability-buttons { align-items: center; gap: 6px; }
+  #ability-bar .ability-btn { width: 84px; min-width: 0; height: auto; aspect-ratio: 1; }
+  #ability-buttons .ability-btn :is(.ab-key, .ab-cost, .ab-profession, .ab-state) { font-size: max(11px, var(--fs-xs)); }
+  #ability-buttons .ability-btn:not(.locked) .ab-cd { font-size: max(17px, var(--fs-lead)); }
+  #ability-bar #combat-resources { gap: 4px; }
+  #ability-bar #combat-resources .orb { height: 30px; min-height: 30px; font-size: max(13px, var(--fs-sm)); }
+  #ability-bar #adrenaline { height: 20px; }
+  #adrenaline-label { font-size: max(11px, var(--fs-xs)); }
+  #game-root #life-actions button { font-size: max(14px, var(--fs-sm)); }
 }
 
 @media (pointer: fine) {

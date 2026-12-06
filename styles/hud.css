@@ -141,29 +141,28 @@
 #minimap-dock #tp-row .tp-btn.wait .ab-label { opacity: 1; }
 #minimap-dock #tp-row .tp-btn.on { border-color: var(--hud-gold); }
 
-/* Combat uses a single health meter, tactile ability slots and small resources. */
+/* Combat uses a heart for health, tactile ability slots and small resources. */
 #hp-bar {
   background: var(--hud-enamel-deep);
   border: 1px solid var(--hud-line);
   border-radius: 7px;
   box-shadow: inset 0 1px rgb(255 255 255 / 14%);
 }
-#hp-bar .hpb-track { inset: 2px; border-radius: 4px; background: #294447; }
-#hp-bar .hpb-fill, #hp-bar .hpb-trail { border-radius: inherit; }
-#hp-bar .hpb-fill { background: linear-gradient(180deg, #418469, #2a574e); }
-#hp-bar.mid .hpb-fill { background: linear-gradient(180deg, #9e713d, #6c4a2b); }
-#hp-bar.low .hpb-fill { background: linear-gradient(180deg, #a74b47, #712f30); }
-body.cb-safe #hp-bar .hpb-fill { background: #005686; }
-body.cb-safe #hp-bar.mid .hpb-fill { background: #805b2b; }
-body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
-#hp-bar .hpb-trail { background: #af855f; }
-#hp-bar :is(.hpb-ic, .hpb-num, .hpb-ward) {
+#hp-bar .hpb-heart { filter: drop-shadow(0 0 1px #e9d1a0); }
+#hp-bar .hpb-track { background: #3d4f53; }
+#hp-bar .hpb-fill { background: linear-gradient(180deg, #a8e1b5, #51966c); }
+#hp-bar.mid .hpb-fill { background: linear-gradient(180deg, #ffd389, #c88942); }
+#hp-bar.low .hpb-fill { background: linear-gradient(180deg, #ff9a9b, #d85c67); }
+body.cb-safe #hp-bar .hpb-fill { background: #70b9ec; }
+body.cb-safe #hp-bar.mid .hpb-fill { background: #ffd389; }
+body.cb-safe #hp-bar.low .hpb-fill { background: #f08b3e; }
+#hp-bar .hpb-trail { background: #edd3ac; }
+#hp-bar :is(.hpb-num, .hpb-ward) {
   color: var(--hud-ivory);
   text-shadow: 0 1px 2px #0b2223, 0 0 3px #0b2223;
 }
 #hp-bar .hpb-ward { color: #ffdb8e; }
 #game-root #hp-bar .hpb-num { font-size: max(14px, var(--fs-sm)); font-variant-numeric: tabular-nums; }
-#game-root #hp-bar .hpb-ic { color: #ffdfb2; }
 
 .hud-control-art {
   display: block;
