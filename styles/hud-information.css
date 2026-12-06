@@ -229,31 +229,48 @@
 #game-root #chatbox {
   box-sizing: border-box;
   border: 1px solid var(--hud-line);
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--hud-paper);
   box-shadow: var(--hud-shadow);
 }
 
 #game-root #chatbox #chat-head {
-  gap: 5px;
-  padding: 0 4px 0 9px;
+  flex: none;
+  min-height: 42px;
+  gap: 5px 8px;
+  padding: 3px 6px 3px 12px;
   border-block-end: 1px solid var(--hud-line);
   background: var(--hud-shell);
   box-shadow: none;
   color: var(--hud-ivory);
-  font-size: var(--fs-sm);
+  font-size: max(15px, var(--fs-md));
 }
 
-#game-root #chatbox #chat-title { flex: none; }
+#game-root #chatbox #chat-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #game-root :is(#chat-pin, #chat-size) {
-  min-height: 28px; padding-inline: 8px; color: var(--hud-ivory);
-  border: 1px solid transparent; border-radius: 5px; background: none;
+  flex: none;
+  min-height: 34px;
+  padding-inline: 8px;
+  color: var(--hud-ivory);
+  border: 1px solid rgb(255 248 232 / 38%);
+  border-radius: 6px;
+  background: none;
+  font: 750 max(13px, var(--fs-sm)) / 1.15 var(--font);
 }
 #game-root :is(#chat-pin, #chat-size)[aria-pressed="true"] { color: var(--hud-gold); border-color: var(--hud-gold); }
 #game-root :is(#chat-pin, #chat-size):hover { background: var(--hud-teal); }
 #game-root #chatbox.collapsed :is(#chat-pin, #chat-size, #chat-latest) { display: none; }
 #game-root #chatbox.collapsed #chat-head {
   position: relative;
+  min-height: 36px;
+  gap: 5px;
+  padding-block: 0;
   border-block-end: 0;
   cursor: var(--cur-pointer);
 }
@@ -264,8 +281,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 36px;
+  min-height: 36px;
   margin-inline-start: auto;
   padding: 0;
   color: var(--hud-ivory);
@@ -300,7 +317,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
-  font-size: max(12px, var(--fs-xs));
+  font-size: max(14px, var(--fs-sm));
   font-weight: 650;
 }
 
@@ -312,40 +329,61 @@
 #game-root #chatbox:not(.collapsed) #chat-tabs {
   display: flex;
   flex-wrap: wrap;
-  padding: 4px;
+  flex: none;
+  gap: 4px;
+  padding: 5px 6px;
   border-block-start: 1px solid #c2ab84;
   background: #ecdec2;
 }
 
 #game-root #chatbox .chat-tab {
   min-width: max-content;
+  min-height: 36px;
   border: 1px solid transparent;
-  border-radius: 5px;
-  font: 750 var(--fs-xs) / 1.15 var(--font);
+  border-radius: 6px;
+  font: 750 max(13px, var(--fs-sm)) / 1.15 var(--font);
 }
 
 #game-root #chatbox .chat-tab[aria-pressed="true"] {
-  border-color: #7d927f;
-  background: #e1ebd7;
-  color: var(--hud-enamel-deep);
+  border-color: var(--hud-enamel-deep);
+  background: var(--hud-enamel-deep);
+  color: var(--hud-ivory);
 }
 
 #game-root #chatbox #chat-log {
   min-height: 0;
-  padding: 5px 10px;
-  font-size: max(14px, var(--fs-md));
-  line-height: 1.48;
+  padding: 4px 7px;
+  background: #fffaf0;
+  color: #233332;
+  font-size: max(16px, var(--fs-md));
+  line-height: 1.5;
+  scrollbar-width: auto;
+  scrollbar-color: #8d7a5d #f3e7d1;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
 #game-root #chatbox #chat-log .msg {
-  padding-block: 5px;
-  border-block-end: 1px solid rgb(112 91 58 / 16%);
+  padding: 7px 10px;
+  border-block-end: 1px solid #e6dac5;
+  border-inline-start: 3px solid var(--log-marker, transparent);
+  color: inherit;
+  overflow-wrap: anywhere;
 }
 
+#game-root #chatbox #chat-log .msg:nth-child(even) { background: #f6eddd; }
 #game-root #chatbox #chat-log .msg:last-child { border-block-end: 0; }
+#chat-log .msg.system { --log-marker: #9b6d25; }
+#chat-log .msg.level { --log-marker: #367445; }
+#chat-log .msg.combat { --log-marker: #a54744; }
+#chat-log .msg.qual-fine { --log-marker: var(--q-fine); }
+#chat-log .msg.qual-superior { --log-marker: var(--q-superior); }
+#chat-log .msg.qual-epic { --log-marker: var(--q-epic); }
+#chat-log .msg.qual-legendary { --log-marker: var(--q-legendary); }
+#chat-log .msg.qual-mythic { --log-marker: var(--q-mythic); }
 
-#chat-log .chat-activity summary { cursor: var(--cur-pointer); font-weight: 850; }
+#chat-log .chat-activity summary { cursor: var(--cur-pointer); font-weight: 800; }
+#chat-log .chat-activity summary:hover { text-decoration: underline; text-underline-offset: .16em; }
 #chat-log .chat-activity > div { margin: 4px 0 1px 12px; padding-inline-start: 8px; border-inline-start: 2px solid #dac7a5; }
 #chat-log .chat-activity > div > div { padding-block: 2px; }
 .trk-direct { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -364,24 +402,27 @@
 }
 
 #game-root #chatbox #chat-latest:not([hidden]) {
-  position: absolute;
-  inset-inline-end: 14px;
-  bottom: 40px;
-  min-height: 28px;
-  padding-inline: 10px;
-  border: 1px solid var(--hud-line);
-  border-radius: 999px;
-  background: var(--hud-shell);
-  color: var(--hud-ivory);
-  font: 750 var(--fs-sm) / 1.2 var(--font);
+  flex: none;
+  min-height: 36px;
+  padding-inline: 8px;
+  border: 1px solid #9d865e;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: var(--hud-enamel-deep);
+  font: 750 max(13px, var(--fs-sm)) / 1.15 var(--font);
+  white-space: nowrap;
 }
 
+#game-root #chatbox:not(.collapsed):not(.quiet) {
+  width: min(440px, calc(100vw - 24px));
+  height: clamp(216px, 32dvh, 278px);
+}
 #game-root #chatbox.reading:not(.collapsed):not(.quiet) {
-  width: min(510px, 40vw);
-  height: min(52dvh, 430px);
+  width: min(640px, calc(100vw - 24px));
+  height: min(56dvh, 480px);
 }
 
-#game-root #chatbox.reading #chat-log { font-size: max(16px, var(--fs-md)); }
+#game-root #chatbox.reading #chat-log { font-size: max(19px, var(--fs-lead)); }
 
 #game-root #minimap-panel.collapsed #minimap-dock {
   display: block;
@@ -412,32 +453,40 @@
   #game-root #chatbox.collapsed { min-width: 0; width: fit-content; }
 }
 
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root #chatbox:not(.collapsed):not(.quiet) {
+    /* Keep the open log beside the dock when there is room for readable lines.
+       On narrower layouts, lift it over the dock and use the space above it. */
+    --log-side-room: calc(var(--dock-left) - var(--dock-edge) - 10px);
+    --log-open-bottom: calc(var(--dock-bottom) + var(--log-dock-height, 178px) + 8px);
+    bottom: var(--log-open-bottom);
+    max-width: calc(100vw - var(--dock-right) - var(--dock-edge));
+    max-height: max(132px, calc(100dvh - var(--log-open-bottom) - 64px));
+  }
+  @supports (width: calc(1px * sign(1px))) {
+    #game-root #chatbox:not(.collapsed):not(.quiet) {
+      --log-above-dock: max(0, sign(360px - var(--log-side-room)));
+      --log-open-bottom: calc(var(--dock-bottom) + (var(--log-dock-height, 178px) + 8px) * var(--log-above-dock));
+      max-width: calc(var(--log-side-room) + (100vw - var(--dock-right) - var(--dock-edge) - var(--log-side-room)) * var(--log-above-dock));
+    }
+  }
+}
+
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  #game-root #chatbox:not(.collapsed):not(.quiet) { width: 470px; height: 200px; }
+  #game-root #chatbox:not(.collapsed):not(.quiet) { width: 540px; height: clamp(244px, 34dvh, 310px); }
   #game-root #chatbox.reading:not(.collapsed):not(.quiet) {
-    width: min(540px, 42vw);
-    height: min(52dvh, 430px);
+    width: 640px;
+    height: min(56dvh, 480px);
   }
-  #game-root #chatbox #chat-head {
-    min-height: 40px;
-    gap: 4px;
-    padding-inline: 10px 4px;
-    font-size: max(15px, var(--fs-md));
+  #game-root #chatbox #chat-log { font-size: max(17px, var(--fs-md)); }
+  #game-root #chatbox.reading #chat-log { font-size: max(19px, var(--fs-lead)); }
+}
+
+@media (max-width: 540px) and (pointer: fine) {
+  #game-root #chatbox:not(.collapsed):not(.quiet) {
+    width: calc(100vw - 12px - var(--sa-l) - var(--sa-r));
+    max-width: none;
   }
-  #game-root #chatbox:not(.collapsed) #chat-head { flex-wrap: wrap; }
-  #game-root #chatbox.collapsed #chat-title {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  #game-root #chatbox.collapsed #chat-peek:not(:empty) { font-size: max(14px, var(--fs-sm)); }
-  #game-root #chatbox #chat-collapse { min-width: 36px; min-height: 36px; }
-  #game-root #chatbox #chat-log { font-size: max(16px, var(--fs-md)); }
-  #game-root #chatbox.reading #chat-log { font-size: max(17px, var(--fs-md)); }
-  #game-root #chatbox .chat-tab { min-height: 32px; font-size: max(13px, var(--fs-sm)); }
-  #game-root #chatbox #chat-latest:not([hidden]) { bottom: 48px; }
 }
 
 @media (pointer: coarse) {
@@ -446,7 +495,7 @@
   #game-root #quest-tracker .trk-more { min-width: 44px; }
   #game-root #chatbox.collapsed #chat-head { min-height: 44px; gap: 2px; }
   #game-root #chatbox #chat-collapse { min-width: 44px; min-height: 44px; }
-  #game-root #chatbox :is(#chat-pin, #chat-size, #chat-latest) { min-width: 44px; min-height: 44px; }
+  #game-root #chatbox :is(#chat-pin, #chat-size, .chat-tab, #chat-latest:not([hidden])) { min-width: 44px; min-height: 44px; }
   #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-head {
     display: grid;
     grid-template: "label control" 22px "preview control" 22px / minmax(0, 1fr) auto;
@@ -458,10 +507,6 @@
     grid-area: control;
   }
   #game-root #chatbox.collapsed #chat-peek { grid-area: preview; }
-  #game-root #chatbox .chat-tab { min-height: 30px; }
-  /* Slim to look at, but a finger-sized (44px) tap. */
-  #game-root #chatbox .chat-tab { position: relative; }
-  #game-root #chatbox .chat-tab::before { content: ""; position: absolute; inset: -9px 0 -5px; }   /* the log ends 5px below */
   #game-root #minimap-dock #xp-hud {
     position: fixed;
     top: calc(var(--hud-res-top) + 72px);
@@ -470,11 +515,14 @@
 }
 
 @media (pointer: coarse) and (orientation: portrait) {
-  #game-root #chatbox:not(.collapsed) { height: min(206px, 34dvh); }
+  #game-root #chatbox:not(.collapsed):not(.quiet) {
+    width: min(420px, calc(100dvw - var(--hud-left) - var(--hud-right)));
+    max-height: max(142px, calc(100dvh - var(--pad-b) - 194px - var(--hud-tracker-top) - 60px));
+    height: clamp(218px, 36dvh, 290px);
+  }
   #game-root #chatbox.reading:not(.collapsed):not(.quiet) {
-    width: calc(100vw - 12px - var(--sa-l) - var(--sa-r));
-    max-width: none;
-    height: min(53dvh, 400px);
+    width: min(640px, calc(100dvw - var(--hud-left) - var(--hud-right)));
+    height: min(53dvh, 440px);
   }
 }
 
@@ -492,6 +540,13 @@
 }
 
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #game-root #chatbox:not(.collapsed):not(.quiet) {
+    --log-open-bottom: calc(var(--pad-b) + var(--hud-stick) + 8px);
+    left: var(--hud-left);
+    bottom: var(--log-open-bottom);
+    max-width: calc(100dvw - var(--hud-left) - var(--hud-right) - 250px);
+    max-height: max(132px, calc(100dvh - var(--log-open-bottom) - var(--hud-top) - 48px));
+  }
   #game-root #minimap-dock #xp-hud {
     inset: auto auto calc(var(--pad-b) + 52px) calc(var(--hud-left) + var(--hud-stick) + 32px);
     align-items: flex-start;

@@ -1455,7 +1455,6 @@ export class UI {
     const setSize = (large) => {
       log.parentElement.classList.toggle('reading', large);
       size.setAttribute('aria-pressed', String(large));
-      size.textContent = large ? 'Shrink' : 'Widen';
       if (this._chatFollowing !== false) this._chatToLatest();
     };
     if (size && log) {
@@ -1474,6 +1473,16 @@ export class UI {
         log.focus({ preventScroll: true });
         this._chatToLatest();
       });
+      const dock = document.getElementById('centre-hud');
+      if (dock && typeof ResizeObserver === 'function') {
+        // When the log has to sit above the combat dock, follow its height
+        // as the controls wrap or switch between combat and gathering.
+        const observer = new ResizeObserver(([entry]) => {
+          const height = entry.borderBoxSize?.[0]?.blockSize ?? dock.offsetHeight;
+          log.parentElement.style.setProperty('--log-dock-height', `${Math.ceil(height)}px`);
+        });
+        observer.observe(dock, { box: 'border-box' });
+      }
     }
     document.querySelectorAll('.chat-tab').forEach((t) => {
       t.addEventListener('click', () => {
