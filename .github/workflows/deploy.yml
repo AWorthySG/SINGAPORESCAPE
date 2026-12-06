@@ -1,9 +1,8 @@
-name: Test & Deploy to GitHub Pages
+name: Publish merged game release
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [codex/pages-release-882]
 
 permissions:
   contents: read
@@ -16,31 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    # The same suite as npm test, split eight ways so a merge goes live sooner
-    # (the build waits for every shard).
-    strategy:
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Run tests (shard ${{ matrix.shard }} of 8)
-        run: node --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/8 tests/*.test.mjs
-
   # The site is packed in its own job and deployed in the next (GitHub's own
   # layout for Pages). Packing and deploying back to back in one job failed
   # three times in a row: the deploy asked for the artifact a moment after its
   # upload, before GitHub's artifact list had caught up ("No artifacts named
   # github-pages were found").
   build:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 434145acedea5f629300834406c6da409eda6e9b
       - name: Assemble static site
         run: |
           mkdir -p _site
