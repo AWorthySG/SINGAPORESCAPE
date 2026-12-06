@@ -280,6 +280,25 @@ test('a basic casting rod hit splashes and reels nearby foes while gaining one T
   assert.equal(distance(target.stepTile()), after - 1, 'the next basic attack reels the same foe again');
 });
 
+test('Flick Cast deals more damage than a basic casting rod hit to the target and nearby foes', (t) => {
+  t.mock.method(Math, 'random', () => 0.8);
+  const hit = (useSkill) => {
+    const { game, place } = fishingArena();
+    game.skills.xp.ranged = xpForLevel(60);
+    game.equipment.set('weapon', equivalentWeapon('dragon_sword', 'casting_rod'));
+    const target = place(5), side = place(5, 1);
+    game.npcs = [target, side];
+    side.target = game.player;
+    if (useSkill) game.activateAbility('flick_cast');
+    game.doPlayerAttack(target);
+    return [target.maxHp - target.hp, side.maxHp - side.hp];
+  };
+  const [basicDirect, basicSplash] = hit(false);
+  const [skillDirect, skillSplash] = hit(true);
+  assert.ok(skillDirect > basicDirect, 'the skill strengthens the direct hit');
+  assert.ok(skillSplash > basicSplash, 'the skill strengthens the splash too');
+});
+
 test('the casting rod deals damage with no pull through a wall or on anchored enemies', (t) => {
   const { game, place, terrain } = fishingArena();
   const { x, y } = game.player;

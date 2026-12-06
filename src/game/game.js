@@ -3576,7 +3576,7 @@ export class Game {
     }
   }
 
-  /** A casting rod's ordinary splash catches the closest foes around its hook. */
+  /** A casting rod's splash catches the closest foes around its hook. */
   _fisherSplash(target, at, raw, style) {
     const p = this.player, xp = this.combatXpMult(), splash = raw * FISHER_SPLASH_SHARE;
     const nearby = [];
@@ -3821,7 +3821,8 @@ export class Game {
     const mods = this._offensiveMods(npc, 'ranged');
     const fancy = mods.spec || mods.ability;
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
-    const splashAt = fisherRod && !fancy ? npc.tile() : null;
+    // Single-target skills keep the rod's splash. Area skills use their own.
+    const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh';
     this._swingToward(this.player, npc, professionShot || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
