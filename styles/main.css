@@ -1708,17 +1708,6 @@ body.boss-on #tip-toast { top: 132px; }
 .skill-cell.has-guide { cursor: var(--cur-pointer); }
 .skill-cell.has-guide::after { content: '›'; font-weight: 900; font-size: 18px; color: var(--aw-text-sec); margin-left: 4px; }
 .sg-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
-.fisher-portrait { position: relative; display: block; aspect-ratio: 181 / 256; }
-.fisher-portrait > img { display: block; width: 100%; height: 100%; }
-.fisher-portrait-patch {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border-radius: 15%;
-  background: #f6ecd0;
-  transform: rotate(-2.6deg);
-}
-.fisher-portrait-patch > img { width: 90%; height: 76%; object-fit: fill; }
 .sg-head .class-pic img { display: block; object-fit: contain; }
 .sg-head > div { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
 .sg-head b { font-size: var(--fs-lead); }

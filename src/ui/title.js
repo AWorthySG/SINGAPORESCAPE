@@ -14,8 +14,8 @@
 // else here (the camera path, the load counter, the tips, the art slots, the
 // hero drawing) is plain code the tests drive headlessly.
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
-import { loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
-import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_LOGO } from '../render/professionArt.js';
+import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
+import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
 import { sampleHeroClip, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
 import { depthTarget } from '../render/depthview.js';
@@ -163,7 +163,7 @@ export function heroIdleArt(classId) {
   const portrait = heroArtSrc(classId), body = mascotBodySrc(classId);
   if (!portrait || !body) return [];
   const art = [portrait, body];
-  if (classId === 'fisher') art.push(FISHER_VEST_LOGO);
+  if (classId === 'fisher') art.push(FISHER_VEST_ART, FISHER_FLIP_FLOP_ART);
   if (classId === 'civil_servant') art.push(CIVIL_SERVANT_SHIRT_ART);
   return art;
 }
