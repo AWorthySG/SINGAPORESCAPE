@@ -21,6 +21,7 @@ import { cloud } from './game/cloud.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
+import { canvasDpr } from './render/resolution.js';
 import { preloadFx } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 
@@ -180,19 +181,16 @@ input.onKey((e) => {
   handleGameShortcut(e, game, ui);
 });
 
-// Resize handling with device-pixel-ratio scaling for crisp rendering.
-// Drawing cost grows with the canvas's pixel count, so it is kept within a
-// budget: big or very sharp screens draw at a slightly lower resolution (the
-// browser scales it up). `autoScale` adapts if frames keep running slow.
-const PIXEL_BUDGET = 2.4e6;
-let autoScale = 1;
+// Resize handling with device-pixel-ratio scaling for crisp rendering, within
+// a pixel budget (resolution.js). `autoScale` adapts if frames keep running
+// slow, and a phone or tablet also comes down a step while the decoration is
+// trimmed (`touchTrim`).
+let autoScale = 1, touchTrim = false;
 let sceneNeedsRedraw = true;
+const touchScreen = (() => { try { return !!window.matchMedia?.('(pointer: coarse)').matches; } catch { return false; } })();
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  // Cap the backing-store density at 2x: 3x phone screens look the same at 2x
-  // but would cost more than twice the fill-rate per frame.
-  const budget = Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h));
-  const dpr = Math.max(0.6, Math.min(game.lowFx ? 1 : 2, window.devicePixelRatio || 1, budget) * autoScale);
+  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, touch: touchScreen, trimmed: touchTrim, scale: autoScale });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -225,7 +223,9 @@ function frame() {
   try {
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
-    if (autoScale !== governor.scale) { autoScale = governor.scale; resize(); }
+    if (autoScale !== governor.scale || touchTrim !== (touchScreen && !!game.fxTrim)) {
+      autoScale = governor.scale; touchTrim = touchScreen && !!game.fxTrim; resize();
+    }
     // Settings > Show performance times the update and the drawing (perfhud.js);
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
