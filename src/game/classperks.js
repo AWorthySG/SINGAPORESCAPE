@@ -19,7 +19,7 @@ const pct = (f) => Math.round(f * 100);
 const SIGNATURE = {
   rogue: 'Dual wields daggers: a second dagger in the off-hand strikes again after every swing, with its own stats (60% of its hit).',
   swordsman: 'The all-rounder: steady damage, sturdy defence, and a solid cleave.',
-  corsair: 'Dual wields scimitars and swings faster than any other blade, with a light cleave.',
+  corsair: 'Dual wields fast scimitars or heavy parangs for two strikes per swing.',
   paladin: 'Holy maces that crush the undead, demons and armoured sea creatures.',
   knight: 'Longswords strike from 3 tiles away, and slay dragons and reptiles.',
   berserker: 'Heavy battleaxes with a wide cleave that mows down packs.',

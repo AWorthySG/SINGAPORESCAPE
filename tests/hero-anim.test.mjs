@@ -506,7 +506,7 @@ const peakAt = (id, ch) => {
 };
 
 test('every dual-wield kind has two dual clips, played in turn', () => {
-  const kinds = new Set(Object.keys(ITEMS).map(dualType).filter(Boolean));
+  const kinds = new Set(Object.keys(ITEMS).map((id) => dualType(id, 'corsair')).filter(Boolean));
   assert.deepEqual([...kinds].sort(), Object.keys(DUAL_CLIPS).sort(), 'each kind of weapon that pairs has its own clips');
   for (const kind of kinds) {
     const [a, b] = [weaponClipId(kind, true, 0), weaponClipId(kind, true, 1)];

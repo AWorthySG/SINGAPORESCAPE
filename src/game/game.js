@@ -45,7 +45,7 @@ import {
 import { World } from './world.js';
 import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
-import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand } from './equipment.js';
+import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
 import { NPC, CHAMPION_XP_MULT } from './npc.js';
@@ -921,6 +921,7 @@ export class Game {
       const starter = starterWeapon(classId);
       if (!this.equipment.get('weapon')) this.equipment.set('weapon', starter); else this.inventory.add(starter, 1);
       this._giveFisherTackle();
+      this._fitCorsairParangs();
       if (this.equipment.get('shield') && offhandBlocked(this.equipment.get('weapon'), this.equipment.get('shield'))) this._stowShield();
       this._bankNinjaShield();
       this._giveBowQuiver();
@@ -7419,13 +7420,27 @@ export class Game {
     }
   }
 
-  /** Take off the shield (a two-handed weapon is in hand) and put it in the pack. */
-  _stowShield() {
+  /** Move a displaced off-hand piece to the pack. */
+  _stowShield(reason = 'Your weapon needs both hands.') {
     const shQ = this.equipment.qualityIn('shield');
     const sh = this.equipment.clearSlot('shield');
     if (!sh) return;
     this.inventory.add(sh, 1, shQ);
-    this.msg(`Your weapon needs both hands, so you put your ${getItem(sh).name.toLowerCase()} in your pack.`, 'system');
+    this.msg(`${reason} You put your ${getItem(sh).name.toLowerCase()} in your pack.`, 'system');
+  }
+
+  /** Use a real spare blade when switching to parangs or restoring an old save. */
+  _fitCorsairParangs() {
+    const eq = this.equipment, main = eq.get('weapon'), cls = this.jobClass;
+    if (!corsairParang(main, cls) || eq.isDualWielding()) return;
+    let best = -1, rating = -Infinity;
+    this.inventory.slots.forEach((piece, index) => {
+      if (!piece || !canDualPair(main, piece.id, cls) || !this._canEquipNow(piece.id)) return;
+      const score = gearRating(piece.id, eq.itemBonuses(piece.id, eq.copyFor(piece.id, 'shield'), piece.q));
+      if (score > rating) { best = index; rating = score; }
+    });
+    if (best >= 0) this.equipOffhand(best);
+    else if (eq.get('shield')) this._stowShield(CORSAIR_PARANG_OFFHAND);
   }
 
   /** A Ninja holds no shield (a shuriken goes in each hand): one still worn,
@@ -7499,7 +7514,8 @@ export class Game {
   goesOffhand(id) {
     const main = this.equipment.get('weapon');
     if (takesMainHand(this.jobClass, id, main)) return false;
-    return canDualPair(id, main) && (!canDualPair(main, this.equipment.get('shield')) || weaponTypeOf(id) !== weaponTypeOf(main));
+    return canDualPair(id, main, this.jobClass)
+      && (!this.equipment.isDualWielding() || weaponTypeOf(id) !== weaponTypeOf(main));
   }
 
   equipItem(index, opts = {}) {
@@ -7537,11 +7553,12 @@ export class Game {
     // A dagger goes in the off-hand when asked, or by default when you already
     // hold a dagger and your off-hand isn't one yet (see goesOffhand).
     const main = this.equipment.get('weapon');
-    const offhand = canDualPair(s.id, main) && (opts.offhand ?? this.goesOffhand(s.id));
-    if (opts.offhand && !offhand) { this.msg('Only a second weapon of the same dual-wield kind (daggers, scimitars, kerambits, pistols, shurikens, or monk knuckles and gloves) can go in your off-hand.'); return; }
+    const offhand = canDualPair(s.id, main, this.jobClass) && (opts.offhand ?? this.goesOffhand(s.id));
+    if (opts.offhand && !offhand) { this.msg('This weapon does not pair with your main hand.'); return; }
     const slot = offhand ? 'shield' : eq.slot;
-    if (slot === 'shield' && offhandBlocked(main, s.id)) {
-      this.msg(isTackleBox(s.id) ? 'A tackle box goes with a combat rod or a crossbow.'
+    if (slot === 'shield' && offhandBlocked(main, s.id, this.jobClass)) {
+      this.msg(corsairParang(main, this.jobClass) ? CORSAIR_PARANG_OFFHAND
+        : isTackleBox(s.id) ? 'A tackle box goes with a combat rod or a crossbow.'
         : takesQuiver(main) ? `Your ${getItem(main).name.toLowerCase()} needs both hands: only a quiver can go with it.`
         : `Your ${getItem(main).name.toLowerCase()} needs both hands, so you can't hold a shield with it.`);
       return;
@@ -7550,7 +7567,7 @@ export class Game {
     // hand hits with its own weapon's stats), not against a shield.
     const q = s.q || null;   // this copy's quality goes on with it
     const base = baseGearGame(this), mode = this.combatMode();
-    const cmp = !offhand || canDualPair(this.equipment.get('shield'), main)
+    const cmp = !offhand || this.equipment.isDualWielding()
       ? compareGear(s.id, base.equipment, slot, null, mode) : null;
     // A better piece can take over the old one's upgrades (carry.js),
     // worked out before the swap while the old piece is still the one worn.
@@ -7575,7 +7592,9 @@ export class Game {
       return;
     }
     // Swapping the main hand off daggers sends an off-hand dagger back to the pack.
-    if (slot === 'weapon' && canDualWield(this.equipment.get('shield')) && !canDualPair(s.id, this.equipment.get('shield'))) {
+    if (slot === 'weapon' && corsairParang(s.id, this.jobClass)) this._fitCorsairParangs();
+    const wornOff = this.equipment.get('shield');
+    if (slot === 'weapon' && canDualWield(wornOff, this.jobClass) && !canDualPair(s.id, wornOff, this.jobClass)) {
       const offQ = this.equipment.qualityIn('shield');
       const off = this.equipment.clearSlot('shield');
       this.inventory.add(off, 1, offQ);

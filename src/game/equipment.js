@@ -24,26 +24,29 @@ function sameLines(was, now) {
   return true;
 }
 
-/** Daggers (and the kris), scimitars, pistols, kerambits and shurikens can be dual wielded: a
- *  second one of the same kind goes in the off-hand. */
-export const dualType = (id) => {
+export const corsairParang = (weaponId, classId) => classId === 'corsair' && ITEMS[weaponId]?.equip?.weaponType === 'parang';
+export const CORSAIR_PARANG_OFFHAND = 'Corsairs pair parangs with a second parang.';
+
+/** The kind of second weapon that goes with this one in the off-hand. */
+export const dualType = (id, classId) => {
   if (!id) return null;
   if (/_dagger$/.test(id) || id === 'tiger_kris') return 'dagger';
   const t = getItem(id)?.equip?.weaponType;
   if (t === 'dagger' && getItem(id).signature) return 'dagger';   // a boss's signature dagger pairs like any other
+  if (t === 'parang' && classId === 'corsair') return 'parang';
   // A Monk's monk knuckles and monk gloves are one kind: either goes with the other,
   // knuckles punching from the main hand and gloves palm-striking from the off-hand.
   if (t === 'knuckles' || t === 'monk_gloves') return 'knuckles';
   return t === 'scimitar' || t === 'pistol' || t === 'kerambit' || t === 'shuriken' ? t : null;
 };
-export const canDualWield = (id) => !!dualType(id);
+export const canDualWield = (id, classId) => !!dualType(id, classId);
 /** Can these two be held together (main hand and off-hand)? */
-export const canDualPair = (a, b) => !!dualType(a) && dualType(a) === dualType(b);
+export const canDualPair = (a, b, classId) => !!dualType(a, classId) && dualType(a, classId) === dualType(b, classId);
 /** A mixed pair (a Monk's knuckles and gloves): does `id` belong in the main hand,
  *  where `main` now is? Only when the main hand holds the class's second type (its
  *  gloves) and `id` is the other type of the kind: the class's own type goes first,
  *  its second type on the other hand, the stronger way round. */
-export const takesMainHand = (classId, id, main) => canDualPair(id, main) && !!classId
+export const takesMainHand = (classId, id, main) => canDualPair(id, main, classId) && !!classId
   && getItem(id).equip.weaponType !== getItem(main).equip.weaponType && getItem(main).equip.weaponType === SECONDARY_WEAPON[classId];
 /** What a class that starts dual wielding holds in its off-hand: its second weapon
  *  when that pairs with its first (a Monk's monk gloves), else a second of its first. */
@@ -69,7 +72,8 @@ export function takesTackleBox(weaponId) {
   return type === 'casting_rod' || type === 'crossbow';
 }
 /** Does the weapon in hand leave no room for this off-hand item? */
-export function offhandBlocked(weaponId, offId) {
+export function offhandBlocked(weaponId, offId, classId) {
+  if (corsairParang(weaponId, classId)) return !!offId && !canDualPair(weaponId, offId, classId);
   if (isTackleBox(offId)) return !!weaponId && !takesTackleBox(weaponId);
   return isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));
 }
@@ -144,7 +148,7 @@ export class Equipment {
   enchantMap(copy = 'main') { return copy === 'off' ? this.offEnchants : this.enchants; }
 
   /** Are two copies of `id` worn, one in each hand? */
-  twinWorn(id) { return !!id && this.slots.weapon === id && this.slots.shield === id && canDualWield(id); }
+  twinWorn(id) { return !!id && this.slots.weapon === id && this.slots.shield === id && canDualWield(id, this.game?.jobClass); }
 
   /** Which record the piece worn in `slot` reads: 'off' for the off-hand copy
    *  of a twin pair, else 'main'. A lone copy always reads the main record, in
@@ -157,7 +161,7 @@ export class Equipment {
 
   /** The record `id` would read once put into `slot` now: the off-hand copy's
    *  when it would make a twin pair with the main weapon. */
-  copyFor(id, slot) { return slot === 'shield' && this.slots.weapon === id && canDualWield(id) ? 'off' : 'main'; }
+  copyFor(id, slot) { return slot === 'shield' && this.slots.weapon === id && canDualWield(id, this.game?.jobClass) ? 'off' : 'main'; }
 
   /** An item's bonuses: its base stats, plus its gear type's mastery gain,
    *  times the copy's quality (`q`, null for a plain copy), plus its refine
@@ -306,8 +310,8 @@ export class Equipment {
     return false;
   }
 
-  /** A dagger held in the off-hand (shield slot) alongside a main-hand dagger. */
-  isDualWielding() { return canDualPair(this.slots.weapon, this.slots.shield); }
+  /** A compatible second weapon is held in the off-hand slot. */
+  isDualWielding() { return canDualPair(this.slots.weapon, this.slots.shield, this.game?.jobClass); }
 
   /** Combat style implied by the wielded weapon: 'melee' | 'ranged' | 'magic' | 'dance'. */
   combatType() {

@@ -11,6 +11,10 @@ import { freshGame } from '../tools/balance/common.mjs';
 import { NPC } from '../src/game/npc.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { getItem } from '../src/data/items.js';
+import { equippedWeaponAppearance } from '../src/game/appearance.js';
+import { gearComparison } from '../src/game/gearcomparison.js';
+import { captureLoadout } from '../src/game/loadouts.js';
+import { loadGame, saveGame } from '../src/game/save.js';
 
 /** A Corsair (or Pistoler) at level 80 holding `main` and `off`, next to a frozen huge-life dummy. */
 function duel(cls, main, off) {
@@ -38,6 +42,45 @@ function swings(g, t, n) {
   return out;
 }
 const sum = (xs) => xs.reduce((s, v) => s + v, 0);
+
+test('Corsairs equip an owned second parang and put their shield away', () => {
+  const { g, t } = duel('corsair', 'iron_scimitar', 'bronze_kiteshield');
+  const indexOf = (id) => g.inventory.slots.findIndex((slot) => slot?.id === id);
+  g.equipment.set('shield', 'bronze_kiteshield', 'fine');
+  g.inventory.add('rune_parang', 1);
+  g.inventory.add('iron_parang', 1);
+  g.equipItem(indexOf('rune_parang'));
+  assert.deepEqual(equippedWeaponAppearance(g.equipment), {
+    weaponId: 'rune_parang', offhandWeaponId: 'iron_parang', hasWeapon: true, dualWield: true,
+  });
+  assert.equal(g.inventory.countQ('bronze_kiteshield', 'fine'), 1);
+  assert.equal(gearComparison(g, 'iron_parang', null, 'shield').slot, 'shield');
+  assert.equal(swings(g, t, 1).off.length, 1);
+  g.equipItem(indexOf('bronze_kiteshield'));
+  assert.equal(g.equipment.get('shield'), 'iron_parang');
+});
+
+test('an old parang-and-shield save preserves its items and can complete the pair later', () => {
+  const { g } = duel('corsair', 'rune_parang', 'bronze_kiteshield');
+  g.loadouts = [captureLoadout(g, 'Boarding kit')];
+  assert.equal(saveGame(g), true);
+  const loaded = new g.constructor();
+  assert.equal(loadGame(loaded), true);
+  assert.equal(loaded.equipment.get('weapon'), 'rune_parang');
+  assert.equal(loaded.equipment.get('shield'), null);
+  assert.equal(loaded.inventory.count('bronze_kiteshield'), 1);
+  assert.equal(loaded.loadouts[0].gear.shield, null);
+
+  loaded.inventory.add('rune_parang', 1);
+  loaded.equipBest();
+  assert.ok(loaded.equipment.twinWorn('rune_parang'));
+  assert.equal(loaded.equipment.copyIn('shield'), 'off');
+
+  const samurai = duel('samurai', 'rune_parang', null).g;
+  samurai.inventory.add('bronze_kiteshield', 1);
+  samurai.equipItem(samurai.inventory.slots.findIndex((slot) => slot?.id === 'bronze_kiteshield'));
+  assert.equal(samurai.equipment.get('shield'), 'bronze_kiteshield');
+});
 
 test('each hand counts only its own weapon; both weapons count for Defence and the panel totals', () => {
   const { g } = duel('corsair', 'rune_scimitar', 'iron_scimitar');

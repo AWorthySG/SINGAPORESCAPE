@@ -3,7 +3,7 @@ import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noS
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
-import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked } from './equipment.js';
+import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { STAT_LABELS, compareGear, swingBeats, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
@@ -32,8 +32,10 @@ export function gearRequirements(game, item, slot, main) {
   }
   if (shieldBarred(cls?.id, id)) checks.push({ label: noShieldMsg(cls.id), met: false });
   if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
-  if (slot === 'shield' && offhandBlocked(main, id)) {
-    checks.push({ label: isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`, met: false });
+  if (slot === 'shield' && offhandBlocked(main, id, game.jobClass)) {
+    const label = corsairParang(main, game.jobClass) ? CORSAIR_PARANG_OFFHAND
+      : isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`;
+    checks.push({ label, met: false });
   }
   return checks;
 }
@@ -67,8 +69,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const baseSlot = item.equip.slot;
   const eq = game.equipment;
   const main = eq.get('weapon');
-  const paired = baseSlot === 'weapon' && canDualPair(id, main);
-  const canSelect = paired && !offhandBlocked(main, id);
+  const canSelect = baseSlot === 'weapon' && canDualPair(id, main, game.jobClass) && !offhandBlocked(main, id, game.jobClass);
   const slots = canSelect ? ['weapon', 'shield'] : [baseSlot];
   const slot = slots.includes(wantedSlot) ? wantedSlot : canSelect && game.goesOffhand(id) ? 'shield' : baseSlot;
   const q = validQuality(quality);
@@ -82,7 +83,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const base = baseGearGame(game), preview = base.equipment;
   const { verdict } = compareGear(id, preview, slot, null, game.combatMode?.());
   const off = eq.get('shield');
-  const stowed = slot === 'weapon' && stowsOffhand(id, off) ? off : null;
+  const stowed = slot === 'weapon' && stowsOffhand(id, off, game.jobClass) ? off : null;
   // Damage follows the combat rules for the two clean loadouts. Only show
   // it for a piece you can wear, of the style you fight with.
   const sameStyle = baseSlot !== 'weapon' || !worn || getItem(worn).equip.slot !== 'weapon' || weaponStyle(worn) === weaponStyle(id);

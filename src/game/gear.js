@@ -150,7 +150,7 @@ export function compareGear(id, equipment, slot = null, q = null, mode = null) {
   // A dual wielder's off-hand weapon strikes on the main hand's beat (as Equip best
   // weighs it), so its own swing speed is neither weighed nor shown.
   const main = slot === 'shield' && eq.slot === 'weapon' ? equipment.get('weapon') : null;
-  const beats = main && canDualPair(id, main) ? swingBeats(main) : null;
+  const beats = main && canDualPair(id, main, equipment.game?.jobClass) ? swingBeats(main) : null;
   let deltas = statDeltas(mine, theirs, id, worn);
   if (beats) deltas = deltas.filter((d) => d.key !== 'speed');
   if (!worn) return { worn, verdict: 'empty', deltas, ratingDelta: gearRating(id) };

@@ -29,7 +29,7 @@ import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
 import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { maxXpFor } from '../data/xp.js';
-import { EQUIP_SLOTS } from './equipment.js';
+import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
 import { gearBySlot, meetsReq } from './gear.js';
 import { applyCarry, planCarry } from './carry.js';
 
@@ -703,6 +703,10 @@ function loadFields(game, data) {
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
   game.bankKits = readBankKits(data.bankKits);
   game.loadouts = readLoadouts(data.loadouts);
+  for (const { gear } of game.loadouts) {
+    if (corsairParang(gear.weapon?.id, game.jobClass) && offhandBlocked(gear.weapon.id, gear.shield?.id, game.jobClass)) gear.shield = null;
+  }
+  game._fitCorsairParangs();
   game.fisherTackleGiven = data.fisherTackleGiven === true;
   game._giveFisherTackle();
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).

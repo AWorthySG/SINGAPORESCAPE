@@ -12,9 +12,11 @@ const SLOT_NAMES = {
   shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
 };
 
-/** The Fisher's tackle boxes occupy the same saved slot as off-hand gear. */
+/** Name the off-hand slot for the gear the class carries there. */
 export function gearSlotLabel(slot, classId, fallback = SLOT_NAMES[slot], itemId = null) {
-  return slot === 'shield' && (classId === 'fisher' || isTackleBox(itemId)) ? 'Tackle box' : fallback;
+  if (slot !== 'shield') return fallback;
+  if (classId === 'fisher' || isTackleBox(itemId)) return 'Tackle box';
+  return classId === 'corsair' ? 'Off-hand' : fallback;
 }
 
 /** Rank tackle boxes and other off-hand gear within their own progression. */
@@ -61,7 +63,7 @@ function equipFromComparison(game, data) {
   const i = packIndex(game, data.id, data.quality);
   if (i < 0) return false;
   const main = game.equipment.get('weapon');
-  if (getItem(data.id).equip.slot === 'weapon' && canDualPair(data.id, main)) game.equipItem(i, { offhand: data.slot === 'shield' });
+  if (getItem(data.id).equip.slot === 'weapon' && canDualPair(data.id, main, game.jobClass)) game.equipItem(i, { offhand: data.slot === 'shield' });
   else game.equipItem(i);
   return true;
 }
