@@ -44,6 +44,25 @@ test('a stage hero asks only for its idle faces; the hero in the world asks for 
   assert.deepEqual(srcs(n).sort(), all.sort(), 'the player\'s own hero: swings, back view and hand too');
 });
 
+test('the Fisher preview waits for the same painted rod that it draws', () => {
+  const rod = 'assets/icons/item-bronze_casting_rod.webp';
+  const n = asked.length;
+  warmHero('fisher');
+  assert.deepEqual(srcs(n), heroIdleArt('fisher'));
+  assert.ok(srcs(n).includes(rod));
+  for (const image of asked.slice(n).filter((image) => image.src !== rod)) {
+    image.complete = true;
+    image.naturalWidth = 64;
+  }
+  assert.equal(heroReady('fisher'), false);
+  arrive();
+  const draws = [];
+  const preview = new Proxy({ drawImage(img) { draws.push(img.src); } }, { get: (t, key) => t[key] ?? ctx[key] });
+  assert.ok(drawClassHero(preview, { classId: 'fisher' }, 0, 0, 0, true));
+  assert.ok(draws.includes(rod));
+  assert.deepEqual(srcs(n).filter((src) => src === rod), [rod], 'the preview uses the preloaded rod');
+});
+
 test('a preview swing waits for its Baby A-Worthling body, then alternates on demand', () => {
   const actor = { classId: 'lancer' };
   const n = asked.length;

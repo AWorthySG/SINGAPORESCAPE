@@ -191,6 +191,37 @@ const icon = (id) => `assets/icons/item-${id}.webp`;
 const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));
 const filenames = (draws) => draws.map((d) => d.src);
 
+test('the Fisher keeps the painted rod through a cast that starts during a work blend', () => {
+  const weaponId = 'bronze_casting_rod';
+  const opts = { jobClass: 'fisher', weaponId, hasWeapon: true, weaponType: 'ranged' };
+  const cast = (u, facing) => {
+    const anim = sampleHeroClip('rod_cast', u, { kind: 'combat', weapon: 'casting_rod', jobClass: 'fisher' });
+    anim.ch.mix = 1;
+    return actor({ ...opts, anim, facing }).find(({ src }) => src === icon(weaponId));
+  };
+  for (const facing of [{ dx: 1, dy: 0 }, { dx: 0, dy: -1 }]) {
+    const windup = cast(.32, facing), release = cast(.44, facing);
+    assert.ok(windup && release, 'the rod stays in hand');
+    assert.notEqual(windup.angle, release.angle, 'the rod moves during the cast');
+  }
+});
+
+test('a missing casting rod image still shows a rod and supplies the line anchor', () => {
+  const weaponId = 'bronze_casting_rod', tip = {}, strokes = [];
+  const ctx = new Proxy({
+    quadraticCurveTo(...curve) { strokes.push(curve); },
+    getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
+    drawImage() { assert.fail('the rod image has not loaded yet'); },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  blocked.add(icon(weaponId));
+  try {
+    const anim = sampleHeroClip('rod_cast', .44, { kind: 'combat', weapon: 'casting_rod' });
+    assert.ok(drawHeldItem(ctx, weaponId, 0, 0, 0, { anim, rodTip: tip }));
+    assert.equal(strokes.length, 1);
+    assert.deepEqual([tip.x, tip.y], strokes[0].slice(2));
+  } finally { blocked.delete(icon(weaponId)); }
+});
+
 test('armour and accessories leave original front and rear class paintings unchanged', () => {
   const set = { head: 'aworthy_full_helm', body: 'aworthy_platebody', legs: 'aworthy_platelegs', feet: 'aworthy_boots',
     hands: 'aworthy_gauntlets', cape: 'aworthy_cape', shield: 'aworthy_kiteshield', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };

@@ -15,7 +15,8 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const main = opts.weaponId, off = equippedOffhand(opts, main);
   const mascot = opts.mascot;
   // Both sleeves stay opaque while the equipment fades at the moving grips.
-  const work = opts.anim?.theft || mascot ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
+  const combatCast = opts.anim?.kind === 'combat' && weaponTypeOf(main) === 'casting_rod';
+  const work = !combatCast && (opts.anim?.theft || mascot) ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
   const handMotion = (id, hand, channel) => {
     const m = heldMotion(id, opts, hand);
     if (work) m.turn = m.turn * (1 - work) + opts.anim.ch[channel];

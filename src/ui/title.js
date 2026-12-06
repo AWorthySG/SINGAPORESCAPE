@@ -18,6 +18,7 @@ import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/m
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
 import { sampleHeroClip, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
+import { itemArtSrc, itemIconImage } from '../render/icons.js';
 import { depthTarget } from '../render/depthview.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
@@ -163,7 +164,7 @@ export function heroIdleArt(classId) {
   const portrait = heroArtSrc(classId), body = mascotBodySrc(classId);
   if (!portrait || !body) return [];
   const art = [portrait, body];
-  if (classId === 'fisher') art.push(FISHER_VEST_ART, FISHER_FLIP_FLOP_ART);
+  if (classId === 'fisher') art.push(FISHER_VEST_ART, FISHER_FLIP_FLOP_ART, itemArtSrc(starterWeapon(classId)));
   if (classId === 'civil_servant') art.push(CIVIL_SERVANT_SHIRT_ART);
   return art;
 }
@@ -174,8 +175,11 @@ export function warmHero(classId) {
   const imgs = [];
   if (typeof Image === 'function') {
     const body = mascotBodySrc(classId);
+    const rod = classId === 'fisher' ? starterWeapon(classId) : null;
+    const rodSrc = rod ? itemArtSrc(rod) : null;
     for (const src of heroIdleArt(classId)) {
       if (src === body) imgs.push(loadMascotBody(classId));
+      else if (src === rodSrc) imgs.push(itemIconImage(rod));
       else {
         const img = new Image();
         img.src = src;
