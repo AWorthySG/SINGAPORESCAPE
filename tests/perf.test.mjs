@@ -265,7 +265,9 @@ test('slow frames trim the extras first; the resolution only drops once they are
   assert.equal(capped.trim, false, 'a quiet 30fps device can recover full quality');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /game\.fxTrim = governor\.frame\(now\(\) - t, t, elapsed\)/);
-  assert.match(main, /if \(autoScale !== governor\.scale\) \{ autoScale = governor\.scale; resize\(\); \}/);
+  // A new governor scale (or, on touch screens, trimming the extras; see
+  // tests/resolution.test.mjs) re-sizes the canvas.
+  assert.match(main, /if \(autoScale !== governor\.scale \|\| touchTrim !== \(touchScreen && !!game\.fxTrim\)\) \{\s*autoScale = governor\.scale; touchTrim = touchScreen && !!game\.fxTrim; resize\(\);/);
   const r = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   assert.match(r, /else if \(!game\.fxTrim\) this\.cosy\.draw\(/);
   assert.match(r, /if \(!game\.fxTrim\) this\._drawVignette\(/);
