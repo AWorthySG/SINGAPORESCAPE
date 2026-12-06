@@ -71,18 +71,18 @@ stick's handle at the bottom left (20% across, 82% down), the calculator held fr
 |---|---|---|
 | Row 1, 1 | Bronze selfie stick: rubber grip, telescopic pole, ring light round a phone with a heart on screen | `assets/icons/item-bronze_selfie_stick.webp` |
 | Row 1, 2 | “Verified Gold” A-Worthy selfie stick: gold pole, pink gems round the ring | `assets/icons/item-aworthy_selfie_stick.webp` |
-| Row 1, 3 | Fenghuang’s ascended gold-plated selfie stick, phoenix-feather ring, sparkles | `assets/icons/item-sig_fenghuang_social_influencer.webp` |
+| Row 1, 3 | Rift Tyrant’s: violet rift-crack ring | `assets/icons/item-sig_rift_tyrant_social_influencer.webp` |
 | Row 1, 4 | Argus Monarch’s: peacock-eye gems round the ring | `assets/icons/item-sig_great_argus_monarch_social_influencer.webp` |
-| Row 1, 5 | Porcelain Queen’s: blue-and-white porcelain ring | `assets/icons/item-sig_porcelain_tide_queen_social_influencer.webp` |
+| Row 1, 5 | Eternal Wyrm’s ascended gold-plated selfie stick: ember-red scales, a flame-tipped ring, sparkles | `assets/icons/item-sig_eternal_wyrm_social_influencer.webp` |
 | Row 1, 6 | Sentosa Kraken’s: coral-pink tentacle curls round the ring | `assets/icons/item-sig_sentosa_kraken_social_influencer.webp` |
-| Row 2, 1 | Phantom’s: misty grey-violet ring | `assets/icons/item-sig_changi_phantom_social_influencer.webp` |
+| Row 2, 1 | Abyssal Oarfish’s: deep-sea blue with a glowing red fin crest | `assets/icons/item-sig_abyssal_oarfish_social_influencer.webp` |
 | Row 2, 2 | Datin Berang’s: pearls and a little bow | `assets/icons/item-sig_datin_berang_social_influencer.webp` |
 | Row 2, 3 | Bullfrog Emperor’s: green lacquer and a frog-spot pattern | `assets/icons/item-sig_kranji_bullfrog_emperor_social_influencer.webp` |
 | Row 2, 4 | Bronze premium calculator: chunky keys, a pink “=” key, a screen with a rising line | `assets/icons/item-bronze_calculator.webp` |
 | Row 2, 5 | “Blue Chip” A-Worthy calculator: gold case, green gem key | `assets/icons/item-aworthy_calculator.webp` |
-| Row 2, 6 | Jade Dragon’s ascended premium calculator: jade case, dragon-scale keys, sparkles | `assets/icons/item-sig_jade_dragon_financial_advisor.webp` |
+| Row 2, 6 | Toyol Kingpin’s: mischievous little green keys | `assets/icons/item-sig_toyol_kingpin_financial_advisor.webp` |
 | Row 3, 1 | Arowana Emperor’s: red-gold scales | `assets/icons/item-sig_arowana_emperor_financial_advisor.webp` |
-| Row 3, 2 | Toyol Kingpin’s: mischievous little green keys | `assets/icons/item-sig_toyol_kingpin_financial_advisor.webp` |
+| Row 3, 2 | Singa of Temasek’s ascended premium calculator: lion-gold case, mane-curl border, sparkles | `assets/icons/item-sig_singa_of_temasek_financial_advisor.webp` |
 | Row 3, 3 | Monsoon Weaver’s: storm-grey case with woven rain-thread keys (weathering the market) | `assets/icons/item-sig_monsoon_weaver_financial_advisor.webp` |
 | Row 3, 4 | Duyung Queen’s: pearl keys and a sea-glass screen | `assets/icons/item-sig_duyung_queen_financial_advisor.webp` |
 | Row 3, 5 | Biawak Besar’s: monitor-lizard pattern | `assets/icons/item-sig_biawak_besar_financial_advisor.webp` |

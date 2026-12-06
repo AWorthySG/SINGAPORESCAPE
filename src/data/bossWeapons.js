@@ -193,9 +193,9 @@ export const LATE_SIGS = [
   ['florist', 'jago_rooster_king'], ['wildlife_rescuer', 'kenyalang_ubin'],
   // The Social Influencer and the Financial Advisor: an eternal-tier boss each
   // (ascended), a starter boss each, and the rest in between.
-  ['social_influencer', 'fenghuang'], ['social_influencer', 'great_argus_monarch'], ['social_influencer', 'porcelain_tide_queen'],
-  ['social_influencer', 'sentosa_kraken'], ['social_influencer', 'changi_phantom'], ['social_influencer', 'datin_berang'],
-  ['financial_advisor', 'jade_dragon'], ['financial_advisor', 'arowana_emperor'], ['financial_advisor', 'toyol_kingpin'],
+  ['social_influencer', 'rift_tyrant'], ['social_influencer', 'great_argus_monarch'], ['social_influencer', 'eternal_wyrm'],
+  ['social_influencer', 'sentosa_kraken'], ['social_influencer', 'abyssal_oarfish'], ['social_influencer', 'datin_berang'],
+  ['financial_advisor', 'toyol_kingpin'], ['financial_advisor', 'arowana_emperor'], ['financial_advisor', 'singa_of_temasek'],
   ['financial_advisor', 'monsoon_weaver'], ['financial_advisor', 'duyung_queen'], ['financial_advisor', 'biawak_besar'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
