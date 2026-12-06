@@ -1172,6 +1172,7 @@ function stateOf(p) {
       prevAction: null, prevRecipe: null, prevRaw: null, prevClip: null, prevAt: false, prop: null, propFor: null, workCue: null, workClock: null, kite: null,
       swings: 0, lastSk: -1, attackSerial: 0, frameSerial: 0, skillSwing: false, fish: null, caught: null, crossing: null, photoStarted: null,
       blowAt: -1, blowId: null, blowMs: 0, blowShot: false, blowFrom: 0, blowSerial: 0, blowAim: null,
+      blowWeapon: null, blowOffhand: null, blowAbility: null,
       leftBlow: false, firstHitAt: 0, stopMs: 0, hitTimes: [], lookX: null, turnAt: 0, turnMs: 0 };
     _states.set(p, st);
   }
@@ -1354,9 +1355,20 @@ export function heroAnimFrame(game, now) {
   const skillSwing = !!st.prevClip && !p.target;
   const newAttack = serial ? serial !== st.attackSerial : st.lastSk < 0 || sk < st.lastSk - 0.05 || (st.skillSwing && p.target);
   if (!skillSwing && sk >= 0 && newAttack) {
-    st.swings++;
-    const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual, st.swings - 1);
-    startBlow(game, st, clip, now, serial);
+    const aim = p.swingAim || { target: p.target, facing: p.facing, faceX: p.faceX };
+    // At very high attack speeds a single visible motion can carry several
+    // hits. Let its weapon make contact before restarting the wind-up.
+    const sameStrike = st.blowAt >= 0 && !st.leftBlow && st.blowAim.target === aim.target && st.blowAim.faceX === aim.faceX
+      && st.blowWeapon === type && st.blowOffhand === held.offhand && st.blowAbility === p.swingAbility;
+    const contact = Math.max(st.firstHitAt, ...st.hitTimes);
+    if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
+      const variant = st.swings++;
+      const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual, variant);
+      startBlow(game, st, clip, now, serial, aim);
+      st.blowWeapon = type;
+      st.blowOffhand = held.offhand;
+      st.blowAbility = p.swingAbility;
+    }
   }
   st.attackSerial = serial;
   st.lastSk = sk;
@@ -1447,8 +1459,7 @@ const dur = (clip) => (clip.dur === 'tick' ? TICK_MS : clip.dur || 1000);
 // lasts at most 300ms. A blow drawn that way has no time to wind up, and its
 // hitsplat lands before the weapon does. So each attack's clip runs on its own
 // clock: a melee blow is given up to the time until the next attack can come
-// (attacks fall on 300ms combat beats, so never less than one beat; at most
-// BLOW_MAX_MS), and the renderer holds the hitsplat, the sparks and the target's
+// (up to BLOW_MAX_MS), and the renderer holds the hitsplat, sparks and target's
 // flash back to the clip's strike (strikeClock). The game's hit-stop, which
 // fires as the damage is dealt, is played at the strike instead: the clip all
 // but freezes there for as long. Damage and attack speed are untouched.
@@ -1461,14 +1472,14 @@ export function blowMs(game, clip) {
   if (!clip || clip.shot) return base;
   const iv = typeof game.attackInterval === 'function' ? game.attackInterval() : NaN;
   if (!(iv > 0)) return base;
-  return Math.max(base, Math.min(BLOW_MAX_MS, Math.max(1, iv) * COMBAT_BEAT_MS * 0.9));
+  return Math.max(base, Math.min(BLOW_MAX_MS, iv * COMBAT_BEAT_MS * 0.9));
 }
-function startBlow(game, st, id, now, serial) {
+function startBlow(game, st, id, now, serial, aim) {
   const clip = CLIPS[id] || CLIPS.punch;
   st.blowAt = now; st.blowId = id; st.blowShot = !!clip.shot;
   st.blowFrom = st.attackSerial + 1;
   st.blowSerial = serial;
-  st.blowAim = game.player.swingAim || { target: game.player.target, facing: game.player.facing, faceX: game.player.faceX };
+  st.blowAim = aim;
   st.leftBlow = false;
   st.blowMs = blowMs(game, clip);
   st.stopMs = 0;
@@ -1512,12 +1523,12 @@ export function strikeGate(game, now) {
   return st ? (now >= st.firstHitAt ? now - st.firstHitAt : -1) : -1;
 }
 
-/** The on-screen release for this player shot. Shots produced in the same
- *  frame share the visible swing, including rapid attacks grouped in one beat. */
+/** The on-screen release for this player shot. Rapid attacks may share a
+ *  visible swing, while retaining their main and off-hand release order. */
 export function projectileRelease(game, effect) {
   const st = game?.player && _states.get(game.player);
   const serial = effect.attackSerial;
-  if (!st || !st.blowShot || st.blowAt < 0 || !(serial > 0) || serial < st.blowFrom || serial > st.blowSerial) return null;
+  if (!st || !st.blowShot || st.blowAt < 0 || !(serial > 0) || serial < st.blowFrom || serial > st.attackSerial) return null;
   const time = st.hitTimes[effect.shotHand === 'off' ? 1 : 0] ?? st.firstHitAt;
   return { time, serial: st.blowSerial };
 }

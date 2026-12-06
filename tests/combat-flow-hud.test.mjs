@@ -1,26 +1,72 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { COMBAT_BEAT_MS } from '../src/config.js';
 import { Game } from '../src/game/game.js';
 import { activityCaption, recordActivity } from '../src/ui/activitylog.js';
 import { NoticeQueue } from '../src/ui/notices.js';
 import { debuffCaption, foeDebuffs } from '../src/game/debuffs.js';
 
-test('an attack order opens once on entering reach', () => {
-  const foe = { x: 6, y: 2, attackable: true };
-  const player = { x: 2, y: 2, alive: true, attackCooldown: 0, action: { type: 'attack', npc: foe }, stop() {} };
-  let strikes = 0;
-  const game = { player, attackRange: () => 2, doPlayerAttack(target) {
-    assert.equal(target, foe);
-    player.action.opened = true;
-    strikes++;
-  } };
-  const open = Game.prototype._tryOpeningAttack.bind(game);
-  open();
-  assert.equal(strikes, 0);
+function combatClock() {
+  const foe = { x: 6, y: 2, alive: true, attackable: true };
+  const player = {
+    x: 2, y: 2, alive: true, attackCooldown: 0, action: { type: 'attack', npc: foe },
+    path: [], stop() { this.path = []; }, setAction(a) { this.action = a; this.target = a.npc; },
+  };
+  const strikes = [];
+  const game = Object.assign(Object.create(Game.prototype), {
+    player, attackRange: () => 2, attackInterval: () => 100 / COMBAT_BEAT_MS,
+    doPlayerAttack(target) {
+      player.action.opened = true;
+      strikes.push({ target, ability: this.armedAbility });
+      this._resetCooldown(this.attackInterval());
+    },
+  });
+  return { game, player, foe, strikes, step: (ms) => game._combatBeat(ms / COMBAT_BEAT_MS) };
+}
+
+test('attacks start on entering reach, then follow the fractional weapon cooldown', () => {
+  const { player, foe, strikes, step } = combatClock();
+  step(300);
+  assert.equal(strikes.length, 0);
   player.x = 4;
-  open();
-  open();
-  assert.equal(strikes, 1);
+  step(16);
+  assert.equal(strikes.length, 1);
+  assert.equal(strikes[0].target, foe);
+  step(96);
+  assert.equal(strikes.length, 1);
+  step(16);
+  assert.equal(strikes.length, 2, 'fires as soon as the cooldown expires between world beats');
+  step(88);
+  assert.equal(strikes.length, 3, 'keeps the extra 12ms for the next attack');
+});
+
+test('chases stop at weapon reach even while the attack is on cooldown', () => {
+  const { game, foe, player, strikes, step } = combatClock();
+  player.x = 4;
+  player.moving = true;
+  player.path = [{ x: 5, y: 2 }];
+  step(0);
+  game._keepChasing();
+  assert.deepEqual(player.path, []);
+  assert.equal(strikes.length, 1);
+  foe.x = 9;
+  step(600);
+  assert.equal(strikes.length, 1);
+  assert.equal(player.attackCooldown, 0);
+  foe.x = 6;
+  step(16);
+  assert.equal(strikes.length, 2, 'time spent out of reach does not bank extra attacks');
+});
+
+test('an aimed attack ability can power the first strike at the new target', () => {
+  const { game, player, foe, strikes } = combatClock();
+  player.x = 4;
+  player.action = null;
+  game.nearestFoe = () => foe;
+  game.requestAbility = (ab) => { game.armedAbility = ab.id; };
+  game.useSkillAt('power_strike', { x: 1, y: 0 });
+  assert.equal(player.target, foe);
+  assert.deepEqual(strikes, [{ target: foe, ability: 'power_strike' }]);
 });
 
 function abilityQueueGame(abilities) {
