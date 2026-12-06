@@ -112,6 +112,26 @@ test('saves from before a new resource resume next to the former standing and wa
   assert.equal(loaded.resumeTask.kind, 'walk');
 });
 
+test('a saved crop and work target follow a relocated public farm plot', () => {
+  const old = startLegacy();
+  assert.equal(saveGame(old), true);
+  const game = loadGeographic();
+  const plot = game.world.objects.find((o) => o.def.type === 'farm' && o.wasWalkable && o.gatheringOrigin);
+  assert.ok(plot, 'a public plot has a former address');
+  const former = plot.gatheringOrigin;
+  const save = snapshot(game);
+  save.farms = [{ ...former, crop: 'chilli', left: 16, total: 20 }];
+  save.resumeTask = { kind: 'work', id: 'farm_patch', ...former };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+
+  const loaded = loadGeographic();
+  const crop = loaded.world.objectAt(plot.x, plot.y);
+  assert.equal(crop?.crop, 'chilli');
+  assert.equal(crop.growLeft, 16);
+  assert.equal(crop.growTotal, 20);
+  assert.deepEqual(loaded.resumeTask, { kind: 'work', id: 'farm_patch', ...point(plot) });
+});
+
 test('unmapped old arena coordinates fall back safely without losing grave contents', () => {
   const old = startLegacy();
   old._placePlayer(START.x, START.y);

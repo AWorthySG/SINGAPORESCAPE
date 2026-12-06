@@ -57,9 +57,10 @@ for (const layout of ['legacy', 'singapore']) {
     assert.ok(yardTiles.size > KAMPONG_WORKSHOPS.lanes.length, 'open new streets connected to the plaza');
 
     const mapObject = (id, x, y) => {
-      const p = at(x, y), obj = world.objectAt(p.x, p.y);
-      assert.equal(obj?.objId, id, `${id} has its expected address`);
-      assert.ok(world.objectsIn(p.x, p.y, p.x, p.y).includes(obj), `${id} is in the spatial index`);
+      const p = at(x, y), direct = world.objectAt(p.x, p.y);
+      const obj = direct?.objId === id ? direct : world.gatheringNodeAtOrigin(p.x, p.y);
+      assert.equal(obj?.objId, id, `${id} has its expected address or a saved alias`);
+      assert.ok(world.objectsIn(obj.x, obj.y, obj.x, obj.y).includes(obj), `${id} is in the spatial index`);
       return obj;
     };
     for (const [id, x, y] of [
@@ -97,6 +98,15 @@ for (const layout of ['legacy', 'singapore']) {
       ['tinker_bench', tx, ty],
     ];
     const original = [['range', 62, 58], ...Object.values(TRADE_WORKSHOPS).map(({ objId, x, y }) => [objId, x, y])];
+    const apothecary = mapObject('apothecary_table', ...KAMPONG_WORKSHOPS.stations.apothecary_table);
+    const fletching = mapObject('fletching_bench', ...KAMPONG_WORKSHOPS.stations.fletching_bench);
+    assert.deepEqual(coords(apothecary), at(52, 68));
+    assert.deepEqual(coords(fletching), at(55, 68));
+    for (const [x, y] of [[55, 69], [62, 68], [61, 70], [65, 68]]) {
+      const shore = at(x, y);
+      assert.equal(world.objectAt(shore.x, shore.y), null);
+      assert.ok(reachable(shore), 'the workshop and the pond have a clear walk-up');
+    }
     const opened = [];
     g.ui = new Proxy({}, { get: (_ui, method) => (...args) => { if (String(method).startsWith('open')) opened.push([method, ...args]); } });
     for (const [id, x, y] of [...moved, ...original]) {
