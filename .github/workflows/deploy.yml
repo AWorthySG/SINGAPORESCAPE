@@ -41,10 +41,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble static site
-        run: |
-          mkdir -p _site
-          cp -r index.html manifest.webmanifest sw.js styles src assets _site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One script builds what is published (the game bundled with esbuild,
+      # fetched by npx; the source stays unbundled). Release branches run it too.
+      - name: Build static site
+        run: node tools/build-site.mjs
       - uses: actions/configure-pages@v5
         with:
           enablement: true

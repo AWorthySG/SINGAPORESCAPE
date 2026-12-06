@@ -16,7 +16,13 @@ A cosy, original RuneScape-style RPG set on a stylised Singapore, drawn in the
 sticker borders, pastel colours). It runs entirely in the browser:
 
 - Vanilla JavaScript ES modules, HTML5 canvas 2D, plain CSS. **No dependencies,
-  no bundler, no build step.** Don't add any.
+  no bundler, no build step** for the source: `npm start`, the tests and editing
+  all use `src/` and `styles/` exactly as written. Don't add any.
+  **The one exception:** the *published* copy is bundled at deploy time by
+  `tools/build-site.mjs` (esbuild, pinned in that script and fetched by `npx`
+  only while building; nothing from it ships but the bundle). Don't make the
+  source depend on it, don't add runtime dependencies, and don't use it as a
+  reason to add a build step anywhere else.
 - One 400×280-tile world of regions (Kampong Glam is the starting town), 0.6s
   game ticks, OSRS-style XP curve, 17 job classes, life skills, quests, bosses
   with telegraphed signature moves, auto battle, banking, shops, a minimap.
@@ -27,10 +33,30 @@ sticker borders, pastel colours). It runs entirely in the browser:
 ```bash
 npm start            # node serve.mjs -> http://localhost:8080 (ES modules need a server)
 npm test             # node --test tests/*.test.mjs  (Node 22; all tests must pass)
+npm run build        # node tools/build-site.mjs -> _site/, the bundled site that is published
+node serve.mjs --root _site   # serve that build (PORT=8981 node serve.mjs --root _site)
 ```
 
 - Every push to `main` runs the tests and, if they pass, **deploys straight to
   the live site** (`.github/workflows/deploy.yml`). There is no staging.
+- **What is published is `_site/`, built by `node tools/build-site.mjs`**, never
+  a raw copy of the repo. It bundles `src/main.js` into hashed files in `js/`
+  (lazy `import()` modules stay separate chunks), joins the stylesheets into one
+  `styles/site-<hash>.css`, and rewrites `index.html` and `sw.js` to match.
+  Every publish path must call that script: `deploy.yml`, `vercel.json`'s
+  `buildCommand` (the live domain, adventure.a-worthy.com, is served by Vercel)
+  and any release branch (e.g. `codex/pages-release-NNN`) that rewrites
+  `deploy.yml` to publish a pinned commit. In such a workflow the build job
+  must be: `actions/checkout` (with the pinned `ref`), `actions/setup-node`
+  with `node-version: 22`, then `run: node tools/build-site.mjs`, then upload
+  `_site`. Don't go back to `cp -r ... src ... _site/`.
+- Because the bundle lives in `js/`, source code must not build URLs from its
+  own location (`import.meta.url`): use page-relative paths (`'assets/...'`, or
+  `new URL(x, document.baseURI)`). `tests/build-site.test.mjs` checks this, and
+  checks the build itself when esbuild is already cached (it skips otherwise).
+- Keep `index.html`'s modulepreload markers and its
+  `<script type="module" src="src/main.js"></script>` tag as they are: the build
+  finds and replaces them, and fails loudly if they change.
 - So nothing reaches `main` except through a reviewed PR the owner has
   approved. Never push to `main` directly.
 - The tests boot the whole `Game` headlessly (no DOM, no `Image`): rendering

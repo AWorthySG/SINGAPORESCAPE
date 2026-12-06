@@ -7,3 +7,6 @@ node_modules/
 # Local agent tool state and chat exports (per machine, never committed)
 .claude/
 .clawness/
+
+# Built site (node tools/build-site.mjs); published by CI, never committed
+_site/

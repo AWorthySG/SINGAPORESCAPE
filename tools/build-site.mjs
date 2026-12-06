@@ -1,0 +1,145 @@
+// Builds the publishable site in _site/: the one place the game is bundled.
+//
+//   node tools/build-site.mjs              build _site/ (downloads esbuild once via npx)
+//   node tools/build-site.mjs --out dir    build somewhere else
+//   node tools/build-site.mjs --no-assets  leave assets/ out (quick checks, tests)
+//
+// The source stays plain ES modules: `npm start`, the tests and editing all use
+// src/ as it is. Only the published copy is bundled, because the live site
+// otherwise asks for ~450 separate modules (and ~30 stylesheets), which costs a
+// phone several seconds of requests before the title screen can start. Here:
+//  - src/main.js and everything it imports become one minified entry file in
+//    js/ (plus a few chunks for the modules main.js loads later with import(),
+//    and the shared code between them), named by content hash so they can be
+//    cached for good; external source maps sit beside them.
+//  - the stylesheets index.html links are joined, in order, into one minified
+//    styles/site-<hash>.css (in styles/, so their ../assets/ urls still work).
+//  - index.html's module script, modulepreload block and stylesheet links, and
+//    the service worker's precache list, are pointed at those files.
+//
+// Every publish path must run this same script (deploy.yml, vercel.json and any
+// pages-release branch): see AGENTS.md, "Run, test, deploy".
+//
+// esbuild is a build-time tool only, pinned below and fetched by npx; nothing
+// from it reaches players except the bundle it writes. Set ESBUILD_BIN to use
+// an esbuild binary you already have.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const ESBUILD_VERSION = '0.28.2';
+const PRELOAD_START = '<!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->';
+const PRELOAD_END = '<!-- /modulepreload -->';
+const ENTRY_TAG = '<script type="module" src="src/main.js"></script>';
+const STYLE_LINK = /^[ \t]*<link rel="stylesheet" href="(styles\/[\w.-]+\.css)" \/>\r?\n/gm;
+
+/** The command (and leading arguments) that runs esbuild. */
+function esbuildCommand() {
+  if (process.env.ESBUILD_BIN) return [process.env.ESBUILD_BIN];
+  return ['npx', '--yes', `esbuild@${ESBUILD_VERSION}`];
+}
+
+/** True when esbuild can run without a download (used by the test to skip offline). */
+export function esbuildAvailable() {
+  const [cmd, ...pre] = process.env.ESBUILD_BIN ? [process.env.ESBUILD_BIN] : ['npx', '--no-install', `esbuild@${ESBUILD_VERSION}`];
+  const r = spawnSync(cmd, [...pre, '--version'], { encoding: 'utf8', timeout: 20000 });
+  return r.status === 0 && r.stdout.trim() === ESBUILD_VERSION;
+}
+
+function esbuild(args, input) {
+  const [cmd, ...pre] = esbuildCommand();
+  const r = spawnSync(cmd, [...pre, ...args], { cwd: ROOT, input, encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`esbuild failed (${[cmd, ...pre].join(' ')}):\n${r.stderr || r.error}`);
+  return r.stdout;
+}
+
+const hash8 = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+
+/** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
+export function buildSite({ out = join(ROOT, '_site'), assets = true, log = console.log } = {}) {
+  out = resolve(out);
+  if (out === resolve(ROOT)) throw new Error('refusing to build into the repository root');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+
+  // 1. JavaScript: one entry, split only where the source already loads lazily.
+  const meta = join(out, '.esbuild-meta.json');
+  esbuild(['src/main.js', '--bundle', '--format=esm', '--splitting', '--minify', '--sourcemap',
+    '--legal-comments=none', '--log-level=warning', `--outdir=${join(out, 'js')}`,
+    '--entry-names=[name]-[hash]', '--chunk-names=chunk-[hash]', `--metafile=${meta}`]);
+  const outputs = JSON.parse(readFileSync(meta, 'utf8')).outputs;
+  rmSync(meta);
+  const rel = (p) => relative(out, resolve(ROOT, p)).split('\\').join('/');
+  const entryKey = Object.keys(outputs).find((k) => outputs[k].entryPoint === 'src/main.js');
+  if (!entryKey) throw new Error('esbuild wrote no entry for src/main.js');
+  const entry = rel(entryKey);
+  // Chunks the entry imports statically are needed at once: preload them beside it.
+  const eager = outputs[entryKey].imports.filter((i) => i.kind === 'import-statement').map((i) => rel(i.path));
+  const scripts = Object.keys(outputs).filter((k) => k.endsWith('.js')).map(rel);
+
+  // 2. Stylesheets, joined in the page's order and minified.
+  let html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const sheets = [...html.matchAll(STYLE_LINK)].map((m) => m[1]);
+  if (!sheets.length) throw new Error('index.html links no stylesheets in styles/');
+  const joined = sheets.map((s) => `/* ${s} */\n${readFileSync(join(ROOT, s), 'utf8')}`).join('\n');
+  const css = esbuild(['--loader=css', '--minify', '--legal-comments=none', '--log-level=warning'], joined);
+  const cssFile = `styles/site-${hash8(css)}.css`;
+  mkdirSync(join(out, 'styles'), { recursive: true });
+  writeFileSync(join(out, cssFile), css);
+
+  // 3. index.html: the first stylesheet link becomes the joined sheet, the rest go;
+  // the modulepreload block lists the bundle's eager chunks; the entry script moves.
+  let first = true;
+  html = html.replace(STYLE_LINK, (line) => {
+    if (!first) return '';
+    first = false;
+    return line.replace(/href="[^"]+"/, `href="${cssFile}"`);
+  });
+  const a = html.indexOf(PRELOAD_START), b = html.indexOf(PRELOAD_END);
+  if (a < 0 || b < a) throw new Error('index.html has no modulepreload block');
+  const indent = html.slice(html.lastIndexOf('\n', a) + 1, a);
+  const preload = ['<!-- modulepreload: the bundle\'s eager chunks (tools/build-site.mjs) -->',
+    ...eager.map((c) => `<link rel="modulepreload" href="${c}" />`)].join('\n' + indent);
+  html = html.slice(0, a) + preload + html.slice(b + PRELOAD_END.length);
+  if (!html.includes(ENTRY_TAG)) throw new Error(`index.html has no ${ENTRY_TAG}`);
+  html = html.replace(ENTRY_TAG, `<script type="module" src="${entry}"></script>`);
+  if (/<script[^>]+src="src\//.test(html) || html.includes('modulepreload\'; l.href')) {
+    throw new Error('index.html still points at src/ modules after bundling');
+  }
+  writeFileSync(join(out, 'index.html'), html);
+
+  // 4. The service worker's precache list names the bundle and joined sheet
+  // instead of src/main.js and the separate sheets (which are not published).
+  let sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+  const core = sw.match(/const CORE = \[[\s\S]*?\];/);
+  if (!core) throw new Error('sw.js has no CORE precache list');
+  const list = core[0]
+    .replace(/'styles\/[\w.-]+\.css',\s*/g, '')
+    .replace("'src/main.js'", [entry, ...eager, cssFile].map((f) => `'${f}'`).join(', '));
+  if (list.includes('src/')) throw new Error('sw.js CORE list still names src/ files');
+  sw = sw.replace(core[0], list);
+  writeFileSync(join(out, 'sw.js'), sw);
+
+  // 5. Everything else the site serves, unchanged.
+  cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
+  if (assets) cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true });
+
+  const size = (f) => readFileSync(join(out, f)).length;
+  const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
+  log(`_site: ${entry} (${kb(size(entry))}), ${scripts.length - 1} more chunk(s) (${kb(scripts.reduce((n, f) => n + size(f), 0) - size(entry))}), `
+    + `${cssFile} (${kb(size(cssFile))}) from ${sheets.length} sheets`);
+  return { entry, eager, scripts, css: cssFile, sheets };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const at = process.argv.indexOf('--out');
+  try {
+    buildSite({ out: at > 0 ? process.argv[at + 1] : undefined, assets: !process.argv.includes('--no-assets') });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+}

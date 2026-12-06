@@ -1,11 +1,13 @@
 // Minimal zero-dependency static file server for SingaporeScape.
 // Usage: node serve.mjs  (then open http://localhost:8080)
+//        node serve.mjs --root _site   serve the built site (tools/build-site.mjs) instead
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const rootArg = process.argv.indexOf('--root');
+const ROOT = rootArg > 0 ? resolve(process.argv[rootArg + 1]) + sep : fileURLToPath(new URL('.', import.meta.url));
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8080;
 
 const MIME = {
@@ -19,6 +21,8 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
+  '.map': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 const server = createServer(async (req, res) => {
