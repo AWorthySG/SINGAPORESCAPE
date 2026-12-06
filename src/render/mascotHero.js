@@ -7,7 +7,8 @@ import { drawCivilServantShirt, drawFisherVest } from './professionArt.js';
 const images = new Map();
 const CREAM = '#fff5df';
 const INK = '#131d2d';
-const FISHER_PATCH = { x: .215, y: .722, w: .214, h: .052 };
+export const FISHER_FLIP_FLOP_ART = 'assets/icons/fisher-flip-flop.webp';
+const FISHER_PATCH = { x: .19, y: .704, w: .62, h: .102 };
 const CIVIL_POCKET = { cx: .807, cy: .744, w: .155, h: .048 };
 
 /** The single-piece bodies have no limbs. Their matching portraits include hands and feet. */
@@ -15,8 +16,7 @@ export function mascotBodySrc(classId, rear = false) {
   return Object.hasOwn(CLASS_BY_ID, classId) ? `assets/creatures/hero/mascot/${classId}${rear ? '-back' : ''}.webp` : null;
 }
 
-export function loadMascotBody(classId, rear = false) {
-  const src = mascotBodySrc(classId, rear);
+function loadMascotImage(src) {
   if (!src || typeof Image === 'undefined') return null;
   if (!images.has(src)) {
     const img = new Image();
@@ -26,12 +26,25 @@ export function loadMascotBody(classId, rear = false) {
   return images.get(src);
 }
 
+export function loadMascotBody(classId, rear = false) {
+  return loadMascotImage(mascotBodySrc(classId, rear));
+}
+
 export function mascotBodyImage(classId, rear = false) {
   const body = loadMascotBody(classId, rear);
   return body?.complete && body.naturalWidth ? body : null;
 }
 
-function paintFoot(ctx, x, y, angle, slippers) {
+function paintFoot(ctx, x, y, angle, flipFlop) {
+  if (flipFlop?.complete && flipFlop.naturalWidth) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    if (angle > 0) ctx.scale(-1, 1);
+    ctx.drawImage(heroLit(flipFlop), -4.8, -3.2, 9.6, 5.6);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = CREAM;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.35;
@@ -39,15 +52,6 @@ function paintFoot(ctx, x, y, angle, slippers) {
   ctx.ellipse(x, y, 4.15, 1.95, angle, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  if (slippers) {
-    ctx.strokeStyle = '#607b69';
-    ctx.lineWidth = .95;
-    ctx.beginPath();
-    ctx.moveTo(x - 2.6, y - .45 - angle * 2.6);
-    ctx.lineTo(x, y + .7);
-    ctx.lineTo(x + 2.6, y - .45 + angle * 2.6);
-    ctx.stroke();
-  }
 }
 
 export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
@@ -61,9 +65,9 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const bottom = feet - 3.9, x = -w / 2, y = bottom - h;
   const stride = calm ? 0.5 : 0.85;
   const footX = Math.min(w * .17, h * .11);
-  const slippers = opts.jobClass === 'fisher';
-  paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, slippers);
-  paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, slippers);
+  const flipFlop = opts.jobClass === 'fisher' ? loadMascotImage(FISHER_FLIP_FLOP_ART) : null;
+  paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, flipFlop);
+  paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, flipFlop);
   ctx.save();
   heroCarry(ctx, walk, rear);
   const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0));

@@ -6,7 +6,8 @@ import { drawPlayer, heroArtSrc } from '../src/render/sprites.js';
 import { blendHeroFrame, sampleHeroClip } from '../src/render/heroanim.js';
 
 import { CLASSES } from '../src/data/classes.js';
-import { mascotBodySrc } from '../src/render/mascotHero.js';
+import { FISHER_FLIP_FLOP_ART, mascotBodySrc } from '../src/render/mascotHero.js';
+import { FISHER_VEST_ART } from '../src/render/professionArt.js';
 
 // Width, height and alpha flag are stored differently in lossy and lossless WebP.
 function webpInfo(path) {
@@ -48,13 +49,20 @@ test('every playable class draws its mascot on both facings and while using a to
     };
     const facing = { dx: 0, dy: -1 };
     for (const { id } of CLASSES) {
-      assert.ok(drawn(id).includes(mascotBodySrc(id)), id);
-      assert.ok(drawn(id, { facing }).includes(mascotBodySrc(id, true)), id);
+      const front = drawn(id);
+      const rear = drawn(id, { facing });
+      assert.ok(front.includes(mascotBodySrc(id)), id);
+      assert.ok(rear.includes(mascotBodySrc(id, true)), id);
       const anim = sampleHeroClip('woodcut', 0.5, { tool: 'bronze_axe', jobClass: id, low: true });
       const work = drawn(id, { facing, anim });
       assert.ok(work.includes(mascotBodySrc(id)), id);
       assert.ok(work.some((s) => s.endsWith('/item-bronze_axe.webp')), id);
       assert.ok(work.every((s) => !/\/(rig|anim|puppet)\//.test(s)), id);
+      if (id === 'fisher') {
+        for (const layers of [front, rear, work]) assert.equal(layers.filter((src) => src === FISHER_FLIP_FLOP_ART).length, 2);
+        assert.ok(front.includes(FISHER_VEST_ART) && work.includes(FISHER_VEST_ART));
+        assert.ok(!rear.includes(FISHER_VEST_ART));
+      }
     }
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
 });

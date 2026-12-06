@@ -17,7 +17,7 @@ import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { PROFESSION_RIG_CLASSES, drawFisherVest, drawProfessionRig } from './professionArt.js';
+import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
 import { drawMascotHero, mascotBodyImage, mascotBodySrc } from './mascotHero.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
@@ -2395,7 +2395,8 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  return `assets/creatures/hero/${classId}.webp?v=baby-aworthling`;
+  const revision = classId === 'fisher' ? 'fishing-vest' : 'baby-aworthling';
+  return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
 const _heroImg = {};
 function heroImage(style) {
@@ -2735,7 +2736,6 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
         const gait = g ?? (opts.moving ? { phase: t * .007, move: 1 } : undefined);
         heroPuppet(c, pic, w, h, gait, t, calm, rear, () => {
-          if (opts.jobClass === 'fisher') drawFisherVest(c, -w / 2, HERO_ART_FEET - h, w, h, face);
           if (exact && puppet) puppetEquipment(c, opts, rear, rear || anim?.theft ? 1 : 1 - workMix);
           if (!rear && working && workReady && (!exact || (!anim.theft && workMix > 0.01))) {
             const joints = PUPPET_WORK[opts.jobClass];

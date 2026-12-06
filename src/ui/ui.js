@@ -33,7 +33,6 @@ import { personalise } from '../game/memory.js';
 import * as Mercs from '../game/mercenary.js';
 import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../data/perks.js';
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
-import { FISHER_VEST_LOGO, FISHER_VEST_PATCH } from '../render/professionArt.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
@@ -156,12 +155,7 @@ import { isRound, isGunId } from '../game/rounds.js';
 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
-  if (!src) return '';
-  if (classId !== 'fisher') return `<img src="${src}" alt="" width="${size}" height="${size}">`;
-  const { x, y, w, h } = FISHER_VEST_PATCH;
-  return `<span class="fisher-portrait" style="height:${size}px"><img src="${src}" alt="">`
-    + `<span class="fisher-portrait-patch" style="left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%">`
-    + `<img src="${FISHER_VEST_LOGO}" alt=""></span></span>`;
+  return src ? `<img src="${src}" alt="" width="${size}" height="${size}">` : '';
 }
 
 const EQUIP_LAYOUT = [
