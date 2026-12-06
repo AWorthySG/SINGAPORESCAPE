@@ -22,7 +22,7 @@ import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { canvasDpr } from './render/resolution.js';
-import { preloadFx } from './render/fxart.js';
+import { preloadFx, bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 
 const VIEW_TILES = 15;        // tiles shown across the shorter side of the screen, at most
@@ -147,6 +147,9 @@ title.attach(game);
 // The painted critters, particles, banners and plaques (fxart.js): the ones in
 // view load as they're drawn; the rest once the title has finished loading.
 title.later(preloadFx);
+// The boss effects (ground warnings, cast glows: ~2 MB) wait for a boss to be
+// near or to make its entrance; the frame loop looks once a tick until then.
+let bossFxTick = -1;
 // Accounts: background cloud uploads, the Account button on the title, the cloud toast.
 cloud().attach(game);
 import('./ui/accountui.js').then((m) => m.initAccountUi(document.getElementById('splash'))).catch(() => {});
@@ -255,6 +258,7 @@ function frame() {
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
     if (!loadingTitle && !holdWorld) ui.renderMinimap();
+    if (game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
     if (judge) game.fxTrim = governor.frame(now() - t, t, elapsed);

@@ -105,9 +105,48 @@ export function fxLoop(kind, id, t, ms, phase = 0, f = -1) {
   return fxImage(`${k}-${n < 0 ? n + LOOP_FRAMES : n}`);
 }
 
-/** Start loading every picture now, so the first boss banner or title card
- *  doesn't fall back to its plain version while its art downloads. */
-export function preloadFx() { for (const k of fxArt()) fxImage(k); }
+// The boss-only pictures (ground warnings, cast glows, healer beams and the
+// censer chain): about 2 MB, so they wait until a boss is near rather than
+// coming with everything else at the start. Their canvas fallbacks cover the
+// moment they take to arrive.
+export const bossFxArt = () => [...HAZARD_ART.map((k) => `fx-hazard-${k}`), ...BOSS_CAST_ART.map((k) => `fx-${k}`), ...CENSER_CHAIN_ART];
+/** Tiles from a boss at which its effects start loading: a little beyond the
+ *  screen's edge, ten seconds' walk (bosses stand close together in places,
+ *  so a wider ring would load them in the starting town). */
+export const BOSS_FX_RANGE = 18;
+
+/** Start loading every picture now, so the first title card or region banner
+ *  doesn't fall back to its plain version while its art downloads. The boss
+ *  effects are left for preloadBossFx. */
+export function preloadFx() {
+  const later = new Set(bossFxArt());
+  for (const k of fxArt()) if (!later.has(k)) fxImage(k);
+}
+
+/** Whether the boss effects are needed soon: a boss (or world boss) within
+ *  BOSS_FX_RANGE tiles, a boss's entrance under way, or warnings already on
+ *  the ground. Only reads the game, so it runs headless. */
+export function bossFxDue(game) {
+  if (game.hazards?.length || game.cine?.intro) return true;
+  const p = game.player;
+  if (!p) return false;
+  const near = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs || [];
+  for (const n of near) {
+    if (n.alive && (n.def?.boss || n.worldBoss) && Math.abs(n.x - p.x) <= BOSS_FX_RANGE && Math.abs(n.y - p.y) <= BOSS_FX_RANGE) return true;
+  }
+  return false;
+}
+
+let _bossFxAsked = false;
+/** Start loading the boss effects (once). Returns true the first time. */
+export function preloadBossFx() {
+  if (_bossFxAsked) return false;
+  _bossFxAsked = true;
+  for (const k of bossFxArt()) fxImage(k);
+  return true;
+}
+/** Whether preloadBossFx has run. */
+export const bossFxAsked = () => _bossFxAsked;
 
 // Tinted copies of a white picture (the plain butterfly), baked once per colour
 // on a small canvas so drawing one costs no more than any other picture.
