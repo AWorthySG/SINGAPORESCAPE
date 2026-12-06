@@ -3493,38 +3493,47 @@ body.reduce-motion .nl-card { animation: none; }
   #sidepanel.sheet-full:not(.collapsed), #sidepanel.wide.sheet-full:not(.collapsed) { height: 85dvh; }
 }
 /* Battle strip and XP display. Encounter warnings open a row below the life track. */
-body #boss-bar { gap: 6px; padding: 3px 8px 3px 4px; border-radius: 9px; width: min(390px, 64vw); align-items: center; }
+body #boss-bar {
+  --boss-card-scale: 1.2;
+  gap: calc(6px * var(--boss-card-scale));
+  padding: calc(3px * var(--boss-card-scale)) calc(8px * var(--boss-card-scale));
+  border-radius: calc(9px * var(--boss-card-scale));
+  width: min(468px, 64vw);
+  align-items: center;
+}
 body #boss-bar.threat-easy, body #boss-bar.threat-easy.warn { border-color: var(--aw-grass); }
 body #boss-bar.threat-even, body #boss-bar.threat-even.warn { border-color: var(--aw-sun); }
 body #boss-bar.threat-danger, body #boss-bar.threat-danger.warn { border-color: var(--aw-accent); }
 body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait {
-  width: 92px; height: 92px; margin: 0; padding: 0; border-radius: 7px; overflow: hidden; align-self: center;
+  --boss-portrait-edge: 92px;
+  width: calc(var(--boss-portrait-edge) * var(--boss-card-scale)); max-width: 100%; aspect-ratio: 1; height: auto;
+  margin: 0; padding: 0; border-radius: calc(7px * var(--boss-card-scale)); overflow: hidden; align-self: center;
   border: 2px solid var(--aw-ink); box-shadow: none; background: var(--aw-muted);
 }
 body #boss-bar #boss-bar-portrait:focus-visible { outline: 2px solid var(--hud-gold, var(--aw-sun)); outline-offset: 1px; }
 body #boss-bar #boss-bar-portrait .bp-img { border-radius: 0; background-size: 170%; }
-body #boss-bar #boss-bar-portrait .bp-img:not(:empty) { display: grid; place-items: center; color: var(--aw-ink); font-size: var(--fs-sm); font-weight: 900; }
-body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: var(--fs-cap); }
-body #boss-bar.normal { width: min(306px, 56vw); }
-body #boss-bar.normal #boss-bar-portrait { width: 84px; height: 84px; }
+body #boss-bar #boss-bar-portrait .bp-img:not(:empty) { display: grid; place-items: center; color: var(--aw-ink); font-size: calc(var(--fs-sm) * var(--boss-card-scale)); font-weight: 900; }
+body #boss-bar #boss-bar-portrait .bp-badge { top: auto; bottom: 0; left: auto; right: 1px; transform: none; font-size: calc(var(--fs-cap) * var(--boss-card-scale)); }
+body #boss-bar.normal { width: min(368px, 56vw); }
+body #boss-bar.normal #boss-bar-portrait { --boss-portrait-edge: 84px; }
 #boss-bar-main { container: battle-strip / inline-size; }
 #boss-bar-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; margin-bottom: 2px; }
 body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
   display: flex; align-items: baseline; gap: 4px; flex: 1; min-width: 0; margin: 0;
-  text-align: left; font-size: max(13px, var(--fs-xs)); line-height: 1.2; animation: none;
+  text-align: left; font-size: calc(max(13px, var(--fs-xs)) * var(--boss-card-scale)); line-height: 1.2; animation: none;
 }
 #boss-bar-name .bb-name {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
   min-width: 0; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
 }
-#boss-bar-name .bb-lvl { flex: none; white-space: nowrap; font-size: var(--fs-cap); font-weight: 800; color: var(--aw-text-sec); }
+#boss-bar-name .bb-lvl { flex: none; white-space: nowrap; font-size: calc(var(--fs-cap) * var(--boss-card-scale)); font-weight: 800; color: var(--aw-text-sec); }
 #boss-bar-warnings { display: none; }
 #boss-bar.warn #boss-bar-warnings {
   display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 2px;
 }
 #boss-bar-action {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; max-width: 100%;
-  font-size: max(12px, var(--boss-action-size, var(--fs-xs))); font-weight: 900; line-height: 1.25; color: var(--aw-white);
+  font-size: calc(max(12px, var(--boss-action-size, var(--fs-xs))) * var(--boss-card-scale)); font-weight: 900; line-height: 1.25; color: var(--aw-white);
   background: var(--aw-ink); border: 1.5px solid var(--aw-ink); border-radius: 8px; padding: 2px 6px;
 }
 #boss-bar-action[hidden], #boss-bar-action-timer[hidden] { display: none; }
@@ -3543,22 +3552,22 @@ body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
 #boss-bar-vitals {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 7px; align-items: center;
 }
-body #boss-bar #boss-bar-track, body #boss-bar.normal #boss-bar-track { height: 9px; border-radius: 5px; }
+body #boss-bar #boss-bar-track, body #boss-bar.normal #boss-bar-track { height: calc(9px * var(--boss-card-scale)); border-radius: calc(5px * var(--boss-card-scale)); }
 #boss-bar-life {
   flex: none; white-space: nowrap;
-  font-size: max(12px, var(--fs-cap)); font-weight: 900; line-height: 1.1; color: var(--aw-ink); font-variant-numeric: tabular-nums;
+  font-size: calc(max(12px, var(--fs-cap)) * var(--boss-card-scale)); font-weight: 900; line-height: 1.1; color: var(--aw-ink); font-variant-numeric: tabular-nums;
 }
-#boss-bar-cast { display: none; height: 3px; margin-top: 2px; border-radius: 2px; overflow: hidden; background: var(--aw-muted); box-shadow: inset 0 0 0 1px var(--aw-ink-faint); }
+#boss-bar-cast { display: none; height: calc(3px * var(--boss-card-scale)); margin-top: 2px; border-radius: 2px; overflow: hidden; background: var(--aw-muted); box-shadow: inset 0 0 0 1px var(--aw-ink-faint); }
 #boss-bar-cast.on { display: block; }
 #boss-bar-cast i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--aw-sky), var(--aw-sky-deep)); }
 @keyframes bbCast { from { width: var(--bb-from, 0%); } to { width: 100%; } }
 body.reduce-motion #boss-bar.warn { animation: none; }
-@container battle-strip (max-width: 128px) {
+@container battle-strip (max-width: 176px) {
   #boss-bar-vitals { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 540px), (max-height: 500px) {
-  body #boss-bar #boss-bar-portrait { width: 72px; height: 72px; }
-  body #boss-bar.normal #boss-bar-portrait { width: 68px; height: 68px; }
+  body #boss-bar #boss-bar-portrait { --boss-portrait-edge: 72px; }
+  body #boss-bar.normal #boss-bar-portrait { --boss-portrait-edge: 68px; }
 }
 @media (max-width: 540px) and (orientation: portrait) {
   body.boss-on #quest-tracker { font-size: var(--fs-cap); max-height: 92px; overflow: hidden; }
