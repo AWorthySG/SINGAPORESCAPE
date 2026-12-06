@@ -209,6 +209,64 @@ test('Equip best can reorder two dual weapons already worn without swapping thei
   assert.equal(g.equipBest(), 0);
 });
 
+test('the Gear panel’s General outfit carries upgrades when upgrading a parang pair', () => {
+  const g = newGame('corsair'), eq = g.equipment;
+  g.inventory.clear();
+  eq.set('weapon', 'rune_parang');
+  eq.set('shield', 'rune_parang');
+  eq.refines.rune_parang = 15;
+  eq.enchants.rune_parang = [{ stat: 'atkPct', value: 6 }];
+  eq.offRefines.rune_parang = 8;
+  eq.offEnchants.rune_parang = [{ stat: 'haste', value: 3 }];
+  g.inventory.add('dragon_parang', 2);
+
+  const before = eq.serialize();
+  assert.deepEqual([...upgradeSlots(g, 'general')], ['weapon', 'shield']);
+  assert.deepEqual(eq.serialize(), before, 'preview leaves the upgrades on the worn pair');
+  assert.equal(g.equipBest('general'), 2);
+  assert.ok(eq.twinWorn('dragon_parang'));
+  assert.equal(eq.refineLevel('dragon_parang'), 15);
+  assert.equal(eq.refineLevel('dragon_parang', 'off'), 8);
+  assert.deepEqual(eq.enchantLines('dragon_parang'), [{ stat: 'atkPct', value: 6 }]);
+  assert.deepEqual(eq.enchantLines('dragon_parang', 'off'), [{ stat: 'haste', value: 3 }]);
+  assert.equal(eq.refineLevel('rune_parang'), 0);
+  assert.equal(eq.refineLevel('rune_parang', 'off'), 0);
+});
+
+test('the Gear panel carries upgrades when replacing a single parang', () => {
+  const g = newGame('samurai'), eq = g.equipment;
+  g.inventory.clear();
+  eq.set('weapon', 'rune_parang');
+  eq.refines.rune_parang = 15;
+  eq.enchants.rune_parang = [{ stat: 'atkPct', value: 6 }];
+  g.inventory.add('dragon_parang', 1);
+
+  assert.equal(g.equipBest('general'), 1);
+  assert.equal(eq.get('weapon'), 'dragon_parang');
+  assert.equal(eq.refineLevel('dragon_parang'), 15);
+  assert.deepEqual(eq.enchantLines('dragon_parang'), [{ stat: 'atkPct', value: 6 }]);
+  assert.equal(eq.refineLevel('rune_parang'), 0);
+});
+
+test('promoting an existing parang leaves its upgrades in place when equipping a better off-hand', () => {
+  const g = newGame('corsair'), eq = g.equipment;
+  g.inventory.clear();
+  eq.set('weapon', 'bronze_parang');
+  eq.set('shield', 'dragon_parang');
+  eq.refines.bronze_parang = 15;
+  eq.enchants.bronze_parang = [{ stat: 'atkPct', value: 6 }];
+  eq.refines.dragon_parang = 8;
+  g.inventory.add('rune_parang', 1);
+
+  assert.equal(g.equipBest('general'), 2);
+  assert.equal(eq.get('weapon'), 'dragon_parang');
+  assert.equal(eq.get('shield'), 'rune_parang');
+  assert.equal(eq.refineLevel('dragon_parang'), 8);
+  assert.equal(eq.refineLevel('rune_parang'), 15);
+  assert.deepEqual(eq.enchantLines('rune_parang'), [{ stat: 'atkPct', value: 6 }]);
+  assert.equal(eq.refineLevel('bronze_parang'), 0);
+});
+
 test('Equip best carries both retired weapons into a twin pair using the off-hand copy record', () => {
   const g = newGame('corsair');
   g.inventory.clear();

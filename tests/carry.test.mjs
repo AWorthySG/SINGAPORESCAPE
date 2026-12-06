@@ -260,6 +260,64 @@ test('a main-hand upgrade takes the shared glyph when it also stows the twin', (
   assert.deepEqual(g.enchanting.on('rune_parang'), [EMBER]);
 });
 
+test('replacing one of two matching parangs transfers that hand’s upgrades', () => {
+  const g = hero('corsair', 'rune_parang', 'rune_parang');
+  const e = g.equipment, haste = { stat: 'haste', value: 3 };
+  e.refines.rune_parang = MAX_REFINE;
+  e.enchants.rune_parang = [CRIT];
+  e.offRefines.rune_parang = 8;
+  e.offEnchants.rune_parang = [haste];
+  g.enchanting.glyphs.rune_parang = [EMBER];
+
+  assert.equal(gearComparison(g, 'dragon_parang', null, 'weapon').carry.refine.carried, MAX_REFINE);
+  equip(g, 'dragon_parang');
+  assert.equal(e.refineLevel('dragon_parang'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('dragon_parang'), [CRIT]);
+  assert.equal(e.refineLevel('rune_parang', e.copyIn('shield')), 8);
+  assert.deepEqual(e.enchantLines('rune_parang', e.copyIn('shield')), [haste]);
+  assert.deepEqual(g.enchanting.on('rune_parang'), [EMBER]);
+
+  equip(g, 'dragon_parang', { offhand: true });
+  assert.equal(e.refineLevel('dragon_parang'), MAX_REFINE);
+  assert.equal(e.refineLevel('dragon_parang', 'off'), 8);
+  assert.deepEqual(e.enchantLines('dragon_parang', 'off'), [haste]);
+  assert.equal(e.refineLevel('rune_parang'), 0);
+  assert.equal(e.refineLevel('rune_parang', 'off'), 0);
+  assert.deepEqual(g.enchanting.on('dragon_parang'), [EMBER]);
+});
+
+test('matching an existing off-hand parang preserves both sets of upgrades', () => {
+  const g = hero('corsair', 'iron_parang', 'rune_parang');
+  const e = g.equipment, haste = { stat: 'haste', value: 3 };
+  e.refines.iron_parang = MAX_REFINE;
+  e.enchants.iron_parang = [CRIT];
+  e.refines.rune_parang = 8;
+  e.enchants.rune_parang = [haste];
+
+  equip(g, 'rune_parang', { offhand: false });
+  assert.ok(e.twinWorn('rune_parang'));
+  assert.equal(e.refineLevel('rune_parang'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('rune_parang'), [CRIT]);
+  assert.equal(e.refineLevel('rune_parang', 'off'), 8);
+  assert.deepEqual(e.enchantLines('rune_parang', 'off'), [haste]);
+});
+
+test('automatically fitting a second parang carries the previous off-hand’s upgrades', () => {
+  const g = hero('corsair', 'iron_scimitar', 'iron_scimitar');
+  const e = g.equipment;
+  e.refines.iron_scimitar = 12;
+  e.offRefines.iron_scimitar = MAX_REFINE;
+  e.offEnchants.iron_scimitar = [CRIT];
+  g.inventory.add('dragon_parang', 2);
+
+  equip(g, 'dragon_parang');
+  assert.ok(e.twinWorn('dragon_parang'));
+  assert.equal(e.refineLevel('dragon_parang'), 12);
+  assert.equal(e.refineLevel('dragon_parang', 'off'), MAX_REFINE);
+  assert.deepEqual(e.enchantLines('dragon_parang', 'off'), [CRIT]);
+  assert.equal(e.refineLevel('iron_scimitar', 'off'), 0);
+});
+
 test('Equip best carries upgrades over too', () => {
   const g = hero('swordsman', 'iron_sword');
   g.equipment.refines.iron_sword = 8;

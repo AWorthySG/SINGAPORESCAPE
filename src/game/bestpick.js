@@ -2,6 +2,7 @@
 // Equip best weighs the potential of each copy at maximum upgrades.
 // Base comparisons and salvage's current-stat check use the same slot rules.
 import { getItem } from '../data/items.js';
+import { weaponTypeOf } from '../data/classes.js';
 import { spellsFor } from '../data/magic.js';
 import { EventBus } from '../core/events.js';
 import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
@@ -79,7 +80,7 @@ export function applyBestGear(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) {
     if (!game.player.alive) return;
     const plan = purposeGearPlan(game, purpose);
-    applyGearOutfit(game, plan.gear);
+    applyGearOutfit(game, plan.gear, { carryHands: 'parangs' });
     if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
     return;
   }
@@ -131,15 +132,18 @@ function handStock(game, gear) {
 // cost grows with the bag rather than with every permutation of both hands.
 const MAIN_CANDIDATES_PER_TYPE = 3;
 
-function pairedScore(game, main, off, purpose, carryHands) {
+function pairedScore(game, main, off, purpose) {
   const en = game.enchanting, eq = game.equipment;
-  if (!carryHands || !en || (!en.has(eq.get('weapon')) && !en.has(eq.get('shield')))) {
+  const parangsOnly = purpose !== 'legacy';
+  const worn = [eq.get('weapon'), eq.get('shield')];
+  const canCarry = !parangsOnly || [...worn, main.id, off?.id].some((id) => weaponTypeOf(id) === 'parang');
+  if (!canCarry || !en || !worn.some((id) => en.has(id))) {
     return fullyUpgradedHandsScore(game, main, off, purpose);
   }
   const glyphs = en.glyphs, power = en._fx;
   en.glyphs = { ...glyphs };
   try {
-    carryHandUpgrades(eq, { weapon: main, shield: off }, true);
+    carryHandUpgrades(eq, { weapon: main, shield: off }, { glyphsOnly: true, parangsOnly });
     return fullyUpgradedHandsScore(game, main, off, purpose);
   } finally {
     en.glyphs = glyphs;
@@ -159,7 +163,7 @@ function bestHands(game, gear, purpose) {
       const { slot, weaponType } = getItem(main.id).equip;
       if (slot !== 'weapon') continue;
       if (legacy && weaponType !== activeType && !takesMainHand(cls, main.id, active)) continue;
-      const score = pairedScore(game, main, null, purpose, legacy);
+      const score = pairedScore(game, main, null, purpose);
       if (score === -Infinity) continue;
       if (!mainsByType.has(weaponType)) mainsByType.set(weaponType, []);
       mainsByType.get(weaponType).push({ main, score });
@@ -168,7 +172,7 @@ function bestHands(game, gear, purpose) {
     for (const main of (legacy ? [gear.weapon, gear.shield] : [gear.weapon])) {
       if (!main || !mainsByType.has(getItem(main.id).equip?.weaponType)
         || mains.some((candidate) => pieceKey(candidate.main) === pieceKey(main))) continue;
-      mains.push({ main, score: pairedScore(game, main, null, purpose, legacy) });
+      mains.push({ main, score: pairedScore(game, main, null, purpose) });
     }
     let best = {
       weapon: gear.weapon, shield: gear.shield,
@@ -183,7 +187,7 @@ function bestHands(game, gear, purpose) {
         if (legacy && slot !== 'weapon') continue;
         if (slot === 'weapon' && (!canDualPair(main.id, off.id, cls) || takesMainHand(cls, off.id, main.id))) continue;
         if (offhandBlocked(main.id, off.id, cls)) continue;
-        const pairScore = pairedScore(game, main, off, purpose, legacy);
+        const pairScore = pairedScore(game, main, off, purpose);
         if (pairScore > best.score) best = { weapon: main, shield: off, score: pairScore };
       }
     }
@@ -204,7 +208,7 @@ function dualHandPlan(game) {
 function selectPurposeGear(game, purpose) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
-  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) });
+  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carryHands: 'parangs' });
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null;

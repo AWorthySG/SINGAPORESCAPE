@@ -7425,7 +7425,7 @@ export class Game {
   }
 
   /** Use a real spare blade when switching to parangs or restoring an old save. */
-  _fitCorsairParangs() {
+  _fitCorsairParangs(sourceCopy) {
     const eq = this.equipment, main = eq.get('weapon'), cls = this.jobClass;
     if (!corsairParang(main, cls) || eq.isDualWielding()) return;
     let best = -1, rating = -Infinity;
@@ -7434,7 +7434,7 @@ export class Game {
       const score = gearRating(piece.id, eq.itemBonuses(piece.id, eq.copyFor(piece.id, 'shield'), piece.q));
       if (score > rating) { best = index; rating = score; }
     });
-    if (best >= 0) this.equipOffhand(best);
+    if (best >= 0) this.equipItem(best, { offhand: true, sourceCopy });
     else if (eq.get('shield')) this._stowShield(CORSAIR_PARANG_OFFHAND);
   }
 
@@ -7566,7 +7566,8 @@ export class Game {
       ? compareGear(s.id, base.equipment, slot, null, mode) : null;
     // A better piece can take over the old one's upgrades (carry.js),
     // worked out before the swap while the old piece is still the one worn.
-    const carry = planCarry(this.equipment, s.id, slot, q, { upgrade: opts.carryUpgrade });
+    const previousOffCopy = this.equipment.copyIn('shield');
+    const carry = planCarry(this.equipment, s.id, slot, q, { upgrade: opts.carryUpgrade, sourceCopy: opts.sourceCopy });
     this.inventory.removeAt(index, 1);
     const prev = this.equipment.get(slot), prevQ = this.equipment.qualityIn(slot);
     this.equipment.set(slot, s.id, q);
@@ -7587,7 +7588,7 @@ export class Game {
       return;
     }
     // Swapping the main hand off daggers sends an off-hand dagger back to the pack.
-    if (slot === 'weapon' && corsairParang(s.id, this.jobClass)) this._fitCorsairParangs();
+    if (slot === 'weapon' && corsairParang(s.id, this.jobClass)) this._fitCorsairParangs(previousOffCopy);
     const wornOff = this.equipment.get('shield');
     if (slot === 'weapon' && canDualWield(wornOff, this.jobClass) && !canDualPair(s.id, wornOff, this.jobClass)) {
       const offQ = this.equipment.qualityIn('shield');

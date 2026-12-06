@@ -92,7 +92,7 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
     }
     if (blessings) game.activePrayers = new Set(blessings);
     if (plan.changes.length) {
-      if (carryHands) carryHandUpgrades(game.equipment, gear);
+      if (carryHands) carryHandUpgrades(game.equipment, gear, { parangsOnly: carryHands === 'parangs' });
       game.equipment.setOutfit(gear);
     }
   } finally {
@@ -101,8 +101,8 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
   game.saveSoon = true;
 }
 
-/** Reserve exact quality copies before swapping gear. Equip Best can carry
- *  hand upgrades, while choosing a saved outfit keeps its original upgrades. */
+/** Reserve exact quality copies before swapping gear. Equip Best may carry
+ *  all hand upgrades or parang upgrades depending on its mode. */
 export function applyGearOutfit(game, gear, { carryHands = false } = {}) {
   const plan = inspectGearOutfit(game, gear);
   if (!game.player.alive || !plan.ready || !plan.changes.length) return false;
