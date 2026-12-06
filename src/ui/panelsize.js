@@ -1,7 +1,7 @@
 // The side panel's size: how big its window is, so more fits in it without
 // scrolling. On a screen with a mouse the panel's width and its body's height
-// grow in steps, Normal / Large / Extra large / Full height (the whole free
-// right-hand column), or freely by dragging a grip: its left edge for the
+// grow in steps from Normal through Full height to Maximised (as much of the
+// right-hand column as fits), or freely by dragging a grip: its left edge for the
 // width, its top edge for the height, its top-left corner for both. Only the
 // box grows: the text, icons and bag cells keep their size and the views
 // reflow (the bag gets more columns, lists show more rows), which is what the
@@ -15,6 +15,7 @@
 
 /** Height meaning "all the free height" (any window is shorter). */
 export const PANEL_FULL = 9999;
+export const PANEL_MAX_W = 720;   // the widest the side panel can grow
 
 // w: the panel's width, h: its body's height, in px; 0 is Normal's own (the CSS).
 export const PANEL_STEPS = [
@@ -22,8 +23,8 @@ export const PANEL_STEPS = [
   { name: 'Large', w: 400, h: 640 },
   { name: 'Extra large', w: 480, h: 760 },
   { name: 'Full height', w: 520, h: PANEL_FULL },
+  { name: 'Maximised', w: PANEL_MAX_W, h: PANEL_FULL },
 ];
-export const PANEL_MAX_W = 720;   // the widest a drag goes, even on a huge window
 export const PANEL_MIN_H = 240;   // a dragged body never gets shorter than this
 const KEY = 'ss_ui_panel';
 
@@ -59,7 +60,7 @@ export function cleanH(h) {
 
 /** What shows for the choice `size` ({ w, h }) when the window allows `fit`:
  *  { w, h, big, cut }. h 0 leaves Normal's height; `cut` says the window is
- *  too small for the choice (Full height is never cut: it is whatever is free). Pure. */
+ *  too small for the fixed dimensions in the choice. Pure. */
 export function resolvePanelSize(size, fit, baseW = 320) {
   const w = size.w ? Math.min(Math.max(size.w, baseW), fit.w) : baseW;
   const h = size.h ? Math.min(Math.max(size.h, Math.min(PANEL_MIN_H, fit.h)), fit.h) : 0;
@@ -79,7 +80,7 @@ function stepBelow(size) {
   return at;
 }
 
-/** The step after (dir 1) or before (dir -1) `size`. Past Full height `wrap`
+/** The step after (dir 1) or before (dir -1) `size`. Past Maximised `wrap`
  *  goes back to Normal (the Settings chip), otherwise it stays. Pure. */
 export function stepSize(size, dir, wrap = false) {
   const at = stepIndex(size), below = stepBelow(size);
@@ -172,7 +173,11 @@ export class PanelSizer {
     if (typeof document !== 'undefined') document.body?.classList?.toggle('menu-big', this.prefs.t);
     if (this._minus) {
       this._minus.disabled = !r.big;
-      this._plus.disabled = !this._next(1);
+      const next = this._next(1);
+      const title = next ? `Enlarge side panel to ${sizeName(next)}` : 'Side panel is at its maximum size for this window';
+      this._plus.disabled = !next;
+      this._plus.title = title;
+      this._plus.setAttribute('aria-label', title);
     }
     this.onChange?.();
   }
@@ -195,13 +200,15 @@ export class PanelSizer {
     for (let i = 0; i < PANEL_STEPS.length; i++) {
       const next = stepSize(size, dir);
       if (same(next, size)) return null;
-      if (!same(resolvePanelSize(next, fit, baseW), now)) return next;
+      const shown = resolvePanelSize(next, fit, baseW);
+      // Presets narrower than a dragged panel are not steps up.
+      if (!same(shown, now) && (dir < 0 || (shown.w >= now.w && shown.h >= now.h))) return next;
       size = next;
     }
     return null;
   }
 
-  /** One step up or down; `wrap` (Settings) goes from Full height back to Normal. */
+  /** One step up or down; `wrap` (Settings) goes from Maximised back to Normal. */
   step(dir, wrap = false) {
     // The buttons skip steps that look the same here; Settings' chip goes
     // through the names in turn, and round.

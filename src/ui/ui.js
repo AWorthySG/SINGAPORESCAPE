@@ -303,7 +303,7 @@ export class UI {
     this.el.panelMenu = document.getElementById('panel-menu');
     this.el.panelPin = document.getElementById('panel-pin');
     this.el.sidepanel = document.getElementById('sidepanel');
-    // Its window size: Normal / Large / Extra large / Full height, the − / + buttons and the grips (panelsize.js).
+    // Its window size, the − / + buttons and the grips (panelsize.js).
     this.panelSize = new PanelSizer(this.el.sidepanel, this.el.panelHead);
     this._setPanelTitle('inventory');
     if (typeof matchMedia === 'function') {
