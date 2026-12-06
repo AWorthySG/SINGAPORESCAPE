@@ -3544,11 +3544,6 @@ body #boss-bar #boss-bar-name, body #boss-bar.normal #boss-bar-name {
 #boss-bar-action.mk-adds { background: var(--aw-bloom-deep); }
 #boss-bar-action.mk-cast { background: var(--aw-sky-deep); }
 #boss-bar-action:is(.mk-heavy, .mk-hazard) { background: #a43239; }
-#boss-bar-target {
-  flex: 1 1 100%; min-width: 0; color: #fff4df; font-size: var(--fs-cap); font-weight: 900;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
-}
-#boss-bar-target:empty { display: none; }
 #boss-bar-vitals {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 7px; align-items: center;
 }

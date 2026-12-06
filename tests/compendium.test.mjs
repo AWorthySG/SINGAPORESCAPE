@@ -5,6 +5,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { KEYBOARD_GROUPS } from '../src/data/keyboard.js';
 
 import {
@@ -17,6 +18,7 @@ import {
 } from '../src/ui/compendiumui.js';
 import { openCompendium } from '../src/ui/codexui.js';
 import { MASTERY_RANKS } from '../src/game/mastery.js';
+import { DEBUFFS } from '../src/game/debuffs.js';
 import { MAX_REFINE } from '../src/game/refine.js';
 import { QUALITY_ORDER, QUALITY, QUALITY_RULES, rollQualityStep, qualityKey } from '../src/game/loot.js';
 import { PRAYERS } from '../src/data/prayers.js';
@@ -31,7 +33,20 @@ import { REGION_LINES } from '../src/data/regionQuests.js';
 import { ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { mulberry32 } from '../src/game/pets.js';
 
-const strings = (b) => (typeof b === 'string' ? [b] : b.list || (b.tip ? [b.tip] : b.keys ? b.keys.flat() : []));
+const strings = (b) => {
+  if (typeof b === 'string') return [b];
+  if (b.list) return b.list.map((item) => item.text ?? item);
+  return b.tip ? [b.tip] : b.keys?.flat() ?? [];
+};
+
+test('every combat debuff has painted art in the guide and active summary', () => {
+  const effects = DEBUFFS.map((effect) => ({ ...effect, stacks: 2 }));
+  const page = compendiumArticleHTML('combat-debuffs', { name: 'Goblin', effects });
+  for (const { icon, name } of effects) {
+    assert.ok(existsSync(new URL(`../${icon}`, import.meta.url)), `${name} has an asset`);
+    assert.equal(page.split(`src="${icon}"`).length, 3, `${name} appears in the guide and active summary`);
+  }
+});
 
 test('every article has a title, a one-line summary and a body', () => {
   assert.ok(CHAPTERS.length >= 10, 'ten chapters or more');

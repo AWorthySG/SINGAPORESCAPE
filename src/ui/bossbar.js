@@ -127,14 +127,19 @@ export function battleBarFoe(game) {
   return bossBarOpponent(game) || focusedFoe(game);
 }
 
-/** Keep the main encounter portrait visible while identifying a second foe. */
+/** Only a live healer from this boss's current phase gets a second portrait. */
 export function battleBarTarget(game, foe) {
-  if (!foe) return null;
+  const phase = foe?.mech;
+  if (!foe?.def?.boss || phase?.type !== 'adds' || phase.until <= game.tickCount) return null;
+  const isHealer = (n) => n?.alive && n.hp > 0 && n.attackable && phase.adds.includes(n);
   const target = game.player.target;
-  if (target !== foe && target?.alive && target.attackable) return target;
-  const selected = game.worldSelection && game.worldSelection === game.interactTarget ? focusedFoe(game) : null;
-  return selected === foe ? null : selected;
+  if (isHealer(target)) return target;
+  const selected = game.worldSelection === game.interactTarget ? focusedFoe(game) : null;
+  return isHealer(selected) ? selected : null;
 }
+
+const foeKind = (foe) => foe.champion ? 'champion' : foe.def?.boss ? 'boss' : 'normal';
+const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal monster' };
 
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
@@ -142,7 +147,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const armour = bossTypeOf(def);
   const target = battleBarTarget(game, boss);
   return {
-    kind: boss.champion ? 'champion' : def.boss ? 'boss' : 'normal',
+    kind: foeKind(boss),
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     level: `Lv ${def.level || 1}`,
     life: lifeText(boss.hp, boss.maxHp),
@@ -150,7 +155,6 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
     threat,
     warning: encounterWarning(game, boss),
     target: target?.name ?? null,
-    targetChampion: !!target?.champion,
     debuffs: foeDebuffs(game, boss),
     targetDebuffs: target ? foeDebuffs(game, target) : [],
     enraged: !!boss.enraged,
@@ -212,9 +216,10 @@ function renderDebuffGroup(button, name, debuffs) {
     const badge = document.createElement('span');
     badge.className = 'bb-debuff';
     badge.setAttribute('aria-hidden', 'true');
-    const icon = document.createElement('span');
+    const icon = document.createElement('img');
     icon.className = 'bb-debuff-icon';
-    icon.textContent = debuff.icon;
+    icon.src = debuff.icon;
+    icon.alt = '';
     badge.append(icon, debuffCaption(debuff));
     return badge;
   });
@@ -230,7 +235,10 @@ function renderDebuffGroup(button, name, debuffs) {
 
 function renderPortrait(button, foe, owner) {
   const pr = portraitFor(foe.npcId, foe.def);
-  button.setAttribute('aria-label', `Open ${foe.name} in the Monster Codex`);
+  const kind = foeKind(foe);
+  button.dataset.foeKind = kind;
+  button.title = `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
+  button.setAttribute('aria-label', `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
   const img = button.querySelector('.bp-img');
   img.textContent = pr ? '' : 'i';
   img.style.backgroundImage = '';
@@ -240,7 +248,7 @@ function renderPortrait(button, foe, owner) {
   img.style.backgroundPosition = pr ? pr.pos : '';
   img.style.backgroundSize = pr?.size || '';
   img.style.filter = pr?.tint || '';
-  setText(button.querySelector('.bp-badge'), foe.champion ? '★' : foe.def?.boss ? '♛' : '');
+  setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : kind === 'boss' ? '♛' : '');
 }
 
 /** Leave room below the portrait when its text or warnings wrap. */
@@ -268,7 +276,6 @@ export function renderBossBar(ui, boss) {
   }
   const m = bossBarModel(g, boss, b.threat);
   bar.classList.toggle('champion', m.kind === 'champion');
-  bar.classList.toggle('target-champion', m.targetChampion);
   bar.classList.toggle('normal', m.kind === 'normal');
   for (const t of THREATS) bar.classList.toggle(`threat-${t}`, m.threat === t);
   bar.classList.toggle('enraged', m.enraged);
@@ -279,13 +286,12 @@ export function renderBossBar(ui, boss) {
   setText(b.life, m.life);
   const target = battleBarTarget(g, boss);
   b.target?.classList.toggle('hidden', !target);
-  setText(b.targetName, target ? `Target: ${m.target}` : '');
+  setText(b.targetName, m.target ?? '');
   renderDebuffGroup(b.debuffs, boss.name, m.debuffs);
   renderDebuffGroup(b.targetDebuffs, m.target, m.targetDebuffs);
   if (ui._targetPortraitFor !== target) {
     ui._targetPortraitFor = target;
     if (target && b.targetPortrait) {
-      b.targetPortrait.title = `Open ${target.name} in the Monster Codex`;
       renderPortrait(b.targetPortrait, target, () => ui._targetPortraitFor);
     }
   }

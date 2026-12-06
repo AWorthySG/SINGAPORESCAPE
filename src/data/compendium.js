@@ -5,7 +5,7 @@
 // A body is a list of blocks:
 //   'text'                       a paragraph; **bold**, and [[article-id]] or
 //                                [[article-id|words]] for a link to another article
-//   { list: [...] }              a bulleted list (each item marked up the same way)
+//   { list: [...] }              a list of marked-up strings or { text, icon } items
 //   { heading: 'text' }          a subsection heading
 //   { keys: [[key, what], ...] } a table of keys and what they do
 //   { table: { head, rows } }    a table (plain cells)
@@ -553,7 +553,7 @@ export const CHAPTERS = [
           'Debuff badges by the combat portraits show which effects are active. A number on a badge counts its active stacks.',
           ...DEBUFF_GROUPS.flatMap(([group, heading]) => [
             { heading },
-            () => ({ list: DEBUFFS.filter((effect) => effect.group === group).map(({ icon, name, desc }) => `${icon} **${name}**. ${desc}`) }),
+            () => ({ list: DEBUFFS.filter((effect) => effect.group === group).map(({ icon, name, desc }) => ({ icon, text: `**${name}**. ${desc}` })) }),
           ]),
         ],
         see: ['weakness', 'abilities', 'monster-armour', 'enchanting', 'boss-mechanics'],
@@ -695,7 +695,7 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Mechanic', 'What to do', 'Bosses'], rows: mechanicRows() } }),
           { list: [
             `**Safe circle**: red covers the ground round you; step into the small green circle within ${secs(CIRCLE_TICKS)}.`,
-            `**Healing adds**: each mends ${pct(HEAL_FRAC, 1)} of the boss's life every ${secs(HEAL_EVERY)}, up to ${pct(HEAL_CAP)} in all, and fades after ${secs(ADDS_TICKS)}.`,
+            `**Healing adds**: each mends ${pct(HEAL_FRAC, 1)} of the boss's life every ${secs(HEAL_EVERY)}, up to ${pct(HEAL_CAP)} in all, and fades after ${secs(ADDS_TICKS)}. Select or attack a healer to see its portrait below the boss.`,
             `**Interruptible cast**: a ${secs(CAST_TICKS)} cast bar. Any skill or special attack stops it; if it lands it takes ${pct(CAST_HIT)} of your life (never all of it).`,
           ] },
           'No mechanic stuns you or throws you about, and no boss shields itself: every blow you land counts in full. Auto battle turns on healers, interrupts casts and (if you leave it on) dodges the red markers for you.',
@@ -1577,7 +1577,7 @@ export function linksIn(text) {
 function blockStrings(b) {
   if (typeof b === 'string') return [b];
   if (b.heading) return [b.heading];
-  if (b.list) return b.list;
+  if (b.list) return b.list.map((item) => typeof item === 'string' ? item : item.text);
   if (b.tip) return [b.tip];
   if (b.keys) return b.keys.flat();
   if (b.table) return [...(b.table.head || []), ...b.table.rows.flat()].map(String);

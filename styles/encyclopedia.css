@@ -192,6 +192,9 @@
 .cp-active-debuffs p { margin: 0; font-size: var(--fs-sm); }
 .cp-active-debuffs ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .cp-active-debuffs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 6px;
   border: 1px solid var(--aw-ink-faint);
   border-radius: 6px;
@@ -199,6 +202,9 @@
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
+.cp-ul:has(.cp-icon-list-item) { padding: 0; }
+.cp-icon-list-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px; }
+.cp-debuff-art { flex: none; object-fit: contain; }
 /* An item's "As gear" box: its stats as chips, rank, can you wear it, against what you wear. */
 .ency-gearbox { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid #d8c6a0; border-radius: var(--r1); background: var(--paper-grain), var(--paper); }
 .ency-gearbox > .ency-h4 { margin-top: 0; color: #234e47; }
