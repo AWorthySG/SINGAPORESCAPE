@@ -203,12 +203,21 @@ test('drops bounce out of the body in an arc and settle', () => {
   assert.equal(end.k, 1); assert.equal(end.h, 0); assert.equal(end.land, 0);
 });
 
-test('a monster\'s death pops a sticker poof; coins sparkle', () => {
+test('monster and boss defeats skip the poof and keep their sound cues', () => {
   const game = freshGame('swordsman');
   const npc = game.spawnNpc('goblin', game.player.x + 1, game.player.y, { temporary: true, wander: 0 });
   game.cfx.clear();
+  const sounds = [];
+  game.bus.on('sfx', (sound) => sounds.push(sound));
+  game.spawnPoof = () => assert.fail('a defeat spawned a puff');
   game._deathBurst(npc);
-  assert.ok(kinds(game.cfx).has(FX_KIND.POOF) && kinds(game.cfx).has(FX_KIND.STAR));
+  npc.def = { ...npc.def, boss: true };
+  game._deathBurst(npc);
+  assert.equal(game.cfx.live, 0, 'defeats emit no pooled sticker effects');
+  assert.deepEqual(sounds, ['die', 'bossdie']);
+});
+
+test('coins sparkle when they land', () => {
   const fx = new CombatFx();
   fx.coinSparkle(10, 10, 100);
   assert.ok(kinds(fx).has(FX_KIND.TWINKLE));

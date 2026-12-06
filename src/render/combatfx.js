@@ -9,8 +9,8 @@ import { fxFade, fxGlow, fxRing } from './fxdepth.js';
 
 // Combat "feel" effects: an impact for each kind of weapon (slash arcs, blunt
 // rings and dust, arrow punctures, bullet tracers, elemental spell bursts, a
-// whip's crack), cartoon stars on crits, a sticker "poof" when a monster dies,
-// a sparkle as coins land, a ring of light on milestone levels, and a soft
+// whip's crack), cartoon stars on crits, a sparkle as coins land,
+// a ring of light on milestone levels, and a soft
 // pulse at the screen's edges on big hits.
 //
 // Everything lives in one fixed pool of particle slots made up front, so a big
@@ -110,7 +110,7 @@ export function keepLive(arr, cap = Infinity) {
 
 // ---------------- The effect pool ----------------
 // Slot kinds (numbers, so drawing is a cheap switch).
-const RING = 1, SPARK = 2, DOT = 3, CHIP = 4, SWIRL = 5, STAR = 6, ARC = 7, TRACER = 8, POOF = 9, CLOUD = 10, GLOW = 11, RAY = 12, TWINKLE = 13;
+const RING = 1, SPARK = 2, DOT = 3, CHIP = 4, SWIRL = 5, STAR = 6, ARC = 7, TRACER = 8, CLOUD = 10, GLOW = 11, RAY = 12, TWINKLE = 13;
 // Added for juice.js: a lightning crackle, sticker confetti and a rising sticker label.
 const BOLT = 14, CONFETTI = 15, LABEL = 16;
 // A painted effect sticker (fxart.js EFFECT_ART), one picture per slot.
@@ -118,7 +118,7 @@ const STICKER = 17;
 // Wind's hit: a gust spiralling out and unwinding (render/windfx.js draws its flight).
 const GUST = 18;
 /** The slot kinds by name (for the tests and anyone inspecting the pool). */
-export const FX_KIND = { RING, SPARK, DOT, CHIP, SWIRL, STAR, ARC, TRACER, POOF, CLOUD, GLOW, RAY, TWINKLE, BOLT, CONFETTI, LABEL, STICKER, GUST };
+export const FX_KIND = { RING, SPARK, DOT, CHIP, SWIRL, STAR, ARC, TRACER, CLOUD, GLOW, RAY, TWINKLE, BOLT, CONFETTI, LABEL, STICKER, GUST };
 // The shapes an element's pieces can name (elementfx.js).
 const KIND_BY_NAME = { dot: DOT, chip: CHIP, spark: SPARK, cloud: CLOUD, twinkle: TWINKLE, star: STAR, bolt: BOLT, confetti: CONFETTI };
 // Sticker confetti colours: the A-Worthy pastels and white.
@@ -363,19 +363,6 @@ export class CombatFx {
     this._end(opts.delay || 0, !!opts.melee);
   }
 
-  /** A monster pops: a puff of sticker clouds and stars, and a little "POOF!". */
-  deathPoof(x, y, scale = 1, delay = 0) {
-    this._begin();
-    this._burst(CLOUD, x, y, this._n(6), 0.05 * scale, 520, '#ffffff', { size: 5 * scale, up: -0.015, drag: 0.98 });
-    this._burst(STAR, x, y, this._n(5), 0.11 * scale, 620, GOLD, { up: -0.05, g: 0.0002, spin: 0.02, size: 4.5 * scale });
-    // ...then sticker confetti and a white ring, so a kill reads as a little celebration.
-    this.ring(x, y, 4 * scale, 22 * scale, 300, '#ffffff', 3.5);
-    this.confetti(x, y - 4, Math.round(10 * Math.min(1.6, scale)), scale);
-    const p = this._take(POOF, x, y - 10 * scale, 760, INK);
-    p.size = Math.min(1.8, scale); p.vy = -0.02;
-    this._end(delay);
-  }
-
   /** A monster coming back: a flat ring of dust spreading from its feet, a few
    *  specks of earth kicked out sideways and (not on low graphics) two small glints. */
   spawnPuff(x, y, scale = 1) {
@@ -603,20 +590,6 @@ export class CombatFx {
           ctx.globalAlpha = fade * 0.95;
           ctx.fillStyle = s.col; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.stroke();
-          break;
-        }
-        case POOF: {
-          // A white sticker label: pops up big, settles, then fades.
-          const pop = t < 0.18 ? 0.4 + (t / 0.18) * 0.75 : t < 0.3 ? 1.15 - (t - 0.18) / 0.12 * 0.15 : 1;
-          ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
-          ctx.save(); ctx.translate(x, y); ctx.scale(pop * s.size, pop * s.size); ctx.rotate(-0.12);
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(-17, -7.5, 34, 15, 7.5); else ctx.rect(-17, -7.5, 34, 15);
-          ctx.fill(); ctx.stroke();
-          ctx.fillStyle = INK; ctx.font = 'bold 10px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('POOF!', 0, 0.5);
-          ctx.restore();
           break;
         }
         case GLOW: {
@@ -912,15 +885,6 @@ export function hitsplatFx(game, entity, dmg, opts = {}) {
     fx.critStars(b.x, b.y - 6, { big: big || game._pendingCrit >= 4, delay: b.melee ? 0 : b.delay, melee: b.melee });
   }
   if ((big || (opts.crit && game._pendingCrit >= 4)) && !game.reduceMotion) fx.pulse('big', big ? 0.9 : 0.6);
-}
-
-/** A monster's death: the sticker poof as its fall ends (from _deathBurst). */
-export function deathFx(game, npc) {
-  const fx = game.cfx;
-  if (!fx || !npc?.renderCenter) return;
-  fx.low = lowOf(game);
-  const c = npc.renderCenter(), sc = npc.def?.scale || 1;
-  fx.deathPoof(c.x, c.y - 6 * sc, Math.min(2, 0.85 + sc * 0.25 + (npc.def?.boss ? 0.4 : 0)), 260);
 }
 
 /** First sight of a fresh drop (from the renderer): coins sparkle as they land. */

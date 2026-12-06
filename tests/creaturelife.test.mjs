@@ -43,7 +43,7 @@ test('species habits: day creatures, night creatures, prey and packs', () => {
   assert.ok(t('monitor_lizard').basks, 'lizards bask');
 });
 
-test('a day creature dozes off at night: no aggro, a Zzz, and wakes when hit', () => {
+test('a day creature sleeps quietly without aggro and wakes when hit', () => {
   const g = setup();
   const p = g.player;
   g.playMs = MIDNIGHT;
@@ -57,10 +57,11 @@ test('a day creature dozes off at night: no aggro, a Zzz, and wakes when hit', (
   dog.x = dog.tx = dog.spawnX; dog.y = dog.ty = dog.spawnY; dog.stopNow?.();
   assert.ok(until(g, () => isAsleep(dog) || dog.target, 80) >= 0);
   assert.ok(isAsleep(dog) && !dog.target, 'it fell asleep before noticing you');
-  let zzz = false;
-  for (let i = 0; i < 30; i++) { g.update(600); zzz ||= dog.chatTimer > 0 && dog.chatText === SLEEP_LINE; }
+  for (let i = 0; i < 30; i++) {
+    g.update(600);
+    assert.ok(dog.chatTimer <= 0 || dog.chatText !== SLEEP_LINE, 'no sleep bubble');
+  }
   assert.ok(isAsleep(dog) && !dog.target, 'asleep, it leaves you be while you stand three tiles away');
-  assert.ok(zzz, 'it shows a Zzz...');
   assert.equal(dog.x, dog.spawnX, 'it stands still while asleep');
   lifePose(dog, 0);
   const pose = lifePose(dog, 1000);
