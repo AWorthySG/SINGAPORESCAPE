@@ -2,6 +2,7 @@ import { ITEMS } from '../data/items.js';
 import { PRAYER_BY_ID } from '../data/prayers.js';
 import { trimBlessings } from './blessings.js';
 import { EQUIP_SLOTS, canDualPair } from './equipment.js';
+import { carryHandUpgrades } from './carry.js';
 import { gearRequirements } from './gearcomparison.js';
 import { validQuality } from './loot.js';
 
@@ -78,7 +79,7 @@ export function inspectLoadout(game, loadout) {
   return { ...plan, blessings, blessingsFit, ready: blessingsFit && plan.ready };
 }
 
-function changeOutfit(game, gear, plan, blessings) {
+function changeOutfit(game, gear, plan, blessings, carryHands = false) {
   const held = game.inventory.hold();
   try {
     for (const slot of plan.changes) {
@@ -90,19 +91,22 @@ function changeOutfit(game, gear, plan, blessings) {
       if (piece) game.inventory.remove(piece.id, 1, piece.q);
     }
     if (blessings) game.activePrayers = new Set(blessings);
-    if (plan.changes.length) game.equipment.setOutfit(gear);
+    if (plan.changes.length) {
+      if (carryHands) carryHandUpgrades(game.equipment, gear);
+      game.equipment.setOutfit(gear);
+    }
   } finally {
     if (held) game.inventory.release();
   }
   game.saveSoon = true;
 }
 
-/** Reserve exact quality copies before swapping. Upgrades stay with the
- *  pieces and a gear-only change leaves the active blessings alone. */
-export function applyGearOutfit(game, gear) {
+/** Reserve exact quality copies before swapping gear. Equip Best can carry
+ *  hand upgrades, while choosing a saved outfit keeps its original upgrades. */
+export function applyGearOutfit(game, gear, { carryHands = false } = {}) {
   const plan = inspectGearOutfit(game, gear);
   if (!game.player.alive || !plan.ready || !plan.changes.length) return false;
-  changeOutfit(game, gear, plan);
+  changeOutfit(game, gear, plan, null, carryHands);
   return true;
 }
 

@@ -345,7 +345,7 @@ export function fullyUpgradedScore(game, slot, id, q = null, purpose = 'legacy')
  *  let the main hand reconsider with the off-hand's chosen lines in place. */
 export function fullyUpgradedHandsScore(game, main, off, purpose) {
   return tryOn(game, 'weapon', main.id, main.q, () => tryOn(game, 'shield', off?.id, off?.q, () => {
-    if (!canAttack(game, game.combatMode())) return -Infinity;
+    if (purpose !== 'legacy' && !canAttack(game, game.combatMode())) return -Infinity;
     if (!off) return fullyUpgradedScore(game, 'weapon', main.id, main.q, purpose);
     return projectUpgrades(game, 'weapon', main.id, (mainLines) => projectUpgrades(game, 'shield', off.id, (offLines) => {
       if (mainLines) bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose, true);

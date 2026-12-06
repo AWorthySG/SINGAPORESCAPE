@@ -8,7 +8,7 @@ import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, take
 import { Inventory } from './inventory.js';
 import { gearRating, weaponStyle } from './gear.js';
 import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearScore } from './gearscore.js';
-import { scoreAfterCarry } from './carry.js';
+import { carryHandUpgrades, scoreAfterCarry } from './carry.js';
 import { applyGearOutfit } from './loadouts.js';
 import { currentSpell } from './statsheet.js';
 import { bestRoundsIdx, isGunId, loadBestRounds } from './rounds.js';
@@ -63,11 +63,18 @@ export function pickGain(game, s, basis = 'potential') {
   return primary;
 }
 
-/** Does this copy win in a compatible slot? */
-export const wouldWear = (game, s, basis) => (pickGain(game, s, basis)?.rank || 0) > 0;
+/** Does this copy win in a compatible slot or complete a stronger pair? */
+export function wouldWear(game, s, basis) {
+  if ((pickGain(game, s, basis)?.rank || 0) > 0) return true;
+  const eq = game.equipment, main = eq.get('weapon');
+  if (basis === 'current' || !s || !canDualPair(s.id, main, game.jobClass) || !game._canEquipNow?.(s.id)) return false;
+  const hands = dualHandPlan(game);
+  return ['weapon', 'shield'].some((slot) => hands[slot] && pieceKey(hands[slot]) === pieceKey(s)
+    && (hands[slot].id !== eq.get(slot) || (hands[slot].q || null) !== eq.qualityIn(slot)));
+}
 
-/** Put on one improvement at a time, with both hands scored as worn.
- *  Main-hand and armour picks go first so their swaps can free up a new off-hand choice. */
+/** Equip armour one slot at a time, then choose both hands together for a
+ *  dual wielder. That also makes the weapon freed by a swap available. */
 export function applyBestGear(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) {
     if (!game.player.alive) return;
@@ -79,7 +86,10 @@ export function applyBestGear(game, purpose) {
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null, off = null;
+    const paired = canDualWield(game.equipment.get('weapon'), game.jobClass);
     game.inventory.slots.forEach((s, index) => {
+      const slot = s && getItem(s.id).equip?.slot;
+      if (paired && (slot === 'weapon' || slot === 'shield')) return;
       const p = pickGain(game, s);
       if (!p || p.rank <= 0) return;
       if (p.offhand) {
@@ -90,6 +100,10 @@ export function applyBestGear(game, purpose) {
     if (!pick) break;
     game.equipItem(pick.index, { offhand: !!pick.offhand, quiet: true, carryUpgrade: pick.gain > 0 });
     if (pick.slot === 'weapon' && isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  }
+  if (canDualWield(game.equipment.get('weapon'), game.jobClass)) {
+    const gear = currentOutfit(game.equipment);
+    applyGearOutfit(game, { ...gear, ...dualHandPlan(game) }, { carryHands: true });
   }
 }
 
@@ -117,7 +131,25 @@ function handStock(game, gear) {
 // cost grows with the bag rather than with every permutation of both hands.
 const MAIN_CANDIDATES_PER_TYPE = 3;
 
+function pairedScore(game, main, off, purpose, carryHands) {
+  const en = game.enchanting, eq = game.equipment;
+  if (!carryHands || !en || (!en.has(eq.get('weapon')) && !en.has(eq.get('shield')))) {
+    return fullyUpgradedHandsScore(game, main, off, purpose);
+  }
+  const glyphs = en.glyphs, power = en._fx;
+  en.glyphs = { ...glyphs };
+  try {
+    carryHandUpgrades(eq, { weapon: main, shield: off }, true);
+    return fullyUpgradedHandsScore(game, main, off, purpose);
+  } finally {
+    en.glyphs = glyphs;
+    en._fx = power;
+  }
+}
+
 function bestHands(game, gear, purpose) {
+  const legacy = purpose === 'legacy', cls = game.jobClass;
+  const active = gear.weapon?.id, activeType = active && getItem(active).equip?.weaponType;
   const stock = handStock(game, gear), eq = game.equipment, originalAmmo = eq.ammo;
   const rounds = game.inventory.slotAt(bestRoundsIdx(game.inventory));
   if (rounds && (!originalAmmo?.qty || getItem(rounds.id).roundStr > getItem(originalAmmo.id).roundStr)) eq.ammo = rounds;
@@ -126,28 +158,32 @@ function bestHands(game, gear, purpose) {
     for (const main of stock) {
       const { slot, weaponType } = getItem(main.id).equip;
       if (slot !== 'weapon') continue;
-      const score = fullyUpgradedHandsScore(game, main, null, purpose);
+      if (legacy && weaponType !== activeType && !takesMainHand(cls, main.id, active)) continue;
+      const score = pairedScore(game, main, null, purpose, legacy);
       if (score === -Infinity) continue;
       if (!mainsByType.has(weaponType)) mainsByType.set(weaponType, []);
       mainsByType.get(weaponType).push({ main, score });
     }
     const mains = [...mainsByType.values()].flatMap((list) => list.sort((a, b) => b.score - a.score).slice(0, MAIN_CANDIDATES_PER_TYPE));
-    if (gear.weapon && !mains.some(({ main }) => pieceKey(main) === pieceKey(gear.weapon))) {
-      const score = fullyUpgradedHandsScore(game, gear.weapon, null, purpose);
-      if (score > -Infinity) mains.push({ main: gear.weapon, score });
+    for (const main of (legacy ? [gear.weapon, gear.shield] : [gear.weapon])) {
+      if (!main || !mainsByType.has(getItem(main.id).equip?.weaponType)
+        || mains.some((candidate) => pieceKey(candidate.main) === pieceKey(main))) continue;
+      mains.push({ main, score: pairedScore(game, main, null, purpose, legacy) });
     }
     let best = {
       weapon: gear.weapon, shield: gear.shield,
-      score: gear.weapon ? fullyUpgradedHandsScore(game, gear.weapon, gear.shield, purpose) : -Infinity,
+      score: active && !takesMainHand(cls, gear.shield?.id, active)
+        ? fullyUpgradedHandsScore(game, gear.weapon, gear.shield, purpose) : -Infinity,
     };
     for (const { main, score } of mains) {
       if (score > best.score) best = { weapon: main, shield: null, score };
       for (const off of stock) {
         if (pieceKey(main) === pieceKey(off) && off.qty < 2) continue;
         const { slot } = getItem(off.id).equip;
-        if (slot === 'weapon' && (!canDualPair(main.id, off.id, game.jobClass) || takesMainHand(game.jobClass, off.id, main.id))) continue;
-        if (offhandBlocked(main.id, off.id, game.jobClass)) continue;
-        const pairScore = fullyUpgradedHandsScore(game, main, off, purpose);
+        if (legacy && slot !== 'weapon') continue;
+        if (slot === 'weapon' && (!canDualPair(main.id, off.id, cls) || takesMainHand(cls, off.id, main.id))) continue;
+        if (offhandBlocked(main.id, off.id, cls)) continue;
+        const pairScore = pairedScore(game, main, off, purpose, legacy);
         if (pairScore > best.score) best = { weapon: main, shield: off, score: pairScore };
       }
     }
@@ -155,6 +191,14 @@ function bestHands(game, gear, purpose) {
   } finally {
     eq.ammo = originalAmmo;
   }
+}
+
+function dualHandPlan(game) {
+  const key = upgradeKey(game), old = game._dualHandPlan;
+  if (old?.key === key) return old.hands;
+  const hands = bestHands(game, currentOutfit(game.equipment), 'legacy');
+  game._dualHandPlan = { key, hands };
+  return hands;
 }
 
 function selectPurposeGear(game, purpose) {

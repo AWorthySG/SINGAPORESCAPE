@@ -1,5 +1,5 @@
 import { getItem } from '../data/items.js';
-import { EQUIP_SLOTS } from './equipment.js';
+import { EQUIP_SLOTS, canDualPair } from './equipment.js';
 import { MAX_ENCHANTS, ENCHANT_STEP, enchantPool, enchantLabel } from './mastery.js';
 import { refineTag } from './refine.js';
 import { compareGear, gearRating, weaponStyle } from './gear.js';
@@ -85,7 +85,7 @@ function planEnchantCarry(oldId, newId, oldLines, newLines) {
  *  are each null when that part doesn't move. `upgrade` allows Equip best to
  *  try carry on a compatible swap whose merit is decided by its own score.
  *  A save migration can convert the class of a piece in the same slot. */
-export function planCarry(equipment, newId, slot, q = null, { upgrade = false, classConversion = false } = {}) {
+export function planCarry(equipment, newId, slot, q = null, { upgrade = false, classConversion = false, hands = null } = {}) {
   const oldId = equipment.get(slot);
   if (!isBetterPiece(newId, oldId, equipment, slot, q, upgrade)) {
     if (!classConversion || !oldId || !newId || oldId === newId) return null;
@@ -93,17 +93,35 @@ export function planCarry(equipment, newId, slot, q = null, { upgrade = false, c
     if (!old?.bonuses || !incoming?.bonuses || old.slot !== incoming.slot) return null;
   }
   // Which record each side reads: the old piece as worn now, the new one once worn there.
-  const fromCopy = equipment.copyIn?.(slot) || 'main', toCopy = equipment.copyFor?.(newId, slot) || 'main';
+  const classId = equipment.game?.jobClass;
+  const fromCopy = equipment.copyIn?.(slot) || 'main';
+  const toCopy = hands ? (slot === 'shield' && hands.weapon?.id === newId && canDualPair(newId, newId, classId) ? 'off' : 'main')
+    : equipment.copyFor?.(newId, slot) || 'main';
   // Glyphs and the main refine/enchant record stay in use if the other hand wears a copy.
-  const stillWorn = EQUIP_SLOTS.some((s) => s !== slot && equipment.get(s) === oldId
-    && !(s === 'shield' && slot === 'weapon' && stowsOffhand(newId, oldId, equipment.game?.jobClass)));
+  const stillWorn = EQUIP_SLOTS.some((s) => s !== slot && (hands && (s === 'weapon' || s === 'shield')
+    ? hands[s]?.id === oldId
+    : equipment.get(s) === oldId && !(s === 'shield' && slot === 'weapon' && stowsOffhand(newId, oldId, classId))));
   if (stillWorn && fromCopy === 'main') return null;
   const from = equipment.refineLevel(oldId, fromCopy), own = equipment.refineLevel(newId, toCopy);
   const refine = from > own ? { carried: from, oldLeft: own } : null;
   const enchants = planEnchantCarry(oldId, newId, equipment.enchantLines(oldId, fromCopy), equipment.enchantLines(newId, toCopy));
-  const glyphs = stillWorn ? null : planGlyphCarry(equipment.game?.enchanting, oldId, newId);
+  // A retired twin pair sends its shared glyphs with the main hand only.
+  const glyphs = stillWorn || (hands && fromCopy === 'off') ? null : planGlyphCarry(equipment.game?.enchanting, oldId, newId);
   if (!refine && !enchants && !glyphs) return null;
   return { from: oldId, to: newId, slot, fromCopy, toCopy, refine, enchants, glyphs };
+}
+
+/** Keep transfers attached to the two final hands, including their twin-copy
+ *  records. The selector only projects glyphs because it supplies ★15 and
+ *  projected enchantments itself. */
+export function carryHandUpgrades(equipment, hands, glyphsOnly = false) {
+  for (const slot of ['weapon', 'shield']) {
+    const piece = hands[slot];
+    if (!piece || (glyphsOnly && !equipment.game?.enchanting?.has(equipment.get(slot)))) continue;
+    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade: true, hands });
+    if (!plan || (glyphsOnly && !plan.glyphs)) continue;
+    applyCarry(equipment, glyphsOnly ? { ...plan, refine: null, enchants: null } : plan, { quiet: true });
+  }
 }
 
 /** How `score(newId)` would come out once the upgrades a swap into `slot`
