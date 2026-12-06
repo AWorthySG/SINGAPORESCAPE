@@ -79,7 +79,7 @@ export function applyBestGear(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) {
     if (!game.player.alive) return;
     const plan = purposeGearPlan(game, purpose);
-    applyGearOutfit(game, plan.gear);
+    applyGearOutfit(game, plan.gear, { carryHands: 'parangs' });
     if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
     return;
   }
@@ -204,7 +204,7 @@ function dualHandPlan(game) {
 function selectPurposeGear(game, purpose) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
-  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) });
+  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carryHands: 'parangs' });
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null;
