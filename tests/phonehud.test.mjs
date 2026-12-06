@@ -44,15 +44,14 @@ test('the touch layout keeps the log, the map dock and the sheet clear of their 
   assert.ok(openBottom >= slotBottom + slotSize + 4, 'open log clears the food slot');
   const peekGap = px(/#chatbox\.collapsed:has\(#chat-peek:not\(:empty\)\) \{[^}]*var\(--hud-right\) - (\d+)px\)\)/);
   assert.ok(peekGap >= slotRight + slotSize + 4, 'log preview stops short of the food slot');
-  // Landscape puts the open log back on its own line (the slot is far right there).
+  // The landscape layout keeps the folded log near the joystick and lifts the reading area above it.
   assert.match(touch, /bottom: var\(--hud-log-bottom\);\s+\/\* the food slot is over on the right here \*\//);
   // A two-line area name in the dock moves the row below it down.
   assert.match(touch, /#game-root:has\(#minimap-panel:not\(\.collapsed\) #minimap-region\.long\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px\); \}/);
   // A full-height phone sheet hides what it would cut in half.
   assert.match(touch, /#game-root:has\(#sidepanel\.sheet-full:not\(\.collapsed\)\) :is\(#minimap-dock, #quest-tracker, #wave-hud\) \{ visibility: hidden;/);
-  // The slim log tabs keep a 44px tap.
+  // The open log has full-size tap targets and sits above the joystick in landscape.
   const info = read('styles/hud-information.css');
-  const tab = px(/#game-root #chatbox \.chat-tab \{ min-height: (\d+)px; \}/, info);
-  const grow = info.match(/#game-root #chatbox \.chat-tab::before \{ content: ""; position: absolute; inset: -(\d+)px 0 -(\d+)px; \}/);
-  assert.ok(grow && tab + Number(grow[1]) + Number(grow[2]) >= 44);
+  assert.match(info, /#game-root #chatbox :is\(#chat-pin, #chat-size, \.chat-tab, #chat-latest:not\(\[hidden\]\)\) \{ min-width: 44px; min-height: 44px; \}/);
+  assert.match(info, /--log-open-bottom: calc\(var\(--pad-b\) \+ var\(--hud-stick\) \+ 8px\);/);
 });

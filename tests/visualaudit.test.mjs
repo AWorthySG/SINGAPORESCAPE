@@ -98,7 +98,11 @@ test('wide mouse layouts give the log and menu more room beside the combat dock'
   assert.match(desktop, /--dock-panel-w: var\(--panel-w\);/);
   assert.match(desktop, /max-width: calc\(var\(--dock-left\) - var\(--dock-edge\) - 10px\);/);
   assert.match(panels, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #sidepanel #panel-tabs \\{\\s*--panel-tab-icon-size: 34px;`));
-  assert.match(log, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #chatbox:not\\(\\.collapsed\\):not\\(\\.quiet\\) \\{ width: 470px; height: 200px;`));
+  assert.match(log, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #chatbox:not\\(\\.collapsed\\):not\\(\\.quiet\\) \\{ width: 540px; height: clamp\\(244px, 34dvh, 310px\\);`));
+  assert.match(log, /--log-side-room: calc\(var\(--dock-left\) - var\(--dock-edge\) - 10px\);/);
+  assert.match(log, /--log-above-dock: max\(0, sign\(360px - var\(--log-side-room\)\)\);/);
+  assert.match(log, /--log-open-bottom: calc\(var\(--dock-bottom\) \+ \(var\(--log-dock-height, 178px\) \+ 8px\) \* var\(--log-above-dock\)\);/);
+  assert.match(read('index.html'), /id="chat-tabs">[\s\S]*?id="chat-latest"[^>]* hidden>/);
 });
 
 test('combat control colours keep text and button outlines readable in every state', () => {
