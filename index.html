@@ -2,6 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- old-address forward: keep first (tests/oldforward.test.mjs) -->
+  <script>
+  // The old github.io address sends players to the game's new home before the
+  // page asks for anything else, so an old link never downloads the game twice.
+  // It does what forwardToNewHome (src/game/transfer.js) does, which stays as
+  // the fallback: this browser's save goes along in the #transfer= link. A link
+  // that brings a save in (#transfer=) is left to the game, as before.
+  (function (loc, store) {
+    if (loc.hostname !== 'aworthysg.github.io' || /^#transfer=/.test(loc.hash)) return;
+    var code = '';
+    try {
+      var raw = store.getItem('singaporescape:save:v1');
+      if (raw) {
+        // A save code, as save.js makes it: UTF-8 bytes in base64, then an FNV-1a checksum.
+        var bytes = new TextEncoder().encode(raw), bin = '', h = 0x811c9dc5;
+        for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        var b64 = btoa(bin);
+        for (var j = 0; j < b64.length; j++) { h ^= b64.charCodeAt(j); h = Math.imul(h, 0x01000193); }
+        code = 'AWA1:' + b64 + ':' + ('0000000' + (h >>> 0).toString(16)).slice(-8);
+      }
+    } catch (e) { code = ''; }
+    try { loc.replace('https://adventure.a-worthy.com/' + (code ? '#transfer=' + encodeURIComponent(code) : '')); } catch (e) { return; }
+    // The rest of this page becomes plain (hidden) text: no stylesheets, modules
+    // or pictures are asked for while the browser goes.
+    document.write('<plaintext hidden>');
+  })(location, (function () { try { return localStorage; } catch (e) { return { getItem: function () { return null; } }; } })());
+  </script>
+  <!-- /old-address forward -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>A-Worthy Adventure – your cosy kampong adventure</title>
   <!-- Sharing: how the game looks when its link is posted (Open Graph and X/Twitter cards). -->
@@ -91,6 +119,7 @@
     'src/ui/links.js',
     'src/ui/keyboard.js',
     'src/render/governor.js',
+    'src/render/resolution.js',
     'src/render/fxart.js',
     'src/render/namepill.js',
     'src/game/firstjourney.js',
@@ -264,7 +293,6 @@
     'src/ui/reputationui.js',
     'src/game/memory.js',
     'src/render/sprites.js',
-    'src/render/professionArt.js',
     'src/game/wayfinding.js',
     'src/ui/inventorytypes.js',
     'src/game/skillguide.js',
@@ -397,6 +425,7 @@
     'src/game/living.js',
     'src/game/bankkeep.js',
     'src/render/mascotHero.js',
+    'src/render/professionArt.js',
     'src/ui/cosytitle.js',
     'src/game/encyclopedia.js',
     'src/ui/taskreturn.js',
