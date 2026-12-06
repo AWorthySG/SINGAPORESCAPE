@@ -18,7 +18,7 @@ import {
 } from '../src/ui/compendiumui.js';
 import { openCompendium } from '../src/ui/codexui.js';
 import { MASTERY_RANKS } from '../src/game/mastery.js';
-import { DEBUFFS } from '../src/game/debuffs.js';
+import { DEBUFFS, debuffTooltip } from '../src/game/debuffs.js';
 import { MAX_REFINE } from '../src/game/refine.js';
 import { QUALITY_ORDER, QUALITY, QUALITY_RULES, rollQualityStep, qualityKey } from '../src/game/loot.js';
 import { PRAYERS } from '../src/data/prayers.js';
@@ -45,6 +45,13 @@ test('every combat debuff has painted art in the guide and active summary', () =
   for (const { icon, name } of effects) {
     assert.ok(existsSync(new URL(`../${icon}`, import.meta.url)), `${name} has an asset`);
     assert.equal(page.split(`src="${icon}"`).length, 3, `${name} appears in the guide and active summary`);
+  }
+});
+
+test('every combat debuff tooltip names the effect and explains what it does', () => {
+  for (const effect of DEBUFFS) {
+    assert.ok(effect.desc.trim());
+    assert.deepEqual(debuffTooltip(effect).split('\n'), [effect.name, effect.desc]);
   }
 });
 

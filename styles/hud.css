@@ -461,14 +461,13 @@ body #boss-bar:not(.hidden) {
   color: var(--hud-ivory);
   pointer-events: auto;
 }
-#boss-bar #boss-bar-target-portrait .bp-img {
+/* The full cutout fits both portrait frames, including tall and wide monsters. */
+#boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) .bp-img {
   position: absolute;
-  inset: 0;
+  inset: max(3px, 6%);
   display: grid;
   place-items: center;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 170%;
+  background: center / contain no-repeat;
 }
 
 @media (pointer: coarse) {
