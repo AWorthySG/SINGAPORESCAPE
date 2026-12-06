@@ -205,7 +205,7 @@ test('the portrait identifies a nearby monster and a selected boss before combat
 
   p.setAction({ type: 'attack', npc: plain });
   assert.equal(battleBarFoe(g), plain);
-  assert.equal(bossBarModel(g, plain).target, boss.name, 'the selection has its own portrait during combat');
+  assert.equal(bossBarModel(g, plain).target, null, 'an unrelated selection does not get a second portrait');
 });
 
 test('crowded champions show one name in the battle HUD on focus or attack', () => {
@@ -237,9 +237,7 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   boss.target = p;
   crowd.push(boss);
   assert.equal(battleBarFoe(g), boss, 'an engaged boss keeps its main bar');
-  const card = bossBarModel(g, boss);
-  assert.equal(card.target, selected.name, 'the boss card also names the selected champion');
-  assert.equal(card.targetChampion, true);
+  assert.equal(bossBarModel(g, boss).target, null, 'an unrelated champion does not share the boss card');
 
   p.clearAction();
   near.alive = false;

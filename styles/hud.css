@@ -401,7 +401,7 @@ body #boss-bar:not(.hidden) {
   pointer-events: auto;
 }
 #boss-bar .bb-debuff { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#boss-bar .bb-debuff-icon { font-size: max(calc(15px * var(--boss-card-scale)), 1.2em); line-height: 1; }
+#boss-bar .bb-debuff-icon { flex: none; width: calc(18px * var(--boss-card-scale)); height: auto; aspect-ratio: 1; object-fit: contain; }
 #boss-bar .bb-debuff-more { color: var(--hud-gold); }
 #boss-bar .bb-debuffs:focus-visible,
 #boss-bar #boss-bar-target-portrait:focus-visible { outline: 2px solid var(--hud-gold); outline-offset: 1px; }

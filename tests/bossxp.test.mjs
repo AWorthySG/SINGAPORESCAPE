@@ -120,6 +120,15 @@ test('boss bar badge: healers, the safe circle and a cast with its timing (no bo
   g2.player.setAction({ type: 'attack', npc: chief });
   assert.deepEqual(bossBarModel(g2, chief).targetDebuffs, [], 'returning to the boss clears the secondary badges');
 
+  g2.player.clearAction();
+  g2.worldSelection = g2.interactTarget = { kind: 'npc', ref: healer };
+  assert.equal(bossBarModel(g2, chief).target, healer.name, 'an explicitly selected healer also gets a portrait');
+  healer.hp = 0;
+  assert.equal(bossBarModel(g2, chief).target, null, 'a defeated healer clears immediately');
+  healer.hp = 1;
+  g2.tickCount = chief.mech.until;
+  assert.equal(bossBarModel(g2, chief).target, null, 'the healer portrait expires with the phase');
+
   const g3 = freshGame();
   const boar = bossBeside(g3, 'boar_king');
   startMechanic(g3, boar);
@@ -270,9 +279,10 @@ test('the full combat bar doubles on roomy desktops and fits narrow HUDs', () =>
   assert.match(desktop, /#boss-bar\s*\{\s*--boss-card-scale: 2;/);
   assert.match(css, /width: calc\(var\(--boss-portrait-edge\) \* var\(--boss-card-scale\)\);/);
   assert.match(css, /#boss-bar-track\s*\{\s*height: calc\(9px \* var\(--boss-card-scale\)\);/);
-  assert.match(hud, /width: calc\(var\(--boss-secondary-edge\) \* var\(--boss-card-scale\)\);/);
+  assert.match(hud, /#boss-bar #boss-bar-target-portrait\s*\{[^}]*width: calc\(28px \* var\(--boss-card-scale\)\);/);
+  assert.match(html, /id="boss-bar-target-role">Boss healer</);
   assert.match(touch, /width: min\(440px, var\(--hud-strip-room\)\);/);
-  assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar-main, #boss-bar #boss-bar-target-name\s*\{\s*grid-column: 1 \/ -1;/);
+  assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar #boss-bar-main\s*\{\s*grid-column: 1 \/ -1;/);
 });
 
 test('growing and hiding a target card updates the space under it', (t) => {

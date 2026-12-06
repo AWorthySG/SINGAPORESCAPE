@@ -213,9 +213,10 @@ function renderDebuffGroup(button, name, debuffs) {
     const badge = document.createElement('span');
     badge.className = 'bb-debuff';
     badge.setAttribute('aria-hidden', 'true');
-    const icon = document.createElement('span');
+    const icon = document.createElement('img');
     icon.className = 'bb-debuff-icon';
-    icon.textContent = debuff.icon;
+    icon.src = debuff.icon;
+    icon.alt = '';
     badge.append(icon, debuffCaption(debuff));
     return badge;
   });

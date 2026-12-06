@@ -44,11 +44,18 @@ export function markupHTML(text) {
     .replace(/\*([^*]+)\*/g, '<i>$1</i>');
 }
 
+const debuffArtHTML = (src) => `<img class="cp-debuff-art" src="${esc(src)}" width="24" height="24" alt="">`;
+
 /** One block of an article's body. */
 export function blockHTML(b) {
   if (typeof b === 'string') return `<p>${markupHTML(b)}</p>`;
   if (b.heading) return `<h4 class="cp-section-heading">${esc(b.heading)}</h4>`;
-  if (b.list) return `<ul class="cp-ul">${b.list.map((x) => `<li>${markupHTML(x)}</li>`).join('')}</ul>`;
+  if (b.list) {
+    const items = b.list.map((item) => typeof item === 'string'
+      ? `<li>${markupHTML(item)}</li>`
+      : `<li class="cp-icon-list-item">${debuffArtHTML(item.icon)}<div>${markupHTML(item.text)}</div></li>`);
+    return `<ul class="cp-ul">${items.join('')}</ul>`;
+  }
   if (b.tip) return `<div class="cp-tip">${markupHTML(b.tip)}</div>`;
   if (b.keys) {
     return '<div class="cp-table-wrap"><table class="cp-table cp-keys"><tbody>' +
@@ -112,7 +119,7 @@ export function compendiumHomeHTML(st = defaultCompendiumState()) {
 function activeDebuffSummary({ name, effects }) {
   const items = effects.map(({ icon, name, stacks }) => {
     const count = stacks > 1 ? ` <b>×${esc(stacks)}</b>` : '';
-    return `<li><span aria-hidden="true">${esc(icon)}</span> ${esc(name)}${count}</li>`;
+    return `<li>${debuffArtHTML(icon)} ${esc(name)}${count}</li>`;
   });
   const list = items.length ? `<ul role="list">${items.join('')}</ul>` : '<p>No active debuffs.</p>';
   return `<section class="cp-active-debuffs" aria-labelledby="cp-debuff-foe"><h4 id="cp-debuff-foe">Active debuffs on ${esc(name)}</h4>${list}</section>`;
