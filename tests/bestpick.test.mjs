@@ -187,6 +187,50 @@ test('Equip best puts the strongest copy in the main hand and previews both chan
   assert.equal(g.equipBest(), 0);
 });
 
+test('Equip best can reorder two dual weapons already worn without swapping their upgrades', () => {
+  const g = newGame('corsair');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'bronze_parang', 'fine');
+  g.equipment.set('shield', 'rune_parang', 'superior');
+  g.equipment.refines.bronze_parang = 7;
+  g.equipment.refines.rune_parang = 12;
+  const before = g.equipment.serialize();
+
+  assert.deepEqual([...upgradeSlots(g)], ['weapon', 'shield']);
+  assert.deepEqual(g.equipment.serialize(), before, 'viewing the pair leaves equipment in place');
+  assert.equal(g.equipBest(), 2);
+  assert.equal(g.equipment.get('weapon'), 'rune_parang');
+  assert.equal(g.equipment.qualityIn('weapon'), 'superior');
+  assert.equal(g.equipment.get('shield'), 'bronze_parang');
+  assert.equal(g.equipment.qualityIn('shield'), 'fine');
+  assert.equal(g.equipment.refineLevel('rune_parang'), 12);
+  assert.equal(g.equipment.refineLevel('bronze_parang'), 7);
+  assert.equal(g.inventory.count('rune_parang') + g.inventory.count('bronze_parang'), 0);
+  assert.equal(g.equipBest(), 0);
+});
+
+test('Equip best carries both retired weapons into a twin pair using the off-hand copy record', () => {
+  const g = newGame('corsair');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'adamant_scimitar');
+  g.equipment.set('shield', 'rune_scimitar');
+  g.equipment.refines.adamant_scimitar = 10;
+  g.equipment.refines.rune_scimitar = 15;
+  g.equipment.enchants.rune_scimitar = [{ stat: 'atkPct', value: 6 }];
+  const glyph = glyphId('gale', 1);
+  g.inventory.add(glyph, 1);
+  assert.ok(g.enchanting.bind('rune_scimitar', glyph));
+  g.inventory.add('dragon_scimitar', 2);
+
+  assert.equal(g.equipBest(), 2);
+  assert.ok(g.equipment.twinWorn('dragon_scimitar'));
+  assert.equal(g.equipment.refineLevel('dragon_scimitar'), 10);
+  assert.equal(g.equipment.refineLevel('dragon_scimitar', 'off'), 15);
+  assert.deepEqual(g.equipment.enchantLines('dragon_scimitar', 'off'), [{ stat: 'atkPct', value: 6 }]);
+  assert.deepEqual(g.enchanting.on('dragon_scimitar'), [{ k: 'gale', t: 1, e: 0 }]);
+  assert.deepEqual(g.enchanting.on('rune_scimitar'), []);
+});
+
 test('a better off-hand carrying stars and lines is shown and protected from bulk salvage', () => {
   const g = newGame('corsair');
   g.inventory.clear();
