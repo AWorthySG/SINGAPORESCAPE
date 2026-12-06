@@ -164,8 +164,8 @@
   #game-root #sidepanel {
     max-height: max(74px, calc(100dvh - var(--map-clearance) - var(--map-grave-row) - var(--map-event-row) - 12px));
   }
-  #game-root #boss-bar { width: min(320px, calc(100vw - 432px)); box-sizing: border-box; }
-  #game-root #boss-bar.normal { width: min(240px, calc(100vw - 432px)); }
+  #game-root #boss-bar { width: min(366px, calc(100vw - 432px)); box-sizing: border-box; }
+  #game-root #boss-bar.normal { width: min(282px, calc(100vw - 432px)); }
   body.boss-on #game-root #quest-tracker { max-width: min(270px, calc((100vw - 400px) / 2 - 22px)); }
 }
 
@@ -228,7 +228,7 @@
 @media (min-width: 541px) and (max-width: 760px) and (hover: hover) and (pointer: fine) {
   #game-root #boss-bar, #game-root #boss-bar.normal {
     left: var(--dock-edge);
-    width: min(300px, calc(100vw - 210px));
+    width: min(346px, calc(100vw - 210px));
     transform: none;
     animation: none;
   }

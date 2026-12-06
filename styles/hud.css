@@ -375,6 +375,7 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 /* Give the portrait captions a full row so they cannot narrow the life track. */
 body #boss-bar:not(.hidden) {
   display: grid;
+  container: target-card / inline-size;
   grid-template-columns: max-content minmax(0, 1fr);
   row-gap: 3px;
 }
@@ -422,8 +423,8 @@ body #boss-bar:not(.hidden) {
 #boss-bar #boss-bar-target-portrait {
   position: relative;
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 76px;
+  height: 76px;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--hud-line);
@@ -443,12 +444,26 @@ body #boss-bar:not(.hidden) {
 }
 
 @media (pointer: coarse), (max-width: 540px), (max-height: 500px) {
-  #boss-bar #boss-bar-target-portrait { width: 32px; height: 32px; }
+  #boss-bar #boss-bar-target-portrait { width: 64px; height: 64px; }
 }
 
 @media (pointer: coarse) {
-  #boss-bar #boss-bar-target-portrait { width: 44px; height: 44px; }
+  #boss-bar #boss-bar-target-portrait { width: 88px; height: 88px; }
   #boss-bar .bb-debuffs:not(.hidden) { min-width: 44px; min-height: 26px; }
+}
+
+/* Use the whole narrow strip for names, life and warnings. */
+@container target-card (max-width: 174px) {
+  #boss-bar #boss-bar-portrait, #boss-bar #boss-bar-target-portrait {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  #boss-bar #boss-bar-main, #boss-bar #boss-bar-target-name {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #boss-bar #boss-bar-debuffs, #boss-bar #boss-bar-target-debuffs { grid-row: 3; }
+  #boss-bar #boss-bar-target { grid-row: 4; }
 }
 
 #boss-bar-race {
