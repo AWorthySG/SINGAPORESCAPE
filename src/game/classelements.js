@@ -124,7 +124,7 @@ function brandFoe(game, npc, dmg, raw, spell) {
   if (n < B.max) { npc.brand = { n, until: t + B.ticks }; return; }
   npc.brand = null;
   const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * B.burst)));
-  npc.takeDamage(d);
+  game._damageFoeFromAttack(npc, d);
   game.addHitsplat(npc, d, { tint: ELEMENTS[spell.element].splat, crit: true });
   game.addHitsplat(npc, 0, { text: 'Brands burst!' });
   fx(game, 'flare', npc, 560);

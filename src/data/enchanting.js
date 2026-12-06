@@ -50,7 +50,7 @@ export const ESSENCE_DEPOSITS = [
 // snowflakes, sparks, leaves, shields, drops, waves and feathers.
 export const GLYPH_KINDS = {
   ember: { name: 'Ember', side: 'offence', rune: 'fire_rune', color: '#ff8a3d', hi: '#ffd08a',
-    what: 'Your blows now and then set the foe alight: a burn for a share of the blow over 3 seconds.' },
+    what: 'Your blows now and then set the foe alight: later hits trigger its burn for 3 seconds.' },
   frost: { name: 'Frost', side: 'offence', rune: 'water_rune', color: '#7fd4ff', hi: '#dff6ff',
     what: 'Your blows now and then chill the foe: it moves and strikes slower and softer, and takes extra damage while chilled.' },
   storm: { name: 'Storm', side: 'offence', rune: 'air_rune', color: '#f5d34a', hi: '#fff6c0',
@@ -84,7 +84,7 @@ export const GLYPH_KINDS = {
   // ...and four more that go off by chance, as Ember, Frost and Storm do (the
   // owner: "more chance to proc type of effects"), each with its own mark on the foe.
   venom: { name: 'Venom', side: 'offence', rune: 'nature_rune', rune2: 'death_rune', color: '#a8b82a', hi: '#f0f5c0', proc: true,
-    what: 'Your blows now and then poison the foe: a slow poison for a share of the blow over 6 seconds, stacking up.' },
+    what: 'Your blows now and then poison the foe: later hits trigger the poison for 6 seconds.' },
   echo: { name: 'Echo', side: 'offence', rune: 'air_rune', rune2: 'mind_rune', color: '#9d8ee0', hi: '#e8e2ff', proc: true,
     what: 'Your blows now and then ring out again: a free second strike for part of the blow.' },
   riposte: { name: 'Riposte', side: 'defence', rune: 'chaos_rune', rune2: 'mind_rune', color: '#e09a2a', hi: '#ffe6bf', proc: true,
@@ -157,7 +157,7 @@ export const SECOND_SOCKET_LEVEL = 60;
 export const POWER_CAP = 16;
 export const GLYPH_FX = {
   // A blow sets a burn `chance` of the time, worth `share` x power of the blow,
-  // spread over `secs` seconds (at most `stacks` burns at once).
+  // divided by `secs` per later hit (at most `stacks` burns at once).
   ember: { chance: 0.2, share: 0.05, secs: 3, stacks: 4 },
   // A blow chills `chance` (+ `chancePer` x power) of the time for `ticks`
   // (+ power / 3) ticks; a blow on a chilled foe deals `brittle` x power more.
@@ -190,7 +190,7 @@ export const GLYPH_FX = {
   // Movement speed: + `per` x power % (at most 24%), added to Agility's.
   swiftfoot: { per: 1.5 },
   // The chance kinds (procChance): `chance` + `chancePer` x power, at most `chanceMax`.
-  // A blow poisons: `share` x power of the blow over `secs` seconds (at most `stacks` doses).
+  // A blow poisons: `share` x power of the blow divided by `secs` per later hit (at most `stacks` doses).
   venom: { chance: 0.12, chancePer: 0.008, chanceMax: 0.25, share: 0.035, secs: 6, stacks: 6 },
   // A blow strikes again for `share` of itself.
   echo: { chance: 0.05, chancePer: 0.007, chanceMax: 0.17, share: 0.6 },
@@ -271,7 +271,7 @@ export function fxText(kind, power, chance) {
   const P = Math.min(POWER_CAP, power), F = GLYPH_FX[kind], pc = (v) => `${Math.round(v * 1000) / 10}%`;
   const proc = F?.chance == null ? '' : pc(chance ?? procChance(kind, P));
   switch (kind) {
-    case 'ember': return `${proc} of blows burn for ${pc(F.share * P)} of the blow`;
+    case 'ember': return `${proc} of blows apply a burn for ${pc(F.share * P / F.secs)} of the blow per later hit for ${F.secs}s`;
     case 'frost': return `${proc} of blows chill and chilled foes take +${pc(F.brittle * P)} damage`;
     case 'storm': return `${proc} of blows spark for ${pc(F.share * P)} of the blow and arc to another foe`;
     case 'ward': return `${pc(F.per * P)} less damage taken`;
@@ -284,7 +284,7 @@ export function fxText(kind, power, chance) {
     case 'bulwark': return `${pc(F.per * P)} less damage from bosses and champions`;
     case 'tide': return `${pc(F.per * P * 1000 / 600)} of your Faith a second in a fight`;
     case 'swiftfoot': return `${pc(F.per * P / 100)} faster on your feet`;
-    case 'venom': return `${proc} of blows poison for ${pc(F.share * P)} of the blow`;
+    case 'venom': return `${proc} of blows apply poison for ${pc(F.share * P / F.secs)} of the blow per later hit for ${F.secs}s`;
     case 'echo': return `${proc} of blows strike again for ${pc(F.share)} of the blow`;
     case 'riposte': return `${proc} of blows on you are struck back for ${pc(F.share + F.sharePer * P)} of the blow`;
     case 'quake': return `${proc} of blows on you jolt foes beside you for ${pc(F.share * P)} of the blow and stun non-bosses`;

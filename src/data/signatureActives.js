@@ -156,9 +156,9 @@ function describe(spec, classId) {
   if (crit) lines.push('Landed hits are critical.');
   if (pierce) lines.push(`Adds ${pierce} armour pierce.`);
   if (heal) lines.push(`Heals you for ${pct(heal)} of the damage dealt.`);
-  if (bleed) lines.push(`Bleeds for ${pct(bleed)} of the first hit each second for 4s.`);
+  if (bleed) lines.push(`Bleeds for ${pct(bleed)} of the first hit on later hits for 4s.`);
   if (sunder) lines.push(`Cracks armour for ${SUNDER_TICKS * TICK_MS / 1000}s, raising damage you deal to the target by ${pct(sunder)} before boss modifiers.`);
-  if (holyfire) lines.push(`Burns for ${pct(holyfire)} of the first hit each second for 5s.`);
+  if (holyfire) lines.push(`Burns for ${pct(holyfire)} of the first hit on later hits for 5s.`);
   if (stun) lines.push(`Interrupts the target’s wind-up and delays its next attack for at least ${plural(stun * 2, 'tick')}.`);
   if (aoe) lines.push(`Splashes 45% damage within ${plural(aoe, 'tile')} of the target.`);
   if (execute) lines.push(`Deals ${pct(execute)} more damage to targets below ${pct(EXECUTE_BELOW)} life.`);

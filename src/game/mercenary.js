@@ -178,7 +178,7 @@ function pickTarget(game, m) {
 }
 
 /** Ally cleave: a share of the hit (ALLY_SCATTER) sweeps into up to ALLY_SCATTER_FOES foes beside the target. */
-export function allyCleave(game, target, dmg) {
+export function allyCleave(game, target, dmg, byPlayer = false) {
   const share = ALLY_SCATTER;
   let hit = 0;
   for (const o of nearbyFoes(game)) {
@@ -187,7 +187,7 @@ export function allyCleave(game, target, dmg) {
     if ((o.def.fixed || o.def.boss) && o.target !== game.player) continue;   // bosses aren't dragged in
     if (chebyshev(o.x, o.y, target.x, target.y) > 1) continue;
     const d = Math.min(o.hp, Math.max(1, Math.round(dmg * share)));
-    o.takeDamage(d);
+    if (byPlayer) game._damageFoeFromAttack(o, d); else o.takeDamage(d);
     allySplat(game, o, d, '#ffb347');
     allyXp(game, d);
     if (!o.target) o.target = game.player;

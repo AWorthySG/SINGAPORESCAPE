@@ -3404,7 +3404,10 @@ export class Game {
     this._perkCtx = null;
     this._signatureHit = null;
     if (!npc.target) npc.target = this.player; // provoke retaliation
-    if (npc.hp <= 0) { this.killNpc(npc); this.player.clearAction(); }
+    if (npc.hp <= 0) {
+      if (npc.alive) this.killNpc(npc);
+      this.player.clearAction();
+    }
   }
 
   /** A monster is winding up a heavy blow — flash a warning the player can react to. */
@@ -3925,7 +3928,7 @@ export class Game {
     }
     if (mods.heal && total > 0) { this.player.hp = Math.min(this.maxHp(), this.player.hp + Math.round(total * mods.heal * (npc.def?.hpScale || 1))); this.bus.emit('hp'); }
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
-    if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw);
+    if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
     if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, firstFlight);
@@ -4080,12 +4083,16 @@ export class Game {
     npc.takeDamage(dmg);
     if (dmg <= 0 || npc.hp <= 0) return;
 
+    // Very fast attacks share a volley. Scale the tick by the same number
+    // of attacks as the hit they were combined into.
+    const count = this._volley || 1;
     let magic = 0, style = 0;
     const ig = npc.ignite;
     if (ig) {
       const saved = this._aoeCritCh;
       this._aoeCritCh = ig.critCh;
-      const c = this._aoeCrit(ig.burns.reduce((sum, burn) => sum + burn.dmg, 0), false);
+      const base = ig.burns.reduce((sum, burn) => sum + burn.dmg, 0);
+      const c = this._aoeCrit(Math.round(base * count), false);
       this._aoeCritCh = saved;
       magic += this._applyAttackDot(npc, c.dmg, '#ff8a3d', c.critX);
     }
@@ -4095,18 +4102,18 @@ export class Game {
         const list = w[kind];
         if (!list?.length || npc.hp <= 0) continue;
         const W = WOUNDS[kind];
-        let damage = list.reduce((sum, stack) => sum + stack.damage, 0);
+        let damage = list.reduce((sum, stack) => sum + stack.damage, 0) * count;
         if (W.exact) {
           const rest = kind + 'Rest';
           damage += w[rest] || 0;
           w[rest] = damage - Math.floor(damage);
           damage = Math.floor(damage);
-        }
+        } else damage = Math.round(damage);
         const dealt = this._applyAttackDot(npc, damage, W.color);
         if (W.magic) magic += dealt; else style += dealt;
       }
     }
-    if (npc.hp > 0) style += this.enchanting.triggerBurns(npc);
+    if (npc.hp > 0) style += this.enchanting.triggerBurns(npc, count);
     if (magic || style) {
       const mult = this.combatXpMult();
       if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
@@ -4168,8 +4175,9 @@ export class Game {
         this.spawnSparkle(npc, W.color, 5);
       }
       if (list.length >= W.stacks) list.shift();
-      list.push({ damage: woundDamage(W, hit, W.share), until: this.playMs + W.secs * 1000 });
-      for (const stack of list) stack.until = this.playMs + W.secs * 1000;
+      const until = this.playMs + W.secs * 1000;
+      list.push({ damage: woundDamage(W, hit, W.share), until });
+      for (const stack of list) stack.until = until;
       return;
     }
     const kind = WOUND_BY_WEAPON[this.weaponType()];

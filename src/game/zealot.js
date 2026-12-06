@@ -28,11 +28,8 @@
 // 50-200 and 86% at 300.
 // Blood's life price keeps it hurt, so Fervour keeps counting.
 export const ZEALOT = { fervour: 0.3, orb: 0.85 };
-// Holy fire (WOUNDS.holyfire in game.js): each spell through a censer adds a burn
-// of `share` of its hit every second for `secs` seconds (15% of the hit in all,
-// past armour), up to `stacks` at once. Unlike Fire's Ignite it never flares up
-// on other hits, so it stays the same share of the damage at any cast speed (until
-// the quickest casters reach the cap).
+// A censer spell adds a holy fire stack. Later hits trigger the active
+// stacks for a share of the original spell's damage, past armour.
 export const HOLY_FIRE = { share: 0.03, secs: 5, stacks: 50 };
 
 const isZealot = (game) => game.jobClass === 'zealot';

@@ -73,18 +73,18 @@ test('unholy: a skill hits undead, spirits and demons harder', () => {
   assert.ok(Math.abs(ratio('goblin') - 1) < 1e-9, 'a goblin is not unholy');
 });
 
-test('holyfire: a rider sets a burn that ticks once a second and pays Magic XP, not Melee', () => {
+test('holyfire: a rider sets a burn that ticks on later hits and pays Magic XP, not Melee', () => {
   const { g, t } = mk('paladin');
   g._strikeAb = { id: 't', name: 'T', kind: 'attack', dmgMul: 1, guaranteed: true, holyfire: 1 };   // (a whole burn: a new hero's blow is weak)
   g.doPlayerAttack(t);
   const fire = t.wounds?.holyfire;
   assert.equal(fire?.length, 1, 'one holy fire burning');
-  assert.equal(fire[0].left, WOUNDS.holyfire.secs);
+  assert.equal(fire[0].until, g.playMs + WOUNDS.holyfire.secs * 1000);
   const melee0 = g.skills.xp.attack + g.skills.xp.strength, magic0 = g.skills.xp.magic, hp0 = t.hp;   // (Defence and Hitpoints share in both)
-  g._tickWounds();   // 0.6s: not yet a second
+  g.update(1200);
   assert.equal(t.hp, hp0);
-  g._tickWounds();   // 1.2s: one burn
-  assert.equal(hp0 - t.hp, Math.floor(fire[0].perSec), 'burned once');
+  g._damageFoeFromAttack(t, 1);
+  assert.equal(hp0 - t.hp, 1 + Math.floor(fire[0].damage), 'burned once');
   assert.ok(g.skills.xp.magic > magic0, 'Magic XP');
   assert.equal(g.skills.xp.attack + g.skills.xp.strength, melee0, 'no Melee XP for holy fire');
 });

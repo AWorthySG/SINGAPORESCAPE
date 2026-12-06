@@ -398,14 +398,15 @@ export class Enchanting {
   }
 
   /** Pay out active glyph damage and carry fractions until the next hit. */
-  triggerBurns(npc) {
+  triggerBurns(npc, count) {
     if (!this._burning.has(npc)) return 0;
     this._expireBurns(npc);
     let dealt = 0;
     for (const [kind, D] of DOT_KINDS) {
       const list = npc[D.list];
       if (!list || npc.hp <= 0) continue;
-      const sum = list.reduce((total, stack) => total + stack.damage, npc[D.rest] || 0);
+      const base = list.reduce((total, stack) => total + stack.damage, 0);
+      const sum = base * count + (npc[D.rest] || 0);
       const damage = Math.floor(sum);
       npc[D.rest] = sum - damage;
       dealt += this.game._applyAttackDot(npc, damage, GLYPH_KINDS[kind].color);

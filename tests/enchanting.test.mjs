@@ -341,6 +341,21 @@ function foe(g, id = 'goblin', dx = 1, dy = 0) {
   return n;
 }
 
+test('Venom ticks on each successful player hit and carries fractional damage', () => {
+  const g = newGame(), npc = foe(g);
+  const hp = npc.hp;
+  g.enchanting.burn(npc, 2.5, 'venom');
+  g.update(TICK_MS);
+  g._damageFoeFromAttack(npc, 0);
+  assert.equal(npc.hp, hp);
+  g._damageFoeFromAttack(npc, 1);
+  assert.equal(hp - npc.hp, 3);
+  g._damageFoeFromAttack(npc, 1);
+  assert.equal(hp - npc.hp, 7);
+  g.update(GLYPH_FX.venom.secs * 1000);
+  assert.equal(npc._venomDoses, null);
+});
+
 test('Ember burns, Frost chills (and chilled foes take more), Storm sparks and arcs to another foe', () => {
   const g = newGame(), en = g.enchanting, sword = g.equipment.get('weapon');
   setLevel(g, 'enchanting', 99);
@@ -349,10 +364,15 @@ test('Ember burns, Frost chills (and chilled foes take more), Storm sparks and a
   const a = foe(g);
   onPlayerHit(g, a, 100);
   assert.equal(a._emberBurns.length, 1, 'a burn is lit');
-  assert.ok(Math.abs(a._emberBurns[0].perSec * GLYPH_FX.ember.secs - 100 * GLYPH_FX.ember.share * glyphPower(3)) < 1e-9);
+  assert.ok(Math.abs(a._emberBurns[0].damage * GLYPH_FX.ember.secs - 100 * GLYPH_FX.ember.share * glyphPower(3)) < 1e-9);
   const hp = a.hp;
-  for (let i = 0; i < 6; i++) g.update(TICK_MS);
-  assert.ok(a.hp < hp, 'the burn ticks');
+  g.update(TICK_MS);
+  assert.equal(a.hp, hp, 'Ember waits for another hit');
+  const damage = a._emberBurns[0].damage;
+  g._damageFoeFromAttack(a, 1);
+  assert.equal(hp - a.hp, 1 + Math.floor(damage), 'Ember ticks on a hit');
+  g.update(GLYPH_FX.ember.secs * 1000);
+  assert.equal(a._emberBurns, null);
   // Frost.
   en.glyphs[sword] = [{ k: 'frost', t: 3, e: 0 }]; en._fx = null;
   const b = foe(g, 'goblin', 1, 1);
