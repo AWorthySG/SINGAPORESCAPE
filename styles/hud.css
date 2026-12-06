@@ -369,8 +369,33 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #984900; }
 #boss-bar #boss-bar-cast i { background: linear-gradient(90deg, #97ddda, #64b7ce); }
 #boss-bar.warn { border-color: #f4a780; }
 #boss-bar.warn #boss-bar-name, #boss-bar.enraged #boss-bar-name { color: #ffbca5; }
-#boss-bar #boss-bar-portrait { border-color: var(--hud-gold); }
 #boss-bar #boss-bar-life { color: #fff6e6; text-shadow: 0 1px 2px #27171a, 0 0 2px #27171a; }
+
+/* The portrait frame marks the foe's rank. The outer card shows threat. */
+body #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-foe-kind] {
+  box-sizing: border-box;
+  border: var(--portrait-frame-width, 2px) solid;
+  border-color: var(--portrait-frame-colours, #9dcabf);
+  border-radius: var(--portrait-frame-radius, 10px);
+}
+#boss-bar [data-foe-kind="champion"] {
+  --portrait-frame-width: calc(3px * var(--boss-card-scale));
+  --portrait-frame-colours: #fff0b5 #d9a64c #a97831 #f3cc77;
+  --portrait-frame-radius: 5px;
+}
+#boss-bar [data-foe-kind="boss"] {
+  --portrait-frame-width: calc(3px * var(--boss-card-scale));
+  --portrait-frame-colours: #f38597 #d45c74 #b64261 #f38597;
+}
+#boss-bar [data-foe-kind="boss"]::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #ffe6aa;
+  border-radius: 5px;
+  pointer-events: none;
+}
+#boss-bar #boss-bar-portrait .bp-badge { z-index: 1; }
 
 /* Give the portrait captions a full row so they cannot narrow the life track. */
 body #boss-bar:not(.hidden) {

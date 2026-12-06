@@ -138,13 +138,16 @@ export function battleBarTarget(game, foe) {
   return isHealer(selected) ? selected : null;
 }
 
+const foeKind = (foe) => foe.champion ? 'champion' : foe.def?.boss ? 'boss' : 'normal';
+const FOE_KIND_LABELS = { boss: 'Boss', champion: 'Champion', normal: 'Normal monster' };
+
 /** Everything the bar shows for `boss`, as plain data. */
 export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   const def = boss.def || {};
   const armour = bossTypeOf(def);
   const target = battleBarTarget(game, boss);
   return {
-    kind: boss.champion ? 'champion' : def.boss ? 'boss' : 'normal',
+    kind: foeKind(boss),
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
     level: `Lv ${def.level || 1}`,
     life: lifeText(boss.hp, boss.maxHp),
@@ -232,7 +235,10 @@ function renderDebuffGroup(button, name, debuffs) {
 
 function renderPortrait(button, foe, owner) {
   const pr = portraitFor(foe.npcId, foe.def);
-  button.setAttribute('aria-label', `Open ${foe.name} in the Monster Codex`);
+  const kind = foeKind(foe);
+  button.dataset.foeKind = kind;
+  button.title = `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
+  button.setAttribute('aria-label', `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
   const img = button.querySelector('.bp-img');
   img.textContent = pr ? '' : 'i';
   img.style.backgroundImage = '';
@@ -242,7 +248,7 @@ function renderPortrait(button, foe, owner) {
   img.style.backgroundPosition = pr ? pr.pos : '';
   img.style.backgroundSize = pr?.size || '';
   img.style.filter = pr?.tint || '';
-  setText(button.querySelector('.bp-badge'), foe.champion ? '★' : foe.def?.boss ? '♛' : '');
+  setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : kind === 'boss' ? '♛' : '');
 }
 
 /** Leave room below the portrait when its text or warnings wrap. */
@@ -286,7 +292,6 @@ export function renderBossBar(ui, boss) {
   if (ui._targetPortraitFor !== target) {
     ui._targetPortraitFor = target;
     if (target && b.targetPortrait) {
-      b.targetPortrait.title = `Open ${target.name} in the Monster Codex`;
       renderPortrait(b.targetPortrait, target, () => ui._targetPortraitFor);
     }
   }

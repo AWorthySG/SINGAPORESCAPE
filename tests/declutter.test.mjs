@@ -196,6 +196,7 @@ test('the portrait identifies a nearby monster and a selected boss before combat
   g.updateHover();
   assert.equal(battleBarFoe(g), plain);
   assert.equal(bossBarModel(g, plain).name, plain.name);
+  assert.equal(bossBarModel(g, plain).kind, 'normal');
   assert.deepEqual(g._interactLabel(g.interactTarget).slice(0, 2), ['Attack', '']);
 
   g.worldSelection = { kind: 'npc', ref: boss, at: g.playMs };
@@ -225,6 +226,7 @@ test('crowded champions show one name in the battle HUD on focus or attack', () 
   assert.equal(bossBarOpponent(g), undefined, 'Interact focus is a preview and leaves combat detection alone');
   assert.equal(battleBarFoe(g), near);
   assert.equal(bossBarModel(g, near).name, `★ ${near.name}`);
+  assert.equal(bossBarModel(g, near).kind, 'champion');
 
   g.attackNpc(selected);
   near.target = p;

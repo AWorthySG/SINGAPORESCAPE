@@ -280,6 +280,9 @@ test('the full combat bar doubles on roomy desktops and fits narrow HUDs', () =>
   assert.match(css, /width: calc\(var\(--boss-portrait-edge\) \* var\(--boss-card-scale\)\);/);
   assert.match(css, /#boss-bar-track\s*\{\s*height: calc\(9px \* var\(--boss-card-scale\)\);/);
   assert.match(hud, /#boss-bar #boss-bar-target-portrait\s*\{[^}]*width: calc\(28px \* var\(--boss-card-scale\)\);/);
+  assert.match(hud, /:is\(#boss-bar-portrait, #boss-bar-target-portrait\)\[data-foe-kind\]/);
+  assert.match(hud, /\[data-foe-kind="champion"\]\s*\{/);
+  assert.match(hud, /\[data-foe-kind="boss"\]::after\s*\{/);
   assert.match(html, /id="boss-bar-target-role">Boss healer</);
   assert.match(touch, /width: min\(440px, var\(--hud-strip-room\)\);/);
   assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar #boss-bar-main\s*\{\s*grid-column: 1 \/ -1;/);
