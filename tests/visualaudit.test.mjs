@@ -89,6 +89,18 @@ test('phone CSS: the standing pill clears the quick-use slot, the chat shows its
   assert.match(read('styles/story.css'), /body:has\(\.story-scene:not\(\.hidden\)\) #notice-lane \.nl-tip \{ visibility: hidden; \}/);
 });
 
+test('wide mouse layouts give the log and menu more room beside the combat dock', () => {
+  const desktop = read('styles/hud-desktop.css');
+  const panels = read('styles/hud-panels.css');
+  const log = read('styles/hud-information.css');
+  const wideMouse = String.raw`@media \(min-width: 1280px\) and \(min-height: 601px\) and \(hover: hover\) and \(pointer: fine\)`;
+  assert.match(desktop, new RegExp(`${wideMouse}\\s*\\{\\s*:root \\{ --panel-w: 400px;`));
+  assert.match(desktop, /--dock-panel-w: var\(--panel-w\);/);
+  assert.match(desktop, /max-width: calc\(var\(--dock-left\) - var\(--dock-edge\) - 10px\);/);
+  assert.match(panels, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #sidepanel #panel-tabs \\{\\s*--panel-tab-icon-size: 34px;`));
+  assert.match(log, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #chatbox:not\\(\\.collapsed\\):not\\(\\.quiet\\) \\{ width: 470px; height: 200px;`));
+});
+
 test('combat control colours keep text and button outlines readable in every state', () => {
   const css = read('styles/combat-panel.css');
   const colours = Object.fromEntries([...css.matchAll(/--combat-([\w-]+): #([\da-f]{6});/gi)].map(([, role, hex]) => [role, hex]));

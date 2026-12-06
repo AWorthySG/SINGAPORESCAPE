@@ -451,7 +451,7 @@ body #boss-bar:not(.hidden) {
 #boss-bar #boss-bar-target-name { font-size: calc(max(12px, var(--fs-xs)) * var(--boss-card-scale)); font-weight: 900; }
 #boss-bar #boss-bar-target-portrait {
   position: relative;
-  width: calc(28px * var(--boss-card-scale));
+  width: calc(28px * var(--boss-portrait-scale));
   height: auto;
   aspect-ratio: 1;
   padding: 0;

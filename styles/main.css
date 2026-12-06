@@ -1439,7 +1439,7 @@ body.boss-on #tip-toast { top: 132px; }
    ====================================================================== */
 /* Tab rail: icon + a short label under it, so every tab can be found at a glance. */
 .tab-btn { flex-direction: column; gap: 1px; padding: 4px 2px; min-height: 46px; }
-.tab-btn img, .tab-btn svg { width: 28px !important; height: 28px !important; }
+.tab-btn img, .tab-btn svg { width: var(--panel-tab-icon-size, 28px) !important; height: var(--panel-tab-icon-size, 28px) !important; }
 .tab-btn .tab-label {
   font-size: var(--fs-cap); font-weight: 800; line-height: 1; letter-spacing: .02em;
   color: var(--aw-text-sec); white-space: nowrap;
@@ -3495,6 +3495,7 @@ body.reduce-motion .nl-card { animation: none; }
 /* Battle strip and XP display. Encounter warnings open a row below the life track. */
 body #boss-bar {
   --boss-card-scale: 1.2;
+  --boss-portrait-scale: var(--boss-card-scale);
   gap: calc(6px * var(--boss-card-scale));
   padding: calc(3px * var(--boss-card-scale)) calc(8px * var(--boss-card-scale));
   border-radius: calc(9px * var(--boss-card-scale));
@@ -3506,7 +3507,7 @@ body #boss-bar.threat-even, body #boss-bar.threat-even.warn { border-color: var(
 body #boss-bar.threat-danger, body #boss-bar.threat-danger.warn { border-color: var(--aw-accent); }
 body #boss-bar #boss-bar-portrait, body #boss-bar.normal #boss-bar-portrait {
   --boss-portrait-edge: 92px;
-  width: calc(var(--boss-portrait-edge) * var(--boss-card-scale)); max-width: 100%; aspect-ratio: 1; height: auto;
+  width: calc(var(--boss-portrait-edge) * var(--boss-portrait-scale)); max-width: 100%; aspect-ratio: 1; height: auto;
   margin: 0; padding: 0; border-radius: calc(7px * var(--boss-card-scale)); overflow: hidden; align-self: center;
   border: 2px solid var(--aw-ink); box-shadow: none; background: var(--aw-muted);
 }
