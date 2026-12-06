@@ -12,7 +12,7 @@ import { saveGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { hudNumber, chebyshev } from '../src/core/utils.js';
 import { startMechanic } from '../src/game/bossmech.js';
-import { lifeText, bossBarModel, bossBarOpponent, foeThreat, mechBadge } from '../src/ui/bossbar.js';
+import { lifeText, bossBarModel, bossBarOpponent, foeThreat, mechBadge, watchBossBarSize } from '../src/ui/bossbar.js';
 import { XpDisplay } from '../src/ui/xpdisplay.js';
 import {
   XpTracker, XP_IDLE_MS, XP_RATE_WINDOW_MS, XP_RATE_MIN_SPAN_MS, XP_RUN_SKILLS,
@@ -252,11 +252,34 @@ test('XP display setting: Combined by default, cycles, and is saved (older saves
 });
 
 test('the boss bar markup and styles: inset portrait, life read-out, cast bar, threat frames', () => {
-  for (const id of ['boss-bar-head', 'boss-bar-action', 'boss-bar-action-timer', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info',
+  for (const id of ['boss-bar-head', 'boss-bar-vitals', 'boss-bar-action', 'boss-bar-action-timer', 'boss-bar-life', 'boss-bar-cast', 'boss-bar-info',
     'boss-bar-debuffs', 'boss-bar-target-portrait', 'boss-bar-target-debuffs']) {
     assert.ok(html.includes(`id="${id}"`), `index.html has #${id}`);
   }
   for (const t of ['easy', 'even', 'danger']) assert.ok(css.includes(`#boss-bar.threat-${t}`), `a ${t} frame`);
   assert.ok(css.includes('@keyframes bbCast'));
   assert.ok(css.includes('#xp-hud.idle'), 'the XP counter fades');
+});
+
+test('growing and hiding a target card updates the space under it', (t) => {
+  const before = globalThis.ResizeObserver;
+  t.after(() => { globalThis.ResizeObserver = before; });
+  let resize;
+  const sizes = new Map();
+  const style = { setProperty: (k, v) => sizes.set(k, v), removeProperty: (k) => sizes.delete(k) };
+  const bar = { closest: (selector) => selector === '#game-root' ? { style } : null };
+  globalThis.ResizeObserver = class {
+    constructor(callback) { resize = callback; }
+    observe(el, options) {
+      assert.equal(el, bar);
+      assert.equal(options.box, 'border-box');
+    }
+  };
+  watchBossBarSize(bar);
+  resize([{ borderBoxSize: [{ blockSize: 78.5 }] }]);
+  assert.equal(sizes.get('--hud-boss-height'), '85px');
+  resize([{ borderBoxSize: [{ blockSize: 121 }] }]);
+  assert.equal(sizes.get('--hud-boss-height'), '127px');
+  resize([{ borderBoxSize: [{ blockSize: 0 }] }]);
+  assert.ok(!sizes.has('--hud-boss-height'));
 });

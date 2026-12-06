@@ -145,7 +145,7 @@ import { applyAccessibility, playCloseGhost, inlineIcon, setText } from './uifx.
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
-import { battleBarFoe, renderBossBar } from './bossbar.js';
+import { battleBarFoe, renderBossBar, watchBossBarSize } from './bossbar.js';
 import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
@@ -389,6 +389,7 @@ export class UI {
     });
     // Tap the foe's portrait on the battle bar to look it up in the Monster Codex
     // (the phone-friendly way to examine a monster; right-click works on desktop).
+    watchBossBarSize(this.el.bossBar);
     const portrait = this.el.bossBar?.querySelector?.('#boss-bar-portrait');
     if (portrait) {
       portrait.title = 'Look it up in the Monster Codex';
@@ -1019,7 +1020,11 @@ export class UI {
     const showPin = () => {
       const pinned = !!this._collapse.panelPinned;
       this.el.sidepanel.classList.toggle('panel-pinned', pinned);
-      pin?.setAttribute('aria-pressed', String(pinned));
+      if (pin) {
+        setText(pin, pinned ? 'Pinned' : 'Pin');
+        pin.setAttribute('aria-pressed', String(pinned));
+        pin.title = pinned ? 'Unpin the menu so it can close while playing' : 'Keep the menu open while playing';
+      }
     };
     showPin();
     pin?.addEventListener('click', () => {

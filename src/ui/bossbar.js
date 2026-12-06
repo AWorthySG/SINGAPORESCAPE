@@ -243,6 +243,18 @@ function renderPortrait(button, foe, owner) {
   setText(button.querySelector('.bp-badge'), foe.champion ? '★' : foe.def?.boss ? '♛' : '');
 }
 
+/** Leave room below the portrait when its text or warnings wrap. */
+export function watchBossBarSize(bar) {
+  const root = bar?.closest?.('#game-root');
+  if (!root || typeof ResizeObserver !== 'function') return;
+  const observer = new ResizeObserver(([entry]) => {
+    const height = entry.borderBoxSize?.[0]?.blockSize ?? bar.offsetHeight;
+    if (height > 0) root.style.setProperty('--hud-boss-height', `${Math.ceil(height) + 6}px`);
+    else root.style.removeProperty('--hud-boss-height');
+  });
+  observer.observe(bar, { box: 'border-box' });
+}
+
 /** Draw `boss` into the bar. Cheap: text and classes change only when they
  *  do, the threat check runs every few ticks, the cast bar animates in CSS. */
 export function renderBossBar(ui, boss) {

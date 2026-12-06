@@ -415,7 +415,10 @@ body #boss-bar:not(.hidden) {
   padding-top: 3px;
   border-top: 1px solid var(--hud-line);
 }
-#boss-bar #boss-bar-target-name { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#boss-bar #boss-bar-target-name {
+  grid-column: 2; grid-row: 1; min-width: 0;
+  white-space: normal; overflow-wrap: anywhere; font-size: max(12px, var(--fs-xs));
+}
 #boss-bar #boss-bar-target-portrait {
   position: relative;
   flex: none;
@@ -444,7 +447,8 @@ body #boss-bar:not(.hidden) {
 }
 
 @media (pointer: coarse) {
-  #boss-bar .bb-debuffs:not(.hidden) { min-width: 44px; min-height: 24px; }
+  #boss-bar #boss-bar-target-portrait { width: 44px; height: 44px; }
+  #boss-bar .bb-debuffs:not(.hidden) { min-width: 44px; min-height: 26px; }
 }
 
 #boss-bar-race {

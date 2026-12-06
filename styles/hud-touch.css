@@ -51,8 +51,8 @@
     max-width: none; height: auto; min-width: 0; transform: none;
     margin: 0; padding: 3px 5px; gap: 4px;
   }
-  #game-root #boss-bar #boss-bar-portrait { width: 36px; height: 36px; margin: 0; }
-  #game-root #boss-bar.normal #boss-bar-portrait { width: 34px; height: 34px; }
+  #game-root #boss-bar #boss-bar-portrait,
+  #game-root #boss-bar.normal #boss-bar-portrait { width: 44px; height: 44px; margin: 0; }
   #game-root #wave-hud {
     top: calc(var(--hud-boss-top) + var(--hud-boss-row)); left: var(--hud-left);
     width: var(--hud-strip-width); min-width: 0; max-width: none; height: 50px;
@@ -272,11 +272,12 @@
   #game-root:has(#boss-bar:not(.hidden).has-target) { --hud-boss-target-row: 16px; }
   #game-root:has(#boss-bar:not(.hidden)) {
     --hud-boss-padding: calc(var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
-    --hud-boss-row: calc(50px + var(--hud-boss-padding));
+    --hud-boss-fallback: calc(50px + var(--hud-boss-padding));
+    --hud-boss-row: var(--hud-boss-height, var(--hud-boss-fallback));
   }
-  #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-row: calc(66px + var(--hud-boss-padding)); }
-  #game-root:has(#boss-bar:not(.hidden).warn.has-target) { --hud-boss-row: calc(78px + var(--hud-boss-padding)); }
-  body.menu-big #game-root:has(#boss-bar:not(.hidden).warn) { --hud-boss-row: calc(88px + var(--hud-boss-padding)); }
+  #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-fallback: calc(66px + var(--hud-boss-padding)); }
+  #game-root:has(#boss-bar:not(.hidden).warn.has-target) { --hud-boss-fallback: calc(78px + var(--hud-boss-padding)); }
+  body.menu-big #game-root:has(#boss-bar:not(.hidden).warn) { --hud-boss-fallback: calc(88px + var(--hud-boss-padding)); }
 }
 
 @media (max-width: 380px) {

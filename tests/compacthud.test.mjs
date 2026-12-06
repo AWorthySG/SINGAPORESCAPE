@@ -39,7 +39,7 @@ test('Auto surfaces actionable pauses before idle or self-resolving status', () 
   assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }], true]);
 });
 
-test('the folded Auto button shows the icon and accessible status for its active job', () => {
+test('the folded Auto button keeps a short label and exposes the full activity to assistive technology', () => {
   const caption = { textContent: 'Auto' };
   const icon = { dataset: { autoMode: 'gather' }, hidden: true };
   const attributes = {};
@@ -55,12 +55,17 @@ test('the folded Auto button shows the icon and accessible status for its active
   globalThis.document = { getElementById: (id) => elements[id] };
   try {
     hud.tick();
-    assert.equal(caption.textContent, 'Chopping oak');
+    assert.equal(caption.textContent, 'Gather');
     assert.equal(icon.hidden, false);
     assert.match(attributes['aria-label'], /Chopping oak.*Gravestone waiting/);
+    hud.ui._autoPauses = { gather: { code: 'capacity', message: 'Pack full' } };
+    hud.tick();
+    assert.equal(caption.textContent, 'Paused');
+    assert.match(attributes['aria-label'], /Auto Gather · Pack full/);
+    hud.ui._autoPauses = null;
     game.autoGather = false;
     hud.tick();
-    assert.equal(caption.textContent, 'Auto · Grave');
+    assert.equal(caption.textContent, 'Grave');
     assert.equal(icon.hidden, true);
   } finally {
     delete globalThis.document;
