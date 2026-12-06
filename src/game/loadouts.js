@@ -61,7 +61,7 @@ function inspectGearOutfit(game, gear, includeBank = false) {
     const unmet = gearRequirements(game, item, slot, main).find((rule) => !rule.met);
     let state;
     if (unmet) state = `Requires ${unmet.label}`;
-    else if (slot === 'shield' && item.equip.slot === 'weapon' && !canDualPair(main, id)) state = 'Incompatible off-hand';
+    else if (slot === 'shield' && item.equip.slot === 'weapon' && !canDualPair(main, id, game.jobClass)) state = 'Incompatible off-hand';
     else if (same(piece, current[slot])) state = 'Worn';
     else if (available.get(k) > 0) { state = 'Ready'; available.set(k, available.get(k) - 1); }
     else if (banked.get(k) > 0) { state = 'In bank'; banked.set(k, banked.get(k) - 1); }

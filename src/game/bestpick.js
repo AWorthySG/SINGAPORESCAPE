@@ -33,13 +33,13 @@ export function pickGain(game, s, basis = 'potential') {
   if (!s || !game._canEquipNow?.(s.id)) return null;
   const eqp = game.equipment, eq = getItem(s.id).equip;
   // Dual wielders keep their off-hand for a second weapon, not a shield.
-  if (eq.slot === 'shield' && canDualWield(eqp.get('weapon'))) return null;
+  if (eq.slot === 'shield' && canDualWield(eqp.get('weapon'), game.jobClass)) return null;
   // ...and a two-handed weapon leaves no hand for a shield at all (a bow still takes a quiver).
-  if (eq.slot === 'shield' && offhandBlocked(eqp.get('weapon'), s.id)) return null;
+  if (eq.slot === 'shield' && offhandBlocked(eqp.get('weapon'), s.id, game.jobClass)) return null;
   const main = eqp.get('weapon');
   const worn = eqp.get(eq.slot);
   const wornType = worn && getItem(worn).equip.weaponType;
-  const pair = eq.slot === 'weapon' && canDualPair(s.id, main);
+  const pair = eq.slot === 'weapon' && canDualPair(s.id, main, game.jobClass);
   const first = pair && takesMainHand(game.jobClass, s.id, main);
   // Keep the active weapon type (a tool has none). Monk knuckles can take
   // back the main hand from gloves, and other mixed pairs go in the off-hand.
@@ -145,8 +145,8 @@ function bestHands(game, gear, purpose) {
       for (const off of stock) {
         if (pieceKey(main) === pieceKey(off) && off.qty < 2) continue;
         const { slot } = getItem(off.id).equip;
-        if (slot === 'weapon' && (!canDualPair(main.id, off.id) || takesMainHand(game.jobClass, off.id, main.id))) continue;
-        if (offhandBlocked(main.id, off.id)) continue;
+        if (slot === 'weapon' && (!canDualPair(main.id, off.id, game.jobClass) || takesMainHand(game.jobClass, off.id, main.id))) continue;
+        if (offhandBlocked(main.id, off.id, game.jobClass)) continue;
         const pairScore = fullyUpgradedHandsScore(game, main, off, purpose);
         if (pairScore > best.score) best = { weapon: main, shield: off, score: pairScore };
       }

@@ -96,7 +96,7 @@ export function planCarry(equipment, newId, slot, q = null, { upgrade = false, c
   const fromCopy = equipment.copyIn?.(slot) || 'main', toCopy = equipment.copyFor?.(newId, slot) || 'main';
   // Glyphs and the main refine/enchant record stay in use if the other hand wears a copy.
   const stillWorn = EQUIP_SLOTS.some((s) => s !== slot && equipment.get(s) === oldId
-    && !(s === 'shield' && slot === 'weapon' && stowsOffhand(newId, oldId)));
+    && !(s === 'shield' && slot === 'weapon' && stowsOffhand(newId, oldId, equipment.game?.jobClass)));
   if (stillWorn && fromCopy === 'main') return null;
   const from = equipment.refineLevel(oldId, fromCopy), own = equipment.refineLevel(newId, toCopy);
   const refine = from > own ? { carried: from, oldLeft: own } : null;

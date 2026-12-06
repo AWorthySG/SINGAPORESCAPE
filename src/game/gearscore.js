@@ -192,7 +192,8 @@ function measureDps(game, purpose) {
 
 /** Does putting `id` in hand put the off-hand piece `off` away (Game.equipItem):
  *  a two-handed weapon, or a dual wielder's weapon that doesn't pair with it? */
-export const stowsOffhand = (id, off) => !!off && (offhandBlocked(id, off) || (canDualWield(off) && !canDualPair(id, off)));
+export const stowsOffhand = (id, off, classId) => !!off
+  && (offhandBlocked(id, off, classId) || (canDualWield(off, classId) && !canDualPair(id, off, classId)));
 
 /** Run `fn` with a copy of `id` (quality `q`; null for an empty slot) in
  *  `slot`, as it would be worn, then put everything back. Nothing is told
@@ -204,7 +205,7 @@ export function tryOn(game, slot, id, q, fn) {
   const keep = { w: slots[slot], wq: qs[slot], sh: slots.shield, shq: qs.shield, fx: enchanting?._fx };
   slots[slot] = id || null;
   if (id && q) qs[slot] = q; else delete qs[slot];
-  if (slot === 'weapon' && id && stowsOffhand(id, keep.sh)) { slots.shield = null; delete qs.shield; }
+  if (slot === 'weapon' && id && stowsOffhand(id, keep.sh, game.jobClass)) { slots.shield = null; delete qs.shield; }
   // A real swap invalidates glyph power via the equipment event. Recalculate
   // it for this view without emitting the event or replacing the worn cache.
   if (enchanting) enchanting._fx = null;

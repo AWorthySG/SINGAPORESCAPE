@@ -8,7 +8,7 @@ export const CLASSES = [
   // Melee
   { id: 'rogue', name: 'Rogue', weapon: 'dagger', style: 'melee', desc: 'Quick daggers, and two at once: dual wield for a strike from each hand.' },
   { id: 'swordsman', name: 'Swordsman', weapon: 'sword', style: 'melee', desc: 'A steady, well-rounded blade fighter.' },
-  { id: 'corsair', name: 'Corsair', weapon: 'scimitar', style: 'melee', desc: 'Two curved scimitars at once, swung faster than any other blade.' },
+  { id: 'corsair', name: 'Corsair', weapon: 'scimitar', style: 'melee', desc: 'Wields two fast scimitars or pairs two heavy parangs.' },
   { id: 'paladin', name: 'Paladin', weapon: 'mace', style: 'melee', desc: 'Holy maces that crush armour.' },
   { id: 'knight', name: 'Knight', weapon: 'longsword', style: 'melee', desc: 'Longswords that strike from 3 tiles away.' },
   { id: 'berserker', name: 'Berserker', weapon: 'battleaxe', style: 'melee', desc: 'Heavy battleaxes for huge, wild blows.' },

@@ -864,6 +864,13 @@ Object.assign(CLIPS, {
   scim_dual_b: dualClip([blow(0.12, 0.34, 0.43, 0.68, { wind: 0.7, swing: 1.75, reach: 4 })], [blow(0.42, 0.62, 0.71, 0.95, { wind: 0.6, swing: 1.75, reach: 6 })],
     { ...lunges([0.43, 0.71], { push: 6, lean: 0.2, hop: 3 }), crouch: T([[0, 0], [0.34, 1.5, 'io'], [0.43, 0, 'in'], [0.62, 1.8, 'io'], [0.71, -0.5, 'in'], [1, 0, 'io']]), impact: impacts(0.43, 0.71) },
     { trail: { kind: 'arc', cx: 12, cy: -12, r: 26, a0: -1.8, a1: 1.2 }, trail2: { kind: 'arc', cx: 8, cy: -10, r: 24, a0: 1.5, a1: -1.2 } }),
+  // Parangs lead with a heavy chop, then the rear blade cuts across it.
+  parang_dual: dualClip([blow(0.1, 0.37, 0.45, 0.73, { wind: 0.9, swing: 1.7, reach: 3 })], [blow(0.39, 0.63, 0.71, 0.98, { wind: 0.65, swing: 1.55, reach: 4 })],
+    { ...lunges([0.45, 0.71], { push: 4, lean: 0.17 }), impact: impacts(0.45, 0.71) },
+    { trail: { kind: 'seg', x0: 14, y0: -31, x1: 34, y1: 0 }, trail2: SLASH_ARC }),
+  parang_dual_b: dualClip([blow(0.12, 0.36, 0.44, 0.7, { wind: 0.75, swing: 1.65, reach: 3 })], [blow(0.34, 0.61, 0.7, 0.99, { wind: 0.9, swing: 1.75, reach: 4 })],
+    { ...lunges([0.44, 0.7], { push: 5, lean: 0.2 }), impact: impacts(0.44, 0.7) },
+    { trail: SLASH_ARC, trail2: { kind: 'seg', x0: 10, y0: -28, x1: 31, y1: 1 } }),
   // Kerambits, A: hooked rips, raised high and torn down, one hand then the other.
   rip_dual: dualClip([blow(0.1, 0.33, 0.41, 0.66, { wind: 0.8, swing: 1.55, reach: 3 })], [blow(0.42, 0.61, 0.69, 0.94, { wind: 0.6, swing: 1.7, reach: 4 })],
     { ...lunges([0.41, 0.69], { push: 4, lean: 0.18 }), crouch: T([[0, 0], [0.1, 2], [0.69, 2], [1, 0]]), impact: impacts(0.41, 0.69) },
@@ -998,6 +1005,7 @@ export const WEAPON_CLIP = {
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.
 export const DUAL_CLIPS = {
   dagger: ['stab_dual', 'cross_dual'], scimitar: ['scim_dual', 'scim_dual_b'],
+  parang: ['parang_dual', 'parang_dual_b'],
   kerambit: ['rip_dual', 'rip_dual_b'], pistol: ['pistols', 'pistols_b'],
   shuriken: ['throw_dual', 'throw_dual_b'], knuckles: ['fist_dual', 'fist_dual_b'],
 };

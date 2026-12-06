@@ -22,9 +22,9 @@ import { pickGain } from './bestpick.js';
  *  off-hand takes any matching weapon. */
 export function offhandGain(game, id, q = null) {
   const eqp = game.equipment, main = eqp.get('weapon');
-  if (!main || !canDualWield(main) || !canDualPair(id, main)) return null;
+  if (!main || !canDualWield(main, game.jobClass) || !canDualPair(id, main, game.jobClass)) return null;
   const off = eqp.get('shield');
-  if (!canDualPair(off, main)) return 1;
+  if (!canDualPair(off, main, game.jobClass)) return 1;
   return gearScore(game, 'shield', id, q || null) - gearScore(game, 'shield', off, eqp.qualityIn('shield'));
 }
 

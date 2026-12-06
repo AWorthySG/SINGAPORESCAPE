@@ -70,7 +70,7 @@ import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { openWardrobe } from './wardrobeui.js';
 import { installTouchLayout } from './touchlayout.js';
-import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox } from '../game/equipment.js';
+import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
@@ -1915,14 +1915,14 @@ export class UI {
     if (item.potion) opts.push({ label: 'Drink', target: item.name, fn: () => this.game.drinkPotion(i) });
     if (item.charm) opts.push({ label: 'Snap', target: item.name, fn: () => this.game.enchanting.useCharm(i) });
     if (item.equip) {
-      const main = this.game.equipment.get('weapon'), dual = canDualPair(s.id, main);
+      const main = this.game.equipment.get('weapon'), dual = canDualPair(s.id, main, this.game.jobClass);
       if (dual) {
         // Holding a dagger already: choose which hand the new one goes in. A Monk's
         // knuckles (its gloves in the off-hand) offer the main hand first.
         const off = { label: 'Wield in off-hand', target: item.name, fn: () => this.game.equipOffhand(i) };
         const inMain = { label: 'Wield in main hand', target: item.name, fn: () => this.game.equipItem(i, { offhand: false }) };
         const shield = this.game.equipment.get('shield');
-        const mixed = canDualPair(main, shield) && weaponTypeOf(main) !== weaponTypeOf(shield);
+        const mixed = canDualPair(main, shield, this.game.jobClass) && weaponTypeOf(main) !== weaponTypeOf(shield);
         opts.push(...(mixed && !this.game.goesOffhand(s.id) ? [inMain, off] : [off, inMain]));
       } else opts.push({ label: item.equip.slot === 'weapon' ? 'Wield' : 'Wear', target: item.name, fn: () => this.game.equipItem(i) });
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
@@ -2286,8 +2286,10 @@ export class UI {
       if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${tackle || quiver ? 'shield' : 'off-hand'})</div>`;
     }
     else if (shieldBarred(this.game.jobClass, id)) { html += `<div class="gt-req no">${noShieldMsg(this.game.jobClass)}</div>`; return html; }
-    else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id)) {
-      html += `<div class="gt-req no">${isTackleBox(id) ? 'Requires a combat rod or crossbow' : 'Your weapon is two-handed: no shield'}</div>`;
+    else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id, this.game.jobClass)) {
+      const hint = corsairParang(this.game.equipment.get('weapon'), this.game.jobClass) ? CORSAIR_PARANG_OFFHAND
+        : isTackleBox(id) ? 'Requires a combat rod or crossbow' : 'Your weapon is two-handed: no shield';
+      html += `<div class="gt-req no">${hint}</div>`;
     }
     else if (tackle) html += '<div class="gt-req">Fits a Fisher’s tackle box</div>';
     // Accessories suit one fighting style. Class equipment already says who can wear it.
@@ -2306,9 +2308,10 @@ export class UI {
     // A different type of the dual kind always goes on the other hand (a Monk's gloves
     // beside its knuckles, Game.goesOffhand), so it is weighed there alone.
     const main = eqp.get('weapon');
-    const mixedOff = canDualPair(id, main) && weaponTypeOf(id) !== weaponTypeOf(main) && this.game.goesOffhand(id);
+    const paired = canDualPair(id, main, this.game.jobClass);
+    const mixedOff = paired && weaponTypeOf(id) !== weaponTypeOf(main) && this.game.goesOffhand(id);
     // A dual wielder's spare weapon is weighed against the off-hand too (each hand hits with its own weapon).
-    const dualOff = !mixedOff && eqp.isDualWielding() && canDualPair(id, main);
+    const dualOff = !mixedOff && eqp.isDualWielding() && paired;
     if (copy === 'off' || ((dualOff || mixedOff) && eqp.get('shield') === id && main !== id && eqp.qualityIn('shield') === q)) return html + '<div class="gt-verdict same">Currently worn (off-hand)</div>';
     const compareSlot = mixedOff ? 'shield' : eq.slot;
     if (eqp.get(compareSlot) === id && eqp.qualityIn(compareSlot) === q) return html + '<div class="gt-verdict same">Currently worn</div>';
@@ -2317,7 +2320,7 @@ export class UI {
     const verdict = cmp.verdict === 'worn' ? 'same' : cmp.verdict;   // a different copy of the same item
     const offCmp = dualOff && eqp.get('shield') !== id ? compareGear(id, base.equipment, 'shield', null, mode) : null;
     // A matching weapon goes in a free off-hand first, as equipItem does.
-    const slot = mixedOff || (canDualPair(id, main) && !dualOff) ? 'shield' : eq.slot;
+    const slot = mixedOff || (paired && !dualOff) ? 'shield' : eq.slot;
     const vs = cmp.worn ? ` vs ${escapeHtml(getItem(cmp.worn).name)}` : '';
     const label = { upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength', empty: '▲ Fills an empty slot', style: '⇄ Different fighting style' }[verdict];
     html += `<div class="gt-verdict ${verdict}">Base stats: ${label}${vs}</div>`;
@@ -2909,7 +2912,7 @@ export class UI {
       const weapon = g.equipment.get('weapon');
       const incompatibility = (id) => {
         if (!canWear(myCls?.id, id)) return 'Not for your class';
-        if (slot === 'shield' && offhandBlocked(weapon, id)) return 'Doesn’t fit your weapon';
+        if (slot === 'shield' && offhandBlocked(weapon, id, g.jobClass)) return 'Doesn’t fit your weapon';
         return '';
       };
       const best = ids.find((id) => !incompatibility(id));
