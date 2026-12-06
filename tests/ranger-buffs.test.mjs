@@ -73,7 +73,7 @@ test('using them: no hit lands, the buffs stack, and Focused Draw builds adrenal
   assert.equal(g.buffMod('dmg'), 0, 'and they all wear off');
 });
 
-test('auto battle keeps the buffs up against a boss, and keeps Deadeye off trash', () => {
+test('Auto Battle sustains Ranger buffs and uses Deadeye on ordinary foes', () => {
   const { g, t } = ranger();
   g.autoBattle = true; g.autoCfg.abilities = true;
   g.attackNpc(t);
@@ -84,14 +84,14 @@ test('auto battle keeps the buffs up against a boss, and keeps Deadeye off trash
   for (let i = 0; i < 60; i++) { g._autoSkills(t); g.update(600); if (g.stackBuffUp('steady_aim')) upTicks++; }
   for (const id of IDS) assert.ok(used.has(id), `auto battle used ${id}`);
   assert.ok(upTicks >= 30, `Steady Aim was up most of the fight (${upTicks}/60 ticks)`);
-  // A weak monster that dies in a couple of shots: no ultimate.
+  // Even a weak target can take extra damage from the ultimate and free buffs.
   const r = ranger();
   r.g.autoBattle = true; r.g.autoCfg.abilities = true;
   const mob = new NPC('goblin', r.g.player.x + 2, r.g.player.y, 0, {});
   mob.def = { ...mob.def, aggressive: false, maxHit: 0 }; mob.hp = mob.maxHp = 30;
-  r.g.npcs = [mob]; r.g.attackNpc(mob); r.g.adrenaline = 100; r.g._autoHitAvg = 20;
+  r.g.npcs = [mob]; r.g.player.setAction({ type: 'attack', npc: mob }); r.g.adrenaline = 100;
   r.g._autoSkills(mob);
-  assert.ok(!r.g.stackBuffUp('deadeye') && !r.g.abilityCd.deadeye, 'no ultimate on a monster that drops in a couple of shots');
+  for (const id of ['deadeye', 'aimed_shot', 'camouflage']) assert.ok(r.g.stackBuffUp(id), id);
 });
 
 // The old skills, put back on the shared ability objects to measure the change.

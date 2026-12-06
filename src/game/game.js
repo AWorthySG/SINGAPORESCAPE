@@ -130,7 +130,7 @@ import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { FISHER_BLEED } from '../data/professions.js';
-import { beginProfessionStrike, clearProfession, professionBlock, professionHit, professionPoints, reelIn, tickProfession } from './professionCombat.js';
+import { beginProfessionStrike, clearProfession, professionBlock, professionHit, reelIn, tickProfession } from './professionCombat.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -2478,6 +2478,11 @@ export class Game {
         const a = p.action, npc = a?.npc;
         if (this.playerStun > 0 || a?.type !== 'attack' || !npc?.alive || !npc.attackable
           || chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange()) break;
+        if (!swings && this.autoBattle && !this._driving) {
+          this._autoSkills(npc);
+          // An instant ability is already a strike and resets the weapon's cooldown.
+          if (p.action !== a || !p.alive || !npc.alive || p.attackCooldown > 1e-9) break;
+        }
         const before = p.attackCooldown;
         this._volley = Math.max(1, VOLLEY_MIN_BEATS / Math.max(1e-9, this.attackInterval()));
         this.doPlayerAttack(npc);
@@ -3376,9 +3381,6 @@ export class Game {
     if (dmg > 0) {
       this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit), npc);
       this._hitAdrenaline(wasCrit);
-      // A running average of your landed hits, so auto battle can tell when a
-      // foe is about to drop and hold its big skills back.
-      this._autoHitAvg = this._autoHitAvg ? this._autoHitAvg * 0.8 + dmg * 0.2 : dmg;
     }
   }
   _postAttack(npc) {
@@ -6373,7 +6375,7 @@ export class Game {
       // Casters always throw the strongest spell they can afford.
       // Casters on 'Auto' get the element that suits the target; a chosen element is kept.
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
-      // 2-3. Defend, then build and spend adrenaline (see _autoSkills).
+      // 2-3. Use defensive and offensive skills (see _autoSkills).
       this._autoSkills(tgt);
       if (!bossTrip) lineUpNext(this, tgt);   // the foe to turn to when this one falls (autoflow.js)
       return;
@@ -6885,72 +6887,64 @@ export class Game {
     return true;
   }
 
-  /** Auto battle's skill rotation, run each tick of a fight:
-   *  - defend first: your class's guard or defensive move (C) when a heavy blow
-   *    is being wound up, a boss is on you or you're under half life;
-   *  - the ultimate (B) at full adrenaline, but only on a fight worth it (a boss
-   *    or champion, a crowd, or a foe with plenty of life left);
-   *  - the threshold skill (X) on the same kind of fight, or to avoid sitting
-   *    on a full bar the ultimate can't use;
-   *  - the free basic skills (Z, and an attacking C) whenever they're ready,
-   *    since they build the adrenaline the others spend.
-   *  Big skills are held back from a foe that's about to drop anyway. */
+  /** Use ready offensive skills in any fight. Independent buffs and counters
+   *  can go up together, while next-hit effects take turns. */
   _autoSkills(tgt) {
-    if (!this.autoCfg.abilities || !tgt?.alive || this.queuedAbility || this._queuedAbilityArm) return;
+    if (!this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
+      || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
-    const ready = (k, f = () => true) => this.currentAbilities().find((ab) => ab.key === k && f(ab) && this.abilityUnlocked(ab)
-      && (!ab.professionSpend || professionPoints(this, tgt) >= (k === 'B' ? 4 : 3))
-      && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
-    const near = this.nearbyNpcs();
-    const attackers = near.filter((n) => n.alive && n.target === p && !n.ally).length;
-    const crowd = near.filter((n) => n !== tgt && n.alive && n.attackable && !n.ally && chebyshev(n.x, n.y, tgt.x, tgt.y) <= 3).length;
-    const hit = Math.max(1, this._autoHitAvg || 1);   // your recent landed hit
-    const big = tgt.def.boss || tgt.champion;
-    const worth = (mult) => big || attackers >= 2 || crowd >= 2 || tgt.hp > hit * mult;
-    const hpFrac = p.hp / this.maxHp();
-    const danger = big || hpFrac < 0.5 || near.some((n) => n.alive && n.target === p && n.windup > 0);
-    // Defend.
-    // (A short defensive buff never replaces the threshold buff while you're
-    // still healthy: only one buff runs at a time, and the X one hits harder.)
-    const buffUp = this.buff && this.buff.until > this.tickCount;
-    const keepBuff = buffUp && hpFrac >= 0.5 && ABILITY_BY_ID[this.buff.id]?.key === 'X';
-    const defensive = (ab) => ab.kind === 'guard' || (ab.kind === 'heal' ? hpFrac < 0.6 : ab.kind === 'buff' && !keepBuff && (ab.buff?.reduce || ab.buff?.dodge || ab.buff?.lifesteal));
-    if (danger) { const c = ready('C', defensive); if (c) this.activateAbility(c.id); }
-    if (hpFrac < 0.35) { const v = ready('V'); if (v) this.activateAbility(v.id); }
-    // Stacking buffs (the Ranger's skills): keep each one up while the fight is
-    // worth it; the ultimate's buff only for a boss, a champion, a crowd or a
-    // long fight, never on trash.
-    const stacker = (ab) => ab.stack && ab.kind === 'buff' && !this.stackBuffUp(ab.id);
-    if (this.currentAbilities().some((ab) => ab.stack)) {
-      const bigFight = big || attackers + crowd >= 3 || tgt.hp > hit * 15;
-      const b = ready('B', stacker);
-      if (b && bigFight) this.activateAbility(b.id);
-      const x = ready('X', stacker);
-      if (x && (worth(3) || this.adrenaline >= 100)) this.activateAbility(x.id);
-      const c = ready('C', stacker);
-      if (c && (danger || worth(3))) this.activateAbility(c.id);
-      const z = ready('Z', (ab) => ab.stack);   // free, and builds adrenaline: topped up whenever it's ready
-      if (z) this.activateAbility(z.id);
-      return;
+    const abilities = this.currentAbilities();
+    const ready = (key) => abilities.find((ab) => ab.key === key && (this.abilityCd[ab.id] || 0) <= 0
+      && this.abilityUnlocked(ab) && this.canAffordAbility(ab));
+    const inRange = chebyshev(p.x, p.y, tgt.x, tgt.y) <= this.attackRange();
+    const canStrike = inRange && !this._driving && !this._dodging;
+    const usesStrike = (ab) => ab.kind === 'attack' || !!ab.strike;
+    const life = p.hp / this.maxHp(), hurt = life < 0.5;
+    let threatened;
+    const incoming = () => threatened ??= this.nearbyNpcs()
+      .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
+    let strikeUsed = !!(this.armedAbility || this._strikeAb), buffUsed = false;
+    const use = (ab, emergency = false) => {
+      if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
+      if (ab.kind === 'buff' && !ab.stack) {
+        if (buffUsed) return;
+        buffUsed = true;
+      }
+      this.activateAbility(ab.id);
+      if (usesStrike(ab)) strikeUsed = true;
+    };
+
+    const c = ready('C');
+    const activeThreshold = this.buff?.until > this.tickCount && ABILITY_BY_ID[this.buff.id]?.key === 'X';
+    if (life < 0.35) {
+      const v = ready('V');
+      if (v) use(v);
     }
-    // Spend.
-    const ult = ready('B');
-    if (ult && !this.armedAbility && worth(4)) { this.activateAbility(ult.id); return; }
-    const x = ready('X');
-    const capped = this.adrenaline >= 100 && (!ult || !worth(4));
-    if (x && (x.kind !== 'buff' || !buffUp) && (worth(3) || capped)) this.activateAbility(x.id);
-    // Build.
-    if (!this.armedAbility) {
-      const c = ready('C', (ab) => ab.kind === 'attack' && (!ab.lifesteal || hpFrac < 0.8));
-      const z = ready('Z');
-      const pick = c || z;
-      if (pick) this.activateAbility(pick.id);
+    // Keep low-life recovery and guards against incoming blows available. A
+    // healthy fighter keeps a stronger non-stacking threshold buff in place.
+    if (c) {
+      const emergency = hurt && (c.healFrac || c.buff?.lifesteal || c.buff?.reduce || c.buff?.dodge);
+      if (emergency || (c.kind === 'guard' && !c.strike && (hurt || incoming()))) use(c, emergency);
+    }
+    if (!canStrike) return;
+
+    for (const key of ['B', 'X', 'C', 'Z']) {
+      const ab = ready(key), b = ab?.buff;
+      if (!ab) continue;
+      if (key === 'C' && activeThreshold && ab.kind === 'buff' && !ab.stack) continue;
+      if (ab.kind === 'buff' && this.abilityActive(ab.id) && !ab.build && !ab.strike) continue;
+      const offensive = usesStrike(ab) || b?.dmg > 0 || b?.haste > 0 || b?.crit > 0 || b?.pierce > 0
+        || b?.bless > 0 || ab.summon > 0 || ab.chi > 0 || ab.faith > 0 || ab.rhythm > 0
+        || ((ab.counter > 0 || b?.thorns > 0) && incoming());
+      if (!offensive) continue;
+      use(ab);
+      if (!tgt.alive || !p.alive) break;
     }
   }
 
   _autoAbility(filter, biggestFirst = false) {
     if (this.queuedAbility || this._queuedAbilityArm) return false;
-    const ready = this.currentAbilities().filter((ab) => filter(ab) && this.abilityUnlocked(ab)
+    const ready = this.currentAbilities().filter((ab) => filter(ab) && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     if (!ready.length) return false;
     if (biggestFirst) ready.sort((x, y) => y.cost - x.cost);
