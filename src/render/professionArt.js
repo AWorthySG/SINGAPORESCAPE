@@ -27,6 +27,9 @@ const GRIPS = {
   // Stand-in layers recoloured from the Unemployed's and the Tuition Teacher's (see docs/art-briefs/PRF-2).
   social_influencer: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
   financial_advisor: [[.873, .651, .889, .718], [.218, .651, .222, .72]],
+  // Stand-ins recoloured from the Unemployed's and the Bus Captain's (see docs/art-briefs/PRF-4).
+  startup_founder: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
+  personal_trainer: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
@@ -105,6 +108,8 @@ const SWINGS = {
   wildlife_rescuer: [.34, .50, .72, -1.12, .29],
   social_influencer: [.33, .50, .62, -1.05, .30],
   financial_advisor: [.34, .56, .28, -.70, .24],
+  startup_founder: [.34, .54, .30, -.72, .26],
+  personal_trainer: [.38, .55, .66, -1.12, .30],
 };
 const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 

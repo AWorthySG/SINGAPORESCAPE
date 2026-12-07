@@ -786,7 +786,7 @@ export class Renderer {
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           anim, calm, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
-          professionHand: professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' || weapon === 'selfie_stick' ? (this._professionHand ||= {}) : null,
+          professionHand: professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' || weapon === 'selfie_stick' || weapon === 'laptop' ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
           moving: player.isMoving, swingK: sk,

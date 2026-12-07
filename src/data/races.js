@@ -105,6 +105,8 @@ export const WEAPON_VS_RACE = {
   rescue_net: { strong: ['avian', 'beast'],              weak: [] },
   selfie_stick: { strong: ['avian', 'humanoid'],         weak: [] },   // the birds and the crowd love a flash
   calculator: { strong: ['construct', 'humanoid'],       weak: [] },
+  laptop: { strong: ['bug', 'construct'],                weak: [] },   // fixing bugs is most of the job
+  kettlebell: { strong: ['beast', 'reptile'],            weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the

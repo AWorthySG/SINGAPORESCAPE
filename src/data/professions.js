@@ -47,6 +47,12 @@ export const PROFESSIONS = [
     weaponName: 'selfie sticks', icon: '🤳', starterNote: 'Phone at 4% battery.', desc: 'Fire ring-light flashes from a selfie stick to build Hype, then go viral and spread it to every foe nearby. Content first, questions later. Don’t forget to like and subscribe.' },
   { id: 'financial_advisor', name: 'Financial Advisor', weapon: 'calculator', style: 'magic', armour: 'robes', secondary: 'orb',
     weaponLabel: 'premium calculator', weaponName: 'premium calculators', icon: '🧮', starterNote: 'Comes with business cards (laminated).', desc: 'Cast pitches from a calculator and stay invested in one foe to build Interest. It compounds. Very. Slowly. Past performance does not guarantee future results.' },
+  // Two more send-ups in the same spirit: the founder's pitch and the trainer's
+  // "one more rep". Again the jokes are in the words, not the numbers.
+  { id: 'startup_founder', name: 'Startup Founder', weapon: 'laptop', style: 'ranged', armour: 'hide', secondary: 'chakram',
+    weaponName: 'laptops', icon: '💻', starterNote: 'Stickers: 41. Customers: 0.', desc: 'Fire pitch-deck slides from a sticker-covered laptop to build Runway (always about 18 months), then spend it on growth that stays flat for ages and then goes straight up. Pre-revenue, post-hype.' },
+  { id: 'personal_trainer', name: 'Personal Trainer', weapon: 'kettlebell', style: 'melee', armour: 'leather', secondary: 'toya',
+    weaponName: 'kettlebells', icon: '🏋️', starterNote: 'One session: 120 coins. The ten-session package is much better value (it is 1,200 coins).', desc: 'Swing a heavy kettlebell to build Reps, then make the foe feel the burn. Protein shakes between sets, and never, ever skip leg day. One more rep. Okay, five more.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -57,6 +63,7 @@ const materials = {
   rescue_hose: ['wool', 4], first_aid_kit: ['wool', 3],
   steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
   selfie_stick: ['wool', 2], calculator: ['reed_paper', 3],
+  laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

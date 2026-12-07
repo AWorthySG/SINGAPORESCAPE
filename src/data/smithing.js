@@ -67,6 +67,7 @@ const _PIECES = [
   ['pistol', 1, 2],     // the Pistoler's: dual wielded too, so one bar each
   ['cane', 2, 4],       // the Merchant's: a metal-tipped cane
   ['rifle', 3, 9],      // the Sniper's: a long barrel, two-handed
+  ['kettlebell', 3, 5], // the Personal Trainer's: a solid lump of metal with a handle
 ];
 const _existing = new Set(SMITH.map((r) => r.result));
 for (const M of _SMETALS) {

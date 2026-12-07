@@ -46,6 +46,8 @@ const designs = [
   ['wildlife_rescuer', 'Field rescue gloves', 'hands', 'ranged', { haste: 3, pierce: 3 }],
   ['social_influencer', 'Phone lanyard', 'amulet', 'ranged', { haste: 3, crit: 3 }, 'A phone on a sparkly lanyard. Phone at 4% battery, as always.'],
   ['financial_advisor', 'Laminated business cards', 'amulet', 'magic', { magPct: 3, bossDmg: 3 }, 'Business cards (laminated), worn on a lanyard. Hands one to every monster, whether it asked or not.'],
+  ['startup_founder', 'Founder lanyard', 'amulet', 'ranged', { haste: 3, bossDmg: 3 }, 'A conference lanyard that says FOUNDER in very large letters. Also CEO, CTO and Head of Snacks.'],
+  ['personal_trainer', 'Trainer’s stopwatch', 'amulet', 'melee', { crit: 3, lifesteal: 2 }, 'A stopwatch on a lanyard. Your rest time is up. It was up before you started.'],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

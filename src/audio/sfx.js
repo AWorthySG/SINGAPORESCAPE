@@ -477,6 +477,8 @@ export class Sfx {
       case 'rescue_net': N(0.13, 0.12); T(460, 0.10, 'triangle', 0.03, 0.055, 265); break;
       case 'selfie_stick': T(1320, 0.05, 'square', 0, 0.06, 1800); N(0.03, 0.08); break;   // a shutter click
       case 'calculator': T(1560, 0.035, 'square', 0, 0.05); T(1760, 0.035, 'square', 0.05, 0.05); break;   // two key beeps
+      case 'laptop': N(0.025, 0.06); T(1180, 0.03, 'square', 0, 0.04); T(990, 0.05, 'sine', 0.035, 0.06, 1500); break;   // a key clack and a slide whoosh
+      case 'kettlebell': N(0.07, 0.17); T(130, 0.12, 'triangle', 0.02, 0.2, 70); break;   // a heavy thud
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;
       default: N(0.08, 0.16); T(900, 0.08, 'sine', 0, 0.12, 300);   // the old swish
     }

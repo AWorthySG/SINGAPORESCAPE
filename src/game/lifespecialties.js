@@ -34,6 +34,8 @@ export const LIFE_SPECIALTIES = {
   florist: xp('Orchid Breeding', 'tend-orchids', 'potting and cutting orchids'),
   social_influencer: xp('Photography', 'take-photo', 'completing photo assignments and walks (pics or it didn’t happen)'),
   financial_advisor: xp('Papermaking', 'press-paper', 'pressing paper (for the brochures)'),
+  startup_founder: xp('Tinkering', 'make-gadget', 'making cogs and gadgets (the prototype is nearly ready)'),
+  personal_trainer: xp('Agility', 'finish-lap', 'completing full obstacle courses (then one more lap)'),
   merchant: xp('Crafting', 'make-jewellery', 'making jewellery'),
   archer: xp('Fletching', 'fletch-arrows', 'making arrows'),
   pistoler: xp('Tinkering', 'make-gadget', 'making cogs and gadgets'),

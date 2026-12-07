@@ -4543,7 +4543,8 @@ test('class passives: one every 100 levels of the class skill, ranking up after 
   assert.deepEqual(classPassives('rogue', 400).map((p) => p.rank), [2, 1, 1]);
   assert.ok(classPassiveMods('rogue', 100).dmg > 0);
   // Every passive is a damage perk: damage, crit, boss damage, extra hits or splash.
-  const DAMAGE = new Set(['dmg', 'crit', 'boss', 'extra', 'splash']);
+  // (`hurt`: more damage the more hurt you are, the Personal Trainer's No Pain, No Gain.)
+  const DAMAGE = new Set(['dmg', 'crit', 'boss', 'extra', 'splash', 'hurt']);
   for (const [cls, list] of Object.entries(CLASS_PASSIVES)) for (const p of list) {
     assert.ok(Object.keys(p.mods).every((k) => DAMAGE.has(k)), `${cls} ${p.name} is a damage perk`);
   }

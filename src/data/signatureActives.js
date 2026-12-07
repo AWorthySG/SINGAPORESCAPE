@@ -48,6 +48,8 @@ const SHAPES = {
   wildlife_rescuer: ['Net Sweep', 43, 154, 1, { stun: 1 }],
   social_influencer: ['Story Time', 45, 151, 1, { aoe: 1 }],
   financial_advisor: ['Quarterly Review', 44, 149, 1, { stun: 1 }],
+  startup_founder: ['Demo Day', 44, 152, 1, { pierce: 10 }],
+  personal_trainer: ['Drop Set', 43, 86, 2, { stun: 1 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

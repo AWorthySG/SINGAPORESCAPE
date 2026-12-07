@@ -34,7 +34,7 @@ const GOLD = '#ffd24a';
 const IMPACT_BY_WEAPON = {
   dagger: 'blade', sword: 'blade', scimitar: 'blade', longsword: 'blade', battleaxe: 'blade', '2h_sword': 'blade',
   claws: 'blade', katana: 'blade', halberd: 'blade', parang: 'blade', kerambit: 'blade', fan: 'blade',
-  mace: 'blunt', warhammer: 'blunt', toya: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt',
+  mace: 'blunt', warhammer: 'blunt', toya: 'blunt', knuckles: 'blunt', monk_gloves: 'blunt', kettlebell: 'blunt',
   spear: 'pierce', barber_shears: 'pierce', shortbow: 'pierce', longbow: 'pierce', crossbow: 'pierce', shuriken: 'pierce', chakram: 'pierce',
   pistol: 'bullet', rifle: 'bullet', service_carbine: 'bullet',
   staff: 'magic', wand: 'magic', orb: 'magic', censer: 'magic',
