@@ -131,7 +131,7 @@ import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { FISHER_BLEED } from '../data/professions.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, reelIn, tickProfession } from './professionCombat.js';
-import { professionKillQuip } from './professionQuips.js';
+import { delegatedQuip, professionKillQuip } from './professionQuips.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -3398,7 +3398,7 @@ export class Game {
     const perk = this._perkCtx;
     if (perk && this._lastHitDmg > 0) {
       // Spell Echo: the spell lands a second time.
-      if (perk._echo && npc.hp > 0) { const d = this._lastHitDmg; this._damageFoeFromAttack(npc, d); this.addHitsplat(npc, d, { tint: '#9a52ad' }); this.spawnSparkle(npc, '#c890f0', 6); }
+      if (perk._echo && npc.hp > 0) { const d = this._lastHitDmg; this._damageFoeFromAttack(npc, d); this.addHitsplat(npc, d, { tint: '#9a52ad' }); this.spawnSparkle(npc, '#c890f0', 6); delegatedQuip(this, npc); }
       // Cleave / Multishot / Chain Spell / Spin: a share of the hit lands on another monster nearby.
       if (perk.splash && Math.random() < perk.splash) this._perkSplash(npc, Math.max(1, Math.round(this._lastHitDmg * 0.6)));
     }
@@ -4012,7 +4012,8 @@ export class Game {
       : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen')
         : weapon === 'first_aid_kit' ? 'treatment_pack'
           : weapon === 'flower_basket' ? 'flower_petals'
-            : weapon === 'calculator' ? 'pitch_slip' : 'bolt';
+            : weapon === 'calculator' ? 'pitch_slip'
+              : weapon === 'laser_pointer' ? 'laser_dot' : 'bolt';
     this._swingToward(this.player, npc, visualAbility);
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
@@ -4348,9 +4349,10 @@ export class Game {
               : kind === 'water_jet' ? Math.min(320, 125 + dist / 1.55)
                 : kind === 'rescue_mesh' ? Math.min(490, 165 + dist * 0.88)
                   : kind === 'ring_flash' ? Math.min(260, 110 + dist / 2)
-                    : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
+                    : kind === 'laser_dot' ? Math.min(240, 100 + dist / 2)
+                      : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
     const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
-      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'pitch_deck';
+      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
     const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
@@ -6831,6 +6833,9 @@ export class Game {
       if (el.verdict) v *= 1 + el.verdict * (1 + Math.max(0, 1 - tgt.hp / Math.max(1, tgt.maxHp))) / 2;
       // Dazzle and Ward guard you, Consecrate heals: worth a little, more the more hurt you are.
       if (el.dazzle) v *= 1 + 0.1 * (tgt.def.maxHit > 0 ? 1 : 0) + 0.2 * hurt;
+      // The Middle Manager's follow-up lands a share of the hit again; a foe in a meeting (offline) holds its blows.
+      if (el.circleBack) v *= 1 + el.circleBack.share;
+      if (el.offline) v *= 1 + 0.1 * (tgt.def.maxHit > 0 ? 1 : 0) + 0.2 * hurt;
       if (el.ward) v *= 1 + el.ward.share * (0.5 + hurt);
       if (el.consecrate) v *= 1 + el.consecrate.per * 5 * hurt;
       // Brand: every fifth hit lands again on the foe (its area too, counted below).

@@ -19,6 +19,7 @@ const weapon = [
   ['rescue_hose', 'Harbour Rescue hose'], ['first_aid_kit', 'Night Shift first-aid kit'], ['service_spanner', 'Founders’ service spanner'],
   ['steering_wheel', 'Last Service wheel'], ['barber_shears', 'Golden Fade shears'], ['flower_basket', 'Garden City basket'], ['rescue_net', 'Canopy Rescue net'],
   ['selfie_stick', 'Verified Gold selfie stick'], ['calculator', 'Blue Chip calculator'],
+  ['open_house_sign', 'Prime District open house signboard'], ['laser_pointer', 'Corner Office laser pointer'],
   ['laptop', 'Unicorn laptop'], ['kettlebell', 'Personal Best kettlebell'],
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
@@ -64,7 +65,7 @@ const RANGED_OFFHAND_MULT = 4.2;
 const SLOT_COMPETITION = {
   aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
   aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
-  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6, aworthy_flower_basket: 2.6, aworthy_calculator: 2.6,
+  aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6, aworthy_flower_basket: 2.6, aworthy_calculator: 2.6, aworthy_laser_pointer: 2.6,
   aworthy_buckler: 3.2, aworthy_quiver: RANGED_OFFHAND_MULT, aworthy_tackle_box: RANGED_OFFHAND_MULT, aworthy_ring: 3.1,
 };
 // Flat stats alone can leave a crest weapon behind a signature in Equip Best.
@@ -84,6 +85,7 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_rescue_hose: 1.28, aworthy_first_aid_kit: 1.3, aworthy_service_spanner: 1.25,
   aworthy_steering_wheel: 1.24, aworthy_barber_shears: 1.28, aworthy_flower_basket: 1.3, aworthy_rescue_net: 1.28,
   aworthy_selfie_stick: 1.28, aworthy_calculator: 1.3,
+  aworthy_open_house_sign: 1.26, aworthy_laser_pointer: 1.3,
   aworthy_laptop: 1.28, aworthy_kettlebell: 1.26,
 };
 export function aworthyBonuses(group, base, id) {

@@ -194,6 +194,7 @@ export const CLEAVE_SHARE = {
   scimitar: 0.25, claws: 0.25, dagger: 0.35, sword: 0.45, mace: 0.45, katana: 0.45, longsword: 0.5, spear: 0.4,
   battleaxe: 0.65, warhammer: 0.6, '2h_sword': 0.7, halberd: 0.65, cane: 0.4, parang: 0.55, kerambit: 0.25, toya: 0.5,
   wok: 0.45, clipboard: 0.4, delivery_bag: 0.4, patrol_baton: 0.35, folding_umbrella: 0.5, service_spanner: 0.45, steering_wheel: 0.5, barber_shears: 0.3,
+  open_house_sign: 0.45,   // the signboard swings wide
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
   kettlebell: 0.5,   // the Personal Trainer's: a heavy, slow swing through the crowd
 };

@@ -105,6 +105,8 @@ export const WEAPON_VS_RACE = {
   rescue_net: { strong: ['avian', 'beast'],              weak: [] },
   selfie_stick: { strong: ['avian', 'humanoid'],         weak: [] },   // the birds and the crowd love a flash
   calculator: { strong: ['construct', 'humanoid'],       weak: [] },
+  open_house_sign: { strong: ['humanoid', 'beast'],      weak: [] },   // buyers, and anything that wanders in
+  laser_pointer: { strong: ['beast', 'avian'],           weak: [] },   // every cat chases the dot
   laptop: { strong: ['bug', 'construct'],                weak: [] },   // fixing bugs is most of the job
   kettlebell: { strong: ['beast', 'reptile'],            weak: [] },
 };

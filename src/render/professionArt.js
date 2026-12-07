@@ -27,6 +27,9 @@ const GRIPS = {
   // Stand-in layers recoloured from the Unemployed's and the Tuition Teacher's (see docs/art-briefs/PRF-2).
   social_influencer: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
   financial_advisor: [[.873, .651, .889, .718], [.218, .651, .222, .72]],
+  // Stand-ins recoloured from the Civil Servant's and the Bus Captain's (see docs/art-briefs/PRF-3).
+  property_agent: [[.9253, .6407, .9039, .7166], [.1708, .6386, .2349, .7187]],
+  middle_manager: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
   // Stand-ins recoloured from the Unemployed's and the Bus Captain's (see docs/art-briefs/PRF-4).
   startup_founder: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
   personal_trainer: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
@@ -108,6 +111,8 @@ const SWINGS = {
   wildlife_rescuer: [.34, .50, .72, -1.12, .29],
   social_influencer: [.33, .50, .62, -1.05, .30],
   financial_advisor: [.34, .56, .28, -.70, .24],
+  property_agent: [.33, .53, .48, -.92, .36],
+  middle_manager: [.30, .48, .26, -.66, .22],
   startup_founder: [.34, .54, .30, -.72, .26],
   personal_trainer: [.38, .55, .66, -1.12, .30],
 };

@@ -221,6 +221,18 @@ export const CLASS_PASSIVES = {
     { name: 'Blue-Chip Portfolio', desc: '+4% spell damage, +2% crit chance', mods: { dmg: 0.04, crit: 0.02 } },
     { name: 'Management Fee', desc: '+5% spell damage, +4% damage to bosses. Fee: 0% (introductory rate)', mods: { dmg: 0.05, boss: 0.04 } },
   ],
+  // Class passives stay damage perks (see above), so the MRT's "speed" is an
+  // extra swing now and then rather than attack speed.
+  property_agent: [
+    { name: 'Below Valuation', desc: '+4% damage, +2% crit chance. Every unit is, apparently', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Very Near MRT', desc: '4% chance of an extra swing, +3% damage. A brisk 25-minute walk, so you always get there first', mods: { extra: 0.04, dmg: 0.03 } },
+    { name: 'Exclusive Listing', desc: '+5% damage, +4% damage to bosses. The big clients only list with you', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
+  middle_manager: [
+    { name: 'Delegation', desc: '4% chance of an extra hit that someone else did, +2% spell damage. You take the credit', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Matrix Reporting', desc: '4% chance to strike another foe, +3% spell damage. Two bosses, twice the meetings', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Performance Review', desc: '+5% spell damage, +4% damage to bosses. Meets expectations', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
   startup_founder: [
     { name: 'Pre-Revenue', desc: '+5% damage, +4% damage to bosses. Revenue: none yet. Damage: plenty', mods: { dmg: 0.05, boss: 0.04 } },
     { name: 'Stealth Mode', desc: '+4% damage, +2% crit chance. Nobody knows what you’re building. Including you', mods: { dmg: 0.04, crit: 0.02 } },

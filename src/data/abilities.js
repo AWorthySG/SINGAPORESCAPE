@@ -44,6 +44,7 @@ export const CLASS_ADRENALINE = {
   firefighter: { hit: 2 }, staff_nurse: { hit: 2 }, estate_technician: { hit: 1, hurt: 3 },
   bus_captain: { hit: 1, hurt: 3 }, barber: { hit: 2 }, florist: { hit: 2 }, wildlife_rescuer: { hit: 2 },
   social_influencer: { hit: 2 }, financial_advisor: { hit: 2 },
+  property_agent: { hit: 2 }, middle_manager: { hit: 2 },
   startup_founder: { hit: 2 }, personal_trainer: { hit: 1, hurt: 3 },
 };
 
@@ -353,6 +354,16 @@ const professionSkills = [
   { ...FINISH, cls: 'financial_advisor', mode: 'magic', id: 'compound_interest', name: 'Compound Interest', icon: '📈', dmgMul: 1.55, compound: true, professionSpend: 0.10, desc: 'Spend Interest for 10% more damage per point. The hit also grows by half a percent for every tick you’ve stayed invested in this foe, up to 15%. Very. Slowly. Base damage is ~1.55x.' },
   { ...C, cls: 'financial_advisor', mode: 'magic', id: 'diversify', name: 'Diversify', icon: '🥧', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1, aoe: 1 }, desc: 'Spread your risk: halve incoming blows for four ticks. Your next cast splits off into every foe beside the target, including the ones you didn’t want to fight. Base damage is ~1.26x.' },
   { ...B, cls: 'financial_advisor', mode: 'magic', id: 'past_performance', name: 'Past Performance', icon: '📊', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Present last year’s returns for 9% more damage per Interest spent. Past performance does not guarantee future results. Base damage is ~3.06x.' },
+  // The Property Agent: Urgency from every swing ("won't last!"), spent closing the deal.
+  { ...Z, cls: 'property_agent', mode: 'melee', id: 'rare_unit', name: 'Rare Unit, Won’t Last', icon: '🪧', dmgMul: 1.45, professionGain: 1, desc: 'Tell the target this unit won’t last: a quick swing that builds extra Urgency. (It has been on the market for two years.) Base damage is ~1.45x.' },
+  { ...FINISH, cls: 'property_agent', mode: 'melee', id: 'many_interested_parties', name: 'Many Interested Parties', icon: '👥', dmgMul: 1.52, professionSpend: 0.10, professionFull: 2, desc: 'Spend Urgency for 10% more damage per point. At full Urgency the other buyers turn up: foes within two tiles are hit too. Base damage is ~1.52x.' },
+  { ...C, cls: 'property_agent', mode: 'melee', id: 'viewing_by_appointment', name: 'Viewing by Appointment', icon: '📅', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Viewing strictly by appointment: halve incoming blows for four ticks while you’re running ten minutes late. Your next swing builds extra Urgency. Base damage is ~1.26x.' },
+  { ...B, cls: 'property_agent', mode: 'melee', id: 'close_the_deal', name: 'Close the Deal', icon: '🤝', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Get it signed before anyone changes their mind: 9% more damage per Urgency spent. SOLD! Base damage is ~3.1x.' },
+  // The Middle Manager: an Agenda built from action items, spent on Synergy.
+  { ...Z, cls: 'middle_manager', mode: 'magic', id: 'low_hanging_fruit', name: 'Low-Hanging Fruit', icon: '🍒', dmgMul: 1.45, professionGain: 1, execute: 0.5, desc: 'Go for the quick win: a cast that builds extra Agenda and deals 50% more to a foe under 35% life. Base damage is ~1.45x.' },
+  { ...FINISH, cls: 'middle_manager', mode: 'magic', id: 'synergy', name: 'Synergy', icon: '🔄', dmgMul: 1.55, professionSpend: 0.11, desc: 'Leverage the whole Agenda for 11% more damage per point spent. Nobody is sure what it means, but it hits hard. Base damage is ~1.55x.' },
+  { ...C, cls: 'middle_manager', mode: 'magic', id: 'out_of_office', name: 'Out of Office', icon: '🏖️', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: 'Out of office', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Set an auto-reply: take 30% less damage for four seconds while “Out of office” hovers over your head. Your next cast builds extra Agenda. Base damage is ~1.26x.' },
+  { ...B, cls: 'middle_manager', mode: 'magic', id: 'reply_all', name: 'Reply All', icon: '📧', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Copy in absolutely everyone: 9% more damage per Agenda spent, landing on every foe around the target too. Nobody asked to be cc’d. Base damage is ~3.06x.' },
   // The Startup Founder: Runway from pitch-deck slides, spent on growth that
   // stays flat for ages and then shoots up (Hockey-Stick Growth squares it).
   { ...Z, cls: 'startup_founder', mode: 'ranged', id: 'disrupt', name: 'Disrupt', icon: '💥', dmgMul: 1.45, professionGain: 1, desc: 'Fling a quick slide that builds extra Runway. Nobody asked for it, which is how you know it’s disruptive. Base damage is ~1.45x.' },

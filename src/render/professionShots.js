@@ -82,6 +82,13 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       if (!calm) ctx.rotate(Math.sin(t * 9) * 0.3);
       drawPitchSlip(ctx, shot);
     }
+  } else if (shot.kind === 'laser_dot') {
+    if (contact) fxRing(ctx, 0, 0, 2 + progress * 8, 2 + progress * 5, shot.ability ? PAPER : '#ff4a4a', 1.6, 1);
+    else if (shot.ability) {
+      ctx.translate(0, -6 * Math.sin(t * Math.PI));
+      if (!calm) ctx.rotate(Math.sin(t * 7) * 0.3);
+      drawMemo(ctx, shot);
+    } else drawLaserDot(ctx, shot.castX - ox - x, shot.castY - oy - y, shot, t, calm);
   } else if (shot.kind === 'pitch_deck') {
     if (contact) fxRing(ctx, 0, 0, 3 + progress * 11, 2 + progress * 7, shot.color || '#9fd3ff', 1.6, 1);
     else {
@@ -202,6 +209,38 @@ function drawPitchSlip(ctx, shot) {
   ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = shot.color || '#3faa68'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(-w / 2 + 2, h / 2 - 2); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.5); ctx.lineTo(w / 2 - 2, -h / 2 + 2); ctx.stroke();
+}
+
+// The Middle Manager's pointer: a faint red beam back to the hand and a bright
+// dot at its end that wobbles a little (nobody holds one still).
+function drawLaserDot(ctx, bx, by, shot, t, calm) {
+  const w = calm ? 0 : Math.sin(t * 23) * 1.2, wy = -w * 0.5;
+  ctx.strokeStyle = 'rgba(255,70,70,0.45)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(w, wy); ctx.stroke();
+  const alpha = ctx.globalAlpha;
+  ctx.fillStyle = shot.color || '#ff5a5a';
+  ctx.globalAlpha = alpha * 0.4;
+  ctx.beginPath(); ctx.arc(w, wy, 5.2, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ff2b2b';
+  ctx.beginPath(); ctx.arc(w, wy, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe0e0';
+  ctx.beginPath(); ctx.arc(w - 0.7, wy - 0.7, 0.9, 0, Math.PI * 2); ctx.fill();
+}
+
+// The action-item skills throw a memo instead: a note with a few lines on it
+// (in the action item's colour) and a red tick in the corner.
+function drawMemo(ctx, shot) {
+  const w = shot.ability === 'reply_all' || shot.ability === 'synergy' ? 15 : 12, h = w * 0.78;
+  ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = shot.color || '#5b8fd6'; ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    const ly = -h / 2 + 2.6 + i * (h - 4) / 3;
+    ctx.beginPath(); ctx.moveTo(-w / 2 + 4.6, ly); ctx.lineTo(w / 2 - 2, ly); ctx.stroke();
+  }
+  ctx.strokeStyle = MARK; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-w / 2 + 1.4, -h / 2 + 2.6); ctx.lineTo(-w / 2 + 2.4, -h / 2 + 3.7); ctx.lineTo(-w / 2 + 3.9, -h / 2 + 1.3); ctx.stroke();
 }
 
 // The Startup Founder's pitch-deck slide: a little white slide with a title

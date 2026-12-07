@@ -725,6 +725,8 @@ Object.assign(CLIPS, {
   baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
   spanner_swing: smashClip({ w: 0.36, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
   wheel_turn: smashClip({ w: 0.33, h: 0.52, wind: 0.90, swing: 1.36, hold: 0.07 }),
+  // The Property Agent: the signboard comes down like a gavel on a done deal.
+  sign_slam: smashClip({ w: 0.35, h: 0.53, wind: 0.88, swing: 1.42, hold: 0.07 }),
   // The kettlebell: a deep hinge back, then a heavy swing that hangs at the top.
   kettlebell_swing: smashClip({ w: 0.42, h: 0.54, wind: 1.0, swing: 1.7, hold: 0.09 }),
   shears_thrust: thrustClip({ draw: 0.27, hit: 0.43, reach: 10, hold: 0.04, lunge: 5, trail: { kind: 'line', x0: 26, x1: 54, y: -6 } }),
@@ -791,6 +793,7 @@ Object.assign(CLIPS, {
   net_throw: handCast(0.50, true, true),
   selfie_snap: handCast(0.42, true),
   calculator_tap: handCast(0.44, false),
+  pointer_flick: handCast(0.40, false),
   laptop_pitch: handCast(0.45, false),
   workbook_cast: handCast(0.46, false),
   workbook_example: handCast(0.39, false),
@@ -1006,6 +1009,8 @@ export const WEAPON_CLIP = {
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
   steering_wheel: 'wheel_turn', barber_shears: 'shears_thrust', flower_basket: 'flower_cast', rescue_net: 'net_throw',
+  selfie_stick: 'selfie_snap', calculator: 'calculator_tap',
+  open_house_sign: 'sign_slam', laser_pointer: 'pointer_flick',
   selfie_stick: 'selfie_snap', calculator: 'calculator_tap', laptop: 'laptop_pitch', kettlebell: 'kettlebell_swing',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };

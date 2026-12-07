@@ -31,6 +31,7 @@ const COLOURS = {
   firefighter: '#d64c35', staff_nurse: '#37ab93', estate_technician: '#98a929',
   bus_captain: '#85476c', barber: '#a6497c', florist: '#c673a1', wildlife_rescuer: '#6c8762',
   social_influencer: '#e8569a', financial_advisor: '#2f7d5c',
+  property_agent: '#e3a92b', middle_manager: '#6b7a99',
   startup_founder: '#5d7194', personal_trainer: '#f07c2a',
 };
 

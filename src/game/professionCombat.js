@@ -12,6 +12,7 @@ export const PROFESSION_RESOURCE = {
   firefighter: 'Pressure', staff_nurse: 'Readiness', estate_technician: 'Torque',
   bus_captain: 'Control', barber: 'Precision', florist: 'Arrangements', wildlife_rescuer: 'Patience',
   social_influencer: 'Hype', financial_advisor: 'Interest',
+  property_agent: 'Urgency', middle_manager: 'Agenda',
   startup_founder: 'Runway', personal_trainer: 'Reps',
 };
 // Interest stays with the foe you're invested in: switching targets cashes out.
@@ -103,8 +104,10 @@ export function beginProfessionStrike(game, target, ability) {
   }
   const spent = ability?.professionSpend ? professionPoints(game) : 0;
   if (spent > 0) { s.points = 0; game.bus.emit('profession'); }
+  // Many Interested Parties: only a full meter brings the other buyers in.
+  const full = !!ability?.professionFull && spent >= PROFESSION_MAX;
   s.strike = { target, gain: ability?.professionGain || 0, pull: ability?.professionPull && spent >= 2,
-    slow: ability?.slowTicks || 0, viral: ability?.viral && spent >= 3 ? ability.viral : 0, burn: ability?.burn || 0 };
+    slow: ability?.slowTicks || 0, viral: ability?.viral && spent >= 3 ? ability.viral : 0, full, burn: ability?.burn || 0 };
   // Compound Interest: a little more for every tick spent invested in this foe.
   const compound = ability?.compound ? Math.min(COMPOUND.max, (game.tickCount - (s.since ?? game.tickCount)) * COMPOUND.perTick) : 0;
   if (!spent && !compound) return ability;
@@ -115,6 +118,7 @@ export function beginProfessionStrike(game, target, ability) {
     dmgMul: (ability.dmgMul || 1) * (1 + growth) * (1 + compound),
     ...(ability.professionSunder && { sunder: (ability.sunder || 0) + spent * ability.professionSunder }),
     ...(ability.professionRadius && spent >= 3 && { aoe: Math.max(ability.aoe || 0, ability.professionRadius) }),
+    ...(full && { aoe: Math.max(ability.aoe || 0, ability.professionFull) }),
   };
 }
 
@@ -141,6 +145,7 @@ export function professionHit(game, target, dmg = 0) {
   if (strike.slow) game._slowFoe?.(target, strike.slow);
   // Going Viral: the armour break spreads to everyone nearby, briefly.
   if (strike.viral) spreadTrend(game, target, strike.viral);
+  if (strike.full) game.addHitsplat?.(target, 0, { text: 'Other buyers interested!' });
   // Feel the Burn: the blow keeps working for a few more ticks.
   if (strike.burn && dmg > 0) {
     target.feelTheBurn = { per: Math.max(1, Math.round(dmg * strike.burn)), until: game.tickCount + BURN.ticks };

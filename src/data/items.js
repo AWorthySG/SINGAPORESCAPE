@@ -1086,6 +1086,8 @@ for (const { k, n, ra, m, v } of _METALS) {
     rescue_net: { ranged: r(10.6 * m), speed: 5 },
     selfie_stick: { ranged: r(10.6 * m), speed: 5 },
     calculator: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
+    open_house_sign: { attack: r(6.4 * m), strength: r(7.2 * m), speed: 5 },
+    laser_pointer: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
     laptop: { ranged: r(10.6 * m), speed: 5 },
     // A kettlebell swings slowly, so each swing carries more weight.
     kettlebell: { attack: r(6.4 * m), strength: r(7.6 * m), speed: 6 },

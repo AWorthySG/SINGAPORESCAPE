@@ -50,6 +50,11 @@ export const SPELLS = [
   { id: 'chart_strike', name: 'Quick Chart', level: 10, maxHit: 2, xp: 9.5, tint: '#efbf4a', critTint: '#fff0b8', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'financial_advisor' },
   { id: 'fineprint_strike', name: 'Fine Print', level: 25, maxHit: 2, xp: 14.5, tint: '#95a0ac', critTint: '#e9eef3', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'financial_advisor' },
   { id: 'dividend_strike', name: 'Dividend', level: 40, maxHit: 2, xp: 17.5, tint: '#3faa68', critTint: '#c3f2d2', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'financial_advisor' },
+  // The Middle Manager's action items.
+  { id: 'quicksync_strike', name: 'Quick Sync', level: 1, maxHit: 2, xp: 5.5, tint: '#ff5a5a', critTint: '#ffd0d0', runes: { air_rune: 1, mind_rune: 1 }, cls: 'middle_manager' },
+  { id: 'lastemail_strike', name: 'Per My Last Email', level: 10, maxHit: 2, xp: 9.5, tint: '#5b8fd6', critTint: '#d4e4ff', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'middle_manager' },
+  { id: 'circleback_strike', name: 'Let’s Circle Back', level: 25, maxHit: 2, xp: 14.5, tint: '#e6a03c', critTint: '#ffe2b0', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'middle_manager' },
+  { id: 'offline_strike', name: 'Let’s Take This Offline', level: 40, maxHit: 2, xp: 17.5, tint: '#8a7bd0', critTint: '#e2dcff', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'middle_manager' },
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -167,6 +172,16 @@ export const ELEMENTS = {
     effect: 'Terms and Conditions: gains 18 percentage points of armour pierce', pierce: 18 },
   dividend: { name: 'Dividend', icon: '💹', splat: '#2a7247', strong: ['spirit', 'undead', 'flora'], weak: ['avian', 'demon'],
     effect: 'Payout: heals you for 12% of the damage dealt, including splash', siphon: 0.12 },
+  // The Middle Manager's action items. What Circle Back and Offline do in a
+  // fight lives in game/classelements.js, beside the other casters' own effects.
+  quicksync: { name: 'Quick Sync', icon: '⏱️', splat: '#c93a3a', strong: ['humanoid', 'bug', 'avian'], weak: ['construct', 'undead'],
+    effect: 'Just Fifteen Minutes: casts 20% faster (it is never fifteen minutes)', castSpeed: 0.8 },
+  lastemail: { name: 'Per My Last Email', icon: '📧', splat: '#335f9e', strong: ['construct', 'demon', 'humanoid'], weak: ['spirit', 'flora'],
+    effect: 'As Previously Discussed: a pointed reply that gains 24 percentage points of armour pierce', pierce: 24 },
+  circleback: { name: 'Let’s Circle Back', icon: '🔁', splat: '#a8681a', strong: ['spirit', 'undead', 'aquatic'], weak: ['beast', 'dragon'],
+    effect: 'Follow-Up: 40% of the hit lands again three ticks later, as promised', circleBack: { ticks: 3, share: 0.4 } },
+  offline: { name: 'Let’s Take This Offline', icon: '📵', splat: '#5a4b9e', strong: ['beast', 'reptile', 'dragon'], weak: ['bug', 'avian'],
+    effect: 'In a Meeting: the foe is stunned for two ticks, then can’t be booked again for five seconds', offline: { ticks: 2, every: 8 } },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)

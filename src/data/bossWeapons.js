@@ -197,6 +197,12 @@ export const LATE_SIGS = [
   ['social_influencer', 'sentosa_kraken'], ['social_influencer', 'abyssal_oarfish'], ['social_influencer', 'datin_berang'],
   ['financial_advisor', 'toyol_kingpin'], ['financial_advisor', 'arowana_emperor'], ['financial_advisor', 'singa_of_temasek'],
   ['financial_advisor', 'monsoon_weaver'], ['financial_advisor', 'duyung_queen'], ['financial_advisor', 'biawak_besar'],
+  // The Property Agent and the Middle Manager, the same way: Badang and the
+  // Todak King (eternal tier) give the ascended ones.
+  ['property_agent', 'spirit_of_badang'], ['property_agent', 'tuas_crane_colossus'], ['property_agent', 'kusu_tortoise'],
+  ['property_agent', 'supertree_guardian'], ['property_agent', 'sentosa_kraken'], ['property_agent', 'gagak_hawker_boss'],
+  ['middle_manager', 'todak_king'], ['middle_manager', 'drowned_admiral'], ['middle_manager', 'typhoon_mother'],
+  ['middle_manager', 'bunian_queen'], ['middle_manager', 'demon_lord'], ['middle_manager', 'sergeant_ketam'],
   // The Startup Founder and the Personal Trainer: the same shape (the Trainer's
   // ascended one from Badang, the strongman of legend).
   ['startup_founder', 'jenglot_sovereign'], ['startup_founder', 'monsoon_weaver'], ['startup_founder', 'harimau_jadian'],
@@ -221,6 +227,7 @@ export const EXPANDED_SIGS = [
   ['firefighter', 'toman_tyrant'], ['staff_nurse', 'biawak_besar'], ['estate_technician', 'slag_titan'],
   ['bus_captain', 'sergeant_ketam'], ['barber', 'jago_rooster_king'], ['florist', 'strangler_fig_mother'], ['wildlife_rescuer', 'macaque_alpha'],
   ['social_influencer', 'kranji_bullfrog_emperor'], ['financial_advisor', 'bakau_mud_lobster'],
+  ['property_agent', 'slag_titan'], ['middle_manager', 'hantu_tinggi'],
   ['startup_founder', 'bellroot_warden'], ['personal_trainer', 'kopitiam_roach_queen'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
@@ -250,6 +257,7 @@ const NOUNS = {
   steering_wheel: ['Steering Wheel', 'Driver’s Wheel'], barber_shears: ['Barber Shears', 'Finishing Shears'],
   flower_basket: ['Flower Basket', 'Bouquet Basket'], rescue_net: ['Rescue Net', 'Field Net'],
   selfie_stick: ['Gold-plated Selfie Stick', 'Ring-lit Selfie Stick'], calculator: ['Premium Calculator', 'Executive Calculator'],
+  open_house_sign: ['Open House Sign', 'Showflat Signboard'], laser_pointer: ['Laser Pointer', 'Presentation Pointer'],
   laptop: ['Unicorn Laptop', 'Stealth Laptop'], kettlebell: ['Kettlebell', 'Competition Kettlebell'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.

@@ -1,7 +1,7 @@
 // Chat-log asides for the job send-ups (the owner asked for them to poke
 // gentle fun at the clichés of the job). They are flavour only: nothing here
-// changes a number. Lines aim at the job, never at real people, brands or
-// platforms, and stay kind about money.
+// changes a number. Lines aim at the job, never at real people, brands,
+// platforms or agencies, and stay kind about money (and about meetings).
 
 const OPENERS = {
   social_influencer: [
@@ -17,6 +17,20 @@ const OPENERS = {
     'Have you thought about your retirement plans?',
     'This is not financial advice. (Hit it with the calculator.)',
     'I’ll just leave my card here. It’s laminated.',
+  ],
+  property_agent: [
+    'Boss, this one very rare, you better decide fast.',
+    'Got another party viewing at three, so…',
+    'Very near MRT, I promise. Brisk walk only.',
+    'Owner very motivated. Price can talk.',
+    'Unblocked view, confirm. For now.',
+  ],
+  middle_manager: [
+    'Quick one, have you got five minutes?',
+    'Let’s align on this before we take it forward.',
+    'Just looping you in.',
+    'Can we put a pin in that?',
+    'Per my last email…',
   ],
   startup_founder: [
     'So it’s like a marketplace, but for monsters.',
@@ -55,7 +69,8 @@ export const followersFor = (kills) => 12 * kills + 7;
 export const sessionsFor = (kills) => Math.floor(kills / MILESTONE_EVERY);
 
 /** After a kill: a follower bump for the Influencer, a portfolio note for the Advisor,
- *  a user (monthly active) for the Founder and a pep talk from the Trainer. */
+ *  a sale for the Agent, a closed action item for the Manager, a user (monthly
+ *  active) for the Founder and a pep talk from the Trainer. */
 export function professionKillQuip(game, npc) {
   const kills = game.totalKills || 0;
   const big = npc?.def?.boss || npc?.champion;
@@ -69,6 +84,14 @@ export function professionKillQuip(game, npc) {
     game.addHitsplat?.(game.player, 0, { text: big ? 'Bull market!' : '+0.5% ROI' });
     if (big) game.msg?.('Management fee: 1 coin (waived, as a gesture of goodwill).', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.('Portfolio update: up this quarter. Probably. Past performance does not guarantee future results.', 'combat');
+  } else if (game.jobClass === 'property_agent') {
+    game.addHitsplat?.(game.player, 0, { text: big ? 'SOLD above asking!' : 'SOLD! (commission applies)' });
+    if (big) game.msg?.('SOLD above asking! (Commission applies. Also to that.)', 'combat');
+    else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} units sold. Top producer of the month (self-nominated).`, 'combat');
+  } else if (game.jobClass === 'middle_manager') {
+    game.addHitsplat?.(game.player, 0, { text: big ? 'Great teamwork, everyone (credit: me)' : 'Action item closed ✔' });
+    if (big) game.msg?.('Great teamwork, everyone (credit: me).', 'combat');
+    else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} action items closed. Let’s keep the momentum going into next quarter.`, 'combat');
   } else if (game.jobClass === 'startup_founder') {
     game.addHitsplat?.(game.player, 0, { text: big ? 'Unicorn!' : '+1 user (monthly active)' });
     if (big) game.msg?.('Valuation: one billion (pre-revenue).', 'combat');
@@ -78,4 +101,16 @@ export function professionKillQuip(game, npc) {
     if (big) game.msg?.('New personal best! Great form! Same time tomorrow?', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`Session ${sessionsFor(kills).toLocaleString('en-GB')} complete! Great form! Same time tomorrow?`, 'combat');
   }
+}
+
+// One "who did that?" aside at most this often (Delegation can fire a lot).
+const DELEGATION_GAP_TICKS = 60;
+
+/** Delegation (the Middle Manager's passive): the extra hit is "someone else's". */
+export function delegatedQuip(game, npc) {
+  if (game.jobClass !== 'middle_manager') return;
+  game.addHitsplat?.(npc, 0, { text: 'Delegated!' });
+  if (game.tickCount < (game._delegatedAt || 0)) return;
+  game._delegatedAt = game.tickCount + DELEGATION_GAP_TICKS;
+  game.msg?.('Someone else landed that one. You take the credit.', 'combat');
 }
