@@ -47,6 +47,14 @@ export const PROFESSIONS = [
     weaponName: 'selfie sticks', icon: '🤳', starterNote: 'Phone at 4% battery.', desc: 'Fire ring-light flashes from a selfie stick to build Hype, then go viral and spread it to every foe nearby. Content first, questions later. Don’t forget to like and subscribe.' },
   { id: 'financial_advisor', name: 'Financial Advisor', weapon: 'calculator', style: 'magic', armour: 'robes', secondary: 'orb',
     weaponLabel: 'premium calculator', weaponName: 'premium calculators', icon: '🧮', starterNote: 'Comes with business cards (laminated).', desc: 'Cast pitches from a calculator and stay invested in one foe to build Interest. It compounds. Very. Slowly. Past performance does not guarantee future results.' },
+  // Two more send-ups in the same spirit: the agent's urgency and the
+  // manager's meetings. Again, the jokes stay in the words.
+  { id: 'property_agent', name: 'Property Agent', weapon: 'open_house_sign', style: 'melee', armour: 'leather', secondary: 'toya',
+    weaponLabel: 'open house signboard', weaponName: 'open house signboards', icon: '🪧', starterNote: 'An “Open House Sunday” sticker curls off one corner. It has been Sunday for three years.',
+    desc: 'Swing an Open House signboard to build Urgency, then close the deal. At full Urgency the other buyers get hit too. Rare unit, won’t last, very near MRT.' },
+  { id: 'middle_manager', name: 'Middle Manager', weapon: 'laser_pointer', style: 'magic', armour: 'robes', secondary: 'wand',
+    weaponLabel: 'laser pointer', weaponName: 'laser pointers', icon: '🔴', starterNote: 'Battery included. Slides not.',
+    desc: 'Point at problems with a laser pointer and assign action items to build up an Agenda, then spend it on Synergy. Takes the credit; delegates the rest. Let’s take this offline.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -57,6 +65,7 @@ const materials = {
   rescue_hose: ['wool', 4], first_aid_kit: ['wool', 3],
   steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
   selfie_stick: ['wool', 2], calculator: ['reed_paper', 3],
+  open_house_sign: ['reed_paper', 2], laser_pointer: ['wool', 2],
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

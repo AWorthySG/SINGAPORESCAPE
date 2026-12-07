@@ -11,9 +11,12 @@
 //  - resolveNpcAttack asks dazzleMiss before a foe's blow lands, and the Ward
 //    soaks blows in Player.soakWard; Player.takeDamage stores Wrath;
 //  - killNpc calls onKill (Cinders), and doTick calls tick (the Ward fading).
+// The Middle Manager's action items ride on the same two calls: afterCast books
+// Let's Circle Back's follow-up and takes a foe offline, and tick lands the
+// follow-ups when they fall due.
 import { ELEMENTS, getSpell } from '../data/magic.js';
 import { LIFE_COST_FLOOR } from '../data/abilities.js';
-import { magicXp } from './combat.js';
+import { magicXp, staggerFoe } from './combat.js';
 
 // A small effect the renderer draws (render/classfx.js): a flare as the brands
 // burst, an ash burst on a death, a chime as the ward fills.
@@ -83,6 +86,45 @@ export function afterCast(game, npc, spell, { dmg, raw, dealt }) {
   }
   if (el.retribution) p.wrath = 0;   // spent on this cast (castMult counted it)
   if (el.brand && dmg > 0) brandFoe(game, npc, dmg, raw, spell);
+  if (el.circleBack && dmg > 0) bookFollowUp(game, npc, raw, spell);
+  if (el.offline && dmg > 0) takeOffline(game, npc, el.offline);
+}
+
+// Let's Circle Back: a share of the hit (before its crit) lands again a few
+// ticks later. Only a handful wait at once, so a long fight can't pile them up.
+const MAX_FOLLOW_UPS = 8;
+function bookFollowUp(game, npc, raw, spell) {
+  const C = ELEMENTS[spell.element].circleBack, list = game._followUps ||= [];
+  if (list.length >= MAX_FOLLOW_UPS) list.shift();
+  list.push({ npc, at: game.tickCount + C.ticks, dmg: Math.max(1, Math.round(raw * C.share)), tint: ELEMENTS[spell.element].splat });
+}
+
+function landFollowUps(game) {
+  const list = game._followUps;
+  if (!list?.length) return;
+  game._followUps = list.filter((f) => f.at > game.tickCount);
+  for (const f of list) {
+    const { npc } = f;
+    if (f.at > game.tickCount || !npc.alive || npc.hp <= 0 || !game.player.alive) continue;
+    const d = Math.min(npc.hp, f.dmg);
+    game._damageFoeFromAttack(npc, d);
+    game.addHitsplat(npc, d, { tint: f.tint });
+    game.addHitsplat(npc, 0, { text: 'Circling back!' });
+    const m = game.combatXpMult();
+    for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
+    if (!npc.target) npc.target = game.player;
+    if (npc.hp <= 0) game.killNpc(npc);
+  }
+}
+
+/** Let's Take This Offline: the foe is "in a meeting" (stunned) for a moment,
+ *  and can't be booked again until `every` ticks after the last one. */
+function takeOffline(game, npc, { ticks, every }) {
+  if (!npc.alive || npc.hp <= 0 || npc.offlineUntil > game.tickCount) return;
+  npc.offlineUntil = game.tickCount + every;
+  npc.windup = 0;
+  staggerFoe(npc, ticks);
+  game.addHitsplat(npc, 0, { text: 'In a meeting' });
 }
 
 /** Grace's Ward: `amt` more life of ward, up to its cap, fading `ticks` after the last top-up. */
@@ -154,6 +196,7 @@ export function onKill(game, npc) {
 export function tick(game) {
   const p = game.player;
   if (p.ward > 0 && game.tickCount >= (p.wardUntil || 0)) { p.ward = 0; game.bus.emit('hp'); }
+  landFollowUps(game);   // the Middle Manager circling back
 }
 
 /** A death (or a fresh life) empties the Ward and the stored Wrath. */

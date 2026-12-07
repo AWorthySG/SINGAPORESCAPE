@@ -227,6 +227,8 @@ const professionRules = {
   wildlife_rescuer: ['Watchful Eye', (i) => ['far', 6 - i % 3, 12 - i, 3]],
   social_influencer: ['Trending Now', (i) => ['foeHigh', 66 + i * 2, 12 - i, 3]],
   financial_advisor: ['Long-Term Hold', (i) => ['engaged', null, 12 - i, 3, 4]],
+  property_agent: ['Hot Listing', (i) => ['foeHigh', 66 + i * 2, 12 - i, 3]],
+  middle_manager: ['Managing Remotely', (i) => ['far', 6 - i % 3, 12 - i, 3]],
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const ranks = {};
