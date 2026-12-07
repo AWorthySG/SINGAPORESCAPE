@@ -33,9 +33,9 @@ says which files it produces and how to wire them.
 - Look at it in the browser on the iPhone 13 preset (Playwright, `npm start`)
   next to something already done, with the depth view on and off.
 
-**The six job send-up classes still need their paintings.** README.md, under
-"Still to paint: the six job send-up classes", says what each should look like
-and links the brief:
+**The six job send-up classes are painted** (December 2026), with a few gaps a
+repaint could close. README.md, under "The six job send-up classes: painted,
+with a few gaps", lists them and links the briefs:
 
 | Brief | What it is | Files it becomes | Wiring |
 |---|---|---|---|
@@ -43,19 +43,13 @@ and links the brief:
 | `docs/art-briefs/PRF-3-property-agent-and-middle-manager.md` | Property Agent and Middle Manager, the same set | as above (`*_open_house_sign`, `*_laser_pointer`) | as above |
 | `docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md` | Startup Founder and Personal Trainer, the same set | as above (`*_laptop`, `*_kettlebell`) | as above |
 
-**Social Influencer and Financial Advisor (PRF-2).** Both classes ship with
-stand-in art (recoloured heroes, stickers drawn in code). When the PRF-2 paintings
-arrive, copy them over the stand-ins at the paths in
-`docs/art-briefs/PRF-2-influencer-and-advisor.md`; nothing new needs registering.
-
-**Property Agent and Middle Manager (PRF-3).** The same again: stand-in heroes
-recoloured from the Civil Servant and the Bus Captain, stickers drawn in code.
-When the PRF-3 paintings arrive, copy them over the stand-ins at the paths in
-`docs/art-briefs/PRF-3-property-agent-and-middle-manager.md`; nothing new needs registering.
-
-**Startup Founder and Personal Trainer (PRF-4).** The same: stand-in art now,
-and the paintings go over it at the paths in
-`docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md`.
+**PRF-2, PRF-3 and PRF-4 (delivered).** The paintings are wired over the
+stand-ins; a repaint goes over the same paths. Re-measure `POSE` in
+`src/render/heldWeapons.js` if a weapon's grip moves (the six new weapons kept
+the stand-ins' grips). The twelve other metal tiers of each weapon are
+recolours of its bronze painting: the warm bronze pixels take the hue of the
+painted wok of that metal (`item-<metal>_wok.webp`), keeping their shading, so
+regenerate them the same way from any new bronze.
 
 **Monster rig batches (Part F).** Deliveries RS151–RS271 (December batches
 04–16) are all wired; each batch is one block in `src/render/creatureRigs.js`

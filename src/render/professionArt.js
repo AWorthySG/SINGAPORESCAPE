@@ -24,15 +24,14 @@ const GRIPS = {
   barber: [[.8784, .6003, .9058, .6891], [.1945, .6020, .1733, .6826]],
   florist: [[.8892, .5767, .9119, .6565], [.2557, .5863, .2244, .6597]],
   wildlife_rescuer: [[.8832, .5814, .9251, .6619], [.1826, .5845, .1377, .6603]],
-  // Stand-in layers recoloured from the Unemployed's and the Tuition Teacher's (see docs/art-briefs/PRF-2).
-  social_influencer: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
-  financial_advisor: [[.873, .651, .889, .718], [.218, .651, .222, .72]],
-  // Stand-ins recoloured from the Civil Servant's and the Bus Captain's (see docs/art-briefs/PRF-3).
-  property_agent: [[.9253, .6407, .9039, .7166], [.1708, .6386, .2349, .7187]],
-  middle_manager: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
-  // Stand-ins recoloured from the Unemployed's and the Bus Captain's (see docs/art-briefs/PRF-4).
-  startup_founder: [[.8586, .6202, .9116, .7023], [.2121, .6085, .2096, .7023]],
-  personal_trainer: [[.8713, .6026, .9072, .6854], [.1677, .6076, .1467, .6854]],
+  // The six job send-ups' paintings (the owner's December 2026 delivery): the mittens float
+  // beside the body, so each grip is the mitten's middle and the elbow sits just inside it.
+  social_influencer: [[.8871, .6525, .9248, .6915], [.1019, .6543, .0642, .6934]],
+  financial_advisor: [[.8819, .6590, .9189, .6981], [.1064, .6589, .0693, .6979]],
+  property_agent: [[.8865, .6495, .9240, .6886], [.1072, .6502, .0697, .6893]],
+  middle_manager: [[.8835, .6493, .9217, .6884], [.1097, .6503, .0714, .6894]],
+  startup_founder: [[.8892, .6549, .9274, .6940], [.1028, .6551, .0646, .6942]],
+  personal_trainer: [[.8830, .6723, .9199, .7113], [.1076, .6746, .0707, .7136]],
 };
 export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
