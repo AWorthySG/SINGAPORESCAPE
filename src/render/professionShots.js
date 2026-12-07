@@ -1,6 +1,6 @@
 // The chosen spell colours a Tailor's thread or the ruling on a Tuition
 // Teacher's worksheet. The marking pen keeps its red enamel.
-import { clamp01, smooth } from './motionkit.js';
+import { clamp01, easeOut, easeOutBack, seg, smooth } from './motionkit.js';
 import { drawRodHook, fxRing } from './fxdepth.js';
 
 const INK = '#22304a';
@@ -42,7 +42,8 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  if (contact) ctx.globalAlpha *= 1 - smooth(progress);
+  // (A Financial Advisor's pitch fades on its own clock: its landing plays out first.)
+  if (contact && !(shot.kind === 'pitch_slip' && PITCHES[shot.el])) ctx.globalAlpha *= 1 - smooth(progress);
   if (shot.kind === 'sewing_needle') {
     if (contact) drawStitches(ctx, shot, progress, calm);
     else {
@@ -75,6 +76,10 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     drawRescueMesh(ctx, shot, t, progress, contact);
   } else if (shot.kind === 'ring_flash') {
     drawRingFlash(ctx, shot, t, progress, contact, calm);
+  } else if (shot.kind === 'pitch_slip' && PITCHES[shot.el]) {
+    PITCHES[shot.el](ctx, shot, { t, age, progress, contact, dx, dy, bx: shot.castX - ox - x, by: shot.castY - oy - y,
+      k: shot.ability === 'past_performance' ? 1.3 : shot.ability ? 1.15 : 1, calm, accents,
+      fade: contact ? 1 - smooth(seg(progress, 0.55, 1)) : 1 });
   } else if (shot.kind === 'pitch_slip') {
     if (contact) fxRing(ctx, 0, 0, 3 + progress * 10, 2 + progress * 6, shot.color || '#efbf4a', 1.6, 1);
     else {
@@ -209,6 +214,293 @@ function drawPitchSlip(ctx, shot) {
   ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = shot.color || '#3faa68'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(-w / 2 + 2, h / 2 - 2); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.5); ctx.lineTo(w / 2 - 2, -h / 2 + 2); ctx.stroke();
+}
+
+// Each of the Financial Advisor's four pitches has a look of its own, so a
+// glance says which one is out and what it does to the foe:
+// - Cold Call: a phone handset flies out on a curly cord and rings at the foe.
+// - Quick Chart: a chart board lands in front of the foe, its bars grow, and
+//   the foe nods off ("zzz": the pitch's extra chance to miss).
+// - Fine Print: a contract unrolls from the hand, wraps the foe in its terms
+//   and leaves an asterisk (the pitch's armour pierce).
+// - Dividend: a tossed coin sprouts two leaves and pays a little coin back to
+//   the hero (the pitch's heal).
+// `k` scales a pitch up for the Advisor's skills (most for Past Performance).
+// `fade` dims the landing over its last part. Calm play keeps the shapes and
+// drops the spins and shakes; low graphics drops the extra twinkles.
+const TAU = Math.PI * 2;
+const FINE_PRINT = '#8d97a3';   // the contract's tiny grey text, whatever the pitch's colour
+const PITCHES = { coldcall: drawColdCall, chart: drawQuickChart, fineprint: drawFinePrint, dividend: drawDividend };
+
+function drawColdCall(ctx, shot, { t, age, progress, contact, dx, dy, bx, by, k, calm, accents, fade }) {
+  const colour = shot.color || '#6fa3d8';
+  const loops = Math.max(4, Math.min(11, Math.round(Math.hypot(dx, dy) / 8)));
+  const alpha = ctx.globalAlpha;
+  if (!contact) {
+    const lift = 6 * Math.sin(t * Math.PI);
+    drawCord(ctx, bx, by, 0, -lift, loops, colour);
+    ctx.translate(0, -lift);
+    if (!calm) ctx.rotate(Math.sin(age * 0.05) * 0.3);   // it rings all the way there
+    drawHandset(ctx, k, colour);
+    if (accents && !calm && Math.floor(age / 70) % 2) ringMarks(ctx, 9 * k, 1);
+    return;
+  }
+  // It connects: the cord drops away and the handset rings hard at the foe.
+  ctx.globalAlpha = alpha * (1 - smooth(seg(progress, 0, 0.4)));
+  drawCord(ctx, bx, by, 0, -1, loops, colour);
+  ctx.globalAlpha = alpha * fade;
+  ringMarks(ctx, (8 + progress * 8) * k, 1 - progress * 0.5);
+  if (!calm) ctx.rotate(Math.sin(progress * 48) * 0.45 * (1 - progress));
+  drawHandset(ctx, k * (1 + 0.15 * easeOut(seg(progress, 0, 0.2))), colour);
+  if (shot.crit && accents) twinkle(ctx, 8 * k, -7 * k, 3 * (1 - progress));
+}
+
+// A curly phone cord from the hand to the handset. The coil count is set by
+// the whole throw, so the cord starts bunched in the hand and stretches out.
+function drawCord(ctx, ax, ay, ex, ey, loops, colour) {
+  const len = Math.hypot(ex - ax, ey - ay);
+  if (len < 2) return;
+  const ux = (ex - ax) / len, uy = (ey - ay) / len, amp = 2.1;
+  const n = loops * 8;
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, w = f * loops * TAU;
+    const taper = Math.min(1, f * 6, (1 - f) * 6);   // the coil eases into the hand and the handset
+    const along = len * f + Math.cos(w) * amp * 0.7 * taper, side = Math.sin(w) * amp * taper;
+    const x = ax + ux * along - uy * side, y = ay + uy * along + ux * side;
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.1; ctx.stroke();
+  ctx.strokeStyle = colour; ctx.lineWidth = 1; ctx.stroke();
+}
+
+// An old-fashioned handset: an arched handle between an earpiece and a mouthpiece.
+function drawHandset(ctx, k, colour) {
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.beginPath(); ctx.moveTo(-6, 1); ctx.quadraticCurveTo(0, -4.5, 6, 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = 5.4; ctx.stroke();
+  ctx.strokeStyle = colour; ctx.lineWidth = 3.2; ctx.stroke();
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(side * 6.4, 2.3, 3.5, 2.4, side * 0.35, 0, TAU);
+    ctx.fillStyle = colour; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(-3.4, -1.3); ctx.quadraticCurveTo(0, -3.3, 3.4, -1.3);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 0.9; ctx.stroke();
+  ctx.restore();
+}
+
+// The little "ring ring" brackets either side of something ringing.
+function ringMarks(ctx, r, alpha) {
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * alpha;
+  ctx.beginPath();
+  for (const side of [0, Math.PI]) {
+    for (const rr of [r, r + 3.4]) { ctx.moveTo(Math.cos(side - 0.5) * rr, Math.sin(side - 0.5) * rr); ctx.arc(0, 0, rr, side - 0.5, side + 0.5); }
+  }
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.3; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.globalAlpha = a;
+}
+
+function drawQuickChart(ctx, shot, { t, age, progress, contact, k, calm, accents, fade }) {
+  const colour = shot.color || '#efbf4a';
+  if (!contact) {
+    // A blank chart board on its way (the bars come with the pitch).
+    ctx.translate(0, -6 * Math.sin(t * Math.PI));
+    if (!calm) ctx.rotate(Math.sin(age * 0.03) * 0.3);
+    drawChartBoard(ctx, 13 * k, 10 * k, colour, 0, 0);
+    return;
+  }
+  ctx.globalAlpha *= fade;
+  // The board pops up in front of the foe, the bars grow one by one, the line
+  // goes up and to the right, and the foe drifts off.
+  ctx.save();
+  ctx.translate(-9 * k, 5);   // held up beside the foe, so its face shows as it nods off
+  const pop = calm ? 1 : easeOutBack(seg(progress, 0, 0.22));
+  ctx.scale(pop, pop);
+  drawChartBoard(ctx, 16 * k, 12 * k, colour, calm ? 1 : progress, calm ? 1 : seg(progress, 0.45, 0.72));
+  ctx.restore();
+  for (let i = 0; i < 3; i++) {
+    const p = seg(progress, 0.3 + i * 0.13, 1);
+    if (p <= 0) continue;
+    const drift = calm ? 0 : p;
+    drawZ(ctx, 5 + i * 4 + drift * 3, -12 - i * 4.5 - drift * 5, (1.5 + i * 0.55) * k);
+  }
+  if (shot.crit && accents) twinkle(ctx, -11 * k, -8 * k, 3 * (1 - progress));
+}
+
+// The chart board on its little easel: a header in the pitch's colour, three
+// bars (`grow` 0..1 brings them up in turn) and a rising line (`line` 0..1 draws it).
+function drawChartBoard(ctx, w, h, colour, grow, line) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.28, h * 0.45); ctx.lineTo(-w * 0.4, h * 0.95);
+  ctx.moveTo(w * 0.28, h * 0.45); ctx.lineTo(w * 0.4, h * 0.95);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = colour; ctx.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w - 1.6, h * 0.2);
+  const base = h / 2 - 1.6, top = -h / 2 + h * 0.3, bw = w * 0.2;
+  ctx.strokeStyle = '#9aa3b2'; ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.moveTo(-w / 2 + 1.6, base); ctx.lineTo(w / 2 - 1.6, base); ctx.stroke();
+  const tops = [];
+  for (let i = 0; i < 3; i++) {
+    const g = smooth(seg(grow, 0.08 + i * 0.12, 0.3 + i * 0.12));
+    const bh = (base - top) * [0.4, 0.66, 1][i] * g, x = -w * 0.35 + i * w * 0.26;
+    tops.push([x + bw / 2, base - bh]);
+    if (bh < 0.3) continue;
+    ctx.fillStyle = i === 2 ? colour : '#c3cfdc';
+    ctx.fillRect(x, base - bh, bw, bh);
+  }
+  if (line <= 0) return;
+  // Up and to the right: it always is, on a quick chart.
+  const pts = [[-w / 2 + 1.6, base - 1], ...tops.map(([x, y]) => [x, y - 1.4]), [w / 2 - 1.4, top - 1]];
+  const upto = line * (pts.length - 1);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length && i - 1 < upto; i++) {
+    const f = Math.min(1, upto - (i - 1));
+    ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f);
+  }
+  ctx.strokeStyle = '#2a9d5c'; ctx.lineWidth = 1.4; ctx.stroke();
+}
+
+// A "z" of the bored foe's nap.
+function drawZ(ctx, x, y, s) {
+  ctx.beginPath();
+  ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.lineTo(x + s, y + s);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke();
+}
+
+function drawFinePrint(ctx, shot, { t, age, progress, contact, dx, dy, bx, by, k, calm, accents, fade }) {
+  const alpha = ctx.globalAlpha;
+  if (!contact) {
+    // The contract unrolls behind its roll all the way from the hand.
+    drawContract(ctx, bx, by, 0, 0, 6 * k, calm ? 0 : age * 0.02);
+    ctx.rotate(Math.atan2(dy, dx));
+    const d = (5.6 - 2.2 * t) * k;   // the roll thins as it unrolls
+    ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, d / 2, 4.6 * k, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, d / 4, 1.4 * k, 0, 0, TAU); ctx.stroke();
+    return;
+  }
+  // The contract snaps away from the hand and wraps round the foe in its
+  // terms, then the asterisk pops up: there's always an asterisk.
+  ctx.globalAlpha = alpha * (1 - smooth(seg(progress, 0, 0.3)));
+  if (ctx.globalAlpha > 0.02) drawContract(ctx, bx, by, 0, 0, 6 * k, 0);
+  ctx.globalAlpha = alpha * fade;
+  const wrap = calm ? 1 : smooth(seg(progress, 0, 0.4));
+  const rx = 12 * k, ry = 4.4 * k;
+  ctx.beginPath(); ctx.ellipse(0, 7, rx, ry, 0, Math.PI * 0.5, Math.PI * 0.5 + TAU * wrap);
+  ctx.strokeStyle = INK; ctx.lineWidth = 5.2; ctx.stroke();
+  ctx.strokeStyle = PAPER; ctx.lineWidth = 3.4; ctx.stroke();
+  ctx.setLineDash?.([1.6, 1.2]);
+  ctx.strokeStyle = FINE_PRINT; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.setLineDash?.([]);
+  const pop = calm ? 1 : easeOutBack(seg(progress, 0.25, 0.5));
+  if (pop > 0) drawAsterisk(ctx, 10 * k, -13 * k, 4.2 * k * pop);
+  if (shot.crit && accents) twinkle(ctx, -10 * k, -9 * k, 3 * (1 - progress));
+}
+
+// A long strip of cream paper with rows of tiny grey "text", from the hand
+// (ax, ay) to the roll (ex, ey). `phase` sets it rippling as it flies.
+function drawContract(ctx, ax, ay, ex, ey, width, phase) {
+  const len = Math.hypot(ex - ax, ey - ay);
+  if (len < 3) return;
+  const ux = (ex - ax) / len, uy = (ey - ay) / len, n = Math.max(4, Math.round(len / 6));
+  const at = (f, off) => {
+    const wave = phase ? Math.sin(f * 7 - phase) * 1.4 * Math.min(1, f * 4) : 0;
+    const side = off + wave;
+    return [ax + ux * len * f - uy * side, ay + uy * len * f + ux * side];
+  };
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const [x, y] = at(i / n, -width / 2); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+  for (let i = n; i >= 0; i--) { const [x, y] = at(i / n, width / 2); ctx.lineTo(x, y); }
+  ctx.closePath();
+  ctx.fillStyle = PAPER; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
+  // The fine print itself: two rows of short dashes.
+  const dashes = Math.floor(len / 3.4);
+  ctx.beginPath();
+  for (const off of [-width * 0.2, width * 0.2]) {
+    for (let i = 1; i < dashes; i++) {
+      const [x0, y0] = at(i / dashes, off), [x1, y1] = at((i + 0.55) / dashes, off);
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    }
+  }
+  ctx.strokeStyle = FINE_PRINT; ctx.lineWidth = 0.8; ctx.stroke();
+}
+
+function drawAsterisk(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI / 3 + Math.PI / 2;
+    ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.lineTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+  }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.8; ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function drawDividend(ctx, shot, { t, age, progress, contact, bx, by, k, calm, accents, fade }) {
+  const r = 5.4 * k;
+  if (!contact) {
+    // Tossed: a high arc, flipping as it goes.
+    ctx.translate(0, -10 * Math.sin(t * Math.PI));
+    drawCoin(ctx, r, calm ? 1 : Math.cos(age * 0.035));
+    if (accents && !calm) twinkle(ctx, -7, -4 + Math.sin(age * 0.04) * 2, 1.8);
+    return;
+  }
+  const alpha = ctx.globalAlpha;
+  // The payout: a little coin flies back to the hero.
+  const home = smooth(seg(progress, 0.28, 1));
+  if (home > 0 && home < 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha * (1 - seg(home, 0.8, 1));
+    ctx.translate(bx * home, by * home - 14 * Math.sin(home * Math.PI));
+    drawCoin(ctx, 3.2, calm ? 1 : Math.cos(progress * 22));
+    ctx.restore();
+  }
+  // The coin pops up, faces front and sprouts two leaves.
+  ctx.globalAlpha = alpha * fade;
+  ctx.translate(0, -4 * easeOut(seg(progress, 0, 0.3)));
+  drawCoin(ctx, r * 1.12, 1);
+  const g = calm ? 1 : easeOutBack(seg(progress, 0.08, 0.42));
+  if (g > 0) drawSprout(ctx, -r * 1.12, g * k);
+  if (shot.crit && accents) twinkle(ctx, 8 * k, -6 * k, 3 * (1 - progress));
+}
+
+// A plain gold coin seen at a turn of `face` (1 front on, 0 edge on).
+function drawCoin(ctx, r, face) {
+  const w = Math.max(1, r * Math.abs(face));
+  ctx.fillStyle = '#f5c542'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.ellipse(0, 0, w, r, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  if (Math.abs(face) < 0.35) return;
+  ctx.strokeStyle = '#c98f1b'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.66, r * 0.66, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.82, r * 0.82, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+}
+
+// Two green leaves on a short stem, growing from the top of the coin.
+function drawSprout(ctx, y, s) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(0, y - 4.5 * s); ctx.stroke();
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(side * 2.6 * s, y - 4.6 * s, 2.7 * s, 1.5 * s, side * -0.55, 0, TAU);
+    ctx.fillStyle = '#4cb86f'; ctx.fill(); ctx.stroke();
+  }
+}
+
+// A small four-point twinkle (a crit, or a coin's glint).
+function twinkle(ctx, x, y, s) {
+  if (!(s > 0.2)) return;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.3, y - s * 0.3); ctx.lineTo(x + s, y); ctx.lineTo(x + s * 0.3, y + s * 0.3);
+  ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.3, y + s * 0.3); ctx.lineTo(x - s, y); ctx.lineTo(x - s * 0.3, y - s * 0.3);
+  ctx.closePath(); ctx.fill();
 }
 
 // The Middle Manager's pointer: a faint red beam back to the hand and a bright

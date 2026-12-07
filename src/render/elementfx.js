@@ -18,8 +18,8 @@ export const ELEMENT_FX = {
   offline: { col: '#8a7bd0', pieces: [{ kind: 'dot', n: 6, col: '#e2dcff', speed: 0.07, life: 380, size: 1.6 }] },
   coldcall: { col: '#6fa3d8', pieces: [{ ring: true, r0: 2, r1: 13, col: '#d6ebff', life: 260, w: 1.5 }] },
   chart: { col: '#efbf4a', pieces: [{ kind: 'chip', n: 4, col: '#fff0b8', speed: 0.09, life: 360, size: 2.6 }] },
-  fineprint: { col: '#95a0ac', pieces: [{ kind: 'dot', n: 6, col: '#e9eef3', speed: 0.08, life: 330, size: 1.5 }] },
-  dividend: { col: '#3faa68', pieces: [{ kind: 'twinkle', n: 5, col: '#c3f2d2', speed: 0.10, life: 360, size: 2.5 }] },
+  fineprint: { col: '#95a0ac', pieces: [{ kind: 'chip', n: 5, col: '#fff3d6', speed: 0.09, life: 380, g: 0.0003, spin: 0.04, size: 2.2 }] },   // scraps of contract
+  dividend: { col: '#3faa68', pieces: [{ kind: 'twinkle', n: 4, col: '#fff1b0', speed: 0.10, life: 360, size: 2.5 }, { kind: 'dot', n: 3, col: '#c3f2d2', speed: 0.06, life: 420, up: -0.04, size: 1.6 }] },   // a gold glint and a few green motes
   petals: { col: '#e898bb', pieces: [{ kind: 'chip', n: 5, col: '#ffe1ee', speed: 0.10, life: 400, size: 2.4 }] },
   jasmine: { col: '#e1dfb8', pieces: [{ kind: 'cloud', n: 4, col: '#f7f2c8', speed: 0.07, life: 450, size: 4 }] },
   pollen: { col: '#e5aa45', pieces: [{ kind: 'dot', n: 7, col: '#ffe1aa', speed: 0.10, life: 390, size: 1.7 }] },

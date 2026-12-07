@@ -116,4 +116,12 @@ export const ELEMENT_SOUNDS = {
   science: cue(tone(310, 0.075, 0.086, { bend: 750 }), tone(585, 0.067, 0.074, { bend: 940, delay: 0.041 })),
   socialstudies: cue(noise(0.064, 1880, 0.11, { filter: 'bandpass' }),
     noise(0.04, 2490, 0.072, { delay: 0.024, filter: 'bandpass' }), tone(511, 0.06, 0.063, { delay: 0.041 })),
+  // The Financial Advisor's pitches: a phone's trill, a chart flipped up with
+  // a rising note, the rustle of a long contract, and a coin's clink.
+  coldcall: cue(tone(1380, 0.028, 0.07, { wave: 'triangle' }), tone(1720, 0.028, 0.06, { wave: 'triangle', delay: 0.032 }),
+    tone(1380, 0.028, 0.06, { wave: 'triangle', delay: 0.064 }), tone(1720, 0.03, 0.05, { wave: 'triangle', delay: 0.096 })),
+  chart: cue(noise(0.04, 2600, 0.08, { filter: 'bandpass' }), tone(523, 0.06, 0.07, { delay: 0.03 }),
+    tone(784, 0.08, 0.06, { delay: 0.07 })),
+  fineprint: cue(noise(0.09, 3300, 0.09, { filter: 'bandpass' }), noise(0.06, 2300, 0.06, { delay: 0.06, filter: 'bandpass' })),
+  dividend: cue(tone(2093, 0.05, 0.07, { wave: 'triangle' }), tone(2637, 0.08, 0.06, { wave: 'triangle', delay: 0.045 })),
 };
