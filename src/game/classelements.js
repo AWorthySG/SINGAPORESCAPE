@@ -109,7 +109,8 @@ function landFollowUps(game) {
     const d = Math.min(npc.hp, f.dmg);
     game._damageFoeFromAttack(npc, d);
     game.addHitsplat(npc, d, { tint: f.tint });
-    game.addHitsplat(npc, 0, { text: 'Circling back!' });
+    // Say so now and then, not on every follow-up (casts come quickly).
+    if (!(npc._circledUntil > game.tickCount)) { npc._circledUntil = game.tickCount + 10; game.addHitsplat(npc, 0, { text: 'Circling back!' }); }
     const m = game.combatXpMult();
     for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
     if (!npc.target) npc.target = game.player;
