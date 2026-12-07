@@ -198,11 +198,11 @@ export const LATE_SIGS = [
   ['financial_advisor', 'toyol_kingpin'], ['financial_advisor', 'arowana_emperor'], ['financial_advisor', 'singa_of_temasek'],
   ['financial_advisor', 'monsoon_weaver'], ['financial_advisor', 'duyung_queen'], ['financial_advisor', 'biawak_besar'],
   // The Property Agent and the Middle Manager, the same way: Badang and the
-  // Eclipse Archivist (eternal tier) give the ascended ones.
+  // Todak King (eternal tier) give the ascended ones.
   ['property_agent', 'spirit_of_badang'], ['property_agent', 'tuas_crane_colossus'], ['property_agent', 'kusu_tortoise'],
   ['property_agent', 'supertree_guardian'], ['property_agent', 'sentosa_kraken'], ['property_agent', 'gagak_hawker_boss'],
-  ['middle_manager', 'eclipse_archivist'], ['middle_manager', 'drowned_admiral'], ['middle_manager', 'typhoon_mother'],
-  ['middle_manager', 'canopy_lantern'], ['middle_manager', 'demon_lord'], ['middle_manager', 'sergeant_ketam'],
+  ['middle_manager', 'todak_king'], ['middle_manager', 'drowned_admiral'], ['middle_manager', 'typhoon_mother'],
+  ['middle_manager', 'bunian_queen'], ['middle_manager', 'demon_lord'], ['middle_manager', 'sergeant_ketam'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.

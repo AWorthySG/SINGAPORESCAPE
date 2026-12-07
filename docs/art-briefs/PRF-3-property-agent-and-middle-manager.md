@@ -85,10 +85,10 @@ hand there.
 | Row 2, 3 | Slag Titan's: charcoal pole, molten-orange frame | `assets/icons/item-sig_slag_titan_property_agent.webp` |
 | Row 2, 4 | Bronze laser pointer: a pen-shaped tube with a pocket clip and a red button, a thin red beam to a bright red dot | `assets/icons/item-bronze_laser_pointer.webp` |
 | Row 2, 5 | "Corner Office" A-Worthy laser pointer: gold tube, pink gem button, green gems, sparkles | `assets/icons/item-aworthy_laser_pointer.webp` |
-| Row 2, 6 | Eclipse Archivist's ascended pointer: midnight-indigo tube with gold rings and a crescent, sparkles | `assets/icons/item-sig_eclipse_archivist_middle_manager.webp` |
+| Row 2, 6 | Todak King's ascended pointer: a swordfish-blue tube, very pointed, silver fins, sparkles | `assets/icons/item-sig_todak_king_middle_manager.webp` |
 | Row 3, 1 | Drowned Admiral's: navy tube with brass bands | `assets/icons/item-sig_drowned_admiral_middle_manager.webp` |
 | Row 3, 2 | Typhoon Mother's: storm-grey tube with cyan swirls | `assets/icons/item-sig_typhoon_mother_middle_manager.webp` |
-| Row 3, 3 | Canopy Lantern's: lantern-red tube with a gold tassel | `assets/icons/item-sig_canopy_lantern_middle_manager.webp` |
+| Row 3, 3 | Bunian Queen's: forest-green tube with gold leaves (hard to spot in meetings) | `assets/icons/item-sig_bunian_queen_middle_manager.webp` |
 | Row 3, 4 | Demon Lord's: crimson tube with tiny horns on the cap, ember gems | `assets/icons/item-sig_demon_lord_middle_manager.webp` |
 | Row 3, 5 | Sergeant Ketam's: crab-orange tube with a claw clip | `assets/icons/item-sig_sergeant_ketam_middle_manager.webp` |
 | Row 3, 6 | Hantu Tinggi's: pale lilac, slightly see-through tube (very tall, very quiet) | `assets/icons/item-sig_hantu_tinggi_middle_manager.webp` |
