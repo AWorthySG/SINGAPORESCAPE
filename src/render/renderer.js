@@ -2781,7 +2781,11 @@ export class Renderer {
       // between two rows (e.row), so they never overlap before rising apart.
       // Each number springs in, hops sideways in a little arc and fades as it rises (juice.js).
       const m = splatMotion(e, age, this._splatM || (this._splatM = {}));
-      const px = c.x - ox + splatSide(e) * 13 + m.dx, py = c.y - oy - 26 - (e.row || 0) * 11 + m.dy;
+      let px = c.x - ox + splatSide(e) * 13 + m.dx, py = c.y - oy - 26 - (e.row || 0) * 11 + m.dy;
+      // A class's kill line (professionQuips.js) sits under the hero's feet and
+      // drifts a little lower, clear of the XP counter that docks under the
+      // minimap on phones: rising from the head, it ran into that counter.
+      if (e.below) { px = c.x - ox; py = c.y - oy + 26 - m.dy * 0.3; }
       const hit = e.dmg > 0;
       const pop = m.scale * splatBump(e, this._now);
       const r = e.crit ? 10 : 8;

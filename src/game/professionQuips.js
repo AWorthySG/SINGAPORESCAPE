@@ -64,6 +64,11 @@ export function professionOpener(game, target) {
 /** The Influencer's follower count: a made-up number that only goes up. */
 export const followersFor = (kills) => 12 * kills + 7;
 
+// The kill line floats under the hero's feet (renderer.js `below`): over the
+// head it rose straight into the XP counter that docks under the minimap on
+// phones, which hid most of the joke.
+function killLine(game, text) { game.addHitsplat?.(game.player, 0, { text, below: true }); }
+
 /** The Trainer's session count: a session every ten kills. Like the Founder's users it comes
  *  from the kill count, so nothing new is saved. */
 export const sessionsFor = (kills) => Math.floor(kills / MILESTONE_EVERY);
@@ -75,29 +80,29 @@ export function professionKillQuip(game, npc) {
   const kills = game.totalKills || 0;
   const big = npc?.def?.boss || npc?.champion;
   if (game.jobClass === 'social_influencer') {
-    game.addHitsplat?.(game.player, 0, { text: big ? '+1,000 followers!' : '+12 followers' });
+    killLine(game, big ? '+1,000 followers!' : '+12 followers');
     if (big || kills % MILESTONE_EVERY === 0) {
       const total = followersFor(kills) + (big ? 1000 : 0);
       game.msg?.(`${total.toLocaleString('en-GB')} followers and counting! Thank you all so much.`, 'combat');
     }
   } else if (game.jobClass === 'financial_advisor') {
-    game.addHitsplat?.(game.player, 0, { text: big ? 'Bull market!' : '+0.5% ROI' });
+    killLine(game, big ? 'Bull market!' : '+0.5% ROI');
     if (big) game.msg?.('Management fee: 1 coin (waived, as a gesture of goodwill).', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.('Portfolio update: up this quarter. Probably. Past performance does not guarantee future results.', 'combat');
   } else if (game.jobClass === 'property_agent') {
-    game.addHitsplat?.(game.player, 0, { text: big ? 'SOLD above asking!' : 'SOLD! (commission applies)' });
+    killLine(game, big ? 'SOLD above asking!' : 'SOLD! (commission applies)');
     if (big) game.msg?.('SOLD above asking! (Commission applies. Also to that.)', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} units sold. Top producer of the month (self-nominated).`, 'combat');
   } else if (game.jobClass === 'middle_manager') {
-    game.addHitsplat?.(game.player, 0, { text: big ? 'Great teamwork, everyone (credit: me)' : 'Action item closed ✔' });
+    killLine(game, big ? 'Great teamwork, everyone (credit: me)' : 'Action item closed ✔');
     if (big) game.msg?.('Great teamwork, everyone (credit: me).', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} action items closed. Let’s keep the momentum going into next quarter.`, 'combat');
   } else if (game.jobClass === 'startup_founder') {
-    game.addHitsplat?.(game.player, 0, { text: big ? 'Unicorn!' : '+1 user (monthly active)' });
+    killLine(game, big ? 'Unicorn!' : '+1 user (monthly active)');
     if (big) game.msg?.('Valuation: one billion (pre-revenue).', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} monthly active users! Runway: still about 18 months.`, 'combat');
   } else if (game.jobClass === 'personal_trainer') {
-    game.addHitsplat?.(game.player, 0, { text: big ? 'New PB!' : 'Great form! Same time tomorrow?' });
+    killLine(game, big ? 'New PB!' : 'Great form! Same time tomorrow?');
     if (big) game.msg?.('New personal best! Great form! Same time tomorrow?', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`Session ${sessionsFor(kills).toLocaleString('en-GB')} complete! Great form! Same time tomorrow?`, 'combat');
   }
