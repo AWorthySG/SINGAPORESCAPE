@@ -38,6 +38,11 @@ stand-in art (recoloured heroes, stickers drawn in code). When the PRF-2 paintin
 arrive, copy them over the stand-ins at the paths in
 `docs/art-briefs/PRF-2-influencer-and-advisor.md`; nothing new needs registering.
 
+**Property Agent and Middle Manager (PRF-3).** The same again: stand-in heroes
+recoloured from the Civil Servant and the Bus Captain, stickers drawn in code.
+When the PRF-3 paintings arrive, copy them over the stand-ins at the paths in
+`docs/art-briefs/PRF-3-property-agent-and-middle-manager.md`; nothing new needs registering.
+
 **Monster rig batches (Part F).** Deliveries RS151–RS271 (December batches
 04–16) are all wired; each batch is one block in `src/render/creatureRigs.js`
 ("Species rigs F1" … "F13") and one test in `tests/render.test.mjs`. If more
