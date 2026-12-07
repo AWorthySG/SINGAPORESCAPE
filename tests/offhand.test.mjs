@@ -207,11 +207,16 @@ test('carrying over works per hand', () => {
   assert.deepEqual(e.enchantLines('dragon_scimitar'), [CRIT]);
   assert.equal(e.refineLevel(SCIM, 'off'), 0, 'moved, not copied');
   assert.equal(e.refineLevel(SCIM), 9, 'the main hand\'s record stays');
-  // ...while replacing the main copy carries nothing: the copy left in the
-  // off-hand goes on reading the main record.
+  // ...and replacing the main copy carries the main copy's record, while the
+  // copy left in the off-hand takes its own off-hand record into the main
+  // record it now reads.
   const h = corsair();
   h.equipment.refines[SCIM] = 7; h.equipment.offRefines[SCIM] = 2;
-  assert.equal(planCarry(h.equipment, 'dragon_scimitar', 'weapon'), null);
+  assert.equal(planCarry(h.equipment, 'dragon_scimitar', 'weapon').refine.carried, 7);
+  equip(h, 'dragon_scimitar');
+  assert.equal(h.equipment.refineLevel('dragon_scimitar'), 7);
+  assert.equal(h.equipment.refineLevel(SCIM, h.equipment.copyIn('shield')), 2);
+  assert.equal(h.equipment.refineLevel(SCIM, 'off'), 0, 'moved, not copied');
   // An off-hand candidate is weighed against the worn off-hand copy's own record.
   const k = corsair();
   k.equipment.refines[SCIM] = 15;
