@@ -787,6 +787,8 @@ Object.assign(CLIPS, {
   treatment_toss: handCast(0.45, true),
   flower_cast: handCast(0.46, false),
   net_throw: handCast(0.50, true, true),
+  selfie_snap: handCast(0.42, true),
+  calculator_tap: handCast(0.44, false),
   workbook_cast: handCast(0.46, false),
   workbook_example: handCast(0.39, false),
   workbook_quiz: handCast(0.49, false, true),
@@ -1001,6 +1003,7 @@ export const WEAPON_CLIP = {
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
   steering_wheel: 'wheel_turn', barber_shears: 'shears_thrust', flower_basket: 'flower_cast', rescue_net: 'net_throw',
+  selfie_stick: 'selfie_snap', calculator: 'calculator_tap',
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

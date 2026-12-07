@@ -1,6 +1,7 @@
 // A temporary combat resource for each profession. The same hit pipeline
 // handles all four styles, and a multi-hit skill or volley counts once.
 import { findPath } from '../engine/pathfinding.js';
+import { professionOpener } from './professionQuips.js';
 
 export const PROFESSION_MAX = 5;
 const FADE_TICKS = 12;
@@ -10,8 +11,14 @@ export const PROFESSION_RESOURCE = {
   policeman: 'Composure', ns_regular: 'Focus', unemployed: 'Ingenuity',
   firefighter: 'Pressure', staff_nurse: 'Readiness', estate_technician: 'Torque',
   bus_captain: 'Control', barber: 'Precision', florist: 'Arrangements', wildlife_rescuer: 'Patience',
+  social_influencer: 'Hype', financial_advisor: 'Interest',
 };
-const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer']);
+// Interest stays with the foe you're invested in: switching targets cashes out.
+// Compound Interest grows by half a percent a tick on the same foe, up to 15%.
+export const COMPOUND = { perTick: 0.005, max: 0.15 };
+// Going Viral spreads its armour break to foes this close to the target.
+export const VIRAL_RADIUS = 2;
+const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
 
 export function professionPoints(game, target = null) {
   const s = game.professionCombat;
@@ -46,9 +53,11 @@ export function beginProfessionStrike(game, target, ability) {
   const id = game.jobClass;
   if (!PROFESSION_RESOURCE[id]) return ability;
   tickProfession(game);
+  professionOpener(game, target);   // the Influencer's and the Advisor's asides
   const s = stateFor(game);
   if (TARGET_BOUND.has(id) && s.target !== target) {
     s.target = target;
+    s.since = game.tickCount;   // when the Financial Advisor first invested in this foe
     if (s.points) { s.points = 0; game.bus.emit('profession'); }
   }
   // Count a short reposition in the same fight. Travel, warps and walking up
@@ -64,10 +73,14 @@ export function beginProfessionStrike(game, target, ability) {
   }
   const spent = ability?.professionSpend ? professionPoints(game) : 0;
   if (spent > 0) { s.points = 0; game.bus.emit('profession'); }
-  s.strike = { target, gain: ability?.professionGain || 0, pull: ability?.professionPull && spent >= 2 };
-  if (!spent) return ability;
+  s.strike = { target, gain: ability?.professionGain || 0, pull: ability?.professionPull && spent >= 2,
+    slow: ability?.slowTicks || 0, viral: ability?.viral && spent >= 3 ? ability.viral : 0 };
+  // Compound Interest: a little more for every tick spent invested in this foe.
+  const compound = ability?.compound ? Math.min(COMPOUND.max, (game.tickCount - (s.since ?? game.tickCount)) * COMPOUND.perTick) : 0;
+  if (!spent && !compound) return ability;
+  if (!spent) return { ...ability, dmgMul: (ability.dmgMul || 1) * (1 + compound) };
   return { ...ability,
-    dmgMul: (ability.dmgMul || 1) * (1 + spent * ability.professionSpend),
+    dmgMul: (ability.dmgMul || 1) * (1 + spent * ability.professionSpend) * (1 + compound),
     ...(ability.professionSunder && { sunder: (ability.sunder || 0) + spent * ability.professionSunder }),
     ...(ability.professionRadius && spent >= 3 && { aoe: Math.max(ability.aoe || 0, ability.professionRadius) }),
   };
@@ -92,7 +105,23 @@ export function professionHit(game, target) {
   const basic = s.hitTick === game.tickCount || game.jobClass === 'civil_servant' ? 0 : 1;
   s.hitTick = game.tickCount;
   if (basic || strike.gain) add(game, s, basic + strike.gain);
+  // A ring-light flash leaves the foe dazzled (slowed) for a moment.
+  if (strike.slow) game._slowFoe?.(target, strike.slow);
+  // Going Viral: the armour break spreads to everyone nearby, briefly.
+  if (strike.viral) spreadTrend(game, target, strike.viral);
   return !!strike.pull;
+}
+
+function spreadTrend(game, target, sunder) {
+  const near = game.nearbyNpcs?.() || [];
+  let shared = 0;
+  for (const n of near) {
+    if (n === target || !n.alive || !n.attackable || n.temporary || n.hp <= 0 || game._aoeSpares?.(n)) continue;
+    if (Math.max(Math.abs(n.x - target.x), Math.abs(n.y - target.y)) > VIRAL_RADIUS) continue;
+    game._applyRider(n, 0, { sunder });
+    shared++;
+  }
+  if (shared) game.addHitsplat?.(target, 0, { text: 'Trending!' });
 }
 
 export function professionBlock(game, heavy) {

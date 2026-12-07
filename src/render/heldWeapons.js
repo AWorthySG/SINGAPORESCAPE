@@ -57,6 +57,7 @@ const POSE = {
   patrol_baton: [29, .20, .69, -.24], service_carbine: [36, .47, .64, .48], folding_umbrella: [32, .22, .72, -.12],
   rescue_hose: [33, .645, .66, .40], first_aid_kit: [26, .535, .17, 0], service_spanner: [30, .23, .72, -.15],
   steering_wheel: [25, .21, .79, -.16], barber_shears: [27, .24, .74, -.16], flower_basket: [25, .52, .15, 0], rescue_net: [35, .19, .81, -.06],
+  selfie_stick: [33, .2, .82, -.06], calculator: [22, .5, .86, 0],
 };
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
@@ -89,7 +90,7 @@ const AWORTHY_POSE = {
   fan: [24, .51, .74, .10],
 };
 const BOWS = new Set(['shortbow', 'longbow']);
-const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket']);
+const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator']);
 const THROWN = new Set(['shuriken', 'chakram']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
@@ -113,6 +114,7 @@ const AWORTHY_HIGHLIGHT = {
   patrol_baton: [.23, .66], service_carbine: [.68, .38], folding_umbrella: [.65, .36],
   rescue_hose: [.86, .31], first_aid_kit: [.80, .68], service_spanner: [.67, .37],
   steering_wheel: [.51, .51], barber_shears: [.55, .48], flower_basket: [.62, .42], rescue_net: [.79, .23],
+  selfie_stick: [.78, .24], calculator: [.5, .3],
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };

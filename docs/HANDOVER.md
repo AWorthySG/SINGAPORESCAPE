@@ -33,6 +33,11 @@ says which files it produces and how to wire them.
 - Look at it in the browser on the iPhone 13 preset (Playwright, `npm start`)
   next to something already done, with the depth view on and off.
 
+**Social Influencer and Financial Advisor (PRF-2).** Both classes ship with
+stand-in art (recoloured heroes, stickers drawn in code). When the PRF-2 paintings
+arrive, copy them over the stand-ins at the paths in
+`docs/art-briefs/PRF-2-influencer-and-advisor.md`; nothing new needs registering.
+
 **Monster rig batches (Part F).** Deliveries RS151–RS271 (December batches
 04–16) are all wired; each batch is one block in `src/render/creatureRigs.js`
 ("Species rigs F1" … "F13") and one test in `tests/render.test.mjs`. If more

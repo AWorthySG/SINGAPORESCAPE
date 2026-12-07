@@ -6,7 +6,7 @@ const MOTE = '#fff6d9';
 
 export const fxProgress = (effect) => clamp01(1 - effect.life / effect.maxLife);
 export const fxFade = (phase) => 1 - smooth(phase);
-const PROFESSION_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'water_jet', 'treatment_pack', 'flower_petals', 'rescue_mesh']);
+const PROFESSION_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'water_jet', 'treatment_pack', 'flower_petals', 'rescue_mesh', 'ring_flash', 'pitch_slip']);
 const PLAIN_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 export const isProfessionShot = (shot) => PROFESSION_SHOTS.has(shot.kind);
 export const isSpellShot = (shot) => !PLAIN_SHOTS.has(shot.kind) && !isProfessionShot(shot);

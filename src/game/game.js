@@ -131,6 +131,7 @@ import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { FISHER_BLEED } from '../data/professions.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, reelIn, tickProfession } from './professionCombat.js';
+import { professionKillQuip } from './professionQuips.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
@@ -2909,7 +2910,7 @@ export class Game {
       if (ab.summon && this.jobClass === 'merchant') for (let k = 0; k < ab.summon; k++) Mercs.spawnFollower(this);
       if (fresh) {
         this.msg(`${ab.name}! ${ab.desc}`, 'system');
-        this.addHitsplat(this.player, 0, { text: ab.name });
+        this.addHitsplat(this.player, 0, { text: ab.overhead || ab.name });   // Sponsored Content shows its #ad
         this.spawnSparkle(this.player, '#ffd24a', 14);
         abilityAccent(this);
         this.bus.emit('sfx', 'ability:buff');
@@ -3825,7 +3826,7 @@ export class Game {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const shot = this._shotKind(wpn);
     this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);   // a twang, a crack, a pop, a whirr...
-    const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
+    const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : shot === 'ring_flash' ? '#fff3b0' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
     const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main');
@@ -3837,7 +3838,7 @@ export class Game {
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     // Single-target skills keep the rod's splash. Area skills use their own.
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
-    const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh';
+    const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh' || shot === 'ring_flash';
     this._swingToward(this.player, npc, professionShot || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
@@ -4009,7 +4010,8 @@ export class Game {
     const shot = weapon === 'thread_spool' ? 'sewing_needle'
       : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen')
         : weapon === 'first_aid_kit' ? 'treatment_pack'
-          : weapon === 'flower_basket' ? 'flower_petals' : 'bolt';
+          : weapon === 'flower_basket' ? 'flower_petals'
+            : weapon === 'calculator' ? 'pitch_slip' : 'bolt';
     this._swingToward(this.player, npc, visualAbility);
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
@@ -4320,6 +4322,7 @@ export class Game {
     if (wpn?.weaponType === 'casting_rod') return 'rod_hook';
     if (wpn?.weaponType === 'rescue_hose') return 'water_jet';
     if (wpn?.weaponType === 'rescue_net') return 'rescue_mesh';
+    if (wpn?.weaponType === 'selfie_stick') return 'ring_flash';
     return wpn?.coins ? 'coin' : Rounds.GUN_TYPES.has(wpn?.weaponType) ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
@@ -4341,9 +4344,10 @@ export class Game {
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
             : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4)
               : kind === 'water_jet' ? Math.min(320, 125 + dist / 1.55)
-                : kind === 'rescue_mesh' ? Math.min(490, 165 + dist * 0.88) : 240 + Math.abs(spread) * 40;
+                : kind === 'rescue_mesh' ? Math.min(490, 165 + dist * 0.88)
+                  : kind === 'ring_flash' ? Math.min(260, 110 + dist / 2) : 240 + Math.abs(spread) * 40;
     const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
-      || kind === 'flower_petals' || kind === 'rescue_mesh';
+      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip';
     const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
@@ -4739,6 +4743,7 @@ export class Game {
       this.msg(`You have defeated the ${npc.name}.`, 'combat');
     }
     this.totalKills++;
+    professionKillQuip(this, npc);   // follower counts and portfolio notes
     this._gainMastery(npc);
     // Kill streak: chain kills (no more than ~30s apart) for a growing XP bonus.
     this.killStreak = (this.tickCount - this._lastKillTick <= STREAK_WINDOW_TICKS) ? this.killStreak + 1 : 1;

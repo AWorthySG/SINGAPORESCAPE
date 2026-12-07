@@ -191,6 +191,12 @@ export const LATE_SIGS = [
   // Starter bosses for the professions whose first signature was deeper in the progression.
   ['ns_regular', 'sergeant_ketam'], ['firefighter', 'datin_berang'], ['estate_technician', 'gagak_hawker_boss'],
   ['florist', 'jago_rooster_king'], ['wildlife_rescuer', 'kenyalang_ubin'],
+  // The Social Influencer and the Financial Advisor: an eternal-tier boss each
+  // (ascended), a starter boss each, and the rest in between.
+  ['social_influencer', 'rift_tyrant'], ['social_influencer', 'great_argus_monarch'], ['social_influencer', 'eternal_wyrm'],
+  ['social_influencer', 'sentosa_kraken'], ['social_influencer', 'abyssal_oarfish'], ['social_influencer', 'datin_berang'],
+  ['financial_advisor', 'toyol_kingpin'], ['financial_advisor', 'arowana_emperor'], ['financial_advisor', 'singa_of_temasek'],
+  ['financial_advisor', 'monsoon_weaver'], ['financial_advisor', 'duyung_queen'], ['financial_advisor', 'biawak_besar'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -208,6 +214,7 @@ export const EXPANDED_SIGS = [
   ['policeman', 'sergeant_ketam'], ['ns_regular', 'ubin_quarry_python'], ['unemployed', 'jago_rooster_king'],
   ['firefighter', 'toman_tyrant'], ['staff_nurse', 'biawak_besar'], ['estate_technician', 'slag_titan'],
   ['bus_captain', 'sergeant_ketam'], ['barber', 'jago_rooster_king'], ['florist', 'strangler_fig_mother'], ['wildlife_rescuer', 'macaque_alpha'],
+  ['social_influencer', 'kranji_bullfrog_emperor'], ['financial_advisor', 'bakau_mud_lobster'],
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -235,6 +242,7 @@ const NOUNS = {
   service_spanner: ['Service Spanner', 'Maintenance Spanner'],
   steering_wheel: ['Steering Wheel', 'Driver’s Wheel'], barber_shears: ['Barber Shears', 'Finishing Shears'],
   flower_basket: ['Flower Basket', 'Bouquet Basket'], rescue_net: ['Rescue Net', 'Field Net'],
+  selfie_stick: ['Gold-plated Selfie Stick', 'Ring-lit Selfie Stick'], calculator: ['Premium Calculator', 'Executive Calculator'],
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;

@@ -45,6 +45,11 @@ export const SPELLS = [
   { id: 'jasmine_strike', name: 'Jasmine', level: 10, maxHit: 2, xp: 9.5, tint: '#e1dfb8', critTint: '#fffce3', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'florist' },
   { id: 'pollen_strike', name: 'Hibiscus Pollen', level: 25, maxHit: 2, xp: 14.5, tint: '#e5aa45', critTint: '#ffecaa', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'florist' },
   { id: 'peony_strike', name: 'Peony Bloom', level: 40, maxHit: 2, xp: 17.5, tint: '#e58279', critTint: '#ffddd3', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'florist' },
+  // The Financial Advisor's pitches.
+  { id: 'coldcall_strike', name: 'Cold Call', level: 1, maxHit: 2, xp: 5.5, tint: '#6fa3d8', critTint: '#d6ebff', runes: { air_rune: 1, mind_rune: 1 }, cls: 'financial_advisor' },
+  { id: 'chart_strike', name: 'Quick Chart', level: 10, maxHit: 2, xp: 9.5, tint: '#efbf4a', critTint: '#fff0b8', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'financial_advisor' },
+  { id: 'fineprint_strike', name: 'Fine Print', level: 25, maxHit: 2, xp: 14.5, tint: '#95a0ac', critTint: '#e9eef3', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'financial_advisor' },
+  { id: 'dividend_strike', name: 'Dividend', level: 40, maxHit: 2, xp: 17.5, tint: '#3faa68', critTint: '#c3f2d2', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'financial_advisor' },
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -154,6 +159,14 @@ export const ELEMENTS = {
     effect: 'Pollen Drift: hits foes within four tiles of the target', aoeRadius: 4 },
   peony: { name: 'Peony Bloom', icon: '🌺', splat: '#ad4f4d', strong: ['construct', 'dragon', 'aquatic'], weak: ['bug', 'avian'],
     effect: 'Open Bloom: deals up to 40% more damage as the target loses life', verdict: 0.4 },
+  coldcall: { name: 'Cold Call', icon: '☎️', splat: '#33618f', strong: ['humanoid', 'beast', 'bug'], weak: ['spirit', 'construct'],
+    effect: 'Speed Dial: shortens cast time by 15% (they hang up quickly anyway)', castSpeed: 0.85 },
+  chart: { name: 'Quick Chart', icon: '📊', splat: '#9a7414', strong: ['demon', 'dragon', 'avian'], weak: ['undead', 'flora'],
+    effect: 'Let Me Show You a Quick Chart: bored foes have an extra 25% chance to miss for three seconds', dazzle: { ticks: 5, miss: 0.25 } },
+  fineprint: { name: 'Fine Print', icon: '📜', splat: '#58626d', strong: ['construct', 'reptile', 'aquatic'], weak: ['spirit', 'bug'],
+    effect: 'Terms and Conditions: gains 18 percentage points of armour pierce', pierce: 18 },
+  dividend: { name: 'Dividend', icon: '💹', splat: '#2a7247', strong: ['spirit', 'undead', 'flora'], weak: ['avian', 'demon'],
+    effect: 'Payout: heals you for 12% of the damage dealt, including splash', siphon: 0.12 },
 };
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)

@@ -41,6 +41,12 @@ export const PROFESSIONS = [
     weaponName: 'flower baskets', icon: '💐', desc: 'Send petals and blossoms from a flower basket. Build Arrangements to spread spells across groups of foes.' },
   { id: 'wildlife_rescuer', name: 'Wildlife Rescuer', weapon: 'rescue_net', style: 'ranged', armour: 'hide', secondary: 'chakram',
     weaponName: 'rescue nets', icon: '🦋', desc: 'Keep casting a soft rescue net at one foe to build Patience. Spend it on a cast that briefly holds the target or catches nearby foes too.' },
+  // Two gentle send-ups of the job clichés (the owner's ask): the jokes live in
+  // the names and the wording, never in the numbers.
+  { id: 'social_influencer', name: 'Social Influencer', weapon: 'selfie_stick', style: 'ranged', armour: 'hide', secondary: 'crossbow',
+    weaponName: 'selfie sticks', icon: '🤳', starterNote: 'Phone at 4% battery.', desc: 'Fire ring-light flashes from a selfie stick to build Hype, then go viral and spread it to every foe nearby. Content first, questions later. Don’t forget to like and subscribe.' },
+  { id: 'financial_advisor', name: 'Financial Advisor', weapon: 'calculator', style: 'magic', armour: 'robes', secondary: 'orb',
+    weaponLabel: 'premium calculator', weaponName: 'premium calculators', icon: '🧮', starterNote: 'Comes with business cards (laminated).', desc: 'Cast pitches from a calculator and stay invested in one foe to build Interest. It compounds. Very. Slowly. Past performance does not guarantee future results.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -50,6 +56,7 @@ const materials = {
   workbook: ['reed_paper', 4], clipboard: ['reed_paper', 2], folding_umbrella: ['wool', 3],
   rescue_hose: ['wool', 4], first_aid_kit: ['wool', 3],
   steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
+  selfie_stick: ['wool', 2], calculator: ['reed_paper', 3],
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

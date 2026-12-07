@@ -73,6 +73,15 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     ctx.translate(0, -lift);
     ctx.rotate(contact || calm ? 0 : Math.atan2(dy, dx) + t * 0.8);
     drawRescueMesh(ctx, shot, t, progress, contact);
+  } else if (shot.kind === 'ring_flash') {
+    drawRingFlash(ctx, shot, t, progress, contact, calm);
+  } else if (shot.kind === 'pitch_slip') {
+    if (contact) fxRing(ctx, 0, 0, 3 + progress * 10, 2 + progress * 6, shot.color || '#efbf4a', 1.6, 1);
+    else {
+      ctx.translate(0, -6 * Math.sin(t * Math.PI));
+      if (!calm) ctx.rotate(Math.sin(t * 9) * 0.3);
+      drawPitchSlip(ctx, shot);
+    }
   } else {
     const marked = shot.ability === 'full_marks' || contact;
     const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
@@ -151,6 +160,41 @@ function drawRescueMesh(ctx, shot, t, progress, contact) {
   }
   ctx.stroke();
   ctx.restore();
+}
+
+// The Social Influencer's ring-light flash: a bright ring with a star at its
+// heart, bigger when it goes viral, and a soft white pop on contact.
+function drawRingFlash(ctx, shot, t, progress, contact, calm) {
+  const big = shot.ability === 'going_viral' || shot.ability === 'like_comment_subscribe';
+  const r = (big ? 7 : 5) + (contact ? progress * (big ? 14 : 9) : 0);
+  if (contact) {
+    fxRing(ctx, 0, 0, r, r * 0.8, '#fff6c4', 2, 1);
+    if (!calm) fxRing(ctx, 0, 0, r * 0.55, r * 0.45, '#ffd2ea', 1.2, 1);
+    return;
+  }
+  ctx.fillStyle = '#fffbe6aa';
+  ctx.beginPath(); ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1.4; ctx.stroke();
+  // A four-point sparkle that twinkles as it flies.
+  const s = (big ? 4.5 : 3.4) * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 20));
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, -s); ctx.lineTo(s * 0.3, -s * 0.3); ctx.lineTo(s, 0); ctx.lineTo(s * 0.3, s * 0.3);
+  ctx.lineTo(0, s); ctx.lineTo(-s * 0.3, s * 0.3); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.3, -s * 0.3);
+  ctx.closePath(); ctx.fill();
+}
+
+// The Financial Advisor's pitch: the spell's painted medallion when it has
+// loaded, else a little brochure with a rising chart on it.
+function drawPitchSlip(ctx, shot) {
+  if (drawSpellProp(ctx, shot.el, shot.ability === 'past_performance' ? 22 : 17)) return;
+  const w = shot.ability === 'past_performance' ? 15 : 12, h = w * 0.75;
+  ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = shot.color || '#3faa68'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(-w / 2 + 2, h / 2 - 2); ctx.lineTo(-1, 0); ctx.lineTo(1, 1.5); ctx.lineTo(w / 2 - 2, -h / 2 + 2); ctx.stroke();
 }
 
 function drawTreatmentPack(ctx, shot) {
