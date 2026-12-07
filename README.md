@@ -184,17 +184,28 @@ stretched each frame) animate on top. Sizes are world pixels (1 tile = 32).
 | `fest-kolam`, `fest-kolam-2`, `fest-kolam-3` | Kolam seen from above, squashed to lie flat: one design for each of the plaza's three spots | 56 × 36 | centre |
 | `fest-flame` | Teardrop flame on the lamps' wicks | 8 × 11 | base |
 
-### Still to paint: the six job send-up classes
+### The six job send-up classes: painted, with a few gaps
 
 The Social Influencer, Financial Advisor, Property Agent, Middle Manager,
-Startup Founder and Personal Trainer play with **stand-in art**:
-- **Heroes:** recoloured from older heroes.
-- **Weapon, gear, ability and spell icons:** drawn in code, then saved as `.webp`
-  files at the final paths.
+Startup Founder and Personal Trainer have painted art: the owner's December 2026
+delivery, made in ChatGPT from the briefs. It replaced the stand-ins file for file:
+- **Heroes:** the portrait and the front and back bodies. The six fallback rig
+  layers are cut from the portrait.
+- **Weapons:** bronze, the A-Worthy one and the seven signatures are painted. The
+  twelve other metals are recolours of the bronze painting, in the tier colours
+  of the painted woks.
+- **Gear, ability and spell icons:** painted.
 
-Painting them means replacing those files one for one. The file names, sizes and
-grip points are fixed, and nothing needs registering. Each class's brief has the
-full cell tables, copy-paste prompts and wiring checks.
+A repaint can still close these gaps with the briefs (same file names, sizes and grips):
+- The heroes kept the stand-ins' outfits. The Advisor still wears the Tuition
+  Teacher's glasses, pencil, bow tie and argyle; the Influencer's hoodie is
+  maroon, not bubblegum pink, with no ring-light clip; the Founder's hoodie is black.
+- Most signature weapons differ from the A-Worthy one only by the colour of
+  their gems. The briefs' boss motifs (scales, a mane, pearls, tentacles) are missing.
+- The ability and spell icons are round medallions. The older job classes' are
+  free-standing stickers.
+
+Each class's brief has the full cell tables, copy-paste prompts and wiring checks.
 
 **What good looks like:** a Baby A-Worthling exactly like the other heroes.
 - Same cream capsule body, navy forehead cross, rosy cheeks, navy ink outline
