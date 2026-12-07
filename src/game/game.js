@@ -1207,7 +1207,7 @@ export class Game {
     // numbers never overlap even where the fan wraps round.
     entity._splatRow = entity._splatRow ? 0 : 1;
     if (mine.length >= SPLAT_MAX_PER) for (const e of mine.slice(0, mine.length - SPLAT_MAX_PER + 1)) e.life = Math.min(e.life, 120);
-    const fx = { type: 'hitsplat', entity, dmg, crit: !!opts.crit, critX: opts.critX || 0, text: opts.text, tint: opts.tint, aoe: !!opts.aoe, weak: !!opts.weak, hits: opts.hits || 1, life: opts.critX ? 1000 : 800, fan: (entity._splatN - 2) * 0.8, row: entity._splatRow };
+    const fx = { type: 'hitsplat', entity, dmg, crit: !!opts.crit, critX: opts.critX || 0, text: opts.text, tint: opts.tint, aoe: !!opts.aoe, weak: !!opts.weak, hits: opts.hits || 1, life: opts.critX ? 1000 : opts.below ? 1600 : 800, fan: (entity._splatN - 2) * 0.8, row: entity._splatRow, below: !!opts.below };
     fx.maxLife = fx.life;
     entity._lastSplat = fx;
     this.effects.push(fx);

@@ -184,6 +184,46 @@ stretched each frame) animate on top. Sizes are world pixels (1 tile = 32).
 | `fest-kolam`, `fest-kolam-2`, `fest-kolam-3` | Kolam seen from above, squashed to lie flat: one design for each of the plaza's three spots | 56 × 36 | centre |
 | `fest-flame` | Teardrop flame on the lamps' wicks | 8 × 11 | base |
 
+### Still to paint: the six job send-up classes
+
+The Social Influencer, Financial Advisor, Property Agent, Middle Manager,
+Startup Founder and Personal Trainer play with **stand-in art**:
+- **Heroes:** recoloured from older heroes.
+- **Weapon, gear, ability and spell icons:** drawn in code, then saved as `.webp`
+  files at the final paths.
+
+Painting them means replacing those files one for one. The file names, sizes and
+grip points are fixed, and nothing needs registering. Each class's brief has the
+full cell tables, copy-paste prompts and wiring checks.
+
+**What good looks like:** a Baby A-Worthling exactly like the other heroes.
+- Same cream capsule body, navy forehead cross, rosy cheeks, navy ink outline
+  (`#22304A`), white die-cut sticker border and soft watercolour shading.
+- Only the outfit and props tell the job apart.
+- The humour is affectionate and about the job's habits. Never a real person,
+  brand, app, bank, agency or logo.
+- No lettering apart from the few marks a brief names.
+- Weapons are 160 px stickers whose grip sits where the stand-in's does.
+
+| Class | Hero | Weapon (every metal tier, plus a gold A-Worthy one) | Brief |
+|---|---|---|---|
+| Social Influencer | Bubblegum-pink cropped hoodie, heart patch, tiny ring-light hair clip | Selfie stick: rubber grip, telescopic pole, ring light round a phone with a heart on screen | [PRF-2](docs/art-briefs/PRF-2-influencer-and-advisor.md) |
+| Financial Advisor | Money-green waistcoat over a crisp shirt, gold lapel pin with a rising line, slicked side parting | Premium calculator: chunky keys, a pink "=" key, a screen with a rising line | [PRF-2](docs/art-briefs/PRF-2-influencer-and-advisor.md) |
+| Property Agent | Butter-yellow blazer, white shirt, navy tie, red lanyard with a blank agent card, tiny red house pin | Open House signboard on a pole: cream board with a little red house, a pink "Open House Sunday" sticker curling off one corner (no lettering) | [PRF-3](docs/art-briefs/PRF-3-property-agent-and-middle-manager.md) |
+| Middle Manager | Slate-blue shirt with rolled sleeves, lanyard with a blank pass, pen in the pocket, neat side quiff | Laser pointer: a pen-shaped tube with a clip and a red button, a thin red beam to a bright dot | [PRF-3](docs/art-briefs/PRF-3-property-agent-and-middle-manager.md) |
+| Startup Founder | Charcoal zip hoodie over a yellow tee, hexagon lightning-bolt sticker on the chest, a little curl of hair | Open laptop seen from behind its lid, covered in stickers (hexagon bolt, heart, star, "</>", round "AI") | [PRF-4](docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md) |
+| Personal Trainer | Bright orange gym polo with white piping, stopwatch on a lanyard, sweatband, neat quiff | Kettlebell: round bell, thick handle loop, flat base, small "16" plate | [PRF-4](docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md) |
+
+**Each brief also covers:**
+- the mascot front and back;
+- the six rig layers;
+- the boss signature weapons and the class gear;
+- the four ability icons (and the Advisor's and Manager's four spell icons).
+
+The briefs' zips (brief, prompts, reference images and the current stand-ins)
+were handed to the owner. Rebuild one from the brief and `assets/` if it is
+needed again.
+
 ---
 
 ## Tests
