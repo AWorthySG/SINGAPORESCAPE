@@ -4353,7 +4353,9 @@ export class Game {
                       : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
     const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
       || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
-    const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
+    // A Financial Advisor's pitch lands with a little show (a ring, a chart, a
+    // contract, a payout: professionShots.js), so it stays a moment longer.
+    const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
