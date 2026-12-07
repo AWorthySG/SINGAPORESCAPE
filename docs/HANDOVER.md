@@ -38,6 +38,10 @@ stand-in art (recoloured heroes, stickers drawn in code). When the PRF-2 paintin
 arrive, copy them over the stand-ins at the paths in
 `docs/art-briefs/PRF-2-influencer-and-advisor.md`; nothing new needs registering.
 
+**Startup Founder and Personal Trainer (PRF-4).** The same: stand-in art now,
+and the paintings go over it at the paths in
+`docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md`.
+
 **Monster rig batches (Part F).** Deliveries RS151–RS271 (December batches
 04–16) are all wired; each batch is one block in `src/render/creatureRigs.js`
 ("Species rigs F1" … "F13") and one test in `tests/render.test.mjs`. If more
