@@ -779,7 +779,7 @@ export class Renderer {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress();
         const weapon = game.weaponType();
-        const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit' || weapon === 'flower_basket' || weapon === 'calculator';
+        const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit' || weapon === 'flower_basket' || weapon === 'calculator' || weapon === 'laser_pointer';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);

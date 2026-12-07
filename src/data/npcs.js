@@ -44,6 +44,12 @@ function statsFor(level) {
 const METAL_TIERS = [[10, 'bronze'], [22, 'iron'], [40, 'steel'], [58, 'mithril'], [75, 'adamant'], [95, 'rune'], [125, 'dragon'],
   [150, 'obsidian'], [185, 'orichalcum'], [225, 'jade'], [270, 'starmetal'], [310, 'celestial'], [Infinity, 'eternal']];
 const PROFESSION_GEAR = [...PROFESSIONS.map(({ weapon }) => weapon), 'tackle_box'];
+// The profession weapons (and the tackle box) share one fixed slice of a
+// monster's table: what the first sixteen professions and the tackle box had
+// (1.5 each). A new profession splits that slice rather than adding more gear
+// to every monster's loot, which tipped dismantling past its share of refine
+// scrolls (tests/salvage.test.mjs).
+const PROFESSION_GEAR_WEIGHT = 1.5 * 17;
 function metalFor(level) { return METAL_TIERS.find(([max]) => level < max)[1]; }
 function nextMetal(tier) { const i = METAL_TIERS.findIndex(([, t]) => t === tier); return METAL_TIERS[Math.min(METAL_TIERS.length - 1, i + 1)][1]; }
 // Arrows of a metal tier (the endgame metals share the nearest arrow).
@@ -92,7 +98,7 @@ function dropsFor(level) {
   for (const w of ['scimitar', 'sword', 'mace', 'longsword', 'dagger', 'spear', 'claws', 'katana']) t.push({ id: `${tier}_${w}`, weight: 4 });
   // Secondary weapons and quivers of the area's tier (each class wields one secondary type).
   for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'quiver']) t.push({ id: `${tier}_${w}`, weight: 1.5 });
-  for (const w of PROFESSION_GEAR) t.push({ id: `${tier}_${w}`, weight: 1.5 });
+  for (const w of PROFESSION_GEAR) t.push({ id: `${tier}_${w}`, weight: PROFESSION_GEAR_WEIGHT / PROFESSION_GEAR.length });
   // Prayer accessories of about the area's level, rarely.
   { const pg = PRAYER_GEAR.filter(([, , , lvl]) => lvl <= level + 10 && lvl >= level - 40); for (const [id] of pg) t.push({ id, weight: 1.5 / pg.length }); }
   t.push({ id: `${tier}_dagger`, weight: 6 });       // daggers come in pairs for dual wielding: extra weight

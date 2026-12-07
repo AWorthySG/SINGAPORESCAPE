@@ -12,6 +12,10 @@
 // nothing, so the pool and the hit hooks can both use it.
 
 export const ELEMENT_FX = {
+  quicksync: { col: '#ff5a5a', pieces: [{ ring: true, r0: 2, r1: 12, col: '#ffd0d0', life: 240, w: 1.5 }] },
+  lastemail: { col: '#5b8fd6', pieces: [{ kind: 'chip', n: 4, col: '#d4e4ff', speed: 0.10, life: 340, size: 2.4 }] },
+  circleback: { col: '#e6a03c', pieces: [{ ring: true, r0: 3, r1: 15, col: '#ffe2b0', life: 320, w: 1.7 }] },
+  offline: { col: '#8a7bd0', pieces: [{ kind: 'dot', n: 6, col: '#e2dcff', speed: 0.07, life: 380, size: 1.6 }] },
   coldcall: { col: '#6fa3d8', pieces: [{ ring: true, r0: 2, r1: 13, col: '#d6ebff', life: 260, w: 1.5 }] },
   chart: { col: '#efbf4a', pieces: [{ kind: 'chip', n: 4, col: '#fff0b8', speed: 0.09, life: 360, size: 2.6 }] },
   fineprint: { col: '#95a0ac', pieces: [{ kind: 'dot', n: 6, col: '#e9eef3', speed: 0.08, life: 330, size: 1.5 }] },
