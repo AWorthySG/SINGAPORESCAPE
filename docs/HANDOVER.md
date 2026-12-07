@@ -33,6 +33,16 @@ says which files it produces and how to wire them.
 - Look at it in the browser on the iPhone 13 preset (Playwright, `npm start`)
   next to something already done, with the depth view on and off.
 
+**The six job send-up classes still need their paintings.** README.md, under
+"Still to paint: the six job send-up classes", says what each should look like
+and links the brief:
+
+| Brief | What it is | Files it becomes | Wiring |
+|---|---|---|---|
+| `docs/art-briefs/PRF-2-influencer-and-advisor.md` | Social Influencer and Financial Advisor: hero sheet, rig layers, weapons, signatures, gear, ability and spell icons | the stand-ins' own paths (`assets/creatures/hero/…`, `assets/icons/item-*_selfie_stick`, `item-*_calculator`, …) | Copy over the stand-ins; re-measure `GRIPS`/`POSE` if a grip moved (the brief's "Wiring and checks") |
+| `docs/art-briefs/PRF-3-property-agent-and-middle-manager.md` | Property Agent and Middle Manager, the same set | as above (`*_open_house_sign`, `*_laser_pointer`) | as above |
+| `docs/art-briefs/PRF-4-startup-founder-and-personal-trainer.md` | Startup Founder and Personal Trainer, the same set | as above (`*_laptop`, `*_kettlebell`) | as above |
+
 **Social Influencer and Financial Advisor (PRF-2).** Both classes ship with
 stand-in art (recoloured heroes, stickers drawn in code). When the PRF-2 paintings
 arrive, copy them over the stand-ins at the paths in
