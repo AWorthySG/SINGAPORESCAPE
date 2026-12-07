@@ -1,6 +1,6 @@
 import { getItem } from '../data/items.js';
 import { weaponTypeOf } from '../data/classes.js';
-import { EQUIP_SLOTS, canDualPair, corsairParang } from './equipment.js';
+import { EQUIP_SLOTS, canDualPair, canDualWield } from './equipment.js';
 import { MAX_ENCHANTS, ENCHANT_STEP, enchantPool, enchantLabel } from './mastery.js';
 import { refineTag } from './refine.js';
 import { compareGear, gearRating, weaponStyle } from './gear.js';
@@ -37,8 +37,10 @@ import { aOrAn } from '../core/utils.js';
 // both hands): its off-hand copy has a record of its own (Equipment.offRefines),
 // so replacing that copy carries from the off-hand record, and a twin of the
 // main weapon going into the off-hand takes the carry into its off-hand record.
-// When a Corsair upgrades the main copy of a twin parang, the remaining copy
-// takes its own off-hand upgrades into the main record it now reads.
+// When the main copy of a twin pair is upgraded (any dual wielder's daggers,
+// scimitars, pistols, parangs and so on), the new weapon takes the main record
+// and the remaining copy takes its own off-hand upgrades into the main record
+// it now reads.
 
 /** Is `newId` (a copy of quality `q`) a better piece than `oldId` worn in `slot`, so it should take its upgrades? */
 export function isBetterPiece(newId, oldId, equipment, slot, q = null, upgrade = false) {
@@ -100,34 +102,36 @@ export function planCarry(equipment, newId, slot, q = null, {
   const fromCopy = sourceCopy || equipment.copyIn?.(fromSlot) || 'main';
   const remaining = hands ? hands.shield?.id : equipment.get('shield');
   const newMain = hands ? hands.weapon?.id : slot === 'weapon' ? newId : equipment.get('weapon');
-  const parang = corsairParang(newId, classId);
-  // A lone off-hand parang reads the main record. When an upgrade forms a
-  // twin around it, write to the spare record and then put both records in order.
-  const formingTwin = parang && slot === 'weapon' && newId === remaining && equipment.get('shield') === newId;
+  // A lone off-hand copy reads the main record. When an upgrade forms a twin
+  // around it, write to the spare record and then put both records in order.
+  const formingTwin = canDualWield(newId, classId) && slot === 'weapon' && newId === remaining && equipment.get('shield') === newId;
   const toCopy = formingTwin ? 'off' : hands ? (slot === 'shield' && newMain === newId && canDualPair(newId, newId, classId) ? 'off' : 'main')
     : equipment.copyFor?.(newId, slot) || 'main';
   // Glyphs and the main refine/enchant record stay in use if the other hand wears a copy.
   const stillWorn = EQUIP_SLOTS.some((s) => s !== slot && (hands && (s === 'weapon' || s === 'shield')
     ? hands[s]?.id === oldId
     : equipment.get(s) === oldId && !(s === 'shield' && slot === 'weapon' && stowsOffhand(newId, oldId, classId))));
-  const breakingTwin = parang && stillWorn && fromSlot === 'weapon' && equipment.twinWorn?.(oldId);
+  const breakingTwin = stillWorn && fromSlot === 'weapon' && !!equipment.twinWorn?.(oldId);
   if (stillWorn && fromCopy === 'main' && !breakingTwin) return null;
   const from = equipment.refineLevel(oldId, fromCopy), own = equipment.refineLevel(newId, toCopy);
   const refine = from > own ? { carried: from, oldLeft: own } : null;
   const enchants = planEnchantCarry(oldId, newId, equipment.enchantLines(oldId, fromCopy), equipment.enchantLines(newId, toCopy));
   // A retired twin pair sends its shared glyphs with the main hand only.
   const glyphs = stillWorn || (hands && fromCopy === 'off') ? null : planGlyphCarry(equipment.game?.enchanting, oldId, newId);
-  const swapRecords = [breakingTwin && oldId, formingTwin && newId].filter(Boolean);
+  // Forming a twin swaps the records only when the new copy takes something
+  // over: the copy already in the off-hand then keeps the upgrades it shows.
+  // With nothing to take over, the pair just comes back together as it was.
+  const swapRecords = [breakingTwin && oldId, formingTwin && (refine || enchants) && newId].filter(Boolean);
   if (!refine && !enchants && !glyphs && !swapRecords.length) return null;
   return { from: oldId, to: newId, slot, fromCopy, toCopy, refine, enchants, glyphs, swapRecords };
 }
 
 const HAND_SLOTS = ['weapon', 'shield'];
 
-/** Match a retained parang to its new hand before pairing upgrades with
- *  retired weapons. In particular, promoting a parang cannot consume upgrades
- *  that belong to the weapon kept by the outfit. */
-function parangReplacements(equipment, hands) {
+/** Match a retained weapon to its new hand before pairing upgrades with
+ *  retired weapons. In particular, a weapon that moves to the other hand
+ *  keeps its own upgrades, and the new weapon takes the retired one's. */
+function handReplacements(equipment, hands) {
   const remaining = new Set(HAND_SLOTS.filter((slot) => equipment.get(slot)));
   const incoming = new Set(HAND_SLOTS.filter((slot) => hands[slot]));
   for (const sameHand of [true, false]) {
@@ -150,9 +154,9 @@ function parangReplacements(equipment, hands) {
 export function carryHandUpgrades(equipment, hands, { glyphsOnly = false, parangsOnly = false } = {}) {
   const cls = equipment.game?.jobClass;
   const parang = (id) => weaponTypeOf(id) === 'parang';
-  const pairedParangs = cls === 'corsair' && HAND_SLOTS.some((slot) => parang(equipment.get(slot)) || parang(hands[slot]?.id));
-  const replacements = pairedParangs
-    ? parangReplacements(equipment, hands) : HAND_SLOTS.map((slot) => ({ slot, fromSlot: slot }));
+  const paired = HAND_SLOTS.some((slot) => canDualWield(equipment.get(slot), cls) || canDualWield(hands[slot]?.id, cls));
+  const replacements = paired
+    ? handReplacements(equipment, hands) : HAND_SLOTS.map((slot) => ({ slot, fromSlot: slot }));
   for (const { slot, fromSlot } of replacements) {
     const piece = hands[slot];
     const oldId = equipment.get(fromSlot);

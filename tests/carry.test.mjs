@@ -220,7 +220,7 @@ test('an existing glyph in a now-locked socket keeps its position during an upgr
   assert.deepEqual(en.on('iron_sword'), [frost]);
 });
 
-test('dual wielding: each hand carries on its own, and not while the old type is in the other hand', () => {
+test('dual wielding: each hand carries on its own, and each copy of a twin pair keeps its own record', () => {
   // The off-hand's scimitar passes its upgrades to a better off-hand scimitar; the main hand is untouched.
   const g = hero('corsair', 'rune_scimitar', 'iron_scimitar');
   g.equipment.refines.iron_scimitar = 6;
@@ -231,23 +231,71 @@ test('dual wielding: each hand carries on its own, and not while the old type is
   assert.deepEqual(g.equipment.enchantLines('adamant_scimitar'), [CRIT]);
   assert.equal(g.equipment.refineLevel('rune_scimitar'), 0, 'the main hand gains nothing');
 
-  // A pair of iron scimitars: replacing one leaves the upgrades with the other (they share them)...
+  // A pair of iron scimitars: replacing the main copy carries the main copy's
+  // upgrades, and the copy left in the off-hand keeps its own (the glyph they
+  // share stays with the copy still worn)...
   const h = hero('corsair', 'iron_scimitar', 'iron_scimitar');
   h.equipment.refines.iron_scimitar = 5;
+  h.equipment.offRefines.iron_scimitar = 3;
   h.enchanting.glyphs.iron_scimitar = [EMBER];
   equip(h, 'rune_scimitar');
   assert.equal(h.equipment.get('weapon'), 'rune_scimitar');
-  assert.equal(h.equipment.refineLevel('iron_scimitar'), 5, 'still in use in the off-hand');
-  assert.equal(h.equipment.refineLevel('rune_scimitar'), 0);
+  assert.equal(h.equipment.refineLevel('rune_scimitar'), 5, 'the main copy\'s ★5 moves to the new weapon');
+  assert.equal(h.equipment.refineLevel('iron_scimitar', h.equipment.copyIn('shield')), 3, 'the off-hand copy keeps its own ★3');
+  assert.equal(h.equipment.refineLevel('iron_scimitar', 'off'), 0);
   assert.deepEqual(h.enchanting.on('iron_scimitar'), [EMBER]);
   assert.deepEqual(h.enchanting.on('rune_scimitar'), []);
-  // ...and replacing the second one carries them over.
+  // ...and replacing the second one carries its upgrades and the glyph over.
   equip(h, 'mithril_scimitar', { offhand: true });
   assert.equal(h.equipment.get('shield'), 'mithril_scimitar');
-  assert.equal(h.equipment.refineLevel('mithril_scimitar'), 5);
+  assert.equal(h.equipment.refineLevel('mithril_scimitar'), 3);
+  assert.equal(h.equipment.refineLevel('rune_scimitar'), 5);
   assert.equal(h.equipment.refineLevel('iron_scimitar'), 0);
   assert.deepEqual(h.enchanting.on('iron_scimitar'), []);
   assert.deepEqual(h.enchanting.on('mithril_scimitar'), [EMBER]);
+});
+
+test('Equip best: every dual wielder\'s twin pair carries its upgrades, one better copy at a time', () => {
+  const HASTE = { stat: 'haste', value: 3 };
+  for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'], ['rogue', 'iron_kerambit', 'rune_kerambit'],
+    ['pistoler', 'iron_pistol', 'rune_pistol'], ['ninja', 'iron_shuriken', 'rune_shuriken'], ['corsair', 'iron_scimitar', 'rune_scimitar']]) {
+    const g = hero(cls, weak, weak), e = g.equipment;
+    e.refines[weak] = 10; e.enchants[weak] = [{ ...CRIT }];
+    e.offRefines[weak] = 7; e.offEnchants[weak] = [{ ...HASTE }];
+    // One better copy drops: it goes in the main hand with the main copy's upgrades,
+    // and the copy left in the off-hand keeps its own.
+    g.inventory.add(strong, 1);
+    g.equipBest();
+    assert.equal(e.get('weapon'), strong, cls);
+    assert.equal(e.refineLevel(strong), 10, `${cls}: the new weapon takes ★10`);
+    assert.deepEqual(e.enchantLines(strong), [CRIT], cls);
+    assert.equal(e.get('shield'), weak, cls);
+    assert.equal(e.refineLevel(weak, e.copyIn('shield')), 7, `${cls}: the off-hand copy keeps its ★7`);
+    assert.deepEqual(e.enchantLines(weak, e.copyIn('shield')), [HASTE], cls);
+    // A second better copy: the pair is whole again with both sets of upgrades.
+    g.inventory.add(strong, 1);
+    g.equipBest();
+    assert.ok(e.twinWorn(strong), cls);
+    assert.equal(e.refineLevel(strong), 10, cls);
+    assert.equal(e.refineLevel(strong, 'off'), 7, cls);
+    assert.deepEqual(e.enchantLines(strong, 'off'), [HASTE], cls);
+    assert.equal(e.refineLevel(weak) + e.refineLevel(weak, 'off'), 0, `${cls}: nothing left behind or copied`);
+  }
+});
+
+test('a twin formed around a lone off-hand copy keeps that copy\'s upgrades in the off-hand', () => {
+  const HASTE = { stat: 'haste', value: 3 };
+  const g = hero('rogue', 'iron_dagger', 'rune_dagger'), e = g.equipment;
+  e.refines.iron_dagger = 10; e.enchants.iron_dagger = [{ ...CRIT }];
+  e.refines.rune_dagger = 5; e.enchants.rune_dagger = [{ ...HASTE }];
+  g.inventory.add('rune_dagger', 1);
+  g.equipBest();
+  assert.ok(e.twinWorn('rune_dagger'));
+  assert.equal(e.refineLevel('rune_dagger'), 10, 'the new main copy takes the retired dagger\'s ★10');
+  assert.deepEqual(e.enchantLines('rune_dagger'), [CRIT]);
+  assert.equal(e.refineLevel('rune_dagger', 'off'), 5, 'the copy already in the off-hand keeps its ★5');
+  assert.deepEqual(e.enchantLines('rune_dagger', 'off'), [HASTE]);
+  assert.equal(e.refineLevel('iron_dagger'), 0);
 });
 
 test('a main-hand upgrade takes the shared glyph when it also stows the twin', () => {
