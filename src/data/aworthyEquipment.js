@@ -20,6 +20,7 @@ const weapon = [
   ['steering_wheel', 'Last Service wheel'], ['barber_shears', 'Golden Fade shears'], ['flower_basket', 'Garden City basket'], ['rescue_net', 'Canopy Rescue net'],
   ['selfie_stick', 'Verified Gold selfie stick'], ['calculator', 'Blue Chip calculator'],
   ['open_house_sign', 'Prime District open house signboard'], ['laser_pointer', 'Corner Office laser pointer'],
+  ['laptop', 'Unicorn laptop'], ['kettlebell', 'Personal Best kettlebell'],
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
 const armour = [
@@ -85,6 +86,7 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_steering_wheel: 1.24, aworthy_barber_shears: 1.28, aworthy_flower_basket: 1.3, aworthy_rescue_net: 1.28,
   aworthy_selfie_stick: 1.28, aworthy_calculator: 1.3,
   aworthy_open_house_sign: 1.26, aworthy_laser_pointer: 1.3,
+  aworthy_laptop: 1.28, aworthy_kettlebell: 1.26,
 };
 export function aworthyBonuses(group, base, id) {
   if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };

@@ -233,6 +233,17 @@ export const CLASS_PASSIVES = {
     { name: 'Matrix Reporting', desc: '4% chance to strike another foe, +3% spell damage. Two bosses, twice the meetings', mods: { splash: 0.04, dmg: 0.03 } },
     { name: 'Performance Review', desc: '+5% spell damage, +4% damage to bosses. Meets expectations', mods: { dmg: 0.05, boss: 0.04 } },
   ],
+  startup_founder: [
+    { name: 'Pre-Revenue', desc: '+5% damage, +4% damage to bosses. Revenue: none yet. Damage: plenty', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Stealth Mode', desc: '+4% damage, +2% crit chance. Nobody knows what you’re building. Including you', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Burn Rate', desc: '4% chance to hit another foe, +3% damage. Spending as if the runway lasts forever', mods: { splash: 0.04, dmg: 0.03 } },
+  ],
+  personal_trainer: [
+    // `hurt`: up to that much more damage the more of your life is gone (game.js _offensiveMods).
+    { name: 'No Pain, No Gain', desc: '+3% damage, and up to 8% more the more hurt you are. It’s meant to hurt', mods: { dmg: 0.03, hurt: 0.08 } },
+    { name: 'Rest Day (Never)', desc: '+4% damage, 3% chance of an extra swing. Rest days are for other people', mods: { dmg: 0.04, extra: 0.03 } },
+    { name: 'Personal Best', desc: '+5% damage, +4% damage to bosses. A new PB every session, somehow', mods: { dmg: 0.05, boss: 0.04 } },
+  ],
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

@@ -89,6 +89,13 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
       if (!calm) ctx.rotate(Math.sin(t * 7) * 0.3);
       drawMemo(ctx, shot);
     } else drawLaserDot(ctx, shot.castX - ox - x, shot.castY - oy - y, shot, t, calm);
+  } else if (shot.kind === 'pitch_deck') {
+    if (contact) fxRing(ctx, 0, 0, 3 + progress * 11, 2 + progress * 7, shot.color || '#9fd3ff', 1.6, 1);
+    else {
+      ctx.translate(0, -5 * Math.sin(t * Math.PI));
+      if (!calm) ctx.rotate(Math.atan2(dy, dx) * 0.25 + Math.sin(t * 7) * 0.25);
+      drawPitchDeck(ctx, shot);
+    }
   } else {
     const marked = shot.ability === 'full_marks' || contact;
     const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
@@ -234,6 +241,27 @@ function drawMemo(ctx, shot) {
   }
   ctx.strokeStyle = MARK; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(-w / 2 + 1.4, -h / 2 + 2.6); ctx.lineTo(-w / 2 + 2.4, -h / 2 + 3.7); ctx.lineTo(-w / 2 + 3.9, -h / 2 + 1.3); ctx.stroke();
+}
+
+// The Startup Founder's pitch-deck slide: a little white slide with a title
+// bar and a line that goes up and to the right (it always does), bigger for
+// Hockey-Stick Growth and Series A.
+function drawPitchDeck(ctx, shot) {
+  const big = shot.ability === 'hockey_stick_growth' || shot.ability === 'series_a';
+  const w = big ? 17 : 13, h = w * 0.66;
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = shot.color || '#9fd3ff';
+  ctx.fillRect(-w / 2 + 1, -h / 2 + 1, w - 2, h * 0.24);
+  ctx.strokeStyle = '#2a9d5c'; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  if (shot.ability === 'hockey_stick_growth') {
+    // Flat for ages, then straight up.
+    ctx.moveTo(-w / 2 + 2, h / 2 - 2); ctx.lineTo(w * 0.18, h / 2 - 2.5); ctx.lineTo(w / 2 - 2, -h / 2 + h * 0.32);
+  } else {
+    ctx.moveTo(-w / 2 + 2, h / 2 - 2); ctx.lineTo(-1, 1); ctx.lineTo(1, 2); ctx.lineTo(w / 2 - 2, -h / 2 + h * 0.34);
+  }
+  ctx.stroke();
 }
 
 function drawTreatmentPack(ctx, shot) {

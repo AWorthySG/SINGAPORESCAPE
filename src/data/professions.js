@@ -55,6 +55,12 @@ export const PROFESSIONS = [
   { id: 'middle_manager', name: 'Middle Manager', weapon: 'laser_pointer', style: 'magic', armour: 'robes', secondary: 'wand',
     weaponLabel: 'laser pointer', weaponName: 'laser pointers', icon: '🔴', starterNote: 'Battery included. Slides not.',
     desc: 'Point at problems with a laser pointer and assign action items to build up an Agenda, then spend it on Synergy. Takes the credit; delegates the rest. Let’s take this offline.' },
+  // Two more send-ups in the same spirit: the founder's pitch and the trainer's
+  // "one more rep". Again the jokes are in the words, not the numbers.
+  { id: 'startup_founder', name: 'Startup Founder', weapon: 'laptop', style: 'ranged', armour: 'hide', secondary: 'chakram',
+    weaponName: 'laptops', icon: '💻', starterNote: 'Stickers: 41. Customers: 0.', desc: 'Fire pitch-deck slides from a sticker-covered laptop to build Runway (always about 18 months), then spend it on growth that stays flat for ages and then goes straight up. Pre-revenue, post-hype.' },
+  { id: 'personal_trainer', name: 'Personal Trainer', weapon: 'kettlebell', style: 'melee', armour: 'leather', secondary: 'toya',
+    weaponName: 'kettlebells', icon: '🏋️', starterNote: 'One session: 120 coins. The ten-session package is much better value (it is 1,200 coins).', desc: 'Swing a heavy kettlebell to build Reps, then make the foe feel the burn. Protein shakes between sets, and never, ever skip leg day. One more rep. Okay, five more.' },
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -66,6 +72,7 @@ const materials = {
   steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
   selfie_stick: ['wool', 2], calculator: ['reed_paper', 3],
   open_house_sign: ['reed_paper', 2], laser_pointer: ['wool', 2],
+  laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
 export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>

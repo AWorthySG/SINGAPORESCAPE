@@ -26,6 +26,7 @@ const PREVIOUS_OVERRIDES = {
   wet_weather_gear: 11, service_counter: 9, patrol_guard: 10, take_shelter: 12,
   protective_gear: 11, safety_check: 10, brake_check: 10, cape_flick: 11, field_gloves: 10,
   sponsored_content: 11, diversify: 10, viewing_by_appointment: 10, out_of_office: 11,
+  pivot: 11, protein_shake: 11,
 };
 const previousCd = (a) => PREVIOUS_OVERRIDES[a.id] ?? PREVIOUS_BY_KEY[a.key];
 

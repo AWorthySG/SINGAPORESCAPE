@@ -3101,6 +3101,7 @@ export class Game {
     dmgM *= 1 + (this.attrs[attrForMode(mode)] || 0) * DMG_PER_POINT;   // Strength / Intelligence / Dexterity
     dmgM *= this._volley || 1;   // a volley of very fast attacks lands as one big hit
     dmgM *= 1 + this.buffMod('dmg');   // a class buff
+    if (perk.hurt) dmgM *= 1 + perk.hurt * (1 - this.player.hp / this.maxHp());   // the more hurt, the harder (No Pain, No Gain)
     if (this.onSlayerTask(npc)) dmgM *= 1 + this.slayerBonus().dmg / 100;   // Slayer: hit task monsters harder
     dmgM *= Culling.masteryDamage(this, npc).mult;   // codex mastery of its species and race
     dmgM *= Mercs.merchantPower(this);   // the strongest class (see mercenary.js)
@@ -3320,7 +3321,7 @@ export class Game {
     let professionPull = false;
     if (dmg > 0 && !opts.aoe) {
       Monk.onHit(this);
-      if (this._hand !== 'off') professionPull = professionHit(this, npc);
+      if (this._hand !== 'off') professionPull = professionHit(this, npc, dmg);
     }   // a Monk's blows build Chi (monk.js)
     let rider = null;
     if (dmg > 0) {
@@ -3826,7 +3827,7 @@ export class Game {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const shot = this._shotKind(wpn);
     this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);   // a twang, a crack, a pop, a whirr...
-    const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : shot === 'ring_flash' ? '#fff3b0' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
+    const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : shot === 'ring_flash' ? '#fff3b0' : shot === 'pitch_deck' ? '#9fd3ff' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
     const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main');
@@ -3838,7 +3839,7 @@ export class Game {
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     // Single-target skills keep the rod's splash. Area skills use their own.
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
-    const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh' || shot === 'ring_flash';
+    const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh' || shot === 'ring_flash' || shot === 'pitch_deck';
     this._swingToward(this.player, npc, professionShot || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
@@ -4324,6 +4325,7 @@ export class Game {
     if (wpn?.weaponType === 'rescue_hose') return 'water_jet';
     if (wpn?.weaponType === 'rescue_net') return 'rescue_mesh';
     if (wpn?.weaponType === 'selfie_stick') return 'ring_flash';
+    if (wpn?.weaponType === 'laptop') return 'pitch_deck';
     return wpn?.coins ? 'coin' : Rounds.GUN_TYPES.has(wpn?.weaponType) ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
   }
 
@@ -4347,9 +4349,10 @@ export class Game {
               : kind === 'water_jet' ? Math.min(320, 125 + dist / 1.55)
                 : kind === 'rescue_mesh' ? Math.min(490, 165 + dist * 0.88)
                   : kind === 'ring_flash' ? Math.min(260, 110 + dist / 2)
-                    : kind === 'laser_dot' ? Math.min(240, 100 + dist / 2) : 240 + Math.abs(spread) * 40;
+                    : kind === 'laser_dot' ? Math.min(240, 100 + dist / 2)
+                      : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
     const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
-      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot';
+      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
     const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,

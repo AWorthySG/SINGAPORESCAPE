@@ -48,6 +48,8 @@ const designs = [
   ['financial_advisor', 'Laminated business cards', 'amulet', 'magic', { magPct: 3, bossDmg: 3 }, 'Business cards (laminated), worn on a lanyard. Hands one to every monster, whether it asked or not.'],
   ['property_agent', 'Lanyard of keys', 'amulet', 'melee', { crit: 3, atkPct: 3 }, 'A jangling lanyard of keys to units you have never actually seen. One of them must open something.'],
   ['middle_manager', 'Okayest manager mug', 'ring', 'magic', { magPct: 3, haste: 3 }, 'A coffee mug that says “World’s Okayest Manager”. Worn on one finger, by the handle, at every meeting.'],
+  ['startup_founder', 'Founder lanyard', 'amulet', 'ranged', { haste: 3, bossDmg: 3 }, 'A conference lanyard that says FOUNDER in very large letters. Also CEO, CTO and Head of Snacks.'],
+  ['personal_trainer', 'Trainer’s stopwatch', 'amulet', 'melee', { crit: 3, lifesteal: 2 }, 'A stopwatch on a lanyard. Your rest time is up. It was up before you started.'],
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

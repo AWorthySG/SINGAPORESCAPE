@@ -50,6 +50,8 @@ const SHAPES = {
   financial_advisor: ['Quarterly Review', 44, 149, 1, { stun: 1 }],
   property_agent: ['Best and Final Offer', 45, 164, 1, { pierce: 10 }],
   middle_manager: ['All-Hands Meeting', 44, 147, 1, { aoe: 1, execute: 0.12 }],
+  startup_founder: ['Demo Day', 44, 152, 1, { pierce: 10 }],
+  personal_trainer: ['Drop Set', 43, 86, 2, { stun: 1 }],
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

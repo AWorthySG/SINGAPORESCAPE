@@ -32,6 +32,7 @@ const COLOURS = {
   bus_captain: '#85476c', barber: '#a6497c', florist: '#c673a1', wildlife_rescuer: '#6c8762',
   social_influencer: '#e8569a', financial_advisor: '#2f7d5c',
   property_agent: '#e3a92b', middle_manager: '#6b7a99',
+  startup_founder: '#5d7194', personal_trainer: '#f07c2a',
 };
 
 function paint(colour) {

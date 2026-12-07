@@ -45,6 +45,7 @@ export const CLASS_ADRENALINE = {
   bus_captain: { hit: 1, hurt: 3 }, barber: { hit: 2 }, florist: { hit: 2 }, wildlife_rescuer: { hit: 2 },
   social_influencer: { hit: 2 }, financial_advisor: { hit: 2 },
   property_agent: { hit: 2 }, middle_manager: { hit: 2 },
+  startup_founder: { hit: 2 }, personal_trainer: { hit: 1, hurt: 3 },
 };
 
 // Active combat abilities, fuelled by adrenaline (see above). Each has an
@@ -363,6 +364,18 @@ const professionSkills = [
   { ...FINISH, cls: 'middle_manager', mode: 'magic', id: 'synergy', name: 'Synergy', icon: '🔄', dmgMul: 1.55, professionSpend: 0.11, desc: 'Leverage the whole Agenda for 11% more damage per point spent. Nobody is sure what it means, but it hits hard. Base damage is ~1.55x.' },
   { ...C, cls: 'middle_manager', mode: 'magic', id: 'out_of_office', name: 'Out of Office', icon: '🏖️', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: 'Out of office', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Set an auto-reply: take 30% less damage for four seconds while “Out of office” hovers over your head. Your next cast builds extra Agenda. Base damage is ~1.26x.' },
   { ...B, cls: 'middle_manager', mode: 'magic', id: 'reply_all', name: 'Reply All', icon: '📧', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Copy in absolutely everyone: 9% more damage per Agenda spent, landing on every foe around the target too. Nobody asked to be cc’d. Base damage is ~3.06x.' },
+  // The Startup Founder: Runway from pitch-deck slides, spent on growth that
+  // stays flat for ages and then shoots up (Hockey-Stick Growth squares it).
+  { ...Z, cls: 'startup_founder', mode: 'ranged', id: 'disrupt', name: 'Disrupt', icon: '💥', dmgMul: 1.45, professionGain: 1, desc: 'Fling a quick slide that builds extra Runway. Nobody asked for it, which is how you know it’s disruptive. Base damage is ~1.45x.' },
+  { ...FINISH, cls: 'startup_founder', mode: 'ranged', id: 'hockey_stick_growth', name: 'Hockey-Stick Growth', icon: '📈', dmgMul: 1.62, hockey: true, professionSpend: 0.02, desc: 'Spend Runway on growth that is flat for ages, then straight up: 2% more damage per point squared (+2% at one point, +8% at two, +32% at four, +50% at five). The investor deck only shows the last bit. Base damage is ~1.62x.' },
+  { ...C, cls: 'startup_founder', mode: 'ranged', id: 'pivot', name: 'Pivot', icon: '🔄', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, overhead: 'Totally planned', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Change direction completely: gain 35 percentage points of dodge for four seconds. You always meant to do this. Your next slide builds extra Runway. Base damage is ~1.26x.' },
+  { ...B, cls: 'startup_founder', mode: 'ranged', id: 'series_a', name: 'Series A', icon: '🦄', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Close the round for 9% more damage per Runway spent, and every foe around the target gets diluted too. New runway: about 18 months. It is always about 18 months. Base damage is ~3.1x.' },
+  // The Personal Trainer: Reps from heavy kettlebell swings, spent on a burn
+  // that keeps going after the set (professionCombat.js tickProfession).
+  { ...Z, cls: 'personal_trainer', mode: 'melee', id: 'one_more_rep', name: 'One More Rep', icon: '🏋️', dmgMul: 1.46, professionGain: 1, desc: 'Just one more rep: a quick swing that builds an extra Rep. It is never actually just one more. Base damage is ~1.46x.' },
+  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Spend Reps for 10% more damage per point, and the target keeps feeling the burn: 6% of the blow again every tick for four ticks. That means it’s working. Base damage is ~1.52x.' },
+  { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Chug a shake between sets: recover 4% of your life at once and 3% more every tick for five ticks. Tastes of chalk and vanilla. Your next swing builds an extra Rep. Base damage is ~1.26x.' },
+  { ...B, cls: 'personal_trainer', mode: 'melee', id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', instant: true, dmgMul: 3.05, guaranteed: true, stun: 2, professionSpend: 0.09, desc: 'A full squat into a kettlebell swing: 9% more damage per Rep spent, and the target’s legs give way for two ticks. Base damage is ~3.05x.' },
 ];
 ABILITIES.push(...professionSkills);
 

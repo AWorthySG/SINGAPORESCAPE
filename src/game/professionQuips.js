@@ -32,6 +32,20 @@ const OPENERS = {
     'Can we put a pin in that?',
     'Per my last email…',
   ],
+  startup_founder: [
+    'So it’s like a marketplace, but for monsters.',
+    'We’re pre-revenue, but the vision is huge.',
+    'Quick question: would you pay for this?',
+    'Our runway? About 18 months. It’s always about 18 months.',
+    'We’re hiring! The pay is mostly equity.',
+  ],
+  personal_trainer: [
+    'Okay, let’s warm up. Give me twenty.',
+    'Engage that core!',
+    'Three more! Okay, five more.',
+    'You’re not tired, you’re just getting started.',
+    'Hydrate! Then hit it again.',
+  ],
 };
 // One aside per new foe at most, and none for a while after it.
 const OPENER_GAP_TICKS = 40;
@@ -50,8 +64,13 @@ export function professionOpener(game, target) {
 /** The Influencer's follower count: a made-up number that only goes up. */
 export const followersFor = (kills) => 12 * kills + 7;
 
-/** After a kill: a follower bump for the Influencer, a portfolio note for the
- *  Advisor, a sale for the Agent and a closed action item for the Manager. */
+/** The Trainer's session count: a session every ten kills. Like the Founder's users it comes
+ *  from the kill count, so nothing new is saved. */
+export const sessionsFor = (kills) => Math.floor(kills / MILESTONE_EVERY);
+
+/** After a kill: a follower bump for the Influencer, a portfolio note for the Advisor,
+ *  a sale for the Agent, a closed action item for the Manager, a user (monthly
+ *  active) for the Founder and a pep talk from the Trainer. */
 export function professionKillQuip(game, npc) {
   const kills = game.totalKills || 0;
   const big = npc?.def?.boss || npc?.champion;
@@ -73,6 +92,14 @@ export function professionKillQuip(game, npc) {
     game.addHitsplat?.(game.player, 0, { text: big ? 'Great teamwork, everyone (credit: me)' : 'Action item closed ✔' });
     if (big) game.msg?.('Great teamwork, everyone (credit: me).', 'combat');
     else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} action items closed. Let’s keep the momentum going into next quarter.`, 'combat');
+  } else if (game.jobClass === 'startup_founder') {
+    game.addHitsplat?.(game.player, 0, { text: big ? 'Unicorn!' : '+1 user (monthly active)' });
+    if (big) game.msg?.('Valuation: one billion (pre-revenue).', 'combat');
+    else if (kills % MILESTONE_EVERY === 0) game.msg?.(`${kills.toLocaleString('en-GB')} monthly active users! Runway: still about 18 months.`, 'combat');
+  } else if (game.jobClass === 'personal_trainer') {
+    game.addHitsplat?.(game.player, 0, { text: big ? 'New PB!' : 'Great form! Same time tomorrow?' });
+    if (big) game.msg?.('New personal best! Great form! Same time tomorrow?', 'combat');
+    else if (kills % MILESTONE_EVERY === 0) game.msg?.(`Session ${sessionsFor(kills).toLocaleString('en-GB')} complete! Great form! Same time tomorrow?`, 'combat');
   }
 }
 
