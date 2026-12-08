@@ -2288,6 +2288,11 @@ export class UI {
       const g = eq.grip;
       if (g) html += `<div class="gt-grip">Two-handed grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}${g.atkPct != null ? `, +${g.atkPct}% damage, +${g.haste}% attack speed` : ''} (makes up for having no ${tackle || quiver ? 'shield' : 'off-hand'})</div>`;
     }
+    // A free-hand class weapon (FREE_HAND_TYPES): its grip stands in for the shield its class never holds.
+    else if (eq.grip) {
+      const g = eq.grip;
+      html += `<div class="gt-grip">Free-hand grip: +${g.defence} Defence, +${g.hp} life${g.ranged ? `, +${g.ranged} Ranged` : ''}, +${g.atkPct}% damage, +${g.haste}% attack speed (makes up for having no shield)</div>`;
+    }
     else if (shieldBarred(this.game.jobClass, id)) { html += `<div class="gt-req no">${noShieldMsg(this.game.jobClass)}</div>`; return html; }
     else if (eq.slot === 'shield' && offhandBlocked(this.game.equipment.get('weapon'), id, this.game.jobClass)) {
       const hint = corsairParang(this.game.equipment.get('weapon'), this.game.jobClass) ? CORSAIR_PARANG_OFFHAND

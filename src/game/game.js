@@ -7393,7 +7393,9 @@ export class Game {
    *  one, their off-hand is empty and they have never received this grant. */
   _giveBowQuiver() {
     const w = this.equipment.get('weapon');
-    if (this.jobClass === 'fisher' || !takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
+    // Fishers wear tackle, and the free-hand classes (a Firefighter with a crossbow) no quiver at all.
+    if (this.jobClass === 'fisher' || shieldBarred(this.jobClass, 'bronze_quiver')
+      || !takesQuiver(w) || this.equipment.get('shield') || this.bowQuiverGiven) return;
     this.bowQuiverGiven = true;
     const owns = (id) => this.inventory.has(id) || this.bank?.count?.(id) > 0;
     if (Object.keys(ITEMS).some((id) => /_quiver$/.test(id) && owns(id))) return;
@@ -7457,9 +7459,10 @@ export class Game {
     else if (eq.get('shield')) this._stowShield(CORSAIR_PARANG_OFFHAND);
   }
 
-  /** A Ninja holds no shield (a shuriken goes in each hand): one still worn,
-   *  from a save made before that, goes to the bank (the pack if it can't).
-   *  The off-hand is left empty; Equip best fills it with a spare shuriken. */
+  /** A Ninja holds no shield (a shuriken goes in each hand), nor does any other
+   *  class in NO_SHIELD_CLASSES: one still worn, from a save made before that,
+   *  goes to the bank (the pack if it can't). The off-hand is left empty; Equip
+   *  best fills it with a spare shuriken (or a free-hand class's grip stands in). */
   _bankNinjaShield() {
     const sh = this.equipment.get('shield');
     if (!sh || !shieldBarred(this.jobClass, sh)) return;
