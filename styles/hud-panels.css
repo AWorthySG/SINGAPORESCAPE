@@ -638,3 +638,16 @@
   #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 34px !important; height: 34px !important; }
   #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 18px; }
 }
+/* The owner circled three more desktop spots as too small to read: the
+   objective card (top left), the Auto menu that opens above the action bar,
+   and the food button and ⋯ button beside the HP pill. Each is scaled whole
+   (text, icons, buttons and boxes together) with zoom, so nothing inside
+   needs resizing one rule at a time. Short windows keep their compact sizes. */
+@media (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #quest-tracker { zoom: 1.7; }
+  /* Beside a boss card the tracker keeps its old footprint: zoom also scales
+     its width cap, so the cap is divided back down and the words wrap. */
+  body.boss-on #game-root #quest-tracker { max-width: calc(min(270px, calc((100vw - var(--dock-target-width)) / 2 - 22px)) / 1.7); }
+  #game-root #ability-bar .auto-row { zoom: 1.5; }
+  #game-root #centre-hud > #quick-slot, #game-root #centre-hud > #quickbar > .qb-btn { zoom: 1.35; }
+}
