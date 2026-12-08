@@ -27,7 +27,7 @@ const GRIPS = {
   // The six job send-ups' paintings (the owner's December 2026 delivery): the mittens float
   // beside the body, so each grip is the mitten's middle and the elbow sits just inside it.
   social_influencer: [[.8871, .6525, .9248, .6915], [.1019, .6543, .0642, .6934]],
-  financial_advisor: [[.8819, .6590, .9189, .6981], [.1064, .6589, .0693, .6979]],
+  financial_advisor: [[.8899, .6549, .9272, .6940], [.1119, .6555, .0746, .6945]],
   property_agent: [[.8865, .6495, .9240, .6886], [.1072, .6502, .0697, .6893]],
   middle_manager: [[.8835, .6493, .9217, .6884], [.1097, .6503, .0714, .6894]],
   startup_founder: [[.8892, .6549, .9274, .6940], [.1028, .6551, .0646, .6942]],
