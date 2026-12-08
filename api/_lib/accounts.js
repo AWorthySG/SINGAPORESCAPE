@@ -24,6 +24,8 @@ export const LIMITS = {
   recoverIp: [10, 3600],
   recoverUser: [5, 3600],
   saveUser: [240, 3600],
+  arenaUser: [600, 3600],       // every Arena call (arena.js)
+  arenaChallenge: [90, 3600],   // duel tickets
 };
 
 /** The deployment's dependencies, read from the environment at call time. */
@@ -31,12 +33,12 @@ export function envDeps(env = process.env) {
   return { store: storeFromEnv(env), secret: env.ACCOUNT_SECRET || null, now: () => Date.now() };
 }
 
-function ready(deps) {
+export function ready(deps) {
   if (!deps.store) throw new HttpError(503, 'Cloud saves are not set up on this server yet (no database is connected). You can keep playing: your progress is saved on this device.', 'no_storage');
   if (!deps.secret || deps.secret.length < 16) throw new HttpError(503, 'Accounts are not set up on this server yet (ACCOUNT_SECRET is missing). You can keep playing: your progress is saved on this device.', 'no_secret');
 }
 
-async function limit(deps, kind, who) {
+export async function limit(deps, kind, who) {
   const [max, win] = LIMITS[kind];
   const key = keys.limit(kind, who);
   const n = await deps.store.incr(key, win);

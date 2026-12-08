@@ -731,7 +731,18 @@ export class Renderer {
         }
         // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
         const sq = applySquash(ctx, n, hurt, cx + off.x, cy + 12 * sc + off.y);
-        drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
+        // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
+        if (n.heroLook && !n._heroLookFailed) {
+          try {
+            drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
+              anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
+              time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
+              swingK: n.swingProgress ? n.swingProgress() : -1,
+              ...n.heroLook.weapon, weaponType: n.heroLook.style, jobClass: n.heroLook.jobClass,
+              gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
+            });
+          } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
+        } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family,

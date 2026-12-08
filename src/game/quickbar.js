@@ -25,7 +25,8 @@ export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfi
 // and is then remembered in game.quickbarSeen, so taking it off sticks.
 // The Boss Finder joined when the owner still couldn't find the bosses: it had
 // only been reachable through the Codex, the search or by editing the bar.
-export const QB_LATER = ['home', 'win:bossfinder'];
+// The Arena (PvP duels) joined when it opened.
+export const QB_LATER = ['home', 'win:bossfinder', 'win:arena'];
 
 const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best
@@ -263,6 +264,7 @@ const WINDOWS = [
   ['map', 'World map', { play: 'ui-places' }, (ui) => ui.openWorldMap()],
   ['codex', 'Monster Codex', { skill: 'slayer' }, (ui) => ui.openBestiary()],
   ['bossfinder', 'Boss Finder', { play: 'ui-target' }, (ui) => ui.openBossFinder?.()],   // every boss, where and how it suits you (src/ui/bossfinderui.js)
+  ['arena', 'Arena (PvP duels)', { play: 'ui-attack' }, (ui) => ui.openArena?.()],   // duels against other players' ghosts (src/ui/arenaui.js)
   ['compendium', 'Compendium', { play: 'ui-report' }, (ui) => ui.openCompendium?.()],   // (added by src/ui/quickbar.js)
   ['mastery', 'Gear Mastery', { play: 'ui-mastery' }, (ui) => ui.openMastery()],
   ['improve', 'Improve worn gear', { play: 'ui-mastery' }, (ui) => ui.openImproveGear?.()],   // every safe upgrade at once (src/ui/smartgearui.js)

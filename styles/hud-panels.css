@@ -843,3 +843,32 @@
   /* The Menu button is gone, so the shortcuts move into its place. */
   #game-root #quickbar { right: var(--hud-right); }
 }
+/* The Arena window (src/ui/arenaui.js): duels against other players' ghosts. */
+#modal-body .arena-view { display: grid; gap: 12px; }
+#modal-body .arena-intro { margin: 0; line-height: 1.4; }
+#modal-body .arena-note, #modal-body .arena-status { margin: 0; color: var(--menu-muted, #5d6a63); line-height: 1.4; }
+#modal-body .arena-status:empty { display: none; }
+#modal-body .arena-tabs { display: flex; gap: 8px; }
+#modal-body .arena-box { display: grid; gap: 10px; }
+#modal-body .arena-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+#modal-body .arena-chip { padding: 4px 12px; border: 1px solid var(--menu-line); border-radius: 999px; background: var(--menu-well, #f4ead6); font-weight: 800; }
+#modal-body .arena-list { display: grid; gap: 8px; }
+#modal-body .arena-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 8px 12px; border: 1px solid var(--menu-line); border-radius: 12px; background: #fcf4e5;
+}
+#modal-body .arena-who { display: grid; gap: 2px; min-width: 0; overflow-wrap: break-word; }
+#modal-body .arena-who small { color: var(--menu-muted, #5d6a63); }
+#modal-body .arena-btn {
+  min-height: 44px; padding: 6px 16px; border: 1px solid #2c6b5f; border-radius: 10px;
+  background: #327468; color: #fffdf5; font: inherit; font-weight: 850; cursor: pointer;
+}
+#modal-body .arena-btn:disabled { opacity: .6; cursor: default; }
+#modal-body .arena-btn.quiet, #modal-body .arena-btn.arena-tab { background: #fcf4e5; color: #234e47; }
+#modal-body .arena-btn.arena-tab[aria-pressed="true"] { background: #327468; color: #fffdf5; }
+#modal-body .arena-btn.quiet { justify-self: start; }
+#modal-body .arena-result { padding: 10px 14px; border: 2px solid var(--menu-line); border-radius: 12px; background: #fcf4e5; line-height: 1.4; }
+#modal-body .arena-result.won { border-color: #d3a44a; background: #fff6dc; }
+#modal-body .arena-ladder { display: grid; gap: 6px; margin: 0; padding-left: 1.6em; }
+#modal-body .arena-ladder li span { margin-left: 8px; font-weight: 850; }
+#modal-body .arena-ladder li small { margin-left: 8px; color: var(--menu-muted, #5d6a63); }

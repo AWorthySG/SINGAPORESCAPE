@@ -6121,6 +6121,8 @@ export class Game {
   }
 
   playerDeath(cause = null) {
+    // In an Arena duel (arena.js) you are healed instead: the duel is lost, nothing else.
+    if (this.arenaDuel?.onPlayerDown?.()) return;
     // A brew that saves you from death (the phoenix elixir), while it runs:
     // back on your feet with part of your life, and the brew is used up.
     const saver = Object.keys(this.potions).find((id) => POTIONS[id].revive);
