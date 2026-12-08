@@ -26,10 +26,10 @@ const GRIPS = {
   wildlife_rescuer: [[.8832, .5814, .9251, .6619], [.1826, .5845, .1377, .6603]],
   // The six job send-ups' paintings (the owner's December 2026 delivery): the mittens float
   // beside the body, so each grip is the mitten's middle and the elbow sits just inside it.
-  social_influencer: [[.8871, .6525, .9248, .6915], [.1019, .6543, .0642, .6934]],
+  social_influencer: [[.8798, .6503, .9178, .6894], [.1031, .6520, .0652, .6910]],
   financial_advisor: [[.8899, .6549, .9272, .6940], [.1119, .6555, .0746, .6945]],
   property_agent: [[.8865, .6495, .9240, .6886], [.1072, .6502, .0697, .6893]],
-  middle_manager: [[.8835, .6493, .9217, .6884], [.1097, .6503, .0714, .6894]],
+  middle_manager: [[.8734, .6518, .9114, .6908], [.1102, .6532, .0722, .6923]],
   startup_founder: [[.8892, .6549, .9274, .6940], [.1028, .6551, .0646, .6942]],
   personal_trainer: [[.8830, .6723, .9199, .7113], [.1076, .6746, .0707, .7136]],
 };
