@@ -193,8 +193,25 @@ export function chanceText(c) {
 /** Explicit drop percentages for named rewards, with one decimal where needed. */
 export const dropPercent = (chance) => `${Math.round(chance * 1000) / 10}%`;
 
-/** Everything the entry page shows about one creature. Drops, matchups and
- *  the boss's signature details are only filled in once it is discovered. */
+/** What a creature drops: its loot table, your class's gear, champion gear
+ *  and a boss's signature weapons. */
+function creatureLoot(game, id, d) {
+  const loot = {
+    drops: dropChances(d),
+    classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
+    championDrops: championGearDrops(d),
+  };
+  const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];
+  if (sigCls) loot.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
+  // Extra weapons for other classes allow more bosses to offer gear for each class.
+  const asc = sigDropsFor(id).slice(1);
+  if (asc.length) loot.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE }));
+  return loot;
+}
+
+/** Everything the entry page shows about one creature. Matchups, stats and
+ *  the boss's signature move are only filled in once it is discovered; so are
+ *  an ordinary creature's drops, but a boss shows its drops from the start. */
 export function codexEntry(game, id) {
   const d = getNpc(id);
   const kills = killsOf(game, id), seen = kills > 0;
@@ -216,6 +233,9 @@ export function codexEntry(game, id) {
   if (mech) {
     e.mechanic = { name: mech.name, type: mech.type, kind: MECH_KINDS[mech.type].name, icon: MECH_KINDS[mech.type].icon, how: mechanicHowTo(mech) };
   }
+  // The owner's ask: a boss shows what it drops before the first kill, since
+  // that is the reason to go and fight it. Other creatures keep theirs for a kill.
+  if (d.boss || seen) Object.assign(e, creatureLoot(game, id, d));
   if (!seen) return e;
   const overworld = overworldMonsterDef(d);
   Object.assign(e, {
@@ -232,15 +252,7 @@ export function codexEntry(game, id) {
     numberScale: scale > 1 ? Math.round(scale * 10) / 10 : 1,
     attack: d.attack, defence: d.defence, maxHit: overworld.maxHit,
     aggressive: !!d.aggressive,
-    drops: dropChances(d),
-    classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
-    championDrops: championGearDrops(d),
   });
-  const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];
-  if (sigCls) e.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
-  // Extra weapons for other classes allow more bosses to offer gear for each class.
-  const asc = sigDropsFor(id).slice(1);
-  if (asc.length) e.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE }));
   if (d.ability) {
     e.ability = { name: d.ability.name, desc: d.ability.desc,
       hazards: (d.ability.hazards || []).map((h) => ({ id: h, ...(HAZARD_TEXT[h] || { name: h, desc: '' }) })) };
