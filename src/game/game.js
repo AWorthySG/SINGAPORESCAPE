@@ -973,9 +973,10 @@ export class Game {
     } else {
       this.equipment.set('weapon', starter);
       // Rogues and Corsairs start dual wielding (a Monk with monk gloves on the other hand);
-      // one-handed melee classes get a shield. (Two-handed weapons leave no hand free for a shield.)
+      // one-handed melee classes get a shield. (Two-handed weapons leave no hand free for a shield,
+      // and the free-hand classes, a Barber or a Hawker, never hold one: their weapon has a grip.)
       if (canDualWield(starter)) this.equipment.set('shield', starterOffhand(classId));
-      else if (!isTwoHanded(starter)) this.equipment.set('shield', 'wooden_shield');
+      else if (!isTwoHanded(starter) && !shieldBarred(classId, 'wooden_shield')) this.equipment.set('shield', 'wooden_shield');
       // Heavy melee starts in chainmail, agile melee in leather (each class has its own armour).
       this.equipment.set('body', ARMOUR_FAMILY[classId] === 'plate' ? 'bronze_chainbody' : 'leather_body');
     }

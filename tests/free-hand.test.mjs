@@ -92,3 +92,12 @@ test('Equip best keeps a free-hand class\'s own weapon and leaves its off-hand e
     assert.equal(g.equipment.get('shield'), null, `${cls}: no shield, buckler, quiver or tome`);
   }
 });
+
+test('a new free-hand hero starts with an empty off-hand; a new Policeman still gets the wooden shield', () => {
+  for (const cls of FREE_HAND) {
+    const g = freshGame(cls);
+    assert.ok(g.equipment.get('weapon'), `${cls} starts with its weapon`);
+    assert.equal(g.equipment.get('shield'), null, `${cls} starts with no shield or quiver`);
+  }
+  assert.equal(freshGame('policeman').equipment.get('shield'), 'wooden_shield');
+});
