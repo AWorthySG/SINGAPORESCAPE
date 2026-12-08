@@ -197,9 +197,10 @@ delivery, made in ChatGPT from the briefs. It replaced the stand-ins file for fi
 - **Gear, ability and spell icons:** painted.
 
 A repaint can still close these gaps with the briefs (same file names, sizes and grips):
-- The heroes kept the stand-ins' outfits. The Advisor still wears the Tuition
-  Teacher's glasses, pencil, bow tie and argyle; the Influencer's hoodie is
-  maroon, not bubblegum pink, with no ring-light clip; the Founder's hoodie is black.
+- Most heroes kept the stand-ins' outfits: the Influencer's hoodie is maroon,
+  not bubblegum pink, with no ring-light clip; the Founder's hoodie is black.
+  The Advisor was repainted later in December in its own green suit (collar,
+  rising-chart pin, gold buttons, a belted back).
 - Most signature weapons differ from the A-Worthy one only by the colour of
   their gems. The briefs' boss motifs (scales, a mane, pearls, tentacles) are missing.
 - The ability and spell icons are round medallions. The older job classes' are
