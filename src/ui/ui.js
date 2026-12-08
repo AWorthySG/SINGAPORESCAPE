@@ -1573,7 +1573,8 @@ export class UI {
     if (!title) return;
     const unread = this.el.chatLog.parentElement.classList.contains('collapsed')
       ? (this._chatSeq || 0) - (this._chatDrawn || 0) : 0;
-    setText(title, unread > 0 ? `Log · ${unread > 99 ? '99+' : unread} new` : 'Log');
+    // The title holds a painted icon beside its words: only the words change.
+    setText(title.querySelector?.('.chat-title-text') || title, unread > 0 ? `Log · ${unread > 99 ? '99+' : unread} new` : 'Log');
   }
 
   /** Draw the lines added since the log was last drawn (the newest CHAT_LINES
