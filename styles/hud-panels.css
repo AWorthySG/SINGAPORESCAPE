@@ -614,3 +614,27 @@
   #game-root #sidepanel.collapsed #panel-tabs .tab-btn { min-height: 78px; }
   #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: 22px; }
 }
+/* Icons for the HUD spots that only had words (the owner's ask): the Log
+   title gets the painted clipboard beside its name, the Auto button shows the
+   sword-and-shield while no mode is on (the running mode's own art still takes
+   its place), and the Faith chip's painted cross is drawn bigger. */
+#game-root #chatbox #chat-title { display: inline-flex; align-items: center; gap: 6px; }
+#game-root #chatbox #chat-title .chat-title-icon { flex: none; }
+#game-root #chatbox #chat-title .chat-title-icon .hud-control-art { width: 26px; height: 26px; }
+#game-root #chatbox #chat-title .chat-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#game-root #ability-bar #auto-menu-btn .am-mark .hud-control-art { width: 26px; height: 26px; }
+#game-root #ability-bar #prayer-orb .hud-control-icon .hud-control-art { width: 28px; height: 28px; }
+/* Phones: bigger tab buttons in the open menu sheet too. Portrait phones lay
+   the six tabs out in two rows of three, so each has room for a 34px icon and
+   an 18px name; landscape phones keep one row of six, which their width allows
+   at 30px and 16px. */
+@media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px) {
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 30px !important; height: 30px !important; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 16px; }
+}
+@media (pointer: coarse) and (max-width: 540px) {
+  #game-root #sidepanel:not(.collapsed) #panel-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn { min-height: 66px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 34px !important; height: 34px !important; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 18px; }
+}

@@ -137,7 +137,7 @@ export class CompactHud {
         const caption = btn.querySelector('.am-text');
         const label = pause ? 'Paused' : AUTO_LABELS[mode] || (grave ? 'Grave' : 'Auto');
         if (caption) setText(caption, label);
-        for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) icon.hidden = icon.dataset.autoMode !== mode;
+        for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) icon.hidden = icon.dataset.autoMode !== (mode || '');
         const status = mode && text !== 'Auto' ? `${AUTO_TASKS[mode]} · ${text}` : AUTO_TASKS[mode] || 'Auto modes';
         btn.title = grave ? `${status} · Gravestone waiting` : status;
         btn.setAttribute('aria-label', btn.title);
