@@ -73,7 +73,9 @@ test('the Monster Codex explains each boss mechanic, even before the first kill'
   assert.equal(e.mechanic.kind, 'Safe circle');
   const html = codexEntryHTML(game, 'chilli_crab', e);
   assert.ok(html.includes('Sauce Flood') && html.includes('green circle'), 'the locked page still teaches it');
-  assert.ok(!/shield/i.test(html), 'and says nothing of a shield');
+  // (Its drop list, shown from the start too, may well hold a shield: only the mechanic is checked.)
+  const mech = html.match(/<div class="cx-sec cx-mech">.*?<\/div><\/div>/s)?.[0] || '';
+  assert.ok(mech.includes('Sauce Flood') && !/shield/i.test(mech), 'and says nothing of a shield');
   game.kills = { reservoir_serpent: 1 };
   const h2 = codexEntryHTML(game, 'reservoir_serpent', codexEntry(game, 'reservoir_serpent'));
   assert.ok(h2.includes('Interruptible cast') && h2.includes('interrupt'));
