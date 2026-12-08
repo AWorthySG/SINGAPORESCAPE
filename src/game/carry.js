@@ -1,5 +1,4 @@
 import { getItem } from '../data/items.js';
-import { weaponTypeOf } from '../data/classes.js';
 import { EQUIP_SLOTS, canDualPair, canDualWield } from './equipment.js';
 import { MAX_ENCHANTS, ENCHANT_STEP, enchantPool, enchantLabel } from './mastery.js';
 import { refineTag } from './refine.js';
@@ -150,23 +149,32 @@ function handReplacements(equipment, hands) {
 
 /** Keep transfers attached to the two final hands, including their twin-copy
  *  records. The selector only projects glyphs because it supplies ★15 and
- *  projected enchantments itself. `dualOnly` (the purpose outfits) moves
- *  upgrades only between parangs and weapons the class can wield in pairs. */
-export function carryHandUpgrades(equipment, hands, { glyphsOnly = false, dualOnly = false } = {}) {
+ *  projected enchantments itself. */
+export function carryHandUpgrades(equipment, hands, { glyphsOnly = false } = {}) {
   const cls = equipment.game?.jobClass;
-  const dual = (id) => weaponTypeOf(id) === 'parang' || canDualWield(id, cls);
   const paired = HAND_SLOTS.some((slot) => canDualWield(equipment.get(slot), cls) || canDualWield(hands[slot]?.id, cls));
   const replacements = paired
     ? handReplacements(equipment, hands) : HAND_SLOTS.map((slot) => ({ slot, fromSlot: slot }));
   for (const { slot, fromSlot } of replacements) {
     const piece = hands[slot];
     const oldId = equipment.get(fromSlot);
-    if (!piece || (dualOnly && !(dual(oldId) || dual(piece.id)))
-      || (glyphsOnly && !equipment.game?.enchanting?.has(oldId))) continue;
-    const upgrade = !dualOnly || (dual(oldId) && dual(piece.id));
-    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade, hands, fromSlot });
+    if (!piece || (glyphsOnly && !equipment.game?.enchanting?.has(oldId))) continue;
+    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade: true, hands, fromSlot });
     if (!plan || (glyphsOnly && !plan.glyphs)) continue;
     applyCarry(equipment, glyphsOnly ? { ...plan, refine: null, enchants: null, swapRecords: [] } : plan, { quiet: true });
+  }
+}
+
+/** Equip best's outfits: each replaced armour or accessory piece hands its ★,
+ *  enchant lines and glyphs to the piece that takes its slot, as a one-slot
+ *  Equip best does (the hands carry in carryHandUpgrades). Call it before the swap. */
+export function carrySlotUpgrades(equipment, gear, slots) {
+  for (const slot of slots) {
+    if (HAND_SLOTS.includes(slot)) continue;
+    const piece = gear[slot];
+    if (!piece || piece.id === equipment.get(slot)) continue;
+    const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade: true });
+    if (plan) applyCarry(equipment, plan, { quiet: true });
   }
 }
 

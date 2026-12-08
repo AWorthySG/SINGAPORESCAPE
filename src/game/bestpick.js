@@ -2,7 +2,6 @@
 // Equip best weighs the potential of each copy at maximum upgrades.
 // Base comparisons and salvage's current-stat check use the same slot rules.
 import { getItem } from '../data/items.js';
-import { weaponTypeOf } from '../data/classes.js';
 import { spellsFor } from '../data/magic.js';
 import { EventBus } from '../core/events.js';
 import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
@@ -80,7 +79,7 @@ export function applyBestGear(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) {
     if (!game.player.alive) return;
     const plan = purposeGearPlan(game, purpose);
-    applyGearOutfit(game, plan.gear, { carryHands: 'dual' });
+    applyGearOutfit(game, plan.gear, { carry: true });
     if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
     return;
   }
@@ -104,7 +103,7 @@ export function applyBestGear(game, purpose) {
   }
   if (canDualWield(game.equipment.get('weapon'), game.jobClass)) {
     const gear = currentOutfit(game.equipment);
-    applyGearOutfit(game, { ...gear, ...dualHandPlan(game) }, { carryHands: true });
+    applyGearOutfit(game, { ...gear, ...dualHandPlan(game) }, { carry: true });
   }
 }
 
@@ -134,17 +133,14 @@ const MAIN_CANDIDATES_PER_TYPE = 3;
 
 function pairedScore(game, main, off, purpose) {
   const en = game.enchanting, eq = game.equipment;
-  const dualOnly = purpose !== 'legacy';
   const worn = [eq.get('weapon'), eq.get('shield')];
-  const dual = (id) => weaponTypeOf(id) === 'parang' || canDualWield(id, game.jobClass);
-  const canCarry = !dualOnly || [...worn, main.id, off?.id].some(dual);
-  if (!canCarry || !en || !worn.some((id) => en.has(id))) {
+  if (!en || !worn.some((id) => en.has(id))) {
     return fullyUpgradedHandsScore(game, main, off, purpose);
   }
   const glyphs = en.glyphs, power = en._fx;
   en.glyphs = { ...glyphs };
   try {
-    carryHandUpgrades(eq, { weapon: main, shield: off }, { glyphsOnly: true, dualOnly });
+    carryHandUpgrades(eq, { weapon: main, shield: off }, { glyphsOnly: true });
     return fullyUpgradedHandsScore(game, main, off, purpose);
   } finally {
     en.glyphs = glyphs;
@@ -209,7 +205,7 @@ function dualHandPlan(game) {
 function selectPurposeGear(game, purpose) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
-  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carryHands: 'dual' });
+  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carry: true });
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null;
@@ -223,7 +219,7 @@ function selectPurposeGear(game, purpose) {
     if (!best) break;
     const gear = currentOutfit(game.equipment);
     gear[best.slot] = best.piece;
-    if (!applyGearOutfit(game, gear)) break;
+    if (!applyGearOutfit(game, gear, { carry: true })) break;
   }
 }
 
