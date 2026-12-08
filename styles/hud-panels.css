@@ -694,3 +694,152 @@
   }
   #game-root #sidepanel.collapsed #panel-tabs .tab-btn { min-height: 0; }
 }
+/* One vitals card on desktop (the owner's pick): HP and Faith side by side,
+   the adrenaline meter as a slim bar under both, the food and ⋯ buttons
+   beside them, and Auto with the skills in the row below. The ability bar's
+   own box is dissolved (display: contents) so its pieces join the dock's
+   grid; every rule written for them still matches. The first column is
+   Auto's width, so the skills row doesn't share the card's columns. */
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #centre-hud,
+  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
+  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
+    display: grid;
+    grid-template-columns: 98px minmax(0, 1fr) auto auto auto;
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "v-hp   v-hp   v-res  d-quick d-more"
+      "v-adr  v-adr  v-adr  d-quick d-more"
+      "d-auto d-btns d-btns d-btns  d-btns";
+    gap: 0;
+    align-items: stretch;
+  }
+  #game-root #centre-hud > #ability-bar { display: contents; }
+  #game-root #centre-hud > #hp-bar {
+    grid-area: v-hp;
+    justify-self: stretch;
+    width: auto;
+    max-width: none;
+    border-radius: 10px 0 0 0;
+  }
+  #game-root #centre-hud #combat-resources {
+    grid-area: v-res;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    border-radius: 0 10px 0 0;
+    overflow: hidden;
+  }
+  #game-root #centre-hud #combat-resources .orb {
+    height: 44px;
+    min-height: 44px;
+    min-width: 116px;
+    margin-left: -1px;
+    border-radius: 0;
+    font-size: max(15px, var(--fs-sm));
+  }
+  #game-root #centre-hud #adrenaline {
+    grid-area: v-adr;
+    height: 20px;
+    margin: 0;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  /* Without the meter under them (out of a fight with none stored, or
+     gathering) HP and Faith round their own lower corners. */
+  #game-root.calm.adr-empty #centre-hud > #hp-bar { border-bottom-left-radius: 10px; }
+  #game-root.calm.adr-empty #centre-hud #combat-resources { border-bottom-right-radius: 10px; }
+  #game-root.life-active #centre-hud > #hp-bar { border-radius: 10px; }
+  #game-root #centre-hud > #quick-slot { grid-area: d-quick; align-self: center; margin-left: 10px; }
+  #game-root #centre-hud > #quickbar { grid-area: d-more; align-self: center; margin-left: 8px; }
+  #game-root #centre-hud #auto-menu-btn { grid-area: d-auto; align-self: stretch; height: auto; min-height: 58px; margin-top: 10px; }
+  #game-root #centre-hud #ability-buttons { grid-area: d-btns; margin: 10px 0 0 10px; }
+  #game-root #centre-hud #life-actions:not([hidden]) { grid-area: d-btns; margin: 10px 0 0 10px; }
+}
+/* Upright phones get the same one bar (the owner's pick): a bar along the
+   bottom with the vitals card on top (HP and Faith side by side, the
+   adrenaline meter under both) and the six menu tabs below, in place of the
+   Menu button. The joystick, attack and skill buttons, Auto and the log all
+   sit on --pad-b, so raising it lifts them clear of the bar. The bar keeps
+   its height when the meter hides, so nothing jumps as fights start and end. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root {
+    --pb-pad: 5px;
+    --pb-vit: 36px;
+    --pb-adr: 12px;
+    --pb-tabs: 52px;
+    --pb-h: calc(var(--pb-pad) * 3 + var(--pb-vit) + var(--pb-adr) + var(--pb-tabs) + var(--sa-b, 0px));
+    --pb-adr-b: calc(var(--sa-b, 0px) + var(--pb-pad) * 2 + var(--pb-tabs));
+    --pb-vit-b: calc(var(--pb-adr-b) + var(--pb-adr));
+    --pad-b: calc(var(--pb-h) + 10px);
+    /* HP has left the top-left corner, so the boss bar and tracker move up. */
+    --hud-boss-top: var(--hud-top);
+  }
+  #game-root #sidepanel.collapsed {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 24;
+    box-sizing: border-box;
+    width: auto;
+    height: var(--pb-h);
+    padding: calc(var(--pb-pad) * 2 + var(--pb-vit) + var(--pb-adr)) 6px calc(var(--pb-pad) + var(--sa-b, 0px));
+    border: 0;
+    border-top: 1px solid var(--hud-line);
+    border-radius: 16px 16px 0 0;
+    background: var(--hud-shell);
+    box-shadow: var(--hud-shadow);
+    transform: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "tabs";
+  }
+  #game-root #sidepanel.collapsed #panel-menu { display: none; }
+  #game-root #sidepanel.collapsed #panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn { display: flex; min-width: 0; min-height: 0; padding: 2px 0; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn :is(img, svg) { width: 26px !important; height: 26px !important; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { display: block; font-size: 12px; }
+  #game-root #hp-bar {
+    position: fixed;
+    inset: auto calc(var(--hud-right) + 42vw) var(--pb-vit-b) var(--hud-left);
+    z-index: 26;
+    width: auto;
+    max-width: none;
+    height: var(--pb-vit);
+    transform: none;
+    border-radius: 10px 0 0 0;
+  }
+  #game-root #combat-resources {
+    position: fixed;
+    inset: auto var(--hud-right) var(--pb-vit-b) auto;
+    z-index: 26;
+    width: 42vw;
+    height: var(--pb-vit);
+    gap: 0;
+    border-radius: 0 10px 0 0;
+    overflow: hidden;
+  }
+  #game-root #combat-resources .orb { flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; margin-left: -1px; border-radius: 0; }
+  #game-root #adrenaline {
+    position: fixed;
+    inset: auto var(--hud-right) var(--pb-adr-b) var(--hud-left);
+    z-index: 26;
+    width: auto;
+    height: var(--pb-adr);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  #game-root #adrenaline-label { font-size: 9px; line-height: var(--pb-adr); }
+  #game-root.calm.adr-empty #hp-bar { border-bottom-left-radius: 10px; }
+  #game-root.calm.adr-empty #combat-resources { border-bottom-right-radius: 10px; }
+  #game-root.life-active #hp-bar { right: var(--hud-right); border-radius: 10px; }
+  /* The Menu button is gone, so the shortcuts move into its place. */
+  #game-root #quickbar { right: var(--hud-right); }
+}
