@@ -1,5 +1,10 @@
 # What still needs painting (December 2026)
 
+**Status: delivered and wired.** The owner's December artwork covered every
+sheet below (and the PRF-2/3/4 repaints), with a `RIG-LAYERS.json` giving each
+rig's frame, layer order and part bounds. The rigs' pivots were set from those
+bounds; nudge them in `src/render/creatureRigs.js` if a part swings oddly.
+
 This brief lists every picture the game still draws in code or borrows from
 somewhere else, with copy-paste prompts for ChatGPT (or any image generator).
 Make one sheet per prompt, attach the reference files it names, and send the
