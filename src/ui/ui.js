@@ -457,6 +457,9 @@ export class UI {
     installJourneyNotices(this);
     installDepthNote(this);   // "Depth view paused to keep things smooth", with Turn back on (depthnote.js)
     installBossFinder(this);   // the Boss Finder window and boss alerts (bossfinderui.js)
+    // The Arena (PvP duels against other players' ghosts, accounts only), loaded when first opened (arenaui.js).
+    this.openArena = () => import('./arenaui.js').then((m) => m.openArena(this))
+      .catch((err) => this.game.msg(`The Arena could not open: ${err?.message || err}`, 'system'));
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', () => this.scheduleInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)

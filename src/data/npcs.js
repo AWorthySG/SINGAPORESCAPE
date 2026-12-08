@@ -710,6 +710,10 @@ const TOWNSFOLK = {
   mercenary_spear_guard: { name: 'Spear guard', level: 0, attackable: false, wander: 0, examine: 'Keeps trouble a spear\u2019s length away.' },
   mercenary_duellist: { name: 'Duellist', level: 0, attackable: false, wander: 0, examine: 'Quick, sharp and expensive.' },
   aworthling: { name: 'A-Worthling', level: 0, attackable: false, wander: 0, examine: 'A shimmering mirror image of the Merchant.' },
+  // An Arena duel's ghost (src/game/arena.js): each duel fills in its owner's
+  // name, life and damage and makes it attackable. Not attackable here, so it
+  // stays out of the Codex.
+  arena_rival: { name: 'Arena ghost', level: 1, attackable: false, wander: 0, noDice: true, maxHp: 10, attack: 1, strength: 1, defence: 1, maxHit: 1, attackSpeed: 4, examine: 'The ghost of another adventurer, raised for a duel.' },
   transit_hawker: { name: 'Uncle Ravi', level: 0, attackable: false, role: 'shop', wander: 0, noDice: true, examine: 'Ravi is pulling another cup of tea at his Rain or Shine Stall.', shop: 'transit_hawker',
     chatter: ['Teh tarik, still hot!', 'Prata for the road?'] },
   transit_caretaker: { name: 'Mei Lin', level: 0, attackable: false, role: 'dialogue', wander: 0, noDice: true, examine: 'The caretaker keeps the path clear and an eye on the creatures in the reeds.', dialogue: 'transit_caretaker' },

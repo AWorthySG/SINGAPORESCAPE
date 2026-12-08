@@ -95,3 +95,39 @@ leaving the page sends a last copy with `fetch` keepalive (saves under 60 KB).
 A save pulled from the cloud goes through `importSaveCode`, so the replaced one
 is kept as the usual import backup. The save `VERSION` is unchanged; saves now
 also hold an optional `playMs` (time played).
+
+## The Arena (PvP duels)
+
+Opt-in duels against other players' ghosts, for signed-in players only. It
+uses the same database and secret as accounts, so there is nothing extra to set up.
+
+- **Server:** `api/arena.js` → `api/_lib/arena.js`. It takes `POST` requests with
+  an `action`:
+  - `enter` stores your fighter card and puts you on the ladder at 1000.
+  - `opponents` offers up to 6 cards near your rating.
+  - `challenge` hands out a one-use duel ticket, valid for 30 minutes.
+  - `result` uses up the ticket and moves both ratings (Elo, K = 32; the
+    ghost's owner moves by half). A win pays coins, plus a gear piece that the
+    game picks, for up to 10 wins a day (UTC).
+  - `ladder` lists the top 20.
+- **Storage keys:**
+  - `awa:arena:card:<user>`: the fighter card.
+  - `awa:arena:rec:<user>`: wins, losses, streaks, and the ghost's defences.
+  - `awa:arena:ladder`: a sorted set of ratings.
+  - `awa:arena:duel:<id>`: a ticket, which expires.
+  - `awa:arena:paid:<user>:<day>`: the daily count of paid wins.
+- **Client:**
+  - `src/game/arena.js`: the fighter card, the ghost, the duel itself and the
+    rewards.
+  - `src/ui/arenaui.js`: the window, opened from Quick actions as "Arena (PvP
+    duels)".
+- **Duels:**
+  - A duel is fought in town, where you stand, against an AI ghost built from
+    the opponent's card. The ghost has 1.5× its owner's life and 1.15× their
+    damage a second, because it only swings while you can heal and use skills.
+  - Losing heals you; you lose nothing.
+  - Leaving the duel's ground or running out of time (2.5 minutes) counts as a
+    loss.
+- **Trust:** saves live on each device, so results are reported by the
+  challenger's game. One-use tickets, a minimum duel length, the daily pay cap
+  and rate limits keep faked wins from being worth much.
