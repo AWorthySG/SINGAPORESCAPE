@@ -98,6 +98,27 @@ test('undiscovered entries hide drops and stats; a kill discovers them', () => {
   assert.equal(codexProgress(game).seen, 1);
 });
 
+test('a boss shows what it drops before the first kill; its name, stats and matchups still wait', () => {
+  const game = freshGame();
+  const boss = ALL_BOSS_IDS.find((id) => SIGNATURE_CLASS[id] && !game.kills?.[id]);
+  const e = codexEntry(game, boss);
+  assert.equal(e.discovered, false);
+  assert.ok(e.drops.length > 0, 'its drop table');
+  assert.ok(e.signature, 'its signature weapon');
+  assert.equal(e.life, undefined, 'no stats yet');
+  assert.equal(e.strongWeapons, undefined, 'no matchups yet');
+  const html = codexEntryHTML(game, boss);
+  assert.ok(html.includes('???'), 'the name is still hidden');
+  assert.ok(html.includes('cx-drops'), 'the drop list shows');
+  assert.ok(html.includes(getItem(e.signature.item).name), 'the signature weapon shows');
+  assert.ok(e.drops.every((dr) => html.includes(`data-ency="item:${dr.id}"`)), 'every drop is listed');
+  assert.ok(html.includes('Defeat it to reveal its stats and matchups.'));
+  assert.ok(!html.includes('cx-stats'), 'no stats block');
+  // An ordinary monster still keeps its drops for the first kill.
+  const goblin = codexEntryHTML(game, 'goblin');
+  assert.ok(!goblin.includes('cx-drops') && goblin.includes('stats, matchups and drops'));
+});
+
 test('the creature portrait uses its habitat painting while undiscovered creatures stay silhouettes', () => {
   const game = freshGame();
   const id = 'chicken';
