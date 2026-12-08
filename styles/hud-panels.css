@@ -603,3 +603,14 @@
   #game-root #sidepanel.collapsed #panel-tabs { flex-wrap: wrap; }
   #game-root #sidepanel.collapsed #panel-tabs .tab-btn { flex: 1 1 30%; }
 }
+/* The owner asked for those six tab buttons (Bag, Gear, Skills, Combat,
+   Journal, Settings) to be bigger again. On desktop the folded bar's icons
+   grow from 34px to 44px and its names from 20px to 22px, each button growing
+   to hold them; the open menu's tab icons grow to 40px. Short windows keep
+   their compact bar. */
+@media (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #sidepanel #panel-tabs .tab-btn :is(img, svg) { width: 40px !important; height: 40px !important; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn :is(img, svg) { width: 44px !important; height: 44px !important; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn { min-height: 78px; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn .tab-label { font-size: 22px; }
+}
