@@ -308,14 +308,26 @@ test('the Gear panel\'s General, Packs and Bosses outfits carry a twin pair\'s u
       assert.equal(e.refineLevel(weak) + e.refineLevel(weak, 'off'), 0, `${at}: nothing left behind or copied`);
     }
   }
-  // A weapon no class pairs still keeps its upgrades when an outfit swaps it out.
-  const g = hero('swordsman', 'iron_sword'), e = g.equipment;
-  e.refines.iron_sword = 10;
-  g.inventory.add('rune_sword', 1);
-  g.equipBest('bosses');
-  assert.equal(e.get('weapon'), 'rune_sword');
-  assert.equal(e.refineLevel('iron_sword'), 10, 'single weapons keep the outfits\' old rule');
-  assert.equal(e.refineLevel('rune_sword'), 0);
+});
+
+test('the Gear panel\'s Equip best in slot (General, Packs, Bosses) carries a single weapon\'s and each armour piece\'s upgrades', () => {
+  for (const purpose of ['general', 'packs', 'bosses']) {
+    const g = hero('swordsman', 'iron_sword'), e = g.equipment;
+    e.slots.head = 'iron_full_helm';
+    e.refines.iron_sword = 10; e.enchants.iron_sword = [{ ...CRIT }];
+    e.refines.iron_full_helm = 6; e.enchants.iron_full_helm = [{ stat: 'haste', value: 2 }];
+    g.inventory.add('rune_sword', 1);
+    g.inventory.add('rune_full_helm', 1);
+    g.equipBest(purpose);
+    assert.equal(e.get('weapon'), 'rune_sword', purpose);
+    assert.equal(e.refineLevel('rune_sword'), 10, `${purpose}: the new sword takes ★10`);
+    assert.deepEqual(e.enchantLines('rune_sword'), [CRIT], purpose);
+    assert.equal(e.refineLevel('iron_sword'), 0, `${purpose}: nothing left behind or copied`);
+    assert.equal(e.get('head'), 'rune_full_helm', purpose);
+    assert.equal(e.refineLevel('rune_full_helm'), 6, `${purpose}: the new helm takes ★6`);
+    assert.deepEqual(e.enchantLines('rune_full_helm'), [{ stat: 'haste', value: 2 }], purpose);
+    assert.equal(e.refineLevel('iron_full_helm'), 0, purpose);
+  }
 });
 
 test('a twin formed around a lone off-hand copy keeps that copy\'s upgrades in the off-hand', () => {

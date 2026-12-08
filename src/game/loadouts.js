@@ -2,7 +2,7 @@ import { ITEMS } from '../data/items.js';
 import { PRAYER_BY_ID } from '../data/prayers.js';
 import { trimBlessings } from './blessings.js';
 import { EQUIP_SLOTS, canDualPair } from './equipment.js';
-import { carryHandUpgrades } from './carry.js';
+import { carryHandUpgrades, carrySlotUpgrades } from './carry.js';
 import { gearRequirements } from './gearcomparison.js';
 import { validQuality } from './loot.js';
 
@@ -79,7 +79,7 @@ export function inspectLoadout(game, loadout) {
   return { ...plan, blessings, blessingsFit, ready: blessingsFit && plan.ready };
 }
 
-function changeOutfit(game, gear, plan, blessings, carryHands = false) {
+function changeOutfit(game, gear, plan, blessings, carry = false) {
   const held = game.inventory.hold();
   try {
     for (const slot of plan.changes) {
@@ -92,7 +92,11 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
     }
     if (blessings) game.activePrayers = new Set(blessings);
     if (plan.changes.length) {
-      if (carryHands) carryHandUpgrades(game.equipment, gear, { dualOnly: carryHands === 'dual' });
+      // Equip best: every replaced piece's ★, lines and glyphs go to its successor.
+      if (carry) {
+        carryHandUpgrades(game.equipment, gear);
+        carrySlotUpgrades(game.equipment, gear, plan.changes);
+      }
       game.equipment.setOutfit(gear);
     }
   } finally {
@@ -101,13 +105,13 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
   game.saveSoon = true;
 }
 
-/** Reserve exact quality copies before swapping gear. Equip Best may carry
- *  all hand upgrades, or (the purpose outfits) only those of parangs and
- *  weapons the class wields in pairs. */
-export function applyGearOutfit(game, gear, { carryHands = false } = {}) {
+/** Reserve exact quality copies before swapping gear. Equip Best carries each
+ *  replaced piece's upgrades onto the piece that takes its place (`carry`);
+ *  a saved loadout keeps every piece's own upgrades. */
+export function applyGearOutfit(game, gear, { carry = false } = {}) {
   const plan = inspectGearOutfit(game, gear);
   if (!game.player.alive || !plan.ready || !plan.changes.length) return false;
-  changeOutfit(game, gear, plan, null, carryHands);
+  changeOutfit(game, gear, plan, null, carry);
   return true;
 }
 

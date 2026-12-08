@@ -44,7 +44,7 @@ function lateGame() {
 }
 const chatOf = (g) => { const out = []; g.bus.on('chat', (m) => out.push(m.text)); return out; };
 
-test('purpose gear can switch class weapon while retaining a compatible tackle box and upgrades', () => {
+test('purpose gear can switch class weapon, keeping a compatible tackle box, and the upgrades follow the new weapon', () => {
   const g = newGame('fisher'), eq = g.equipment;
   for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
   g.inventory.clear();
@@ -64,9 +64,10 @@ test('purpose gear can switch class weapon while retaining a compatible tackle b
   assert.equal(eq.get('weapon'), 'aworthy_crossbow');
   assert.equal(eq.qualityIn('weapon'), 'epic');
   assert.equal(eq.get('shield'), 'bronze_tackle_box');
-  assert.equal(eq.refines.bronze_casting_rod, 8);
-  assert.deepEqual(eq.enchants.bronze_casting_rod, lines);
-  assert.equal(eq.refineLevel('aworthy_crossbow'), 0);
+  // Equip best in slot carries the ★ and lines onto the new weapon (the owner's ask).
+  assert.equal(eq.refineLevel('aworthy_crossbow'), 8);
+  assert.deepEqual(eq.enchantLines('aworthy_crossbow'), lines);
+  assert.equal(eq.refineLevel('bronze_casting_rod'), 0);
   assert.equal(g.inventory.count('bronze_casting_rod'), 1);
   assert.equal(g.equipBest('general'), 0);
 });
