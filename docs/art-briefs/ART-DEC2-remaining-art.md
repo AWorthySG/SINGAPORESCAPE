@@ -1,5 +1,10 @@
 # What still needs painting, part 2 (December 2026)
 
+**Status: delivered and wired.** The owner's part 2 artwork covered every sheet
+below, with a `RIG-LAYERS.json` giving each rig's plan, fit, ground and layer
+order. The pivots were set from each part's visible bounds; nudge them in
+`src/render/creatureRigs.js` if a part swings oddly.
+
 After the December artwork, a scan of every art registry against the files
 on disk found three gaps left. Every item, skill, prayer, spell, ability,
 class hero, mascot and hero rig now has its own painting; these don't:
