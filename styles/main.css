@@ -110,6 +110,17 @@
   --rail-w:    58px;   /* the tab rail: icon + a short label */
 }
 
+/* Menus read a size up (the owner's ask): the side menu, pop-up windows, the
+   options menu and tooltips use a larger type scale than the always-on HUD,
+   whose text stays as it was. The side menu and windows also set their own base
+   size, so text that only inherits one grows with them. The "Bigger menu text"
+   setting (menu-big) builds on this same scale. */
+#sidepanel, #modal-window, #context-menu, #tooltip {
+  --fs-badge: 10.5px; --fs-cap: 11.5px; --fs-xs: 12.5px; --fs-sm: 14.5px; --fs-md: 16px;
+  --fs-lead: 17px; --fs-lg: 18.5px; --fs-title: 20.5px; --fs-xl: 23px; --fs-display: 32px;
+}
+#sidepanel, #modal-window { font-size: var(--fs-md); }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
