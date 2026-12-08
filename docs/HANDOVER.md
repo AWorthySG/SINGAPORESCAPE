@@ -12,10 +12,10 @@ or function name has moved, search for it rather than guessing.
 
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
-**Still to paint (part 2):** `docs/art-briefs/ART-DEC2-remaining-art.md`: moving
+**Delivered and wired (part 2):** `docs/art-briefs/ART-DEC2-remaining-art.md`: moving
 parts for 15 newer monsters (RS-275 to RS-289) and 7 newer bosses (BS-03), and
-own paintings for the 52 named town residents (TF-01 to TF-10), who borrow
-recoloured townsfolk art today.
+own paintings for the 52 named town residents (TF-01 to TF-10). With these, every
+monster, boss and townsperson has its own painting and every monster and boss moves.
 
 **Delivered and wired (December 2026):** `docs/art-briefs/ART-DEC-remaining-art.md`
 listed every picture the game still drew in code or borrowed; the owner's

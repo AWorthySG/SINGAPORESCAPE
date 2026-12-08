@@ -317,6 +317,17 @@ const TOWN_ART = new Set([
   'museum_curator',   // Curator Siti, beside Archaeology's restoration bench (digsites.js)
   // Transit Road's three: Uncle Ravi, Mei Lin and Nur Aisyah (December batch 01, NP-5).
   'transit_hawker', 'transit_caretaker', 'transit_mapmaker',
+  // The 52 named town residents (December artwork part 2, TF-01 to TF-10): their own paintings,
+  // so they stop borrowing another townsperson's picture (the TOWN_RESIDENTS alias loop skips them).
+  'town_changi_adeline', 'town_changi_dev', 'town_changi_jasmine', 'town_changi_noreen', 'town_changi_suresh', 'town_chinatown_aifong',
+  'town_chinatown_beng', 'town_chinatown_hock', 'town_chinatown_jia_min', 'town_chinatown_xiu', 'town_kampong_faris', 'town_kampong_hana',
+  'town_kampong_rahim', 'town_kampong_rani', 'town_kampong_salma', 'town_kranji_hoon', 'town_kranji_iman', 'town_kranji_jit',
+  'town_kranji_muthu', 'town_kranji_nasreen', 'town_marina_celia', 'town_marina_imran', 'town_marina_jolene', 'town_marina_maya',
+  'town_marina_wei', 'town_punggol_elaine', 'town_punggol_fen', 'town_punggol_han', 'town_punggol_meena', 'town_punggol_samir',
+  'town_rift_esme', 'town_rift_halimah', 'town_rift_idris', 'town_rift_linette', 'town_rift_yusuf', 'town_temasek_farah',
+  'town_temasek_meiqi', 'town_temasek_ming', 'town_temasek_prakash', 'town_temasek_suraya', 'town_transit_arun', 'town_transit_daniel',
+  'town_transit_leena', 'town_transit_mala', 'town_transit_suhana', 'town_ubin_aminah', 'town_ubin_hassan', 'town_ubin_kenny',
+  'town_ubin_lina', 'town_ubin_mariam', 'town_ubin_salleh', 'town_ubin_siew',
 ]);
 // Newer townsfolk borrow another's picture, recoloured, until their own art
 // arrives (remove the line when the file is added).
