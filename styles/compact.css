@@ -501,7 +501,7 @@ body.reduce-motion #quickbar.open .qb-pop { animation: none; }
    The Knowledge Codex, the Monster Codex (every section) and the
    Compendium share one width, so switching between them doesn't jump; list
    rows share their padding and keep title and line centred in the row. */
-:root { --modal-w-codex: min(720px, 96vw); }
+:root { --modal-w-codex: min(1100px, 96vw); }
 @media (min-width: 600px) {
   #modal-window:is(:has(.cx-switch), :has(.cx-head), :has(.cx-entry), :has(.cp-wrap), :has(.ency-wrap), :has(.gear-source-link), :has(.codex-grid)) { width: var(--modal-w-codex); }
 }

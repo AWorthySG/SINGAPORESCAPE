@@ -1,6 +1,7 @@
 /* Transaction windows use the HUD's ivory paper, jade and brass. */
 #game-root #modal-window:has(:is(.trade-view, .recipe-view)) {
-  width: min(880px, 94vw);
+  /* Wide enough for the doubled menu text; the columns stack below that. */
+  width: min(1180px, 96vw);
 }
 
 /* Illustrated labels share one piece of paper, so the art reads with its name. */
@@ -35,7 +36,7 @@
   font-family: var(--font-display);
   font-weight: var(--fw-title);
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 #tooltip .item-tip-title { margin-bottom: 5px; }
@@ -84,13 +85,13 @@
   font-size: var(--fs-xl);
   line-height: 1.2;
   font-weight: 900;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .trade-view .trade-tabs { display: none; }
 .trade-columns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
   align-items: start;
   gap: 12px;
 }
@@ -130,7 +131,7 @@
   color: var(--menu-ink);
   font: 800 var(--fs-md) / 1.2 var(--font);
   cursor: var(--cur-pointer);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 #modal-body .trade-chips button { min-width: 36px; }
 #modal-body :is(.trade-chips button[aria-pressed="true"], .recipe-make, .recipe-quantity-form button, .trade-bulk .bank-deposit-loot) {
@@ -201,7 +202,7 @@
   display: grid;
   min-width: 0;
   gap: 2px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .trade-name b, .recipe-head h4 { color: var(--aw-ink); font: var(--fw-title) var(--fs-lg) / 1.2 var(--font-display); }
 .trade-item small { font-size: var(--fs-md); }
@@ -269,7 +270,7 @@
   border-radius: 13px;
   background: var(--trade-card);
   box-shadow: inset 0 1px #fff;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .recipe-head { position: relative; }
 .recipe-head h4 { margin: 0; }
@@ -308,7 +309,7 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: var(--cur-pointer);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .recipe-item-link::after { content: ''; position: absolute; inset: 0; }
 #modal-body .recipe-item-link:active:not(:disabled) { transform: none; }
@@ -405,7 +406,7 @@ body.menu-big #modal-body :is(.recipe-materials > div, .recipe-toolbar button, .
 }
 
 /* The pinned recipe shares the station and bank panels' paper and jade. */
-#game-root #modal-window:has(.craft-plan) { width: min(700px, 94vw); }
+#game-root #modal-window:has(.craft-plan) { width: min(1000px, 96vw); }
 #modal-body :is(.recipe-pin, .craft-plan button:where(:not(.recipe-source)), .craft-plan-launch) {
   min-height: 36px;
   padding: 5px 10px;
@@ -447,7 +448,7 @@ body.menu-big #modal-body :is(.recipe-materials > div, .recipe-toolbar button, .
   cursor: var(--cur-pointer);
   text-align: start;
 }
-.trk-craft-plan b { min-width: 0; overflow-wrap: anywhere; }
+.trk-craft-plan b { min-width: 0; overflow-wrap: break-word; }
 .trk-craft-plan .trk-ic { color: #83591c; }
 .trk-craft-plan .trk-prog { margin-inline-start: auto; }
 
@@ -456,7 +457,7 @@ body.menu-big #modal-body :is(.recipe-materials > div, .recipe-toolbar button, .
   gap: 8px;
   color: var(--menu-ink);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .craft-plan [hidden] { display: none !important; }
 .craft-plan-header, .craft-plan-amount, .craft-plan-actions, .craft-plan-material-foot {
@@ -560,7 +561,7 @@ body.menu-big #modal-body :is(.recipe-materials > div, .recipe-toolbar button, .
 }
 .saved-setup-list, .kit-items { margin-block: 6px; }
 .bank-kits .saved-setup-list { display: grid; justify-items: start; }
-.saved-setup-row strong { flex: 1 1 100px; overflow-wrap: anywhere; }
+.saved-setup-row strong { flex: 1 1 100px; overflow-wrap: break-word; }
 .saved-setup-actions label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 #modal-body .saved-setup button { margin: 0; }
 #modal-body .saved-setup button[aria-pressed="true"] { background: var(--hud-teal); color: var(--hud-ivory); }
