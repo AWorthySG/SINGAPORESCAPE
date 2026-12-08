@@ -172,7 +172,7 @@ test('the objectives fold to one line, remembered per viewer', () => {
   assert.match(open, /class="trk-title trk-fold" aria-expanded="true"/);
   assert.ok(open.includes('Wild Macaque') && !open.includes('Young Bandit'));
   const folded = trackerHTML(rows, true);
-  assert.match(folded, /&#9733; 2 objectives/, 'counts both choices');
+  assert.match(folded, /ui-compass[\s\S]*>2 objectives</, 'counts both choices, under the compass');
   assert.ok(!folded.includes('Wild Macaque'), 'one line only');
   assert.match(trackerHTML([rows[1]], true), /1 objective</);
   assert.equal(trackerHTML([], true), '');
