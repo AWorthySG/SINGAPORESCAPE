@@ -12,9 +12,10 @@ or function name has moved, search for it rather than guessing.
 
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
-**Still to paint (December 2026):** `docs/art-briefs/ART-DEC-remaining-art.md`
-lists every picture the game still draws in code or borrows, with copy-paste
-prompts and wiring steps: the Empyrean glyphs and charms (IC-63, IC-64), four
+**Delivered and wired (December 2026):** `docs/art-briefs/ART-DEC-remaining-art.md`
+listed every picture the game still drew in code or borrowed; the owner's
+December artwork covered all of it, plus the PRF repaints (boss-motif signature
+weapons, free-standing ability and spell stickers, the Founder's grey hoodie): the Empyrean glyphs and charms (IC-63, IC-64), four
 HUD icons (UI-7), rigs for the last three monsters (RS-272 to RS-274) and the
 six starter bosses (BS-02), and optional fireworks (FX-3). The six starter
 bosses' paintings (BS-01) are wired; only their moving parts remain.

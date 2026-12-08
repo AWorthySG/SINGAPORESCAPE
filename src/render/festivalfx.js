@@ -72,6 +72,17 @@ const BAY_VIEW = new Set(['Marina Bay', 'Gardens by the Bay', 'Sentosa Beach', '
 const SHOW = [0.8, 0.12];   // the night's first stretch (day phase: 0.75 dusk .. 0 midnight .. 0.25 dawn)
 const inShow = (phase) => phase >= SHOW[0] || phase < SHOW[1];
 const MAX_SPARKS = 360;
+// The painted bursts (assets/fx/firework-1..6.webp, FX-3): one opens out and
+// fades where each shell breaks, behind its sparks. Loaded the first time a
+// show starts; until then (and headless) the sparks alone draw the show.
+const FW_PICS = 6, PIC_LIFE = 1.3;
+const _fwPics = [];
+function fireworkPic(i) {
+  if (typeof Image === 'undefined') return null;
+  let img = _fwPics[i];
+  if (!img) { img = _fwPics[i] = new Image(); img.src = `assets/fx/firework-${i + 1}.webp`; }
+  return img.complete && img.naturalWidth ? img : null;
+}
 const FW_COLOURS = { bay: ['#ff4d4d', '#ffffff', '#ff8a8a', '#ffe08a'], sky: ['#ffd23f', '#ff5a8a', '#5ad1ff', '#9dff7a', '#ffffff', '#c58aff'] };
 
 /** The decorations for `world`, worked out once a world: spans (pairs of tie
@@ -125,6 +136,7 @@ export class FestivalFx {
     this.sparks = [];      // the fireworks' particles, reused
     this.shells = [];      // shells on their way up
     this.flashes = [];     // where shells have just burst
+    this.pics = [];        // the painted bursts opening out (FX-3)
     this._next = 0;        // ms until the next shell
     this._pt = { x: 0, y: 0 };
     this.drawn = 0;        // spans drawn last frame (for tests)
@@ -259,7 +271,7 @@ export class FestivalFx {
     const kind = f && fireworksTonight(f);
     const phase = game.dayPhase ? game.dayPhase() : 0.5;
     const on = !!kind && inShow(phase) && motionOK(game) && (kind === 'sky' || BAY_VIEW.has(game.currentZoneName));
-    if (!on && !this.sparks.length && !this.shells.length && !this.flashes.length) return;
+    if (!on && !this.sparks.length && !this.shells.length && !this.flashes.length && !this.pics.length) return;
     const s = Math.min(0.05, dt / 1000);
     if (on) {
       this._next -= dt;
@@ -288,6 +300,16 @@ export class FestivalFx {
       ctx.beginPath(); ctx.arc(b.x, b.y, 16 + b.age * 90, 0, Math.PI * 2); ctx.fill();
     }
     if (this.flashes.length) this.flashes = this.flashes.filter((b) => b.age < 0.3);
+    // Each painted burst opens quickly, then fades as its sparks fall.
+    for (const b of this.pics) {
+      b.age += s;
+      const img = b.age < PIC_LIFE ? fireworkPic(b.i) : null;
+      if (!img) continue;
+      const k = b.age / PIC_LIFE, sz = b.size * (0.35 + 0.65 * Math.min(1, k * 2.4));
+      ctx.globalAlpha = Math.min(1, (1 - k) * 1.8);
+      ctx.drawImage(img, b.x - sz / 2, b.y - sz / 2, sz, sz);
+    }
+    if (this.pics.length) this.pics = this.pics.filter((b) => b.age < PIC_LIFE);
     let w = 0;
     const sp = this.sparks;
     for (let i = 0; i < sp.length; i++) {
@@ -312,6 +334,7 @@ export class FestivalFx {
 
   _burst(sh, n) {
     this.flashes.push({ x: sh.x, y: sh.y, col: sh.col, age: 0 });
+    if (this.pics.length < 8) this.pics.push({ x: sh.x, y: sh.y, i: Math.floor(Math.random() * FW_PICS), size: 110 + Math.random() * 60, age: 0 });
     for (let i = 0; i < n && this.sparks.length < MAX_SPARKS; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = 70 + Math.random() * 40;
       this.sparks.push({ x: sh.x, y: sh.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 1.1 + Math.random() * 0.6, col: i % 3 ? sh.col : sh.col2 });

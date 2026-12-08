@@ -16,11 +16,16 @@ export function mascotBodySrc(classId, rear = false) {
   return Object.hasOwn(CLASS_BY_ID, classId) ? `assets/creatures/hero/mascot/${classId}${rear ? '-back' : ''}.webp` : null;
 }
 
+// Repainted mascots load from a fresh URL, so returning players don't keep
+// the cached outfit (the Founder's grey hoodie, December 2026).
+const MASCOT_REVISIONS = { startup_founder: '?v=grey-hoodie' };
+
 function loadMascotImage(src) {
   if (!src || typeof Image === 'undefined') return null;
   if (!images.has(src)) {
     const img = new Image();
-    img.src = src;
+    const id = src.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
+    img.src = src + (MASCOT_REVISIONS[id] || '');
     images.set(src, img);
   }
   return images.get(src);

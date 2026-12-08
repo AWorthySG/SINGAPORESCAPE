@@ -53,8 +53,8 @@ export function trackerHTML(rows, folded, { selected = 0, starter = false } = {}
   if (!rows.length) return '';
   if (starter && !folded) return `<div class="trk-rows">${rows[0]}</div>`;
   const head = `<button type="button" class="trk-title trk-fold" aria-expanded="${folded ? 'false' : 'true'}" title="${folded ? 'Show' : 'Hide'} objectives">`
-    // A painted compass heads the card (the star glyph shows if it can't load).
-    + `<span class="trk-head">${glyphArtHTML('ui-compass', '&#9733;', 20, 'trk-head-ic')}`
+    // A painted map and pin heads the card (the star glyph shows if it can't load).
+    + `<span class="trk-head">${glyphArtHTML('ui-objective', '&#9733;', 20, 'trk-head-ic')}`
     + (folded ? `${rows.length} objective${rows.length === 1 ? '' : 's'}` : 'Objective') + '</span>'
     + `<span class="trk-chev" aria-hidden="true">${glyphArtHTML('ui-collapse', folded ? '&#9656;' : '&#9662;', 14)}</span></button>`;
   if (folded) return head;

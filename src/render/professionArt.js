@@ -42,6 +42,7 @@ const OUTFIT_REVISIONS = {
   tuition_teacher: { query: '?v=study-look' },
   delivery_rider: { query: '?v=green-uniform' },
   civil_servant: { query: '?v=pap-shirt', parts: new Set() },
+  startup_founder: { query: '?v=grey-hoodie' },
 };
 export function professionArtRevision(id, part) {
   const outfit = OUTFIT_REVISIONS[id];

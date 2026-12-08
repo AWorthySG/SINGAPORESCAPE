@@ -833,6 +833,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     // The small controls, one family (UI-5): close, more, edit, settings, postcard, compass, day, night, fold, sort, next target.
     'ui-close', 'ui-more', 'ui-edit', 'ui-settings', 'ui-photo', 'ui-compass', 'ui-day', 'ui-night', 'ui-collapse', 'ui-sort', 'ui-target',
     'ui-faith-cross', 'ui-auto-gather', 'ui-auto-battle', 'ui-auto-quest',
+    'ui-chat-log', 'ui-objective', 'ui-arena', 'ui-auto',   // the Log title, objective card, Arena and idle Auto (UI-7)
     'ui-attack', 'ui-mrt', 'ui-kampong-home', 'ui-hawker-stall', 'ui-endless-gate', 'ui-monster-journal',
     'ui-story-ch1', 'ui-story-ch2', 'ui-story-ch3', 'ui-story-ch4', 'ui-story-ch5', 'ui-story-ch6',
     'ui-story-ch7', 'ui-story-ch8', 'ui-story-ch9', 'ui-story-ch10', 'ui-story-ch11', 'ui-story-ch12',
@@ -869,6 +870,18 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // SVG markup helpers (DOM use: inventory, equipment, skills, shops, tabs).
   // Items with sticker art render as an <img>; the rest stay inline vectors.
   const briefcaseArtRevision = '?v=top-secret-briefcase';
+  // The six job classes' December repaints (PRF-2C to PRF-4D): their boss
+  // signature weapons and their free-standing ability and spell stickers get
+  // a fresh URL, so returning players don't keep the cached medallions.
+  const DEC_JOBS = ['social_influencer', 'financial_advisor', 'property_agent', 'middle_manager', 'startup_founder', 'personal_trainer'];
+  const DEC_STICKERS = new Set([
+    'close_the_deal', 'compound_interest', 'disrupt', 'diversify', 'dollar_cost_averaging', 'feel_the_burn', 'going_viral',
+    'hockey_stick_growth', 'like_comment_subscribe', 'low_hanging_fruit', 'many_interested_parties', 'never_skip_leg_day',
+    'one_more_rep', 'out_of_office', 'past_performance', 'pivot', 'protein_shake', 'rare_unit', 'reply_all', 'ring_light_flash',
+    'series_a', 'sponsored_content', 'synergy', 'viewing_by_appointment',
+  ].map((id) => `ability-${id}`).concat(['chart', 'circleback', 'coldcall', 'dividend', 'fineprint', 'lastemail', 'offline', 'quicksync']
+    .map((id) => `spell-${id}_strike`)));
+  const artQuery = (file) => (DEC_STICKERS.has(file) || (file.startsWith('item-sig_') && DEC_JOBS.some((c) => file.endsWith(`_${c}`))) ? '?v=dec-repaint' : '');
   const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : '';
   // Page-relative in a browser: the published site bundles this module into
   // js/ (tools/build-site.mjs), where a module-relative path would miss.
@@ -907,8 +920,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
-    // Enchanting's painted stickers (IC-45 to IC-49). Empyrean has its own vector icons.
-    ...Object.keys(enchantItems()).filter((id) => !id.endsWith('_glyph_7') && !id.endsWith('_charm_empyrean')),
+    // Enchanting's painted stickers (IC-45 to IC-49; the Empyrean glyphs and charms, IC-63 and IC-64).
+    ...Object.keys(enchantItems()),
+    'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand',   // IC-64
     'raincap_mushroom', 'raincap_soup',
     ...rewardGear.filter(([id]) => !ITEMS[id]?.artFrom).map(([id]) => id),
     'coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'tinderbox', 'hammer',
@@ -1168,8 +1182,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
   // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
-  export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
-  const artImg = (file, size, cls, filter, revision = '') => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp${revision}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
+  export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp${artQuery(`item-${id}`)}` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
+  const artImg = (file, size, cls, filter, revision = '') => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp${revision || artQuery(file)}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */

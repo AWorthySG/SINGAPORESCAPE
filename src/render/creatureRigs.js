@@ -197,7 +197,7 @@ const BODY = {
   },
 };
 // How fast each flier's wings beat.
-const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, bunker_bat: 0.026, storm_drake: 0.013, garuda_fledgling: 0.016 };
+const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, lantern_moth: 0.012, bunker_bat: 0.026, storm_drake: 0.013, garuda_fledgling: 0.016 };
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, o, speed) < -.8] };
@@ -948,6 +948,41 @@ const RIG_DATA = {
   abyssal_oarfish: { plan: 'boss', body: 'swim', fit: 1.094, ground: 0.9313, amp: { tail: 1.5 },
     order: ['limb2', 'tail', 'base', 'head', 'limb'],
     piv: { base: [0.5117, 0.6465], head: [0.5898, 0.3711], limb: [0.5996, 0.3926], limb2: [0.6035, 0.6094], tail: [0.6953, 0.7578], head_roar: [0.5898, 0.3711], limb_strike: [0.5996, 0.3926] } },
+  // December artwork (RS-272 to RS-274): the last three species without parts, Transit Road's
+  // lantern moth, puddle wisp and verge boar. 512px frames with air under the feet (`ground`);
+  // the order comes from the delivery's RIG-LAYERS.json, the pivots from its part bounds.
+  lantern_moth: { plan: 'flier', kind: 'species', fit: 1.043, ground: 0.8984, amp: { wing_near: 0.5, wing_far: -0.5 },
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { feet: [0.4893, 0.8053], wing_far: [0.6058, 0.541], wing_near: [0.5082, 0.5399], body: [0.5459, 0.6564], wing_near_down: [0.5082, 0.5399], wing_far_down: [0.6058, 0.541] } },
+  puddle_wisp: { plan: 'float', kind: 'species', fit: 1.16, ground: 0.8984,
+    order: ['lower', 'body', 'face'],
+    piv: { body: [0.499, 0.5576], lower: [0.5005, 0.7268], face: [0.6445, 0.5479], face_attack: [0.6445, 0.5479] } },
+  verge_boar: { plan: 'quad', kind: 'species', fit: 1.261, ground: 0.8984,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'front_near', 'body', 'head'],
+    piv: { back_near: [0.2812, 0.7396], front_near: [0.4795, 0.7508], head: [0.4608, 0.616], front_far: [0.5586, 0.7434], tail: [0.2986, 0.604], back_far: [0.3711, 0.7486], body: [0.4336, 0.7086], head_open: [0.4608, 0.616] } },
+  // December artwork (BS-02): the six starter bosses' parts, so they move like every other boss
+  // instead of gliding as their BS-01 paintings. Tall bosses use 384 x 512 frames, the crab and the
+  // monitor 512 x 341; all keep air under the feet (`ground`).
+  jago_rooster_king: { plan: 'boss', fit: 1.164, ground: 0.9199,
+    order: ['tail', 'limb2', 'base', 'limb', 'head'],
+    piv: { limb2: [0.6771, 0.5889], head: [0.6472, 0.6269], limb: [0.6703, 0.6102], tail: [0.461, 0.7077], base: [0.6419, 0.8051], head_roar: [0.6472, 0.6269], limb_strike: [0.6703, 0.6102] } },
+  datin_berang: { plan: 'boss', fit: 1.157, ground: 0.9199,
+    order: ['tail', 'base', 'head', 'limb2', 'limb'],
+    piv: { limb: [0.5625, 0.5695], tail: [0.3406, 0.7108], base: [0.5495, 0.7939], limb2: [0.7385, 0.6324], head: [0.5514, 0.5667], head_roar: [0.5514, 0.5667], limb_strike: [0.5625, 0.5695] } },
+  sergeant_ketam: { plan: 'boss', fit: 0.864, ground: 0.9208,
+    order: ['tail', 'base', 'limb2', 'limb', 'head'],
+    // The claws are raised in a salute, so each turns about its lower inner corner, where it meets the shell.
+    piv: { limb: [0.371, 0.6012], tail: [0.53, 0.6578], head: [0.5325, 0.6097], base: [0.5303, 0.7537], limb2: [0.6836, 0.6012], head_roar: [0.5325, 0.6097], limb_strike: [0.371, 0.6012] } },
+  kenyalang_ubin: { plan: 'boss', fit: 1.14, ground: 0.9199,
+    order: ['tail', 'limb2', 'base', 'limb', 'head'],
+    piv: { head: [0.5691, 0.6038], limb2: [0.6703, 0.5706], tail: [0.4225, 0.7447], limb: [0.4469, 0.4311], base: [0.5547, 0.8109], head_roar: [0.5691, 0.6038], limb_strike: [0.4469, 0.4311] } },
+  biawak_besar: { plan: 'boss', fit: 0.864, ground: 0.9208,
+    order: ['tail', 'limb2', 'base', 'head', 'limb'],
+    piv: { limb: [0.5578, 0.6948], limb2: [0.6846, 0.6983], head: [0.5542, 0.5832], base: [0.4062, 0.7176], tail: [0.3978, 0.5504], head_roar: [0.5542, 0.5832], limb_strike: [0.5578, 0.6948] } },
+  gagak_hawker_boss: { plan: 'boss', fit: 1.276, ground: 0.9199,
+    order: ['tail', 'limb2', 'base', 'head', 'limb'],
+    piv: { limb2: [0.5589, 0.5727], head: [0.5665, 0.5583], base: [0.5612, 0.798], limb: [0.4203, 0.565], tail: [0.355, 0.7231], head_roar: [0.5665, 0.5583], limb_strike: [0.4203, 0.565] } },
 };
 const TOWN_DATA = {
   farmer: { W: 229, H: 300, ref: [9, 9, 218, 296], piv: { body: [0.4694, 0.506], arm: [0.5775, 0.6075], body_blink: [0.4694, 0.506], arm_wave: [0.6228, 0.552] } },
