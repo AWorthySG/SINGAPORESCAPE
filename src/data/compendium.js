@@ -21,7 +21,7 @@ import { KEYBOARD_GROUPS } from './keyboard.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
-import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from './items.js';
+import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
@@ -456,9 +456,10 @@ export const CHAPTERS = [
       },
       {
         id: 'weapon-grips', title: 'Two hands, two weapons and quivers',
-        summary: 'Two-handed grips, dual wielding, quivers and tackle boxes.',
+        summary: 'Two-handed and free-hand grips, dual wielding, quivers and tackle boxes.',
         body: [
           () => `**Two-handed** weapons fill both hands, so no shield, buckler or tome goes with them: ${[...TWO_HANDED_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. To make up for it each has a **two-handed grip**: the Defence and life of a same-tier kiteshield, plus (for most) the extras of a buckler or quiver.`,
+          () => `**Free-hand** classes keep their other hand free, so they hold no shield, buckler, quiver or tome: ${CLASSES.filter((c) => FREE_HAND_TYPES.has(c.weapon)).map((c) => c.name).join(', ')}. Their own weapon has a **free-hand grip** instead: a same-tier kiteshield's Defence and life plus a buckler's (or quiver's) extras.`,
           () => `**Quivers** can sit in the off-hand while wielding ${[...QUIVER_BOW_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. The Fletcher sells them.`,
           '**Fishers** have a **Tackle box** slot for either a combat rod or a crossbow. Smith most tackle boxes at an anvil. Make the **Dragon tackle box** and **A-Worthy Kelong tackle box** at a crafting table.',
           '**Fishing rods** are gathering tools used at fishing spots. **Combat rods** go in the Fisher’s weapon slot.',

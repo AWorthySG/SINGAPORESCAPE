@@ -4,7 +4,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ITEMS, gripBonus } from '../src/data/items.js';
+import { ITEMS, gripBonus, FREE_HAND_TYPES } from '../src/data/items.js';
 import { isTwoHanded, TWO_HANDED } from '../src/game/equipment.js';
 import { freshGame } from '../tools/balance/common.mjs';
 import { UI } from '../src/ui/ui.js';
@@ -28,10 +28,12 @@ test('every two-handed weapon of tier T has at least the tier-T kiteshield\'s De
     assert.equal(ITEMS[`${t}_rifle`].equip.grip.ranged, quiv.ranged);
     assert.equal(ITEMS[`${t}_rifle`].equip.grip.atkPct, quiv.atkPct);
   }
-  // Every two-hander has a grip (wooden bows, uniques, signatures by their level); nothing else does.
+  // Every two-hander has a grip (wooden bows, uniques, signatures by their level), and so does
+  // every free-hand class weapon (FREE_HAND_TYPES: its class holds no shield); nothing else does.
   for (const it of Object.values(ITEMS)) {
-    const two = it.equip?.slot === 'weapon' && TWO_HANDED.has(it.equip.weaponType);
-    assert.equal(!!it.equip?.grip, two, it.id);
+    const gripped = it.equip?.slot === 'weapon' && !it.tool
+      && (TWO_HANDED.has(it.equip.weaponType) || FREE_HAND_TYPES.has(it.equip.weaponType));
+    assert.equal(!!it.equip?.grip, gripped, it.id);
   }
   assert.equal(ITEMS.shortbow.equip.grip.tier, 'bronze');
   assert.equal(ITEMS.sig_singa_of_temasek.equip.grip.tier, 'eternal');

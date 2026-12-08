@@ -1,7 +1,7 @@
 // Job classes: one per weapon type. A character picks a class at the start (it
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
-import { ARMOUR_SLOTS, ITEMS } from './items.js';
+import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';
 
 export const CLASSES = [
@@ -71,10 +71,26 @@ export const ARMOUR_FAMILY = {
 // Ninjas throw a shuriken from each hand (the off-hand one goes where a shield
 // would), so no shield-slot piece (shield, buckler, quiver or tome) is for them.
 // Nor for Monks: monk knuckles on one hand and monk gloves on the other.
-export const NO_SHIELD_CLASSES = new Set(['ninja', 'monk']);
+// Nor for the classes whose own weapon is free-handed (FREE_HAND_TYPES in
+// items.js): that weapon carries a shield's worth of grip instead.
+export const NO_SHIELD_CLASSES = new Set(['ninja', 'monk',
+  ...CLASSES.filter((c) => FREE_HAND_TYPES.has(c.weapon)).map((c) => c.id)]);
 export const NO_SHIELD_MSG = 'Ninjas fight with a shuriken in each hand: no shields.';
 const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on each hand: no shields.',
-  fisher: 'Fishers wear a tackle box in the off-hand slot.' };
+  fisher: 'Fishers wear a tackle box in the off-hand slot.',
+  barber: 'Barbers keep the other hand for the comb: no shields. Barber shears make up for it.',
+  hawker: 'Hawkers keep the other hand for the spatula: no shields. Woks make up for it.',
+  delivery_rider: 'Delivery Riders keep the other hand on the handlebar: no shields. Delivery bags make up for it.',
+  unemployed: 'The Unemployed keep the other hand for job applications: no shields. Folding umbrellas make up for it.',
+  estate_technician: 'Estate Technicians keep the other hand for the toolbox: no shields. Service spanners make up for it.',
+  property_agent: 'Property Agents keep the other hand on the phone: no shields. Open house signboards make up for it.',
+  personal_trainer: 'Personal Trainers keep the other hand for the protein shake: no shields. Kettlebells make up for it.',
+  bus_captain: 'Bus Captains keep both hands on the wheel: no shields. Steering wheels make up for it.',
+  merchant: 'Merchants keep the other hand on the purse: no shields or quivers. Canes make up for it.',
+  firefighter: 'Firefighters need the other hand on the hose: no shields or quivers. Rescue hoses make up for it.',
+  wildlife_rescuer: 'Wildlife Rescuers keep the other hand free for the animals: no shields or quivers. Rescue nets make up for it.',
+  social_influencer: 'Influencers keep the other hand for the phone: no shields or quivers. Selfie sticks make up for it.',
+  startup_founder: 'Founders keep the other hand for the coffee: no shields or quivers. Laptops make up for it.' };
 /** Why this class holds no shield (NO_SHIELD_MSG is the Ninja's). */
 export const noShieldMsg = (classId) => NO_SHIELD_MSGS[classId] || NO_SHIELD_MSG;
 /** Is this a shield-slot piece (not an off-hand weapon) this class can't hold? */

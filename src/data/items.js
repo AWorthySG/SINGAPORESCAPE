@@ -1361,6 +1361,13 @@ export const TWO_HANDED_TYPES = new Set(['longbow', 'shortbow', 'crossbow', 'rif
 // These weapons take a real quiver in the off-hand. Their grip supplies
 // Defence and life while the worn quiver supplies its own offensive bonuses.
 export const QUIVER_BOW_TYPES = new Set(['shortbow', 'longbow', 'crossbow']);
+// The owner's ask: a Barber, Hawker or Bus Captain holding a buckler (and a
+// Firefighter or Influencer slinging an arrow quiver) looks wrong. These
+// classes keep their other hand free (no shield, buckler, quiver or tome: see
+// NO_SHIELD_CLASSES in classes.js), so their own weapon carries the same grip
+// a two-handed one does. Each type belongs to one class only.
+export const FREE_HAND_TYPES = new Set(['barber_shears', 'wok', 'delivery_bag', 'folding_umbrella', 'service_spanner',
+  'open_house_sign', 'kettlebell', 'steering_wheel', 'cane', 'rescue_hose', 'rescue_net', 'selfie_stick', 'laptop']);
 const _metalOf = (id, eq) => _METALS.find((M) => id.startsWith(M.k + '_'))
   || _METALS.reduce((best, M) => (Math.abs(M.rd - reqOf(eq)) < Math.abs(best.rd - reqOf(eq)) ? M : best));
 /** The grip bonus a two-handed weapon of metal tier M gets. */
@@ -1374,7 +1381,7 @@ export function gripBonus(M, ranged, quiverBow = false) {
 }
 for (const [id, it] of Object.entries(RAW)) {
   const eq = it.equip;
-  if (!eq || eq.slot !== 'weapon' || it.tool || !TWO_HANDED_TYPES.has(eq.weaponType)) continue;
+  if (!eq || eq.slot !== 'weapon' || it.tool || !(TWO_HANDED_TYPES.has(eq.weaponType) || FREE_HAND_TYPES.has(eq.weaponType))) continue;
   const grip = gripBonus(_metalOf(id, eq), eq.combatType === 'ranged', QUIVER_BOW_TYPES.has(eq.weaponType));
   const b = { ...eq.bonuses };
   for (const [k, v] of Object.entries(grip)) b[k] = (b[k] || 0) + v;
