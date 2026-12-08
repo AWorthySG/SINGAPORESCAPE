@@ -588,3 +588,18 @@
   #game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, min(96px, 34%)) var(--inv-control); }
   #game-root #sidepanel .inv-search { padding-inline-start: 5px; gap: 3px; }
 }
+
+/* Bigger HUD labels (the owner's ask, after the menus went to twice the size):
+   the chat's Log toggle, the Auto button, the Faith chip and the side menu's
+   tab names read about half again as large. Their boxes grow to fit. */
+#game-root #chat-title { font-size: 23px; }
+#game-root #ability-bar #auto-menu-btn .am-text { font-size: 22px; }
+#game-root #ability-bar #prayer-orb :is(.orb-cap, #prayer-orb-value) { font-size: 20px; }
+#game-root #sidepanel #panel-tabs .tab-btn .tab-label { font-size: 20px; }
+/* At that size six tab names don't fit in one row of the folded side menu's
+   bar, so on desktop the folded bar wraps into two rows of three (it only grows
+   upward, over the map; the open menu's tabs are unchanged). */
+@media (hover: hover) and (pointer: fine) {
+  #game-root #sidepanel.collapsed #panel-tabs { flex-wrap: wrap; }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn { flex: 1 1 30%; }
+}
