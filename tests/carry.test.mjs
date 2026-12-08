@@ -283,6 +283,41 @@ test('Equip best: every dual wielder\'s twin pair carries its upgrades, one bett
   }
 });
 
+test('the Gear panel\'s General, Packs and Bosses outfits carry a twin pair\'s upgrades too, not only parangs\'', () => {
+  const HASTE = { stat: 'haste', value: 3 };
+  for (const purpose of ['general', 'packs', 'bosses']) {
+    for (const [cls, weak, strong] of [['rogue', 'iron_dagger', 'rune_dagger'], ['rogue', 'iron_kerambit', 'rune_kerambit'],
+      ['ninja', 'iron_shuriken', 'rune_shuriken'], ['corsair', 'iron_scimitar', 'rune_scimitar']]) {
+      const g = hero(cls, weak, weak), e = g.equipment, at = `${cls} ${strong} for ${purpose}`;
+      e.refines[weak] = 10; e.enchants[weak] = [{ ...CRIT }];
+      e.offRefines[weak] = 7; e.offEnchants[weak] = [{ ...HASTE }];
+      g.inventory.add(strong, 1);
+      g.equipBest(purpose);
+      assert.equal(e.get('weapon'), strong, at);
+      assert.equal(e.refineLevel(strong), 10, `${at}: the new weapon takes ★10`);
+      assert.deepEqual(e.enchantLines(strong), [CRIT], at);
+      assert.equal(e.get('shield'), weak, at);
+      assert.equal(e.refineLevel(weak, e.copyIn('shield')), 7, `${at}: the off-hand copy keeps its ★7`);
+      assert.deepEqual(e.enchantLines(weak, e.copyIn('shield')), [HASTE], at);
+      g.inventory.add(strong, 1);
+      g.equipBest(purpose);
+      assert.ok(e.twinWorn(strong), at);
+      assert.equal(e.refineLevel(strong), 10, at);
+      assert.equal(e.refineLevel(strong, 'off'), 7, at);
+      assert.deepEqual(e.enchantLines(strong, 'off'), [HASTE], at);
+      assert.equal(e.refineLevel(weak) + e.refineLevel(weak, 'off'), 0, `${at}: nothing left behind or copied`);
+    }
+  }
+  // A weapon no class pairs still keeps its upgrades when an outfit swaps it out.
+  const g = hero('swordsman', 'iron_sword'), e = g.equipment;
+  e.refines.iron_sword = 10;
+  g.inventory.add('rune_sword', 1);
+  g.equipBest('bosses');
+  assert.equal(e.get('weapon'), 'rune_sword');
+  assert.equal(e.refineLevel('iron_sword'), 10, 'single weapons keep the outfits\' old rule');
+  assert.equal(e.refineLevel('rune_sword'), 0);
+});
+
 test('a twin formed around a lone off-hand copy keeps that copy\'s upgrades in the off-hand', () => {
   const HASTE = { stat: 'haste', value: 3 };
   const g = hero('rogue', 'iron_dagger', 'rune_dagger'), e = g.equipment;

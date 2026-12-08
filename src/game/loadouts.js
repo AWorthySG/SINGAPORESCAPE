@@ -92,7 +92,7 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
     }
     if (blessings) game.activePrayers = new Set(blessings);
     if (plan.changes.length) {
-      if (carryHands) carryHandUpgrades(game.equipment, gear, { parangsOnly: carryHands === 'parangs' });
+      if (carryHands) carryHandUpgrades(game.equipment, gear, { dualOnly: carryHands === 'dual' });
       game.equipment.setOutfit(gear);
     }
   } finally {
@@ -102,7 +102,8 @@ function changeOutfit(game, gear, plan, blessings, carryHands = false) {
 }
 
 /** Reserve exact quality copies before swapping gear. Equip Best may carry
- *  all hand upgrades or parang upgrades depending on its mode. */
+ *  all hand upgrades, or (the purpose outfits) only those of parangs and
+ *  weapons the class wields in pairs. */
 export function applyGearOutfit(game, gear, { carryHands = false } = {}) {
   const plan = inspectGearOutfit(game, gear);
   if (!game.player.alive || !plan.ready || !plan.changes.length) return false;

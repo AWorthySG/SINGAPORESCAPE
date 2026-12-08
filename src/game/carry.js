@@ -150,19 +150,20 @@ function handReplacements(equipment, hands) {
 
 /** Keep transfers attached to the two final hands, including their twin-copy
  *  records. The selector only projects glyphs because it supplies ★15 and
- *  projected enchantments itself. */
-export function carryHandUpgrades(equipment, hands, { glyphsOnly = false, parangsOnly = false } = {}) {
+ *  projected enchantments itself. `dualOnly` (the purpose outfits) moves
+ *  upgrades only between parangs and weapons the class can wield in pairs. */
+export function carryHandUpgrades(equipment, hands, { glyphsOnly = false, dualOnly = false } = {}) {
   const cls = equipment.game?.jobClass;
-  const parang = (id) => weaponTypeOf(id) === 'parang';
+  const dual = (id) => weaponTypeOf(id) === 'parang' || canDualWield(id, cls);
   const paired = HAND_SLOTS.some((slot) => canDualWield(equipment.get(slot), cls) || canDualWield(hands[slot]?.id, cls));
   const replacements = paired
     ? handReplacements(equipment, hands) : HAND_SLOTS.map((slot) => ({ slot, fromSlot: slot }));
   for (const { slot, fromSlot } of replacements) {
     const piece = hands[slot];
     const oldId = equipment.get(fromSlot);
-    if (!piece || (parangsOnly && !(parang(oldId) || parang(piece.id)))
+    if (!piece || (dualOnly && !(dual(oldId) || dual(piece.id)))
       || (glyphsOnly && !equipment.game?.enchanting?.has(oldId))) continue;
-    const upgrade = !parangsOnly || (parang(oldId) && parang(piece.id));
+    const upgrade = !dualOnly || (dual(oldId) && dual(piece.id));
     const plan = planCarry(equipment, piece.id, slot, piece.q, { upgrade, hands, fromSlot });
     if (!plan || (glyphsOnly && !plan.glyphs)) continue;
     applyCarry(equipment, glyphsOnly ? { ...plan, refine: null, enchants: null, swapRecords: [] } : plan, { quiet: true });

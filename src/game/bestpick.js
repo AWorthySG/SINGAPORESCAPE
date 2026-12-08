@@ -80,7 +80,7 @@ export function applyBestGear(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) {
     if (!game.player.alive) return;
     const plan = purposeGearPlan(game, purpose);
-    applyGearOutfit(game, plan.gear, { carryHands: 'parangs' });
+    applyGearOutfit(game, plan.gear, { carryHands: 'dual' });
     if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
     return;
   }
@@ -134,16 +134,17 @@ const MAIN_CANDIDATES_PER_TYPE = 3;
 
 function pairedScore(game, main, off, purpose) {
   const en = game.enchanting, eq = game.equipment;
-  const parangsOnly = purpose !== 'legacy';
+  const dualOnly = purpose !== 'legacy';
   const worn = [eq.get('weapon'), eq.get('shield')];
-  const canCarry = !parangsOnly || [...worn, main.id, off?.id].some((id) => weaponTypeOf(id) === 'parang');
+  const dual = (id) => weaponTypeOf(id) === 'parang' || canDualWield(id, game.jobClass);
+  const canCarry = !dualOnly || [...worn, main.id, off?.id].some(dual);
   if (!canCarry || !en || !worn.some((id) => en.has(id))) {
     return fullyUpgradedHandsScore(game, main, off, purpose);
   }
   const glyphs = en.glyphs, power = en._fx;
   en.glyphs = { ...glyphs };
   try {
-    carryHandUpgrades(eq, { weapon: main, shield: off }, { glyphsOnly: true, parangsOnly });
+    carryHandUpgrades(eq, { weapon: main, shield: off }, { glyphsOnly: true, dualOnly });
     return fullyUpgradedHandsScore(game, main, off, purpose);
   } finally {
     en.glyphs = glyphs;
@@ -208,7 +209,7 @@ function dualHandPlan(game) {
 function selectPurposeGear(game, purpose) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
-  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carryHands: 'parangs' });
+  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carryHands: 'dual' });
   if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
   for (let guard = 0; guard < 30; guard++) {
     let best = null;
