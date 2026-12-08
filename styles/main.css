@@ -114,12 +114,13 @@
    windows, the options menu and tooltips use a type scale double the one
    above, while the always-on HUD keeps it. The side menu and windows also set
    their own base size, so text that only inherits one grows with them. The
-   "Bigger menu text" setting (menu-big) builds on this same scale. */
-#sidepanel, #modal-window, #context-menu, #tooltip {
+   "Bigger menu text" setting (menu-big) builds on this same scale. A folded
+   side menu (its Menu button on a phone) is part of the HUD and keeps the HUD's. */
+#sidepanel:not(.collapsed), #modal-window, #context-menu, #tooltip {
   --fs-badge: 18px; --fs-cap: 20px; --fs-xs: 22px; --fs-sm: 25px; --fs-md: 28px;
   --fs-lead: 30px; --fs-lg: 32px; --fs-title: 36px; --fs-xl: 40px; --fs-display: 56px;
 }
-#sidepanel, #modal-window { font-size: var(--fs-md); }
+#sidepanel:not(.collapsed), #modal-window { font-size: var(--fs-md); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
