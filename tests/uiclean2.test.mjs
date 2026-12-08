@@ -418,6 +418,6 @@ test('banners and toasts are one sticker family; every close is one .close-x', (
 
 test('one width for the Codex-type windows', () => {
   const css = strip(read('styles/compact.css'));
-  assert.match(css, /--modal-w-codex: min\(720px, 96vw\)/);
+  assert.match(css, /--modal-w-codex: min\(1100px, 96vw\)/);
   assert.match(css, /#modal-window:is\(.*:has\(\.codex-grid\)\) \{ width: var\(--modal-w-codex\); \}/, 'the Knowledge Codex too');
 });

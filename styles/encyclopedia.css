@@ -3,7 +3,7 @@
    chat, quests and Codex pages. Same look as the Monster Codex and the
    Compendium (the cx- and cp- classes in main.css). */
 
-#modal-window:has(.ency-wrap) { width: min(720px, 96vw); }
+#modal-window:has(.ency-wrap) { width: min(1100px, 96vw); }
 
 /* Six sections: one row on a wide screen, three to a row on a phone. */
 .cx-switch { flex-wrap: wrap; }

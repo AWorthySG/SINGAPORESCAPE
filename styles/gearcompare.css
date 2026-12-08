@@ -1,5 +1,5 @@
 /* Gear comparisons use the same enamel, paper and illustrated item icons as the shops. */
-#game-root #modal-window:has(.gc-view) { width: min(680px, 94vw); }
+#game-root #modal-window:has(.gc-view) { width: min(1000px, 96vw); }
 
 #modal-body :is(.gc-trigger, .gc-slots button) {
   min-height: 36px;
