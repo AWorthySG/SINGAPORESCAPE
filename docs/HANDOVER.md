@@ -12,6 +12,13 @@ or function name has moved, search for it rather than guessing.
 
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
+**Still to paint (December 2026):** `docs/art-briefs/ART-DEC-remaining-art.md`
+lists every picture the game still draws in code or borrows, with copy-paste
+prompts and wiring steps: the Empyrean glyphs and charms (IC-63, IC-64), four
+HUD icons (UI-7), rigs for the last three monsters (RS-272 to RS-274) and the
+six starter bosses (BS-02), and optional fireworks (FX-3). The six starter
+bosses' paintings (BS-01) are wired; only their moving parts remain.
+
 The owner sends art as zips, usually named `A-Worthy-<Batch>-<sheets>.zip`
 (for example `A-Worthy-Dec-Batch-14-01-RS251-255.zip`), and says "implement
 this". The briefs the artist works from are in `docs/art-briefs/`. Each brief
