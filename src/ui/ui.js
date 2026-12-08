@@ -1480,6 +1480,8 @@ export class UI {
         const observer = new ResizeObserver(([entry]) => {
           const height = entry.borderBoxSize?.[0]?.blockSize ?? dock.offsetHeight;
           log.parentElement.style.setProperty('--log-dock-height', `${Math.ceil(height)}px`);
+          // The folded side menu's tabs match it to make one bottom bar (hud-panels.css).
+          document.getElementById('game-root')?.style.setProperty('--dock-height', `${Math.ceil(height)}px`);
         });
         observer.observe(dock, { box: 'border-box' });
       }

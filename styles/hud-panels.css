@@ -651,3 +651,46 @@
   #game-root #ability-bar .auto-row { zoom: 1.5; }
   #game-root #centre-hud > #quick-slot, #game-root #centre-hud > #quickbar > .qb-btn { zoom: 1.35; }
 }
+/* The objective card's header: a painted compass beside its name. */
+#game-root #quest-tracker .trk-head { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+#game-root #quest-tracker .trk-head .trk-head-ic { flex: none; width: 20px; height: 20px; }
+/* One bottom bar on desktop (the owner's ask): with the side menu folded, its
+   six tabs join the right end of the centre dock as one panel, the same
+   height and shell, with no gap between. The dock sits against the menu at
+   every width, so it doesn't jump when the menu opens; ui.js feeds the dock's
+   height in as --dock-height. */
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root {
+    --dock-right: calc(var(--dock-panel-w) + 12px + env(safe-area-inset-right, 0px));
+    --dock-left: calc(100vw - var(--dock-right) - var(--dock-width));
+  }
+  #game-root:has(#sidepanel.collapsed) #centre-hud {
+    border-right-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  #game-root #sidepanel.collapsed {
+    inset: auto calc(12px + env(safe-area-inset-right, 0px)) var(--dock-bottom) auto;
+    transform: none;
+    box-sizing: border-box;
+    width: var(--dock-panel-w);
+    height: var(--dock-height, auto);
+    border: 1px solid var(--hud-line);
+    border-radius: 0 13px 13px 0;
+    background: var(--hud-shell);
+    box-shadow: var(--hud-shadow);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "tabs";
+  }
+  #game-root #sidepanel.collapsed #panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    box-sizing: border-box;
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+  #game-root #sidepanel.collapsed #panel-tabs .tab-btn { min-height: 0; }
+}
