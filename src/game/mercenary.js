@@ -104,8 +104,7 @@ export function hire(game) {
   return m;
 }
 
-/** A Merchant attack may call up an A-Worthling (a mirror image of the Merchant,
- *  drawn as a smaller copy of your own hero: see renderer.js). */
+/** A Merchant attack may call up an A-Worthling (a smaller copy of the Merchant). */
 export function onMerchantAttack(game) {
   if (game.jobClass !== 'merchant' || Math.random() >= FOLLOWER_CHANCE) return null;
   return spawnFollower(game);
@@ -359,7 +358,8 @@ export function mergeFollowers(game, at = MERGE_AT, to = MERGE_TO) {
     const a = fs.shift(), b = fs[0];
     b.share = (b.share || FOLLOWER_SHARE) + (a.share || FOLLOWER_SHARE);
     a.alive = false;   // removed with the other finished temporary NPCs
-    const size = Math.min(1.6, 0.8 + 0.2 * Math.log2(b.share / FOLLOWER_SHARE));
+    // A little bigger with each merge, but always a touch smaller than the Merchant.
+    const size = Math.min(0.95, 0.8 + 0.05 * Math.log2(b.share / FOLLOWER_SHARE));
     b.def = { ...b.def, name: b.share >= FOLLOWER_SHARE * 4 ? 'Big A-Worthling' : 'A-Worthling', scale: size };
     merged++;
   }

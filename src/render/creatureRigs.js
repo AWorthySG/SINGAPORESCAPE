@@ -1077,7 +1077,6 @@ const TOWN_DATA = {
   skills_tutor: { W: 256, H: 256, ref: [41, 12, 215, 249], piv: { body: [0.5, 0.5], arm: [0.6693, 0.6656], arm_wave: [0.6693, 0.6656] } },
   slayer_master: { W: 234, H: 300, ref: [9, 9, 225, 296], piv: { body: [0.47, 0.5193], body_blink: [0.47, 0.5193] } },
   villager: { W: 244, H: 300, ref: [30, 9, 236, 296], piv: { body: [0.5025, 0.5251], arm: [0.3458, 0.5075], body_blink: [0.5025, 0.5251], arm_wave: [0.39, 0.5022] } },
-  aworthling: { W: 200, H: 300, ref: [9, 9, 192, 296], piv: { body: [0.4944, 0.5245], body_blink: [0.4944, 0.5245] } },
   banker: { W: 256, H: 256, ref: [30, 12, 226, 249], piv: { body: [0.5, 0.5], arm: [0.6848, 0.6109], arm_wave: [0.6848, 0.6109] } },
 };
 // --- end of measured data ---
