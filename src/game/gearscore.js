@@ -38,7 +38,7 @@ import { AVG_CRIT_MULT, refBossArmour } from './statworth.js';
 import { effectiveParts } from './gear.js';
 import { MAX_REFINE } from './refine.js';
 import { enchantPool, enchantValue, MAX_ENCHANTS } from './mastery.js';
-import { ALLY_SCATTER, ALLY_SCATTER_FOES } from './mercenary.js';
+import { ALLY_SCATTER, ALLY_SCATTER_FOES, MERCHANT_ALLY_WEIGHT, allyWeaponScale } from './mercenary.js';
 
 /** The same loadout in plain, fresh copies for a player-facing comparison.
  *  Keep the character and weapon behaviour. The compared numbers come from
@@ -187,7 +187,16 @@ function measureDps(game, purpose) {
   const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main', context), context);
   const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off', context), context) : 0;
   const beats = game.attackInterval(mh.spell);
-  return beats > 0 ? (main * packMain + off * packOff) / beats : 0;
+  return beats > 0 ? allyShare(game) * (main * packMain + off * packOff) / beats : 0;
+}
+
+/** A Merchant's A-Worthlings and mercenaries hit for its blow scaled to the
+ *  cane (mercenary.js merchantMax): a weapon that hits harder than a cane
+ *  shrinks theirs by the square of the gap, so their share counts in its
+ *  damage here (and in bestEnchantScore). Without it a chakram won on the
+ *  Merchant's own throws while its allies lost more. 1 for everyone else. */
+function allyShare(game) {
+  return game.jobClass === 'merchant' ? 1 + MERCHANT_ALLY_WEIGHT * allyWeaponScale(game) ** 2 : 1;
 }
 
 /** Does putting `id` in hand put the off-hand piece `off` away (Game.equipItem):
@@ -288,7 +297,7 @@ function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false
   const target = { boss: purpose === 'bosses' };
   const hits = [maxHitNow(game, target)];
   const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
-  const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100;
+  const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100, allies = allyShare(game);
   let best = -Infinity, bestLines;
   for (const { lines, bonus, powerLines } of legalEnchantSets(id)) {
     // Only the physical/magic damage lines change the uncritical max hit.
@@ -301,7 +310,7 @@ function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false
     const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? bonus : null);
     const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? bonus : null) : 0;
     // Both hands share haste, even when only one gets the other lines.
-    const dps = beats > 0 ? (mainHit * packMain + offHit * packOff) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
+    const dps = beats > 0 ? allies * (mainHit * packMain + offHit * packOff) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
     const score = damageScore(dps) + supportScore(total, bonus.lifesteal);
     if (score + 99 <= best) continue;
     enchants[id] = lines;

@@ -71,6 +71,15 @@ const MERC_NAMES = ['Ah Seng the Sellsword', 'Siti Steelhand', 'Big Raju', 'Old 
 /** What one mercenary costs to hire: more as the Merchant grows. */
 export const hireCost = (game) => 80 + 15 * game.skills.squashedCombatLevel();   // tuned on the squashed level
 
+/** How an ally's blow scales with the Merchant's weapon (squared in
+ *  merchantMax): 1 with a cane, less with anything that hits harder. Equip
+ *  best weighs it too (gearscore.js measureDps), so a chakram isn't taken for
+ *  a Merchant on its own throws alone. */
+export const allyWeaponScale = (game) => WEAPON_DMG_MULT.cane / weaponDmgMult(game.equipment);
+// A Merchant's allies deal about two thirds of its damage (combat.js, the cane's
+// note): twice its own, with a cane in hand.
+export const MERCHANT_ALLY_WEIGHT = 2;
+
 /** A mercenary's best hit: grows with the Merchant's level and gear Strength.
  *  Only a floor for a fresh Merchant: past the first levels a mercenary hits for
  *  MERC_SHARE of the Merchant's own hit. (At three times this it outgrew that share
@@ -302,7 +311,7 @@ function merchantMax(game, def) {
   // hits about twice as hard, so with full-strength allies too a Merchant did
   // nearly twice the damage with one. So allies hit for the cane's scale, cut
   // again by how much harder the weapon in hand hits (no change with a cane).
-  const k = WEAPON_DMG_MULT.cane / weaponDmgMult(game.equipment);
+  const k = allyWeaponScale(game);
   // The Merchant's active buffs count for its allies as well (the owner's ask):
   // a skill's damage buff (Hire Bodyguards, Pay Them Off) and its blessings.
   const ranged = game.combatMode() === 'ranged', pm = game.prayerMult?.();
