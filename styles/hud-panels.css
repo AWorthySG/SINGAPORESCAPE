@@ -1030,3 +1030,33 @@
   line-height: 1.3;
   overflow-wrap: break-word;
 }
+
+/* Checked on an iPhone Air (420 wide) and iPhone 18 Pro Max (440 wide):
+   - a shop item's Compare button only moved under the item below 415px, so on
+     these phones it squeezed the item's name into two lines beside it;
+   - held sideways (a screen under 475px tall) a window's big title and two-line
+     coin tiles took most of the height, leaving the bank or shop list a sliver:
+     the title is smaller and each tile reads on one line. */
+@media (max-width: 540px) {
+  #game-root .trade-offer { grid-template-columns: minmax(0, 1fr); }
+  #game-root .trade-offer .gc-trigger { justify-self: end; }
+}
+@media (max-height: 475px) {
+  #game-root #modal-window #modal-title {
+    font-size: clamp(18px, 5.4vh, 24px);
+    padding-block: 6px;
+  }
+  #game-root .trade-stats > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 12px;
+    padding: 4px 12px;
+  }
+  #game-root .trade-stats dd {
+    font-size: var(--fs-lg);
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}

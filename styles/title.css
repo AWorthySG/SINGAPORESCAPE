@@ -346,3 +346,21 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
   .class-role-nav { gap: 4px; }
   .class-role-nav a { font-size: var(--fs-sm); }
 }
+
+/* The class picker on 420-440px phones (iPhone Air, iPhone 18 Pro Max):
+   - "Intelligence" was wider than its third of the Strength / Intelligence /
+     Dexterity row and ran into "Dexterity": the three shrink with the screen;
+   - "All perks" sat over the end of the perks row and covered the reach chip:
+     it moves beside the Choose button, and the perks get the whole row. */
+@media (max-width: 590px) {
+  .class-role-nav a { font-size: clamp(14px, 3.9vw, var(--fs-md)); padding-inline: 2px; }
+}
+@media (max-width: 590px), (max-height: 560px) {
+  #modal-body .class-spot { grid-template-columns: 78px minmax(0, 1fr) auto; }
+  .class-spot .class-spot-name { grid-area: 1 / 2 / auto / -1; }
+  .class-spot .class-spot-sig { grid-area: 2 / 2 / auto / -1; }
+  .class-spot .class-spot-perks { grid-area: 3 / 1 / auto / -1; padding-right: 0; }
+  .class-spot .class-spot-all { grid-area: 4 / 1 / auto / -1; }
+  .class-spot .class-spot-go { grid-area: 5 / 1 / auto / 3; }
+  #modal-body .class-spot .class-spot-more { grid-area: 5 / 3; align-self: center; justify-self: end; margin: 0; }
+}
