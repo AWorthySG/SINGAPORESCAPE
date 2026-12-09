@@ -302,3 +302,21 @@
     max-height: max(72px, min(240px, calc(100dvh - 274px)));
   }
 }
+
+/* The dock under the minimap with a mouse (December 2026): its area name,
+   Map / Town buttons and world-event card read at 10-12px, smaller than the rest
+   of the HUD. They now use the HUD's own sizes (15px name, 14px buttons, 12.5px
+   details); the dock grows leftwards to keep "Town K Ready" on one line, and the
+   side menu below keeps clear of the taller rows. */
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root { --map-clearance: 270px; }
+  #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: 118px; }
+  #game-root #minimap-panel:not(.collapsed) #minimap-dock { left: auto; width: max(200px, 100%); }
+  #game-root #minimap-panel #minimap-dock #minimap-region { font-size: 15px; }
+  #game-root #minimap-dock :is(#map-btn, #tp-row .tp-btn) { font-size: var(--fs-md); min-height: 34px; }
+  #game-root #minimap-dock #tp-row #tp-town .ab-label { font-size: var(--fs-md); }
+  #game-root #minimap-dock #tp-row .ab-status { font-size: var(--fs-sm); }
+  #game-root #world-event-hud:not([hidden]) { font-size: var(--fs-md); gap: 4px; }
+  #game-root #world-event-hud .we-hud-detail { font-size: var(--fs-sm); }
+  #game-root #world-event-hud .we-hud-actions button { min-height: 32px; }
+}
