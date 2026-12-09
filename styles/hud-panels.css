@@ -1060,3 +1060,16 @@
     overflow-wrap: normal;
   }
 }
+
+/* Item tips (December 2026). They took the menus' doubled type scale but kept a
+   230px width, so a gear tip wrapped a word or two a line and ran off the
+   screen. A tip reads at about 1.3 times the HUD's text instead (16px running
+   text, a 19-20px name), in a wider box that never outgrows the window. */
+#game-root #tooltip {
+  --fs-badge: 11px; --fs-cap: 12px; --fs-xs: 14px; --fs-sm: 16px; --fs-md: 18px;
+  --fs-lead: 19.5px; --fs-lg: 21px; --fs-title: 23px; --fs-xl: 26px; --fs-display: 36px;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+#game-root #tooltip .item-tip-title .item-plate-art :is(img, svg) { width: 40px; height: 40px; }
