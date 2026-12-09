@@ -12,6 +12,11 @@ or function name has moved, search for it rather than guessing.
 
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
+**Still to paint (part 3, reused pictures):** `docs/art-briefs/ART-DEC3-reused-art.md`:
+the 88 items and 23 world objects drawn with another's picture, the 53 weapon and
+briefcase icons saved as copies of another tier, and the Sniper's three rifle parts
+(today the Pistoler's pistol). Each section says how to wire it.
+
 **Delivered and wired (part 2):** `docs/art-briefs/ART-DEC2-remaining-art.md`: moving
 parts for 15 newer monsters (RS-275 to RS-289) and 7 newer bosses (BS-03), and
 own paintings for the 52 named town residents (TF-01 to TF-10). With these, every
