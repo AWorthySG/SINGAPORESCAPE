@@ -8239,7 +8239,7 @@ export class Game {
     } else if (action === 'pillarsTurnIn') this.turnInPillars();
     else if (action === 'smithStart') {
       const q = this.quests.smith_apprentice;
-      if (q.state === 'notStarted') { q.state = 'active'; this.msg('Quest started — A Smith\'s Apprentice: forge and bring 8 steel bars.', 'level'); }
+      if (q.state === 'notStarted') { q.state = 'active'; this.msg('Quest started — A Smith\'s Apprentice: smelt and bring 8 steel bars.', 'level'); }
     } else if (action === 'smithTurnIn') this.turnInSmith();
     else if (action === 'defenderStart') {
       const q = this.quests.island_defender;

@@ -58,7 +58,7 @@ export const QUESTS = [
   },
   {
     id: 'smith_apprentice', name: "A Smith's Apprentice", qp: 1,
-    desc: 'Forge and bring 8 steel bars to the Kampong Guide.',
+    desc: 'Smelt and bring 8 steel bars to the Kampong Guide.',
     rewardItems: ['kampong_gauntlets'],
     progress: (g) => g.quests.smith_apprentice.state === 'active' ? `${Math.min(g.inventory.count('steel_bar'), 8)}/8 bars` : '',
   },

@@ -104,7 +104,7 @@ export const LIGHT_POWER = 0.85, FLAME_POWER = 0.7, BLOOD_POWER = 0.5;
 const PATH_BURN = { share: 0.15, secs: 5, max: 20 };
 export const ELEMENTS = {
   wind:  { name: 'Wind',  icon: '🌪️', splat: '#2f9a6a', strong: ['avian', 'spirit', 'bug'], weak: ['construct', 'dragon'],
-    effect: 'Gale: casts 65% faster and +15% critical chance', castSpeed: 0.6, crit: 0.15 },
+    effect: 'Gale: casts 67% faster and +15% critical chance', castSpeed: 0.6, crit: 0.15 },
   water: { name: 'Water', icon: '💧', splat: '#2a7fc0', strong: ['dragon', 'demon', 'construct'], weak: ['aquatic', 'flora'],
     effect: 'Chill: casts 40% faster; chilled foes move and attack 60% slower and their blows do 25% less damage for 3s', castSpeed: 1 / 1.4, slowTicks: 5, chill: 0.25 },
   earth: { name: 'Earth', icon: '🪨', splat: '#8a6a3a', strong: ['beast', 'reptile', 'humanoid', 'aquatic'], weak: ['avian', 'spirit'],
