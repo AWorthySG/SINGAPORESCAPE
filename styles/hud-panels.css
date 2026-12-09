@@ -1217,3 +1217,49 @@ body > #acct-overlay {
   overflow: hidden;
   text-overflow: clip;
 }
+
+/* The HUD on a large screen (December 2026, the owner's ask): on a 2000px-plus
+   window the minimap, objective card, log and bottom dock kept their laptop
+   sizes and looked tiny. From 1700 x 950 up they scale as a set by --hud-z,
+   each whole with zoom (text, icons and boxes together). Zoom scales an
+   element's own position too, so each one's placement is divided back by the
+   same factor and it stays where it was; the room the side menu keeps under
+   the minimap grows with it. The open side menu keeps its own size (its - / +
+   buttons), and the folded menu tabs scale with the dock they join. */
+@media (min-width: 1700px) and (min-height: 950px) and (hover: hover) and (pointer: fine) { #game-root { --hud-z: 1.15; } }
+@media (min-width: 2000px) and (min-height: 1150px) and (hover: hover) and (pointer: fine) { #game-root { --hud-z: 1.3; } }
+@media (min-width: 2400px) and (min-height: 1350px) and (hover: hover) and (pointer: fine) { #game-root { --hud-z: 1.45; } }
+@media (min-width: 2800px) and (min-height: 1600px) and (hover: hover) and (pointer: fine) { #game-root { --hud-z: 1.6; } }
+@media (min-width: 1700px) and (min-height: 950px) and (hover: hover) and (pointer: fine) {
+  #game-root {
+    --dock-width: min(calc(732px * var(--hud-z)), calc(100vw - var(--dock-right) - var(--dock-edge) - 160px * var(--hud-z)));
+    --map-clearance: calc(270px * var(--hud-z));
+  }
+  #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: calc(118px * var(--hud-z)); }
+  #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: calc(40px * var(--hud-z)); }
+  #game-root #minimap-panel { zoom: var(--hud-z); }
+  #game-root #quest-tracker { zoom: calc(1.7 * var(--hud-z)); }
+  body.boss-on #game-root #quest-tracker { max-width: calc(min(270px, calc((100vw - var(--dock-target-width)) / 2 - 22px)) / (1.7 * var(--hud-z))); }
+  #game-root #chatbox {
+    zoom: var(--hud-z);
+    left: calc(var(--dock-edge) / var(--hud-z));
+    bottom: calc(var(--dock-bottom) / var(--hud-z));
+    max-width: calc((var(--dock-left) - var(--dock-edge) - 10px) / var(--hud-z));
+  }
+  #game-root #centre-hud,
+  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
+  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
+    zoom: var(--hud-z);
+    width: calc(var(--dock-width) / var(--hud-z));
+    inset: auto auto calc(var(--dock-bottom) / var(--hud-z)) calc(var(--dock-left) / var(--hud-z));
+  }
+  #game-root #sidepanel.collapsed {
+    zoom: var(--hud-z);
+    inset: auto calc((12px + env(safe-area-inset-right, 0px)) / var(--hud-z)) calc(var(--dock-bottom) / var(--hud-z)) auto;
+    width: calc(var(--dock-panel-w) / var(--hud-z));
+  }
+  /* Notices zoom inside their lane, which noticelane.js widens to match; the
+     "Talk to ..." pill at the top left zooms whole, its width cap divided back. */
+  #game-root #notice-lane > * { zoom: var(--hud-z); }
+  #game-root #hover-text { zoom: var(--hud-z); max-width: calc(min(420px * var(--hud-z), 50vw - 200px) / var(--hud-z)); }
+}
