@@ -13,7 +13,7 @@
 //   reflect { ticks, frac }             a share of the player's damage bounces back
 //   summon  { id, n }                   minions that join the fight
 //   enrage                              the boss attacks faster for the rest of the fight
-//   drain   { adrenaline, run }         sap the player's adrenaline / run energy
+//   drain   { adrenaline, run }         set the player's skills back (a tick per 10 `adrenaline`) / sap run energy
 //
 // Ground patterns: blast (3x3 on you), nova (5x5 round the boss), line (a lane from
 // the boss through you), cross, ring (round the boss, safe beside it), meteors
@@ -46,7 +46,7 @@ export const BOSS_ABILITIES = {
     fx: [{ t: 'blink' }, { t: 'strike', mul: 1.8 }, { t: 'knock', dist: 3 }], hazards: ['line', 'blast'] },
   goblin_warchief: { name: 'Rally the Horde', desc: 'Calls three goblins to the fight.', color: '#4f9a3f',
     fx: [{ t: 'summon', id: 'goblin', n: 3 }, { t: 'strike', mul: 1.1 }], hazards: ['blast', 'meteors'] },
-  macaque_alpha: { name: 'Snatch and Run', desc: 'Steals your adrenaline and gobbles a snack.', color: '#7a5a3a',
+  macaque_alpha: { name: 'Snatch and Run', desc: 'Snatches your rhythm, setting your skills back, and gobbles a snack.', color: '#7a5a3a',
     fx: [{ t: 'strike', mul: 1.2 }, { t: 'drain', adrenaline: 40 }, { t: 'heal', frac: 0.08 }], hazards: ['twin', 'blast'] },
   reservoir_serpent: { name: 'Constrict', desc: 'Drags you in and crushes you in its coils.', color: '#2f7a8a',
     fx: [{ t: 'pull' }, { t: 'root', ticks: 3 }, { t: 'dot', kind: 'bleed', per: 0.35, ticks: 4 }], hazards: ['line', 'nova'] },
@@ -66,7 +66,7 @@ export const BOSS_ABILITIES = {
     fx: [{ t: 'strike', mul: 1.3 }, { t: 'summon', id: 'skeleton', n: 2 }], hazards: ['rain', 'quake'] },
   molten_golem: { name: 'Magma Skin', desc: 'Its skin turns molten: hitting it burns you back.', color: '#ef7a23',
     fx: [{ t: 'reflect', ticks: 5, frac: 0.3 }, { t: 'dot', kind: 'burn', per: 0.3, ticks: 4 }], hazards: ['nova', 'meteors'] },
-  sentosa_kraken: { name: 'Ink and Tentacles', desc: 'Grabs you with two tentacles and inks away your adrenaline.', color: '#4a6ad0',
+  sentosa_kraken: { name: 'Ink and Tentacles', desc: 'Grabs you with two tentacles and inks your eyes, setting your skills back.', color: '#4a6ad0',
     fx: [{ t: 'pull' }, { t: 'strike', mul: 1.2, hits: 2 }, { t: 'drain', adrenaline: 30 }], hazards: ['ring', 'cross'] },
   demon_lord: { name: 'Hellfire Pact', desc: 'Sets you ablaze and feeds on your pain.', color: '#c0432a',
     fx: [{ t: 'strike', mul: 1.4, steal: 1 }, { t: 'dot', kind: 'burn', per: 0.5, ticks: 5 }], hazards: ['meteors', 'quake'] },

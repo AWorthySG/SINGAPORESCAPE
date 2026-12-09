@@ -1,5 +1,7 @@
-// Active combat abilities. Fuelled by Adrenaline (built by landing and taking
-// hits), each ability has an adrenaline cost and a cooldown in game ticks.
+// Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
+// which once paid for them, was taken out in December 2026: skills are free
+// apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
+// skill's tier weight, which sets a Merchant's coin price.)
 //
 // kind:
 //   'attack' — armed like a special; the modifiers apply to your next hit
@@ -12,13 +14,13 @@
 //              dmg (+share of damage), haste (+% attack speed), crit (+chance),
 //              lifesteal (share healed), reduce (share of damage taken off), dodge.
 // `unlock` is the combat level the ability becomes usable (abilities ramp in as
-// the player grows; the ultimate is gated behind a high level + full adrenaline).
+// the player grows; the ultimate is gated behind a high level).
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / B) swaps with your weapon.
 // `instant` fires straight away at your current target instead of waiting for
 // the next swing (never on a free basic skill, which would be a free extra attack).
-// ---- Adrenaline: build and spend ----
+// ---- Adrenaline (gone since December 2026; kept for the tier weights) ----
 // Abilities come in three tiers. Basic skills (Z, plus the class's C) cost
 // nothing and BUILD adrenaline (`build`); threshold skills (X) spend 50; the
 // ultimate (B) spends 100. Landing any hit gives ADREN_PER_HIT and taking one
@@ -48,8 +50,7 @@ export const CLASS_ADRENALINE = {
   startup_founder: { hit: 2 }, personal_trainer: { hit: 1, hurt: 3 },
 };
 
-// Active combat abilities, fuelled by adrenaline (see above). Each has an
-// adrenaline cost and a cooldown in game ticks.
+// Active combat abilities (see above). Each has a cooldown in game ticks.
 //
 // kind:
 //   'attack' — armed like a special; the modifiers apply to your next hit
@@ -61,10 +62,10 @@ export const CLASS_ADRENALINE = {
 //   'buff'   — applied immediately; `buff` boosts you for `ticks` ticks:
 //              dmg (+share of damage), haste (+% attack speed), crit (+chance),
 //              lifesteal (share healed), reduce (share of damage taken off), dodge.
-// `build` is the adrenaline a basic skill gives when it's used.
+// `build` was the adrenaline a basic skill gave (no longer used).
 // `execute` adds that share of damage against a foe under EXECUTE_BELOW life.
 // `unlock` is the combat level the ability becomes usable (abilities ramp in as
-// the player grows; the ultimate is gated behind a high level + full adrenaline).
+// the player grows; the ultimate is gated behind a high level).
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / C / B) swaps with your weapon.
@@ -93,7 +94,7 @@ export const SUNDER_TICKS = 10;
 //   holyfire  a rider like bleed: the blow sets a holy fire burning that share of it
 //             every second for 5s (WOUNDS.holyfire in game.js; it pays Magic XP)
 //   healFrac  on a guard or a buff too: restores that share of your life when used
-//   lifeCost  paid on top of the adrenaline: that share of your life as it is now (you
+//   lifeCost  paid for the skill: that share of your life as it is now (you
 //             always keep 1), and never at or under LIFE_COST_FLOOR of your life (auto
 //             battle included, since it only uses what you can pay for)
 // The owner asked for the floor to be just 1% (it was 20%): a Zealot can spend
@@ -132,7 +133,7 @@ export const ABILITIES = [
     unlock: 1, healFrac: 0.3, desc: 'Recover 30% of your life in an instant.' },
   // ---- Ultimates ----
   { ...B, id: 'onslaught', name: 'Onslaught', icon: '⚡', mode: 'melee', hits: 4, dmgMul: 1.13, guaranteed: true, bleed: 0.1,
-    desc: 'Ultimate: four heavy strikes (~1.13x each) that leave the foe bleeding and spend all your adrenaline.' },
+    desc: 'Ultimate: four heavy strikes (~1.13x each) that leave the foe bleeding.' },
   { ...B, id: 'arrow_storm', name: 'Arrow Storm', icon: '🌧️', mode: 'ranged', hits: 5, dmgMul: 1.06, guaranteed: true, instant: true,
     desc: 'Ultimate: rain five heavy arrows (~1.06x each) down on your target at once.' },
   { ...B, id: 'meteor', name: 'Meteor', icon: '☄️', mode: 'magic', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2,
@@ -143,7 +144,7 @@ export const ABILITIES = [
 
 // ---- Class abilities ----
 // Each job class has its own four skills, built from its weapon's character:
-// a basic attack that builds adrenaline (Z), a threshold buff that spends 50
+// a basic attack (Z), a threshold buff
 // (X), a basic utility or defence move (C) and its ultimate (B, an area
 // attack). Second Wind (V) stays shared.
 // Extra effects on top of the ones above:
@@ -157,7 +158,7 @@ export const ABILITIES = [
 // Every ability has its own icon, assets/icons/ability-<id>.webp (an `art` field
 // would borrow another ability's icon instead).
 const CLASS_ABILITIES = [
-  // Rogue: daggers. Builds adrenaline on crits; finishes off the wounded.
+  // Rogue: daggers. Finishes off the wounded.
   { ...Z, id: 'backstab', cls: 'rogue', mode: 'melee', name: 'Backstab', icon: '🗡️', dmgMul: 1.56, execute: 1, desc: 'Stab at a weak spot (~1.56x), double damage on a foe under 35% life.' },
   { ...BF, id: 'shadow_step', cls: 'rogue', mode: 'melee', name: 'Shadow Step', icon: '🌑', buff: { crit: 0.3, haste: 50 }, strike: { dmgMul: 1.5, crit: true, execute: 1 }, desc: 'Step out of the shadows with a critical stab (~1.5x, doubled under 35% life), then +30% crit chance and +50% attack speed for 9s.' },
   { ...C, id: 'vanish', cls: 'rogue', mode: 'melee', name: 'Vanish', icon: '💨', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.38, crit: true }, desc: 'Vanish from sight: dodge 60% of attacks for 3s, and your next stab is a critical (~1.38x).' },
@@ -165,7 +166,7 @@ const CLASS_ABILITIES = [
   // Swordsman: swords. The all-rounder: builds when struck, counters, parries.
   { ...Z, id: 'riposte', cls: 'swordsman', mode: 'melee', name: 'Riposte', icon: '⚔️', dmgMul: 1.68, guaranteed: true, guard: 2, desc: 'A counter-cut (~1.68x) that leaves you braced for 2 ticks.' },
   { ...BF, id: 'battle_focus', cls: 'swordsman', mode: 'melee', name: 'Battle Focus', icon: '🎯', buff: { dmg: 0.35, reduce: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Steady your blade and cut (~1.73x) at once: +35% damage and 20% less damage taken for 9s.' },
-  { ...C, id: 'parry', cls: 'swordsman', mode: 'melee', name: 'Parry', icon: '🤺', cd: 9, kind: 'guard', guardTicks: 4, build: 10, counter: 0.6, desc: 'Turn blows aside: halve damage for 4 ticks, cut back 60% of every blow and gain 10 adrenaline.' },
+  { ...C, id: 'parry', cls: 'swordsman', mode: 'melee', name: 'Parry', icon: '🤺', cd: 9, kind: 'guard', guardTicks: 4, build: 10, counter: 0.6, desc: 'Turn blows aside: halve damage for 4 ticks and cut back 60% of every blow.' },
   { ...B, id: 'heroic_strike', cls: 'swordsman', mode: 'melee', name: 'Heroic Strike', icon: '🦸', dmgMul: 4, guaranteed: true, cleave: 2, desc: 'Ultimate: a heavy hero\'s blow (~4x) that cleaves twice as wide.' },
   // Corsair: dual scimitars. Many quick hits, each building a little.
   { ...Z, id: 'cutlass_flurry', cls: 'corsair', mode: 'melee', name: 'Cutlass Flurry', icon: '🏴‍☠️', build: 8, hits: 3, dmgMul: 0.72, desc: 'Three lightning slashes from both blades (~0.72x each).' },
@@ -195,7 +196,7 @@ const CLASS_ABILITIES = [
   // Gladiator: two-handed swords. Plays to the crowd: every kill builds big.
   { ...Z, id: 'arena_sweep', cls: 'gladiator', mode: 'melee', name: 'Arena Sweep', icon: '🏟️', dmgMul: 1.5, cleave: 2, desc: 'A wide sweep (~1.5x) that cleaves twice as hard.' },
   { ...BF, id: 'crowd_roar', cls: 'gladiator', mode: 'melee', name: 'Crowd\'s Roar', icon: '🏟️', buff: { dmg: 0.35, crit: 0.15 }, strike: { dmgMul: 1.5, guaranteed: true, cleave: 2 }, desc: 'A showman\'s sweep (~1.5x, cleaving) and the crowd roars: +35% damage and +15% crit chance for 9s.' },
-  { ...C, id: 'victory_rush', cls: 'gladiator', mode: 'melee', name: 'Victory Rush', icon: '🏅', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Feed on the cheers: restore 20% of your life, gain 10 adrenaline and make your next blow heavy (~1.61x).' },
+  { ...C, id: 'victory_rush', cls: 'gladiator', mode: 'melee', name: 'Victory Rush', icon: '🏅', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Feed on the cheers: restore 20% of your life and make your next blow heavy (~1.61x).' },
   { ...B, id: 'champions_wrath', cls: 'gladiator', mode: 'melee', name: 'Champion\'s Wrath', icon: '🏆', hits: 3, dmgMul: 1.56, guaranteed: true, cleave: 2, sunder: 0.05, desc: 'Ultimate: three heavy great-sword blows (~1.56x each), cleaving twice as hard and cracking armour (+5% damage taken for 6s).' },
   // Lancer: spears. Reach and a set spear against charges.
   { ...Z, id: 'impale', cls: 'lancer', mode: 'melee', name: 'Impale', icon: '🔱', dmgMul: 1.68, guaranteed: true, bleed: 0.03, desc: 'A heavy thrust (~1.68x) that skewers them and leaves them bleeding.' },
@@ -210,7 +211,7 @@ const CLASS_ABILITIES = [
   // Samurai: katanas. Precision: crits build, the draw-cut finishes.
   { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Draw and cut in one motion: a critical (~1.45x, then x2 or x4).' },
   { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.2 }, strike: { dmgMul: 1.5, crit: true }, desc: 'The warrior\'s way: a critical drawing cut (~1.5x) at once, then +30% crit chance and +20% damage for 9s.' },
-  { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'A breath of stillness: restore 20% of your life, gain 15 adrenaline and make your next cut a critical (~1.25x).' },
+  { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'A breath of stillness: restore 20% of your life and make your next cut a critical (~1.25x).' },
   { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, execute: 0.5, bleed: 0.06, desc: 'Ultimate: six heavy katana cuts (~0.78x each), +50% on a foe under 35% life, that leave it bleeding.' },
   // Halberdier: halberds. Holds the line against a crowd.
   { ...Z, id: 'reaping_arc', cls: 'halberdier', mode: 'melee', name: 'Reaping Arc', icon: '🌙', dmgMul: 1.56, cleave: 2, desc: 'A long reaping swing (~1.56x) that cleaves twice as hard.' },
@@ -222,7 +223,7 @@ const CLASS_ABILITIES = [
   { ...BF, id: 'inner_focus', cls: 'monk', mode: 'melee', name: 'Inner Focus', icon: '🧘', chi: 10, buff: { haste: 50, dmg: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Drive a palm home (~1.73x) and let your Chi overflow (a small heal) at once, then +50% attack speed and +20% damage for 9s.' },
   { ...C, id: 'deflecting_palms', cls: 'monk', mode: 'melee', name: 'Deflecting Palms', icon: '🖐️', cd: 9, kind: 'guard', guardTicks: 4, build: 8, counter: 0.6, chi: 2, desc: 'Turn blows aside with open palms: halve damage for 4 ticks, strike back 60% of every blow and gain 2 Chi.' },
   { ...B, id: 'hundred_fists', cls: 'monk', mode: 'melee', name: 'Hundred Fists', icon: '🤜', hits: 7, dmgMul: 0.65, guaranteed: true, stun: 2, chi: 10, desc: 'Ultimate: a blur of fists, seven heavy blows (~0.65x each) that leave the foe reeling, and your Chi overflows.' },
-  // Merchant: canes and A-Worthlings. Pays for skills in coins, not adrenaline.
+  // Merchant: canes and A-Worthlings. Pays for skills in coins.
   // (December rework, the owner's ask: every skill a little stronger, and Pay
   // Them Off an attack buff. The Merchant's active buffs reach its A-Worthlings
   // and mercenaries too, see mercenary.js merchantMax.)
@@ -240,7 +241,7 @@ const CLASS_ABILITIES = [
   // damage buff, not a strike (the owner's call): each runs alongside the others
   // (`stack`, see Game.activateAbility), so the Ranger keeps them all up and
   // lets the longbow do the hitting.
-  { ...Z, id: 'aimed_shot', cls: 'ranger', mode: 'ranged', name: 'Focused Draw', icon: '🎯', kind: 'buff', stack: true, ticks: 4, buff: { dmg: RANGER_BUFF.draw }, desc: `Draw slow and steady: +${Math.round(RANGER_BUFF.draw * 100)}% damage for 2.4s. Free, and builds adrenaline.` },
+  { ...Z, id: 'aimed_shot', cls: 'ranger', mode: 'ranged', name: 'Focused Draw', icon: '🎯', kind: 'buff', stack: true, ticks: 4, buff: { dmg: RANGER_BUFF.draw }, desc: `Draw slow and steady: +${Math.round(RANGER_BUFF.draw * 100)}% damage for 2.4s. Free.` },
   { ...BF, id: 'steady_aim', cls: 'ranger', mode: 'ranged', name: 'Steady Aim', icon: '🎯', stack: true, buff: { dmg: RANGER_BUFF.aim }, desc: `Breathe and settle: +${Math.round(RANGER_BUFF.aim * 100)}% damage for 9s.` },
   { ...C, id: 'camouflage', cls: 'ranger', mode: 'ranged', name: 'Camouflage', icon: '🌿', kind: 'buff', stack: true, ticks: 10, buff: { dodge: 0.5, pierce: RANGER_BUFF.pierce }, desc: `Fade into the brush: dodge half of all attacks, and shots from cover find the gaps (+${RANGER_BUFF.pierce}% armour pierce), for 6s.` },
   { ...B, id: 'deadeye', cls: 'ranger', mode: 'ranged', name: 'Deadeye', icon: '👁️', kind: 'buff', stack: true, ticks: 8, buff: { dmg: RANGER_BUFF.deadeye, crit: 1 }, desc: `Ultimate: total focus. Every shot is a critical and deals +${Math.round(RANGER_BUFF.deadeye * 100)}% damage for 4.8s.` },
@@ -277,7 +278,7 @@ const CLASS_ABILITIES = [
   // Zealot: a burning censer. Holy fire on every spell (zealot.js); these burn hotter, and two are paid for in life.
   { ...Z, id: 'searing_swing', cls: 'zealot', mode: 'magic', name: 'Searing Swing', icon: '⛓️', dmgMul: 1.56, guaranteed: true, holyfire: 0.05, desc: 'Swing the censer hard (~1.56x): the blow sets a fierce holy fire burning (5% of it on later hits for 5s).' },
   { ...BF, id: 'burning_oath', cls: 'zealot', mode: 'magic', name: 'Burning Oath', icon: '❤️‍🔥', lifeCost: 0.15, buff: { dmg: 0.45, haste: 30 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Trade 15% of your life for a blazing swing (~1.84x) at once, then +45% spell damage and +30% cast speed for 9s.' },
-  { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Breathe in the censer\'s smoke: restore 20% of your life, gain 10 adrenaline, and your next swing sears (~1.5x, a fresh holy fire).' },
+  { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Breathe in the censer\'s smoke: restore 20% of your life, and your next swing sears (~1.5x, a fresh holy fire).' },
   { ...B, id: 'pillar_of_flame', cls: 'zealot', mode: 'magic', name: 'Pillar of Flame', icon: '🔥', lifeCost: 0.2, dmgMul: 4.75, guaranteed: true, instant: true, holyfire: 0.06, desc: 'Ultimate: trade a fifth of your life for a pillar of holy fire (~4.75x) that leaves the foe burning.' },
 ];
 ABILITIES.push(...CLASS_ABILITIES);

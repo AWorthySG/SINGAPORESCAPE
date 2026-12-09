@@ -599,7 +599,7 @@ export class UI {
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
-        `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ab.cost || (ab.build ? `+${ab.build}` : '·')}</span>` +
+        `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : '·'}</span>` +   // (no adrenaline: only a Merchant's coins show)
         (ab.key === 'X' && ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
@@ -795,7 +795,7 @@ export class UI {
       row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
         normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.autoNextFoe = null; });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
-      row('Attack skills', 'spend adrenaline on your skills', [[true, 'Use them'], [false, 'Save adrenaline']], cfg.abilities, (v) => { cfg.abilities = v; });
+      row('Skills', 'use every skill when it is ready, and put each buff back up when it runs out', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
       body.appendChild(list);
       // Auto gather: the kinds ticked in the skill guides, and a way to untick them all.
       if (g.gatherPicks.size) {
@@ -4021,7 +4021,7 @@ export class UI {
     const g = this.game, own = cls.id === g.jobClass;
     const set = own ? g.currentAbilities() : abilitiesFor(cls.style, cls.id);
     const rows = set.map((ab) => {
-      const cost = own ? g.abilityCostText(ab) : ab.cost ? `${ab.cost}% adrenaline` : ab.build ? `free, builds ${ab.build}% adrenaline` : 'free';
+      const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'paid in coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your life` : 'free';
       const locked = own && !g.abilityUnlocked(ab);
       const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`, ...(ab.unlock > 1 ? [`from combat level ${ab.unlock}`] : [])];
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
@@ -4037,7 +4037,7 @@ export class UI {
       : g.queuedAbility?.id === ab.id ? 'Queued · press again to cancel'
       : g.armedAbility === ab.id ? 'Armed for your next attack'
       : g.abilityActive(ab.id) ? 'Active'
-      : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Too hurt to pay for it in life' : !g.canAffordAbility(ab) ? 'Not enough adrenaline yet' : 'Ready';
+      : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Too hurt to pay for it in life' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
     const damageFloor = ab.kind === 'attack' || ab.strike ? '<br>Minimum base damage beats a basic attack.' : '';
     return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${damageFloor}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
@@ -4410,7 +4410,7 @@ export class UI {
     mk('Compendium: how the game works', () => openCompendium(this));
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Build Adrenaline in combat to use abilities. Eat food to heal and bank your loot. Your progress auto-saves.';
+    hint.textContent = 'Your skills (Z X C V B) are ready whenever their cooldown is up. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
   }
 
