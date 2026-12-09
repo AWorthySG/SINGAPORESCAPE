@@ -2413,7 +2413,7 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  const revision = classId === 'fisher' ? 'fishing-vest' : 'baby-aworthling';
+  const revision = classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling';
   return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
 const _heroImg = {};
