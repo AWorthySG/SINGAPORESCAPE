@@ -342,7 +342,8 @@ const townFile = (id) => (TOWN_ART.has(id) ? id : TOWN_ALIAS[id] || null);
 // Keep a resident's new portrait and idle layers together in the offline cache.
 const REPAINTED_TOWN_ART = new Set(['banker', 'guide', 'hawker', 'pest_officer', 'shopkeeper', 'skills_tutor']);
 // (The A-Worthling's picture became a copy of the Merchant's in December 2026.)
-const townArtRevision = (id) => REPAINTED_TOWN_ART.has(id) ? '?v=3' : id === 'aworthling' ? '?v=merchant' : '';
+// (The Duellist, every hired mercenary's look, took up a feathered tricorn.)
+const townArtRevision = (id) => REPAINTED_TOWN_ART.has(id) ? '?v=3' : id === 'aworthling' ? '?v=merchant' : id === 'mercenary_duellist' ? '?v=tricorn' : '';
 export const townArtSrc = (id) => TOWN_ART.has(id) ? `assets/creatures/townsfolk/${id}.webp${townArtRevision(id)}` : null;
 export function townPortrait(id) {
   const src = townArtSrc(townFile(id));
