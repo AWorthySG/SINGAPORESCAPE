@@ -434,21 +434,24 @@
    mastery/refine badge (EX, AS, ★15) covered the top of a small icon. Bigger
    squares and icons, and each marker in a corner of its own: mastery and
    refine top left, the arrow top right, the stack number bottom right (bold,
-   with a light rim), quality and glyphs bottom left as before. */
+   with a light rim), quality and glyphs bottom left as before. The owner then
+   asked for bigger pictures and smaller writing: the icon fills three
+   quarters of the square and the markers use a small fixed size, not the
+   menu's doubled text. */
 #game-root #sidepanel { --bag-cell: 62px; }
 #game-root #sidepanel.menu-big { --bag-cell: 70px; }
 #game-root #sidepanel #inventory-grid .inv-slot .icon > :is(img, svg) {
-  width: calc(var(--bag-cell) * 0.64);
-  height: calc(var(--bag-cell) * 0.64);
+  width: calc(var(--bag-cell) * 0.76);
+  height: calc(var(--bag-cell) * 0.76);
   object-fit: contain;
 }
 #game-root #sidepanel #inventory-grid .inv-slot .up-badge {
   inset: 2px auto auto 2px;
   z-index: 2;
-  max-width: calc(100% - 22px);
-  padding: 1px 3px;
+  max-width: calc(100% - 18px);
+  padding: 0 2px;
   border-width: 1px;
-  font-size: 10px;
+  font-size: 8.5px;
   line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
@@ -457,14 +460,15 @@
 #game-root #sidepanel #inventory-grid .inv-slot :is(.gear-up, .gear-down) {
   inset: 2px 2px auto auto;
   z-index: 2;
-  padding: 1px 3px;
-  font-size: 10px;
+  padding: 0 2px;
+  border-width: 1px;
+  font-size: 8.5px;
 }
 #game-root #sidepanel #inventory-grid .inv-slot .qty {
   z-index: 3;
-  padding: 1px 5px;
-  border: 1.5px solid #fff8e9;
-  font-size: max(12px, var(--fs-cap));
+  padding: 0 3px;
+  border: 1px solid #fff8e9;
+  font-size: 10.5px;
   font-weight: 900;
   box-shadow: 0 1px 2px #203b4466;
 }
