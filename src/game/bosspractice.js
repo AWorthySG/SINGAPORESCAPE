@@ -22,7 +22,7 @@ export function bossPracticeTip(pattern, ability) {
   const effects = ability?.fx || [];
   if (effects.some((e) => e.t === 'reflect')) return 'Pause your attacks while damage is reflected.';
   if (effects.some((e) => e.t === 'summon')) return 'Clear the summoned enemies before returning to the boss.';
-  if (effects.some((e) => e.t === 'strike')) return 'Save adrenaline for a defensive ability before the strike.';
+  if (effects.some((e) => e.t === 'strike')) return 'Keep a defensive skill off cooldown for the strike.';
   if (effects.some((e) => e.t === 'dot')) return 'Top up your life early and leave room to heal through the damage.';
   return 'Give yourself room to move and react when the next warning appears.';
 }

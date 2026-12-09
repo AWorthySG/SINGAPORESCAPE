@@ -714,7 +714,8 @@ export class Game {
       if (this._armedSpec && !this._armedWeaponSpecial(specials)) this._disarmSpec();
     });
 
-    // Active-combat layer: adrenaline fuels abilities; brace mitigates heavy hits.
+    // Active-combat layer: skills run on cooldowns; brace mitigates heavy hits.
+    // (Adrenaline was taken out in December 2026; it stays 0 for old readers.)
     this.adrenaline = 0;
     this.armedAbility = null;     // ability armed for the next attack
     this.queuedAbility = null;    // one near-ready manual ability
@@ -2740,8 +2741,6 @@ export class Game {
     }
     if (this.braceTicks > 0 && --this.braceTicks === 0) { this.braceAbility = null; changed = true; }
     if (this.buff?.until === this.tickCount || Object.values(this.stackBuffs || {}).some((buff) => buff.until === this.tickCount)) changed = true;
-    // Adrenaline ebbs away once you leave a fight, so abilities are a combat tool.
-    if (!this._inCombat() && this.adrenaline > 0) { this.adrenaline = Math.max(0, this.adrenaline - 4); changed = true; }
     if (this._queuedAbilityArm && !this._canUseQueuedAbility(this._queuedAbilityArm, true)) this.cancelQueuedAbility();
     this._fireQueuedAbility();
     if (changed) { this.bus.emit('adrenaline'); this.bus.emit('ability'); }
@@ -2758,12 +2757,10 @@ export class Game {
     Bless.faithGain(this, 'hit');   // fighting fills Faith too
   }
 
-  _gainAdrenaline(n) {
-    if (n <= 0) return;
-    n *= 1 + (this.perkMods().adren || 0);   // Battle Rhythm / Lightfoot perks
-    this.adrenaline = Math.min(100, this.adrenaline + n);
-    this.bus.emit('adrenaline');
-  }
+  /** Adrenaline is gone (the owner's call, December 2026): skills run on their
+   *  cooldowns alone. The hits, kills, dodges and boss mechanics that used to
+   *  build it still call this, so it is kept as a no-op. */
+  _gainAdrenaline() {}
 
   abilityUnlocked(ab) { return this.skills.combatLevel() >= (ab.unlock || 1); }
 
@@ -2952,11 +2949,12 @@ export class Game {
       abilityAccent(this);
       this.bus.emit('sfx', 'ability:guard');
     } else if (ab.kind === 'buff') {
-      // A class buff: one at a time, a new one replaces the last. A stacking
-      // buff (the Ranger's skills) runs alongside it and the other stacking ones.
+      // Every skill's buff runs alongside the others, each on its own clock
+      // (the owner's call, December 2026: before, a class buff replaced the
+      // last, and only the Ranger's stacked). Using one again refreshes it.
       const b = { id: ab.id, name: ab.name, ...ab.buff, until: this.tickCount + (ab.ticks || 10) };
-      const fresh = !ab.stack || !this.stackBuffUp(ab.id);   // topping up a running one is quiet
-      if (ab.stack) this.stackBuffs[ab.id] = b; else this.buff = b;
+      const fresh = !this.stackBuffUp(ab.id);   // topping up a running one is quiet
+      this.stackBuffs[ab.id] = b;
       if (ab.rhythm) { this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + ab.rhythm); this.bus.emit('rhythm'); }
       if (ab.summon && this.jobClass === 'merchant') for (let k = 0; k < ab.summon; k++) Mercs.spawnFollower(this);
       if (fresh) {
@@ -3034,7 +3032,7 @@ export class Game {
   canAffordAbility(ab) {
     if (this.lifeCostBlocked(ab)) return false;
     const coins = this.abilityCoinCost(ab);
-    return coins ? this.inventory.count('coins') >= coins : this.adrenaline >= ab.cost;
+    return coins ? this.inventory.count('coins') >= coins : true;   // no adrenaline: only a Merchant's coins and life costs gate a skill
   }
   /** A skill paid for in life (`lifeCost`) can't be used at or under LIFE_COST_FLOOR of your life. */
   lifeCostBlocked(ab) { return !!ab.lifeCost && this.player.hp <= this.maxHp() * LIFE_COST_FLOOR; }
@@ -3042,11 +3040,11 @@ export class Game {
     const coins = this.abilityCoinCost(ab);
     const life = ab.lifeCost ? ` and ${Math.round(ab.lifeCost * 100)}% of your life` : '';
     if (coins) return `${coins} coins${life}`;
-    return (ab.cost ? `${ab.cost}% adrenaline` : ab.build ? `free, builds ${ab.build}% adrenaline` : 'free') + life;
+    return ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your life` : 'free';
   }
   _payAbility(ab) {
     const coins = this.abilityCoinCost(ab);
-    if (coins) this.inventory.remove('coins', coins); else this.adrenaline -= ab.cost;
+    if (coins) this.inventory.remove('coins', coins);
     if (ab.lifeCost) this._payLife(ab.lifeCost);
   }
   /** Pay `share` of your life as it is now for a skill (you always keep 1). */
@@ -6084,7 +6082,13 @@ export class Game {
           }
           break;
         case 'drain':
-          if (fx.adrenaline) { this.adrenaline = Math.max(0, (this.adrenaline || 0) - fx.adrenaline); this.bus.emit('ability'); }
+          // (Once it drained adrenaline: now it sets your skills back, a tick per 10.)
+          if (fx.adrenaline) {
+            const back = Math.round(fx.adrenaline / 10);
+            for (const ab of this.currentAbilities()) this.abilityCd[ab.id] = (this.abilityCd[ab.id] || 0) + back;
+            this.msg(`${npc.name} sets your skills back ${(back * TICK_MS / 1000).toFixed(1)}s!`, 'combat');
+            this.bus.emit('ability');
+          }
           if (fx.run) { this.runEnergy = Math.max(0, this.runEnergy - fx.run); this.bus.emit('run'); }
           break;
         default: break;
@@ -6316,7 +6320,7 @@ export class Game {
   }
 
   // Runs each world tick while auto battle is on: keep yourself fed, counter a
-  // telegraphed blow, spend adrenaline on skills, and pick the next fight.
+  // telegraphed blow, use your skills, and pick the next fight.
   _autoBattleTick() {
     const p = this.player;
     if (!this.autoBattle || !p.alive || this._driving) return;
@@ -6968,8 +6972,9 @@ export class Game {
     return true;
   }
 
-  /** Use ready offensive skills in any fight. Independent buffs and counters
-   *  can go up together, while next-hit effects take turns. */
+  /** Use ready skills in any fight. Every buff skill goes up whenever it is
+   *  ready and its last buff has run out (buffs all run side by side); attacks
+   *  and counters as before, while next-hit effects take turns. */
   _autoSkills(tgt) {
     if (!this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
@@ -6984,19 +6989,14 @@ export class Game {
     let threatened;
     const incoming = () => threatened ??= this.nearbyNpcs()
       .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
-    let strikeUsed = !!(this.armedAbility || this._strikeAb), buffUsed = false;
+    let strikeUsed = !!(this.armedAbility || this._strikeAb);
     const use = (ab, emergency = false) => {
       if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
-      if (ab.kind === 'buff' && !ab.stack) {
-        if (buffUsed) return;
-        buffUsed = true;
-      }
       this.activateAbility(ab.id);
       if (usesStrike(ab)) strikeUsed = true;
     };
 
     const c = ready('C');
-    const activeThreshold = this.buff?.until > this.tickCount && ABILITY_BY_ID[this.buff.id]?.key === 'X';
     if (life < 0.35) {
       const v = ready('V');
       if (v) use(v);
@@ -7012,8 +7012,13 @@ export class Game {
     for (const key of ['B', 'X', 'C', 'Z']) {
       const ab = ready(key), b = ab?.buff;
       if (!ab) continue;
-      if (key === 'C' && activeThreshold && ab.kind === 'buff' && !ab.stack) continue;
-      if (ab.kind === 'buff' && this.abilityActive(ab.id) && !ab.build && !ab.strike) continue;
+      // A buff skill (any buff, attack or defence): up again as soon as it's
+      // ready and the last one has run out (the owner's ask).
+      if (ab.kind === 'buff') {
+        if (!this.abilityActive(ab.id)) use(ab);
+        if (!tgt.alive || !p.alive) break;
+        continue;
+      }
       const offensive = usesStrike(ab) || b?.dmg > 0 || b?.haste > 0 || b?.crit > 0 || b?.pierce > 0
         || b?.bless > 0 || ab.summon > 0 || ab.chi > 0 || ab.faith > 0 || ab.rhythm > 0
         || ((ab.counter > 0 || b?.thorns > 0) && incoming());

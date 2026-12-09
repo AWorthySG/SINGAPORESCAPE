@@ -311,6 +311,9 @@ body.cb-safe #hp-bar.low .hpb-fill { background: #f08b3e; }
   background: #536344;
   box-shadow: inset 0 -2px #303c31;
 }
+/* Adrenaline is gone (December 2026): skills run on cooldowns alone, so its
+   meter never shows. */
+#adrenaline { display: none !important; }
 #adrenaline {
   border: 1px solid var(--hud-line);
   border-radius: 5px;

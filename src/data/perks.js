@@ -10,7 +10,7 @@
 //   lifesteal              heal this share of the damage you deal
 //   stun                   chance a hit stops the target attacking for a moment
 //   splash                 chance a hit also strikes another nearby monster
-//   adren                  extra adrenaline from landing hits
+//   adren                  (adrenaline, gone since December 2026: no longer read)
 //   arrowSave / runeSave   chance a shot or cast uses no ammunition
 //   range                  extra tiles of bow reach
 //   reduce, bossReduce     less damage taken (all / from bosses)
@@ -33,7 +33,7 @@ export const PERK_TRACKS = {
     { name: 'Double Strike', desc: '3% chance to swing twice', mods: { extra: 0.03 } },
     { name: 'Armour Breaker', desc: '+4% melee damage', mods: { dmg: 0.04 } },
     { name: 'Giant Slayer', desc: '+4% damage to bosses and champions', mods: { boss: 0.04 } },
-    { name: 'Battle Rhythm', desc: '+5% adrenaline from hits', mods: { adren: 0.05 } },
+    { name: 'Battle Rhythm', desc: '+1% melee critical chance', mods: { crit: 0.01 } },   // (was +5% adrenaline, gone in December 2026)
     { name: 'Vampiric Edge', desc: 'Heal 1% of melee damage dealt', mods: { lifesteal: 0.01 } },
     { name: 'Weapon Master', desc: '+2% melee damage', mods: { dmg: 0.02 } },
     { name: 'Concussive Blow', desc: '2% chance to stun on hit', mods: { stun: 0.02 } },
@@ -94,7 +94,7 @@ export const PERK_TRACKS = {
     { name: 'Whiplash', desc: '+4% whip damage', mods: { dmg: 0.04 } },
     { name: 'Flourish Master', desc: '+1% whip critical chance', mods: { crit: 0.01 } },
     { name: 'Spin', desc: '4% chance a lash also hits another monster', mods: { splash: 0.04 } },
-    { name: 'Lightfoot', desc: '+5% adrenaline from hits', mods: { adren: 0.05 } },
+    { name: 'Lightfoot', desc: '+1% chance to dodge', mods: { dodge: 0.01 } },   // (was +5% adrenaline, gone in December 2026)
     { name: 'Silk Step', desc: '+1% whip critical chance', mods: { crit: 0.01 } },
     { name: 'Encore', desc: '3% chance to lash twice', mods: { extra: 0.03 } },
     { name: "Dancer's Mark", desc: '+4% damage to bosses and champions', mods: { boss: 0.04 } },

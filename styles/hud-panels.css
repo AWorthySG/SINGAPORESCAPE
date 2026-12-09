@@ -747,8 +747,8 @@
   }
   /* Without the meter under them (out of a fight with none stored, or
      gathering) HP and Faith round their own lower corners. */
-  #game-root.calm.adr-empty #centre-hud > #hp-bar { border-bottom-left-radius: 10px; }
-  #game-root.calm.adr-empty #centre-hud #combat-resources { border-bottom-right-radius: 10px; }
+  #game-root.adr-empty #centre-hud > #hp-bar { border-bottom-left-radius: 10px; }
+  #game-root.adr-empty #centre-hud #combat-resources { border-bottom-right-radius: 10px; }
   #game-root.life-active #centre-hud > #hp-bar { border-radius: 10px; }
   #game-root #centre-hud > #quick-slot { grid-area: d-quick; align-self: center; margin-left: 10px; }
   #game-root #centre-hud > #quickbar { grid-area: d-more; align-self: center; margin-left: 8px; }
@@ -766,7 +766,7 @@
   #game-root {
     --pb-pad: 5px;
     --pb-vit: 36px;
-    --pb-adr: 12px;
+    --pb-adr: 0px;   /* the adrenaline meter is gone (it was 12px) */
     --pb-tabs: 52px;
     --pb-h: calc(var(--pb-pad) * 3 + var(--pb-vit) + var(--pb-adr) + var(--pb-tabs) + var(--sa-b, 0px));
     --pb-adr-b: calc(var(--sa-b, 0px) + var(--pb-pad) * 2 + var(--pb-tabs));
@@ -837,8 +837,8 @@
     border-radius: 0 0 10px 10px;
   }
   #game-root #adrenaline-label { font-size: 9px; line-height: var(--pb-adr); }
-  #game-root.calm.adr-empty #hp-bar { border-bottom-left-radius: 10px; }
-  #game-root.calm.adr-empty #combat-resources { border-bottom-right-radius: 10px; }
+  #game-root.adr-empty #hp-bar { border-bottom-left-radius: 10px; }
+  #game-root.adr-empty #combat-resources { border-bottom-right-radius: 10px; }
   #game-root.life-active #hp-bar { right: var(--hud-right); border-radius: 10px; }
   /* The Menu button is gone, so the shortcuts move into its place. */
   #game-root #quickbar { right: var(--hud-right); }

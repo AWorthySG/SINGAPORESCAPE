@@ -5,7 +5,7 @@
 //    spell's burn, so it pays Magic XP). Searing Swing, Rekindle and Pillar of
 //    Flame set fiercer ones (a skill's `holyfire` rider);
 //  - Fervour: more damage the more hurt you are (below);
-//  - skills paid for in life as well as adrenaline (a skill's `lifeCost`, see
+//  - skills paid for in life (a skill's `lifeCost`, see
 //    Game._payAbility; never at or under LIFE_COST_FLOOR of your life, so auto
 //    battle can't spend you to nothing).
 // Kept out of game.js, which only calls in: _offensiveMods multiplies by
