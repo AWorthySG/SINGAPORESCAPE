@@ -69,7 +69,7 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
     }
     drawCreature(ctx, P.npcId, cx, cy - 2 - hop, {
       time: calm ? 0 : timeMs, fx: f.fx || 1, moving: false, still: true, pet: true, low: true, calm,
-      scale: sc, sprite: def.sprite, color: def.color, boss: def.boss, family: def.family,
+      scale: sc, sprite: def.sprite, color: def.color, boss: def.boss, family: def.family, artFamily: def.artFamily,
     });
   } };
 }

@@ -13,6 +13,8 @@ import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails, targetTagParts } from '../render/worldlabels.js';
 import { raceBadgeSrc } from '../render/raceart.js';
+import { rankBadgeSrc } from '../render/rankart.js';
+import { rankOf } from '../data/npcs.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
@@ -149,6 +151,7 @@ export function bossBarModel(game, boss, threat = foeThreat(game, boss)) {
   return {
     kind: foeKind(boss),
     name: `${boss.champion ? '★ ' : ''}${boss.name}`,
+    rank: rankOf(def),   // its rank badge before the name ('dire'), or '' for none
     level: `Lv ${def.level || 1}`,
     life: lifeText(boss.hp, boss.maxHp),
     pct: Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)),
@@ -174,7 +177,9 @@ function parts(ui) {
   const bar = ui.el.bossBar;
   const q = (s) => bar.querySelector(s);
   const nameEl = ui.el.bossBarName;
-  nameEl.innerHTML = '<b class="bb-name"></b><span class="bb-lvl"></span>';
+  nameEl.innerHTML = '<img class="rank-badge bb-rank" alt="" draggable="false" hidden /><b class="bb-name"></b><span class="bb-lvl"></span>';
+  const rank = nameEl.querySelector('.bb-rank');
+  rank.addEventListener('error', () => { rank.hidden = true; });
   const race = q('#boss-bar-race'), raceArt = race?.querySelector('img'), raceFallback = race?.querySelector('.bb-race-fallback');
   raceArt?.addEventListener('load', () => { raceArt.hidden = false; raceFallback.hidden = true; });
   raceArt?.addEventListener('error', () => { raceArt.hidden = true; raceFallback.hidden = false; });
@@ -182,6 +187,7 @@ function parts(ui) {
     portrait: q('#boss-bar-portrait'),
     debuffs: q('#boss-bar-debuffs'),
     name: nameEl.querySelector('.bb-name'),
+    rank,
     lvl: nameEl.querySelector('.bb-lvl'),
     warning: q('#boss-bar-action'),
     warningIcon: q('#boss-bar-action-icon'),
@@ -290,6 +296,11 @@ export function renderBossBar(ui, boss) {
   bar.classList.toggle('warn', !!m.warning);
   bar.classList.toggle('has-target', !!m.target);
   setText(b.name, m.name);
+  if (b.rank.dataset.rank !== m.rank) {
+    b.rank.dataset.rank = m.rank;
+    b.rank.hidden = !m.rank;
+    if (m.rank) { b.rank.src = rankBadgeSrc(m.rank); b.rank.title = m.rank.charAt(0).toUpperCase() + m.rank.slice(1); }
+  }
   setText(b.lvl, m.level);
   setText(b.life, m.life);
   const target = battleBarTarget(g, boss);

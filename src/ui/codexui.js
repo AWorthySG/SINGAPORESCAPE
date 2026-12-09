@@ -13,12 +13,13 @@ import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
-import { getNpc } from '../data/npcs.js';
+import { getNpc, rankOf } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
+import { rankBadgeHTML } from '../render/rankart.js';
 import { cutoutPortrait, hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
   CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
@@ -116,7 +117,7 @@ export function codexRowHTML(game, id, deferArt = false) {
     (seen ? tierBadge(masteryProgress(game, id).tier) : '');
   return `<button type="button" class="cx-row${seen ? '' : ' unseen'}${d.boss ? ' is-boss' : ''}" data-id="${esc(id)}">` +
     (deferArt ? '<span class="cx-thumb" data-row-art aria-hidden="true"></span>' : artHTML(id, 'cx-thumb', seen)) +
-    `<span class="cx-row-main"><span class="cx-row-top"><b>${seen ? esc(d.name) : '???'}</b>${tags}</span>` +
+    `<span class="cx-row-main"><span class="cx-row-top"><b>${seen ? rankBadgeHTML(rankOf(d)) + esc(d.name) : '???'}</b>${tags}</span>` +
     `<span class="cx-row-sub">Lvl ${formatNumber(d.level)} · ${where || 'Unknown'}</span></span>` +
     `<span class="cx-kc">${seen ? `${formatNumber(k)} kill${k === 1 ? '' : 's'}` : 'Undiscovered'}</span></button>`;
 }
@@ -183,7 +184,7 @@ export function codexEntryHTML(game, id) {
   const scene = habitat?.scenery ? `<img class="cx-habitat-scene" src="${esc(habitat.scenery)}" alt="" loading="lazy" decoding="async">` : '';
   const head = `<div class="cx-entry-top cx-creature-entry${e.boss ? ' is-boss' : ''}"${palette}>` +
     `<div class="cx-creature-stage">${scene}${artHTML(id, 'cx-art', e.discovered)}</div><div class="cx-entry-id">` +
-    `<div class="cx-entry-name">${e.discovered ? esc(e.name) : '???'}${e.boss ? ' <span class="cx-tag boss">Boss</span>' : ''}</div>` +
+    `<div class="cx-entry-name">${e.discovered ? rankBadgeHTML(rankOf(getNpc(id))) + esc(e.name) : '???'}${e.boss ? ' <span class="cx-tag boss">Boss</span>' : ''}</div>` +
     `<div class="cx-entry-lvl">Level ${formatNumber(e.level)}` +
     (e.discovered ? ` · <span title="${esc(e.race.desc)}">${e.race.icon} ${esc(e.race.name)}</span>` : '') + '</div>' +
     (e.discovered && e.examine ? `<div class="cx-examine">${esc(e.examine)}</div>` : '') +

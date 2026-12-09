@@ -251,7 +251,8 @@ test('species art stays in lock-step with assets/creatures/species/ and names re
   const declared = speciesArt();
   assert.deepEqual([...declared].filter((s) => !onDisk.has(s)), [], 'declared species has no file');
   assert.deepEqual([...onDisk].filter((s) => !declared.has(s)), [], 'species file not declared');
-  const families = new Set(Object.values(NPCS).map((d) => d.family).filter(Boolean));
+  // (A variant's own painting goes by its art family, def.artFamily: the Dusktail Civet's.)
+  const families = new Set(Object.values(NPCS).flatMap((d) => [d.family, d.artFamily]).filter(Boolean));
   assert.deepEqual([...declared].filter((s) => !families.has(s)), [], 'species art for a family no monster has');
 });
 
@@ -546,7 +547,7 @@ test('rigged bosses and species ship every layer they animate', async () => {
   const { fileURLToPath } = await import('node:url');
   assert.ok(rigIds().includes('eternal_wyrm'));
   assert.ok(rigIds().includes('rat'), 'the rat pilot is rigged');
-  const families = new Set(Object.values(NPCS).map((d) => d.family).filter(Boolean));
+  const families = new Set(Object.values(NPCS).flatMap((d) => [d.family, d.artFamily]).filter(Boolean));
   for (const id of rigIds()) {
     const dir = rigKind(id) === 'species' ? 'species' : 'bosses';
     if (dir === 'species') assert.ok(families.has(id), `${id} is a real monster family`);
@@ -1579,4 +1580,65 @@ test('December batch 14 species rigs (RS251-RS260): every part ships, on the she
     for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves (${plan})`);
   }
   assert.equal(parts, 67, 'all 67 delivered parts are used');
+});
+
+test('December artwork part 4: the wildlife variants wear their own painting and parts; ranked monsters a badge', async () => {
+  const { WILDLIFE } = await import('../src/data/wildlife.js');
+  const { getNpc, MONSTER_RANKS, rankOf } = await import('../src/data/npcs.js');
+  const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
+  const { creatureCastImage, portraitFor, rigIds, speciesArt } = await import('../src/render/sprites.js');
+  const { RANK_BADGES, rankBadgeHTML, rankBadgeSrc } = await import('../src/render/rankart.js');
+  const { bossBarModel } = await import('../src/ui/bossbar.js');
+  const { codexEntryHTML, codexRowHTML } = await import('../src/ui/codexui.js');
+  const { readdirSync, readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  // MO-1 and RS-290 to RS-304: each variant keeps its family (bestiary, loot) and is drawn as itself.
+  const variants = WILDLIFE.flatMap((w) => w.forms.filter(([id]) => id !== w.family).map(([id]) => [id, w.family]));
+  assert.equal(variants.length, 15);
+  globalThis.Image = class { constructor() { this.complete = false; this.naturalWidth = 0; } };
+  try {
+    for (const [id, family] of variants) {
+      const def = getNpc(id), rig = CREATURE_RIGS[id];
+      assert.equal(def.family, family, `${id} still belongs to the ${family} family`);
+      assert.equal(def.artFamily, id, `${id} has an art family of its own`);
+      assert.equal(getNpc(family).artFamily, undefined, `${family} keeps its own picture`);
+      assert.ok(speciesArt().has(id), `${id} has its painting`);
+      const pr = portraitFor(id, def);
+      assert.equal(pr.src.split('?')[0], `assets/creatures/species/${id}.webp`, `${id}'s portrait is its own`);
+      assert.ok(!pr.tint, `${id} is not recoloured`);
+      assert.equal(creatureCastImage(id, def).src.split('?')[0], `assets/creatures/species/${id}.webp`, `${id} is drawn from its own painting`);
+      assert.ok(rig && rig.kind === 'species' && rigIds().includes(id), `${id} moves on its own parts`);
+      assert.equal(rig.plan, CREATURE_RIGS[family].plan, `${id} moves like a ${family}`);
+      assert.ok(rig.ground > 0.85 && rig.ground < 1, `${id} stands on its canvas's foot line`);
+      for (const n of rig.files) assert.ok(existsSync(new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url)), `${id}_${n}.webp ships`);
+      for (const n of rig.order.filter((n) => !['body', 'face'].includes(n))) assert.ok(rig.parts[n].swing, `${id} ${n} moves`);
+    }
+  } finally { delete globalThis.Image; }
+  // RK-1: one badge per rank name prefix, in lock-step with assets/icons/rank-*.webp.
+  const icons = fileURLToPath(new URL('../assets/icons/', import.meta.url));
+  const onDisk = readdirSync(icons).filter((f) => /^rank-.+\.webp$/.test(f)).map((f) => f.slice(5, -5));
+  assert.deepEqual([...onDisk].sort(), [...RANK_BADGES].sort());
+  assert.deepEqual(RANK_BADGES, MONSTER_RANKS.map((p) => p.toLowerCase()));
+  assert.equal(RANK_BADGES.length, 11, 'Young to Divine');
+  for (const r of RANK_BADGES) assert.deepEqual(webpSize(readFileSync(`${icons}rank-${r}.webp`)), [128, 128], r);
+  // The rank comes from the name prefix, read against the family.
+  assert.equal(rankOf(getNpc('young_rat')), 'young');
+  assert.equal(rankOf(getNpc('dire_rat')), 'dire');
+  assert.equal(rankOf(getNpc('wild_wild_boar')), 'wild');
+  assert.equal(rankOf(getNpc('divine_imp')), 'divine');
+  for (const id of ['rat', 'wild_boar', 'ancient_naga', 'celestial_qilin', 'dusktail_civet', 'chilli_crab']) assert.equal(rankOf(getNpc(id)), '', `${id} has no rank`);
+  assert.match(rankBadgeHTML('dire'), /<img class="rank-badge" src="assets\/icons\/rank-dire\.webp"[^>]*onerror="this\.remove\(\)"/);
+  assert.equal(rankBadgeHTML(''), '');
+  assert.equal(rankBadgeSrc('elder'), 'assets/icons/rank-elder.webp');
+  // It shows before the name on the battle bar and in the Codex (once one is defeated).
+  const g = headlessGame();
+  const foe = g.npcs.find((n) => n.attackable && !n.def.boss && rankOf(n.def));
+  assert.ok(foe, 'a ranked monster lives in the world');
+  assert.equal(bossBarModel(g, foe).rank, rankOf(foe.def));
+  const plain = g.npcs.find((n) => n.attackable && !n.def.boss && !rankOf(n.def));
+  assert.equal(bossBarModel(g, plain).rank, '');
+  assert.ok(!codexRowHTML(g, 'dire_rat').includes('rank-badge'), 'an undiscovered monster keeps its secret');
+  g.kills.dire_rat = 1;
+  assert.ok(codexRowHTML(g, 'dire_rat').includes(`${rankBadgeHTML('dire')}Dire Rat`));
+  assert.ok(codexEntryHTML(g, 'dire_rat').includes(`${rankBadgeHTML('dire')}Dire Rat`));
 });

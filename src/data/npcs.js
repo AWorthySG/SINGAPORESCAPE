@@ -335,7 +335,8 @@ FAR_BASES.forEach(([bn, sprite, color, zone, aggro], i) => {
   }
 });
 // Celestial and Divine forms of the fiercest species, for the two highest regions.
-for (const rank of [{ p: 'Celestial', lo: 320, hi: 380, zone: 'Temasek Ruins', scale: 1.4 }, { p: 'Divine', lo: 380, hi: 450, zone: 'The Celestial Peaks', scale: 1.45 }]) {
+const HIGH_RANKS = [{ p: 'Celestial', lo: 320, hi: 380, zone: 'Temasek Ruins', scale: 1.4 }, { p: 'Divine', lo: 380, hi: 450, zone: 'The Celestial Peaks', scale: 1.45 }];
+for (const rank of HIGH_RANKS) {
   ENDGAME_BASES.forEach((bn, i) => {
     const b = BASES.find((x) => x[0] === bn);
     const level = Math.round(rank.lo + (rank.hi - rank.lo) * i / (ENDGAME_BASES.length - 1));
@@ -344,6 +345,19 @@ for (const rank of [{ p: 'Celestial', lo: 320, hi: 380, zone: 'Temasek Ruins', s
   });
 }
 for (const id of Object.keys(_mobs)) MONSTER_IDS.push(id);
+// Every rank's name prefix, weakest first: Young to Divine. Each has a small
+// badge (assets/icons/rank-<rank>.webp, render/rankart.js), since every rank of
+// a species wears the same painting.
+export const MONSTER_RANKS = [...RANKS, ...ENDGAME_RANKS, ...HIGH_RANKS].map((r) => r.p).filter(Boolean);
+/** A monster's rank as its badge's key ('young' ... 'divine'), or '' for a
+ *  plain species, a boss or an authored form. Read from the name prefix against
+ *  the family, so a species whose own name starts with a rank word ("Wild
+ *  boar", "Ancient naga") isn't mistaken for a ranked form. */
+export function rankOf(def) {
+  if (!def?.name || !def.family || def.boss) return '';
+  const word = def.name.split(' ')[0];
+  return MONSTER_RANKS.includes(word) && slug(def.name.slice(word.length + 1)) === def.family ? word.toLowerCase() : '';
+}
 
 // ---- More monsters (Nov 2026) ----
 // Folklore and wildlife for the open-world regions, each in three forms. They
@@ -631,6 +645,9 @@ for (const w of WILDLIFE) {
     const mob = makeMob(id, name, w.sprite, w.color, level, w.zone, false, w.family);
     mob.noDice = true;   // adding authored spawns leaves existing boot-time rolls in place
     mob.lootRank = id === w.family ? '' : 'Feral';   // authored names need no rank prefix
+    // A variant (the Dusktail Civet) wears its own painting and parts (SPECIES_ART,
+    // creatureRigs.js) under its own id; `family` still groups its bestiary and loot.
+    if (id !== w.family) mob.artFamily = id;
     mob.groundMove = w.move;
     mob.scale = id === w.family ? 0.95 : 1.19;
     mob.examine = `${w.lore} (level ${level})`;

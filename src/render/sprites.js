@@ -230,6 +230,10 @@ const SPECIES_ART = new Set([
   'plantain_squirrel', 'red_junglefowl', 'strangler_fig', 'paradise_tree_snake', 'toman_snakehead',
   'hantu_air', 'fiddler_crab', 'sentosa_peafowl', 'sandcastle_golem', 'bajang',
   'puddle_wisp', 'lantern_moth', 'verge_boar',   // Rain-Tree Verge off Transit Road (December batch 01, CR-6)
+  // The wildlife variants' own paintings (December artwork part 4, MO-1), by their `artFamily`.
+  'dusktail_civet', 'violet_snapper_shrimp', 'orchard_stinkguard', 'emberwing_darter', 'reef_plateback',
+  'thunderwindow_spirit', 'breakwater_shellback', 'galecrest_tern', 'pineveil_moth', 'goldshell_lantern_beetle',
+  'ironroot_pangolin', 'astral_quill', 'knobclaw_pistol_shrimp', 'dusky_reef_squid', 'amberfoot_glider',
 ]);
 // Newer species without painted art yet borrow a close relative's art until
 // theirs arrives (remove the line when the file is added).
@@ -240,6 +244,9 @@ const SPECIES_TINT = {};
 const slugName = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 for (const b of BESTIARY_SPECIES) { const f = slugName(b.name); if (!SPECIES_ART.has(f)) { SPECIES_ALIAS[f] = b.borrow; SPECIES_TINT[f] = b.tint; } }
 const speciesFile = (family) => (SPECIES_ART.has(family) ? family : SPECIES_ALIAS[family] || null);
+// The species a monster (a def, or drawCreature's options) is drawn as: a variant's
+// own painting and parts (def.artFamily) where it has them, else its family's.
+const artFamilyOf = (d) => d.artFamily || d.family;
 const _speciesImg = {};
 function speciesImage(family) {
   const file = family && speciesFile(family);
@@ -283,7 +290,7 @@ for (const b of BESTIARY_BOSSES) { BOSS_ALIAS[b.id] = b.borrow; BOSS_TINT[b.id] 
 const bossFile = (id) => (BOSS_ART.has(id) ? id : BOSS_ALIAS[id] || null);
 /** The CSS filter a borrowed picture is drawn with (none once a creature has its own art). */
 const artTint = (npcId, def) => (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
-  : SPECIES_ART.has(def.family) ? null : SPECIES_TINT[def.family]) || null;
+  : SPECIES_ART.has(artFamilyOf(def)) ? null : SPECIES_TINT[artFamilyOf(def)]) || null;
 const _bossImg = {};
 function bossImage(id) {
   const file = id && bossFile(id);
@@ -383,7 +390,7 @@ const _creatureGait = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
 function creaturePose(c, opts, t, seed) {
   const ak = opts.attackK ?? -1;
   const floats = creatureFloats(opts.sprite, opts.family);
-  const motion = creatureKinetics(opts.sprite, opts.family, CREATURE_RIGS[opts.family]?.plan, opts.boss);
+  const motion = creatureKinetics(opts.sprite, opts.family, CREATURE_RIGS[artFamilyOf(opts)]?.plan, opts.boss);
   let { dx, dy, rot, sx, sy } = creatureGait(opts, t, seed, motion, floats, _creatureGait);
   const m = opts.move ?? (opts.moving ? 1 : 0);
   const quiet = opts.calm || opts.still;
@@ -982,15 +989,15 @@ export const creaturePuppetKind = (sprite, family) => (FAMILY_MOTION[family] ? F
 
 /** The sprite's rest silhouette for its ground shadow, shared with the drawing cache. */
 export function creatureCastImage(npcId, def) {
-  return (def.boss && bossImage(npcId)) || speciesImage(def.family) || creatureImage(def.sprite);
+  return (def.boss && bossImage(npcId)) || speciesImage(artFamilyOf(def)) || creatureImage(def.sprite);
 }
 
 /** Ask for the creature's painted body through the same cache used to draw it. */
 export function warmCreatureArt(npcId, def) {
-  const town = townFile(npcId), boss = def.boss && bossFile(npcId), species = speciesFile(def.family);
+  const town = townFile(npcId), boss = def.boss && bossFile(npcId), species = speciesFile(artFamilyOf(def));
   if (town) return !_townImg[town] && !!townImage(npcId);
   if (boss) return !_bossImg[boss] && !!bossImage(npcId);
-  if (species) return !_speciesImg[species] && !!speciesImage(def.family);
+  if (species) return !_speciesImg[species] && !!speciesImage(artFamilyOf(def));
   return !_creatureImg[def.sprite] && !!creatureImage(def.sprite);
 }
 
@@ -1007,7 +1014,7 @@ export function creatureCastArt(npcId, def, out) {
 /** A creature's painted portrait and optional close-up framing for other UI. */
 export function portraitFor(npcId, def) {
   const boss = def.boss && bossFile(npcId);
-  const file = boss || speciesFile(def.family);
+  const file = boss || speciesFile(artFamilyOf(def));
   if (!file) return null;
   const key = `${boss ? 'bosses' : 'species'}/${file}`;
   const src = `assets/creatures/${key}.webp${monsterArtRevision(file)}`;
@@ -1265,7 +1272,8 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
   const arch = opts.sprite && !townImage(npcId)?.naturalWidth && ARCH[opts.sprite];
   if (arch) {
     const bimg = opts.boss ? bossImage(npcId) : null;
-    const simg = bimg || speciesImage(opts.family);
+    const art = artFamilyOf(opts);   // its species picture and parts: a variant's own (opts.artFamily)
+    const simg = bimg || speciesImage(art);
     const pimg = simg || creatureImage(opts.sprite);
     const col = opts.color || '#8a8a8a';
     return staged(ctx, cx, cy, opts, (c, face) => {
@@ -1287,7 +1295,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // so do slow frames (each pack member's parts are composed afresh every frame).
       const fullParts = !opts.low && !opts.trim;
       // A boss with its own painting but no rig uses the single-sticker animation.
-      const rigId = opts.boss && (RIGS[npcId] || bimg) ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[opts.family]?.kind === 'species' ? opts.family : null);
+      const rigId = opts.boss && (RIGS[npcId] || bimg) ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
       // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
       const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
       // A species rig's parts run on the clock, so each member of a pack runs a few
@@ -1300,7 +1308,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       const painted = pimg?.complete && pimg.naturalWidth;
       const drawBody = (g) => {
         if (painted) {
-          const tint = simg ? artTint(npcId, { boss: !!bimg, family: opts.family }) : null;
+          const tint = simg ? artTint(npcId, { boss: !!bimg, family: art }) : null;
           if (tint && 'filter' in g) g.filter = tint;   // a borrowed picture, recoloured (baked into the cached sticker)
           drawCreaturePng(g, pimg);    // painted art carries its own shading
           if (tint && 'filter' in g) g.filter = 'none';
@@ -1319,7 +1327,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       const ready = !pimg || painted;
       // Only the procedural turtle poses its legs during the bake.
       const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
-      const look = bimg ? `boss:${npcId}` : simg ? `species:${opts.family}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
+      const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
       const key = `${look}|${pose}`;
       const res = stickerResolution(c, painted ? pimg : null, opts);
       const sticker = ready ? bakeSticker(`${key}|${res}`, MONSTER_BOX, drawBody, res, bakeBudget) : null;
@@ -3615,7 +3623,7 @@ function keepPenAnimal(obj, time) {
   let def = null;
   try { def = f?.npc ? getNpc(f.npc) : null; } catch { def = null; }
   const animal = def ? (c, x, y) => drawCreature(c, f.npc, x, y, { time, still: true, pet: true, calm: true, low: true, scale: 0.6,
-    sprite: def.sprite, color: def.color, family: def.family }) : null;
+    sprite: def.sprite, color: def.color, family: def.family, artFamily: def.artFamily }) : null;
   return { f, state, animal };
 }
 // A drawn pen with its animal inside, while its picture loads (and headless).
