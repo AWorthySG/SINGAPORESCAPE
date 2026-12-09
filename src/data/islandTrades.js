@@ -32,23 +32,23 @@ export const ORIGINAL_FORAGE_PATCHES = [
 
 export const SUPPLEMENTAL_FORAGE_PATCHES = [
   { objId: 'lemon_myrtle_verge', name: 'Lemon myrtle verge', label: 'Myrtle', level: 18, xp: 128, gives: 'lemon_myrtle_leaf', fibre: 'rattan_fibre', picks: 8, respawn: 12,
-    art: 'obj-mint_verge', tint: 'hue-rotate(-26deg) saturate(1.35)', sites: [[42, 56], [38, 57], [22, 24]] },
+    sites: [[42, 56], [38, 57], [22, 24]] },
   { objId: 'torch_lily_bank', name: 'Torch lily bank', label: 'Torch lily', level: 70, xp: 665, gives: 'torch_lily_petal', fibre: 'rush_fibre', picks: 8, respawn: 15,
-    art: 'obj-roselle_thicket', tint: 'hue-rotate(24deg) saturate(1.2)', sites: [[257, 48], [261, 48], [440, 75]] },
+    sites: [[257, 48], [261, 48], [440, 75]] },
   { objId: 'silverleaf_copse', name: 'Silverleaf copse', label: 'Silverleaf', level: 150, xp: 2450, gives: 'silverleaf', fibre: 'silverreed', picks: 8, respawn: 18,
-    art: 'obj-mint_verge', tint: 'hue-rotate(67deg) saturate(.55) brightness(1.18)', sites: [[480, 233], [480, 237], [477, 228]] },
+    sites: [[480, 233], [480, 237], [477, 228]] },
   { objId: 'cloud_ginger_terrace', name: 'Cloud ginger terrace', label: 'Cloud ginger', level: 240, xp: 4750, gives: 'cloud_ginger_root', fibre: 'star_sedge', picks: 8, respawn: 20,
-    art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(104deg) saturate(.9)', sites: [[418, 338], [418, 342], [355, 295]] },
+    sites: [[418, 338], [418, 342], [355, 295]] },
   { objId: 'dawnfern_hollow', name: 'Dawnfern hollow', label: 'Dawnfern', level: EMPYREAN_LEVEL, xp: 9700, gives: 'dawnfern_frond', fibre: 'dawn_silk', picks: 8, respawn: 22,
-    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(-88deg) saturate(1.35) brightness(1.14)', sites: [[481, 318], [468, 330], [464, 330], [460, 330]] },
+    sites: [[481, 318], [468, 330], [464, 330], [460, 330]] },
 ];
 export const REGIONAL_FORAGE_PATCHES = [
   { objId: 'changi_purslane_bank', name: 'Sea purslane bank', label: 'Sea purslane', level: 61, xp: 490,
     gives: 'sea_purslane', fibre: 'saltgrass_fibre', picks: 8, respawn: 15,
-    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(40deg) saturate(.78)', sites: [[265, 69], [268, 72], [272, 71], [279, 66]] },
+    sites: [[265, 69], [268, 72], [272, 71], [279, 66]] },
   { objId: 'damar_understory', name: 'Damar understory', label: 'Damar understory', level: 118, xp: 1730,
     gives: 'glade_ginger', fibre: 'damar_resin', picks: 8, respawn: 18,
-    art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(18deg) brightness(.9)', sites: [[478, 212], [481, 215], [485, 210], [490, 215]] },
+    sites: [[478, 212], [481, 215], [485, 210], [490, 215]] },
 ];
 export const FORAGE_PATCHES = [...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES].sort((a, b) => a.level - b.level);
 

@@ -814,18 +814,16 @@ test('Part F: the tiered gathering tools stay in lock-step with their item-*.web
   const { fileURLToPath } = await import('node:url');
   const { itemArtSrc } = await import('../src/render/icons.js');
   const { TOOL_KINDS, toolIds } = await import('../src/data/tooltiers.js');
-  const { ITEMS } = await import('../src/data/items.js');
   const ids = TOOL_KINDS.flatMap((K) => toolIds(K.tag).slice(1));
   assert.equal(ids.length, 84);
   // Any <word>_<kind> sticker other than the tier-1 tools' (bronze_axe, fishing_rod...) must be a tiered tool.
   const kinds = TOOL_KINDS.map((K) => K.tag).join('|'), bases = new Set(TOOL_KINDS.map((K) => K.base));
   const onDisk = readdirSync(fileURLToPath(new URL('../assets/icons/', import.meta.url)))
     .map((f) => new RegExp(`^item-([a-z]+_(?:${kinds}))\\.webp$`).exec(f)?.[1]).filter((id) => id && !bases.has(id));
-  assert.deepEqual(onDisk.sort(), ids.filter((id) => !ITEMS[id].artFrom).sort(), 'every dedicated sticker has a tool, and no stray ones');
+  assert.deepEqual(onDisk.sort(), ids.toSorted(), 'every dedicated sticker has a tool, and no stray ones');
   for (const id of ids) {
-    const sticker = ITEMS[id].artFrom?.[0] || id;
-    assert.ok(onDisk.includes(sticker), `${id} has a real sticker`);
-    assert.equal(itemArtSrc(id), `assets/icons/item-${sticker}.webp`, `${id} uses the intended sticker`);
+    assert.ok(onDisk.includes(id), `${id} has a real sticker`);
+    assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, `${id} uses the intended sticker`);
   }
 });
 

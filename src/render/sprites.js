@@ -2963,10 +2963,12 @@ const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agili
 // pixels; the picture is fitted inside and stood on that line. The drawn
 // sprites are still used while their pictures load and in headless tests.
 const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree', 'bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu',
-  'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree', 'simpoh_tree', 'nyatoh_tree'];
+  'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree', 'simpoh_tree', 'nyatoh_tree',
+  'jelutong_tree', 'keruing_tree', 'empyrean_fig', 'rhu_tree', 'damar_tree', 'paper_mulberry'];
 const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz', 'shale', 'quartzite'].map((o) => `${o}_rock`);
 const ROCK_IDS = [...ORDINARY_ROCK_IDS,
   'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode',
+  'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode', 'brine_clay_seam', 'mandai_garnet_seam',
   'essence_crystal'];   // Enchanting's crystal (December batch 03): it never runs dry, so it has no spent picture
 const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garden', 'cowrie_reef', 'pearl_oyster_reef', 'sunken_junk',
   'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace',
@@ -2990,7 +2992,7 @@ const WORLD_ART = {
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
-  'obj-shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
+  'obj-shrine': [54, 56, 16], 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
   'obj-stall_food': [56, 50, 16], 'obj-stall_market': [56, 50, 16], 'obj-stall_gem': [56, 50, 16],
   'obj-stall_spice': [56, 50, 16], 'obj-stall_textile': [56, 50, 16], 'obj-stall_produce': [56, 50, 16],
   'obj-stall_seafood': [56, 50, 16], 'obj-stall_goldsmith': [56, 50, 16],
@@ -3010,7 +3012,7 @@ const WORLD_ART = {
   'obj-tiger_barb_spot': [42, 34, 12], 'obj-sand_whiting_spot': [42, 34, 12],
   'obj-ubin_grunter_run': [42, 34, 12], 'obj-changi_squid_run': [42, 34, 12],
   'obj-glass_perchlet_spot': [42, 34, 12], 'obj-flower_crab_spot': [42, 36, 12], 'obj-empyrean_voidfin_spot': [42, 34, 12],
-  'obj-bird_snare': [40, 34, 14], 'obj-squirrel_trap': [40, 34, 14], 'obj-lizard_snare': [40, 34, 14],
+  'obj-quail_covey': [40, 34, 14], 'obj-bird_snare': [40, 34, 14], 'obj-squirrel_trap': [40, 34, 14], 'obj-lizard_snare': [40, 34, 14],
   'obj-mousedeer_trail': [40, 34, 14], 'obj-boar_pit': [42, 34, 14], 'obj-python_trap': [44, 34, 14],
   'obj-crocodile_trap': [44, 32, 14], 'obj-hornbill_nest': [40, 40, 14], 'obj-qilin_trail': [40, 34, 14],
   // A resource zone's signpost wears its skill's sign (world.js gives it `art`).
@@ -3021,7 +3023,8 @@ const WORLD_ART = {
   // agility obstacles, the Endless Gate, the kampong home and the gravestone.
   ...Object.fromEntries(['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot'].map((k) => [`obj-${k}`, [44, 34, 12]])),
   'obj-arowana_pool': [46, 38, 12],
-  ...Object.fromEntries(['pangolin_burrow', 'colugo_trap', 'tiger_trail', 'garuda_nest', 'naga_track', 'phoenix_roost'].map((k) => [`obj-${k}`, [44, 38, 14]])),
+  ...Object.fromEntries(['pangolin_burrow', 'colugo_trap', 'tiger_trail', 'garuda_nest', 'naga_track', 'phoenix_roost',
+    'civet_trail', 'sunbird_nest', 'simurgh_perch'].map((k) => [`obj-${k}`, [44, 38, 14]])),
   ...Object.fromEntries(['temple_vault', 'observatory_chest', 'smugglers_hold', 'rift_treasury'].map((k) => [`obj-${k}`, [50, 46, 16]])),
   ...Object.fromEntries(Object.entries({
     supertree_skyway: ['stairs', 'bridge', 'vines', 'zipline'], container_yard_run: ['stack', 'gap', 'crane', 'ropes', 'chute'],
