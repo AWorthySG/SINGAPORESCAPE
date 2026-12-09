@@ -1,6 +1,5 @@
 // Painted effect stickers and the ammo and menu icons (art packs AM-1 and
-// FX-1): older gun rounds wear their own stickers, the Empyrean round has a
-// recoloured ammo sticker, and the Codex, Daily revision and Report card buttons
+// FX-1 and IC-68): all gun rounds wear their own stickers. The Codex, Daily revision and Report card buttons
 // show their badges, and every combat effect draws its painted picture once it
 // has loaded but falls back to its canvas drawing while it loads, when it
 // fails, and in the tests.
@@ -35,22 +34,17 @@ const made = [];
 globalThis.Image = class { constructor() { made.push(this); this.complete = true; this.naturalWidth = 0; this.naturalHeight = 0; } };
 const setLoaded = (ok) => { for (const im of made) { im.naturalWidth = ok ? 160 : 0; im.naturalHeight = ok ? 140 : 0; } };
 
-test('existing gun rounds keep their untinted stickers and Empyrean rounds recolour Eternal rounds', () => {
-  const empyrean = 'empyrean_rounds';
-  const rounds = Object.keys(ITEMS).filter((id) => id.endsWith('_rounds') && id !== empyrean);
-  assert.equal(rounds.length, 15);
+test('all gun rounds have their own untinted stickers and vector fallbacks', () => {
+  const rounds = Object.keys(ITEMS).filter((id) => id.endsWith('_rounds'));
+  assert.equal(rounds.length, 16);
   for (const id of rounds) {
-    assert.equal(ITEMS[id].artFrom, undefined, `${id} borrows nothing`);
+    const file = `assets/icons/item-${id}.webp`;
     const html = itemIconSVG(id, 24);
-    assert.ok(html.includes(`assets/icons/item-${id}.webp`) && !html.includes('filter:'), `${id} has its own sticker`);
-    assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`);
-    assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${id}.webp`, import.meta.url))), `${id} file`);
+    assert.ok(html.includes(file) && !html.includes('filter:'), id);
+    assert.equal(itemArtSrc(id), file);
+    assert.ok(existsSync(fileURLToPath(new URL(`../${file}`, import.meta.url))), id);
+    assert.ok(hasIcon(id), id);
   }
-  const [donor, tint] = ITEMS[empyrean].artFrom;
-  assert.equal(donor, 'eternal_rounds');
-  assert.equal(itemArtSrc(empyrean), itemArtSrc(donor));
-  assert.ok(tint && itemIconSVG(empyrean, 24).includes(`filter:${tint}`));
-  assert.ok(hasIcon(empyrean));
 });
 
 test('the Codex switch, Daily revision and Report card show their painted badges, not emoji', () => {

@@ -15,7 +15,7 @@ import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
-import { EMPYREAN_LEVEL, EMPYREAN_TINT } from './tooltiers.js';
+import { EMPYREAN_LEVEL } from './tooltiers.js';
 
 export const OBJECTS = {
   // ---------------- Trees ----------------
@@ -121,14 +121,12 @@ export const OBJECTS = {
     name: 'Jelutong tree', label: 'Jelutong', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
     skill: 'woodcutting', level: 28, tool: 'axe', gives: 'jelutong_logs', xp: 63,
     lowChance: 0.23, highChance: 0.73, depleteChance: 0.12, respawn: 16,
-    borrow: 'gelam_tree', tint: 'hue-rotate(21deg) saturate(.9) brightness(1.04)',
     examine: 'A tall, pale-barked rainforest tree with light, even-grained wood. (Woodcutting 28)',
   },
   keruing_tree: {
     name: 'Keruing tree', label: 'Keruing', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
     skill: 'woodcutting', level: 82, tool: 'axe', gives: 'keruing_logs', xp: 275,
     lowChance: 0.07, highChance: 0.38, depleteChance: 0.06, respawn: 38,
-    borrow: 'tembusu', tint: 'hue-rotate(-24deg) saturate(1.18)',
     examine: 'Resin beads along the ridged trunk of this red hardwood. (Woodcutting 82)',
   },
   // ---- Endgame trees (Woodcutting 100-300) ----
@@ -181,7 +179,6 @@ export const OBJECTS = {
     name: 'Empyrean fig', label: 'Empyrean fig', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,
     skill: 'woodcutting', level: EMPYREAN_LEVEL, tool: 'axe', gives: 'empyrean_logs', xp: 1590,
     lowChance: 0.2, highChance: 0.6, depleteChance: 0.1, respawn: 12,
-    borrow: 'starfall_banyan', tint: EMPYREAN_TINT,
     examine: `A fig whose aerial roots catch violet light from the Rift. (Woodcutting ${EMPYREAN_LEVEL})`,
   },
 
@@ -301,14 +298,12 @@ export const OBJECTS = {
     name: 'Ochre clay bank', label: 'Ochre clay', type: 'rock', verb: 'Dig', emoji: '🪨', blocking: true,
     skill: 'mining', level: 12, tool: 'pickaxe', gives: 'ochre_clay', xp: 30,
     lowChance: 0.39, highChance: 0.89, depleteChance: 1, respawn: 5, ore: '#d98b4e',
-    borrow: 'clay_rock', tint: 'sepia(.5) saturate(1.65) brightness(1.12)',
     examine: 'A bank of warm orange clay that can be fired into bricks. (Mining 12)',
   },
   moonstone_vein: {
     name: 'Moonstone vein', label: 'Moonstone', type: 'rock', verb: 'Mine', emoji: '💎', blocking: true,
     skill: 'mining', level: 62, tool: 'pickaxe', gives: 'moonstone', xp: 149,
     lowChance: 0.14, highChance: 0.54, depleteChance: 1, respawn: 16, ore: '#bbc9fa',
-    borrow: 'quartz_rock', tint: 'hue-rotate(185deg) saturate(1.45) brightness(1.1)',
     examine: 'Pale quartz with seams of blue-sheened moonstone. (Mining 62)',
   },
   // ---- Endgame rocks (Mining 100-300) ----
@@ -359,7 +354,6 @@ export const OBJECTS = {
     name: 'Empyrean lode', label: 'Empyrean', type: 'rock', verb: 'Mine', emoji: '💠', blocking: true,
     skill: 'mining', level: EMPYREAN_LEVEL, tool: 'pickaxe', gives: 'empyrean_ore', xp: 385,
     lowChance: 0.2, highChance: 0.6, depleteChance: 1, respawn: 12, ore: '#b8a5ec',
-    borrow: 'eternal_lode', tint: EMPYREAN_TINT,
     examine: `Violet ore exposed high in the Celestial Peaks. (Mining ${EMPYREAN_LEVEL})`,
   },
 
@@ -832,9 +826,8 @@ export const OBJECTS = {
     examine: 'The way back out, to where you came in.',
   },
   // The heart of a run: the waves come for it, and the run ends when it falls.
-  // It wears the A-Worthy Monument's picture; it isn't a place to pray.
   gate_shrine: {
-    name: 'A-Worthy Shrine', label: 'Shrine', type: 'gate_shrine', art: 'obj-shrine', emoji: '⛩️', blocking: true,
+    name: 'A-Worthy Shrine', label: 'Shrine', type: 'gate_shrine', emoji: '⛩️', blocking: true,
     examine: 'The A-Worthy Shrine. The monsters of the gate want it broken; hold them off for as long as you can.',
   },
 
@@ -1187,19 +1180,19 @@ for (const { objId, sites, ...seam } of TRADE_MINERALS) {
     respawn: 8,
     examine: 'A bed of clay for the pottery wheel.' };
 }
-OBJECTS.rhu_tree = { ...OBJECTS.sea_apple_tree, name: 'Rhu tree', label: 'Rhu', borrow: 'sea_apple_tree',
-  tint: 'hue-rotate(-16deg) saturate(.65)', gives: 'rhu_logs', level: 46, xp: 117,
+OBJECTS.rhu_tree = { ...OBJECTS.sea_apple_tree, name: 'Rhu tree', label: 'Rhu',
+  gives: 'rhu_logs', level: 46, xp: 117,
   examine: 'A straight coastal tree with fine, needle-like branchlets. Its timber bends without splitting. (Woodcutting 46)' };
-OBJECTS.damar_tree = { ...OBJECTS.meranti_tree, name: 'Damar tree', label: 'Damar', borrow: 'meranti_tree',
-  tint: 'hue-rotate(15deg) saturate(.86)', gives: 'damar_logs', level: 118, xp: 825,
+OBJECTS.damar_tree = { ...OBJECTS.meranti_tree, name: 'Damar tree', label: 'Damar',
+  gives: 'damar_logs', level: 118, xp: 825,
   examine: 'Beads of amber resin cling to the trunk of this tall canopy tree. (Woodcutting 118)' };
-OBJECTS.brine_clay_seam = { ...OBJECTS.clay_rock, name: 'Brine clay seam', label: 'Brine clay', borrow: 'clay_rock',
-  tint: 'sepia(.32) brightness(.9)', gives: 'brine_clay', level: 57, xp: 68, ore: '#8a7058',
+OBJECTS.brine_clay_seam = { ...OBJECTS.clay_rock, name: 'Brine clay seam', label: 'Brine clay',
+  gives: 'brine_clay', level: 57, xp: 68, ore: '#8a7058',
   examine: 'Clay veined with salt from the high tide. It fires into salt-glaze jars. (Mining 57)' };
-OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam', label: 'Garnet', borrow: 'quartz_rock',
-  tint: 'sepia(.55) hue-rotate(-22deg) saturate(1.2)', gives: 'rough_mandai_garnet', level: 109, xp: 114, ore: '#87354c',
+OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam', label: 'Garnet',
+  gives: 'rough_mandai_garnet', level: 109, xp: 114, ore: '#87354c',
   examine: 'Small garnets glint dark red where iron-rich earth has weathered away. (Mining 109)' };
-OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry', borrow: 'oak',
+OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry',
   gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
 for (const [skill, { objId, name, verb }] of Object.entries(TRADE_WORKSHOPS)) {
   OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false,

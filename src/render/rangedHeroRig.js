@@ -9,11 +9,14 @@ import { exactWeapons } from './heldWeapons.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
 // be reviewed independently. All parts must load before replacing a portrait.
-// The Sniper borrows the Pistoler's parts until its own art arrives (same file names, sniper-*).
 export const RANGED_HERO_CLASSES = ['ranger', 'archer', 'sorcerer', 'wizard', 'pistoler', 'sniper', 'priest', 'zealot'];
 export const RANGED_HERO_PARTS = ['body', 'weapon', 'back', 'left', 'right', 'action'];
 const BODY_PARTS = ['body', 'left', 'right'];
-export const rangedHeroSrc = (classId, part) => `assets/creatures/hero/rig/${classId}-${part}.webp`;
+const SNIPER_REPAINTS = new Set(['weapon', 'back', 'action']);
+export function rangedHeroSrc(classId, part) {
+  const revision = classId === 'sniper' && SNIPER_REPAINTS.has(part) ? '?v=dec3-rifle' : '';
+  return `assets/creatures/hero/rig/${classId}-${part}.webp${revision}`;
+}
 // The weapon arm's shoulder, where the painted attack arms (heroAnimArt.js) hang.
 const SHOULDER = { archer: [4, -11], ranger: [4, -11], pistoler: [10, -10], sniper: [6, -10], wizard: [9, -11], sorcerer: [9, -11], priest: [13, -8.1], zealot: [14.7, -7.1] };
 // Rigs cut from a sheet with every part where it sits on the assembled hero (the
@@ -139,7 +142,7 @@ export function drawRangedHeroRig(ctx, opts = {}) {
   // The Zealot's censer swings on its own chain through an attack (censerSwing.js).
   const censer = classId === 'zealot' && anim?.id === 'censer';
   if (placed) { const b = placed.back; draw('back', b[0], b[1] + pose.breathe, b[2], b[3], -pose.step * 0.2 - pose.charge * 0.35 + (censer ? censerBackTurn(anim.u, anim.calm) : 0), b[4], b[5], arms); }
-  else if (!bow && !guns && !rifle) draw('back', -15, -10 + pose.breathe, 16, 12, -pose.step * 0.2 - pose.charge * 0.35, 12, 3, arms);
+  else if (!bow && !guns && classId !== 'sniper') draw('back', -15, -10 + pose.breathe, 16, 12, -pose.step * 0.2 - pose.charge * 0.35, 12, 3, arms);
   // The painted body can blink, flinch and cheer (heroAnimArt.js).
   if (!drawAnimBody(ctx, classId, opts, bx, by + pose.breathe, bw, bh)) draw('body', bx, by + pose.breathe, bw, bh);
   if (anim) drawHeroArm(ctx, anim, 'front', -11 + pose.breathe);
@@ -207,18 +210,19 @@ export function drawRangedHeroRig(ctx, opts = {}) {
     draw('back', -10, y, 15 + raised * 19, 11, (1 - raised) * (1.38 + pose.step * 0.18), 0, 5, 1 - drawn);
     draw('action', -10, y, 29, 16, 0, 0, 3, drawn);
   } else if (classId === 'sniper') {
-    // The long gun levels into a still aim, kicks up on the shot and flashes at
-    // the muzzle (the staff branch below never moved it: draw and release
-    // aren't charge and cast).
-    const y = -10 + pose.breathe;
+    const [x, shoulderY] = sh;
+    const y = shoulderY + pose.breathe;
     const angle = 0.3 + pose.draw * 1.0 - pose.release * 0.35 + pose.step * 0.12;
-    // The back hand reaches across to the fore-end, under the barrel.
-    const c = Math.cos(angle), s = Math.sin(angle), fx = 0.55 * 20 - 5, fy = 0.74 * 39 - 33;
-    const hx = 14 + fx * c - fy * s, hy = y + fx * s + fy * c + 1.5;
-    if (rifle) drawGripHand(ctx, classId, 'arm', -4, y - 2, hx, hy);
-    draw('weapon', 14, y, 20, 39, angle, 5, 33);
-    if (rifle) drawGripHand(ctx, classId, 'fist', 0, 0, hx, hy);
-    draw('action', 30, y - 9, 16, 10, 0, 2, 5, pose.release);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    // Registered points on the 143 × 240 painting, drawn at 20 × 39 around the mitten.
+    const foreX = 0.340 * 20 - 5, foreY = 0.599 * 39 - 33;
+    const handX = x + foreX * c - foreY * s, handY = y + foreX * s + foreY * c;
+    if (rifle) drawGripHand(ctx, classId, 'arm', -4, y - 2, handX, handY);
+    draw('weapon', x, y, 20, 39, angle, 5, 33);
+    if (rifle) drawGripHand(ctx, classId, 'fist', 0, 0, handX, handY);
+    const muzzleX = 0.444 * 20 - 5, muzzleY = 0.347 * 39 - 33;
+    draw('action', x + muzzleX * c - muzzleY * s, y + muzzleX * s + muzzleY * c,
+      16, 10, angle - 68 * Math.PI / 180, 0.5, 5, pose.release);
   } else if (placed) {
     // The orb is raised on the palm, the censer hangs from its chain: each is
     // lifted through the charge and swapped for the outstretched cast.

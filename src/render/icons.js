@@ -869,7 +869,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
 
   // SVG markup helpers (DOM use: inventory, equipment, skills, shops, tabs).
   // Items with sticker art render as an <img>; the rest stay inline vectors.
-  const briefcaseArtRevision = '?v=top-secret-briefcase';
+  const briefcaseArtRevision = '?v=dec3-briefcases';
   // The six job classes' December repaints (PRF-2C to PRF-4D): their boss
   // signature weapons and their free-standing ability and spell stickers get
   // a fresh URL, so returning players don't keep the cached medallions.
@@ -881,8 +881,15 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'series_a', 'sponsored_content', 'synergy', 'viewing_by_appointment',
   ].map((id) => `ability-${id}`).concat(['chart', 'circleback', 'coldcall', 'dividend', 'fineprint', 'lastemail', 'offline', 'quicksync']
     .map((id) => `spell-${id}_strike`)));
-  const artQuery = (file) => (DEC_STICKERS.has(file) || (file.startsWith('item-sig_') && DEC_JOBS.some((c) => file.endsWith(`_${c}`))) ? '?v=dec-repaint' : '');
-  const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : '';
+  const JOB_METAL_FILES = new Set(['dragon', 'obsidian', 'celestial', 'eternal'].flatMap((tier) =>
+    ['barber_shears', 'flower_basket', 'first_aid_kit', 'rescue_net', 'rescue_hose', 'patrol_baton',
+      'service_spanner', 'steering_wheel', 'service_carbine', 'folding_umbrella'].map((weapon) => `item-${tier}_${weapon}`)));
+  const artQuery = (file) => {
+    if (JOB_METAL_FILES.has(file)) return '?v=dec3-metals';
+    return DEC_STICKERS.has(file) || (file.startsWith('item-sig_') && DEC_JOBS.some((c) => file.endsWith(`_${c}`)))
+      ? '?v=dec-repaint' : '';
+  };
+  const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : artQuery(`item-${id}`);
   // Page-relative in a browser: the published site bundles this module into
   // js/ (tools/build-site.mjs), where a module-relative path would miss.
   // Headless (tests) there is no page, so it stays module-relative.
@@ -920,6 +927,29 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    // Herbs, fibres, papers and teas (IC-65).
+    'sea_purslane', 'saltgrass_fibre', 'glade_ginger', 'lemon_myrtle_leaf', 'rattan_fibre',
+    'torch_lily_petal', 'rush_fibre', 'silverleaf', 'silverreed', 'cloud_ginger_root',
+    'star_sedge', 'dawnfern_frond', 'dawn_silk', 'rattan_paper', 'rush_paper',
+    'silverreed_paper', 'star_sedge_paper', 'dawn_silk_paper', 'changi_ink_paper', 'damar_glade_tea',
+    'lemon_myrtle_tea', 'finger_lime_tea', 'silverleaf_tea', 'sunfruit_tea',
+    // Local ingredients, dishes and crops (IC-66).
+    'dawn_lily_tea', 'changi_salt_jar', 'red_rice_seed', 'red_rice', 'finger_lime_seed',
+    'finger_lime', 'sunfruit_seed', 'sunfruit', 'dawn_lily_seed', 'dawn_lily',
+    'grilled_crescent_grunter', 'grilled_longfin_squid', 'grilled_tiger_barb', 'steamed_sand_whiting', 'ubin_grunter_rice',
+    'changi_purslane_squid', 'myrtle_quail_rice', 'raw_quail', 'mandai_prospectors_infusion', 'civet_trail_tonic',
+    'sunbird_draught', 'empyrean_elixir', 'reef_squid_ink', 'civet_fur',
+    // Timber, minerals and gathered materials (IC-67).
+    'rhu_logs', 'damar_logs', 'simpoh_logs', 'nyatoh_logs', 'jelutong_logs',
+    'keruing_logs', 'empyrean_logs', 'empyrean_ash', 'shale', 'quartzite',
+    'ochre_clay', 'moonstone', 'brine_clay', 'kiln_clay', 'empyrean_ore',
+    'empyrean_bar', 'rough_mandai_garnet', 'polished_mandai_garnet', 'damar_resin', 'prism_glass',
+    'glazed_tile_fragment', 'pistol_shrimp_shell', 'flying_frog_membrane', 'sunbird_feather',
+    // Equipment, ammunition and gathering tools (IC-68).
+    'simurgh_pinions', 'weathered_net_cord', 'rhu_shortbow', 'damar_resin_wand', 'mandai_canopy_ring',
+    'moonstone_ring', 'empyrean_arrow', 'empyrean_rounds', 'empyrean_trowel', 'empyrean_axe',
+    'empyrean_pickaxe', 'empyrean_rod', 'empyrean_harpoon', 'empyrean_snare', 'empyrean_net',
+    'empyrean_lobster_pot',
     // Enchanting's painted stickers (IC-45 to IC-49; the Empyrean glyphs and charms, IC-63 and IC-64).
     ...Object.keys(enchantItems()),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand',   // IC-64
@@ -1182,7 +1212,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
   // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
-  export const itemArtSrc = (id) => (ITEM_ART.has(id) ? `assets/icons/item-${id}.webp${artQuery(`item-${id}`)}` : borrowedArt(id) ? `assets/icons/item-${borrowedArt(id).file}.webp` : null);
+  export function itemArtSrc(id) {
+    const source = ITEM_ART.has(id) ? id : borrowedArt(id)?.file;
+    return source ? `assets/icons/item-${source}.webp${itemArtRevision(source)}` : null;
+  }
   const artImg = (file, size, cls, filter, revision = '') => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp${revision || artQuery(file)}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
@@ -1358,13 +1391,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     if (typeof Image === 'undefined') { _imgCache[id] = null; return null; }
     if (ITEM_ART.has(id)) {
       const img = new Image();
-      img.src = itemArtSrc(id) + itemArtRevision(id);
+      img.src = itemArtSrc(id);
       _imgCache[id] = img;
       return img;
     }
     if (borrowedArt(id)) {
       const img = new Image();
-      img.src = itemArtSrc(id) + itemArtRevision(borrowedArt(id).file);
+      img.src = itemArtSrc(id);
       img.tint = borrowedArt(id).tint;   // drawGroundItem applies it, so borrowed stickers keep their colour on the ground
       _imgCache[id] = img;
       return img;

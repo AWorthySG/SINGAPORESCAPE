@@ -299,7 +299,6 @@ export const HUNT = {
     gives: [{ id: 'squirrel_pelt' }], color: '#a8743a', examine: 'A box trap baited for plantain squirrels.' },
   quail_covey: { name: 'Quail covey', level: 18, xp: 66, lowChance: 0.32, highChance: 0.88, depleteChance: 0.15, respawn: 11,
     gives: [{ id: 'raw_quail' }, { id: 'feather', min: 2, max: 5 }], color: '#a4895c',
-    art: 'obj-bird_snare', tint: 'hue-rotate(12deg) saturate(.75)',
     examine: 'Quail have left little tunnels through the grasses.' },
   lizard_snare: { name: 'Lizard snare', level: 25, xp: 80, lowChance: 0.3, highChance: 0.85, depleteChance: 0.15, respawn: 12,
     gives: [{ id: 'lizard_skin' }], color: '#7a9a4a', examine: 'A noose snare by a sunny rock where lizards bask.' },
@@ -310,7 +309,7 @@ export const HUNT = {
   python_trap: { name: 'Python trap', level: 70, xp: 230, lowChance: 0.18, highChance: 0.7, depleteChance: 0.15, respawn: 18,
     gives: [{ id: 'python_skin' }], color: '#8a7a4a', examine: 'A sturdy cage by the riverbank.' },
   civet_trail: { name: 'Civet trail', level: 80, xp: 278, lowChance: 0.16, highChance: 0.68, depleteChance: 0.14, respawn: 18,
-    gives: [{ id: 'civet_fur' }], color: '#8a8d71', art: 'obj-tiger_trail', tint: 'saturate(.45) hue-rotate(18deg)',
+    gives: [{ id: 'civet_fur' }], color: '#8a8d71',
     examine: 'Small prints circle the fruit trees. Civets leave tufts of fur on the low branches.' },
   // Crocodile, hornbill and qilin spring more often and reset faster than the
   // traps below them, so each tier out-earns the last an hour (the qilin trail
@@ -346,13 +345,13 @@ export const HUNT = {
     gives: [{ id: 'naga_scale' }], color: '#3ab08a',
     examine: 'A wide, winding track in the sand, leading down to the haunted shore.' },
   sunbird_nest: { name: 'Sunbird nest', level: 275, xp: 2090, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
-    gives: [{ id: 'sunbird_feather' }], color: '#f6a24a', art: 'obj-garuda_nest', tint: 'hue-rotate(145deg) saturate(1.18)',
+    gives: [{ id: 'sunbird_feather' }], color: '#f6a24a',
     examine: 'A pendulous nest that glows at daybreak. A few bright feathers have fallen from it.' },
   phoenix_roost: { name: 'Phoenix roost', level: 300, xp: 2450, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
     gives: [{ id: 'phoenix_ember' }], color: '#ff7a2a',
     examine: 'A scorched ring of stones where a phoenix comes to rest. Still warm.' },
   simurgh_perch: { name: 'Simurgh perch', level: EMPYREAN_LEVEL, xp: 3450, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
-    gives: [{ id: 'simurgh_pinions' }], color: '#ffd0ab', art: 'obj-phoenix_roost', tint: 'hue-rotate(-57deg) saturate(.88) brightness(1.15)',
+    gives: [{ id: 'simurgh_pinions' }], color: '#ffd0ab',
     examine: 'Iridescent flight feathers catch the light where the simurgh rests above the clouds.' },
 };
 
