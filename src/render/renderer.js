@@ -2272,7 +2272,35 @@ export class Renderer {
     // Aiming a skill (dragging off its button): an arrow on the ground the way
     // it's pointed, and a ring on the foe it will go for.
     const aim = game.aim;
-    if (aim && aim.dir && game.player.alive) {
+    // An aimed area skill: an arrow to the spot, and a gold ring the size of
+    // the area on the ground there.
+    if (aim && aim.spot && game.player.alive) {
+      const c = game.player.renderCenter();
+      const sx = c.x - ox, sy = c.y - oy + 8;
+      const px = aim.spot.x * TILE + TILE / 2 - ox, py = aim.spot.y * TILE + TILE / 2 - oy - tileLift(game.world?.relief, aim.spot.x, aim.spot.y);
+      const r = ((aim.radius || 3) + 0.5) * TILE;
+      ctx.save();
+      const d = Math.hypot(px - sx, py - sy);
+      if (d > 24 && !drawAimArrow(ctx, sx, sy, px, py, 22)) {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,214,120,0.9)'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(px, py); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,214,120,0.16)';
+      ctx.strokeStyle = 'rgba(245,184,46,0.95)'; ctx.lineWidth = 3;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath(); ctx.ellipse(px, py, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      const foe = aim.foe && aim.foe.alive ? aim.foe : null;
+      if (foe) {
+        const fc = foe.renderCenter(), fsc = foe.def.scale || 1;
+        if (!drawMarker(ctx, 'aim-ring', fc.x - ox, fc.y - oy + 12 * fsc, 38 * fsc)) {
+          ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(fc.x - ox, fc.y - oy + 12 * fsc, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (aim && aim.dir && game.player.alive) {
       const c = game.player.renderCenter();
       const sx = c.x - ox, sy = c.y - oy + 8;
       const len = Math.min(10, Math.max(4, game.attackRange())) * TILE;

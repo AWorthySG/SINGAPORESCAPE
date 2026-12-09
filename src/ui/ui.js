@@ -618,6 +618,7 @@ export class UI {
   _bindSkillAim(btn, ab) {
     const g = this.game;
     const AIM_PX = 16;
+    const AIM_FAR_PX = 110;   // an aimed area skill: drag this much past AIM_PX to reach as far as you can
     let start = null;
     const cancelEl = document.getElementById('aim-cancel');
     const overCancel = (e) => {
@@ -642,12 +643,19 @@ export class UI {
       cancelEl?.classList.toggle('hot', hot);
       if (hot) { g.aim = { dir: null, cancel: true }; return; }
       const dir = { x: dx / d, y: dy / d };
+      // An aimed area skill: how far you drag is how far out it lands.
+      if (ab.groundAim) {
+        const spot = g.aimSpot(dir, (d - AIM_PX) / AIM_FAR_PX);
+        g.aim = { dir, spot, radius: ab.aoe || 3, foe: g.foeNearSpot(spot, ab.aoe || 3) };
+        return;
+      }
       g.aim = { dir, foe: g.nearestFoe(dir) };
     });
     btn.addEventListener('pointerup', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
       if (!start.aiming) g.useSkillAt(ab.id);                          // a plain tap
+      else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot({ x: dx / d, y: dy / d }, (d - AIM_PX) / AIM_FAR_PX));
       else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, { x: dx / d, y: dy / d });
       end();                                                             // dragged back: cancelled
     });

@@ -83,6 +83,8 @@ export const EXECUTE_BELOW = 0.35;
 //           at you, before your guard softens it, is dealt straight back.
 export const SUNDER_TICKS = 10;
 // More fields for the classes that came later (Game.activateAbility and friends):
+//   groundAim: an area ultimate aimed at a spot on the ground, not a foe
+//     (Game.aimSkillAt); its area is centred on that spot.
 //   chi       a Monk's Chi gained when the skill is used (monk.js; 10 makes it overflow)
 //   faith     that share of the Faith bar at once (a full bar fires the Faith Burst by itself)
 //   bless     (in a buff) every blessing's bonus counts that share more: Strength, Magic,
@@ -227,7 +229,8 @@ const CLASS_ABILITIES = [
   { ...Z, id: 'golden_cane', cls: 'merchant', mode: 'ranged', name: 'Gold Rush', icon: '🪙', hits: 2, dmgMul: 1.05, lifesteal: 0.12, desc: 'Fling two fistfuls of gold at once (~1.05x each), healing 12% of the damage.' },
   { ...BF, id: 'hire_bodyguards', cls: 'merchant', mode: 'ranged', name: 'Hire Bodyguards', icon: '🤝', summon: 3, buff: { dmg: 0.3 }, strike: { hits: 2, dmgMul: 1.05 }, desc: 'A signing bonus of coins in their face (two ~1.05x throws) at once, three A-Worthlings called in and +30% damage for 9s, for you and your whole crew.' },
   { ...C, id: 'pay_off', cls: 'merchant', mode: 'ranged', name: 'Pay Them Off', icon: '💰', kind: 'buff', ticks: 10, buff: { dmg: 0.35, critDmg: 30, haste: 30 }, strike: { dmgMul: 1.4, stun: 2 }, desc: 'Pay the whole crew a bonus: you, your A-Worthlings and your mercenaries deal +35% damage with +30% crit damage and +30% attack speed for 6s, and your next throw (~1.4x) leaves the foe counting coins (stunned).' },
-  { ...B, id: 'hostile_takeover', cls: 'merchant', mode: 'ranged', name: 'Hostile Takeover', icon: '📈', dmgMul: 4.6, guaranteed: true, instant: true, summon: 4, desc: 'Ultimate: a heavy shower of coins (~4.6x) and four A-Worthlings join the fight.' },
+  // (The id stays hostile_takeover, its old name, so saves and bars keep it.)
+  { ...B, id: 'hostile_takeover', cls: 'merchant', mode: 'ranged', name: 'More Money More Money', icon: '📈', dmgMul: 4.6, guaranteed: true, instant: true, summon: 4, groundAim: true, desc: 'Ultimate: make it rain where you choose (drag the button to aim, or point with the mouse and press the key): a heavy shower of coins (~4.6x) on the foe nearest that spot, and four A-Worthlings join the fight.' },
   // Archer: shortbows. Builds a little with every arrow.
   { ...Z, id: 'quick_volley', cls: 'archer', mode: 'ranged', name: 'Quick Volley', icon: '🏹', build: 10, hits: 2, dmgMul: 0.9, desc: 'Loose two arrows at once (~0.9x each).' },
   { ...BF, id: 'eagle_eye', cls: 'archer', mode: 'ranged', name: 'Eagle Eye', icon: '🦅', buff: { haste: 60, crit: 0.1 }, strike: { hits: 2, dmgMul: 0.92, guaranteed: true }, desc: 'Sharp eyes: a heavy pair of arrows (~0.92x each) at once, then +60% attack speed and +10% crit chance for 9s.' },
@@ -391,7 +394,7 @@ for (const a of ABILITIES) {
   // to whole ticks, with a minimum of one tick.
   const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
   a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
-  if (a.key === 'B' && a.kind === 'attack' && !a.sweep) { a.aoe = AOE_TILES; a.desc += ` Hits every monster within ${AOE_TILES} tiles of the target too.`; }
+  if (a.key === 'B' && a.kind === 'attack' && !a.sweep) { a.aoe = AOE_TILES; a.desc += ` Hits every monster within ${AOE_TILES} tiles of ${a.groundAim ? 'that spot' : 'the target'} too.`; }
 }
 
 export const ABILITY_BY_ID = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));

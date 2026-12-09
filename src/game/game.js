@@ -2786,7 +2786,57 @@ export class Game {
   /** Hotkey entry point: Z/X/C/V/B resolve against the current weapon's set. */
   activateAbilityKey(key) {
     const ab = this.currentAbilities().find((a) => a.key.toLowerCase() === String(key).toLowerCase());
-    if (ab) this.requestAbility(ab);
+    if (!ab) return;
+    // An aimed area skill lands on the tile under the mouse, when it's over the map.
+    const inp = this.input;
+    if (ab.groundAim && inp?.inside && this.camera?.screenToTile) {
+      const t = this.camera.screenToTile(inp.mx, inp.my, this.world.relief);
+      if (this.foeNearSpot(t, ab.aoe)) { this.aimSkillAt(ab.id, t); return; }
+    }
+    this._aimSpot = null;
+    this.requestAbility(ab);
+  }
+
+  /** Where a skill dragged off its button lands: `frac` of the way (0 to 1) along
+   *  `dir` to the edge of your reach, at least a tile out. */
+  aimSpot(dir, frac) {
+    const p = this.player, reach = Math.min(10, Math.max(4, this.attackRange()));
+    const dist = Math.max(1, Math.min(1, Math.max(0, frac)) * reach);
+    return { x: Math.round(p.fx + dir.x * dist), y: Math.round(p.fy + dir.y * dist) };
+  }
+
+  /** The foe nearest a spot, within `radius` tiles of it (chebyshev), or null. */
+  foeNearSpot(spot, radius = 3) {
+    const p = this.player;
+    let best = null, bd = Infinity;
+    for (const n of this.nearbyNpcs()) {
+      if (!n.alive || !n.attackable || n.ally || n.hp <= 0) continue;
+      if (n.def.fixed && n.target !== p && p.action?.npc !== n) continue;
+      const d = chebyshev(n.x, n.y, spot.x, spot.y);
+      if (d <= radius && d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+
+  /** An aimed area skill (the Merchant's More Money More Money): it goes for
+   *  the foe nearest the spot, and its area is centred on the spot itself. */
+  aimSkillAt(id, spot) {
+    const ab = ABILITY_BY_ID[id];
+    if (!ab || !this.player.alive) return;
+    const foe = this.foeNearSpot(spot, ab.aoe || 3);
+    if (!foe) { this.msg('There is nothing there to hit.', 'system'); return; }
+    this._aimSpot = { id, x: spot.x, y: spot.y, tick: this.tickCount };
+    const a = this.player.action;
+    const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
+    let switched = false;
+    if (foe !== cur) {
+      switched = this.attackNpc(foe, { swingNow: false });
+      if (switched) this.cancelQueuedAbility();
+    }
+    // Already waiting to fire: it now lands on the new spot (asking again would cancel it).
+    if (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id) return;
+    this.requestAbility(ab);
+    if (switched) this._combatBeat(0);
   }
 
   requestAbility(ab) {
@@ -3164,6 +3214,11 @@ export class Game {
       + (this._castElement ? ELEMENTS[this._castElement].crit || 0 : 0);   // Wind's Gale
     const critCh = ab?.crit || signature?.crit ? 1 : critChance(lvl, gb.crit) + critRest + (mainPassive?.crit || 0);
     this._abAoe = ab?.aoe || 0;   // an ultimate's area: everything this close to the target is hit too
+    // ...or this close to the spot an aimed one was aimed at (aimSkillAt), if it
+    // was aimed lately; a spot is used once.
+    const spot = ab?.groundAim && this._aimSpot?.id === ab.id && this.tickCount - this._aimSpot.tick <= 12 ? this._aimSpot : null;
+    this._abAoeAt = spot;
+    if (ab) this._aimSpot = null;
     this._sigAoe = signature?.aoe || 0;
     noteAbility(this, ab || signature);   // a flourish over the first foe it hits (juice.js)
     // A dual wielder's off-hand blow: its own weapon's damage stats and crit
@@ -3624,14 +3679,16 @@ export class Game {
    *  main hand's pre-crit damage wherever the class ability did not hit. */
   _abilityAoe(target, raw, mode, signatureRaw = raw, swept = null, quiz = null) {
     const ability = this._abAoe, signature = this._sigAoe;
+    const at = this._abAoeAt || target;   // an aimed skill's spot, or the target
     this._abAoe = this._sigAoe = 0;
+    this._abAoeAt = null;
     const radius = Math.max(ability || 0, signature || 0);
     if (!radius || raw <= 0) return;
     const p = this.player, m = this.combatXpMult();
     let papers = 0;
     for (const o of this.nearbyNpcs()) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
-      const distance = chebyshev(o.x, o.y, target.x, target.y);
+      const distance = chebyshev(o.x, o.y, at.x, at.y);
       if (distance > radius || swept?.includes(o)) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
       const damage = ability && distance <= ability ? raw : signatureRaw * 0.45;
@@ -9228,6 +9285,7 @@ export class Game {
     if (!ab) return;
     if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
     let switched = false;
+    this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
     if (ab.kind === 'attack' && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
