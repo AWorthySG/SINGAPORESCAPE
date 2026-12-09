@@ -130,7 +130,7 @@ test('all Baby A-Worthling portraits update for returning players', async () => 
   for (const { id } of CLASSES) {
     const path = `assets/creatures/hero/${id}.webp`;
     const portrait = heroArtSrc(id);
-    assert.equal(portrait, path + '?v=baby-aworthling');
+    assert.equal(portrait, path + `?v=${{ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling'}`);
     seed(path);
     setOffline(true);
     assert.equal(await request(portrait), previous);

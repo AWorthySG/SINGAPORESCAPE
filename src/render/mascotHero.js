@@ -18,7 +18,11 @@ export function mascotBodySrc(classId, rear = false) {
 
 // Repainted mascots load from a fresh URL, so returning players don't keep
 // the cached outfit (the Founder's grey hoodie, December 2026).
-const MASCOT_REVISIONS = { startup_founder: '?v=grey-hoodie' };
+const MASCOT_REVISIONS = { startup_founder: '?v=grey-hoodie', dancer: '?v=long-hair' };
+// Long hair painted past the egg's sides widens a picture by this many pixels
+// each side (the Dancer's, December 2026). Hands and feet still go where the
+// egg itself puts them.
+const MASCOT_SIDE_HAIR = { dancer: 18 };
 
 function loadMascotImage(src) {
   if (!src || typeof Image === 'undefined') return null;
@@ -67,9 +71,10 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const walk = heroWalk(gait, calm);
   const scale = Math.min(51 / body.naturalHeight, 49 / body.naturalWidth);
   const w = body.naturalWidth * scale, h = body.naturalHeight * scale;
+  const egg = w - 2 * (MASCOT_SIDE_HAIR[opts.jobClass] || 0) * scale;
   const bottom = feet - 3.9, x = -w / 2, y = bottom - h;
   const stride = calm ? 0.5 : 0.85;
-  const footX = Math.min(w * .17, h * .11);
+  const footX = Math.min(egg * .17, h * .11);
   const flipFlop = opts.jobClass === 'fisher' ? loadMascotImage(FISHER_FLIP_FLOP_ART) : null;
   paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, flipFlop);
   paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, flipFlop);
@@ -81,7 +86,7 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   if (!rear && opts.jobClass === 'fisher') drawFisherVest(ctx, x, y, w, h, face, FISHER_PATCH);
   if (!rear && opts.jobClass === 'civil_servant') drawCivilServantShirt(ctx, x, y, w, h, face, CIVIL_POCKET);
   if (rear) ctx.scale(-1, 1);
-  const gripX = Math.min(w * .38, h * .25), gripY = bottom - h * .37;
+  const gripX = Math.min(egg * .38, h * .25), gripY = bottom - h * .37;
   // At the start of a work turn, keep the rear grip until the front comes into view.
   const hands = rear && (anim?.kind === 'skill' || anim?.ch?.mix > .01) ? null : anim;
   drawEquippedArms(ctx, { ...opts, anim: hands, mascot: true, mascotFace: rear ? -face : face }, gripX, gripY, -gripX, gripY);
