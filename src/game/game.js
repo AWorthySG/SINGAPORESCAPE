@@ -7550,8 +7550,12 @@ export class Game {
   }
 
   /** Put on gear with the strongest fully upgraded stats for the given purpose.
-   *  Returns how many pieces were equipped. */
-  equipBest(purpose) {
+   *  Returns how many pieces were equipped. With no purpose (the key, the quick
+   *  bar, What next) it plans for 'general', as the Gear tab's button does: the
+   *  full plan weighs every weapon type your class wields, its secondary
+   *  included, and both hands together. (The old quick pass only ever kept the
+   *  type in hand, so a Wizard never took up a better orb.) */
+  equipBest(purpose = 'general') {
     const before = wornSnapshot(this.equipment);
     applyBestGear(this, purpose);
     const changes = wornChanges(before, wornSnapshot(this.equipment));

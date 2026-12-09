@@ -67,10 +67,20 @@ export function pickGain(game, s, basis = 'potential') {
 export function wouldWear(game, s, basis) {
   if ((pickGain(game, s, basis)?.rank || 0) > 0) return true;
   const eq = game.equipment, main = eq.get('weapon');
-  if (basis === 'current' || !s || !canDualPair(s.id, main, game.jobClass) || !game._canEquipNow?.(s.id)) return false;
-  const hands = dualHandPlan(game);
-  return ['weapon', 'shield'].some((slot) => hands[slot] && pieceKey(hands[slot]) === pieceKey(s)
-    && (hands[slot].id !== eq.get(slot) || (hands[slot].q || null) !== eq.qualityIn(slot)));
+  if (basis === 'current' || !s || !game._canEquipNow?.(s.id)) return false;
+  const hand = getItem(s.id).equip?.slot;
+  if (hand !== 'weapon' && hand !== 'shield') return false;
+  const wears = (hands, changed) => ['weapon', 'shield'].some((slot) => hands[slot] && pieceKey(hands[slot]) === pieceKey(s) && changed(slot));
+  if (canDualPair(s.id, main, game.jobClass)) {
+    const hands = dualHandPlan(game);
+    if (wears(hands, (slot) => hands[slot].id !== eq.get(slot) || (hands[slot].q || null) !== eq.qualityIn(slot))) return true;
+  }
+  // Your class's other weapon type (a Wizard's orb, a Priest's censer): pickGain
+  // keeps the type in hand, so ask Equip best's full plan, which weighs both
+  // hands and every type you wield. That keeps a better one safe from bulk salvage.
+  if (!game.jobClass) return false;
+  const plan = purposeGearPlan(game, 'general');
+  return wears(plan.gear, (slot) => plan.slots.has(slot));
 }
 
 /** Equip armour one slot at a time, then choose both hands together for a
