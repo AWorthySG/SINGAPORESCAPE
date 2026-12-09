@@ -429,6 +429,46 @@
   text-overflow: ellipsis;
 }
 
+/* Bag squares read at a glance (the owner's screenshot): the ▲/▼ arrow sat in
+   the same bottom-right corner as the stack number and hid it, and the
+   mastery/refine badge (EX, AS, ★15) covered the top of a small icon. Bigger
+   squares and icons, and each marker in a corner of its own: mastery and
+   refine top left, the arrow top right, the stack number bottom right (bold,
+   with a light rim), quality and glyphs bottom left as before. */
+#game-root #sidepanel { --bag-cell: 62px; }
+#game-root #sidepanel.menu-big { --bag-cell: 70px; }
+#game-root #sidepanel #inventory-grid .inv-slot .icon > :is(img, svg) {
+  width: calc(var(--bag-cell) * 0.64);
+  height: calc(var(--bag-cell) * 0.64);
+  object-fit: contain;
+}
+#game-root #sidepanel #inventory-grid .inv-slot .up-badge {
+  inset: 2px auto auto 2px;
+  z-index: 2;
+  max-width: calc(100% - 22px);
+  padding: 1px 3px;
+  border-width: 1px;
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+#game-root #sidepanel #inventory-grid .inv-slot :is(.gear-up, .gear-down) {
+  inset: 2px 2px auto auto;
+  z-index: 2;
+  padding: 1px 3px;
+  font-size: 10px;
+}
+#game-root #sidepanel #inventory-grid .inv-slot .qty {
+  z-index: 3;
+  padding: 1px 5px;
+  border: 1.5px solid #fff8e9;
+  font-size: max(12px, var(--fs-cap));
+  font-weight: 900;
+  box-shadow: 0 1px 2px #203b4466;
+}
+
 #game-root #inventory-empty {
   margin: 10px 0;
   padding: 12px 8px;
