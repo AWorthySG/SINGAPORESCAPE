@@ -709,7 +709,7 @@ const TOWNSFOLK = {
   mercenary_bruiser: { name: 'Bruiser', level: 0, attackable: false, wander: 0, examine: 'All muscle, paid by the hour.' },
   mercenary_spear_guard: { name: 'Spear guard', level: 0, attackable: false, wander: 0, examine: 'Keeps trouble a spear\u2019s length away.' },
   mercenary_duellist: { name: 'Duellist', level: 0, attackable: false, wander: 0, examine: 'Quick, sharp and expensive.' },
-  aworthling: { name: 'A-Worthling', level: 0, attackable: false, wander: 0, examine: 'A shimmering mirror image of the Merchant.' },
+  aworthling: { name: 'A-Worthling', level: 0, attackable: false, wander: 0, examine: 'A pint-sized copy of the Merchant, coin purse and all.' },
   // An Arena duel's ghost (src/game/arena.js): each duel fills in its owner's
   // name, life and damage and makes it attackable. Not attackable here, so it
   // stays out of the Codex.

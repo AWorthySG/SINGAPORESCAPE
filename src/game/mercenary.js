@@ -28,6 +28,10 @@ export const MERGE_AT = MAX_FOLLOWERS;
 export const MERGE_TO = MAX_FOLLOWERS / 2;  // ...until this many are left
 export const MAX_MERCS = 3;               // hired mercenaries on contract at once
 export const SPLIT_CHANCE = 0.25;         // per A-Worthling swing: a smaller A-Worthling splits off
+// ...and, fighting or not, each A-Worthling has this chance every tick to split
+// off another (the owner's ask: they always have a passive chance to spawn).
+// About one every 15s each; the MAX_FOLLOWERS power cap still holds.
+export const PASSIVE_SPLIT_CHANCE = 0.04;
 export const FOLLOWER_SHARE = 0.25;       // of the Merchant's melee damage
 export const MERC_SHARE = 0.5;            // a mercenary hits for half the Merchant's melee damage (at least its hired power)
 // The Merchant is the strongest class by design (the owner's call): money talks.
@@ -59,7 +63,9 @@ const ALLY_RANGE = SEEK;                  // allies throw coins at anything they
 const STAY_NEAR = 3;                      // they stand within this of the Merchant (no walking)
 const LEASH = 14;                         // allies don't chase further than this from the Merchant
 const CATCH_UP = 24;                      // further than this from the Merchant (a teleport, the MRT): jump back to them
-const MERC_KINDS = ['mercenary_sellsword', 'mercenary_bruiser', 'mercenary_spear_guard', 'mercenary_duellist'];
+// Every mercenary wears the same look (the owner's call: one common sprite), so
+// a hired blade is told apart from townsfolk at a glance. Only the names vary.
+const MERC_KIND = 'mercenary_sellsword';
 const MERC_NAMES = ['Ah Seng the Sellsword', 'Siti Steelhand', 'Big Raju', 'Old Tan', 'Mei the Blade', 'Kumar Ironjaw', 'Lim the Lancer', 'Farah Quickstep'];
 
 /** What one mercenary costs to hire: more as the Merchant grows. */
@@ -85,7 +91,7 @@ export function hire(game) {
   const spot = game._nearestFree(p.x + 1, p.y);
   if (!spot) return null;
   game.inventory.remove('coins', cost);
-  const m = game.spawnNpc(MERC_KINDS[Math.floor(Math.random() * MERC_KINDS.length)], spot.x, spot.y, { temporary: true, wander: 0 });
+  const m = game.spawnNpc(MERC_KIND, spot.x, spot.y, { temporary: true, wander: 0 });
   m.ally = true;
   // Name and attackability come from the definition (a mercenary's look, a fighter's name).
   m.def = { ...m.def, name: MERC_NAMES[Math.floor(Math.random() * MERC_NAMES.length)], role: null, attackable: false, dialogue: null };
@@ -98,7 +104,8 @@ export function hire(game) {
   return m;
 }
 
-/** A Merchant attack may call up an A-Worthling (a mirror image of the Merchant). */
+/** A Merchant attack may call up an A-Worthling (a mirror image of the Merchant,
+ *  drawn as a smaller copy of your own hero: see renderer.js). */
 export function onMerchantAttack(game) {
   if (game.jobClass !== 'merchant' || Math.random() >= FOLLOWER_CHANCE) return null;
   return spawnFollower(game);
@@ -209,6 +216,7 @@ export function mercTick(game, m) {
     return;
   }
   if (!p.alive) return;
+  if (m.follower && Math.random() < PASSIVE_SPLIT_CHANCE) spawnFollower(game, m);
   // Left far behind (the Merchant teleported or rode the MRT): jump to them.
   if (chebyshev(m.x, m.y, p.x, p.y) > CATCH_UP) {
     const spot = game._nearestFree(p.x, p.y + 1);
@@ -226,10 +234,12 @@ export function mercTick(game, m) {
   if (target) {
     if (chebyshev(m.x, m.y, target.x, target.y) <= ALLY_RANGE) {
       m.stop?.();
-      // Allies swing exactly as fast as the Merchant: a weapon speed of N combat
+      // Allies swing exactly as fast as the Merchant: an attack interval of N combat
       // beats (0.3s each) means 2/N swings per 0.6s tick, the remainder carried over.
+      // The Merchant's interval, so its haste (a skill's buff, a haste brew,
+      // Agility, Dexterity, Gale glyphs) speeds its allies up too.
       // No cap: past 6 swings a tick, each swing stands for a volley (damage multiplied to match).
-      const rate = (TICK_MS / COMBAT_BEAT_MS) / Math.max(1e-9, game.equipment.weaponSpeed());
+      const rate = (TICK_MS / COMBAT_BEAT_MS) / Math.max(1e-9, game.attackInterval());
       const volley = Math.max(1, rate / 6);
       m.swingAcc = Math.min(6, (m.swingAcc || 0) + rate / volley);
       game._swingToward(m, target);
@@ -294,9 +304,13 @@ function merchantMax(game, def) {
   // nearly twice the damage with one. So allies hit for the cane's scale, cut
   // again by how much harder the weapon in hand hits (no change with a cane).
   const k = WEAPON_DMG_MULT.cane / weaponDmgMult(game.equipment);
+  // The Merchant's active buffs count for its allies as well (the owner's ask):
+  // a skill's damage buff (Hire Bodyguards, Pay Them Off) and its blessings.
+  const ranged = game.combatMode() === 'ranged', pm = game.prayerMult?.();
   const pct = (1 + (gb.atkPct || 0) / 100) * (1 + (perk.dmg || 0) + (def?.boss ? (perk.boss || 0) + (gb.bossDmg || 0) / 100 : 0)) * k * k
-    * merchantPower(game) * CLASS_POWER;   // allies share the Merchant's class power (and every class's x1.2)
-  if (game.combatMode() === 'ranged') {
+    * merchantPower(game) * CLASS_POWER   // allies share the Merchant's class power (and every class's x1.2)
+    * (1 + (game.buffMod?.('dmg') || 0)) * (pm ? (ranged ? pm.ranged : pm.str) : 1);
+  if (ranged) {
     const w = game.equipment.get('weapon');
     const str = w ? Math.floor((getItem(w).equip?.bonuses?.ranged || 0) / 3) : 0;
     return Math.round(playerRangedVsNpc(game.skills, game.equipment, game.player.rangedStyle, def, str).max * pct);
@@ -304,10 +318,12 @@ function merchantMax(game, def) {
   return Math.round(playerAttackVsNpc(game.skills, game.equipment, game.player.style, def).max * pct);
 }
 
-/** The Merchant's own crit chance (level, gear and perks), shared by their allies. */
+/** The Merchant's own crit chance (level, gear, perks, and its active skill
+ *  buffs and blessings), shared by their allies. */
 function allyCritChance(game) {
   const ranged = game.combatMode() === 'ranged';
-  return critChance(ranged ? game.skills.ranged : game.skills.attack, game.equipment.bonuses().crit) + (game.perkMods?.(ranged ? 'ranged' : 'melee').crit || 0);
+  return critChance(ranged ? game.skills.ranged : game.skills.attack, game.equipment.bonuses().crit) + (game.perkMods?.(ranged ? 'ranged' : 'melee').crit || 0)
+    + (game.buffMod?.('crit') || 0) + (game.prayerCrit?.() || 0);
 }
 
 /** Hitsplats from allies: skipped once the screen is already full of effects. */
