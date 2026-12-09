@@ -48,7 +48,7 @@ import * as Hawker from '../game/hawker.js';
 import { buildReport, verifyReport } from '../game/report.js';
 import { getDialogue } from '../data/dialogue.js';
 import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/moralEvents.js';
-import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc } from '../data/npcs.js';
+import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } from '../data/bossWeapons.js';
 import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
 import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn, now } from '../core/utils.js';
@@ -101,6 +101,7 @@ import { openMuseum } from './museumui.js';
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
+import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
 import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -1531,10 +1532,12 @@ export class UI {
   // ---------------- Hover text ----------------
   setHoverText(verb, target = '', extra = '') {
     if (verb === 'Attack') extra = '· E';
-    const str = verb ? `${verb}|${target}|${extra}` : '';
+    // The portrait names a foe, so the line only carries its rank badge (Dire, Ancient...).
+    const rank = verb === 'Attack' ? rankOf(this.game?.interactTarget?.ref?.def) : '';
+    const str = verb ? `${verb}|${target}|${extra}|${rank}` : '';
     if (str === this._lastHover) return;
     this._lastHover = str;
-    this._hoverArgs = [verb, target, extra];
+    this._hoverArgs = [verb, target, extra, rank];
     // Phones and other touch screens never show this line (the stylesheets hide
     // it): writing it anyway, on every step past something, changed the page's
     // structure, and the stylesheets' :has() rules then made the browser restyle
@@ -1553,11 +1556,11 @@ export class UI {
     clearTimeout(this._hoverTimer);
     this._hoverTimer = 0;
     const el = this.el.hover;
-    const [verb, target, extra] = this._hoverArgs || [''];
+    const [verb, target, extra, rank] = this._hoverArgs || [''];
     if (!el) return;
     this._hoverCheckedAt = now();
     if (!verb) { el.innerHTML = ''; return; }   // (an empty line can't tell: it is hidden either way)
-    el.innerHTML = escapeHtml(verb) +
+    el.innerHTML = escapeHtml(verb) + (rank ? ` ${rankBadgeHTML(rank)}` : '') +
       (target ? ` <span class="target">${escapeHtml(target)}</span>` : '') +
       (extra ? ` <span class="extra">${escapeHtml(extra)}</span>` : '');
     // Once this frame is painted (its styles are worked out by then, so the

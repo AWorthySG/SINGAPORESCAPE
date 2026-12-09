@@ -198,6 +198,9 @@ const BODY = {
 };
 // How fast each flier's wings beat.
 const FLAP = { mosquito: 0.06, fruit_bat: 0.024, forest_drake: 0.013, flying_fox: 0.022, hornbill: 0.014, vampire_bat: 0.026, kingfisher: 0.005, wild_hornet: 0.05, kunang_kunang: 0.04, common_birdwing: 0.016, colugo: 0.01, crimson_sunbird: 0.04, atlas_moth: 0.012, lantern_moth: 0.012, scarlet_darter: 0.04, saltglass_tern: 0.014, needlewing_moth: 0.012, canopy_lantern_beetle: 0.03, bunker_bat: 0.026, storm_drake: 0.013, garuda_fledgling: 0.016 };
+// The wildlife variants' own parts (December artwork part 4) beat as fast as their base species'.
+Object.assign(FLAP, { emberwing_darter: FLAP.scarlet_darter, galecrest_tern: FLAP.saltglass_tern,
+  pineveil_moth: FLAP.needlewing_moth, goldshell_lantern_beetle: FLAP.canopy_lantern_beetle });
 // Insects whose two wings stand on the same side of the body beat them the same
 // way, and fold the near one back to its delivered down picture too.
 const NEAR_WING_DOWN = { ...PLANS.flier.wing_near, swap: ['wing_near_down', (o, t, speed) => wingBeat(t, o, speed) < -.8] };
@@ -1036,6 +1039,58 @@ const RIG_DATA = {
   malayan_flying_frog: { plan: 'quad', kind: 'species', fit: 0.924, ground: 0.8974,
     order: ['back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
     piv: { body: [0.459, 0.7091], head: [0.5266, 0.615], front_near: [0.6416, 0.673], front_far: [0.7539, 0.6176], back_near: [0.3203, 0.6056], back_far: [0.3281, 0.6326], head_open: [0.5266, 0.615] } },
+  // December artwork part 4 (RS-290 to RS-304): the fifteen wildlife variants' own parts, keyed by
+  // each monster's `artFamily` (npcs.js) so a Dusktail Civet no longer moves as a big Banded Palm
+  // Civet. Plan, fit, ground, order and pivots come from the delivery's RIG-LAYERS.json.
+  dusktail_civet: { plan: 'quad', kind: 'species', fit: 0.874, ground: 0.9003,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'front_near', 'body', 'head'],
+    piv: { body: [0.4395, 0.5982], head: [0.5693, 0.585], front_near: [0.4419, 0.6496], front_far: [0.5626, 0.6509], back_near: [0.2607, 0.6561], back_far: [0.3683, 0.6739], tail: [0.1807, 0.645], head_open: [0.5693, 0.585] } },
+  violet_snapper_shrimp: { plan: 'crawl', kind: 'species', fit: 0.831, ground: 0.9003,
+    order: ['tail', 'legs_far', 'claw_far', 'legs_near', 'body', 'claw'],
+    piv: { body: [0.4238, 0.4616], claw: [0.5231, 0.6165], claw_far: [0.5215, 0.6847], legs_near: [0.4336, 0.6496], legs_far: [0.5068, 0.6323], tail: [0.2019, 0.5953], claw_open: [0.5231, 0.6165] } },
+  orchard_stinkguard: { plan: 'biped', kind: 'species', fit: 0.853, ground: 0.8974,
+    order: ['leg_far', 'arm_far', 'cape', 'body', 'leg_near', 'arm_near', 'head'],
+    piv: { body: [0.3945, 0.4443], head: [0.5305, 0.5211], arm_near: [0.5211, 0.6132], arm_far: [0.6416, 0.5887], leg_near: [0.2949, 0.5955], leg_far: [0.3916, 0.5944], cape: [0.4033, 0.383], head_attack: [0.5305, 0.5211] } },
+  emberwing_darter: { plan: 'flier', kind: 'species', fit: 1.149, ground: 0.9004,
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.5728, 0.6785], feet: [0.5527, 0.6703], wing_near: [0.5751, 0.6106], wing_far: [0.5579, 0.5984], wing_near_down: [0.5751, 0.6106], wing_far_down: [0.5579, 0.5984] } },
+  reef_plateback: { plan: 'crawl', kind: 'species', fit: 0.943, ground: 0.9003,
+    order: ['tail', 'legs_far', 'claw_far', 'legs_near', 'claw', 'body'],
+    piv: { body: [0.5127, 0.5748], claw: [0.6332, 0.7301], claw_far: [0.7525, 0.7], legs_near: [0.4141, 0.6941], legs_far: [0.5185, 0.6808], tail: [0.4094, 0.495], claw_open: [0.6332, 0.7301] } },
+  thunderwindow_spirit: { plan: 'float', kind: 'species', fit: 1.172, ground: 0.9004,
+    order: ['lower', 'body', 'face'],
+    piv: { body: [0.6059, 0.5442], face: [0.6771, 0.6078], lower: [0.6059, 0.6694], face_attack: [0.6771, 0.6078] } },
+  breakwater_shellback: { plan: 'quad', kind: 'species', fit: 1.04, ground: 0.9004,
+    order: ['front_far', 'back_near', 'body', 'front_near', 'head'],
+    piv: { body: [0.4386, 0.5258], head: [0.605, 0.7022], front_near: [0.5317, 0.6943], front_far: [0.7358, 0.6804], back_near: [0.2305, 0.6943], head_open: [0.605, 0.7022] } },
+  galecrest_tern: { plan: 'flier', kind: 'species', fit: 1.116, ground: 0.9004,
+    order: ['wing_far', 'feet', 'wing_near', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.7091, 0.7029], feet: [0.7385, 0.7617], wing_near: [0.6754, 0.6714], wing_far: [0.7007, 0.6524], wing_near_down: [0.6754, 0.6714], wing_far_down: [0.7007, 0.6524] } },
+  pineveil_moth: { plan: 'flier', kind: 'species', fit: 1.145, ground: 0.9004, amp: { wing_near: 0.5, wing_far: -0.5 },
+    order: ['wing_far', 'wing_near', 'feet', 'body'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.4962, 0.6579], feet: [0.4962, 0.7629], wing_near: [0.4561, 0.6292], wing_far: [0.5363, 0.6292], wing_near_down: [0.4561, 0.6292], wing_far_down: [0.5363, 0.6292] } },
+  goldshell_lantern_beetle: { plan: 'flier', kind: 'species', fit: 1.058, ground: 0.9004,
+    order: ['wing_far', 'feet', 'body', 'wing_near'],
+    acting: { wing_near: NEAR_WING_DOWN },
+    piv: { body: [0.6794, 0.6125], feet: [0.613, 0.7564], wing_near: [0.6861, 0.5571], wing_far: [0.7038, 0.5128], wing_near_down: [0.6861, 0.5571], wing_far_down: [0.7038, 0.5128] } },
+  ironroot_pangolin: { plan: 'quad', kind: 'species', fit: 0.824, ground: 0.9238,
+    order: ['tail', 'back_far', 'front_far', 'back_near', 'front_near', 'head', 'body'],
+    piv: { body: [0.5039, 0.6452], head: [0.625, 0.6334], front_near: [0.6094, 0.695], front_far: [0.7227, 0.7009], back_near: [0.3867, 0.7038], back_far: [0.5, 0.7067], tail: [0.3574, 0.654], head_open: [0.625, 0.6334] } },
+  astral_quill: { plan: 'float', kind: 'species', fit: 1.18, ground: 0.9004,
+    order: ['lower', 'body', 'face'],
+    piv: { body: [0.5078, 0.4531], face: [0.3496, 0.6777], lower: [0.3223, 0.7031], face_attack: [0.3496, 0.6777] } },
+  knobclaw_pistol_shrimp: { plan: 'crawl', kind: 'species', fit: 0.949, ground: 0.9091,
+    order: ['tail', 'legs_far', 'claw_far', 'legs_near', 'body', 'claw'],
+    piv: { body: [0.5371, 0.6129], claw: [0.6191, 0.7155], claw_far: [0.541, 0.6804], legs_near: [0.5273, 0.6862], legs_far: [0.5469, 0.6657], tail: [0.3652, 0.7185], claw_open: [0.6191, 0.7155] } },
+  dusky_reef_squid: { plan: 'float', kind: 'species', fit: 1.232, ground: 0.8887,
+    order: ['lower', 'arm_far', 'arm_near', 'body'],
+    piv: { body: [0.5215, 0.5], lower: [0.4707, 0.4395], arm_near: [0.6426, 0.6562], arm_far: [0.6426, 0.6562] } },
+  amberfoot_glider: { plan: 'quad', kind: 'species', fit: 0.867, ground: 0.9091,
+    order: ['back_far', 'front_far', 'back_near', 'front_near', 'body', 'head'],
+    piv: { body: [0.5918, 0.6129], head: [0.625, 0.5367], front_near: [0.6816, 0.6188], front_far: [0.7051, 0.6364], back_near: [0.5, 0.5601], back_far: [0.4805, 0.651], head_open: [0.625, 0.5367] } },
   // December artwork part 2 (BS-03): the seven newer bosses' parts, measured the same way.
   bellroot_warden: { plan: 'boss', fit: 1.187, ground: 0.9199,
     order: ['tail', 'limb2', 'base', 'limb', 'head'],

@@ -1503,7 +1503,7 @@ export class TerrainFx {
             ...equippedWeaponAppearance(game.equipment), weaponType: game.combatMode?.() || 'melee' });
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
-            scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, low: true });
+            scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily, low: true });
         }
       });
     }
