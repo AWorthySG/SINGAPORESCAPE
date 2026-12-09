@@ -1073,3 +1073,40 @@
   overflow: hidden;
 }
 #game-root #tooltip .item-tip-title .item-plate-art :is(img, svg) { width: 40px; height: 40px; }
+
+/* The side menu in a smaller desktop window (under 1280 x 601): the menu is
+   244px wide there, not 400px, but kept the doubled text sized for 400px, so
+   the Combat card's class name ran into its level, the Journal's sub-tabs were
+   cut ("wards") and search boxes read "Find wo". At that width it reads at
+   about 1.5 times the HUD's text instead; widening the menu (its + button)
+   brings the full size back. */
+@media (hover: hover) and (pointer: fine) and (min-width: 541px) and (max-width: 1279px),
+       (hover: hover) and (pointer: fine) and (min-width: 541px) and (max-height: 600px) {
+  #game-root #sidepanel:not(.collapsed):not(.ps-big) {
+    --fs-badge: 14px; --fs-cap: 15px; --fs-xs: 16.5px; --fs-sm: 18.5px; --fs-md: 21px;
+    --fs-lead: 22.5px; --fs-lg: 24px; --fs-title: 27px; --fs-xl: 30px; --fs-display: 42px;
+  }
+}
+/* In a short window the menu is capped at the window's height but its list kept
+   a fixed height, so the list ran under the menu's tab row (34px of it at
+   1200 x 720, the Journal's cards showing through the tabs). The list now never
+   outgrows its own row. */
+@media (hover: hover) and (pointer: fine) and (min-width: 541px) {
+  #game-root #sidepanel:not(.collapsed) #panel-body { max-height: 100%; }
+}
+/* The same 320px menu shows its six tabs in a row along its foot (1024-1279px
+   wide, or a short window): at 13px "Combat", "Journal" and "Settings" were cut
+   to "Com…". They read at 11px there, each in full; and where the tabs stand in
+   a rail instead (under 1024px) the Journal's four sub-tabs and their counts
+   take two rows rather than cutting "Awards". */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) and (max-width: 1279px),
+       (hover: hover) and (pointer: fine) and (min-width: 1024px) and (max-height: 600px) {
+  #game-root #sidepanel:not(.collapsed):not(.ps-big) #panel-tabs .tab-btn { padding-inline: 0; }
+  #game-root #sidepanel:not(.collapsed):not(.ps-big) #panel-tabs .tab-btn .tab-label { font-size: 11px; letter-spacing: -0.01em; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 541px) and (max-width: 1023px) {
+  #game-root #sidepanel:not(.collapsed):not(.ps-big) #panel-subtabs[data-tab="quests"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
