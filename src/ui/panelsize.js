@@ -2,10 +2,9 @@
 // scrolling. On a screen with a mouse the panel's width and its body's height
 // grow in steps from Normal through Full height to Maximised (as much of the
 // right-hand column as fits), or freely by dragging a grip: its left edge for the
-// width, its top edge for the height, its top-left corner for both. Only the
-// box grows: the text, icons and bag cells keep their size and the views
-// reflow (the bag gets more columns, lists show more rows), which is what the
-// owner asked for. (#579 zoomed the whole panel instead, so the text grew too.)
+// width, its top edge for the height, its top-left corner for both. The views
+// reflow while the controls and bag cells keep their size. With the log open,
+// fit the two panels to a similar footprint and keep the saved menu size.
 // A bigger panel stops where it would run into the minimap, orbs and XP
 // counter above it or the quick bar, HP bar and ability bar in the middle
 // (panelFit); a small window shows less than chosen and the Settings chip says
@@ -33,14 +32,27 @@ const COMPACT_INSET = 174;  // keep the existing panel fit in narrow windows
 const PLAYFIELD_W = 780;    // room for the desktop combat dock, log and gaps
 const TOP_CLEAR = 272;    // the minimap, its orbs and caption, and the XP counter under them
 const HEAD_H = 36;        // the panel's header and borders, above the body
+const PAIRED_MENU = '(min-width: 900px) and (min-height: 501px) and (hover: hover) and (pointer: fine)';
 
 /** The largest panel that fits a `vw` x `vh` window whose Normal width is
  *  `baseW`. On a wide desktop the combat dock can slide left, freeing space
  *  for the panel. Its body still fits under the minimap. Pure. */
-export function panelFit(vw, vh, baseW = 320) {
+export function panelFit(vw, vh, baseW = 320, logLayout = null) {
   const room = Math.max(vw / 2 - COMPACT_INSET, vw - PLAYFIELD_W);
   const w = Math.floor(Math.min(PANEL_MAX_W, vw / 2, room));
   const h = Math.floor(vh - TOP_CLEAR - MARGIN - HEAD_H);
+  if (logLayout) {
+    const reading = logLayout === 'reading';
+    const logWidth = reading ? 640 : 540;
+    // Split the side space evenly once the centre dock reaches its full width.
+    const halfSideRoom = Math.floor((vw - PLAYFIELD_W) / 2);
+    const sideWidth = Math.max(baseW, Math.min(logWidth, halfSideRoom));
+    const shellHeight = reading ? Math.min(480, Math.max(370, Math.floor(vh * 0.56)))
+      : Math.min(410, Math.max(340, Math.floor(vh * 0.43)));
+    const chromeHeight = vw >= 1024 ? 120 : 48;   // header and the bottom tab row, or header with a tab rail
+    const pairedBody = Math.min(shellHeight - chromeHeight, Math.max(0, h));
+    return { w: Math.max(baseW, Math.min(w, sideWidth)), h: pairedBody, pairedBody };
+  }
   return { w: Math.max(baseW, w), h: Math.max(0, h) };
 }
 
@@ -63,7 +75,9 @@ export function resolvePanelSize(size, fit, baseW = 320) {
   const w = size.w ? Math.min(Math.max(size.w, baseW), fit.w) : baseW;
   const h = size.h ? Math.min(Math.max(size.h, Math.min(PANEL_MIN_H, fit.h)), fit.h) : 0;
   const cut = (size.w > 0 && w < size.w) || (size.h > 0 && size.h < PANEL_FULL && h < size.h);
-  return { w, h, big: w > baseW || h > 0, cut };
+  const result = { w, h, big: w > baseW || h > 0, cut };
+  if (fit.pairedBody !== undefined) result.pairedBody = h || Math.max(0, fit.pairedBody - 48);
+  return result;
 }
 
 /** The step `size` is exactly, or -1 (a dragged size). Pure. */
@@ -126,8 +140,11 @@ export function applyPanelSize(panel, r, baseW = 320, bigText = false) {
   st?.setProperty?.('--ps-dw', `${Math.max(0, r.w - baseW)}px`);
   if (r.h) st?.setProperty?.('--ps-h', `${r.h}px`);
   else st?.removeProperty?.('--ps-h');
+  if (r.pairedBody !== undefined) st?.setProperty?.('--ps-paired-body', `${r.pairedBody}px`);
+  else st?.removeProperty?.('--ps-paired-body');
   panel.classList?.toggle('ps-big', !!r.big);
   panel.classList?.toggle('ps-tall', r.h > 0);
+  panel.classList?.toggle('ps-paired', r.pairedBody !== undefined);
   panel.classList?.toggle('menu-big', !!bigText);
 }
 
@@ -138,6 +155,7 @@ export class PanelSizer {
     this.panel = panel;
     this.prefs = loadPanelPrefs();
     this.onChange = null;
+    this.logLayout = null;
     if (!panel || typeof document === 'undefined') return;
     this._buildControls(head);
     this.apply();
@@ -158,7 +176,17 @@ export class PanelSizer {
   /** The room this window has (headless: as if it were big). */
   fit() {
     if (typeof window === 'undefined') return { w: PANEL_MAX_W, h: PANEL_FULL };
-    return panelFit(window.innerWidth, window.innerHeight, this._baseW());
+    const logLayout = window.matchMedia?.(PAIRED_MENU).matches ? this.logLayout : null;
+    return panelFit(window.innerWidth, window.innerHeight, this._baseW(), logLayout);
+  }
+
+  setLogLayout(log) {
+    const classes = log.classList;
+    const open = !classes.contains('collapsed') && !classes.contains('quiet');
+    const layout = open ? (classes.contains('reading') ? 'reading' : 'standard') : null;
+    if (layout === this.logLayout) return;
+    this.logLayout = layout;
+    this.apply();
   }
 
   /** What shows: the choice, or less where the window is too small for it. */
