@@ -924,3 +924,40 @@
 #modal-body .arena-ladder { display: grid; gap: 6px; margin: 0; padding-left: 1.6em; }
 #modal-body .arena-ladder li span { margin-left: 8px; font-weight: 850; }
 #modal-body .arena-ladder li small { margin-left: 8px; color: var(--menu-muted, #5d6a63); }
+
+/* A layout check of every menu (December 2026) at 1440 x 900 and on an iPhone 13:
+   - the open menu's six tab names (20px) ran into each other on a 410px panel:
+     on desktop they shrink to fit, each kept on one line;
+   - the Gear tab's Equip best / Improve / Loadouts buttons shrank to nothing and
+     wrapped a word a line into tall ovals: each keeps its words on one line and
+     the row wraps instead, with rounded corners rather than a pill;
+   - the Combat and Journal sub-tabs crowded into each other: a gap between
+     them, text that can shrink, and on touch screens no keyboard-key badges;
+   - a phone's grab bar sat across the panel title: it moves to the header's
+     top edge. */
+@media (hover: hover) and (pointer: fine) {
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn { min-width: 0; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  /* The Journal's four sub-tabs and their key badges fit a narrow panel too. */
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { font-size: 14px; gap: 2px; padding-inline: 4px; }
+}
+#game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts) {
+  flex: 1 1 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+#game-root #sidepanel #panel-subtabs { gap: 4px; }
+#game-root #sidepanel #panel-subtabs .subtab-btn { min-width: 0; overflow: hidden; }
+#game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn.subtab-btn { font-size: min(var(--fs-sm), 16px); }
+#game-root #sidepanel #panel-subtabs .panel-key { flex: none; }
+@media (pointer: coarse) {
+  #game-root #sidepanel #panel-subtabs .panel-key { display: none; }
+  #game-root #sidepanel:not(.collapsed) .sheet-handle::before { top: 4px; height: 4px; }
+}
