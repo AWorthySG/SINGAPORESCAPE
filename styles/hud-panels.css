@@ -1012,3 +1012,21 @@
     text-align: start;
   }
 }
+
+/* The Gear page (December 2026). The Equip best bar was pinned to the top when
+   it was one button; with its purpose choices and note it covered most of the
+   panel, and on a phone the worn gear scrolled out of sight beneath it. It now
+   scrolls away with the page. Each worn row shows its stats under its name,
+   with a larger picture, and its open/close arrow keeps a column of its own. */
+#game-root .eq-bestbar { position: static; box-shadow: none; }   /* static: the inline top ui.js sets no longer applies */
+#game-root #equipment-bonuses .eq-row summary.item-plate { grid-template-columns: auto minmax(0, 1fr) auto; }
+#game-root #equipment-bonuses .eq-row summary.item-plate::after { padding-inline-end: 10px; }
+#game-root #equipment-bonuses .eq-ic { padding: 6px 8px; }
+#game-root #equipment-bonuses .eq-stats {
+  margin-top: 2px;
+  color: var(--menu-ink, var(--aw-ink));
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}

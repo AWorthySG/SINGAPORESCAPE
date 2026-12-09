@@ -2116,10 +2116,12 @@ export class UI {
       const slotLabel = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot));
       row.dataset.search = `${getItem(id).name} ${slotLabel} ${q || ''}`;
       row.open = openDetails.has(slot);
-      row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 26)}</span>`
+      // Its stats sit on the row itself, so every worn piece shows what it gives
+      // without a tap (the open row hides its own copy: .eq-detail .gt-stats).
+      row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 44)}</span>`
         + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${slotLabel}</span>`
         + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
-        + `</span></summary>`
+        + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
       const off = document.createElement('button');
       off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Remove';
@@ -2281,6 +2283,10 @@ export class UI {
     const sig = item.signature;
     let html = (sig ? `<div class="gt-sig">Signature weapon of ${escapeHtml(getNpc(sig.boss).name)} · for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}</div>` : '')
       + signatureAbilitiesHTML(item)
+      // An ordinary weapon's special attack: signature ones are described just above.
+      + (item.spec && !item.spec.signature ? `<div class="gt-spec"><b>Special · ${escapeHtml(item.spec.name)}</b> · ${item.spec.cost}% Special energy: `
+        + `${(item.spec.hits || 1) > 1 ? `${item.spec.hits} hits at ${item.spec.dmg}× damage each` : `one hit at ${item.spec.dmg}× damage`}`
+        + `${item.spec.heal ? `, healing you for ${Math.round(item.spec.heal * 100)}% of the damage` : ''}.</div>` : '')
       + (QUALITY[q] ? `<div class="gt-qual">${qualityLine(q)}</div>` : '')
       + `<div class="gt-up">${masteryLine(masteryTypeName(id), this.game.equipment.masteryXp(id))}</div>`
       + (copy === 'off' ? '<div class="gt-up">Off-hand copy: its own refine and enchantments</div>' : '')
