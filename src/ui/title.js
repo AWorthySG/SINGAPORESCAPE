@@ -115,10 +115,10 @@ export const LOADING_TIPS = [
   'A green <b>&#9650;</b> on an item means it beats what you are wearing.',
   'Open a quest in the journal and press <b>Go</b> to walk straight to the next step.',
   'Every kill trains your gear\'s <b>mastery</b>; upgrade stones enchant it.',
-  'Fish, cook, chop and mine between fights: life skills unlock perks every 10 levels.',
+  'Fish, cook, chop and mine between fights: every life skill level makes you a little stronger in a fight.',
   'Ride the <b>MRT</b> between towns: the stations are marked on the world map (<b>M</b>).',
   'Bank your coins and spare loot at any bank booth, so a fall costs you less.',
-  'Daily bounties in the Quest Journal pay coins for three kills.',
+  'Daily bounties in the Quest Journal pay coins for hunting three kinds of monster.',
 ];
 export const TIP_MS = 3600;
 /** The tip to show `ms` into loading (cycles through the list from `start`). */

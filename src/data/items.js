@@ -245,7 +245,7 @@ const RAW = {
     examine: 'Violet crystals with a metallic core. Smelt it to forge Empyrean gathering tools.' },
 
   // ---- Crafting: tool, pottery & jewelry ----
-  chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewelry.' },
+  chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewellery.' },
   pot: { name: 'Pot', icon: '🏺', value: 10, examine: 'A simple clay pot.' },
   bowl: { name: 'Bowl', icon: '🥣', value: 12, examine: 'A handy clay bowl.' },
   gold_ring: { name: 'Gold ring', icon: '💍', value: 350, examine: 'A simple gold ring.',
@@ -468,7 +468,7 @@ const RAW = {
 
   // ---- Fishing tools ----
   fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'A gathering tool for catching fish at rod fishing spots.' },
-  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobster and grouper.' },
+  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobsters, reef groupers, flower crabs and rift eels.' },
   harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'For spearing big sea creatures.' },
 
   // ---- More hawker fare ----
