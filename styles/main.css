@@ -2373,7 +2373,9 @@ body.boss-on #tip-toast { top: 132px; }
 .cx-ability { font-size: var(--fs-sm); }
 .cx-hazards { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; font-size: var(--fs-sm); align-items: center; }
 .cx-hazard { padding: 2px 8px; border-radius: 999px; background: var(--aw-accent-bg); border: 1.5px solid var(--aw-ink); }
-.cx-drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; }
+/* Columns wide enough for a drop and its Compare button at the doubled menu
+   text (at 200px the name was squeezed to a sliver, a letter a line). */
+.cx-drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 4px; }
 .cx-drop { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); padding: 2px 6px; border-radius: 8px; background: var(--aw-card); border: 1px solid var(--aw-ink-faint); }
 .cx-drop-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cx-drop-chance { flex: none; font-weight: 800; color: var(--aw-text-sec); font-variant-numeric: tabular-nums; }

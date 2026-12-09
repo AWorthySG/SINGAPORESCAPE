@@ -65,7 +65,7 @@ const LEASH = 14;                         // allies don't chase further than thi
 const CATCH_UP = 24;                      // further than this from the Merchant (a teleport, the MRT): jump back to them
 // Every mercenary wears the same look (the owner's call: one common sprite), so
 // a hired blade is told apart from townsfolk at a glance. Only the names vary.
-const MERC_KIND = 'mercenary_bruiser';
+const MERC_KIND = 'mercenary_duellist';
 const MERC_NAMES = ['Ah Seng the Sellsword', 'Siti Steelhand', 'Big Raju', 'Old Tan', 'Mei the Blade', 'Kumar Ironjaw', 'Lim the Lancer', 'Farah Quickstep'];
 
 /** What one mercenary costs to hire: more as the Merchant grows. */
