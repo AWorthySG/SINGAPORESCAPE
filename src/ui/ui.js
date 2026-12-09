@@ -1004,7 +1004,9 @@ export class UI {
   _setPanelTitle(view) {
     const el = this.el.panelTitle || this.el.panelHead;
     if (!el) return;
-    const titles = { inventory: 'Inventory', equipment: 'Worn Equipment', skills: 'Skills', combat: 'Combat', prayer: 'Blessings', quests: 'Quest Journal', stats: 'Final Stats', achievements: 'Achievements', story: 'Story', settings: 'Settings' };
+    // Short titles, as the tabs name them: at the menus' larger text a narrow panel cut
+    // "Worn Equipment" and "Quest Journal" short (and a phone's grab bar crossed them).
+    const titles = { inventory: 'Inventory', equipment: 'Gear', skills: 'Skills', combat: 'Combat', prayer: 'Blessings', quests: 'Journal', stats: 'Final Stats', achievements: 'Achievements', story: 'Story', settings: 'Settings' };
     el.textContent = titles[view] || '';
   }
 
