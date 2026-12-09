@@ -4866,8 +4866,10 @@ export class UI {
 
   moveTooltip(e) {
     const t = this.el.tooltip;
-    t.style.left = Math.min(e.clientX + 14, window.innerWidth - t.offsetWidth - 8) + 'px';
-    t.style.top = Math.min(e.clientY + 14, window.innerHeight - t.offsetHeight - 8) + 'px';
+    // Beside the pointer, kept on screen: never past the far edges, and never
+    // above or left of the window when the tip is large.
+    t.style.left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - t.offsetWidth - 8)) + 'px';
+    t.style.top = Math.max(8, Math.min(e.clientY + 14, window.innerHeight - t.offsetHeight - 8)) + 'px';
   }
 
   /** Close every item pop-up: the hover tip and a held-open touch card. */
