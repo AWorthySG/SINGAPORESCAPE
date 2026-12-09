@@ -438,12 +438,12 @@
    asked for bigger pictures and smaller writing: the icon fills three
    quarters of the square and the markers use a small fixed size, not the
    menu's doubled text. */
-#game-root #sidepanel { --bag-cell: 62px; }
-#game-root #sidepanel.menu-big { --bag-cell: 70px; }
+#game-root #sidepanel { --bag-cell: 80px; }   /* the owner asked for bigger items twice more: 62, then 80 */
+#game-root #sidepanel.menu-big { --bag-cell: 90px; }
 /* The icon is a share of the square as drawn (the squares stretch past
    --bag-cell to fill the row), so it stays big however wide the bag is. */
 #game-root #sidepanel #inventory-grid .inv-slot .icon {
-  width: 88%;
+  width: 94%;
   aspect-ratio: 1;
   justify-content: center;
   align-items: center;
