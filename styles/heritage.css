@@ -638,3 +638,23 @@
 .atlas-access { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); color: #24413f; }
 .atlas-credit { margin: 0; font-size: var(--fs-xs); color: #514b3f; }
 .atlas-credit a { color: #1e5e53; }
+
+/* Title screen type in proportion (the owner, December 2026): the title stood
+   up to 90px over a 14px account link, a 13px save line and a 14px place name,
+   too small to read beside it. The small lines grow with the window (never
+   below 14-16px), the button and its text with them, and on wider screens the
+   title eases down a little and the brand grows. */
+#splash.title-keyart-on .splash-scene { font-size: clamp(14px, 1.25vw, 18px); }
+#splash.title-keyart-on .splash-tagline { font-size: clamp(18px, 1.6vw, 24px); }
+#splash.title-keyart-on .splash-sub { font-size: clamp(17px, 1.5vw, 22px); }
+#splash.title-keyart-on .splash-action { width: min(100%, 340px); }
+#splash.title-keyart-on #splash-enter { min-height: 58px; font-size: clamp(18px, 1.5vw, 22px); }
+#splash.title-keyart-on #splash-account { font-size: clamp(16px, 1.3vw, 19px); }
+#splash.title-keyart-on .sa-status { font-size: clamp(14px, 1.15vw, 17px); }
+#splash.title-keyart-on .sl-status { font-size: clamp(15px, 1.25vw, 18px); }
+#splash.title-keyart-on .sl-percent { font-size: clamp(14px, 1.15vw, 17px); }
+@media (min-width: 700px) {
+  #splash.title-keyart-on .splash-title { font-size: clamp(44px, 5.4vw, 80px); }
+  #splash .splash-brand { --splash-brand-height: clamp(44px, 4.2vw, 58px); }
+  #splash.title-keyart-on .splash-brand-primary { font-size: clamp(16px, 1.6vw, 24px); }
+}
