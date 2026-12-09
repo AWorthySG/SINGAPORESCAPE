@@ -199,7 +199,10 @@ export class NoticeLane {
     if (!el || typeof window === 'undefined') return;
     if (!this.queue.items.length) { this._pausedAt = null; el.classList.remove('covered'); return; }
     const b = liveBoxes(), { innerWidth: vw, innerHeight: vh } = window;
-    const preferred = placeLane(b, vw, laneMode());
+    // On a large screen the HUD scales up as a set (--hud-z, hud-panels.css):
+    // the lane widens with its cards, which zoom by the same factor.
+    const hudZ = parseFloat(getComputedStyle(el).getPropertyValue('--hud-z')) || 1;
+    const preferred = placeLane(b, vw, laneMode(), hudZ);
     const at = fitLane(b, vw, vh, preferred, Math.max(42, el.offsetHeight));
     if (!at) {
       if (this.listOpen) { this.listOpen = false; this.render(); }
@@ -321,7 +324,7 @@ export function fitLane(boxes, vw, vh, preferred, height) {
 
 /** Where the lane goes: { top, left, width } in px. Pure, for the tests.
  *  `b` maps element ids to their boxes ({ left, top, right, bottom, width, height }). */
-export function placeLane(b, vw, mode) {
+export function placeLane(b, vw, mode, scale = 1) {
   const map = b['minimap-panel'], dock = b['minimap-dock'];
   const mm = map && dock ? {
     left: Math.min(map.left, dock.left),
@@ -393,8 +396,9 @@ export function placeLane(b, vw, mode) {
     }
     width = Math.max(120, width);
   } else {
-    // Desktop and tablets: centred under the region name.
-    width = Math.min(360, vw - 20);
+    // Desktop and tablets: centred under the region name (`scale`: the large
+    // screen HUD factor, so the lane fits its zoomed cards).
+    width = Math.min(360 * scale, vw - 20);
     left = (vw - width) / 2;
     const rl = b['region-label'];
     // Keep the notice's entrance and exit motion clear of both caption lines.
