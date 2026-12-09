@@ -303,7 +303,7 @@ const TOWN_ART = new Set([
   'banker', 'fletcher', 'guide', 'hawker', 'light_priestess', 'mage', 'shopkeeper', 'slayer_master',
   'skills_tutor', 'shadow_broker', 'farmer', 'villager',
   'mercenary_sellsword', 'mercenary_bruiser', 'mercenary_spear_guard', 'mercenary_duellist',
-  'aworthling',   // the Merchant's mirror-image follower (a copy of the Merchant hero art)
+  'aworthling',   // the Merchant's follower: a copy of the Merchant's own in-game picture (hero/mascot/merchant.webp), drawn smaller
   // The living world's residents (data/consequences.js RESIDENTS), drawn by their own id.
   'life_faridah', 'life_ah_huat', 'life_auntie_kim', 'life_ubin_mum', 'life_ubin_dad', 'life_hiker', 'life_lucky',
   // The region quest givers (data/regionQuests.js REGION_GIVERS), and the world
@@ -341,7 +341,8 @@ for (const [id, r] of Object.entries(TOWN_RESIDENTS)) if (!TOWN_ART.has(id)) { T
 const townFile = (id) => (TOWN_ART.has(id) ? id : TOWN_ALIAS[id] || null);
 // Keep a resident's new portrait and idle layers together in the offline cache.
 const REPAINTED_TOWN_ART = new Set(['banker', 'guide', 'hawker', 'pest_officer', 'shopkeeper', 'skills_tutor']);
-const townArtRevision = (id) => REPAINTED_TOWN_ART.has(id) ? '?v=3' : '';
+// (The A-Worthling's picture became a copy of the Merchant's in December 2026.)
+const townArtRevision = (id) => REPAINTED_TOWN_ART.has(id) ? '?v=3' : id === 'aworthling' ? '?v=merchant' : '';
 export const townArtSrc = (id) => TOWN_ART.has(id) ? `assets/creatures/townsfolk/${id}.webp${townArtRevision(id)}` : null;
 export function townPortrait(id) {
   const src = townArtSrc(townFile(id));
@@ -1382,8 +1383,6 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       const w = timg.naturalWidth * s, h = timg.naturalHeight * s;
       if (idle && drawTownIdle(c, npcId, idle, h, sd, opts, face)) return;
       if (still) { const b = breath(opts.time || 0, sd, animTempo(sd)); c.translate(0, TOWN_ART_FEET); c.scale(1 - b * 0.5, 1 + b); c.translate(0, -TOWN_ART_FEET); }
-      // An A-Worthling is a mirror image of the Merchant, a little see-through.
-      if (npcId === 'aworthling') c.globalAlpha *= 0.8;
       // A borrowed picture, recoloured (baked once, see tintedArt).
       const pic = TOWN_TINT[npcId] && 'filter' in c ? tintedArt(timg, TOWN_TINT[npcId]) || timg : timg;
       c.drawImage(litActor(pic, opts.light, face), -w / 2, TOWN_ART_FEET - h, w, h);
