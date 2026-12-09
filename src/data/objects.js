@@ -459,7 +459,7 @@ export const OBJECTS = {
   },
   crafting_table: {
     name: 'Crafting table', type: 'craft', verb: 'Craft at', emoji: '🧰', blocking: true,
-    skill: 'crafting', examine: 'A workbench for pottery and jewelry.',
+    skill: 'crafting', examine: 'A workbench for pottery and jewellery.',
   },
 
   // ---------------- Farming, Herblore, Fletching, Hunter ----------------

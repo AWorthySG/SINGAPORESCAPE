@@ -17,7 +17,7 @@ export const SKILLS = [
   { id: 'defence', name: 'Defence', icon: '🛡️', color: '#2f6fdb', combat: true, startLevel: 12,
     group: 'combat', desc: 'Shrugs off hits and unlocks armour. Trained by Defensive, Longrange or Twirl.' },
   { id: 'ranged', name: 'Ranged', icon: '🏹', color: '#5a8a3a', combat: true,
-    group: 'combat', desc: 'Bow damage. Train it by shooting with a bow.' },
+    group: 'combat', desc: 'Bow, gun and crossbow damage. Train it by shooting with any of them.' },
   { id: 'magic', name: 'Magic', icon: '✨', color: '#5b6bd6', combat: true,
     group: 'combat', desc: 'Spell power and new spells. Train it by casting with a staff.' },
   { id: 'smithing', name: 'Smithing', icon: '🔨', color: '#8a6f4a',

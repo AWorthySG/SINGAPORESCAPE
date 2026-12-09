@@ -127,7 +127,7 @@ export const LIFE_STAGES_WILD = [
   },
   {
     skill: 'hunter', name: 'Hunter',
-    teach: 'Last, Hunter! Take a hunting snare to the bird snares on the path to Bukit Timah and check them until something springs the trap.',
+    teach: 'Now Hunter! Take a hunting snare to the bird snares on the path to Bukit Timah and check them until something springs the trap.',
     need: { xp: 150 },
     reward: { xp: 400, coins: 250 },
   },

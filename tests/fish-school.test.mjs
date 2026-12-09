@@ -95,7 +95,7 @@ test('netting the school: 250-650 fish at once, XP for each, and it is used up',
   assert.equal(n, Math.min(SCHOOL_HAUL_MAX, s.size + haulBonus(40, null)));
   assert.equal(tuna(g) - t0, n, 'all of them in the bag');
   assert.deepEqual(xpCalls, [['fishing', OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').xp * n]], 'XP for each fish');
-  assert.ok(said.some((m) => m.startsWith(`You net the whole school: ${n} tuna`)), 'told in the chat');
+  assert.ok(said.some((m) => m.startsWith(`You land the whole school: ${n} tuna`)), 'told in the chat');
   assert.equal(fs.at(spot), null, 'used up');
   assert.equal(fs.onCatch(spot, 1), 0, 'nothing more to net');
   assert.equal(fs.netted, 1);
@@ -154,7 +154,7 @@ test('the rest of a partially netted school stays available', () => {
   const t0 = tuna(g);
   assert.equal(fs.onCatch(spot, 1), 3);
   assert.equal(tuna(g) - t0, 3);
-  assert.ok(said.includes('You net 3 tuna from the school!'));
+  assert.ok(said.includes('You land 3 tuna from the school!'));
   assert.equal(fs.netted, 0);
   assert.equal(fs.at(spot), s);
   g.inventory.canAdd = () => 0;
@@ -235,9 +235,24 @@ test('with the switch off, fishing is unchanged: no schools, and a school left a
   assert.deepEqual({ ...schooled, schools: 0 }, plain, 'the same catches and XP either way');
 });
 
+test('the chat names the spot\'s own way of fishing: a trout pool\'s school is reeled in, not netted', () => {
+  const g = newGame();
+  const said = listen(g);
+  const fs = g.fishSchools;
+  fs.nextAt = Infinity;
+  fs.rand = () => 0.1;   // every catch takes the whole school
+  for (const [objId, fish, verb] of [['rod_spot', 'trout', 'reel in'], ['fishing_spot', 'anchovy', 'net'], ['harpoon_spot', 'tuna', 'land']]) {
+    const spot = g.world.objects.find((o) => o.objId === objId);
+    fs.spawn(spot);
+    const n = fs.onCatch(spot, 1);
+    assert.ok(n > 0, objId);
+    assert.ok(said.includes(`You ${verb} the whole school: ${n} ${fish}!`), said.slice(-2).join(' | '));
+  }
+});
+
 test('the Fishing guide tells of schools', () => {
   assert.match(SKILL_GUIDES.fishing.use, /school of fish/);
-  assert.match(SKILL_GUIDES.fishing.use, /net the whole school/);
+  assert.match(SKILL_GUIDES.fishing.use, /land the whole school/);
   assert.ok(SKILL_GUIDES.fishing.use.includes(`${SCHOOL_HAUL[0]} to ${SCHOOL_HAUL_MAX} fish`), 'the guide gives the real range');
 });
 

@@ -20,7 +20,7 @@ export const DIALOGUES = {
         { label: "Tell me about the island's pillars.", next: 'pillars' },
         { label: 'I have honoured both pillars.', next: 'start', action: 'pillarsTurnIn' },
         { label: 'Any smithing work?', next: 'smith' },
-        { label: 'I have forged the steel bars.', next: 'start', action: 'smithTurnIn' },
+        { label: 'I have smelted the steel bars.', next: 'start', action: 'smithTurnIn' },
         { label: 'How can I defend the island?', next: 'defender' },
         { label: 'I have defeated the bosses.', next: 'start', action: 'defenderTurnIn' },
         { label: 'Is there any hunting work?', next: 'biggame' },
@@ -113,7 +113,7 @@ export const DIALOGUES = {
     },
     gear: {
       speaker: 'Kampong Guide',
-      text: 'Of course! Here, take a bronze axe, a pickaxe, a fishing net, a tinderbox, and a dagger to defend yourself. Now you can train every skill!',
+      text: 'Of course! Here, take a bronze axe, a pickaxe, a fishing net and a rod, a tinderbox, a hammer, a chisel, a hunting snare, and a dagger to defend yourself. Now you can make a start on most skills!',
       options: [{ label: 'Terima kasih!', next: 'start', action: 'giveStarter' }],
     },
     help: {

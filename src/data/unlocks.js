@@ -71,7 +71,7 @@ export const SKILL_UNLOCKS = {
   ],
   mining: [
     { level: 10, name: 'Keen pick', desc: '+5% chance of double ore', fx: { double: 0.05 } },
-    { level: 25, name: 'Prospector', desc: '10% chance a rock holds for another swing', fx: { keep: 0.10 } },
+    { level: 25, name: 'Prospector', desc: '10% chance a mined-out rock holds a fresh seam of ore', fx: { keep: 0.10 } },
     { level: 50, name: 'Quarry teleport', desc: 'Teleport to the Tuas Docklands quarries', teleport: 'tuas' },
     { level: 75, name: 'Deep seams', desc: '+15% chance a rock holds, +5% double ore', fx: { keep: 0.15, double: 0.05 } },
     { level: 99, name: 'Master miner', desc: '+10% double ore and +10% rocks that hold', fx: { double: 0.10, keep: 0.10 } },

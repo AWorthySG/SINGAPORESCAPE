@@ -57,6 +57,9 @@ export const SCHOOL_SAME_KIND = 0.6;    // fishing already: this share of school
 const RETRY = 50;                       // no spot nearby: look again in 30 seconds
 
 const fishName = (id) => getItem(id).name.replace(/^Raw /, '').toLowerCase();
+// What the chat says you do to a school, by the spot's tool: only the net
+// spots net one (a trout pool's school used to say "net" for a rod).
+const HAUL_VERB = { net: 'net', rod: 'reel in', lobster_pot: 'haul up', harpoon: 'land' };
 
 /** The extra fish a passing school holds for a player at `lvl` with tool tier `tb`. */
 export function haulBonus(lvl, tb) {
@@ -214,9 +217,10 @@ export class FishSchools {
     if (wild || n === want) this.netted++;
     const name = getItem(fishId).name.replace(/^Raw /, '');
     const banner = n === want ? 'Whole school!' : 'School catch!';
-    const msg = n < want ? `You net ${n} ${fishName(fishId)} from the school!`
-      : wild ? `It was a whole school of ${fishName(fishId)}: you net ${n} at once!`
-        : `You net the whole school: ${n} ${fishName(fishId)}!`;
+    const verb = HAUL_VERB[obj.def.tool || 'net'] || 'land';
+    const msg = n < want ? `You ${verb} ${n} ${fishName(fishId)} from the school!`
+      : wild ? `It was a whole school of ${fishName(fishId)}: you ${verb} ${n} at once!`
+        : `You ${verb} the whole school: ${n} ${fishName(fishId)}!`;
     g.msg(msg, 'level');
     g.banner?.(`<span class="big">${banner}</span>+${n} ${name}`);
     g.addHitsplat?.(g.player, 0, { text: `${banner} +${n} ${name}` });

@@ -245,7 +245,7 @@ const RAW = {
     examine: 'Violet crystals with a metallic core. Smelt it to forge Empyrean gathering tools.' },
 
   // ---- Crafting: tool, pottery & jewelry ----
-  chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewelry.' },
+  chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewellery.' },
   pot: { name: 'Pot', icon: '🏺', value: 10, examine: 'A simple clay pot.' },
   bowl: { name: 'Bowl', icon: '🥣', value: 12, examine: 'A handy clay bowl.' },
   gold_ring: { name: 'Gold ring', icon: '💍', value: 350, examine: 'A simple gold ring.',
@@ -462,13 +462,13 @@ const RAW = {
     examine: 'A whole fish head in a fiery curry. Heals 34; for 3 minutes +12% damage to bosses and champions and 5% less damage taken.' },
 
   // ---- Fishing bait & treasure ----
-  fishing_bait: { name: 'Fishing bait', icon: '🪱', value: 2, stackable: true, tags: ['bait'], examine: 'Improves your catch rate when fishing.' },
+  fishing_bait: { name: 'Fishing bait', icon: '🪱', value: 2, stackable: true, tags: ['bait'], examine: 'One is used on each catch while you carry it: +5% chance of a big catch, two fish at once.' },
   pearl: { name: 'Pearl', icon: '🦪', value: 600, examine: 'A lustrous pearl from an oyster.' },
   birds_nest: { name: "Bird's nest", icon: '🪺', value: 0, examine: 'Knocked from a tree while chopping — open it for a surprise.' },
 
   // ---- Fishing tools ----
   fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'A gathering tool for catching fish at rod fishing spots.' },
-  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobster and grouper.' },
+  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobsters, reef groupers, flower crabs and rift eels.' },
   harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'For spearing big sea creatures.' },
 
   // ---- More hawker fare ----

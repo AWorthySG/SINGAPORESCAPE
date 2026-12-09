@@ -162,7 +162,7 @@ test('every fishing spot can net a whole school of the fish you hooked, as often
   // A school at any spot is sized like a whole seam: ten times a stock of 1-14 fish.
   assert.ok(got >= 1 + SEAM_MULT * WILD_STOCK[0] && got <= 2 + SEAM_MULT * WILD_STOCK[1], `the catch and a whole school: ${got}`);
   assert.ok(g.skills.xp.fishing - xp0 >= spot.def.catches[0].xp * (got - 2) - 1e-6, 'XP for every fish');
-  assert.ok(said.some((m) => /^It was a whole school of tuna: you net \d+ at once!/.test(m)), said.slice(-3).join(' | '));
+  assert.ok(said.some((m) => /^It was a whole school of tuna: you land \d+ at once!/.test(m)), said.slice(-3).join(' | '));
   assert.equal(g.fishSchools.netted, 1);
   // An unlucky one: just the fish (one, or two on a big catch).
   setJackpotRand(() => 0.99);
