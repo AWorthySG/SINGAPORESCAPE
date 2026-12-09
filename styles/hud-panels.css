@@ -961,3 +961,54 @@
   #game-root #sidepanel #panel-subtabs .panel-key { display: none; }
   #game-root #sidepanel:not(.collapsed) .sheet-handle::before { top: 4px; height: 4px; }
 }
+
+/* Shops and the bank on a phone (December 2026 check on an iPhone 13). Menu
+   text is double the HUD's size on purpose, so the layout makes room for it:
+   - a long shop name ("Kampong General Store") wrapped to three lines in the
+     window's title bar: the title is smaller on narrow screens;
+   - the bank's "Bank value" tile broke its number mid-way ("39,710, / 096"):
+     each tile takes the full width, label and number on one line when they
+     fit, and a number never breaks;
+   - an item row squeezed its name, price and Buy / Withdraw button into three
+     columns, wrapping a word a line, and "Withdraw" spilled out of its box:
+     the button moves under the name, across the row, with a larger picture. */
+@media (max-width: 540px) {
+  #game-root #modal-window #modal-title {
+    font-size: clamp(18px, 5.4vw, 24px);
+    padding-inline: 48px;
+  }
+  #game-root .trade-stats > div {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 12px;
+    padding: 6px 12px;
+  }
+  #game-root .trade-stats dd {
+    font-size: var(--fs-lg);
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  /* trade.css loads after this file, so the row rule is doubled to win. */
+  #game-root #modal-body .trade-item.trade-item {
+    grid-template-columns: 52px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  #game-root #modal-body .trade-item > .trade-icon {
+    grid-row: 1 / span 2;
+    width: 52px;
+    height: 52px;
+  }
+  #game-root #modal-body .trade-icon :is(img, svg) { max-width: 46px; max-height: 46px; }
+  #game-root #modal-body .trade-item > .trade-action {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 10px;
+    text-align: start;
+  }
+}
