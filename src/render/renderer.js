@@ -731,17 +731,25 @@ export class Renderer {
         }
         // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
         const sq = applySquash(ctx, n, hurt, cx + off.x, cy + 12 * sc + off.y);
-        // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
-        if (n.heroLook && !n._heroLookFailed) {
+        // An Arena ghost (game/arena.js) is drawn as its owner's class hero, and an
+        // A-Worthling as a smaller copy of your own (the Merchant, gear and all).
+        const hl = n.heroLook || (n.follower ? this._followerLook(game, timeMs) : null);
+        if (hl && !n._heroLookFailed) {
+          const shrink = n.follower ? Math.min(0.9, 0.7 * sc) : 1;
+          if (shrink !== 1) {   // about its feet, so it still stands on its tile
+            const fx0 = cx + off.x, fy0 = cy + 12 + off.y;
+            ctx.save(); ctx.translate(fx0, fy0); ctx.scale(shrink, shrink); ctx.translate(-fx0, -fy0);
+          }
           try {
             drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
               anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
               time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
               swingK: n.swingProgress ? n.swingProgress() : -1,
-              ...n.heroLook.weapon, weaponType: n.heroLook.style, jobClass: n.heroLook.jobClass,
+              ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
               gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
             });
-          } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
+          } catch { n._heroLookFailed = true; }   // ...or as a duellist (or its own painting) from then on
+          if (shrink !== 1) ctx.restore();
         } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
@@ -1332,6 +1340,15 @@ export class Renderer {
       }
       if (p._showAt > now) { p.life = p._life0; p.x = p._x0; p.y = p._y0; p.vy = p._vy0; }
     }
+  }
+  /** How an A-Worthling is drawn: the player's own class, combat style and
+   *  weapon, worked out once a frame however many A-Worthlings there are. */
+  _followerLook(game, now) {
+    if (this._fLookAt !== now || !this._fLook) {
+      this._fLookAt = now;
+      this._fLook = game.jobClass ? { jobClass: game.jobClass, style: game.combatMode?.() || 'melee', weapon: equippedWeaponAppearance(game.equipment) } : null;
+    }
+    return this._fLook;
   }
   /** A foe's hit flash, held back to the strike of the blow that dealt it. */
   _heldHurt(n, now) {
