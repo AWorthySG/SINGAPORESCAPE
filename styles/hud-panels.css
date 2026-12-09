@@ -1179,3 +1179,41 @@ body > #acct-overlay {
   #modal-body .rc-table { font-size: var(--fs-xs); }
   #modal-body .rc-table :is(th, td) { padding-inline: 2px; }
 }
+
+/* The worn-gear grid on the Gear tab (December 2026): 44px slots in a 224px
+   grid, so in a wide menu it sat small in the middle and each slot's mastery
+   and refine badge ("GM★12") ran over its neighbours. The slots are the bag's
+   squares now (--bag-cell, four to a row), the picture fills most of each, and
+   the badges are the bag's small corner tags. */
+#game-root #sidepanel #equipment-layout {
+  width: min(100%, calc(4 * var(--bag-cell) + 24px));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px auto 12px;
+}
+#game-root #sidepanel #equipment-layout .equip-slot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+}
+#game-root #sidepanel #equipment-layout .equip-slot > :is(img, svg) { width: 86%; height: 86%; object-fit: contain; }
+#game-root #sidepanel #equipment-layout .equip-slot.empty {
+  font-size: var(--fs-cap);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+#game-root #sidepanel #equipment-layout .equip-slot .up-badge {
+  inset: 2px auto auto 2px;
+  z-index: 2;
+  max-width: calc(100% - 6px);
+  padding: 0 2px;
+  border-width: 1px;
+  font-size: 8.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
