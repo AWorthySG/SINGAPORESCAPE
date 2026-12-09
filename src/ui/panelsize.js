@@ -131,21 +131,39 @@ export function applyPanelSize(panel, r, baseW = 320, bigText = false) {
   panel.classList?.toggle('menu-big', !!bigText);
 }
 
-/** The live sizer: the header's − / + buttons, the grips, the window's
- *  resizes. `onChange` (Settings' chip) hears every change. */
+/** The size the side panel takes on its own (the owner's ask, December 2026:
+ *  no − / + buttons or grips, the menu sizes itself to the device). With a
+ *  mouse it is about 30% of the window's width (never under Normal's) and all
+ *  the free height under the minimap; touch screens keep their sheet (0, 0:
+ *  Normal, which already spans the screen). panelFit still caps it. Pure. */
+export function autoPanelSize(vw, finePointer) {
+  if (!finePointer || !(vw > 0)) return { w: 0, h: 0 };
+  return { w: cleanW(Math.round(vw * 0.3)), h: PANEL_FULL };
+}
+
+/** The live sizer: on a page it sizes the panel for the device (autoPanelSize)
+ *  and follows the window's resizes; headless (the tests) the step and drag
+ *  logic below still runs. `onChange` hears every change. */
 export class PanelSizer {
   constructor(panel, head) {
     this.panel = panel;
     this.prefs = loadPanelPrefs();
     this.onChange = null;
+    this.auto = false;
     if (!panel || typeof document === 'undefined') return;
-    this._buildControls(head);
+    // No − / + buttons or grips any more: the size follows the device.
+    this.auto = true;
     this.apply();
     if (typeof window !== 'undefined') window.addEventListener('resize', () => this.apply());
   }
 
   /** The chosen size, { w, h } (what Settings names). */
-  get chosen() { return { w: this.prefs.w, h: this.prefs.h }; }
+  get chosen() {
+    if (this.auto && typeof window !== 'undefined') {
+      return autoPanelSize(window.innerWidth, window.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
+    }
+    return { w: this.prefs.w, h: this.prefs.h };
+  }
   get bigText() { return this.prefs.t; }
 
   /** The panel's Normal width: --panel-w (320px on a desktop, less on narrow windows). */

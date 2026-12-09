@@ -4344,20 +4344,10 @@ export class UI {
       this.game.worldLabels = nextLabelMode(labelMode(this.game));
       this.game.saveSoon = true;
     });
-    // The side panel's size (panelsize.js): with a mouse, how big its window
-    // is (− / + in its header do the same; the text stays its size); on a
-    // touch screen, bigger menu text if wanted. compact.css shows whichever
-    // row fits the screen.
+    // The side panel sizes itself to the device (panelsize.js autoPanelSize:
+    // no size choice any more); on a touch screen, bigger menu text if wanted.
     const ps = this.panelSize;
-    if (ps instanceof PanelSizer) {
-      const size = cycle('Side panel size', () => ps.label(), () => ps.step(1, true));
-      size.classList.add('set-ps-desk');
-      ps.onChange = () => {
-        const v = ps.label(), val = size.querySelector('.set-val');
-        if (val && val.textContent !== v) { val.textContent = v; size.title = `Side panel size: ${v}`; }
-      };
-      row('Bigger menu text', () => ps.bigText, () => ps.setBigText(!ps.bigText));
-    }
+    if (ps instanceof PanelSizer) row('Bigger menu text', () => ps.bigText, () => ps.setBigText(!ps.bigText));
     // Accessibility: saved with the other settings; uifx.js puts them on <body>.
     // (No Text size setting any more: it enlarged panels with CSS zoom, which
     // iPhone Safari hit-tests a few pixels off, so taps missed their buttons.)

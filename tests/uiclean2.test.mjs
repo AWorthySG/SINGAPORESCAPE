@@ -139,15 +139,9 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     const before = labels.querySelector('.set-val').textContent;
     labels.click();
     assert.notEqual(labels.querySelector('.set-val').textContent, before);
-    // The side panel's window size: a chip that steps Normal → Large → Extra
-    // large → Full height → Maximised (mouse screens), and the separate Bigger menu text
-    // switch (off unless chosen).
-    const size = row('Side panel size');
-    assert.ok(size.classList.contains('set-cycle') && size.classList.contains('set-ps-desk'));
-    assert.equal(size.querySelector('.set-val').textContent, 'Normal');
-    size.click();
-    assert.equal(size.querySelector('.set-val').textContent, 'Large');
-    assert.deepEqual(ui.panelSize.chosen, { w: 400, h: 640 });
+    // The side panel sizes itself to the device (no size chip any more), and the
+    // Bigger menu text switch stays (off unless chosen).
+    assert.ok(!rows.some((r) => r.querySelector('.set-lbl').textContent === 'Side panel size'), 'no size choice');
     assert.ok(!rows.some((r) => r.querySelector('.set-lbl').textContent === 'Larger text in menus'), 'renamed');
     const bigText = row('Bigger menu text');
     assert.equal(bigText.attrs.role, 'switch');

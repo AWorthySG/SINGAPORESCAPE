@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   PANEL_STEPS, PANEL_FULL, PANEL_MAX_W, panelFit, resolvePanelSize, stepIndex, stepSize, sizeName,
-  snapSize, cleanW, cleanH, migrateZoom, loadPanelPrefs, savePanelPrefs, applyPanelSize, PanelSizer,
+  snapSize, cleanW, cleanH, migrateZoom, loadPanelPrefs, savePanelPrefs, applyPanelSize, PanelSizer, autoPanelSize,
 } from '../src/ui/panelsize.js';
 import { placeLane } from '../src/ui/noticelane.js';
 
@@ -214,12 +214,11 @@ test('compact.css sizes the window, not the text: no zoom, the bag keeps its cel
   assert.doesNotMatch(rules, /\.set-ps-touch/);
 });
 
-test('Settings → Display has the Side panel size chip and the Bigger menu text switch', () => {
+test('Settings → Display has no size choice (the menu sizes itself), only Bigger menu text', () => {
   const ui = read('src/ui/ui.js');
   const display = ui.slice(ui.indexOf("sec('Display');"), ui.indexOf("sec('Gameplay');"));
-  assert.match(display, /cycle\('Side panel size', \(\) => ps\.label\(\), \(\) => ps\.step\(1, true\)\)/);
-  assert.match(display, /size\.classList\.add\('set-ps-desk'\)/);
-  assert.match(display, /row\('Bigger menu text', \(\) => ps\.bigText, \(\) => ps\.setBigText\(!ps\.bigText\)\);/);
+  assert.doesNotMatch(display, /Side panel size/);
+  assert.match(display, /row\('Bigger menu text', \(\) => ps\.bigText, \(\) => ps\.setBigText\(!ps\.bigText\)\)/);
   assert.doesNotMatch(display, /Larger text in menus/);
   assert.match(ui, /this\.panelSize = new PanelSizer\(this\.el\.sidepanel, this\.el\.panelHead\);/);
   assert.doesNotMatch(ui, /currentCSSZoom/, 'nothing measures a zoom any more');
@@ -233,4 +232,15 @@ test('the notice lane stops short of a big side panel on a desktop', () => {
   const big = placeLane({ ...base, sidepanel: rect(847, 282, 509, 476) }, 1366, 'desk');
   assert.ok(big.left + big.width <= 847 - 8, `the lane ends before the panel (${big.left}+${big.width})`);
   assert.equal(big.left, normal.left, 'its left edge stays');
+});
+
+test('the side panel sizes itself to the device: a share of the window with a mouse, Normal on touch', () => {
+  assert.deepEqual(autoPanelSize(1440, true), { w: 432, h: PANEL_FULL });
+  assert.deepEqual(autoPanelSize(2200, true), { w: 660, h: PANEL_FULL });
+  assert.deepEqual(autoPanelSize(4000, true), { w: PANEL_MAX_W, h: PANEL_FULL }, 'never past the widest');
+  assert.deepEqual(autoPanelSize(390, false), { w: 0, h: 0 }, 'touch screens keep their sheet');
+  // Headless there is no page, so the step logic above keeps working; on a page
+  // no − / + buttons or grips are built.
+  assert.equal(new PanelSizer(null, null).auto, false);
+  assert.doesNotMatch(read('src/ui/panelsize.js'), /^\s*this\._buildControls\(head\);/m);
 });
