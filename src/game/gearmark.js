@@ -1,7 +1,8 @@
 // At-a-glance gear markers: a green ▲ on a piece that beats what you wear in
 // its slot, a red ▼ on one that is weaker, nothing for a sidegrade (another
-// weapon style or type, a shield while you dual wield, a piece you can't wear
-// yet). The owner wanted comparing gear to be quicker on a phone: the bag only
+// weapon style, a shield while you dual wield, a piece you can't wear yet).
+// Your class's other weapon type (a Wizard's orb, a Priest's censer) is weighed
+// against the weapon in hand too. The owner wanted comparing gear to be quicker on a phone: the bag only
 // ever showed the ▲, and the bank and shops showed nothing at all, so every
 // piece took a long press (or a trip to Compare) to judge.
 //
@@ -15,6 +16,7 @@ import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS, canDualPair, canDualWield } from './equipment.js';
 import { baseGearGame, gearScore } from './gearscore.js';
 import { pickGain } from './bestpick.js';
+import { weaponStyle } from './gear.js';
 
 /** How a dual wielder's spare weapon compares in the off-hand on the main
  *  hand's beat: > 0 better
@@ -28,9 +30,24 @@ export function offhandGain(game, id, q = null) {
   return gearScore(game, 'shield', id, q || null) - gearScore(game, 'shield', off, eqp.qualityIn('shield'));
 }
 
+/** A weapon of your class's other type, of the same style, that doesn't pair
+ *  with the one in hand (pickGain only ever weighs the type in hand): how much
+ *  more damage it would deal in its place, the shield a two-handed one would
+ *  put away counted (gearScore). null when it isn't one of those. */
+function otherTypeGain(game, id) {
+  const eq = getItem(id).equip, eqp = game.equipment, main = eqp.get('weapon');
+  if (eq?.slot !== 'weapon' || !main || !game.jobClass) return null;
+  const wornType = getItem(main).equip?.weaponType;
+  if (!wornType || !eq.weaponType || eq.weaponType === wornType || weaponStyle(id) !== weaponStyle(main)) return null;
+  if (canDualPair(id, main, game.jobClass)) return null;   // a pair: pickGain and offhandGain weigh it
+  return gearScore(game, 'weapon', id) - gearScore(game, 'weapon', main, eqp.qualityIn('weapon'));
+}
+
 function markBaseGear(game, id) {
   const it = getItem(id);
   if (!it?.equip || it.tool || !game._canEquipNow?.(id)) return null;
+  const other = otherTypeGain(game, id);   // your secondary weapon (or your main, holding the secondary)
+  if (other != null) return other > 0 ? 'up' : other < 0 ? 'down' : null;
   const p = pickGain(game, { id }, 'base');
   if (p && (!game.equipment.get(p.slot) || p.gain > 0)) return 'up';
   // If neither hand improves, an equal off-hand is still a sidegrade.
