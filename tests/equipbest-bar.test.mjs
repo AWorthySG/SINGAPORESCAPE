@@ -1,6 +1,6 @@
-// "Equip best in slot" is pinned at the top of the Gear view (it sat below the
-// worn slots, so a phone's short sheet meant scrolling down to it and back up),
-// and says how many upgrades the bag holds.
+// "Equip best in slot" sits at the top of the Gear view (it sat below the worn
+// slots, so a phone's short sheet meant scrolling down to it and back up), and
+// says how many upgrades the bag holds.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,8 +17,11 @@ test('the Equip best bar is built above the worn slots and counts the upgrades',
   assert.doesNotMatch(ui, /this\.el\.equipBonuses\.prepend\(bis\)/, 'no second Equip best button further down');
 });
 
-test('it stays pinned while the Gear view scrolls, just under the Bag / Gear switch', () => {
-  assert.match(css, /\.eq-bestbar \{ position: sticky;/);
+test('it scrolls away with the Gear view instead of covering the worn gear', () => {
+  // Pinned, the bar (with its purpose choices and note) covered most of the
+  // panel and the worn gear scrolled out of sight beneath it.
+  const panels = readFileSync(new URL('../styles/hud-panels.css', import.meta.url), 'utf8');
+  assert.match(panels, /#game-root \.eq-bestbar \{ position: static;/);
   // Measured on screen: a bigger side panel is a bigger window, not a zoomed
   // one (panelsize.js), so the gap under the switch is already in the panel's px.
   assert.match(ui, /bar\.style\.top = `\$\{Math\.round\(under - pad\)\}px`/);
@@ -46,13 +49,13 @@ test('Gear changes the Equip best purpose without equipping until the action is 
   assert.match(bar.innerHTML, /Gear purpose/);
   assert.match(bar.innerHTML, /Bosses &amp; Champions/);
   assert.deepEqual(buttons.map((choice) => choice.attrs['aria-pressed']), ['true', 'false', 'false']);
-  assert.match(best.title, /^General: Balance damage/);
+  assert.match(best.title, /^General: Balances regular monster and boss damage/);
   best.click();
 
   buttons[1].click();
   assert.deepEqual(equipped, ['general']);
   assert.deepEqual(buttons.map((choice) => choice.attrs['aria-pressed']), ['false', 'true', 'false']);
-  assert.match(best.title, /^Packs: Favour area damage/);
+  assert.match(best.title, /^Packs: Weights monster damage/);
   hud._equipBestBar(layout);
   best.click();
   buttons[2].click();
