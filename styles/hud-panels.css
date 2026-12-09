@@ -1109,4 +1109,72 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+/* Windows, from a check of every one of them (December 2026):
+   - text boxes, dropdowns and plain buttons with no size of their own kept the
+     browser's 13px inside windows whose text is 25-28px (Gear loadouts, the
+     keyboard search, boss practice, the first quest's choices): they take the
+     window's text size, and any control styled on purpose keeps its own;
+   - the Account card sits outside the window frame and kept the HUD's small
+     sizes: it reads at the windows' size, a little wider;
+   - Enchant's "Aim for" dropdowns were 28px tall for 28px text, cut through;
+   - the token and Slayer shops drew 30px pictures in 139px boxes, and their
+     price list wrapped a word a line in 200px columns;
+   - the skill guide's quarries and groves sat three to a row, names cut to
+     "Ubin ...": two to a row (one on a phone);
+   - the first quest's three choices were bare browser buttons: they are full
+     options like a conversation's. */
+:where(#modal-window, #acct-overlay) :where(button:not([class]), input, select, textarea) { font-family: inherit; font-size: inherit; }
+body > #acct-overlay {
+  --fs-badge: 18px; --fs-cap: 20px; --fs-xs: 22px; --fs-sm: 25px; --fs-md: 28px;
+  --fs-lead: 30px; --fs-lg: 32px; --fs-title: 36px; --fs-xl: 40px; --fs-display: 56px;
+}
+#acct-overlay:not([data-view="choose"]) .acct-card { width: min(600px, 100%); }
+#modal-body .smart-select { height: auto; min-height: 1.9em; padding-block: 2px; }
+#modal-body .item-grid.shop { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+#modal-body .item-grid.shop .item-cell > span:first-child { display: grid; place-items: center; width: 70%; height: 70%; }
+#modal-body .item-grid.shop .item-cell > span:first-child :is(img, svg) { width: 100%; height: 100%; }
+#modal-body .pc-shop-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+#modal-body .pc-shop-list span { white-space: nowrap; }
+#modal-body .sgx-spots { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+/* Their names and places wrap rather than end in "...", and the level badge on
+   each picture (10px on a 36px tile) reads at the window's badge size. */
+#modal-body .sgx-spot-txt :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
+#modal-body .sgx-spot-ic { width: 48px; height: 48px; }
+#modal-body .sgx-spot-ic :is(img, svg) { width: 40px; height: 40px; }
+#modal-body .sgx-spot-lv { font-size: var(--fs-cap); line-height: 1.35; right: -8px; bottom: -7px; }
+#modal-body > .set-act {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 2px solid var(--aw-ink);
+  border-radius: 14px;
+  background: var(--aw-card);
+  color: var(--aw-text);
+  font-weight: 800;
+  text-align: start;
+  cursor: var(--cur-pointer);
+}
+#modal-body > .set-act:hover { background: #f7ebd2; }
+/* Gear loadouts and bank kits: their buttons had no look of their own (a bare
+   grey browser button); they match the windows' other buttons. */
+#modal-body .saved-setup button:not([aria-pressed="true"]) {
+  padding: 4px 14px;
+  border: 2px solid var(--aw-ink);
+  border-radius: 12px;
+  background: var(--aw-card);
+  color: var(--aw-text);
+  font-weight: 800;
+  cursor: var(--cur-pointer);
+}
+/* On a phone the Compendium's chapter rows kept each title on one line beside
+   its summary (a 489px title in a 386px window), and the learning report's
+   four-column table ran 29px wide: titles sit above their summaries, and the
+   table reads a size smaller with tighter cells. */
+@media (max-width: 540px) {
+  #modal-body .cp-list .cp-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #modal-body .cp-list .cp-row > b { flex: initial; }
+  #modal-body .rc-table { font-size: var(--fs-xs); }
+  #modal-body .rc-table :is(th, td) { padding-inline: 2px; }
 }
