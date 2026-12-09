@@ -2960,7 +2960,7 @@ export class Game {
     return t === TERRAIN.PATH || t === TERRAIN.WOOD;
   }
 
-  /** The active buff's value for a key (dmg, haste, crit, lifesteal, reduce, dodge), or 0. */
+  /** The active buff's value for a key (dmg, haste, crit, critDmg, lifesteal, reduce, dodge), or 0. */
   buffMod(k) {
     const b = this.buff;
     let v = b && b.until > this.tickCount ? b[k] || 0 : 0;
@@ -3223,7 +3223,8 @@ export class Game {
     if (dmg > 0 && Math.random() < critCh) {
       const mult = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
       this._pendingCrit = mult;
-      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + this.equipment.bonuses(this._hand).critDmg / 100))), crit: true, mult };
+      // (A skill's crit damage buff, in the same % as gear's, adds on too.)
+      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + (this.equipment.bonuses(this._hand).critDmg + this.buffMod('critDmg')) / 100))), crit: true, mult };
     }
     return { dmg, crit: false, mult: 1 };
   }
@@ -3236,7 +3237,7 @@ export class Game {
     if (aoe) dmg = Math.max(1, Math.round(dmg * (1 + aoe / 100)));
     if (dmg > 0 && Math.random() < (this._aoeCritCh || 0)) {
       const mult = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
-      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + this.equipment.bonuses().critDmg / 100))), critX: mult };
+      return { dmg: Math.max(dmg + 1, Math.round(dmg * (mult + (this.equipment.bonuses().critDmg + this.buffMod('critDmg')) / 100))), critX: mult };
     }
     return { dmg, critX: 0 };
   }

@@ -256,7 +256,7 @@ export function mercTick(game, m) {
         let critX = 0;
         if (raw > 0 && Math.random() < allyCritChance(game)) {
           critX = Math.random() < MEGA_CRIT_CHANCE ? MEGA_CRIT_MULT : CRIT_MULT;
-          raw = Math.round(raw * (critX + (game.equipment.bonuses().critDmg || 0) / 100));
+          raw = Math.round(raw * (critX + ((game.equipment.bonuses().critDmg || 0) + (game.buffMod?.('critDmg') || 0)) / 100));   // the Merchant's crit damage buffs too
         }
         const dmg = Math.min(target.hp, raw);
         target.takeDamage(dmg);
