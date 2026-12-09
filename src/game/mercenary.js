@@ -1,7 +1,7 @@
 // Mercenaries: the Merchant hires fighters with coins, up to MAX_MERCS at a
 // time (an unlimited crowd let a rich Merchant out-damage every other class
 // many times over). Each one follows the Merchant for a contract of 90 seconds, closes to
-// within ALLY_RANGE of the closest monster and pelts it with coins, like the
+// within the Merchant's attack range (allyReach) of the closest monster and pelts it with coins, like the
 // Merchant does, and then heads home. All their XP goes to Ranged.
 // Monsters don't fight back against mercenaries: the Merchant pays them to
 // take no risks.
@@ -58,10 +58,13 @@ export const merchantPower = (game) => (game.jobClass !== 'merchant' ? 1
 // 25-70% into 3): the Merchant's crowd damage was among the lowest of any class,
 // and now tops the Gladiator's, Sniper's and Wizard's.
 export const ALLY_SCATTER = 0.9, ALLY_SCATTER_FOES = 4;
-const SEEK = 10;                          // how far an ally looks for a monster
-const ALLY_RANGE = SEEK;                  // allies throw coins at anything they can see
+const SEEK = 10;                          // how far an ally looks for a monster (at least)
 const STAY_NEAR = 3;                      // they stand within this of the Merchant (no walking)
-const LEASH = 14;                         // allies don't chase further than this from the Merchant
+const LEASH = 14;                         // allies don't chase further than this from the Merchant (at least)
+/** How far allies reach: the Merchant's own attack range (its cane's and its
+ *  Ranged perks'), never less than SEEK (the owner's ask: the same range as
+ *  the Merchant). They throw coins at anything that close to them. */
+const allyReach = (game) => Math.max(SEEK, game.attackRange?.() || SEEK);
 const CATCH_UP = 24;                      // further than this from the Merchant (a teleport, the MRT): jump back to them
 // Every mercenary wears the same look (the owner's call: one common sprite), so
 // a hired blade is told apart from townsfolk at a glance. Only the names vary.
@@ -171,8 +174,10 @@ function fairGame(game, n) {
 function nearbyFoes(game) {
   if (game._allyFoesTick === game.tickCount && game._allyFoes) return game._allyFoes;
   const p = game.player, out = [];
+  // Wide enough for an ally standing beside the Merchant to reach a foe at its full range.
+  const leash = Math.max(LEASH, allyReach(game) + STAY_NEAR);
   for (const n of game.nearbyNpcs?.() ?? game.npcs) {
-    if (Math.abs(n.x - p.x) > LEASH || Math.abs(n.y - p.y) > LEASH || !fairGame(game, n)) continue;
+    if (Math.abs(n.x - p.x) > leash || Math.abs(n.y - p.y) > leash || !fairGame(game, n)) continue;
     out.push(n);
   }
   game._allyFoesTick = game.tickCount;
@@ -183,8 +188,9 @@ function nearbyFoes(game) {
 /** The ally's foe: always the closest monster (ties keep the one it's already on). */
 function pickTarget(game, m) {
   let best = null, bd = Infinity;
+  const seek = allyReach(game);
   for (const n of nearbyFoes(game)) {
-    if (!n.alive || n.hp <= 0 || Math.abs(n.x - m.x) > SEEK || Math.abs(n.y - m.y) > SEEK) continue;
+    if (!n.alive || n.hp <= 0 || Math.abs(n.x - m.x) > seek || Math.abs(n.y - m.y) > seek) continue;
     const d = chebyshev(n.x, n.y, m.x, m.y);
     if (d < bd || (d === bd && n === m.allyTarget)) { bd = d; best = n; }
   }
@@ -240,7 +246,7 @@ export function mercTick(game, m) {
   // Throw coins at the closest monster in sight.
   const target = pickTarget(game, m);
   if (target) {
-    if (chebyshev(m.x, m.y, target.x, target.y) <= ALLY_RANGE) {
+    if (chebyshev(m.x, m.y, target.x, target.y) <= allyReach(game)) {
       m.stop?.();
       // Allies swing exactly as fast as the Merchant: an attack interval of N combat
       // beats (0.3s each) means 2/N swings per 0.6s tick, the remainder carried over.
