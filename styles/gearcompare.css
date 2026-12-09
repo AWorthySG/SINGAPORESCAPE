@@ -34,9 +34,11 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.cx-reward-compare { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
-.cx-reward-compare .cx-drop { flex: 1; min-width: 0; }
-.cx-reward-compare .cx-drop-name { white-space: normal; overflow-wrap: anywhere; }
+.cx-reward-compare { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; min-width: 0; }
+/* The drop keeps room for its name (wrapping between words, never a letter a
+   line); without it, Compare moves under it rather than squeezing it. */
+.cx-reward-compare .cx-drop { flex: 1 1 11em; min-width: 0; }
+.cx-reward-compare .cx-drop-name { white-space: normal; overflow-wrap: break-word; }
 .cx-sig .gc-trigger { margin-inline-start: auto; }
 
 .gc-view, .gc-details { display: grid; gap: 8px; min-width: 0; }
