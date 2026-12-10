@@ -1,0 +1,1145 @@
+/* The Codex family of windows in the dock's new look (December 2026), to
+   match the Combat, Journal and Settings tabs and the Objective card: cream
+   cards with a navy ink edge and a soft shadow, petrol banners with cream
+   text and a mint meter, cream pill tabs and filters with the chosen one
+   petrol, mint Go pills, bold navy headings, small status pills, chevrons
+   and the game's painted icons in cream tiles. The Journal (journalpanel.css)
+   is the model: its pill row, petrol banner and card rows.
+   It dresses the Monster Codex and its sections (codexui.js; Items, Places,
+   For you and Search: encyclopediaui.js, regionui.js, foryouui.js,
+   searchui.js; the Compendium: compendiumui.js), the Knowledge Codex (ui.js
+   openCodex, styled from here only), the Collection log and pets
+   (collectionui.js) and the Boss Finder (bossfinderui.js). It builds on the
+   window kit (windowkit.css: the frame, mint Go, cream pills, the mint focus
+   ring) and loads after it and the older sheets (main.css, compact.css,
+   hud-panels.css, encyclopedia.css, bossfinder.css), repeating #game-root
+   #modal-body so its rules win over theirs. The skill guide borrows a few cx- classes
+   (its rows, search and filters carry sgx- ones too); it keeps its own look,
+   so the shared rules here name the Codex's containers. */
+#game-root #modal-body {
+  --cw-ink: #14202b;
+  --cw-cream: #fbf0de;
+  --cw-cream-hi: #fffaf0;
+  --cw-hover: #fff6e4;
+  --cw-petrol: #1f4a4f;
+  --cw-track: #10292c;
+  --cw-on-petrol: #cfe5dd;
+  --cw-mint: #8fdcac;
+  --cw-mint-hi: #a9e7c0;
+  --cw-mint-soft: #e4f3e9;
+  --cw-green: #1d6a43;
+  --cw-gold: #f5c451;
+  --cw-gold-soft: #fde9b6;
+  --cw-gold-ink: #7a5200;
+  --cw-rose: #9a3f33;
+  --cw-rose-soft: #fbe1da;
+  --cw-muted: #56656b;
+  --cw-line: rgb(20 32 43 / 22%);
+  --cw-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+  --cw-pill-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  /* A dropdown's chevron, in navy. */
+  --cw-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%2314202b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- The section switch: the Journal's pill row ---------- */
+#game-root #modal-body .cx-switch {
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#game-root #modal-body .cx-switch .cx-view {
+  flex: 1 1 auto;
+  gap: 6px;
+  min-height: 44px;
+  padding: 3px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-pill-shadow);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  white-space: nowrap;
+}
+#game-root #modal-body .cx-switch .cx-view:hover:not(.active) { background: var(--cw-hover); }
+#game-root #modal-body .cx-switch .cx-view.active {
+  background: var(--cw-petrol);
+  color: var(--cw-cream);
+  box-shadow: 0 2px 0 var(--cw-ink);
+}
+#game-root #modal-body .cx-switch .cx-view :is(img, svg) { width: 1.1em; height: 1.1em; }
+/* A phone: two rows of three, their words a little smaller (as the Journal's).
+   At 17px "Compendium", "For you" and "Search" overran a 390px phone's row by
+   a pixel or two and Search sat alone on a third row; 16px fits them, and a
+   narrower phone takes 14px. */
+@media (max-width: 600px) {
+  #game-root #modal-body .cx-switch { gap: 5px; }
+  #game-root #modal-body .cx-switch .cx-view { gap: 4px; padding-inline: 7px; font-size: min(var(--fs-xs), 16px); }
+}
+@media (max-width: 374px) {
+  #game-root #modal-body .cx-switch .cx-view { padding-inline: 5px; font-size: min(var(--fs-xs), 14px); }
+}
+
+/* ---------- Summary banners: petrol, cream words, a mint meter ----------
+   Monsters found, items found, places visited (.cx-head), everything
+   discovered (Search), the Collection log, Wisdom (the Knowledge Codex) and
+   the Boss Finder's best boss for you. */
+#game-root #modal-body :is(.cx-head, .ency-disc > .cx-prog, .cl-head, .codex-head, .bf-best) {
+  margin: 0 0 12px;
+  padding: 10px 14px 12px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  background: var(--cw-petrol);
+  color: var(--cw-cream);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .cx-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+#game-root #modal-body .cx-head:has(> .cx-head-art) { grid-template-columns: auto minmax(0, 1fr); }
+#game-root #modal-body .cx-head > :not(.cx-head-art, .cx-prog) { grid-column: 1 / -1; }
+/* The painted tile at the banner's left. */
+#game-root #modal-body :is(.cx-head-art, .cl-head-art) {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+}
+#game-root #modal-body :is(.cx-head-art, .cl-head-art) :is(img, svg) { display: block; width: 46px; height: 46px; object-fit: contain; }
+#game-root #modal-body :is(.cx-head, .ency-disc) .cx-prog { gap: 8px; min-width: 0; }
+#game-root #modal-body :is(.cx-head, .ency-disc) .cx-prog-label { color: var(--cw-on-petrol); font-size: var(--fs-xs); font-weight: 800; }
+/* The word over the count, as the Journal's "Quests" over "0 / 59". */
+#game-root #modal-body :is(.cx-head, .ency-disc) .cx-prog-what { display: block; }
+#game-root #modal-body :is(.cx-head, .ency-disc) .cx-prog-label b {
+  color: #fff;
+  font: 900 var(--fs-lg) / 1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Meters: a mint fill in a cream track, or a dark one on a banner. */
+#game-root #modal-body :is(.cx-head, .cx-entry:not(.sgx-page), .ency-wrap, .cl-head, .cl-page, .codex-head, .codex-grid) :is(.cx-bar, .cl-bar, .codex-bar) {
+  display: block;
+  height: 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  overflow: hidden;
+}
+#game-root #modal-body :is(.cx-head, .cx-entry:not(.sgx-page), .ency-wrap, .cl-head, .cl-page, .codex-head, .codex-grid) :is(.cx-bar, .cl-bar, .codex-bar) i {
+  border-radius: inherit;
+  background: var(--cw-mint);
+}
+#game-root #modal-body :is(.cx-head, .ency-disc > .cx-prog, .cl-head, .codex-head) :is(.cx-bar, .cl-bar, .codex-bar) {
+  height: 12px;
+  background: var(--cw-track);
+}
+
+/* Monsters: By region and Mastery ride in the banner, as the Journal's
+   quest points and awards do. Mastery sits at the right of the count. */
+#game-root #modal-body .cx-head:has(> .cx-head-art):has(> .cx-mastery-sum) { grid-template-columns: auto minmax(0, 1fr) auto; }
+#game-root #modal-body .cx-head:has(> .cx-head-art) > .cx-mastery-sum { grid-column: 3; grid-row: 1; justify-self: end; }
+#game-root #modal-body .cx-head :is(.cx-regions, .cx-titles) > summary,
+#game-root #modal-body .cx-head .cx-mastery-sum {
+  padding: 2px 12px;
+  border: 1px solid rgb(251 240 222 / 40%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--cw-cream);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+#game-root #modal-body .cx-head .cx-mastery-sum { margin: 0; white-space: nowrap; }
+#game-root #modal-body .cx-head .cx-mastery-sum:has(.cx-titles) { white-space: normal; border-radius: 16px; }
+#game-root #modal-body .cx-head .cx-regions { margin: 0; }
+#game-root #modal-body .cx-head :is(.cx-regions, .cx-titles) > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  list-style: none;
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-body .cx-head .cx-titles > summary { margin-top: 6px; }
+#game-root #modal-body .cx-head :is(.cx-regions, .cx-titles) > summary::-webkit-details-marker { display: none; }
+#game-root #modal-body .cx-head :is(.cx-regions, .cx-titles) > summary::after {
+  content: "";
+  width: .4em;
+  height: .4em;
+  margin-top: -.2em;
+  border: solid currentColor;
+  border-width: 2.5px 2.5px 0 0;
+  rotate: 135deg;
+  transition: rotate .15s ease;
+}
+#game-root #modal-body .cx-head :is(.cx-regions, .cx-titles)[open] > summary::after { margin-top: .2em; rotate: -45deg; }
+#game-root #modal-body .cx-head .cx-reg-grid { margin-top: 10px; gap: 6px 18px; }
+#game-root #modal-body .cx-head .cx-reg { color: var(--cw-on-petrol); font-size: var(--fs-xs); font-weight: 700; }
+#game-root #modal-body .cx-head .cx-reg b { color: var(--cw-cream); }
+#game-root #modal-body .cx-head .cx-reg.done b { color: var(--cw-mint); }
+#game-root #modal-body .cx-head .cx-reg .cx-bar { height: 10px; }
+#game-root #modal-body .cx-head .cx-tag.mastery { border-color: var(--cw-ink); }
+#game-root #modal-body .cx-head .cx-titles > div { gap: 6px; margin-top: 8px; }
+#game-root #modal-body .cx-head .cx-title-btn.worn { background: var(--cw-mint); color: var(--cw-ink); }
+@media (max-width: 720px) {
+  #game-root #modal-body .cx-head:has(> .cx-head-art):has(> .cx-mastery-sum) { grid-template-columns: auto minmax(0, 1fr); }
+  #game-root #modal-body .cx-head:has(> .cx-head-art) > .cx-mastery-sum { grid-column: 1 / -1; grid-row: auto; justify-self: start; white-space: normal; }
+}
+
+/* ---------- Guides: rows that open another window ---------- */
+#game-root #modal-body .cx-guide-links { gap: 8px; margin-bottom: 12px; }
+#game-root #modal-body .cx-guide-links .cx-guide {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  margin: 0;
+  padding: 6px 18px 6px 8px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  text-align: start;
+  text-shadow: none;
+}
+#game-root #modal-body .cx-guide-links .cx-guide > span { flex: 1; min-width: 0; }
+
+/* ---------- Rows: cream cards with a painted tile and a chevron ---------- */
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card),
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-row,
+#game-root #modal-body > .hawker-open {
+  min-height: 60px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+  font-size: var(--fs-sm);
+  text-align: start;
+}
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card) { gap: 12px; padding: 6px 18px 6px 8px; }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card)::after,
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-row::after,
+#game-root #modal-body .cx-guide-links .cx-guide::after,
+#game-root #modal-body > .hawker-open::after {
+  content: "";
+  flex: none;
+  width: .42em;
+  height: .42em;
+  margin-inline: 2px 4px;
+  border: solid var(--cw-petrol);
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+}
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card):hover,
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-row:hover,
+#game-root #modal-body .cx-guide-links .cx-guide:hover,
+#game-root #modal-body > .hawker-open:hover {
+  background: var(--cw-hover);
+  translate: none;
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .cx-guide-links .cx-guide:active,
+#game-root #modal-body > .hawker-open:active { translate: 0 1px; box-shadow: var(--cw-pill-shadow); }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-list { gap: 8px; }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row-top { gap: 8px; }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row-top b { color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row-sub { color: var(--cw-muted); font-size: var(--fs-xs); font-weight: 700; }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row.unseen:not(.ency-place-card) { background: var(--cw-cream-hi); }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row.unseen .cx-row-top b { color: var(--cw-muted); }
+/* The tile: a monster's portrait, an item's icon, a search hit's icon. */
+#game-root #modal-body .cx-results .cx-row > .cx-thumb,
+#game-root #modal-body .ency-wrap .ency-row > :is(.ency-row-art, svg, img),
+#game-root #modal-body .ency-wrap .ency-hit-ic,
+#game-root #modal-body .cx-guide-links .cx-guide .ui-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 4px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 13px;
+  background: var(--cw-cream-hi);
+  object-fit: contain;
+}
+#game-root #modal-body .cx-results .cx-row > .cx-thumb .cx-thumb { width: 44px; height: 44px; }
+#game-root #modal-body .cx-guide-links .cx-guide .ui-ic { width: 46px; height: 46px; padding: 3px; }
+#game-root #modal-body .ency-wrap .ency-hit-ic { width: 48px; height: 48px; }
+/* A search hit not yet found: the silhouette's filter moves from the tile to its icon. */
+#game-root #modal-body .ency-wrap .ency-hit-ic.ency-sil { filter: none; }
+#game-root #modal-body .ency-wrap .ency-hit-ic.ency-sil > * { filter: brightness(0) opacity(.4); }
+/* What a row shows at its right: kills, worth, or not yet found, as a small pill. */
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row .cx-kc {
+  padding: 1px 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-gold-soft);
+  color: var(--cw-ink);
+  font: 900 var(--fs-cap) / 1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row .cx-kc:empty { display: none; }
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row.unseen .cx-kc {
+  border-color: rgb(20 32 43 / 35%);
+  background: transparent;
+  color: var(--cw-muted);
+  font-weight: 800;
+}
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page)) .cx-tag {
+  border: 1.5px solid var(--cw-ink);
+  font-size: var(--fs-cap);
+  line-height: 1.35;
+}
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page)) .cx-tag.boss { background: var(--cw-rose-soft); color: var(--cw-rose); }
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page)) .cx-tag.champ { background: var(--cw-gold-soft); color: var(--cw-gold-ink); }
+
+/* The Compendium's articles and the Search hits: title over its line. */
+#game-root #modal-body .cp-wrap .cp-list .cp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 8px 18px 8px 16px;
+}
+#game-root #modal-body .cp-wrap .cp-list .cp-row > b { grid-column: 1; color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body .cp-wrap .cp-list .cp-row > span { grid-column: 1; color: var(--cw-muted); font-size: var(--fs-xs); line-height: 1.3; }
+#game-root #modal-body .cp-wrap .cp-list .cp-row::after { grid-column: 2; grid-row: 1 / span 2; }
+#game-root #modal-body .ency-wrap .ency-hit-list { gap: 8px; }
+#game-root #modal-body .ency-wrap .ency-hit-row { gap: 12px; padding: 6px 18px 6px 10px; }
+#game-root #modal-body .ency-wrap .ency-hit-row::after { margin-inline-start: auto; }
+#game-root #modal-body .ency-wrap .ency-hit-text > b { color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body .ency-wrap .ency-hit-text > span { color: var(--cw-muted); font-size: var(--fs-xs); }
+
+/* Counts over a list, and the friendly word while it is empty. */
+#game-root #modal-body :is(.cx-results, .ency-wrap, .bf-results) .cx-count {
+  margin: 2px 2px 8px;
+  color: var(--cw-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+#game-root #modal-body .cx-results .cx-empty {
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .cx-results .cx-empty span { color: var(--cw-muted); }
+
+/* ---------- Headings: bold navy, with a hairline after ---------- */
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4,
+#game-root #modal-body .ency-wrap :is(.ency-h3, .ency-h4),
+#game-root #modal-body .cp-wrap :is(.cp-ch > h3, .cp-see > h4, .cp-section-heading),
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cw-ink);
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4::after,
+#game-root #modal-body .ency-wrap :is(.ency-h3, .ency-h4)::after,
+#game-root #modal-body .cp-wrap :is(.cp-ch > h3, .cp-see > h4, .cp-section-heading)::after,
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group::after {
+  content: "";
+  flex: 1;
+  min-width: 12px;
+  border-top: 1.5px solid var(--cw-line);
+}
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4 { margin-bottom: 8px; }
+#game-root #modal-body .ency-wrap .ency-h4 { margin: 14px 0 8px; font-size: var(--fs-sm); }
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) :is(.cx-sec > h4, .ency-h4) small { color: var(--cw-muted); font-weight: 700; }
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group { margin: 16px 1px 8px; font-size: var(--fs-sm); }
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group small {
+  order: 1;
+  margin: 0;
+  padding: 0 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+  opacity: 1;
+}
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group::after { order: 2; }
+#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group .ui-ic { width: 1.3em; height: 1.3em; }
+
+/* ---------- Text boxes and dropdowns: cream pills ---------- */
+#game-root #modal-body > .cx-search:not(.sgx-search),
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cx-search,
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-lvl {
+  border: 2px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 6%);
+  padding-inline: 18px;
+  font-weight: 700;
+}
+#game-root #modal-body > .cx-search:not(.sgx-search) { min-height: 48px; margin: 0 0 10px; }
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cx-search { min-height: 48px; }
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-lvl { width: 4.6em; min-height: 44px; padding-inline: 12px; }
+#game-root #modal-body > .cx-search:not(.sgx-search):focus,
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cx-search:focus,
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-lvl:focus {
+  border-color: var(--cw-ink);
+  outline: 2px solid transparent;   /* still drawn in the system's high-contrast colours */
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--cw-mint), inset 0 2px 0 rgb(20 32 43 / 6%);
+}
+#game-root #modal-body :is(.cx-tools, .cx-filters:not(.sgx-bar), .bf-tools, .cl-pick, .codex-title) select {
+  appearance: none;
+  min-height: 44px;
+  padding: 4px 2.2em 4px 16px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream) var(--cw-chev) no-repeat right .85em center / .62em auto;
+  color: var(--cw-ink);
+  box-shadow: var(--cw-pill-shadow);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  text-overflow: ellipsis;
+  cursor: var(--cur-pointer);
+}
+/* Wide enough for "Sort: Suggested for me" on a phone (main.css caps a
+   dropdown at 46% of the screen, which cut it to "Sort: Su..."). */
+#game-root #modal-body :is(.cx-tools, .cx-filters:not(.sgx-bar), .bf-tools) select { max-width: 100%; }
+#game-root #modal-body :is(.cx-tools, .cx-filters:not(.sgx-bar), .bf-tools, .cl-pick, .codex-title) select:hover { background-color: var(--cw-hover); }
+
+/* The Monster Codex's folded filters: a cream panel under the Filters chip. */
+#game-root #modal-body .cx-tools { gap: 8px; margin: 0 0 10px; }
+#game-root #modal-body .cx-filters:not(.sgx-bar, .ency-filters) {
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--cw-line);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body .cx-filters:not(.sgx-bar, .ency-filters)[hidden] { display: none; }
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-levels { gap: 6px; color: var(--cw-ink); font-size: var(--fs-xs); font-weight: 900; }
+#game-root #modal-body .ency-filters { gap: 8px; margin: 0 0 10px; }
+#game-root #modal-body .ency-filters .ency-search { max-width: none; }
+
+/* ---------- Chips: cream pills, the chosen one petrol ---------- */
+#game-root #modal-body :is(.cx-tools, .bf-tools) .cx-filter-chip,
+#game-root #modal-body .ency-chips .sgx-chip,
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-chip,
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-reset,
+#game-root #modal-body .cx-head .cx-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 3px 14px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-pill-shadow);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  filter: none;
+}
+#game-root #modal-body :is(.cx-tools, .bf-tools) .cx-filter-chip:hover:not(.set, .open, [aria-pressed="true"]),
+#game-root #modal-body .ency-chips .sgx-chip:hover:not(.on),
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-chip:hover,
+#game-root #modal-body .cx-filters:not(.sgx-bar) .cx-reset:hover { background: var(--cw-hover); filter: none; }
+/* The Filters chip is petrol while filters are set or its panel is open (as windowkit.css has it). */
+#game-root #modal-body .cx-tools .cx-filter-chip:is(.set, .open),
+#game-root #modal-body .bf-tools .cx-filter-chip[aria-pressed="true"],
+#game-root #modal-body .ency-chips .sgx-chip.on {
+  background: var(--cw-petrol);
+  color: var(--cw-cream);
+  box-shadow: 0 2px 0 var(--cw-ink);
+}
+/* How many filters are set, on a mint badge. */
+#game-root #modal-body .cx-tools .cx-filter-chip b {
+  min-width: 1.5em;
+  padding: 0 .35em;
+  border: 1.5px solid var(--cw-ink);
+  background: var(--cw-mint);
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  line-height: 1.3;
+}
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-chip small { color: var(--cw-muted); font-weight: 700; }
+
+/* ---------- Buttons: mint Go and action pills, cream for the rest ---------- */
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page), .ency-wrap) .wm-go:not(.cx-map, .cx-guide),
+#game-root #modal-body .cx-results .cx-empty .cx-show-unseen,
+#game-root #modal-body .bf-acts .bf-go,
+#game-root #modal-body > .codex-head .wm-go,
+#game-root #modal-body > .codex-habits .wm-go:not(.ride, .bounty),
+#game-root #modal-body .codex-card .wm-go,
+#game-root #modal-body .cl-pet:not(.on) .cl-pet-btn {
+  min-height: 44px;
+  padding: 2px 18px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-mint);
+  color: var(--cw-ink);
+  box-shadow: 0 2px 0 var(--cw-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  text-shadow: none;
+}
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .wm-go.cx-map,
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-more,
+#game-root #modal-body > .cx-back,
+#game-root #modal-body :is(.ency-wrap, .cp-wrap) :is(.cx-back, .cp-step),
+#game-root #modal-body .bf-acts .bf-alt,
+#game-root #modal-body > .codex-habits .wm-go:is(.ride, .bounty),
+#game-root #modal-body .cl-pet.on .cl-pet-btn {
+  min-height: 44px;
+  padding: 2px 18px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  box-shadow: 0 2px 0 var(--cw-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  text-shadow: none;
+}
+#game-root #modal-body > .codex-habits .wm-go.bounty { background: var(--cw-gold-soft); }
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page), .ency-wrap) .wm-go:not(.cx-map, .cx-guide):hover,
+#game-root #modal-body .cx-results .cx-empty .cx-show-unseen:hover,
+#game-root #modal-body .bf-acts .bf-go:hover,
+#game-root #modal-body > .codex-head .wm-go:hover,
+#game-root #modal-body > .codex-habits .wm-go:not(.ride, .bounty):hover,
+#game-root #modal-body .codex-card .wm-go:hover,
+#game-root #modal-body .cl-pet:not(.on) .cl-pet-btn:hover { background: var(--cw-mint-hi); translate: 0 -1px; box-shadow: 0 3px 0 var(--cw-ink); }
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .wm-go.cx-map:hover,
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-more:hover,
+#game-root #modal-body > .cx-back:hover,
+#game-root #modal-body :is(.ency-wrap, .cp-wrap) :is(.cx-back, .cp-step):hover,
+#game-root #modal-body .bf-acts .bf-alt:hover,
+#game-root #modal-body > .codex-habits .wm-go:is(.ride, .bounty):hover,
+#game-root #modal-body .cl-pet.on .cl-pet-btn:hover { background-color: var(--cw-hover); translate: 0 -1px; box-shadow: 0 3px 0 var(--cw-ink); }
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page), .ency-wrap, .cp-wrap, .bf-acts, .codex-head, .codex-habits, .codex-card, .cl-pet) :is(.wm-go, .cx-more, .cx-back, .cp-step, .cx-show-unseen, .cl-pet-btn):active:not(:disabled),
+#game-root #modal-body > .cx-back:active { translate: 0 2px; box-shadow: none; }
+#game-root #modal-body :is(.bf-acts, .codex-habits) .wm-go:disabled { opacity: .5; translate: none; box-shadow: none; cursor: var(--cur-default); }
+#game-root #modal-body > .codex-habits .wm-go:disabled { opacity: 1; box-shadow: none; }
+#game-root #modal-body :is(.cx-results, .cx-entry:not(.sgx-page), .ency-wrap, .bf-acts, .codex-head, .codex-habits, .codex-card, .cl-pet) :is(.wm-go, .cl-pet-btn) .ui-ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
+/* "Show more" sits in the middle under its list; "All creatures" gets a back chevron. */
+#game-root #modal-body :is(.cx-results, .ency-wrap) .cx-more { display: block; margin: 12px auto 4px; padding-inline: 22px; }
+#game-root #modal-body > .cx-back,
+#game-root #modal-body .ency-wrap .cx-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+#game-root #modal-body > .cx-back::before,
+#game-root #modal-body .ency-wrap .cx-back::before {
+  content: "";
+  width: .4em;
+  height: .4em;
+  border: solid var(--cw-petrol);
+  border-width: 3px 0 0 3px;
+  rotate: -45deg;
+}
+#game-root #modal-body .cp-wrap .cp-back { margin-bottom: 10px; }
+
+/* ---------- A monster's page ---------- */
+#game-root #modal-body .cx-entry:not(.sgx-page) > .wm-go { margin: 0 0 10px; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-creature-entry {
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-creature-entry.is-boss { box-shadow: 0 0 0 3px var(--cw-gold-soft), var(--cw-shadow); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-entry-name { color: var(--cw-ink); font-weight: 900; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-entry-lvl { color: var(--cw-muted); font-weight: 800; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-entry-kc { color: var(--cw-gold-ink); font-weight: 900; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-sec { margin-top: 16px; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-stats { gap: 8px; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-stat {
+  padding: 8px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 12px;
+  background: var(--cw-cream);
+  box-shadow: var(--cw-pill-shadow);
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-stat span { color: var(--cw-muted); font-weight: 800; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-stat b { color: var(--cw-ink); font-weight: 900; }
+#game-root #modal-body .cx-entry:not(.sgx-page) :is(.cx-zone, .cx-weapon, .cx-hazard) {
+  padding: 2px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  color: var(--cw-ink);
+  font-weight: 800;
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-zone { background: var(--cw-cream-hi); box-shadow: var(--cw-pill-shadow); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-zone[data-ency]:hover { background: var(--cw-hover); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-weapon { background: var(--cw-mint-soft); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-el-strong { background: var(--cw-gold-soft); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-el-weak { background: var(--cw-cream-hi); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-hazard { background: var(--cw-rose-soft); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-go-row:not(:empty) {
+  gap: 8px 10px;
+  margin-top: 10px;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--cw-line);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-dist { color: var(--cw-ink); font-size: var(--fs-xs); font-weight: 800; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-locked {
+  border: 1.5px dashed rgb(20 32 43 / 35%);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-drops { gap: 6px; }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-drop {
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 10px 3px 6px;
+  border: 1px solid var(--cw-line);
+  border-radius: 10px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-drop[data-ency]:hover { background: var(--cw-hover); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-drop-chance { color: var(--cw-muted); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-drop-chance.always { color: var(--cw-green); }
+#game-root #modal-body .cx-entry:not(.sgx-page) .cx-tiers li.got b { color: var(--cw-gold-ink); }
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .ency-dyk {
+  padding: 10px 14px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-gold-soft);
+}
+#game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .ency-dyk > h4::after { display: none; }
+
+/* ---------- An item's page ---------- */
+#game-root #modal-body .ency-wrap .ency-item-top {
+  --item-plate-rule: var(--cw-line);
+  --item-plate-radius: 16px;
+  border: 2px solid var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .ency-wrap .ency-item-top .cx-entry-name { color: var(--cw-ink); font-weight: 900; }
+#game-root #modal-body .ency-wrap .ency-go-row {
+  gap: 8px 10px;
+  margin-top: 10px;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid var(--cw-line);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body .ency-wrap .ency-go-row .cx-dist { color: var(--cw-ink); font-size: var(--fs-xs); font-weight: 800; }
+#game-root #modal-body .ency-wrap .ency-gearbox {
+  padding: 10px 14px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .ency-wrap .ency-gearbox > .ency-h4 { margin-top: 0; }
+#game-root #modal-body .ency-wrap .ency-stat {
+  padding: 2px 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+}
+
+/* ---------- Places ---------- */
+#game-root #modal-body .ency-wrap .ency-place-grid { gap: 10px; }
+#game-root #modal-body .ency-wrap .ency-place-card.cx-row {
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .ency-wrap .ency-place-card.cx-row:is(:hover, :focus-visible) { border-color: var(--cw-ink); background: var(--paper-grain), var(--cw-hover); }
+#game-root #modal-body .ency-wrap .ency-place-card .ency-place-picture { border-inline-end: 1.5px solid var(--cw-line); }
+#game-root #modal-body .ency-wrap .ency-place-copy b { color: var(--cw-ink); font-size: var(--fs-sm); font-weight: 900; }
+#game-root #modal-body .ency-wrap .ency-place-copy .cx-row-sub { color: var(--cw-muted); font-size: var(--fs-xs); }
+/* Visited or not, as a small pill. */
+#game-root #modal-body .ency-wrap .ency-place-status {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-mint);
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+}
+#game-root #modal-body .ency-wrap .ency-place-card.unseen .ency-place-status {
+  border-color: rgb(20 32 43 / 35%);
+  background: transparent;
+  color: var(--cw-muted);
+  font-weight: 800;
+}
+#game-root #modal-body .ency-wrap .ency-place-hero {
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  box-shadow: var(--cw-shadow);
+}
+
+/* ---------- For you, and a place's lists: a cream card a line, Go beside it ---------- */
+#game-root #modal-body .ency-wrap .ency-line {
+  gap: 12px;
+  min-height: 60px;
+  margin: 0 0 8px;
+  padding: 8px 10px 8px 16px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body .ency-wrap .ency-line small { color: var(--cw-muted); }
+#game-root #modal-body .ency-wrap .ency-line .wm-go { min-width: 72px; }
+#game-root #modal-body .ency-wrap > .cx-sec { margin-top: 14px; }
+
+/* ---------- Search: your discoveries ---------- */
+#game-root #modal-body .ency-wrap .ency-cats { gap: 8px; }
+#game-root #modal-body .ency-wrap .ency-cat {
+  min-height: 52px;
+  padding: 4px 10px 4px 14px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 12px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-pill-shadow);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body .ency-wrap .ency-cat.done { background: #f1faf2; box-shadow: 0 0 0 3px var(--cw-mint), var(--cw-pill-shadow); }
+#game-root #modal-body .ency-wrap .ency-cat b { font-size: var(--fs-xs); }
+#game-root #modal-body .ency-wrap :is(.ency-reward, .ency-claimed) {
+  padding: 1px 10px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+}
+#game-root #modal-body .ency-wrap .ency-reward { background: var(--cw-gold-soft); }
+#game-root #modal-body .ency-wrap .ency-claimed { background: var(--cw-mint-soft); }
+#game-root #modal-body .ency-wrap .ency-claim { min-height: 40px; }
+
+/* ---------- The Compendium's articles ---------- */
+#game-root #modal-body .cp-wrap .cp-ch > h3 { margin: 16px 1px 8px; }
+/* A section's opening note, a step smaller than the rows under it. */
+#game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-intro { color: var(--cw-muted); font-size: var(--fs-xs); line-height: 1.4; }
+#game-root #modal-body .cp-wrap .cp-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-petrol);
+  color: var(--cw-cream);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+}
+#game-root #modal-body .cp-wrap .cp-title { margin-top: 8px; color: var(--cw-ink); }
+#game-root #modal-body .cp-wrap .cp-summary { color: var(--cw-muted); }
+#game-root #modal-body .cp-wrap :is(.cp-tip, .cp-active-debuffs) {
+  padding: 10px 14px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-gold-soft);
+}
+#game-root #modal-body .cp-wrap .cp-table-wrap {
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+  box-shadow: var(--cw-pill-shadow);
+}
+#game-root #modal-body .cp-wrap .cp-table thead th { background: var(--cw-petrol); color: var(--cw-cream); }
+#game-root #modal-body .cp-wrap .cp-table :is(th, td) { border-bottom-color: var(--cw-line); }
+#game-root #modal-body .cp-wrap .cp-keys kbd {
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 6px;
+  background: var(--cw-cream-hi);
+  box-shadow: 0 1.5px 0 var(--cw-ink);
+}
+#game-root #modal-body .cp-wrap .cp-nav { margin-top: 16px; }
+
+/* ---------- The Collection log ---------- */
+#game-root #modal-body > .cl-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--cw-on-petrol);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+#game-root #modal-body > .cl-head .cl-head-text b { color: #fff; font: 900 var(--fs-md) / 1.15 var(--font); font-variant-numeric: tabular-nums; }
+#game-root #modal-body > .cl-head .cl-bar { grid-column: 1 / -1; margin: 0; }
+#game-root #modal-body > .cl-pick { gap: 10px; margin: 0 0 12px; color: var(--cw-ink); font-size: var(--fs-xs); font-weight: 900; }
+#game-root #modal-body > .cl-pick select { flex: 1; min-width: 0; max-width: none; }
+#game-root #modal-body > .cl-page {
+  margin-bottom: 12px;
+  padding: 12px 14px 14px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body > .cl-page .cl-page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+#game-root #modal-body > .cl-page .cl-page-head > b { color: var(--cw-ink); font: 900 var(--fs-md) / 1.2 var(--font); }
+#game-root #modal-body > .cl-page .cl-count {
+  float: none;
+  padding: 1px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body > .cl-page .cl-page-head .cl-bar { grid-column: 1 / -1; margin: 0; }
+#game-root #modal-body > .cl-page .cl-reward { grid-column: 1 / -1; margin: 0; color: var(--cw-muted); font-weight: 700; }
+#game-root #modal-body > .cl-page .cl-reward.done {
+  justify-self: start;
+  padding: 1px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-mint);
+  color: var(--cw-ink);
+  font-weight: 900;
+}
+#game-root #modal-body > .cl-page .cl-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#game-root #modal-body > .cl-page .cl-cell {
+  justify-content: center;
+  min-height: 96px;
+  padding: 8px 4px 6px;
+  border: 1.5px solid rgb(20 32 43 / 30%);
+  border-radius: 12px;
+  background: var(--cw-cream-hi);
+  box-shadow: none;
+}
+#game-root #modal-body > .cl-page .cl-cell.got { border-color: var(--cw-ink); background: var(--cw-mint-soft); box-shadow: var(--cw-pill-shadow); }
+#game-root #modal-body > .cl-page .cl-cell.got.pet { background: var(--cw-gold-soft); }
+#game-root #modal-body > .cl-page .cl-name { color: var(--cw-ink); font-size: var(--fs-cap); }
+#game-root #modal-body > .cl-page .cl-cell:not(.got) .cl-name { color: var(--cw-muted); }
+#game-root #modal-body > .cl-page .cl-n {
+  top: 4px;
+  right: 4px;
+  padding: 0 6px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  font-size: var(--fs-badge);
+  line-height: 1.3;
+}
+/* Pets: a cream card each, Follow in mint. */
+#game-root #modal-body > .cl-pets { gap: 8px; }
+#game-root #modal-body > .cl-pets .cl-pet {
+  gap: 12px;
+  min-height: 64px;
+  padding: 6px 10px 6px 8px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body > .cl-pets .cl-pet.on { background: var(--cw-cream); box-shadow: 0 0 0 3px var(--cw-mint), var(--cw-shadow); }
+#game-root #modal-body > .cl-pets .cl-pet .cl-pic {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  padding: 4px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 13px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body > .cl-pets .cl-pet-txt b { color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body > .cl-pets .cl-pet-txt small { color: var(--cw-muted); }
+#game-root #modal-body > .cl-pets .cl-pet-btn { min-width: 6em; }
+#game-root #modal-body > .cl-pets .cl-empty,
+#game-root #modal-body > .cl-pets:has(> .cl-empty) {
+  color: var(--cw-muted);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body > .cl-pets > .cl-empty {
+  padding: 12px 16px;
+  border: 1.5px dashed rgb(20 32 43 / 35%);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+}
+
+/* ---------- The Boss Finder ---------- */
+#game-root #modal-body > .bf-intro { color: var(--cw-muted); font-size: var(--fs-xs); }
+#game-root #modal-body .bf-best {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+}
+#game-root #modal-body .bf-best:has(> .bf-pic-tile) { grid-template-columns: auto minmax(0, 1fr); }
+#game-root #modal-body .bf-best > .bf-pic-tile { grid-row: 1 / span 2; }
+#game-root #modal-body .bf-best p { color: var(--cw-on-petrol); font-size: var(--fs-xs); font-weight: 700; }
+#game-root #modal-body .bf-best p b { color: #fff; font-weight: 900; }
+#game-root #modal-body .bf-best.bf-best-far { box-shadow: 0 0 0 3px var(--cw-gold-soft), var(--cw-shadow); }
+#game-root #modal-body .bf-best .bf-lvl { background: var(--cw-mint); }
+/* Go and Map start under the words (bossfinder.css pushes a card's to the right). */
+#game-root #modal-body .bf-best .bf-acts { justify-content: flex-start; max-width: none; }
+/* The portrait in a cream tile, on the banner and on every card. */
+#game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+}
+#game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile .bf-pic { width: 58px; height: 58px; border-radius: 0; background: none; }
+#game-root #modal-body .bf-tools { gap: 8px; margin: 0 0 12px; }
+#game-root #modal-body .bf-tools .cx-filter-chip { min-height: 44px; }
+#game-root #modal-body .bf-tools .bf-alerts[aria-pressed="false"] { color: var(--cw-muted); }
+#game-root #modal-body .bf-list { gap: 10px; }
+/* A card: cream with a navy edge; how it suits you shows as a stripe at its
+   left (mint, gold or rose) and on its pill. */
+#game-root #modal-body .bf-card {
+  --bf-tone: transparent;
+  padding: 10px 14px 10px 20px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 16px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: inset 6px 0 0 var(--bf-tone), var(--cw-shadow);
+}
+#game-root #modal-body .bf-card.bf-ok { --bf-tone: var(--cw-mint); }
+#game-root #modal-body .bf-card.bf-warn { --bf-tone: var(--cw-gold); }
+#game-root #modal-body .bf-card.bf-danger { --bf-tone: #e5897b; }
+#game-root #modal-body .bf-card.bf-roaming { background: #fff3d6; }
+#game-root #modal-body .bf-card .bf-name b { color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body .bf-card .bf-sub { color: var(--cw-muted); font-size: var(--fs-xs); font-weight: 700; }
+/* The level, as a petrol pill (mint on the banner). */
+#game-root #modal-body :is(.bf-best, .bf-card) .bf-lvl {
+  display: inline-block;
+  padding: 0 9px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 999px;
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+#game-root #modal-body .bf-card .bf-lvl { background: var(--cw-petrol); color: var(--cw-cream); }
+#game-root #modal-body .bf-card .bf-tags { gap: 6px; margin-top: 4px; }
+#game-root #modal-body .bf-card .bf-tag {
+  padding: 0 10px;
+  border: 1.5px solid var(--cw-ink);
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  line-height: 1.35;
+}
+#game-root #modal-body .bf-card .bf-status.up { background: var(--cw-mint); }
+#game-root #modal-body .bf-card .bf-status.down { color: var(--cw-muted); }
+#game-root #modal-body .bf-card .bf-status.roam { background: var(--cw-gold-soft); }
+#game-root #modal-body .bf-card .bf-diff.ok { background: var(--cw-mint-soft); color: var(--cw-green); }
+#game-root #modal-body .bf-card .bf-diff.warn { background: var(--cw-gold-soft); color: var(--cw-gold-ink); }
+#game-root #modal-body .bf-card .bf-diff.danger { background: var(--cw-rose-soft); color: var(--cw-rose); }
+#game-root #modal-body .bf-card .bf-sig { background: var(--cw-gold-soft); }
+#game-root #modal-body .bf-acts { gap: 8px; }
+#game-root #modal-body .bf-acts .wm-go { margin: 0; min-width: 64px; }
+/* Far too strong: the Go asks first, in rose. */
+#game-root #modal-body .bf-acts .bf-go.danger { background: var(--cw-rose-soft); color: var(--cw-rose); }
+#game-root #modal-body .bf-acts .bf-go.danger:hover { background: #f8d2c8; }
+#game-root #modal-body .bf-travel-status { color: var(--cw-rose); font-size: var(--fs-xs); font-weight: 800; }
+
+/* ---------- The Knowledge Codex (ui.js openCodex) ---------- */
+#game-root #modal-body > .codex-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+#game-root #modal-body > .codex-head .codex-wis { flex: 1 1 14em; gap: 4px; color: var(--cw-on-petrol); font-size: var(--fs-xs); font-weight: 800; }
+#game-root #modal-body > .codex-head .codex-wis b { color: #fff; font: 900 var(--fs-lg) / 1.1 var(--font); }
+#game-root #modal-body > .codex-head .codex-bar { margin-top: 4px; }
+#game-root #modal-body > .codex-habits { gap: 8px; margin-bottom: 10px; }
+/* Knowledge Strikes: a cream row, its words then the Settings tab's mint switch. */
+#game-root #modal-body > .codex-ks {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 58px;
+  margin: 0 0 12px;
+  padding: 8px 16px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+  font: 700 var(--fs-xs) / 1.3 var(--font);
+  text-align: start;
+}
+#game-root #modal-body > .codex-ks:hover { background: var(--cw-hover); translate: none; box-shadow: var(--cw-shadow); }
+#game-root #modal-body > .codex-ks.on { box-shadow: 0 0 0 3px var(--cw-mint), var(--cw-shadow); }
+#game-root #modal-body > .codex-ks > span:not(.ab-switch) { order: 1; flex: 1; min-width: 0; }
+#game-root #modal-body > .codex-ks b { font-weight: 900; }
+#game-root #modal-body > .codex-ks .ab-switch {
+  position: relative;
+  order: 2;
+  flex: none;
+  width: calc(var(--fs-sm) * 2.3);
+  height: calc(var(--fs-sm) * 1.3);
+  border: 2px solid var(--cw-ink);
+  border-radius: 999px;
+  background: #cdd6d2;
+  transition: background-color .15s ease;
+}
+#game-root #modal-body > .codex-ks .ab-switch i {
+  top: 50%;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-sm) * 1.3 - 8px);
+  height: calc(var(--fs-sm) * 1.3 - 8px);
+  border: 2px solid var(--cw-ink);
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  font: normal 900 calc(var(--fs-sm) * .55) / 1 var(--font);
+  translate: 0 -50%;
+  transform: none;
+  transition: left .15s ease;
+}
+#game-root #modal-body > .codex-ks.on .ab-switch { background: var(--cw-mint); }
+#game-root #modal-body > .codex-ks.on .ab-switch i { left: calc(100% - var(--fs-sm) * 1.3 + 6px); transform: none; }
+#game-root #modal-body > .codex-ks.on .ab-switch i::before { content: "\2713"; }
+/* The subject perks as small pills, each perk's name in its subject's colour. */
+#game-root #modal-body > .codex-perks { gap: 8px; margin-bottom: 12px; }
+#game-root #modal-body > .codex-perks span {
+  padding: 2px 12px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 16px;   /* a pill on one line, a rounded card when a phone wraps it */
+  background: var(--cw-cream-hi);
+  color: var(--cw-ink);
+  font-size: var(--fs-cap);
+  font-weight: 700;
+}
+#game-root #modal-body > .codex-perks b { color: color-mix(in srgb, var(--sc) 72%, #14202b); font-weight: 900; }
+#game-root #modal-body > .codex-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; color: var(--cw-ink); font-size: var(--fs-xs); font-weight: 900; }
+#game-root #modal-body > .hawker-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 8px 18px 8px 16px;
+}
+#game-root #modal-body > .hawker-open > b { grid-column: 1; display: flex; align-items: center; gap: 8px; color: var(--cw-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body > .hawker-open > span { grid-column: 1; color: var(--cw-muted); font-size: var(--fs-xs); }
+#game-root #modal-body > .hawker-open::after { grid-column: 2; grid-row: 1 / span 2; }
+/* A card a topic. "Macroeconomic" was wider than a 150px card and ran out of
+   it: the cards are wide enough now for the longest word, and a name that
+   still doesn't fit breaks (between syllables where the browser can) inside
+   its card rather than spilling. */
+#game-root #modal-body > .codex-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; margin-bottom: 10px; }
+#game-root #modal-body > .codex-grid .codex-card {
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  color: var(--cw-ink);
+  box-shadow: var(--cw-shadow);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body > .codex-grid .codex-card.mastered { background: var(--cw-cream); box-shadow: 0 0 0 3px var(--cw-mint), var(--cw-shadow); }
+#game-root #modal-body > .codex-grid .codex-card > b {
+  max-width: 100%;
+  color: var(--cw-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+#game-root #modal-body > .codex-grid .cc-icon {
+  width: 54px;
+  height: 54px;
+  border: 1.5px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream-hi);
+  color: var(--cw-muted);
+}
+#game-root #modal-body > .codex-grid .codex-card.mastered .cc-icon { background: color-mix(in srgb, var(--sc) 25%, #fffaf0); }
+#game-root #modal-body > .codex-grid .codex-card .codex-bar { width: 80%; margin: 2px 0; }
+#game-root #modal-body > .codex-grid .cc-title { color: color-mix(in srgb, var(--sc) 72%, #14202b); }
+#game-root #modal-body > .codex-grid :is(.cc-desc, .cc-stat) { max-width: 100%; color: var(--cw-muted); overflow-wrap: anywhere; }
+#game-root #modal-body > .codex-grid .cc-stat { font-size: var(--fs-cap); font-weight: 800; opacity: 1; }
+#game-root #modal-body > .codex-grid .codex-card .wm-go { margin-top: auto; min-width: 6em; }
+
+/* ---------- Keyboard focus: the window kit's mint ring ----------
+   windowkit.css rings every control in a window with a mint band and a thin
+   navy line outside it. The cards and pills here draw shadows of their own,
+   which would cover that band, so it is laid again over theirs; on a petrol
+   banner the line is mint, as on the title strip. Only inside the Codex's own
+   containers: other windows (the skill guides' petrol outline) keep theirs. */
+#game-root #modal-window #modal-body :is(.cx-switch, .cx-head, .cx-guide-links, .cx-tools, .cx-filters:not(.sgx-bar), .cx-results, .cx-entry:not(.sgx-page), .ency-wrap, .cp-wrap, .bf-tools, .bf-best, .bf-results, .cl-pick, .cl-page, .cl-pets, .codex-head, .codex-habits, .codex-title, .codex-grid) :is(.cx-view, .cx-guide, .cx-row, .cp-row, .wm-go, .cx-more, .cx-back, .cp-step, .cx-show-unseen, .cl-pet-btn, .cx-filter-chip, .sgx-chip, .cp-chip, .cx-reset, .cx-title-btn, .cx-zone, .cx-drop, summary, select):focus-visible,
+#game-root #modal-window #modal-body > :is(.cx-back, .hawker-open, .codex-ks):focus-visible {
+  outline: 2px solid var(--cw-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--cw-mint);
+}
+#game-root #modal-window #modal-body :is(.cx-head, .codex-head, .bf-best) :is(summary, .cx-title-btn, .wm-go):focus-visible {
+  outline-color: var(--cw-mint);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* ---------- Phones and touch ---------- */
+/* The Items shelves: one row that scrolls sideways, as encyclopedia.css means
+   them to (its later base rule wrapped them into six rows of chips on a phone). */
+@media (max-width: 600px) {
+  #game-root #modal-body .ency-wrap .ency-chips { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 8px; }
+}
+@media (max-width: 540px) {
+  #game-root #modal-body :is(.cx-head, .ency-disc > .cx-prog, .cl-head, .codex-head, .bf-best) { padding: 10px 12px 12px; }
+  #game-root #modal-body :is(.cx-head-art, .cl-head-art) { width: 52px; height: 52px; }
+  #game-root #modal-body :is(.cx-head-art, .cl-head-art) :is(img, svg) { width: 40px; height: 40px; }
+  #game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card) { gap: 10px; padding-inline: 6px 14px; }
+  /* Beside the pill and chevron a row's second line had room for "Weapon · M...": it wraps instead. */
+  #game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card) .cx-row-sub { white-space: normal; }
+  #game-root #modal-body .cx-results .cx-row > .cx-thumb,
+  #game-root #modal-body .ency-wrap .ency-row > :is(.ency-row-art, svg, img) { width: 50px; height: 50px; }
+  #game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile { width: 60px; height: 60px; }
+  #game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile .bf-pic { width: 50px; height: 50px; }
+  #game-root #modal-body .bf-card { padding-left: 18px; }
+  #game-root #modal-body > .cl-page { padding-inline: 10px; }
+  #game-root #modal-body > .cl-page .cl-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  #game-root #modal-body > .codex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-root #modal-body > .codex-grid .codex-card > b { font-size: min(var(--fs-sm), 18px); }
+  /* Two cards a row: at the window's 22px "unemployment" broke mid-word. */
+  #game-root #modal-body > .codex-grid :is(.cc-desc, .cc-stat) { font-size: min(var(--fs-xs), 16px); }
+}
+@media (pointer: coarse) {
+  #game-root #modal-body .cx-head :is(.cx-regions, .cx-titles) > summary,
+  #game-root #modal-body :is(.cx-tools, .bf-tools) .cx-filter-chip,
+  #game-root #modal-body .ency-chips .sgx-chip,
+  #game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-chip,
+  #game-root #modal-body .cx-filters:not(.sgx-bar) .cx-reset { min-height: 44px; }
+}

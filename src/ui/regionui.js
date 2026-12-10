@@ -13,6 +13,7 @@ import { formatNumber } from '../core/utils.js';
 import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
 import { districtArtwork } from '../data/districtVisuals.js';
+import { playIconHTML } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pctOf = (a, b) => (b ? Math.floor((a / b) * 100) : 0);
@@ -64,7 +65,7 @@ export function regionListHTML(game) {
   const list = regionList(game);
   const seen = list.filter((r) => r.visited).length;
   const groups = [...new Set(list.map((r) => r.group))];
-  return `<div class="cx-head"><div class="cx-prog"><span class="cx-prog-label">Visited <b>${seen} / ${list.length}</b> · ${pctOf(seen, list.length)}%</span>` +
+  return `<div class="cx-head"><span class="cx-head-art">${playIconHTML('ui-places', 44)}</span><div class="cx-prog"><span class="cx-prog-label"><span class="cx-prog-what">Visited </span><b>${seen} / ${list.length}</b> · ${pctOf(seen, list.length)}%</span>` +
     `<span class="cx-bar"><i style="width:${pctOf(seen, list.length)}%"></i></span></div></div>` +
     groups.map((g) => `<h4 class="ency-h4">${esc(g)}</h4><div class="ency-place-grid">` + list.filter((r) => r.group === g).map((r) => {
       const art = r.visited ? districtArtwork(r.name) : null;

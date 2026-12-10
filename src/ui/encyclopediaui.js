@@ -16,7 +16,7 @@
 import { ITEMS, getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { formatNumber } from '../core/utils.js';
-import { itemIconSVG } from '../render/icons.js';
+import { itemIconSVG, tabIconSVG } from '../render/icons.js';
 import { CODEX_IDS } from '../game/codex.js';
 import {
   itemShelves, searchItems, itemKind, shopsFor, nearestSource, searchAll,
@@ -57,7 +57,7 @@ export function encyState(ui) {
 
 /** A progress bar like the Codex's: "Found 12 / 593 · 2%". */
 export function barHTML(seen, total, label = 'Found ') {
-  return `<div class="cx-prog"><span class="cx-prog-label">${label}<b>${formatNumber(seen)} / ${formatNumber(total)}</b> · ${pctOf(seen, total)}%</span>` +
+  return `<div class="cx-prog"><span class="cx-prog-label">${label ? `<span class="cx-prog-what">${label}</span>` : ''}<b>${formatNumber(seen)} / ${formatNumber(total)}</b> · ${pctOf(seen, total)}%</span>` +
     `<span class="cx-bar"><i style="width:${pctOf(seen, total)}%"></i></span></div>`;
 }
 
@@ -108,7 +108,7 @@ export function itemsHomeHTML(game, st, deferArt = false) {
   const all = obtainableItems();
   const found = all.filter((id) => game?.discovery?.items.has(id)).length;
   const sel = (v, label) => `<option value="${v}"${st.disc === v ? ' selected' : ''}>${label}</option>`;
-  return `<div class="cx-head">${barHTML(found, all.length)}</div>` +
+  return `<div class="cx-head"><span class="cx-head-art">${tabIconSVG('inventory', 44)}</span>${barHTML(found, all.length)}</div>` +
     '<div class="cx-filters ency-filters">' +
     `<input type="search" class="bank-search cx-search ency-search" data-search="items" placeholder="Search items…" aria-label="Search items" value="${esc(st.search || '')}">` +
     `<select class="cx-select" data-disc="1" aria-label="Found">${sel('all', 'Found and not')}${sel('seen', 'Found')}${sel('unseen', 'Not found yet')}</select></div>` +

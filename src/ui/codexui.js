@@ -77,9 +77,10 @@ function artHTML(id, cls, seen) {
 const codexRaceId = (id) => raceOf(getNpc(id), id);
 const CODEX_SET = new Set(CODEX_IDS);
 
-/** A progress bar: "12 / 593". */
+/** A progress bar: "12 / 593". The label word has its own span, so a banner
+ *  can set it over the count (styles/codexwindows.css). */
 function barHTML(seen, total, label = '') {
-  return `<div class="cx-prog"><span class="cx-prog-label">${label}<b>${formatNumber(seen)} / ${formatNumber(total)}</b> · ${pct(seen, total)}%</span>` +
+  return `<div class="cx-prog"><span class="cx-prog-label">${label ? `<span class="cx-prog-what">${label}</span>` : ''}<b>${formatNumber(seen)} / ${formatNumber(total)}</b> · ${pct(seen, total)}%</span>` +
     `<span class="cx-bar"><i style="width:${pct(seen, total)}%"></i></span></div>`;
 }
 
@@ -88,7 +89,8 @@ export function codexProgressHTML(game) {
   const p = codexProgress(game);
   const regions = p.regions.map((r) => `<div class="cx-reg${r.seen === r.total ? ' done' : ''}"><span>${esc(r.name)}</span>` +
     `<span class="cx-bar"><i style="width:${pct(r.seen, r.total)}%"></i></span><b>${r.seen}/${r.total}</b></div>`).join('');
-  return `<div class="cx-head">${barHTML(p.seen, p.total, 'Discovered ')}` +
+  // The banner's painted tile (styles/codexwindows.css): the bestiary's book.
+  return `<div class="cx-head"><span class="cx-head-art">${playIconHTML('ui-monster-journal', 44)}</span>${barHTML(p.seen, p.total, 'Discovered ')}` +
     `<details class="cx-regions"><summary>By region</summary><div class="cx-reg-grid">${regions}</div></details>${masteryHeadHTML(game)}</div>`;
 }
 
@@ -369,16 +371,18 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   const renderList = (body) => {
     body.innerHTML = codexProgressHTML(game);
     body.querySelectorAll('.cx-title-btn').forEach((b) => b.addEventListener('click', () => { setTitle(game, b.dataset.title || null); render(body); }));
+    // The two guides are rows that open another window: a painted tile, a
+    // name and a chevron (styles/codexwindows.css), not action buttons.
     const guides = control('div', 'cx-guide-links');
     if (ui.openBossFinder) {
-      const finder = control('button', 'wm-go', { type: 'button', textContent: 'Boss Finder' });
+      const finder = control('button', 'wm-go cx-guide', { type: 'button', innerHTML: `${playIconHTML('ui-target', 32)}<span>Boss Finder</span>` });
       finder.addEventListener('click', () => {
         if (searchTimer !== null) drawList();
         ui.openBossFinder({ back: ui.rememberModal?.(finder), backLabel: 'Monster Codex' });
       });
       guides.appendChild(finder);
     }
-    const debuffs = control('button', 'wm-go', { type: 'button', textContent: 'Combat Debuffs' });
+    const debuffs = control('button', 'wm-go cx-guide', { type: 'button', innerHTML: `${playIconHTML('debuff-hex', 32)}<span>Combat Debuffs</span>` });
     debuffs.addEventListener('click', () => {
       if (searchTimer !== null) drawList();
       openCompendium(ui, 'combat-debuffs', { back: ui.rememberModal?.(debuffs), backLabel: 'Monster Codex' });
