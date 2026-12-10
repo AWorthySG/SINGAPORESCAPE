@@ -1587,7 +1587,10 @@ export class UI {
   // it opens; then its newest CHAT_LINES are, just as they would have been.
   addChat(text, cls = 'game', activity) {
     this._chatSeq = (this._chatSeq || 0) + 1;   // count every event for the folded badge
-    recordActivity(this.chatMessages, text, cls, this._chatSeq, this.game.playMs, activity, CHAT_LINES);
+    const row = recordActivity(this.chatMessages, text, cls, this._chatSeq, this.game.playMs, activity, CHAT_LINES);
+    // A line that joined an earlier open group (activitylog.js): that row's
+    // summary is redrawn with the next draw.
+    if (row?.el && row !== this.chatMessages.at(-1)) (this._chatDirty ||= new Set()).add(row);
     if (this.el.chatLog?.parentElement?.classList.contains('collapsed')) {
       if (this.el.chatTitle) this._soon('chat-summary', () => this._renderChatTitle(), 600);
     } else this._coalesce('chat', () => this._drawChat());
@@ -1611,6 +1614,10 @@ export class UI {
     if (!log || drawn >= (this._chatSeq || 0) || log.parentElement?.classList.contains('collapsed')) return;
     this._chatDrawn = this._chatSeq;
     this._drawChatCount(this._chatTail);
+    if (this._chatDirty?.size) {
+      for (const message of this._chatDirty) if (message.el?.isConnected) this._drawChatCount({ message, row: message.el });
+      this._chatDirty.clear();
+    }
     const first = this.chatMessages.findIndex(({ seq }) => seq > drawn);
     if (first >= 0) {
       const frag = document.createDocumentFragment();
@@ -1619,8 +1626,9 @@ export class UI {
         const row = document.createElement(message.kind ? 'details' : 'div');
         row.className = `msg ${cls}`;
         if (message.kind) {
-          row.classList.add('chat-activity');
+          row.classList.add('chat-activity', `act-${message.kind}`);
           row.append(document.createElement('summary'), document.createElement('div'));
+          message.el = row;
           row.addEventListener('toggle', () => this._drawChatCount({ message, row }));
         } else setLinkedText(row, this.game, text);
         row.dataset.cls = cls;
@@ -1655,8 +1663,9 @@ export class UI {
       const summary = activityCaption(message);
       setText(row.firstElementChild, summary);
       if (row.open && row._drawnCount !== message.count) {
-        const lines = message.entries.map(({ text, count }) => {
+        const lines = message.entries.map(({ text, count, cls }) => {
           const line = document.createElement('div');
+          if (cls) line.dataset.cls = cls;
           setLinkedText(line, this.game, count > 1 ? `${text} ×${count}` : text);
           return line;
         });
