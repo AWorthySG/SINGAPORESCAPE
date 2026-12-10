@@ -3,6 +3,8 @@ import { gatheringFits, keepsLane, reachableFrom, spawnDanger } from '../data/ga
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { EDGE } from './relief.js';
+import { HOME_W, HOME_H } from './home.js';
+import { districtSceneryTiles } from '../render/districtscenery.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SOIL = [TERRAIN.GRASS, TERRAIN.DARKGRASS];
@@ -45,7 +47,13 @@ export function installTrainingSites(game) {
   });
   const reach = reachableFrom(width, mapHeight, starts, walk, step);
   const danger = spawnDanger(width, mapHeight, world.npcSpawns);
-  const reserved = new Set([...origins, ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY }))]
+  // Ground you can walk to from transport without coming into a monster's
+  // reach. A new node stands outside that reach with a step of this ground
+  // beside it, as every other permanent node does (gatheringLayout.js).
+  const safeReach = reachableFrom(width, mapHeight, starts, (i) => walk(i) && !danger[i], step);
+  const safeSide = (x, y) => SIDES.some(([dx, dy]) => world.inBounds(x + dx, y + dy) && safeReach[tile(x + dx, y + dy)]);
+  // (The viewpoints' painted accents too: a node on one would hide it.)
+  const reserved = new Set([...origins, ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })), ...districtSceneryTiles(world)]
     .map(({ x, y }) => tile(x, y)));
   const stand = (x, y, safe) => SIDES.filter(([dx, dy]) => {
     if (!world.inBounds(x + dx, y + dy)) return false;
@@ -53,8 +61,13 @@ export function installTrainingSites(game) {
     return reach[i] && walk(i) && (!safe || !danger[i]);
   }).length;
   const town = (x, y) => world.towns.some(([l, t, r, b]) => x >= l - 1 && x <= r + 1 && y >= t - 1 && y <= b + 1);
+  // The kampong home plot (home.js) is chosen before these sites and built on
+  // only once bought, so it looks empty now: keep the plot and its yard (the
+  // pens to the north, the hives to the south, the kite pole east) clear.
+  const home = game.home?.origin;
+  const yard = (x, y) => !!home && x >= home.x - 1 && x <= home.x + HOME_W + 1 && y >= home.y - 4 && y <= home.y + HOME_H + 3;
   const empty = (x, y) => x > 0 && x < width - 1 && y > 0 && y < mapHeight - 1 && !reserved.has(tile(x, y))
-    && !world.objectAt(x, y) && !world.gatheringNodeAtOrigin(x, y);
+    && !world.objectAt(x, y) && !world.gatheringNodeAtOrigin(x, y) && !yard(x, y);
   const spaced = (x, y, skill) => {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const other = world.objectAt(x + dx, y + dy);
@@ -89,27 +102,109 @@ export function installTrainingSites(game) {
     if (target) world.moveGatheringNode(obj, target.x, target.y);
   }
 
-  const placeAt = (id, { rect, region, anchor }, remaining) => {
+  const placeAt = (id, { rect, region, anchor }, remaining, safeOnly) => {
     const [x0, y0, x1, y1] = rect;
     const a = world.authoredTile({ x: x0, y: y0 }), b = world.authoredTile({ x: x1, y: y1 });
     const [cx, cy] = anchor || [(x0 + x1) >> 1, (y0 + y1) >> 1];
     const centre = world.authoredTile({ x: cx, y: cy });
     const def = OBJECTS[id], places = [];
     forEachTile([a.x, a.y, b.x, b.y], (x, y) => {
-      if (!fits(x, y, def, region)) return;
+      if (!fits(x, y, def, region) || (safeOnly && (danger[tile(x, y)] || !safeSide(x, y)))) return;
       const exposed = danger[tile(x, y)] || stand(x, y, true) < (def.type === 'fishing' ? 1 : 2);
       places.push({ x, y, score: distance(centre, { x, y }) + (exposed ? 16 : 0) });
     });
     places.sort((p, q) => p.score - q.score);
     for (const { x, y } of places) {
       if (!fits(x, y, def, region)) continue;
-      world.addObject(id, x, y, { wasWalkable: def.blocking });
+      const node = world.addObject(id, x, y, { wasWalkable: def.blocking });
+      if (!safeOnly) unsafe.push(node);
       if (!--remaining) break;
     }
     return remaining;
   };
+  const unsafe = [];
   for (const site of SITES) {
-    const remaining = placeAt(site.id, site, DIG_SITE_SIZE);
-    if (remaining && site.extraBank) placeAt(site.id, site.extraBank, remaining);
+    // Safe ground first, in the site's own area and then its extra bank (out
+    // of every monster's reach, with a step of safe ground beside it); only
+    // then, short of that, the nearest ground a monster can reach.
+    let remaining = DIG_SITE_SIZE;
+    const areas = [site, site.extraBank].filter(Boolean);
+    for (const safeOnly of [true, false]) {
+      for (const area of areas) if (remaining) remaining = placeAt(site.id, area, remaining, safeOnly);
+    }
+  }
+  // (Only on the Singapore map, where gatheringLayout.js guards the other worksites too.)
+  if (unsafe.length && world.layout === 'singapore') moveEncountersOff(game, unsafe, safeReach);
+}
+
+/** Where a region had no safe ground left for a site, the monsters whose reach
+ *  takes in its nodes, the ground beside them or the shortest walk from there
+ *  to safe ground (`safe`, a byte a tile) move off, as gatheringLayout.js moves
+ *  encounters off the other worksites. Each goes to the nearest ground in its
+ *  region where every tile of its new reach was already within some other
+ *  monster's reach, so no safe way anywhere else closes. Bosses stay put. */
+function moveEncountersOff(game, nodes, safe) {
+  const { world } = game, w = world.width, h = world.mapHeight;
+  const keep = new Set();
+  for (const n of nodes) {
+    const from = new Map();
+    const queue = [];
+    for (const [dx, dy] of SIDES) {
+      const x = n.x + dx, y = n.y + dy;
+      if (world.inBounds(x, y) && !world.isBlocked(x, y)) { from.set(world.idx(x, y), -1); queue.push(world.idx(x, y)); }
+    }
+    let end = -1;
+    for (let head = 0; head < queue.length && end < 0 && head < 20000; head++) {
+      const i = queue[head];
+      if (safe[i]) { end = i; break; }
+      const x = i % w, y = (i - x) / w;
+      for (const [dx, dy] of SIDES) {
+        const j = world.idx(x + dx, y + dy);
+        if (!world.inBounds(x + dx, y + dy) || from.has(j) || world.isBlocked(x + dx, y + dy) || !world.stepOk(x, y, x + dx, y + dy)) continue;
+        from.set(j, i);
+        queue.push(j);
+      }
+    }
+    keep.add(world.idx(n.x, n.y));
+    for (let i = end; i >= 0; i = from.get(i)) keep.add(i);
+    if (end < 0) for (const [dx, dy] of SIDES) keep.add(world.idx(n.x + dx, n.y + dy));
+  }
+  const hostile = game.npcs.filter((n) => n.attackable && n.def?.aggressive && n.spawnY < h);
+  const reachOf = (n) => (n.wander || 0) + Math.max(n.def.aggroRange || 4, n.def.boss ? 8 : 0) + 1;
+  const square = (x, y, r, fn) => {
+    for (let ty = Math.max(0, y - r); ty <= Math.min(h - 1, y + r); ty++) {
+      for (let tx = Math.max(0, x - r); tx <= Math.min(w - 1, x + r); tx++) if (fn(ty * w + tx) === false) return false;
+    }
+    return true;
+  };
+  const count = new Uint16Array(w * h);
+  for (const n of hostile) square(n.spawnX, n.spawnY, reachOf(n), (i) => { count[i]++; });
+  const taken = new Set(game.npcs.map((n) => world.idx(n.spawnX, n.spawnY)));
+  for (const n of hostile) {
+    const r = reachOf(n);
+    if (n.def.boss || n.def.fixed || square(n.spawnX, n.spawnY, r, (i) => !keep.has(i))) continue;
+    square(n.spawnX, n.spawnY, r, (i) => { count[i]--; });
+    const zone = world.zoneAt(n.spawnX, n.spawnY);
+    let to = null;
+    for (let d = 1; d <= 40 && !to; d++) {
+      for (let dy = -d; dy <= d && !to; dy++) for (let dx = -d; dx <= d && !to; dx++) {
+        const x = n.spawnX + dx, y = n.spawnY + dy, i = world.idx(x, y);
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d || x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+        if (world.zoneAt(x, y) !== zone || world.isBlocked(x, y) || world.terrainAt(x, y) === TERRAIN.WATER
+          || world.objectAt(x, y) || taken.has(i)) continue;
+        if (square(x, y, r, (j) => count[j] > 0 && !keep.has(j))) to = { x, y };
+      }
+    }
+    if (!to) {
+      square(n.spawnX, n.spawnY, r, (i) => { count[i]++; });
+      continue;
+    }
+    const spawn = world.npcSpawns.find((sp) => sp.npcId === n.npcId && sp.x === n.spawnX && sp.y === n.spawnY);
+    if (spawn) Object.assign(spawn, to);
+    taken.delete(world.idx(n.spawnX, n.spawnY));
+    taken.add(world.idx(to.x, to.y));
+    n.x = n.tx = n.spawnX = to.x;
+    n.y = n.ty = n.spawnY = to.y;
+    square(to.x, to.y, r, (i) => { count[i]++; });
   }
 }
