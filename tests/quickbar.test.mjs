@@ -66,7 +66,10 @@ test('the assigned combat potion survives a save and older saves leave it unset'
 test('a bar saved before Teleport home was a default gets it once, in its first empty slot', () => {
   globalThis.localStorage = fakeStorage();
   suppressSaves(false);
-  assert.ok(QB_LATER.every((k) => QB_DEFAULT.includes(k) && QB_ACTIONS[k]));
+  // Teleport home and the Boss Finder are on a new game's bar too. The Arena
+  // (#919) only joins saved bars with a free slot: a new game's bar is full.
+  assert.ok(QB_LATER.every((k) => QB_ACTIONS[k]));
+  assert.ok(QB_LATER.filter((k) => k !== 'win:arena').every((k) => QB_DEFAULT.includes(k)));
   const older = (bar) => {   // a save from before: its own bar, no quickbarSeen
     const g = new Game();
     g.quickbar = bar; g.quickbarSeen = undefined;
@@ -76,7 +79,7 @@ test('a bar saved before Teleport home was a default gets it once, in its first 
     return g2;
   };
   const g = older(['bank', null, 'battle', 'eat', null, null]);
-  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', 'win:bossfinder', null]);
+  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', 'win:bossfinder', 'win:arena']);
   let ran = 0;
   g.teleports = { start: (where) => { ran++; assert.equal(where, 'town'); } };
   runQuickAction(g, 'home');
@@ -86,14 +89,14 @@ test('a bar saved before Teleport home was a default gets it once, in its first 
   assert.ok(saveGame(g));
   const g3 = new Game();
   assert.ok(loadGame(g3));
-  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', 'win:bossfinder', null]);
+  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', 'win:bossfinder', 'win:arena']);
   // A full bar is left as the player made it; one that already has it is unchanged.
   const full = ['bank', 'quest', 'battle', 'eat', 'potion', 'equip'];
   assert.deepEqual(quickbarOf(older(full.slice())), full);
-  const has = ['home', 'quest', null, null, null, 'win:bossfinder'];
+  const has = ['home', 'quest', 'win:arena', null, null, 'win:bossfinder'];
   assert.deepEqual(quickbarOf(older(has.slice())), has);
-  // Only Home there: the Boss Finder (a later default too) takes the first gap.
-  assert.deepEqual(quickbarOf(older(['home', 'quest', null, null, null, null])), ['home', 'quest', 'win:bossfinder', null, null, null]);
+  // Only Home there: the Boss Finder and the Arena (later defaults too) take the first gaps.
+  assert.deepEqual(quickbarOf(older(['home', 'quest', null, null, null, null])), ['home', 'quest', 'win:bossfinder', 'win:arena', null, null]);
 });
 
 test('each action calls the game method its own button uses', () => {

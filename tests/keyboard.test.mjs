@@ -210,8 +210,10 @@ test('cancelling travel stops manual walking and ferry legs without cancelling c
   assert.equal(game.cancelManualTravel(), true, 'manual route on its last step');
   assert.equal(game.player.path.length, 0);
   assert.equal(game.cancelManualTravel(), false, 'the same route can only be cancelled once');
-  const landing = { x: game.player.x + 3, y: game.player.y };
-  assert.equal(game._followTravel({ ferry: landing, path: [...route, landing] }, () => {}, () => {}), true);
+  // A landing beside you, with the far pier a real one names. (The route marker
+  // names the crossing and keeps the trip's final goal, as a planned trip carries both.)
+  const landing = { x: game.player.x + 3, y: game.player.y, destination: { name: 'Pulau Ubin', x: game.player.x + 9, y: game.player.y } };
+  assert.equal(game._followTravel({ ferry: landing, path: [...route, landing], goal: landing }, () => {}, () => {}), true);
   assert.equal(game.player.action.type, 'ferry');
   assert.equal(game.cancelManualTravel(), true, 'manual ferry leg');
   assert.equal(game.player.action, null);

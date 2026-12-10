@@ -15,6 +15,7 @@ import { ITEMS } from '../src/data/items.js';
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../src/data/bossWeapons.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
+import { WILDLIFE } from '../src/data/wildlife.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { trophyPool } from '../src/game/bossexchange.js';
 import { NPC } from '../src/game/npc.js';
@@ -454,8 +455,12 @@ test('every ordinary profession weapon and tackle box drops at its tier in the w
   const { npcSpawns } = buildWorld();
   const monsters = new Set(npcSpawns.map(({ npcId }) => npcId).filter((id) => !getNpc(id).boss));
   const weaponTypes = new Set(PROFESSIONS.map(({ weapon }) => weapon));
+  // A region's own gear (the Rhu surf rod) is made from its wildlife's
+  // materials and dropped by that wildlife, not by the tiers' monsters and
+  // bosses: tests/regional-content.test.mjs checks it.
+  const regional = new Set(WILDLIFE.map(({ gear }) => gear).filter(Boolean));
   const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward
-    && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
+    && !regional.has(item.id) && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
 
   for (const { id } of weaponsAndBoxes) {
     const sources = itemSources(id).filter((s) => s.kind === 'drop' && s.chance > 0);
