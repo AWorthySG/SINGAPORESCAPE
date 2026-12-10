@@ -373,7 +373,7 @@ test('the hint when the ticks leave nothing to take names what would let somethi
 test('ui.js hooks', () => {
   const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   assert.match(src, /eq-improve/);
-  assert.match(src, /const n = upgradeSlots\(this\.game\)\.size;/);
+  assert.match(src, /const n = upgradeSlots\(this\.game, this\._equipBestPurpose\)\.size;/, 'the bar counts what the chosen purpose would change');
   assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(id, copy, q\)/, 'worn slot: Refine uses the worn quality');
   assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(id, null, copy, q\)/, 'worn slot: Enchant carries the worn quality');
   assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(s\.id, 'main', s\.q \?\? null\)/, 'bag: Refine uses the selected quality');

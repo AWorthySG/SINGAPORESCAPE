@@ -125,11 +125,14 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const trade = readFileSync(new URL('../src/ui/tradeui.js', import.meta.url), 'utf8');
   const compare = readFileSync(new URL('../src/ui/gearcompareui.js', import.meta.url), 'utf8');
-  assert.match(ui, /const markOf = gearMarker\(this\.game\);/, 'the bag takes one marker per draw');
-  assert.match(ui, /html \+= gearMarkHTML\(mark\);/);
-  assert.match(ui, /\$\{gearMarkHTML\(mark\)\}/, 'item cells (bank, shops) draw the badge');
+  assert.match(ui, /this\._invMarkOf = gearMarker\(this\.game\);/, 'the bag takes one marker per draw');
+  assert.match(ui, /cell\.innerHTML = html \+ gearMarkHTML\(mark\);/);
+  assert.match(ui, /\$\{gearMarkHTML\(marker\)\}/, 'item cells (bank, shops) draw the badge');
   assert.match(ui, /\$\{item\.equip \? this\._gearTip\(id, 'main', q\) : ''\}/, 'plain gear in the bank and shops shows its comparison too');
-  assert.match(trade, /mark = markOf\(id\);\s*return slots\.get\(`\$\{id\}\|\$\{q \|\| ''\}\|\$\{qty\}\|\$\{amount\}\|\$\{mark \|\| ''\}`/, 'a bank row is redrawn when its mark changes');
+  // A bank row's art is drawn when it scrolls into view and redrawn when its mark changes.
+  assert.match(trade, /ui\._bankMarkOf = gearMarker\(game\);/);
+  assert.match(trade, /mark: \(\) => ui\._bankMarkOf\(id\), deferArt: true/);
+  assert.match(ui, /const next = typeof mark === 'function' \? mark\(\) : mark;\s*if \(next === lastMark\) return;/, 'a bank row is redrawn when its mark changes');
   assert.match(trade, /const mark = markOf\(id\);/, 'shop rows carry the mark in their key');
   assert.match(compare, /className = `gc-equip/);
 });

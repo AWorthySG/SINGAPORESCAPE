@@ -214,12 +214,15 @@ test('the upgrade signal agrees with Equip best on monk gloves: weighed against 
   const { wouldWear, pickGain } = await import('../src/game/bestpick.js');
   const { g } = mk();
   for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(60);
+  // Knuckles of the gloves' tier: Equip best weighs both hands of every type the
+  // Monk wields, and two pairs of gloves outscore bronze knuckles with rune gloves.
+  g.equipment.set('weapon', 'rune_knuckles');
   g.inventory.add('rune_monk_gloves', 1); g.inventory.add('iron_monk_gloves', 1);
   const slot = (id) => g.inventory.slots.find((s) => s?.id === id);
   assert.equal(pickGain(g, slot('rune_monk_gloves')).slot, 'shield', 'gloves are judged as the off-hand\'s');
   assert.ok(wouldWear(g, slot('rune_monk_gloves')), 'better gloves show as an upgrade');
   g.equipBest();
-  assert.equal(g.equipment.get('weapon'), 'bronze_knuckles');
+  assert.equal(g.equipment.get('weapon'), 'rune_knuckles');
   assert.equal(g.equipment.get('shield'), 'rune_monk_gloves', 'and Equip best wears them there');
   assert.ok(!wouldWear(g, slot('iron_monk_gloves')) && !wouldWear(g, slot('bronze_monk_gloves')), 'weaker gloves are no upgrade');
 });
