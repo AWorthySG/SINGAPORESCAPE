@@ -47,7 +47,7 @@ import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
 import { motionOK } from './juice.js';
 import { skill, skillMotions, WAU_RELEASE } from './skillMotions.js';
-import { swordsmanBladePhase } from './heldWeapons.js';
+import { drawCaneRod, swordsmanBladePhase } from './heldWeapons.js';
 
 const EASE = {
   lin: (x) => x,
@@ -2072,7 +2072,7 @@ function heldGear(c, anim, hx, hy, ang) {
   f.tip = f.hand;
   if (f.tool === 'rod') {
     // The rod in use (an eternal rod's own sticker...), else the plain cane without its picture.
-    const tip = drawRodArt(c, anim.tool, hx, hy, ang, anim.ch.bend, anim.low) || drawRod(c, hx, hy, ang, anim.ch.bend);
+    const tip = drawRodArt(c, anim.tool, hx, hy, ang, anim.ch.bend, anim.low) || drawCaneRod(c, hx, hy, ang, anim.ch.bend);
     f.tip = devicePoint(c, tip[0], tip[1]);
   } else if (f.tool === 'net') {
     f.tip = devicePoint(c, hx, hy + 3);
@@ -2089,27 +2089,6 @@ function heldGear(c, anim, hx, hy, ang) {
       c.restore();
     }
   }
-}
-
-/** A fishing rod drawn as a springy cane, so it can bow under a fish: cork
- *  grip, reel and a tapering pole. Returns its tip. */
-function drawRod(c, hx, hy, ang, bend = 0) {
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  const bx = hx - ca * 6, by = hy - sa * 6, L = 32;
-  const b = Math.max(-0.4, Math.min(1.2, bend)) * 0.45, reach = L - Math.abs(b) * 3;
-  const tx = bx + Math.cos(ang + b) * reach, ty = by + Math.sin(ang + b) * reach;
-  const qx = bx + ca * L * 0.55, qy = by + sa * L * 0.55;
-  c.lineCap = 'round';
-  c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(qx, qy, tx, ty);
-  c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
-  c.strokeStyle = '#d39a4c'; c.lineWidth = 1.2; c.stroke();
-  c.beginPath(); c.moveTo(bx, by); c.lineTo(hx + ca * 2, hy + sa * 2);
-  c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
-  c.strokeStyle = '#7a4a22'; c.lineWidth = 2.4; c.stroke();
-  // The reel hangs under the rod just ahead of the hand.
-  c.fillStyle = '#cdd3dc'; c.strokeStyle = INK; c.lineWidth = 0.9;
-  c.beginPath(); c.arc(hx + ca * 3 - sa * 3, hy + sa * 3 + ca * 3, 2, 0, Math.PI * 2); c.fill(); c.stroke();
-  return [tx, ty];
 }
 
 // A rod's sticker has a float and hook painted beside it, on a line hanging
@@ -2137,7 +2116,7 @@ export function rodPicture(id) {
 }
 
 /** The rod in use drawn from its sticker, gripped at the hand (hx, hy) and
- *  pointing along ang. It bows under a fish as drawRod's cane does: the outer
+ *  pointing along ang. It bows under a fish as the drawn cane does: the outer
  *  half is turned down at the middle (in low graphics the whole rod dips a
  *  little instead). Returns its tip, or null to fall back on drawRod. */
 function drawRodArt(c, id, hx, hy, ang, bend = 0, low = false) {

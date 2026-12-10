@@ -272,17 +272,24 @@ export function heldMotion(id, opts, hand = 'main') {
     angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
 }
 
-/** Paint with the sticker's grip on the actual mitten. An unloaded image
- *  leaves the mitten empty until it decodes. */
+/** Paint with the sticker's grip on the actual mitten. Rods also have a
+ *  drawn fallback so the cast and its line can start before the image arrives. */
 export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion, rodTip } = {}) {
   if (!id) return false;
   const image = itemIconImage(id);
-  if (!image?.complete || !image.naturalWidth) return false;
   const type = weaponTypeOf(id), [size, gripX, gripY, rest] = paintPose(id, type);
+  const painted = image?.complete && image.naturalWidth;
+  if (!painted && type !== 'casting_rod') return false;
   ctx.save();
   ctx.translate(hx, hy);
   if (facing !== 1) ctx.scale(facing, 1);
   ctx.rotate(rest + angle);
+  if (!painted) {
+    const [tipX, tipY] = drawCaneRod(ctx, 0, 0, -Math.PI / 4, anim?.ch?.bend);
+    if (rodTip && ctx.getTransform) heroCanvasPoint(ctx, tipX, tipY, rodTip);
+    ctx.restore();
+    return true;
+  }
   // The inventory bows' string is on the right. In hand, the stave is
   // towards the foe and the string is drawn back on the player's side.
   if (BOWS.has(type)) {
@@ -302,6 +309,26 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   ctx.restore();
   return true;
+}
+
+/** The drawn rod shared by fishing and the combat fallback. Returns its tip. */
+export function drawCaneRod(c, hx, hy, ang, bend = 0) {
+  const ink = '#22304A';
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const bx = hx - ca * 6, by = hy - sa * 6, length = 32;
+  const b = Math.max(-0.4, Math.min(1.2, bend)) * 0.45, reach = length - Math.abs(b) * 3;
+  const tx = bx + Math.cos(ang + b) * reach, ty = by + Math.sin(ang + b) * reach;
+  const qx = bx + ca * length * 0.55, qy = by + sa * length * 0.55;
+  c.lineCap = 'round';
+  c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(qx, qy, tx, ty);
+  c.strokeStyle = ink; c.lineWidth = 2.6; c.stroke();
+  c.strokeStyle = '#d39a4c'; c.lineWidth = 1.2; c.stroke();
+  c.beginPath(); c.moveTo(bx, by); c.lineTo(hx + ca * 2, hy + sa * 2);
+  c.strokeStyle = ink; c.lineWidth = 4; c.stroke();
+  c.strokeStyle = '#7a4a22'; c.lineWidth = 2.4; c.stroke();
+  c.fillStyle = '#cdd3dc'; c.strokeStyle = ink; c.lineWidth = 0.9;
+  c.beginPath(); c.arc(hx + ca * 3 - sa * 3, hy + sa * 3 + ca * 3, 2, 0, Math.PI * 2); c.fill(); c.stroke();
+  return [tx, ty];
 }
 
 // Keep the rod, reel and guides, cutting the hanging line and hook during a cast.

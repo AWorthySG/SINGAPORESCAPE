@@ -88,7 +88,7 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   if (rear) ctx.scale(-1, 1);
   const gripX = Math.min(egg * .38, h * .25), gripY = bottom - h * .37;
   // At the start of a work turn, keep the rear grip until the front comes into view.
-  const hands = rear && (anim?.kind === 'skill' || anim?.ch?.mix > .01) ? null : anim;
+  const hands = rear && anim?.kind !== 'combat' && (anim?.kind === 'skill' || anim?.ch?.mix > .01) ? null : anim;
   drawEquippedArms(ctx, { ...opts, anim: hands, mascot: true, mascotFace: rear ? -face : face }, gripX, gripY, -gripX, gripY);
   ctx.restore();
 }
