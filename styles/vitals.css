@@ -527,6 +527,12 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
 /* Life skills: an open book, the words on two lines and a chevron. */
 #game-root #life-actions #life-choose { flex: none; }
 #game-root #life-choose .lch-ic { flex: none; font-size: calc(var(--lc-icon) * .72); line-height: 1; }
+/* The Life skills art: three gathering mascots (woodcutting, mining, fishing).
+   The book glyph behind it shows only if the picture fails to load. */
+#game-root #life-choose .lch-ic { display: grid; place-items: center; width: var(--lc-icon); height: var(--lc-icon); }
+#game-root #life-choose .lch-ic > * { grid-area: 1 / 1; }
+#game-root #life-choose .lch-art { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 0 rgba(23, 49, 58, .25)); }
+#game-root #life-choose .lch-art + .lch-gl { visibility: hidden; }
 #game-root #life-choose .lch-txt { width: min-content; white-space: normal; }
 #game-root #life-choose .lch-chev { flex: none; width: 7px; height: 7px; margin-inline: 0 2px; border: solid currentColor; border-width: 3px 3px 0 0; transform: rotate(45deg); }
 
