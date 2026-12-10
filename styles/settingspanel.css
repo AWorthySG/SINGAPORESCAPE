@@ -1,0 +1,405 @@
+/* The Settings tab in the dock's new look (December 2026), to match the
+   Combat and Journal tabs: cream pill tabs with the chosen one petrol, a
+   petrol summary banner with the tab's picture, cream cards with navy edges
+   and a painted picture on each heading, mint switches, sliders and value
+   pills, and a rose warning on Delete save. One card shows at a time
+   (settingsui.js showSettingsPage). This sheet loads after the older
+   settings rules (main.css, compact.css, hud-panels.css) and repeats
+   #game-root #settings-panel so its rules win over theirs. */
+#game-root #settings-panel {
+  --sp-ink: #14202b;
+  --sp-cream: #fbf0de;
+  --sp-cream-hi: #fffaf0;
+  --sp-petrol: #1f4a4f;
+  --sp-mint: #8fdcac;
+  --sp-mint-soft: #e4f3e9;
+  --sp-muted: #56656b;
+  --sp-line: rgb(20 32 43 / 14%);
+  --sp-rose: #9a3f33;
+  --sp-rose-bg: #fbe1da;
+  --sp-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+  container: setpanel / inline-size;
+  color: var(--sp-ink);
+}
+
+/* ---------- The section pills: cream, the chosen one petrol ---------- */
+#game-root #settings-panel .set-jump {
+  gap: 6px;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--sp-line);
+  background: var(--menu-paper);
+}
+#game-root #settings-panel .set-jump button {
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 999px;
+  background: var(--sp-cream);
+  background-image: none;
+  color: var(--sp-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  font: 900 min(var(--fs-sm), 16px) / 1.15 var(--font);   /* the Combat sub-tabs' size, so all five fit a row */
+  translate: none;
+  transform: none;
+}
+@media (hover: hover) {
+  #game-root #settings-panel .set-jump button:not([aria-pressed="true"]):hover { background: #fff6e4; translate: none; box-shadow: 0 2px 0 rgb(20 32 43 / 20%); }
+}
+#game-root #settings-panel .set-jump button[aria-pressed="true"] {
+  background: var(--sp-petrol);
+  color: var(--sp-cream);
+  box-shadow: 0 2px 0 var(--sp-ink);
+}
+#game-root #settings-panel .set-jump button:active { translate: 0 2px; box-shadow: none; }
+#game-root #settings-panel .set-jump button:focus-visible { outline: 3px solid var(--sp-mint); outline-offset: 2px; }
+
+/* ---------- The summary banner ---------- */
+#game-root #settings-panel .set-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--sp-ink);
+  border-radius: 16px;
+  background:
+    radial-gradient(70% 90% at 88% -20%, rgb(143 220 172 / 22%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--sp-petrol) 55%, #183c40);
+  color: var(--sp-cream);
+  box-shadow: var(--sp-shadow);
+}
+#game-root #settings-panel .sb-art {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 13px;
+  background: var(--sp-cream);
+}
+#game-root #settings-panel .sb-art :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
+#game-root #settings-panel .sb-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.15; }
+#game-root #settings-panel .sb-main b { color: #fff3df; font: 900 var(--fs-lg) / 1.1 var(--font); }
+#game-root #settings-panel .sb-main span { color: #cfe5dd; font-size: var(--fs-xs); font-weight: 750; }
+#game-root #settings-panel .sb-pills { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#game-root #settings-panel .sb-pill {
+  padding: 1px 10px;
+  border: 1px solid rgb(251 240 222 / 40%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--sp-cream);
+  font-size: min(var(--fs-cap), 14px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+#game-root #settings-panel .sb-pill.on { border-color: var(--sp-ink); background: var(--sp-mint); color: var(--sp-ink); }
+
+/* ---------- The cards ---------- */
+#game-root #settings-panel .set-group {
+  margin: 0 0 10px;
+  padding: 0 12px 12px;
+  border: 2px solid var(--sp-ink);
+  border-radius: 16px;
+  background: var(--sp-cream);
+  box-shadow: var(--sp-shadow);
+}
+#game-root #settings-panel .set-group[hidden] { display: none; }
+/* The heading: the section's picture in a round mint badge, a bold name. */
+#game-root #settings-panel .set-group > .set-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 2px;
+  padding: 10px 0;
+  border-bottom: 1.5px solid var(--sp-line);
+  border-radius: 0;
+  background: none;
+  color: var(--sp-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #settings-panel .set-group > .set-section:focus { outline: none; }
+#game-root #settings-panel .set-sec-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--fs-md) * 2.1);
+  height: calc(var(--fs-md) * 2.1);
+  border: 2px solid var(--sp-ink);
+  border-radius: 50%;
+  background: var(--sp-mint-soft);
+}
+#game-root #settings-panel .set-sec-ic .ui-ic { width: 84%; height: 84%; object-fit: contain; }
+#game-root #settings-panel .set-sec-ic .gl { font-size: calc(var(--fs-md) * 1.05); line-height: 1; }
+
+/* ---------- A setting: label and note on the left, its control on the right ---------- */
+#game-root #settings-panel .set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);   /* a long value ("Low (faster, flat view)") wraps rather than squeeze the label */
+  grid-template-areas: "lbl ctl" "desc ctl";
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 6px;
+  border: 0;
+  border-top: 1.5px solid var(--sp-line);
+  border-radius: 0;
+  background: none;
+  color: var(--sp-ink);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  text-align: start;
+  translate: none;
+  transform: none;
+}
+#game-root #settings-panel .set-section + .set-row { border-top: 0; }
+#game-root #settings-panel .set-lbl { grid-area: lbl; min-width: 0; color: var(--sp-ink); font-size: var(--fs-sm); font-weight: 900; line-height: 1.2; }
+#game-root #settings-panel .set-desc { grid-area: desc; min-width: 0; color: var(--sp-muted); font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; }
+#game-root #settings-panel .set-row > :is(.ab-switch, .set-val, .set-segs) { grid-area: ctl; justify-self: end; }
+@media (hover: hover) {
+  #game-root #settings-panel .set-row:not(.set-seg):hover { background: rgb(255 250 240 / 80%); translate: none; box-shadow: none; }
+}
+#game-root #settings-panel .set-row:active { translate: none; transform: none; box-shadow: none; background: rgb(143 220 172 / 18%); }
+#game-root #settings-panel .set-seg:active { background: none; }
+#game-root #settings-panel .set-row:focus-visible { outline: 3px solid var(--sp-petrol); outline-offset: -3px; border-radius: 10px; }
+
+/* The switch: Combat's Auto retaliate, mint with a tick when on. */
+#game-root #settings-panel .set-row .ab-switch {
+  position: relative;
+  width: calc(var(--fs-sm) * 2.3);
+  height: calc(var(--fs-sm) * 1.3);
+  border: 2px solid var(--sp-ink);
+  border-radius: 999px;
+  background: #cdd6d2;
+  transition: background-color .15s ease;
+}
+#game-root #settings-panel .set-row .ab-switch i {
+  top: 50%;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-sm) * 1.3 - 8px);
+  height: calc(var(--fs-sm) * 1.3 - 8px);
+  border: 2px solid var(--sp-ink);
+  background: var(--sp-cream-hi);
+  color: var(--sp-ink);
+  font: normal 900 calc(var(--fs-sm) * .55) / 1 var(--font);
+  translate: 0 -50%;
+  transform: none;
+  transition: left .15s ease;
+}
+#game-root #settings-panel .set-row.on .ab-switch { background: var(--sp-mint); }
+#game-root #settings-panel .set-row.on .ab-switch i { left: calc(100% - var(--fs-sm) * 1.3 + 6px); transform: none; }
+#game-root #settings-panel .set-row.on .ab-switch i::before { content: '\2713'; }
+
+/* A few-choice setting (Graphics, XP display, World labels): its value on a
+   mint pill; a tap moves to the next. */
+#game-root #settings-panel .set-val {
+  padding: .15em .8em;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 999px;
+  background: var(--sp-mint);
+  color: var(--sp-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Camera angle: its three choices under the label, the chosen one petrol
+   (faded while Depth view is off, compact.css). */
+#game-root #settings-panel .set-seg {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "lbl" "desc" "ctl";
+}
+#game-root #settings-panel .set-row > .set-segs {
+  justify-self: stretch;
+  display: flex;
+  margin-top: 6px;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 999px;
+  background: var(--sp-cream-hi);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  overflow: hidden;
+}
+#game-root #settings-panel .set-segs button {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-left: 1.5px solid var(--sp-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--sp-ink);
+  box-shadow: none;
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  translate: none;
+  transform: none;
+}
+#game-root #settings-panel .set-segs button:first-child { border-left: 0; }
+#game-root #settings-panel .set-segs button.on { background: var(--sp-petrol); color: var(--sp-cream); }
+#game-root #settings-panel .set-segs button:focus-visible { outline: 3px solid var(--sp-mint); outline-offset: -3px; }
+
+/* ---------- Volume sliders: a mint fill in a navy-edged track ---------- */
+#game-root #settings-panel .set-slider {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 6px 12px;
+  border-top: 1.5px solid var(--sp-line);
+  color: var(--sp-ink);
+}
+#game-root #settings-panel .set-slider span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 900;
+}
+#game-root #settings-panel .set-slider b {
+  padding: .05em .65em;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 999px;
+  background: var(--sp-cream-hi);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #settings-panel .set-slider input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--sp-ink);
+  border-radius: 999px;
+  background: #d8e2dd;
+  overflow: hidden;
+  cursor: var(--cur-pointer, pointer);
+}
+#game-root #settings-panel .set-slider input[type="range"]::-webkit-slider-runnable-track { height: 100%; background: none; }
+/* The thumb's long shadow is the fill: it runs off to the left, and the
+   track's rounded edge clips it. */
+#game-root #settings-panel .set-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sp-ink);
+  border-radius: 50%;
+  background: var(--sp-cream-hi);
+  box-shadow: calc(-100vmax - 9px) 0 0 100vmax var(--sp-mint);
+}
+#game-root #settings-panel .set-slider input[type="range"]::-moz-range-track { height: 100%; background: none; }
+#game-root #settings-panel .set-slider input[type="range"]::-moz-range-progress { height: 100%; background: var(--sp-mint); }
+#game-root #settings-panel .set-slider input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--sp-ink);
+  border-radius: 50%;
+  background: var(--sp-cream-hi);
+}
+#game-root #settings-panel .set-slider input[type="range"]:focus-visible { outline: 3px solid var(--sp-petrol); outline-offset: 2px; }
+
+/* ---------- Actions: cream rows with the Combat tab's chevron; Delete save
+   in rose, with a warning sign ---------- */
+#game-root #settings-panel :is(.set-act, .acct-open) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding: 7px 16px 7px 14px;
+  border: 1.5px solid var(--sp-ink);
+  border-radius: 14px;
+  background: var(--sp-cream-hi);
+  background-image: none;
+  color: var(--sp-ink);
+  box-shadow: 0 2px 0 var(--sp-ink);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: start;
+  translate: none;
+  transform: none;
+}
+#game-root #settings-panel :is(.set-act, .acct-open):not(.danger)::after {
+  content: '';
+  flex: none;
+  width: .42em;
+  height: .42em;
+  margin-inline-start: auto;
+  border: solid var(--sp-petrol);
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+}
+#game-root #settings-panel :is(.set-act, .acct-open)[hidden] { display: none; }
+@media (hover: hover) {
+  #game-root #settings-panel :is(.set-act, .acct-open):hover { background: #fff6e4; translate: none; box-shadow: 0 2px 0 var(--sp-ink); }
+  #game-root #settings-panel .set-act.danger:hover { background: #f8d3ca; box-shadow: 0 2px 0 var(--sp-rose); }
+}
+#game-root #settings-panel :is(.set-act, .acct-open):active { translate: 0 2px; transform: none; box-shadow: none; }
+#game-root #settings-panel :is(.set-act, .acct-open):focus-visible { outline: 3px solid var(--sp-petrol); outline-offset: 2px; }
+/* Account's actions one to a row, like every other card (compact.css paired them). */
+#game-root #settings-panel .set-pairs { display: block; }
+#game-root #settings-panel .set-act.danger {
+  margin-top: 16px;
+  border: 2px solid var(--sp-rose);
+  background: var(--sp-rose-bg);
+  color: var(--sp-rose);
+  box-shadow: 0 2px 0 var(--sp-rose);
+}
+#game-root #settings-panel .set-act.danger::before { content: '\26A0\FE0E'; font-size: 1.1em; line-height: 1; }
+
+/* ---------- Small print ---------- */
+#game-root #settings-panel .set-account .acct-hint { margin: 6px 4px 0; color: var(--sp-muted); font-size: var(--fs-xs); font-weight: 700; }
+#game-root #settings-panel .set-hint { margin: -4px 6px 8px; color: var(--sp-muted); font-size: var(--fs-cap); font-weight: 700; line-height: 1.3; }
+#game-root #settings-panel :is(.set-clock, .set-group > .hint) {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 12px;
+  background: var(--sp-cream-hi);
+  line-height: 1.35;
+}
+#game-root #settings-panel .set-clock { color: var(--sp-ink); font-size: var(--fs-xs); font-weight: 800; }
+#game-root #settings-panel .set-group > .hint { color: var(--sp-muted); font-size: var(--fs-xs); font-weight: 700; }
+
+/* ---------- Touch, phones and narrow panels ---------- */
+@media (pointer: coarse) {
+  #game-root #settings-panel :is(.set-jump button, .set-segs button) { min-height: 44px; }
+  #game-root #settings-panel .set-slider input[type="range"] { height: 30px; }
+  #game-root #settings-panel .set-slider input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; box-shadow: calc(-100vmax - 13px) 0 0 100vmax var(--sp-mint); }
+  #game-root #settings-panel .set-slider input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+}
+/* A phone's sheet: five pills share about 360px, so they keep only a sliver
+   of padding (a narrower phone wraps them to a second row). */
+@media (max-width: 540px), (pointer: coarse) and (max-width: 900px) {
+  #game-root #settings-panel .set-jump { gap: 4px; }
+  #game-root #settings-panel .set-jump button { padding-inline: 4px; }
+}
+/* A narrow panel: the banner's pills go under its words, side by side. */
+@container setpanel (max-width: 380px) {
+  #game-root #settings-panel .set-banner { grid-template-columns: auto minmax(0, 1fr); }
+  #game-root #settings-panel .sb-pills { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  #game-root #settings-panel .sb-pill { font-size: var(--fs-cap); }
+}
+/* Bigger menu text (touch screens): the same steps up as compact.css gives
+   the other menus, which this sheet's own sizes would otherwise override. */
+#game-root #sidepanel.menu-big #settings-panel :is(.set-lbl, .set-act, .acct-open) { font-size: var(--fs-lead); }
+#game-root #sidepanel.menu-big #settings-panel :is(.set-desc, .set-val, .set-hint, .set-clock, .set-group > .hint, .acct-hint, .sb-main span, .sb-pill) { font-size: var(--fs-sm); }
+#game-root #sidepanel.menu-big #settings-panel .set-slider span { font-size: var(--fs-md); }
+#game-root #sidepanel.menu-big #settings-panel .set-group > .set-section { font-size: var(--fs-lg); }

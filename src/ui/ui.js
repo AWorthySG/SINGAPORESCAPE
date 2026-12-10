@@ -138,6 +138,7 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
+import { SETTING_NOTES, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { keepDepth } from '../render/depthview.js';
@@ -4202,26 +4203,33 @@ export class UI {
   // ---------------- Settings ----------------
   // Grouped cards (Account, Sound, Display, Gameplay, Help) of label + switch
   // rows, the same switch as Auto battle (.ab-switch). A row's title still
-  // reads "Sound: On", the words the old pill buttons showed.
+  // reads "Sound: On", the words the old pill buttons showed. One card shows
+  // at a time, picked with the pills at the top (settingsui.js).
   _buildSettingsPanel() {
     const p = this.el.settings;
     p.innerHTML = '';
     const jump = p.appendChild(document.createElement('nav'));
     jump.className = 'set-jump';
     jump.setAttribute('aria-label', 'Settings sections');
+    p.appendChild(settingsBanner(this.game, p));
     let group = p;
     // A card of settings under a small heading; what follows goes in it.
     const sec = (label) => {
       group = p.appendChild(document.createElement('div'));
       group.className = 'set-group';
+      group.dataset.page = label;
       const h = group.appendChild(document.createElement('h2'));
       h.className = 'set-section';
       h.textContent = label;
+      h.insertBefore(sectionArt(label), h.firstChild);
       h.tabIndex = -1;
       const link = jump.appendChild(document.createElement('button'));
       link.type = 'button';
       link.textContent = label;
+      link.dataset.page = label;
       link.addEventListener('click', () => {
+        this._setPage = label;
+        showSettingsPage(p, label);
         h.style.scrollMarginBlockStart = (jump.offsetHeight + 6) + 'px';
         h.focus({ preventScroll: true });
         h.scrollIntoView({ block: 'start' });
@@ -4243,8 +4251,9 @@ export class UI {
       b.type = 'button';
       b.className = 'set-row';
       b.setAttribute('role', 'switch');
-      b.innerHTML = '<span class="set-lbl"></span><span class="ab-switch" aria-hidden="true"><i></i></span>';
+      b.innerHTML = `<span class="set-lbl"></span>${noteHTML(label)}<span class="ab-switch" aria-hidden="true"><i></i></span>`;
       b.querySelector('.set-lbl').textContent = label;
+      fillNote(b, label);
       b.refresh = () => {
         const on = !!isOn();
         b.classList.toggle('on', on);
@@ -4261,8 +4270,9 @@ export class UI {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'set-row set-cycle';
-      b.innerHTML = '<span class="set-lbl"></span><span class="set-val"></span>';
+      b.innerHTML = `<span class="set-lbl"></span>${noteHTML(label)}<span class="set-val"></span>`;
       b.querySelector('.set-lbl').textContent = label;
+      fillNote(b, label);
       const show = () => { const v = value(); b.querySelector('.set-val').textContent = v; b.title = `${label}: ${v}`; };
       b.addEventListener('click', () => { next(); show(); });
       show();
@@ -4379,6 +4389,9 @@ export class UI {
       b.type = 'button'; b.textContent = name; b.dataset.angle = id; b.setAttribute('role', 'radio');
       b.addEventListener('click', () => { this.game.cameraAngle = id; this.game.saveSoon = true; angleRow.refresh(); });
     }
+    const angleNote = angleRow.appendChild(document.createElement('span'));
+    angleNote.className = 'set-desc';
+    angleNote.textContent = SETTING_NOTES['Camera angle'];
     angleRow.refresh = () => {
       for (const b of segs.children) {
         const on = b.dataset.angle === (this.game.cameraAngle || 'deep');
@@ -4475,6 +4488,7 @@ export class UI {
     hint.className = 'hint';
     hint.textContent = 'Your skills (Z X C V B) are ready whenever their cooldown is up. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
+    showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
   }
 
   openKeyboardGuide() { openKeyboardControls(this); }
