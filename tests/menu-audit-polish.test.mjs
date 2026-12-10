@@ -98,10 +98,14 @@ test('skill group links jump within the Skills scroller and focus the heading', 
     UI.prototype._initSkillJumps.call(ui, grid);
   });
   assert.deepEqual(nav.children.map((button) => button.textContent), ['Combat', 'Gathering', 'Production', 'Other']);
+  // The pill of the group in view is the chosen one (petrol): the first, then the tapped one.
+  const current = () => nav.children.map((button) => button.attributes['aria-current'] === 'true');
+  assert.deepEqual(current(), [true, false, false, false]);
   nav.children[2].events.click();
   assert.equal(target, '#skills-group-making');
   assert.equal(panel.scrollTop, 389);
   assert.deepEqual(focused, { preventScroll: true });
+  assert.deepEqual(current(), [false, false, true, false]);
 });
 
 test('bank items are native named buttons with keyboard access to the amount menu', () => {
