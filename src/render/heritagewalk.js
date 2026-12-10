@@ -107,9 +107,12 @@ export function paintHeritageTiles(g, world, x0, y0, x1, y1) {
 
 // The bank's sign sits just above the booth art, at the centre of the three
 // counters. Keep the booth itself visible and targetable from either side.
-export function drawHeritageBank(g, x, y) {
-  g.save();
-  g.translate(x, y);
+// It never changes, so it is painted once into a small picture at four times
+// its size (crisp when the camera zooms in) and stamped each frame: setting
+// the canvas font every frame made the browser restyle and lay out the page.
+const SIGN_SCALE = 4, SIGN_X = -23, SIGN_Y = -35, SIGN_W = 46, SIGN_H = 13;
+let signArt;
+function paintBankSign(g) {
   g.fillStyle = '#2e4946';
   g.fillRect(-23, -35, 46, 13);
   g.fillStyle = '#50847a';
@@ -120,6 +123,31 @@ export function drawHeritageBank(g, x, y) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText('BANK', 0, -28, 37);
+}
+function bankSignArt() {
+  if (signArt !== undefined) return signArt;
+  signArt = null;
+  // (No document in the headless tests: the sign is then drawn directly.)
+  if (typeof document === 'undefined' || !document.createElement) return signArt;
+  // Wait for the game's font, so the stamp doesn't keep the fallback face.
+  if (document.fonts && document.fonts.status !== 'loaded') { signArt = undefined; return null; }
+  try {
+    const c = document.createElement('canvas');
+    c.width = SIGN_W * SIGN_SCALE; c.height = SIGN_H * SIGN_SCALE;
+    const g = c.getContext('2d');
+    g.scale(SIGN_SCALE, SIGN_SCALE);
+    g.translate(-SIGN_X, -SIGN_Y);
+    paintBankSign(g);
+    signArt = c;
+  } catch { signArt = null; }
+  return signArt;
+}
+export function drawHeritageBank(g, x, y) {
+  const art = bankSignArt();
+  if (art) { g.drawImage(art, x + SIGN_X, y + SIGN_Y, SIGN_W, SIGN_H); return; }
+  g.save();
+  g.translate(x, y);
+  paintBankSign(g);
   g.restore();
 }
 

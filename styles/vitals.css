@@ -366,6 +366,9 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
     --vit-pct: 17px;
   }
   #game-root #centre-hud #combat-resources { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 10px 4px 4px; }
+  /* A travel route or a "back to task" card widens the panel under the map
+     to 170px (hud-touch.css); the gauges step left to keep clear of it. */
+  #game-root:is(:has(#active-route:not([hidden])), :has(#task-return:not([hidden]))) { --hud-res-right: calc(var(--hud-right) + 186px); }
 }
 /* Upright phones: one row on top of the bottom bar, the pill on the left and
    the two gauges on the right; with no special the pill takes its room. */
