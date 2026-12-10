@@ -152,7 +152,7 @@ import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
 import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
-import { isRound, isGunId } from '../game/rounds.js';
+import { isRound, isArrow, isGunId, isBowId } from '../game/rounds.js';
 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
@@ -162,7 +162,7 @@ function classPortraitHTML(classId, size) {
 const EQUIP_LAYOUT = [
   'weapon', 'shield', 'head', 'body',
   'legs', 'hands', 'feet', 'cape',
-  'amulet', 'ring', 'ammo',   // gun rounds (rounds.js)
+  'amulet', 'ring', 'ammo',   // gun rounds or a bow's arrows (rounds.js)
 ];
 const EQUIP_BEST_RANKING = `Compares the gear you wear and carry as if each piece were refined to ★${MAX_REFINE} with the best enchantments it can roll for your combat style.`;
 const EQUIP_BEST_AIMS = {
@@ -466,6 +466,8 @@ export class UI {
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
     this.bus.on('equipment', () => { this._soon('equipment', () => this.renderEquipment()); this._soon('combat', () => this.renderCombatPanel()); this.scheduleInventory(); });
+    // A bow spends an arrow every shot: only the ammo slot's count is redrawn.
+    this.bus.on('ammo', () => this._soon('ammo', () => this._ammoCount()));
     // Busy events (every hit gives XP, adrenaline, rhythm) only mark a panel to
     // redraw; _soon redraws it once on the next frame (the Skills list at most
     // ~3 times a second), instead of rebuilding it for every single hit.
@@ -1902,7 +1904,7 @@ export class UI {
     else if (item.potion) this.game.drinkPotion(i);
     else if (item.charm) this.game.enchanting.useCharm(i);   // an Enchanting charm (enchanting.js)
     else if (item.equip) this.game.equipItem(i);
-    else if (isRound(s.id)) this.game.loadRounds(i);
+    else if (isRound(s.id) || isArrow(s.id)) this.game.loadRounds(i);   // into the ammo slot
     else if (item.tags?.includes('log')) this.askFireLogs(s.id);   // how many on this fire
     else if (isBone(s.id)) this.game.buryBones(i);
     else if (s.id === 'mark_of_grace') this.game.useMarkOfGrace(i);
@@ -1954,7 +1956,7 @@ export class UI {
         opts.push({ label: 'Enchant…', target: item.name, fn: () => this.openEnchant(s.id, null, 'main', s.q ?? null) });
       }
     }
-    if (isRound(s.id)) opts.push({ label: 'Load', target: item.name, fn: () => this.game.loadRounds(i) });
+    if (isRound(s.id) || isArrow(s.id)) opts.push({ label: isArrow(s.id) ? 'Equip' : 'Load', target: item.name, fn: () => this.game.loadRounds(i) });
     if (item.tags?.includes('log')) opts.push({ label: 'Light', target: item.name, fn: () => this.askFireLogs(item.id) });
     if (isBone(s.id)) {
       opts.push({ label: s.qty > 1 ? `Bury ${Math.min(100, s.qty)}` : 'Bury', target: item.name, fn: () => this.game.buryBones(i) });
@@ -1998,23 +2000,35 @@ export class UI {
   }
 
   // ---------------- Equipment ----------------
-  /** The ammo slot: the rounds a gun fires (rounds.js), with how many are left. */
+  /** The ammo slot: the rounds a gun fires or a bow's arrows (rounds.js), with how many are left. */
   _ammoCell(cell) {
-    const a = this.game.equipment.ammo, gun = isGunId(this.game.equipment.get('weapon'));
+    const a = this.game.equipment.ammo, weapon = this.game.equipment.get('weapon');
+    const gun = isGunId(weapon), bow = isBowId(weapon);
     cell.dataset.slot = 'ammo';
     if (!a) {
       cell.className = 'equip-slot empty';
       cell.textContent = 'Ammo';
-      this._tip(cell, () => `<b>Ammo slot</b><br>Tap rounds in your pack to load them for pistols, sniper rifles and service carbines.${gun ? '<br>Without rounds your guns fire plain shot.' : ''}`);
+      this._tip(cell, () => `<b>Ammo slot</b><br>Tap arrows in your pack to load them for a bow, or rounds for pistols, sniper rifles and service carbines.${gun ? '<br>Without rounds your guns fire plain shot.' : bow ? '<br>Your bow loads the best arrows in your pack by itself.' : ''}`);
       return;
     }
-    const it = getItem(a.id), lbl = stackLabel(a.qty);
+    const it = getItem(a.id), lbl = stackLabel(a.qty), round = isRound(a.id);
     cell.className = 'equip-slot filled';
     cell.innerHTML = `${itemIconSVG(a.id, 32)}<span class="qty ${lbl.cls}">${lbl.text}</span>`;
     cell.addEventListener('click', () => this.game.unloadRounds());
-    this._tip(cell, () => `<b>${escapeHtml(it.name)}</b> &times;${formatNumber(a.qty)}<br>+${it.roundStr} shot power for guns<br><span style="opacity:.8">${escapeHtml(it.examine)}</span>`
-      + `${gun ? '' : '<br><span style="opacity:.8">Only guns fire rounds.</span>'}<br><span style="opacity:.8">Tap to unload</span>`,
+    // (Read when shown: a shot only changes the count, in place.)
+    const power = round ? `+${it.roundStr} shot power for guns` : `+${Math.round((it.arrowDmg || 0) * 100)}% Ranged damage`;
+    const fits = round ? gun : bow;
+    this._tip(cell, () => `<b>${escapeHtml(it.name)}</b> &times;${formatNumber(a.qty)}<br>${power}<br><span style="opacity:.8">${escapeHtml(it.examine)}</span>`
+      + `${fits ? '' : `<br><span style="opacity:.8">${round ? 'Only guns fire rounds.' : 'Only bows fire arrows.'}</span>`}<br><span style="opacity:.8">Tap to unload</span>`,
       () => [{ label: 'Unload', target: it.name, fn: () => this.game.unloadRounds() }]);
+  }
+  /** The ammo slot's count after a shot or a recovered pile (Equipment.changeAmmo). */
+  _ammoCount() {
+    const a = this.game.equipment.ammo, q = this.el.equipLayout?.querySelector('[data-slot="ammo"] .qty');
+    if (!a || !q) return;
+    const lbl = stackLabel(a.qty);
+    q.className = `qty ${lbl.cls}`;
+    q.textContent = lbl.text;
   }
 
   renderEquipment() {

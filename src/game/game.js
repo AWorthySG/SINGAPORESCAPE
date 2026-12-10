@@ -66,7 +66,7 @@ import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
   playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
-  playerRangedVsNpc, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
+  playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
@@ -429,8 +429,10 @@ export function rollRankLoot(def, rand = Math.random) {
 }
 export { CHAMPION_WARD_CHANCE };
 
-// Share of fired arrows recovered after the shot.
-const ARROW_RECOVERY = 0.8;
+// Every arrow shot is used up, and this share of the arrows shot into a
+// monster is picked back up when it dies (_recoverArrows). Arrows shot at one
+// that gets away are lost.
+export const ARROW_RECOVERY = 0.5;
 const CLASS_LOOT_SHARE = 0.75;   // chance another class's weapon drop becomes your class's equivalent
 const CLASS_FOR_TYPE = (t) => classesForType(t).map((c) => c.name).join(' or ') || 'different class';
 // What a boss's ground attack says when it marks the ground.
@@ -932,7 +934,7 @@ export class Game {
         if (classId === 'fisher') this.inventory.add('studded_body', 1);
         this.equipment.set('legs', 'leather_chaps');
       }
-      if (!getItem(starter).equip.noAmmo) this.inventory.add('bronze_arrow', 999);
+      if (!getItem(starter).equip.noAmmo) this.equipment.setAmmo('bronze_arrow', 999);   // Archers and Rangers start with arrows loaded
       if (Rounds.isGunId(starter)) { this.equipment.setAmmo('bronze_rounds', Rounds.STARTER_ROUNDS); this.gunRoundsGiven = true; }   // Pistolers and Snipers start loaded
     } else if (style === 'dance') {
       this.equipment.set('weapon', starter);
@@ -3331,8 +3333,8 @@ export class Game {
     }
     const wpn = getItem(this.equipment.get('weapon') || 'coins').equip;
     if (this.combatMode() === 'ranged' && !wpn?.noAmmo && !wpn?.coins) {
-      const arrows = this.inventory.slots.reduce((a, sl) => a + (sl && getItem(sl.id).tags?.includes('ammo') ? sl.qty || 1 : 0), 0);
-      return arrows >= need * (1 - ARROW_RECOVERY);
+      // Every shot uses an arrow, and none come back until the champion falls.
+      return this._arrowsLeft() >= need;
     }
     return true;
   }
@@ -3454,8 +3456,46 @@ export class Game {
     if (npc.champion || (npc.def.level || 0) >= 30) this.msg(`${npc.name} is winding up a heavy attack — Brace yourself!`, 'combat');
   }
 
-  /** Most arrows are picked back up after a fight: only ~1 in 5 shots uses one up. */
-  _spendArrow(idx) { if (Math.random() >= ARROW_RECOVERY && Math.random() >= (this.perkMods('ranged').arrowSave || 0)) this.inventory.removeAt(idx, 1); }
+  /** Every shot uses up a loaded arrow (the Quiver Master perk may save one),
+   *  counted on the monster it was shot at: some come back when it dies
+   *  (_recoverArrows). An emptied ammo slot reloads from the pack's best arrows. */
+  _spendArrow(npc = null) {
+    if (Math.random() < (this.perkMods('ranged').arrowSave || 0)) return;
+    const id = this._loadedArrow();
+    if (!id) return;
+    if (npc) { npc.arrowsIn ||= {}; npc.arrowsIn[id] = (npc.arrowsIn[id] || 0) + 1; }
+    if (this.equipment.changeAmmo(-1) <= 0) Rounds.reloadAmmo(this, 'arrow');
+  }
+
+  /** The arrows loaded in the ammo slot (their id), or null. */
+  _loadedArrow() {
+    const a = this.equipment.ammo;
+    return a?.qty > 0 && Rounds.isArrow(a.id) ? a.id : null;
+  }
+  /** The arrow a bow fires next: the loaded stack, else the best in the pack
+   *  (it loads on the first shot); null with none at all. */
+  _arrowInUse() { return this._loadedArrow() || this.inventory.slotAt(this._bestAmmoIdx())?.id || null; }
+  /** Every arrow you carry, loaded and in the pack. */
+  _arrowsLeft() {
+    return (this._loadedArrow() ? this.equipment.ammo.qty : 0)
+      + this.inventory.slots.reduce((n, slot) => n + (slot && Rounds.isArrow(slot.id) ? slot.qty : 0), 0);
+  }
+
+  /** Arrow recovery: ARROW_RECOVERY of the arrows shot into a monster (each
+   *  kind rounded up or down at random, so exactly that share on average) join
+   *  its drop pile when it dies, and fly in with the loot: into the ammo slot
+   *  when it holds the same arrows, else into the pack. */
+  _recoverArrows(npc) {
+    const shot = npc.arrowsIn;
+    if (!shot) return;
+    npc.arrowsIn = undefined;
+    const back = [];
+    for (const [id, n] of Object.entries(shot)) {
+      const q = Math.floor(n * ARROW_RECOVERY + Math.random());
+      if (q > 0) back.push([id, q]);
+    }
+    if (back.length) this._autoLoot(back, npc.x, npc.y, true);
+  }
 
   /** Out of arrows or runes: say so once in a while, not on every retaliation. */
   _outOfAmmo(text) {
@@ -3833,27 +3873,24 @@ export class Game {
   }
 
   /** The backpack slot holding your strongest arrows (highest arrow strength),
-   *  so better arrows are always fired first; -1 when you have none. */
-  _bestAmmoIdx() {
-    let best = -1, bs = -1;
-    this.inventory.slots.forEach((sl, i) => {
-      if (!sl || !Rounds.isArrow(sl.id)) return;   // rounds are for guns (rounds.js)
-      const st = getItem(sl.id).arrowStr || 0;
-      if (st > bs) { bs = st; best = i; }
-    });
-    return best;
-  }
+   *  which load when the ammo slot runs dry; -1 when you have none. */
+  _bestAmmoIdx() { return Rounds.bestAmmoIdx(this.inventory, 'arrow'); }   // rounds are for guns (rounds.js)
 
   _rangedAttack(npc) {
     // Pistols and shurikens need no ammo; their power comes from the weapon itself.
     const wpn = getItem(this.equipment.get('weapon')).equip;
     const noAmmo = !!wpn.noAmmo;
-    const arrowIdx = noAmmo ? -1 : this._bestAmmoIdx();
-    if (!noAmmo && arrowIdx === -1) { this._outOfAmmo('You have no arrows left.'); this.player.clearAction(); return; }
+    // A bow fires the arrows in the ammo slot; an empty slot (or one holding
+    // rounds) loads the best arrows in the pack, as a gun reloads its rounds.
+    if (!noAmmo) Rounds.reloadAmmo(this, 'arrow');
+    const arrowId = noAmmo ? null : this._loadedArrow();
+    if (!noAmmo && !arrowId) { this._outOfAmmo('You have no arrows left.'); this.player.clearAction(); return; }
     const gun = Rounds.GUN_TYPES.has(wpn.weaponType);
     if (gun) Rounds.reloadRounds(this);   // an empty ammo slot reloads from the pack
-    // Guns add their loaded rounds to their own power (rounds.js).
-    const arrowStr = noAmmo ? Rounds.gunShotStr(this.equipment, wpn) : getItem(this.inventory.slotAt(arrowIdx).id).arrowStr || 0;
+    // Guns add their loaded rounds to their own power (rounds.js); arrows
+    // multiply a bow's hit instead (combat.js arrowShot).
+    const [bowStr, arrowM] = noAmmo ? [0, 1] : arrowShot(getItem(arrowId));
+    const arrowStr = noAmmo ? Rounds.gunShotStr(this.equipment, wpn) : bowStr;
     // A Merchant's cane throws money: every throw (a volley counts in full) costs coins.
     if (wpn.coins) {
       const cost = Math.ceil(this.coinThrowCost() * (this._volley || 1));
@@ -3867,7 +3904,7 @@ export class Game {
     const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : shot === 'ring_flash' ? '#fff3b0' : shot === 'pitch_deck' ? '#9fd3ff' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
-    const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main');
+    const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main', arrowM);
     const pr = this.prayerMult().ranged;
     // Longbows fire half as often as shortbows but each arrow hits 60% harder.
     const baseMax = Math.round(max * pr * (wpn.weaponType === 'longbow' ? LONGBOW_DMG : wpn.weaponType === 'rifle' ? RIFLE_DMG : 1));
@@ -3891,15 +3928,15 @@ export class Game {
     const effMax = Math.max(1, Math.round(baseMax * mods.dmgM * arrowDmg));
     let boost = 0;
     if (mods.ability) {
-      // Even the last arrow must deliver the promised boost. Recovered
-      // arrows may let the remaining shots fire too.
-      const guaranteedShots = !noAmmo && this.inventory.slotAt(arrowIdx).qty < mods.hits
-        ? Math.min(mods.hits, this.inventory.slots.reduce((n, slot) => n + (slot && Rounds.isArrow(slot.id) ? slot.qty : 0), 0)) * spread
+      // Even the last arrow must deliver the promised boost. Arrows the
+      // Quiver Master perk saves may let the remaining shots fire too.
+      const guaranteedShots = !noAmmo && this.equipment.ammo.qty < mods.hits
+        ? Math.min(mods.hits, this._arrowsLeft()) * spread
         : shots;
       let offGap = 0;
       if (offWeapon) {
         const offStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
-        const offMax = this._offHandMax(playerRangedVsNpc(this.skills, this.equipment, style, npc.def, offStr, 'off').max * pr, mods.off.dmgM);
+        const offMax = this._offHandMax(playerRangedVsNpc(this.skills, this.equipment, style, npc.def, offStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr, mods.off.dmgM);
         // A gun's off-hand may fire plain shot by the end of the skill.
         offGap = offMax - (gun ? 1 : hitRollMin(offMax));
       }
@@ -3910,14 +3947,11 @@ export class Game {
       // A shortbow's spread of three costs one arrow, as a single shot did before
       // spreads: paying for all three ran a new Archer's 999 arrows dry within
       // a few minutes, and auto battle then stopped for good.
-      if (noAmmo || i % spread) { /* nothing to spend */ } else if (i > 0) { // extra shots consume extra arrows
-        const ai = this._bestAmmoIdx();
-        if (ai === -1) break;
-        this._spendArrow(ai);
-      } else { this._spendArrow(arrowIdx); }
+      if (noAmmo || i % spread) { /* nothing to spend */ } else if (i > 0 && !this._loadedArrow()) break;   // extra shots consume extra arrows
+      else this._spendArrow(npc);
       if (i % spread === 0) spreads++;
       if (gun) Rounds.spendRound(this, wpn.weaponType);
-      this._shotAmmo = noAmmo ? null : this.inventory.slotAt(this._bestAmmoIdx())?.id || this._shotAmmo;   // the arrow being drawn
+      this._shotAmmo = noAmmo ? null : this._loadedArrow() || this._shotAmmo;   // the arrow being drawn
       let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
@@ -3939,7 +3973,7 @@ export class Game {
     let offRaw = 0;
     if (offWeapon && npc.hp > 0) {
       const oStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
-      const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off').max * pr;
+      const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr;
       const r = this._offHandBlow(npc, max, mods, (crit) => this._projectile(npc, crit ? '#ffd24a' : '#fff2b0', shot, 0.6));
       total += r.dmg; offRaw = r.raw || 0;
     }
@@ -4849,6 +4883,7 @@ export class Game {
     Culling.onKill(this, npc);   // codex mastery, Pest Control contracts, Stewardship, Hunter
     this.worldEvents.onKill(npc, byAlly);   // world event credit, weekly region challenge
     this._refundRunes(npc);
+    this._recoverArrows(npc);
     npc.die();
     if (this.player.target === npc) this.player.target = null;
     // Auto battle moves straight on to the next fight (right after this attack
@@ -5295,11 +5330,12 @@ export class Game {
   /** Auto-loot: drops go straight into the pack; whatever won't fit falls to the ground. */
   // MapleStory-style loot: drops pop out onto the ground in a little fan,
   // then (next tick) fly into your pack wherever you are.
-  _autoLoot(loot, x, y) {
+  _autoLoot(loot, x, y, recovered = false) {
     let best = 'common';
     loot.forEach(([id, qty, rarity = 'common', q], i) => {
       const gi = this.world.addGroundItem(id, qty, x, y);
       if (q) gi.q = q;   // a quality copy keeps its quality all the way into the pack
+      if (recovered) gi.recovered = true;   // your own arrows, picked back up (_recoverArrows)
       const a = (i / Math.max(1, loot.length)) * Math.PI * 2 + Math.random();
       gi.ox = Math.cos(a) * 9; gi.oy = Math.sin(a) * 5;     // pixel scatter
       gi.born = performance.now();
@@ -5319,8 +5355,8 @@ export class Game {
     const p = this.player;
     if (!p.alive) return;
     const at = this.playerTile();
-    const got = [];
-    let quantity = 0;
+    const got = [], back = [];   // back: your own arrows, picked back up from a kill
+    let quantity = 0, backQty = 0;
     let special = false;
     // The bag is told once, after the sweep: a busy fight's dozens of drops a
     // tick each had every bag listener rescan the whole (late-game, huge) pack.
@@ -5331,12 +5367,17 @@ export class Game {
         // Kill drops fly in once their (rarity-based) delay is up, wherever you are;
         // anything else is swept up when you're within 2 tiles.
         if (gi.fromKill ? this.tickCount < gi.lootAt : chebyshev(at.x, at.y, gi.x, gi.y) > 2) continue;
-        const added = this.inventory.add(gi.id, gi.qty, gi.q);
+        // Your own arrows go back into the ammo slot when it holds the same kind.
+        const toSlot = gi.recovered && this.equipment.ammo?.id === gi.id;
+        const added = toSlot ? (this.equipment.changeAmmo(gi.qty), gi.qty) : this.inventory.add(gi.id, gi.qty, gi.q);
         if (added <= 0) continue;
-        quantity += added;
         const rar = RARITY[gi.rarity];
-        if (rar && rar.rank > 0) special = true;
-        got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
+        if (gi.recovered) { backQty += added; back.push(`${added} ${Rounds.ammoName(gi.id, added)}`); }
+        else {
+          quantity += added;
+          if (rar && rar.rank > 0) special = true;
+          got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
+        }
         const c = p.renderCenter();
         this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 420, maxLife: 420 });
         this.world.removeGroundItem(gi);
@@ -5346,6 +5387,8 @@ export class Game {
       this.msg(`You loot: ${got.join(', ')}.`, special ? 'level' : 'game', special ? undefined : { kind: 'loot', quantity });
       this.bus.emit('sfx', 'pickup');
     }
+    // Folded into the loot row with the drops, so auto battle's kills stay quiet.
+    if (back.length) this.msg(`You pick up ${back.join(', ')}.`, 'game', { kind: 'loot', quantity: backQty });
   }
 
   _holdsClue() { return this.inventory.slots.some((s) => s && s.id.startsWith('clue_scroll_')); }
@@ -6309,7 +6352,7 @@ export class Game {
     // 0. Out of ammunition: stop rather than walking at targets it can't hit.
     const mode = this.combatMode();
     const wpnNoAmmo = !!getItem(this.equipment.get('weapon') || 'coins').equip?.noAmmo;   // pistols and shurikens
-    const noAmmo = mode === 'ranged' ? !wpnNoAmmo && !this.inventory.slots.some((sl) => sl && getItem(sl.id).tags?.includes('ammo'))
+    const noAmmo = mode === 'ranged' ? !wpnNoAmmo && !this._arrowInUse()
       : mode === 'magic' ? !this.bestSpell() : false;
     if (noAmmo) {
       this.msg(mode === 'ranged' ? 'Auto battle stopped: you have no arrows left.' : 'Auto battle stopped: you are out of runes for your spell.', 'system');
@@ -6686,9 +6729,10 @@ export class Game {
       max = playerMagicVsNpc(this.skills, this.equipment, sp, def).max * pm.magic;
     } else if (mode === 'ranged') {
       const wpn = getItem(this.equipment.get('weapon'))?.equip || {};
-      const idx = wpn.noAmmo ? -1 : this._bestAmmoIdx();
-      const arrowStr = wpn.noAmmo ? Rounds.gunShotStr(this.equipment, wpn) : idx === -1 ? 0 : getItem(this.inventory.slotAt(idx).id).arrowStr || 0;
-      max = playerRangedVsNpc(this.skills, this.equipment, this.player.rangedStyle, def, arrowStr).max * pm.ranged;
+      const arrow = wpn.noAmmo ? null : this._arrowInUse();
+      const [bowStr, arrowM] = arrowShot(arrow && getItem(arrow));
+      const arrowStr = wpn.noAmmo ? Rounds.gunShotStr(this.equipment, wpn) : bowStr;
+      max = playerRangedVsNpc(this.skills, this.equipment, this.player.rangedStyle, def, arrowStr, null, arrowM).max * pm.ranged;
     } else if (mode === 'dance') {
       max = playerDanceVsNpc(this.skills, this.equipment, this.player.danceStyle, def, 0).max * pm.str;
     } else max = playerAttackVsNpc(this.skills, this.equipment, this.player.style, def).max * pm.str;
@@ -7590,6 +7634,7 @@ export class Game {
     if (!s) return;
     const item = getItem(s.id);
     const eq = item.equip;
+    if (!eq && (Rounds.isArrow(s.id) || Rounds.isRound(s.id))) return this.loadRounds(index);   // arrows and rounds go in the ammo slot
     if (!eq) { this.msg(`You can't wield the ${item.name.toLowerCase()}.`); return; }
     for (const [sk, lvl] of Object.entries(eq.req || {})) {
       if (this.skills.level(sk) < lvl) {
@@ -7670,6 +7715,7 @@ export class Game {
     }
     // A two-handed weapon needs both hands: the shield goes back in the pack.
     if (slot === 'weapon' && this.equipment.get('shield') && offhandBlocked(s.id, this.equipment.get('shield'))) this._stowShield();
+    if (slot === 'weapon') Rounds.fitAmmo(this);   // a bow keeps arrows, a gun rounds: the other kind goes to the pack
     this.msg(`You ${eq.slot === 'weapon' ? 'wield' : 'wear'} the ${item.name.toLowerCase()}.`);
     verdict();
   }
@@ -7954,13 +8000,13 @@ export class Game {
     return out;
   }
 
-  /** Load the rounds in pack slot `index` into the ammo slot (rounds.js). */
+  /** Load the rounds or arrows in pack slot `index` into the ammo slot (rounds.js). */
   loadRounds(index) {
     const loaded = Rounds.loadRounds(this, index);
     if (loaded) this.bus.emit('sfx', 'interact:equip');
     return loaded;
   }
-  /** Take the loaded rounds back into the pack. */
+  /** Take the loaded rounds or arrows back into the pack. */
   unloadRounds() {
     const unloaded = Rounds.unloadRounds(this);
     if (unloaded) this.bus.emit('sfx', 'interact:unequip');

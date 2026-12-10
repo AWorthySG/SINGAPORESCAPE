@@ -78,8 +78,7 @@ function stateKey(game) {
   const eq = game.equipment, j = JSON.stringify;
   const mode = game.combatMode(), p = game.player, glyphs = game.enchanting?.power();
   const rounds = eq.ammo?.qty > 0 ? eq.ammo.id : '';
-  const arrowIndex = mode === 'ranged' ? game._bestAmmoIdx() : -1;
-  const arrow = arrowIndex >= 0 ? game.inventory.slotAt(arrowIndex)?.id || '' : '';
+  const arrow = mode === 'ranged' ? game._arrowInUse() || '' : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
   return `${game.jobClass}|${j(eq.slots)}|${j(eq.slotQuality)}|${j(eq.refines)}|${j(eq.offRefines)}|${j(eq.enchants)}|${j(eq.offEnchants)}`
     + `|${j(eq.mastery)}|${rounds}|${arrow}|${spell}|${j(game.skills.xp)}|${j(game.attrs || null)}`
@@ -151,7 +150,7 @@ function canAttack(game, mode) {
   const weapon = getItem(id);
   if (!weapon.equip?.weaponType || weapon.tool) return false;
   if (weapon.equip.coins && game.inventory.count('coins') < game.coinThrowCost()) return false;
-  if (mode === 'ranged') return weapon.equip.noAmmo || game._bestAmmoIdx() >= 0;
+  if (mode === 'ranged') return weapon.equip.noAmmo || !!game._arrowInUse();
   if (mode === 'magic') {
     const spell = currentSpell(game);
     return game.skills.magic >= spell.level && game._hasRunes(spell);

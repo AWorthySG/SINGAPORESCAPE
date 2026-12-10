@@ -458,15 +458,24 @@ export const RANGED_STYLES = {
 };
 export const RANGED_STYLE_ORDER = ['balanced'];
 export const RANGED_BONUS = { dmg: 1.5 };
+// Arrows multiply a bow's damage instead of adding strength (the owner's call):
+// every arrow gives the bow the bronze arrow's strength, so a bronze arrow hits
+// exactly as hard as it always did, and the arrow fired then multiplies the hit
+// by 1 + its arrowDmg (items.js: +0% bronze up to +90% Empyrean). Rounds for
+// guns still add their strength (rounds.js gunShotStr).
+export const BOW_ARROW_STR = 7;
+/** [strength, damage multiplier] an arrow item gives a bow's shot ([0, 1] for none). */
+export const arrowShot = (item) => item ? [BOW_ARROW_STR, 1 + (item.arrowDmg || 0)] : [0, 1];
 
-export function playerRangedVsNpc(skills, equip, styleId, npc, arrowStr, hand = null) {
+// `mult`: the arrow's damage multiplier (arrowShot), 1 for guns and thrown weapons.
+export function playerRangedVsNpc(skills, equip, styleId, npc, arrowStr, hand = null, mult = 1) {
   const b = withLevelBonus(equip.bonuses(hand), skills);
   // Arrows set the base; half the bow/armour Ranged bonus adds to damage too,
   // so a better bow hits harder.
   const str = arrowStr + Math.floor((b.ranged || 0) / 2);
   return {
     max: Math.max(1, Math.round((Math.round(maxHit(skills.ranged, 0, str) * RANGED_BONUS.dmg * weaponDmgMult(equip)) + 1
-      + scaledFlat(skills.ranged, equip)) * damageTaper(skills.ranged) / numScale(npc))),   // plus the flat damage every Ranged level adds
+      + scaledFlat(skills.ranged, equip)) * damageTaper(skills.ranged) / numScale(npc) * mult)),   // plus the flat damage every Ranged level adds
   };
 }
 

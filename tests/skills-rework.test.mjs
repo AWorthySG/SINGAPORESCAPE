@@ -287,8 +287,8 @@ test('minimum skill rolls win through the live attack paths, including an Archer
       const { g, t: foe } = mk(cls);
       if (cls === 'archer') {
         g.inventory.clear();
-        g.inventory.add('bronze_arrow', 1);
-        g._spendArrow = (index) => g.inventory.removeAt(index, 1);
+        g.equipment.setAmmo('bronze_arrow', 1);   // the last arrow, loaded (bows fire from the ammo slot)
+        g._spendArrow = () => g.equipment.changeAmmo(-1);
       } else if (cls === 'wizard') {
         g.player.spell = chaosSpell.id;
         g.skills.xp.magic = xpForLevel(chaosSpell.level);

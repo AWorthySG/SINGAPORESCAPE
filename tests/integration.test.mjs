@@ -71,7 +71,7 @@ test('starting-style choice grants the right kit for melee, ranged and magic', (
   ranged.chooseStartingStyle('ranged');
   assert.equal(ranged.equipment.get('weapon'), 'shortbow');
   assert.equal(ranged.combatMode(), 'ranged');
-  assert.ok(ranged.inventory.has('bronze_arrow', 150));
+  assert.ok(ranged.equipment.ammo?.id === 'bronze_arrow' && ranged.equipment.ammo.qty >= 150, 'arrows loaded in the ammo slot');
 
   const magic = new Game();
   magic.start();
@@ -91,6 +91,7 @@ test('starting-style choice grants the right kit for melee, ranged and magic', (
   melee.chooseStartingStyle('ranged');
   assert.equal(melee.equipment.get('weapon'), 'bronze_scimitar', 'a second choice is ignored');
   assert.equal(melee.inventory.count('bronze_arrow'), before);
+  assert.equal(melee.equipment.ammo, null);
 
   // A loaded save never prompts for a style choice.
   const loaded = new Game();
@@ -322,15 +323,17 @@ test('ranged combat consumes arrows and trains ranged', () => {
   game.attackNpc(chicken);
   step(game, 40);
   assert.ok(game.skills.xp.ranged > 0, 'shooting trains Ranged');
-  // About 4 in 5 arrows are recovered; the rest are used up.
-  const idx = game.inventory.slots.findIndex((x) => x && x.id === 'bronze_arrow');
-  const n0 = game.inventory.count('bronze_arrow');
+  // The bow loaded the arrows into its ammo slot on the first shot, and every
+  // shot uses one up, whatever the roll (half of those shot into a monster
+  // come back when it dies: tests/arrow-damage.test.mjs).
+  assert.equal(game.equipment.ammo?.id, 'bronze_arrow', 'the arrows are loaded');
+  const n0 = game.equipment.ammo.qty;
   const rnd = Math.random;
   try {
-    Math.random = () => 0.1; game._spendArrow(idx);
-    assert.equal(game.inventory.count('bronze_arrow'), n0, 'a recovered arrow is kept');
-    Math.random = () => 0.95; game._spendArrow(idx);
-    assert.equal(game.inventory.count('bronze_arrow'), n0 - 1, 'a lost arrow is used up');
+    Math.random = () => 0.1; game._spendArrow();
+    assert.equal(game.equipment.ammo.qty, n0 - 1, 'a shot uses an arrow up');
+    Math.random = () => 0.95; game._spendArrow();
+    assert.equal(game.equipment.ammo.qty, n0 - 2, 'and so does the next');
   } finally { Math.random = rnd; }
 });
 
@@ -779,7 +782,7 @@ test('ranged special (magic shortbow Rapid Volley) fires twice and spends arrows
   const chicken = game.npcs.find((n) => n.npcId === 'chicken');
   chicken.maxHp = chicken.hp = 99; // durable dummy so both volley arrows fire
   game.player.x = game.player.tx = chicken.x + 3; game.player.y = game.player.ty = chicken.y;
-  // Count arrows fired (most are recovered afterwards, so the stack barely moves).
+  // Count arrows fired (the stack also moves on a kill, when half come back).
   let shots = 0;
   const fire = game._projectile.bind(game);
   game._projectile = (n, col, kind, ...rest) => { if (kind === 'arrow') shots++; return fire(n, col, kind, ...rest); };
@@ -2453,7 +2456,7 @@ test('magic: casters start at Magic 15 with plenty of runes, damage scales with 
   globalThis.localStorage = fakeStorage();
   clearSave();
   const archer = new Game(); archer.start(); archer.chooseStartingStyle('ranged');
-  assert.equal(archer.inventory.count('bronze_arrow'), 999, 'archers start with 999 arrows');
+  assert.deepEqual(archer.equipment.ammo, { id: 'bronze_arrow', qty: 999 }, 'archers start with 999 arrows, loaded');
   clearSave();
   const game = new Game(); game.start(); game.chooseStartingStyle('magic');
   assert.ok(game.skills.magic >= 15, 'casters start at Magic 15');

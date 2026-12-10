@@ -474,7 +474,7 @@ export const CHAPTERS = [
         summary: 'The bullets Pistolers, Snipers and NS Regulars fire: what each kind adds, how fast they go and where to get them.',
         body: [
           'Pistols, sniper rifles and service carbines fire **rounds**. Rounds sit in their own **ammo slot** beside your gear (they never gain mastery, quality or enchantments), and each kind adds its **shot power** to the gun\'s own power, so better rounds make every shot hit harder.',
-          () => `Most rounds are picked back up after a fight, like arrows, so only some shots use one up: a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}, and a **service carbine** about one shot in ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
+          () => `Most rounds are picked back up after a fight, so only some shots use one up (unlike [[arrows]]): a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}, and a **service carbine** about one shot in ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
           'When the slot runs dry your gun reloads from the **best rounds in your pack**. With none at all it still fires **plain shot** at its own power, so you are never left unable to fight. New Pistolers, Snipers and NS Regulars start with a full stack.',
           () => ({ table: { head: ['Rounds', 'Shot power', 'Smithing (20 a bar)', 'Where to get them'], rows: Object.values(ITEMS).filter((it) => typeof it.roundStr === 'number' && !it.special).sort((a, b) => a.roundStr - b.roundStr).map((it) => {
             const id = Object.keys(ITEMS).find((k) => ITEMS[k] === it);
@@ -490,7 +490,20 @@ export const CHAPTERS = [
           ] } }),
           'Special rounds are sold at the Archery Emporium and found in treasure caskets; they are never smithed. Monsters that would drop arrows drop the same metal\'s rounds for a gun user instead.',
         ],
-        see: ['weapon-grips', 'classes'],
+        see: ['weapon-grips', 'classes', 'arrows'],
+      },
+      {
+        id: 'arrows', title: 'Arrows',
+        summary: 'What each arrow adds to a bow\'s damage, how fast they are used up and how many come back.',
+        body: [
+          'Shortbows and longbows fire the **arrows** loaded in your **ammo slot** on the Equipment tab, the slot guns load their [[gun-rounds|rounds]] into (crossbows, shurikens, chakrams and canes need no ammo). Tap arrows in your pack to load them. When the slot runs dry, the best arrows in your pack load by themselves, and **Equip best** loads better ones. New Archers and Rangers start with bronze arrows loaded.',
+          'Every arrow gives the bow the same base, and the arrow then multiplies your **Ranged damage**, so better arrows make every shot hit harder.',
+          () => ({ table: { head: ['Arrow', 'Ranged damage'], rows: Object.values(ITEMS).filter((it) => typeof it.arrowDmg === 'number').sort((a, b) => a.arrowDmg - b.arrowDmg)
+            .map((it) => [it.name, `+${pct(it.arrowDmg)}`]) } }),
+          'Every shot uses up an arrow (a shortbow\'s spread of three costs one). Each arrow is counted on the monster it was shot at, and when that monster dies **half of them** are picked back up and fly back with its loot, into your ammo slot if it holds the same arrows. Arrows shot at a monster that gets away are lost.',
+          'Fletch arrows at a fletching bench, or buy bronze to rune arrows at the Archery Emporium (bronze to steel at the General Store too).',
+        ],
+        see: ['weapon-grips', 'gun-rounds', 'classes'],
       },
       {
         id: 'armour-families', title: 'Armour families',

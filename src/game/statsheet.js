@@ -12,7 +12,7 @@ import { gunShotStr } from './rounds.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { shortNumber } from '../core/utils.js';
 import {
-  playerAttackVsNpc, playerRangedVsNpc, playerMagicVsNpc, playerDanceVsNpc, levelBonuses,
+  playerAttackVsNpc, playerRangedVsNpc, arrowShot, playerMagicVsNpc, playerDanceVsNpc, levelBonuses,
   critChance, danceEvade, weaknessOf, armourOf, armourMult, bossTypeDmgMult, bossBreakMult, WEAKNESS_BONUS, RANGED_TYPE_DMG,
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, RHYTHM_MAX, RHYTHM_DMG, OFFHAND_SHARE, CLASS_POWER, openWoundStacks, OPEN_WOUNDS, shatterPierce } from './combat.js';
 import { attrForMode, ATTR_NAMES, DMG_PER_POINT, LIFE_PER_STR, CRIT_PER_INT, SPEED_PER_DEX } from './attributes.js';
@@ -185,11 +185,16 @@ export function maxHitNow(game, { npc = null, boss = false, rhythm = 0 } = {}) {
   let baseMax, arrowDmg = 1;
   if (mode === 'ranged') {
     const wpn = getItem(eq.get('weapon')).equip;
-    const idx = wpn.noAmmo ? -1 : game._bestAmmoIdx();
-    const arrowStr = wpn.noAmmo ? gunShotStr(eq, wpn) : idx === -1 ? 0 : getItem(game.inventory.slotAt(idx).id).arrowStr || 0;
+    // The arrows a bow fires (the loaded ones) multiply the hit (combat.js
+    // arrowShot); guns add their rounds.
+    const arrowId = wpn.noAmmo ? null : game._arrowInUse();
+    const arrow = arrowId ? getItem(arrowId) : null;
+    const [bowStr, arrowM] = arrowShot(arrow);
+    const arrowStr = wpn.noAmmo ? gunShotStr(eq, wpn) : bowStr;
     const typeMult = wpn.weaponType === 'longbow' || wpn.weaponType === 'rifle' ? RANGED_TYPE_DMG[wpn.weaponType] : 1;
-    baseMax = Math.round(playerRangedVsNpc(sk, eq, game.player.rangedStyle, def, arrowStr, 'main').max * pm.ranged * typeMult);
+    baseMax = Math.round(playerRangedVsNpc(sk, eq, game.player.rangedStyle, def, arrowStr, 'main', arrowM).max * pm.ranged * typeMult);
     if (pm.ranged !== 1) parts.unshift(['Blessings', times(pm.ranged)]);
+    if (arrow) parts.unshift([`${arrow.name}s`, times(arrowM)]);
     if (wpn.weaponType === 'shortbow') { out.arrows = SHORTBOW_ARROWS; arrowDmg = SHORTBOW_ARROW_DMG; parts.push(['Each arrow of the spread', times(arrowDmg)]); }
   } else {
     baseMax = Math.round(playerAttackVsNpc(sk, eq, game.player.style, def, 'main').max * pm.str);

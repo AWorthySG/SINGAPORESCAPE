@@ -1,9 +1,12 @@
-// Gun ammunition: rounds for pistols, sniper rifles and service carbines.
+// Gun ammunition: rounds for pistols, sniper rifles and service carbines, and
+// the ammo slot they share with bows' arrows.
 //
 // Guns load rounds into their own ammo slot (Equipment.ammo, a stack of one
 // kind of rounds), apart from the ten gear slots, so a stack of rounds never
 // gets mastery, enchant lines, refine stars or quality like a piece of gear.
-// Bows draw their arrows straight from the pack instead; a quiver is gear.
+// Bows load arrows into the same slot (a quiver is gear), and both reload from
+// the best of their own kind in the pack when it runs dry. A gun keeps rounds
+// and a bow keeps arrows: wielding one sends the other's stack back to the pack.
 //
 // A gun's own power is a third of its Ranged bonus (as it was before rounds);
 // the loaded rounds add their `roundStr` on top. Out of rounds, a gun still
@@ -11,9 +14,10 @@
 // unable to fight (auto battle never stalls for want of rounds), and the gun
 // reloads from the best rounds in the pack whenever its slot runs dry.
 //
-// Like arrows (most are picked back up after a fight), only some shots use a
-// round up: a rifle about one shot in five, as a bow does, and pistols, which
-// fire four times as often as a bow, one shot in twenty.
+// Most rounds are picked back up after a fight, so only some shots use a
+// round up: a rifle about one shot in five, and pistols, which fire four times
+// as often as a bow, one shot in twenty. (Arrows are different: every shot uses
+// one, and half come back when the monster dies; game.js _recoverArrows.)
 import { getItem, ITEMS } from '../data/items.js';
 import { CLASS_BY_ID, SECONDARY_WEAPON } from '../data/classes.js';
 
@@ -34,8 +38,16 @@ export const SHOCK_SHARE = 0.5;        // shock: the bolt jumps to one foe nearb
 export const isGunId = (weaponId) => !!weaponId && GUN_TYPES.has(getItem(weaponId)?.equip?.weaponType);
 /** Is this item a stack of rounds (rather than arrows)? */
 export const isRound = (id) => { try { return typeof getItem(id).roundStr === 'number'; } catch { return false; } };
-/** Arrows, the ammo bows draw from the pack (rounds are ammo too, but only guns fire them). */
+/** Arrows, the ammo bows fire (rounds are ammo too, but only guns fire them). */
 export const isArrow = (id) => { try { const it = getItem(id); return !!it.tags?.includes('ammo') && !isRound(id); } catch { return false; } };
+/** A bow: a ranged weapon that fires arrows (guns and thrown weapons are `noAmmo`). */
+export const isBowId = (weaponId) => { try { const e = weaponId && getItem(weaponId).equip; return !!e && e.combatType === 'ranged' && !e.noAmmo && !GUN_TYPES.has(e.weaponType); } catch { return false; } };
+/** What a weapon fires from the ammo slot: 'arrow' (bows), 'round' (guns) or null. */
+export const ammoKind = (weaponId) => isGunId(weaponId) ? 'round' : isBowId(weaponId) ? 'arrow' : null;
+const ofKind = (id, kind) => kind === 'round' ? isRound(id) : kind === 'arrow' ? isArrow(id) : false;
+const ammoStr = (id) => { const it = getItem(id); return it.roundStr ?? it.arrowStr ?? 0; };
+/** "rune rounds", "1 bronze arrow"... (rounds are named in the plural already). */
+export const ammoName = (id, qty = 2) => `${getItem(id).name.toLowerCase()}${isArrow(id) && qty !== 1 ? 's' : ''}`;
 /** Does this class fight with a gun (its main or its secondary weapon type)? */
 export const classUsesGuns = (classId) => GUN_TYPES.has(CLASS_BY_ID[classId]?.weapon) || GUN_TYPES.has(SECONDARY_WEAPON[classId]);
 
@@ -48,16 +60,17 @@ export function roundsForArrow(arrowId) {
   return ITEMS[id] ? id : null;
 }
 
-/** The pack slot holding the strongest rounds (highest roundStr), or -1. */
-export function bestRoundsIdx(inventory) {
+/** The pack slot holding the strongest ammo of `kind` (highest roundStr or arrowStr), or -1. */
+export function bestAmmoIdx(inventory, kind = 'round') {
   let best = -1, bs = -1;
   inventory.slots.forEach((sl, i) => {
-    if (!sl || !isRound(sl.id)) return;
-    const st = getItem(sl.id).roundStr;
+    if (!sl || !ofKind(sl.id, kind)) return;
+    const st = ammoStr(sl.id);
     if (st > bs) { bs = st; best = i; }
   });
   return best;
 }
+export const bestRoundsIdx = (inventory) => bestAmmoIdx(inventory, 'round');
 
 /** How hard a gun shot hits before Ranged bonuses: the gun's own power (a third
  *  of its Ranged bonus) plus the loaded rounds' strength. `wpnEquip` is the gun's `equip`. */
@@ -68,65 +81,84 @@ export function gunShotStr(equipment, wpnEquip) {
   return base + (a && a.qty > 0 ? getItem(a.id).roundStr || 0 : 0);
 }
 
-/** Load the rounds in pack slot `index` into the ammo slot. Rounds of the same
- *  kind top the slot up; another kind swaps with what's loaded (it goes back to
- *  the pack). Returns true when loaded. */
+/** Load the rounds or arrows in pack slot `index` into the ammo slot. The same
+ *  kind tops the slot up; another kind swaps with what's loaded (it goes back
+ *  to the pack). Returns true when loaded. */
 export function loadRounds(game, index, { quiet = false } = {}) {
   const s = game.inventory.slotAt(index);
-  if (!s || !isRound(s.id)) return false;
+  if (!s || !(isRound(s.id) || isArrow(s.id))) return false;
   const eq = game.equipment, cur = eq.ammo;
   if (cur && cur.id !== s.id && cur.qty > 0) {
-    // The old rounds go back into the pack first (they need a place there).
-    if (game.inventory.canAdd(cur.id, cur.qty) < cur.qty) { if (!quiet) game.msg("You don't have enough inventory space to unload your rounds."); return false; }
+    // The old stack goes back into the pack first (it needs a place there).
+    if (game.inventory.canAdd(cur.id, cur.qty) < cur.qty) { if (!quiet) game.msg(`You don't have enough inventory space to unload your ${ammoName(cur.id)}.`); return false; }
   }
   const { id, qty } = s;
   game.inventory.removeAt(index, qty);
   if (cur && cur.id !== id && cur.qty > 0) game.inventory.add(cur.id, cur.qty);
   eq.setAmmo(id, (cur && cur.id === id ? cur.qty : 0) + qty);
-  if (!quiet) game.msg(`You load ${qty} ${getItem(id).name.toLowerCase()} into your ammo slot.${isGunId(eq.get('weapon')) ? '' : ' Only guns fire rounds.'}`);
+  const fits = isRound(id) ? isGunId(eq.get('weapon')) : isBowId(eq.get('weapon'));
+  if (!quiet) game.msg(`You load ${qty} ${ammoName(id, qty)} into your ammo slot.${fits ? '' : isRound(id) ? ' Only guns fire rounds.' : ' Only bows fire arrows.'}`);
   return true;
 }
 
-/** Take the loaded rounds out and put them in the pack. */
-export function unloadRounds(game) {
+/** Take the loaded rounds or arrows out and put them in the pack. */
+export function unloadRounds(game, { quiet = false } = {}) {
   const a = game.equipment.ammo;
   if (!a) return false;
-  if (game.inventory.canAdd(a.id, a.qty) < a.qty) { game.msg("You don't have enough inventory space."); return false; }
+  if (game.inventory.canAdd(a.id, a.qty) < a.qty) { if (!quiet) game.msg("You don't have enough inventory space."); return false; }
   game.inventory.add(a.id, a.qty);
   game.equipment.setAmmo(null, 0);
-  game.msg(`You unload your ${getItem(a.id).name.toLowerCase()}.`);
+  if (!quiet) game.msg(`You unload your ${ammoName(a.id, a.qty)}.`);
   return true;
 }
 
-/** An empty ammo slot reloads from the strongest rounds in the pack. True when loaded. */
-export function reloadRounds(game) {
-  if (game.equipment.ammo?.qty > 0) return false;
-  const i = bestRoundsIdx(game.inventory);
+/** An ammo slot that is empty, or holds the other kind, reloads from the
+ *  strongest ammo of `kind` ('round' or 'arrow') in the pack. True when loaded. */
+export function reloadAmmo(game, kind) {
+  const a = game.equipment.ammo;
+  if (a?.qty > 0 && ofKind(a.id, kind)) return false;
+  const i = bestAmmoIdx(game.inventory, kind);
   if (i === -1) return false;
   const id = game.inventory.slotAt(i).id;
   if (!loadRounds(game, i, { quiet: true })) return false;
-  game.msg(`You reload with ${getItem(id).name.toLowerCase()}.`, 'system');
+  game.msg(`You reload with ${ammoName(id)}.`, 'system');
   return true;
 }
+export const reloadRounds = (game) => reloadAmmo(game, 'round');
 
-/** Load the strongest rounds in the pack if they beat what's loaded (Equip best
- *  in slot). True when something changed. */
+/** After a weapon change: a stack the new weapon can't fire (rounds with a bow,
+ *  arrows with a gun) makes way for its own kind from the pack, or goes back to
+ *  the pack, so it is never lost. A weapon that fires neither leaves it be. */
+export function fitAmmo(game) {
+  const kind = ammoKind(game.equipment.get('weapon')), a = game.equipment.ammo;
+  if (!kind || !a || ofKind(a.id, kind)) return false;
+  return reloadAmmo(game, kind) || unloadRounds(game, { quiet: true });
+}
+
+/** Load the strongest ammo in the pack for the weapon in hand (rounds for a
+ *  gun, arrows for a bow) if it beats what's loaded (Equip best in slot). True
+ *  when something changed. */
 export function loadBestRounds(game) {
-  const i = bestRoundsIdx(game.inventory);
-  if (i === -1) return false;
+  const kind = ammoKind(game.equipment.get('weapon'));
+  if (!kind) return false;
   const a = game.equipment.ammo;
+  if (a && !ofKind(a.id, kind)) return fitAmmo(game);
+  const i = bestAmmoIdx(game.inventory, kind);
+  if (i === -1) return false;
   const id = game.inventory.slotAt(i).id;
-  if (a && a.qty > 0 && (a.id === id || getItem(a.id).roundStr >= getItem(id).roundStr)) return false;
+  if (a && a.qty > 0 && (a.id === id || ammoStr(a.id) >= ammoStr(id))) return false;
   return loadRounds(game, i, { quiet: true });
 }
 
-/** Rounds in the pack that beat the loaded ones, while a gun is in hand (the "Wear it" note). */
+/** Rounds (with a gun in hand) or arrows (with a bow) in the pack that beat
+ *  the loaded ones (the "Wear it" note). */
 export function betterRoundsInPack(game) {
-  if (!isGunId(game.equipment.get('weapon'))) return null;
-  const i = bestRoundsIdx(game.inventory);
+  const kind = ammoKind(game.equipment.get('weapon'));
+  if (!kind) return null;
+  const i = bestAmmoIdx(game.inventory, kind);
   if (i === -1) return null;
   const s = game.inventory.slotAt(i), a = game.equipment.ammo;
-  if (a && a.qty > 0 && getItem(a.id).roundStr >= getItem(s.id).roundStr) return null;
+  if (a && a.qty > 0 && ofKind(a.id, kind) && ammoStr(a.id) >= ammoStr(s.id)) return null;
   return s;
 }
 
@@ -134,7 +166,7 @@ export function betterRoundsInPack(game) {
  *  too), then reload or say the slot is empty. */
 export function spendRound(game, weaponType) {
   const a = game.equipment.ammo;
-  if (!a || !(a.qty > 0)) return;
+  if (!a || !(a.qty > 0) || !isRound(a.id)) return;   // (arrows still loaded are not a gun's to fire)
   if (Math.random() >= (ROUND_SPEND[weaponType] ?? 0.2)) return;
   if (Math.random() < (game.perkMods?.('ranged').arrowSave || 0)) return;
   game.equipment.setAmmo(a.id, a.qty - 1);

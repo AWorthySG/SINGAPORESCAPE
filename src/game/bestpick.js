@@ -11,7 +11,7 @@ import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearScore 
 import { carryHandUpgrades, scoreAfterCarry } from './carry.js';
 import { applyGearOutfit } from './loadouts.js';
 import { currentSpell } from './statsheet.js';
-import { bestRoundsIdx, isGunId, loadBestRounds } from './rounds.js';
+import { bestRoundsIdx, loadBestRounds } from './rounds.js';
 
 export const GEAR_PURPOSES = Object.freeze(['general', 'packs', 'bosses']);
 
@@ -90,10 +90,10 @@ export function applyBestGear(game, purpose) {
     if (!game.player.alive) return;
     const plan = purposeGearPlan(game, purpose);
     applyGearOutfit(game, plan.gear, { carry: true });
-    if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+    loadBestRounds(game);   // rounds for a gun, arrows for a bow (rounds.js)
     return;
   }
-  if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  loadBestRounds(game);   // rounds for a gun, arrows for a bow (rounds.js)
   for (let guard = 0; guard < 30; guard++) {
     let best = null, off = null;
     const paired = canDualWield(game.equipment.get('weapon'), game.jobClass);
@@ -109,7 +109,7 @@ export function applyBestGear(game, purpose) {
     const pick = best || off;
     if (!pick) break;
     game.equipItem(pick.index, { offhand: !!pick.offhand, quiet: true, carryUpgrade: pick.gain > 0 });
-    if (pick.slot === 'weapon' && isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+    if (pick.slot === 'weapon') loadBestRounds(game);
   }
   if (canDualWield(game.equipment.get('weapon'), game.jobClass)) {
     const gear = currentOutfit(game.equipment);
@@ -222,7 +222,7 @@ function selectPurposeGear(game, purpose) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
   applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carry: true });
-  if (isGunId(game.equipment.get('weapon'))) loadBestRounds(game);
+  loadBestRounds(game);   // rounds for a gun, arrows for a bow (rounds.js)
   for (let guard = 0; guard < 30; guard++) {
     let best = null;
     for (const piece of game.inventory.slots) {
@@ -244,7 +244,7 @@ function selectPurposeGear(game, purpose) {
 function upgradeKey(game, purpose) {
   const eqp = game.equipment, sk = game.skills, p = game.player, mode = game.combatMode();
   const lines = (id, copy) => eqp.enchantLines(id, copy).map((l) => l.stat + l.value).join('+');
-  const arrow = mode === 'ranged' ? game.inventory.slotAt(game._bestAmmoIdx())?.id : '';
+  const arrow = mode === 'ranged' ? game._arrowInUse() : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
   let key = `${purpose || ''}|${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}`
     + `|${eqp.ammo?.id || ''}|${arrow || ''}|${spell}|${p.style}|${p.rangedStyle}|${p.danceStyle}|${JSON.stringify(game.attrs)}|${gearEffectsKey(game)}#`;
@@ -257,7 +257,7 @@ function upgradeKey(game, purpose) {
     if (!s) continue;
     const it = getItem(s.id);
     key += it.equip ? `${s.id}:${Math.min(2, s.qty)}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}:${eqp.refineLevel(s.id, 'off')}:${lines(s.id, 'off')},`
-      : it.roundStr != null || (purpose && it.arrowStr != null) ? `${s.id}*,` : '';
+      : it.roundStr != null || it.arrowStr != null ? `${s.id}*,` : '';   // ammo: Equip best loads the best
   }
   if (purpose) {
     key += `|alive:${p.alive}|`;
