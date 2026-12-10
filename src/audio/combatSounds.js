@@ -124,4 +124,24 @@ export const ELEMENT_SOUNDS = {
     tone(784, 0.08, 0.06, { delay: 0.07 })),
   fineprint: cue(noise(0.09, 3300, 0.09, { filter: 'bandpass' }), noise(0.06, 2300, 0.06, { delay: 0.06, filter: 'bandpass' })),
   dividend: cue(tone(2093, 0.05, 0.07, { wave: 'triangle' }), tone(2637, 0.08, 0.06, { wave: 'triangle', delay: 0.045 })),
+  // The Staff Nurse's treatments: a bandage torn off its roll, the crackle of a
+  // cold pack, a soft press, and a calm two-note chime.
+  dressing: cue(noise(0.07, 3600, 0.1, { filter: 'bandpass' }), noise(0.05, 2700, 0.07, { delay: 0.05, filter: 'bandpass' })),
+  coldpack: cue(noise(0.04, 4800, 0.08, { filter: 'highpass' }), tone(1960, 0.04, 0.06, { wave: 'triangle', delay: 0.02 }),
+    tone(2330, 0.04, 0.05, { wave: 'triangle', delay: 0.05 })),
+  compress: cue(tone(196, 0.1, 0.14, { bend: 147, wave: 'triangle', attack: 0.015 }), noise(0.06, 600, 0.09, { delay: 0.02 })),
+  aftercare: cue(tone(698, 0.13, 0.09, { attack: 0.02 }), tone(880, 0.14, 0.07, { attack: 0.02, delay: 0.06 })),
+  // The Florist's flowers: petals fluttering, jasmine's sweet high note, a puff
+  // of pollen, and a peony's round, full bloom.
+  petals: cue(noise(0.05, 3100, 0.07, { filter: 'bandpass' }), noise(0.05, 3500, 0.06, { delay: 0.035, filter: 'bandpass' }),
+    tone(1175, 0.05, 0.05, { delay: 0.02 })),
+  jasmine: cue(tone(1319, 0.1, 0.08, { attack: 0.015 }), tone(1760, 0.09, 0.06, { attack: 0.015, delay: 0.04 })),
+  pollen: cue(noise(0.1, 1400, 0.09, { filter: 'bandpass' }), tone(988, 0.06, 0.05, { bend: 1320, delay: 0.03 })),
+  peony: cue(tone(392, 0.13, 0.11, { bend: 523, attack: 0.02 }), tone(587, 0.12, 0.07, { attack: 0.02, delay: 0.05 })),
+  // The Middle Manager's meetings: a chat app's ping, an email whooshing off,
+  // a note that goes up and comes back round, and a laptop powering down.
+  quicksync: cue(tone(1568, 0.05, 0.08), tone(2093, 0.07, 0.06, { delay: 0.05 })),
+  lastemail: cue(noise(0.09, 2200, 0.09, { filter: 'bandpass' }), tone(740, 0.08, 0.06, { bend: 1480, delay: 0.03 })),
+  circleback: cue(tone(523, 0.07, 0.08, { bend: 784, wave: 'triangle' }), tone(784, 0.08, 0.07, { bend: 523, wave: 'triangle', delay: 0.06 })),
+  offline: cue(tone(880, 0.14, 0.08, { bend: 220, wave: 'triangle' }), noise(0.03, 900, 0.06, { delay: 0.11 })),
 };
