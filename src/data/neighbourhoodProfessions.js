@@ -7,7 +7,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     techniques: ['Kopi Pull', 'Whole Table Order', 'Half-Boiled Break', 'Morning Rush'],
     gear: ['Kopitiam tasting cup', 'amulet', { magPct: 4, lifesteal: 2 }], aworthy: 'First Brew kopi sock',
     bosses: ['eternal_wyrm', 'drowned_admiral', 'dragon_kiln_wyrm', 'molten_golem', 'chilli_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
-    spells: ['Kopi O', 'Kopi C', 'Kopi Gao', 'Kopi Tarik'],
+    spells: ['Kopi O', 'Kopi C', 'Kopi Gao', 'Kopi Tarik'], spellTints: ['#915d42', '#b99275', '#6c493d', '#d29b68'],
   },
   {
     id: 'mrt_controller', name: 'MRT Station Controller', style: 'ranged', armour: 'hide', secondary: 'chakram',
@@ -40,7 +40,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     techniques: ['Mic Check', 'Raise Your Glass', 'Fill the Silence', 'Three Yam Sengs'],
     gear: ['Banquet bow tie', 'amulet', { crit: 3, magPct: 4 }], aworthy: 'Grand Banquet microphone',
     bosses: ['jade_moon_hare', 'bunian_queen', 'langsuir_matriarch', 'punggol_lantern_spirit', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
-    spells: ['Welcome Toast', 'Table Dedication', 'Wedding March', 'Last Course'],
+    spells: ['Welcome Toast', 'Table Dedication', 'Wedding March', 'Last Course'], spellTints: ['#c892bf', '#dcb06b', '#8c77c4', '#bc5a8c'],
   },
   {
     id: 'carpark_attendant', name: 'Carpark Attendant', style: 'ranged', armour: 'hide', secondary: 'crossbow',
@@ -73,7 +73,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     techniques: ['Double Shake', 'Extra Pearls', 'Less Ice', 'Lunch Queue'],
     gear: ['Pearl order bracelet', 'ring', { haste: 4, magPct: 3 }], aworthy: 'Sealed Cup pearl shaker',
     bosses: ['jade_dragon', 'bunian_queen', 'coral_leviathan', 'punggol_lantern_spirit', 'kelong_king_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
-    spells: ['Jasmine Base', 'Brown Sugar', 'Grass Jelly', 'Taro Cloud'],
+    spells: ['Jasmine Base', 'Brown Sugar', 'Grass Jelly', 'Taro Cloud'], spellTints: ['#a3c68a', '#aa7746', '#776559', '#bf95d5'],
   },
   {
     id: 'karaoke_host', name: 'Karaoke Host', style: 'magic', armour: 'robes', secondary: 'orb',
@@ -82,7 +82,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     techniques: ['Song Select', 'Key Change', 'Mute Button', 'Last Song Already'],
     gear: ['Karaoke chorus band', 'ring', { magPct: 5, bossDmg: 3 }], aworthy: 'Showtime karaoke remote',
     bosses: ['jade_moon_hare', 'bunian_queen', 'langsuir_matriarch', 'hungry_ghost_king', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
-    spells: ['Sound Check', 'Power Ballad', 'Harmony', 'Final Chorus'],
+    spells: ['Sound Check', 'Power Ballad', 'Harmony', 'Final Chorus'], spellTints: ['#826cd6', '#e871a6', '#7db4dd', '#b4a9ec'],
   },
 ];
 

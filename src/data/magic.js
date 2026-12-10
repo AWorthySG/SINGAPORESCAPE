@@ -6,9 +6,10 @@ import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodSpellId } from './neighbourhood
 // One spell per element. Its damage grows with Magic level instead of
 // unlocking stronger tiers: base max hit = 2 + Magic/4, up to 20 (the old Wave
 // spells' hit at Magic 72), then the Magic multiplier in combat.js on top.
-const neighbourhoodElements = NEIGHBOURHOOD_PROFESSIONS.filter(({ spells }) => spells).flatMap(({ id, spells, colour }) =>
+const neighbourhoodElements = NEIGHBOURHOOD_PROFESSIONS.filter(({ spells }) => spells).flatMap(({ id, spells, spellTints }) =>
   spells.map((name, index) => {
     const spellId = neighbourhoodSpellId(id, index), element = spellId.split('_')[0];
+    const colour = spellTints[index];
     const levels = [1, 10, 25, 40];
     const runes = [{}, { water_rune: 1 }, { earth_rune: 2 }, { nature_rune: 1 }];
     const effects = [
@@ -22,7 +23,7 @@ const neighbourhoodElements = NEIGHBOURHOOD_PROFESSIONS.filter(({ spells }) => s
     return {
       spell: { id: spellId, name, element, cls: id, level: levels[index], maxHit: 2, xp: [5.5, 9.5, 14.5, 17.5][index],
         tint: colour, critTint: '#fff1d7', runes: { air_rune: index < 2 ? 1 : 2, mind_rune: 1, ...runes[index] } },
-      element: { name, splat: colour, strong: strong[index], weak: weak[index], ...effects[index] },
+      element: { name, icon: '✧', splat: colour, strong: strong[index], weak: weak[index], ...effects[index] },
     };
   }));
 

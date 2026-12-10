@@ -3342,7 +3342,7 @@ export class UI {
           const card = document.createElement('div');
           card.className = 'codex-card' + (done ? ' mastered' : '');
           card.style.setProperty('--sc', sb.color);
-          card.innerHTML = `<div class="cc-icon">${done ? t.icon : '?'}</div><b>${t.name}</b>` +
+          card.innerHTML = `<div class="cc-icon">${done ? t.icon : playIconHTML('ui-lock', 28)}</div><b>${t.name}</b>` +
             (done ? `<span class="cc-title">« ${t.title} »</span>` : `<div class="codex-bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`) +
             `<span class="cc-desc">${t.desc}</span>` +
             `<span class="cc-stat">${st ? `${st.correct} right · ${st.wrong} wrong` : 'Not started'}</span>`;

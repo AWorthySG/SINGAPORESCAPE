@@ -14,7 +14,7 @@ export const SETTINGS_SECTION_ART = {
   Sound: ['skill-music', '&#127925;'],     // the Music skill's kompang drum
   Display: ['ui-photo', '&#128247;'],      // the postcard camera
   Gameplay: ['ui-gameplay', '&#127918;'],
-  Help: ['ui-help', '&#10067;'],
+  Help: ['ui-help', ''],
 };
 
 /** A short line under a setting, by its label. Rows without one show just
