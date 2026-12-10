@@ -1,0 +1,421 @@
+/* The Combat tab dressed like the gathering dock's cards (the owner's mock-up,
+   December 2026): cream cards with navy edges, a deep petrol class banner,
+   mint accents. Two pages: the overview, and Attributes on a page of its own
+   (#combat-panel[data-page="attributes"], set by ui.js _showCombatPage).
+   This sheet loads after combat-panel.css and repeats its selectors' weight
+   where it restyles them; sizes follow the side menu's --fs-* and --bag-cell. */
+#game-root #sidepanel {
+  --cp-cream: #fbf0de;
+  --cp-cream-hi: #fffaf0;
+  --cp-petrol: #1f4a4f;
+  --cp-mint: #8fdcac;
+  --cp-mint-edge: #5fbf86;
+  --cp-ink: #14202b;
+  --cp-muted: #3f4d57;
+  --cp-green: #1d6a43;
+  --cp-rose: #9a3f33;
+  --cp-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+}
+
+/* ---- Sub-tabs: pills, the open one filled petrol ---- */
+/* Opaque, so the cards scroll under the row rather than show through it
+   (combat-panel.css paints it with --panel-paper, which nothing defines). */
+#game-root #sidepanel #panel-subtabs[data-tab="combat"] { gap: 6px; background: var(--menu-paper); }
+#game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn {
+  border: 1.5px solid var(--cp-ink);
+  border-radius: 999px;
+  background: var(--cp-cream);
+  color: var(--cp-ink);
+  box-shadow: none;
+}
+#game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn[aria-selected="true"] {
+  border-color: var(--cp-petrol);
+  background: var(--cp-petrol);
+  color: var(--cp-cream);
+  box-shadow: none;
+}
+/* The shortcut key: a small square badge. */
+#game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn .panel-key {
+  min-width: 1.35em;
+  padding: 0 .2em;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  text-align: center;
+}
+@media (hover: hover) {
+  #game-root #sidepanel #panel-subtabs[data-tab="combat"] .subtab-btn[aria-selected="false"]:hover { background: var(--cp-cream-hi); }
+}
+
+/* ---- The cards ---- */
+#game-root #combat-panel { container-type: inline-size; gap: 10px; color: var(--cp-ink); }
+#game-root #combat-panel .combat-card {
+  border: 2px solid var(--cp-ink);
+  border-radius: 16px;
+  background: var(--cp-cream);
+  box-shadow: var(--cp-shadow);
+}
+#game-root #combat-panel .cb-card-head h3 { color: var(--cp-ink); }
+#game-root #combat-panel .cb-card-head > span { color: var(--cp-muted); }
+
+/* The class banner: deep petrol with a soft treeline along its foot. */
+#game-root #combat-panel .cb-hero {
+  border-color: var(--cp-ink);
+  background:
+    radial-gradient(14% 30% at 4% 104%, #143430 98%, #0000 100%),
+    radial-gradient(12% 38% at 17% 108%, #143430 98%, #0000 100%),
+    radial-gradient(15% 28% at 31% 104%, #143430 98%, #0000 100%),
+    radial-gradient(12% 40% at 46% 110%, #143430 98%, #0000 100%),
+    radial-gradient(16% 30% at 62% 104%, #143430 98%, #0000 100%),
+    radial-gradient(12% 38% at 78% 108%, #143430 98%, #0000 100%),
+    radial-gradient(16% 30% at 95% 104%, #143430 98%, #0000 100%),
+    radial-gradient(13% 46% at 10% 106%, #1b443f 98%, #0000 100%),
+    radial-gradient(14% 52% at 39% 110%, #1b443f 98%, #0000 100%),
+    radial-gradient(13% 48% at 70% 108%, #1b443f 98%, #0000 100%),
+    radial-gradient(12% 50% at 90% 110%, #1b443f 98%, #0000 100%),
+    radial-gradient(70% 90% at 78% -20%, rgb(143 220 172 / 22%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--cp-petrol) 55%, #183c40);
+}
+#game-root #combat-panel .cb-hero-main {
+  gap: 10px;
+  padding: 8px 14px 8px 6px;
+  background: none;
+  color: var(--cp-cream);
+}
+#game-root #combat-panel .cb-class-icon {
+  width: min(calc(var(--bag-cell) * 1.15), 23cqi);
+  height: min(calc(var(--bag-cell) * 1.15), 23cqi);
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#game-root #combat-panel .cb-class-icon :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 28%));
+}
+#game-root #combat-panel .cb-identity { min-width: 0; }
+/* The name and level shrink with a narrow menu (cqi: the panel's width) so a
+   one-word class name stays whole. */
+#game-root #combat-panel .cb-class { color: #fff3df; font-size: min(var(--fs-xl), 8.2cqi); font-weight: 900; overflow-wrap: break-word; hyphens: auto; }
+#game-root #combat-panel .cb-style-label {
+  width: fit-content;
+  margin: 5px 0 0;
+  padding: .05em .65em;
+  border-radius: 999px;
+  background: var(--cp-mint);
+  color: var(--cp-ink);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+}
+#game-root #combat-panel .cb-resource { margin: 4px 0 0; color: #d9efe2; font-size: var(--fs-xs); font-weight: 750; }
+#game-root #combat-panel .cb-combat-level { align-self: stretch; align-content: center; padding-left: 12px; border-left: 1.5px solid rgb(255 243 223 / 38%); }
+#game-root #combat-panel .cb-combat-level b { color: #fff3df; font-size: min(var(--fs-xl), 8.2cqi); font-weight: 900; }
+#game-root #combat-panel .cb-combat-level span { color: #cfe9da; font-size: min(var(--fs-xs), 5cqi); }
+
+/* The weapon card: weapon, reach and attack interval in three columns. */
+#game-root #combat-panel .cb-metrics.combat-card {
+  grid-template-columns: minmax(0, 1.9fr) minmax(min-content, .9fr) minmax(min-content, 1fr);
+  padding: 0;
+  color: var(--cp-ink);
+}
+#game-root #combat-panel .cb-metric { align-content: center; gap: 2px; padding: 9px 11px; }
+#game-root #combat-panel .cb-metric + .cb-metric { border-left: 1.5px solid rgb(20 32 43 / 20%); }
+#game-root #combat-panel .cb-metric dt { color: var(--cp-muted); font-size: var(--fs-xs); line-height: 1.2; }
+#game-root #combat-panel .cb-metric dd { color: var(--cp-ink); font-size: var(--fs-md); line-height: 1.15; overflow-wrap: break-word; hyphens: auto; }
+#game-root #combat-panel :is(.cb-reach, .cb-tempo) dd { white-space: nowrap; }
+#game-root #combat-panel .cb-weapon { position: relative; padding-left: calc(var(--bag-cell) * .5 + 16px); }
+#game-root #combat-panel .cb-weapon-icon {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--bag-cell) * .5);
+  height: calc(var(--bag-cell) * .5);
+  translate: 0 -50%;
+}
+#game-root #combat-panel .cb-weapon-icon :is(img, svg) { width: 100%; height: 100%; object-fit: contain; }
+#game-root #combat-panel .cb-weapon-icon.unarmed { opacity: .35; filter: grayscale(1); }
+
+/* Auto retaliate: a mint switch with a tick. The checkbox stays the control. */
+#game-root #combat-panel .cb-utility { display: grid; gap: 10px; }
+#game-root #combat-panel .auto-retal.combat-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 14px;
+  color: var(--cp-ink);
+  font-size: var(--fs-md);
+  font-weight: 900;
+}
+#game-root #combat-panel .auto-retal input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+#game-root #combat-panel .cb-switch {
+  position: relative;
+  flex: none;
+  width: calc(var(--fs-md) * 2.1);
+  height: calc(var(--fs-md) * 1.2);
+  border: 2px solid var(--cp-ink);
+  border-radius: 999px;
+  background: #cdd6d2;
+  transition: background-color .15s ease;
+}
+#game-root #combat-panel .cb-switch::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-md) * .9);
+  height: calc(var(--fs-md) * .9);
+  border: 2px solid var(--cp-ink);
+  border-radius: 50%;
+  background: var(--cp-cream-hi);
+  color: var(--cp-ink);
+  font-size: calc(var(--fs-md) * .55);
+  line-height: 1;
+  translate: 0 -50%;
+  transition: left .15s ease;
+}
+#game-root #combat-panel .auto-retal input:checked + .cb-switch { background: var(--cp-mint); }
+#game-root #combat-panel .auto-retal input:checked + .cb-switch::before { content: '\2713'; left: calc(100% - var(--fs-md) * .9 - 3px); }
+#game-root #combat-panel .auto-retal:has(input:focus-visible) { outline: none; }
+#game-root #combat-panel .auto-retal input:focus-visible + .cb-switch { outline: 3px solid var(--cp-petrol); outline-offset: 2px; }
+
+/* The three rows that open a page or a window: picture, label, chevron. */
+#game-root #combat-panel .cb-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 7px 16px 7px 10px;
+  border: 2px solid var(--cp-ink);
+  border-radius: 16px;
+  background: var(--cp-cream);
+  color: var(--cp-ink);
+  box-shadow: var(--cp-shadow);
+  font-size: var(--fs-md);
+  font-weight: 900;
+  text-align: start;
+}
+#game-root #combat-panel .cb-nav::after {
+  content: '';
+  grid-column: 4;
+  width: .42em;
+  height: .42em;
+  margin-inline-end: 4px;
+  border: solid var(--cp-ink);
+  border-width: 3px 3px 0 0;
+  transform: none;
+  rotate: 45deg;
+}
+#game-root #combat-panel .cb-nav-ic {
+  display: grid;
+  place-items: center;
+  width: calc(var(--bag-cell) * .55);
+  height: calc(var(--bag-cell) * .55);
+  font-size: calc(var(--bag-cell) * .4);
+}
+#game-root #combat-panel .cb-nav-ic .ui-ic { width: 100%; height: 100%; object-fit: contain; }
+#game-root #combat-panel .cb-nav-count {
+  grid-column: 3;
+  padding: .05em .6em;
+  border-radius: 999px;
+  background: var(--cp-mint);
+  color: var(--cp-ink);
+  font-size: var(--fs-xs);
+}
+#game-root #combat-panel .cb-tip { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; color: var(--cp-muted); font-size: var(--fs-sm); }
+#game-root #combat-panel .cb-tip-ic { flex: none; display: grid; place-items: center; width: 1.3em; height: 1.3em; }
+#game-root #combat-panel .cb-tip-ic .ui-ic { width: 100%; height: 100%; }
+@media (hover: hover) {
+  #game-root #combat-panel :is(.cb-nav, .auto-retal):hover { background: var(--cp-cream-hi); }
+}
+#game-root #combat-panel :is(.cb-nav, .cb-back, .st-add, .st-all, .st-reset):focus-visible { outline: 3px solid var(--cp-petrol); outline-offset: 2px; }
+
+/* ---- Matchups: the race badges as chips, the bonus as a mint pill ---- */
+#game-root #combat-panel .cb-matchups { gap: 8px; }
+#game-root #combat-panel .cb-race-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+}
+/* "Strong against" and its bonus share the first line, the races the next. */
+#game-root #combat-panel .cb-race-row > b { display: block; font-size: var(--fs-sm); font-weight: 900; }
+#game-root #combat-panel .cb-race-list { grid-column: 1 / -1; }
+#game-root #combat-panel .rh-strong > b { color: var(--cp-green); }
+#game-root #combat-panel .rh-weak > b { color: var(--cp-rose); }
+#game-root #combat-panel .cb-race-list { gap: 6px; }
+#game-root #combat-panel .cb-race-chip,
+#game-root #combat-panel .rh-weak .cb-race-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px 2px 4px;
+  border: 1.5px solid rgb(20 32 43 / 30%);
+  border-radius: 999px;
+  background: var(--cp-cream-hi);
+  color: var(--cp-ink);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+#game-root #combat-panel .cb-race-badge { width: calc(var(--fs-sm) * 1.4); height: calc(var(--fs-sm) * 1.4); object-fit: contain; }
+#game-root #combat-panel .cb-race-pct {
+  padding: .1em .7em;
+  border-radius: 999px;
+  background: var(--cp-mint);
+  color: var(--cp-ink);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  white-space: nowrap;
+  grid-area: 1 / 2;
+}
+#game-root #combat-panel .rh-weak .cb-race-pct { background: #f6c9bf; }
+
+/* ---- The Attributes page ---- */
+#game-root #combat-panel[data-page="attributes"] > :not(.cb-stats, .cb-matchups) { display: none !important; }
+#game-root #combat-panel:not([data-page="attributes"]) > .cb-stats { display: none !important; }
+#game-root #combat-panel .cb-stats.combat-card {
+  order: -1;
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#game-root #combat-panel .cb-stats .st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+#game-root #combat-panel .cb-stats .st-head h3 { flex: 1 1 auto; }
+#game-root #combat-panel .cb-back {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--cp-ink);
+}
+/* The back arrow: the nav rows' chevron, turned to point left. */
+#game-root #combat-panel .cb-back::before {
+  content: '';
+  display: block;
+  width: calc(var(--fs-title) * .42);
+  height: calc(var(--fs-title) * .42);
+  margin: auto;
+  border: solid currentColor;
+  border-width: 0 0 4px 4px;
+  rotate: 45deg;
+  translate: 3px 0;
+}
+#game-root #combat-panel .cb-stats .st-head h3 { font-size: var(--fs-title); }
+#game-root #combat-panel .cb-stats .st-head .st-free {
+  padding: .1em .7em;
+  border: 1.5px solid var(--cp-ink);
+  border-radius: 999px;
+  background: var(--cp-cream);
+  color: var(--cp-ink);
+  font-size: var(--fs-xs);
+  font-weight: 850;
+}
+#game-root #combat-panel .cb-stats .st-head .st-free.has { border-color: var(--cp-ink); background: var(--cp-mint); color: var(--cp-ink); }
+#game-root #combat-panel .st-meter {
+  height: calc(var(--fs-xs) * .6);
+  overflow: hidden;
+  border: 2px solid var(--cp-ink);
+  border-radius: 999px;
+  background: #d8e2dd;
+}
+#game-root #combat-panel .st-meter > span {
+  display: block;
+  width: calc(var(--fill, 0) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cp-mint);
+}
+#game-root #combat-panel .cb-stats .st-all { margin: 0; border: 2px solid var(--cp-ink); border-radius: 14px; box-shadow: var(--cp-shadow); }
+#game-root #combat-panel .cb-stats .st-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "ic name btns" "ic eff btns";
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--cp-ink);
+  border-radius: 16px;
+  background: var(--cp-cream);
+  box-shadow: var(--cp-shadow);
+}
+#game-root #combat-panel .cb-stats .st-row.main { border-color: var(--cp-mint-edge); box-shadow: 0 0 0 2px var(--cp-mint), var(--cp-shadow); }
+#game-root #combat-panel .cb-stats .st-ic {
+  grid-area: ic;
+  display: grid;
+  place-items: center;
+  width: min(calc(var(--bag-cell) * .75), 16cqi);
+  height: min(calc(var(--bag-cell) * .75), 16cqi);
+  border: 2px solid var(--cp-ink);
+  border-radius: 50%;
+  background: #e4f3e9;
+}
+#game-root #combat-panel .cb-stats .st-ic .ui-ic { width: 86%; height: 86%; object-fit: contain; }
+#game-root #combat-panel .cb-stats .st-name { grid-area: name; display: block; color: var(--cp-ink); font-size: var(--fs-md); font-weight: 900; line-height: 1.15; }
+#game-root #combat-panel .cb-stats .st-row.main .st-name { color: var(--cp-ink); }
+#game-root #combat-panel .cb-stats .st-name .st-val { margin-inline: 2px 0; color: var(--cp-ink); }
+#game-root #combat-panel .cb-attribute-role {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 1px;
+  padding: .05em .6em;
+  border-radius: 999px;
+  background: var(--cp-mint);
+  color: var(--cp-ink);
+  font-size: min(var(--fs-xs), 4.6cqi);
+  font-weight: 900;
+  white-space: nowrap;
+}
+#game-root #combat-panel .cb-stats .st-eff { grid-area: eff; display: grid; color: var(--cp-muted); font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; }
+/* +1 over +10, so the card's text keeps the width. */
+#game-root #combat-panel .cb-stats .st-btns { grid-area: btns; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+#game-root #combat-panel .cb-stats .st-add {
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 2px solid var(--cp-ink);
+  border-radius: 12px;
+  background: var(--cp-cream-hi);
+  color: var(--cp-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 22%);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+}
+#game-root #combat-panel .cb-stats .st-add:disabled { border-color: rgb(20 32 43 / 45%); background: #ece5d6; color: #5d6870; box-shadow: none; }
+@media (hover: hover) {
+  #game-root #combat-panel .cb-stats .st-add:not(:disabled):hover { background: #e4f3e9; }
+}
+#game-root #combat-panel .cb-stats .st-foot { margin: 0; padding: 0 4px; color: var(--cp-muted); }
+/* A narrow menu (the phone sheet) gives the weapon's name the card's full width. */
+@container (max-width: 400px) {
+  #game-root #combat-panel .cb-metrics.combat-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #game-root #combat-panel .cb-weapon { grid-column: 1 / -1; border-bottom: 1.5px solid rgb(20 32 43 / 20%); }
+  #game-root #combat-panel .cb-weapon + .cb-metric { border-left: 0; }
+}
