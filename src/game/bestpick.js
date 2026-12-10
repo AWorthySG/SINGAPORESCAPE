@@ -186,8 +186,14 @@ function bestHands(game, gear, purpose) {
       score: active && !takesMainHand(cls, gear.shield?.id, active)
         ? fullyUpgradedHandsScore(game, gear.weapon, gear.shield, purpose) : -Infinity,
     };
+    // A higher tier breaks a tie in the projected score, as it does in pickGain:
+    // at a low level the damage rounds an iron dagger or tackle box level with a
+    // bronze one, and the first pair found used to stay on.
+    const rating = (main, off) => (main ? gearRating(main.id) : 0) + (off ? gearRating(off.id) : 0);
+    const wins = (score, main, off) => score > best.score
+      || (score === best.score && score > -Infinity && rating(main, off) > rating(best.weapon, best.shield));
     for (const { main, score } of mains) {
-      if (score > best.score) best = { weapon: main, shield: null, score };
+      if (wins(score, main, null)) best = { weapon: main, shield: null, score };
       for (const off of stock) {
         if (pieceKey(main) === pieceKey(off) && off.qty < 2) continue;
         const { slot } = getItem(off.id).equip;
@@ -195,7 +201,7 @@ function bestHands(game, gear, purpose) {
         if (slot === 'weapon' && (!canDualPair(main.id, off.id, cls) || takesMainHand(cls, off.id, main.id))) continue;
         if (offhandBlocked(main.id, off.id, cls)) continue;
         const pairScore = pairedScore(game, main, off, purpose);
-        if (pairScore > best.score) best = { weapon: main, shield: off, score: pairScore };
+        if (wins(pairScore, main, off)) best = { weapon: main, shield: off, score: pairScore };
       }
     }
     return { weapon: best.weapon, shield: best.shield };
