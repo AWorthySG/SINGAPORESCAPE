@@ -396,18 +396,22 @@ function fishOddity(game, obj) {
 // are), and past the last it holds. Worked out with
 // `node tools/balance/productionxp.mjs --fit`, which measures both sides.
 // Only a make pays it: quest rewards, lamps and other one-off grants of these
-// skills are as listed.
+// skills are as listed. Refitted (Dec 2026, a hero with no class perks) after
+// three changes moved the supply side: granite bars (#835) made bars cheap
+// past 150, Fletching's arrow shafts from logs (#840) paid twice a bow's XP a
+// log, and whole nodes more likely the more you out-level them (#838) brought
+// in more of the low-level ores and essence the recipes take.
 export const PRODUCTION_XP_MULT = {
-  smithing: [[1, 8.6], [10, 12], [30, 4.7], [60, 12], [99, 13], [150, 21], [200, 36], [300, 46]],
-  cooking: [[1, 2.2], [10, 2.3], [30, 1.6], [60, 2.6], [99, 1.7], [150, 1.4], [200, 1.9], [300, 1.4]],
-  crafting: [[1, 13], [10, 8], [30, 8.1], [60, 5.9], [99, 6.1], [150, 3.3], [200, 2.5], [300, 2.6]],
-  fletching: [[1, 16], [10, 14], [30, 7.7], [60, 7.3], [99, 7], [150, 4.7], [200, 4.8], [300, 4.9]],
-  construction: [[1, 9], [10, 12], [30, 11], [60, 21], [99, 17], [150, 14], [200, 14], [300, 15]],
+  smithing: [[1, 8.6], [10, 11], [30, 4.1], [60, 9.6], [99, 9], [150, 7.7], [200, 6.3], [300, 5.8], [500, 7.3]],
+  cooking: [[1, 2.2], [10, 2.1], [30, 1.3], [60, 2.8], [99, 1.8], [150, 1.8], [200, 1.6], [300, 1.5], [500, 1.5]],
+  crafting: [[1, 13], [10, 7.6], [30, 8.8], [60, 5.6], [99, 3.3], [150, 3.3], [200, 2.8], [300, 2.6], [500, 2.6]],
+  fletching: [[1, 16], [10, 8.2], [30, 5.1], [60, 5.5], [99, 4], [150, 4.8], [200, 5.3], [300, 4.9], [500, 4.9]],
+  construction: [[1, 9], [10, 12], [30, 10], [60, 20], [99, 16], [150, 9.1], [200, 8.7], [300, 8.2], [500, 9.5]],
   // Tinkering (tinkering.js): cogs from bars, fitted the same way (like Smithing, the bars make an hour dear).
-  tinkering: [[1, 6.7], [10, 9.4], [30, 4.4], [60, 12], [99, 12], [150, 20], [200, 28], [300, 37]],
+  tinkering: [[1, 6.7], [10, 8.9], [30, 3.9], [60, 9.1], [99, 8.5], [150, 5.9], [200, 4.9], [300, 4.6], [500, 6.5]],
   // Enchanting (enchanting.js): runes and glyphs from essence and Mining's crystals, fitted the same way.
-  enchanting: [[1, 5.4], [10, 4.1], [30, 7.1], [60, 13], [99, 13], [150, 12], [200, 17], [300, 26]],
-  wau: [[1, 11], [10, 16], [30, 11], [60, 16], [99, 13], [150, 23], [200, 39], [300, 57], [500, 50]],
+  enchanting: [[1, 5.4], [10, 3.8], [30, 5.6], [60, 9.7], [99, 9], [150, 8], [200, 7.1], [300, 8.7], [500, 21]],
+  wau: [[1, 12], [10, 16], [30, 11], [60, 16], [99, 12], [150, 19], [200, 17], [300, 19], [500, 30]],
 };
 /** The making multiple for `skill` at level `lvl` (1 for any other skill). */
 export function makeXpMult(skill, lvl) {
