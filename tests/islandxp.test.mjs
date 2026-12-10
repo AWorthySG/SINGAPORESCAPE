@@ -103,8 +103,11 @@ test('the island multiple is exact at its listed levels, eased between, held pas
       assert.ok(v >= Math.min(t[i - 1][1], t[i][1]) - 1e-9 && v <= Math.max(t[i - 1][1], t[i][1]) + 1e-9, `${skill} at ${mid}`);
     }
     near(islandXpMult(skill, 30000), t.at(-1)[1], `${skill} past the last`);
-    // Past 99 the new content carries the climb: the multiple stays within a narrow band.
-    const late = t.filter(([l]) => l >= 99).map(([, m]) => m);
+    // Past 99 the new content carries the climb: the multiple stays within a
+    // narrow band to 300. (At 500 it lifts with the gathering hour: whole nodes
+    // likelier the more you out-level them, #838, took that to about 2.4 times
+    // what the newest routes, walks and hangings alone climb to.)
+    const late = t.filter(([l]) => l >= 99 && l <= 300).map(([, m]) => m);
     assert.ok(Math.max(...late) / Math.min(...late) < 1.5, `${skill}: ${late.join(', ')}`);
   }
   for (const skill of ['mining', 'smithing', 'farming', 'attack']) assert.equal(islandXpMult(skill, 300), 1, skill);

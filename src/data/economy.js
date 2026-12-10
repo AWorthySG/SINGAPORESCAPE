@@ -49,7 +49,7 @@ export const COLLECTOR_PIECES = [
   { id: 'death_staff', price: 400000000 },
   { id: 'blood_staff', price: 600000000 },
   { id: 'merlion_blade', price: 1500000000 },
-  { id: 'merlion_amulet', price: 4000000000 },
+  { id: 'merlion_amulet', price: 6000000000 },   // (4B until Thieving's level-500 hour grew with gathering's, #838)
 ];
 // How many of the day's ordinary goods are on show: from Thieving levels
 // (Back-lane contacts), plus restored landmarks' extra stalls. (The back lane's
@@ -89,7 +89,8 @@ export const LANDMARKS = [
     story: 'The charcoal braziers of the old Satay Club, fanned back to life by the bay: the smoke smells of home.' },
   { id: 'merlion_coat', name: 'The Merlion\'s new coat', region: 'Marina Bay', cost: 50000000000, title: 'Merlion Patron', perk: { stock: 50 },
     story: 'Scaffolding, a fresh coat of white and a good scrub of the mane: the Merlion shines over the bay again.' },
-  { id: 'singapore_stone', name: 'A home for the Singapore Stone', region: 'Marina Bay', cost: 200000000000, title: 'Pillar of the Kampong', perk: {},
+  // (200B until Thieving's level-500 hour grew with gathering's, #838: still over 100 hours of it.)
+  { id: 'singapore_stone', name: 'A home for the Singapore Stone', region: 'Marina Bay', cost: 300000000000, title: 'Pillar of the Kampong', perk: {},
     story: 'A shelter by the river mouth for the old inscribed stone, so everyone can come and wonder at its writing. The island\'s thanks are yours.' },
 ];
 export const LANDMARK_BY_ID = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));

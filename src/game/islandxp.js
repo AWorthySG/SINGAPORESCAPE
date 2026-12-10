@@ -66,12 +66,14 @@ export function islandPaceShare(game, paceMs) {
 
 // [your level, multiple] pairs, eased between and held past the last. Past 99
 // the new routes, walks, hangings and sets pay more each (as the newest rocks
-// and trees do), so the multiple holds at about 50-60 there.
+// and trees do), so the multiple holds at about 50-60 there. From 99 up
+// refitted (Dec 2026) after whole nodes grew likelier the more you out-level
+// them (#838), lifting the gathering hour there (2.4x at level 500).
 export const ISLAND_XP_MULT = {
-  sailing: [[1, 180], [10, 57], [30, 100], [60, 140], [99, 50], [150, 46], [200, 49], [300, 50], [500, 50]],
-  photography: [[1, 58], [10, 85], [30, 110], [60, 130], [99, 58], [150, 56], [200, 60], [300, 61], [500, 61]],
-  textile_arts: [[1, 120], [10, 51], [30, 37], [60, 81], [99, 47], [150, 40], [200, 46], [300, 48], [500, 47]],
-  music: [[1, 110], [10, 74], [30, 57], [60, 70], [99, 59], [150, 49], [200, 59], [300, 59], [500, 60]],
+  sailing: [[1, 180], [10, 57], [30, 100], [60, 140], [99, 61], [150, 67], [200, 54], [300, 50], [500, 120]],
+  photography: [[1, 58], [10, 85], [30, 110], [60, 130], [99, 71], [150, 82], [200, 66], [300, 61], [500, 150]],
+  textile_arts: [[1, 120], [10, 51], [30, 37], [60, 81], [99, 57], [150, 59], [200, 51], [300, 48], [500, 110]],
+  music: [[1, 110], [10, 74], [30, 57], [60, 70], [99, 73], [150, 71], [200, 65], [300, 60], [500, 150]],
 };
 /** The island multiple for `skill` at level `lvl` (1 for any other skill). */
 export function islandXpMult(skill, lvl) {

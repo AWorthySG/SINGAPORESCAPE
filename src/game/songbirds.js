@@ -26,7 +26,9 @@ const SKILL = 'songbirds';
 // eased between the listed levels on a log scale and held past the last. Fitted
 // with `node tools/balance/songbirdxp.mjs --fit` so an hour of auto train with
 // the best bird your level can keep pays the gathering skills' hour.
-export const SONGBIRD_XP_MULT = [[1, 720], [10, 740], [30, 1000], [45, 1800], [60, 1500], [99, 1000], [150, 1600], [200, 2000], [300, 3400], [500, 1900]];
+// From 99 up refitted (Dec 2026) after whole nodes grew likelier the more you
+// out-level them (#838), lifting the gathering hour there (2.4x at level 500).
+export const SONGBIRD_XP_MULT = [[1, 720], [10, 740], [30, 1000], [45, 1800], [60, 1500], [99, 1300], [150, 2300], [200, 2200], [300, 3400], [500, 4700]];
 export function songbirdXpMult(lvl) {
   const t = SONGBIRD_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];

@@ -27,7 +27,9 @@ import { runSkillAction, unlockFx } from './skillunlocks.js';
 // skilling.js makeXpMult) and held past the last. Fitted with
 // `node tools/balance/hawkerxp.mjs --fit` so an hour of auto-serve at your
 // level pays the making skills' (and so gathering's) hour.
-export const HAWKER_XP_MULT = [[1, 200], [10, 195], [30, 200], [60, 250], [99, 240], [150, 360], [200, 580], [300, 990]];
+// From 99 up refitted (Dec 2026) after whole nodes grew likelier the more you
+// out-level them (#838), lifting the gathering hour there (2.4x at level 500).
+export const HAWKER_XP_MULT = [[1, 200], [10, 195], [30, 200], [60, 250], [99, 290], [150, 520], [200, 650], [300, 1000], [500, 2300]];
 export function hawkerXpMult(lvl) {
   const t = HAWKER_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];

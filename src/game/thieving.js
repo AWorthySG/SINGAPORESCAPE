@@ -27,7 +27,9 @@
 // with payTheft, and the skill guide's XP an hour (xprate.js) reads the tables.
 
 // [level, multiple] pairs, eased between on a log scale (as islandXpMult).
-export const THIEVING_XP_MULT = [[1, 22.5], [10, 28.6], [20, 31.8], [30, 20.8], [45, 35.7], [60, 34.8], [80, 36], [99, 34], [130, 51.3], [150, 51.6], [200, 52.4], [250, 50.9], [300, 53.3], [500, 53.5]];
+// From 99 up refitted (Dec 2026) after whole nodes grew likelier the more you
+// out-level them (#838), which lifted the gathering average there (2.4x at 500).
+export const THIEVING_XP_MULT = [[1, 22.5], [10, 28.6], [20, 31.8], [30, 20.8], [45, 35.7], [60, 34.8], [80, 36], [99, 40.6], [130, 44.1], [150, 50.6], [200, 55], [250, 53.1], [300, 55.5], [500, 129]];
 export const THIEF_COINS_PER_XP = [[1, 0.0444], [10, 0.0296], [30, 0.0166], [60, 0.0167], [99, 0.0733], [200, 0.0386], [500, 0.0188]];
 
 /** A table's multiple at `lvl`: flat below its first level and past its last,

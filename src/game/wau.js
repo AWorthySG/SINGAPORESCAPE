@@ -27,7 +27,9 @@ const SKILL = 'wau';
 // between the listed levels on a log scale and held past the last. Fitted with
 // `node tools/balance/wauxp.mjs --fit` so an hour of auto fly at the best field
 // and kite your level allows pays the gathering (and making) skills' hour.
-export const WAU_FLY_MULT = [[1, 840], [10, 870], [30, 960], [45, 1800], [60, 1500], [99, 1500], [150, 1900], [200, 2500], [300, 3500], [500, 2500]];
+// From 99 up refitted (Dec 2026) after whole nodes grew likelier the more you
+// out-level them (#838), lifting the gathering hour there (2.4x at level 500).
+export const WAU_FLY_MULT = [[1, 840], [10, 870], [30, 960], [45, 1800], [60, 1500], [99, 1800], [150, 2700], [200, 2800], [300, 3500], [500, 6000]];
 export function wauFlyMult(lvl) {
   const t = WAU_FLY_MULT;
   if (lvl <= t[0][0]) return t[0][1];

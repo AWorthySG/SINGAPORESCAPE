@@ -164,9 +164,12 @@ test('auto fly launches again as each kite lands, catches two gusts of three, an
   assert.equal(g.inventory.count('wau_kucing'), 1, 'the first kite is worn out');
   assert.match(g.autoGatherStatus(), /fly|Kites/i);
   // Two gusts of three: the auto flight's pay.
+  // (Its pay is worked out at the level it lands at, before its XP: by here
+  // the flights have taken you to the 90s, and this one can level you up.)
   const xp0 = g.skills.xp.wau, f0 = g.wau.flights;
+  const want = g.skills.xpAtLevel('wau', g.wau.flightXp('wau_kucing', 2));
   run(g, FLIGHT_TICKS);
-  if (g.wau.flights > f0) assert.ok(Math.abs((g.skills.xp.wau - xp0) - g.skills.xpAtLevel('wau', g.wau.flightXp('wau_kucing', 2))) < 1e-6);
+  if (g.wau.flights > f0) assert.ok(Math.abs((g.skills.xp.wau - xp0) - want) < 1e-6);
   // The sky kite draws while it flies.
   assert.doesNotThrow(() => drawSkyKite(ctx, g, 0, 0, 500));
 });

@@ -38,7 +38,9 @@ const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // at the Botanic orchid house at your level, auto gather on and your best
 // seedlings in the pack, pays the gathering skills' hour (Mining, Woodcutting
 // and Fishing at their best).
-export const ORCHID_XP_MULT = [[1, 140], [10, 160], [30, 220], [45, 430], [60, 400], [99, 320], [150, 470], [200, 830], [300, 1500], [500, 930], [700, 740]];
+// From 99 up refitted (Dec 2026) after whole nodes grew likelier the more you
+// out-level them (#838), lifting the gathering hour there (2.4x at level 500).
+export const ORCHID_XP_MULT = [[1, 140], [10, 160], [30, 220], [45, 430], [60, 400], [99, 390], [150, 680], [200, 910], [300, 1500], [500, 2300], [700, 2100]];
 export function orchidXpMult(lvl) {
   const t = ORCHID_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];
