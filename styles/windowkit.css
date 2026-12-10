@@ -1,0 +1,528 @@
+/* The window kit (December 2026): every pop-up window (#modal-window) and the
+   command search in the dock's new look, to match the Combat, Journal and
+   Settings tabs and the Objective card (combatpanel.css, journalpanel.css,
+   settingspanel.css, dock.css, objectivecard.css):
+   - the frame is a cream card with a 2px navy ink edge, 16px corners and a
+     soft shadow, under a petrol title strip with cream lettering; the close
+     is a cream round button with a navy ×;
+   - inside a window the older kit's tokens are re-pointed (as heritage.css
+     does for the class picker), so the A-Worthy red (--aw-accent) that drew
+     chosen chips, Go buttons and the keyboard ring becomes petrol, and white
+     cards become cream;
+   - shared controls: Go (.wm-go) is a mint pill; chips and tabs are cream
+     pills with the chosen one petrol; text boxes and drop-downs are cream
+     pills with a navy edge; a <summary> is a cream row with a chevron that
+     turns when it opens; quantity buttons are round cream buttons;
+   - keyboard focus is a mint ring with a thin navy line round it, so it reads
+     on cream and on petrol alike (it was a red box round the whole window).
+   Then a few small touches for the one-off windows built only from the kit
+   (Auto Battle, the Objective picker, the Quick bar, Perks, Gear loadouts).
+   The bank, shops, Codex, skill guides, maps, dialogue and the side panel's
+   views have sheets of their own, which load after this one.
+   Rules for the shared controls sit under :where(#game-root #modal-window), so
+   they count as a plain class: they win over the older sheets' plain-class
+   rules by coming later, while an older rule that names its window (a Boss
+   Finder "danger" Go, the atlas's Go, a Mastery mode button) keeps its colour.
+   The frame and focus rules name the ids, to win over hud-panels.css,
+   heritage.css and compact.css. */
+#game-root {
+  --wk-ink: #14202b;
+  --wk-cream: #fbf0de;
+  --wk-cream-hi: #fffaf0;
+  --wk-hover: #fff6e4;
+  --wk-petrol: #1f4a4f;
+  --wk-petrol-dk: #183c40;
+  --wk-strip: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--wk-petrol) 58%, var(--wk-petrol-dk));
+  --wk-mint: #8fdcac;
+  --wk-mint-hi: #a9e7c0;
+  --wk-mint-soft: #e4f3e9;
+  --wk-mint-edge: #3f9f69;
+  --wk-muted: #56656b;
+  --wk-line: rgb(20 32 43 / 16%);
+  --wk-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+  --wk-pill-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  --wk-frame-shadow: 0 4px 0 rgb(20 32 43 / 22%), 0 18px 40px -12px rgb(20 32 43 / 48%);
+  /* The focus ring: a mint band with a thin navy line outside it. */
+  --wk-ring-band: 0 0 0 3px var(--wk-mint);
+}
+
+/* ---------- The older kit's tokens, re-pointed inside a window ---------- */
+/* Same weight as heritage.css's class-picker palette, which outranks this
+   one (it adds :has()), so the class picker keeps its evening greens. Status
+   colours (--st-bad, --danger) are worked out at the page's root, so "short"
+   and "can't" text stays red. */
+#game-root #modal-window {
+  --aw-ink: var(--wk-ink);
+  --aw-text: var(--wk-ink);
+  --aw-text-sec: var(--wk-muted);
+  --aw-card: var(--wk-cream);
+  --aw-hover: var(--wk-hover);
+  --aw-accent: var(--wk-petrol);
+  --aw-accent-dk: var(--wk-petrol-dk);
+  --aw-accent-bg: var(--wk-mint-soft);
+  --shadow-primary: 0 3px 0 var(--wk-petrol-dk);
+  --ui-card: var(--wk-cream);
+  --ui-line: var(--wk-ink);
+}
+/* Words that warn ("10 stones" you lack, a downgrade, a weaker enchant)
+   pointed at the A-Worthy red: they keep a warning colour. */
+:where(#game-root #modal-window) :is(.short, .refine-out.downgrade, .refine-out.broken, .ench-verdict.weaker) { color: var(--st-bad); }
+
+/* ---------- The frame ---------- */
+/* The window and its closing copy (uifx.js lays a still copy, .modal-ghost,
+   over the game while the window sinks away). */
+#game-root :is(#modal-overlay, .modal-ghost) > #modal-window {
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-cream-hi);
+  box-shadow: var(--wk-frame-shadow);
+}
+/* The painted frame's inner line and corner leaves (main.css) belong to the
+   older look; the ink edge is the frame now. */
+#game-root #modal-window::after { content: none; }
+/* Phones: the window is a sheet rising from the bottom edge. */
+@media (pointer: coarse) and (max-width: 540px) {
+  #game-root :is(#modal-overlay, .modal-ghost) > #modal-window {
+    border-bottom: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px -8px rgb(20 32 43 / 40%);
+  }
+}
+
+/* The title strip: petrol with cream lettering, a navy line under it. */
+#game-root #modal-window #modal-title {
+  border-bottom: 2px solid var(--wk-ink);
+  background: var(--wk-strip);
+  color: #fff3df;
+  text-shadow: 0 1px 0 rgb(20 32 43 / 45%);
+  box-shadow: none;
+}
+#game-root #modal-window .sheet-handle::before { background-color: var(--wk-petrol); }
+
+/* Close: a cream round button with a navy ×, drawn in CSS so it is the same
+   on every system (the painted red badge and the ✕ glyph stand down). */
+#game-root #modal-window #modal-close {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 50%;
+  background: var(--wk-cream) none;
+  color: var(--wk-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 40%);
+  filter: none;
+  translate: none;
+}
+#game-root #modal-window #modal-close > :is(.x-art, .gl) { display: none; }
+#game-root #modal-window #modal-close::before,
+#game-root #modal-window #modal-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  translate: -50% -50%;
+  rotate: 45deg;
+}
+#game-root #modal-window #modal-close::after { rotate: -45deg; }
+@media (hover: hover) {
+  #game-root #modal-window #modal-close:hover { background: var(--wk-hover); translate: 0 -1px; box-shadow: 0 3px 0 rgb(20 32 43 / 40%); }
+}
+#game-root #modal-window #modal-close:active { translate: 0 2px; box-shadow: none; }
+/* With a mouse, both sit in the middle of a one-line title strip (a short
+   browser window keeps the smaller strip, and their places, of main.css). */
+@media (pointer: fine) and (min-height: 476px) {
+  #game-root #modal-window #modal-close { top: 20px; right: 14px; }
+  #game-root #modal-window #modal-back { top: 19px; left: 14px; }
+}
+@media (pointer: coarse) {
+  #game-root #modal-window #modal-close { width: 44px; height: 44px; }
+  #game-root #modal-window #modal-close::before,
+  #game-root #modal-window #modal-close::after { height: 3px; }
+}
+/* A phone's sheet: on the strip under the drag handle, not across it. */
+@media (pointer: coarse) and (max-width: 540px) {
+  #game-root #modal-window #modal-close { top: 25px; }
+}
+
+/* Back: a cream pill on the strip. */
+#game-root #modal-window #modal-back {
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  padding: 0 12px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 40%);
+  font-weight: 900;
+}
+@media (hover: hover) {
+  #game-root #modal-window #modal-back:hover { background: var(--wk-hover); }
+}
+#game-root #modal-window #modal-back:active { translate: 0 2px; box-shadow: none; }
+
+/* ---------- Keyboard focus: one mint ring ---------- */
+/* A mint band with a thin navy line outside it, on every control in a window.
+   The window itself (focused as it opens, so Tab starts inside it) wears the
+   same ring round its frame instead of the red box. */
+#game-root #modal-window :focus-visible {
+  outline: 2px solid var(--wk-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band);
+}
+#game-root #modal-overlay > #modal-window:focus-visible {
+  outline: 2px solid var(--wk-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band), var(--wk-frame-shadow);
+}
+/* A text box shows its ring whenever it has the caret (a click or tap too),
+   so there it is the mint band round its own navy edge; the see-through
+   outline still draws in the system's high-contrast colours. */
+#game-root #modal-window :is(input:is([type="text"], [type="search"], [type="number"], :not([type])), textarea):focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--wk-ring-band);
+}
+/* The strip is petrol: there the band is the ring and the navy line steps in. */
+#game-root #modal-window :is(#modal-close, #modal-back):focus-visible { outline-color: var(--wk-mint); outline-offset: 2px; box-shadow: none; }
+
+/* ---------- Go and other actions: mint pills ---------- */
+:where(#game-root #modal-window) .wm-go {
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+  box-shadow: 0 2px 0 var(--wk-ink);
+  font-weight: 900;
+  text-shadow: none;
+}
+@media (hover: hover) {
+  :where(#game-root #modal-window) .wm-go:not(.ride, .bounty, .danger, .cx-map):hover:not(:disabled) {
+    background: var(--wk-mint-hi);
+    box-shadow: 0 3px 0 var(--wk-ink);
+  }
+}
+:where(#game-root #modal-window) .wm-go:active:not(:disabled) { translate: 0 2px; box-shadow: none; }
+/* A Go's secondary partner ("Map" beside it) is cream. */
+:where(#game-root #modal-window) .wm-go.cx-map { background: var(--wk-cream-hi); }
+@media (hover: hover) {
+  :where(#game-root #modal-window) .wm-go.cx-map:hover:not(:disabled) { background: var(--wk-hover); }
+}
+/* Ride, bounty and danger keep their own colours (sky, violet, red) on the
+   new pill, with white lettering. */
+:where(#game-root #modal-window) .wm-go:is(.ride, .bounty, .danger) { color: var(--aw-white); }
+
+/* ---------- Chips and tabs: cream pills, the chosen one petrol ---------- */
+:where(#game-root #modal-window) :is(.sgx-chip, .gear-tab, .as-opt, .cx-filter-chip, .cx-view) {
+  max-width: 100%;   /* a long label wraps rather than running past a phone's window */
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  font-weight: 900;
+}
+@media (hover: hover) {
+  :where(#game-root #modal-window) :is(.sgx-chip:not(.on), .gear-tab:not(.active), .as-opt:not(.active), .cx-filter-chip:not(.set, .open, [aria-pressed="true"]), .cx-view:not(.active)):hover:not(:disabled) {
+    background: var(--wk-hover);
+  }
+}
+:where(#game-root #modal-window) :is(.sgx-chip.on, .gear-tab.active, .as-opt.active, .cx-filter-chip:is(.set, .open, [aria-pressed="true"]), .cx-view.active) {
+  border-color: var(--wk-ink);
+  background: var(--wk-petrol);
+  color: var(--wk-cream);
+  box-shadow: 0 2px 0 var(--wk-ink);
+}
+:where(#game-root #modal-window) :is(.sgx-chip, .gear-tab, .as-opt, .cx-filter-chip, .cx-view):active:not(:disabled) { translate: 0 2px; box-shadow: none; }
+/* The Filters chip's count: a cream badge on the petrol chip. */
+:where(#game-root #modal-window) .cx-filter-chip b { background: var(--wk-petrol); color: var(--wk-cream); }
+:where(#game-root #modal-window) .cx-filter-chip:is(.set, .open, [aria-pressed="true"]) b { background: var(--wk-cream); color: var(--wk-petrol); }
+/* The Codex's view switch: separate pills in a row, as the panels' sub-tabs. */
+:where(#game-root #modal-window) .cx-switch { gap: 6px; padding: 0; border: 0; background: none; }
+/* A gear button that runs something (Improve all, Feed all, the Improve
+   window's go) is an action, so it is mint rather than "chosen" petrol. */
+:where(#game-root #modal-window) .gear-tab.active:is(.smart-go, .improve-open, .feed-all) {
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+}
+@media (hover: hover) {
+  :where(#game-root #modal-window) .gear-tab.active:is(.smart-go, .improve-open, .feed-all):hover:not(:disabled) { background: var(--wk-mint-hi); }
+}
+
+/* ---------- Quantity buttons: round cream buttons ---------- */
+/* The bank's, shops' and benches' amount choosers (trade.css) and the
+   Offer / 10 / All rows (Mastery feeding, the Offering Shrine, Dismantle). */
+#game-root #modal-window :is(.trade-chips button, .qty-btns .gear-tab) {
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+}
+/* As wide as it is tall, so "1" and "5" are round and "All" a pill. */
+#game-root #modal-window .trade-chips button { min-width: calc(1.2em + 13px); }
+#game-root #modal-window .qty-btns .gear-tab { min-width: 2.2em; }
+#game-root #modal-window .trade-chips button[aria-pressed="true"] {
+  border-color: var(--wk-ink);
+  background: var(--wk-petrol);
+  color: var(--wk-cream);
+  box-shadow: 0 2px 0 var(--wk-ink);
+}
+#game-root #modal-window :is(.trade-chips button, .qty-btns .gear-tab):active:not(:disabled) { translate: 0 2px; box-shadow: none; }
+@media (hover: hover) {
+  #game-root #modal-window :is(.trade-chips button:not([aria-pressed="true"]), .qty-btns .gear-tab):hover:not(:disabled) { background: var(--wk-hover); }
+}
+
+/* ---------- Text boxes and drop-downs: cream pills with a navy edge ---------- */
+#game-root #modal-window :is(input:is([type="text"], [type="search"], [type="number"], :not([type])), select) {
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background-color: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 8%);
+  font-weight: 700;
+}
+#game-root #modal-window input:is([type="text"], [type="search"], [type="number"], :not([type])) { padding-inline: .6em; }
+#game-root #modal-window input::placeholder { color: var(--wk-muted); opacity: 1; }
+/* A drop-down draws its own navy chevron, so it matches on every system. */
+#game-root #modal-window select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: .15em 1.7em .15em .6em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%2314202b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .6em center;
+  background-size: .62em auto;
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-window textarea {
+  border: 2px solid var(--wk-ink);
+  border-radius: 12px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+}
+/* The older sun ring on a clicked text box gives way to the mint ring above. */
+#game-root #modal-window :is(input, select, textarea):focus:not(:focus-visible) { outline: none; box-shadow: inset 0 2px 0 rgb(20 32 43 / 8%); }
+
+/* ---------- One chevron for rows that open something ---------- */
+/* Drawn with two borders rather than a "›" glyph, so it is the same weight
+   and height on every system. It points right, and down once a fold opens. */
+:where(#game-root #modal-window) details:not(.smart-run, .recipe-info) > summary:not([class])::after,
+#game-root #modal-window .objective-choices button::after,
+#game-root #cmd-search .cs-codex::after {
+  content: "";
+  flex: none;
+  width: max(.4em, 7px);
+  height: max(.4em, 7px);
+  margin-inline: auto .35em;
+  border: solid var(--wk-petrol);
+  border-width: 0 max(.12em, 2px) max(.12em, 2px) 0;
+  rotate: -45deg;
+  transition: rotate .15s ease;
+}
+
+/* ---------- Folding sections: cream rows with a chevron ---------- */
+/* Plain <summary> rows only: one with a class of its own (the gear page's
+   item plates) keeps its look, as do the Improve window's cards and a
+   recipe's small "info" fold, which are folding cards already. */
+:where(#game-root #modal-window) details:not(.smart-run, .recipe-info) > summary:not([class]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 12px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  font-weight: 900;
+  list-style: none;
+  cursor: var(--cur-pointer);
+}
+:where(#game-root #modal-window) details:not(.smart-run, .recipe-info) > summary:not([class])::-webkit-details-marker { display: none; }
+:where(#game-root #modal-window) details[open]:not(.smart-run, .recipe-info) > summary:not([class]) { margin-bottom: 8px; }
+:where(#game-root #modal-window) details[open]:not(.smart-run, .recipe-info) > summary:not([class])::after { rotate: 45deg; }
+@media (hover: hover) {
+  :where(#game-root #modal-window) details:not(.smart-run, .recipe-info) > summary:not([class]):hover { background: var(--wk-hover); }
+}
+@media (pointer: coarse) {
+  :where(#game-root #modal-window) details:not(.smart-run, .recipe-info) > summary:not([class]) { min-height: 44px; }
+}
+
+/* ---------- Small touches for the one-off windows ---------- */
+/* Auto Battle settings: each setting a cream card, its choices the chips above. */
+:where(#game-root #modal-window) .auto-set-row {
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-shadow);
+}
+:where(#game-root #modal-window) .as-head b { font-weight: 900; }
+
+/* The Objective picker: each objective a cream card with a chevron, the
+   tracked one petrol. */
+#game-root #modal-window .objective-choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-shadow);
+  font-weight: 800;
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-window .objective-choices button[aria-pressed="true"] {
+  background: var(--wk-petrol);
+  color: var(--wk-cream);
+}
+#game-root #modal-window .objective-choices button[aria-pressed="true"]::after { border-color: var(--wk-mint); }
+@media (hover: hover) {
+  #game-root #modal-window .objective-choices button:not([aria-pressed="true"]):hover { background: var(--wk-hover); }
+}
+#game-root #modal-window .objective-choices button:active { translate: 0 2px; box-shadow: none; }
+
+/* The Quick bar: each slot's number in a small square key, and the slot's
+   drop-down wide enough for its longest choice (it shares the bank search's
+   class, which holds it to 180px). */
+:where(#game-root #modal-window) .qb-edit-row select { max-width: min(100%, 15em); }
+:where(#game-root #modal-window) .qb-edit-row > b {
+  display: grid;
+  place-items: center;
+  min-width: 1.45em;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 6px;
+  background: var(--wk-cream-hi);
+  box-shadow: 0 1.5px 0 var(--wk-ink);
+  font-size: .8em;
+  font-weight: 900;
+  line-height: 1.4;
+}
+:where(#game-root #modal-window) .qb-edit-row { grid-template-columns: 32px auto 1fr; }
+
+/* Perks: an earned perk is a cream card with its rank in a mint badge. */
+:where(#game-root #modal-window) .perk-row.owned { border: 2px solid var(--wk-ink); border-radius: 14px; background: var(--wk-cream); box-shadow: var(--wk-shadow); }
+:where(#game-root #modal-window) .perk-row.owned .perk-rank { border-color: var(--wk-ink); background: var(--wk-mint); color: var(--wk-ink); }
+:where(#game-root #modal-window) .perk-row .perk-text b { font-weight: 900; }
+/* Class skills and perks: the key letters in small square keys. */
+:where(#game-root #modal-window) .cb-perks-panel kbd {
+  display: inline-block;
+  min-width: 1.45em;
+  margin-inline-end: 4px;
+  padding: 0 .2em;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 5px;
+  background: var(--wk-cream-hi);
+  box-shadow: 0 1.5px 0 var(--wk-ink);
+  color: var(--wk-ink);
+  font: 900 .8em / 1.35 var(--font);
+  text-align: center;
+}
+:where(#game-root #modal-window) .cb-perks-panel .cp-head b { font-weight: 900; }
+
+/* Gear loadouts: a cream card; the saved sets are chips (the chosen one
+   petrol) and Save / Apply, the window's actions, are mint pills. */
+:where(#game-root #modal-window) .saved-setup.loadouts {
+  padding: 10px 12px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-shadow);
+}
+#game-root #modal-window .loadouts :is(.saved-setup-actions > button, .saved-setup-list > button) {
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  font-weight: 900;
+}
+#game-root #modal-window .loadouts .saved-setup-actions > button:first-of-type { border-width: 2px; background: var(--wk-mint); box-shadow: 0 2px 0 var(--wk-ink); }
+#game-root #modal-window .loadouts .saved-setup-list > button[aria-pressed="true"] { background: var(--wk-petrol); color: var(--wk-cream); box-shadow: 0 2px 0 var(--wk-ink); }
+#game-root #modal-window .loadouts button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Command search (cmdsearch.js) ---------- */
+/* A cream card with an ink edge; the chosen row mint; Do it a mint pill and
+   Codex a cream one; the keys along a quiet footer. */
+#game-root #cmd-search { background: rgb(20 32 43 / 30%); }
+#game-root #cmd-search .cs-box {
+  border: 2px solid var(--wk-ink);
+  border-radius: 16px;
+  background: var(--wk-cream-hi);
+  box-shadow: var(--wk-frame-shadow);
+  color: var(--wk-ink);
+}
+#game-root #cmd-search .cs-input {
+  margin: 10px 10px 8px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 8%);
+}
+#game-root #cmd-search .cs-input::placeholder { color: var(--wk-muted); opacity: 1; }
+#game-root #cmd-search .cs-input:focus { outline: none; box-shadow: inset 0 2px 0 rgb(20 32 43 / 8%); }
+#game-root #cmd-search .cs-input:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--wk-ring-band); }
+#game-root #cmd-search .cs-list { padding: 0 10px 6px; }
+#game-root #cmd-search .cs-row {
+  margin-bottom: 4px;
+  padding: 6px 8px 6px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+}
+#game-root #cmd-search .cs-row:hover { background: var(--wk-cream); border-color: var(--wk-line); box-shadow: none; }
+#game-root #cmd-search .cs-row.sel {
+  border-color: var(--wk-mint-edge);
+  background: var(--wk-mint-soft);
+  box-shadow: inset 4px 0 0 var(--wk-mint-edge);
+}
+#game-root #cmd-search .cs-text b { color: var(--wk-ink); font-weight: 900; }
+#game-root #cmd-search .cs-text small { color: var(--wk-muted); opacity: 1; font-weight: 700; }
+#game-root #cmd-search :is(.cs-main, .cs-alt) {
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  box-shadow: 0 2px 0 var(--wk-ink);
+  color: var(--wk-ink);
+  font-weight: 900;
+}
+#game-root #cmd-search .cs-main { background: var(--wk-mint); }
+#game-root #cmd-search .cs-alt { background: var(--wk-cream); }
+@media (hover: hover) {
+  #game-root #cmd-search .cs-main:hover { background: var(--wk-mint-hi); }
+  #game-root #cmd-search .cs-alt:hover { background: var(--wk-hover); }
+}
+#game-root #cmd-search :is(.cs-main, .cs-alt):active { translate: 0 2px; box-shadow: none; }
+/* "Search the Codex for …": a cream row with a chevron, last in the list. */
+#game-root #cmd-search .cs-codex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 12px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  font-weight: 900;
+}
+#game-root #cmd-search .cs-codex:hover { background: var(--wk-hover); }
+#game-root #cmd-search .cs-empty { color: var(--wk-muted); opacity: 1; font-weight: 700; }
+#game-root #cmd-search .cs-hint {
+  padding: 7px 14px 9px;
+  border-top: 1.5px solid var(--wk-line);
+  background: var(--wk-cream);
+  color: var(--wk-muted);
+  opacity: 1;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+#game-root #cmd-search .cs-box:focus-visible { outline: 2px solid var(--wk-ink); outline-offset: 3px; box-shadow: var(--wk-ring-band), var(--wk-frame-shadow); }
+#game-root #cmd-search :is(.cs-row, .cs-main, .cs-alt, .cs-codex):focus-visible {
+  outline: 2px solid var(--wk-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band);
+}
