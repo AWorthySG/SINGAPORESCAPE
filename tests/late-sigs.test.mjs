@@ -47,7 +47,8 @@ test('each new late weapon exists for its class and weapon type, drops from its 
     assert.equal(sigDropsFor(a.boss)[0].id, sigIdFor(a.boss), `${a.boss} still drops its own weapon first`);
     assert.ok(sigDropsFor(a.boss).some((s) => s.id === a.id), `${a.boss} drops ${a.id}`);
     // Its own sticker file (a recoloured copy of an earlier one for its class until IC-60 is painted).
-    assert.equal(itemArtSrc(a.id), `assets/icons/item-${a.id}.webp`, `${a.id} has its own sticker`);
+    // Repainted ones load with a ?v= revision, which is still the same file.
+    assert.equal(itemArtSrc(a.id).split('?')[0], `assets/icons/item-${a.id}.webp`, `${a.id} has its own sticker`);
   }
 });
 

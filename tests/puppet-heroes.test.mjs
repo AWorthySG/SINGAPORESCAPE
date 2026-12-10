@@ -48,14 +48,16 @@ test('every playable class draws its mascot on both facings and while using a to
       return srcs;
     };
     const facing = { dx: 0, dy: -1 };
+    // Repainted mascots (the Dancer's hair, the Founder's hoodie) load with a ?v= revision.
+    const has = (srcs, src) => srcs.some((s) => s.split('?')[0] === src);
     for (const { id } of CLASSES) {
       const front = drawn(id);
       const rear = drawn(id, { facing });
-      assert.ok(front.includes(mascotBodySrc(id)), id);
-      assert.ok(rear.includes(mascotBodySrc(id, true)), id);
+      assert.ok(has(front, mascotBodySrc(id)), id);
+      assert.ok(has(rear, mascotBodySrc(id, true)), id);
       const anim = sampleHeroClip('woodcut', 0.5, { tool: 'bronze_axe', jobClass: id, low: true });
       const work = drawn(id, { facing, anim });
-      assert.ok(work.includes(mascotBodySrc(id)), id);
+      assert.ok(has(work, mascotBodySrc(id)), id);
       assert.ok(work.some((s) => s.endsWith('/item-bronze_axe.webp')), id);
       assert.ok(work.every((s) => !/\/(rig|anim|puppet)\//.test(s)), id);
       if (id === 'fisher') {

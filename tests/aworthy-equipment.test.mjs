@@ -40,7 +40,8 @@ test('every class has both final-tier weapon types and five compatible armour pi
     assert.match(name, /^A-Worthy /);
     assert.ok(Object.values(equip.req).every((lvl) => lvl === AWORTHY_WEAR_LEVEL));
     assert.ok(hasIcon(id));
-    const art = itemArtSrc(id);
+    // Repainted stickers load with a ?v= revision; the file is still their own.
+    const art = itemArtSrc(id).split('?')[0];
     assert.equal(art, `assets/icons/item-${id}.webp`);
     assert.ok(existsSync(new URL(`../${art}`, import.meta.url)));
     const { base, group } = entry(id), old = getItem(base).equip;

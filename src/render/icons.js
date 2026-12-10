@@ -1119,7 +1119,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const [id, it] of Object.entries(ITEMS)) {
     const profession = PROFESSIONS.find(({ weapon }) => weapon === it.equip?.weaponType);
     if (!profession) continue;
-    ITEM_ART.add(id);
+    // A job weapon that names a sticker to borrow (`artFrom`, the Rhu surf rod)
+    // has no painting of its own yet, so it keeps the tinted one.
+    if (!it.artFrom) ITEM_ART.add(id);
     if (it.signature && PROFESSION_BY_ID[it.signature.classId]) SIG_ART.add(id);
     I[id] ||= I[profession.style === 'magic' ? 'staff' : profession.style === 'ranged' ? 'fishing_rod' : 'bronze_mace'];
   }
