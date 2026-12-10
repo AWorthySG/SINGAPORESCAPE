@@ -5,6 +5,10 @@ import { quickUseChoice, quickUse } from '../game/quickuse.js';
 import { itemIconSVG, glyphArtHTML } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { getItem } from '../data/items.js';
+import { questObjectiveAmount } from './questjournal.js';
+import { districtArtwork } from '../data/districtVisuals.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------------- Interact caption ----------------
 // "Chop down Oak tree" is too long for a thumb-sized button: verbs lose their
@@ -58,8 +62,55 @@ export function trackerHTML(rows, folded, { selected = 0, starter = false } = {}
     + (folded ? `${rows.length} objective${rows.length === 1 ? '' : 's'}` : 'Objective') + '</span>'
     + `<span class="trk-chev" aria-hidden="true">${glyphArtHTML('ui-collapse', folded ? '&#9656;' : '&#9662;', 14)}</span></button>`;
   if (folded) return head;
-  const more = rows.length > 1 ? '<button type="button" class="trk-more" aria-haspopup="dialog" aria-label="Switch tracked objective">Switch</button>' : '';
+  // data-more: how many others wait behind Switch, shown as a "+N" badge.
+  const more = rows.length > 1 ? `<button type="button" class="trk-more" data-more="${rows.length - 1}" aria-haspopup="dialog" aria-label="Switch tracked objective">Switch</button>` : '';
   return `${head}${more}<div id="tracked-objectives" class="trk-rows">${rows[selected] || rows[0]}</div>`;
+}
+
+/** A progress line split for the objective card: the step it is on, and the
+ *  count that fills its meter. "Lesson 4/6: Smithing — 0/3" gives the step
+ *  "Lesson 4/6: Smithing" and the count "0/3"; "5/8 rats" is all count; a line
+ *  with nothing to count ("Talk to Aziz") is all step. */
+export function objectiveProgress(text) {
+  const s = String(text ?? '').trim();
+  const amount = questObjectiveAmount(s);
+  if (!amount) return { step: s, count: '', amount: null };
+  // The count starts at the first fraction after any step number (as the journal reads it).
+  const lead = /^(?:Step|Lesson)\s+\d+\/\d+\b/i.exec(s)?.[0].length || 0;
+  const at = lead + s.slice(lead).search(/-?\d[\d,]*\s*\/\s*\d/);
+  return { step: s.slice(0, at).replace(/[\s:·—–-]+$/, ''), count: s.slice(at), amount };
+}
+
+/** The mint meter under an objective: how much of `need` is done. */
+export function objectiveMeterHTML(have, need) {
+  if (!(need > 0)) return '';
+  const pct = Math.round(Math.min(Math.max(have / need, 0), 1) * 100);
+  return `<span class="trk-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
+}
+
+/** One objective on the card (styles/objectivecard.css): a painted tile, the
+ *  name in bold and, under it, the step in muted type and a mint meter with
+ *  its count in a pill. `ic` names the tile's kind (trk-quest, trk-bounty),
+ *  `art` is its picture and `after` sits at the end of the name's line (the
+ *  pointer to a target: the meter's line has no room for it on a phone). */
+export function objectiveRowHTML({ ic = '', art = '', tile = '', name, progress = '', after = '', ready = false }) {
+  const { step, count, amount } = objectiveProgress(progress);
+  const done = amount && amount.have >= amount.need;
+  const sub = (step ? `<span class="trk-step">${esc(step)}</span>` : '')
+    + (amount ? objectiveMeterHTML(amount.have, amount.need) : '')
+    + (count ? `<span class="trk-prog${done ? ' done' : ''}">${esc(count)}</span>` : '');
+  const top = `<span class="trk-top"><b class="trk-name">${esc(name)}</b>${after ? `<span class="trk-where">${after}</span>` : ''}</span>`;
+  return `<div class="trk-row trk-card${ready ? ' trk-ready' : ''}"><span class="trk-ic ${ic}" aria-hidden="true"${tile}>${art}</span>`
+    + `<span class="trk-main">${top}${sub ? `<span class="trk-sub">${sub}</span>` : ''}</span></div>`;
+}
+
+/** A quest's row: its district's painting once you have been there (the
+ *  journal's rule), else the quest scroll; "ready" when only a hand-in is left. */
+export function questTrackerRow(game, quest, progress, guide) {
+  const d = game.zonesVisited?.has?.(quest.region) ? districtArtwork(quest.region) : null;
+  const art = d ? `<img src="${esc(d.src)}" alt="" width="24" height="24" decoding="async">` : glyphArtHTML('ui-auto-quest', '!', 24);
+  const ready = guide?.kind === 'npc' && /^(Hand in|Report (back )?to)\b/i.test(guide.text || '');
+  return objectiveRowHTML({ ic: 'trk-quest', art, tile: d ? ` style="--district-paper:${esc(d.paper)}"` : '', name: quest.name, progress, ready });
 }
 
 /** True when the shop's sell side (your pack) is small beside its stock, so

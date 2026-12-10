@@ -1,0 +1,399 @@
+/* The Objective card (top left: #quest-tracker; ui.js renderTracker and
+   hudease.js trackerHTML) in the dock's new look (December 2026), to match
+   the Combat, Journal and Settings tabs: a cream card with a navy ink edge
+   and a soft shadow; a petrol header strip with the painted map, "Objective"
+   and the fold chevron; the objective's painted tile and bold navy name, its
+   step in muted type, a mint meter with the count in a small pill; Go as the
+   Journal's mint pill and Switch as a small cream pill with a "+N" badge.
+   It loads last and repeats #game-root #quest-tracker, so its rules win over
+   the older ones (main.css, compact.css, hud-information.css, hud-panels.css,
+   trade.css, bossfinder.css). Sizes are the HUD's: the desktop card is
+   zoomed whole (hud-panels.css), so nothing here needs a desktop size. */
+#game-root #quest-tracker {
+  --oc-ink: #14202b;
+  --oc-cream: #fbf0de;
+  --oc-cream-hi: #fffaf0;
+  --oc-petrol: #1f4a4f;
+  --oc-strip: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--oc-petrol) 58%, #183c40);
+  --oc-mint: #8fdcac;
+  --oc-mint-hi: #a9e7c0;
+  --oc-mint-soft: #e4f3e9;
+  --oc-gold: #f5c451;
+  --oc-gold-soft: #fde9b6;
+  --oc-rose-soft: #fbe1da;
+  --oc-muted: #56656b;
+  --oc-line: rgb(20 32 43 / 16%);
+  gap: 0 6px;
+  padding: 0 0 7px;
+  border: 2px solid var(--oc-ink);
+  border-radius: 14px;
+  background: var(--oc-cream);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 22%), 0 6px 14px rgb(20 32 43 / 12%);
+  color: var(--oc-ink);
+}
+
+/* ---------- The header strip: map, "Objective", Switch and the chevron ---------- */
+/* The strip is the card's own ::before, laid in the header row under the
+   fold and Switch buttons, so it runs edge to edge whichever of them show. */
+#game-root #quest-tracker::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  border-bottom: 1.5px solid var(--oc-ink);
+  border-radius: 12px 12px 0 0;
+  background: var(--oc-strip);
+}
+#game-root #quest-tracker:is(.folded, .starter-objective)::before { content: none; }
+#game-root #quest-tracker .trk-fold {
+  min-height: 26px;
+  gap: 6px;
+  padding: 3px 5px 3px 7px;
+  color: var(--oc-cream);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+}
+#game-root #quest-tracker .trk-head { gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game-root #quest-tracker .trk-head .trk-head-ic {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 0 rgb(20 32 43 / 45%));
+  rotate: none;   /* compact.css turns a folded control's pictures; the map stays upright */
+}
+/* The chevron in a soft round button of its own. */
+#game-root #quest-tracker .trk-chev {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgb(251 240 222 / 16%);
+  color: var(--oc-cream);
+}
+#game-root #quest-tracker .trk-chev .gl-art { width: 13px; height: 13px; }
+@media (hover: hover) {
+  #game-root #quest-tracker .trk-fold:hover .trk-chev { background: rgb(251 240 222 / 30%); }
+}
+
+/* Switch: a small cream pill with the painted up-and-down arrows, and a mint
+   "+N" for the objectives waiting behind it. */
+#game-root #quest-tracker .trk-more {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+  margin: 0 5px 0 0;
+  padding: 1px 3px 1px 19px;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 999px;
+  background: var(--oc-cream-hi) url('../assets/icons/ui-sort.webp') no-repeat 3px 50% / 14px 14px;
+  box-shadow: 0 1.5px 0 var(--oc-ink);
+  color: var(--oc-ink);
+  font: 900 var(--fs-cap) / 1.15 var(--font);
+}
+#game-root #quest-tracker .trk-more:not([data-more]) { padding-inline-end: 7px; }
+#game-root #quest-tracker .trk-more[data-more]::after {
+  content: "+" attr(data-more);
+  min-width: 1.3em;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--oc-mint);
+  color: var(--oc-ink);
+  font: 900 var(--fs-badge, 9px) / 1.45 var(--font);
+  text-align: center;
+}
+@media (hover: hover) {
+  #game-root #quest-tracker .trk-more:hover { background-color: #fff6e4; }
+}
+
+/* ---------- Folded: one petrol pill, "N objectives" ---------- */
+#game-root #quest-tracker.folded {
+  padding: 0;
+  border-radius: 999px;
+  background: var(--oc-strip);
+}
+#game-root #quest-tracker.folded .trk-fold { padding: 3px 5px 3px 8px; color: var(--oc-cream); font-size: var(--fs-xs); }
+
+/* ---------- The objective rows ---------- */
+#game-root #quest-tracker .trk-rows { gap: 6px; margin: 7px 8px 0; }
+#game-root #quest-tracker .trk-row { line-height: 1.25; color: var(--oc-ink); }
+/* A tile for every row's icon: cream, navy edged, the glyph or picture centred. */
+#game-root #quest-tracker .trk-ic {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0 5px 0 0;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 7px;
+  background: var(--oc-cream-hi);
+  color: var(--oc-ink);
+  font: 900 12px / 1 var(--font);
+  text-align: center;
+  vertical-align: middle;
+}
+#game-root #quest-tracker .trk-ic :is(img, svg) { display: block; width: 16px; height: 16px; object-fit: contain; }
+#game-root #quest-tracker .trk-ic .gl { line-height: 1; }
+#game-root #quest-tracker :is(.trk-quest, .trk-bounty) { background: var(--oc-gold-soft); color: #8a5a00; }
+#game-root #quest-tracker .trk-pest { background: var(--oc-mint-soft); color: #1d6a43; }
+#game-root #quest-tracker .trk-slayer { background: var(--oc-rose-soft); color: #9a3f33; }
+#game-root #quest-tracker .trk-bossic { background: var(--oc-rose-soft); color: #9a3f33; }
+
+/* A quest or bounty (hudease.js objectiveRowHTML): the tile, the name in bold
+   and, under it, the step, then the meter with its count. */
+#game-root #quest-tracker .trk-row.trk-card { display: flex; align-items: center; gap: 7px; min-width: 0; }
+#game-root #quest-tracker .trk-card > .trk-ic {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 9px;
+  background-color: var(--district-paper, var(--oc-gold-soft));
+  font-size: 14px;
+}
+#game-root #quest-tracker .trk-card > .trk-ic :is(img, svg) { width: 22px; height: 22px; }
+/* A quest's tile wears the quest "!" as a small gold badge, a tick in mint
+   once only the hand-in is left. */
+#game-root #quest-tracker .trk-card > .trk-quest::after {
+  content: "!";
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 50%;
+  background: var(--oc-gold);
+  color: var(--oc-ink);
+  font: 900 9px / 11px var(--font);
+  text-align: center;
+}
+#game-root #quest-tracker .trk-ready > .trk-quest::after { content: "\2713"; background: var(--oc-mint); font-size: 8px; }
+#game-root #quest-tracker .trk-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+/* The name's line: the name, and a pointer to the target at its far end. */
+#game-root #quest-tracker .trk-top { display: flex; align-items: baseline; gap: 2px 6px; min-width: 0; }
+#game-root #quest-tracker .trk-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--oc-ink);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  overflow-wrap: break-word;
+}
+#game-root #quest-tracker .trk-where { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; font-size: var(--fs-cap); white-space: nowrap; }
+#game-root #quest-tracker .trk-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+#game-root #quest-tracker .trk-step {
+  flex: 1 0 100%;
+  color: var(--oc-muted);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+#game-root #quest-tracker .trk-meter {
+  flex: 1 1 36px;
+  min-width: 28px;
+  height: 7px;
+  overflow: hidden;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 999px;
+  background: var(--oc-cream-hi);
+}
+#game-root #quest-tracker .trk-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(var(--oc-mint-hi), var(--oc-mint));
+}
+/* Counts, buffs and statuses read as small pills: the count turns mint when it is met. */
+#game-root #quest-tracker :is(.trk-sub, .trk-row) > .trk-prog,
+#game-root #quest-tracker .trk-buff {
+  flex: none;
+  margin: 0;
+  padding: 0 6px;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 999px;
+  background: var(--oc-cream-hi);
+  color: var(--oc-ink);
+  opacity: 1;
+  font: 900 var(--fs-cap) / 1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #quest-tracker .trk-prog.done,
+#game-root #quest-tracker .trk-buff { background: var(--oc-mint); }
+#game-root #quest-tracker .trk-arrow { margin: 0; color: var(--oc-petrol); }
+#game-root #quest-tracker .trk-dist { margin: 0; color: var(--oc-muted); font-weight: 900; }
+#game-root #quest-tracker .trk-dist.here { color: #1d6a43; }
+
+/* The other rows (Slayer, contracts, gathering): tile, words and pills in a line. */
+#game-root #quest-tracker .trk-row:not(.trk-card, .trk-event, .trk-boss, .trk-next, .trk-craft-plan) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  font-weight: 800;
+}
+#game-root #quest-tracker .trk-row:not(.trk-card, .trk-event, .trk-boss, .trk-next, .trk-craft-plan) > .trk-ic { margin: 0 2px 0 0; }
+
+/* Next step, a pinned recipe and a tracked boss: rows on the card, not boxes in it. */
+#game-root #quest-tracker :is(.trk-next, .trk-craft-plan) {
+  flex-wrap: nowrap;
+  gap: 3px 7px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--oc-ink);
+  font: 800 var(--fs-sm) / 1.2 var(--font);
+}
+#game-root #quest-tracker .trk-next .trk-ic { background: var(--oc-mint-soft); color: var(--oc-petrol); font-size: 11px; }
+#game-root #quest-tracker .trk-craft-plan .trk-ic { background: var(--oc-gold-soft); color: #8a5a00; }
+#game-root #quest-tracker .trk-next-text { flex: 1 1 auto; min-width: 0; font-weight: 900; }
+#game-root #quest-tracker .trk-craft-plan b { font-weight: 900; }
+/* A tracked boss: its name in bold across the top, its level (or return
+   time) and the pointer under it, Stop at the end. On one line the pointer
+   and Stop left a phone "The B..."; the name's box steps aside (contents) so
+   its two parts take their own places in the grid. */
+#game-root #quest-tracker .trk-row.trk-boss {
+  display: grid;
+  grid-template: "ic name name name stop" auto "ic st arrow dist stop" auto / auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 5px;
+  padding: 0;
+  overflow: visible;
+  font-weight: 800;
+}
+#game-root #quest-tracker .trk-row.trk-boss .bt-main { display: contents; }
+#game-root #quest-tracker .trk-row.trk-boss .trk-bossic { grid-area: ic; margin: 0; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-main b { grid-area: name; min-width: 0; font-weight: 900; line-height: 1.15; overflow-wrap: break-word; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-main .trk-prog { grid-area: st; color: var(--oc-muted); opacity: 1; font-size: var(--fs-xs); white-space: nowrap; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-arrow { grid-area: arrow; margin: 0; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-dist { grid-area: dist; justify-self: start; margin: 0; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-stop { grid-area: stop; margin: 0; }
+#game-root #quest-tracker .trk-row.trk-boss .bt-stop {
+  min-height: 22px;
+  padding: 1px 9px;
+  border: 1.5px solid var(--oc-ink);
+  background: var(--oc-cream-hi);
+  box-shadow: 0 1.5px 0 var(--oc-ink);
+  color: var(--oc-ink);
+}
+#game-root #quest-tracker .trk-row.trk-event { gap: 5px; font-weight: 800; }
+#game-root #quest-tracker .trk-event .trk-ic :is(img, svg) { width: 17px; height: 17px; }
+#game-root #quest-tracker .trk-event-copy b { font-weight: 900; }
+#game-root #quest-tracker .trk-event-status { color: var(--oc-muted); opacity: 1; }
+
+/* ---------- Go: the Journal's mint pill ---------- */
+#game-root #quest-tracker .trk-direct { gap: 8px; }
+#game-root #quest-tracker .trk-go {
+  min-height: 22px;
+  padding: 1px 10px;
+  border: 1.5px solid var(--oc-ink);
+  border-radius: 999px;
+  background: var(--oc-mint);
+  box-shadow: 0 2px 0 var(--oc-ink);
+  color: var(--oc-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  text-shadow: none;
+  white-space: nowrap;
+}
+#game-root #quest-tracker :is(button.trk-go, .trk-next) { pointer-events: auto; cursor: var(--cur-pointer); }
+#game-root #quest-tracker span.trk-go { display: inline-flex; align-items: center; margin-inline-start: auto; }
+@media (hover: hover) {
+  #game-root #quest-tracker button.trk-go:hover,
+  #game-root #quest-tracker .trk-next:hover .trk-go { background: var(--oc-mint-hi); }
+}
+#game-root #quest-tracker button.trk-go:active,
+#game-root #quest-tracker .trk-next:active .trk-go { translate: 0 2px; box-shadow: none; }
+#game-root #quest-tracker :is(button, .trk-rows, [role="button"]):focus-visible { outline: 3px solid var(--oc-mint); outline-offset: 1px; }
+
+/* ---------- A new player's first quest: the card is the one row ---------- */
+#game-root #quest-tracker.starter-objective { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#game-root #quest-tracker.starter-objective .trk-rows { margin: 0; }
+#game-root #quest-tracker.starter-objective .trk-next {
+  min-height: 40px;
+  padding: 5px 6px;
+  border: 2px solid var(--oc-ink);
+  border-radius: 14px;
+  background: var(--oc-cream);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 22%), 0 6px 14px rgb(20 32 43 / 12%);
+}
+#game-root #quest-tracker.starter-objective .trk-next .trk-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--oc-strip);
+  color: var(--oc-cream);
+}
+
+/* ---------- Beside a boss or target card ---------- */
+/* The card is narrow there (hud-desktop.css caps it to the room left of the
+   boss card), so Switch keeps to the header as its arrows and "+N" only, and
+   the row's tile and Go pill tighten. */
+body.boss-on #game-root #quest-tracker {
+  grid-template: "title more" auto "rows rows" minmax(0, 1fr) / minmax(0, 1fr) auto;
+  column-gap: 0;
+}
+/* The header measures itself (a container), so where even that is too tight
+   (the card's width cap is divided by the HUD's zoom, which grows on big
+   screens) the map gives way first, then the word, never cut to "Objecti". */
+body.boss-on #game-root #quest-tracker .trk-fold { gap: 4px; padding-inline: 6px 3px; }
+/* Not a folded pill on a touch screen: that takes its width from its words. */
+body.boss-on #game-root #quest-tracker:not(.folded) .trk-fold { container: trk-head / inline-size; }
+body.boss-on #game-root #quest-tracker .trk-head { gap: 4px; }
+body.boss-on #game-root #quest-tracker .trk-chev { width: 16px; height: 16px; }
+@container trk-head (max-width: 98px) {
+  #game-root #quest-tracker .trk-head .trk-head-ic { display: none; }
+}
+@container trk-head (max-width: 74px) {
+  #game-root #quest-tracker .trk-head { font-size: 0; }
+  #game-root #quest-tracker .trk-head .trk-head-ic { display: inline-block; }
+}
+/* On a desktop the card's cap shrinks as the HUD zooms (a 2560px screen
+   leaves it about 110px), so there it takes its whole cap, folded or not
+   (folding doesn't change its width), and its rows measure themselves too:
+   too narrow, the tile goes and the name keeps whole words ("Pest Control",
+   not "Pest Cont rol"). */
+@media (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  body.boss-on #game-root #quest-tracker:not(.starter-objective) { width: 100vw; }
+  body.boss-on #game-root #quest-tracker .trk-fold { container: trk-head / inline-size; }
+  body.boss-on #game-root #quest-tracker:not(.starter-objective) .trk-rows { container: trk-rows / inline-size; }
+}
+@container trk-rows (max-width: 110px) {
+  #game-root #quest-tracker .trk-card > .trk-ic { display: none; }
+}
+body.boss-on #game-root #quest-tracker .trk-more { gap: 0; padding-inline: 17px 2px; font-size: 0; }
+body.boss-on #game-root #quest-tracker .trk-more:not([data-more]) { padding-inline-end: 0; }
+body.boss-on #game-root #quest-tracker .trk-rows { margin-inline: 6px; }
+body.boss-on #game-root #quest-tracker .trk-direct { gap: 5px; }
+body.boss-on #game-root #quest-tracker .trk-row.trk-card { gap: 5px; }
+body.boss-on #game-root #quest-tracker .trk-card > .trk-ic { width: 24px; height: 24px; border-radius: 8px; }
+body.boss-on #game-root #quest-tracker .trk-card > .trk-ic :is(img, svg) { width: 19px; height: 19px; }
+body.boss-on #game-root #quest-tracker .trk-go { padding-inline: 7px; }
+
+/* ---------- Touch: compact to look at, 44px to tap ---------- */
+/* The header, Switch and Go keep their small look; an invisible margin round
+   each (a ::before) makes the part a finger can hit 44px tall. */
+@media (pointer: coarse) {
+  #game-root #quest-tracker :is(.trk-fold, .trk-more) { min-height: 30px; }
+  #game-root #quest-tracker .trk-more { min-width: 0; min-height: 26px; }
+  #game-root #quest-tracker .trk-go { min-height: 26px; }
+  #game-root #quest-tracker:not(.starter-objective) .trk-next { min-height: 0; }
+  #game-root #quest-tracker :is(.trk-fold, .trk-more)::before,
+  #game-root #quest-tracker button.trk-go::before {
+    content: "";
+    position: absolute;
+    inset: -7px -4px;
+  }
+  #game-root #quest-tracker .trk-fold::before { inset: -7px 0; }
+  #game-root #quest-tracker button.trk-go { position: relative; }
+}
