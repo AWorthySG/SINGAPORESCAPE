@@ -922,7 +922,11 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
       return image;
     }
     const borrowed = borrowedArt(id);
-    return borrowed ? artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file)) : svg(I[id] || I.coins, size, cls);
+    if (!borrowed) return svg(I[id] || I.coins, size, cls);
+    const image = artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file));
+    // A rod on a borrowed sticker (the Rhu surf rod) is marked with its role too.
+    const badge = rodBadge(ITEMS[id], size);
+    return badge ? `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>` : image;
   }
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).

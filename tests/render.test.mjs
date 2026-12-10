@@ -878,7 +878,10 @@ test('rod icons distinguish fishing tools from combat gear without changing thei
       const html = lazyIcon(itemIconSVG(id));
       assert.deepEqual(html.match(/rod-role-\w+/g), [`rod-role-${role}`], id);
       assert.ok(html.includes('<img loading="lazy" decoding="async"'), id);
-      assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, id);
+      // Its own sticker, or the one it names to borrow until its own is painted (the Rhu surf rod).
+      const own = `assets/icons/item-${id}.webp`, borrowed = ITEMS[id].artFrom && `assets/icons/item-${ITEMS[id].artFrom[0]}.webp`;
+      assert.ok([own, borrowed].includes(itemArtSrc(id)), id);
+      assert.ok(html.includes(`src="${itemArtSrc(id)}"`), id);
     }
   }
   for (const id of ['harpoon', 'bronze_crossbow', 'bronze_tackle_box']) {
