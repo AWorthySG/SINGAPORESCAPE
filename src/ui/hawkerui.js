@@ -78,7 +78,7 @@ export function openHawker(ui, tab = 'stall') {
   if (cur === 'wok') { ui.openRecipeMenu('hawkering', game.hawker.obj); return; }
   const render = (body) => {
     body.innerHTML = `<div class="sgx-chips home-tabs">${TABS.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
-      + `<div class="home-body">${cur === 'menu' ? menuHTML(game) : stallHTML(game)}</div>`;
+      + `<div class="home-body hwk-body">${cur === 'menu' ? menuHTML(game) : stallHTML(game)}</div>`;
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'hawker') return;

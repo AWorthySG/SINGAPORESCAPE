@@ -123,14 +123,21 @@ function itemRow(ui, id, quantity, { detail, label, total, ...options }) {
   const action = document.createElement('span');
   action.className = 'trade-action';
   const caption = document.createElement('b');
+  caption.className = 'trade-verb';
   caption.textContent = label;
   action.append(caption);
   if (total) {
     const value = document.createElement('small');
+    value.className = 'trade-price';
     value.textContent = total;
     action.append(value);
   }
-  el.append(item, action);
+  // Name and action share one wrapping line, so the action pills drop under
+  // the name when the row is too narrow for both (styles/shopwindows.css).
+  const body = document.createElement('span');
+  body.className = 'trade-body';
+  body.append(item, action);
+  el.append(body);
   return el;
 }
 

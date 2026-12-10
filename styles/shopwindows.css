@@ -1,0 +1,1125 @@
+/* The commerce and crafting windows in the dock's new look (December 2026), to
+   match the Combat, Journal, Settings and Objective cards: the bank and shops
+   (tradeui.js, bankkitsui.js, bankkeepui.js), the Coin purse (economyui.js),
+   the hawker stalls (hawkerui.js, and ui.js openHawker's chicken-rice week),
+   the MRT list (ui.js openTransport) and the crafting stations (stationui.js,
+   makeqty.js). The pieces:
+   - coins in a petrol banner with the painted coins on a cream tile;
+   - Bank / Backpack and Buy / Sell as cream pill tabs, the chosen one petrol;
+   - item rows and recipes as cream cards with a navy ink edge, a cream icon
+     tile, a bold navy name, a gold price pill and a mint action pill;
+   - amounts and batches as round cream buttons, the chosen one petrol;
+   - status in small pills (mint for ready, rose for missing) and chevrons on
+     whatever opens or goes somewhere.
+   It loads after every sheet that styles these windows (main.css, trade.css,
+   hud-panels.css, gearcompare.css, qol.css) and its rules start with
+   #game-root #modal-window, so they win without !important. The gear ▲ / ▼
+   stickers (gearcompare.css) and the bank's kept-item pin (qol.css) keep
+   their own look; this sheet only moves them onto the new icon tile. */
+#game-root #modal-window {
+  --sw-ink: #14202b;
+  --sw-paper: #fffaf0;
+  --sw-cream: #fbf0de;
+  --sw-hover: #fff6e4;
+  --sw-petrol: #1f4a4f;
+  --sw-strip: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--sw-petrol) 58%, #183c40);
+  --sw-on-petrol: #cfe5dd;
+  --sw-mint: #8fdcac;
+  --sw-mint-hi: #a9e7c0;
+  --sw-mint-soft: #e4f3e9;
+  --sw-gold: #f5c451;
+  --sw-gold-soft: #fde9b6;
+  --sw-rose: #9a3f33;
+  --sw-rose-soft: #fbe1da;
+  --sw-muted: #56656b;
+  --sw-line: rgb(20 32 43 / 16%);
+  --sw-edge: rgb(20 32 43 / 30%);
+  --sw-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+  --sw-lift: 0 2px 0 rgb(20 32 43 / 22%);
+  --sw-tile: 56px;
+}
+
+/* ---------- The shared controls ---------- */
+/* (Each list below weighs as much as its heaviest entry, two ids and two
+   classes, so a rule that resizes one of these buttons names a parent too.) */
+/* Cream pills: tabs, toggles and the quieter buttons. */
+#game-root #modal-window :is(
+  .trade-tabs button, .trade-other-gear, .trade-bulk button, .craft-plan-launch,
+  .recipe-options button, .recipe-pin, .bank-kits button,
+  :is(.trade-view, .recipe-view) .gc-trigger
+) {
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  background-image: none;
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  text-shadow: none;
+  cursor: var(--cur-pointer);
+}
+/* The chosen tab or toggle, a pinned recipe, the title you wear, auto-serve
+   while it is on: petrol (this list outweighs the mint one below). */
+#game-root #modal-window :is(
+  .trade-tabs button[aria-pressed="true"], .recipe-options button[aria-pressed="true"],
+  .recipe-pin.recipe-pinned, .purse .wm-go.on, .hwk-body .wm-go.on
+) {
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+}
+/* Mint pills: the one thing each card or window does. */
+#game-root #modal-window :is(
+  .recipe-make, .recipe-all, .recipe-quantity-form button, .trade-bulk .bank-deposit-loot,
+  .purse .wm-go, .hwk-body .wm-go
+) {
+  min-height: 44px;
+  padding: 4px 18px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-mint);
+  background-image: none;
+  color: var(--sw-ink);
+  box-shadow: 0 2px 0 var(--sw-ink);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  text-shadow: none;
+  cursor: var(--cur-pointer);
+}
+/* Not possible yet: a quiet outline, no shadow. */
+#game-root #modal-window :is(
+  .trade-other-gear, .trade-bulk button, .recipe-options button, .recipe-make, .recipe-all,
+  .purse .wm-go, .hwk-body .wm-go, .trade-amounts .trade-chips button, .bank-kits button
+):disabled {
+  border-color: var(--sw-edge);
+  background: transparent;
+  color: var(--sw-muted);
+  box-shadow: none;
+  filter: none;
+  opacity: 1;
+  translate: none;
+  cursor: default;
+}
+@media (hover: hover) {
+  #game-root #modal-window :is(
+    .trade-tabs button, .trade-other-gear, .trade-bulk button, .craft-plan-launch, .recipe-options button,
+    .recipe-pin, .bank-kits button, :is(.trade-view, .recipe-view) .gc-trigger, .trade-amounts .trade-chips button
+  ):not([aria-pressed="true"], .recipe-pinned, .bank-deposit-loot, .recipe-all):enabled:hover {
+    border-color: var(--sw-ink);
+    background: var(--sw-hover);
+    color: var(--sw-ink);
+    translate: 0 -1px;
+  }
+  #game-root #modal-window :is(
+    .recipe-make, .recipe-all, .recipe-quantity-form button, .trade-bulk .bank-deposit-loot,
+    .purse .wm-go:not(.on), .hwk-body .wm-go:not(.on)
+  ):enabled:hover {
+    background: var(--sw-mint-hi);
+    translate: 0 -1px;
+    box-shadow: 0 3px 0 var(--sw-ink);
+  }
+  /* (It sits in a row of chips, whose hover in windowkit.css weighs more.) */
+  #game-root #modal-window .recipe-options button.recipe-all:enabled:hover { background: var(--sw-mint-hi); }
+}
+/* Keyboard focus is the window kit's mint ring (windowkit.css); the pills'
+   own shadows above outweigh its rule, so it is named again here. */
+#game-root #modal-window #modal-body :is(.trade-view, .recipe-view, .purse, .hwk-body) :is(button, summary):focus-visible,
+#game-root #modal-window #modal-body > .home-tabs:has(~ :is(.purse, .hwk-body)) .sgx-chip:focus-visible {
+  outline: 2px solid var(--sw-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band, 0 0 0 3px var(--sw-mint));
+}
+
+/* Round cream buttons for an amount (1 · 5 · 10 · All), the chosen one petrol.
+   The bank's, the shops' and the stations' Batches row share them. */
+#game-root #modal-window .trade-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+#game-root #modal-window .trade-amounts > b {
+  color: var(--sw-muted);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+}
+#game-root #modal-window .trade-amounts .trade-chips { gap: 6px; }
+#game-root #modal-window .trade-amounts .trade-chips button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-sm) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-window .trade-amounts .trade-chips button[aria-pressed="true"] {
+  border-color: var(--sw-ink);
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+}
+#game-root #modal-window .trade-amounts .trade-chips button:active:not(:disabled) { translate: 0 2px; box-shadow: none; }
+
+/* A banner's painted tile: cream, navy edged, the picture centred. */
+#game-root #modal-window .trade-stats::before,
+#game-root #modal-window .purse .purse-head > :first-child,
+#game-root #modal-window .feature-intro:has(~ .mrt-list) > .feature-intro-art {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--sw-tile);
+  height: var(--sw-tile);
+  padding: 5px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 13px;
+  background-color: var(--sw-cream);
+  object-fit: contain;
+}
+
+/* ---------- Bank and shops: the coins banner ---------- */
+#game-root #modal-window .trade-stats {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  min-height: calc(var(--sw-tile) + 24px);
+  margin: 0 0 12px;
+  padding: 10px 16px 10px calc(var(--sw-tile) + 26px);
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-strip);
+  color: var(--sw-paper);
+  box-shadow: var(--sw-shadow);
+}
+#game-root #modal-window .trade-stats::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 12px;
+  translate: 0 -50%;
+  background: var(--sw-cream) url('../assets/icons/item-coins.webp') no-repeat 50% 50% / 44px 44px;
+}
+#game-root #modal-window .trade-stats > div {
+  display: grid;
+  flex: 1 1 8em;
+  gap: 0;
+  min-width: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#game-root #modal-window .trade-stats > div:first-child { padding-inline-start: 0; }
+#game-root #modal-window .trade-stats > div + div { border-inline-start: 1.5px solid rgb(251 240 222 / 24%); }
+#game-root #modal-window .trade-stats dt { color: var(--sw-on-petrol); font: 800 var(--fs-xs) / 1.2 var(--font); }
+#game-root #modal-window .trade-stats dd {
+  margin: 0;
+  color: var(--sw-paper);
+  font: 900 var(--fs-xl) / 1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The bank's Crafting tracker button and its Bank kits fold. */
+#game-root #modal-window .trade-view .craft-plan-launch { margin: 0 0 10px; }
+#game-root #modal-window .trade-view .bank-kits {
+  margin: 0 0 12px;
+  padding: 0 14px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-shadow);
+}
+/* (The window kit draws a plain <summary> as a bordered row of its own; here
+   the whole fold is the card, so its summary is just the card's head.) */
+#game-root #modal-window .bank-kits > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sw-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  list-style: none;
+}
+#game-root #modal-window .bank-kits[open] > summary { margin-bottom: 8px; border-bottom: 1.5px dashed var(--sw-line); }
+#game-root #modal-window .bank-kits[open] { padding-bottom: 12px; }
+#game-root #modal-window .bank-kits .saved-setup-row strong { color: var(--sw-ink); font-weight: 900; }
+#game-root #modal-window .bank-kits :is(input, select) { min-height: 44px; }
+#game-root #modal-window .trade-view .bank-kits button { min-height: 40px; padding-inline: 14px; font-size: var(--fs-xs); }
+/* A kit's item row: the item, its amount and × on one line, however narrow. */
+#game-root #modal-window .bank-kits .kit-item { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em auto; }
+#game-root #modal-window .bank-kits .kit-item :is(select, input) { width: 100%; min-width: 0; }
+#game-root #modal-window .trade-view .bank-kits .kit-item button { min-width: 40px; padding-inline: 0; }
+
+/* The Combat tab's chevron on the folds that open in place (Bank kits, a
+   recipe's Materials and XP), turned down while open. */
+#game-root #modal-window :is(.bank-kits, .recipe-info) > summary::-webkit-details-marker { display: none; }
+#game-root #modal-window :is(.bank-kits, .recipe-info) > summary::after {
+  content: "";
+  flex: none;
+  width: .5em;
+  height: .5em;
+  margin-inline: auto 6px;
+  border: solid currentColor;
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+  transition: rotate .15s ease;
+}
+#game-root #modal-window :is(.bank-kits, .recipe-info)[open] > summary::after { rotate: 135deg; translate: 0 -2px; }
+
+/* ---------- Bank and shops: the two lists ---------- */
+/* On a wide screen each list is a card with a petrol header; on a narrow one
+   (trade.css shows the tabs there) the list stands on the window's paper. */
+#game-root #modal-window .trade-columns { gap: 14px; }
+#game-root #modal-window .trade-pane {
+  gap: 10px;
+  padding: 0 12px 12px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-paper);
+  box-shadow: var(--sw-shadow);
+}
+#game-root #modal-window .trade-pane > h3 {
+  margin: 0 -12px 2px;
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--sw-ink);
+  border-radius: 14px 14px 0 0;
+  background: var(--sw-strip);
+  color: var(--sw-paper);
+  font: 900 var(--fs-lg) / 1.2 var(--font);
+}
+#game-root #modal-window .trade-view .trade-tabs { gap: 8px; }
+#game-root #modal-window .trade-view .trade-tabs button { min-height: 48px; font-size: var(--fs-md); }
+
+/* The bank's search box: a cream pill with the painted magnifier. */
+#game-root #modal-window .trade-view .bank-search-wrap { max-width: none; }
+#game-root #modal-window .trade-view .bank-search {
+  min-height: 48px;
+  padding: 4px 48px 4px 50px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper) url('../assets/icons/ui-search.webp') no-repeat 14px 50% / 26px 26px;
+  color: var(--sw-ink);
+  font: 700 max(16px, var(--fs-md)) / 1.2 var(--font);
+}
+#game-root #modal-window .trade-view .bank-search::placeholder { color: var(--sw-muted); }
+#game-root #modal-window .trade-view .bank-search-clear {
+  inset: 4px 4px 4px auto;
+  width: 40px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 50%;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  font: 900 var(--fs-md) / 1 var(--font);
+}
+
+#game-root #modal-window .trade-bulk { gap: 8px; }
+#game-root #modal-window .trade-bulk button { flex: 1 1 8em; margin: 0; }
+#game-root #modal-window .trade-pane .trade-other-gear { width: 100%; font-size: var(--fs-xs); }
+#game-root #modal-window .trade-pane .trade-other-gear:enabled { background: var(--sw-cream); }
+
+#game-root #modal-window :is(.trade-view, .recipe-view) :is(.trade-empty, .trade-hotkeys) {
+  color: var(--sw-muted);
+  font: 700 var(--fs-xs) / 1.45 var(--font);
+}
+#game-root #modal-window .trade-hotkeys { margin: 0 0 10px; }
+#game-root #modal-window .trade-hotkeys kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 .3em;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 6px;
+  background: var(--sw-paper);
+  box-shadow: 0 1.5px 0 var(--sw-ink);
+  color: var(--sw-ink);
+  font: 900 .9em / 1.35 var(--font);
+  text-align: center;
+}
+
+/* ---------- Bank and shops: an item row ---------- */
+/* A cream card: the painted icon on its tile, the name and its note, then a
+   gold price pill and the mint action ("Buy 1", "Withdraw 5"). The name and
+   the pills share one wrapping line (tradeui.js .trade-body), so the pills
+   drop under the name when the row is narrow. */
+#game-root #modal-window .trade-item.trade-item {
+  display: grid;
+  grid-template-columns: var(--sw-tile) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 10px 8px 8px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 700 var(--fs-md) / 1.2 var(--font);
+  text-align: start;
+}
+#game-root #modal-window .trade-item > .trade-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-row: auto;
+  width: var(--sw-tile);
+  height: var(--sw-tile);
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 12px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .trade-item > .trade-icon > :is(img, svg),
+#game-root #modal-window .trade-item > .trade-icon > span:not(.gm-badge) > img {
+  width: 44px;
+  height: 44px;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+#game-root #modal-window .trade-item .gm-badge:is(.gear-up, .gear-down) { --gm-size: 22px; inset: auto -9px -8px auto; }
+/* The kept-item pin and the quality pip sit on the tile's corners. */
+#game-root #modal-window .trade-item.bank-kept::after {
+  top: calc(50% - var(--sw-tile) / 2 - 6px);
+  right: auto;
+  left: calc(8px + var(--sw-tile) - 11px);
+  z-index: 3;
+}
+#game-root #modal-window .trade-item > .q-pip { top: calc(50% + var(--sw-tile) / 2 - 13px); right: auto; bottom: auto; left: 4px; }
+
+#game-root #modal-window .trade-item .trade-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  min-width: 0;
+}
+#game-root #modal-window .trade-item .trade-name {
+  display: grid;
+  flex: 1 1 8em;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+#game-root #modal-window .trade-item .trade-name b { color: var(--sw-ink); font: 900 var(--fs-md) / 1.15 var(--font); }
+#game-root #modal-window .trade-item .trade-name small { color: var(--sw-muted); font: 700 var(--fs-xs) / 1.25 var(--font); }
+#game-root #modal-window .trade-item .trade-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sw-ink);
+  text-align: center;
+}
+#game-root #modal-window .trade-item .trade-verb {
+  order: 2;
+  padding: 6px 16px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-mint);
+  box-shadow: 0 2px 0 var(--sw-ink);
+  font: 900 var(--fs-sm) / 1.1 var(--font);
+  white-space: nowrap;
+}
+#game-root #modal-window .trade-item .trade-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  order: 1;
+  padding: 3px 10px 3px 5px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-gold-soft);
+  color: var(--sw-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #modal-window .trade-item .trade-price::before {
+  content: "";
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  background: url('../assets/icons/item-coins.webp') no-repeat 50% 50% / contain;
+}
+/* Can't afford it, or no room: the action reads in rose. */
+#game-root #modal-window .trade-item.trade-item:disabled { opacity: 1; background: var(--sw-cream); box-shadow: none; cursor: default; }
+#game-root #modal-window .trade-item:disabled .trade-verb { border-color: var(--sw-rose); background: var(--sw-rose-soft); color: var(--sw-rose); box-shadow: none; }
+#game-root #modal-window .trade-item:disabled .trade-icon > :is(img, svg) { opacity: .7; }
+@media (hover: hover) {
+  #game-root #modal-window .trade-item.trade-item:enabled:hover { border-color: var(--sw-ink); background: var(--sw-hover); }
+  #game-root #modal-window .trade-item:enabled:hover .trade-verb { background: var(--sw-mint-hi); }
+}
+#game-root #modal-window .trade-item.trade-item:enabled:active { translate: 0 1px; box-shadow: none; transform: none; filter: none; }
+
+/* A shop row with Compare beside it: a small cream pill. */
+#game-root #modal-window .trade-offer { gap: 8px; }
+#game-root #modal-window .trade-offer > .gc-trigger { min-height: 40px; padding-inline: 14px; font-size: var(--fs-xs); }
+
+/* ---------- Narrow screens: the tabs show and each list takes the width ---------- */
+@media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
+  #game-root #modal-window .trade-view .trade-tabs { padding-block: 2px 8px; margin-bottom: 4px; background: var(--menu-paper, var(--sw-paper)); }
+  #game-root #modal-window .trade-pane { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+}
+@media (max-width: 540px), (max-height: 475px) {
+  /* Each figure on a line of its own in the banner: the label, then the number. */
+  #game-root #modal-window .trade-stats { gap: 2px; padding-block: 8px; }
+  #game-root #modal-window .trade-stats > div {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 12px;
+    padding: 0;
+  }
+  #game-root #modal-window .trade-stats > div + div { border: 0; }
+  #game-root #modal-window .trade-stats dd { font-size: var(--fs-lg); white-space: nowrap; overflow-wrap: normal; }
+  #game-root #modal-window .trade-item.trade-item { gap: 10px; }
+  #game-root #modal-window .trade-item > .trade-icon { grid-row: auto; }
+}
+@media (max-width: 540px) {
+  #game-root #modal-window { --sw-tile: 52px; }
+  #game-root #modal-window .trade-item > .trade-icon > :is(img, svg),
+  #game-root #modal-window .trade-item > .trade-icon > span:not(.gm-badge) > img { width: 42px; height: 42px; }
+  #game-root #modal-window .trade-offer > .gc-trigger { justify-self: end; margin-top: -2px; }
+}
+
+/* ---------- Crafting stations: the Batches bar ---------- */
+#game-root #modal-window .recipe-toolbar {
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  box-shadow: var(--sw-shadow);
+}
+#game-root #modal-window .recipe-options { gap: 8px; }
+#game-root #modal-window .recipe-toolbar .recipe-options button { min-height: 48px; }
+#game-root #modal-window .recipe-quantity-form { gap: 8px; align-items: end; flex-basis: 100%; }
+#game-root #modal-window .recipe-quantity-form label { color: var(--sw-muted); font: 900 var(--fs-xs) / 1.2 var(--font); }
+#game-root #modal-window .recipe-quantity-form input {
+  min-height: 48px;
+  padding-inline: 16px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+}
+#game-root #modal-window .recipe-toolbar .recipe-quantity-form button { min-height: 48px; }
+/* The bar (and a narrow screen's Bank / Backpack tabs) sticks at the top of
+   the window's padding, not its edge: a strip of paper above it keeps the
+   cards scrolling underneath out of that gap. */
+@media (min-height: 650px) {
+  #game-root #modal-window .recipe-toolbar::before {
+    content: "";
+    position: absolute;
+    inset: -18px -4px auto;
+    height: 16px;
+    background: var(--menu-paper, var(--sw-paper));
+  }
+}
+@media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
+  /* (8px: the window's padding there, and less than the gap to the card above,
+     so the strip never covers that card's edge before the tabs stick.) */
+  #game-root #modal-window .trade-view .trade-tabs::before {
+    content: "";
+    position: absolute;
+    inset: -8px -4px auto;
+    height: 8px;
+    background: var(--menu-paper, var(--sw-paper));
+  }
+}
+
+/* ---------- Crafting stations: the recipe cards ---------- */
+#game-root #modal-window .recipe-groups { gap: 16px; }
+#game-root #modal-window .recipe-group { gap: 10px; }
+#game-root #modal-window .recipe-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sw-ink);
+  font: 900 var(--fs-lg) / 1.2 var(--font);
+}
+#game-root #modal-window .recipe-group > h3::after { content: ""; flex: 1; border-top: 1.5px solid var(--sw-line); }
+/* A card keeps its own height, so opening one card's materials doesn't stretch its neighbour. */
+#game-root #modal-window .recipe-list { align-items: start; gap: 12px; }
+#game-root #modal-window .recipe-card {
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-shadow);
+}
+/* Its head: the painted tile, the bold name and a status pill. The name is a
+   link to where the item comes from; the whole head answers a tap. */
+#game-root #modal-window .recipe-card .recipe-head {
+  grid-template-columns: var(--sw-tile) minmax(0, 1fr);
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#game-root #modal-window .recipe-card .recipe-head .item-plate-art {
+  align-self: start;
+  width: var(--sw-tile);
+  height: var(--sw-tile);
+  padding: 0;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 12px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .recipe-head .item-plate-art > :is(img, svg),
+#game-root #modal-window .recipe-head .item-plate-art > span > img { width: 44px; height: 44px; object-fit: contain; }
+#game-root #modal-window .recipe-card .recipe-head .item-plate-copy { display: grid; justify-items: start; gap: 6px; padding: 2px 0 0; }
+#game-root #modal-window .recipe-card .recipe-head h4 { color: var(--sw-ink); font: 900 var(--fs-md) / 1.15 var(--font); }
+#game-root #modal-window .recipe-view .recipe-item-link { text-decoration: none; }
+@media (hover: hover) {
+  #game-root #modal-window .recipe-view .recipe-item-link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  #game-root #modal-window .recipe-card .recipe-head:hover .item-plate-art { background: var(--sw-hover); }
+}
+#game-root #modal-window .recipe-card .recipe-status {
+  margin: 0;
+  padding: 2px 12px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: calc(.65em + 3px);
+  background: var(--sw-mint);
+  color: var(--sw-ink);
+  font: 900 var(--fs-xs) / 1.3 var(--font);
+}
+#game-root #modal-window .recipe-card .recipe-status.ready::before { content: "\2713\00a0"; }
+#game-root #modal-window .recipe-card .recipe-status.recipe-missing {
+  border-color: var(--sw-rose);
+  background: var(--sw-rose-soft);
+  color: var(--sw-rose);
+}
+
+#game-root #modal-window .recipe-card-actions { align-items: center; gap: 8px; }
+#game-root #modal-window .recipe-card-actions .recipe-make { min-inline-size: 5.5em; }
+#game-root #modal-window .recipe-card-actions :is(.recipe-pin, .gc-trigger) { min-height: 40px; padding-inline: 14px; font-size: var(--fs-xs); }
+
+/* Materials and XP: a lighter sub-card that opens in place, the yield and
+   level as small pills and each material as a chip (its picture, its name,
+   and how many you have against how many a batch needs). */
+#game-root #modal-window .recipe-info {
+  padding: 0 12px;
+  border: 1.5px solid var(--sw-edge);
+  border-radius: 12px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .recipe-info[open] { padding-bottom: 10px; }
+#game-root #modal-window .recipe-info > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sw-petrol);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  list-style: none;
+}
+#game-root #modal-window .recipe-info[open] > summary { margin-bottom: 8px; border-bottom: 1.5px dashed var(--sw-line); }
+#game-root #modal-window .recipe-meta { gap: 6px; margin: 0 0 8px; font-size: var(--fs-cap); }
+#game-root #modal-window .recipe-meta li {
+  padding: 1px 10px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  font-weight: 800;
+  line-height: 1.4;
+}
+#game-root #modal-window .recipe-meta li + li::before { content: none; }
+#game-root #modal-window .recipe-meta li.recipe-missing { border-color: var(--sw-rose); background: var(--sw-rose-soft); color: var(--sw-rose); }
+#game-root #modal-window .recipe-material-legend { margin: 0 0 6px; color: var(--sw-muted); font: 800 var(--fs-cap) / 1.3 var(--font); }
+#game-root #modal-window .recipe-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+#game-root #modal-window .recipe-materials > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 2px 4px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-window .recipe-materials dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 900;
+}
+#game-root #modal-window .recipe-materials dt > :is(img, svg),
+#game-root #modal-window .recipe-materials dt > span > img { flex: none; width: 28px; height: 28px; object-fit: contain; }
+#game-root #modal-window .recipe-materials dd {
+  flex: none;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgb(20 32 43 / 9%);
+  color: var(--sw-ink);
+  font: 900 var(--fs-cap) / 1.6 var(--font);
+  text-align: center;
+}
+#game-root #modal-window .recipe-materials .recipe-missing { border-color: var(--sw-rose); background: var(--sw-rose-soft); color: var(--sw-rose); }
+#game-root #modal-window .recipe-materials .recipe-missing dd { background: rgb(154 63 51 / 14%); color: var(--sw-rose); }
+
+/* ---------- The Coin purse ---------- */
+/* Its tabs (and the hawker stall's): cream pills, the open one petrol. */
+#game-root #modal-window .home-tabs:has(~ :is(.purse, .hwk-body)) { gap: 8px; margin: 0 0 12px; }
+#game-root #modal-window .home-tabs:has(~ :is(.purse, .hwk-body)) .sgx-chip {
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+}
+#game-root #modal-window .home-tabs:has(~ :is(.purse, .hwk-body)) .sgx-chip.on {
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+}
+@media (hover: hover) {
+  #game-root #modal-window .home-tabs:has(~ :is(.purse, .hwk-body)) .sgx-chip:not(.on):hover { background: var(--sw-hover); }
+}
+
+/* Coins (or Thieving) in the petrol banner. */
+#game-root #modal-window .purse .purse-head {
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 10px 16px 10px 12px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-strip);
+  color: var(--sw-paper);
+  box-shadow: var(--sw-shadow);
+}
+#game-root #modal-window .purse .purse-head > span:last-child { min-width: 0; }
+#game-root #modal-window .purse .purse-head b { color: var(--sw-paper); font: 900 var(--fs-xl) / 1.15 var(--font); font-variant-numeric: tabular-nums; }
+#game-root #modal-window .purse .purse-head small { color: var(--sw-on-petrol); font: 700 var(--fs-xs) / 1.3 var(--font); }
+#game-root #modal-window .purse .modal-hint { margin: 0 0 10px; color: var(--sw-muted); font-size: var(--fs-xs); }
+#game-root #modal-window .purse .purse-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 8px;
+  color: var(--sw-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+}
+#game-root #modal-window .purse .purse-sub::after { content: ""; flex: 1; border-top: 1.5px solid var(--sw-line); }
+
+/* A stall's goods, a gadget to mend: cream cards with the tile, the price in a
+   gold pill and Buy in mint. */
+#game-root #modal-window .purse :is(.purse-good, .purse-landmark, .home-row) {
+  margin: 0 0 8px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+}
+#game-root #modal-window .purse .purse-good {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 10px 8px 8px;
+}
+#game-root #modal-window .purse .purse-ic {
+  display: grid;
+  place-items: center;
+  width: var(--sw-tile);
+  height: var(--sw-tile);
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 12px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .purse .purse-ic > :is(img, svg),
+#game-root #modal-window .purse .purse-ic > span > img { width: 44px; height: 44px; object-fit: contain; }
+#game-root #modal-window .purse .purse-txt { flex: 1 1 9em; gap: 3px; }
+#game-root #modal-window .purse :is(.purse-txt, .purse-landmark, .home-row) b { color: var(--sw-ink); font: 900 var(--fs-md) / 1.15 var(--font); }
+#game-root #modal-window .purse :is(.purse-txt, .purse-landmark, .home-row) small { color: var(--sw-muted); font: 700 var(--fs-xs) / 1.3 var(--font); }
+#game-root #modal-window .purse .purse-txt small b { font-size: inherit; }
+#game-root #modal-window .purse .purse-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 2px;
+  padding: 0 9px 0 4px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-gold-soft);
+  color: var(--sw-ink);
+  font-weight: 900;
+  line-height: 1.45;
+  vertical-align: baseline;
+}
+#game-root #modal-window .purse .purse-price::before {
+  content: "";
+  width: 1.2em;
+  height: 1.2em;
+  background: url('../assets/icons/item-coins.webp') no-repeat 50% 50% / contain;
+}
+#game-root #modal-window .purse .purse-btns { flex: none; gap: 6px; margin-inline-start: auto; }
+#game-root #modal-window .purse .purse-btns .wm-go { min-width: 72px; }
+#game-root #modal-window .purse .purse-good.locked { background: transparent; border-color: var(--sw-edge); box-shadow: none; opacity: .75; }
+#game-root #modal-window .purse .purse-good.collector { border-color: var(--sw-ink); background: var(--sw-gold-soft); box-shadow: 0 0 0 3px var(--sw-gold), var(--sw-lift); }
+
+/* The landmarks: the one you give to now in gold, with a mint meter. */
+#game-root #modal-window .purse .purse-landmark { gap: 5px; padding: 10px 14px 12px; }
+#game-root #modal-window .purse .purse-landmark.now { background: var(--sw-gold-soft); box-shadow: 0 0 0 3px var(--sw-gold), var(--sw-lift); }
+#game-root #modal-window .purse .purse-landmark .purse-btns { margin: 4px 0 0; }
+#game-root #modal-window .purse .purse-bar {
+  height: 14px;
+  margin-top: 4px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .purse .purse-bar span { border-radius: inherit; background: var(--sw-mint); }
+#game-root #modal-window .purse .home-row { gap: 10px; padding: 8px 10px 8px 14px; }
+#game-root #modal-window .purse .home-row.locked { background: transparent; border-color: var(--sw-edge); box-shadow: none; opacity: .8; }
+
+/* ---------- Your hawker stall (hawkerui.js) ---------- */
+#game-root #modal-window .hwk-body .feature-intro {
+  margin: 0 0 12px;
+  padding: 10px 14px 10px 10px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-shadow);
+  font-size: var(--fs-xs);
+}
+#game-root #modal-window .hwk-body .home-row {
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 10px 8px 14px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  box-shadow: var(--sw-lift);
+}
+/* A row's words keep the width they need: its button drops under them on a narrow screen. */
+#game-root #modal-window :is(.hwk-body, .purse) .home-row { flex-wrap: wrap; }
+#game-root #modal-window :is(.hwk-body, .purse) .home-row > span:first-child { flex: 1 1 9em; min-width: 0; }
+#game-root #modal-window :is(.hwk-body, .purse) .home-row > .wm-go { margin-inline-start: auto; }
+#game-root #modal-window .hwk-body :is(.home-row, .hwk-cust) b { color: var(--sw-ink); font-weight: 900; }
+#game-root #modal-window .hwk-body .hwk-txt b { white-space: normal; overflow-wrap: break-word; }
+#game-root #modal-window .hwk-body .hwk-txt b i { border: 1.5px solid var(--sw-ink); background: var(--sw-gold); color: var(--sw-ink); }
+#game-root #modal-window .hwk-body :is(.home-row, .hwk-cust) small { color: var(--sw-muted); }
+#game-root #modal-window .hwk-body :is(.home-sub, .modal-hint) { color: var(--sw-muted); font-size: var(--fs-xs); }
+/* A customer card needs room for a name, the order and Serve at the windows' type size. */
+#game-root #modal-window .hwk-body .hwk-queue { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 8px; }
+#game-root #modal-window .hwk-body .hwk-head > :is(img, svg):first-child {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 11px;
+  background: var(--sw-paper);
+  object-fit: contain;
+}
+#game-root #modal-window .hwk-body .hwk-cust {
+  gap: 10px;
+  padding: 8px 10px 8px 8px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  box-shadow: var(--sw-lift);
+}
+#game-root #modal-window .hwk-body .hwk-cust.vip { background: var(--sw-gold-soft); box-shadow: 0 0 0 3px var(--sw-gold), var(--sw-lift); }
+#game-root #modal-window .hwk-body .hwk-face {
+  width: var(--sw-tile);
+  height: var(--sw-tile);
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 12px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .hwk-body .hwk-pat {
+  height: 10px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+}
+#game-root #modal-window .hwk-body .hwk-pat span { border-radius: inherit; background: var(--sw-mint); }
+#game-root #modal-window .hwk-body .hwk-pat span.low { background: #f6a596; }
+#game-root #modal-window .hwk-body .sgx-spots { gap: 8px; }
+#game-root #modal-window .hwk-body .sgx-spot {
+  gap: 10px;
+  padding: 8px 10px 8px 8px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  box-shadow: var(--sw-lift);
+}
+#game-root #modal-window .hwk-body .sgx-spot.locked { background: transparent; border-color: var(--sw-edge); box-shadow: none; opacity: .75; }
+#game-root #modal-window .hwk-body .sgx-spot-ic { width: var(--sw-tile); height: var(--sw-tile); border: 1.5px solid var(--sw-ink); border-radius: 12px; background: var(--sw-paper); }
+#game-root #modal-window .hwk-body .sgx-spot-lv { border: 1.5px solid var(--sw-ink); border-radius: 999px; background: var(--sw-mint); color: var(--sw-ink); }
+#game-root #modal-window .hwk-body .sgx-spot.locked .sgx-spot-lv { background: var(--sw-paper); }
+/* A dish's name opens where it comes from: bold navy, underlined only under the pointer. */
+#game-root #modal-window .hwk-body .recipe-source { color: var(--sw-ink); font-weight: 900; text-decoration: none; }
+@media (hover: hover) {
+  #game-root #modal-window .hwk-body .recipe-source:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* ---------- The chicken-rice week (ui.js openHawker) ---------- */
+/* Its pages have no class of their own: each starts with the day line or, at
+   the week's end, the takings table. */
+#game-root #modal-window #modal-body:has(> .hk-day, > .hk-table) .hk-day {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 2px 14px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  font: 900 var(--fs-xs) / 1.35 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-news {
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-shadow);
+  font: 800 var(--fs-md) / 1.3 var(--font);
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-news b { color: #7a5200; font: 900 var(--fs-xs) / 1.2 var(--font); }
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-facts { margin-bottom: 12px; color: var(--sw-muted); font: 700 var(--fs-xs) / 1.7 var(--font); }
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-facts b {
+  padding: 0 9px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-gold-soft);
+  color: var(--sw-ink);
+  font-weight: 900;
+  white-space: nowrap;
+}
+/* Price and plates: a cream card each, the figure in a petrol pill and a mint slider. */
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider {
+  margin-bottom: 10px;
+  padding: 10px 14px 12px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-sm) / 1.4 var(--font);
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider b {
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  font: 900 var(--fs-sm) / 1.4 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider input {
+  width: 100%;
+  height: 28px;
+  margin-top: 8px;
+  background: none;
+  accent-color: var(--sw-petrol);
+  appearance: none;
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider input::-webkit-slider-runnable-track {
+  height: 12px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-mint);
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider input::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  margin-top: -8.5px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 50%;
+  background: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+  appearance: none;
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider input::-moz-range-track {
+  height: 10px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-mint);
+}
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-slider input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 50%;
+  background: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+}
+#game-root #modal-window #modal-body:has(> .hk-day, > .hk-table) .study-row .wm-go {
+  min-height: 44px;
+  padding: 4px 18px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-mint);
+  background-image: none;
+  color: var(--sw-ink);
+  box-shadow: 0 2px 0 var(--sw-ink);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  text-shadow: none;
+}
+#game-root #modal-window #modal-body:has(> .hk-table) .study-row .wm-go.ride { background: var(--sw-paper); box-shadow: var(--sw-lift); }
+@media (hover: hover) {
+  #game-root #modal-window #modal-body:has(> .hk-day, > .hk-table) .study-row .wm-go:not(.ride):hover { background: var(--sw-mint-hi); }
+  #game-root #modal-window #modal-body:has(> .hk-table) .study-row .wm-go.ride:hover { background: var(--sw-hover); }
+}
+#game-root #modal-window #modal-body:has(> .hk-day) :is(.hk-results, .hk-chart) { border-color: var(--sw-ink); }
+#game-root #modal-window #modal-body:has(> .hk-day) .hk-chart { border-width: 1.5px; border-radius: 14px; background: var(--sw-paper); }
+
+/* ---------- The MRT list (ui.js openTransport) ---------- */
+/* "Tap your EZ-link card" and the fare in the petrol banner, the train on a cream tile. */
+#game-root #modal-window .feature-intro:has(~ .mrt-list) {
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 10px 16px 10px 12px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-strip);
+  color: var(--sw-on-petrol);
+  box-shadow: var(--sw-shadow);
+  font: 700 var(--fs-xs) / 1.35 var(--font);
+}
+#game-root #modal-window .feature-intro:has(~ .mrt-list) > .feature-intro-art { max-width: none; height: var(--sw-tile); }
+#game-root #modal-window .feature-intro:has(~ .mrt-list) b { display: block; color: var(--sw-paper); font: 900 var(--fs-lg) / 1.2 var(--font); }
+
+/* Each stop a cream row: a line-colour pill with the stop's white dot, the bold
+   name and the Combat tab's chevron. Where you are: mint, and a "You are
+   here" pill in place of the chevron. */
+#game-root #modal-window .mrt-list { gap: 8px; }
+#game-root #modal-window .mrt-list .mrt-row {
+  --mrt-line: #1f9a5a;
+  gap: 12px;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 10px 6px 12px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-cream);
+  background-image: none;
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+}
+/* The name keeps room for a few words; on a narrow screen "You are here" drops under it. */
+#game-root #modal-window .mrt-list .mrt-row { flex-wrap: wrap; row-gap: 4px; }
+#game-root #modal-window .mrt-list .mrt-row > b { flex: 1 1 7em; min-width: 0; font-weight: 900; overflow-wrap: break-word; }
+#game-root #modal-window .mrt-list .mrt-row .mrt-dot {
+  width: 34px;
+  height: 20px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff 0 4.5px, var(--sw-ink) 5px 6px, #0000 6.5px), var(--mrt-line);
+  box-shadow: 0 1.5px 0 rgb(20 32 43 / 30%);
+}
+#game-root #modal-window .mrt-list .mrt-row::after {
+  content: "";
+  flex: none;
+  width: .42em;
+  height: .42em;
+  margin-inline: auto 8px;
+  border: solid var(--sw-ink);
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+  transform: none;
+  transition: translate .14s ease;
+}
+#game-root #modal-window .mrt-list .mrt-row.current {
+  border-color: var(--sw-ink);
+  background: var(--sw-mint-soft);
+  box-shadow: 0 0 0 3px var(--sw-mint), var(--sw-lift);
+  opacity: 1;
+}
+#game-root #modal-window .mrt-list .mrt-row.current .mrt-dot { --mrt-line: var(--sw-mint); }
+#game-root #modal-window .mrt-list .mrt-row.current::after { content: none; }
+/* "(you are here)" reads as a small petrol pill; the words stay in the page for a screen reader. */
+#game-root #modal-window .mrt-list .mrt-here {
+  margin-inline-start: auto;
+  font-size: 0;
+  opacity: 1;
+}
+#game-root #modal-window .mrt-list .mrt-here::before {
+  content: "You are here";
+  content: "You are here" / "";
+  display: inline-block;
+  padding: 1px 12px;
+  border-radius: 999px;
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  font: 900 var(--fs-xs) / 1.4 var(--font);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  #game-root #modal-window .mrt-list .mrt-row:not(.current):hover { background: var(--sw-hover); color: var(--sw-ink); box-shadow: var(--sw-lift); translate: 0 -1px; }
+  #game-root #modal-window .mrt-list .mrt-row:not(.current):hover::after { translate: 3px 0; transform: none; }
+}
+
+/* "Bigger menu text" (Settings) still enlarges a station's names, notes and buttons (as trade.css did). */
+body.menu-big #game-root #modal-window .recipe-card .recipe-head h4 { font-size: var(--fs-title); }
+body.menu-big #game-root #modal-window :is(.recipe-meta, .recipe-toolbar .trade-amounts > b, .recipe-quantity-form label, .recipe-material-legend) {
+  font-size: var(--menu-caption-size);
+}
+body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-toolbar button, .recipe-card-actions button) {
+  font-size: var(--menu-reading-size);
+}
+
+/* ---------- Phones: the station's bar, the cards' buttons and the MRT banner a size smaller ---------- */
+@media (max-width: 540px) {
+  #game-root #modal-window .recipe-toolbar { gap: 8px; padding: 8px 10px; }
+  #game-root #modal-window .recipe-toolbar .trade-amounts { gap: 4px 8px; }
+  #game-root #modal-window .recipe-toolbar .trade-chips { gap: 5px; }
+  #game-root #modal-window .recipe-toolbar .trade-chips button { min-width: 44px; min-height: 44px; padding-inline: 11px; font-size: var(--fs-xs); }
+  #game-root #modal-window .recipe-options { flex: 1 1 100%; }
+  #game-root #modal-window .recipe-toolbar .recipe-options button { flex: 1 1 auto; min-height: 44px; padding-inline: 12px; font-size: var(--fs-xs); }
+  #game-root #modal-window .recipe-card { padding: 10px; }
+  #game-root #modal-window .recipe-card-actions :is(.recipe-make, .recipe-pin, .gc-trigger) { font-size: var(--fs-xs); }
+  #game-root #modal-window .feature-intro:has(~ .mrt-list) b { font-size: var(--fs-md); }
+}
