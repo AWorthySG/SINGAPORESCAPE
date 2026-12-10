@@ -71,7 +71,10 @@ export function openCollection(ui, pageId = null) {
       return `<option value="${esc(p.id)}"${p.id === page ? ' selected' : ''}>${c.done.has(p.id) ? '✓ ' : ''}${esc(p.name)} (${r.got}/${r.total})</option>`;
     }).join('')}</optgroup>`).join('');
     const titles = c.titles();
-    body.innerHTML = `<div class="cl-head">Collected <b>${t.got} / ${t.total}</b> · pages complete <b>${c.pagesDone()} / ${PAGES.length}</b>`
+    // The summary banner: the log's painted book, the counts and a meter
+    // (styles/codexwindows.css).
+    body.innerHTML = `<div class="cl-head"><span class="cl-head-art">${playIconHTML('ui-collection_log', 44)}</span>`
+      + `<span class="cl-head-text">Collected <b>${t.got} / ${t.total}</b> · pages complete <b>${c.pagesDone()} / ${PAGES.length}</b></span>`
       + `<span class="cl-bar"><i style="width:${pct(t.got, t.total)}%"></i></span></div>`
       + `<label class="cl-pick">Page <select class="cl-page-sel">${opts}</select></label>`
       + `<div class="cl-page">${collectionPageHTML(g, page)}</div>`

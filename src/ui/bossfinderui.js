@@ -31,13 +31,15 @@ export function defaultFinderState() {
   return { sort: 'suggested', search: '', sig: false, unbeaten: false };
 }
 
-/** The boss's painted portrait; an undiscovered one is a dark silhouette, as in the Codex. */
+/** The boss's painted portrait; an undiscovered one is a dark silhouette, as in the Codex.
+ *  It sits in a tile of its own (.bf-pic-tile), so the silhouette's filter darkens
+ *  only the creature, not the tile behind it. */
 function portraitHTML(id, seen) {
   let pic = null;
   try { pic = portraitFor(id, getNpc(id)); } catch { pic = null; }
-  if (!pic?.src) return '<span class="bf-pic cx-noart">?</span>';
+  if (!pic?.src) return '<span class="bf-pic-tile"><span class="bf-pic cx-noart">?</span></span>';
   const tint = seen && pic.tint ? ` style="filter:${esc(pic.tint)}"` : '';
-  return `<img class="bf-pic${seen ? '' : ' cx-silhouette'}" ${hasWhiteMatte(pic.src) ? 'data-cutout-src' : 'src'}="${esc(pic.src)}"${tint} alt="${seen ? esc(getNpc(id).name) : 'Unknown boss'}" loading="lazy" decoding="async" />`;
+  return `<span class="bf-pic-tile"><img class="bf-pic${seen ? '' : ' cx-silhouette'}" ${hasWhiteMatte(pic.src) ? 'data-cutout-src' : 'src'}="${esc(pic.src)}"${tint} alt="${seen ? esc(getNpc(id).name) : 'Unknown boss'}" loading="lazy" decoding="async" /></span>`;
 }
 
 const statusClass = (s) => (s?.state === 'roaming' ? 'roam' : s?.state === 'alive' ? 'up' : 'down');
@@ -83,7 +85,8 @@ export function bestBossHTML(game, best) {
   const text = best.fair
     ? `<b>Best for you now:</b> ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> · ${esc(e.region)}, ${distText(e)}`
     : `<b>Every boss is above you for now</b> (your fight level: ${formatNumber(fight)}). The first is ${name} <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span> in ${esc(e.region)}: a fair fight from about fight level ${formatNumber(best.fairAt)}.`;
-  return `<div class="bf-best${best.fair ? '' : ' bf-best-far'}" data-id="${esc(e.id)}"><p>${text}</p>${acts}</div>`;
+  // The boss's portrait leads the banner, a silhouette until it is met (styles/codexwindows.css).
+  return `<div class="bf-best${best.fair ? '' : ' bf-best-far'}" data-id="${esc(e.id)}">${portraitHTML(e.id, e.discovered)}<p>${text}</p>${acts}</div>`;
 }
 
 /** The objective tracker's row while a boss is tracked (Go): its name, alive
@@ -237,6 +240,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     // one and the level it becomes a fair fight at).
     best = document.createElement('div');
     best.innerHTML = bestBossHTML(game, bestBossFor(game));
+    loadCutoutPortraits(best);
     best.addEventListener('click', (ev) => { const b = ev.target.closest?.('button[data-act]'); if (b && !b.disabled) act(b); });
     body.appendChild(best);
     const search = Object.assign(document.createElement('input'), { type: 'search', className: 'bank-search cx-search', placeholder: 'Search bosses or regions…', value: st.search });
