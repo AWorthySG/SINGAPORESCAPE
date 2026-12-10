@@ -970,8 +970,9 @@ export const CHAPTERS = [
             '**Packs** favours damage across groups of nearby monsters.',
             '**Bosses & Champions** favours damage against a single elite enemy.',
           ] },
-          'Choose a purpose and press **Equip best** whenever you want to switch. The game can pick another compatible weapon and keeps each piece’s upgrades with it.',
-          'The Equip best shortcut upgrades your current weapon style using the usual [[carry-over|carry-over rules]].',
+          'Choose a purpose and press **Equip best** whenever you want to switch. It weighs every weapon type your class wields, with both hands together, so it can pick your other weapon type.',
+          'Swapping uses your actual upgrades and the usual [[carry-over|carry-over rules]]: each piece you take off hands its ★, enchantments and glyphs to the piece that takes its place.',
+          'The Equip best key, the quick bar and What next plan for **General**.',
         ],
         see: ['gear-tiers', 'weapon-grips'],
       },
@@ -980,10 +981,12 @@ export const CHAPTERS = [
         summary: 'Turn spare gear into mastery or upgrade materials.',
         body: [
           'Spare gear (any class\'s, any slot) can be used up two ways, from the Gear Mastery window or the item\'s menu:',
-          { list: [
+          // Worked out when shown: salvage.js can load first and reach this file
+          // through game.js (gearscore.js imports it) before its numbers are set.
+          () => ({ list: [
             `**Sacrifice** it to the mastery of its own gear type for ${SACRIFICE_XP}x its worth in mastery XP, more for a refined piece and as your mastery climbs (up to ${MASTERY_RANKS[FEED_CAP_RANK].name}).`,
             `**Dismantle** it into upgrade stones and sometimes a refine scroll. A Legendary piece has a ${pct(WARD_CHANCE.legendary)} chance of a ward, a Mythic one ${pct(WARD_CHANCE.mythic)}, and a boss unique ${pct(WARD_CHANCE.unique)} or more.`,
-          ] },
+          ] }),
           () => `A piece's worth grows with its level, how high it ranks in its slot, and its quality: ${QUALITY_ORDER.map((k) => `${QUALITY[k].label} x${QUALITY_MULT[k]}`).join(', ')}. Boss uniques and signature weapons are worth far more.`,
           'You are warned before using up something you might want, like your best copy or a high quality.',
         ],

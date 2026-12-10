@@ -145,6 +145,8 @@ test('Equip best swaps a Mythic eternal weapon for a plain top signature one, an
     const c = CLASSES.find((x) => x.id === cls), et = eternalFor(c.weapon)[0].id, sig = topSigsOf(cls)[0].id;
     g.equipment.set('weapon', et, 'mythic');
     g.inventory.add(sig, 1);
+    // Equip best plans for 'general', which only takes up a staff you can cast with.
+    if (cls === 'wizard') { g.inventory.add('air_rune', 100); g.inventory.add('mind_rune', 100); }
     const p = pickGain(g, g.inventory.slots.find((s) => s?.id === sig));
     assert.ok(p && p.rank > 0, `${cls}: the plain ${sig} is an upgrade on a Mythic ${et}`);
     g.equipBest();

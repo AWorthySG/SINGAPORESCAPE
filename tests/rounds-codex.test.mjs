@@ -17,7 +17,7 @@ test('every kind of rounds says what it adds, how fast it goes and where it come
     assert.ok(it.examine.length > 120, `${id}: more than a line`);
     assert.ok(!/\ba [aeiou]/i.test(it.examine), `${id}: "an adamant bar", not "a adamant bar"`);
   }
-  assert.match(ITEMS.adamant_rounds.examine, /about every 20 shots, a rifle about every 5/);
+  assert.match(ITEMS.adamant_rounds.examine, /about every 20 shots, a sniper rifle every 5, and a service carbine every 8/);
   assert.match(ITEMS.frost_rounds.examine, /chills the foe/);
 });
 

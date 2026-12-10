@@ -57,10 +57,11 @@ test('purpose gear can switch class weapon, keeping a compatible tackle box, and
   g.inventory.add('aworthy_crossbow', 1, 'epic');
   g.inventory.add('aworthy_longbow', 1, 'mythic');
 
-  assert.equal(g.equipBest(), 0, 'quick equip keeps the existing weapon type');
   assert.deepEqual([...upgradeSlots(g, 'general')], ['weapon']);
   assert.equal(eq.get('weapon'), 'bronze_casting_rod', 'a preview never changes the live outfit');
-  assert.equal(g.equipBest('general'), 1);
+  // With no purpose (the key, the quick bar) Equip best plans for 'general' too,
+  // so it can switch weapon type as the Gear tab's button does.
+  assert.equal(g.equipBest(), 1);
   assert.equal(eq.get('weapon'), 'aworthy_crossbow');
   assert.equal(eq.qualityIn('weapon'), 'epic');
   assert.equal(eq.get('shield'), 'bronze_tackle_box');
@@ -362,6 +363,8 @@ test('Equip best can replace a skilling tool with the class weapon', () => {
   g.inventory.clear();
   g.equipment.set('weapon', 'rune_axe');
   g.inventory.add('obsidian_staff', 1);
+  // Equip best plans for 'general', which only takes up a staff you can cast with.
+  g.inventory.add('air_rune', 100); g.inventory.add('mind_rune', 100);
   assert.deepEqual([...upgradeSlots(g)], ['weapon']);
   assert.equal(g.equipBest(), 1);
   assert.equal(g.equipment.get('weapon'), 'obsidian_staff');
@@ -376,12 +379,11 @@ test('the preview and action agree when Bushido changes which ring scores higher
   g.equipment.set('ring', 'gold_ring');
   g.inventory.add('batik_bloom_ring', 1);
   assert.deepEqual([...upgradeSlots(g)], ['ring']);
-  g.adrenaline = 100;
-  g.activateAbility('bushido');
+  g.activateAbility('bushido');   // (skills are free: no adrenaline any more)
   assert.ok(g.buffMod('crit') > 0);
   assert.equal(upgradeSlots(g).size, 0, 'the preview refreshes within the same tick');
   assert.equal(g.equipBest(), 0);
-  g.tickCount = g.buff.until;
+  g.tickCount = g.stackBuffs.bushido.until;   // every skill's buff runs on its own clock
   assert.deepEqual([...upgradeSlots(g)], ['ring']);
   assert.equal(g.equipBest(), 1);
 });

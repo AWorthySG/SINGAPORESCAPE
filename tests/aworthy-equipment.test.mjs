@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
-import { ITEMS, getItem } from '../src/data/items.js';
+import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
@@ -96,10 +96,17 @@ test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their we
       g.equipment.set('weapon', item.id);
       return { ...item, dps: currentDps(g) };
     });
-    const next = scored.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    const best = (list) => list.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    const next = best(scored);
     for (const item of scored.filter((item) => item.aworthy)) {
-      assert.ok(item.dps >= next.dps * 1.25,
-        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${next.dps.toFixed(1)} with ${next.id}`);
+      // A free-hand class's own weapon carries a grip in place of the off-hand
+      // it can't hold (#905), and its other weapon type has none (a Barber's
+      // kerambit is half a pair too), so that type has to lead its own kind,
+      // not the class's top signature weapons. Its own A-Worthy weapon leads all.
+      const type = item.equip.weaponType;
+      const rival = FREE_HAND_TYPES.has(cls.weapon) && type !== cls.weapon ? best(scored.filter((other) => other.equip.weaponType === type)) : next;
+      assert.ok(item.dps >= rival.dps * 1.25,
+        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${rival.dps.toFixed(1)} with ${rival.id}`);
     }
   }
 });
