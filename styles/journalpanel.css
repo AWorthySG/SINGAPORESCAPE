@@ -1,0 +1,618 @@
+/* The Journal tab in the dock's new look (December 2026): cream cards with a
+   thin navy edge and a soft shadow, deep petrol headers and chosen tabs with
+   cream text, mint for meters, "active" pills and highlighted edges, and gold
+   for rewards. It dresses the Journal's four views (Quests, Awards, Story and
+   Regions: questjournal.js, ui.js renderAchievementPanel, storyui.js and
+   reputationui.js) and their sub-tab row. It loads after the other panel
+   sheets and repeats #game-root so its rules win over the older ones. */
+#game-root :is(#panel-subtabs[data-tab="quests"], #quest-panel, #achievement-panel, #story-panel, #region-panel) {
+  --jp-ink: #14202b;
+  --jp-cream: #fbf0de;
+  --jp-cream-hi: #fffaf0;
+  --jp-petrol: #1f4a4f;
+  --jp-track: #10292c;
+  --jp-mint: #8fdcac;
+  --jp-mint-hi: #a9e7c0;
+  --jp-gold: #f5c451;
+  --jp-gold-soft: #fde9b6;
+  --jp-gold-ink: #7a5200;
+  --jp-muted: #56656b;
+  --jp-line: rgb(20 32 43 / 22%);
+  --jp-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+}
+
+/* ---------- Sub-tabs: cream pills, the chosen one petrol ---------- */
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] {
+  gap: 6px;
+  padding-block: 8px;
+  background: var(--menu-paper);
+  border-bottom: 1px solid var(--jp-line);
+}
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn {
+  min-height: 40px;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream);
+  background-image: none;
+  color: var(--jp-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  font-weight: 900;
+}
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn:hover:not([aria-selected="true"]) { background: #fff6e4; }
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn[aria-selected="true"] {
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  box-shadow: 0 2px 0 var(--jp-ink);
+}
+/* The shortcut number in a small square key. */
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .panel-key {
+  min-width: 1.45em;
+  padding: 0 .2em;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 5px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  box-shadow: 0 1.5px 0 var(--jp-ink);
+  font: 900 .78em / 1.35 var(--font);
+  text-align: center;
+}
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn[aria-selected="true"] .panel-key {
+  border-color: var(--jp-cream);
+  background: var(--jp-cream);
+  color: var(--jp-petrol);
+  box-shadow: none;
+}
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn:focus-visible { outline: 3px solid var(--jp-mint); outline-offset: 2px; }
+
+/* ---------- Shared pieces: cards, pills, meters and Go ---------- */
+#game-root :is(#quest-panel, #achievement-panel, #story-panel, #region-panel) :is(.journal-meter) {
+  height: 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-mint);
+}
+#game-root :is(#quest-panel, #story-panel) .journal-meter::-webkit-progress-bar { background: var(--jp-cream-hi); border-radius: inherit; }
+#game-root :is(#quest-panel, #story-panel) .journal-meter::-webkit-progress-value { background: var(--jp-mint); border-radius: inherit; }
+#game-root :is(#quest-panel, #story-panel) .journal-meter::-moz-progress-bar { background: var(--jp-mint); border-radius: inherit; }
+
+#game-root :is(#quest-panel, #story-panel) .q-chip {
+  padding: 2px 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  font: 900 var(--fs-xs) / 1.25 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#game-root :is(#quest-panel, #story-panel) .q-chip.active { background: var(--jp-mint); }
+#game-root :is(#quest-panel, #story-panel) .q-chip.done { background: var(--jp-gold); }
+#game-root :is(#quest-panel, #story-panel) .q-chip.done::before { content: "\2713\00a0"; }
+#game-root #quest-panel .q-chip.ready { background: var(--jp-gold-soft); box-shadow: 0 0 0 3px var(--jp-mint); }
+#game-root #quest-panel .q-chip.locked { border-color: rgb(20 32 43 / 45%); background: transparent; color: var(--jp-muted); }
+
+#game-root :is(#quest-panel, #story-panel) .q-go {
+  min-height: 40px;
+  padding: 2px 16px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-mint);
+  color: var(--jp-ink);
+  box-shadow: 0 2px 0 var(--jp-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  text-shadow: none;
+}
+#game-root :is(#quest-panel, #story-panel) .q-go:hover { background: var(--jp-mint-hi); }
+#game-root :is(#quest-panel, #story-panel) .q-go:active { translate: 0 2px; box-shadow: none; }
+#game-root :is(#quest-panel, #story-panel) .q-go:focus-visible { outline: 3px solid var(--jp-petrol); outline-offset: 2px; }
+/* Secondary buttons beside a Go (Teleport, Dismiss, Options) are cream. */
+#game-root #quest-panel :is(.q-tp, .wn-row .q-go:not(.wn-go)) { background: var(--jp-cream-hi); }
+#game-root #quest-panel :is(.q-tp, .wn-row .q-go:not(.wn-go)):hover { background: #fff6e4; }
+
+/* ---------- Quests: the summary banner ---------- */
+#game-root #quest-panel .journal-tally {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  padding: 10px 14px 12px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 16px;
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  box-shadow: var(--jp-shadow);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+#game-root #quest-panel .journal-tally .jt-art {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 13px;
+  background: var(--jp-cream);
+}
+#game-root #quest-panel .journal-tally .jt-art :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
+#game-root #quest-panel .journal-tally .jt-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+#game-root #quest-panel .journal-tally .jt-label { color: #cfe5dd; font-size: var(--fs-xs); font-weight: 800; }
+#game-root #quest-panel .journal-tally .jt-count { color: var(--jp-cream); font: 900 var(--fs-lg) / 1.1 var(--font); font-variant-numeric: tabular-nums; }
+#game-root #quest-panel .journal-tally .jt-count b { color: #fff; }
+#game-root #quest-panel .journal-tally .journal-meter {
+  grid-column: 1 / -1;
+  height: 12px;
+  border-color: var(--jp-ink);
+  background: var(--jp-track);
+}
+#game-root #quest-panel .journal-tally .journal-meter::-webkit-progress-bar { background: var(--jp-track); }
+/* Quest points and awards stack at the right of the count. */
+#game-root #quest-panel .journal-tally .jt-stats {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+#game-root #quest-panel .journal-tally .jt-stats > span {
+  padding: 1px 10px;
+  border: 1px solid rgb(251 240 222 / 40%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--jp-cream);
+  font-size: var(--fs-cap);
+  white-space: nowrap;
+}
+#game-root #quest-panel .journal-tally .jt-stats b { color: var(--jp-gold); font-variant-numeric: tabular-nums; }
+
+/* ---------- Quests: Active / Not started / Completed ---------- */
+#game-root #quest-panel .journal-views {
+  gap: 6px;
+  padding: 2px 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--menu-paper);
+  box-shadow: none;
+}
+#game-root #quest-panel .journal-views button {
+  min-height: 40px;
+  padding: 3px 6px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+}
+#game-root #quest-panel .journal-views button[aria-pressed="true"] {
+  border-color: var(--jp-ink);
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  box-shadow: 0 2px 0 var(--jp-ink);
+}
+#game-root #quest-panel .journal-views button span {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-inline-start: 2px;
+  padding: 0 .35em;
+  border-radius: 999px;
+  background: rgb(20 32 43 / 10%);
+  font-size: .9em;
+  line-height: 1.3;
+}
+#game-root #quest-panel .journal-views button[aria-pressed="true"] span { background: var(--jp-mint); color: var(--jp-ink); }
+/* Scrolled, the filters stick just under the sub-tab row rather than over it,
+   so both stay in reach. The offsets are that row's height less the 7-9px it
+   sticks above the panel's edge (main.css #panel-subtabs). */
+#game-root #quest-panel .journal-views { top: 48px; }
+@media (pointer: coarse) { #game-root #quest-panel .journal-views { top: 52px; } }
+@media (max-width: 540px), (max-height: 500px) { #game-root #quest-panel .journal-views { top: 50px; } }
+@media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px) { #game-root #quest-panel .journal-views { top: 54px; } }
+@media (hover: hover) and (pointer: fine) and (min-width: 541px) and (max-width: 1023px) { #game-root #quest-panel .journal-views { top: 94px; } }
+/* With a mouse these read at the sub-tabs' size, so "Not started 59" fits. */
+@media (hover: hover) and (pointer: fine) {
+  #game-root #quest-panel .journal-views button { font-size: 16px; }
+}
+
+/* The quest search box, in the same cream and navy. */
+#game-root #sidepanel .panel-view[data-view="quests"] .panel-tools input {
+  border: 1.5px solid var(--jp-ink, #14202b);
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #14202b;
+  padding-inline: 14px;
+}
+
+#game-root #quest-panel :is(.journal-heading, .quest-head) { color: var(--jp-ink); font-weight: 900; }
+#game-root #quest-panel .journal-heading::after { border-top: 1.5px solid var(--jp-line); }
+#game-root #quest-panel .journal-empty { color: var(--jp-muted); font-size: var(--fs-xs); }
+
+/* ---------- Quests: the cards ---------- */
+#game-root #quest-panel .journal-card {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+}
+#game-root #quest-panel .journal-card.ready { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #quest-panel .journal-card .q-top,
+#game-root #quest-panel .journal-card .q-top:has(.journal-art) {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+#game-root #quest-panel .journal-card .q-top > b { color: var(--jp-ink); font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #quest-panel :is(.journal-art, .jp-icon) {
+  width: 42px;
+  height: 42px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 11px;
+  box-shadow: none;
+}
+#game-root #quest-panel .jp-icon { display: grid; place-items: center; background: var(--jp-cream-hi); }
+#game-root #quest-panel .jp-icon img { display: block; width: 34px; height: 34px; object-fit: contain; }
+#game-root #quest-panel .journal-art img { width: 34px; height: 34px; }
+
+#game-root #quest-panel .journal-objective { gap: 5px; margin-top: 8px; }
+#game-root #quest-panel .journal-objective .q-prog { color: var(--jp-ink); font-size: var(--fs-xs); font-weight: 800; }
+
+#game-root #quest-panel .journal-card .journal-next {
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--jp-line);
+  border-radius: 12px;
+  background: var(--jp-cream-hi);
+}
+#game-root #quest-panel .journal-next .q-next { color: var(--jp-ink); font-size: var(--fs-xs); line-height: 1.35; }
+#game-root #quest-panel .journal-next .q-next > b { color: var(--jp-muted); font-size: var(--fs-cap); font-weight: 800; }
+#game-root #quest-panel .journal-card .q-go { min-width: 64px; }
+
+/* A quest you haven't started, or finished: a compact row, its step in a
+   muted line rather than a box. */
+#game-root #quest-panel .journal-card:not([data-state="active"]) { padding-block: 8px; }
+#game-root #quest-panel .journal-card:not([data-state="active"]) .journal-next {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#game-root #quest-panel .journal-card:not([data-state="active"]) .journal-next .q-next { color: var(--jp-muted); }
+#game-root #quest-panel .journal-card:not([data-state="active"]) .journal-next .q-next > :is(b, span) { display: inline; }
+#game-root #quest-panel .journal-card:not([data-state="active"]) .journal-next .q-next > b::after { content: "\00a0\00b7\00a0"; }
+#game-root #quest-panel .journal-card:not([data-state="active"]) .journal-brief > summary { padding-top: 4px; color: var(--jp-muted); font-size: var(--fs-cap); }
+#game-root #quest-panel .journal-card[data-state="done"] .q-top > b { color: #3b4d52; }
+
+/* "Quest details" opens in place, with a chevron. */
+#game-root #quest-panel .journal-brief { margin-top: 8px; border-top: 1px dashed var(--jp-line); color: var(--jp-ink); }
+#game-root #quest-panel .journal-brief > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 0;
+  color: var(--jp-petrol);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  list-style: none;
+}
+#game-root #quest-panel :is(.journal-brief, .journal-extras) > summary::-webkit-details-marker { display: none; }
+#game-root #quest-panel :is(.journal-brief, .journal-extras) > summary::after {
+  content: "\203a";
+  margin-inline-start: auto;
+  font-size: 1.35em;
+  line-height: 1;
+  transition: rotate .15s ease;
+}
+#game-root #quest-panel :is(.journal-brief, .journal-extras)[open] > summary::after { rotate: 90deg; }
+#game-root #quest-panel .journal-brief .q-desc { display: block; margin-top: 4px; color: var(--jp-muted); font-size: var(--fs-xs); }
+#game-root #quest-panel .jp-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+#game-root #quest-panel .jp-rewards > b { color: var(--jp-muted); font-size: var(--fs-cap); font-weight: 900; }
+#game-root #quest-panel .jp-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px 1px 4px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-gold-soft);
+  color: var(--jp-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+}
+#game-root #quest-panel .jp-reward.jp-qp { padding-inline-start: 10px; }
+#game-root #quest-panel .jp-reward :is(img, svg) { width: 26px; height: 26px; }
+
+/* ---------- Quests: Auto quest and "Other goals and bounties" rows ---------- */
+#game-root #quest-panel :is(.q-auto, .journal-extras) {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+}
+#game-root #quest-panel .q-auto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 8px 12px;
+  background-image: none;
+  text-align: start;
+}
+#game-root #quest-panel .q-auto:hover { background: #fff6e4; }
+#game-root #quest-panel .q-auto .ab-text { order: 1; flex: 1; min-width: 0; }
+#game-root #quest-panel .q-auto .ab-switch { order: 2; flex: none; }
+#game-root #quest-panel .q-auto.on { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #quest-panel .q-auto.on .ab-switch { background: var(--jp-petrol); }
+#game-root #quest-panel .q-auto .ab-label { color: var(--jp-ink); font-weight: 900; }
+#game-root #quest-panel .q-auto .ab-status { color: var(--jp-muted); }
+#game-root #quest-panel .q-auto.on .ab-status { color: var(--jp-petrol); }
+#game-root #quest-panel .jp-row-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; }
+#game-root #quest-panel .jp-row-ic img { display: block; width: 32px; height: 32px; object-fit: contain; }
+
+#game-root #quest-panel .journal-extras { margin: 0 0 10px; padding: 0 12px 4px; }
+#game-root #quest-panel .journal-extras > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding-block: 6px;
+  color: var(--jp-ink);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  list-style: none;
+}
+#game-root #quest-panel .journal-extras > summary .jp-row-label { min-width: 0; }
+#game-root #quest-panel .journal-extras > summary .q-chip { float: none; margin-inline-start: auto; }
+#game-root #quest-panel .journal-extras > summary:has(.q-chip)::after { margin-inline-start: 0; }
+#game-root #quest-panel .journal-extras[open] > summary { border-bottom: 1px dashed var(--jp-line); margin-bottom: 8px; }
+
+/* What next?, bounties and the cards inside the extras. */
+#game-root #quest-panel .wn-row,
+#game-root #quest-panel .bounty-row {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  box-shadow: var(--jp-shadow);
+}
+#game-root #quest-panel .wn-head { color: var(--jp-ink); text-align: start; }
+#game-root #quest-panel .wn-row { margin-bottom: 8px; padding: 8px 12px; border-left-width: 1.5px; }
+#game-root #quest-panel .wn-row:hover { background: #fff6e4; }
+#game-root #quest-panel .wn-row .wn-text b { color: var(--jp-ink); font-weight: 900; }
+#game-root #quest-panel .wn-row .q-desc { color: var(--jp-muted); font-size: var(--fs-xs); }
+#game-root #quest-panel .wn-row .wn-ic { border: 1.5px solid var(--jp-ink); }
+#game-root #quest-panel .bounty-row { margin-bottom: 8px; padding: 8px 12px; }
+#game-root #quest-panel .bounty-row.done { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #quest-panel .bounty-bar,
+#game-root #achievement-panel :is(.ach-bar, .ach-head-bar),
+#game-root #region-panel .rep-bar {
+  height: 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  overflow: hidden;
+}
+#game-root #quest-panel .bounty-bar i,
+#game-root #achievement-panel :is(.ach-bar, .ach-head-bar) i,
+#game-root #region-panel .rep-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--jp-mint);
+}
+
+#game-root #quest-panel :is(.journal-views button, .journal-card button, .q-auto, summary):focus-visible { outline: 3px solid var(--jp-petrol); outline-offset: 2px; }
+
+/* ---------- Awards ---------- */
+/* Rows that open a window: an icon, a bold label and a chevron. */
+#game-root #achievement-panel .bestiary-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 8px;
+  padding: 6px 14px 6px 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  background-image: none;
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  text-align: start;
+}
+#game-root #achievement-panel .bestiary-open:hover { background: #fff6e4; }
+#game-root #achievement-panel .bestiary-open::after {
+  content: "\203a";
+  margin-inline-start: auto;
+  color: var(--jp-petrol);
+  font-size: 1.35em;
+  line-height: 1;
+}
+#game-root #achievement-panel .bestiary-open .ui-ic { flex: none; width: 34px; height: 34px; object-fit: contain; }
+#game-root #achievement-panel .bestiary-open:focus-visible { outline: 3px solid var(--jp-petrol); outline-offset: 2px; }
+#game-root #achievement-panel .ach-head {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 16px;
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  box-shadow: var(--jp-shadow);
+  font: 900 var(--fs-md) / 1.15 var(--font);
+  text-align: start;
+}
+#game-root #achievement-panel .ach-head-bar { height: 12px; border-color: var(--jp-ink); background: var(--jp-track); }
+#game-root #achievement-panel .ach-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 1px 7px;
+  color: var(--jp-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+}
+#game-root #achievement-panel .ach-cat::after { content: ""; flex: 1; border-top: 1.5px solid var(--jp-line); }
+#game-root #achievement-panel .ach-grid { gap: 8px; }
+#game-root #achievement-panel .ach-cell {
+  padding: 9px 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 12px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+  opacity: 1;
+}
+#game-root #achievement-panel .ach-cell.locked b { color: var(--jp-ink); }
+#game-root #achievement-panel .ach-cell.done { background: #f1faf2; box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #achievement-panel .ach-cell b { font-weight: 900; }
+#game-root #achievement-panel .ach-cell .ach-desc { color: var(--jp-muted); font-size: var(--fs-xs); }
+#game-root #achievement-panel :is(.ach-prog, .ach-tick) {
+  padding: 0 8px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  font-size: var(--fs-cap);
+  font-weight: 900;
+  line-height: 1.35;
+}
+#game-root #achievement-panel .ach-tick { background: var(--jp-gold); }
+#game-root #achievement-panel .ach-reward { color: var(--jp-gold-ink); font-weight: 900; }
+#game-root #achievement-panel .ach-cell .ach-bar { height: 8px; margin-top: 6px; }
+
+/* ---------- Story ---------- */
+#game-root #story-panel .story-head:not(.story-lore-head) {
+  padding: 12px 14px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 16px;
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  box-shadow: var(--jp-shadow);
+  text-align: start;
+}
+#game-root #story-panel .story-head:not(.story-lore-head) b { color: var(--jp-cream); }
+#game-root #story-panel .story-head:not(.story-lore-head) span { color: #cfe5dd; }
+#game-root #story-panel .story-head:not(.story-lore-head) .journal-meter { height: 12px; background: var(--jp-track); }
+#game-root #story-panel .story-head:not(.story-lore-head) .journal-meter::-webkit-progress-bar { background: var(--jp-track); }
+#game-root #story-panel .story-lore-head { color: var(--jp-ink); }
+#game-root #story-panel .story-lore-head b { color: var(--jp-ink); font-weight: 900; }
+#game-root #story-panel .story-badge { border: 1.5px solid var(--jp-ink); background: var(--jp-cream-hi); }
+#game-root #story-panel .story-badge.got { background: var(--jp-gold-soft); box-shadow: 0 0 0 2px var(--jp-gold); }
+#game-root #story-panel .quest-row {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+}
+#game-root #story-panel .story-ch.open { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #story-panel .story-ch.locked { background: var(--jp-cream-hi); }
+#game-root #story-panel .story-ch.locked .q-top b { color: var(--jp-muted); }
+#game-root #story-panel .quest-row .q-top b { color: var(--jp-ink); font-weight: 900; }
+#game-root #story-panel .quest-row .q-desc { color: var(--jp-muted); }
+#game-root #story-panel .story-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  border-radius: 999px;
+  background: var(--jp-petrol);
+  color: var(--jp-cream);
+  font-size: .8em;
+  font-weight: 900;
+}
+#game-root #story-panel .story-ch.done .story-num { background: none; }
+#game-root #story-panel .story-quests li.done { color: #2f6b4b; }
+#game-root #story-panel .story-quests li.active { color: var(--jp-ink); font-weight: 900; }
+#game-root #story-panel .quest-row .story-reward { color: var(--jp-gold-ink); font-weight: 800; }
+#game-root #story-panel .story-replay {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  font-weight: 900;
+}
+
+/* ---------- Regions ---------- */
+#game-root #region-panel .rep-intro {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--jp-line);
+  border-radius: 12px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-muted);
+  font-size: var(--fs-xs);
+}
+#game-root #region-panel .rep-row {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 14px;
+  background: var(--jp-cream);
+  color: var(--jp-ink);
+  box-shadow: var(--jp-shadow);
+}
+#game-root #region-panel .rep-row.here { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
+#game-root #region-panel .rep-row.dim { background: var(--jp-cream-hi); }
+#game-root #region-panel .rep-top b { color: var(--jp-ink); font-weight: 900; }
+#game-root #region-panel .rep-chip { border: 1.5px solid var(--jp-ink); border-radius: 999px; font-weight: 900; }
+#game-root #region-panel .rep-here {
+  justify-self: start;
+  width: fit-content;
+  padding: 0 10px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-mint);
+  color: var(--jp-ink);
+  font-weight: 900;
+}
+#game-root #region-panel .rep-next { color: var(--jp-muted); }
+#game-root #region-panel .rep-title-btn {
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  box-shadow: 0 2px 0 var(--jp-ink);
+  font-weight: 900;
+}
+#game-root #region-panel .rep-title-btn.on { background: var(--jp-mint); }
+
+/* Touch screens: 44px targets. */
+@media (pointer: coarse) {
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn,
+  #game-root #quest-panel :is(.journal-views button, .q-go),
+  #game-root #story-panel .q-go { min-height: 44px; }
+}
+/* A phone's sheet: four pills and three filters share about 360px, so their
+   words come down a little and the pills keep only a sliver of padding. */
+@media (max-width: 540px), (pointer: coarse) and (max-width: 900px) {
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] { gap: 4px; }
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { padding-inline: 2px; font-size: min(var(--fs-xs), 19px); }
+  #game-root #quest-panel .journal-views { gap: 4px; }
+  #game-root #quest-panel .journal-views button { padding-inline: 2px; font-size: min(var(--fs-xs), 19px); }
+}
+/* A narrow panel: quest points and awards go under the meter, side by side. */
+#game-root #quest-panel { container: jpanel / inline-size; }
+@container jpanel (max-width: 380px) {
+  #game-root #quest-panel .journal-tally { grid-template-columns: auto minmax(0, 1fr); }
+  #game-root #quest-panel .journal-tally .jt-stats {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}

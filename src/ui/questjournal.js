@@ -1,4 +1,7 @@
 import { QUESTS } from '../data/quests.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
+import { ITEMS } from '../data/items.js';
+import { glyphArtHTML, itemIconSVG, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
 import { whatNext } from '../game/whatnext.js';
@@ -26,6 +29,23 @@ export function questObjectiveAmount(text) {
   return need > 0 ? { have: Math.max(0, Math.min(have, need)), need } : null;
 }
 
+/** The progress pill on an active quest ("2/5"): its step or lesson where it
+ *  has one, else a measured objective ("3/8 rats" gives "3/8"). */
+export function questCount(label) {
+  const step = /^(?:Step|Lesson)\s+(\d+)\/(\d+)/i.exec(String(label ?? ''));
+  if (step) return `${step[1]}/${step[2]}`;
+  const amount = questObjectiveAmount(label);
+  return amount ? `${amount.have}/${amount.need}` : '';
+}
+
+/** What a quest pays: its quest points and any reward items, with their icons. */
+function rewardsHTML(d) {
+  const items = (d.rewardItems || []).filter((id) => ITEMS[id]);
+  if (!d.qp && !items.length) return '';
+  return `<div class="jp-rewards"><b>Rewards</b>${d.qp ? `<span class="jp-reward jp-qp">&#9733; ${d.qp} quest point${d.qp === 1 ? '' : 's'}</span>` : ''}`
+    + items.map((id) => `<span class="jp-reward">${itemIconSVG(id, 28)}${esc(ITEMS[id].name)}</span>`).join('') + '</div>';
+}
+
 function questCard(game, d, state, guide, open) {
   if (!guide) guide = game.questGuide(d.id);
   const canGo = guide.kind !== 'none' && state !== 'done';
@@ -36,21 +56,25 @@ function questCard(game, d, state, guide, open) {
   const amount = questObjectiveAmount(label);
   const meter = amount ? `<progress class="journal-meter" aria-label="Current objective for ${esc(d.name)}" value="${amount.have}" max="${amount.need}"></progress>` : '';
   const first = state === 'active';
-  const status = state === 'done' ? 'Done' : ready ? 'Hand in' : first ? 'Active' : canGo ? 'Available' : 'Locked';
+  // An active quest's pill shows how far along it is ("2/5"); a hand-in waits.
+  const count = first ? questCount(label) : '';
+  const status = state === 'done' ? 'Done' : ready ? 'Hand in' : first ? (count || 'Active') : canGo ? 'Available' : 'Locked';
+  const chip = state === 'done' ? 'done' : ready ? 'active ready' : first ? 'active' : canGo ? 'todo' : 'todo locked';
   const district = game.zonesVisited?.has(d.region) ? districtArtwork(d.region) : null;
-  const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>` : '';
+  // A district not yet visited keeps its painting back: the quest scroll stands in.
+  const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
+    : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 30)}</span>`;
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
-  return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}">
-    <div class="q-top">${stamp}<b>${esc(d.name)}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${state === 'done' ? 'done' : first ? 'active' : 'todo'}">${status}</span></div>
-    ${first ? '' : brief}
+  return `<article class="quest-row journal-card${ready ? ' ready' : ''}" data-quest="${d.id}" data-state="${state}">
+    <div class="q-top">${stamp}<b>${esc(d.name)}${choiceBadgeHTML(game, d.id)}</b><span class="q-chip ${chip}"${count && !ready ? ` title="Progress ${count}"` : ''}>${status}</span></div>
     ${label ? `<div class="journal-objective"><span class="q-prog">${esc(label)}</span>${meter}</div>` : ''}
     ${next}
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}
     ${choiceLineHTML(game, d.id)}
-    ${first ? `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}</details>` : ''}
+    <details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}</details>
   </article>`;
 }
 
@@ -83,22 +107,25 @@ export function renderQuestJournal(ui, panel) {
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
   const advice = whatNextHTML(game, goals);
   const auto = `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
-    <span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>
+    <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>
     <span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` · ${esc(aqName)}` : ''}</span></span></button>`;
   const inOrder = lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
   const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id))).join('');
-  const points = game.questPoints();
-  const stats = `<div class="journal-tally"><span><b data-journal-done>${done}</b> of ${QUESTS.length} complete</span><span>Quest points <b data-journal-points>${points}</b></span>
-    <progress class="journal-meter" aria-label="Quests completed" value="${done}" max="${QUESTS.length}"></progress></div>`;
+  const points = game.questPoints(), awards = game.achievements?.size || 0;
+  // The summary banner: quests done (with a meter), quest points and awards.
+  const stats = `<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
+    <span class="jt-main"><span class="jt-label">Quests</span><span class="jt-count"><b data-journal-done>${done}</b> / ${QUESTS.length}</span></span>
+    <progress class="journal-meter" aria-label="Quests completed" value="${done}" max="${QUESTS.length}"></progress>
+    <span class="jt-stats"><span>Quest points <b data-journal-points>${points}</b></span><span>Awards <b data-journal-awards>${awards}</b> / ${ACHIEVEMENTS.length}</span></span></div>`;
   const filters = VIEWS.map(([key, name]) => `<button type="button" data-journal-view="${key}" data-journal-focus="view-${key}" aria-pressed="${key === id}">
     ${name} <span>${lists[key].length}</span></button>`).join('');
   const html = `${lists.active.length ? '' : advice}
     <h3 class="journal-heading">${heading}</h3>${cards || `<p class="journal-empty">${empty}</p>`}
     ${auto}
-    <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities">Other goals and bounties${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
+    <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
     ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`;
   // Keep the filter buttons mounted while counts change, including during a tap.
   let content = panel.querySelector('.journal-content'), focusKey;
@@ -113,10 +140,20 @@ export function renderQuestJournal(ui, panel) {
       if (scroller) scroller.scrollTop = 0;
       b.focus({ preventScroll: true });
     });
+    // A new award updates the banner's count straight away.
+    if (!ui._journalAwardsBus && game.bus?.on) {
+      ui._journalAwardsBus = true;
+      game.bus.on('achievement', () => {
+        const el = panel.querySelector('[data-journal-awards]');
+        if (el) el.textContent = game.achievements?.size || 0;
+      });
+    }
   } else {
     const tally = panel.querySelector('.journal-tally');
     tally.querySelector('[data-journal-done]').textContent = done;
     tally.querySelector('[data-journal-points]').textContent = points;
+    const aw = tally.querySelector('[data-journal-awards]');
+    if (aw) aw.textContent = awards;
     tally.querySelector('progress').value = done;
     for (const b of panel.querySelectorAll('[data-journal-view]')) {
       const view = b.dataset.journalView;

@@ -4716,7 +4716,9 @@ export class UI {
     const game = this.game;
     const owned = game.achievements;
     const cats = [...new Set(ACHIEVEMENTS.map((a) => a.cat))];
-    let html = `<div class="ach-head">Unlocked: ${owned.size} / ${ACHIEVEMENTS.length}</div>`;
+    const unlocked = Math.round(owned.size / (ACHIEVEMENTS.length || 1) * 100);
+    let html = `<div class="ach-head"><span>Unlocked: ${owned.size} / ${ACHIEVEMENTS.length}</span>`
+      + `<span class="ach-head-bar" aria-hidden="true"><i style="width:${unlocked}%"></i></span></div>`;
     for (const cat of cats) {
       html += `<div class="ach-cat">${escapeHtml(cat)}</div><div class="ach-grid">`;
       for (const a of ACHIEVEMENTS.filter((x) => x.cat === cat)) {
@@ -4741,13 +4743,13 @@ export class UI {
     btn.className = 'bestiary-open';
     const ids = MONSTER_IDS.length + BOSS_IDS.length;
     const seen = [...MONSTER_IDS, ...BOSS_IDS].filter((id) => (game.kills[id] || 0) > 0).length;
-    btn.textContent = `Open Monster Codex (${seen}/${ids})`;
+    btn.innerHTML = `${playIconHTML('ui-monster-journal', 20)} Open Monster Codex (${seen}/${ids})`;
     btn.addEventListener('click', () => this.openBestiary());
     panel.insertBefore(btn, panel.firstChild);
     addCollectionButton(this, panel);   // the Collection log and pets (collectionui.js)
     const records = document.createElement('button');
     records.type = 'button'; records.className = 'bestiary-open collection-open';
-    records.textContent = 'Personal records';
+    records.innerHTML = `${playIconHTML('ui-report', 20)} Personal records`;
     records.onclick = () => openFieldRecords(this);
     panel.append(records);
     // (The Compendium is one tap away in the Codex and in Settings: a third
