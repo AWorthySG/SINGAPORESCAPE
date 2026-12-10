@@ -872,7 +872,7 @@ export class UI {
     const planId = plan ? `craft:${plan.pin.key}` : null;
     if (plan) {
       const name = getItem(plan.recipe.output.id).name;
-      add(planId, `Crafting · ${name}`, `<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${escapeHtml(name)}"><span class="trk-ic" aria-hidden="true">&#9733;</span><b>${escapeHtml(name)}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
+      add(planId, `Crafting · ${name}`, `<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${escapeHtml(name)}"><span class="trk-ic" aria-hidden="true">${glyphArtHTML('skill-crafting', '&#9733;', 21)}</span><b>${escapeHtml(name)}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
     }
 
     const [next] = whatNextTrackerRows(this);
@@ -889,13 +889,13 @@ export class UI {
     }
     if (g.slayer?.task) {
       const t = g.slayer.task;
-      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">&#9760;</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`, () => g.goToHunt({ family: t.family }));
+      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">${glyphArtHTML('skill-slayer', '&#9760;', 21)}</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`, () => g.goToHunt({ family: t.family }));
     }
     const event = g.worldEvents?.current?.();
     if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
     if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
-      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: '&#9733;', name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-report', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
         after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }));
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));

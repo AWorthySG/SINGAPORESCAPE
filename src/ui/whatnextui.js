@@ -9,6 +9,7 @@ import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatn
 import { qualityName } from '../game/loot.js';
 import { refineTag } from '../game/refine.js';
 import { gearMarkIcon } from './gearmarkui.js';
+import { glyphArtHTML } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // A timer that never keeps Node (the headless tests) waiting; straight away without timers.
@@ -67,7 +68,7 @@ export function whatNextTrackerRows(ui) {
   const label = goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
     : goal.kind === 'journey' && ui._starterHud ? 'Your first quest' : goal.title;
   return [`<button type="button" class="trk-row trk-next" title="${esc(goal.title)}: ${esc(goal.text)}">`
-    + `<span class="trk-ic" aria-hidden="true">&#10148;</span><span class="trk-next-text">${esc(label)}</span>`
+    + `<span class="trk-ic" aria-hidden="true">${glyphArtHTML('ui-aim-arrow', '&#10148;', 17)}</span><span class="trk-next-text">${esc(label)}</span>`
     + `<span class="trk-go">${esc(goal.go)}</span></button>`];
 }
 
