@@ -189,6 +189,37 @@ test('headless: the bar subscribes to its events and draws nothing without a DOM
   assert.ok(bar);
 });
 
+test('on the dock: the tools and the slots are groups of their own, and the Auto switches are left to the activity card', () => {
+  const game = new Game();
+  game.bus = { on() {}, emit() {} };
+  game.quickbar = ['bank', 'quest', 'battle', 'eat', 'home', 'autoquest'];
+  const el = { classList: { contains: () => false, toggle() {} }, setAttribute() {}, addEventListener() {}, querySelector: () => null, contains: () => false, innerHTML: '' };
+  const centre = { querySelector: () => ({ before() {} }) };
+  globalThis.document = { getElementById: (id) => (id === 'centre-hud' ? centre : null), createElement: () => el, addEventListener() {}, activeElement: null };
+  try {
+    new QuickBar({ game });
+    const html = el.innerHTML;
+    assert.match(html, /class="qb-btn qb-more"/, 'touch and narrow windows still fold them behind ⋯');
+    const tools = html.slice(html.indexOf('class="qb-tools"'), html.indexOf('class="qb-slots"'));
+    for (const id of ['qb-search', 'qb-life', 'qb-shortcuts']) assert.ok(tools.includes(`id="${id}"`), `${id} is a tool`);
+    assert.match(tools, /class="qb-btn qb-edit"/, 'the pencil joins the tools');
+    const slots = html.slice(html.indexOf('class="qb-slots"'));
+    assert.deepEqual([...slots.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]), ['bank', 'quest', 'eat', 'home'], 'Auto battle and Auto quest are on the card, not here');
+    assert.match(slots, /data-slot="3"[^]*?⇧4<\/kbd>/, 'each slot keeps its own key');
+    assert.match(slots, /--qb-cols: 2/, 'four slots: two rows of two');
+  } finally {
+    delete globalThis.document;
+  }
+  // The Auto slots still run from their keys (keyboard.js taps the saved bar).
+  new QuickBar({ game }).tap(2);
+  assert.equal(game.autoBattle, true, 'Shift+3 still toggles Auto battle');
+  const dock = readFileSync(new URL('../styles/dock.css', import.meta.url), 'utf8');
+  assert.match(dock, /#game-root #centre-hud #quickbar \.qb-slots \{[^}]*grid-area: d-qs;/, 'the slots stand beside the activity card');
+  assert.match(dock, /#game-root #centre-hud #quickbar \.qb-tools \{[^}]*grid-area: d-more;/, 'the tools take the old ⋯ place');
+  assert.match(dock, /#game-root #centre-hud #quickbar \.qb-more \{ display: none; \}/, 'no ⋯ on the wide dock');
+  assert.match(dock, /#quickbar \.qb-pop :is\(\.qb-tools, \.qb-slots\) \{ display: contents; \}/, 'behind ⋯ the groups make one grid');
+});
+
 test('phone layout: a column under the Bag button that stops short of Interact; desktop: above the action bar', () => {
   const css = readFileSync(new URL('../styles/qol.css', import.meta.url), 'utf8');
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');

@@ -6,6 +6,7 @@ import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { skillIconSVG } from '../render/icons.js';
+import { shortcutLabel } from '../data/keyboard.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
@@ -47,6 +48,13 @@ export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
 
 const AUTO_LABELS = { battle: 'Battle', gather: 'Gather', quest: 'Quest', refine: 'Refine', enchant: 'Enchant' };
 const AUTO_TASKS = { battle: 'Auto Battle', gather: 'Auto Gather', quest: 'Auto Quest', refine: 'Auto Refine', enchant: 'Auto Enchant' };
+// The activity card's Battle / Gather / Quest pills (#auto-seg in index.html):
+// each mode's flag on the game, its switch and its key (T / Y / U).
+export const AUTO_PILLS = {
+  battle: ['autoBattle', 'toggleAutoBattle', 'T'],
+  gather: ['autoGather', 'toggleAutoGather', 'Y'],
+  quest: ['autoQuest', 'toggleAutoQuest', 'U'],
+};
 
 // The activity card's status verb for each life skill: the game's own
 // gathering verbs (GATHER_VERBS in game.js) without their "at", and the rest.
@@ -166,6 +174,7 @@ export class CompactHud {
         this.renderAutoPause(mode, pause, action);
       }
     }
+    this.renderAutoPills();
 
     const chat = this._chat || (this._chat = document.getElementById('chatbox'));
     if (chat) {
@@ -175,6 +184,33 @@ export class CompactHud {
       const loot = rare ? this._rareText : routine ? this._lootText : '';
       peek?.classList?.toggle('notable-loot', rare);
       if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
+    }
+  }
+
+  /** The Battle / Gather / Quest pills under the activity card's caption: one
+   *  tap toggles that Auto mode, as its switch in the card's menu does, and
+   *  each shows whether its mode is on (and, hovered, what it is doing). */
+  renderAutoPills() {
+    const seg = this._seg || (this._seg = document.getElementById('auto-seg'));
+    if (!seg?.querySelectorAll) return;
+    const g = this.game;
+    if (!this._pills) {
+      this._pills = [...seg.querySelectorAll('[data-auto]')];
+      seg.addEventListener('click', (e) => {
+        const pill = AUTO_PILLS[e.target.closest?.('[data-auto]')?.dataset.auto];
+        if (pill) g[pill[1]]?.();
+      });
+    }
+    for (const el of this._pills) {
+      const mode = el.dataset.auto, [flag, , key] = AUTO_PILLS[mode] || [];
+      if (!flag) continue;
+      const on = !!g[flag], label = shortcutLabel(g.shortcutBindings, key);
+      const status = on ? this.ui._autoStatuses?.[mode] || 'On' : 'Off';
+      el.classList.toggle('on', on);
+      el.classList.toggle('paused', on && !!this.ui._autoPauses?.[mode]);
+      setAttr(el, 'aria-pressed', on ? 'true' : 'false');
+      setAttr(el, 'aria-keyshortcuts', label);
+      setAttr(el, 'title', `${AUTO_TASKS[mode]} (${label}) · ${status}`);
     }
   }
 

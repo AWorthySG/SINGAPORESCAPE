@@ -1,9 +1,15 @@
 // The quick bar on screen: a magnifier (command search), the player's
 // favourite actions (one tap each; Shift+1 to Shift+6 on a keyboard, since 1-5
 // already pick the panel tabs) and a small pencil that opens the edit window.
-// The buttons live in Quick actions, opened from the combat dock on desktop
-// and beside the minimap on touch. The actions live in game/quickbar.js.
-// Beside the search, the Life skills button opens a grid of every life skill:
+// On a wide desktop dock they sit on the dock itself (the owner's ask: no
+// folded menu): the slots as square buttons beside the activity card, the
+// search, Life skills, shortcuts and pencil as round buttons by the food slot
+// (styles/dock.css). Elsewhere (touch, narrow windows) the "⋯" button opens
+// them as Quick actions, beside the minimap on touch. The Auto modes' slots
+// (battle, gather, quest) aren't drawn here: their switches live on the
+// activity card (compacthud.js), so a second Auto battle button would only be
+// a duplicate; their Shift+number still works. The actions live in
+// game/quickbar.js. The Life skills button opens a grid of every life skill:
 // one tap goes and starts it (game/quickbar.js startLifeSkill).
 import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -34,6 +40,10 @@ export const slotOfKey = (e, key = shortcutChord(e)) => e.ctrlKey || e.metaKey |
 /** A slot's key badge: "⇧1" (a bare "1" read as the digit, which picks a
  *  panel tab instead). */
 export const slotKeyLabel = (i, bindings) => shortcutLabel(bindings, QUICK_SLOT_KEYS[i]).replace('Shift+', '⇧');
+
+/** The slots the bar leaves off: the Auto switches, which the activity card's
+ *  Battle / Gather / Quest pills already show (and toggle). */
+export const QB_ON_CARD = new Set(['battle', 'gather', 'autoquest']);
 
 /** True when a key press belongs to a text box, not the game. */
 export const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -110,26 +120,33 @@ export class QuickBar {
       + '|' + [...QUICK_SLOT_KEYS, 'Shift+G'].map((key) => shortcutLabel(bindings, key)).join(',');
     if (sig === this._sig) return;
     this._sig = sig;
-    // Search, life skills and saved shortcuts share one menu. The primary
-    // actions (including Auto and quick food) have fixed buttons of their own.
-    const anyOn = bar.some((k) => QB_ACTIONS[k]?.on?.(g));
-    let html = `<button type="button" class="qb-btn qb-more${anyOn ? ' has-on' : ''}" title="Your quick actions" aria-label="Quick actions" aria-expanded="${el.classList.contains('open')}" aria-controls="quick-actions">${glyphArtHTML('ui-more', '&#8943;', 24)}</button>`;
+    // The "⋯" button folds everything into Quick actions on touch and in
+    // narrow windows; a wide desktop dock hides it and shows the two groups
+    // inside on the dock itself: the tools (search, life skills, shortcuts,
+    // the pencil) and the slots (styles/dock.css places each).
+    let html = `<button type="button" class="qb-btn qb-more" title="Your quick actions" aria-label="Quick actions" aria-expanded="${el.classList.contains('open')}" aria-controls="quick-actions">${glyphArtHTML('ui-more', '&#8943;', 24)}</button>`;
     html += '<div class="qb-pop" id="quick-actions">';
+    html += '<div class="qb-tools" role="group" aria-label="Search and tools">';
     html += `<button type="button" id="qb-search" class="qb-btn" title="Search windows, skills, places, quests, monsters and items (/ or Ctrl+K)" aria-label="Search">${playIconHTML('ui-search', 24)}${qbLabel('Search')}</button>`;
     const lifeKey = shortcutLabel(bindings, 'Shift+G');
     html += `<button type="button" id="qb-life" class="qb-btn" title="Life skills (${lifeKey})" aria-label="Life skills" aria-keyshortcuts="${lifeKey}">${tabIconSVG('skills', 24)}${qbLabel('Life skills')}</button>`;
     html += `<button type="button" id="qb-shortcuts" class="qb-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-keyshortcuts="?"><span class="qb-shortcut-mark" aria-hidden="true">?</span>${qbLabel('Shortcuts')}</button>`;
+    html += `<button type="button" class="qb-btn qb-edit" title="Choose the quick bar's actions" aria-label="Edit quick bar">${glyphArtHTML('ui-edit', '&#9998;', 24)}${qbLabel('Edit')}</button>`;
+    html += '</div>';
+    let slots = '', shown = 0;
     bar.forEach((key, i) => {
       const a = QB_ACTIONS[key];
-      if (!a) return;
+      if (!a || QB_ON_CARD.has(key)) return;   // (its switch is on the activity card)
       const on = a.on ? a.on(g) : null;
       const icon = key === 'eat' && food ? { item: food } : a.icon;
       const keyLabel = shortcutLabel(bindings, QUICK_SLOT_KEYS[i]);
-      html += `<button type="button" class="qb-btn qb-slot${on ? ' on' : ''}" data-slot="${i}" data-action="${esc(key)}"`
+      shown++;
+      slots += `<button type="button" class="qb-btn qb-slot${on ? ' on' : ''}" data-slot="${i}" data-action="${esc(key)}"`
         + `${on !== null ? ` aria-pressed="${on}"` : ''} title="${esc(a.label)}${on !== null ? (on ? ' (on)' : ' (off)') : ''} (${keyLabel})" aria-label="${esc(a.label)}" aria-keyshortcuts="${keyLabel}">`
         + `${qbIconHTML(icon)}${qbLabel(a.label)}<kbd class="qb-key" aria-hidden="true">${slotKeyLabel(i, bindings)}</kbd></button>`;
     });
-    html += `<button type="button" class="qb-btn qb-edit" title="Choose the quick bar's actions" aria-label="Edit quick bar">${glyphArtHTML('ui-edit', '&#9998;', 24)}${qbLabel('Edit')}</button>`;
+    // On the dock the slots stand in two rows, as many columns as that takes.
+    html += `<div class="qb-slots" role="group" aria-label="Quick slots" style="--qb-cols: ${Math.max(1, Math.ceil(shown / 2))}">${slots}</div>`;
     html += '</div>';
     const focused = el.contains(document.activeElement) ? [...el.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     el.innerHTML = html;
@@ -161,7 +178,7 @@ export class QuickBar {
       + list.map(([k, label]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</optgroup>').join('');
     const draw = (body) => {
       const bar = quickbarOf(g);
-      body.innerHTML = '<div class="modal-hint">Pick what each slot does. One tap runs it; on a keyboard, Shift and the slot\'s number. Empty slots are hidden.</div>'
+      body.innerHTML = '<div class="modal-hint">Pick what each slot does. One tap runs it; on a keyboard, Shift and the slot\'s number. Empty slots are hidden, and so are Auto battle, gather and quest: their switches are the pills on the Auto card (their Shift key still works).</div>'
         + '<div class="qb-edit-list">' + bar.map((key, i) => `<label class="qb-edit-row"><span class="qb-edit-ic">${qbIconHTML(QB_ACTIONS[key]?.icon, 28)}</span>`
           + `<b>${i + 1}</b><select class="bank-search" data-slot="${i}" aria-label="Slot ${i + 1}">${options(key)}</select></label>`).join('') + '</div>'
         + '<div class="dialogue-options"><button type="button" class="dialogue-option qb-reset">Back to the defaults</button></div>';
