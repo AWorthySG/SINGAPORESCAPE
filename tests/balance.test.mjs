@@ -145,7 +145,7 @@ test('Merchants (A-Worthlings, mercenaries) and casters (Fire burns, splash) do 
   }
 });
 
-test('a fresh melee character on auto battle is nowhere near Melee 99 after ten minutes', () => {
+test('a fresh melee character on auto battle is nowhere near Melee 99 after ten minutes', BALANCE, () => {
   // At the old pace (full XP_RATE for combat, a x3 kill streak) a new Corsair
   // reached 99 in about 72 seconds; now it takes about an hour (see
   // tools/balance/xp.mjs), and is at about Melee 75 after ten minutes. A pace
