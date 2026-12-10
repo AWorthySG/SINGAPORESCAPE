@@ -65,9 +65,6 @@ const RANGED_OFFHAND_MULT = 4.2;
 const SLOT_COMPETITION = {
   aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
   aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
-  // The Delivery Rider's bag swings slowly since it moved to melee (#858): at
-  // the plain x2.4 a Delivery Rider hit harder with a plain eternal toya.
-  aworthy_delivery_bag: 3.4,
   aworthy_orb: 2.6, aworthy_wand: 2.55, aworthy_workbook: 2.6, aworthy_first_aid_kit: 2.6, aworthy_flower_basket: 2.6, aworthy_calculator: 2.6, aworthy_laser_pointer: 2.6,
   aworthy_buckler: 3.2, aworthy_quiver: RANGED_OFFHAND_MULT, aworthy_tackle_box: RANGED_OFFHAND_MULT, aworthy_ring: 3.1,
 };
