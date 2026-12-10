@@ -1,5 +1,5 @@
-// The HUD heart fills from the bottom with your remaining life. The number
-// beside it gives the exact amount and the pale trail shows damage just taken.
+// The HUD's life card: a heart, "HP" and the exact amount, over a bar that
+// fills with your remaining life; the bar's pale trail shows damage just taken.
 // ui.js renderHp calls renderHpBar; headless (the tests) there is no element.
 import { formatNumber } from '../core/utils.js';
 import { hpBand } from '../render/playerhp.js';
@@ -21,16 +21,17 @@ function barEl(ui) {
   el.setAttribute('aria-label', 'Hitpoints');
   el.setAttribute('aria-valuemin', '0');
   el.title = 'Hitpoints';
-  el.innerHTML = '<span class="hpb-heart" aria-hidden="true"><span class="hpb-track"><i class="hpb-trail"></i><i class="hpb-fill"></i></span></span>'
-    + '<b class="hpb-num"></b><b class="hpb-ward" title="Grace ward: soaks the blows you take"></b>';
+  el.innerHTML = '<span class="hpb-heart" aria-hidden="true"><span class="hpb-track"></span></span><b class="hpb-label" aria-hidden="true">HP</b>'
+    + '<b class="hpb-num"></b><b class="hpb-ward" title="Grace ward: soaks the blows you take"></b>'
+    + '<span class="hpb-bar" aria-hidden="true"><i class="hpb-trail"></i><i class="hpb-fill"></i></span>';
   root.prepend(el);
   ui._hpBar = el;
   ui._hpBarParts = { fill: el.querySelector('.hpb-fill'), trail: el.querySelector('.hpb-trail'), num: el.querySelector('.hpb-num'), ward: el.querySelector('.hpb-ward') };
   return el;
 }
 
-/** Draw the HUD heart for `hp` of `max` (only what changed is written), and a
- *  Priest's Grace ward (`ward` life it will soak) as "+N" beside the number. */
+/** Draw the HUD life card for `hp` of `max` (only what changed is written), and
+ *  a Priest's Grace ward (`ward` life it will soak) as "+N" beside the number. */
 export function renderHpBar(ui, hp, max, alive = true, ward = 0) {
   const el = barEl(ui);
   if (!el) return;
@@ -45,9 +46,9 @@ export function renderHpBar(ui, hp, max, alive = true, ward = 0) {
   if (frac !== previous) {
     el.classList.toggle('heal', previous === undefined || frac > previous);
     ui._hpBarFrac = frac;
-    const scale = `scaleY(${frac.toFixed(3)})`;
-    fill.style.transform = scale;
-    trail.style.transform = scale;
+    const width = `${(frac * 100).toFixed(1)}%`;
+    fill.style.width = width;
+    trail.style.width = width;
   }
   num.textContent = hpText(hp, max);
   const wd = ui._hpBarParts.ward;
