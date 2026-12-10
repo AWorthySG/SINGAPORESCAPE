@@ -186,7 +186,7 @@ test('a threshold skill strikes at once; a free one rides on the next hit', () =
   k.g.activateAbility('shield_wall');
   assert.ok(k.t.hp < hp0k, 'Shield Wall hit the foe at once');
   assert.equal(k.g.buffMod('thorns'), 0.5, 'and its thorns are up');
-  assert.ok(k.g.abilityCd.shield_wall > 0 && k.g.adrenaline >= 50 && k.g.adrenaline < 70, 'paid 50 (the bash builds a little back) and on cooldown');
+  assert.ok(k.g.abilityCd.shield_wall > 0 && k.g.adrenaline === 100, 'free (the old bar mk() filled is untouched: no adrenaline since #929) and on cooldown');
   // Rogue: Vanish deals nothing now, but the next stab is a critical.
   const r = mk('rogue');
   r.g.attackNpc(r.t); r.g.player.attackCooldown = 99;
@@ -232,7 +232,9 @@ test('riders: a bleed, an armour break, and guards and thorny buffs strike back'
   assert.ok(w.t.hp < 999999, 'Mana Shield shocked the attacker');
 });
 
-test('auto battle: guards still answer a telegraphed blow; a short defensive buff never replaces the threshold buff while healthy', () => {
+// Every skill's buff runs alongside the others since #929 (before, a class buff
+// replaced the last), and auto battle puts each back up once it has run out.
+test('auto battle: guards still answer a telegraphed blow; a short defensive buff runs alongside the threshold buff', () => {
   const k = mk('knight');
   k.g.autoCfg.abilities = true; k.g.abilityUnlocked = () => true;
   k.g.attackNpc(k.t);
@@ -241,8 +243,8 @@ test('auto battle: guards still answer a telegraphed blow; a short defensive buf
   k.t.target = k.g.player; k.t.windup = 2;
   k.g._autoSkills(k.t);
   assert.ok(k.g.braceTicks > 0 && k.g.abilityCd.hold_fast > 0, 'Hold Fast against the wind-up, Shield Wall or not');
-  assert.equal(k.g.buff.id, 'shield_wall', 'the guard leaves the buff alone');
-  // Berserker: Blood Frenzy (a defensive buff) waits while Berserk Rage runs...
+  assert.ok(k.g.abilityActive('shield_wall'), 'the guard leaves the buff alone');
+  // Berserker: Blood Frenzy (a defensive buff) goes up beside Berserk Rage, healthy or not...
   const b = mk('berserker');
   b.g.autoCfg.abilities = true; b.g.abilityUnlocked = () => true;
   b.g.attackNpc(b.t);
@@ -250,11 +252,14 @@ test('auto battle: guards still answer a telegraphed blow; a short defensive buf
   b.g.activateAbility('berserk_rage');
   b.t.target = b.g.player; b.t.windup = 2;
   b.g._autoSkills(b.t);
-  assert.equal(b.g.buff.id, 'berserk_rage', 'the rage keeps running');
-  // ...unless you're hurting.
-  b.g.player.hp = Math.floor(b.g.maxHp() * 0.3);
+  assert.ok(b.g.abilityActive('berserk_rage'), 'the rage keeps running');
+  assert.ok(b.g.abilityActive('blood_frenzy'), 'and the lifesteal buff runs beside it');
+  // ...and once it runs out, it goes back up as soon as it is ready.
+  b.g.tickCount = b.g.stackBuffs.blood_frenzy.until;
+  b.g.abilityCd.blood_frenzy = 0;
   b.g._autoSkills(b.t);
-  assert.equal(b.g.buff.id, 'blood_frenzy', 'low on life, the lifesteal buff goes up');
+  assert.ok(b.g.abilityActive('blood_frenzy'), 'put back up when it ran out');
+  assert.ok(b.g.abilityActive('berserk_rage'), 'the rage still running beside it');
 });
 
 test('using skills deals more damage than basic attacks alone across combat styles', () => {

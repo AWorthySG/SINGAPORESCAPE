@@ -126,7 +126,7 @@ test('Pivot: a sidestep the founder always meant to do, and Series A dilutes the
   side.target = g.player;
   g.player.action = { type: 'attack', npc: target };
   g.activateAbility('pivot');
-  assert.equal(g.buff?.id, 'pivot');
+  assert.ok(g.abilityActive('pivot'), 'the sidestep is up (every skill buff runs side by side now)');
   assert.ok(g.buffMod('dodge') >= 0.35);
   assert.ok(texts.includes('Totally planned'));
   assert.match(ABILITY_BY_ID.pivot.desc, /always meant to do this/);

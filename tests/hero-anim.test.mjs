@@ -547,9 +547,12 @@ test('a dual wielder alternates clips from one attack to the next', () => {
   };
   const seen = [];
   let t = 1000;
+  // Attacks at a fighting pace: each comes after the last one's blows have landed.
+  // (Since #873 an attack that comes before then shares the motion already under
+  // way, so very fast attacks don't restart the wind-up before the weapon arrives.)
   for (let swing = 0; swing < 4; swing++) {
     for (const k of [0, 0.3, 0.6, 0.9]) { sk = k; const f = heroAnimFrame(game, (t += 16)); if (k === 0.3) seen.push(f.id); }
-    sk = -1; heroAnimFrame(game, (t += 16));
+    sk = -1; heroAnimFrame(game, (t += 400));
   }
   assert.deepEqual(seen, ['scim_dual', 'scim_dual_b', 'scim_dual', 'scim_dual_b']);
   const idle = heroAnimFrame(game, (t += 500));

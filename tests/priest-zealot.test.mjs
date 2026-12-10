@@ -118,12 +118,13 @@ test('Uplift: every blessing counts half as much again, a quarter of the Faith b
   const { g } = mk('priest');
   g.activePrayers = new Set(['mystic_lore']);
   assert.ok(near(g.prayerMult().magic, 1.35));
-  g.prayerPoints = 0; g.adrenaline = 100;
+  g.prayerPoints = 0; g.adrenaline = 0;
   g.activateAbility('uplift');
   assert.ok(near(g.prayerMult().magic, 1.525), `Mystic Lore lifted to ${g.prayerMult().magic}`);
   assert.ok(near(g.prayerPoints, g.maxPrayer() * 0.25), `Faith ${g.prayerPoints} of ${g.maxPrayer()}`);
   assert.equal(g.buffMod('dmg'), 0.3);
-  assert.equal(g.adrenaline, 50);
+  assert.equal(g.adrenaline, 0, 'free: adrenaline was taken out (#929), so it neither needs nor spends any');
+  assert.ok(g.abilityCd.uplift > 0, 'only its cooldown holds it back');
 });
 
 test('Sanctuary: halves blows for 5 ticks, restores 12% of your life and burns back 30%', () => {
@@ -169,6 +170,13 @@ test('holy fire: a censer\'s every spell sets a burn that ticks on later hits an
     assert.deepEqual(fire[0], { damage: dmg * HOLY_FIRE.share, until: g.playMs + HOLY_FIRE.secs * 1000 });
     fire[0].damage = 2.5;
     const melee0 = g.skills.xp.attack + g.skills.xp.strength, magic0 = g.skills.xp.magic, hp0 = t.hp;
+    // The struck foe swings back, and a hero who hits back would land a spell (and
+    // the burn with it): hold back, so only the clock runs. The path's own element
+    // lit an Ignite burn too (magic.js PATH_BURN), which flares on the same later
+    // hits (#891): put it out, so only the holy fire is counted.
+    g.player.autoRetaliate = false;
+    assert.ok(t.ignite?.burns.length, 'the spell lit an Ignite burn too');
+    t.ignite = null;
     g.update(1200);
     assert.equal(t.hp, hp0, 'the clock alone deals no damage');
     g._damageFoeFromAttack(t, 1);
@@ -229,14 +237,15 @@ test('Pillar of Flame: a fifth of your life for a heavy blow that leaves holy fi
   assert.ok(fire.at(-1).damage > fire.at(-2).damage, 'the pillar\'s burns fiercer');
 });
 
-test('Rekindle: a fifth of your life back, 10 adrenaline, and the next spell sears', () => {
+// (Rekindle gave 10 adrenaline too, until adrenaline was taken out, #929.)
+test('Rekindle: a fifth of your life back, no adrenaline, and the next spell sears', () => {
   const { g, t } = mk('zealot');
   g.skills.xp.hitpoints = 5e6;
   g.player.hp = Math.round(g.maxHp() / 2); g.adrenaline = 0;
   const hp0 = g.player.hp;
   g.activateAbility('rekindle');
   assert.equal(g.player.hp, hp0 + Math.max(1, Math.round(g.maxHp() * 0.2)));
-  assert.equal(g.adrenaline, 10);
+  assert.equal(g.adrenaline, 0, 'no adrenaline built');
   attack(g, t);
   assert.equal(t.wounds.holyfire.length, 2, 'its sear and the censer\'s own fire');
 });
