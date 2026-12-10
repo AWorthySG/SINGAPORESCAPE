@@ -274,12 +274,16 @@ test('Holy Fire (Brand): every hit brands the foe; the fifth bursts for the hit 
     cast(g, t, 'holyfire_strike');
     assert.equal(ClassEl.brands(g, t), i);
   }
-  const hp = t.hp, ohp = other.hp, splashes = [];
-  const sp = g._spellSplash;
+  const hp = t.hp, ohp = other.hp, splashes = [], blows = [];
+  const sp = g._spellSplash, land = g._damageFoeFromAttack;
   g._spellSplash = function (n, d, s) { splashes.push(d); return sp.call(this, n, d, s); };
+  g._damageFoeFromAttack = function (n, d) { if (n === t) blows.push(d); return land.call(this, n, d); };
   const dmg = cast(g, t, 'holyfire_strike');
-  delete g._spellSplash;
-  assert.equal(hp - t.hp, 2 * dmg, 'the hit, and the burst for as much again');
+  delete g._spellSplash; delete g._damageFoeFromAttack;
+  // The burns already on the foe (holy fire, Ignite) flare up on every blow, the
+  // burst's too (#891), so the blows are counted, not the life lost.
+  assert.deepEqual(blows, [dmg, dmg], 'the hit, and the burst for as much again');
+  assert.ok(hp - t.hp >= 2 * dmg, 'both land');
   assert.equal(splashes.length, 2, 'the cast\'s splash and the burst\'s');
   assert.equal(splashes[0], splashes[1]);
   assert.ok(other.hp < ohp);

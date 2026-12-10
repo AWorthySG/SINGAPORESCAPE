@@ -42,7 +42,8 @@ function ranger() {
   return { g, t };
 }
 
-test('using them: no hit lands, the buffs stack, and Focused Draw builds adrenaline', () => {
+// (Focused Draw built adrenaline until adrenaline was taken out, #929: every skill is free now.)
+test('using them: no hit lands, the buffs stack, and Focused Draw is free', () => {
   const { g, t } = ranger();
   g.attackNpc(t); g.player.attackCooldown = 99;
   const hp0 = t.hp;   // (the first shot may already have flown)
@@ -50,8 +51,8 @@ test('using them: no hit lands, the buffs stack, and Focused Draw builds adrenal
   g.adrenaline = 0;
   g.activateAbility('aimed_shot');
   assert.equal(t.hp, hp0, 'Focused Draw hits nothing');
-  assert.equal(g.adrenaline, ABILITY_BY_ID.aimed_shot.build, 'and builds adrenaline');
-  g.adrenaline = 100;
+  assert.equal(g.abilityCostText(ABILITY_BY_ID.aimed_shot), 'free');
+  assert.equal(g.adrenaline, 0, 'and builds no adrenaline');
   g.activateAbility('steady_aim');
   g.activateAbility('camouflage');
   assert.equal(t.hp, hp0, 'no strike from Steady Aim or Camouflage');
@@ -62,7 +63,7 @@ test('using them: no hit lands, the buffs stack, and Focused Draw builds adrenal
   const shown = activeEffects(g).map((e) => e.name);
   for (const n of ['Focused Draw', 'Steady Aim', 'Camouflage']) assert.ok(shown.includes(n), `the Stats tab lists ${n}`);
   assert.ok(g._offensiveMods(t, 'ranged').dmgM > base * (1 + draw + aim) * 0.999, 'and every shot hits harder');
-  g.abilityCd = {}; g.adrenaline = 100;
+  g.abilityCd = {};
   g.activateAbility('deadeye');
   assert.equal(t.hp, hp0, 'Deadeye is a buff too');
   assert.equal(g._offensiveMods(t, 'ranged').critCh >= 1, true, 'sure crits while it runs');
