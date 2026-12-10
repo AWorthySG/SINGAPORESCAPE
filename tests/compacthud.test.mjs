@@ -72,6 +72,38 @@ test('the folded Auto button keeps a short label and exposes the full activity t
   }
 });
 
+test('the activity card\'s pills show each Auto mode and toggle it with one tap', () => {
+  const pills = ['battle', 'gather', 'quest'].map((auto) => {
+    const attrs = {}, classes = new Set();
+    return { dataset: { auto }, attrs, classes, getAttribute: (n) => attrs[n] ?? null, setAttribute: (n, v) => { attrs[n] = v; },
+      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
+  });
+  let click;
+  const seg = { querySelectorAll: () => pills, addEventListener: (ev, fn) => { if (ev === 'click') click = fn; } };
+  const toggled = [];
+  const game = { bus: { on() {} }, autoBattle: true, autoGather: true, autoQuest: false,
+    toggleAutoBattle: () => toggled.push('battle'), toggleAutoGather: () => toggled.push('gather'), toggleAutoQuest: () => toggled.push('quest') };
+  const hud = new CompactHud({ game, _autoStatuses: { battle: 'Fighting Slime', gather: 'Pack full' }, _autoPauses: { gather: { code: 'capacity', message: 'Pack full' } } });
+  const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-seg': seg };
+  globalThis.document = { getElementById: (id) => elements[id] };
+  try {
+    hud.tick();
+    assert.equal(pills[0].attrs['aria-pressed'], 'true');
+    assert.ok(pills[0].classes.has('on') && !pills[0].classes.has('paused'));
+    assert.equal(pills[0].attrs.title, 'Auto Battle (T) · Fighting Slime');
+    assert.ok(pills[1].classes.has('paused'), 'a paused mode shows it');
+    assert.equal(pills[2].attrs['aria-pressed'], 'false');
+    assert.equal(pills[2].attrs.title, 'Auto Quest (U) · Off');
+    click({ target: { closest: () => pills[2] } });
+    click({ target: { closest: () => null } });
+    assert.deepEqual(toggled, ['quest'], 'a tap toggles that mode, as its switch in the menu does');
+  } finally {
+    delete globalThis.document;
+  }
+  const bar = html.slice(html.indexOf('<div id="ability-bar">'), html.indexOf('class="auto-row"'));
+  assert.deepEqual([...bar.matchAll(/data-auto="(\w+)"/g)].map((m) => m[1]), ['battle', 'gather', 'quest'], 'the pills sit by the Auto button');
+});
+
 test('the folded log previews pickups and named drops', () => {
   assert.equal(lootExcerpt('You loot: 2 x Copper ore.', 'game'), 'Loot · 2 x Copper ore');
   assert.equal(lootExcerpt('You pick up a Rusty sword.', 'game'), 'Loot · a Rusty sword');

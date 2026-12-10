@@ -80,6 +80,7 @@
   <link rel="stylesheet" href="styles/hud-information.css" />
   <link rel="stylesheet" href="styles/hud-panels.css" />
   <link rel="stylesheet" href="styles/vitals.css" />
+  <link rel="stylesheet" href="styles/dock.css" />
   <link rel="stylesheet" href="styles/combat-panel.css" />
   <link rel="stylesheet" href="styles/combat-stats.css" />
   <link rel="stylesheet" href="styles/combatpanel.css" />
@@ -744,6 +745,12 @@
           </span>
           <span class="am-text">Auto</span><span class="am-chevron" aria-hidden="true"></span>
         </button>
+        <!-- The activity card's Battle / Gather / Quest pills: one tap toggles each Auto mode (compacthud.js) -->
+        <div id="auto-seg" role="group" aria-label="Auto modes">
+          <button type="button" class="auto-pill" data-auto="battle" aria-pressed="false" aria-label="Auto battle" title="Auto battle (T)"><span class="hud-control-icon" aria-hidden="true"><img class="hud-control-art" src="assets/icons/ui-auto-battle.webp" width="22" height="22" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" /><span>&#9876;</span></span></button>
+          <button type="button" class="auto-pill" data-auto="gather" aria-pressed="false" aria-label="Auto gather" title="Auto gather (Y)"><span class="hud-control-icon" aria-hidden="true"><img class="hud-control-art" src="assets/icons/ui-auto-gather.webp" width="22" height="22" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" /><span>&#9935;</span></span></button>
+          <button type="button" class="auto-pill" data-auto="quest" aria-pressed="false" aria-label="Auto quest" title="Auto quest (U)"><span class="hud-control-icon" aria-hidden="true"><img class="hud-control-art" src="assets/icons/ui-auto-quest.webp" width="22" height="22" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" /><span>&#128220;</span></span></button>
+        </div>
         <div class="auto-row" id="auto-row">
           <button id="auto-battle-btn" aria-keyshortcuts="T" class="ab-btn" aria-pressed="false" title="Auto battle (T): hunt monsters, eat when hurt and use your skills">
             <span class="ab-switch" aria-hidden="true"><i></i></span>
