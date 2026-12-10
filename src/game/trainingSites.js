@@ -53,8 +53,10 @@ export function installTrainingSites(game) {
     return reach[i] && walk(i) && (!safe || !danger[i]);
   }).length;
   const town = (x, y) => world.towns.some(([l, t, r, b]) => x >= l - 1 && x <= r + 1 && y >= t - 1 && y <= b + 1);
+  // (Off the kampong home's plot too: it is still bare ground until it is bought
+  // and built on, and a Kranji shale rock there took two of its farm patches.)
   const empty = (x, y) => x > 0 && x < width - 1 && y > 0 && y < mapHeight - 1 && !reserved.has(tile(x, y))
-    && !world.objectAt(x, y) && !world.gatheringNodeAtOrigin(x, y);
+    && !world.objectAt(x, y) && !world.gatheringNodeAtOrigin(x, y) && !game.home?.isHome(x, y);
   const spaced = (x, y, skill) => {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const other = world.objectAt(x + dx, y + dy);
