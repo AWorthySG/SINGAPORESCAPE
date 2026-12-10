@@ -5,7 +5,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, lifeCardText, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
+import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, lifeCardText, routeOnLifeCard, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
 
 const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -173,9 +173,61 @@ test('headless: the compact HUD subscribes and its tick is harmless without a DO
   const on = {};
   const game = { bus: { on: (ev, fn) => { (on[ev] ||= []).push(fn); } } };
   const hud = new CompactHud({ game });
-  for (const ev of ['tick', 'chat', 'autobattle', 'autogather', 'autoquest']) assert.ok(on[ev]?.length, `listens for ${ev}`);
+  for (const ev of ['tick', 'chat', 'autobattle', 'autogather', 'autoquest', 'route']) assert.ok(on[ev]?.length, `listens for ${ev}`);
   assert.doesNotThrow(() => { on.tick[0](); on.chat[0]({ text: 'hi', cls: 'game' }); });
   assert.ok(hud);
+});
+
+test('walking to the gathering card\'s own target: the route card stands down and the card\'s × cancels the trip', () => {
+  // The rule (ui.js renderRouteCard hides the route card on it): the card
+  // shows, out of a fight, and names the route's target.
+  const game = (route, target, extra = {}) => ({ player: { alive: true }, travelDestination: () => route,
+    lifeActivity: () => (target === undefined ? null : { skill: 'mining', name: 'Mining', target }), ...extra });
+  const walk = { label: 'Iron rock', leg: 'Walking', manualTravel: true };
+  assert.equal(routeOnLifeCard(game(walk, 'Iron rock')), true, '"Iron rock · Walking" in both places');
+  assert.equal(routeOnLifeCard(game({ label: 'Bank booth', manualTravel: true }, 'Iron rock')), false, 'a bank run keeps the route card');
+  assert.equal(routeOnLifeCard(game(walk, undefined)), false, 'no gathering card (quest travel, a map pin, an MRT leg)');
+  assert.equal(routeOnLifeCard(game(walk, null)), false, 'a card with no target');
+  assert.equal(routeOnLifeCard(game(walk, 'Iron rock', { _inCombat: () => true })), false, 'in a fight the card hides');
+  assert.equal(routeOnLifeCard(game(null, 'Iron rock')), false, 'no trip');
+
+  // The card's ×: only on a trip the player started (as the route card's own
+  // ×), and a tap cancels it the same way.
+  const part = () => ({ textContent: '' });
+  const make = (extra = {}) => ({ hidden: true, onclick: null, dataset: {}, attrs: {}, contains: () => false, focus() {},
+    getAttribute(n) { return this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = String(v); }, ...extra });
+  const parts = { '.lc-skill': part(), '.lc-target': part(), '.lc-status > span': part() };
+  const current = make({ querySelector: (sel) => parts[sel] });
+  const cancel = make();
+  const bar = make({ querySelector: (sel) => ({ '#life-current': current, '#life-choose': make(), '#life-cancel': cancel })[sel] });
+  let cancelled = 0;
+  const g = { ...game(walk, 'Iron rock'), bus: { on() {} }, player: { alive: true, action: { type: 'mine' }, path: [{ x: 1, y: 1 }] },
+    cancelManualTravel: () => { cancelled++; return true; } };
+  const hud = new CompactHud({ game: g });
+  globalThis.document = { getElementById: (id) => (id === 'life-actions' ? bar : null), activeElement: null };
+  try {
+    const root = { classList: { toggle() {} } };
+    hud.renderLifeActions(root, g.lifeActivity());
+    assert.equal(bar.hidden, false);
+    assert.equal(parts['.lc-target'].textContent, 'Iron rock');
+    assert.equal(cancel.hidden, false, 'walking to the card\'s rock: the × shows');
+    cancel.onclick();
+    assert.equal(cancelled, 1, 'the × cancels the trip, as the route card\'s × and Esc do');
+    walk.manualTravel = false;
+    hud.renderLifeActions(root, g.lifeActivity());
+    assert.equal(cancel.hidden, true, 'Auto gather\'s own walk to its next node: nothing to cancel (as on the route card)');
+    walk.manualTravel = true;
+    g.travelDestination = () => ({ label: 'Bank booth', manualTravel: true });
+    hud.renderLifeActions(root, g.lifeActivity());
+    assert.equal(cancel.hidden, true, 'another trip: its × stays on the route card');
+  } finally {
+    delete globalThis.document;
+  }
+  assert.match(html, /<div id="life-actions" hidden>\s*<button type="button" id="life-current"><\/button>[^]*?<button type="button" id="life-cancel" hidden aria-label="Cancel route"/);
+  const dock = readFileSync(new URL('../styles/dock.css', import.meta.url), 'utf8');
+  assert.match(dock, /#game-root #life-actions #life-cancel:not\(\[hidden\]\) \{[^}]*display: grid;/, 'a [hidden] × stays hidden');
+  // The small Life skills tool repeats the card's "Life skills ›" while it shows.
+  assert.match(dock, /#game-root\.life-active #quickbar #qb-life \{ display: none; \}/);
 });
 
 test('the HUD information styles load after responsive layout and keep the base hit areas', () => {

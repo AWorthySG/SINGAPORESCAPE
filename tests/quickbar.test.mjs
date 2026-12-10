@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, suppressSaves } from '../src/game/save.js';
 import { QB_ACTIONS, QB_DEFAULT, QB_LATER, QB_SLOTS, quickbarOf, setQuickSlot, loadQuickbar, runQuickAction, bestPotion } from '../src/game/quickbar.js';
-import { QuickBar, slotOfKey } from '../src/ui/quickbar.js';
+import { QuickBar, slotOfKey, QB_ON_SCREEN } from '../src/ui/quickbar.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -17,10 +17,13 @@ function fakeStorage() {
 }
 const quietUi = () => new Proxy({}, { get: () => () => {} });
 
-test('a new game starts with Bank, Next quest, Auto battle, Eat, Teleport home and the Boss Finder', () => {
+test('a new game starts with Bank, Auto battle and the Boss Finder, each on its old key', () => {
   const g = new Game();
-  assert.deepEqual(quickbarOf(g), ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfinder']);
-  assert.equal(QB_DEFAULT.length, QB_SLOTS);
+  // Next quest step, Eat and Teleport home are no longer defaults: the
+  // objective's Go, the food button and the Town button already do them.
+  assert.deepEqual(quickbarOf(g), ['bank', null, 'battle', null, null, 'win:bossfinder']);
+  assert.equal(QB_DEFAULT.length, QB_SLOTS, 'as long as the bar, so "Back to the defaults" clears the rest');
+  for (const k of Object.keys(QB_ON_SCREEN)) assert.ok(!QB_DEFAULT.includes(k) && !QB_LATER.includes(k), `${k} is not handed out`);
   // Every default is a real action, with an icon from the existing art.
   for (const k of QB_DEFAULT.filter(Boolean)) assert.ok(QB_ACTIONS[k]?.icon, k);
 });
@@ -35,7 +38,7 @@ test('the bar saves and loads; an older save without it gets the defaults', () =
   assert.ok(saveGame(g));
   const g2 = new Game();
   assert.ok(loadGame(g2));
-  assert.deepEqual(quickbarOf(g2), ['win:map', 'quest', 'battle', 'eat', 'go:mining', null]);
+  assert.deepEqual(quickbarOf(g2), ['win:map', null, 'battle', null, 'go:mining', null]);
 
   // An older save: no quickbar field at all.
   const g3 = new Game();
@@ -63,12 +66,14 @@ test('the assigned combat potion survives a save and older saves leave it unset'
   assert.equal(reloaded.combatPotionShortcut, null);
 });
 
-test('a bar saved before Teleport home was a default gets it once, in its first empty slot', () => {
+test('a bar saved before the Boss Finder was a default gets it once, in its first empty slot', () => {
   globalThis.localStorage = fakeStorage();
   suppressSaves(false);
-  // Teleport home and the Boss Finder are on a new game's bar too. The Arena
-  // (#919) only joins saved bars with a free slot: a new game's bar is full.
+  // The Boss Finder is on a new game's bar too. The Arena (#919) only joins
+  // saved bars with a free slot. Teleport home no longer joins at all: the
+  // dock doesn't draw it (the Town button does the same).
   assert.ok(QB_LATER.every((k) => QB_ACTIONS[k]));
+  assert.ok(!QB_LATER.includes('home'));
   assert.ok(QB_LATER.filter((k) => k !== 'win:arena').every((k) => QB_DEFAULT.includes(k)));
   const older = (bar) => {   // a save from before: its own bar, no quickbarSeen
     const g = new Game();
@@ -79,17 +84,17 @@ test('a bar saved before Teleport home was a default gets it once, in its first 
     return g2;
   };
   const g = older(['bank', null, 'battle', 'eat', null, null]);
-  assert.deepEqual(quickbarOf(g), ['bank', 'home', 'battle', 'eat', 'win:bossfinder', 'win:arena']);
+  assert.deepEqual(quickbarOf(g), ['bank', 'win:bossfinder', 'battle', 'eat', 'win:arena', null]);
   let ran = 0;
   g.teleports = { start: (where) => { ran++; assert.equal(where, 'town'); } };
   runQuickAction(g, 'home');
-  assert.equal(ran, 1, 'the slot starts the town teleport, like K and the Town button');
+  assert.equal(ran, 1, 'a saved Teleport home slot still starts the town teleport, like K and the Town button');
   // Taken off again, it stays off through a save and load.
   setQuickSlot(g, 1, null);
   assert.ok(saveGame(g));
   const g3 = new Game();
   assert.ok(loadGame(g3));
-  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', 'win:bossfinder', 'win:arena']);
+  assert.deepEqual(quickbarOf(g3), ['bank', null, 'battle', 'eat', 'win:arena', null]);
   // A full bar is left as the player made it; one that already has it is unchanged.
   const full = ['bank', 'quest', 'battle', 'eat', 'potion', 'equip'];
   assert.deepEqual(quickbarOf(older(full.slice())), full);
@@ -183,16 +188,21 @@ test('headless: the bar subscribes to its events and draws nothing without a DOM
   game.bus = { on: (ev, fn) => { (on[ev] ||= []).push(fn); }, emit() {} };
   const ui = { game };
   const bar = new QuickBar(ui);
-  for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest', 'inventory']) assert.ok(on[ev]?.length, `listens for ${ev}`);
+  for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest']) assert.ok(on[ev]?.length, `listens for ${ev}`);
+  assert.ok(!on.inventory, 'no slot draws from the bag any more (Eat, which showed the food, is left off)');
   assert.doesNotThrow(() => on.quickbar[0]());
   assert.equal(typeof ui.openCompendium, 'function', 'gives the UI a Compendium opener');
   assert.ok(bar);
 });
 
-test('on the dock: the tools and the slots are groups of their own, and the Auto switches are left to the activity card', () => {
+test('on the dock: the tools and the slots are groups of their own, and nothing already on screen is drawn twice', () => {
   const game = new Game();
   game.bus = { on() {}, emit() {} };
   game.quickbar = ['bank', 'quest', 'battle', 'eat', 'home', 'autoquest'];
+  // A second bar: the old default, which a saved game keeps.
+  const oldDefault = new Game();
+  oldDefault.bus = { on() {}, emit() {} };
+  oldDefault.quickbar = ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfinder'];
   const el = { classList: { contains: () => false, toggle() {} }, setAttribute() {}, addEventListener() {}, querySelector: () => null, contains: () => false, innerHTML: '' };
   const centre = { querySelector: () => ({ before() {} }) };
   globalThis.document = { getElementById: (id) => (id === 'centre-hud' ? centre : null), createElement: () => el, addEventListener() {}, activeElement: null };
@@ -204,15 +214,38 @@ test('on the dock: the tools and the slots are groups of their own, and the Auto
     for (const id of ['qb-search', 'qb-life', 'qb-shortcuts']) assert.ok(tools.includes(`id="${id}"`), `${id} is a tool`);
     assert.match(tools, /class="qb-btn qb-edit"/, 'the pencil joins the tools');
     const slots = html.slice(html.indexOf('class="qb-slots"'));
-    assert.deepEqual([...slots.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]), ['bank', 'quest', 'eat', 'home'], 'Auto battle and Auto quest are on the card, not here');
-    assert.match(slots, /data-slot="3"[^]*?⇧4<\/kbd>/, 'each slot keeps its own key');
-    assert.match(slots, /--qb-cols: 2/, 'four slots: two rows of two');
+    assert.deepEqual([...slots.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]), ['bank'],
+      'Auto battle and Auto quest are on the card; Next quest, Eat and Teleport home are on screen already');
+    assert.match(slots, /data-slot="0"[^]*?⇧1<\/kbd>/, 'each slot keeps its own key');
+    assert.match(slots, /--qb-cols: 1/, 'one slot: one column');
+    new QuickBar({ game: oldDefault });
+    const old = el.innerHTML.slice(el.innerHTML.indexOf('class="qb-slots"'));
+    assert.deepEqual([...old.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]), ['bank', 'win:bossfinder'], 'the old default bar: Bank and the Boss Finder');
+    assert.match(old, /data-slot="5"[^]*?⇧6<\/kbd>/, 'the Boss Finder keeps Shift+6');
+    assert.doesNotMatch(old, /<button[^>]*><\/button>/, 'no empty boxes where the hidden slots were');
+    // The edit window can still pick them, and says where they already are.
+    const body = { innerHTML: '', querySelectorAll: () => [], querySelector: () => ({ addEventListener() {} }) };
+    new QuickBar({ game: oldDefault, openModal: (title, draw) => draw(body) }).openEdit();
+    assert.match(body.innerHTML, /<option value="eat" selected>/, 'Eat is still a choice');
+    assert.match(body.innerHTML, /Already on screen as the food button[^<]*⇧4 still runs it/);
+    assert.match(body.innerHTML, /Already on screen as the Town button under the map/);
+    assert.match(body.innerHTML, /Already on screen as the objective card's Go/);
   } finally {
     delete globalThis.document;
   }
-  // The Auto slots still run from their keys (keyboard.js taps the saved bar).
+  // The hidden slots still run from their keys (keyboard.js taps the saved bar).
   new QuickBar({ game }).tap(2);
   assert.equal(game.autoBattle, true, 'Shift+3 still toggles Auto battle');
+  const calls = [];
+  game.questTravel = (id) => { calls.push(['quest', id]); return true; };
+  game.teleports = { start: (where) => calls.push(['teleport', where]) };
+  game.inventory.add('cooked_chicken', 1);
+  game.player.hp = 1;
+  const bar = new QuickBar({ game });
+  bar.tap(1); bar.tap(3); bar.tap(4);
+  assert.equal(calls[0]?.[0], 'quest', 'Shift+2 still runs Next quest step');
+  assert.ok(game.player.hp > 1, 'Shift+4 still eats');
+  assert.deepEqual(calls[1], ['teleport', 'town'], 'Shift+5 still teleports home');
   const dock = readFileSync(new URL('../styles/dock.css', import.meta.url), 'utf8');
   assert.match(dock, /#game-root #centre-hud #quickbar \.qb-slots \{[^}]*grid-area: d-qs;/, 'the slots stand beside the activity card');
   assert.match(dock, /#game-root #centre-hud #quickbar \.qb-tools \{[^}]*grid-area: d-more;/, 'the tools take the old ⋯ place');

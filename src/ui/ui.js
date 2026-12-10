@@ -109,7 +109,7 @@ import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE }
 import { WaveHud } from './wavehud.js';
 import { PlayHud } from './playhud.js';
 import { WarmthChip } from './warmthchip.js';
-import { CompactHud } from './compacthud.js';
+import { CompactHud, routeOnLifeCard } from './compacthud.js';
 import { Haptics } from './haptics.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
@@ -5541,8 +5541,10 @@ export class UI {
     const card = document.getElementById('active-route');
     if (!card) return;
     const route = this.game.travelDestination();
-    setHidden(card, !route);
-    if (!route) return;
+    // (Walking to the gathering card's own target: that card says so, compacthud.js.)
+    const shown = !!route && !routeOnLifeCard(this.game, route);
+    setHidden(card, !shown);
+    if (!shown) return;
     setText(card.querySelector('strong'), route.label);
     setText(card.querySelector('small'), route.leg || 'Walking');
     setHidden(card.querySelector('#route-cancel'), !route.manualTravel);

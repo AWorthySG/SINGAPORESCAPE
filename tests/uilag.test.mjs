@@ -217,7 +217,7 @@ test('the journal goals are not worked out while the journal is out of sight', (
 });
 
 // ---------------- Per-burst HUD redraws ----------------
-test('the quick bar works its Eat slot out once per burst of bag changes', () => {
+test('the quick bar does no work on a burst of bag changes', () => {
   const on = {};
   const game = new Game();
   game.bus = { on: (ev, fn) => { (on[ev] ||= []).push(fn); }, emit() {} };
@@ -226,13 +226,12 @@ test('the quick bar works its Eat slot out once per burst of bag changes', () =>
   const bar = new QuickBar(ui);
   let drawn = 0;
   bar.render = () => { drawn++; };
-  for (let i = 0; i < 5; i++) on.inventory[0]();
-  assert.equal(drawn, 0, 'not drawn per change');
-  assert.deepEqual([...queued.keys()], ['quickbar']);
-  queued.get('quickbar')();
-  assert.equal(drawn, 1);
+  // Eat, the one slot that showed what was in the bag, is left off the dock
+  // (the food button does it), so the bar no longer listens to the bag.
+  assert.equal(on.inventory, undefined, 'not drawn per change');
+  assert.equal(queued.size, 0);
   on.autobattle[0]();
-  assert.equal(drawn, 2, 'its own switches still redraw at once');
+  assert.equal(drawn, 1, 'its own switches still redraw at once');
 });
 
 test('the folded log previews the latest loot in a burst, checked once', async () => {

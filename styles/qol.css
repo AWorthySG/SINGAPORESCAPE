@@ -75,6 +75,7 @@
 .qb-edit-row { display: grid; grid-template-columns: 32px 18px 1fr; align-items: center; gap: 8px; }
 .qb-edit-row select { width: 100%; min-height: 36px; }
 .qb-edit-ic { display: grid; place-items: center; width: 32px; height: 32px; }
+.qb-edit-note { grid-column: 3; margin-top: -4px; opacity: .8; }   /* a slot the bar leaves off: the button on screen that does it */
 /* The Life skills grid (src/ui/quickbar.js openLife): one tap goes and starts a skill. */
 .life-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 4px; }
 .life-btn {

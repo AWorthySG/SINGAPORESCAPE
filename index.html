@@ -760,6 +760,8 @@
         <div id="ability-buttons"></div>
         <div id="life-actions" hidden>
           <button type="button" id="life-current"></button>
+          <!-- On the way to the card's target: cancels the trip, as the route card's × and Esc do (that card hides then, compacthud.js). -->
+          <button type="button" id="life-cancel" hidden aria-label="Cancel route" title="Cancel route (Esc)">×</button>
           <button type="button" id="life-choose" title="Choose a life skill" aria-label="Life skills"><span class="lch-ic" aria-hidden="true"><img class="lch-art" src="assets/icons/ui-life-skills.webp" width="44" height="44" alt="" draggable="false" onerror="this.remove()" /><span class="lch-gl">&#128214;</span></span><span class="lch-txt" aria-hidden="true">Life skills</span><span class="lch-chev" aria-hidden="true"></span></button>
         </div>
       </div>
