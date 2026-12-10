@@ -620,12 +620,14 @@ test('the new kinds: each has a rune that exists, its own rune mix, plain words 
     mixes.add(mix);
     assert.ok(/^#[0-9a-f]{6}$/.test(K.color) && /^#[0-9a-f]{6}$/.test(K.hi) && K.what.length > 20);
     for (const T of GLYPH_TIERS) assert.ok(fxText(kind, T.power).length > 10, `${kind} ${T.n}: says what it does`);
-    for (const id of [...GLYPH_TIERS.slice(0, 6).map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.slice(0, 3).map((G) => charmId(kind, G.id))]) {
+    // Every tier and grade, the Empyrean glyph and charm too: they were vector
+    // stand-ins with their own rim until their stickers came (IC-63/IC-64, #921).
+    for (const id of [...GLYPH_TIERS.map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.map((G) => charmId(kind, G.id))]) {
       assert.ok(existsSync(new URL(`../assets/icons/item-${id}.webp`, import.meta.url)), `${id}: its icon file`);
       assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`), `${id}: drawn from its sticker`);
     }
-    assert.match(itemIconSVG(glyphId(kind, 7)), /^<svg.*#a5dfe2/s, 'a distinct Empyrean glyph rim');
-    assert.match(itemIconSVG(charmId(kind, 'empyrean')), /^<svg.*#a5dfe2/s, 'a distinct Empyrean charm rim');
+    assert.notEqual(itemIconSVG(glyphId(kind, 7)), itemIconSVG(glyphId(kind, 6)), 'a distinct Empyrean glyph');
+    assert.notEqual(itemIconSVG(charmId(kind, 'empyrean')), itemIconSVG(charmId(kind, 'grand')), 'a distinct Empyrean charm');
   }
   // A two-rune kind takes half its runes (rounded up) of each.
   assert.deepEqual(kindRunes('gale', 25), [['air_rune', 13], ['water_rune', 13]]);
