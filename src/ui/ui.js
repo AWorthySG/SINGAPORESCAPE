@@ -129,7 +129,7 @@ export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many
 export const FAITH_DRAW_MS = 100;   // the Faith orb and Blessings panel redraw at most this often in a fight
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
-import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
+import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap, objectiveRowHTML, questTrackerRow } from './hudease.js';
 import { activityCaption, recordActivity } from './activitylog.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
@@ -883,8 +883,9 @@ export class UI {
     activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
     for (const quest of activeQuests) {
       const progress = quest.progress?.(g);
-      const go = g.questGuide(quest.id).kind !== 'none' ? () => g.questTravel(quest.id) : null;
-      add(`quest:${quest.id}`, quest.name, `<div class="trk-row"><span class="trk-ic trk-quest">!</span>${escapeHtml(quest.name)}${progress ? ` <span class="trk-prog">${escapeHtml(progress)}</span>` : ''}</div>`, go);
+      const guide = g.questGuide(quest.id);
+      const go = guide.kind !== 'none' ? () => g.questTravel(quest.id) : null;
+      add(`quest:${quest.id}`, quest.name, questTrackerRow(g, quest, progress, guide), go);
     }
     if (g.slayer?.task) {
       const t = g.slayer.task;
@@ -894,7 +895,8 @@ export class UI {
     if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
     if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
-      add(`bounty:${t.id}`, `Bounty · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-bounty">&#9733;</span>${escapeHtml(t.name)} <span class="trk-prog">${Number(t.have) || 0}/${Number(t.need) || 0}</span>${this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`)}</div>`, () => g.goToHunt({ npcId: t.id, zone: t.zone }));
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: '&#9733;', name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
+        after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }));
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 

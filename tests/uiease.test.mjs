@@ -11,7 +11,7 @@ import { shortNumber } from '../src/core/utils.js';
 import { NoticeQueue, MAX_VISIBLE, MAX_QUEUED } from '../src/ui/notices.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { quickUseChoice, quickUse, healOf } from '../src/game/quickuse.js';
-import { interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, TRACKER_KEY, sheetSnap } from '../src/ui/hudease.js';
+import { interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, TRACKER_KEY, sheetSnap, objectiveProgress, objectiveRowHTML, questTrackerRow } from '../src/ui/hudease.js';
 import { UI } from '../src/ui/ui.js';
 
 function fakeStorage() {
@@ -216,6 +216,32 @@ test('renderTracker keeps one selected objective and a tap on the header folds i
   assert.equal(localStorage.getItem(TRACKER_KEY), '1', 'remembered');
   onClick({ target: { closest: () => null } });
   assert.ok(cls.has('folded'), 'a tap elsewhere on it does nothing');
+});
+
+test('an objective row reads as name, step, a mint meter and its count (the Objective card)', () => {
+  assert.deepEqual(objectiveProgress('5/8 rats'), { step: '', count: '5/8 rats', amount: { have: 5, need: 8 } });
+  assert.deepEqual(objectiveProgress('Lesson 4/6: Smithing — 0/3'), { step: 'Lesson 4/6: Smithing', count: '0/3', amount: { have: 0, need: 3 } });
+  assert.deepEqual(objectiveProgress('Penance: 3/10 good karma'), { step: 'Penance', count: '3/10 good karma', amount: { have: 3, need: 10 } });
+  assert.deepEqual(objectiveProgress('Talk to Aziz'), { step: 'Talk to Aziz', count: '', amount: null });
+  const row = objectiveRowHTML({ ic: 'trk-bounty', art: '&#9733;', name: 'Toyol <b>', progress: '6/8', after: '<span class="trk-dist">9m</span>' });
+  assert.equal((row.match(/class="trk-row[ "]/g) || []).length, 1, 'one row, as the tracker counts them');
+  assert.match(row, /trk-ic trk-bounty/);
+  assert.match(row, /Toyol &lt;b&gt;/, 'the name is escaped');
+  assert.match(row, /class="trk-meter"[^>]*><i style="width:75%">/);
+  assert.match(row, /class="trk-prog">6\/8</);
+  assert.match(row, /class="trk-where"><span class="trk-dist">9m/, 'the pointer sits on the name line');
+  assert.match(objectiveRowHTML({ name: 'Done', progress: '8/8 rats' }), /trk-prog done/, 'a met count turns mint');
+  assert.doesNotMatch(objectiveRowHTML({ name: 'Talk', progress: 'Talk to Aziz' }), /trk-meter/, 'nothing to count, no meter');
+  // A quest: its district's painting once visited, else the scroll; a hand-in marks it ready.
+  const quest = { id: 'q', name: 'Pest Control', region: 'Kampong Glam' };
+  const away = questTrackerRow({ zonesVisited: new Set() }, quest, '5/8 rats', { kind: 'npc', text: 'Kill rats' });
+  assert.match(away, /ui-auto-quest/);
+  assert.doesNotMatch(away, /trk-ready/);
+  const home = questTrackerRow({ zonesVisited: new Set(['Kampong Glam']) }, quest, '8/8 rats', { kind: 'npc', text: 'Hand in to Aziz' });
+  assert.match(home, /assets\/world\//);
+  assert.match(home, /trk-ready/);
+  // Switch says how many others wait behind it.
+  assert.match(trackerHTML(['<div class="trk-row">A</div>', '<div class="trk-row">B</div>', '<div class="trk-row">C</div>'], false), /class="trk-more" data-more="2"/);
 });
 
 // ---------------- Interact caption ----------------
