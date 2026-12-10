@@ -1293,3 +1293,18 @@ body.boss-on #game-root #quest-tracker {
 }
 body.boss-on #game-root #quest-tracker .trk-more { justify-self: end; }
 body.boss-on #game-root #quest-tracker .trk-head { white-space: nowrap; }
+/* A-Worthy pictures sit inside a wrapper (.aworthy-icon) that carries their
+   gold glow and glint, so the rules above that size a bare picture in a slot
+   missed them and they kept their small drawn size: the owner found the
+   A-Worthy pieces smaller than the rest on the Gear tab (the bag and shop
+   grids did the same). The wrapper now takes the size a bare picture would,
+   and the picture fills it. */
+#game-root #sidepanel #equipment-layout .equip-slot > .aworthy-icon { width: 80%; height: 80%; }
+#game-root #sidepanel #equipment-layout .equip-slot:has(> .up-badge) > .aworthy-icon { width: 72%; height: 72%; margin-bottom: 18%; }
+#game-root #sidepanel #inventory-grid .inv-slot .icon > .aworthy-icon,
+#modal-body .item-grid.shop .item-cell > span:first-child .aworthy-icon { width: 100%; height: 100%; }
+:is(#game-root #sidepanel #equipment-layout .equip-slot, #game-root #sidepanel #inventory-grid .inv-slot .icon, #modal-body .item-grid.shop .item-cell > span:first-child) > .aworthy-icon > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
