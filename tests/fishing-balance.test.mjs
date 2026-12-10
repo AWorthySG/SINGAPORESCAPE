@@ -150,7 +150,7 @@ function farmRate(lvl, ticks, seed) {
   return { crop: crop[0], xp: gain * 6000 / ticks, patches: tended.size };
 }
 
-test('the biggest farm pays a little more than the average of Mining, Woodcutting and Fishing an hour', () => {
+test('the biggest farm pays a little more than the average of Mining, Woodcutting and Fishing an hour', BALANCE, () => {
   // Nov 2026: a farm paid about a hundredth of the others, so every crop was
   // lifted. Farming has fewer extras in play (no streaks, lucky finds or level
   // haul), so with them off a farm pays a little more than the others; golden
