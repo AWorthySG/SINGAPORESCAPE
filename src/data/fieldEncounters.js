@@ -15,10 +15,20 @@ const FORMS = [
 export const fieldMonsterId = (id) => `wildform_${id}`;
 export const fieldBossId = (id) => `lair_${id}`;
 
+// FIELD-04 and FIELD-05 were painted using the supplied character-art
+// reference. The other forms keep their species silhouette and rig.
+export const FIELD_SPECIES_ART = new Set(['goblin', 'tiger_cub', 'plantain_squirrel', 'mangrove_fiddler_shrimp',
+  'tideline_terrapin', 'pineveil_moth', 'longfin_reef_squid', 'malayan_flying_frog', 'moon_jellyfish'].map(fieldMonsterId));
+export const FIELD_BOSS_ART = new Set(['jago_rooster_king', 'ubin_stone_frog', 'mangrove_hydra', 'kranji_buffalo_king',
+  'tuas_crane_colossus', 'todak_king', 'jade_dragon', 'canopy_lantern', 'eclipse_archivist'].map(fieldBossId));
+
+
 export function fieldMonster(base, id, index) {
   const form = FORMS[index % FORMS.length];
-  const name = `${form.name} ${base.name}`;
-  return { ...base, id: fieldMonsterId(id), name, fieldParent: id, fieldTint: form.tint, color: form.color,
+  const name = `${form.name} ${base.name}`, variant = fieldMonsterId(id);
+  const painted = FIELD_SPECIES_ART.has(variant);
+  return { ...base, id: variant, name, fieldParent: id, fieldTint: painted ? null : form.tint, color: form.color,
+    artFamily: painted ? variant : base.artFamily,
     aggressive: false, aggroRange: 0, wander: 2, noDice: true,
     maxHp: Math.max(2, Math.round(base.maxHp * form.hp)), defence: Math.max(1, Math.round(base.defence * form.defence)),
     maxHit: Math.max(1, Math.round(base.maxHit * form.hit)), attackSpeed: Math.max(2, (base.attackSpeed || 4) + form.speed),
@@ -60,7 +70,8 @@ export function fieldBoss(base, id, index, items) {
   const signatures = sigDropsFor(id);
   const trophies = (base.trophyDrops || []).map((drop) => items[drop.id]?.equip ? { ...drop, id: fieldGearId(drop.id) } : drop);
   for (const signature of signatures) trophies.push({ id: fieldGearId(signature.id), chance: SIGNATURE_DROP_CHANCE / signatures.length });
-  return { ...base, id: fieldBossId(id), name, fieldParent: id, fieldTint: look.tint, color: look.color,
+  const variant = fieldBossId(id);
+  return { ...base, id: variant, name, fieldParent: id, fieldTint: FIELD_BOSS_ART.has(variant) ? null : look.tint, color: look.color,
     noDice: true, fixed: true, aggressive: false, aggroRange: 0, wander: 0, starter: false, lair: undefined,
     maxHp: Math.round(base.maxHp * (index % 2 ? 1.15 : .85)), specialEvery: index % 2 ? 8 : 10,
     ability: { ...special, name: moveName, color: look.color }, fieldMechanic: mechanic,

@@ -59,8 +59,8 @@ test('the Fisher Gear Guide recommends tackle boxes and armour the class can wea
   const plate = helms.find((html) => html.includes('data-guide-item="jade_full_helm"'));
   assert.match(plate, /Not for your class/);
   assert.doesNotMatch(plate, /★ Best/);
-  assert.match(helms.find((html) => html.includes('★ Best in slot')), /data-guide-item="aworthy_hide_coif"/);
-  assert.match(helms.find((html) => html.includes('★ Best you can wear now')), /data-guide-item="starhide_coif"/);
+  assert.match(helms.find((html) => html.includes('★ Best in slot')), /data-guide-item="(?:fieldwork_)?aworthy_hide_coif(?:_kit)?"/);
+  assert.match(helms.find((html) => html.includes('★ Best you can wear now')), /data-guide-item="(?:fieldwork_)?starhide_coif(?:_kit)?"/);
 });
 
 /** A stand-in for #modal-body: rebuilding its contents (as a window's render

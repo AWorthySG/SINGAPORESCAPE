@@ -50,7 +50,7 @@ export function kitOut(cls, L, kind = 'typical') {
 
 const BOSSES = ALL_BOSS_IDS.map((id) => [id, getNpc(id)]).filter(([, d]) => !d.fixed && d.attackable);
 /** The n bosses nearest a fight level (level-appropriate, as auto battle sees it). */
-export const bossesNear = (level, n = 1) => BOSSES.slice()
+export const bossesNear = (level, n = 1, { baseOnly = false } = {}) => BOSSES.filter(([, def]) => !baseOnly || !def.fieldParent)
   .sort((x, y) => Math.abs(x[1].level - level) - Math.abs(y[1].level - level) || x[0].localeCompare(y[0])).slice(0, n).map((b) => b[0]);
 
 /** One real fight. Returns the seconds it took, whether the boss died, deaths,

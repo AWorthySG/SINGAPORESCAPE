@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // The pinnacle workshop uses late-boss crests and the island's existing materials.
 export const AWORTHY_WEAR_LEVEL = 450;
 export const AWORTHY_CRAFT_LEVEL = 425;
@@ -21,6 +22,7 @@ const weapon = [
   ['selfie_stick', 'Verified Gold selfie stick'], ['calculator', 'Blue Chip calculator'],
   ['open_house_sign', 'Prime District open house signboard'], ['laser_pointer', 'Corner Office laser pointer'],
   ['laptop', 'Unicorn laptop'], ['kettlebell', 'Personal Best kettlebell'],
+  ...NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, aworthy }) => [weapon, aworthy]),
 ];
 const woodWeapons = new Set(['cane', 'bow', 'longbow', 'staff', 'wand', 'toya', 'crossbow', 'fan', 'whip', 'casting_rod', 'clipboard', 'folding_umbrella', 'flower_basket', 'rescue_net']);
 const armour = [

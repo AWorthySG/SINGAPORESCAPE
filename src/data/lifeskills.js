@@ -51,8 +51,9 @@ export const LIFE_STAGES = [
 // Graduation bonus paid out when the whole line is finished.
 export const LIFE_GRAD = {
   skills: ['woodcutting', 'firemaking', 'mining', 'smithing', 'fishing', 'cooking'],
-  xp: 250,
-  coins: 600,
+  xp: 1200,
+  coins: 6500,
+  items: [['upgrade_stone', 12]],
 };
 
 // "Master of Trades" — Cikgu Surya's advanced course, unlocked after the first.
@@ -98,8 +99,9 @@ export const LIFE_STAGES_ADV = [
 
 export const LIFE_GRAD_ADV = {
   skills: ['woodcutting', 'firemaking', 'mining', 'smithing', 'fishing', 'cooking'],
-  xp: 600,
-  coins: 2000,
+  xp: 4000,
+  coins: 26000,
+  items: [['refine_scroll', 4], ['upgrade_stone', 40]],
   item: 'trades_cape',
 };
 
@@ -141,6 +143,7 @@ export const LIFE_STAGES_WILD = [
 
 export const LIFE_GRAD_WILD = {
   skills: ['farming', 'herblore', 'fletching', 'hunter', 'construction'],
-  xp: 400,
-  coins: 1500,
+  xp: 2400,
+  coins: 14000,
+  items: [['refine_scroll', 2], ['upgrade_stone', 25]],
 };

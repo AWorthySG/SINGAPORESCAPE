@@ -84,8 +84,22 @@ and pearl grades while gathering. The Resources index shows the harvest that
 produces each find. Match two of the same find and choose **Rework gear** from
 an item's backpack actions. A fieldwork fitting trades some offence for
 defence on weapons, or protection for health on armour. Every class can use
-the system, with **3,288 equippable items** across the two sets of fittings.
+the system, with **3,748 equippable items** across the two sets of fittings.
 Bosses in the additional lairs can drop fieldwork equipment directly.
+
+## Professions and quests
+
+Choose from **56 playable classes**. Ten neighbourhood professions bring
+their own combat resources, skills, weapons and boss signatures. Try a
+Kopitiam Barista, MRT Station Controller, Queue Marshal, Durian Seller,
+Wedding Emcee, Carpark Attendant, Karung Guni Collector, Event Photographer,
+Bubble Tea Barista or Karaoke Host.
+
+The Journal lists one-time rewards for local errands, regional questlines,
+trades courses and the twelve chapters of The Shadow Rift. A regional
+questline awards coins, class XP and supplies alongside its original
+unlock. The main story finale awards 1.8 million coins, class XP, refinement
+supplies and three A-Worthy Crests.
 
 ## What you can do
 

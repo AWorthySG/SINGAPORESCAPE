@@ -143,6 +143,8 @@ import { classPerks } from './classperks.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_TOP_LEVEL, lifePerkNoteAt, lifePerkTotals, lifePerkText } from './lifeperks.js';
 import { TOPIC_BY_ID } from '../data/questions.js';
 import { LIFE_STAGES, LIFE_GRAD, LIFE_STAGES_ADV, LIFE_GRAD_ADV, LIFE_STAGES_WILD, LIFE_GRAD_WILD } from '../data/lifeskills.js';
+import { QUEST_PAYOUTS } from '../data/questRewards.js';
+import { awardQuestPayout } from './questRewards.js';
 import { QUESTS, CHAMPION_QP, REDEMPTION_GOAL, CORRUPTION_GOAL } from '../data/quests.js';
 import { CLUE_TIERS, CLUE_SPOTS, clueTierForLevel } from '../data/clues.js';
 import * as RQ from './regionquests.js';   // region story quests
@@ -425,6 +427,7 @@ const _slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/
  *  species. Read against its family, so a species whose own name starts with a
  *  rank word ("Wild boar") isn't mistaken for a ranked form. */
 export function monsterRank(def) {
+  if (def?.fieldParent && !def.boss) def = getNpc(def.fieldParent);
   if (typeof def?.lootRank === 'string') return def.lootRank;
   if (!def?.family || !def.name || _slug(def.name) === def.family) return '';
   return def.name.split(' ')[0];
@@ -4917,9 +4920,8 @@ export class Game {
       if (pc.kills >= 8) {
         pc.state = 'done';
         if (this._questTarget === 'rat') this._questTarget = null;
-        this.inventory.add('coins', 600);
-        this.skills.addXp('attack', 300);
-        this.msg('Quest complete — Pest Control! 600 coins and Attack XP.', 'level');
+        const reward = awardQuestPayout(this, QUEST_PAYOUTS.pest_control);
+        this.msg(`Quest complete — Pest Control! ${reward}.`, 'level');
         this.banner('<span class="big">Quest complete!</span>Pest Control');
       } else this.msg(`Pest Control: ${pc.kills}/8 giant rats slain.`, 'system');
       this.bus.emit('quest');
@@ -7614,9 +7616,8 @@ export class Game {
   _classWeaponType() { return this.jobClass ? CLASS_BY_ID[this.jobClass]?.weapon : null; }
 
   /** A quest reward that fits your class: a weapon becomes your class's weapon
-   *  of about the same level, armour your class's family, and the XP goes to
-   *  your own combat skill. Players without a class get the piece as written. */
-  _classReward(id, xpSkill, xp) {
+   *  of about the same level and armour uses your class’s family. */
+  _classReward(id) {
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     let give = id;
     if (cls) {
@@ -7626,11 +7627,6 @@ export class Game {
     }
     this.inventory.add(give, 1);
     if (give !== id) this.msg(`Your reward is made for ${aOrAn(cls.name)}: ${getItem(give).name}.`, 'level');
-    if (xpSkill && xp) {
-      const style = cls?.style;
-      const skill = !cls ? xpSkill : style === 'ranged' ? 'ranged' : style === 'magic' ? 'magic' : style === 'dance' ? 'agility' : (xpSkill === 'magic' || xpSkill === 'ranged' ? 'attack' : xpSkill);
-      this.skills.addXp(skill, xp);
-    }
     return give;
   }
 
@@ -8354,10 +8350,10 @@ export class Game {
     const done = this.karma.good - (q.baseGood || 0);
     if (done < REDEMPTION_GOAL) { this.msg(`Sister Mei: Your penance is not complete. (${Math.max(0, done)}/${REDEMPTION_GOAL})`, 'system'); return; }
     this.karma.evil = 0; // sins washed away
-    this.inventory.add('blessed_halo', 1);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.redemption);
     q.state = 'done';
     this.spawnSparkle(this.player, '#ffe9a8', 18);
-    this.msg('Quest complete — The Path of Redemption! Your evil is washed away. You receive the Blessed halo.', 'level');
+    this.msg(`Quest complete — The Path of Redemption! ${reward}.`, 'level');
     this.banner('<span class="big">Redeemed!</span>Your sins are forgiven.');
     this.bus.emit('karma');
   }
@@ -8387,10 +8383,10 @@ export class Game {
     const done = this.karma.evil - (q.baseEvil || 0);
     if (done < CORRUPTION_GOAL) { this.msg(`The Tempter: Not dark enough yet. (${Math.max(0, done)}/${CORRUPTION_GOAL})`, 'system'); return; }
     this.karma.good = 0; // forsake the light
-    this.inventory.add('shadow_cloak', 1);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.corruption);
     q.state = 'done';
     this.spawnSparkle(this.player, '#6a4a8a', 18);
-    this.msg('Quest complete — The Path of Corruption! You forsake the light. You receive the Shadow cloak.', 'level');
+    this.msg(`Quest complete — The Path of Corruption! ${reward}.`, 'level');
     this.banner('<span class="big">Corrupted!</span>Darkness is your ally now.');
     this.bus.emit('karma');
   }
@@ -8471,10 +8467,9 @@ export class Game {
       // The course's own skills, each named with what it really gained (its own
       // level and golden hours change the rate, so they can differ).
       const gains = grad.skills.map((s) => `+${xpText(this.skills.addXp(s, grad.xp))} ${SKILL_BY_ID[s].name}`);
-      if (grad.coins) this.inventory.add('coins', grad.coins);
-      if (grad.item) this.inventory.add(grad.item, 1);
-      const extra = grad.item ? ` and the ${getItem(grad.item).name}` : '';
-      this.msg(`Quest complete — ${name}! Cikgu Surya honours your mastery (${gains.join(', ')} XP, +${grad.coins.toLocaleString('en-GB')} coins${extra}).`, 'level');
+      const items = grad.item ? [...grad.items, [grad.item, 1]] : grad.items;
+      const reward = awardQuestPayout(this, { coins: grad.coins, items });
+      this.msg(`Quest complete — ${name}! ${reward}. Cikgu Surya also awards ${gains.join(', ')} XP.`, 'level');
       this.banner(`<span class="big">Quest complete!</span>${name}`);
     } else {
       this._beginLifeStage(key);
@@ -8874,13 +8869,9 @@ export class Game {
     if (q.state === 'done') { this.msg('The island salutes its Champion!', 'system'); return; }
     if (q.state !== 'active') { this.msg('Ask the Kampong Guide about becoming Champion first.', 'system'); return; }
     if (this.bossKills - (q.startBoss || 0) < 1) { this.msg('Defeat a boss as your final trial first.', 'system'); return; }
-    this.inventory.add('champions_cape', 1);
-    this.inventory.add('coins', 10000);
-    this.skills.addXp('hitpoints', 5000);
-    this.skills.addXp('attack', 3000);
-    this.skills.addXp('defence', 3000);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.champion);
     q.state = 'done';
-    this.msg("Quest complete — Champion of Singapore! You receive the Champion's cape.", 'level');
+    this.msg(`Quest complete — Champion of Singapore! ${reward}.`, 'level');
     this.banner('<span class="big">Champion of Singapore!</span>The island is yours to protect.');
   }
 
@@ -8890,11 +8881,9 @@ export class Game {
     if (q.state !== 'active') { this.msg('Ask me about provisions first.', 'system'); return; }
     if (this.inventory.count('salmon') < 10) { this.msg('Bring 10 cooked salmon.', 'system'); return; }
     this.inventory.remove('salmon', 10);
-    this.inventory.add('coins', 2500);
-    this.skills.addXp('cooking', 1500);
-    this.skills.addXp('fishing', 1000);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.island_provisions);
     q.state = 'done';
-    this.msg('Quest complete — Island Provisions! Coins, Cooking and Fishing XP.', 'level');
+    this.msg(`Quest complete — Island Provisions! ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>Island Provisions');
   }
 
@@ -8904,9 +8893,10 @@ export class Game {
     if (q.state !== 'active') { this.msg('Ask me about the mystic trial first.', 'system'); return; }
     if (this.inventory.count('death_rune') < 25) { this.msg('Bring 25 death runes to complete the trial.', 'system'); return; }
     this.inventory.remove('death_rune', 25);
-    this._classReward('ancient_staff', 'magic', 4000);
+    const gear = this._classReward('ancient_staff');
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.mystic_trial);
     q.state = 'done';
-    this.msg('Quest complete — The Mystic\'s Trial!', 'level');
+    this.msg(`Quest complete — The Mystic's Trial! ${getItem(gear).name}, ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>The Mystic\'s Trial');
   }
 
@@ -8915,10 +8905,11 @@ export class Game {
     if (q.state === 'done') { this.msg('A fine hunter you are!', 'system'); return; }
     if (q.state !== 'active') { this.msg('Ask me about the hunt first.', 'system'); return; }
     if (this.totalKills - (q.startKills || 0) < 50) { this.msg(`Slay ${50 - (this.totalKills - (q.startKills || 0))} more creatures first.`, 'system'); return; }
-    this._classReward('magic_shortbow', 'ranged', 5000);
+    const gear = this._classReward('magic_shortbow');
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.big_game_hunter);
     if (this._classWeaponType() === 'shortbow' || this._classWeaponType() === 'longbow' || !this.jobClass) this.inventory.add('rune_arrow', 100);
     q.state = 'done';
-    this.msg('Quest complete — Big Game Hunter!', 'level');
+    this.msg(`Quest complete — Big Game Hunter! ${getItem(gear).name}, ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>Big Game Hunter');
   }
 
@@ -8928,11 +8919,9 @@ export class Game {
     if (q.state !== 'active') { this.msg('Ask me about smithing work first.', 'system'); return; }
     if (this.inventory.count('steel_bar') < 8) { this.msg('Come back with 8 steel bars.', 'system'); return; }
     this.inventory.remove('steel_bar', 8);
-    this.inventory.add('kampong_gauntlets', 1);
-    this.inventory.add('coins', 1500);
-    this.skills.addXp('smithing', 1500);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.smith_apprentice);
     q.state = 'done';
-    this.msg('Quest complete — A Smith\'s Apprentice! You receive the Kampong gauntlets.', 'level');
+    this.msg(`Quest complete — A Smith's Apprentice! ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>A Smith\'s Apprentice');
   }
 
@@ -8941,12 +8930,10 @@ export class Game {
     if (q.state === 'done') { this.msg('The island is safer for your deeds.', 'system'); return; }
     if (q.state !== 'active') { this.msg('Ask me about defending the island first.', 'system'); return; }
     if (this.bossKills - (q.startBoss || 0) < 3) { this.msg(`Defeat ${3 - (this.bossKills - (q.startBoss || 0))} more bosses first.`, 'system'); return; }
-    this.inventory.add('island_aegis', 1);
-    this._classReward('champions_helm');
-    this.inventory.add('coins', 5000);
-    this.skills.addXp('defence', 4000);
+    const gear = this._classReward('champions_helm');
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.island_defender);
     q.state = 'done';
-    this.msg('Quest complete — Island Defender! You receive the Island aegis and Champion\'s helm.', 'level');
+    this.msg(`Quest complete — Island Defender! ${getItem(gear).name}, ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>Island Defender');
   }
 
@@ -8965,12 +8952,9 @@ export class Game {
     if (q.state === 'done') { this.msg('The pillars watch over you, adventurer.', 'system'); return; }
     if (q.state !== 'active') { this.msg('Ask me about the pillars first.', 'system'); return; }
     if (!q.monument || !q.obelisk) { this.msg('You must honour BOTH pillars first.', 'system'); return; }
-    this.inventory.add('worthy_sigil', 1);
-    this.inventory.add('coins', 2500);
-    this.skills.addXp('prayer', 1200);
-    this.skills.addXp('defence', 800);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.pillars);
     q.state = 'done';
-    this.msg('Quest complete — Pillars of the Island! You receive the A-Worthy Sigil, coins and XP.', 'level');
+    this.msg(`Quest complete — Pillars of the Island! ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>Pillars of the Island');
   }
 
@@ -8981,11 +8965,9 @@ export class Game {
     if (countBones(this.inventory) < 10) { this.msg('Come back when you have 10 bones.', 'system'); return; }
     let left = 10;   // any kind counts; hand over the cheapest first
     for (const id of BONE_IDS) { const n = Math.min(left, this.inventory.count(id)); if (n) { this.inventory.remove(id, n); left -= n; } }
-    this.inventory.add('coins', 1000);
-    this.inventory.add('amulet_of_strength', 1);
-    this.skills.addXp('prayer', 500);
+    const reward = awardQuestPayout(this, QUEST_PAYOUTS.bone_collector);
     q.state = 'done';
-    this.msg('Quest complete — A Bag of Bones! 1000 coins, Prayer XP and an amulet of strength.', 'level');
+    this.msg(`Quest complete — A Bag of Bones! ${reward}.`, 'level');
     this.banner('<span class="big">Quest complete!</span>A Bag of Bones');
   }
 

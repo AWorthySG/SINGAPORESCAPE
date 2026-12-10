@@ -1558,7 +1558,8 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', a
   // December deliveries, so now every boss moves on a boss rig.
   for (const b of [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]) assert.equal(rigKind(b), 'boss', `${b} moves on its own parts`);
   const bare = ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
-  assert.deepEqual(bare, []);
+  const { FIELD_BOSS_ART } = await import('../src/data/fieldEncounters.js');
+  assert.deepEqual(new Set(bare), FIELD_BOSS_ART, 'the new painted bosses use whole-sticker animation');
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {

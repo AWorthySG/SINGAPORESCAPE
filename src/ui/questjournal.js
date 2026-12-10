@@ -1,6 +1,7 @@
 import { QUESTS } from '../data/quests.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { glyphArtHTML, itemIconSVG, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
@@ -40,10 +41,17 @@ export function questCount(label) {
 
 /** What a quest pays: its quest points and any reward items, with their icons. */
 function rewardsHTML(d) {
-  const items = (d.rewardItems || []).filter((id) => ITEMS[id]);
-  if (!d.qp && !items.length) return '';
-  return `<div class="jp-rewards"><b>Rewards</b>${d.qp ? `<span class="jp-reward jp-qp">&#9733; ${d.qp} quest point${d.qp === 1 ? '' : 's'}</span>` : ''}`
-    + items.map((id) => `<span class="jp-reward">${itemIconSVG(id, 28)}${esc(ITEMS[id].name)}</span>`).join('') + '</div>';
+  const { coins, xp, items = [] } = d.payout || {};
+  if (!d.qp && !d.payout && !d.classGear) return '';
+  const reward = (text, icon = '') => `<span class="jp-reward">${icon}${esc(text)}</span>`;
+  const rows = [
+    d.qp ? `<span class="jp-reward jp-qp">&#9733; ${d.qp} quest point${d.qp === 1 ? '' : 's'}</span>` : '',
+    coins ? reward(`${coins.toLocaleString('en-SG')} coins`, itemIconSVG('coins', 28)) : '',
+    ...items.map(([id, qty]) => reward(`${qty.toLocaleString('en-SG')} × ${ITEMS[id].name}`, itemIconSVG(id, 28))),
+    ...Object.entries(xp || {}).map(([key, amount]) => reward(`${amount.toLocaleString('en-SG')} ${SKILL_BY_ID[key]?.name || 'class'} XP`)),
+    d.classGear ? reward(d.classGear) : '',
+  ];
+  return `<div class="jp-rewards"><b>Rewards</b>${rows.join('')}</div>`;
 }
 
 function questCard(game, d, state, guide, open) {

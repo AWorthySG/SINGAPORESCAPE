@@ -2,6 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/data/items.js';
+import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../src/data/fieldEncounters.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../src/data/fieldMaterials.js';
 import { ALL_BOSS_IDS, ALL_MONSTER_IDS, FIELD_BOSS_IDS, FIELD_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { CLASSES, canWear, canWield } from '../src/data/classes.js';
@@ -23,7 +24,8 @@ test('the field catalogues double gathered materials, each class’s gear and th
     assert.ok(itemSources(find.id).some((s) => s.kind === 'fieldFind' && s.from === find.source), find.id);
   }
   const equipment = Object.values(ITEMS).filter((item) => item.equip);
-  assert.equal(equipment.length, 3288);
+  assert.ok(equipment.length >= 3288);
+  assert.equal(equipment.filter((item) => item.fieldBase).length, equipment.length / 2);
   for (const item of equipment.filter((it) => !it.fieldBase)) {
     const fitting = ITEMS[fieldGearId(item.id)];
     assert.equal(fitting.fieldBase, item.id);
@@ -71,6 +73,11 @@ test('every added encounter has an accessible home tile, painted portrait and re
     assert.equal(game.world.zoneAt(npc.spawnX, npc.spawnY)?.name, npc.def.zone, id);
     assert.ok(!game.world.isBlocked(npc.spawnX, npc.spawnY), id);
     assert.ok(portraitFor(id, npc.def)?.src, id);
+  }
+  for (const id of [...FIELD_BOSS_ART, ...FIELD_SPECIES_ART]) {
+    const painting = portraitFor(id, getNpc(id));
+    assert.ok(painting.src.includes(`/${id}.webp`), id);
+    assert.equal(painting.tint, null, id);
   }
   for (const id of FIELD_BOSS_IDS) {
     const boss = getNpc(id);

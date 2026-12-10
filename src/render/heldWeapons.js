@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS, TWO_HANDED_TYPES } from '../data/items.js';
 import { itemIconImage } from './icons.js';
@@ -61,6 +62,7 @@ const POSE = {
   open_house_sign: [34, .2, .82, -.06], laser_pointer: [24, .24, .78, .1],
   laptop: [24, .5, .86, 0], kettlebell: [24, .5, .2, 0],
 };
+for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] = POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
@@ -93,6 +95,7 @@ const AWORTHY_POSE = {
 };
 const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator', 'laser_pointer', 'laptop']);
+for (const { weapon, style } of NEIGHBOURHOOD_PROFESSIONS) if (style !== 'melee') CASTERS.add(weapon);
 const THROWN = new Set(['shuriken', 'chakram']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 'kettlebell']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);

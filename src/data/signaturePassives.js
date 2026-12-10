@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { RACES } from './races.js';
 import { EXPANDED_SIGS, LATE_SIGS, SIG_BOSSES } from './bossWeapons.js';
 import { PROFESSION_BY_ID } from './professions.js';
@@ -235,6 +236,8 @@ const professionRules = {
   middle_manager: ['Managing Remotely', (i) => ['far', 6 - i % 3, 12 - i, 3, 4]],
   startup_founder: ['Product-Market Fit', (i) => ['far', 7 - i % 3, 11 - i, 4]],
   personal_trainer: ['Progressive Overload', (i) => ['armoured', 30 - i * 2, 10 - Math.floor(i / 2), 2, 8 - i]],
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, resource }, job) =>
+    [id, [`${resource} Specialist`, (i, level) => ['foeHigh', 55 + job, level <= 70 ? 8 : 11, 2 + i, 2 + job % 3]]])),
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const bossLevels = Object.fromEntries(SIG_BOSSES.map(([id, level]) => [id, level]));

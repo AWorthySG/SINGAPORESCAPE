@@ -134,4 +134,4 @@ export const LORE_DROP_PER_MIL_BIG = 200;    // 1 in 5 for a boss or champion
 export const GUARDIAN_COINS = (level) => Math.round(500 + 60 * level);
 export const GUARDIAN_ITEM = ['upgrade_stone', 1];
 // The story's own set (every chapter page): a last bonus.
-export const STORY_SET_REWARD = { coins: 50000, title: 'Keeper of Tales' };
+export const STORY_SET_REWARD = { coins: 350000, title: 'Keeper of Tales' };

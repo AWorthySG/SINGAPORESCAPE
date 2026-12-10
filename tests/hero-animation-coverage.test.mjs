@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classes.js';
 import { HERO_RIG_CLASSES, heroRigPose } from '../src/render/heroRig.js';
 import { RANGED_HERO_CLASSES, rangedHeroPose } from '../src/render/rangedHeroRig.js';
-import { PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigPose } from '../src/render/professionArt.js';
+import { PROFESSION_RIG_CLASSES, PROFESSION_RIG_PARTS, professionRigPose, professionRigSrc } from '../src/render/professionArt.js';
 
 test('every playable class has exactly one articulated animation rig', () => {
   const ids = [...HERO_RIG_CLASSES, ...RANGED_HERO_CLASSES, ...PROFESSION_RIG_CLASSES];
@@ -39,7 +39,7 @@ test('component files stay in lock-step with the playable class registries', asy
   const expected = [
     ...HERO_RIG_CLASSES.flatMap((id) => HERO_RIG_PARTS.map((part) => `${id}-${part}.webp`)),
     ...RANGED_HERO_CLASSES.flatMap((id) => RANGED_HERO_PARTS.map((part) => `${id}-${part}.webp`)),
-    ...PROFESSION_RIG_CLASSES.flatMap((id) => PROFESSION_RIG_PARTS.map((part) => `${id}-${part}.webp`)),
+    ...PROFESSION_RIG_CLASSES.flatMap((id) => PROFESSION_RIG_PARTS.map((part) => professionRigSrc(id, part).split('/').at(-1).split('?')[0])),
   ];
-  assert.deepEqual(actual.toSorted(), expected.toSorted());
+  assert.deepEqual(actual.toSorted(), [...new Set(expected)].toSorted());
 });

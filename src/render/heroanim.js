@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // Hero animation clips: small keyframed motions for the painted heroes, one
 // per life-skill action and one per weapon type, sampled each frame and
 // blended so that switching between them (walk -> chop -> idle) never snaps.
@@ -1014,6 +1015,7 @@ export const WEAPON_CLIP = {
   selfie_stick: 'selfie_snap', calculator: 'calculator_tap',
   open_house_sign: 'sign_slam', laser_pointer: 'pointer_flick',
   selfie_stick: 'selfie_snap', calculator: 'calculator_tap', laptop: 'laptop_pitch', kettlebell: 'kettlebell_swing',
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, clip }) => [weapon, clip])),
   censer: 'censer',   // a censer is swung back and flung out on its chain
 };
 // Dual-wield kinds (equipment.js dualType) -> their two clips, played in turn.

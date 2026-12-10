@@ -37,7 +37,7 @@ the palette to the underlying material and keep the original outline.
 Fieldwork fittings repaint the colour of their source item's sticker and
 keep its dimensions and grip point. Field encounter forms and lairs reuse
 the source creature's painterly silhouette and moving parts with their
-own palette, scale and combat profile.
+own palette, scale and combat profile unless they have a dedicated repaint.
 
 
 ## FIELD-03 · specific finds
@@ -48,3 +48,20 @@ crab moults, ray tooth plates, eels and fruit scraps. The last row covers a
 balance hook, a celadon foot ring, tarred cord, pierceable shell and linen.
 These replace the broader FIELD-02 silhouettes where their anatomy or
 material needs to read differently.
+
+
+## Artwork review
+
+The supplied character-art reference guided the navy ink, white sticker
+edge, pastel shading, separate hero arms and feet, and readable silhouettes.
+The release adds painted cutouts for all 332 field finds, all new equipment,
+nine field forms, nine boss lairs and the ten neighbourhood professions.
+Other field forms and lairs adapt the scale and colours of the original
+painted creatures. The Settings Help card, panel header and keyboard shortcut
+button use the same illustrated Help sticker.
+
+The audit opens the shipped raster files, checks the release’s asset
+references and takes contact-sheet samples across the existing world,
+creatures, gathering items, equipment, icons and character art. The original
+Transit Road loading scene and district image retain their detailed
+environmental paintings.

@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodTechniqueId } from './neighbourhoodProfessions.js';
 // Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
 // which once paid for them, was taken out in December 2026: skills are free
 // apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
@@ -384,7 +385,50 @@ const professionSkills = [
   { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Chug a shake between sets: recover 4% of your life at once and 3% more every tick for five ticks. Tastes of chalk and vanilla. Your next swing builds an extra Rep. Base damage is ~1.26x.' },
   { ...B, cls: 'personal_trainer', mode: 'melee', id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', instant: true, dmgMul: 3.05, guaranteed: true, stun: 2, professionSpend: 0.09, desc: 'A full squat into a kettlebell swing: 9% more damage per Rep spent, and the target’s legs give way for two ticks. Base damage is ~3.05x.' },
 ];
-ABILITIES.push(...professionSkills);
+const neighbourhoodFinishers = [
+  { aoe: 1, professionRadius: 2, lifesteal: 0.15 },
+  { aoe: 1, professionRadius: 2, stun: 1 },
+  { professionSunder: 0.025, stun: 1 },
+  { professionSunder: 0.03, bleed: 0.08 },
+  { aoe: 1, professionRadius: 2, lifesteal: 0.09 },
+  { professionSunder: 0.03, pierce: 12 },
+  { professionSunder: 0.02, lifesteal: 0.24 },
+  { aoe: 1, professionRadius: 2, crit: true },
+  { aoe: 1, professionRadius: 2, slowTicks: 4 },
+  { aoe: 1, professionRadius: 3, stun: 1 },
+];
+const finisherEffects = [
+  'Recover 15% of damage dealt and splash nearby foes.',
+  'Briefly stun the target and splash nearby foes.',
+  'Briefly stun the target and expose its armour with each point.',
+  'Make the target bleed and expose its armour with each point.',
+  'Recover 9% of damage dealt and splash nearby foes.',
+  'Pierce 12 armour and expose the target’s armour with each point.',
+  'Recover 24% of damage dealt and expose the target’s armour with each point.',
+  'Land a critical flash that splashes nearby foes.',
+  'Slow the target and splash nearby foes.',
+  'Briefly stun the target and splash up to three tiles at three points.',
+];
+
+ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, style, techniques, resource }, index) => {
+  const [basic, finish, utility, ultimate] = techniques;
+  const data = (key, name) => ({ id: neighbourhoodTechniqueId(id, key), cls: id, mode: style, name });
+  const guard = style === 'melee'
+    ? { kind: 'guard', guardTicks: 5, reduce: 0.48, counter: 0.22, desc: 'Reduce damage by 48% for five ticks and return 22% of each blow.' }
+    : style === 'ranged'
+      ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.2, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.2× damage and builds an extra ${resource}.` }
+      : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25× damage and builds an extra ${resource}.` };
+  const hits = style === 'ranged' ? 4 : style === 'melee' ? 2 : 1;
+  const power = style === 'ranged' ? 0.84 : style === 'melee' ? 1.62 : 3.4;
+  return [
+    { ...Z, ...data('Z', basic), dmgMul: 1.48, guaranteed: true, professionGain: 1, desc: `A 1.48× hit that builds an extra ${resource}.` },
+    { ...FINISH, ...data('X', finish), dmgMul: 1.58, professionSpend: 0.10, ...neighbourhoodFinishers[index],
+      desc: `A 1.58× hit with 10% more damage per ${resource} spent. ${finisherEffects[index]}` },
+    { ...C, ...data('C', utility), cd: 12, build: 5, ...guard },
+    { ...B, ...data('B', ultimate), hits, dmgMul: power, instant: true, guaranteed: true, professionSpend: 0.08,
+      desc: `Hit every foe in the area ${hits} times at ${power}× damage per hit. Each ${resource} spent adds 8% damage.` },
+  ];
+}));
 
 // Every ultimate (B) is the area skill: it also hits every monster within
 // AOE_TILES of the target for the same damage (the Dancer's Grand Finale

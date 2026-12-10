@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Each class has two ranks of its own piece. The slot and secondary stats
 // follow its fighting style, and both ranks can be crafted or won in combat.
 // Kept independent of the item and class registries so both can read the table.
@@ -50,6 +51,7 @@ const designs = [
   ['middle_manager', 'Okayest manager mug', 'ring', 'magic', { magPct: 3, haste: 3 }, 'A coffee mug that says “World’s Okayest Manager”. Worn on one finger, by the handle, at every meeting.'],
   ['startup_founder', 'Founder lanyard', 'amulet', 'ranged', { haste: 3, bossDmg: 3 }, 'A conference lanyard that says FOUNDER in very large letters. Also CEO, CTO and Head of Snacks.'],
   ['personal_trainer', 'Trainer’s stopwatch', 'amulet', 'melee', { crit: 3, lifesteal: 2 }, 'A stopwatch on a lanyard. Your rest time is up. It was up before you started.'],
+  ...NEIGHBOURHOOD_PROFESSIONS.map(({ id, style, gear: [name, slot, traits], desc }) => [id, name, slot, style, traits, desc]),
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);

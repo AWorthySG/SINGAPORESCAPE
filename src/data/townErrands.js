@@ -299,4 +299,4 @@ export const TOWN_ERRANDS = [
         say: 'Then I’ll stop labelling things for five minutes. You’re welcome to sit with us.' },
     ],
   },
-].map((errand) => ({ ...errand, level: 1, townErrand: true, unlock: { type: 'coins' } }));
+].map((errand) => ({ ...errand, coins: 500 + errand.coins * 4, level: 1, townErrand: true, unlock: { type: 'coins' } }));

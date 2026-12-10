@@ -11,7 +11,7 @@
 // A chapter: { id, title, regions (where it happens), quests (all must be done),
 //   summary (one line for the journal), intro / outro (2-4 lines, each
 //   { who: npcId, text }: who speaks, from the townsfolk or quest givers),
-//   reward: { coins, item: [id, qty], title, badge } }.
+//   reward: { coins, items: [[id, qty]], xp, title, badge } }.
 // Chapters are played in order: the next one opens when the one before is done.
 // A quest finished early still counts, so a chapter can open already complete.
 
@@ -31,7 +31,7 @@ export const CHAPTERS = [
       { who: 'rq_madam_tan', text: 'The goblins only took my lanterns because they were frightened of the dark. Goblins! Frightened!' },
       { who: 'rq_madam_tan', text: 'Something out east scares them more than any lantern. Go and ask the rangers, they see everything.' },
     ],
-    reward: { coins: 400, item: ['healing_potion', 3], title: 'Kampong Friend', badge: '🏮' },
+    reward: { coins: 4000, items: [['healing_potion', 8], ['upgrade_stone', 10]], xp: { combat: 1500 }, title: 'Kampong Friend', badge: '🏮' },
   },
   {
     id: 'ch2', title: 'Restless Wilds', regions: ['MacRitchie Reservoir', 'Pulau Ubin', 'Bukit Timah'],
@@ -45,7 +45,7 @@ export const CHAPTERS = [
       { who: 'rq_rajoo', text: 'Forty years I have climbed this hill, and I have never seen that before.' },
       { who: 'rq_rajoo', text: 'Look south. A dark seam in the sky, like a tear in old cloth. The Shadow Rift is opening wider.' },
     ],
-    reward: { coins: 1200, item: ['attack_potion', 5], title: 'Trail Walker', badge: '🌿' },
+    reward: { coins: 12000, items: [['attack_potion', 10], ['upgrade_stone', 18]], xp: { combat: 4500 }, title: 'Trail Walker', badge: '🌿' },
   },
   {
     id: 'ch3', title: 'Wrong Tides', regions: ['Sungei Buloh Wetlands', 'Sentosa Beach', 'Changi Coast'],
@@ -59,7 +59,7 @@ export const CHAPTERS = [
       { who: 'rq_rosnah', text: 'Look what came up in Pak Din’s nets this morning. Black glass, cold as ice, humming like a fridge.' },
       { who: 'rq_rosnah', text: 'The crows fly off with any pieces we leave out. Farmer Kumar in Kranji says they’re all over his fields.' },
     ],
-    reward: { coins: 2500, item: ['lobster', 10], title: 'Tide Reader', badge: '🐚' },
+    reward: { coins: 24000, items: [['lobster', 18], ['refine_scroll', 2]], xp: { combat: 7000 }, title: 'Tide Reader', badge: '🐚' },
   },
   {
     id: 'ch4', title: 'Shadow Glass', regions: ['Kranji Farmlands', 'Jurong Forest'],
@@ -73,7 +73,7 @@ export const CHAPTERS = [
       { who: 'rq_keeper_hui', text: 'Kassim the Trapper talked, once he’d stopped sulking. A rich buyer in Marina Bay takes every piece of “shadow glass”.' },
       { who: 'rq_keeper_hui', text: 'And every time a piece is sold, the birds say the Rift grows a little wider.' },
     ],
-    reward: { coins: 4000, item: ['pearl_amulet', 1], title: 'Glass Finder', badge: '🔮' },
+    reward: { coins: 40000, items: [['pearl_amulet', 1], ['refine_scroll', 4]], xp: { combat: 12000 }, title: 'Glass Finder', badge: '🔮' },
   },
   {
     id: 'ch5', title: 'The Monk’s Warning', regions: ['Marina Bay', 'The Wilderness'],
@@ -88,7 +88,7 @@ export const CHAPTERS = [
       { who: 'rq_monk', text: 'Your “shadow glass” is the seal itself, broken and sold piece by piece. Each piece sold opens the Rift a little more.' },
       { who: 'rq_monk', text: 'Two seal stones were hidden far away: one with the sea, one with the tortoise. Find them before the buyers do.' },
     ],
-    reward: { coins: 8000, item: ['super_might_potion', 3], title: 'Seal Seeker', badge: '📿' },
+    reward: { coins: 80000, items: [['super_might_potion', 8], ['upgrade_stone', 90]], xp: { combat: 22000 }, title: 'Seal Seeker', badge: '📿' },
   },
   {
     id: 'ch6', title: 'Northern Waters', regions: ['Punggol Waterway', 'Gardens by the Bay'],
@@ -102,7 +102,7 @@ export const CHAPTERS = [
       { who: 'rq_priya', text: 'The Supertrees were pulling the dark out of the air, like roots pull water. Clever trees.' },
       { who: 'rq_priya', text: 'They can’t hold much more. Whatever you do next, do it quickly, ya?' },
     ],
-    reward: { coins: 15000, item: ['refine_scroll', 2], title: 'Gardener of Light', badge: '🌸' },
+    reward: { coins: 125000, items: [['refine_scroll', 7], ['upgrade_stone', 100]], xp: { combat: 35000 }, title: 'Gardener of Light', badge: '🌸' },
   },
   {
     id: 'ch7', title: 'Islands of the Lost', regions: ['Tekong Badlands', 'Pulau Hantu', 'Coney Island'],
@@ -116,7 +116,7 @@ export const CHAPTERS = [
       { who: 'rq_ranger_boon', text: 'Ramli was hiding seal glass in the cow’s feed bucket. The cow did not approve.' },
       { who: 'rq_ranger_boon', text: 'He says the buyer sends a boat to Tuas every week. But first, the tortoise stone. Zookeeper Aisha knows the way.' },
     ],
-    reward: { coins: 30000, item: ['upgrade_stone', 3], title: 'Island Hopper', badge: '🧭' },
+    reward: { coins: 200000, items: [['upgrade_stone', 140], ['refine_scroll', 8]], xp: { combat: 50000 }, title: 'Island Hopper', badge: '🧭' },
   },
   {
     id: 'ch8', title: 'The Tortoise Stone', regions: ['Mandai Rainforest', 'Southern Islands'],
@@ -130,7 +130,7 @@ export const CHAPTERS = [
       { who: 'rq_ah_peng', text: 'The story says a great tortoise turned itself into an island to save two shipwrecked sailors.' },
       { who: 'rq_ah_peng', text: 'It also carried a seal stone in its shell. It is still here, and it is warm. Take it into the Rift. It will light your way.' },
     ],
-    reward: { coins: 60000, item: ['elixir_of_temasek', 2], title: 'Pilgrim', badge: '🐢' },
+    reward: { coins: 320000, items: [['elixir_of_temasek', 6], ['refine_scroll', 10]], xp: { combat: 85000 }, title: 'Pilgrim', badge: '🐢' },
   },
   {
     id: 'ch9', title: 'Into the Rift', regions: ['The Shadow Rift'],
@@ -144,7 +144,7 @@ export const CHAPTERS = [
       { who: 'rq_kamal', text: 'The Wraith of the First Dark is gone, but the tear is still open. The seal is still broken.' },
       { who: 'rq_kamal', text: 'The rest of the glass went out through Tuas. Get it back before it leaves the island.' },
     ],
-    reward: { coins: 90000, item: ['super_haste_potion', 3], title: 'Riftwalker', badge: '🌑' },
+    reward: { coins: 510000, items: [['super_haste_potion', 10], ['upgrade_stone', 220]], xp: { combat: 135000 }, title: 'Riftwalker', badge: '🌑' },
   },
   {
     id: 'ch10', title: 'Smugglers’ Cargo', regions: ['Tuas Docklands'],
@@ -157,7 +157,7 @@ export const CHAPTERS = [
     outro: [
       { who: 'rq_goh', text: 'Twelve crates of seal glass, all labelled “kitchen tiles”. Dr Nadia in the Temasek Ruins can put them back where they belong.' },
     ],
-    reward: { coins: 120000, item: ['ruby_ring', 1], title: 'Harbour Hawk', badge: '⚓' },
+    reward: { coins: 750000, items: [['ruby_ring', 1], ['refine_scroll', 14], ['upgrade_stone', 250]], xp: { combat: 190000 }, title: 'Harbour Hawk', badge: '⚓' },
   },
   {
     id: 'ch11', title: 'The Old Seal', regions: ['Temasek Ruins'],
@@ -171,7 +171,7 @@ export const CHAPTERS = [
       { who: 'rq_nadia', text: 'The seal is whole again, but it’s dark. It was lit by starlight, and the stars over the peaks are going out.' },
       { who: 'rq_nadia', text: 'Stargazer Lin has been counting them. Go to the Celestial Peaks. Quickly.' },
     ],
-    reward: { coins: 160000, item: ['amulet_of_power', 1], title: 'Keeper of Temasek', badge: '🦁' },
+    reward: { coins: 1050000, items: [['amulet_of_power', 1], ['refine_scroll', 18], ['upgrade_stone', 320]], xp: { combat: 275000 }, title: 'Keeper of Temasek', badge: '🦁' },
   },
   {
     id: 'ch12', title: 'Under the Fallen Stars', regions: ['The Celestial Peaks'],
@@ -186,7 +186,7 @@ export const CHAPTERS = [
       { who: 'guide', text: 'You did it, lah! The kampong will be telling this story for a hundred years.' },
       { who: 'guide', text: 'The Rift will never be fully shut, but now it has a keeper. Welcome home, Light of Singapura.' },
     ],
-    reward: { coins: 250000, item: ['elixir_of_temasek', 5], title: 'Light of Singapura', badge: '⭐' },
+    reward: { coins: 1800000, items: [['elixir_of_temasek', 12], ['refine_scroll', 30], ['upgrade_stone', 450], ['aworthy_crest', 3]], xp: { combat: 450000 }, title: 'Light of Singapura', badge: '⭐' },
   },
 ];
 

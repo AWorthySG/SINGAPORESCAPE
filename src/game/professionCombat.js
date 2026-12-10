@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // A temporary combat resource for each profession. The same hit pipeline
 // handles all four styles, and a multi-hit skill or volley counts once.
 import { findPath } from '../engine/pathfinding.js';
@@ -14,6 +15,7 @@ export const PROFESSION_RESOURCE = {
   social_influencer: 'Hype', financial_advisor: 'Interest',
   property_agent: 'Urgency', middle_manager: 'Agenda',
   startup_founder: 'Runway', personal_trainer: 'Reps',
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, resource }) => [id, resource])),
 };
 // Interest stays with the foe you're invested in: switching targets cashes out.
 // Compound Interest grows by half a percent a tick on the same foe, up to 15%.

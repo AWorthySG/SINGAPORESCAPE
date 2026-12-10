@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { drawPictureTool } from './heroanim.js';
@@ -33,7 +34,11 @@ const GRIPS = {
   startup_founder: [[.8892, .6549, .9274, .6940], [.1028, .6551, .0646, .6942]],
   personal_trainer: [[.8830, .6723, .9199, .7113], [.1076, .6746, .0707, .7136]],
 };
-export const PROFESSION_RIG_CLASSES = Object.keys(GRIPS);
+// Mascot bodies animate with the equipped arms and feet. On older render
+// paths these classes use the shared fallback rig for their combat style.
+const FALLBACK = Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, style }) =>
+  [id, { melee: 'property_agent', ranged: 'startup_founder', magic: 'middle_manager' }[style]]));
+export const PROFESSION_RIG_CLASSES = [...Object.keys(GRIPS), ...Object.keys(FALLBACK)];
 export const PROFESSION_RIG_PARTS = ['body', 'head', 'near', 'far', 'left', 'right'];
 // Version repainted layers alongside the class portrait so the cache loads
 // the matching outfit for returning players.
@@ -50,6 +55,7 @@ export function professionArtRevision(id, part) {
 }
 
 export function professionRigSrc(id, part) {
+  id = FALLBACK[id] || id;
   return `assets/creatures/hero/rig/${id}-${part}.webp${professionArtRevision(id, part)}`;
 }
 // The legacy rig and the mascot have different chest anchors for the same patch.
@@ -120,7 +126,7 @@ const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3
 
 export function professionRigPose(id, gait = {}, time = 0, swing = -1, calm = false) {
   const step = heroWalk(gait, calm);
-  const [ready, contact, cock, drive, react] = SWINGS[id];
+  const [ready, contact, cock, drive, react] = SWINGS[FALLBACK[id] || id];
   const active = swing >= 0 && swing <= 1;
   const wind = active ? smooth(swing / ready) * (1 - smooth((swing - ready) / (contact - ready))) : 0;
   const hit = active ? smooth((swing - ready) / (contact - ready)) * (1 - smooth((swing - contact) / (1 - contact))) : 0;
@@ -144,7 +150,7 @@ function layersFor(id) {
 }
 
 export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
-  const id = opts.jobClass;
+  const id = FALLBACK[opts.jobClass] || opts.jobClass;
   if (!GRIPS[id] || typeof Image === 'undefined') return false;
   const art = layersFor(id);
   if (Object.values(art).some((img) => !img.complete || !img.naturalWidth)) return false;

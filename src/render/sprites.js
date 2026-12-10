@@ -44,6 +44,7 @@ import { drawPen, drawPenAnimal, drawPenHeart } from './penart.js';
 import { FARMS, FARM_BY_ID, HOME_PEN } from '../data/kampongkeeping.js';
 import { APIARIES, HOME_HIVE } from '../data/beekeeping.js';
 import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
@@ -194,6 +195,7 @@ export const creaturePngs = () => new Set(CREATURE_PNGS);
 // Every rank of a species (Young, Wild, Feral...) and its champions share it, and
 // it takes priority over the archetype art above.
 const SPECIES_ART = new Set([
+  ...FIELD_SPECIES_ART,
   ...WILDLIFE.map((w) => w.family),
   'bandit', 'box_jellyfish', 'chicken', 'civet', 'forest_drake', 'fruit_bat', 'giant_crab', 'goblin',
   'hornbill', 'imp', 'jungle_spider', 'king_cobra', 'macaque', 'monitor_lizard', 'mosquito',
@@ -263,6 +265,7 @@ export const speciesArt = () => new Set(SPECIES_ART);
 // Painted art for individual bosses (assets/creatures/bosses/<npcId>.webp).
 // It already wears its own crown, so the drawn crown insignia is skipped.
 const BOSS_ART = new Set([
+  ...FIELD_BOSS_ART,
   ...WILDLIFE_BOSSES.map((b) => b.id),
   'bone_colossus', 'chilli_crab', 'demon_lord', 'durian_behemoth', 'lion_of_light', 'molten_golem',
   'orang_minyak', 'sand_scorpion_king', 'sentosa_kraken', 'shadow_sovereign', 'wilderness_warlord', 'kusu_tortoise', 'rift_tyrant', 'coney_behemoth', 'supertree_guardian', 'eternal_wyrm', 'kranji_buffalo_king',
@@ -287,7 +290,7 @@ const BOSS_ART = new Set([
 const BOSS_ALIAS = {};
 const BOSS_TINT = {};
 for (const b of BESTIARY_BOSSES) { BOSS_ALIAS[b.id] = b.borrow; BOSS_TINT[b.id] = b.tint; }
-const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.map((id) => [id, getNpc(id).fieldParent]));
+const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.filter((id) => !FIELD_BOSS_ART.has(id)).map((id) => [id, getNpc(id).fieldParent]));
 for (const [id, base] of Object.entries(FIELD_BOSS_RIG)) {
   BOSS_ALIAS[id] = BOSS_ART.has(base) ? base : BOSS_ALIAS[base];
 }
