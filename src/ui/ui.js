@@ -116,7 +116,7 @@ import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials 
 import { GEAR_PURPOSES, upgradeSlots } from '../game/bestpick.js';
 import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
-import { gearMarkHTML, gearMarkTag } from './gearmarkui.js';
+import { gearMarkHTML, gearMarkIcon, gearMarkTag } from './gearmarkui.js';
 import { improveCount, wornPieces } from '../game/smartgear.js';
 import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 3;   // the saved fold states' version (see _loadCollapse)
@@ -1841,7 +1841,7 @@ export class UI {
         if (!sl) return '';
         const item = getItem(sl.id);
         const type = bagItemType(item);
-        return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id)))
+        return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
           + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}</span>`
           + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
@@ -1902,7 +1902,7 @@ export class UI {
     }
     const item = getItem(s.id), eq = this.game.equipment;
     const up = item.equip ? eq.masteryRank(s.id) : 0, rl = item.equip ? eq.refineLevel(s.id) : 0;
-    const mark = item.equip ? this._invMarkOf(s.id) : null;
+    const mark = item.equip ? this._invMarkOf(s.id, s.q) : null;
     const sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
     if (cell._sig === sig) return;
     cell._sig = sig;
@@ -2234,6 +2234,7 @@ export class UI {
         if (this._equipBestPurpose === option.dataset.equipPurpose) return;
         selectPurpose(option.dataset.equipPurpose);
         this._updateEquipBestBar(bar);
+        this.scheduleInventory();   // the ▲ / ▼ on gear follow the purpose (gearmark.js)
       });
       best.addEventListener('click', () => this.game.equipBest(this._equipBestPurpose));
       bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
@@ -2385,24 +2386,33 @@ export class UI {
     if (eqp.get(compareSlot) === id && eqp.qualityIn(compareSlot) === q) return html + '<div class="gt-verdict same">Currently worn</div>';
     const base = baseGearGame(this.game), mode = this.game.combatMode();
     const cmp = compareGear(id, base.equipment, compareSlot, null, mode);
-    const verdict = cmp.verdict === 'worn' ? 'same' : cmp.verdict;   // a different copy of the same item
     const offCmp = dualOff && eqp.get('shield') !== id ? compareGear(id, base.equipment, 'shield', null, mode) : null;
     // A matching weapon goes in a free off-hand first, as equipItem does.
     const slot = mixedOff || (paired && !dualOff) ? 'shield' : eq.slot;
-    const vs = cmp.worn ? ` vs ${escapeHtml(getItem(cmp.worn).name)}` : '';
-    const label = { upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength', empty: '▲ Fills an empty slot', style: '⇄ Different fighting style' }[verdict];
-    html += `<div class="gt-verdict ${verdict}">Base stats: ${label}${vs}</div>`;
+    // The verdict is the corner badge's (gearmark.js): what Equip best would do,
+    // so the two never disagree. The stat changes under it are base stats.
+    const mark = gearMarker(this.game)(id, q), worn = cmp.worn ? escapeHtml(getItem(cmp.worn).name) : '';
+    const verdict = mark === 'up' ? 'upgrade' : mark === 'down' ? 'downgrade' : cmp.verdict === 'style' ? 'style' : 'same';
+    const wearable = this.game._canEquipNow(id);
+    const label = {
+      upgrade: `Equip best would wear this${worn ? ` over your ${worn}` : ''}`,
+      downgrade: `Equip best would keep your ${worn || 'gear'}`,
+      style: `Different fighting style${worn ? ` from your ${worn}` : ''}`,
+      same: wearable ? `Equip best would leave ${worn ? `your ${worn}` : 'this slot'} as it is` : `You can't wear it yet${worn ? ` (you wear ${worn})` : ''}`,
+    }[verdict];
+    const badge = verdict === 'same' && !wearable ? '' : gearMarkIcon({ upgrade: 'up', downgrade: 'down' }[verdict] || verdict);
+    html += `<div class="gt-verdict ${verdict}">${badge}${label}</div>`;
     const deltas = cmp.deltas;
-    if (deltas.length && cmp.worn) html += `<div class="gt-deltas">${deltas.map((d) => {
+    if (deltas.length && cmp.worn) html += `<div class="gt-deltas"><span class="gt-deltas-k">Base stats:</span> ${deltas.map((d) => {
       const good = d.lowerIsBetter ? d.delta < 0 : d.delta > 0;
       return `<span class="${good ? 'pos' : 'neg'}">${deltaText([d])}</span>`;
     }).join(' ')}</div>`;
     // The offensive stats summed up in plain damage terms (statworth.js).
-    const sw = cmp.worn && verdict !== 'style' && !mixedOff ? gearSwapWorth(base, id, eq.slot) : null;
+    const sw = cmp.worn && cmp.verdict !== 'style' && !mixedOff ? gearSwapWorth(base, id, eq.slot) : null;
     if (sw != null && Math.abs(sw) >= 0.05) {
       html += `<div class="gt-worth-all ${sw > 0 ? 'pos' : 'neg'}">Damage with base stats: ≈ ${fmtWorth(sw)} vs equipped <span class="gt-worth">(offensive stats)</span></div>`;
     }
-    if (offCmp?.worn) html += `<div class="gt-verdict ${offCmp.verdict}">Off-hand base stats: ${{ upgrade: '▲ Upgrade', downgrade: '▼ Downgrade', same: '= Same strength' }[offCmp.verdict] || ''} vs ${escapeHtml(getItem(offCmp.worn).name)}</div>`;
+    if (offCmp?.worn) html += `<div class="gt-verdict ${offCmp.verdict}">Off-hand base stats: ${{ upgrade: 'stronger than', downgrade: 'weaker than', same: 'the same as' }[offCmp.verdict] || 'vs'} your ${escapeHtml(getItem(offCmp.worn).name)}</div>`;
     // Say what a better piece would take over from the worn one (carry.js).
     for (const [s, pre] of [[slot, ''], ...(dualOff ? [['shield', 'Off-hand: ']] : [])]) {
       const summary = carrySummary(planCarry(eqp, id, s, q));
@@ -2930,7 +2940,7 @@ export class UI {
       const intro = document.createElement('div');
       intro.className = 'gear-intro';
       intro.innerHTML = `<p><b>Equip best in slot</b><br>${EQUIP_BEST_RANKING} Swapping gear uses your actual upgrades and the usual carry-over rules.</p>`
-        + '<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest compatible item, <b>★ Best you can wear now</b> the strongest one you meet the level requirements for. The green <span class="gear-up-inline">▲</span> in your pack marks a base-stat upgrade.</p>'
+        + `<p>Each slot is ranked <b>best first</b> for a fighting style (yours, to start): only the stats that style uses count, with weapons counted as damage per swing, so a fast sword can beat a slow axe. <b>★ Best in slot</b> marks the strongest compatible item, <b>★ Best you can wear now</b> the strongest one you meet the level requirements for. The green <span class="gear-up-inline">${gearMarkIcon('up')}</span> badge in your bag marks a piece Equip best would wear (for the purpose it is set to), the red <span class="gear-up-inline">${gearMarkIcon('down')}</span> one it would leave in the bag.</p>`
         + '<p>Select an item name to see where to get it in the Codex.</p>'
         + `<details><summary>What do the stats mean?</summary><ul>${STAT_HELP.map(([k, v]) => `<li><b>${k}</b>: ${v}</li>`).join('')}</ul></details>`;
       body.appendChild(intro);
@@ -5557,7 +5567,7 @@ export class UI {
     if (choices) cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, choices()); });
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
     // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
-    this._tip(cell, tooltip || (() => itemTipTitle(id, q, item.equip ? gearMarkTag(gearMarker(this.game)(id)) : '')
+    this._tip(cell, tooltip || (() => itemTipTitle(id, q, item.equip ? gearMarkTag(gearMarker(this.game)(id, q)) : '')
       + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>${item.equip ? this._gearTip(id, 'main', q) : ''}`), choices);
     return cell;
   }

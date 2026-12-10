@@ -12,6 +12,7 @@ import { critNow, damageMult, statSheet } from '../src/game/statsheet.js';
 import { statWorth, worthTable, gainOf, worthState, gearWorthNotes, gearSwapWorth, AVG_CRIT_MULT } from '../src/game/statworth.js';
 import { baseGearGame } from '../src/game/gearscore.js';
 import { gearFactsHTML } from '../src/ui/encyclopediaui.js';
+import { gearMarker } from '../src/game/gearmark.js';
 import { statsPanelHTML } from '../src/ui/statspanel.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -149,16 +150,20 @@ test('item tooltips note what each offensive stat is worth to you, and the swap 
   for (const v of Object.values(wn)) assert.ok(/≈|not for your style/.test(v));
 });
 
-test('hold card and Codex comparisons stay fixed when the compared copies are upgraded', () => {
+test('hold card and Codex: the base stats stay fixed when the copies are upgraded, and the verdict is the badge', () => {
   const g = newGame('swordsman'), eq = g.equipment;
   const worn = 'bronze_sword', candidate = 'iron_sword';
   eq.set('weapon', worn);
   const ui = { game: g, _gearStats: UI.prototype._gearStats };
   const render = (quality) => UI.prototype._gearTip.call(ui, candidate, 'main', quality);
-  const comparison = (html) => html.match(/<div class="gt-(?:verdict|deltas|worth-all)[^"]*">.*?<\/div>/g);
+  const baseStats = (html) => html.match(/<div class="gt-(?:deltas|worth-all)[^"]*">.*?<\/div>/g);
+  const verdictOf = (html) => html.match(/<div class="gt-verdict (\w+)">/)[1];
+  const codexBase = (html) => html.match(/Base stats: [^<]*/)[0];
   const clean = render(null), codex = gearFactsHTML(g, candidate);
-  assert.match(clean, /Base stats: ▲ Upgrade vs Bronze sword/);
-  assert.match(codex, /Base stats: Against your Bronze sword/);
+  // What Equip best would do, with the same sticker as the bag's corner (gearmark.js).
+  assert.match(clean, /<div class="gt-verdict upgrade"><span class="gm-badge gm-up"[^]*?<\/span>Equip best would wear this over your Bronze sword<\/div>/);
+  assert.match(clean, /<div class="gt-deltas"><span class="gt-deltas-k">Base stats:<\/span> <span class="pos">\+/);
+  assert.match(codex, /gm-up[^]*Equip best would wear this over your Bronze sword<\/b>\. Base stats: \+/);
   eq.set('weapon', worn, 'mythic');
   eq.refines[worn] = 15;
   eq.refines[candidate] = 5;
@@ -166,8 +171,10 @@ test('hold card and Codex comparisons stay fixed when the compared copies are up
   eq.setMastery(candidate, 1e9);
   const upgraded = render('epic');
   assert.match(upgraded, /Refined.*★5/);
-  assert.deepEqual(comparison(upgraded), comparison(clean));
-  assert.equal(gearFactsHTML(g, candidate), codex);
+  assert.deepEqual(baseStats(upgraded), baseStats(clean), 'the base stats are the same whatever the upgrades');
+  assert.equal(codexBase(gearFactsHTML(g, candidate)), codexBase(codex));
+  const mark = gearMarker(g)(candidate, 'epic');
+  assert.equal(verdictOf(upgraded), { up: 'upgrade', down: 'downgrade' }[mark] || 'same', "the verdict is the corner badge's");
 });
 
 test('the Stats tab shows "What 1 point is worth" and picks out the best stat', () => {

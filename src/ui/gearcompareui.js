@@ -6,6 +6,8 @@ import { gearBySlot, tierOf } from '../game/gear.js';
 import { qualityName } from '../game/loot.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
+import { gearMarker } from '../game/gearmark.js';
+import { gearMarkIcon } from './gearmarkui.js';
 
 const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
@@ -182,12 +184,14 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
       // comparison used to end in "Back", then a hunt through the bag for it.
       const worn = data.worn === id && (data.wornQuality || null) === (data.quality || null);
       if (data.ready && !worn && packIndex(ui.game, id, data.quality) >= 0) {
-        const mark = data.verdict === 'upgrade' || data.verdict === 'empty' ? 'up' : data.verdict === 'downgrade' ? 'down' : '';
+        // Its badge is the bag's (gearmark.js): would Equip best wear this copy?
+        const mark = gearMarker(ui.game)(id, data.quality) || '';
         const equip = document.createElement('button');
         equip.type = 'button';
         equip.className = `gc-equip${mark ? ` ${mark}` : ''}`;
         const hand = data.slots.length > 1 ? ` in ${slotLabel(data.slot).toLowerCase()}` : '';
-        equip.textContent = `${mark === 'up' ? '▲ ' : ''}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${hand}`;
+        equip.innerHTML = `${gearMarkIcon(mark)}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${esc(hand)}`;
+        if (mark) equip.title = mark === 'up' ? 'Equip best would wear this' : 'Equip best would keep what you wear';
         equip.onclick = () => {
           if (!equipFromComparison(ui.game, data)) return;
           if (origin) returnToOrigin(); else ui.closeModal();

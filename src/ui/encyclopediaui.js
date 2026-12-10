@@ -32,6 +32,8 @@ import { correctQuery } from '../game/lookup.js';
 import { isTackleBox } from '../game/equipment.js';
 import { STAT_LABELS, swingBeats, meetsReq, compareGear, deltaText, weaponStyle } from '../game/gear.js';
 import { baseGearGame } from '../game/gearscore.js';
+import { gearMarker } from '../game/gearmark.js';
+import { gearMarkIcon } from './gearmarkui.js';
 import { displayGearTier, gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { modalReturnTask } from './taskreturn.js';
@@ -141,7 +143,7 @@ export function itemEntryHTML(game, id, st = {}) {
 const STYLE_NAME = { melee: 'melee', ranged: 'ranged', magic: 'magic', dance: 'dance' };
 /** A piece of gear's own box: its stats, where it ranks in its slot, whether
  *  you can wear it, and how it compares with what you wear now (the same
- *  verdict as the bag's green and red arrows), with Compare for the details. */
+ *  verdict as the bag's badges: what Equip best would do), with Compare for the details. */
 export function gearFactsHTML(game, id) {
   const it = getItem(id), eq = it.equip;
   if (!eq || it.tool) return '';
@@ -163,17 +165,23 @@ export function gearFactsHTML(game, id) {
   let vs = '';
   const cmp = game?.equipment ? compareGear(id, baseGearGame(game).equipment, null, null, game.combatMode?.() || null) : null;
   if (cmp) {
-    const worn = cmp.worn ? getItem(cmp.worn).name : '';
-    const d = cmp.deltas.length ? ` · ${deltaText(cmp.deltas)}` : '';
+    const worn = cmp.worn ? esc(getItem(cmp.worn).name) : '';
+    // The verdict is the bag's badge (gearmark.js): what Equip best would do.
+    // The stat changes after it are base stats.
+    const mark = gearMarker(game)(id);
+    const d = cmp.deltas.length ? ` Base stats: ${esc(deltaText(cmp.deltas))}.` : '';
     vs = cmp.verdict === 'worn' ? 'You are wearing it.'
-      : cmp.verdict === 'empty' ? `Your ${slot} slot is empty: this would fill it${esc(d)}.`
-        : cmp.verdict === 'style' ? `A ${STYLE_NAME[weaponStyle(id)] || ''} weapon; your ${esc(worn)} fights another way${esc(d)}.`
-          : `Against your ${esc(worn)}: <b class="ency-${cmp.verdict}">${{ upgrade: '▲ better', downgrade: '▼ weaker', same: 'about the same' }[cmp.verdict]}</b>${cmp.otherType ? ' (another weapon type)' : ''}${esc(d)}.`;
+      : mark ? `${gearMarkIcon(mark)}<b class="ency-${mark === 'up' ? 'upgrade' : 'downgrade'}">${mark === 'up'
+        ? `Equip best would wear this${worn ? ` over your ${worn}` : ''}` : `Equip best would keep your ${worn || 'gear'}`}</b>.${d}`
+        : cmp.verdict === 'empty' ? `Your ${slot} slot is empty: this would fill it.${d}`
+          : cmp.verdict === 'style' ? `${gearMarkIcon('style')}A ${STYLE_NAME[weaponStyle(id)] || ''} weapon; your ${worn} fights another way.${d}`
+            : game._canEquipNow?.(id) ? `${gearMarkIcon('same')}<b class="ency-same">Equip best would leave your ${worn} as it is</b>${cmp.otherType ? ' (another weapon type)' : ''}.${d}`
+              : `Against your ${worn}:${d}`;
   }
   return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
     `<div class="ency-stats">${stats.map(([value, label]) => `<span class="ency-stat"><b>${esc(value)}</b> ${esc(label)}</span>`).join('')}</div>` +
     `<div class="cx-note">${[rank, wear].filter(Boolean).map(esc).join(' · ')}</div>` +
-    (vs ? `<div class="cx-note ency-vs"><span>${cmp.verdict === 'worn' ? '' : 'Base stats: '}${vs}</span>${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
+    (vs ? `<div class="cx-note ency-vs"><span>${vs}</span>${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }
 
 // ---------------- Search tab's discoveries ----------------

@@ -1,7 +1,9 @@
 // At-a-glance gear markers (src/game/gearmark.js, src/ui/gearmarkui.js): a ▲ on
-// gear that beats what you wear, a ▼ on weaker gear, nothing for a sidegrade,
-// in the bag, the bank and shops; the dual wielder's off-hand counted as Equip
-// best counts it; each piece's mark kept until your gear, levels or class change.
+// gear Equip best would wear in place of yours, a ▼ on gear it rates below,
+// nothing when it would leave the slot, in the bag, the bank and shops; the dual
+// wielder's off-hand counted as Equip best counts it; a ▲ in the bag only when
+// pressing Equip best changes that slot; each copy's mark kept until your gear,
+// levels, class or Equip best's purpose change.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,10 +12,13 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
-import { wouldWear } from '../src/game/bestpick.js';
+import { purposeGain, upgradeSlots, wouldWear } from '../src/game/bestpick.js';
 import { packUpgrade, packUpgrades } from '../src/game/whatnext.js';
-import { gearMark, gearMarker, gearMarkOf, offhandGain } from '../src/game/gearmark.js';
-import { gearMarkHTML, gearMarkTag } from '../src/ui/gearmarkui.js';
+import { gearMark, gearMarker, gearMarkOf } from '../src/game/gearmark.js';
+import { gearMarkHTML, gearMarkIcon, gearMarkTag } from '../src/ui/gearmarkui.js';
+import { ITEMS } from '../src/data/items.js';
+import { compareGear } from '../src/game/gear.js';
+import { baseGearGame } from '../src/game/gearscore.js';
 
 function newGame(cls, level = 200) {
   const m = new Map();
@@ -39,7 +44,7 @@ test('a better piece gets ▲, a weaker one ▼, and the marks agree with Equip 
   assert.equal(gearMark(g, 'iron_platebody'), 'down');
   for (const s of g.inventory.slots.filter(Boolean)) assert.equal(gearMark(g, s.id) === 'up', wouldWear(g, s), `${s.id} agrees with Equip best`);
   assert.ok(wouldWear(g, { id: 'mithril_sword', q: 'mythic' }), 'Equip best still values quality');
-  assert.equal(gearMark(g, 'mithril_sword', 'mythic'), null, 'a Mythic copy has the same base stats');
+  assert.equal(gearMark(g, 'mithril_sword', 'mythic'), 'up', 'a Mythic copy hits harder: Equip best would wear it');
   assert.equal(gearMark(g, 'mithril_sword'), null, 'the same piece as the worn one is neither');
 });
 
@@ -61,7 +66,7 @@ test('dual wielders: a dagger weaker than the main hand but better than the off-
   g.equipment.set('shield', 'bronze_dagger');
   g.inventory.add('mithril_dagger', 1);
   g.inventory.add('dragon_dagger', 1);
-  assert.ok(offhandGain(g, 'mithril_dagger') > 0, 'mithril beats the bronze off-hand');
+  assert.deepEqual(purposeGain(g, { id: 'mithril_dagger' }).slots, ['shield'], 'mithril beats the bronze off-hand only');
   assert.equal(gearMark(g, 'mithril_dagger'), 'up', 'Equip best puts it in the off-hand');
   assert.equal(gearMark(g, 'dragon_dagger'), 'up', 'dragon beats the main hand');
   // The "Wear it" note and the tracker (whatnext.js) agree with the ▲, off-hand case included.
@@ -112,13 +117,82 @@ test('gearMarkOf is the uncached rule the marker uses', () => {
   for (const id of ['rune_sword', 'bronze_sword', 'iron_full_helm']) assert.equal(gearMarkOf(g, id), gearMark(g, id));
 });
 
+test('the ▲ is Equip best\'s own judgement, not base stats', () => {
+  // A level 15 Swordsman: the Amulet of glory has the bigger base stats, but
+  // Equip best (weighing each at full upgrades) keeps the Holy beads. Base
+  // stats put a ▲ on the glory amulet and the button then did nothing.
+  const g = newGame('swordsman', 15);
+  g.equipment.set('weapon', 'iron_sword');
+  g.equipment.set('amulet', 'holy_beads');
+  g.inventory.add('amulet_of_glory', 1);
+  assert.equal(compareGear('amulet_of_glory', baseGearGame(g).equipment, 'amulet', null, g.combatMode()).verdict, 'upgrade', 'stronger base stats');
+  assert.equal(gearMark(g, 'amulet_of_glory'), 'down');
+  assert.ok(!upgradeSlots(g).has('amulet'));
+  assert.equal(g.equipBest(), 0);
+  assert.equal(g.equipment.get('amulet'), 'holy_beads');
+});
+
+const setPurpose = (g, purpose) => { g.ui = new Proxy({ _equipBestPurpose: purpose }, { get: (t, k) => (k in t ? t[k] : () => {}) }); };
+
+test('the marks follow the purpose Equip best is set to (General when none is)', () => {
+  // A level 60 Swordsman wearing the Worthy sigil: the Champion granite
+  // amulet's monster damage wins for Packs, the sigil for General and Bosses.
+  const g = newGame('swordsman', 60);
+  g.equipment.set('weapon', 'rune_sword');
+  g.equipment.set('amulet', 'worthy_sigil');
+  g.inventory.add('champion_granite_amulet', 1);
+  assert.equal(gearMarker(g)('champion_granite_amulet'), 'down', 'no purpose picked: General');
+  for (const [purpose, mark] of [['packs', 'up'], ['bosses', 'down'], ['general', 'down']]) {
+    setPurpose(g, purpose);
+    assert.equal(gearMarker(g)('champion_granite_amulet'), mark, purpose);
+    assert.equal(upgradeSlots(g, purpose).has('amulet'), mark === 'up', `${purpose}: the button agrees`);
+  }
+});
+
+// A loadout of pieces near the level, then a bag of others (some Epic), with
+// runes and arrows so every style can attack.
+function kitted(cls, level, purpose) {
+  const g = newGame(cls, level);
+  if (purpose !== 'general') setPurpose(g, purpose);
+  for (const id of ['mind_rune', 'air_rune', 'water_rune', 'earth_rune', 'fire_rune', 'chaos_rune', 'death_rune', 'blood_rune', 'nature_rune', 'iron_arrow']) g.inventory.add(id, 5000);
+  const req = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
+  const pool = Object.keys(ITEMS).filter((id) => ITEMS[id].equip && !ITEMS[id].tool && g._canEquipNow(id) && req(id) >= level * 0.4).sort();
+  pool.forEach((id, i) => { if (i % 6 === 0) g.inventory.add(id, 1); });
+  g.equipBest(purpose);
+  for (const s of [...g.inventory.slots]) if (s && ITEMS[s.id].equip) g.inventory.remove(s.id, s.qty, s.q);
+  pool.forEach((id, i) => { if (i % 6 === 3) g.inventory.add(id, 1, i % 4 === 3 ? 'epic' : null); });
+  return g;
+}
+
+for (const [cls, level, purpose] of [['swordsman', 30, 'general'], ['rogue', 90, 'general'], ['wizard', 60, 'bosses'], ['archer', 150, 'packs']]) {
+  test(`${cls}, level ${level}, ${purpose}: a slot shows ▲ on a bag piece exactly when Equip best changes it`, () => {
+    const g = kitted(cls, level, purpose);
+    // Both hands count as one: Equip best weighs them together.
+    const group = (slot) => (slot === 'weapon' || slot === 'shield' ? 'weapon+off-hand' : slot);
+    const agree = () => {
+      const mark = gearMarker(g), up = new Set();
+      for (const s of g.inventory.slots) if (s && ITEMS[s.id].equip && mark(s.id, s.q) === 'up') up.add(group(ITEMS[s.id].equip.slot));
+      const changes = new Set([...upgradeSlots(g, purpose)].filter((slot) => slot !== 'ammo').map(group));
+      assert.deepEqual([...up].sort(), [...changes].sort(), 'the slots with a ▲ are the slots Equip best changes');
+      return changes.size;
+    };
+    assert.ok(agree() > 0, 'some upgrades to find');
+    g.equipBest(purpose);
+    assert.equal(agree(), 0, 'once it has been pressed, no ▲ is left');
+  });
+}
+
 test('marker HTML: a corner badge and a worded tag (never colour alone)', () => {
-  assert.match(gearMarkHTML('up'), /class="gear-up"[^>]*>▲</);
-  assert.match(gearMarkHTML('down'), /class="gear-down"[^>]*>▼</);
+  // Drawn stickers (an SVG chevron), not the ▲ / ▼ text glyphs, with words for a screen reader.
+  assert.match(gearMarkHTML('up'), /class="gear-up gm-badge gm-up" role="img"[^>]*aria-label="Equip best would wear this[^"]*"><svg /);
+  assert.match(gearMarkHTML('down'), /class="gear-down gm-badge gm-down"[^>]*><svg /);
+  assert.ok(!/[▲▼]/.test(gearMarkHTML('up') + gearMarkHTML('down')), 'no text glyphs');
   assert.equal(gearMarkHTML(null), '');
-  assert.match(gearMarkTag('up'), /▲ Stronger base stats/);
-  assert.match(gearMarkTag('down'), /▼ Weaker/);
+  assert.match(gearMarkTag('up'), /class="gm-tag up"><span class="gm-badge gm-up" aria-hidden="true"><svg [^]*<\/span>Equip best would wear this</);
+  assert.match(gearMarkTag('down'), /Equip best keeps yours/);
   assert.equal(gearMarkTag(null), '');
+  for (const kind of ['same', 'style']) assert.match(gearMarkIcon(kind), new RegExp(`class="gm-badge gm-${kind}"`), `${kind} has a badge too`);
+  assert.equal(gearMarkIcon(null), '');
 });
 
 test('the bag, bank and shops draw the marks, and the comparison offers a one-tap equip', () => {
@@ -131,8 +205,10 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   assert.match(ui, /\$\{item\.equip \? this\._gearTip\(id, 'main', q\) : ''\}/, 'plain gear in the bank and shops shows its comparison too');
   // A bank row's art is drawn when it scrolls into view and redrawn when its mark changes.
   assert.match(trade, /ui\._bankMarkOf = gearMarker\(game\);/);
-  assert.match(trade, /mark: \(\) => ui\._bankMarkOf\(id\), deferArt: true/);
+  assert.match(trade, /mark: \(\) => ui\._bankMarkOf\(id, q\), deferArt: true/, 'each copy marked by its own quality');
   assert.match(ui, /const next = typeof mark === 'function' \? mark\(\) : mark;\s*if \(next === lastMark\) return;/, 'a bank row is redrawn when its mark changes');
   assert.match(trade, /const mark = markOf\(id\);/, 'shop rows carry the mark in their key');
   assert.match(compare, /className = `gc-equip/);
+  assert.match(compare, /const mark = gearMarker\(ui\.game\)\(id, data\.quality\) \|\| '';/, 'its badge is the bag\'s');
+  assert.match(ui, /this\.scheduleInventory\(\);   \/\/ the ▲ \/ ▼ on gear follow the purpose/, 'picking a purpose redraws the marks');
 });

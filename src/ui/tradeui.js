@@ -213,7 +213,7 @@ export function openBank(ui) {
     const bankRows = shown.map(({ id, qty, q = null }) => {
       const amount = Math.min(withdrawQty, qty);
       return slots.get(`${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
-        q, mark: () => ui._bankMarkOf(id), deferArt: true,
+        q, mark: () => ui._bankMarkOf(id, q), deferArt: true,
         detail: `${number.format(qty)} banked`,
         label: `Withdraw ${number.format(amount)}`,
         onClick: () => game.withdraw(id, amount, q),
@@ -238,7 +238,7 @@ export function openBank(ui) {
       const { id, qty, q = null } = slot;
       const amount = Math.min(depositQty, qty);
       const row = packSlots.get(`${index}|${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
-        q, mark: () => ui._bankMarkOf(id), deferArt: true,
+        q, mark: () => ui._bankMarkOf(id, q), deferArt: true,
         detail: `${number.format(qty)} in this stack`,
         label: `Deposit ${number.format(amount)}`,
         onClick: () => game.deposit(id, amount, q),

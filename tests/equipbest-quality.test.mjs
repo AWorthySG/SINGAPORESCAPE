@@ -263,6 +263,10 @@ test('the Compare window and inventory arrows weigh two clean loadouts', async (
   assert.deepEqual(compared.stats, clean.stats);
   assert.deepEqual(compared.damage, clean.damage);
   assert.equal(compared.verdict, 'upgrade');
+  // The bag's arrow is Equip best's own judgement (gearmark.js): with no runes
+  // to cast it leaves both hands alone; with them it would wield the Eternal wand.
+  assert.equal(gearMarkOf(g, candidate), null, 'no runes: no arrow');
+  for (const rune of ['mind_rune', 'air_rune', 'water_rune', 'earth_rune', 'fire_rune', 'chaos_rune', 'death_rune', 'blood_rune', 'nature_rune']) g.inventory.add(rune, 5000);
   assert.equal(gearMarkOf(g, candidate), 'up');
   assert.deepEqual(eq.serialize(), before);
   assert.match(damageHTML({ from: 10, to: 10, change: 0 }), /about the same/);

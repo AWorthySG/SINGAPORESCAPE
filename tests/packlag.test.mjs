@@ -15,8 +15,8 @@ test('off-screen pack cells skip layout, and the grid contains its changes', () 
   assert.match(css, /#inventory-grid \{ contain: layout style; \}/);
 });
 
-test('the green arrow is worked out per base item until gear, levels or style change', () => {
+test('the green arrow is worked out per copy until gear, levels, style or purpose change', () => {
   // The cache now lives in gearmark.js (gearMarker), shared with the bank and shops; tests/gearmark.test.mjs checks it.
   assert.match(ui, /this\._invMarkOf = gearMarker\(this\.game\);/);
-  assert.match(ui, /this\._invMarkOf\(s\.id\)/);
+  assert.match(ui, /this\._invMarkOf\(s\.id, s\.q\)/);
 });

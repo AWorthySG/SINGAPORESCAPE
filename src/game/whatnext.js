@@ -50,8 +50,8 @@ function beatsWorn(game, s, mark = gearMarker(game)) {
   if (game.jobClass && !canWear(game.jobClass, s.id)) return false;
   if (!meetsReq(s.id, game.skills).ok) return false;
   if (game._canEquipNow && !game._canEquipNow(s.id)) return false;
-  // An Equip best suggestion needs a base upgrade and a swap the action can make.
-  if (mark(s.id) !== 'up') return false;
+  // An Equip best suggestion needs its ▲ (gearmark.js) and a swap the action can make.
+  if (mark(s.id, s.q) !== 'up') return false;
   // Armour and jewellery: the very piece the button puts on. Its plan weighs
   // ordinary monsters at their own armour, so it can keep an amulet that the
   // one-slot rule (wouldWear: boss armour on every foe) ranks lower, and the
@@ -417,7 +417,7 @@ export function whatNext(game) {
     out.push({ key: 'resume', kind: 'resume', icon: '↪', title: 'Pick up where you left off', text: `${place} · ${resumeTaskText(game)}`, go: 'Resume' });
   }
   const up = packUpgrade(game);
-  if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `${getItem(up.id).name} has stronger base stats.`, go: 'Equip' });
+  if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `Equip best would wear ${getItem(up.id).name}.`, go: 'Equip' });
   const journey = firstJourneyGoal(game);
   if (journey) out.push(journey);
   const q = nextQuest(game);
