@@ -41,7 +41,7 @@
     box-shadow: var(--hud-shadow);
     pointer-events: none;
   }
-  #game-root #centre-hud:has(#ability-bar.auto-open, #quickbar.open) { z-index: 65; }
+  #game-root #centre-hud:has(#quickbar.open) { z-index: 65; }
   #game-root #centre-hud > :is(#hp-bar, #quickbar, #ability-bar) {
     position: static;
     inset: auto;
@@ -84,23 +84,10 @@
     min-width: 0;
     padding: 0;
     background: none;
-    grid-template: "auto btns resources" auto "auto btns adr" auto / 76px minmax(0, 1fr) minmax(110px, max-content);
+    grid-template: "seg btns resources" auto "seg btns adr" auto / max-content minmax(0, 1fr) minmax(110px, max-content);   /* seg: the Auto card (dock.css) */
     justify-items: stretch;
     gap: 3px 8px;
   }
-  #ability-bar #auto-menu-btn {
-    grid-area: auto;
-    display: grid;
-    grid-template: "mark arrow" auto "caption caption" auto / auto auto;
-    place-content: center;
-    gap: 2px 6px;
-    width: 100%;
-    min-width: 0;
-    height: 46px;
-  }
-  #auto-menu-btn .am-mark { grid-area: mark; justify-self: end; }
-  #auto-menu-btn .am-chevron { grid-area: arrow; justify-self: start; }
-  #auto-menu-btn .am-text { grid-area: caption; }
   #ability-bar #ability-buttons {
     grid-area: btns;
     justify-content: center;
@@ -127,35 +114,6 @@
     width: 100%;
     box-sizing: border-box;
   }
-
-  /* The Auto card is pinned to the dock so the whole toolbar remains usable. */
-  #ability-bar .auto-row, #ability-bar.auto-open .auto-row {
-    position: absolute;
-    inset: auto auto calc(100% + 7px) 0;
-    transform: none;
-    width: min(292px, 100%);
-    max-height: min(240px, calc(100dvh - var(--dock-auto-room)));
-    overflow-y: auto;
-    margin: 0;
-    box-sizing: border-box;
-  }
-  #ability-bar .auto-row { display: none; }
-  #ability-bar.auto-open .auto-row { display: flex; }
-  #ability-bar .auto-row :is(.ab-btn, #auto-battle-cfg) {
-    min-height: 32px;
-    padding: 4px 8px;
-  }
-  #ability-bar .auto-row .ab-btn + .ab-btn,
-  #ability-bar .auto-row #auto-battle-cfg {
-    border-top: 1px solid var(--aw-ink-faint);
-    border-left: 0;
-  }
-  #ability-bar .auto-row #play-hud {
-    min-height: 28px;
-    padding: 4px 8px;
-    border-left: 0;
-  }
-  #ability-bar .auto-row button:focus-visible { outline-offset: -3px; }
 
   #game-root #chatbox {
     left: var(--dock-edge);
@@ -201,8 +159,6 @@
     grid-template-columns: clamp(76px, 14cqi, 98px) minmax(0, 1fr) clamp(115px, 22cqi, 148px);
     gap: 4px 10px;
   }
-  #game-root #ability-bar #auto-menu-btn { height: 58px; font-size: max(15px, var(--fs-sm)); }
-  #auto-menu-btn .hud-control-art { width: 25px; height: 25px; }
   #ability-bar #ability-buttons { align-items: center; gap: 6px; }
   #ability-bar .ability-btn { width: 84px; min-width: 0; height: auto; aspect-ratio: 1; }
   #ability-buttons .ability-btn :is(.ab-key, .ab-cost, .ab-profession, .ab-state) { font-size: max(11px, var(--fs-xs)); }
@@ -257,16 +213,16 @@
   #game-root #centre-hud > #quickbar { justify-content: center; gap: 3px; }
   #quickbar .qb-btn:not(.qb-edit) { width: 27px; height: 28px; }
   #game-root #centre-hud > #ability-bar {
-    grid-template: "auto adr resources" auto "btns btns btns" auto / minmax(66px, 1fr) minmax(60px, 1fr) auto;
+    grid-template: "seg adr resources" auto "btns btns btns" auto / max-content minmax(60px, 1fr) auto;
     column-gap: 5px;
   }
   #ability-bar #adrenaline-label { letter-spacing: 0; }
   #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)); }
   #ability-bar .ability-btn { width: 100%; height: 54px; }
   #game-root #chatbox {
-    bottom: calc(var(--dock-bottom) + 178px);
+    bottom: calc(var(--dock-bottom) + 178px + var(--dk-log-lift, 0px));   /* the lift: dock.css, for the Auto card */
     max-width: min(290px, calc(100vw - var(--dock-right) - var(--dock-edge)));
-    max-height: max(50px, calc(100dvh - 302px));
+    max-height: max(50px, calc(100dvh - 302px - var(--dk-log-lift, 0px)));
   }
 }
 
@@ -298,9 +254,6 @@
   #game-root #sidepanel.collapsed { width: 104px; grid-template-columns: minmax(0, 1fr); }
   #game-root #sidepanel.collapsed #panel-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #game-root #sidepanel.collapsed .tab-btn { min-height: 34px; }
-  #game-root:has(#boss-bar:not(.hidden)) #ability-bar.auto-open .auto-row {
-    max-height: max(72px, min(240px, calc(100dvh - 274px)));
-  }
 }
 
 /* The dock under the minimap with a mouse (December 2026): its area name,

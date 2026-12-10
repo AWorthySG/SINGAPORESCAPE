@@ -1,5 +1,5 @@
 // Responsive layout on touch screens (the "Responsive layout" block at the end
-// of styles/main.css, the Auto button and the sheet handles in index.html, and
+// of styles/main.css, the Auto pills and the sheet handles in index.html, and
 // the small helpers in ui.js that drive them). No browser here, so the CSS and
 // HTML are checked as text and the helpers against a tiny stand-in DOM.
 import './seed.mjs';
@@ -23,12 +23,15 @@ function mediaBlock(prelude) {
   throw new Error('unbalanced block');
 }
 
-test('touch screens get one Auto button and phones get sheet handles', () => {
-  // The Auto button lives in the action bar, beside the card of switches it opens.
+test('the Auto pills are the only Auto control, and phones get sheet handles', () => {
+  // No folding Auto menu (the owner's ask): the action bar holds the three
+  // pills and the settings gear, then the pause chip. T / Y / U toggle the
+  // modes straight through the game (keyboard.js), so no hidden switches stay.
   const bar = html.slice(html.indexOf('<div id="ability-bar">'), html.indexOf('<div id="adrenaline"'));
-  assert.match(bar, /id="auto-menu-btn"[^>]*aria-controls="auto-row"/);
-  assert.match(bar, /class="auto-row" id="auto-row"/);
-  for (const id of ['auto-battle-btn', 'auto-gather-btn', 'auto-quest-btn', 'auto-battle-cfg']) assert.ok(bar.includes(`id="${id}"`), `${id} still reachable`);
+  for (const gone of ['auto-menu-btn', 'auto-row', 'auto-battle-btn', 'auto-gather-btn', 'auto-quest-btn']) assert.ok(!html.includes(`id="${gone}"`), `${gone} is gone`);
+  const seg = bar.slice(bar.indexOf('<div id="auto-seg"'), bar.indexOf('<div id="auto-pause"'));
+  assert.deepEqual([...seg.matchAll(/data-auto="(\w+)"|id="(auto-battle-cfg)"/g)].map((m) => m[1] || m[2]), ['battle', 'gather', 'quest', 'auto-battle-cfg'], 'the gear ends the pills\' row');
+  assert.match(bar, /<div id="auto-pause" hidden>/, 'the pause chip waits hidden beside them');
   // Both sheets carry a drag handle.
   assert.match(html, /<div id="sidepanel">\s*(<!--[^]*?-->\s*)?<div class="sheet-handle"/);
   const modal = html.match(/<div id="modal-window"[^>]*>(?=\s*<div class="sheet-handle")/)?.[0] ?? '';
@@ -38,11 +41,6 @@ test('touch screens get one Auto button and phones get sheet handles', () => {
   assert.match(modal, /\btabindex="-1"/);
   // Hidden by default (desktop), shown only inside touch-only media blocks.
   assert.match(css, /\.sheet-handle \{ display: none; \}/);
-  assert.match(css, /#auto-menu-btn \{ display: none; \}/);
-  const touch = mediaBlock('(pointer: coarse)');
-  assert.match(touch, /#auto-menu-btn \{\s*display: flex;/);
-  assert.match(touch, /#ability-bar \.auto-row \{ display: none;/);
-  assert.match(touch, /#ability-bar\.auto-open \.auto-row \{ display: flex; \}/);
   const phones = mediaBlock('(pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px)');
   assert.match(phones, /#sidepanel:not\(\.collapsed\) \.sheet-handle \{ display: block; \}/);
 });
@@ -102,31 +100,6 @@ function fakeEl(id) {
     querySelector: () => null,
   };
 }
-
-test('the Auto button opens and folds the card of switches; a tap elsewhere folds it', async () => {
-  const { UI } = await import('../src/ui/ui.js');
-  const bar = fakeEl('ability-bar'), btn = fakeEl('auto-menu-btn'), toggle = fakeEl('auto-gather-btn'), world = fakeEl('game-canvas');
-  bar.children.push(btn, toggle);
-  const docListeners = {};
-  const prev = globalThis.document;
-  globalThis.document = {
-    getElementById: (id) => ({ 'ability-bar': bar, 'auto-menu-btn': btn })[id] || null,
-    addEventListener: (t, fn) => { (docListeners[t] ||= []).push(fn); },
-  };
-  try {
-    UI.prototype._initAutoMenu.call({});
-    btn.fire('click');
-    assert.ok(bar.classList.contains('auto-open'), 'opens');
-    assert.equal(btn.attrs['aria-expanded'], 'true');
-    for (const fn of docListeners.pointerdown) fn({ target: toggle });
-    assert.ok(bar.classList.contains('auto-open'), 'a tap on a switch inside keeps it open');
-    for (const fn of docListeners.pointerdown) fn({ target: world });
-    assert.ok(!bar.classList.contains('auto-open'), 'a tap on the world folds it');
-    assert.equal(btn.attrs['aria-expanded'], 'false');
-  } finally {
-    globalThis.document = prev;
-  }
-});
 
 test('tablet menus start folded and respect a saved preference to keep them open', async () => {
   const { UI } = await import('../src/ui/ui.js');

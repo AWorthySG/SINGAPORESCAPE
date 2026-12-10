@@ -1,5 +1,5 @@
 // The Focus bar, the Rested tag and the Grave button (see game/playbalance.js),
-// tucked into the card of auto switches (Battle / Gather / Quest). Kept out of
+// a thin row under the Battle / Gather / Quest pills (#auto-seg). Kept out of
 // ui.js, which only creates this. Tapping Focus or Rested explains it in the
 // chat (phones have no hover tooltips); the Grave button offers to fetch your
 // gravestone's goods for a fee.
@@ -20,7 +20,7 @@ export class PlayHud {
 
   _panel() {
     if (this.el || typeof document === 'undefined') return this.el;
-    const row = document.getElementById('auto-row');
+    const row = document.getElementById('auto-seg');
     if (!row) return null;
     const el = document.createElement('div');
     el.id = 'play-hud';
@@ -30,8 +30,7 @@ export class PlayHud {
     el.querySelector('.ph-focus').addEventListener('click', () => this.game.msg(this.focusTip(), 'system'));
     el.querySelector('.ph-rested').addEventListener('click', () => this.game.msg(this.restedTip(), 'system'));
     el.querySelector('.ph-grave').addEventListener('click', () => this.openGrave());
-    const cfg = document.getElementById('auto-battle-cfg');
-    if (cfg) row.insertBefore(el, cfg); else row.appendChild(el);
+    row.appendChild(el);   // after the pills and the settings gear: the styles wrap it onto its own row
     this.el = el;
     return el;
   }

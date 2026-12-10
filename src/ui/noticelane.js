@@ -262,7 +262,7 @@ export function laneMode() {
 
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
   'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
-  'attack-btn', 'interact-btn', 'auto-menu-btn', 'auto-row', 'chatbox'];
+  'attack-btn', 'interact-btn', 'auto-seg', 'auto-pause', 'chatbox'];
 
 /** Reserve the sheet's destination as soon as it starts opening. Its painted
  *  bounds slide and briefly overshoot, independently of layout. */
