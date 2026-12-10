@@ -1,0 +1,858 @@
+/* The maps, the skill guides and the Life skills grid in the dock's new look
+   (December 2026), to match the Combat, Journal and Settings tabs and the
+   Objective card: cream cards with a navy ink edge and a soft shadow, petrol
+   banners and heads with cream text, cream pills for tabs, filters and
+   second choices (the chosen one petrol), mint meters and mint action pills,
+   bold navy headings, small status pills, chevrons, and the game's own
+   painted icons.
+   - Life skills: quickbar.js openLife (it overrides qol.css's .life-* rules).
+   - The world map and the local map: ui.js openWorldMap, atlas.js,
+     terrainmap.js, mapviewport.js and destinationui.js (it overrides maps.css,
+     heritage.css and field.css). The map itself is left as it is drawn.
+   - The skill guides: skillguideui.js (it overrides main.css's .sg-/.sgx-
+     rules). Its rules are kept to the guide's own pages, which share their
+     class names with other windows: the skill page (.sgx-head), the Resources
+     index (.sgx-intro) and an item's page (.sgx-page, but not a recipe's
+     source panel).
+   It loads after every other sheet and repeats #game-root #modal-body, so it
+   wins over the older rules without !important. */
+#game-root #modal-window {
+  --mg-ink: #14202b;
+  --mg-cream: #fbf0de;
+  --mg-cream-hi: #fffaf0;
+  --mg-hover: #fff6e4;
+  --mg-petrol: #1f4a4f;
+  --mg-petrol-band: linear-gradient(135deg, #2b6559, #1f4a4f 58%, #183c40);
+  --mg-strip: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 24%), #0000 70%), var(--mg-petrol-band);
+  --mg-on-petrol: #fff3df;
+  --mg-on-petrol-soft: #cfe5dd;
+  --mg-track: #10292c;
+  --mg-mint: #8fdcac;
+  --mg-mint-hi: #a9e7c0;
+  --mg-mint-soft: #e4f3e9;
+  --mg-gold-soft: #fde9b6;
+  --mg-rose: #9a3f33;
+  --mg-rose-soft: #fbe1da;
+  --mg-sky-soft: #dceaf7;
+  --mg-locked: #e3e0d8;
+  --mg-muted: #56656b;
+  --mg-line: rgb(20 32 43 / 16%);
+  --mg-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+  --mg-lift: 0 2px 0 rgb(20 32 43 / 20%);
+}
+
+/* ================= Life skills (quickbar.js openLife) ================= */
+/* Four cards a row on a desktop window, two on a phone. */
+#game-root #modal-body .life-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+@media (min-width: 700px) {
+  #game-root #modal-body .life-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+}
+/* A card: the painting and its level along the top, the name in full, what a
+   tap does, then the level's progress and Go. The card measures itself, so
+   the name's size follows its width ("Construction" in full on a phone). */
+#game-root #modal-body .life-btn {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "ic . lv" "tx tx tx" "xp xp go";
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  background-image: none;
+  color: var(--mg-ink);
+  box-shadow: var(--mg-shadow);
+  text-align: start;
+}
+@media (hover: hover) {
+  #game-root #modal-body .life-btn:hover { background: var(--mg-hover); }
+  #game-root #modal-body .life-btn:hover .life-go { background: var(--mg-mint-hi); }
+}
+#game-root #modal-body .life-btn:active { transform: none; translate: 0 2px; box-shadow: var(--mg-lift); }
+#game-root #modal-body .life-btn:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+/* The painting in a round mint badge, as Settings shows a section's. */
+#game-root #modal-body .life-ic {
+  grid-area: ic;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 50%;
+  background: var(--mg-mint-soft);
+  overflow: hidden;
+}
+#game-root #modal-body .life-ic :is(img, svg, .ui-ic) { width: 62px; height: 62px; object-fit: contain; }
+#game-root #modal-body .life-lv {
+  grid-area: lv;
+  align-self: start;
+  padding: 1px 9px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  font: 900 min(var(--fs-cap), 20px) / 1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #modal-body .life-txt { grid-area: tx; align-self: start; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#game-root #modal-body .life-txt b {
+  color: var(--mg-ink);
+  font: 900 clamp(17px, 14cqi, var(--fs-sm)) / 1.15 var(--font);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+/* What a tap does, up to two lines (the card's tooltip has it whole). */
+#game-root #modal-body .life-txt > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--mg-muted);
+  opacity: 1;
+  font: 750 clamp(15px, 11.5cqi, var(--fs-xs)) / 1.25 var(--font);
+  white-space: normal;
+}
+#game-root #modal-body .life-xp {
+  grid-area: xp;
+  display: block;
+  height: 12px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  overflow: hidden;
+}
+#game-root #modal-body .life-xp > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--mg-mint-hi), var(--mg-mint)); }
+#game-root #modal-body .life-go {
+  grid-area: go;
+  padding: 3px 14px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 min(var(--fs-xs), 20px) / 1.15 var(--font);
+}
+
+/* ================= The world map and the local map ================= */
+/* Atlas or terrain: a pill toggle, the chosen view petrol. */
+#game-root #modal-body .wm-view-switch {
+  gap: 4px;
+  max-width: 100%;
+  margin: 0 auto 12px;
+  padding: 4px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .wm-view-switch button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 4px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--mg-ink);
+  box-shadow: none;
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  text-wrap: balance;
+}
+#game-root #modal-body .wm-view-switch button[aria-pressed="true"] { background: var(--mg-strip); color: var(--mg-cream); box-shadow: 0 2px 0 var(--mg-ink); }
+@media (hover: hover) {
+  #game-root #modal-body .wm-view-switch button:not([aria-pressed="true"]):hover { background: var(--mg-hover); }
+}
+/* "⚑ Destination · ..." and a world event, above the map: mint pills. */
+#game-root #modal-body .wm-current-destination:not([hidden]) {
+  width: fit-content;
+  margin: 0 0 10px;
+  padding: 5px 16px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 900 var(--fs-xs) / 1.25 var(--font);
+}
+#game-root #modal-body .wm-current-event:not([hidden]) { background: var(--mg-gold-soft); }
+
+/* The zoom bar: round cream − and +, the zoom and "My position" or "Centre
+   destination" as cream pills, on no tray of their own. */
+#game-root #modal-body .map-zoom {
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#game-root #modal-body .map-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 14px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+}
+#game-root #modal-body .map-zoom :is([data-zoom="out"], [data-zoom="in"]) {
+  width: 44px;
+  height: 44px;
+  padding: 0 0 3px;
+  border-radius: 50%;
+  font-size: var(--fs-lg);
+  line-height: 1;
+}
+#game-root #modal-body .map-zoom [data-zoom="fit"] { min-width: 64px; font-variant-numeric: tabular-nums; }
+#game-root #modal-body .map-zoom [data-zoom="centre"] { margin-inline-start: auto; padding-inline: 8px 16px; }
+#game-root #modal-body .map-zoom [data-zoom="centre"]::before {
+  content: "";
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  background: url('../assets/icons/ui-compass.webp') center / contain no-repeat;
+}
+#game-root #modal-body .map-zoom button:disabled { opacity: .45; box-shadow: none; }
+@media (hover: hover) {
+  #game-root #modal-body .map-zoom button:enabled:hover { border-color: var(--mg-ink); background: var(--mg-mint-soft); }
+}
+#game-root #modal-body .map-zoom button:active:enabled { transform: none; translate: 0 2px; box-shadow: none; }
+#game-root #modal-body .map-zoom button:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+/* The map's frame takes the cards' ink edge; what is drawn in it is unchanged. */
+#game-root #modal-body .map-viewport { border: 2px solid var(--mg-ink); border-radius: 16px; box-shadow: var(--mg-shadow); }
+
+/* The side panel: a cream card under a petrol "Destination" head. On the
+   terrain the head is the card's own ::before; on the atlas it is the
+   "Destination" label of the place picker, its first line laid on a petrol
+   band (its words stay the picker's label). */
+#game-root #modal-body :is(.wm-map-side, .atlas-destination) {
+  --mg-head: calc(var(--fs-md) * 1.2 + 18px);
+  align-items: start;
+  gap: 10px;
+  padding: 0 12px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+  color: var(--mg-ink);
+}
+#game-root #modal-body .wm-map-side::before {
+  content: "Destination";
+  margin: 0 -12px;
+  padding: 9px 12px;
+  border-bottom: 1.5px solid var(--mg-ink);
+  border-radius: 14px 14px 0 0;
+  background: var(--mg-strip);
+  color: var(--mg-on-petrol);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+}
+#game-root #modal-body .atlas-destination > label {
+  gap: calc(10px + 1.5px + 9px);
+  margin: 0 -12px;
+  padding: 9px 12px 0;
+  border-radius: 14px 14px 0 0;
+  background:
+    linear-gradient(var(--mg-ink), var(--mg-ink)) 0 var(--mg-head) / 100% 1.5px no-repeat,
+    var(--mg-petrol-band) 0 0 / 100% var(--mg-head) no-repeat;
+  color: var(--mg-on-petrol);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+}
+#game-root #modal-body .atlas-destination > label > select { margin-inline: 0; }
+/* What is chosen: its name bold, the distance muted, a warning in rose. */
+#game-root #modal-body .wm-info { gap: 6px; padding: 0; border: 0; color: var(--mg-ink); font: 750 var(--fs-xs) / 1.35 var(--font); }
+#game-root #modal-body .wm-info strong { color: var(--mg-ink); font: 900 var(--fs-md) / 1.2 var(--font); }
+#game-root #modal-body .wm-info p { margin: 0; color: var(--mg-muted); }
+#game-root #modal-body :is(.wm-map-side, .atlas-destination, .wm-saved-destinations) .wm-warn:not([hidden]) {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1.5px solid var(--mg-rose);
+  border-radius: 12px;
+  background: var(--mg-rose-soft);
+  color: var(--mg-rose);
+  font: 800 var(--fs-xs) / 1.3 var(--font);
+}
+#game-root #modal-body .wm-find { gap: 6px; color: var(--mg-ink); font: 900 var(--fs-xs) / 1.2 var(--font); }
+#game-root #modal-body .atlas-access { color: var(--mg-muted); font: 750 var(--fs-xs) / 1.35 var(--font); }
+#game-root #modal-body .atlas-inset { color: var(--mg-ink); font-weight: 800; }
+#game-root #modal-body .atlas-inset > img { border: 1.5px solid var(--mg-ink); border-radius: 10px; }
+#game-root #modal-body .atlas-credit { color: var(--mg-muted); font-size: var(--fs-cap); }
+#game-root #modal-body .atlas-credit a { color: var(--mg-petrol); }
+/* The place pickers: the window kit's cream pill drop-down (windowkit.css),
+   across the card, its words small enough to read whole in the narrow card
+   (never under 16px, so a phone doesn't zoom in on it). */
+#game-root #modal-body :is(.wm-find, .atlas-destination) select {
+  width: 100%;
+  min-height: 48px;
+  font: 800 max(16px, min(var(--fs-xs), 18px)) / 1.2 var(--font);
+  text-overflow: ellipsis;
+}
+
+/* Travel and the rest: mint pills; Show on terrain, a favourite and Add stop
+   are second choices, cream; a ride past a danger and a too-hard boss, rose. */
+/* One to a row, across the card (two where a phone's card is wide enough). */
+#game-root #modal-body .wm-route-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr)); gap: 8px; }
+#game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 16px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint);
+  background-image: none;
+  color: var(--mg-ink);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+  text-shadow: none;
+  text-align: center;
+  white-space: normal;
+}
+#game-root #modal-body .wm-route-actions .wm-go.ride::before {
+  content: "";
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  background: url('../assets/icons/ui-mrt.webp') center / contain no-repeat;
+}
+#game-root #modal-body .wm-route-actions .wm-go:is(.atlas-terrain, [aria-pressed], :has(+ .wm-go[aria-pressed])),
+#game-root #modal-body .wm-saved-row .wm-favourite-remove { background: var(--mg-cream-hi); }
+#game-root #modal-body .wm-route-actions .wm-go[aria-pressed="true"] { background: var(--mg-gold-soft); }
+#game-root #modal-body .wm-route-actions .wm-go.danger,
+#game-root #modal-body .wm-saved-row .wm-favourite-caution { border-color: var(--mg-rose); background: var(--mg-rose-soft); color: var(--mg-rose); box-shadow: 0 2px 0 var(--mg-rose); }
+@media (hover: hover) {
+  #game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:enabled:hover { translate: none; background-color: var(--mg-mint-hi); box-shadow: 0 2px 0 var(--mg-ink); }
+  #game-root #modal-body .wm-route-actions .wm-go:is(.atlas-terrain, [aria-pressed], :has(+ .wm-go[aria-pressed])):enabled:hover,
+  #game-root #modal-body .wm-saved-row .wm-favourite-remove:hover { background-color: var(--mg-hover); }
+  #game-root #modal-body .wm-route-actions .wm-go.danger:enabled:hover,
+  #game-root #modal-body .wm-saved-row .wm-favourite-caution:hover { background-color: #f8d3ca; box-shadow: 0 2px 0 var(--mg-rose); }
+}
+#game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:active:enabled { transform: none; translate: 0 2px; box-shadow: none; }
+#game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:disabled { opacity: .5; box-shadow: none; }
+#game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+
+/* Landmark filters: a cream pill that opens with a chevron, its choices cream
+   pill chips, the ones showing petrol. */
+#game-root #modal-body .wm-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 16px 4px 14px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  text-wrap: balance;
+  list-style: none;
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-body .wm-filters[open] > summary { margin: 0; }
+#game-root #modal-body .wm-filters > summary::-webkit-details-marker { display: none; }
+#game-root #modal-body .wm-filters > summary::after {
+  content: "";
+  flex: none;
+  width: .45em;
+  height: .45em;
+  margin: 0 2px 0 auto;
+  border: solid var(--mg-petrol);
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+  transition: rotate .15s ease;
+}
+#game-root #modal-body .wm-filters[open] > summary::after { rotate: 135deg; translate: 0 -2px; }
+@media (hover: hover) {
+  #game-root #modal-body .wm-filters > summary:hover { background: var(--mg-hover); }
+}
+#game-root #modal-body .wm-filters > summary:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+#game-root #modal-body .wm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+#game-root #modal-body .wm-chip {
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 3px 12px 3px 8px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 900 var(--fs-cap) / 1.15 var(--font);
+  white-space: nowrap;
+}
+#game-root #modal-body .wm-chip[aria-pressed="true"] { border-color: var(--mg-ink); background: var(--mg-strip); color: var(--mg-cream); box-shadow: 0 2px 0 var(--mg-ink); }
+#game-root #modal-body .wm-chip i { width: 12px; height: 12px; border: 1.5px solid var(--mg-ink); border-radius: 50%; }
+#game-root #modal-body .wm-chip[aria-pressed="true"] i { border-color: var(--mg-cream); }
+#game-root #modal-body .wm-chip img { width: 22px; height: 22px; }
+@media (hover: hover) {
+  #game-root #modal-body .wm-chip:not([aria-pressed="true"]):hover { background: var(--mg-hover); translate: none; }
+}
+#game-root #modal-body .wm-chip:active { transform: none; translate: 0 2px; box-shadow: none; }
+
+/* Favourites and recent destinations, above the atlas: a cream card. */
+#game-root #modal-body .wm-saved-destinations details {
+  padding: 8px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .wm-saved-destinations summary { color: var(--mg-ink); font: 900 var(--fs-xs) / 1.3 var(--font); }
+#game-root #modal-body .wm-saved-row { gap: 6px 8px; margin: 8px 0 0; padding-top: 8px; border-top: 1.5px solid var(--mg-line); font: 800 var(--fs-xs) / 1.3 var(--font); }
+#game-root #modal-body .wm-saved-row .wm-favourite-remove { width: 44px; padding: 0; border-radius: 50%; font-size: var(--fs-sm); }
+
+/* Trip planner, Weather and tides and Boss Finder (ui.js adds them in that
+   order): cream pills, each with its painted picture (the route map, the sun
+   and the target, as the quick bar and Codex show them). */
+#game-root #modal-body .map-field-actions { gap: 8px; margin: 12px 0 0; }
+#game-root #modal-body .map-field-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 18px 4px 10px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+}
+#game-root #modal-body .map-field-actions button::before {
+  content: "";
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  background: url('../assets/icons/ui-objective.webp') center / contain no-repeat;
+}
+#game-root #modal-body .map-field-actions button:nth-child(2)::before { background-image: url('../assets/icons/ui-day.webp'); }
+#game-root #modal-body .map-field-actions .wm-bossfinder::before { background-image: url('../assets/icons/ui-target.webp'); }
+@media (hover: hover) {
+  #game-root #modal-body .map-field-actions button:hover { background: var(--mg-mint-soft); }
+}
+#game-root #modal-body .map-field-actions button:active { transform: none; translate: 0 2px; box-shadow: none; }
+#game-root #modal-body .map-field-actions button:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+
+/* A phone: the view toggle across the window, its words a step smaller. */
+@media (max-width: 660px) and (orientation: portrait) {
+  #game-root #modal-body .wm-view-switch { display: flex; width: 100%; }
+  #game-root #modal-body .wm-view-switch button { flex: 1 1 0; padding-inline: 10px; font-size: var(--fs-xs); }
+  #game-root #modal-body .map-field-actions button { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ================= The skill guides (skillguideui.js) ================= */
+/* The banner: the painting on a cream tile, the name with its level in a
+   mint pill and the level's progress on a mint bar, all on petrol; what the
+   skill is for underneath, across the whole card (on a phone the painting's
+   column used to squeeze it into a narrow strip). */
+#game-root #modal-body .sgx-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "ic name" "ic xp" "use use";
+  align-items: center;
+  gap: 0 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .sgx-head::before {
+  content: "";
+  grid-area: 1 / 1 / 3 / -1;
+  align-self: stretch;
+  border-bottom: 2px solid var(--mg-ink);
+  border-radius: 14px 14px 0 0;
+  background: var(--mg-strip);
+}
+#game-root #modal-body .sgx-head > div { display: contents; }
+#game-root #modal-body .sgx-head .skill-icon {
+  grid-area: ic;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 12px 0 12px 14px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 18px;
+  background: var(--mg-cream);
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+#game-root #modal-body .sgx-head .skill-icon :is(img, svg) { width: 68px; height: 68px; object-fit: contain; }
+#game-root #modal-body .sgx-head b {
+  grid-area: name;
+  align-self: end;
+  margin: 12px 14px 0 0;
+  color: var(--mg-on-petrol);
+  font: 900 var(--fs-lg) / 1.15 var(--font);
+}
+#game-root #modal-body .sgx-head .sgx-lv {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 0 10px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint);
+  color: var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  vertical-align: .2em;
+  white-space: nowrap;
+}
+#game-root #modal-body .sgx-head-xp { grid-area: xp; align-self: start; display: flex; flex-direction: column; gap: 4px; margin: 8px 14px 12px 0; }
+#game-root #modal-body .sgx-meter { display: block; height: 12px; border: 1.5px solid var(--mg-ink); border-radius: 999px; background: var(--mg-track); overflow: hidden; }
+#game-root #modal-body .sgx-meter > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(var(--mg-mint-hi), var(--mg-mint)); }
+#game-root #modal-body .sgx-head-xp small { color: var(--mg-on-petrol-soft); font: 800 var(--fs-cap) / 1.2 var(--font); font-variant-numeric: tabular-nums; }
+#game-root #modal-body .sgx-use { grid-area: use; padding: 10px 14px 12px; color: var(--mg-ink); font: 700 var(--fs-xs) / 1.4 var(--font); }
+/* The painting beside the words on a phone stays, a size smaller. */
+@media (max-width: 540px) {
+  #game-root #modal-body .sgx-head { column-gap: 12px; }
+  #game-root #modal-body .sgx-head .skill-icon { width: 64px; height: 64px; margin-left: 12px; border-radius: 16px; }
+  #game-root #modal-body .sgx-head .skill-icon :is(img, svg) { width: 56px; height: 56px; }
+  #game-root #modal-body .sgx-head b { margin-right: 12px; font-size: var(--fs-md); }
+  #game-root #modal-body .sgx-head-xp { margin-right: 12px; }
+  #game-root #modal-body .sgx-use { padding-inline: 12px; }
+}
+
+/* How to start (Hunter, Diving, Archaeology) and Light a fire here: cream
+   cards. Start Auto Gather is a mint row, its pill wearing the painted basket. */
+#game-root #modal-body:has(> .sgx-head) > .sgx-howto {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+  color: var(--mg-ink);
+  font: 700 var(--fs-xs) / 1.4 var(--font);
+}
+#game-root #modal-body:has(> .sgx-head) > .sgx-howto b { font-weight: 900; }
+#game-root #modal-body:has(> .sgx-head) > :is(.sg-picks, .sg-fire) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+#game-root #modal-body:has(> .sgx-head) > .sg-picks { background: var(--mg-mint-soft); }
+#game-root #modal-body:has(> .sgx-head) > :is(.sg-picks, .sg-fire) > span { flex: 1 1 12em; min-width: 0; color: var(--mg-ink); }
+#game-root #modal-body:has(> .sgx-head) > :is(.sg-picks, .sg-fire) .wm-go { flex: none; }
+#game-root #modal-body:has(> .sgx-head) > .sg-picks .wm-go.wm-go[data-start] { padding-inline: 10px 18px; }
+#game-root #modal-body:has(> .sgx-head) > .sg-picks .wm-go::before {
+  content: "";
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  background: url('../assets/icons/ui-auto-gather.webp') center / contain no-repeat;
+}
+
+/* Auto gather for farms, hives and pens: Settings' switch row, mint when on. */
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  background-image: none;
+  color: var(--mg-ink);
+  box-shadow: var(--mg-shadow);
+  font: 700 var(--fs-xs) / 1.35 var(--font);
+  text-align: start;
+}
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto].on { background: var(--mg-mint-soft); }
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto] b { font-weight: 900; }
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto] .ab-switch {
+  width: calc(var(--fs-sm) * 2.3);
+  height: calc(var(--fs-sm) * 1.3);
+  border: 2px solid var(--mg-ink);
+  background: #cdd6d2;
+}
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto] .ab-switch i {
+  top: 50%;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-sm) * 1.3 - 8px);
+  height: calc(var(--fs-sm) * 1.3 - 8px);
+  border: 2px solid var(--mg-ink);
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  font: normal 900 calc(var(--fs-sm) * .55) / 1 var(--font);
+  translate: 0 -50%;
+  transform: none;
+  transition: left .15s ease;
+}
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto].on .ab-switch { background: var(--mg-mint); }
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto].on .ab-switch i { left: calc(100% - var(--fs-sm) * 1.3 + 6px); transform: none; }
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto].on .ab-switch i::before { content: "\2713"; }
+@media (hover: hover) {
+  #game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto]:hover { translate: none; background: var(--mg-hover); box-shadow: var(--mg-shadow); }
+}
+#game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto]:active { transform: none; translate: 0 2px; box-shadow: var(--mg-lift); }
+
+/* The sections that fold (Unlocks, Tools, the places): cream cards, a bold
+   name, the summary in a small pill and a chevron that turns down when open. */
+#game-root #modal-body .sgx-fold {
+  container: sgx-fold / inline-size;
+  margin: 0 0 10px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .sgx-fold-head {
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 18px 8px 14px;
+  border-radius: 14px;
+  background: none;
+  color: var(--mg-ink);
+}
+#game-root #modal-body .sgx-fold.open .sgx-fold-head { border-bottom: 1.5px solid var(--mg-line); border-radius: 14px 14px 0 0; }
+#game-root #modal-body .sgx-fold-head b { color: var(--mg-ink); font: 900 var(--fs-md) / 1.2 var(--font); }
+#game-root #modal-body .sgx-fold-head small {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 1px 10px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  font: 900 var(--fs-cap) / 1.3 var(--font);
+}
+#game-root #modal-body .sgx-fold-head i {
+  flex: none;
+  width: calc(var(--fs-md) * .42);
+  height: calc(var(--fs-md) * .42);
+  margin: 0 2px 0 auto;
+  border: solid var(--mg-petrol);
+  border-width: 3px 3px 0 0;
+  font-size: 0;
+  transform: none;
+  rotate: 45deg;
+  transition: rotate .15s ease;
+}
+#game-root #modal-body .sgx-fold.open .sgx-fold-head i { transform: none; rotate: 135deg; translate: 0 -2px; }
+@media (hover: hover) {
+  #game-root #modal-body .sgx-fold-head:hover { background: var(--mg-hover); }
+}
+#game-root #modal-body .sgx-fold-head:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: -3px; }
+#game-root #modal-body .sgx-fold-body { padding: 10px 12px 12px; }
+/* On a narrow card (a phone) the summary goes under the name rather than
+   wrapping inside its pill; the chevron stays on the right. */
+@container sgx-fold (max-width: 560px) {
+  #game-root #modal-body .sgx-fold-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  #game-root #modal-body .sgx-fold-head b { grid-area: 1 / 1; }
+  #game-root #modal-body .sgx-fold-head small { grid-area: 2 / 1; justify-self: start; }
+  #game-root #modal-body .sgx-fold-head i { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+}
+
+/* Places (groves, quarries, spots, stations): small cream cards, the painting
+   on a tile with the level in a pill on its corner. */
+#game-root #modal-body .sgx-fold .sgx-spots { gap: 8px; }
+#game-root #modal-body .sgx-fold .sgx-spot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "ic txt" "ic btns";
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px 8px 8px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 14px;
+  background: var(--mg-cream-hi);
+  box-shadow: var(--mg-lift);
+}
+#game-root #modal-body .sgx-fold .sgx-spot.locked { opacity: 1; background: var(--mg-locked); }
+#game-root #modal-body .sgx-fold .sgx-spot.locked :is(.sgx-spot-ic, .sgx-spot-txt) { opacity: .65; }
+#game-root #modal-body .sgx-fold .sgx-spot-ic { grid-area: ic; border: 1.5px solid var(--mg-ink); border-radius: 12px; background: var(--mg-mint-soft); }
+#game-root #modal-body .sgx-fold .sgx-spot-txt { grid-area: txt; }
+#game-root #modal-body .sgx-fold .sgx-spot-txt b { color: var(--mg-ink); }
+#game-root #modal-body .sgx-fold .sgx-spot-btns { grid-area: btns; flex-wrap: wrap; gap: 6px; }
+#game-root #modal-body .sgx-fold .sgx-spot-txt small { color: var(--mg-muted); font-weight: 750; }
+
+/* Level pills: mint where your level reaches, grey where it doesn't. */
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .sg-lvl,
+#game-root #modal-body .sgx-fold .sgx-spot-lv {
+  min-width: 2.2em;
+  padding: 1px 7px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .sgx-fold .sgx-spot-lv { min-width: 0; padding: 0 6px; background: var(--mg-mint); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) :is(.sg-row.locked, .sgx-unlock:not(.on)) .sg-lvl,
+#game-root #modal-body .sgx-fold .sgx-spot.locked .sgx-spot-lv { background: var(--mg-locked); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-got .sg-lvl { background: var(--mg-mint); }
+
+/* The unlock and tool ladders: rows ruled apart, not boxes. */
+#game-root #modal-body .sgx-unlock { gap: 10px; padding: 7px 0; border-top: 1.5px solid var(--mg-line); color: var(--mg-ink); }
+#game-root #modal-body .sgx-fold-body .sgx-unlocks > .sgx-unlock:first-of-type { border-top: 0; }
+#game-root #modal-body .sgx-unlock small { color: var(--mg-muted); font-weight: 750; }
+
+/* Go: a mint pill; Map, Resources, Untick all and Show more: cream pills;
+   Map wears the painted map. */
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) :is(.sgx-btns, .sgx-spot-btns, .sgx-howto, .sgx-unlocks, .sgx-bar, .sgx-picked, .sgx-drop) .wm-go,
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-list .cx-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 0;
+  padding: 3px 16px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint);
+  background-image: none;
+  color: var(--mg-ink);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+  text-shadow: none;
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go:is(.cx-map, .sgx-res, [data-untick]),
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-list .cx-more { background-color: var(--mg-cream-hi); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go.cx-map { padding-inline: 8px 14px; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go.cx-map::before {
+  content: "";
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  background: url('../assets/icons/ui-places.webp') center / contain no-repeat;
+}
+@media (hover: hover) {
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) :is(.sgx-btns, .sgx-spot-btns, .sgx-howto, .sgx-unlocks, .sgx-bar, .sgx-picked, .sgx-drop) .wm-go:enabled:hover { translate: none; background-color: var(--mg-mint-hi); box-shadow: 0 2px 0 var(--mg-ink); }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go:is(.cx-map, .sgx-res, [data-untick]):enabled:hover,
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-list .cx-more:hover { background-color: var(--mg-hover); }
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) :is(.sgx-btns, .sgx-spot-btns, .sgx-howto, .sgx-unlocks, .sgx-bar, .sgx-picked, .sgx-drop) .wm-go:active:enabled { transform: none; translate: 0 2px; box-shadow: none; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go:disabled { opacity: .45; box-shadow: none; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) .wm-go:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+
+/* The search, Resources and the filters: a cream search pill, cream filter
+   chips, the chosen one petrol. */
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-bar { gap: 8px; margin: 12px 0 8px; padding: 0; border: 0; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-bar .sgx-search {
+  flex: 1 1 12em;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 800 max(16px, var(--fs-xs)) / 1.2 var(--font);
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-bar .wm-go.sgx-res.sgx-res { margin-inline-start: auto; min-height: 48px; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chips { gap: 6px; margin: 0 0 10px; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip {
+  min-height: 40px;
+  padding: 3px 14px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-lift);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip.on { background: var(--mg-strip); color: var(--mg-cream); box-shadow: 0 2px 0 var(--mg-ink); }
+@media (hover: hover) {
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip:not(.on):hover { background: var(--mg-hover); }
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip:active { transform: none; translate: 0 2px; box-shadow: none; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .cx-count { color: var(--mg-muted); font: 800 var(--fs-xs) / 1.3 var(--font); }
+
+/* The node, recipe and training rows: cream cards; the XP badges and the
+   "can make" statuses are small pills. */
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-row:not(.sgx-unlock) {
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-row.locked { background: #f3eee4; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text > b { color: var(--mg-ink); font-weight: 900; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text > span:not(.sgx-gives, .sgx-ins, .sgx-out) { color: var(--mg-muted); font-weight: 750; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-pick input { width: 22px; height: 22px; accent-color: var(--mg-petrol); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text .sgx-xp { border-color: var(--mg-ink); background: var(--mg-mint-soft); color: #1d6a43; font-weight: 900; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text .sgx-xph { background: var(--mg-sky-soft); color: #24508a; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st { border: 1.5px solid var(--mg-ink); color: var(--mg-ink); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-out > b { color: var(--mg-ink); font-weight: 900; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.ok { background: var(--mg-mint); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.bank { background: var(--mg-gold-soft); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.short { background: var(--mg-rose-soft); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.lock { background: var(--mg-locked); }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-picked {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-mint-soft);
+  box-shadow: var(--mg-shadow);
+  color: var(--mg-ink);
+}
+/* A phone: the tick box and level sit beside the row's name, and the rest of
+   the row (what it needs, what it gives, where) takes the card's full width
+   instead of a strip beside them. */
+@media (max-width: 540px) {
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 10px;
+  }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row > .sg-text { display: contents; }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row > .sg-text > *,
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row > .sgx-btns { grid-column: 1 / -1; min-width: 0; }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row > .sg-text > :first-child { grid-column: auto / -1; }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row .sg-lvl { margin-top: 0; }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-row .sg-pick { margin-top: 6px; }
+}
+
+/* A fighting skill's list headings: bold navy, ruled off to the right. */
+#game-root #modal-body:has(> .sgx-head) .skill-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 2px 8px;
+  color: var(--mg-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #modal-body:has(> .sgx-head) .skill-group::after { content: ""; flex: 1; border-top: 1.5px solid var(--mg-line); }
+#game-root #modal-body:has(> .sgx-head) .skill-group small { margin: 0; color: var(--mg-muted); font-size: var(--fs-cap); }
+
+/* Touch: every chip, pill and filter at least 44px tall to tap. */
+@media (pointer: coarse) {
+  #game-root #modal-body .wm-chip { min-height: 44px; }
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-chip,
+  #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro), :has(> .sgx-page:not(.item-source-panel))) :is(.sgx-btns, .sgx-spot-btns, .sgx-howto, .sgx-unlocks, .sgx-bar, .sgx-picked, .sgx-drop) .wm-go { min-height: 44px; }
+}
+
+/* Bigger menu text (Settings): the maps' captions take the same steps up as
+   maps.css gives them, which this sheet's own sizes would otherwise override. */
+body.menu-big #game-root #modal-body :is(.wm-chip, .wm-filters > summary, .wm-find, .wm-info, .atlas-access, .map-field-actions button) { font-size: var(--menu-caption-size); }
+body.menu-big #game-root #modal-body :is(.wm-info strong, .wm-route-actions .wm-go, .wm-view-switch button) { font-size: var(--menu-reading-size); }
+body.menu-big #game-root #modal-body .wm-chip { white-space: normal; overflow-wrap: anywhere; }
