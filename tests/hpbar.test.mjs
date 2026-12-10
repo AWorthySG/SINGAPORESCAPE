@@ -71,7 +71,7 @@ test('the HUD heart reads "hp / max" and the notice lane goes under it on a phon
   assert.match(ui, /renderHpBar\(this, hp, max/, 'renderHp draws it');
 });
 
-test('the HUD heart empties from the top and retains the damage trail through ward changes', () => {
+test('the HUD life bar empties from the right and retains the damage trail through ward changes', () => {
   const classes = new Set(), attrs = new Map();
   const style = () => ({ style: {} });
   const { fill, trail } = { fill: style(), trail: style() };
@@ -82,7 +82,7 @@ test('the HUD heart empties from the top and retains the damage trail through wa
   renderHpBar(ui, 90, 100);
   assert.ok(classes.has('heal'), 'an injured save does not animate fake damage on opening');
   renderHpBar(ui, 61, 100);
-  assert.deepEqual(fill.style, { transform: 'scaleY(0.610)' });
+  assert.deepEqual(fill.style, { width: '61.0%' });
   assert.deepEqual(trail.style, fill.style);
   assert.equal(attrs.get('aria-valuenow'), '61');
   assert.ok(!classes.has('heal'));
@@ -91,7 +91,7 @@ test('the HUD heart empties from the top and retains the damage trail through wa
   renderHpBar(ui, 75, 100, true, 5);
   assert.ok(classes.has('heal'), 'real healing catches both layers up immediately');
   renderHpBar(ui, 100, 100);
-  assert.equal(fill.style.transform, 'scaleY(1.000)', 'full life shades the whole heart');
+  assert.equal(fill.style.width, '100.0%', 'full life fills the whole bar');
   renderHpBar(ui, 0, 100, false);
-  assert.equal(fill.style.transform, 'scaleY(0.000)', 'no life leaves the heart unshaded');
+  assert.equal(fill.style.width, '0.0%', 'no life leaves the bar empty');
 });
