@@ -34,6 +34,7 @@ import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
+import { TRAINING_SITE_IDS } from './trainingSites.js';
 
 export const WILD_SEED = 20261201;
 // Tree-like scenery you can't use: the Interact button beside one, or a tap
@@ -86,8 +87,9 @@ export function growWildTrees(game) {
   for (const o of world.objects) {
     const [fw, fd] = o.def.footprint || [1, 1];
     // Workshops, stalls, signs and set pieces get room to be walked up to; a
-    // gathering node or a plant needs only its neighbours left open.
-    const r = ['tree', 'rock', 'fishing', 'scenery'].includes(o.def.type) && !o.def.footprint ? 1 : 2;
+    // gathering node or a plant needs only its neighbours left open. (A
+    // training site's nodes keep two tiles clear of other skills' nodes.)
+    const r = ['tree', 'rock', 'fishing', 'scenery'].includes(o.def.type) && !o.def.footprint && !TRAINING_SITE_IDS.has(o.objId) ? 1 : 2;
     rect(crowd, o.x - r, o.y - fd + 1 - r, o.x + fw - 1 + r, o.y + r);
     for (const p of [o.gatheringOrigin, o.miningOrigin]) if (p) rect(crowd, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
   }
@@ -167,6 +169,18 @@ export function growWildTrees(game) {
   }
   const walk = (i) => !blocked(i);
   const safeWalk = (i) => !blocked(i) && !danger[i];
+  // The hills' stairs and cliffs (relief.js) were laid out around the ground
+  // as it was before these trees: a tree by a cliff or stair could close the
+  // only way up a terrace, which the flat lane check above can't see. So a
+  // tree stands only where the ground two tiles round it is all one level.
+  const offTheSlopes = (x, y) => {
+    if (!world.relief) return true;
+    const L = world.heightAt(x, y);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (world.heightAt(x + dx, y + dy) !== L || world.rampAt(x + dx, y + dy)) return false;
+    }
+    return true;
+  };
   let planted = 0;
   for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
     const i = idx(x, y), t = world.terrain[i];
@@ -185,7 +199,8 @@ export function growWildTrees(game) {
     if (!open || !keepsLane(x, y, w, walk) || (!danger[i] && !keepsLane(x, y, w, safeWalk))) continue;
     // A new player's first walk out of town passes plain trees only.
     const kind = Math.abs(x - spawn.x) + Math.abs(y - spawn.y) < START_PLAIN ? 'tree' : wildTreeKind(zone, rng());
-    if (!kind || !fits(kind, zone, x, y)) continue;
+    // (Checked after the rolls, so the trees elsewhere on the map stay put.)
+    if (!kind || !fits(kind, zone, x, y) || !offTheSlopes(x, y)) continue;
     world.addObject(kind, x, y, { wild: true, wasWalkable: true });
     land[i] = 0;
     planted++;

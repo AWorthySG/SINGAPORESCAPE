@@ -19,7 +19,7 @@ import { formatNumber } from '../core/utils.js';
 import { itemIconSVG } from '../render/icons.js';
 import { CODEX_IDS } from '../game/codex.js';
 import {
-  ITEM_SHELVES, searchItems, itemKind, shopsFor, nearestSource, searchAll,
+  itemShelves, searchItems, itemKind, shopsFor, nearestSource, searchAll,
 } from '../game/encyclopedia.js';
 import { discoveryCategories, discoveryTotals, claimDiscovery, obtainableItems } from '../game/discovery.js';
 import { handleItemSourceAction, itemPageHTML, openSkillGuide } from './skillguideui.js';
@@ -110,7 +110,7 @@ export function itemsHomeHTML(game, st, deferArt = false) {
     '<div class="cx-filters ency-filters">' +
     `<input type="search" class="bank-search cx-search ency-search" data-search="items" placeholder="Search items…" aria-label="Search items" value="${esc(st.search || '')}">` +
     `<select class="cx-select" data-disc="1" aria-label="Found">${sel('all', 'Found and not')}${sel('seen', 'Found')}${sel('unseen', 'Not found yet')}</select></div>` +
-    `<div class="sgx-chips ency-chips">${ITEM_SHELVES.map((c) => `<button type="button" class="sgx-chip${st.cat === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` +
+    `<div class="sgx-chips ency-chips">${itemShelves().map((c) => `<button type="button" class="sgx-chip${st.cat === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` +
     `<div class="ency-results">${itemsListHTML(game, st, undefined, deferArt)}</div>`;
 }
 

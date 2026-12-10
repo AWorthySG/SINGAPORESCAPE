@@ -996,7 +996,7 @@ export const CHAPTERS = [
         id: 'offering-shrine', title: 'The Offering Shrine',
         summary: 'Turn materials into permanent combat blessings.',
         body: [
-          `The **Offering Shrine** in Kampong Glam takes life-skill materials (worth a tenth of their value in shrine points), spare gear, and other goods (their value ÷ ${GOODS_RATE}). Points buy ranks in five blessings, each a permanent bonus in every fight:`,
+          () => `The **Offering Shrine** in Kampong Glam takes life-skill materials (worth a tenth of their value in shrine points), spare gear, and other goods (their value ÷ ${GOODS_RATE}). Points buy ranks in five blessings, each a permanent bonus in every fight:`,
           () => ({ table: { head: ['Blessing', 'Each rank'], rows: shrineRows() } }),
           `Ranks have no cap; each costs more than the last (rank 1: ${num(shrineCost(1))} points, rank 10: ${num(shrineCost(10))}, rank 25: ${num(shrineCost(25))}).`,
         ],

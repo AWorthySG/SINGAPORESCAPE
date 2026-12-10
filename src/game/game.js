@@ -816,17 +816,19 @@ export class Game {
     installRegionalHunts(this);
     installTownAnnexes(this);
     installTownResidents(this, true);
-    // Natural trees fill the ground left by all the sites, including the
-    // expanded towns and their relocated neighbours and patrols.
-    if (isGeographic && wildTrees) growWildTrees(this);
-    installTrainingSites(this);
     moveRiverClayToBank(this.world);
-    // Finish new worksites on the settled map so saved wild trees keep their tiles.
+    placeSupplementalIslandTrades(this.world);
     placeEmpyreanArchive(this.world);
     placeSupplementalLandSites(this.world, this.npcs);
-    placeSupplementalIslandTrades(this.world);
     placeSupplementalWaterSites(this.world, TERRAIN.WATER);
     spaceGatheringNodes(this.world, this.npcs);
+    // The training sites search wide for their ground, so they come after the
+    // authored sites and keep their spacing from every one of them.
+    installTrainingSites(this);
+    // Natural trees fill the ground left by all the sites, including the
+    // expanded towns and their relocated neighbours and patrols. Last of all
+    // (wildtrees.js), so no site lands anywhere but where it would without them.
+    if (isGeographic && wildTrees) growWildTrees(this);
   }
 
   // ---------------- Lifecycle ----------------

@@ -765,9 +765,10 @@ test("a new character's run of levels brings one move up, within half a minute, 
   g.bus.on('levelup', () => { first ??= g.tickCount; });
   assert.ok(startLifeSkill(g, 'fishing'));
   // Fishing levels come every tick or two at first: the mode waits for them to
-  // settle, but never more than 30 seconds (50 ticks).
-  playUntil(g, () => g.player.action?.obj?.objId === 'sea_rod_spot', 80);
-  assert.equal(g.player.action?.obj?.objId, 'sea_rod_spot');
+  // settle, but never more than 30 seconds (50 ticks). (The move is to Sentosa's
+  // sand whiting shallows, the Fishing 48 training site, since those came in.)
+  playUntil(g, () => g.player.action?.obj?.objId === 'sand_whiting_spot', 80);
+  assert.equal(g.player.action?.obj?.objId, 'sand_whiting_spot');
   assert.ok(g.tickCount - first <= 51, `moved up ${g.tickCount - first} ticks after the first level`);
   assert.equal(g.said.filter((m) => /moves up|is open now/.test(m)).length, 1);
 });
