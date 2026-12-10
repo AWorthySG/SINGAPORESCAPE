@@ -12,7 +12,7 @@ import { compareGear } from '../src/game/gear.js';
 import { pickGain, upgradeSlots } from '../src/game/bestpick.js';
 import { gearMarkOf } from '../src/game/gearmark.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
-import { currentDps, gearScore, tryOn } from '../src/game/gearscore.js';
+import { currentDps, fullyUpgradedScore, gearScore, tryOn } from '../src/game/gearscore.js';
 import { enchantPool, enchantValue } from '../src/game/mastery.js';
 import { MAX_REFINE } from '../src/game/refine.js';
 import { maxHitNow } from '../src/game/statsheet.js';
@@ -38,11 +38,12 @@ function dpsOf(g, id, q) {
   return { d, max };
 }
 
-// Reference: actually try each legal set of three lines at +15 and read DPS.
-function maximumDps(g, id, q) {
+// Reference: actually try each legal set of three lines at +15 and read DPS
+// (for `purpose`, as Equip best weighs it; a weapon unless `slot` says otherwise).
+function maximumDps(g, id, q, slot = 'weapon', purpose = 'legacy') {
   const eq = g.equipment;
   const before = eq.serialize();
-  const dps = tryOn(g, 'weapon', id, q, () => {
+  const dps = tryOn(g, slot, id, q, () => {
     const lines = enchantPool(id).map((stat) => ({ stat, value: enchantValue(id, stat) }));
     const refine = eq.refines[id], enchants = eq.enchants[id];
     eq.refines[id] = MAX_REFINE;
@@ -52,7 +53,7 @@ function maximumDps(g, id, q) {
         for (let j = i; j < lines.length; j++) {
           for (let k = j; k < lines.length; k++) {
             eq.enchants[id] = [lines[i], lines[j], lines[k]];
-            highest = Math.max(highest, currentDps(g));
+            highest = Math.max(highest, currentDps(g, purpose));
           }
         }
       }
@@ -149,6 +150,28 @@ test('Equip Best follows maximum-upgrade damage from every legal set of enchantm
     g.equipment.set('weapon', higher);
     assert.equal(pickGain(g, { id: lower, q: 'mythic' }).rank, 0);
   }
+});
+
+test('jewellery at full upgrades: the projection is the real damage for each purpose, boss damage lines included', () => {
+  // A level 70 Wizard's max hit is about 130, so rounding shows. Boss damage
+  // lines were multiplied onto the boss hit after it was rounded, and the
+  // Wizard's pendant (best with three of them) outscored the Occult necklace,
+  // which deals more with its own best lines: Equip best for bosses wore the pendant.
+  const g = newGame('wizard', 70);
+  for (const [slot, id] of [['weapon', 'staff'], ['head', 'wizard_hat'], ['body', 'wizard_robe_top'], ['legs', 'wizard_robe_bottom'], ['ring', 'lantern_ring']]) g.equipment.set(slot, id);
+  g.inventory.add('air_rune', 999); g.inventory.add('mind_rune', 999);
+  const units = (dps) => Math.round(Math.log(dps) * 1e5);   // the damage part of a gear score
+  for (const purpose of ['general', 'packs', 'bosses']) {
+    for (const [slot, id] of [['amulet', 'class_gear_wizard'], ['amulet', 'occult_necklace'], ['amulet', 'djinn_lamp'], ['ring', 'diamond_ring'], ['ring', 'slayer_ring']]) {
+      const projected = Math.floor(fullyUpgradedScore(g, slot, id, null, purpose) / 1e8);
+      const real = units(maximumDps(g, id, null, slot, purpose));
+      assert.ok(Math.abs(projected - real) <= 1, `${purpose}: ${id} projected ${projected}, really ${real}`);
+    }
+  }
+  assert.ok(maximumDps(g, 'occult_necklace', null, 'amulet', 'bosses') > maximumDps(g, 'class_gear_wizard', null, 'amulet', 'bosses'));
+  g.inventory.add('class_gear_wizard', 1); g.inventory.add('occult_necklace', 1);
+  g.equipBest('bosses');
+  assert.equal(g.equipment.get('amulet'), 'occult_necklace');
 });
 
 test('Equip Best can pick a plain Dragon sword for its potential while only transferring real upgrades', () => {

@@ -47,6 +47,21 @@ for (const cls of ['swordsman', 'sniper', 'wizard']) {
   });
 }
 
+test('the Wear it note names the amulet the button puts on, and no other', () => {
+  // A level 220 Pistoler's one-slot rule weighs armour pierce against a boss's
+  // armour on every foe and ranked the Orichalcum amulet first. The button's
+  // general plan weighs ordinary monsters at their own armour and keeps the
+  // Star amulet, so the note stayed up and Wear it put nothing on.
+  const g = newGame('pistoler');
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(220);
+  g.inventory.add('orichalcum_amulet', 1);
+  g.inventory.add('star_amulet', 1);
+  assert.deepEqual(packUpgrades(g).map((s) => s.id), ['star_amulet']);
+  assert.equal(g.equipBest(), 1);
+  assert.equal(g.equipment.get('amulet'), 'star_amulet');
+  assert.deepEqual(packUpgrades(g).map((s) => s.id), [], 'no note Wear it would not act on');
+});
+
 test('a stronger weapon of another type is weighed in its tooltip but not called an upgrade', () => {
   const g = newGame('swordsman');
   g.equipment.set('weapon', 'bronze_sword');

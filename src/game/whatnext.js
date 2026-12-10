@@ -23,7 +23,7 @@ import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { meetsReq } from './gear.js';
 import { gearMarker } from './gearmark.js';
-import { wouldWear } from './bestpick.js';
+import { planWears, wouldWear } from './bestpick.js';
 import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
@@ -51,7 +51,15 @@ function beatsWorn(game, s, mark = gearMarker(game)) {
   if (!meetsReq(s.id, game.skills).ok) return false;
   if (game._canEquipNow && !game._canEquipNow(s.id)) return false;
   // An Equip best suggestion needs a base upgrade and a swap the action can make.
-  return mark(s.id) === 'up' && wouldWear(game, s);
+  if (mark(s.id) !== 'up') return false;
+  // Armour and jewellery: the very piece the button puts on. Its plan weighs
+  // ordinary monsters at their own armour, so it can keep an amulet that the
+  // one-slot rule (wouldWear: boss armour on every foe) ranks lower, and the
+  // card stayed up naming a piece Wear it left in the bag. (The hands keep the
+  // one-slot rule: a dagger better than a dual wielder's off-hand is still
+  // worth telling, though the old main hand may take its place.)
+  const slot = getItem(s.id).equip.slot;
+  return slot === 'weapon' || slot === 'shield' ? wouldWear(game, s) : planWears(game, s);
 }
 
 /** The pieces in the pack that beat what you wear (and that you can wear now). */
