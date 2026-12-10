@@ -83,7 +83,7 @@ export class PlayHud {
       const opts = document.createElement('div');
       opts.className = 'dialogue-options';
       const go = document.createElement('div');
-      go.className = 'dialogue-option';
+      go.className = 'dialogue-option dlg-main';   // the Gravedigger's offer: the mint row
       go.textContent = `Pay ${fee} coins`;
       go.addEventListener('click', () => { this.ui.closeModal(); Play.buyBackGrave(this.game); });
       // Or teleport back to it for free (teleports.js, R).

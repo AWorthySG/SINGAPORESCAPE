@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NoticeLane, LANE_SHOWN, LANE_CYCLE_MS, laneTtl, cardHTML, fitLane } from '../src/ui/noticelane.js';
+import { NoticeLane, LANE_SHOWN, LANE_CYCLE_MS, laneTtl, cardHTML, fitLane, noticeHTML, chipIcon } from '../src/ui/noticelane.js';
 
 test('one card shows at a time; the rest wait their turn', () => {
   const lane = new NoticeLane({});
@@ -54,4 +54,29 @@ test('an exceptional award takes the lane immediately and the interrupted hint r
   assert.deepEqual(queue.queued(), [hint]);
   queue.dismiss(victory.id, 400);
   assert.deepEqual(queue.visible(), [hint]);
+});
+
+test('a note with nothing to show never takes the lane; plain text is shown escaped', () => {
+  // One pushed as { text } with no html once drew as an empty pill with only its "+3".
+  const lane = new NoticeLane({});
+  assert.equal(lane.push({ kind: 'note', html: '' }), null);
+  assert.equal(lane.push({ kind: 'note', html: '<b> </b>&nbsp;' }), null, 'tags and spaces alone are empty');
+  assert.equal(lane.push({ kind: 'note' }), null);
+  assert.equal(lane.queue.items.length, 0);
+  const item = lane.push({ text: 'A <world> event', icon: 'ui-objective' });
+  assert.equal(item.html, 'A &lt;world&gt; event');
+  assert.equal(item.icon, 'ui-objective');
+  assert.equal(noticeHTML({ html: '<img src="x.webp" alt="">' }), '<img src="x.webp" alt="">', 'a picture alone is something');
+});
+
+test('each card opens with a painted chip, unless it brings its own picture', () => {
+  const html = cardHTML({ id: 1, kind: 'note', key: 'unlock:mining:20', count: 1, html: '<b>Unlocked: Iron rock</b> <button type="button" class="nl-act" data-act="unlock:mining">Go</button>' });
+  assert.match(html, /^<div class="nl-card nl-note"[^>]*><span class="nl-chip" aria-hidden="true"><img[^>]*src="assets\/icons\/ui-skill_unlock\.webp"/);
+  assert.equal(chipIcon({ kind: 'banner', html: '<span class="big">Oh dear, you are dead!</span>Respawning in town...' }), 'ui-grave');
+  assert.equal(chipIcon({ kind: 'banner', html: '<span class="big">Achievement unlocked!</span>First Blood' }), 'tab-achievements');
+  assert.equal(chipIcon({ kind: 'note', html: 'x', icon: 'ui-daily' }), 'ui-daily', 'its own icon first');
+  assert.equal(chipIcon({ kind: 'level', key: 'level:mining', html: '<span class="nl-level-icon"><img src="s.webp"></span><span class="big">Mining 20</span>' }), null);
+  assert.equal(chipIcon({ kind: 'banner', html: '<span class="big"><img src="e.webp"> Meteor shower</span>Go and look' }), null);
+  assert.doesNotMatch(cardHTML({ id: 2, kind: 'tip', count: 1, html: 'hi' }), /nl-chip/);
+  assert.doesNotMatch(cardHTML({ id: 3, kind: 'note', count: 1, html: 'hi' }, 0, true), /nl-chip/, 'not in the waiting list');
 });

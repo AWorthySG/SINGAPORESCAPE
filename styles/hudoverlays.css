@@ -1,0 +1,565 @@
+/* The HUD's overlays in the dock's new look (December 2026), to match the
+   Combat, Journal and Settings tabs and the Objective card: cream cards with a
+   2px navy ink edge and a soft shadow, petrol chips and banners with cream
+   text, mint for meters and the action a card offers, gold for rewards, bold
+   navy headings, small status pills and chevrons. It dresses:
+   - the notices (noticelane.js): cards with a petrol chip holding the game's
+     painted icon, a mint action pill, the "+N" in petrol; the first-time tip
+     with a cream round close; the XP pill and its mint progress ring
+     (xpdisplay.js); the postcard bar's Snap! (photomode.js);
+   - the dialogue and choice windows: the speech bubble, the speaker's petrol
+     name pill, the replies as cream rows with a chevron (the main choice, or
+     one that does something, in mint), Officer Aziz's contracts with mint
+     meters and Hunt pills, the Slayer Master, the Gravestone and the first
+     quest's choices (dialogueui.js, cullingui.js, ui.js, playhud.js,
+     journeyui.js);
+   - the boss and target card (bossbar.js): petrol, its portrait on a cream
+     tile, red kept for the life bar alone;
+   and keeps the first-quest Objective card whole beside the boss card.
+   It loads after the sheets that styled these (main.css, compact.css,
+   cosy.css, hud.css, hud-information.css, dialogue.css, objectivecard.css)
+   and repeats #game-root so its rules win. The postcard bar is the one part
+   outside #game-root (photomode.js puts it on the page itself). */
+:is(#game-root, #photo-mode) {
+  --ho-ink: #14202b;
+  --ho-cream: #fbf0de;
+  --ho-cream-hi: #fffaf0;
+  --ho-hover: #fff6e4;
+  --ho-petrol: #1f4a4f;
+  --ho-strip: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--ho-petrol) 58%, #183c40);
+  --ho-track: #10292c;
+  --ho-mint: #8fdcac;
+  --ho-mint-hi: #a9e7c0;
+  --ho-mint-soft: #e4f3e9;
+  --ho-mint-edge: #4fae78;
+  --ho-gold: #f5c451;
+  --ho-gold-soft: #fde9b6;
+  --ho-gold-ink: #7a5200;
+  --ho-rose: #9a3f33;
+  --ho-rose-soft: #fbe1da;
+  --ho-muted: #56656b;
+  --ho-shadow: 0 2px 0 rgb(20 32 43 / 22%), 0 6px 14px rgb(20 32 43 / 12%);
+  --ho-shadow-sm: 0 2px 0 rgb(20 32 43 / 22%);
+}
+
+/* ==================== Notices (the lane under the region name) ==================== */
+/* One look for every card: cream, a 2px ink edge, a soft shadow. Cards keep
+   their height (the lane must not reach further over the HUD on a phone):
+   the thicker edge comes out of their padding, and the chip is drawn a
+   little taller than the line and gives the difference back in its margins. */
+#game-root #notice-lane .nl-card {
+  column-gap: 6px;
+  border: 2px solid var(--ho-ink);
+  border-radius: 14px;
+  background: var(--ho-cream);
+  box-shadow: var(--ho-shadow);
+  color: var(--ho-ink);
+}
+#game-root #notice-lane .nl-card:not(.nl-tip, .nl-mini, .nl-celebration) { padding: 2px 6px 2px 4px; }
+#game-root #notice-lane .nl-tip { padding-block: 5px; }
+#game-root #notice-lane .nl-celebration { padding-block: 5px; }
+#game-root #notice-lane .nl-mini { padding-block: 1px; box-shadow: none; }
+#game-root #notice-lane .nl-card .big { color: var(--ho-ink); font-weight: 900; }
+
+/* The petrol chip: the note's painted icon (noticelane.js chipIcon), and the
+   same chip round a level-up's skill or a world event's medallion. */
+#game-root #notice-lane :is(.nl-chip, .nl-level-icon),
+#game-root #notice-lane .nl-text > .big:first-child > :is(img, svg):first-child {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 1.5em;
+  height: 1.5em;
+  margin-block: -.13em;
+  padding: .14em;
+  border-radius: 50%;
+  background: var(--ho-strip);
+  box-shadow: inset 0 0 0 1.5px var(--ho-ink);
+  vertical-align: middle;
+  object-fit: contain;
+}
+#game-root #notice-lane .nl-chip:empty { display: none; }   /* its picture failed to load */
+#game-root #notice-lane .nl-level-icon { margin-inline-end: 5px; }
+#game-root #notice-lane :is(.nl-chip, .nl-level-icon) :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Its action ("Go", "Skill guide", "Practise", "Show", "Wear it"): a mint
+   pill; a second, quieter one ("Dismiss") is cream. */
+#game-root #notice-lane .nl-card .nl-act {
+  flex: none;
+  margin: 0;
+  padding: 1px 10px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-mint);
+  box-shadow: 0 2px 0 var(--ho-ink);
+  color: var(--ho-ink);
+  font: 900 var(--fs-xs) / 1.25 var(--font);
+  white-space: nowrap;
+}
+#game-root #notice-lane .nl-card .nl-act[data-act="dismiss-resume"] { background: var(--ho-cream-hi); }
+@media (hover: hover) {
+  #game-root #notice-lane .nl-card .nl-act:hover { background: var(--ho-mint-hi); }
+  #game-root #notice-lane .nl-card .nl-act[data-act="dismiss-resume"]:hover { background: var(--ho-hover); }
+}
+#game-root #notice-lane .nl-card .nl-act:active { translate: 0 2px; box-shadow: none; }
+#game-root #notice-lane :is(.nl-act, .nl-more, .nl-x, .nl-notips):focus-visible { outline: 3px solid var(--ho-mint); outline-offset: 2px; }
+
+/* "+N" (the notices waiting) in petrol; "×2" as a small cream status pill. */
+#game-root #notice-lane .nl-more {
+  border: 0;
+  background: var(--ho-petrol);
+  color: var(--ho-cream);
+}
+#game-root #notice-lane .nl-count {
+  padding: 0 6px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-cream-hi);
+  color: var(--ho-ink);
+  font-weight: 900;
+}
+
+/* A boss on the move: the warning in gold, not red. */
+#game-root #notice-lane .nl-boss-warning { background: var(--ho-gold-soft); color: var(--ho-ink); }
+
+/* Rewards in gold: a milestone level's chip, and an award (rare drop, new
+   unique, boss kill) with its picture on a cream tile. */
+#game-root #notice-lane .nl-milestone { background: linear-gradient(100deg, var(--ho-gold-soft), var(--ho-cream) 62%); }
+#game-root #notice-lane .nl-milestone .nl-level-icon { background: radial-gradient(circle, #fff2b9 30%, var(--ho-gold)); }
+#game-root #notice-lane .nl-celebration { background: linear-gradient(100deg, var(--ho-gold-soft), var(--ho-cream) 58%); }
+#game-root #notice-lane .nl-award-art {
+  box-sizing: border-box;
+  border: 2px solid var(--ho-ink);
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 40%, var(--ho-cream-hi), var(--ho-gold-soft));
+}
+#game-root #notice-lane .nl-award-title { color: var(--ho-gold-ink); }
+#game-root #notice-lane .nl-award-copy b { color: var(--ho-ink); font-weight: 900; }
+
+/* The first-time tip: the bulb in a petrol chip, "Don't show tips" as a
+   quiet link and a cream round close (the painted red one steps aside for
+   its plain ✕). */
+#game-root #notice-lane .nl-tip .nl-ic {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ho-strip);
+  box-shadow: inset 0 0 0 1.5px var(--ho-ink);
+  font-size: 14px;
+  line-height: 1;
+}
+/* (The narrowest phones lay the tip out without it: hud-information.css.) */
+@media (max-width: 360px) {
+  #game-root #notice-lane .nl-tip .nl-ic { display: none; }
+}
+#game-root #notice-lane .nl-tip .nl-text b { color: var(--ho-ink); font-weight: 900; }
+#game-root #notice-lane .nl-notips { color: var(--ho-petrol); text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+#game-root #notice-lane .nl-x.close-x {
+  border: 2px solid var(--ho-ink);
+  background: var(--ho-cream-hi);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 25%);
+  color: var(--ho-ink);
+  font-size: 13px;
+  font-weight: 900;
+}
+#game-root #notice-lane .nl-x .x-art { display: none; }
+#game-root #notice-lane .nl-x .gl { display: inline; }
+@media (hover: hover) {
+  #game-root #notice-lane .nl-x.close-x:hover { background: var(--ho-hover); }
+}
+
+/* ==================== The XP pill and its ring (under the minimap) ==================== */
+/* Cream, with an ink line drawn as a ring outside the 1px border so the pill
+   keeps its size; the progress round the skill's icon fills in mint. */
+#game-root #xp-hud :is(.xph-count, .xph-ring) {
+  border: 1px solid var(--ho-ink);
+  background: var(--ho-cream);
+  box-shadow: 0 0 0 1px var(--ho-ink), 0 2px 0 1px rgb(20 32 43 / 22%);
+  color: var(--ho-ink);
+}
+#game-root #xp-hud .xph-ring .bg { stroke: rgb(20 32 43 / 14%); }
+#game-root #xp-hud .xph-ring .fg { stroke: var(--ho-mint-edge); }
+#game-root #xp-hud .xph-ring:is(.lvl, .lvl-still) { box-shadow: 0 0 0 2px var(--ho-gold), 0 0 9px 3px rgb(245 196 81 / 70%); }
+#game-root #xp-hud .xph-ring:is(.lvl, .lvl-still) .fg { stroke: var(--ho-gold); }
+#game-root #xp-hud :is(.xph-tip, .xph-pill) {
+  border-color: var(--ho-ink);
+  background: var(--ho-cream);
+  color: var(--ho-ink);
+}
+
+/* ==================== The postcard bar (photomode.js) ==================== */
+body > #photo-mode .pm-hint {
+  border: 2px solid var(--ho-ink);
+  background: var(--ho-cream);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+}
+body > #photo-mode .pm-btn {
+  border: 2px solid var(--ho-ink);
+  background: var(--ho-cream-hi);
+  box-shadow: 0 3px 0 var(--ho-ink);
+  color: var(--ho-ink);
+}
+body > #photo-mode :is(.pm-shutter, .pm-save) { background: var(--ho-mint); }
+body > #photo-mode .pm-share { background: var(--ho-gold); }
+@media (hover: hover) {
+  body > #photo-mode .pm-btn:hover { background: var(--ho-hover); }
+  body > #photo-mode :is(.pm-shutter, .pm-save):hover { background: var(--ho-mint-hi); }
+}
+body > #photo-mode .pm-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ho-ink); }
+body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); outline-offset: 2px; }
+
+/* ==================== Dialogue and choice windows ==================== */
+/* The speaker's line (dialogueui.js): a cream bubble with an ink edge, its
+   tail pointing at their sticker; a second voice's name as a petrol pill;
+   your last reply in a small mint bubble. */
+#game-root #modal-body .talk-line .dlg-words {
+  border: 2px solid var(--ho-ink);
+  border-radius: 12px 16px 16px 16px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+}
+#game-root #modal-body .talk-line.has-portrait .dlg-words::before {
+  inset-inline-start: -7px;
+  width: 11px;
+  height: 11px;
+  border-block-end: 2px solid var(--ho-ink);
+  border-inline-start: 2px solid var(--ho-ink);
+  background: var(--ho-cream-hi);
+}
+#game-root #modal-body :is(.talk-speaker, .dialogue > .speaker) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-block-end: 8px;
+  padding: 2px 14px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 1em;   /* a pill on one line, a rounded tag if a long name wraps */
+  background: var(--ho-petrol);
+  color: var(--ho-cream);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  letter-spacing: .01em;
+}
+#game-root #modal-body .talk-echo {
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 12px 12px 4px 12px;
+  background: var(--ho-mint-soft);
+  color: var(--ho-ink);
+}
+#game-root #modal-body .talk-echo b { color: var(--ho-petrol); }
+
+/* The older talk windows (Pest Control, the Slayer Master, the Gravestone,
+   the Endless Gate...): the speaker's words in one cream card. */
+#game-root #modal-body .dialogue:has(> .speaker) {
+  padding: 12px 16px 14px;
+  border: 2px solid var(--ho-ink);
+  border-radius: 16px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+}
+/* A phone's window is narrow and its words large: a slimmer margin keeps
+   the lines as long as they were. */
+@media (max-width: 540px) {
+  #game-root #modal-body .dialogue:has(> .speaker) { padding: 8px 8px 10px; }
+  #game-root #modal-body :is(.talk-speaker, .dialogue > .speaker) { padding-inline: 10px; font-size: var(--fs-xs); }
+}
+
+/* Replies and choices: cream rows with an ink edge and a chevron; the main
+   choice (one that does something, the first quest's ways in, the
+   Gravedigger's offer, a new Slayer task, handing in contracts) in mint.
+   The class picker's cards, the path cards and the MRT list keep their own. */
+#game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row) {
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px 8px 16px;
+  border: 2px solid var(--ho-ink);
+  border-radius: 14px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+  font-weight: 800;
+}
+#game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row)::after,
+#game-root #modal-body > .jr-choice::after {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: .42em;
+  height: .42em;
+  margin-inline: auto 4px;
+  border: solid var(--ho-ink);
+  border-width: 3px 3px 0 0;
+  rotate: 45deg;
+  font-size: inherit;
+}
+#game-root #modal-body :is(.dialogue-option.talk-action, .dialogue-option.dlg-main),
+#game-root #modal-body > .jr-choice.dlg-main,
+#game-root #modal-body:has(> .slayer-buffs):not(:has(> .dialogue > b)) > .dialogue-options > .dialogue-option:first-child,
+#game-root #modal-body:has(.pc-row.done) > .dialogue-options > .dialogue-option:first-child {
+  background: var(--ho-mint);
+}
+@media (hover: hover) {
+  #game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row):hover,
+  #game-root #modal-body > .jr-choice:hover {
+    background: var(--ho-hover);
+    box-shadow: var(--ho-shadow-sm);
+    color: var(--ho-ink);
+  }
+  #game-root #modal-body :is(.dialogue-option.talk-action, .dialogue-option.dlg-main):hover,
+  #game-root #modal-body > .jr-choice.dlg-main:hover,
+  #game-root #modal-body:has(> .slayer-buffs):not(:has(> .dialogue > b)) > .dialogue-options > .dialogue-option:first-child:hover,
+  #game-root #modal-body:has(.pc-row.done) > .dialogue-options > .dialogue-option:first-child:hover {
+    background: var(--ho-mint-hi);
+  }
+}
+#game-root #modal-body .dialogue-option:not(.class-card, .path-card, .mrt-row):active,
+#game-root #modal-body > .jr-choice:active { translate: 0 2px; box-shadow: none; filter: none; }
+/* Keyboard focus: the windows' one mint ring (windowkit.css), over these rows' own shadow. */
+#game-root #modal-body :is(.dialogue-option, .jr-choice, .dlg-bye, .pc-hunt):focus-visible {
+  outline: 2px solid var(--ho-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ho-mint);
+}
+
+/* The farewell at the foot: a small cream pill. */
+#game-root #modal-body .talk .dlg-bye {
+  border: 1.5px solid var(--ho-ink);
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+  font-weight: 800;
+}
+@media (hover: hover) {
+  #game-root #modal-body .talk .dlg-bye:hover { border-color: var(--ho-ink); background: var(--ho-hover); }
+}
+
+/* The first quest's ways in (journeyui.js): the way's name in bold navy and
+   what it means under it, the chevron at the end. */
+#game-root #modal-body > .jr-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 10px 0 0;
+  padding: 10px 16px;
+  border: 2px solid var(--ho-ink);
+  border-radius: 16px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+  font: 800 var(--fs-md) / 1.25 var(--font);
+  text-align: start;
+}
+#game-root #modal-body > .jr-choice > b { grid-area: 1 / 1; font-weight: 900; }
+#game-root #modal-body > .jr-choice > span { grid-area: 2 / 1; color: #2f4b4f; font-size: var(--fs-sm); font-weight: 700; }
+#game-root #modal-body > .jr-choice::after { grid-area: 1 / 2 / span 2; }
+
+/* Officer Aziz's contracts (cullingui.js): cream cards, the count as a small
+   status pill (mint once done), a mint meter, the reward in gold and Hunt as
+   a mint pill. */
+#game-root #modal-body .pc-row,
+#game-root #modal-body .pc-steward,
+#game-root #modal-body .slayer-buffs {
+  border: 2px solid var(--ho-ink);
+  border-radius: 14px;
+  background: var(--ho-cream-hi);
+  box-shadow: var(--ho-shadow-sm);
+  color: var(--ho-ink);
+}
+#game-root #modal-body .pc-row.done,
+#game-root #modal-body .pc-steward.active { border-color: var(--ho-ink); background: var(--ho-mint-soft); }
+#game-root #modal-body .pc-top b { font-weight: 900; }
+#game-root #modal-body .pc-status {
+  padding: 0 .55em;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-cream);
+  color: var(--ho-ink);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .pc-row.done .pc-status { background: var(--ho-mint); color: var(--ho-ink); }
+#game-root #modal-body .pc-bar {
+  height: 10px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-cream);
+}
+#game-root #modal-body .pc-bar i { border-radius: inherit; background: linear-gradient(var(--ho-mint-hi), var(--ho-mint)); }
+#game-root #modal-body .pc-reward {
+  padding: 1px 10px 1px 6px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-gold-soft);
+  color: var(--ho-gold-ink);
+  font-weight: 900;
+}
+#game-root #modal-body .pc-hunt {
+  flex: none;
+  min-height: 40px;
+  padding: 2px 18px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-mint);
+  box-shadow: 0 2px 0 var(--ho-ink);
+  color: var(--ho-ink);
+  font: 900 var(--fs-xs) / 1.1 var(--font);
+  text-shadow: none;
+}
+@media (hover: hover) {
+  #game-root #modal-body .pc-hunt:hover { background: var(--ho-mint-hi); }
+}
+#game-root #modal-body .pc-hunt:active { translate: 0 2px; box-shadow: none; }
+
+/* The Slayer Master (ui.js openSlayerMaster): the tally as a small pill,
+   the bonuses' figures in petrol. */
+#game-root #modal-body .slayer-stats {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 1px 12px;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 1em;
+  background: var(--ho-cream);
+  color: var(--ho-ink);
+  opacity: 1;
+  font-weight: 800;
+  line-height: 1.35;
+}
+@media (max-width: 540px) {
+  #game-root #modal-body .slayer-stats { font-size: var(--fs-cap); }
+}
+#game-root #modal-body .slayer-stats b { color: var(--ho-gold-ink); }
+#game-root #modal-body .slayer-buffs > b { font-weight: 900; }
+#game-root #modal-body .slayer-buffs li b { color: var(--ho-petrol); }
+
+/* ==================== The boss and target card (bossbar.js) ==================== */
+/* Petrol, with an ink edge; the portrait on a cream tile; the level a small
+   pill coloured by how hard the foe is for you (mint, gold, rose); the
+   encounter instruction a cream, mint or gold pill. Red stays on the life
+   bar alone. */
+#game-root #boss-bar {
+  border: 2px solid var(--ho-ink);
+  border-radius: calc(12px * var(--boss-card-scale, 1));
+  background: var(--ho-strip);
+  box-shadow: var(--ho-shadow);
+  color: var(--ho-cream);
+}
+#game-root #boss-bar.warn {
+  animation-name: hoBossWarn;
+  box-shadow: 0 0 0 3px var(--ho-gold), var(--ho-shadow);
+}
+@keyframes hoBossWarn {
+  from { box-shadow: 0 0 0 0 rgb(245 196 81 / 0%), var(--ho-shadow); }
+  to { box-shadow: 0 0 0 4px rgb(245 196 81 / 85%), var(--ho-shadow); }
+}
+/* Enraged: the name and portrait pulse gold, not red. */
+#game-root #boss-bar.enraged #boss-bar-name { animation-name: hoRageName; }
+#game-root #boss-bar.enraged #boss-bar-portrait { animation-name: hoRage; }
+@keyframes hoRageName {
+  0%, 100% { text-shadow: none; transform: scale(1); }
+  50% { text-shadow: 0 0 10px rgb(245 196 81 / 85%); transform: scale(1.04); }
+}
+@keyframes hoRage {
+  from { box-shadow: 0 2px 0 rgb(20 32 43 / 35%), 0 0 0 0 rgb(245 196 81 / 60%); }
+  to { box-shadow: 0 2px 0 rgb(20 32 43 / 35%), 0 0 14px 5px rgb(245 196 81 / 70%); }
+}
+body.reduce-motion #game-root #boss-bar:is(.warn, .enraged),
+body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-portrait) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #game-root #boss-bar:is(.warn, .enraged),
+  #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-portrait) { animation: none; }
+}
+#game-root #boss-bar #boss-bar-name { color: var(--ho-cream); }
+#game-root #boss-bar:is(.champion, .warn, .enraged) #boss-bar-name { color: var(--ho-gold); }
+#game-root #boss-bar #boss-bar-name .bb-lvl {
+  align-self: center;
+  padding: 0 .5em;
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-cream-hi);
+  color: var(--ho-ink);
+  font-weight: 900;
+  line-height: 1.3;
+}
+#game-root #boss-bar.threat-easy #boss-bar-name .bb-lvl { background: var(--ho-mint); }
+#game-root #boss-bar.threat-even #boss-bar-name .bb-lvl { background: var(--ho-gold); }
+#game-root #boss-bar.threat-danger #boss-bar-name .bb-lvl { background: var(--ho-rose-soft); color: var(--ho-rose); }
+
+/* The portrait (and a boss healer's beside it): a cream tile, the foe's
+   rank told by its crown badge rather than a coloured frame. */
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) {
+  border: 2px solid var(--ho-ink);
+  border-radius: calc(10px * var(--boss-card-scale, 1));
+  background: var(--ho-cream-hi);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 35%);
+}
+#game-root #boss-bar #boss-bar-portrait[data-foe-kind="champion"] { background: var(--ho-gold-soft); }
+#game-root #boss-bar [data-foe-kind]::after { content: none; }
+
+/* Life: an ink-edged track; the fill stays red for a boss (green for a
+   common foe, gold for a champion), a shade brighter to read on petrol. */
+#game-root #boss-bar #boss-bar-track { border: 1.5px solid var(--ho-ink); background: var(--ho-track); }
+#game-root #boss-bar #boss-bar-fill { background: linear-gradient(180deg, #e2675c, #b0413b); }
+#game-root #boss-bar.normal #boss-bar-fill { background: linear-gradient(180deg, #8ad9a8, #4fae78); }
+#game-root #boss-bar.champion #boss-bar-fill { background: linear-gradient(180deg, #f8d27a, #d49a2a); }
+#game-root #boss-bar #boss-bar-life { color: var(--ho-cream-hi); text-shadow: 0 1px 2px var(--ho-ink); }
+#game-root #boss-bar #boss-bar-cast { background: var(--ho-track); box-shadow: inset 0 0 0 1px var(--ho-ink); }
+#game-root #boss-bar #boss-bar-cast i { background: linear-gradient(90deg, var(--ho-mint-hi), var(--ho-mint)); }
+#game-root #boss-bar #boss-bar-info { color: #d4e6df; }
+#game-root #boss-bar #boss-bar-race { color: #e6efe9; }
+
+/* What to do now: mint to step in or strike, gold to get away, cream for
+   the rest (healers, an interrupt). */
+#game-root #boss-bar #boss-bar-action {
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 10px;
+  background: var(--ho-cream-hi);
+  box-shadow: 0 2px 0 var(--ho-ink);
+  color: var(--ho-ink);
+}
+#game-root #boss-bar #boss-bar-action:is(.mk-circle, .mk-exposed) { background: var(--ho-mint); }
+#game-root #boss-bar #boss-bar-action:is(.mk-heavy, .mk-hazard) { background: var(--ho-gold); }
+#game-root #boss-bar #boss-bar-action-timer { border-inline-start: 1.5px solid rgb(20 32 43 / 35%); }
+
+/* Its afflictions and a boss healer: small cream pills and a darker petrol tile. */
+#game-root #boss-bar .bb-debuffs:not(.hidden) {
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 999px;
+  background: var(--ho-cream-hi);
+  color: var(--ho-ink);
+}
+#game-root #boss-bar .bb-debuff-more { color: var(--ho-gold-ink); }
+#game-root #boss-bar #boss-bar-target:not(.hidden) {
+  border: 1.5px solid var(--ho-ink);
+  border-radius: 10px;
+  background: rgb(16 41 44 / 60%);
+}
+#game-root #boss-bar #boss-bar-target-role { color: var(--ho-mint); }
+#game-root #boss-bar #boss-bar-target-name { color: var(--ho-cream); }
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait, .bb-debuffs):focus-visible { outline: 3px solid var(--ho-mint); outline-offset: 2px; }
+
+/* The first quest's Objective card beside the boss card (a mouse): the card
+   is capped to the room left of it, and its one row squeezed the words to
+   "Your / first / ques / t". There the row takes two lines, the words whole
+   beside the arrow and Choose under them. */
+@media (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  body.boss-on #game-root #quest-tracker.starter-objective .trk-next {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 7px;
+  }
+  body.boss-on #game-root #quest-tracker.starter-objective .trk-next .trk-ic { grid-row: 1 / span 2; }
+  body.boss-on #game-root #quest-tracker.starter-objective .trk-next-text { grid-column: 2; overflow-wrap: normal; word-break: normal; }
+  body.boss-on #game-root #quest-tracker.starter-objective span.trk-go { grid-column: 2; justify-self: start; margin: 0; }
+}

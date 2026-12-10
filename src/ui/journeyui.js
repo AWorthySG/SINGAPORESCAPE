@@ -28,17 +28,22 @@ export function openFirstJourney(ui) {
     hint.textContent = j.phase === 'explore' ? 'Visit a district of your choice to earn 250 coins for future trips.'
       : 'Start with whichever sounds fun. You can leave this quest at any time.';
     body.appendChild(hint);
+    // Each way to start is a mint row (its name bold, what it means under
+    // it); leaving the quest is a plain cream one (hudoverlays.css).
     for (const [title, detail, choose] of choices) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'set-act';
-      button.textContent = `${title} · ${detail}`;
+      button.className = 'set-act jr-choice dlg-main';
+      const name = document.createElement('b'), line = document.createElement('span');
+      name.textContent = title;
+      line.textContent = detail;
+      button.append(name, line);
       button.addEventListener('click', () => { ui.closeModal(); choose(); });
       body.appendChild(button);
     }
     const skip = document.createElement('button');
     skip.type = 'button';
-    skip.className = 'set-act';
+    skip.className = 'set-act jr-choice';
     skip.textContent = 'Explore independently';
     skip.addEventListener('click', () => { skipFirstJourney(game); ui.closeModal(); });
     body.appendChild(skip);
