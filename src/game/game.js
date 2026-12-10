@@ -135,6 +135,16 @@ import { delegatedQuip, professionKillQuip } from './professionQuips.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
 import * as ClassEl from './classelements.js';   // the Priest's and the Zealot's own elements
+// How far a blow spreads past its target (ricochets, spreads, splashes, pierce),
+// in a file of their own so gearscore.js can read them without importing this one.
+import {
+  DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE,
+  FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_LEVELS, longbowPierceFoes,
+} from './areahits.js';
+export {
+  DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE,
+  FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_LEVELS, longbowPierceFoes,
+};
 import * as Culling from './culling.js';
 import { classPerks } from './classperks.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_TOP_LEVEL, lifePerkNoteAt, lifePerkTotals, lifePerkText } from './lifeperks.js';
@@ -268,13 +278,9 @@ export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 1000;
 const COIN_SKILL_MULT = 20;
 const PLAYER_STEP_MUL = 0.7;   // the player's base step time (see player.js)
 const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker than open ground
-export const DANCE_RICOCHET = 2;
 // Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
 const VOLLEY_MIN_BEATS = 0.05;
-export const RICOCHET_SHARE = 0.6;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
-// Thrown weapons that bounce on: extra foes and the share of the hit each takes.
-export const RICOCHET = { shuriken: { hits: 1, share: 0.6 }, chakram: { hits: 2, share: 0.45 } };
 // Sniper rifles fire only every 1.5s, but each round hits this many times as hard.
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
@@ -287,9 +293,6 @@ const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', '
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
-// Shortbows fire this many arrows a shot, each at this share of a full arrow's
-// damage: about half as much again as one arrow, for half the old reach.
-export const SHORTBOW_ARROWS = 3;
 // Wounds from blades: daggers poison, claws open bleeding wounds, and a censer's
 // spells set the foe they strike alight with holy fire. On a blow, `chance` to
 // add a stack dealing `share` of that hit on later attacks for `secs` seconds, up to
@@ -308,16 +311,11 @@ export const WOUNDS = {
 const woundDamage = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
 const WOUND_KINDS = Object.keys(WOUNDS);
 export const WOUND_BY_WEAPON = { dagger: 'poison', claws: 'bleed', censer: 'holyfire' };
-export const SHORTBOW_ARROW_DMG = 0.5;
 // Each spread also flings an extra arrow into up to SHORTBOW_FAN_FOES other foes
 // within SHORTBOW_FAN_TILES of the target, each at SHORTBOW_FAN_SHARE of a full
 // arrow; the target still takes the whole spread.
 export const SHORTBOW_FAN_TILES = 2;
-export const SHORTBOW_FAN_FOES = 2;
-export const SHORTBOW_FAN_SHARE = 0.3;
 const FISHER_SPLASH_TILES = 2;
-export const FISHER_SPLASH_FOES = 3;
-export const FISHER_SPLASH_SHARE = 0.4;
 // ...or this share of what killing the monster pays (3 XP per point of its
 // life), whichever is more, so dodging keeps pace with kill XP as you climb.
 export const DODGE_KILL_SHARE = 0.04;
@@ -357,10 +355,7 @@ const RIFLE_PIERCE_WIDTH = 1;
 // Only other monsters are hit, so single-target and boss damage is unchanged.
 // Sized so a Ranger clears a pack noticeably quicker than it did, but no
 // quicker than a shortbow Archer (a half share made it the faster of the two).
-export const LONGBOW_PIERCE_SHARE = 0.3;
 export const LONGBOW_PIERCE_TILES = 3, LONGBOW_PIERCE_WIDTH = 1;
-export const LONGBOW_PIERCE_LEVELS = [1, 40, 70];
-export const longbowPierceFoes = (ranged) => LONGBOW_PIERCE_LEVELS.filter((l) => ranged >= l).length;
 const CHAMPION_STACK_MULT = 1;
 // Good and evil in combat (see karmaCombat). The bonus grows through the three
 // alignment tiers (Kind-hearted / Virtuous / Paragon, Mischievous / Wicked / Villain).
