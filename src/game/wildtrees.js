@@ -34,6 +34,7 @@ import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
+import { TRAINING_SITE_IDS } from './trainingSites.js';
 
 export const WILD_SEED = 20261201;
 // Tree-like scenery you can't use: the Interact button beside one, or a tap
@@ -86,8 +87,9 @@ export function growWildTrees(game) {
   for (const o of world.objects) {
     const [fw, fd] = o.def.footprint || [1, 1];
     // Workshops, stalls, signs and set pieces get room to be walked up to; a
-    // gathering node or a plant needs only its neighbours left open.
-    const r = ['tree', 'rock', 'fishing', 'scenery'].includes(o.def.type) && !o.def.footprint ? 1 : 2;
+    // gathering node or a plant needs only its neighbours left open. (A
+    // training site's nodes keep two tiles clear of other skills' nodes.)
+    const r = ['tree', 'rock', 'fishing', 'scenery'].includes(o.def.type) && !o.def.footprint && !TRAINING_SITE_IDS.has(o.objId) ? 1 : 2;
     rect(crowd, o.x - r, o.y - fd + 1 - r, o.x + fw - 1 + r, o.y + r);
     for (const p of [o.gatheringOrigin, o.miningOrigin]) if (p) rect(crowd, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
   }

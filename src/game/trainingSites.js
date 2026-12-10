@@ -21,6 +21,8 @@ const SITES = [
   { id: 'ubin_grunter_run', region: 'Pulau Ubin', rect: [194, 76, 215, 92], anchor: [204, 84] },
   { id: 'changi_squid_run', region: 'Changi Coast', rect: [232, 4, 296, 96], anchor: [283, 69] },
 ];
+/** The training sites' node kinds (wildtrees.js keeps its trees two tiles off them, as these keep off other skills' nodes). */
+export const TRAINING_SITE_IDS = new Set(SITES.map((site) => site.id));
 
 function forEachTile([x0, y0, x1, y1], fn) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) fn(x, y);
@@ -68,11 +70,13 @@ export function installTrainingSites(game) {
   const yard = (x, y) => !!home && x >= home.x - 1 && x <= home.x + HOME_W + 1 && y >= home.y - 4 && y <= home.y + HOME_H + 3;
   const empty = (x, y) => x > 0 && x < width - 1 && y > 0 && y < mapHeight - 1 && !reserved.has(tile(x, y))
     && !world.objectAt(x, y) && !world.gatheringNodeAtOrigin(x, y) && !yard(x, y);
+  // (Old woodland counts as trees: wildtrees.js turns most of it into real ones.)
+  const skillOf = (o) => o.def.skill || (o.objId === 'forest_tree' ? 'woodcutting' : null);
   const spaced = (x, y, skill) => {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const other = world.objectAt(x + dx, y + dy);
       if (!other) continue;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1 || (other.def.skill && other.def.skill !== skill)) return false;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1 || (skillOf(other) && skillOf(other) !== skill)) return false;
     }
     return true;
   };
