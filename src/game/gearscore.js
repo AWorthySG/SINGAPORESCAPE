@@ -87,9 +87,10 @@ function stateKey(game) {
 
 /** Expected damage per attack beat with what you wear now (relative: an
  *  average hit is the same share of the max hit for every piece, so it is
- *  left out). Normal monsters and bosses count alike. */
-export function currentDps(game, purpose = 'legacy') {
-  if (purpose !== 'legacy' && !canAttack(game, game.combatMode())) return 0;
+ *  left out). Normal monsters and bosses count alike. (`slot`: the slot
+ *  being weighed, see outOfAttacks.) */
+export function currentDps(game, purpose = 'legacy', slot = null) {
+  if (outOfAttacks(game, purpose, slot)) return 0;
   let m = memo.get(game);
   if (!m || m.tick !== game.tickCount || m.vals.size > 2000) memo.set(game, m = { tick: game.tickCount, vals: new Map() });
   const key = `${purpose}|${stateKey(game)}`;
@@ -142,6 +143,14 @@ function handStats(game, mode, hand, context) {
     elitePassive: signaturePassiveBonus(signature.passive, { armour: context.armour, boss: true }),
   };
 }
+
+// A purpose counts a weapon you can't attack with (no runes, arrows or coins
+// for it) as dealing nothing, so Equip best leaves it in the bag. Your other
+// gear is still weighed by the damage it adds once you restock: with every hit
+// counted as 0, the sturdiest amulet and ring replaced a Wizard's magic ones
+// whenever the runes ran out. (No `slot`: the loadout as a whole, as for a hand.)
+const outOfAttacks = (game, purpose, slot = null) => purpose !== 'legacy'
+  && (!slot || slot === 'weapon' || slot === 'shield') && !canAttack(game, game.combatMode());
 
 /** Can this loadout take a normal attack? Guns can always fire plain shot. */
 function canAttack(game, mode) {
@@ -260,7 +269,7 @@ function itemTieScore(game, slot, id, q) {
 function scoreWorn(game, slot, id, q, purpose) {
   const eq = game.equipment;
   const w = eq.slots.weapon;
-  const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game, purpose);
+  const dps = slot === 'weapon' && (!w || getItem(w).tool) ? 0 : currentDps(game, purpose, slot);
   return damageScore(dps) + supportScore(eq.bonuses()) + itemTieScore(game, slot, id, q);
 }
 
@@ -270,15 +279,15 @@ function legalEnchantSets(id) {
   const key = pool.map(({ stat, value }) => `${stat}${value}`).join(',');
   if (enchantSets.has(key)) return enchantSets.get(key);
   const sets = [];
-  function choose(start, lines, bonus, powerLines) {
-    if (lines.length === MAX_ENCHANTS) { sets.push({ lines, bonus, powerLines }); return; }
+  function choose(start, lines, bonus, powerLines, bossLines) {
+    if (lines.length === MAX_ENCHANTS) { sets.push({ lines, bonus, powerLines, bossLines }); return; }
     for (let i = start; i < pool.length; i++) {
       const line = pool[i];
       const totals = { ...bonus, [line.stat]: (bonus[line.stat] || 0) + line.value };
-      choose(i, [...lines, line], totals, powerLines + Number(line.stat === 'atkPct' || line.stat === 'magPct'));
+      choose(i, [...lines, line], totals, powerLines + Number(line.stat === 'atkPct' || line.stat === 'magPct'), bossLines + Number(line.stat === 'bossDmg'));
     }
   }
-  choose(0, [], {}, 0);  // each multiset once, including repeats
+  choose(0, [], {}, 0, 0);  // each multiset once, including repeats
   enchantSets.set(key, sets);
   return sets;
 }
@@ -288,7 +297,7 @@ const potentialMemo = new WeakMap();
 function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false) {
   const eq = game.equipment;
   const mode = game.combatMode();
-  if (!eq.styleFits(id) || (purpose !== 'legacy' && !canAttack(game, mode))) return scoreWorn(game, slot, id, q, purpose);
+  if (!eq.styleFits(id) || outOfAttacks(game, purpose, slot)) return scoreWorn(game, slot, id, q, purpose);
   const context = damageContext(game, mode, purpose);
   const main = handStats(game, mode, 'main', context), dual = eq.isDualWielding();
   const off = dual ? handStats(game, mode, 'off', context) : null;
@@ -297,17 +306,24 @@ function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false
   const hits = [maxHitNow(game, target)];
   const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
   const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100, allies = allyShare(game);
+  // Against a boss, boss damage lines also go into the max hit before it is
+  // rounded, as in a fight. Multiplied onto the rounded hit, they misjudged
+  // close pieces at low levels: a level 70 Wizard wore its class pendant for
+  // bosses, though the Occult necklace deals more with its own best lines.
+  const bossHit = purpose === 'bosses';
   let best = -Infinity, bestLines;
-  for (const { lines, bonus, powerLines } of legalEnchantSets(id)) {
-    // Only the physical/magic damage lines change the uncritical max hit.
-    // Every count gets the combat code's actual rounded hit once.
-    if (!hits[powerLines]) {
-      enchants[id] = lines.filter(({ stat }) => stat === 'atkPct' || stat === 'magPct');
-      hits[powerLines] = maxHitNow(game, target);
+  for (const { lines, bonus, powerLines, bossLines } of legalEnchantSets(id)) {
+    // Only the physical/magic damage lines (and those boss lines) change the
+    // uncritical max hit. Every count gets the combat code's actual rounded hit once.
+    const n = powerLines * (MAX_ENCHANTS + 1) + (bossHit ? bossLines : 0);
+    if (!hits[n]) {
+      enchants[id] = lines.filter(({ stat }) => stat === 'atkPct' || stat === 'magPct' || (bossHit && stat === 'bossDmg'));
+      hits[n] = maxHitNow(game, target);
     }
-    const mh = hits[powerLines];
-    const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? bonus : null);
-    const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? bonus : null) : 0;
+    const mh = hits[n];
+    const blow = bossHit && bossLines ? { ...bonus, bossDmg: 0 } : bonus;   // (already in the hit)
+    const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? blow : null);
+    const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? blow : null) : 0;
     // Both hands share haste, even when only one gets the other lines.
     const dps = beats > 0 ? allies * (mainHit * packMain + offHit * packOff) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
     const score = damageScore(dps) + supportScore(total, bonus.lifesteal);
@@ -338,7 +354,7 @@ function projectUpgrades(game, slot, id, fn) {
  *  quality and glyphs, then restores the real refinement and enchantments. */
 export function fullyUpgradedScore(game, slot, id, q = null, purpose = 'legacy') {
   return tryOn(game, slot, id, q, () => projectUpgrades(game, slot, id, (enchants) => {
-    if (!enchants || (purpose !== 'legacy' && !canAttack(game, game.combatMode()))) return scoreWorn(game, slot, id, q, purpose);
+    if (!enchants || outOfAttacks(game, purpose, slot)) return scoreWorn(game, slot, id, q, purpose);
     let scores = potentialMemo.get(game);
     if (!scores || scores.size >= 2048) potentialMemo.set(game, scores = new Map());
     const key = `${purpose}|${slot}|${stateKey(game)}`;
@@ -353,7 +369,7 @@ export function fullyUpgradedScore(game, slot, id, q = null, purpose = 'legacy')
  *  let the main hand reconsider with the off-hand's chosen lines in place. */
 export function fullyUpgradedHandsScore(game, main, off, purpose) {
   return tryOn(game, 'weapon', main.id, main.q, () => tryOn(game, 'shield', off?.id, off?.q, () => {
-    if (purpose !== 'legacy' && !canAttack(game, game.combatMode())) return -Infinity;
+    if (outOfAttacks(game, purpose)) return -Infinity;
     if (!off) return fullyUpgradedScore(game, 'weapon', main.id, main.q, purpose);
     return projectUpgrades(game, 'weapon', main.id, (mainLines) => projectUpgrades(game, 'shield', off.id, (offLines) => {
       if (mainLines) bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose, true);

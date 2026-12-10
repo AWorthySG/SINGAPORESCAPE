@@ -13,9 +13,9 @@ import { glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
-import { pickGain, wouldWear, upgradeSlots, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
+import { GEAR_PURPOSES, pickGain, wouldWear, upgradeSlots, wornSnapshot, wornChanges } from '../src/game/bestpick.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
-import { fullyUpgradedScore } from '../src/game/gearscore.js';
+import { currentDps, fullyUpgradedScore } from '../src/game/gearscore.js';
 import { equipBestNoteHTML } from '../src/ui/whatnextui.js';
 import { bulkPicks, dismantleAll, salvageWarning } from '../src/game/salvage.js';
 
@@ -118,6 +118,26 @@ test('purpose gear avoids weapons without their ammo or runes', () => {
   wizard.equipBest('bosses');
   assert.equal(wizard.equipment.get('weapon'), 'air_staff');
   assert.equal(wizard.inventory.count('mind_rune'), 1);
+});
+
+test('out of runes, the jewellery is still weighed by the damage it adds, not by its Defence', () => {
+  // Every hit counted as 0 without runes, so the sturdiest amulet and ring
+  // (a melee one among them) replaced the Wizard's magic ones until it restocked.
+  const g = newGame('wizard');
+  g.inventory.clear();
+  g.equipment.set('amulet', 'occult_necklace');
+  g.equipment.set('ring', 'diamond_ring');
+  for (const id of ['ironwood_amulet', 'worthy_sigil', 'ironwood_ring']) g.inventory.add(id, 1);
+  assert.equal(currentDps(g, 'general'), 0, 'no runes: no spell to cast');
+  for (const purpose of GEAR_PURPOSES) assert.equal(upgradeSlots(g, purpose).size, 0, purpose);
+  assert.equal(g.equipBest(), 0);
+  assert.equal(g.equipment.get('amulet'), 'occult_necklace');
+  assert.equal(g.equipment.get('ring'), 'diamond_ring');
+  // An empty slot takes the magic amulet too.
+  g.equipment.clearSlot('amulet');
+  g.inventory.add('occult_necklace', 1);
+  g.equipBest('bosses');
+  assert.equal(g.equipment.get('amulet'), 'occult_necklace');
 });
 
 // (Recorded on main before the move. One pick changed since, on purpose: the

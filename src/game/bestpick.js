@@ -83,6 +83,13 @@ export function wouldWear(game, s, basis) {
   return wears(plan.gear, (slot) => plan.slots.has(slot));
 }
 
+/** Does the plan Equip best follows for `purpose` put on this very copy? The
+ *  What next card's Wear it presses the plain button ('general'). */
+export function planWears(game, s, purpose = 'general') {
+  const plan = purposeGearPlan(game, purpose);
+  return !!s && [...plan.slots].some((slot) => plan.gear[slot] && pieceKey(plan.gear[slot]) === pieceKey(s));
+}
+
 /** Equip armour one slot at a time, then choose both hands together for a
  *  dual wielder. That also makes the weapon freed by a swap available. */
 export function applyBestGear(game, purpose) {
