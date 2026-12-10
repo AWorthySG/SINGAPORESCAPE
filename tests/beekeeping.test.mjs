@@ -356,6 +356,7 @@ const TOOLS = { woodcutting: 'axe', mining: 'pickaxe' };
 function rate(skill, id, lvl, ticks, seed) {
   seedRandom(seed);
   const g = newGame();
+  g.jobClass = null;   // base rates: no class's gathering perk (a melee class mines and chops half as fast again)
   setLevel(g, skill, lvl);
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   g.inventory.add(toolId(TOOLS[skill], tier), 1);

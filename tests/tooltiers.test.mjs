@@ -133,6 +133,7 @@ test('a tool your level is too low for does nothing: you are told what you need'
 // Rolls of a gathering action over `ticks` ticks, standing beside a node, with tool `id`.
 function rollsWith(id, type, tag, skill, ticks = 600) {
   const g = newGame();
+  g.jobClass = null;   // the tool's own speed: no class's gathering perk (a melee class mines and chops half as fast again)
   only(g, id);
   setLevel(g, skill, EMPYREAN_LEVEL);
   const p = g.player;

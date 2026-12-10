@@ -91,6 +91,10 @@ const PERFECT = 1 + 0.08 * 0.5;
 /** A character at `lvl` in every life skill, carrying the best tool of each kind it can use. */
 export function playerAt(lvl, seed) {
   const g = freshGame('corsair', seed);
+  // ...with no class's perks: a melee class mines and chops half as fast again,
+  // a ranged one traps faster, and each has a life-skill specialty. Those sit on
+  // top of the base rates these figures weigh against each other.
+  g.jobClass = null;
   g.npcs = [];
   for (const s of [...MAKE, ...SUPPLY, 'herblore', 'firemaking']) g.skills.xp[s] = xpForLevel(lvl);
   clearBag(g);

@@ -41,6 +41,7 @@ const TOOLS = { fishing: ['rod', 'harpoon', 'net', 'lobster_pot'], woodcutting: 
 function rate(skill, id, lvl, ticks, seed) {
   seedRandom(seed);
   const g = newGame();
+  g.jobClass = null;   // base rates: no class's gathering perk (a melee class mines and chops half as fast again)
   g.skills.xp[skill] = xpForLevel(lvl);
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   for (const tag of TOOLS[skill]) g.inventory.add(toolId(tag, tier), 1);
