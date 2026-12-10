@@ -390,7 +390,6 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
     width: auto;
     max-width: none;
   }
-  #game-root.life-active #centre-hud #hp-bar { right: var(--hud-right); }
   #game-root #centre-hud #combat-resources {
     width: var(--pb-res-w);
     height: var(--pb-vit);
@@ -400,4 +399,193 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
     background: none;
     box-shadow: none;
   }
+}
+
+/* ---------- While gathering (the owner's second mock-up) ---------- */
+/* compacthud.js sets .life-active while you work a life skill out of a
+   fight: Faith and Special hide (hud.css), HP becomes a cream card with its
+   bar under the words, and the skills row gives way to three cream cards:
+   Auto (it reads "Gather" while Auto Gather runs), what you are doing (a mint
+   edge, the skill's icon, its name over the target and a status pill) and
+   Life skills. A fight brings the pill and gauges back. */
+#game-root {
+  --lc-h: 60px;         /* a card's height */
+  --lc-icon: 44px;      /* the mint circle round an icon */
+  --lc-skill: 14px;     /* "Woodcutting" */
+  --lc-target: 22px;    /* "Yew tree" */
+  --lc-status: 14px;    /* "Chopping…" */
+  --lc-name: 19px;      /* "Gather", "Life skills" */
+}
+/* HP as a card: heart and "HP" at the left, the amount at the right, the bar
+   under them; its sizes follow the pill's for each layout. */
+#game-root.life-active #centre-hud #hp-bar {
+  --card-v: calc(var(--vit-value) * .68);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: calc(var(--vit-h) * .08) 0;
+  padding: 0 calc(var(--vit-h) * .22);
+  border-radius: calc(var(--vit-h) * .3);
+  background: #fbf0de;
+}
+#game-root.life-active #centre-hud #hp-bar .hpb-heart {
+  width: calc(var(--card-v) * 1.15);
+  height: calc(var(--card-v) * 1.05);
+  margin-inline-end: calc(var(--card-v) * .3);
+  filter: drop-shadow(1.5px 0 0 var(--vit-ink)) drop-shadow(-1.5px 0 0 var(--vit-ink))
+    drop-shadow(0 1.5px 0 var(--vit-ink)) drop-shadow(0 -1.5px 0 var(--vit-ink));
+}
+#game-root.life-active #centre-hud #hp-bar .hpb-label { display: block; font-size: calc(var(--card-v) * .85); text-shadow: none; }
+#game-root.life-active #centre-hud #hp-bar .hpb-num { justify-self: end; font-size: var(--card-v); text-shadow: none; }
+#game-root.life-active #centre-hud #hp-bar.tight .hpb-label { display: none; }
+#game-root.life-active #centre-hud #hp-bar .hpb-ward { font-size: calc(var(--card-v) * .8); }
+#game-root.life-active #centre-hud #hp-bar .hpb-bar {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: calc(var(--vit-h) * .22);
+  border: 2px solid var(--vit-ink);
+  background: #3e5b5e;
+  box-shadow: none;
+}
+
+/* The three cards: cream, a navy edge and a soft shadow. */
+#game-root.life-active #ability-bar #auto-menu-btn,
+#game-root #life-actions :is(#life-current, #life-choose) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: auto;
+  height: var(--lc-h);
+  min-height: 0;
+  padding: 0 calc(var(--lc-h) * .24) 0 calc(var(--lc-h) * .1);
+  gap: calc(var(--lc-h) * .14);
+  border: 2px solid var(--vit-ink);
+  border-radius: calc(var(--lc-h) * .34);
+  background: #fbf0de;
+  color: var(--vit-ink);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 25%), 0 6px 14px rgb(0 0 0 / 16%);
+  font: 900 var(--lc-name) / 1.05 var(--font);
+  text-align: start;
+  text-shadow: none;
+  white-space: nowrap;
+}
+#game-root.life-active #ability-bar #auto-menu-btn:is(:hover, [aria-expanded="true"], .running),
+#game-root #life-actions :is(#life-current, #life-choose):hover { background: #fff8ec; }
+#game-root.life-active #ability-bar #auto-menu-btn[aria-expanded="true"] { border-color: var(--hud-gold); }
+/* Auto: its mode's art in a mint circle, the mode's name and the chevron. */
+#game-root.life-active #ability-bar #auto-menu-btn .am-mark {
+  width: var(--lc-icon);
+  height: var(--lc-icon);
+  border-radius: 50%;
+  background: #bdf0cc;
+}
+#game-root.life-active #ability-bar #auto-menu-btn .am-mark .hud-control-art { width: 76%; height: 76%; }
+#game-root.life-active #ability-bar #auto-menu-btn .am-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vit-ink); font: 900 var(--lc-name) / 1.05 var(--font); }
+#game-root.life-active #ability-bar #auto-menu-btn .am-chevron { width: 7px; height: 7px; margin-inline-start: 2px; border-width: 3px 3px 0 0; color: var(--vit-ink); }
+/* What you are doing: the widest card, with a mint edge. */
+#game-root #life-actions #life-current {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-color: #7fdc9f;
+  box-shadow: 0 3px 0 #62c487, 0 6px 14px rgb(0 0 0 / 16%);
+}
+#game-root #life-current .lc-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--lc-icon);
+  height: var(--lc-icon);
+  border-radius: 50%;
+  background: #bdf0cc;
+}
+#game-root #life-current .lc-ic :is(img, svg) { width: 86%; height: 86%; }
+#game-root #life-current .lc-txt { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+#game-root #life-current :is(.lc-skill, .lc-target) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#game-root #life-current .lc-skill { color: #23805f; font: 800 var(--lc-skill) / 1.1 var(--font); }
+#game-root #life-current .lc-target { color: var(--vit-ink); font: 900 var(--lc-target) / 1.1 var(--font); }
+#game-root #life-current .lc-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  padding: .45em .9em;
+  border-radius: 999px;
+  background: #a8ebbf;
+  color: #17563a;
+  font: 800 var(--lc-status) / 1 var(--font);
+}
+#game-root #life-current .lc-status i { flex: none; width: .65em; height: .65em; border-radius: 50%; background: #1f6e47; }
+/* Life skills: an open book, the words on two lines and a chevron. */
+#game-root #life-actions #life-choose { flex: none; }
+#game-root #life-choose .lch-ic { flex: none; font-size: calc(var(--lc-icon) * .72); line-height: 1; }
+#game-root #life-choose .lch-txt { width: min-content; white-space: normal; }
+#game-root #life-choose .lch-chev { flex: none; width: 7px; height: 7px; margin-inline: 0 2px; border: solid currentColor; border-width: 3px 3px 0 0; transform: rotate(45deg); }
+
+/* Desktop: Auto's column grows to fit its card, the cards in one row. */
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root.life-active #centre-hud,
+  #game-root.life-active:has(#sidepanel:not(.collapsed)) #centre-hud,
+  #game-root.life-active:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  #game-root.life-active #centre-hud #auto-menu-btn { align-self: center; height: var(--lc-h); min-height: 0; }
+  #game-root #centre-hud #life-actions:not([hidden]) { align-items: center; gap: 10px; }
+}
+/* Smaller mouse windows. */
+@media (min-width: 541px) and (max-width: 1279px) and (hover: hover) and (pointer: fine),
+  (min-width: 541px) and (max-height: 600px) and (hover: hover) and (pointer: fine) {
+  #game-root { --lc-h: 46px; --lc-icon: 34px; --lc-skill: 11px; --lc-target: 16px; --lc-status: 11px; --lc-name: 15px; }
+  #game-root.life-active #centre-hud > #ability-bar { grid-template-columns: auto minmax(0, 1fr) minmax(110px, max-content); }
+  #game-root #centre-hud #life-actions:not([hidden]) { align-items: center; gap: 6px; }
+}
+@media (pointer: fine) and (max-width: 540px) {
+  #game-root { --lc-h: 40px; --lc-icon: 30px; --lc-skill: 10px; --lc-target: 14px; --lc-status: 10px; --lc-name: 13px; }
+  #game-root #life-actions:not([hidden]) { align-items: center; gap: 5px; }
+}
+/* Touch: 44px cards. The activity card stacks the target over its status
+   (the skill's icon names the skill); Life skills shows its book alone where
+   room is short. */
+@media (pointer: coarse) {
+  #game-root { --lc-h: 44px; --lc-icon: 32px; --lc-target: 15px; --lc-status: 11px; --lc-name: 16px; }
+  #game-root #life-actions:not([hidden]) { z-index: 26; align-items: center; gap: 6px; max-width: min(420px, 60dvw); }
+  #game-root #life-actions #life-current {
+    display: grid;
+    grid-template: "ic txt" auto "ic st" auto / var(--lc-icon) minmax(0, 1fr);
+    align-content: center;
+    gap: 2px 6px;
+    padding-inline: 4px 10px;
+  }
+  #game-root #life-current .lc-ic { grid-area: ic; }
+  #game-root #life-current .lc-txt { grid-area: txt; }
+  #game-root #life-current .lc-skill { display: none; }
+  #game-root #life-current .lc-status { grid-area: st; justify-self: start; padding: 2px 7px; }
+}
+/* Turned phones: the cards join the top row between the HP card and the ⋯
+   button (hud-touch.css places those). */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #game-root { --lc-h: var(--vit-h); --lc-icon: 30px; }
+  #game-root #life-actions:not([hidden]) {
+    inset: var(--hud-top) calc(var(--hud-nav-member-r) + 110px) auto calc(var(--hud-left) + min(236px, var(--hud-strip-width)) + 8px);
+    max-width: none;
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) and (max-width: 739px) {
+  #game-root #life-choose :is(.lch-txt, .lch-chev) { display: none; }
+}
+/* Upright phones: the bottom bar's top row holds a narrow HP card, the
+   activity card and the book. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root { --lc-h: var(--pb-vit); --pb-life-hp: 128px; }
+  #game-root.life-active #centre-hud #hp-bar { right: auto; width: var(--pb-life-hp); }
+  #game-root #life-actions:not([hidden]) {
+    inset: auto var(--hud-right) var(--pb-vit-b) calc(var(--hud-left) + var(--pb-life-hp) + 6px);
+    height: var(--pb-vit);
+    max-width: none;
+  }
+  #game-root #life-actions #life-choose { justify-content: center; width: 48px; padding: 0; }
+  #game-root #life-choose :is(.lch-txt, .lch-chev) { display: none; }
 }

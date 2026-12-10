@@ -5,6 +5,7 @@ import { setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
+import { skillIconSVG } from '../render/icons.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
@@ -46,6 +47,24 @@ export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
 
 const AUTO_LABELS = { battle: 'Battle', gather: 'Gather', quest: 'Quest', refine: 'Refine', enchant: 'Enchant' };
 const AUTO_TASKS = { battle: 'Auto Battle', gather: 'Auto Gather', quest: 'Auto Quest', refine: 'Auto Refine', enchant: 'Auto Enchant' };
+
+// The activity card's status verb for each life skill: the game's own
+// gathering verbs (GATHER_VERBS in game.js) without their "at", and the rest.
+const LIFE_VERBS = { woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishing', thieving: 'Stealing',
+  foraging: 'Foraging', hunter: 'Hunting', diving: 'Diving', archaeology: 'Digging', farming: 'Farming',
+  firemaking: 'Lighting fires', cooking: 'Cooking', smithing: 'Smithing', crafting: 'Crafting', agility: 'Running',
+  beekeeping: 'Tending', songbirds: 'Training', kampong_keeping: 'Tending', orchids: 'Growing', wau: 'Flying',
+  hawkering: 'Serving' };
+
+/** What the gathering card shows for `activity` (game.lifeActivity()): the
+ *  skill, what you are working on and how it is going: on the way there,
+ *  at it ("Chopping…"), or with Auto Gather between nodes, waiting. */
+export function lifeCardText(activity, { acting = true, walking = false } = {}) {
+  const verb = LIFE_VERBS[activity.skill] || 'Working';
+  const status = walking ? 'Walking…' : acting ? `${verb}…` : 'Waiting…';
+  const label = activity.target ? `${activity.name} · ${activity.target}` : activity.name;
+  return { skill: activity.skill, name: activity.name, target: activity.target || activity.name, status, label };
+}
 
 /** A short excerpt of the game's pickup and named drop messages. */
 export function lootExcerpt(text, cls) {
@@ -188,10 +207,26 @@ export class CompactHud {
     if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._auto?.focus({ preventScroll: true });
     setHidden(bar, !activity);
     root.classList.toggle('life-active', !!activity);
-    if (activity) {
-      const label = activity.target ? `${activity.name} · ${activity.target}` : activity.name;
-      setText(this._lifeCurrent, label);
-      setAttr(this._lifeCurrent, 'title', `${label} · open ${activity.name} guide`);
+    if (!activity) return;
+    // The card: the skill's icon, its name over what you are working on, and
+    // a status pill. Rebuilt only when one of those changes (this runs every tick).
+    const p = this.game.player;
+    const card = lifeCardText(activity, { acting: !!p?.action, walking: !!p?.action && p.path?.length > 0 });
+    const key = `${card.skill}|${card.target}|${card.status}`;
+    if (key === this._lifeKey) return;
+    this._lifeKey = key;
+    const el = this._lifeCurrent;
+    if (el.dataset.skill !== card.skill) {
+      el.dataset.skill = card.skill;
+      el.innerHTML = `<span class="lc-ic" aria-hidden="true">${skillIconSVG(card.skill, 40)}</span>`
+        + '<span class="lc-txt" aria-hidden="true"><small class="lc-skill"></small><b class="lc-target"></b></span>'
+        + '<span class="lc-status" aria-hidden="true"><i></i><span></span></span>';
+      this._lifeParts = { skill: el.querySelector('.lc-skill'), target: el.querySelector('.lc-target'), status: el.querySelector('.lc-status > span') };
     }
+    setText(this._lifeParts.skill, card.name);
+    setText(this._lifeParts.target, card.target);
+    setText(this._lifeParts.status, card.status);
+    setAttr(el, 'aria-label', `${card.label}, ${card.status} Open the ${card.name} guide`);
+    setAttr(el, 'title', `${card.label} · open ${card.name} guide`);
   }
 }

@@ -5,7 +5,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
+import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, lifeCardText, CompactHud, LOOT_PEEK_MS } from '../src/ui/compacthud.js';
 
 const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -121,6 +121,23 @@ test('routine loot is grouped without overriding a named drop or opening the log
   } finally {
     delete globalThis.document;
   }
+});
+
+test('the gathering card names the skill, the target and what you are doing', () => {
+  const yew = { skill: 'woodcutting', name: 'Woodcutting', target: 'Yew tree' };
+  assert.deepEqual(lifeCardText(yew), { skill: 'woodcutting', name: 'Woodcutting', target: 'Yew tree', status: 'Chopping…', label: 'Woodcutting · Yew tree' });
+  assert.equal(lifeCardText(yew, { walking: true }).status, 'Walking…', 'on the way to the tree');
+  assert.equal(lifeCardText(yew, { acting: false }).status, 'Waiting…', 'Auto Gather between nodes');
+  assert.equal(lifeCardText({ skill: 'mining', name: 'Mining', target: 'Tin rock' }).status, 'Mining…');
+  const none = lifeCardText({ skill: 'agility', name: 'Agility' });
+  assert.equal(none.target, 'Agility', 'no target: the skill fills the big line');
+  assert.equal(none.label, 'Agility');
+  // The markup: the Life skills card keeps its name for screen readers, and
+  // the styles scope the cream cards to the gathering state.
+  assert.match(html, /<button type="button" id="life-choose" title="Choose a life skill" aria-label="Life skills">/);
+  const vitals = readFileSync(new URL('../styles/vitals.css', import.meta.url), 'utf8');
+  assert.match(vitals, /#game-root\.life-active #centre-hud #hp-bar \{[^}]*display: grid;/, 'HP is a card while gathering');
+  assert.match(vitals, /#game-root\.life-active #ability-bar #auto-menu-btn,/, 'Auto joins the cards only while gathering');
 });
 
 test('headless: the compact HUD subscribes and its tick is harmless without a DOM', () => {
