@@ -3231,15 +3231,23 @@ export class UI {
       const lvl = L.level;
       const head = document.createElement('div');
       head.className = 'codex-head';
-      head.innerHTML = `<div class="codex-wis"><b>Wisdom ${lvl}</b><span>${formatNumber(Math.floor(L.xp))} xp · ${xpToNext(L.xp) > 0 ? formatNumber(xpToNext(L.xp)) + ' to next level' : 'maxed'}</span>` +
+      head.innerHTML = `<span class="codex-head-art">${playIconHTML('item-codex_quill', 38)}</span><div class="codex-wis"><b>Wisdom ${lvl}</b><span>${formatNumber(Math.floor(L.xp))} xp · ${xpToNext(L.xp) > 0 ? formatNumber(xpToNext(L.xp)) + ' to next level' : 'maxed'}</span>` +
         `<div class="codex-bar"><i style="width:${Math.round(levelProgress(L.xp) * 100)}%"></i></div></div>`;
       const mixed = document.createElement('button');
       mixed.className = 'wm-go'; mixed.textContent = 'Mixed revision';
       // Knowledge Strikes switch: boss specials pause for a question you can answer to interrupt them.
       const ks = document.createElement('button');
       ks.className = 'sg-auto codex-ks' + (g.knowledgeStrikes ? ' on' : '');
+      ks.setAttribute('role', 'switch');
+      ks.setAttribute('aria-label', 'Knowledge Strikes');
+      ks.setAttribute('aria-checked', String(g.knowledgeStrikes));
       ks.innerHTML = `<span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Knowledge Strikes</b> ${g.knowledgeStrikes ? 'On' : 'Off'}: answer a question to interrupt a boss's special move</span>`;
-      ks.addEventListener('click', () => { g.knowledgeStrikes = !g.knowledgeStrikes; render(body); });
+      ks.addEventListener('click', () => {
+        g.knowledgeStrikes = !g.knowledgeStrikes;
+        const hadFocus = document.activeElement === ks;
+        render(body);
+        if (hadFocus) body.querySelector('.codex-ks').focus({ preventScroll: true });
+      });
       mixed.addEventListener('click', () => this.openStudy({}));
       head.appendChild(mixed);
       body.appendChild(head);
@@ -3287,7 +3295,7 @@ export class UI {
       }
       for (const sb of SUBJECTS) {
         const h = document.createElement('div');
-        h.className = 'skill-group';
+        h.className = 'skill-group codex-subject';
         h.innerHTML = `${sb.name} <small>${L.masteredIn(sb.id)}/${TOPICS.filter((t) => t.subject === sb.id).length} mastered</small>`;
         body.appendChild(h);
         if (sb.id === 'econ') {

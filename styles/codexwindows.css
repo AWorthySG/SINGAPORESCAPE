@@ -342,7 +342,7 @@
 #game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4,
 #game-root #modal-body .ency-wrap :is(.ency-h3, .ency-h4),
 #game-root #modal-body .cp-wrap :is(.cp-ch > h3, .cp-see > h4, .cp-section-heading),
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group {
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -354,7 +354,7 @@
 #game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4::after,
 #game-root #modal-body .ency-wrap :is(.ency-h3, .ency-h4)::after,
 #game-root #modal-body .cp-wrap :is(.cp-ch > h3, .cp-see > h4, .cp-section-heading)::after,
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group::after {
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group)::after {
   content: "";
   flex: 1;
   min-width: 12px;
@@ -363,8 +363,8 @@
 #game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) .cx-sec > h4 { margin-bottom: 8px; }
 #game-root #modal-body .ency-wrap .ency-h4 { margin: 14px 0 8px; font-size: var(--fs-sm); }
 #game-root #modal-body :is(.cx-entry:not(.sgx-page), .ency-wrap) :is(.cx-sec > h4, .ency-h4) small { color: var(--cw-muted); font-weight: 700; }
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group { margin: 16px 1px 8px; font-size: var(--fs-sm); }
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group small {
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group) { margin: 16px 1px 8px; font-size: var(--fs-sm); }
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group) small {
   order: 1;
   margin: 0;
   padding: 0 10px;
@@ -376,8 +376,8 @@
   font-weight: 900;
   opacity: 1;
 }
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group::after { order: 2; }
-#game-root #modal-body > :is(.codex-head, .cl-head) ~ .skill-group .ui-ic { width: 1.3em; height: 1.3em; }
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group)::after { order: 2; }
+#game-root #modal-body > :is(.codex-subject, .cl-head ~ .skill-group) .ui-ic { width: 1.3em; height: 1.3em; }
 
 /* ---------- Text boxes and dropdowns: cream pills ---------- */
 #game-root #modal-body > .cx-search:not(.sgx-search),
@@ -1142,4 +1142,15 @@
   #game-root #modal-body .ency-chips .sgx-chip,
   #game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-chip,
   #game-root #modal-body .cx-filters:not(.sgx-bar) .cx-reset { min-height: 44px; }
+}
+
+#game-root #modal-body .codex-head-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 12px;
+  background: var(--cw-cream);
 }
