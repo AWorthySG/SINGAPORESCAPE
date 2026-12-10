@@ -27,7 +27,10 @@ export function allItemIds() {
   return _all;
 }
 
-export const ITEM_SHELVES = [{ id: 'all', name: 'All' }, ...RESOURCE_CATS];
+/** The item list's shelves: All, then the skill guide's resource kinds. Made
+ *  when asked for: skillguide.js sits in an import loop with this file
+ *  (through game.js), so RESOURCE_CATS may not be set yet on load. */
+export const itemShelves = () => [{ id: 'all', name: 'All' }, ...RESOURCE_CATS];
 
 /** The list's ids for a search, a shelf and a found filter ('all' | 'seen' | 'unseen'),
  *  found ones first.
