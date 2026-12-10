@@ -157,8 +157,11 @@ export const SECOND_SOCKET_LEVEL = 60;
 export const POWER_CAP = 16;
 export const GLYPH_FX = {
   // A blow sets a burn `chance` of the time, worth `share` x power of the blow,
-  // divided by `secs` per later hit (at most `stacks` burns at once).
-  ember: { chance: 0.2, share: 0.05, secs: 3, stacks: 4 },
+  // divided by `secs` per later hit (at most `stacks` burns at once). The share
+  // was 0.05 when a burn paid it once over its 3 seconds; paid on every later
+  // hit instead (#891) a full set added 61% to a level-300 long fight, against
+  // 39% before, so it is 0.02: about the old gain at levels 99 and 300.
+  ember: { chance: 0.2, share: 0.02, secs: 3, stacks: 4 },
   // A blow chills `chance` (+ `chancePer` x power) of the time for `ticks`
   // (+ power / 3) ticks; a blow on a chilled foe deals `brittle` x power more.
   frost: { chance: 0.12, chancePer: 0.01, chanceMax: 0.3, ticks: 2, brittle: 0.008 },
