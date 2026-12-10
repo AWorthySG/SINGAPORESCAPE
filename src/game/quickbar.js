@@ -19,14 +19,20 @@ import { nearOfferingShrine } from './salvage.js';
 import { nextJob } from './autoprocess.js';
 
 export const QB_SLOTS = 6;
-export const QB_DEFAULT = ['bank', 'quest', 'battle', 'eat', 'home', 'win:bossfinder'];
+// Next quest step, Eat and Teleport home are no longer defaults (the owner's
+// ask: no repeats): the objective card's Go, the food button and the Town
+// button already do them, and the dock doesn't draw them (src/ui/quickbar.js).
+// The other defaults keep their slots, so their Shift+digit is the same as on
+// an older bar.
+export const QB_DEFAULT = ['bank', null, 'battle', null, null, 'win:bossfinder'];
 // Defaults added after players had saved bars of their own. Each goes once into
 // a saved bar's first empty slot (a full bar is left as the player made it),
 // and is then remembered in game.quickbarSeen, so taking it off sticks.
 // The Boss Finder joined when the owner still couldn't find the bosses: it had
 // only been reachable through the Codex, the search or by editing the bar.
-// The Arena (PvP duels) joined when it opened.
-export const QB_LATER = ['home', 'win:bossfinder', 'win:arena'];
+// The Arena (PvP duels) joined when it opened. (Teleport home was one too, but
+// the dock no longer draws it: it would only fill a slot with nothing to see.)
+export const QB_LATER = ['win:bossfinder', 'win:arena'];
 
 const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best

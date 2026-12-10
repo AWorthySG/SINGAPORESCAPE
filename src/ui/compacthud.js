@@ -73,6 +73,19 @@ export function lifeCardText(activity, { acting = true, walking = false } = {}) 
   return { skill: activity.skill, name: activity.name, target: activity.target || activity.name, status, label };
 }
 
+/** Whether the player is in a fight (the gathering card hides then). */
+const inFight = (g) => (typeof g._inCombat === 'function' ? g._inCombat() : !!g.cine?.inFight);
+
+/** True while the gathering card already names where a trip is going ("Iron
+ *  rock · Walking…"): the route card under the minimap would only say it
+ *  again, so it stands down (ui.js renderRouteCard) and the card's own ×
+ *  cancels the trip instead. Other trips (quest travel, a bank run, a map
+ *  pin, an MRT or ferry leg) keep the route card. */
+export function routeOnLifeCard(game, route = game.travelDestination?.()) {
+  if (!route?.label || !game.player?.alive || inFight(game)) return false;
+  return game.lifeActivity?.()?.target === route.label;
+}
+
 /** A short excerpt of the game's pickup and named drop messages. */
 export function lootExcerpt(text, cls) {
   if (cls === 'combat' || typeof text !== 'string') return '';
@@ -97,7 +110,7 @@ export class CompactHud {
     this._autoKey = '';
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     this.game.bus.on('tick', () => this.tick());
-    for (const ev of ['autobattle', 'autogather', 'autoquest', 'auto-upgrades']) this.game.bus.on(ev, () => this.tick());
+    for (const ev of ['autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route']) this.game.bus.on(ev, () => this.tick());
   }
 
   onChat({ text, cls }) {
@@ -134,7 +147,7 @@ export class CompactHud {
     const root = this._root || (this._root = document.getElementById('game-root'));
     if (!root) return;
     // Out of a fight: an empty adrenaline bar has nothing to say.
-    const fighting = typeof g._inCombat === 'function' ? g._inCombat() : !!g.cine?.inFight;
+    const fighting = inFight(g);
     root.classList.toggle('calm', !fighting);
     this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
@@ -233,6 +246,8 @@ export class CompactHud {
         if (current) this.ui.openSkillGuide(current.skill);
       };
       bar.querySelector('#life-choose').onclick = () => this.ui.openLifeSkills?.();
+      this._lifeCancel = bar.querySelector('#life-cancel');
+      if (this._lifeCancel) this._lifeCancel.onclick = () => this.game.cancelManualTravel?.();
     }
     // If the player starts fighting while focusing a skill action, return
     // focus to the stable Auto pills before that action is hidden.
@@ -240,6 +255,12 @@ export class CompactHud {
     if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._autoHome()?.focus({ preventScroll: true });
     setHidden(bar, !activity);
     root.classList.toggle('life-active', !!activity);
+    // On the way to the card's target, the route card stands down: its ×
+    // (a trip you started, which Esc cancels too) moves onto this card.
+    const route = activity && this.game.travelDestination?.();
+    const cancel = !!route?.manualTravel && routeOnLifeCard(this.game, route);
+    if (this._lifeCancel && !cancel && this._lifeCancel.contains?.(document.activeElement)) this._lifeCurrent.focus?.({ preventScroll: true });
+    setHidden(this._lifeCancel, !cancel);
     if (!activity) return;
     // The card: the skill's icon, its name over what you are working on, and
     // a status pill. Rebuilt only when one of those changes (this runs every tick).

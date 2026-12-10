@@ -8,13 +8,15 @@
 // them as Quick actions, beside the minimap on touch. The Auto modes' slots
 // (battle, gather, quest) aren't drawn here: their switches live on the
 // activity card (compacthud.js), so a second Auto battle button would only be
-// a duplicate; their Shift+number still works. The actions live in
+// a duplicate; their Shift+number still works. Nor are Eat, Teleport home and
+// Next quest step (QB_ON_SCREEN), for the same reason. The actions live in
 // game/quickbar.js. The Life skills button opens a grid of every life skill:
-// one tap goes and starts it (game/quickbar.js startLifeSkill).
+// one tap goes and starts it (game/quickbar.js startLifeSkill). While the
+// gathering card shows, its own "Life skills ›" opens that grid, so the small
+// button stands down (styles/dock.css).
 import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
-import { quickUseChoice } from '../game/quickuse.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
 
@@ -45,6 +47,15 @@ export const slotKeyLabel = (i, bindings) => shortcutLabel(bindings, QUICK_SLOT_
  *  Battle / Gather / Quest pills already show (and toggle). */
 export const QB_ON_CARD = new Set(['battle', 'gather', 'autoquest']);
 
+/** The slots the bar leaves off because a button that is always on screen does
+ *  the same thing (the owner's ask: no repeats), with that button's name. A
+ *  saved bar keeps them, and their Shift+digit still runs them. */
+export const QB_ON_SCREEN = {
+  eat: 'the food button',   // quickUse, as F (hudease.js)
+  home: 'the Town button under the map',   // the town teleport, as K (lifeskillui.js)
+  quest: "the objective card's Go",   // questTravel on the tracked quest
+};
+
 /** True when a key press belongs to a text box, not the game. */
 export const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
@@ -59,9 +70,6 @@ export class QuickBar {
     ui.openLifeSkills ??= () => this.openLife();
     quickbarOf(this.game);
     for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest', 'shortcuts']) this.game.bus.on(ev, () => this.render());
-    // The bag changes many times a tick in a fight (every drop picked up): the
-    // Eat slot, which scans the whole bag, is worked out once per burst.
-    this.game.bus.on('inventory', () => (ui._coalesce ? ui._coalesce('quickbar', () => this.render()) : this.render()));
     if (typeof document === 'undefined') return;
     this.render();
   }
@@ -113,10 +121,8 @@ export class QuickBar {
     const el = this._mount();
     if (!el) return;
     const g = this.game, bar = quickbarOf(g);
-    // The Eat slot shows the food a tap would use, when you carry any.
-    const food = bar.includes('eat') ? quickUseChoice(g)?.id || '' : '';
     const bindings = g.shortcutBindings;
-    const sig = bar.join(',') + '|' + bar.map((k) => (QB_ACTIONS[k]?.on?.(g) ? 1 : 0)).join('') + '|' + food
+    const sig = bar.join(',') + '|' + bar.map((k) => (QB_ACTIONS[k]?.on?.(g) ? 1 : 0)).join('')
       + '|' + [...QUICK_SLOT_KEYS, 'Shift+G'].map((key) => shortcutLabel(bindings, key)).join(',');
     if (sig === this._sig) return;
     this._sig = sig;
@@ -136,14 +142,13 @@ export class QuickBar {
     let slots = '', shown = 0;
     bar.forEach((key, i) => {
       const a = QB_ACTIONS[key];
-      if (!a || QB_ON_CARD.has(key)) return;   // (its switch is on the activity card)
+      if (!a || QB_ON_CARD.has(key) || QB_ON_SCREEN[key]) return;   // (its switch is on the activity card; its button is on screen)
       const on = a.on ? a.on(g) : null;
-      const icon = key === 'eat' && food ? { item: food } : a.icon;
       const keyLabel = shortcutLabel(bindings, QUICK_SLOT_KEYS[i]);
       shown++;
       slots += `<button type="button" class="qb-btn qb-slot${on ? ' on' : ''}" data-slot="${i}" data-action="${esc(key)}"`
         + `${on !== null ? ` aria-pressed="${on}"` : ''} title="${esc(a.label)}${on !== null ? (on ? ' (on)' : ' (off)') : ''} (${keyLabel})" aria-label="${esc(a.label)}" aria-keyshortcuts="${keyLabel}">`
-        + `${qbIconHTML(icon)}${qbLabel(a.label)}<kbd class="qb-key" aria-hidden="true">${slotKeyLabel(i, bindings)}</kbd></button>`;
+        + `${qbIconHTML(a.icon)}${qbLabel(a.label)}<kbd class="qb-key" aria-hidden="true">${slotKeyLabel(i, bindings)}</kbd></button>`;
     });
     // On the dock the slots stand in two rows, as many columns as that takes.
     html += `<div class="qb-slots" role="group" aria-label="Quick slots" style="--qb-cols: ${Math.max(1, Math.ceil(shown / 2))}">${slots}</div>`;
@@ -178,9 +183,11 @@ export class QuickBar {
       + list.map(([k, label]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</optgroup>').join('');
     const draw = (body) => {
       const bar = quickbarOf(g);
-      body.innerHTML = '<div class="modal-hint">Pick what each slot does. One tap runs it; on a keyboard, Shift and the slot\'s number. Empty slots are hidden, and so are Auto battle, gather and quest: their switches are the pills on the Auto card (their Shift key still works).</div>'
+      body.innerHTML = '<div class="modal-hint">Pick what each slot does. One tap runs it; on a keyboard, Shift and the slot\'s number. Empty slots are hidden, and so are Auto battle, gather and quest: their switches are the pills on the Auto card. Eat best food, Teleport home and Next quest step are hidden too: they are already on screen as the food button, the Town button and the objective\'s Go. A hidden slot\'s Shift key still works.</div>'
         + '<div class="qb-edit-list">' + bar.map((key, i) => `<label class="qb-edit-row"><span class="qb-edit-ic">${qbIconHTML(QB_ACTIONS[key]?.icon, 28)}</span>`
-          + `<b>${i + 1}</b><select class="bank-search" data-slot="${i}" aria-label="Slot ${i + 1}">${options(key)}</select></label>`).join('') + '</div>'
+          + `<b>${i + 1}</b><select class="bank-search" data-slot="${i}" aria-label="Slot ${i + 1}">${options(key)}</select>`
+          + (QB_ON_SCREEN[key] ? `<small class="qb-edit-note">Already on screen as ${esc(QB_ON_SCREEN[key])}, so not drawn on the bar. ${slotKeyLabel(i, g.shortcutBindings)} still runs it.</small>` : '')
+          + '</label>').join('') + '</div>'
         + '<div class="dialogue-options"><button type="button" class="dialogue-option qb-reset">Back to the defaults</button></div>';
       body.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => { setQuickSlot(g, Number(s.dataset.slot), s.value || null); draw(body); }));
       body.querySelector('.qb-reset').addEventListener('click', () => { QB_DEFAULT.forEach((k, i) => setQuickSlot(g, i, k)); draw(body); });

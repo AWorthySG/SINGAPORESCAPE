@@ -218,6 +218,44 @@
 #quickbar .qb-pop :is(.qb-tools, .qb-slots) { display: contents; }
 #quickbar .qb-pop .qb-edit { order: 1; }
 
+/* ---------- No repeats while gathering ---------- */
+/* The gathering card's "Life skills ›" opens the same grid as the small Life
+   skills tool, so the tool stands down while the card shows, on the dock and
+   behind "⋯" alike (Shift+G still opens the grid). */
+#game-root.life-active #quickbar #qb-life { display: none; }
+/* On the way to the card's target the route card under the minimap stands
+   down (it would only repeat "Iron rock · Walking", compacthud.js), and its ×
+   moves here: a small round badge on the card's top-right corner that
+   cancels the trip, as Esc does. */
+#game-root #life-actions #life-cancel:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  margin: -8px 0 0 -22px;
+  padding: 0;
+  border: 2px solid var(--dk-ink);
+  border-radius: 50%;
+  background: var(--dk-cream-hi);
+  color: var(--dk-ink);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 25%);
+  font: 900 17px / 1 var(--font);
+  cursor: var(--cur-pointer);
+}
+#game-root #life-actions #life-cancel:hover { background: #ffe1d6; }
+#game-root #life-actions #life-cancel:focus-visible { outline: 2px solid var(--hud-gold, #d6b47d); outline-offset: 2px; }
+/* A finger needs more than the badge: the target reaches a little past it. */
+@media (pointer: coarse) {
+  #game-root #life-actions #life-cancel:not([hidden]) { width: 30px; height: 30px; margin: -10px 0 0 -20px; }
+  #game-root #life-actions #life-cancel::after { content: ""; position: absolute; inset: -8px; }
+}
+
 /* ---------- Mouse windows 541px and wider ---------- */
 /* The Auto card takes the dock's first column, "seg" (hud-desktop.css), and
    the pause chip floats just above the dock's top-left corner: the ability
