@@ -237,7 +237,7 @@ const professionRules = {
   startup_founder: ['Product-Market Fit', (i) => ['far', 7 - i % 3, 11 - i, 4]],
   personal_trainer: ['Progressive Overload', (i) => ['armoured', 30 - i * 2, 10 - Math.floor(i / 2), 2, 8 - i]],
   ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, resource }, job) =>
-    [id, [`${resource} Specialist`, (i, level) => ['foeHigh', 55 + job, level <= 70 ? 8 : 11, 2 + i, 2 + job % 3]]])),
+    [id, [`${resource} Specialist`, (i, level) => ['foeHigh', 55 + job, level <= 70 ? 8 : 11, 1 + i, 2 + job % 3]]])),
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
 const bossLevels = Object.fromEntries(SIG_BOSSES.map(([id, level]) => [id, level]));

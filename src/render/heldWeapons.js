@@ -234,6 +234,19 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
+    if (type === 'dagger') {
+      const aim = (off ? ch.strike2 : ch.strike) || 0;
+      const reach = (off ? ch.reach2 : ch.reach) || 0;
+      const trail = off ? opts.anim.trail2 : opts.anim.trail;
+      const jab = trail?.kind === 'line';
+      // Guard, extend and return at wrist height. The far hand crosses the
+      // body's centre before its point reaches the target.
+      const sweep = off ? -(ch.back || 0) : ch.sword || 0;
+      const x = side * 4.3 + aim * (off ? 13.5 : 2.7) + reach * (calm ? 0.58 : 0.8);
+      const y = 7.9 - aim * (jab ? 6.7 : 5.5) + (jab ? 0 : 2.9 * sweep);
+      const angle = jab ? aim * 0.63 : aim * 0.24 + 0.74 * sweep;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: aim, recoil: 0 };
+    }
     if (!off && type === 'barber_shears') {
       // Level the diagonal sticker before contact, then move the grip along
       // the thrust at one height until the shears start to lower again.

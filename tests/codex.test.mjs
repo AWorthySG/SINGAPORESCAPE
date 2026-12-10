@@ -195,7 +195,7 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
 
 test('matted Codex thumbnails have a placeholder while native lazy loading starts', () => {
   const row = codexRowHTML(freshGame(), 'drowned_admiral');
-  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">\?<\/span>/);
+  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true"><img[^>]*src="assets\/icons\/ui-lock\.webp"/);
   assert.match(row, /data-cutout-src="[^"]*drowned_admiral\.webp[^"]*" src="[^"]*drowned_admiral\.webp[^"]*"/);
   assert.match(row, /alt="Unknown creature" loading="lazy"/);
 });

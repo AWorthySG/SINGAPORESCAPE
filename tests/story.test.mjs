@@ -64,7 +64,7 @@ test('the story runs from Kampong Glam to the Celestial Peaks, every main story 
     }
     assert.ok(c.intro.length >= 2 && c.outro.length >= 1);
     const r = c.reward;
-    assert.ok(r.coins > 0 && ITEMS[r.item[0]] && r.item[1] > 0 && r.title && r.badge, `${c.id} has a full reward`);
+    assert.ok(r.coins > 0 && r.xp.combat > 0 && r.items.length > 0 && r.items.every(([id, qty]) => ITEMS[id] && qty > 0) && r.title && r.badge, `${c.id} has a full reward`);
   }
   assert.equal(new Set(CHAPTERS.map((c) => c.reward.title)).size, CHAPTERS.length, 'every title is different');
 });
@@ -96,7 +96,8 @@ test('a new game opens chapter 1; finishing its quests pays the reward, gives it
   ticks(g, 2);
   assert.ok(s.seen.has('ch1:intro'), 'the intro is told (in the chat, headlessly)');
   assert.equal(s.nextStep().quest, 'rq_kampong_glam', 'next: the first region line');
-  const coins = g.inventory.count('coins'), pots = g.inventory.count('healing_potion');
+  const coins = g.inventory.count('coins');
+  const before = new Map(CHAPTERS[0].reward.items.map(([id]) => [id, g.inventory.count(id)]));
   finish(g, ['rq_kampong_glam', 'rq_chinatown']);
   ticks(g, 2);
   assert.equal(s.ch, 0, 'not done until every quest is');
@@ -105,7 +106,7 @@ test('a new game opens chapter 1; finishing its quests pays the reward, gives it
   assert.equal(s.ch, 1);
   assert.ok(s.done.has('ch1'));
   assert.equal(g.inventory.count('coins') - coins, CHAPTERS[0].reward.coins);
-  assert.equal(g.inventory.count('healing_potion') - pots, 3);
+  for (const [id, qty] of CHAPTERS[0].reward.items) assert.equal(g.inventory.count(id) - before.get(id), qty, id);
   assert.ok(s.pages.has('story_ch1'), 'the chapter page');
   assert.deepEqual(s.titles(), ['Kampong Friend']);
   assert.match(banners.find((html) => html.includes('Chapter 1 complete!')) || '', /ui-story-ch1\.webp/);
@@ -113,6 +114,7 @@ test('a new game opens chapter 1; finishing its quests pays the reward, gives it
   assert.ok(s.seen.has('ch1:outro') && s.seen.has('ch2:intro'), 'outro, then the next intro');
   ticks(g, 3);
   assert.equal(g.inventory.count('coins') - coins, CHAPTERS[0].reward.coins, 'paid once');
+  for (const [id, qty] of CHAPTERS[0].reward.items) assert.equal(g.inventory.count(id) - before.get(id), qty, `${id} paid once`);
 });
 
 test('a region line played through for real closes its part of the chapter', () => {

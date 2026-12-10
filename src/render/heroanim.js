@@ -621,15 +621,15 @@ function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08 }) {
  *  The spear is lowered from its upright guard into the aim (guardIn) rather
  *  than flicking from upright to level in a frame. */
 function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07, lunge = 8,
-  trail = { kind: 'line', x0: 24, x1: 58, y: -5 } }) {
+  trail = { kind: 'line', x0: 24, x1: 58, y: -5 }, drive = 'in' }) {
   const f = hit + hold, r = Math.min(0.95, f + 0.3);
   return { trail, tween: 0.25, guardIn: true, hits: [hit], tracks: {
     arc: T([[0, 0], [0.2, 1, 'io'], [draw, 1], [hit, 3, 'lin'], [f, 3], [r - 0.004, 4, 'io'], [r, 0, 'step'], [1, 0]]),
     strike: T([[0, 0], [0.1, 1], [0.82, 1], [1, 0]]),
-    reach: T([[0, 0], [0.12, -1], [draw, -pull, 'io'], [hit, reach, 'in'], [f, reach], [f + 0.1, reach * 0.8], [1, 0, 'io']]),
+    reach: T([[0, 0], [0.12, -1], [draw, -pull, 'io'], [hit, reach, drive], [f, reach], [f + 0.1, reach * 0.8], [1, 0, 'io']]),
     back: T([[0, 0], [draw, -0.15], [hit, 0.3, 'in'], [1, 0, 'io']]),
-    bx: T([[0, 0], [draw, -2.5, 'io'], [hit, lunge, 'in'], [hit + 0.035, lunge - 1.2, 'out'], [f + 0.05, lunge - 0.8], [1, 0, 'io']]),
-    lean: T([[0, 0], [draw, -0.1, 'io'], [hit, 0.16, 'in'], [f, 0.14], [1, 0, 'io']]),
+    bx: T([[0, 0], [draw, -2.5, 'io'], [hit, lunge, drive], [hit + 0.035, lunge - 1.2, 'out'], [f + 0.05, lunge - 0.8], [1, 0, 'io']]),
+    lean: T([[0, 0], [draw, -0.1, 'io'], [hit, 0.16, drive], [f, 0.14], [1, 0, 'io']]),
     crouch: T([[0, 0], [draw, 1.8, 'io'], [hit, 1.2, 'in'], [1, 0, 'io']]),
     squash: T([[0, 0], [draw, 0.06], [hit - 0.01, -0.08, 'in'], [hit + 0.03, 0.05, 'snap'], [0.8, 0], [1, 0]]),
     liftF: T([[0, 0], [draw, 0], [hit - 0.03, 2.5, 'out'], [hit, 0, 'in'], [1, 0]]),
@@ -719,7 +719,11 @@ Object.assign(CLIPS, {
   chop: swingClip({ w: 0.39, h: 0.49, wind: 0.8, swing: 1.6, reach: 2, hop: 0, arc: { kind: 'arc', cx: 12, cy: -16, r: 24, a0: -2.5, a1: 0.8 } }),
   // The katana's draw-cut: a low, still coil, then one long horizontal cut and a lunge.
   iai: swingClip({ w: 0.43, h: 0.52, wind: 0.95, swing: 1.5, lunge: 10, hop: 1, hold: 0.08, over: 0.2, arc: { kind: 'arc', cx: 10, cy: -14, r: 30, a0: -1.6, a1: 1.3 } }),
-  stab: swingClip({ w: 0.35, h: 0.43, wind: 0.3, swing: 1.2, reach: 5, lunge: 5, hop: 1, hold: 0.05, over: 0.06, arc: { kind: 'line', x0: 16, x1: 42, y: -12 } }),
+  // The short blade stays level on the draw and drive, then flicks across on the next attack.
+  stab: thrustClip({ draw: 0.28, hit: 0.43, pull: 3.5, reach: 9, hold: 0.04, lunge: 5, drive: 'io',
+    trail: { kind: 'line', x0: 19, x1: 43, y: -10 } }),
+  dagger_slash: swingClip({ w: 0.31, h: 0.39, wind: 0.88, swing: 1.62, reach: 3, lunge: 3, hop: 0, hold: 0.032, over: 0.17,
+    arc: { kind: 'arc', cx: 19, cy: -12, r: 19, a0: -1.9, a1: 1.25 } }),
   hook: swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, lunge: 4, hop: 1, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
   // The everyday weapons hold their wind-up and strike in a flash like the rest:
@@ -817,13 +821,13 @@ const PROFESSION_ATTACK_CLIPS = {
 // coils while the other cuts, a real left-right flurry. Every dual weapon
 // kind has two clips, played in turn.
 /** One hand's blow: coil from c, held to w, land at h, hold, back to guard by r. */
-function blow(c, w, h, r, { wind = 0.5, swing = 1.4, reach = 5, hold = 0.05, over = 0.14 } = {}) {
+function blow(c, w, h, r, { wind = 0.5, swing = 1.4, reach = 5, hold = 0.05, over = 0.14, drive = 'in' } = {}) {
   const f = h + hold, o = Math.min(r - 0.06, f + 0.08);
   return {
     at: h,
-    rot: [[c, -wind * 0.85, 'out'], [w, -wind, 'io'], [h, swing, 'in'], [f, swing * 0.97, 'lin'], [r, 0, 'io']],
+    rot: [[c, -wind * 0.85, 'out'], [w, -wind, 'io'], [h, swing, drive], [f, swing * 0.97, 'lin'], [r, 0, 'io']],
     swap: [[h - 0.04, 0, 'lin'], [h - 0.015, 1], [f + 0.05, 1], [r - 0.03, 0]],
-    reach: [[c, -1.5], [w, -2], [h, reach, 'in'], [f, reach * 0.95], [r, 0, 'io']],
+    reach: [[c, -1.5], [w, -2], [h, reach, drive], [f, reach * 0.95], [r, 0, 'io']],
     arc: [[c, 0.85, 'out'], [w, 1, 'io'], [h, 3, 'lin'], [f, 3, 'lin'], [r - 0.004, 4, 'io'], [r, 0, 'step']],
     whip: [[f, 0, 'lin'], [o, over, 'out'], [r - 0.01, 0, 'io']],
     smear: [[w, 0, 'lin'], [h, 1, 'in'], [f + 0.02, 0.5], [o + 0.03, 0]],
@@ -859,14 +863,18 @@ function lunges(hits, { push = 4, lean = 0.14, hop = 0 } = {}) {
 const trailAt = (h, hold = 0.06) => T([[0, 0], [h - 0.1, 0, 'lin'], [h + hold + 0.06, 1, 'out'], [1, 1]]);
 const impacts = (...hits) => T([[0, 0], ...hits.flatMap((h) => [[h - 0.015, 0, 'lin'], [h, 1, 'snap'], [h + 0.05, 1], [h + 0.12, 0]]), [1, 0]]);
 Object.assign(CLIPS, {
-  // Daggers, A: quick alternating stabs, the main hand then the off hand.
-  stab_dual: dualClip([blow(0.12, 0.33, 0.41, 0.66, { wind: 0.4, swing: 1.25, reach: 6 })], [blow(0.42, 0.61, 0.69, 0.94, { wind: 0.35, swing: 1.45, reach: 6 })],
-    { ...lunges([0.41, 0.69]), impact: impacts(0.41, 0.69) },
-    { trail: { kind: 'line', x0: 16, x1: 44, y: -12 }, trail2: { kind: 'line', x0: 12, x1: 40, y: -6 } }),
-  // Daggers, B: both blades raised crossed and held, then a cross-cut through the foe.
-  cross_dual: dualClip([blow(0.14, 0.38, 0.46, 0.8, { wind: 0.9, swing: 1.6, reach: 5, hold: 0.08 })], [blow(0.14, 0.4, 0.48, 0.82, { wind: 0.9, swing: 1.6, reach: 4, hold: 0.08 })],
-    { ...lunges([0.47], { push: 6, lean: 0.2, hop: 3 }), crouch: T([[0, 0], [0.2, 1.8, 'out'], [0.38, 2.2, 'io'], [0.47, -0.5, 'in'], [1, 0, 'io']]), impact: impacts(0.47) },
-    { trail: { kind: 'seg', x0: 14, y0: -32, x1: 42, y1: -2 }, trail2: { kind: 'seg', x0: 14, y0: -2, x1: 42, y1: -32 } }),
+  // The far hand winds up during the jab and cuts as the front blade retracts.
+  stab_dual: dualClip(
+    [blow(0.08, 0.24, 0.39, 0.66, { wind: 0.21, swing: 0.6, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
+    [blow(0.36, 0.55, 0.63, 0.94, { wind: 0.72, swing: 1.4, reach: 4, hold: 0.035 })],
+    { ...lunges([0.39, 0.63], { push: 4, lean: 0.12 }), impact: impacts(0.39, 0.63) },
+    { trail: { kind: 'line', x0: 18, x1: 43, y: -11 }, trail2: { kind: 'arc', cx: 16, cy: -11, r: 18, a0: 1.24, a1: -1.5 } }),
+  // A shallow front cut opens a line for the second dagger to lunge through.
+  cross_dual: dualClip(
+    [blow(0.08, 0.29, 0.37, 0.64, { wind: 0.83, swing: 1.56, reach: 4, hold: 0.032 })],
+    [blow(0.35, 0.51, 0.65, 0.95, { wind: 0.19, swing: 0.92, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
+    { ...lunges([0.37, 0.65], { push: 4, lean: 0.15 }), impact: impacts(0.37, 0.65) },
+    { trail: { kind: 'arc', cx: 17, cy: -14, r: 20, a0: -1.7, a1: 1.2 }, trail2: { kind: 'line', x0: 16, x1: 42, y: -7 } }),
   // Scimitars, A: a two-blade flurry, a main-hand slash then an off-hand
   // backslash, the off hand coiling while the main hand cuts.
   scim_dual: dualClip([blow(0.1, 0.33, 0.42, 0.68, { wind: 0.55, swing: 1.6, reach: 3 })], [blow(0.4, 0.61, 0.7, 0.95, { wind: 0.45, swing: 1.6, reach: 5 })],
@@ -1030,6 +1038,7 @@ export const DUAL_CLIPS = {
 export function weaponClipId(type, dualWield = false, variant = 0) {
   const pair = dualWield && DUAL_CLIPS[type];
   if (pair) return pair[variant % pair.length];
+  if (type === 'dagger' && variant % 2) return 'dagger_slash';
   return WEAPON_CLIP[type] || 'punch';
 }
 
