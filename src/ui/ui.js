@@ -4575,7 +4575,8 @@ export class UI {
     setText(el.specOrbVal, energy);
     orb.classList.toggle('armed', armed);
     orb.classList.toggle('disabled', !spec);
-    orb.style.setProperty('--fill', Math.max(0, Math.min(1, energy / 100)).toFixed(3));
+    const fill = Math.max(0, Math.min(1, energy / 100)).toFixed(3);   // the bar's width (vitals.css), written on a change
+    if (orb.style.getPropertyValue?.('--fill') !== fill) orb.style.setProperty('--fill', fill);
     orb.setAttribute('aria-pressed', String(armed));
     const name = spec ? `Special · ${spec.name} (${spec.cost}% energy)` : 'Special attack';
     const action = armed ? 'Tap or press Q to disarm.' : 'Tap or press Q to arm for your next attack.';
