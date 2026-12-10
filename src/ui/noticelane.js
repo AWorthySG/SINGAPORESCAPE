@@ -5,7 +5,7 @@
 // itself is in notices.js; this draws it. Headless (the tests) it keeps the
 // queue and draws nothing.
 import { NoticeQueue } from './notices.js';
-import { glyphArtHTML } from '../render/icons.js';
+import { glyphArtHTML, playIconHTML } from '../render/icons.js';
 import { motionOff, bump } from './motion.js';
 
 // Compact lane: one line on screen at a time. While others wait behind it the
@@ -72,9 +72,15 @@ export class NoticeLane {
     this._pausedAt = null;
   }
 
-  /** Show a note. `n`: { html, kind ('banner' | 'tip' | 'note'), tag, key, ttl, priority }. */
+  /** Show a note. `n`: { html (or plain `text`), kind ('banner' | 'tip' | 'note'),
+   *  tag, key, ttl, priority, icon (the painted chip: an assets/icons name) }.
+   *  A note with no words and no picture is not shown (null): one pushed as
+   *  { text } without html once drew as an empty pill with only its "+3". */
   push(n) {
-    const item = this.queue.push(n, this.clock());
+    const html = noticeHTML(n);
+    if (!html) return null;
+    const item = this.queue.push({ ...n, html }, this.clock());
+    if (n.icon) item.icon = n.icon;
     this.renderSoon();
     return item;
   }
@@ -228,6 +234,44 @@ export class NoticeLane {
 }
 
 const ACT_BUTTON = /<button[^>]*class="[^"]*\bnl-act\b[^"]*"[^>]*>[\s\S]*?<\/button>/g;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wordsOf = (html) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** A note's words as HTML: its `html`, else its plain `text` escaped; '' when
+ *  it has neither words nor a picture to show. Pure, for the tests. */
+export function noticeHTML(n) {
+  const html = n?.html != null && n.html !== '' ? String(n.html) : n?.text != null ? esc(n.text) : '';
+  return wordsOf(html) || /<(img|svg)\b/i.test(html) ? html : '';
+}
+
+// The painted chip at the start of a card (the cream cards of December 2026):
+// the note's own `icon`, else one for its source (by key), else for its title.
+// Level-ups, awards and tips bring their own picture, as does a note that
+// starts with one (a world event's medallion).
+const CHIP_BY_KEY = [
+  [/^unlock:/, 'ui-skill_unlock'], [/^bosslesson:/, 'ui-attack'], [/^bossalert:/, 'ui-target'],
+  [/^bosszone:/, 'ui-monster-journal'], [/^resume-task/, 'ui-objective'], [/^(wear:|equipbest)/, 'tab-equipment'],
+  [/^depth-paused/, 'ui-settings'],
+];
+const CHIP_BY_TITLE = [
+  [/you are dead/i, 'ui-grave'], [/^(Wave |The shrine)/, 'ui-endless-gate'], [/^Golden hours/, 'ui-day'],
+  [/^Night hunt/, 'ui-night'], [/^(Slayer task|Task complete)/, 'ui-attack'], [/^Quest /, 'tab-quests'],
+  [/^(Treasure|Casket|Bounty|Daily)/, 'ui-daily'],
+];
+export function chipIcon(x) {
+  if (x.icon) return x.icon;
+  if (x.kind === 'tip' || x.kind === 'celebration') return null;
+  const key = String(x.key || '');
+  for (const [re, icon] of CHIP_BY_KEY) if (re.test(key)) return icon;
+  if (/^\s*(<span[^>]*>\s*)*<(img|svg)\b/i.test(x.html)) return null;
+  const title = wordsOf(x.html);
+  for (const [re, icon] of CHIP_BY_TITLE) if (re.test(title)) return icon;
+  return x.kind === 'banner' ? 'tab-achievements' : 'ui-report';
+}
+const chipHTML = (x) => {
+  const icon = chipIcon(x);
+  return icon ? `<span class="nl-chip" aria-hidden="true">${playIconHTML(icon, 20)}</span>` : '';
+};
 
 export function cardHTML(x, waiting = 0, mini = false) {
   const n = x.count > 1 ? `<span class="nl-count">&times;${x.count}</span>` : '';
@@ -247,7 +291,7 @@ export function cardHTML(x, waiting = 0, mini = false) {
   // view when the words are cut to one line.
   const acts = [];
   const words = x.html.replace(ACT_BUTTON, (b) => { acts.push(b); return ''; });
-  return `<div class="nl-card nl-${x.kind}" data-id="${x.id}" role="status"><div class="nl-text">${words}</div>${acts.join('')}${n}${more}</div>`;
+  return `<div class="nl-card nl-${x.kind}" data-id="${x.id}" role="status">${chipHTML(x)}<div class="nl-text">${words}</div>${acts.join('')}${n}${more}</div>`;
 }
 
 /** Which layout the lane follows: 'phone' (narrow, upright), 'flat' (a phone
