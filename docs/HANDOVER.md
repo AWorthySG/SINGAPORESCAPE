@@ -10,6 +10,80 @@ or function name has moved, search for it rather than guessing.
 
 ---
 
+## 0. Interface design work (start here for design)
+
+The interface was redesigned in December 2026 (PRs #961–#982). **Read
+`docs/DESIGN.md` first:** it covers the look (cream cards, petrol headers, mint
+actions, painted icons), which sheet styles what, and a step-by-step recipe for
+restyling an area. Use `tools/ux/windowshots.mjs` for before-and-after
+screenshots.
+
+These areas still need work, roughly in order of how much players see them.
+Each one can be its own small PR.
+
+1. **The activity log** (`#chatbox`, `#chat-tabs`; grouping in
+   `src/ui/activitylog.js`). It is the one big area not yet in the new look:
+   the tabs are white rectangles, and the chosen tab is navy underlined in
+   red. Codex's draft **#893** ("Balance the right-hand menu with the activity
+   log") also touches it. Ask the owner whether to finish or close #893 first.
+   Then restyle:
+   - the tabs as cream pills, with the chosen one petrol;
+   - the grouped rows as cream rows;
+   - Pin and Larger log as small cream pills.
+2. **The item right-click menu** (`#context-menu`, built in `ui.js`). It still
+   has the old dotted corners. Make it a cream card with a petrol head, mint-soft
+   hover rows and the window kit's focus ring.
+3. **The boss trophy exchange** (`src/ui/bossexchangeui.js`, inside a Collection
+   log page). It wasn't restyled because no test save reached it. Match
+   `styles/codexwindows.css`.
+4. **Knowledge Codex hooks** (`ui.js`, `openCodex`). It is styled with CSS
+   only. Three small markup hooks would finish it:
+   - a painted tile in `.codex-head`, like the other banners;
+   - a `codex-subject` class on the subject headings (today they are reached
+     with `.codex-head ~ .skill-group`);
+   - `role="switch"` and `aria-checked` on the Knowledge Strikes button.
+5. **Phone landscape in a fight.** The Objective card sits partly under the
+   joystick and the Quick actions row. This is the touch layout
+   (`hud-touch.css`, `dock.css`, `objectivecard.css`), not the card.
+6. **The shop's Compare pill on phones** sits on its own line under each item
+   card, which makes the list long. Fold it into the card's action row
+   (`styles/shopwindows.css`, `src/ui/tradeui.js`).
+7. **MRT line colours.** Every stop on the MRT list gets the same green line
+   pill, because stations carry no line data. Add a line id to each station,
+   then colour the pills by line (`styles/shopwindows.css`; the list is drawn
+   by `ui.js` `openTransport`).
+8. **The map's narrow side card** (desktop): "Ride MRT (30 coins)" and the
+   filter rows wrap to two lines (`styles/mapguides.css`).
+9. **Clean-up of dead styles: one PR, with before-and-after screenshots
+   showing nothing moved.**
+   - Remove the rules the redesign made dead:
+     - the old Auto menu (`#auto-menu-btn`, `.auto-row`, `#auto-battle-btn`) in
+       `main.css`, `compact.css`, `hud-touch.css`, `hud-panels.css` and
+       `vitals.css`;
+     - the first combat sheet, `styles/combat-panel.css`, now overridden by
+       `combatpanel.css`;
+     - the parts of `journal.css` that `journalpanel.css` overrides.
+   - Consider one shared token set (for example `--ui-*`) in place of the
+     per-sheet copies (`--wk-*`, `--oc-*`, `--jp-*`…).
+   - Remove the red `--aw-accent` outside windows, where it still colours a
+     few older controls.
+
+**Interface icons still to paint.** Each shows an emoji, or a borrowed
+painting, until its file arrives in `assets/icons/`. Add the file and it shows
+up, except where a step is noted. Prompts use the template in `docs/DESIGN.md`:
+
+| File | Where it shows | Subject for the prompt |
+|---|---|---|
+| `ui-account.webp` | Settings: Account section | a cute round mascot holding a little ID card with a heart on it |
+| `ui-gameplay.webp` | Settings: Gameplay section | a chunky pastel game pad with mint buttons and a small sparkle |
+| `ui-help.webp` | Settings: Help section | a friendly round question-mark bubble with a little smile |
+| `ui-perks.webp` | Combat tab: "Skills & perks" | an open storybook with a glowing star bookmark |
+| `ui-tip.webp` | Combat tab: tip line | a smiling light bulb with a tiny sparkle |
+| `ui-lock.webp` | Blessings: locked slots (today the open padlock, `ui-skill_unlock`) | a cute closed padlock with a tiny keyhole face. Point `blessingsui.js` at it. |
+| `ui-bounty.webp` | Objective card: bounty rows (today `ui-report`) | a little wanted poster with a paw print and a gold star. Point `ui.js` `renderTracker`'s bounty row at it. |
+| `ui-life-skills.webp` (replace) | Life skills buttons (today a trio composed from three skill mascots) | a cute round mascot with a little backpack holding an axe, a pickaxe and a fishing rod, a leaf and a small fish poking out of the pack |
+| `ui-quest-unknown.webp` | Journal and Objective card: quests in districts you haven't visited (today the scroll, `ui-auto-quest`) | a rolled quest scroll tied with a ribbon and a small question-mark wax seal. Point `questjournal.js` and `hudease.js` at it. |
+
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
 **Still to paint (part 3, reused pictures):** `docs/art-briefs/ART-DEC3-reused-art.md`:
@@ -119,11 +193,11 @@ Known gaps, none urgent. Each should be its own small PR with a test.
 
 ## 3. Open pull requests to settle (ask the owner)
 
-- **#626 [Codex] Fix quest choice progress for returning players:** ready,
-  waiting for the owner. Update it onto `main` and re-run CI before merging.
-- **#700 [Codex] Paint the Map and Town HUD buttons:** draft.
+- **#893 [Codex] Balance the right-hand menu with the activity log:** a draft
+  from early December. It touches the activity log, which is the next design
+  job (section 0, item 1). Ask the owner whether to finish or close it.
 - **#196 [Claude] Classes: weekly class raid and effort leaderboard (Vercel API):**
-  stale draft from October; ask the owner whether to close it.
+  a stale draft from October. Ask the owner whether to close it.
 
 ## 4. Publishing (the site is built, not copied)
 
@@ -162,7 +236,17 @@ and `index.html` / `sw.js` pointed at them. The source stays unbundled.
 ## 5. How the owner likes to work
 
 - The owner plays on a phone; check every visual change at phone size.
-- "Merge when done" means: get CI green on all 8 shards, squash-merge, confirm
+- **The owner wants speed (December 2026).** Run only the quick checks for
+  what you changed:
+  - `node --check` on touched JS;
+  - `node --test tests/css-balance.test.mjs`;
+  - the test files that cover your area.
+
+  Skip the full suite unless a change touches game rules. Skip the balance
+  tests (`npm run test:balance`, which is off by default). Merge as soon as
+  the work is done, and batch merges where sensible: every merge to `main` is
+  one Vercel build.
+- When a full check is wanted, "Merge when done" means: get CI green on all 8 shards, squash-merge, confirm
   the "Test & Deploy" run on `main` is green, then report back with a short
   plain-English checklist and a screenshot or two.
 - When a request needs new art, write a brief in `docs/art-briefs/` in the same

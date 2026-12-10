@@ -63,7 +63,9 @@ node serve.mjs --root _site   # serve that build (PORT=8981 node serve.mjs --roo
   code must fall back gracefully when `document` / `Image` are missing.
 - To check a change visually, run `npm start` and drive the page with Playwright
   (Chromium). The splash button is `#splash-enter`, then a class must be picked
-  (e.g. click `text=Rogue`). `window.game` is not exposed.
+  (e.g. click `text=Rogue`). `window.SS` exposes `{ game, ui, renderer,
+  movepad, title }` for scripted checks. `node tools/ux/windowshots.mjs <port>
+  <outdir> [desktop|phone]` screenshots every window (see `docs/DESIGN.md`).
 
 ## Code map
 
@@ -82,10 +84,10 @@ node serve.mjs --root _site   # serve that build (PORT=8981 node serve.mjs --roo
 | `src/render/sprites.js` | Sprites (~2.5k lines): creatures and their art registries, hero drawing and puppet animation, boss rigs, world-object art |
 | `src/render/icons.js` | Item, skill, prayer, spell, ability and tab icons (art registries + SVG fallbacks) |
 | `src/ui/ui.js` | All DOM UI (~2.1k lines): HUD, panels, dialogue, shops, bank, quest journal; listens on `game.bus` |
-| `styles/main.css` | All styling |
+| `styles/main.css` | Base styling. The December 2026 redesign sheets (`windowkit.css`, `dock.css`, `journalpanel.css` …) load after it and override it; `docs/DESIGN.md` says which sheet styles what |
 | `assets/` | `creatures/{species,bosses,hero,townsfolk}`, `icons/`, `items/` (older PNGs), `world/` |
 | `tests/` | `smoke`, `combat`, `movement`, `integration` (headless game scenarios), `render` (art lock-step checks) |
-| `docs/` | `HANDOVER.md` (the work queue), `art-briefs/` (the briefs the artist paints from, with wiring steps) |
+| `docs/` | `HANDOVER.md` (the work queue; section 0 is the design queue), `DESIGN.md` (the interface look and how to restyle an area), `art-briefs/` (the briefs the artist paints from, with wiring steps) |
 | `tools/unify_creatures.py` | Standardises new monster art (one border, common size, feet on the ground, gentle colour grade) |
 
 The game core talks to the UI through an event bus (`game.bus.emit('hp')` etc.);
@@ -206,3 +208,15 @@ settle, and how the owner likes to work.
   listed in README.md under "Art still drawn in code".
 - Auto battle and quest auto-travel ("Go" in the quest journal) were reworked
   recently; there are integration tests for both.
+- The interface was redesigned in December 2026 (PRs #961–#982) into one look:
+  - cream cards with navy ink edges;
+  - petrol headers;
+  - mint main actions;
+  - painted icons;
+  - red only for life bars.
+
+  The look covers the dock, every tab, every pop-up window, notices, dialogue
+  and the boss card. Each area has its own late-loading sheet, scoped under
+  `#game-root`. **Read `docs/DESIGN.md` before any UI work.** The open design
+  jobs, and the interface icons still to paint, are in `docs/HANDOVER.md`
+  section 0.

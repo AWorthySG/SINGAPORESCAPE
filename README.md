@@ -104,7 +104,8 @@ the in-game level-up interface fires when you advance.
 ```
 index.html            # canvas + HUD shell
 serve.mjs             # zero-dependency static server
-styles/main.css       # RuneScape-flavoured UI styling
+styles/               # main.css (base) + the December 2026 redesign sheets
+                      #   (see docs/DESIGN.md for which sheet styles what)
 src/
   config.js           # tuning constants (tile size, tick length, etc.)
   core/               # utils + event bus
@@ -117,6 +118,8 @@ src/
   ui/ui.js            # panels, chat, minimap, tooltips, context menus, modals
 tests/                # Node test suites
 docs/HANDOVER.md      # the work queue for the next agent (start here)
+docs/DESIGN.md        # the interface look and how to restyle an area
+tools/ux/             # windowshots.mjs: screenshot every window (design checks)
 docs/art-briefs/      # art briefs: prompts, target files and wiring steps
 ```
 
