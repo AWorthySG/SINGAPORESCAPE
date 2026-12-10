@@ -15,7 +15,7 @@ import { CROPS, CROP_ART, POTIONS } from './trades.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
-import { signatureWeapons } from './bossWeapons.js';
+import { signatureWeapons, isTopSigBoss, TOP_SIGNATURE_MULT } from './bossWeapons.js';
 import { signatureActiveFor } from './signatureActives.js';
 import { signaturePassiveFor } from './signaturePassives.js';
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
@@ -1386,6 +1386,10 @@ for (const [id, it] of Object.entries(RAW)) {
   const eq = it.equip;
   if (!eq || eq.slot !== 'weapon' || it.tool || !(TWO_HANDED_TYPES.has(eq.weaponType) || FREE_HAND_TYPES.has(eq.weaponType))) continue;
   const grip = gripBonus(_metalOf(id, eq), eq.combatType === 'ranged', QUIVER_BOW_TYPES.has(eq.weaponType));
+  // A top signature weapon's grip Ranged takes its multiplier too. Added plain,
+  // the quiver's share let a Mythic eternal cane or carbine outshoot it, and
+  // the top signature weapons must beat any eternal one (tests/ascended.test.mjs).
+  if (grip.ranged && it.signature && isTopSigBoss(it.signature.boss)) grip.ranged = Math.round(grip.ranged * TOP_SIGNATURE_MULT);
   const b = { ...eq.bonuses };
   for (const [k, v] of Object.entries(grip)) b[k] = (b[k] || 0) + v;
   eq.bonuses = b;
