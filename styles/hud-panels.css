@@ -1283,3 +1283,13 @@ body > #acct-overlay {
   }
   #game-root #hover-text { zoom: var(--hud-z); max-width: calc(min(420px * var(--hud-z), 50vw - 200px) / var(--hud-z)); }
 }
+/* Beside a boss or target card the objective card is narrow (its width is
+   capped to the space left of the card), and its name, fold arrow and Switch
+   button no longer fit on one line: "Objective" ran under the arrow. While a
+   card is up, Switch drops below the objective, so the header keeps the whole
+   width and nothing overlaps. */
+body.boss-on #game-root #quest-tracker {
+  grid-template: "title" auto "rows" minmax(0, 1fr) "more" auto / minmax(0, 1fr);
+}
+body.boss-on #game-root #quest-tracker .trk-more { justify-self: end; }
+body.boss-on #game-root #quest-tracker .trk-head { white-space: nowrap; }
