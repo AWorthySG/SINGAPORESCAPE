@@ -466,12 +466,11 @@
   text-overflow: clip;
 }
 #game-root #sidepanel #inventory-grid .inv-slot :is(.gear-up, .gear-down) {
-  inset: 2px 2px auto auto;
+  inset: 3px 3px auto auto;
   z-index: 2;
-  padding: 0 2px;
-  border-width: 1px;
-  font-size: 8.5px;
 }
+/* The mastery tag stops short of the sticker beside it. */
+#game-root #sidepanel #inventory-grid .inv-slot:has(> :is(.gear-up, .gear-down)) .up-badge { max-width: calc(100% - 34px); }
 #game-root #sidepanel #inventory-grid .inv-slot .qty {
   z-index: 3;
   padding: 0 3px;
@@ -1211,7 +1210,10 @@ body > #acct-overlay {
    tags at about a tenth (10-14px). */
 #game-root #sidepanel #inventory-grid .inv-slot { container-type: inline-size; }
 #game-root #sidepanel #inventory-grid .inv-slot .qty { font-size: clamp(13px, 14cqi, 20px); padding: 0 4px; line-height: 1.15; }
-#game-root #sidepanel #inventory-grid .inv-slot :is(.up-badge, .gear-up, .gear-down) { font-size: clamp(10px, 10cqi, 14px); }
+#game-root #sidepanel #inventory-grid .inv-slot .up-badge { font-size: clamp(10px, 10cqi, 14px); }
+/* The ▲ / ▼ sticker (gearcompare.css .gm-badge): a fixed size per square, about
+   a quarter of it, so it stays a corner mark however wide the bag is. */
+#game-root #sidepanel #inventory-grid .inv-slot :is(.gear-up, .gear-down) { --gm-size: clamp(18px, 24cqi, 24px); }
 /* Its mastery rank and refine level ("GM ★15") read as a bar along the foot of
    the slot, about a sixth of the slot's height (the owner couldn't read it). */
 #game-root #sidepanel #equipment-layout .equip-slot .up-badge {

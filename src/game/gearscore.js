@@ -153,7 +153,7 @@ const outOfAttacks = (game, purpose, slot = null) => purpose !== 'legacy'
   && (!slot || slot === 'weapon' || slot === 'shield') && !canAttack(game, game.combatMode());
 
 /** Can this loadout take a normal attack? Guns can always fire plain shot. */
-function canAttack(game, mode) {
+export function canAttack(game, mode) {
   const id = game.equipment.get('weapon');
   if (!id) return false;
   const weapon = getItem(id);

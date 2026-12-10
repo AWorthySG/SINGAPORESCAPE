@@ -151,29 +151,71 @@ body.menu-big #modal-body :is(.gc-piece-label, .gc-piece small, .gc-req li small
 }
 
 /* ---- At-a-glance markers (src/ui/gearmarkui.js, gearmark.js) ----
-   ▲ beats what you wear, ▼ is weaker. The bag already drew the ▲ (main.css
-   .inv-slot .gear-up); the bank and shop rows now draw both. A word goes with
-   the arrow in the tooltip, so colour is never the only sign. */
-.inv-slot .gear-down, .item-cell :is(.gear-up, .gear-down) {
-  position: absolute; right: 3px; bottom: 2px; font-size: var(--fs-xs); line-height: 1; font-weight: 900;
-  color: var(--aw-white); border: 1.5px solid var(--aw-ink); border-radius: 999px;
-  padding: 2px 3px 1px; pointer-events: none;
+   Up: Equip best would wear it in place of what you have on; down: it rates
+   it below. Each is a small round sticker in the A-Worthy style of the Combat
+   and Journal panels: a mint (up) or coral (down) disc, a navy ink edge, a white
+   rim, a little shadow and a chunky chevron drawn as SVG, so it looks the same
+   in every phone's font (the ▲ / ▼ glyphs were thin and plain). "No change" is
+   a cream disc with "=", another fighting style a sky disc with "⇄". A word
+   always goes with it in the tooltip, so colour is never the only sign. */
+.gm-badge {
+  --gm-size: 1.25em;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--gm-size);
+  height: var(--gm-size);
+  margin-right: .35em;
+  padding: 0;
+  border: 1.5px solid #14202b;
+  border-radius: 50%;
+  background: #fbf0de;
+  box-shadow: 0 0 0 1.5px #fffaf0, 0 1.5px 1px 1.5px rgb(20 32 43 / 28%);
+  line-height: 0;
+  vertical-align: -.28em;
+  pointer-events: none;
 }
-.item-cell .gear-up { background: var(--aw-grass); }
-.inv-slot .gear-down, .item-cell .gear-down { background: var(--aw-accent); }
+.gm-badge svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gm-badge.gm-up { background: #8fdcac; }
+.gm-badge.gm-down { background: #f6a596; }
+.gm-badge.gm-same { background: #fbf0de; }
+.gm-badge.gm-style { background: #a9d8f2; }
+/* Colour-blind friendly palette (Settings): blue for up, orange for down. */
+body.cb-safe .gm-badge.gm-up { background: #9cc9ec; }
+body.cb-safe .gm-badge.gm-down { background: #f3b27c; }
+/* In a slot's corner: a fixed size, so it never grows over the art's middle
+   or the quantity (top left), the quality and glyph pips (bottom left) or the
+   mastery tag (top left). */
+:is(.inv-slot, .item-cell) .gm-badge:is(.gear-up, .gear-down) {
+  --gm-size: 18px;
+  position: absolute;
+  inset: auto 3px 3px auto;
+  z-index: 2;
+  margin: 0;
+}
 /* Shop and bank rows: on the icon's own corner, clear of the name and price. */
 #game-root #modal-body .trade-item > .trade-icon { position: relative; }
-#game-root #modal-body .trade-item :is(.gear-up, .gear-down) { right: -7px; bottom: -6px; }
+#game-root #modal-body .trade-item .gm-badge:is(.gear-up, .gear-down) { --gm-size: 17px; inset: auto -6px -5px auto; }
+/* The tag beside the name in a tooltip or hold card: a cream pill with the badge. */
 #tooltip .gm-tag {
-  display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; vertical-align: 1px;
-  font-size: var(--fs-xs); font-weight: 900; color: var(--aw-white); border: 1.5px solid var(--aw-ink);
+  display: inline-flex; align-items: center; margin-left: 4px; padding: 1px 7px 1px 2px; border-radius: 999px;
+  vertical-align: 1px; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 900; color: #14202b; border: 1.5px solid #14202b; background: #fffaf0;
 }
-#tooltip .gm-tag.up { background: var(--aw-grass); }
-#tooltip .gm-tag.down { background: var(--aw-accent); }
+#tooltip .gm-tag .gm-badge { --gm-size: 1.35em; margin-right: .3em; box-shadow: none; }
+#tooltip .gm-tag.up { background: #e4f6ea; }
+#tooltip .gm-tag.down { background: #fde6e1; }
+#tooltip .gt-verdict { display: flex; align-items: center; }
+#tooltip .gt-deltas .gt-deltas-k { color: var(--aw-text-sec); font-weight: 800; }
+.ency-vs .gm-badge { --gm-size: 1.3em; }
+.ency-same { color: var(--aw-text-sec); }
 /* The comparison's one-tap Wear / Wield. */
 #modal-body .gc-equip {
   min-height: 44px; padding: 6px 12px; border: 1px solid #254b45; border-radius: 10px;
   background: #fffdf7; color: var(--menu-ink); font: 900 var(--fs-md) / 1.2 var(--font); cursor: var(--cur-pointer);
 }
 #modal-body .gc-equip.up { background: var(--aw-grass-deep); border-color: var(--aw-ink); color: #fffaf0; }
+#modal-body .gc-equip { display: inline-flex; align-items: center; justify-content: center; }
+#modal-body .gc-equip .gm-badge { --gm-size: 1.4em; margin-right: .45em; }
 #modal-body .gc-equip:focus-visible { outline: 2px solid #327468; outline-offset: 2px; }

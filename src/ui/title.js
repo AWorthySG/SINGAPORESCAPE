@@ -23,6 +23,7 @@ import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { TILE } from '../config.js';
 import { cosySkylineSvg, dressTitle } from './cosytitle.js';
+import { gearMarkIcon } from './gearmarkui.js';
 
 // ---------------- Painted art slots ----------------
 // Pictures that would lift the title and loading screens above the stand-ins
@@ -112,7 +113,7 @@ export const LOADING_TIPS = [
   'Press <b>T</b> (or tap <b>Auto</b>) and your hero hunts, eats and uses skills by itself.',
   'A gold-ringed <b>&#9733; Champion</b> is tougher than its kind, and drops better loot.',
   'Bosses mark the ground in <b>red</b> before a big hit: step out before it fills.',
-  'A green <b>&#9650;</b> on an item means it beats what you are wearing.',
+  `A green ${gearMarkIcon('up')} on an item means Equip best would wear it in place of yours.`,
   'Open a quest in the journal and press <b>Go</b> to walk straight to the next step.',
   'Every kill trains your gear\'s <b>mastery</b>; upgrade stones enchant it.',
   'Fish, cook, chop and mine between fights: every life skill level makes you a little stronger in a fight.',

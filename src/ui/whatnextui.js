@@ -8,6 +8,7 @@ import { firstJourneyGoal } from '../game/firstjourney.js';
 import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
 import { qualityName } from '../game/loot.js';
 import { refineTag } from '../game/refine.js';
+import { gearMarkIcon } from './gearmarkui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // A timer that never keeps Node (the headless tests) waiting; straight away without timers.
@@ -119,7 +120,7 @@ export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
     // only pieces that arrive while you play.
     if (!ui._wnUpReady) return;
     ui.lane?.push({ kind: 'note', key: `wear:${key}`, tag: 'wear', ttl: 9000, priority: 1,
-      html: `<b>&#9650; Base stats:</b> ${esc(qualityName(s.id, s.q || null))} is stronger. <button type="button" class="nl-act" data-act="wearbest">Wear it</button>` });
+      html: `${gearMarkIcon('up')}<b>Upgrade:</b> Equip best would wear ${esc(qualityName(s.id, s.q || null))}. <button type="button" class="nl-act" data-act="wearbest">Wear it</button>` });
   };
   // Equip best, from anywhere (the Gear bar, the quick bar, the tracker, a
   // note's Wear it): notes about pieces now worn are stale, the tracker's gear

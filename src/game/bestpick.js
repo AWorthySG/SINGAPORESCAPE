@@ -86,8 +86,63 @@ export function wouldWear(game, s, basis) {
 /** Does the plan Equip best follows for `purpose` put on this very copy? The
  *  What next card's Wear it presses the plain button ('general'). */
 export function planWears(game, s, purpose = 'general') {
-  const plan = purposeGearPlan(game, purpose);
-  return !!s && [...plan.slots].some((slot) => plan.gear[slot] && pieceKey(plan.gear[slot]) === pieceKey(s));
+  return planPutsOn(purposeGearPlan(game, purpose), s);
+}
+
+/** Equip best's plan for `purpose` (remembered; read it, don't change it):
+ *  { gear, slots }, the outfit it would leave you in and the slots it changes. */
+export const gearPlan = (game, purpose = 'general') => purposeGearPlan(game, purpose);
+/** Does that plan put on this very copy (`s`, { id, q })? */
+export const planPutsOn = (plan, s) => !!s && [...plan.slots].some((slot) => plan.gear[slot] && pieceKey(plan.gear[slot]) === pieceKey(s));
+
+/** The purpose Equip best's button is set to (the Gear tab keeps the one last
+ *  picked, ui.js _equipBestBar), else 'general', as the plain button plans. */
+export function equipBestPurpose(game) {
+  const purpose = game.ui?._equipBestPurpose;
+  return GEAR_PURPOSES.includes(purpose) ? purpose : 'general';
+}
+
+// Can `off` go in the off-hand beside the main hand `mainId`, as bestHands pairs them?
+const pairsWith = (cls, mainId, off) => !!off && !offhandBlocked(mainId, off.id, cls)
+  && (getItem(off.id).equip.slot !== 'weapon' || (canDualPair(mainId, off.id, cls) && !takesMainHand(cls, off.id, mainId)));
+
+/** Equip best's own verdict on one copy (`s`, { id, q }) against what you wear,
+ *  for `purpose`: the ▲ / ▼ on gear (gearmark.js). null when it never puts the
+ *  copy on (you can't wear it yet, a tool, an off-hand piece with no hand free
+ *  for it), else { gain, slots }: `slots` where it would take the worn piece's
+ *  place, `gain` how far it scores above it (< 0 below). Armour and jewellery
+ *  are weighed in their slot at full upgrades (selectPurposeGear). A hand is
+ *  weighed by the pair it makes with your other hand, in each hand it can go
+ *  in, against the pair you hold (bestHands), a higher tier breaking a tie as
+ *  there: a dagger weaker than a dual wielder's main hand can still beat its
+ *  off-hand. `worn` keeps the pair in hand's score between calls in a tick. */
+export function purposeGain(game, s, purpose = 'general', worn = {}) {
+  if (!s || !game._canEquipNow?.(s.id)) return null;
+  const piece = { id: s.id, q: s.q || null }, slot = getItem(s.id).equip.slot;
+  if (slot !== 'weapon' && slot !== 'shield') {
+    const gain = slotGain(game, piece, slot, 'potential', purpose);
+    return { gain, slots: gain > 0 ? [slot] : [] };
+  }
+  const eq = game.equipment, cls = game.jobClass, main = eq.get('weapon'), off = eq.get('shield');
+  const hands = { weapon: main ? { id: main, q: eq.qualityIn('weapon') } : null, shield: off ? { id: off, q: eq.qualityIn('shield') } : null };
+  const at = `${game.tickCount}|${purpose}|${main}:${hands.weapon?.q}|${off}:${hands.shield?.q}`;
+  if (worn.at !== at) {
+    Object.assign(worn, { at, score: main && !takesMainHand(cls, off, main)
+      ? fullyUpgradedHandsScore(game, hands.weapon, hands.shield, purpose) : -Infinity });
+  }
+  const rating = (m, o) => (m ? gearRating(m.id) : 0) + (o ? gearRating(o.id) : 0);
+  const slots = [];
+  let gain = null;
+  const weigh = (hand, m, o) => {
+    const score = pairedScore(game, m, o, purpose);
+    if (score === -Infinity) return;   // nothing to attack with (no runes, arrows or coins for it)
+    const g = worn.score === -Infinity ? Infinity : score - worn.score;
+    if (g > 0 || (g === 0 && rating(m, o) > rating(hands.weapon, hands.shield))) slots.push(hand);
+    if (gain === null || g > gain) gain = g;
+  };
+  if (slot === 'weapon') weigh('weapon', piece, pairsWith(cls, piece.id, hands.shield) ? hands.shield : null);
+  if (main && pairsWith(cls, main, piece)) weigh('shield', hands.weapon, piece);
+  return gain === null ? null : { gain, slots };
 }
 
 /** Equip armour one slot at a time, then choose both hands together for a

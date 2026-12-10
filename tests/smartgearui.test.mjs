@@ -386,7 +386,7 @@ test('ui.js hooks', () => {
   assert.match(src, /openImproveGear\(\) \{ openImprove\(this\); \}/);
   assert.match(src, /Reroll the offer \(uses a ward, \$\{wards\} left; wards also save ★10\+ refines\)/);
   assert.match(src, /class="ench-preview">On offer now: /);
-  assert.match(src, /Base stats: \$\{label\}/);
+  assert.match(src, /<div class="gt-verdict \$\{verdict\}">\$\{badge\}\$\{label\}<\/div>/);
   assert.match(src, /Equipping carries over/);
 });
 
@@ -416,7 +416,7 @@ test('Equip best says what went on, and puts away stale "Wear it" notes', async 
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(pushed.length, 1);
   assert.equal(pushed[0].tag, 'wear');
-  assert.match(pushed[0].html, /Base stats:<\/b> Starmetal sword is stronger/);
+  assert.match(pushed[0].html, /<b>Upgrade:<\/b> Equip best would wear Starmetal sword\./);
   ui.noticeAct('wearbest');
   assert.ok(dismissed.includes('wear'), 'stale notes put away');
   const note = pushed.find((n) => n.key === 'equipbest');

@@ -6,6 +6,7 @@
 // this part has no DOM so it can be tested headlessly.
 import { STONE as UP_STONE } from '../game/mastery.js';
 import { gearMarker } from '../game/gearmark.js';
+import { gearMarkIcon } from './gearmarkui.js';
 
 // How long a tip card stays up before it puts itself away (about two
 // readings of its one or two lines; a tap closes it sooner).
@@ -18,7 +19,7 @@ export const TIPS = {
   // (Kept short: each shows as a slim strip in the notification lane.)
   move: 'Move with <b>WASD</b>. Press <b>E</b> to interact nearby.',
   auto: '<b>Auto battle</b> hunts monsters for you; its &#9881; sets when to eat and what to fight.',
-  gear: 'A green <b>&#9650;</b> marks stronger base stats. <b>Hold</b> (or hover) the item for details.',
+  gear: `A green ${gearMarkIcon('up')} marks gear <b>Equip best</b> would wear. <b>Hold</b> (or hover) the item for details.`,
   dodge: 'A boss marked the ground in <b>red</b>! Walk out before it fills up.',
   champion: 'A gold-ringed <b>&#9733; Champion</b> is near: tougher, with extra loot.',
   bounty: '<b>Daily bounties</b> in the Quest Journal pay coins. The Objectives point the way.',
@@ -61,7 +62,7 @@ export function nextTip(game) {
   if (want('gear', () => {
     if (game.tickCount % 5 !== 0) return false;
     const mark = gearMarker(game);
-    return game.inventory.slots.some((s) => s && mark(s.id) === 'up');
+    return game.inventory.slots.some((s) => s && mark(s.id, s.q) === 'up');
   })) return 'gear';
   if (want('bounty', () => game.tickCount > 150)) return 'bounty';
   if (want('upgrade', () => game.inventory.count(UP_STONE) >= 10)) return 'upgrade';

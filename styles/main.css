@@ -1136,12 +1136,7 @@ button:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 540px) { #hover-text { display: none; } }
 
 /* ---------- Gear guide: upgrade arrows, comparison tooltips, ranked list ---------- */
-.inv-slot .gear-up {
-  position: absolute; right: 3px; bottom: 2px; font-size: var(--fs-xs); line-height: 1; font-weight: 900;
-  color: var(--aw-white); background: var(--aw-grass); border: 1.5px solid var(--aw-ink); border-radius: 999px;
-  padding: 2px 3px 1px; pointer-events: none;
-}
-.gear-up-inline { color: var(--aw-grass-deep); font-weight: 900; }
+.gear-up-inline { white-space: nowrap; }   /* the help text's badge (gearmarkui.js; styled in gearcompare.css) */
 #tooltip .gt-stats { margin-top: 4px; font-weight: 700; }
 #tooltip .gt-tier { font-size: var(--fs-xs); color: var(--aw-text-sec); }
 #tooltip .gt-req.no { color: var(--aw-accent); font-weight: 700; }
