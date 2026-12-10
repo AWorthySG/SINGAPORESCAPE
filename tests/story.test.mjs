@@ -86,7 +86,9 @@ test('40-60 lore pages of 2-5 sentences, every region a set of drop + hidden spo
 });
 
 // ---------------- Chapters ----------------
-test('a new game opens chapter 1; finishing its quests pays the reward, gives its page and opens chapter 2', () => {
+test('a new game opens chapter 1; finishing its quests pays the reward, gives its page and opens chapter 2', (t) => {
+  // The chapter payout also triggers normal skill and wealth achievements.
+  t.mock.method(Game.prototype, 'checkAchievements', () => {});
   const g = newGame();
   const s = g.story;
   const banners = [];
@@ -135,7 +137,8 @@ test('a region line played through for real closes its part of the chapter', () 
   assert.ok(g.story.done.has('ch1'));
 });
 
-test('quests finished before the story existed: an older save catches up quietly, rewards and all', () => {
+test('quests finished before the story existed: an older save catches up quietly, rewards and all', (t) => {
+  t.mock.method(Game.prototype, 'checkAchievements', () => {});
   const g = newGame();
   finish(g, ['rq_kampong_glam', 'rq_chinatown', 'pillars', 'rq_macritchie', 'rq_pulau_ubin', 'rq_bukit_timah', 'rq_sungei_buloh']);
   const coins = g.inventory.count('coins');

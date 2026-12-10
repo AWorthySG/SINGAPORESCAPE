@@ -14,6 +14,7 @@ export function installFieldEncounters(game) {
   const taken = new Uint8Array(tiles);
   const protectedGround = new Uint8Array(tiles);
   const bossGround = new Uint8Array(tiles);
+  const beginnerGround = new Uint8Array(tiles);
   const lairs = [];
   const rail = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
 
@@ -35,7 +36,12 @@ export function installFieldEncounters(game) {
     }
   }
   for (const pos of rail) mark(protectedGround, pos.x, pos.y, 9);
-  mark(protectedGround, world.spawnPoint.x, world.spawnPoint.y, 11);
+  const origin = world.spawnPoint;
+  mark(protectedGround, origin.x, origin.y, 11);
+  const beginnerTrees = world.objects.filter(({ objId }) => objId === 'tree').sort(
+    (a, b) => Math.hypot(a.x - origin.x, a.y - origin.y) - Math.hypot(b.x - origin.x, b.y - origin.y),
+  ).slice(0, 10);
+  for (const tree of beginnerTrees) mark(beginnerGround, tree.x, tree.y, 11);
   for (const [x0, y0, x1, y1] of world.towns) {
     for (let y = y0; y <= y1; y++) protectedGround.fill(1, y * width + x0, y * width + x1 + 1);
   }
@@ -71,6 +77,7 @@ export function installFieldEncounters(game) {
       for (let n = 0; n < pool.length; n++) {
         const i = pool[(start + n) % pool.length];
         if (taken[i] || (!compact && protectedGround[i]) || (boss && !compact && bossGround[i])) continue;
+        if (beginnerGround[i] && (boss || def.level > 10)) continue;
         const x = i % width, y = Math.floor(i / width);
         if (!boss && def.level > 40 && Math.max(Math.abs(x - world.spawnPoint.x), Math.abs(y - world.spawnPoint.y)) <= 30) continue;
         if (boss && !room(x, y)) continue;

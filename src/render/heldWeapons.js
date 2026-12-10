@@ -122,6 +122,9 @@ const AWORTHY_HIGHLIGHT = {
   selfie_stick: [.78, .24], calculator: [.5, .3],
   open_house_sign: [.68, .30], laser_pointer: [.76, .26],
   selfie_stick: [.78, .24], calculator: [.5, .3], laptop: [.5, .3], kettlebell: [.42, .6],
+  kopi_sock: [.70, .36], signal_paddle: [.56, .31], queue_stanchion: [.34, .23], durian_crate: [.52, .43],
+  emcee_microphone: [.59, .27], parking_coupon_book: [.63, .31], salvage_sack: [.47, .31],
+  flash_camera: [.52, .30], pearl_shaker: [.54, .30], karaoke_remote: [.52, .26],
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };

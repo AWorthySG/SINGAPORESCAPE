@@ -7617,7 +7617,7 @@ export class Game {
 
   /** A quest reward that fits your class: a weapon becomes your class's weapon
    *  of about the same level and armour uses your class’s family. */
-  _classReward(id) {
+  _classReward(id, xpSkill, xp) {
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     let give = id;
     if (cls) {
@@ -7627,6 +7627,7 @@ export class Game {
     }
     this.inventory.add(give, 1);
     if (give !== id) this.msg(`Your reward is made for ${aOrAn(cls.name)}: ${getItem(give).name}.`, 'level');
+    if (xpSkill && xp) awardQuestPayout(this, { xp: { [cls ? 'combat' : xpSkill]: xp } });
     return give;
   }
 

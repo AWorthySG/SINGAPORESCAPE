@@ -1,3 +1,4 @@
+import { neighbourhoodSpellId } from '../data/neighbourhoodProfessions.js';
 // Short, layered sounds for what a blow lands on and what it does. Shared
 // synthesis primitives in Sfx keep these on the same mixer as weapon swings.
 const tone = (hz, duration, level, { bend = null, wave = 'sine', delay = 0, attack = 0.006 } = {}) =>
@@ -88,7 +89,21 @@ export const ABILITY_SOUNDS = {
 
 // A quieter layer over the casting weapon. Its release still supplies the
 // basic staff, wand, orb or censer sound.
+// Each neighbourhood spellbook has its own register and the four casts
+// in it play a different interval. These are layered over the weapon cue.
+const neighbourhoodSpellPitches = {
+  kopitiam_barista: [337, 401, 283, 479],
+  wedding_emcee: [611, 743, 859, 971],
+  bubble_tea_barista: [1049, 947, 821, 1129],
+  karaoke_host: [1247, 1379, 1511, 1673],
+};
+const neighbourhoodCues = Object.fromEntries(Object.entries(neighbourhoodSpellPitches).flatMap(([job, pitches]) =>
+  pitches.map((hz, i) => [neighbourhoodSpellId(job, i).split('_')[0], cue(
+    tone(hz, 0.075, 0.08, { wave: i % 2 ? 'triangle' : 'sine' }),
+    tone(Math.round(hz * [1.33, 1.25, 1.5, 1.67][i]), 0.095, 0.05, { delay: 0.044 }),
+  )])));
 export const ELEMENT_SOUNDS = {
+  ...neighbourhoodCues,
   wind: cue(noise(0.086, 2950, 0.14, { filter: 'bandpass' }), tone(895, 0.082, 0.085, { bend: 1450 })),
   water: cue(tone(275, 0.072, 0.15, { bend: 620 }), tone(433, 0.097, 0.077, { bend: 810, delay: 0.037 })),
   earth: cue(noise(0.077, 710, 0.15), tone(127, 0.114, 0.17, { bend: 55, wave: 'triangle' })),
