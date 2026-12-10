@@ -132,10 +132,14 @@ test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in
   const fs = g.fishSchools;
   fs.nextAt = Infinity;
   let netted = 0, tries = 0;
+  const xp0 = g.skills.xp.fishing;
   for (let i = 0; i < 400; i++) {
     const s = fs.spawn(spot); s.until = Infinity;
     tries++;
     if (fs.onCatch(spot, 1) > 0) netted++;
+    // Held at level 40: a school's XP levels you up, and out-levelling the
+    // fish raises the chance (jackpot.js outlevelJackpotBonus).
+    g.skills.xp.fishing = xp0;
   }
   const r = netted / tries;
   assert.ok(r > 0.42 && r < 0.58, `about a half (${r.toFixed(2)})`);
