@@ -34,7 +34,7 @@ import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTelep
 import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
-import { MAX_LEVEL } from '../data/xp.js';
+import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
 import { FIRE_XP, makeXp } from '../game/skilling.js';
 import { rememberViewportRows } from './slotgrid.js';
@@ -266,9 +266,18 @@ export function placesHTML(game, skill, fold = {}) {
 
 // ---------------- Views ----------------
 
+/** The guide's banner (styles/mapguides.css): the skill's painting, its name
+ *  and level (in a pill), how far into the level you are (the Skills tab's
+ *  bar) and, under them across the full width, what the skill is for. */
 function headHTML(game, skill) {
   const lvl = game.skills.level(skill);
-  return `<div class="sg-head"><span class="skill-icon">${skillIconSVG(skill, 44)}</span><div><b>${esc(skillName(skill))} · level ${lvl}</b><span>${esc(SKILL_GUIDES[skill].use)}</span></div></div>`;
+  const id = skill === 'strength' ? 'attack' : skill;   // (Strength reads Melee's XP, as Skills.level does)
+  const xp = game.skills.xp?.[id] ?? 0, cap = maxLevelFor(id), left = xpToNext(xp, cap);
+  const pct = Math.round(levelProgress(xp, cap) * 100);
+  return `<div class="sg-head sgx-head"><span class="skill-icon">${skillIconSVG(skill, 64)}</span><div><b>${esc(skillName(skill))} <span class="sgx-lv">Level ${formatNumber(lvl)}</span></b>`
+    + `<span class="sgx-head-xp"><span class="sgx-meter" aria-hidden="true"><i style="width: ${pct}%"></i></span>`
+    + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small></span>`
+    + `<span class="sgx-use">${esc(SKILL_GUIDES[skill].use)}</span></div></div>`;
 }
 
 /** A life skill's unlock ladder (10/25/50/75/99), each rung locked or unlocked,
@@ -767,9 +776,12 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       return;
     }
     const chips = [{ id: 'all', name: 'All' }];
-    if (GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk)) chips.push({ id: 'now', name: 'Can do now' }, { id: 'next', name: 'Coming up' });
+    const nodes = GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk);
+    if (nodes) chips.push({ id: 'now', name: 'Can do now' }, { id: 'next', name: 'Coming up' });
     if (sk === 'archaeology') chips.push({ id: 'restore', name: 'Restoring' });
-    else {
+    // A list of recipes gets the making filters; a list of nodes had them too
+    // ("Can make now", a second "Coming up"), where they filtered nothing.
+    else if (!nodes) {
       chips.push({ id: 'now', name: 'Can make now' }, { id: 'level', name: 'Have the level' }, { id: 'next', name: 'Coming up' });
       const kinds = [...new Set(recipesFor(sk).map((r) => r.kind))];
       if (kinds.length > 1) for (const k of kinds) chips.push({ id: `kind:${k}`, name: recipeKindTitle(k) });

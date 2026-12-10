@@ -409,6 +409,27 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   assert.deepEqual(toggles, [true, false], 'non-node guides arm and disarm without resuming nodes');
 });
 
+test('a guide opens on its banner (level and XP bar) and offers only the filters its list uses', (t) => {
+  const g = newGame();
+  const body = {
+    insertAdjacentHTML(_where, html) { this.innerHTML += html; },
+    appendChild() {}, querySelector: () => null, contains: () => false, addEventListener() {},
+  };
+  const ui = { game: g, el: { modalBody: body }, openModal(title, render) { this.modal = { title }; body.innerHTML = ''; render(body); } };
+  const documentBefore = globalThis.document;
+  globalThis.document = { createElement: () => ({}) };
+  t.after(() => { if (documentBefore === undefined) delete globalThis.document; else globalThis.document = documentBefore; });
+  const chips = () => [...body.innerHTML.matchAll(/class="sgx-chip[^"]*" data-filter="([^"]+)"/g)].map((m) => m[1]);
+
+  openSkillGuide(ui, 'woodcutting');
+  assert.match(body.innerHTML, /<div class="sg-head sgx-head">[^]*<b>Woodcutting <span class="sgx-lv">Level \d+<\/span><\/b>[^]*class="sgx-meter"[^]*xp to level \d+[^]*class="sgx-use"/);
+  assert.deepEqual(chips(), ['all', 'now', 'next'], 'a list of trees: no "Can make now", one "Coming up"');
+  openSkillGuide(ui, 'archaeology');
+  assert.deepEqual(chips(), ['all', 'now', 'next', 'restore']);
+  openSkillGuide(ui, 'smithing');
+  assert.deepEqual(chips().slice(0, 4), ['all', 'now', 'level', 'next'], 'recipes keep the making filters');
+});
+
 test('Untick all: clears every auto gather pick, says so, and the save still loads', async () => {
   const { saveGame, loadGame } = await import('../src/game/save.js');
   const { gatherPicksHTML } = await import('../src/ui/skillguideui.js');

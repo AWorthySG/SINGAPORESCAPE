@@ -16,6 +16,7 @@
 // button stands down (styles/dock.css).
 import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { levelProgress, maxLevelFor } from '../data/xp.js';
 import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
@@ -158,14 +159,23 @@ export class QuickBar {
     if (focused >= 0) (el.querySelectorAll('button')[focused] || el.querySelector('.qb-more'))?.focus({ preventScroll: true });
   }
 
-  /** The Life skills grid: every life skill, with what a tap would do now. */
+  /** The Life skills grid: every life skill, with what a tap would do now. A
+   *  card each (styles/mapguides.css): the skill's painting, its level in a
+   *  pill, the name in full, what a tap does, how far into the level it is
+   *  (the Skills tab's bar) and a Go pill. The whole card is the button. */
   openLife() {
     const g = this.game;
     const draw = (body) => {
       body.innerHTML = '<div class="modal-hint">One tap walks you to the best spot for your level and starts: gathering carries on by itself (auto gather), and a station makes everything you can.</div>'
-        + '<div class="life-grid">' + LIFE_SHORTCUTS.map((s) => `<button type="button" class="life-btn" data-life="${esc(s)}">`
-          + `<span class="life-ic">${skillIconSVG(s, 30)}</span><span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)} <small>${g.skills.level(s)}</small></b>`
-          + `<small>${esc(lifeShortcutHint(g, s))}</small></span></button>`).join('') + '</div>';
+        + '<div class="life-grid">' + LIFE_SHORTCUTS.map((s) => {
+          const level = g.skills.level(s), hint = lifeShortcutHint(g, s), top = level >= maxLevelFor(s);
+          const pct = Math.round(levelProgress(g.skills.xp?.[s] ?? 0, maxLevelFor(s)) * 100);
+          return `<button type="button" class="life-btn" data-life="${esc(s)}"${hint ? ` title="${esc(hint)}"` : ''}>`
+            + `<span class="life-ic">${skillIconSVG(s, 64)}</span><span class="life-lv">Lv ${level}</span>`
+            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${esc(hint)}</small></span>`
+            + `<span class="life-xp" title="${top ? 'Top level' : `${pct}% of the way to level ${level + 1}`}"><i style="width: ${pct}%"></i></span>`
+            + '<span class="life-go" aria-hidden="true">Go</span></button>';
+        }).join('') + '</div>';
       body.querySelectorAll('.life-btn').forEach((b) => b.addEventListener('click', () => {
         this.ui.closeModal?.();   // first: lighting a fire asks how many logs in a window of its own
         startLifeSkill(g, b.dataset.life, this.ui);
