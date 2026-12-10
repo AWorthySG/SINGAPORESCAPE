@@ -240,7 +240,8 @@ function openStation(ui, object, options, restore) {
     const all = action(`${verb} all here`, () => {
       if (game.startAll(mode, object) !== false) ui.closeModal();
     });
-    all.title = 'Uses available materials for eligible recipes, highest level first';
+    all.className = 'recipe-all';
+  all.title = 'Uses available materials for eligible recipes, highest level first';
     all.disabled = !nextJob(game, mode);
     const filter = action('Ready only', () => {
       readyOnly = !readyOnly;
