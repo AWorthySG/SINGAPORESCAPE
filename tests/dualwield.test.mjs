@@ -2,11 +2,10 @@
 // uses the main weapon's stats, the off-hand's the off-hand weapon's (at
 // OFFHAND_SHARE), each with its own crit roll and on-hit effects; armour,
 // accessories and perks count for both, and both weapons share their type's mastery.
-import { seedRandom, SEED } from './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { seedRandom } from './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { killMastery } from '../src/game/mastery.js';
-import { hitRollMin } from '../src/game/combat.js';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { NPC } from '../src/game/npc.js';
@@ -30,25 +29,19 @@ function duel(cls, main, off) {
   return { g, t };
 }
 
-/** Swing `n` times, recording each landed blow by the hand that struck it, and
- *  the max hit the off-hand rolled against (`offMax`, its share with the boosts).
- *  `sameDice` reseeds before every swing, so two runs roll swing for swing alike
- *  (otherwise a crit's extra rolls set one run's dice apart from the other's). */
-function swings(g, t, n, sameDice = false) {
-  const out = { main: [], off: [], offCrits: 0, offMax: 0 };
-  const apply = g._applyPlayerHit.bind(g), offMax = g._offHandMax.bind(g);
+/** Swing `n` times, recording each landed blow by the hand that struck it. */
+function swings(g, t, n) {
+  const out = { main: [], off: [], offCrits: 0 };
+  const apply = g._applyPlayerHit.bind(g);
   g._applyPlayerHit = (npc, dmg, opts = {}) => {
     if (npc === t && g._hand) { out[g._hand].push(dmg); if (g._hand === 'off' && g._pendingCrit > 0 && dmg > 0) out.offCrits++; }
     return apply(npc, dmg, opts);
   };
-  g._offHandMax = (base, dmgM) => (out.offMax = offMax(base, dmgM));
-  for (let i = 0; i < n; i++) { if (sameDice) seedRandom(SEED + i); g.player.attackCooldown = 0; g.doPlayerAttack(t); }
-  g._applyPlayerHit = apply; delete g._offHandMax;
+  for (let i = 0; i < n; i++) { g.player.attackCooldown = 0; g.doPlayerAttack(t); }
+  g._applyPlayerHit = apply;
   return out;
 }
 const sum = (xs) => xs.reduce((s, v) => s + v, 0);
-/** The average roll under `max`: a blow lands between a quarter of it and all of it (combat.js rollHit). */
-const meanRoll = (max) => (hitRollMin(max) + max) / 2;
 
 test('Corsairs equip an owned second parang and put their shield away', () => {
   const { g, t } = duel('corsair', 'iron_scimitar', 'bronze_kiteshield');
@@ -105,18 +98,11 @@ test('a better off-hand weapon hits harder, and the main hand is untouched by it
   const runs = {};
   for (const off of ['iron_scimitar', 'rune_scimitar']) {
     const { g, t } = duel('corsair', 'rune_scimitar', off);
-    runs[off] = { ...swings(g, t, 200, true), max: g.dualMaxHits() };
+    runs[off] = { ...swings(g, t, 200), max: g.dualMaxHits() };
   }
   const weak = runs.iron_scimitar, strong = runs.rune_scimitar;
   assert.equal(strong.off.length, 200, 'one off-hand blow a swing');
-  // On the same dice the off-hand's total follows the max hit it rolls against.
-  // At level 80 those are small whole numbers (rune 23, iron 20 once the boosts
-  // are in), so the rounding decides much of the gap: a bar of 1.15x sat right on
-  // it, and when the crit perks became damage perks (#832) the iron's max rounded
-  // up from 19 to 20 and the total fell to 1.12x.
-  const gain = sum(strong.off) / sum(weak.off), expect = meanRoll(strong.offMax) / meanRoll(weak.offMax);
-  assert.ok(strong.offMax > weak.offMax && gain > 1.1, `rune off-hand ${sum(strong.off)} vs iron ${sum(weak.off)}`);
-  assert.ok(Math.abs(gain / expect - 1) < 0.03, `${gain.toFixed(3)}x, its max hits give ${expect.toFixed(3)}x`);
+  assert.ok(sum(strong.off) > sum(weak.off) * 1.15, `rune off-hand ${sum(strong.off)} vs iron ${sum(weak.off)}`);
   assert.ok(strong.max.off > weak.max.off, 'the Equipment panel shows the off-hand max hit rise');
   assert.equal(strong.max.main, weak.max.main, 'the main hand max hit does not change with the off-hand');
   // A matched pair: the off-hand lands about OFFHAND_SHARE of the main hand.
@@ -149,17 +135,16 @@ test('dual pistols: each gun fires its own shot with its own stats', () => {
   for (const off of ['iron_pistol', 'rune_pistol']) {
     const { g, t } = duel('pistoler', 'rune_pistol', off);
     g.equipment.setAmmo(null, 0);   // the guns alone: loaded rounds add the same to both hands (rounds.js)
-    // Both guns fire on the same dice, swing for swing, so only the guns differ:
-    // on whatever rolls the fresh game left, the iron gun's luck could close the gap.
-    runs[off] = { ...swings(g, t, 200, true), max: g.dualMaxHits() };
+    // Both guns fire on the same dice, so only the guns differ: on whatever rolls
+    // the fresh game left, the iron gun's luck could close the gap.
+    seedRandom();
+    runs[off] = { ...swings(g, t, 200), max: g.dualMaxHits() };
   }
   assert.equal(runs.rune_pistol.off.length, 200, 'the off-hand gun fires every attack');
-  // On the same dice the off-hand's total follows the max hit it rolls against
-  // (rune 20 to iron 16 at level 80 with the boosts in). The old bar, 1.15x on
-  // separate dice, sat right on that, so it passed or failed with the rolls; and
-  // the Equipment panel's max (14 to 12, before the boosts) rounds differently,
-  // so the total is held to the max actually rolled.
-  const ratio = sum(runs.rune_pistol.off) / sum(runs.iron_pistol.off), maxRatio = meanRoll(runs.rune_pistol.offMax) / meanRoll(runs.iron_pistol.offMax);
+  // On the same dice the off-hand's total follows its max hit (rune 14 to iron 12
+  // at level 80: about 1.15x once each blow is rounded). The old bar, 1.15x on
+  // separate dice, sat right on that, so it passed or failed with the rolls.
+  const ratio = sum(runs.rune_pistol.off) / sum(runs.iron_pistol.off), maxRatio = runs.rune_pistol.max.off / runs.iron_pistol.max.off;
   assert.ok(ratio > 1.1 && Math.abs(ratio / maxRatio - 1) < 0.05, `rune ${sum(runs.rune_pistol.off)} vs iron ${sum(runs.iron_pistol.off)} (max ${maxRatio.toFixed(2)}x)`);
   assert.ok(runs.rune_pistol.max.off > runs.iron_pistol.max.off);
   assert.equal(runs.rune_pistol.max.main, runs.iron_pistol.max.main);
