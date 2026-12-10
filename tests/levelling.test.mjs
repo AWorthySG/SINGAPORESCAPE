@@ -103,7 +103,7 @@ test('agility: a lap run in the world walks from obstacle to obstacle, and 9999 
 
 test('thieving: townsfolk give more XP up to 99 and starting stalls out-earn pockets', () => {
   const g = newGame();
-  const npc = { def: { role: 'townsfolk' }, name: 'Uncle' };
+  const npc = { def: { role: 'townsfolk' }, name: 'Uncle', alive: true };   // (only the living have pockets to pick)
   for (const [lvl, base] of [[1, 11], [50, 73], [99, 134], [1000, 134]]) {
     setLevel(g, 'thieving', lvl);
     const want = base * XP_RATE * LIFE_XP_BOOST * pastCapXpMult(lvl) * thievingXpMult(lvl);   // (times Thieving's multiple: thieving.js)
