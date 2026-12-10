@@ -833,6 +833,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     // The small controls, one family (UI-5): close, more, edit, settings, postcard, compass, day, night, fold, sort, next target.
     'ui-close', 'ui-more', 'ui-edit', 'ui-settings', 'ui-photo', 'ui-compass', 'ui-day', 'ui-night', 'ui-collapse', 'ui-sort', 'ui-target',
     'ui-faith-cross', 'ui-auto-gather', 'ui-auto-battle', 'ui-auto-quest',
+    'ui-account', 'ui-gameplay', 'ui-help', 'ui-perks', 'ui-tip', 'ui-lock', 'ui-bounty', 'ui-life-skills', 'ui-quest-unknown',
     'ui-chat-log', 'ui-objective', 'ui-arena', 'ui-auto',   // the Log title, objective card, Arena and idle Auto (UI-7)
     'ui-attack', 'ui-mrt', 'ui-kampong-home', 'ui-hawker-stall', 'ui-endless-gate', 'ui-monster-journal',
     'ui-story-ch1', 'ui-story-ch2', 'ui-story-ch3', 'ui-story-ch4', 'ui-story-ch5', 'ui-story-ch6',

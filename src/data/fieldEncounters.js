@@ -1,3 +1,4 @@
+import { SIGNATURE_DROP_CHANCE, sigDropsFor } from './bossWeapons.js';
 import { fieldGearId } from './fieldMaterials.js';
 
 // Field forms occupy a second habitat within their home district. Their
@@ -11,7 +12,7 @@ const FORMS = [
     lore: 'A rangy field form which puts its weight behind every strike.' },
 ];
 
-export const fieldMonsterId = (id) => `field_${id}`;
+export const fieldMonsterId = (id) => `wildform_${id}`;
 export const fieldBossId = (id) => `lair_${id}`;
 
 export function fieldMonster(base, id, index) {
@@ -56,12 +57,15 @@ export function fieldBoss(base, id, index, items) {
   const look = FORMS[index % FORMS.length];
   const moveName = `${MOVE_PREFIX[Math.floor(index / SPECIALS.length) % MOVE_PREFIX.length]} ${special.name}`;
   const name = `${base.name.replace(/^The /, '')} of the ${REALM[base.zone] || 'Outer Lair'}`;
+  const signatures = sigDropsFor(id);
+  const trophies = (base.trophyDrops || []).map((drop) => items[drop.id]?.equip ? { ...drop, id: fieldGearId(drop.id) } : drop);
+  for (const signature of signatures) trophies.push({ id: fieldGearId(signature.id), chance: SIGNATURE_DROP_CHANCE / signatures.length });
   return { ...base, id: fieldBossId(id), name, fieldParent: id, fieldTint: look.tint, color: look.color,
     noDice: true, fixed: true, aggressive: false, aggroRange: 0, wander: 0, starter: false, lair: undefined,
     maxHp: Math.round(base.maxHp * (index % 2 ? 1.15 : .85)), specialEvery: index % 2 ? 8 : 10,
     ability: { ...special, name: moveName, color: look.color }, fieldMechanic: mechanic,
     examine: `An independent lair in ${base.zone}. Watch for ${moveName} (level ${base.level}).`,
     dropTable: base.dropTable.map((drop) => items[drop.id]?.equip ? { ...drop, id: fieldGearId(drop.id) } : drop),
-    trophyDrops: base.trophyDrops?.map((drop) => items[drop.id]?.equip ? { ...drop, id: fieldGearId(drop.id) } : drop),
+    trophyDrops: trophies,
     victoryDrops: undefined };
 }

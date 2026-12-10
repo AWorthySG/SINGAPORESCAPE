@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
+import { ITEMS } from '../src/data/items.js';
 import { STATIONS, MRT_FARE } from '../src/data/transport.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { gearSlotLabel } from '../src/ui/gearcompareui.js';
@@ -46,7 +47,7 @@ test('the Fisher Gear Guide recommends tackle boxes and armour the class can wea
   const rows = body.children.find((node) => node.className === 'gear-list').children;
   const itemIds = rows.map((row) => row.innerHTML.match(/data-guide-item="([^"]+)"/)[1]);
   assert.ok(itemIds.includes('bronze_tackle_box') && itemIds.includes('aworthy_tackle_box'));
-  assert.ok(itemIds.every((id) => id.endsWith('_tackle_box')));
+  assert.ok(itemIds.every((id) => ITEMS[id]?.equip.tackleBox));
   assert.equal(gearSlotLabel('shield', 'archer'), 'Off-hand');
   assert.match(UI.prototype._gearTip.call(ui, 'bronze_casting_rod'), /Fits a Fisher’s tackle box/);
   assert.match(UI.prototype._gearTip.call(ui, 'bronze_crossbow'), /a tackle box fits for Fishers/);

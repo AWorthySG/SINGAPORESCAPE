@@ -1,4 +1,4 @@
-import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS } from '../data/fieldMaterials.js';
+import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } from '../data/fieldMaterials.js';
 // Skill guides: for each skill, what it's for, where it's done, and every
 // thing you can gather or make with the level it needs; and the Resources
 // index, which says for any item where it comes from and what it goes into.
@@ -189,6 +189,7 @@ export function gatherSources() {
       gives: n.thieving.loot.map((l) => ({ id: l.id, min: l.min || 1, max: l.max || 1, chance: share(n.thieving.loot, l) })), note: 'Pickpocket' });
   }
   for (const s of out) {
+    if (s.skill === 'thieving' || s.skill === 'agility') continue;
     const survey = s.gives.flatMap((g, i) => {
       const find = FIELD_BY_HARVEST[g.id];
       if (!find) return [];
@@ -487,7 +488,8 @@ function bossClassGear() {
     if (!def.boss) continue;
     const level = Math.max(1, def.tierLevel || def.level || 1), byItem = new Map();
     for (const cls of CLASSES) {
-      for (const id of classGearOptions(cls.id, level)) {
+      for (const base of classGearOptions(cls.id, level)) {
+        const id = def.fieldParent ? fieldGearId(base) : base;
         if (!byItem.has(id)) byItem.set(id, new Set());
         byItem.get(id).add(cls.id);
       }

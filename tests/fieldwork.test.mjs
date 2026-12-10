@@ -17,6 +17,7 @@ import { portraitFor } from '../src/render/sprites.js';
 test('the field catalogues double gathered materials, each class’s gear and the bestiary', () => {
   assert.equal(FIELD_MATERIALS.length, 332);
   assert.equal(new Set(FIELD_MATERIALS.map((find) => find.id)).size, 332);
+  assert.equal(new Set(FIELD_MATERIALS.map((find) => find.name)).size, 332);
   for (const find of FIELD_MATERIALS) {
     assert.ok(ITEMS[find.source] && ITEMS[find.id]?.tags.includes('field_find'), find.id);
     assert.ok(itemSources(find.id).some((s) => s.kind === 'fieldFind' && s.from === find.source), find.id);

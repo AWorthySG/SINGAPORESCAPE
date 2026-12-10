@@ -52,7 +52,7 @@ add('root', [
 add('flower', [
   ['roselle_calyx', 'Roselle seeds'], ['torch_lily_petal', 'Torch lily stamens'], ['moon_jasmine', 'Jasmine flower buds'],
   ['butterfly_pea', 'Butterfly pea pods'], ['torch_ginger', 'Torch ginger bracts'], ['snow_lotus', 'Snow lotus stamens'],
-  ['starbloom', 'Starbloom pollen'], ['moon_orchid', 'Moon orchid petals'], ['dawn_lily', 'Dawn lily anthers'],
+  ['starbloom', 'Starbloom stamens'], ['moon_orchid', 'Moon orchid petals'], ['dawn_lily', 'Dawn lily anthers'],
 ]);
 
 add('ore', [
@@ -204,7 +204,6 @@ export function addFieldworkItems(items) {
     const { signature, ...original } = item;
     items[fieldGearId(id)] = { ...original, name: `${item.name} · fieldwork`, fieldBase: id, artFrom: undefined,
       examine: `A fieldwork fitting of ${item.name.toLowerCase()}. ${loss ? `Trades ${stat === 'magicStr' ? 'magic strength' : stat} for ${gain === 'hp' ? 'health' : gain}.` : 'Adds a little protection.'}`,
-      spec: signature ? items[signature.base]?.spec : item.spec,
       equip: { ...equip, ...(signature ? { classId: signature.classId } : {}), bonuses } };
   }
 }

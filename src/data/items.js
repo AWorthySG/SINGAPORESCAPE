@@ -1623,6 +1623,10 @@ export function getItem(id) {
   return item;
 }
 
+// The fitting changes the stats and icon. A signature's class and effects
+// are properties of its underlying design.
+export const gearSignature = (item) => item?.signature || ITEMS[item?.fieldBase]?.signature;
+
 export function isStackable(id) {
   return !!ITEMS[id]?.stackable;
 }

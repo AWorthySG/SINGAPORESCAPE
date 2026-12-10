@@ -88,7 +88,7 @@ const reqOf = (it) => Math.max(1, ...Object.values(it.equip.req || {}));
 /** The class's highest weapon of its type through the Eternal tier. */
 function eternalFor(type) {
   const plain = Object.values(ITEMS).filter((it) => it.equip?.slot === 'weapon' && it.equip.weaponType === type
-    && !it.signature && !it.tool && !it.aworthy);
+    && !it.signature && !it.fieldBase && !it.tool && !it.aworthy);
   const top = Math.max(...plain.map(reqOf));
   return plain.filter((it) => reqOf(it) === top);
 }

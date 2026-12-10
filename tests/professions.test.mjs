@@ -459,7 +459,7 @@ test('every ordinary profession weapon and tackle box drops at its tier in the w
   // materials and dropped by that wildlife, not by the tiers' monsters and
   // bosses: tests/regional-content.test.mjs checks it.
   const regional = new Set(WILDLIFE.map(({ gear }) => gear).filter(Boolean));
-  const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward
+  const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward && !item.fieldBase
     && !regional.has(item.id) && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
 
   for (const { id } of weaponsAndBoxes) {

@@ -38,3 +38,13 @@ Fieldwork fittings repaint the colour of their source item's sticker and
 keep its dimensions and grip point. Field encounter forms and lairs reuse
 the source creature's painterly silhouette and moving parts with their
 own palette, scale and combat profile.
+
+
+## FIELD-03 · specific finds
+
+The follow-up 5 × 5 sheet adds separate shapes for cream, pollen, wax,
+scales, egg cases, cuttlebone, pomfret, arowana, spearfish, grouper, lobster,
+crab moults, ray tooth plates, eels and fruit scraps. The last row covers a
+balance hook, a celadon foot ring, tarred cord, pierceable shell and linen.
+These replace the broader FIELD-02 silhouettes where their anatomy or
+material needs to read differently.

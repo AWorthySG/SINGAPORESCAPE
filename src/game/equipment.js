@@ -30,9 +30,10 @@ export const CORSAIR_PARANG_OFFHAND = 'Corsairs pair parangs with a second paran
 /** The kind of second weapon that goes with this one in the off-hand. */
 export const dualType = (id, classId) => {
   if (!id) return null;
-  if (/_dagger$/.test(id) || id === 'tiger_kris') return 'dagger';
+  const base = ITEMS[id]?.fieldBase || id;
+  if (/_dagger$/.test(base) || base === 'tiger_kris') return 'dagger';
   const t = getItem(id)?.equip?.weaponType;
-  if (t === 'dagger' && getItem(id).signature) return 'dagger';   // a boss's signature dagger pairs like any other
+  if (t === 'dagger' && ITEMS[base]?.signature) return 'dagger';   // a boss's signature dagger pairs like any other
   if (t === 'parang' && classId === 'corsair') return 'parang';
   // A Monk's monk knuckles and monk gloves are one kind: either goes with the other,
   // knuckles punching from the main hand and gloves palm-striking from the off-hand.
@@ -317,7 +318,10 @@ export class Equipment {
   }
 
   _wearing(id) {
-    for (const slot of EQUIP_SLOTS) if (this.slots[slot] === id) return true;
+    for (const slot of EQUIP_SLOTS) {
+      const worn = this.slots[slot];
+      if ((ITEMS[worn]?.fieldBase || worn) === id) return true;
+    }
     return false;
   }
 

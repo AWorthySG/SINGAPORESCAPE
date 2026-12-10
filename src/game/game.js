@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { fieldGearId } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
 import { updateFirstJourney } from './firstjourney.js';
@@ -37,7 +38,7 @@ import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
-import { getItem, ITEMS, MELEE_REACH, accessoriesFor } from '../data/items.js';
+import { getItem, ITEMS, MELEE_REACH, accessoriesFor, gearSignature } from '../data/items.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
@@ -2608,7 +2609,8 @@ export class Game {
       if (!weaponId || (hand === 'off' && weaponId === main)) continue;
       const item = ITEMS[weaponId];
       if (!item?.spec) continue;
-      if (item.signature && item.signature.classId !== this.jobClass) continue;
+      const signature = gearSignature(item);
+      if (signature && signature.classId !== this.jobClass) continue;
       specials.push({ weaponId, hand, spec: item.spec });
     }
     return specials;
@@ -2658,7 +2660,7 @@ export class Game {
       const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
       // Legacy callers can arm an ordinary main-hand special via the boolean.
       if (this._armedSpec) choice = this._armedWeaponSpecial();
-      else if (!main?.signature && main?.spec) choice = { weaponId, spec: main.spec };
+      else if (!gearSignature(main) && main?.spec) choice = { weaponId, spec: main.spec };
     }
     if (!choice || this.specEnergy < choice.spec.cost) choice = this._autoWeaponSpecial(npc);
     if (!choice) {
@@ -3090,7 +3092,7 @@ export class Game {
   signatureBonus(npc, hand = 'main', armour = null, weak = null) {
     if (!npc?.def || (hand === 'off' && !this.equipment.isDualWielding())) return null;
     const item = ITEMS[this.equipment.get(hand === 'off' ? 'shield' : 'weapon')];
-    const signature = item?.signature;
+    const signature = gearSignature(item);
     if (!signature?.passive || signature.classId !== this.jobClass) return null;
     const p = this.player, mode = this.combatMode();
     return signaturePassiveBonus(signature.passive, {
@@ -5159,7 +5161,7 @@ export class Game {
     if (def.boss && this.jobClass) {
       for (let k = 0; k < 3; k++) {
         const g = classGearFor(this.jobClass, Math.max(1, def.tierLevel || def.level || 1));
-        if (g) loot.push([g, 1, 'epic', 'boss']);
+        if (g) loot.push([def.fieldParent ? fieldGearId(g) : g, 1, 'epic', 'boss']);
       }
     }
     // Each signature weapon rolls separately, whoever lands the kill.

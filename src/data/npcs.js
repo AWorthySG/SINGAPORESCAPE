@@ -925,6 +925,7 @@ const ALL_MONSTER_IDS = [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_I
 // Each boss's armour type (bossTypes.js), carried into its scaled copies.
 for (const id of ALL_BOSS_IDS) NPCS[id].armourType = bossTypeFor(NPCS[id], id);
 export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPCS[id], id, i)).map((def) => {
+  if (NPCS[def.id]) throw new Error(`Encounter ID already exists: ${def.id}`);
   NPCS[def.id] = def;
   return def.id;
 });

@@ -61,7 +61,7 @@ test('six starter bosses from level 10 to 59, proper bosses with gentle signatur
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b), 'listed lowest first');
   assert.ok(levels[0] <= 12 && levels[levels.length - 1] < 81, `levels ${levels.join(', ')}`);
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] - levels[i - 1] >= 8, 'spread out, not bunched');
-  const rest = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id) && getNpc(id).attackable);
+  const rest = ALL_BOSS_IDS.filter((id) => !STARTER_BOSS_IDS.includes(id) && !getNpc(id).fieldParent && getNpc(id).attackable);
   assert.equal(Math.min(...rest.map((id) => getNpc(id).level)), 81, 'the older bosses keep their levels');
   for (const [id, lvl] of [['goblin_warchief', 81], ['nian_beast', 194], ['jade_dragon', 9999]]) assert.equal(getNpc(id).level, lvl, `${id} keeps its level`);
   for (const [id, d] of STARTERS) {
