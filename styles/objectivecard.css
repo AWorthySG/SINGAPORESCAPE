@@ -136,6 +136,12 @@
 }
 #game-root #quest-tracker .trk-ic :is(img, svg) { display: block; width: 16px; height: 16px; object-fit: contain; }
 #game-root #quest-tracker .trk-ic .gl { line-height: 1; }
+/* The painted stickers (the Slayer and Crafting mascots, Next step's gold
+   arrow) have a clear margin round them, so they draw a little bigger than
+   the glyphs they replace and fill the tile as a district's painting fills a
+   quest's; the margin may run over the tile's edge, where it can't be seen. */
+#game-root #quest-tracker .trk-ic > .gl-art { width: 21px; height: 21px; }
+#game-root #quest-tracker .trk-next .trk-ic > .gl-art { width: 17px; height: 17px; }
 #game-root #quest-tracker :is(.trk-quest, .trk-bounty) { background: var(--oc-gold-soft); color: #8a5a00; }
 #game-root #quest-tracker .trk-pest { background: var(--oc-mint-soft); color: #1d6a43; }
 #game-root #quest-tracker .trk-slayer { background: var(--oc-rose-soft); color: #9a3f33; }
@@ -154,6 +160,9 @@
   font-size: 14px;
 }
 #game-root #quest-tracker .trk-card > .trk-ic :is(img, svg) { width: 22px; height: 22px; }
+/* The bounty's job sheet is painted on a round card with a margin: a touch
+   bigger, it fills the tile as a district's painting does. */
+#game-root #quest-tracker .trk-card > .trk-bounty > .gl-art { width: 24px; height: 24px; }
 /* A quest's tile wears the quest "!" as a small gold badge, a tick in mint
    once only the hand-in is left. */
 #game-root #quest-tracker .trk-card > .trk-quest::after {
@@ -334,6 +343,7 @@
   background: var(--oc-strip);
   color: var(--oc-cream);
 }
+#game-root #quest-tracker.starter-objective .trk-next .trk-ic > .gl-art { width: 19px; height: 19px; }
 
 /* ---------- Beside a boss or target card ---------- */
 /* The card is narrow there (hud-desktop.css caps it to the room left of the
@@ -378,6 +388,7 @@ body.boss-on #game-root #quest-tracker .trk-direct { gap: 5px; }
 body.boss-on #game-root #quest-tracker .trk-row.trk-card { gap: 5px; }
 body.boss-on #game-root #quest-tracker .trk-card > .trk-ic { width: 24px; height: 24px; border-radius: 8px; }
 body.boss-on #game-root #quest-tracker .trk-card > .trk-ic :is(img, svg) { width: 19px; height: 19px; }
+body.boss-on #game-root #quest-tracker .trk-card > .trk-bounty > .gl-art { width: 21px; height: 21px; }
 body.boss-on #game-root #quest-tracker .trk-go { padding-inline: 7px; }
 
 /* ---------- Touch: compact to look at, 44px to tap ---------- */

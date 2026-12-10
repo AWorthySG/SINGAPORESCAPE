@@ -13,6 +13,7 @@ import { NoticeLane } from '../src/ui/noticelane.js';
 import { quickUseChoice, quickUse, healOf } from '../src/game/quickuse.js';
 import { interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, TRACKER_KEY, sheetSnap, objectiveProgress, objectiveRowHTML, questTrackerRow } from '../src/ui/hudease.js';
 import { UI } from '../src/ui/ui.js';
+import { craftingRecipeKey, setCraftingProject } from '../src/game/craftingtracker.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -216,6 +217,27 @@ test('renderTracker keeps one selected objective and a tap on the header folds i
   assert.equal(localStorage.getItem(TRACKER_KEY), '1', 'remembered');
   onClick({ target: { closest: () => null } });
   assert.ok(cls.has('folded'), 'a tap elsewhere on it does nothing');
+});
+
+test('the Objective card tiles wear painted stickers, each over its old glyph', () => {
+  const g = newGame();
+  g.chooseClass('rogue');   // goals (and so the Next step row) come with a class
+  g.goldenSkills = () => [];
+  g.assignSlayerTask();
+  assert.ok(g.slayer.task, 'a Slayer task to show');
+  assert.ok(setCraftingProject(g, { key: craftingRecipeKey('crafting', 'pot', [{ id: 'clay' }]), batches: 1 }), 'a pinned recipe to show');
+  const el = { innerHTML: '', classList: { toggle() {} }, addEventListener() {} };
+  const ui = { game: g, el: { tracker: el }, _trkPointer: () => '', openObjectivePicker() {} };
+  UI.prototype.renderTracker.call(ui);
+  const row = (kind) => ui._trkObjectives.find(({ id }) => id.startsWith(`${kind}:`))?.html || '';
+  // The painting, then the glyph that shows only if it can't load (compact.css: .gl-art + .gl).
+  const art = (name, glyph) => new RegExp(`assets/icons/${name}\\.webp"[^>]*onerror="this\\.remove\\(\\)" /><span class="gl" aria-hidden="true">${glyph}</span>`);
+  assert.match(row('slayer'), art('skill-slayer', '&#9760;'), 'the Slayer mascot');
+  assert.match(row('bounty'), art('ui-report', '&#9733;'), "the bounty board's job sheet");
+  assert.match(row('craft'), art('skill-crafting', '&#9733;'), 'the Crafting mascot');
+  // Next step (and a new player's "Your first quest" disc) points with the gold arrow.
+  assert.match(row('next'), art('ui-aim-arrow', '&#10148;'), 'the gold arrow');
+  assert.match(row('bounty'), /trk-ic trk-bounty/, 'the bounty keeps its gold tile');
 });
 
 test('an objective row reads as name, step, a mint meter and its count (the Objective card)', () => {
