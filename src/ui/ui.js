@@ -154,6 +154,11 @@ import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from
 import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
 import { isRound, isArrow, isGunId, isBowId } from '../game/rounds.js';
+import { raceBadgeSrc } from '../render/raceart.js';
+
+/** Each attribute's picture on the Combat tab's Attributes page: the painted
+ *  skill it powers (the flexing Strength, the wizard, the archer). */
+const ATTR_ART = { str: 'skill-strength', int: 'skill-magic', dex: 'skill-ranged' };
 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
@@ -679,10 +684,11 @@ export class UI {
     const match = magic ? ELEMENTS[spell.element] : WEAPON_VS_RACE[wt];
     const spellType = g.jobClass === 'tuition_teacher' ? 'subject' : g.jobClass === 'staff_nurse' ? 'treatment' : g.jobClass === 'florist' ? 'flower' : g.jobClass === 'financial_advisor' ? 'pitch' : g.jobClass === 'middle_manager' ? 'action item' : 'element';
     const title = magic ? (g.player.spellAuto ? `${spell.name} · current ${spellType}` : spell.name) : wt ? capitalize(weaponTypeName(wt)) : 'Unarmed';
-    const races = (ids) => ids.map((id) => `<span class="cb-race-chip"><span aria-hidden="true">${RACES[id].icon}</span> ${escapeHtml(RACES[id].name)}</span>`).join('');
+    // Each race wears its painted badge (the boss bar's), its emoji only if the picture fails.
+    const races = (ids) => ids.map((id) => `<span class="cb-race-chip"><img class="cb-race-badge" src="${raceBadgeSrc(id)}" alt="" width="24" height="24" draggable="false" onerror="this.nextElementSibling.hidden=false;this.remove()"><span aria-hidden="true" hidden>${RACES[id].icon}</span> ${escapeHtml(RACES[id].name)}</span>`).join('');
     const strength = Math.round(((magic ? ELEMENT_MATCHUP.strong : RACE_BONUS.dmg) - 1) * 100);
     const resist = Math.round((1 - ELEMENT_MATCHUP.weak) * 100);
-    const row = (cls, label, percent, ids) => `<div class="cb-race-row ${cls}"><b>${label} <span>${percent} damage</span></b><div class="cb-race-list">${races(ids)}</div></div>`;
+    const row = (cls, label, percent, ids) => `<div class="cb-race-row ${cls}"><b>${label}</b><div class="cb-race-list">${races(ids)}</div><span class="cb-race-pct">${percent} damage</span></div>`;
     const offhand = !magic && mode !== 'dance' && g.equipment.isDualWielding() ? weaponTypeOf(g.equipment.get('shield')) : null;
     const offMatch = offhand !== wt ? WEAPON_VS_RACE[offhand] : null;
     const html = `<div class="cb-card-head"><h3>Matchups</h3><span>${escapeHtml(title)}</span></div>`
@@ -3690,26 +3696,29 @@ export class UI {
   // ---------------- Combat panel ----------------
   _buildCombatPanel() {
     const panel = this.el.combat;
+    // The overview (the owner's mock-up, December 2026): the class banner, the
+    // weapon card, Auto retaliate, then one row each for Skills & perks,
+    // Attributes (its own page, so the tab needs no long scroll) and the debuff
+    // guide. A picture not yet painted (the perks book, the tip's lightbulb)
+    // shows its glyph until the file arrives.
     panel.innerHTML = `<section class="cb-hero cb-level combat-card">
       <div class="cb-hero-main">
         <span class="cb-class-icon" aria-hidden="true"></span>
-        <div class="cb-identity"><h2 class="cb-class"></h2><p class="cb-style-label"></p></div>
+        <div class="cb-identity"><h2 class="cb-class"></h2><p class="cb-style-label"></p><p class="cb-resource" hidden></p></div>
         <div class="cb-combat-level"><b></b><span>Combat level</span></div>
       </div>
-      <dl class="cb-metrics">
-        <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd></dd></div>
-        <div class="cb-metric cb-reach"><dt>Reach</dt><dd></dd></div>
-        <div class="cb-metric cb-tempo"><dt>Attack interval</dt><dd></dd></div>
-      </dl>
     </section>
-    <section class="cb-utility combat-card">
-      <div class="cb-card-head"><h3>Combat controls</h3><button class="cb-perks" type="button">Skills &amp; perks</button></div>
-      <div class="cb-control-row">
-        <label class="auto-retal"><input type="checkbox" id="auto-retal-cb"> Auto retaliate</label>
-        <button class="cb-attributes-jump" type="button" aria-controls="combat-attributes">Attributes</button>
-        <button class="cb-debuff-guide" type="button">Combat Debuffs</button>
-      </div>
-      <p class="style-note"></p>
+    <dl class="cb-metrics combat-card">
+      <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
+      <div class="cb-metric cb-reach"><dt>Reach</dt><dd></dd></div>
+      <div class="cb-metric cb-tempo"><dt>Attack interval</dt><dd></dd></div>
+    </dl>
+    <section class="cb-utility" aria-label="Combat controls">
+      <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
+      <button class="cb-nav cb-perks" type="button"><span class="cb-nav-ic" aria-hidden="true">${glyphArtHTML('ui-perks', '&#128214;', 40)}</span>Skills &amp; perks</button>
+      <button class="cb-nav cb-attributes-jump" type="button" aria-controls="combat-attributes"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML(ATTR_ART.str, 40)}</span>Attributes<span class="cb-nav-count" hidden></span></button>
+      <button class="cb-nav cb-debuff-guide" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('debuff-hex', 40)}</span>Combat debuffs</button>
+      <p class="style-note cb-tip"><span class="cb-tip-ic" aria-hidden="true">${glyphArtHTML('ui-tip', '&#128161;', 28)}</span><span class="cb-tip-text"></span></p>
     </section>
     <section class="cb-specials combat-card" hidden aria-labelledby="combat-specials-title">
       <div class="cb-card-head"><h3 id="combat-specials-title">Weapon specials</h3><span class="cb-spec-energy"></span></div>
@@ -3739,11 +3748,7 @@ export class UI {
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-perks').addEventListener('click', () => this.openClassPerks());
     panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
-    panel.querySelector('.cb-attributes-jump').addEventListener('click', () => {
-      const heading = panel.querySelector('#combat-attributes-title');
-      heading?.scrollIntoView({ block: 'start' });
-      heading?.focus({ preventScroll: true });
-    });
+    panel.querySelector('.cb-attributes-jump').addEventListener('click', () => this._showCombatPage('attributes'));
     panel.querySelector('.merc-hire').addEventListener('click', () => { this.game.hireMercenary(); this.renderCombatPanel(); });
     this._styleRow.addEventListener('click', (e) => {
       const button = e.target.closest('[data-spell]');
@@ -3754,6 +3759,18 @@ export class UI {
       if (!p.spellAuto) p.spell = id;
       this.bus.emit('spell');
     });
+  }
+
+  /** The Combat tab's two pages: 'main' (the overview) or 'attributes'.
+   *  Either starts at the top, and focus goes to the page's heading or back
+   *  to the row that opened it. */
+  _showCombatPage(page) {
+    const panel = this.el.combat;
+    if (page === 'attributes') this._renderStats(this.game.combatMode());
+    panel.dataset.page = page;
+    const body = panel.closest('#panel-body');
+    if (body) body.scrollTop = 0;
+    panel.querySelector(page === 'attributes' ? '#combat-attributes-title' : '.cb-attributes-jump')?.focus({ preventScroll: true });
   }
 
   // Combat panel adapts to the wielded weapon: melee styles, ranged styles, or spellbook.
@@ -3770,18 +3787,21 @@ export class UI {
       box.id = 'combat-attributes';
       box.setAttribute('aria-labelledby', 'combat-attributes-title');
       this.el.combat.appendChild(box);
-      box.innerHTML = `<div class="st-head cb-card-head"><h3 id="combat-attributes-title" tabindex="-1">Attributes</h3><span class="st-free"></span></div>`
+      // Its own page of the Combat tab: a back arrow, the points earned over a
+      // bar, then a card per attribute with its painted skill picture.
+      box.innerHTML = `<div class="st-head cb-card-head"><button type="button" class="cb-back" aria-label="Back to Combat"></button><h3 id="combat-attributes-title" tabindex="-1">Attributes</h3><span class="st-free"></span></div>`
+        + `<div class="st-meter" aria-hidden="true"><span></span></div>`
         + `<button type="button" class="st-all">Spend all on <span></span></button>`
-        + ATTRS.map((k) => `<div class="st-row" data-k="${k}"><span class="st-name">${ATTR_NAMES[k]} <b class="st-val"></b><span class="cb-attribute-role" hidden>Primary damage stat</span></span>`
+        + ATTRS.map((k) => `<div class="st-row" data-k="${k}"><span class="st-ic" aria-hidden="true">${playIconHTML(ATTR_ART[k], 56)}</span><span class="st-name">${ATTR_NAMES[k]} <b class="st-val"></b><span class="cb-attribute-role" hidden>Primary damage stat</span></span>`
           + `<span class="st-btns"><button type="button" class="st-add" data-n="1" aria-label="Add 1 point to ${ATTR_NAMES[k]}">+1</button>`
           + `<button type="button" class="st-add" data-n="10" aria-label="Add up to 10 points to ${ATTR_NAMES[k]}">+10</button></span>`
-          + `<span class="st-eff"></span></div>`).join('')
+          + `<span class="st-eff"><span></span><span></span></span></div>`).join('')
         + `<div class="st-foot"><p>Earn points by training combat. Hold a + button to keep adding.</p>`
         + ` <button type="button" class="st-reset" aria-describedby="combat-reset-status"></button><p class="cb-reset-status" id="combat-reset-status"></p></div>`;
       const rows = {};
       for (const k of ATTRS) {
         const row = box.querySelector(`.st-row[data-k="${k}"]`);
-        rows[k] = { row, val: row.querySelector('.st-val'), eff: row.querySelector('.st-eff'), role: row.querySelector('.cb-attribute-role') };
+        rows[k] = { row, val: row.querySelector('.st-val'), eff: [...row.querySelectorAll('.st-eff > span')], role: row.querySelector('.cb-attribute-role') };
         // Only spend while points remain, so a held button stops quietly
         // instead of printing "no stat points" every repeat.
         row.querySelectorAll('.st-add').forEach((b) => this._holdToRepeat(b, () => g.unspentPoints() > 0 && g.addStat(k, +b.dataset.n) && g.unspentPoints() > 0));
@@ -3789,7 +3809,8 @@ export class UI {
       const all = box.querySelector('.st-all');
       all.addEventListener('click', () => g.spendAllStats());
       box.querySelector('.st-reset').addEventListener('click', () => g.resetStats());
-      this._stats = { box, rows, free: box.querySelector('.st-free'), all, allName: all.querySelector('span'),
+      box.querySelector('.cb-back').addEventListener('click', () => this._showCombatPage('main'));
+      this._stats = { box, rows, free: box.querySelector('.st-free'), meter: box.querySelector('.st-meter'), all, allName: all.querySelector('span'),
         adds: [...box.querySelectorAll('.st-add')], reset: box.querySelector('.st-reset'), resetStatus: box.querySelector('.cb-reset-status') };
     }
     this._updateStats(mode);
@@ -3803,11 +3824,18 @@ export class UI {
     const free = g.unspentPoints(), sum = attrSummary(g.attrs), main = attrForMode(mode);
     set(s.free, free ? `${formatNumber(free)} point${free === 1 ? '' : 's'} available` : `${formatNumber(g.statPoints())} / ${formatNumber(MAX_STAT_POINTS)} points earned`);
     s.free.classList.toggle('has', free > 0);
+    s.meter.style.setProperty('--fill', String(Math.min(1, g.statPoints() / MAX_STAT_POINTS)));
+    // The overview's Attributes row counts the points waiting to be spent.
+    const count = this.el.combat.querySelector('.cb-nav-count');
+    if (count) { count.hidden = !free; set(count, free ? formatNumber(free) : ''); }
     for (const k of ATTRS) {
       const r = s.rows[k];
       r.row.classList.toggle('main', k === main);
       r.role.hidden = k !== main;
-      set(r.val, formatNumber(g.attrs[k])); set(r.eff, sum[k]);
+      set(r.val, formatNumber(g.attrs[k]));
+      // "+x% damage, +y% other" reads as two short lines.
+      const [first, ...rest] = sum[k].split(', ');
+      set(r.eff[0], first); set(r.eff[1], rest.join(', '));
     }
     for (const b of s.adds) b.disabled = !free;
     s.all.hidden = !free;
@@ -3908,18 +3936,24 @@ export class UI {
       : cls?.id === 'monk' ? `Chi ${chiStacks(g)}/${CHI.max}` : '';
     const training = mode === 'dance' ? 'Agility' : style;
     const icon = panel.querySelector('.cb-class-icon');
-    const iconHtml = classPortraitHTML(cls?.id, 42) || itemIconSVG(weapon || 'bronze_sword', 34);
+    const iconHtml = classPortraitHTML(cls?.id, 120) || itemIconSVG(weapon || 'bronze_sword', 72);
     if (this._combatIcon !== iconHtml) { this._combatIcon = iconHtml; icon.innerHTML = iconHtml; }
     panel.querySelector('.cb-class').textContent = cls?.name || 'Adventurer';
-    panel.querySelector('.cb-style-label').textContent = resource ? `${style} · ${resource}` : style;
+    panel.querySelector('.cb-style-label').textContent = style;
+    const resourceLine = panel.querySelector('.cb-resource');
+    resourceLine.textContent = resource;
+    resourceLine.hidden = !resource;
     panel.querySelector('.cb-combat-level b').textContent = formatNumber(g.skills.combatLevel());
-    panel.querySelector('.cb-weapon dd').textContent = weapon ? getItem(weapon).name : 'Unarmed';
+    const weaponIcon = itemIconSVG(weapon || 'bronze_sword', 48);
+    if (this._combatWeaponIcon !== weaponIcon) { this._combatWeaponIcon = weaponIcon; panel.querySelector('.cb-weapon-icon').innerHTML = weaponIcon; }
+    panel.querySelector('.cb-weapon-icon').classList.toggle('unarmed', !weapon);
+    panel.querySelector('.cb-weapon-name').textContent = weapon ? getItem(weapon).name : 'Unarmed';
     const reach = g.attackRange();
     panel.querySelector('.cb-reach dd').textContent = `${reach} tile${reach === 1 ? '' : 's'}`;
     panel.querySelector('.cb-perks').hidden = !cls;
     const mainStat = ATTR_NAMES[attrForMode(mode)];
     const scaling = mode === 'dance' ? `Damage scales with Agility and ${mainStat}.` : `${mainStat} increases damage.`;
-    panel.querySelector('.style-note').textContent = `${scaling} Trains ${training}, Defence and Hitpoints.`;
+    panel.querySelector('.cb-tip-text').textContent = `${scaling} Trains ${training}, Defence and Hitpoints.`;
     panel.querySelector('#auto-retal-cb').checked = p.autoRetaliate;
     const spellbook = panel.querySelector('.cb-spellbook');
     spellbook.hidden = mode !== 'magic';
