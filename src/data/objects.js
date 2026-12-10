@@ -1235,9 +1235,12 @@ export const NODE_XP_TUNE = {
   jelutong_tree: 1.21, keruing_tree: 1.14,
   seraya_tree: 1.05, meranti_tree: 1.03, chengal_tree: 1.09, starfall_banyan: 1.1, moonlit_kapok: 1.16, keramat_tree: 1.16, empyrean_fig: 1.16,
   // Hunter: the far-apart older traps are mostly walking, the endgame grounds are
-  // capped by their slow resets, so each needs its own lift.
+  // capped by their slow resets, so each needs its own lift. (Crocodile traps were
+  // 2.55 when auto gather spent the waits on the bird snares beside them; since it
+  // keeps to the kind you chose (#830) a run there earns half as much again, past
+  // the hornbill nests, so they come down to what that hour earned.)
   bird_snare: 1.15, squirrel_trap: 1, lizard_snare: 0.8, mousedeer_trail: 1.75, boar_pit: 1.46, python_trap: 2.17,
-  crocodile_trap: 2.55, pangolin_burrow: 2.01, hornbill_nest: 1.75, colugo_trap: 2.12, tiger_trail: 2.26,
+  crocodile_trap: 1.65, pangolin_burrow: 2.01, hornbill_nest: 1.75, colugo_trap: 2.12, tiger_trail: 2.26,
   qilin_trail: 2.63, garuda_nest: 2.23, naga_track: 2.75, phoenix_roost: 2.6,
   // Fishing: about 1.25x the others (the owner's call: it levelled too slowly). A
   // spot's factor lifts its catch. Since each spot holds one fish (Nov 2026) the
