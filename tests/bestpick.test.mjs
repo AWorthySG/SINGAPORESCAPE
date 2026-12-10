@@ -98,6 +98,7 @@ test('purpose gear reserves the exact quality and number of paired weapons', () 
 test('purpose gear avoids weapons without their ammo or runes', () => {
   const archer = newGame('archer');
   archer.inventory.clear();
+  archer.equipment.setAmmo(null, 0);   // no arrows loaded either
   archer.equipment.set('weapon', 'starmetal_bow');
   archer.inventory.add('bronze_crossbow', 1);
   assert.ok(upgradeSlots(archer, 'packs').has('weapon'));

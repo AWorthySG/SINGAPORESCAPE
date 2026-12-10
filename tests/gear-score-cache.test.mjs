@@ -61,6 +61,7 @@ test('binding and replacing an equipped glyph changes its DPS estimate within th
 
 test('DPS uses the current arrow identity and loaded round within the same tick', () => {
   const archer = hero('archer', 'magic_shortbow');
+  archer.equipment.setAmmo(null, 0);   // (a new Archer's arrows are loaded: these are drawn from the pack)
   archer.inventory.add('bronze_arrow', 5);
   const slot = archer._bestAmmoIdx(), bronzeArrows = currentDps(archer);
   archer.inventory.removeAt(slot, 5);

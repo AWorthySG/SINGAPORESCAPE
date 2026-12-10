@@ -588,12 +588,14 @@ const RAW = {
   reward_casket_hard: { name: 'Reward casket (hard)', icon: '🧰', value: 0, examine: 'Open it for your hard trail loot!' },
 
   // ---- Ranged: bows & arrows ----
-  bronze_arrow: { name: 'Bronze arrow', icon: '🏹', value: 1, stackable: true, tags: ['ammo'], arrowStr: 7, examine: 'Arrows with bronze heads.' },
-  iron_arrow: { name: 'Iron arrow', icon: '🏹', value: 3, stackable: true, tags: ['ammo'], arrowStr: 10, examine: 'Arrows with iron heads.' },
-  steel_arrow: { name: 'Steel arrow', icon: '🏹', value: 6, stackable: true, tags: ['ammo'], arrowStr: 16, examine: 'Arrows with steel heads.' },
-  mithril_arrow: { name: 'Mithril arrow', icon: '🏹', value: 12, stackable: true, tags: ['ammo'], arrowStr: 22, examine: 'Arrows with mithril heads.' },
-  adamant_arrow: { name: 'Adamant arrow', icon: '🏹', value: 24, stackable: true, tags: ['ammo'], arrowStr: 31, examine: 'Arrows with adamant heads.' },
-  rune_arrow: { name: 'Rune arrow', icon: '🏹', value: 50, stackable: true, tags: ['ammo'], arrowStr: 49, examine: 'Arrows with runite heads.' },
+  // An arrow multiplies a bow's Ranged damage by 1 + arrowDmg (combat.js
+  // arrowShot). arrowStr only ranks arrows now: the best are fired first.
+  bronze_arrow: { name: 'Bronze arrow', icon: '🏹', value: 1, stackable: true, tags: ['ammo'], arrowStr: 7, arrowDmg: 0, examine: 'Arrows with bronze heads: +0% Ranged damage.' },
+  iron_arrow: { name: 'Iron arrow', icon: '🏹', value: 3, stackable: true, tags: ['ammo'], arrowStr: 10, arrowDmg: 0.04, examine: 'Arrows with iron heads: +4% Ranged damage.' },
+  steel_arrow: { name: 'Steel arrow', icon: '🏹', value: 6, stackable: true, tags: ['ammo'], arrowStr: 16, arrowDmg: 0.08, examine: 'Arrows with steel heads: +8% Ranged damage.' },
+  mithril_arrow: { name: 'Mithril arrow', icon: '🏹', value: 12, stackable: true, tags: ['ammo'], arrowStr: 22, arrowDmg: 0.12, examine: 'Arrows with mithril heads: +12% Ranged damage.' },
+  adamant_arrow: { name: 'Adamant arrow', icon: '🏹', value: 24, stackable: true, tags: ['ammo'], arrowStr: 31, arrowDmg: 0.18, examine: 'Arrows with adamant heads: +18% Ranged damage.' },
+  rune_arrow: { name: 'Rune arrow', icon: '🏹', value: 50, stackable: true, tags: ['ammo'], arrowStr: 49, arrowDmg: 0.25, examine: 'Arrows with runite heads: +25% Ranged damage.' },
   shortbow: { name: 'Shortbow', icon: '🏹', value: 50, examine: 'A simple shortbow.',
     equip: { slot: 'weapon', combatType: 'ranged', range: 12, req: { ranged: 1 }, bonuses: { ranged: 8, speed: 3 } } },
   oak_shortbow: { name: 'Oak shortbow', icon: '🏹', value: 120, examine: 'A shortbow of oak.',
@@ -824,11 +826,12 @@ for (const [id, name, lvl, ranged, range, value, examine] of [
   ['celestial_bow', 'Celestial bow', 220, 300, 25, 4000000, 'Arrows leave it trailing light.'],
   ['eternal_bow', 'Eternal bow', 300, 390, 26, 12000000, 'A bow that has never missed in a thousand years.'],
 ]) RAW[id] = { name, icon: '🏹', value, examine, equip: { slot: 'weapon', combatType: 'ranged', range, req: { ranged: lvl }, bonuses: { ranged, crit: Math.round(lvl / 20), speed: 2 } } };
-for (const [id, name, arrowStr, value] of [['dragon_arrow', 'Dragon arrow', 70, 120], ['jade_arrow', 'Jade arrow', 95, 260], ['starmetal_arrow', 'Starmetal arrow', 125, 600], ['eternal_arrow', 'Eternal arrow', 170, 1500]]) {
-  RAW[id] = { name, icon: '🏹', value, stackable: true, tags: ['ammo'], arrowStr, examine: `Arrows tipped with ${name.split(' ')[0].toLowerCase()}.` };
+for (const [id, name, arrowStr, value, arrowDmg] of [['dragon_arrow', 'Dragon arrow', 70, 120, 0.35], ['jade_arrow', 'Jade arrow', 95, 260, 0.45], ['starmetal_arrow', 'Starmetal arrow', 125, 600, 0.6], ['eternal_arrow', 'Eternal arrow', 170, 1500, 0.8]]) {
+  RAW[id] = { name, icon: '🏹', value, stackable: true, tags: ['ammo'], arrowStr, arrowDmg,
+    examine: `Arrows tipped with ${name.split(' ')[0].toLowerCase()}: +${Math.round(arrowDmg * 100)}% Ranged damage.` };
 }
-RAW.empyrean_arrow = { name: 'Empyrean arrow', icon: '🏹', value: 1700, stackable: true, tags: ['ammo'], arrowStr: 185,
-  artFrom: ['eternal_arrow', EMPYREAN_TINT], examine: 'Violet arrowheads cut from Empyrean metal. Fletch them at a bench.' };
+RAW.empyrean_arrow = { name: 'Empyrean arrow', icon: '🏹', value: 1700, stackable: true, tags: ['ammo'], arrowStr: 185, arrowDmg: 0.9,
+  artFrom: ['eternal_arrow', EMPYREAN_TINT], examine: 'Violet arrowheads cut from Empyrean metal: +90% Ranged damage. Fletch them at a bench.' };
 // Rounds for guns (pistols and sniper rifles), one per bar tier. They go in the
 // ammo slot (see rounds.js) and add `roundStr` to the gun's own power: about a
 // third of the matching arrow's strength, as guns were balanced to need no ammo

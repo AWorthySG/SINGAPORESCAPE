@@ -93,10 +93,13 @@ test('new gun users start loaded; bows never fire rounds', () => {
     assert.ok(g.gunRoundsGiven);
   }
   const a = gunner('archer');
-  assert.equal(a.equipment.ammo, null, 'an Archer has no rounds');
+  assert.deepEqual(a.equipment.ammo, { id: 'bronze_arrow', qty: 999 }, 'an Archer has arrows loaded, no rounds');
   a.inventory.add('eternal_rounds', 50);
-  const idx = a._bestAmmoIdx();
-  assert.equal(a.inventory.slotAt(idx).id, 'bronze_arrow', 'an Archer still draws arrows, not rounds');
+  a.equipment.setAmmo(null, 0);
+  a.inventory.add('bronze_arrow', 10);
+  assert.equal(a._arrowInUse(), 'bronze_arrow', 'an Archer still draws arrows, not rounds');
+  R.reloadAmmo(a, 'arrow');
+  assert.deepEqual(a.equipment.ammo, { id: 'bronze_arrow', qty: 10 }, 'and reloads arrows, not rounds');
 });
 
 test('a service carbine uses rounds, fires its own tracer and can fight when empty', () => {

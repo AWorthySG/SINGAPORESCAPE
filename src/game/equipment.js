@@ -122,15 +122,26 @@ export class Equipment {
     // copies out to the copies you own once everything is loaded (then clears this).
     this.legacyQuality = null;
     this.extra = null;            // () => bonuses from outside your gear (life skill perks and shrine blessings, see Game.outsideBonuses)
-    // The ammo slot: a stack of gun rounds ({ id, qty }), or null. It sits apart
-    // from the gear slots above, so rounds never take mastery, enchants or quality (rounds.js).
+    // The ammo slot: a stack of gun rounds or a bow's arrows ({ id, qty }), or null. It sits apart
+    // from the gear slots above, so ammo never takes mastery, enchants or quality (rounds.js).
     this.ammo = null;
   }
 
-  /** Load `qty` of rounds `id` into the ammo slot (none, or no id, empties it). */
+  /** Load `qty` of rounds or arrows `id` into the ammo slot (none, or no id, empties it). */
   setAmmo(id, qty) {
     this.ammo = id && qty > 0 ? { id, qty: Math.floor(qty) } : null;
     this._changed();
+  }
+
+  /** Add `delta` (negative: shots fired) to the loaded stack. A bow spends an
+   *  arrow every shot, so the count changes in place with a light 'ammo' event
+   *  (the Gear tab redraws just the number); an emptied slot is a real change. */
+  changeAmmo(delta) {
+    const a = this.ammo;
+    if (!a) return 0;
+    a.qty = Math.floor(a.qty + delta);
+    if (a.qty > 0) this.bus?.emit('ammo'); else this.setAmmo(null, 0);
+    return a.qty;
   }
 
   // Mastery is read and written through any item of the type.
@@ -380,9 +391,10 @@ export class Equipment {
       const type = key.includes(':') ? key : itemExists(key) ? masteryType(key) : null;
       if (type) this.mastery[type] = Math.max(this.mastery[type] || 0, Math.floor(xpOf(pts)));
     }
-    // The ammo slot came later: optional (rounds.js hands older gun users some rounds).
+    // The ammo slot came later: optional (rounds.js hands older gun users some
+    // rounds). Arrows came later still; a bow loads them from the pack on its first shot.
     const am = data._ammo;
-    this.ammo = am && typeof am.id === 'string' && itemExists(am.id) && typeof getItem(am.id).roundStr === 'number'
+    this.ammo = am && typeof am.id === 'string' && itemExists(am.id) && (typeof getItem(am.id).roundStr === 'number' || typeof getItem(am.id).arrowStr === 'number')
       && typeof am.qty === 'number' && am.qty >= 1 ? { id: am.id, qty: Math.floor(am.qty) } : null;
     // Each worn copy's quality came later: optional.
     this.slotQuality = {};

@@ -105,7 +105,7 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   g.inventory.slots = g.inventory.slots.map(() => null);
   // Enough for a few minutes' fighting. (Not millions: slots hold 999 each, and
   // counting runes across thousands of slots every cast made casters crawl.)
-  if (style === 'ranged' && !getItem(w).equip.noAmmo) g.inventory.add(arrowFor(L), 3e4);
+  if (style === 'ranged' && !getItem(w).equip.noAmmo) g.equipment.setAmmo(arrowFor(L), 3e4);   // bows fire from the ammo slot
   if (style === 'magic') {
     for (const r of new Set(SPELLS.flatMap((s) => Object.keys(s.runes || {})))) g.inventory.add(r, 3e4);
     g.player.spellAuto = true;

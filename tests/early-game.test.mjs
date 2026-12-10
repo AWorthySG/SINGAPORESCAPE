@@ -59,13 +59,13 @@ test('a fresh Archer on auto battle kills a monster within its first minute', ()
 test('a shortbow spread of three arrows costs one arrow at most', () => {
   const game = freshGame('archer');
   const p = game.player;
-  const before = game.inventory.count('bronze_arrow');
+  const before = game.equipment.ammo.qty;   // a new Archer's arrows are loaded
   const mob = game.spawnNpc('goblin', p.x + 3, p.y, { wander: 0 }); mob.maxHp = mob.hp = 1e9;
   for (let i = 0; i < 200; i++) game._rangedAttack(mob);
-  // A fifth of the arrows fired are lost (the rest are picked back up): about
-  // 40 for 200 shots, where paying for every arrow of a spread lost about 120.
-  const spent = before - game.inventory.count('bronze_arrow');
-  assert.ok(spent > 0 && spent <= 70, `200 shots (600 arrows loosed) cost ${spent} arrows`);
+  // Every spread uses one arrow up (half of them come back when the monster
+  // dies): 200 for 200 shots, where paying for every arrow of a spread cost 600.
+  const spent = before - game.equipment.ammo.qty;
+  assert.ok(spent >= 200 && spent <= 230, `200 shots (600 arrows loosed) cost ${spent} arrows`);
 });
 
 for (const cls of ['swordsman', 'rogue', 'lancer', 'archer', 'wizard', 'merchant']) {

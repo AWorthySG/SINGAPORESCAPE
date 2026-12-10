@@ -42,6 +42,7 @@ export function fightLevel(g) {
 export function paceRun(classId, { levels, minutes, seed }) {
   const g = freshGame(classId, seed);
   const stock = ['bronze_arrow', 'air_rune', 'mind_rune'].filter((id) => g.inventory.count(id) > 0);
+  const bow = g.equipment.ammo?.id === 'bronze_arrow';   // a new Archer's or Ranger's arrows are loaded
   g.toggleAutoBattle(true);
   let deaths = 0;
   const died = g.playerDeath.bind(g);
@@ -51,6 +52,8 @@ export function paceRun(classId, { levels, minutes, seed }) {
   let t = 0;
   for (; t < ticks; t++) {
     if (t % 100 === 0) for (const id of stock) { const n = g.inventory.count(id); if (n < 999) g.inventory.add(id, 999 - n); }
+    // Bows fire the arrows loaded in the ammo slot (rounds.js): keep it topped up too.
+    if (t % 100 === 0 && bow && (g.equipment.ammo?.qty || 0) < 999) g.equipment.setAmmo('bronze_arrow', 999);
     if (!g.autoBattle && g.player.alive) g.toggleAutoBattle(true);
     g.update(600);
     const L = fightLevel(g);

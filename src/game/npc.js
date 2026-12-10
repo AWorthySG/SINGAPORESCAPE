@@ -125,6 +125,7 @@ export class NPC extends Character {
     // marks, greetings), so the crowd stays one shape for the loops that read
     // hundreds of them a tick. Left undefined: every check reads them as absent.
     this.wounds = undefined; this.slowTicks = undefined; this._baseStepMul = undefined; this._runesSpent = undefined;
+    this.arrowsIn = undefined;    // arrows shot into it, by kind: half come back when it dies (game.js _recoverArrows)
     this._bossBase = undefined; this._bossScaledDef = undefined; this._bossScale = undefined;
     this.mech = undefined; this.mechHealer = undefined; this._mechCd = undefined; this._mechN = undefined;
     this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
@@ -256,6 +257,7 @@ export class NPC extends Character {
       const leash = this.wander + AGGRO_FORGET_TILES;
       if (!this.target.alive || chebyshev(this.x, this.y, this.spawnX, this.spawnY) > leash) {
         this.target = null;
+        this.arrowsIn = undefined;   // it got away: the arrows in it are lost
         this._returnHome(game);
         return;
       }
@@ -400,6 +402,7 @@ export class NPC extends Character {
     this._fallCenter = null;
     this.spawnT = 350; // ms of fade-in, so a respawn doesn't pop into view
     this._weakTag = undefined;   // a new foe: its first weak hit says so again
+    this.arrowsIn = undefined;   // ...with no arrows in it
     // Restore any enrage-mutated stats, re-applying this spawn's overrides so
     // tamed/weakened monsters stay tamed after they come back.
     this._normalMonsterBase = null;
