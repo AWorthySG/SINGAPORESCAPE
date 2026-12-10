@@ -335,6 +335,14 @@ const SPLAT_MAX_PER = 3;      // damage numbers shown at once over one foe (more
 // window, so a stream of 1s and 2s reads as one growing number.
 const SPLAT_TINY_MERGE_MS = 550;
 const SPLAT_TINY_SHARE = 0.03;
+// A struck foe's reaction (its flash, flinch, squash and knockback, and a big
+// hit's hit-stop) plays for HURT_MS. Very fast attacks (a Pistoler lands about
+// 30 blows a second) restarted it on every blow, so the foe sat white,
+// shuddering, snapping back to its squash and stalling mid-stride: it looked as
+// if it lagged. A blow now restarts it only once the last one has played for
+// HURT_REPLAY_MS; the blows in between still pop its number. Slower attacks,
+// whose blows land further apart than that, look just as they did.
+export const HURT_MS = 200, HURT_REPLAY_MS = 150;
 const RIFLE_PIERCE_TILES = 10;
 // ...and the round's wake also catches anything within 1 tile to either side of
 // its path (and beside the target), not just monsters squarely on the line.
@@ -1135,8 +1143,11 @@ export class Game {
 
   msg(text, cls = 'game', activity) { this.bus.emit('chat', activity ? { text, cls, activity } : { text, cls }); }
   banner(html, tag) { this.ui?.showBanner(html, tag); this.saveSoon = true; }
+  /** Whether a foe struck now is still reeling from a blow a moment ago (see HURT_REPLAY_MS). */
+  _reeling(e) { return e !== this.player && e.hurt > HURT_MS - HURT_REPLAY_MS; }
+
   addHitsplat(entity, dmg, opts = {}) {
-    if (entity && dmg > 0) entity.hurt = 200; // flash the struck entity
+    if (entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
       const taken = entity === this.player;
       this.bus.emit('damage-log', { dmg, taken, name: taken ? '' : entity.name, hits: opts.hits || 1 });
@@ -1284,8 +1295,10 @@ export class Game {
     this.player.update(this.player.moving || this.player.stick ? dt : adt);
     // Only NPCs near the player animate and walk (the rest are frozen until you
     // come close, like their AI), so a fuller world costs no more per frame.
-    { const px = this.player.x, py = this.player.y;
-      for (const n of this._npcsAround()) if (n.ally || (Math.abs(n.x - px) <= UPDATE_RADIUS && Math.abs(n.y - py) <= UPDATE_RADIUS)) n.update(spriteDt(n, this.hitStop > 0 ? adt : wdt, this.playMs)); }
+    // A monster's own hit-stop holds its reaction, not its walk: fast attackers
+    // stopped it mid-stride again and again, and it walked in jerks (and slower).
+    { const px = this.player.x, py = this.player.y, ndt = this.hitStop > 0 ? adt : wdt;
+      for (const n of this._npcsAround()) if (n.ally || (Math.abs(n.x - px) <= UPDATE_RADIUS && Math.abs(n.y - py) <= UPDATE_RADIUS)) n.update(spriteDt(n, ndt, this.playMs), ndt); }
     this.playMs += dt;
     this._tickPotions(dt);
 
@@ -4350,6 +4363,8 @@ export class Game {
   }
 
   _knock(victim, from, inward = false) {
+    // Still reeling from a blow a moment ago: that knockback eases home first.
+    if (!inward && this._reeling(victim)) return;
     const a = victim.renderCenter(), b = from.renderCenter();
     const dx = a.x - b.x, dy = a.y - b.y, m = (Math.hypot(dx, dy) || 1) * (inward ? -1 : 1);
     victim.knockDX = dx / m; victim.knockDY = dy / m; victim.knock = 160;

@@ -193,7 +193,10 @@ export class Character {
     if (!this.moving && this.animMove < SETTLED) this.animMove = 0;
   }
 
-  update(dt) {
+  /** `stepDt` (default `dt`) moves the body along its path, `dt` runs its
+   *  timers: a struck sprite's hit-stop (juice.js) slows only the second, so
+   *  being hit never stalls a walk. */
+  update(dt, stepDt = dt) {
     // At rest (standing still, every timer run down, the drawn offset and walk
     // weight settled at 0) a frame changes nothing, so skip it: most of the
     // monsters around you stand like this most of the time.
@@ -205,7 +208,7 @@ export class Character {
       if (!this.moving) return;
     }
     let travelled = -this.progress;
-    this.progress += dt / this.moveDuration;
+    this.progress += stepDt / this.moveDuration;
     let guard = 0;
     while (this.progress >= 1 && guard++ < 8) {
       // Land cleanly on the tile, then carry the overshoot into the next step as

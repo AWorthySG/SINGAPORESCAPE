@@ -384,14 +384,14 @@ export class NPC extends Character {
     return this._fallCenter ?? super.renderCenter();
   }
 
-  update(dt) {
+  update(dt, stepDt = dt) {
     if (!this.alive && this.deathT > 0) {
       this.deathT = Math.max(0, this.deathT - dt);
       if (this.deathT === 0) this._fallCenter = null;
     }
     if (this.spawnT > 0) this.spawnT = Math.max(0, this.spawnT - dt);
     if (this.castT > 0) this.castT = Math.max(0, this.castT - dt);   // a boss's signature-move flourish
-    super.update(dt);
+    super.update(dt, stepDt);
   }
 
   respawn() {

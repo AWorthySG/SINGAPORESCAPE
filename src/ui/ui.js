@@ -126,6 +126,7 @@ const HOVER_RECHECK_MS = 2000;
 const MINIMAP_PRIORITY = ['mrt', 'ferry', 'bank', 'boss', 'shop', 'gate', 'shrine', 'smith'];
 export const TIP_LINGER_MS = 1000;   // an item's hover description stays this long after the pointer leaves
 export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many lines
+export const FAITH_DRAW_MS = 100;   // the Faith orb and Blessings panel redraw at most this often in a fight
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
 import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap } from './hudease.js';
@@ -506,8 +507,12 @@ export class UI {
       if (changed) this._refreshImprove();
     });
     this.bus.on('karma', () => { this.renderAlignment(); this._refreshModalIfOpen(['shop']); });
-    // Faith moves on every hit: draw the orb (and the Blessings panel) once per burst.
-    this.bus.on('prayer', () => this._coalesce('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }));
+    // Faith moves on every hit: draw the orb (and the Blessings panel) once per
+    // burst, and at most every FAITH_DRAW_MS. A very fast fight (a Pistoler
+    // lands ~30 blows a second) redrew them every frame, restyling the HUD 30+
+    // times a second for a bar that eases between values anyway (its width
+    // transition): most of the page's extra work in such a fight.
+    this.bus.on('prayer', () => this._soon('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }, FAITH_DRAW_MS));
     this.bus.on('skills', () => this.renderPrayerPanel());
     this.bus.on('quest', () => { this.renderQuestPanel(); this._trackerSoon(); });
     // Item totals and skill lessons can change without a quest hand-in.
