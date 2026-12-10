@@ -102,6 +102,8 @@
   <link rel="stylesheet" href="styles/mapguides.css" />
   <!-- Notices, the XP pill, dialogue and the boss card in the same look: after the sheets that style them -->
   <link rel="stylesheet" href="styles/hudoverlays.css" />
+  <!-- Skills, Blessings, Gear, the Bag and item tips in the dock's look (after the panel sheets and the window kit above) -->
+  <link rel="stylesheet" href="styles/sidepanelviews.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -700,9 +702,10 @@
             <select aria-label="Skill group"><option value="">All skills</option></select>
           </div>
           <p class="panel-list-empty" role="status" hidden>No skills match.</p>
+          <!-- The summary banner (total level, skills, perks), above the group pills -->
+          <div id="skills-total"></div>
           <nav id="skills-jump" aria-label="Jump to skill group"></nav>
           <div id="skills-grid"></div>
-          <div id="skills-total"></div>
           <div id="alignment-readout"></div>
         </section>
         <section class="panel-view hidden" data-view="combat" id="panel-view-combat" role="tabpanel" aria-labelledby="combat-tab-combat">

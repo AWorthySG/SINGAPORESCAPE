@@ -1,0 +1,688 @@
+/* The side panel's own views in the dock's new look (December 2026), to match
+   the Combat, Journal and Settings tabs: cream cards with a navy ink edge and a
+   soft shadow, petrol banners with cream text, cream pill filters with the
+   chosen one petrol, mint bars and mint action pills, bold navy headings and
+   the game's painted icons. It dresses
+   - the Skills tab (ui.js renderSkills: a petrol summary in #skills-total, the
+     group pills of #skills-jump, a card per skill);
+   - the Gear tab (the Equip best bar, the worn slots, the worn list and the
+     gear guide rows) and the Bag (its search row and slots);
+   - the item tip (#tooltip) and the touch screens' hold card;
+   - the chosen button of the bottom tab row.
+   The Blessings view keeps its own sheet (blessings.css). This sheet loads
+   after every panel sheet and repeats #game-root and the panel ids, so its
+   rules win over the older ones without !important. */
+#game-root :is(#sidepanel, #tooltip) {
+  --sv-ink: #14202b;
+  --sv-cream: #fbf0de;
+  --sv-cream-hi: #fffaf0;
+  --sv-hover: #fff6e4;
+  --sv-petrol: #1f4a4f;
+  --sv-track: #10292c;
+  --sv-mint: #8fdcac;
+  --sv-mint-hi: #a9e7c0;
+  --sv-mint-soft: #e4f3e9;
+  --sv-mint-ink: #1d6a43;
+  --sv-gold: #f5c451;
+  --sv-gold-soft: #fde9b6;
+  --sv-gold-ink: #7a5200;
+  --sv-muted: #56656b;
+  --sv-line: rgb(20 32 43 / 18%);
+  --sv-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+  --sv-pill-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  --sv-banner: radial-gradient(70% 90% at 88% -20%, rgb(143 220 172 / 22%), #0000 70%),
+    linear-gradient(135deg, #2b6559, #1f4a4f 55%, #183c40);
+}
+
+/* ---------- Search boxes and selects: cream pills ---------- */
+#game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools :is(input, select),
+#game-root #sidepanel #inventory-bar :is(.inv-search, #inv-filter, #inv-sort) {
+  min-height: 40px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 6%);
+}
+#game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools input { padding-inline: 14px; }
+/* A select keeps its words: smaller than the menu's doubled text, so "All
+   skills" and "All items" read whole rather than as "A". */
+#game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools select,
+#game-root #sidepanel #inv-filter {
+  padding-inline: 12px 6px;
+  font: 850 min(var(--fs-sm), 17px) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+}
+#game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, min(132px, 36%)) var(--inv-control); }
+/* (The bar is also a .panel-tools row, whose selects stop at 45% of their
+   cell: in the Bag's grid that left "All items" a 59px "A".) */
+#game-root #sidepanel #inv-filter { max-width: none; }
+#game-root #sidepanel .inv-search { padding-inline: 12px 6px; }
+#game-root #sidepanel #inv-sort { display: grid; place-items: center; box-shadow: var(--sv-pill-shadow); }
+@media (hover: hover) {
+  #game-root #sidepanel #inv-sort:hover { background: var(--sv-hover); }
+}
+#game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools :is(input, select):focus-visible,
+#game-root #sidepanel #inventory-bar #inv-filter:focus-visible { outline: 3px solid var(--sv-mint); outline-offset: 1px; }
+#game-root #sidepanel .inv-search:focus-within { outline: 3px solid var(--sv-mint); outline-offset: 1px; }
+#game-root #sidepanel #inv-sort:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* ---------- Skills: the summary banner ---------- */
+#game-root #sidepanel #skills-total {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+  padding: 10px 14px 12px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 16px;
+  background: var(--sv-banner);
+  color: var(--sv-cream);
+  box-shadow: var(--sv-shadow);
+  text-align: start;
+  font-weight: 800;
+}
+#game-root #sidepanel #skills-total:empty { display: none; }
+#game-root #skills-total .sk-art {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 13px;
+  background: var(--sv-cream);
+}
+#game-root #skills-total .sk-art :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
+#game-root #skills-total .sk-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+#game-root #skills-total .sk-label { color: #cfe5dd; font-size: var(--fs-xs); font-weight: 800; }
+#game-root #skills-total .sk-count { color: #fff3df; font: 900 var(--fs-lg) / 1.1 var(--font); font-variant-numeric: tabular-nums; }
+#game-root #skills-total .sk-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#game-root #skills-total .sk-stats > span {
+  padding: 1px 10px;
+  border: 1px solid rgb(251 240 222 / 40%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--sv-cream);
+  font-size: min(var(--fs-cap), 15px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+#game-root #skills-total .sk-stats b { color: var(--sv-gold); font-variant-numeric: tabular-nums; }
+#game-root #skills-total .sk-meter {
+  grid-column: 1 / -1;
+  display: block;
+  height: 12px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-track);
+  overflow: hidden;
+}
+#game-root #skills-total .sk-meter i { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--sv-mint); }
+
+/* ---------- Skills: the group pills (they stick under the panel's top) ---------- */
+#game-root #sidepanel #skills-jump {
+  gap: 6px;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--sv-line);
+  background: var(--menu-paper);
+}
+#game-root #sidepanel #skills-jump button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 3px 6px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font: 900 min(var(--fs-sm), 16px) / 1.15 var(--font);
+}
+#game-root #sidepanel #skills-jump button[aria-current="true"] {
+  background: var(--sv-petrol);
+  color: var(--sv-cream);
+  box-shadow: 0 2px 0 var(--sv-ink);
+}
+@media (hover: hover) {
+  #game-root #sidepanel #skills-jump button:not([aria-current="true"]):hover { background: var(--sv-hover); }
+}
+#game-root #sidepanel #skills-jump button:active { translate: 0 2px; box-shadow: none; }
+#game-root #sidepanel #skills-jump button:focus-visible { outline: 3px solid var(--sv-mint); outline-offset: 2px; }
+
+/* ---------- Skills: bold navy group headings ---------- */
+#game-root #skills-grid { gap: 8px; }
+#game-root #skills-grid .skill-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 1px 0;
+  color: var(--sv-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #skills-grid .skill-group:first-child { margin-top: 2px; }
+#game-root #skills-grid .skill-group::after { content: ""; flex: 1; border-top: 1.5px solid var(--sv-line); }
+#game-root #skills-grid .skill-group:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* ---------- Skills: a card per skill ---------- */
+/* The icon tile on the left; the name and level pill on the top line; the
+   description on one line, the perk pills and the XP bar under them, across
+   the card's width (.skill-text lends its children to the card's grid). */
+#game-root #skills-grid .skill-cell {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 3px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px 9px 8px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 14px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-shadow);
+  font: inherit;
+  text-align: start;
+  transform: none;
+}
+#game-root #skills-grid .skill-cell.has-guide { grid-template-columns: 52px minmax(0, 1fr) auto 12px; }
+#game-root #skills-grid .skill-cell.has-guide::after {
+  content: "\203a";
+  grid-column: 4;
+  grid-row: 1 / 5;
+  margin: 0;
+  color: var(--sv-petrol);
+  font: 900 1.35em / 1 var(--font);
+}
+@media (hover: hover) {
+  #game-root #skills-grid .skill-cell:hover { background: var(--sv-hover); box-shadow: var(--sv-shadow); transform: none; }
+}
+#game-root #skills-grid .skill-cell.has-guide:active { translate: 0 2px; box-shadow: 0 1px 0 rgb(20 32 43 / 16%); }
+#game-root #skills-grid .skill-cell:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+#game-root #skills-grid .skill-icon {
+  grid-column: 1;
+  grid-row: 1 / 5;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 12px;
+  background: var(--sv-cream-hi);
+}
+#game-root #skills-grid .skill-icon :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
+#game-root #skills-grid .skill-text { display: contents; }
+#game-root #skills-grid .skill-name {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  color: var(--sv-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  overflow-wrap: break-word;
+}
+#game-root #skills-grid .skill-lvl {
+  grid-column: 3;
+  grid-row: 1;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  padding: 1px 10px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#game-root #skills-grid .skill-level-label { color: var(--sv-muted); font-size: min(var(--fs-cap), 14px); font-weight: 800; }
+#game-root #skills-grid .skill-lvl .cur { color: var(--sv-ink); font: 900 min(var(--fs-sm), 21px) / 1.2 var(--font); font-variant-numeric: tabular-nums; }
+/* One muted line; the tip and the skill's guide have it whole. */
+#game-root #skills-grid .skill-desc {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sv-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The perks as small pills: side by side when they fit, else one under the
+   other (a pill alone too long for the card ends in "…"). */
+#game-root #skills-grid .skill-tags { grid-column: 2 / 4; grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+#game-root #skills-grid .skill-perks {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  font: 800 min(var(--fs-cap), 15px) / 1.4 var(--font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game-root #skills-grid .skill-perks.life { background: var(--sv-mint-soft); color: var(--sv-mint-ink); }
+#game-root #skills-grid .skill-perks.golden { border-color: var(--sv-line); background: transparent; color: var(--sv-muted); }
+#game-root #skills-grid .skill-perks.golden.on { border-color: var(--sv-ink); background: var(--sv-gold-soft); color: var(--sv-gold-ink); }
+#game-root #skills-grid .skill-xp {
+  grid-column: 2 / 4;
+  grid-row: 4;
+  display: block;
+  height: 10px;
+  margin-top: 3px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  overflow: hidden;
+}
+#game-root #skills-grid .skill-xp .xp-bar {
+  position: static;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sv-mint);
+  box-shadow: none;
+}
+
+/* The perk and Resources links under the list: cream pills with a chevron. */
+#game-root #skills-grid .skill-links { gap: 6px; margin-top: 10px; }
+#game-root #skills-grid .skill-links .perks-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 3px 14px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream);
+  background-image: none;
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+}
+#game-root #skills-grid .skill-links .perks-open b { font: 900 min(var(--fs-sm), 17px) / 1.15 var(--font); }
+#game-root #skills-grid .skill-links .perks-open::after { content: "\203a"; margin-inline-start: auto; color: var(--sv-petrol); font: 900 1.3em / 1 var(--font); }
+@media (hover: hover) {
+  #game-root #skills-grid .skill-links .perks-open:hover { background: var(--sv-hover); translate: none; box-shadow: var(--sv-pill-shadow); }
+}
+#game-root #sidepanel #alignment-readout {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 16px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-shadow);
+}
+#game-root #sidepanel #alignment-readout .align-bar { border: 1.5px solid var(--sv-ink); border-radius: 999px; }
+
+/* ---------- Gear: Equip best, Improve and Loadouts ---------- */
+#game-root #sidepanel .eq-bestbar { background: var(--menu-paper); }
+#game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 3px 14px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream);
+  background-image: none;
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font: 900 min(var(--fs-sm), 17px) / 1.15 var(--font);
+  translate: none;
+}
+/* Equip best is the tab's main action: a mint pill. */
+#game-root #sidepanel .eq-bestbar .eq-best { background: var(--sv-mint); box-shadow: 0 2px 0 var(--sv-ink); }
+#game-root #sidepanel .eq-bestbar .eq-best .ui-ic :is(img, svg) { width: 26px; height: 26px; }
+#game-root #sidepanel .eq-bestbar .eq-best-n {
+  margin: 0;
+  padding: 0 8px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  font-size: min(var(--fs-cap), 14px);
+  font-weight: 900;
+  line-height: 1.35;
+}
+#game-root #sidepanel .eq-bestbar .eq-improve .eq-best-n { background: var(--sv-mint); }
+#game-root #sidepanel .eq-bestbar .eq-improve.none { opacity: .6; }
+@media (hover: hover) {
+  #game-root #sidepanel .eq-bestbar :is(.eq-improve, .eq-loadouts):hover { background: var(--sv-hover); translate: none; box-shadow: var(--sv-pill-shadow); }
+  #game-root #sidepanel .eq-bestbar .eq-best:hover { background: var(--sv-mint-hi); translate: none; box-shadow: 0 2px 0 var(--sv-ink); }
+}
+#game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts):active { translate: 0 2px; box-shadow: none; }
+#game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts, .as-opt):focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* Gear purpose: a bold label and cream pills, the chosen one petrol. */
+#game-root #sidepanel .eq-bestbar .eq-best-purpose { gap: 6px; margin-top: 4px; }
+#game-root #sidepanel .eq-bestbar .eq-best-purpose-label { color: var(--sv-ink); font: 900 min(var(--fs-sm), 18px) / 1.2 var(--font); }
+#game-root #sidepanel .eq-bestbar .as-opt {
+  min-height: 38px;
+  padding: 2px 12px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font: 900 min(var(--fs-sm), 16px) / 1.15 var(--font);
+}
+#game-root #sidepanel .eq-bestbar .as-opt.active {
+  border-color: var(--sv-ink);
+  background: var(--sv-petrol);
+  color: var(--sv-cream);
+  box-shadow: 0 2px 0 var(--sv-ink);
+}
+@media (hover: hover) {
+  #game-root #sidepanel .eq-bestbar .as-opt:not(.active):hover { background: var(--sv-hover); }
+}
+#game-root #sidepanel .eq-bestbar .eq-best-rationale { color: var(--sv-muted); font-size: min(var(--fs-xs), 18px); }
+#game-root #sidepanel .eq-bestbar .eq-best-result:not(:empty) {
+  padding: 6px 10px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 12px;
+  background: var(--sv-mint-soft);
+  color: var(--sv-ink);
+}
+
+/* ---------- Gear: the worn slots ---------- */
+/* Cream with an ink edge; an A-Worthy piece keeps its enamel (a background
+   image over this colour) and a quality piece its coloured ring. */
+#game-root #sidepanel #equipment-layout .equip-slot {
+  border: 2px solid var(--sv-ink);
+  border-radius: 14px;
+  background-color: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 16%);
+}
+#game-root #sidepanel #equipment-layout .equip-slot:has(> .q-pip) { box-shadow: inset 0 0 0 2.5px var(--qc, transparent), 0 2px 0 rgb(20 32 43 / 16%); }
+#game-root #sidepanel #equipment-layout .equip-slot.empty {
+  border: 1.5px dashed rgb(20 32 43 / 35%);
+  background-color: var(--sv-cream-hi);
+  color: var(--sv-muted);
+  box-shadow: none;
+  font-weight: 800;
+}
+@media (hover: hover) {
+  #game-root #sidepanel #equipment-layout .equip-slot.filled:hover { background-color: var(--sv-hover); }
+}
+#game-root #sidepanel #equipment-layout .equip-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* ---------- Gear: rows that open something (a cream card and a chevron) ---------- */
+#game-root #sidepanel .panel-view[data-view="equipment"] .gear-guide-open:not(.eq-best, .eq-improve, .eq-loadouts) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 8px;
+  padding: 6px 14px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 14px;
+  background: var(--sv-cream);
+  background-image: none;
+  color: var(--sv-ink);
+  box-shadow: var(--sv-shadow);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  text-align: start;
+  translate: none;
+}
+#game-root #sidepanel .panel-view[data-view="equipment"] .gear-guide-open:not(.eq-best, .eq-improve, .eq-loadouts)::after {
+  content: "\203a";
+  margin-inline-start: auto;
+  color: var(--sv-petrol);
+  font-size: 1.35em;
+  line-height: 1;
+}
+@media (hover: hover) {
+  #game-root #sidepanel .panel-view[data-view="equipment"] .gear-guide-open:not(.eq-best, .eq-improve, .eq-loadouts):hover { background: var(--sv-hover); translate: none; box-shadow: var(--sv-shadow); }
+}
+#game-root #sidepanel .panel-view[data-view="equipment"] .gear-guide-open:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* ---------- Gear: what you wear, piece by piece ---------- */
+/* The list and the rows under it are cards of their own, so the old white
+   box around them all goes. */
+#game-root #sidepanel #equipment-bonuses { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#game-root #equipment-bonuses .eq-list { gap: 8px; margin-bottom: 10px; }
+#game-root #equipment-bonuses .eq-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 1px 0;
+  color: var(--sv-ink);
+  font: 900 var(--fs-md) / 1.2 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#game-root #equipment-bonuses .eq-head::after { content: ""; flex: 1; border-top: 1.5px solid var(--sv-line); }
+#game-root #equipment-bonuses .eq-empty { color: var(--sv-muted); font-size: var(--fs-xs); }
+#game-root #equipment-bonuses .eq-row {
+  border: 2px solid var(--sv-ink);
+  border-radius: 14px;
+  background: var(--sv-cream);
+  box-shadow: var(--sv-shadow);
+  overflow: hidden;
+}
+#game-root #equipment-bonuses .eq-row:not([open]):has(> summary .aworthy-icon) { border-color: var(--sv-ink); }
+#game-root #equipment-bonuses .eq-row[open] { box-shadow: 0 0 0 3px var(--sv-mint), var(--sv-shadow); }
+#game-root #equipment-bonuses .eq-row summary.item-plate { border-radius: 0; background-color: var(--sv-cream); box-shadow: none; }
+#game-root #equipment-bonuses .eq-row summary.item-plate:not(:has(.aworthy-icon)) { background-image: none; }
+/* The piece's picture in a square tile, as a skill's. */
+#game-root #equipment-bonuses .eq-row .eq-ic {
+  align-self: center;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  margin: 8px 0 8px 8px;
+  padding: 4px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 12px;
+  background: var(--sv-cream-hi);
+}
+#game-root #equipment-bonuses .eq-row .eq-ic :is(img, svg, .aworthy-icon) { width: 100%; height: 100%; object-fit: contain; }
+#game-root #equipment-bonuses .eq-row .eq-txt { padding-block: 8px; }
+#game-root #equipment-bonuses .eq-row summary.item-plate::after { color: var(--sv-petrol); }
+#game-root #equipment-bonuses .eq-name { color: var(--sv-ink); font-weight: 900; }
+#game-root #equipment-bonuses .eq-slot { color: var(--sv-muted); font-weight: 800; }
+#game-root #equipment-bonuses .eq-detail { padding: 6px 12px 10px; border-top: 1px dashed var(--sv-line); }
+#game-root #equipment-bonuses .eq-remove {
+  min-height: 34px;
+  padding: 2px 14px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font-weight: 900;
+}
+/* Equipment bonuses: a cream card that opens in place, with a chevron. */
+#game-root #equipment-bonuses .eq-totals {
+  margin: 0 0 10px;
+  padding: 0 12px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 14px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-shadow);
+}
+#game-root #equipment-bonuses .eq-totals > summary {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  color: var(--sv-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  list-style: none;
+}
+#game-root #equipment-bonuses .eq-totals > summary::-webkit-details-marker { display: none; }
+#game-root #equipment-bonuses .eq-totals > summary::after {
+  content: "\203a";
+  margin-inline-start: auto;
+  color: var(--sv-petrol);
+  font-size: 1.35em;
+  line-height: 1;
+  transition: rotate .15s ease;
+}
+#game-root #equipment-bonuses .eq-totals[open] > summary { border-bottom: 1px dashed var(--sv-line); }
+#game-root #equipment-bonuses .eq-totals[open] > summary::after { rotate: 90deg; }
+#game-root #equipment-bonuses .eq-totals .row { padding: 4px 0; }
+#game-root #equipment-bonuses .eq-totals .row + .row { border-top: 1px dashed var(--sv-line); }
+
+/* ---------- The Bag: cream squares with an ink edge ---------- */
+/* The item's kind still tints its square (--bag-item-tint: blue gear, grey
+   tools, rose food...), mixed with the cream so the bag reads as one sheet. */
+#game-root #sidepanel #inventory-grid { gap: 6px; }
+#game-root #sidepanel #inventory-grid .inv-slot { border-radius: 12px; }
+#game-root #sidepanel #inventory-grid .inv-slot.filled {
+  border: 2px solid var(--sv-ink);
+  background: linear-gradient(155deg, var(--sv-cream-hi) 18%, color-mix(in srgb, var(--bag-item-tint, var(--sv-cream)) 62%, var(--sv-cream)) 92%);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 16%);
+}
+#game-root #sidepanel #inventory-grid .inv-slot:not(.filled) {
+  border: 1.5px dashed rgb(20 32 43 / 22%);
+  background: var(--sv-cream-hi);
+  box-shadow: none;
+}
+#game-root #sidepanel #inventory-grid .inv-slot.filled:has(> .q-pip) { box-shadow: inset 0 0 0 2.5px var(--qc, transparent), 0 2px 0 rgb(20 32 43 / 16%); }
+@media (hover: hover) {
+  #game-root #sidepanel #inventory-grid .inv-slot.filled:hover {
+    border-color: var(--sv-petrol);
+    background: linear-gradient(155deg, var(--sv-hover) 18%, var(--bag-item-tint, var(--sv-cream)) 92%);
+  }
+}
+#game-root #sidepanel #inventory-grid .inv-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+/* The stack number: a small cream pill with an ink edge. */
+#game-root #sidepanel #inventory-grid .inv-slot .qty {
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+}
+
+/* ---------- The item tip: a cream card with a petrol name strip ---------- */
+#game-root #tooltip {
+  padding: 9px 12px 10px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 16px;
+  background: var(--sv-cream);
+  color: var(--sv-ink);
+  box-shadow: 0 3px 0 rgb(20 32 43 / 18%), 0 10px 24px rgb(20 32 43 / 18%);
+}
+/* (No dotted paper corners: tooltip.webp's frame stays on the context menu.) */
+#game-root #tooltip::after { content: none; }
+#game-root #tooltip .item-tip-title {
+  margin: -9px -12px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--sv-ink);
+  border-radius: 14px 14px 0 0;
+  background: var(--sv-banner);
+  color: var(--sv-cream);
+  box-shadow: none;
+}
+#game-root #tooltip .item-tip-title .item-plate-art {
+  margin: 7px 0 7px 9px;
+  padding: 3px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 11px;
+  background: var(--sv-cream-hi);
+}
+#game-root #tooltip .item-tip-title .item-plate-copy { padding: 7px 12px 7px 10px; }
+#game-root #tooltip .item-tip-title .tt-name { color: #fff3df; }
+/* A quality word keeps its own colour on a small cream pill. */
+#game-root #tooltip .item-tip-title .q-word {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  font-size: .85em;
+}
+#game-root #tooltip .bag-item-type { padding: 1px 9px; border: 1.5px solid var(--sv-ink); border-radius: 999px; color: var(--sv-ink); font-weight: 800; }
+#game-root #tooltip .item-tip-examine { color: var(--sv-muted); }
+/* The hold card on a touch screen: the same card, its actions as pills, the
+   first one (the item's main action) mint. */
+#game-root #tooltip.touch-card { border-color: var(--sv-ink); background: var(--sv-cream); color: var(--sv-ink); }
+#game-root #tooltip .tc-actions { gap: 6px; padding-top: 9px; border-top: 1.5px solid var(--sv-line); }
+#game-root #tooltip .tc-actions button {
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 999px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font-weight: 900;
+}
+#game-root #tooltip .tc-actions button:first-child { background: var(--sv-mint); color: var(--sv-ink); box-shadow: 0 2px 0 var(--sv-ink); }
+#game-root #tooltip .tc-actions button:active { translate: 0 2px; box-shadow: none; }
+
+/* ---------- The bottom tab row: the open tab as the dock's "on" pill ---------- */
+/* Mint with a deep green edge, as an Auto pill that is on (dock.css), in
+   place of the brass ring. */
+#game-root #sidepanel #panel-tabs .tab-btn.active {
+  border-color: var(--dk-mint-edge, #1f6e47);
+  background: var(--dk-mint, #a8ebbf);
+  color: var(--sv-ink);
+  box-shadow: 0 2px 0 #62c487, inset 0 0 0 1.5px rgb(255 255 255 / 55%);
+}
+#game-root #sidepanel #panel-tabs .tab-btn.active .tab-label { color: var(--sv-ink); }
+#game-root #sidepanel #panel-tabs .tab-btn.active:focus-visible { outline-color: var(--sv-cream); }
+
+/* ---------- Bigger menu text (Settings) still steps these up ---------- */
+#game-root #sidepanel.menu-big #skills-grid .skill-desc { font-size: var(--fs-sm); }
+#game-root #sidepanel.menu-big #skills-grid .skill-name { font-size: var(--fs-lead); }
+#game-root #sidepanel.menu-big #skills-grid .skill-perks { font-size: min(var(--fs-xs), 17px); }
+
+/* ---------- Touch screens: 44px targets ---------- */
+@media (pointer: coarse) {
+  #game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools :is(input, select),
+  #game-root #sidepanel #skills-jump button,
+  #game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts, .as-opt),
+  #game-root #skills-grid .skill-links .perks-open,
+  #game-root #tooltip .tc-actions button { min-height: 44px; }
+}
+/* A narrow side menu (a smaller desktop window): the Bag's select and the
+   four group pills come down a size, so neither reads as "All ite…" or wraps. */
+#game-root #sidepanel .panel-view:is([data-view="inventory"], [data-view="equipment"], [data-view="skills"]) { container: svview / inline-size; }
+@container svview (max-width: 360px) {
+  #game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 100px) var(--inv-control); }
+  #game-root #sidepanel #inv-filter { padding-inline: 8px 0; font-size: 14px; }
+  #game-root #sidepanel .inv-search { gap: 3px; padding-inline: 9px 2px; }
+  #game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools select { padding-inline: 8px 0; font-size: 14px; }
+  #game-root #sidepanel #skills-jump { gap: 4px; }
+  #game-root #sidepanel #skills-jump button { padding-inline: 3px; font-size: 13.5px; }
+}
+/* The narrowest menu (about 250px): the level pill moves under the name, so
+   a name never breaks mid-word, and the search boxes drop their magnifier. */
+@container svview (max-width: 300px) {
+  #game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 86px) var(--inv-control); }
+  #game-root #sidepanel #inv-filter { font-size: 13px; }
+  #game-root #sidepanel .inv-search img { display: none; }
+  #game-root #sidepanel :is(.panel-view[data-view="skills"], .panel-view[data-view="equipment"]) .panel-tools input { padding-inline: 10px; }
+  #game-root #skills-grid :is(.skill-cell, .skill-cell.has-guide) { grid-template-columns: 44px minmax(0, 1fr) 10px; column-gap: 8px; padding: 7px 8px 8px 6px; }
+  #game-root #skills-grid .skill-cell.has-guide::after { grid-column: 3; grid-row: 1 / 6; }
+  #game-root #skills-grid .skill-icon { grid-row: 1 / 6; width: 44px; height: 44px; }
+  #game-root #skills-grid .skill-icon :is(img, svg) { width: 36px; height: 36px; }
+  #game-root #skills-grid .skill-name { grid-column: 2; }
+  #game-root #skills-grid .skill-lvl { grid-column: 2; grid-row: 2; justify-self: start; }
+  #game-root #skills-grid .skill-desc { grid-column: 2; grid-row: 3; }
+  #game-root #skills-grid .skill-tags { grid-column: 2; grid-row: 4; }
+  #game-root #skills-grid .skill-xp { grid-column: 2; grid-row: 5; }
+}
+/* A phone's sheet: the four group pills share about 370px. */
+@media (max-width: 420px) {
+  #game-root #sidepanel #inventory-bar { grid-template-columns: minmax(0, 1fr) minmax(0, min(118px, 32%)) var(--inv-control); }
+  #game-root #sidepanel .inv-search { padding-inline: 10px 2px; }
+  #game-root #sidepanel #inv-filter { padding-inline: 10px 2px; }
+  #game-root #sidepanel #skills-jump { gap: 4px; }
+  #game-root #sidepanel #skills-jump button { padding-inline: 4px; font-size: min(var(--fs-sm), 15px); }
+}

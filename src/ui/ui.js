@@ -3047,7 +3047,7 @@ export class UI {
         setText(row.golden, lit ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(row.id)}`);
       }
     }
-    if (changedLevel) setText(this.el.skillsTotal, `Total level: ${skills.totalLevel()}`);
+    if (changedLevel && this.el.skillsTotal) this.el.skillsTotal.innerHTML = this._skillsBanner(rows);
     if (codex) {
       const L = g.learning, dailyReady = !L.dailyDone(g.todayKey());
       const mastered = L.masteredCount();
@@ -3059,6 +3059,19 @@ export class UI {
       }
     }
     this.renderAlignment();
+  }
+
+  /** The Skills tab's petrol summary (sidepanelviews.css): total level, how
+   *  many skills, and the fighting perks earned so far (one every PERK_EVERY
+   *  levels, ten a skill) with a mint meter. */
+  _skillsBanner(rows) {
+    const ranked = rows.filter((row) => row.ranks);
+    const perks = ranked.reduce((n, row) => n + Math.min(10, Math.floor(row.level / PERK_EVERY)), 0), most = ranked.length * 10;
+    const pct = most ? Math.round((perks / most) * 100) : 0;
+    return `<span class="sk-art">${tabIconSVG('skills', 44)}</span>`
+      + `<span class="sk-main"><span class="sk-label">Total level</span><b class="sk-count">${formatNumber(this.game.skills.totalLevel())}</b></span>`
+      + `<span class="sk-stats"><span>Skills <b>${rows.length}</b></span><span>Perks <b>${perks} / ${most}</b></span></span>`
+      + `<span class="sk-meter" role="img" aria-label="Fighting perks: ${perks} of ${most}" title="A fighting perk every ${PERK_EVERY} levels"><i style="width:${pct}%"></i></span>`;
   }
 
   /** Mount the Skills controls once so ticks keep their focus and tooltip. */
@@ -3114,15 +3127,19 @@ export class UI {
         cell.className = 'skill-cell';
         cell.dataset.search = `${sk.name} ${sk.desc || ''}`;
         cell.dataset.group = grp.id;
-        cell.innerHTML =
-          `<span class="skill-icon">${skillIconSVG(sk.id, 36)}</span>` +
-          `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
-          (PERK_SKILLS.includes(sk.id) ? '<span class="skill-perks perk-ranks"></span>' : '') +
+        // A card: the painted icon in a tile, the name and a level pill, the
+        // description on one line, the perks as small pills and a mint XP bar
+        // (the bar sits in its own track, so its width is the level's share).
+        const tags = (PERK_SKILLS.includes(sk.id) ? '<span class="skill-perks perk-ranks"></span>' : '') +
           (LIFE_PERKS[sk.id] ? '<span class="skill-perks life life-perk"></span>' : '') +
           (sk.id === 'slayer' ? '<span class="skill-perks life slayer-perk"></span>' : '') +
-          (SKILL_HOURS[sk.id] ? '<span class="skill-perks golden"></span>' : '') + '</span>' +
-          '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>' +
-          '<span class="xp-bar" aria-hidden="true"></span>';
+          (SKILL_HOURS[sk.id] ? '<span class="skill-perks golden"></span>' : '');
+        cell.innerHTML =
+          `<span class="skill-icon">${skillIconSVG(sk.id, 44)}</span>` +
+          `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
+          (tags ? `<span class="skill-tags">${tags}</span>` : '') +
+          '<span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
+          '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>';
         const maxLevel = maxLevelFor(sk.id);
         const q = (selector) => cell.querySelector(selector);
         rows.push({
@@ -3134,7 +3151,8 @@ export class UI {
           const skills = this.game.skills;
           const lvl = skills.level(sk.id), xp = skills.xp[sk.id] ?? 0;
           const toNext = xpToNext(xp, maxLevel);
-          return `<b>${sk.name}</b> &mdash; level ${lvl}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
+          // The card cuts the description to one line, so the tip has it whole.
+          return `<b>${sk.name}</b> &mdash; level ${lvl}${sk.desc ? `<br><span class="item-tip-examine">${sk.desc}</span>` : ''}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
             (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl);
         });
         // Every skill opens a guide: what you can gather, make or unlock, and where.
@@ -3155,18 +3173,46 @@ export class UI {
     const nav = this.el.skillsJump;
     if (!nav || nav.childElementCount) return;
     const panel = grid.closest('#panel-body');
+    // The pill of the group in view is the chosen one (petrol, aria-current):
+    // set on a tap, and kept up to date as the list scrolls under the pinned row.
+    const buttons = [];
+    const mark = (group) => {
+      for (const b of buttons) { if (b._group === group) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+    };
     for (const { id, name } of SKILL_GROUPS) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
+      button._group = id;
       button.addEventListener('click', () => {
         const heading = grid.querySelector(`#skills-group-${id}`);
         if (!heading || !panel) return;
         panel.scrollTop += heading.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 6;
         heading.focus({ preventScroll: true });
+        mark(id);
       });
       nav.appendChild(button);
+      buttons.push(button);
     }
+    mark(SKILL_GROUPS[0].id);
+    let queued = false;
+    panel?.addEventListener?.('scroll', () => {
+      if (queued || !nav.offsetParent) return;   // only while the Skills list shows
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        // The last heading above the row's foot; at the very end of the list,
+        // the last one in sight (the final group may never reach the top).
+        const line = nav.getBoundingClientRect().bottom + 8, foot = panel.getBoundingClientRect().bottom;
+        const end = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 2;
+        let current = SKILL_GROUPS[0].id;
+        for (const { id } of SKILL_GROUPS) {
+          const top = grid.querySelector(`#skills-group-${id}`)?.getBoundingClientRect().top;
+          if (top !== undefined && (top <= line || (end && top < foot))) current = id;
+        }
+        mark(current);
+      });
+    }, { passive: true });
   }
 
   /** A skill's guide (skillguideui.js): every node or recipe with its level,

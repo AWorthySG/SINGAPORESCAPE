@@ -44,6 +44,9 @@ test('Gear changes the Equip best purpose without equipping until the action is 
   const equipped = [], previews = [];
   hud.game = { equipBest: (purpose) => equipped.push(purpose) };
   hud._updateEquipBestBar = () => previews.push(hud._equipBestPurpose);
+  // A new purpose redraws the bag too, so its ▲ / ▼ follow it (#971).
+  const redrawn = [];
+  hud.scheduleInventory = () => redrawn.push(hud._equipBestPurpose);
   const layout = {};
   hud._equipBestBar(layout);
   assert.match(bar.innerHTML, /Gear purpose/);
@@ -63,6 +66,7 @@ test('Gear changes the Equip best purpose without equipping until the action is 
 
   assert.deepEqual(previews, ['general', 'packs', 'packs', 'bosses']);
   assert.deepEqual(equipped, ['general', 'packs', 'bosses']);
+  assert.deepEqual(redrawn, ['packs', 'bosses']);
 });
 
 test('pack and level refreshes update the visible Gear bar once without rebuilding worn gear', () => {

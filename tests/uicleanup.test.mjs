@@ -149,8 +149,15 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     const links = grid.children[grid.children.length - 1];
     assert.equal(links.className, 'skill-links', 'the links come last');
     assert.deepEqual(links.children.map((c) => c.innerHTML.replace(/<[^>]+>/g, '')), ['Passive perks', 'Life skill perks', 'Resources']);
+    // The petrol summary banner: total level, how many skills, the fighting perks.
+    const total = () => Number(ui.el.skillsTotal.innerHTML.match(/sk-count">([\d,]+)</)[1].replace(/,/g, ''));
+    assert.equal(total(), g.skills.totalLevel());
+    assert.match(ui.el.skillsTotal.innerHTML, /Skills <b>\d+<\/b><\/span><span>Perks <b>\d+ \/ 50<\/b>/);
 
     const fish = ui._skillsPanel.rows.find((row) => row.id === 'fishing');
+    // A card: the XP bar in its own track, the perks together as pills.
+    assert.match(fish.cell.innerHTML, /<span class="skill-tags"><span class="skill-perks life life-perk"><\/span><span class="skill-perks golden"><\/span><\/span>/);
+    assert.match(fish.cell.innerHTML, /<span class="skill-xp" aria-hidden="true"><span class="xp-bar"><\/span><\/span>/);
     const mine = ui._skillsPanel.rows.find((row) => row.id === 'mining');
     const mounted = grid.children;
     mine.cell.hidden = true;  // a row hidden by the existing filters
@@ -167,6 +174,7 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     assert.equal(mine.cell.hidden, true);
     assert.equal(fish.levelText.textContent, '20');
     assert.equal(fish.bar.style.width, '50%');
+    assert.equal(total(), g.skills.totalLevel(), 'the banner follows a new level');
     assert.equal(fish.golden.classList.contains('on'), true);
     assert.match(tooltip.innerHTML, /level 20/);
 
