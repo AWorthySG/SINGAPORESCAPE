@@ -62,7 +62,7 @@ export function starterOffhand(classId) {
 export const TWO_HANDED = TWO_HANDED_TYPES;
 export const isTwoHanded = (id) => !!id && TWO_HANDED.has(getItem(id)?.equip?.weaponType);
 /** A quiver (a shield-slot item for archers). */
-export const isQuiver = (id) => !!id && /_quiver$/.test(id) && getItem(id)?.equip?.slot === 'shield';
+export const isQuiver = (id) => !!id && /_quiver$/.test(ITEMS[id]?.fieldBase || id) && ITEMS[id]?.equip?.slot === 'shield';
 /** Can this weapon equip a quiver in the off-hand slot? */
 export const takesQuiver = (weaponId) => !!weaponId && QUIVER_BOW_TYPES.has(getItem(weaponId)?.equip?.weaponType);
 export const isTackleBox = (id) => ITEMS[id]?.equip?.tackleBox === true;

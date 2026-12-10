@@ -856,3 +856,10 @@
 body.menu-big #game-root #modal-body :is(.wm-chip, .wm-filters > summary, .wm-find, .wm-info, .atlas-access, .map-field-actions button) { font-size: var(--menu-caption-size); }
 body.menu-big #game-root #modal-body :is(.wm-info strong, .wm-route-actions .wm-go, .wm-view-switch button) { font-size: var(--menu-reading-size); }
 body.menu-big #game-root #modal-body .wm-chip { white-space: normal; overflow-wrap: anywhere; }
+
+#game-root #modal-body .wm-route-actions .wm-go.ride {
+  white-space: nowrap;
+  padding-inline: 9px;
+  gap: 4px;
+}
+#game-root #modal-body .wm-map-side .wm-chip { min-width: 0; padding-inline: 7px; }

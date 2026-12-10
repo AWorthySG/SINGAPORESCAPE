@@ -36,6 +36,8 @@ import { heroArtSrc, portraitFor } from '../render/sprites.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
+import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
+import { reworkGear } from '../game/fieldwork.js';
 import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
@@ -61,7 +63,7 @@ import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './ble
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
-import { MRT_FARE } from '../data/transport.js';
+import { MRT_LINES, MRT_FARE } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { mapTravelWarning, renderTerrainMap } from './terrainmap.js';
 import { openTripPlanner } from './tripui.js';
@@ -895,7 +897,7 @@ export class UI {
     if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
     if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
-      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-report', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
         after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }));
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
@@ -1936,6 +1938,8 @@ export class UI {
       } else opts.push({ label: item.equip.slot === 'weapon' ? 'Wield' : 'Wear', target: item.name, fn: () => this.game.equipItem(i) });
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
       if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
+      opts.push({ label: item.fieldBase ? 'Restore original…' : 'Rework gear…', target: item.name,
+        fn: () => this.openFieldwork(s.id, s.q ?? null) });
       if (item.equip.bonuses && !item.tool) {
         opts.push({ label: 'Refine…', target: item.name, fn: () => this.openRefine(s.id, 'main', s.q ?? null) });
         opts.push({ label: 'Enchant…', target: item.name, fn: () => this.openEnchant(s.id, null, 'main', s.q ?? null) });
@@ -1982,6 +1986,31 @@ export class UI {
     opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
+  }
+
+  openFieldwork(id, quality) {
+    const item = getItem(id), bag = this.game.inventory;
+    const output = getItem(item.fieldBase || fieldGearId(id));
+    this.openModal('Fieldwork fitting', (body) => {
+      const undo = Boolean(item.fieldBase);
+      const choices = [...new Set(bag.slots.filter((s) => s && getItem(s.id).tags?.includes('field_find') && bag.has(s.id, FIELDWORK_COST)).map((s) => s.id))];
+      const label = undo ? 'Restore original' : 'Rework gear';
+      body.innerHTML = `<div class="feature-intro">${itemIconSVG(output.id, 52)}<div class="feature-intro-copy"><b>${escapeHtml(output.name)}</b><div>${escapeHtml(output.examine)}</div></div></div>`
+        + '<p class="modal-hint">Keeps the item’s quality. Each fitting has its own refining and enchantments.</p>'
+        + (undo ? '' : '<label class="field-form">Use two of one field find <select class="fieldwork-material"></select></label>')
+        + `<button type="button" class="wm-go fieldwork-go">${label}</button>`;
+      const select = body.querySelector('.fieldwork-material'), go = body.querySelector('.fieldwork-go');
+      if (select) {
+        if (!choices.length) select.add(new Option('Gather two matching field finds', ''));
+        for (const mat of choices) select.add(new Option(`${getItem(mat).name} (${formatNumber(bag.count(mat))})`, mat));
+        select.disabled = !choices.length;
+      }
+      go.disabled = !undo && !choices.length;
+      go.addEventListener('click', () => {
+        if (reworkGear(this.game, id, quality, select?.value)) this.closeModal();
+        else this.game.msg('That copy or its materials are no longer in your pack.', 'system');
+      });
+    });
   }
 
   // ---------------- Equipment ----------------
@@ -5486,10 +5515,12 @@ export class UI {
       const list = document.createElement('div');
       list.className = 'mrt-list';
       for (const st of this.game.world.stations) {
-        const row = document.createElement('div');
-        row.className = 'dialogue-option mrt-row' + (st.id === here ? ' current' : '');
-        row.innerHTML = `<span class="mrt-dot"></span><b>${escapeHtml(st.name)}</b>${st.id === here ? ' <span class="mrt-here">(you are here)</span>' : ''}`;
-        if (st.id !== here) {
+        const current = st.id === here, line = MRT_LINES[st.line];
+        const row = document.createElement(current ? 'div' : 'button');
+        row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
+        row.innerHTML = `<span class="mrt-dot" title="${line.name}" style="--mrt-line:${line.colour}">${st.line}</span><b>${escapeHtml(st.name)}</b>${current ? ' <span class="mrt-here">You are here</span>' : ''}`;
+        if (!current) {
+          row.type = 'button';
           const warm = () => this.game.previewMrt(st);
           row.addEventListener('pointerenter', warm);
           row.addEventListener('pointerdown', warm);

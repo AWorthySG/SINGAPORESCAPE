@@ -1,3 +1,4 @@
+import { addFieldworkItems } from './fieldMaterials.js';
 // Item registry. Every item the game knows about lives here.
 //
 // Fields:
@@ -1609,6 +1610,8 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
     ...(spec ? { spec } : {}),
     equip: { ...equip, req, bonuses, ...(grip ? { grip } : {}), ...(group === 'tome' ? { style: 'magic' } : {}) } };
 }
+
+addFieldworkItems(RAW);
 
 export const ITEMS = Object.fromEntries(
   Object.entries(RAW).map(([id, def]) => [id, Object.freeze({ id, ...def })])

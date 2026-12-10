@@ -408,3 +408,12 @@ body.boss-on #game-root #quest-tracker .trk-go { padding-inline: 7px; }
   #game-root #quest-tracker .trk-fold::before { inset: -7px 0; }
   #game-root #quest-tracker button.trk-go { position: relative; }
 }
+
+/* On a short touch screen the tracker gets the space above the joystick,
+   while the action row is to its right. Keep its rows scrollable. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  body.boss-on #game-root #quest-tracker {
+    max-width: min(225px, var(--hud-strip-width));
+    max-height: clamp(32px, calc(100dvh - var(--hud-tracker-top) - var(--pad-b) - var(--hud-stick) - 48px), 84px);
+  }
+}

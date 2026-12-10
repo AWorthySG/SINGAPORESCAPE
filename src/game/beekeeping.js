@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 // Beekeeping in the world (src/data/beekeeping.js holds the tables): the
 // apiaries' hives, stocking and harvesting them, the bees' own clock, the
 // home hives' foraging, and pollination for Farming. Kept out of game.js: the
@@ -209,11 +210,13 @@ export class Beekeeping {
     const rolled = randInt(HONEY_YIELD[0], HONEY_YIELD[1]);
     const n = rolled + (Math.random() < honeyExtraChance(lvl, a.level) ? 1 : 0) + (unlockRand(g) < (fx.double || 0) ? 1 : 0);
     g.inventory.add(a.honey, n);
+    awardFieldFind(g, a.honey, 1);
     const got = [`${n} ${getItem(a.honey).name.toLowerCase()}`];
     const wax = 1 + (Math.random() < WAX_EXTRA ? 1 : 0);
-    g.inventory.add('beeswax', wax); got.push(`${wax} beeswax`);
-    if (Math.random() < PROPOLIS_CHANCE) { g.inventory.add('propolis', 1); got.push('some propolis'); g.collection?.record('apiaries', 'propolis'); }
-    if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); }
+    g.inventory.add('beeswax', wax);
+    awardFieldFind(g, 'beeswax'); got.push(`${wax} beeswax`);
+    if (Math.random() < PROPOLIS_CHANCE) { g.inventory.add('propolis', 1); awardFieldFind(g, 'propolis', 1); got.push('some propolis'); g.collection?.record('apiaries', 'propolis'); }
+    if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); awardFieldFind(g, 'royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); }
     g.collection?.record('apiaries', a.honey, n);   // the Collection log's honeys page
     g.skills.addXp('beekeeping', a.harvestXp * n);
     g.tinkering?.wearGadget('beekeeping');   // one use of a carried pollinator drone (tinkering.js)

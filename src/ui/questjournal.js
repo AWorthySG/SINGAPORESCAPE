@@ -63,7 +63,7 @@ function questCard(game, d, state, guide, open) {
   const district = game.zonesVisited?.has(d.region) ? districtArtwork(d.region) : null;
   // A district not yet visited keeps its painting back: the quest scroll stands in.
   const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
-    : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 30)}</span>`;
+    : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-quest-unknown', '&#128220;', 30)}</span>`;
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>

@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 // Kampong Keeping in the world (src/data/kampongkeeping.js holds the tables):
 // the farms' pens, feeding and collecting, the animals' own clock, the home's
 // pens and the animal you choose for each. Kept out of game.js: the game sends
@@ -189,8 +190,9 @@ export class KampongKeeping {
     const rolled = randInt(PRODUCE_YIELD[0], PRODUCE_YIELD[1]);
     const n = rolled + (Math.random() < produceExtraChance(this.level, f.level) ? 1 : 0) + (unlockRand(g) < (fx.double || 0) ? 1 : 0) + (o.treat ? TREAT_BONUS : 0);
     g.inventory.add(f.produce, n);
+    awardFieldFind(g, f.produce, 1);
     const got = [`${n} ${getItem(f.produce).name.toLowerCase()}`];
-    if (f.extra && Math.random() < f.extra.chance) { g.inventory.add(f.extra.id, 2); got.push(`2 ${getItem(f.extra.id).name.toLowerCase()}s`); }
+    if (f.extra && Math.random() < f.extra.chance) { g.inventory.add(f.extra.id, 2); awardFieldFind(g, f.extra.id, 1); got.push(`2 ${getItem(f.extra.id).name.toLowerCase()}s`); }
     g.collection?.record('kampong', f.produce, n);   // the Collection log's farm page
     g.skills.addXp('kampong_keeping', f.collectXp * n);
     o.fed = false; o.readyLeft = 0; o.readyTotal = undefined; o.treat = false;

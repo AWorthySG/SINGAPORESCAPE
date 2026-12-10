@@ -1154,3 +1154,32 @@
   border-radius: 12px;
   background: var(--cw-cream);
 }
+
+#game-root #modal-body .trophy-exchange {
+  margin-block: 12px 3px;
+  padding: 12px;
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+  background: var(--cw-cream);
+  box-shadow: var(--cw-shadow);
+}
+#game-root #modal-body .trophy-exchange h3 {
+  margin: -12px -12px 10px;
+  padding: 10px 12px;
+  border-radius: 11px 11px 0 0;
+  background: var(--cw-petrol);
+  color: var(--cw-on-petrol);
+}
+#game-root #modal-body .trophy-exchange .field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#game-root #modal-body .trophy-exchange progress { flex: 1 1 7em; accent-color: var(--cw-green); }
+#game-root #modal-body .trophy-exchange .trophy-spare {
+  padding: 5px 8px;
+  border-block-start: 1px solid rgb(20 32 43 / 16%);
+}
+#game-root #modal-body .trophy-exchange .field-primary:enabled { background: var(--cw-mint); }

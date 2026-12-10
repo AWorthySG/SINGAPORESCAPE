@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
 import { updateFirstJourney } from './firstjourney.js';
@@ -21,6 +22,7 @@ import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
+import { installFieldEncounters } from './fieldEncounters.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -835,6 +837,7 @@ export class Game {
     // The training sites search wide for their ground, so they come after the
     // authored sites and keep their spacing from every one of them.
     installTrainingSites(this);
+    installFieldEncounters(this);
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns and their relocated neighbours and patrols. Last of all
     // (wildtrees.js), so no site lands anywhere but where it would without them.
@@ -8186,6 +8189,7 @@ export class Game {
     const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this) + (this.bees?.pollinated(obj) || 0);
     if (this.inventory.canAdd(c.id, n) <= 0) { this.msg('Your inventory is too full to harvest.'); return false; }
     this.inventory.add(c.id, n);
+    awardFieldFind(this, c.id, 1);
     this.skills.addXp('farming', c.harvestXp * n);
     obj.crop = null; obj.growLeft = 0; obj.growTotal = undefined;
     this.spawnSparkle({ x: obj.x, y: obj.y }, c.color, 10);

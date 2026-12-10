@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 import { TERRAIN } from '../data/world.js';
 import { slotWeather, WEATHER_SLOT_MS } from '../render/weather.js';
 
@@ -54,6 +55,7 @@ export function gatherRaincaps(game) {
   if (!damp) { game.msg('Raincaps appear on the forest trail just after rain.', 'system'); return false; }
   if (slot === game.lastRaincapSlot) { game.msg('The trail will grow more raincaps after the next shower.', 'system'); return false; }
   if (!game.inventory.add('raincap_mushroom', 3)) return false;
+  awardFieldFind(game, 'raincap_mushroom', 1);
   game.lastRaincapSlot = slot;
   game.skills.addXp('herblore', 18);
   game.spawnSparkle(game.player, '#edc18b', 6);

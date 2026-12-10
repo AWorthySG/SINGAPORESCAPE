@@ -1,5 +1,5 @@
 import { weaponTypeOf } from '../data/classes.js';
-import { TWO_HANDED_TYPES } from '../data/items.js';
+import { ITEMS, TWO_HANDED_TYPES } from '../data/items.js';
 import { itemIconImage } from './icons.js';
 import { drawGearFinish } from './gearFinish.js';
 import { heroCanvasPoint } from './actorlight.js';
@@ -123,7 +123,10 @@ const AWORTHY_HIGHLIGHT = {
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
 const aworthy = (id) => id?.startsWith('aworthy_');
-const paintPose = (id, type) => STICKER_POSE[id] || (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+const paintPose = (id, type) => {
+  const base = ITEMS[id]?.fieldBase || id;
+  return STICKER_POSE[base] || (aworthy(base) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+};
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 

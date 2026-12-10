@@ -8,7 +8,7 @@
 // strip and the list are only redrawn when the loadout or the level changes;
 // Faith ticking up while you fight just moves the bar.
 import { PRAYERS, PRAYER_BY_ID, BLESSING_SLOT_LADDER, blessingCost, burstPower, STACK_SHARE } from '../data/prayers.js';
-import { prayerIconHTML, uiIconHTML } from '../render/icons.js';
+import { glyphArtHTML, prayerIconHTML, uiIconHTML } from '../render/icons.js';
 import { faithFull, blessingAction, blessingBonus, slotsUsed } from '../game/blessings.js';
 import { setText } from './uifx.js';
 
@@ -75,7 +75,7 @@ export function slotStripHTML(game) {
   const total = BLESSING_SLOT_LADDER[BLESSING_SLOT_LADDER.length - 1].slots;
   for (let i = Math.max(used, open); i < total; i++) {
     const rung = BLESSING_SLOT_LADDER.find((r) => r.slots > i);
-    html += `<div class="bl-slot locked" title="Unlocks at Prayer level ${rung.level}"><span>Locked</span><small>Lvl ${rung.level}</small></div>`;
+    html += `<div class="bl-slot locked" title="Unlocks at Prayer level ${rung.level}"><span>${glyphArtHTML('ui-lock', '&#128274;', 18)} Locked</span><small>Lvl ${rung.level}</small></div>`;
   }
   return `<div class="bl-slots" data-lvl="${lvl}" style="--bl-columns:${total}">${html}</div>`;
 }

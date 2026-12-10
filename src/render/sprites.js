@@ -43,7 +43,7 @@ import { drawHive } from './hiveart.js';
 import { drawPen, drawPenAnimal, drawPenHeart } from './penart.js';
 import { FARMS, FARM_BY_ID, HOME_PEN } from '../data/kampongkeeping.js';
 import { APIARIES, HOME_HIVE } from '../data/beekeeping.js';
-import { getNpc } from '../data/npcs.js';
+import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
@@ -287,9 +287,13 @@ const BOSS_ART = new Set([
 const BOSS_ALIAS = {};
 const BOSS_TINT = {};
 for (const b of BESTIARY_BOSSES) { BOSS_ALIAS[b.id] = b.borrow; BOSS_TINT[b.id] = b.tint; }
+const FIELD_BOSS_RIG = Object.fromEntries(FIELD_BOSS_IDS.map((id) => [id, getNpc(id).fieldParent]));
+for (const [id, base] of Object.entries(FIELD_BOSS_RIG)) {
+  BOSS_ALIAS[id] = BOSS_ART.has(base) ? base : BOSS_ALIAS[base];
+}
 const bossFile = (id) => (BOSS_ART.has(id) ? id : BOSS_ALIAS[id] || null);
 /** The CSS filter a borrowed picture is drawn with (none once a creature has its own art). */
-const artTint = (npcId, def) => (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
+const artTint = (npcId, def) => def.fieldTint || (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
   : SPECIES_ART.has(artFamilyOf(def)) ? null : SPECIES_TINT[artFamilyOf(def)]) || null;
 const _bossImg = {};
 function bossImage(id) {
@@ -677,7 +681,10 @@ function rigLayers(id, rig = RIGS[id]) {
 }
 export const rigIds = () => Object.keys(RIGS);
 export const rigParts = (id) => RIGS[id] && [...rigFiles(RIGS[id])];
-export const rigKind = (id) => RIGS[id] && (RIGS[id].kind || 'boss');
+export const rigKind = (id) => {
+  const rig = RIGS[FIELD_BOSS_RIG[id] || id];
+  return rig && (rig.kind || 'boss');
+};
 // A rig's drawn layers (back to front) and its fit against the still picture (for tests and tools).
 export const rigInfo = (id) => RIGS[id] && { kind: RIGS[id].kind || 'boss', fit: RIGS[id].fit || 1, order: [...RIGS[id].order] };
 // A part's joint (fraction of the layer canvas); an alternate picture turns about its part's joint.
@@ -1295,20 +1302,24 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // so do slow frames (each pack member's parts are composed afresh every frame).
       const fullParts = !opts.low && !opts.trim;
       // A boss with its own painting but no rig uses the single-sticker animation.
-      const rigId = opts.boss && (RIGS[npcId] || bimg) ? (RIGS[npcId] ? npcId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
+      const bossRigId = FIELD_BOSS_RIG[npcId] || npcId;
+      const rigId = opts.boss && (RIGS[bossRigId] || bimg) ? (RIGS[bossRigId] ? bossRigId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
       // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
       const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
       // A species rig's parts run on the clock, so each member of a pack runs a few
       // seconds apart from the next and they never swing in lock-step.
       if (rig) {
+        c.save();
+        if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
         drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
+        c.restore();
         if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
         return;
       }
       const painted = pimg?.complete && pimg.naturalWidth;
       const drawBody = (g) => {
         if (painted) {
-          const tint = simg ? artTint(npcId, { boss: !!bimg, family: art }) : null;
+          const tint = simg ? artTint(npcId, { boss: !!bimg, family: art, fieldTint: opts.fieldTint }) : null;
           if (tint && 'filter' in g) g.filter = tint;   // a borrowed picture, recoloured (baked into the cached sticker)
           drawCreaturePng(g, pimg);    // painted art carries its own shading
           if (tint && 'filter' in g) g.filter = 'none';
@@ -1328,7 +1339,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       // Only the procedural turtle poses its legs during the bake.
       const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
       const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
-      const key = `${look}|${pose}`;
+      const key = `${look}|${pose}|${opts.fieldTint || ''}`;
       const res = stickerResolution(c, painted ? pimg : null, opts);
       const sticker = ready ? bakeSticker(`${key}|${res}`, MONSTER_BOX, drawBody, res, bakeBudget) : null;
       if (sticker) {
@@ -3623,7 +3634,7 @@ function keepPenAnimal(obj, time) {
   let def = null;
   try { def = f?.npc ? getNpc(f.npc) : null; } catch { def = null; }
   const animal = def ? (c, x, y) => drawCreature(c, f.npc, x, y, { time, still: true, pet: true, calm: true, low: true, scale: 0.6,
-    sprite: def.sprite, color: def.color, family: def.family, artFamily: def.artFamily }) : null;
+    sprite: def.sprite, color: def.color, family: def.family, artFamily: def.artFamily, fieldTint: def.fieldTint }) : null;
   return { f, state, animal };
 }
 // A drawn pen with its animal inside, while its picture loads (and headless).

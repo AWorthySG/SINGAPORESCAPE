@@ -6734,7 +6734,7 @@ test('boss signature weapons: fixed primary assignments and additional class dro
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
   const { NPCS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS } = await import('../src/data/npcs.js');
   const newBosses = new Set([...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]);
-  const SIG_BOSS_IDS = ALL_BOSS_IDS;
+  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !NPCS[id].fieldParent);
   assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'each boss is listed once');
   for (const [id, lvl, , full] of SIG_BOSSES) {
     assert.equal(lvl, NPCS[id].tierLevel, `${id}'s level matches npcs.js`);

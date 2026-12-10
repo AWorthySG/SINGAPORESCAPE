@@ -1123,3 +1123,26 @@ body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-tool
   #game-root #modal-window .recipe-card-actions :is(.recipe-make, .recipe-pin, .gc-trigger) { font-size: var(--fs-xs); }
   #game-root #modal-window .feature-intro:has(~ .mrt-list) b { font-size: var(--fs-md); }
 }
+
+#game-root #modal-window .mrt-list .mrt-dot {
+  display: grid;
+  place-items: center;
+  background: var(--mrt-line);
+  color: #fff;
+  font: 900 11px / 1 var(--font);
+}
+#game-root #modal-window .mrt-list button.mrt-row { width: 100%; text-align: start; }
+
+@media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
+  #game-root #modal-window .trade-offer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  #game-root #modal-window .trade-offer > .gc-trigger {
+    margin: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+  #game-root #modal-window .trade-offer .trade-body { column-gap: 4px; }
+}

@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -172,6 +173,7 @@ export function resolveWoodcut(game, action) {
     const falls = def.depleteChance > 0;
     if (falls && typeof obj.logsLeft !== 'number') obj.logsLeft = rollTreeLogs();
     game.inventory.add(def.gives, 1);
+    awardFieldFind(game, def.gives);
     // A moonlit tree gives more under the moon (a bonus for night chopping, never a lock).
     game.skills.addXp('woodcutting', def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp);
     const wc = objCenter(obj); game.spawnPoof(wc.x, wc.y, '#caa15a');
@@ -196,6 +198,7 @@ export function resolveWoodcut(game, action) {
     // Rare bird's nest tumbles from the canopy.
     if (Math.random() < 0.008 * (1 + tb.find) && game.inventory.canAdd('birds_nest', 1) > 0) {
       game.inventory.add('birds_nest', 1);
+      awardFieldFind(game, 'birds_nest', 1);
       game.spawnSparkle(game.player, '#caa15a', 6);
       game.msg("A bird's nest tumbles down! Open it from your pack.", 'level');
     }
@@ -204,6 +207,7 @@ export function resolveWoodcut(game, action) {
       const herb = HERB_FORAGE[Math.floor(Math.random() * HERB_FORAGE.length)];
       if (game.inventory.canAdd(herb, 1) > 0) {
         game.inventory.add(herb, 1);
+        awardFieldFind(game, herb, 1);
         game.msg(`You forage some ${getItem(herb).name.toLowerCase()} from the undergrowth.`);
       }
     }
@@ -245,6 +249,7 @@ export function resolveMine(game, action) {
   {
     if (typeof obj.oresLeft !== 'number') obj.oresLeft = rollRockOres();
     game.inventory.add(yieldId, 1);
+    awardFieldFind(game, yieldId);
     game.skills.addXp('mining', def.xp);
     const mc = rockImpactPoint(obj, game.player.renderCenter?.());
     game.spawnPoof(mc.x, mc.y, def.ore || '#cfcfcf');
@@ -272,6 +277,7 @@ export function resolveMine(game, action) {
       const gem = weightedPick(GEM_TABLE);
       if (game.inventory.canAdd(gem.id, 1) > 0) {
         game.inventory.add(gem.id, 1);
+        awardFieldFind(game, gem.id);
         game.skills.addXp('mining', GEM_XP);
         const more = extraChance(pGem, lvl);   // 0 until a gem is certain
         const gem2 = more > 0 && Math.random() < more ? weightedPick(GEM_TABLE) : null;
@@ -324,6 +330,7 @@ export function resolveFish(game, action) {
   // Every cast catches a fish (life skills never fail).
   {
     if (baited) game.inventory.remove('fishing_bait', 1);
+    awardFieldFind(game, pick.id);
     const fc = objCenter(obj);
     const nm = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
     // Rare trophy catch: triple XP + a coin bonus.
@@ -669,6 +676,7 @@ export function resolveHunt(game, action) {
     if (gi > 0 && Math.random() >= Math.min(1, (g.chance ?? 1) * (1 + tb.find))) continue;
     const n = g.max ? randInt(g.min, g.max) : 1;
     game.inventory.add(g.id, n);
+    awardFieldFind(game, g.id, gi > 0 ? 1 : undefined);
     got.push(n > 1 ? `${n} ${getItem(g.id).name.toLowerCase()}s` : getItem(g.id).name.toLowerCase());
   }
   // Hunter bait, Stewardship and the mosquito-net cape (culling.js): more XP, and
