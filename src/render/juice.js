@@ -294,11 +294,19 @@ export function juiceHit(game, entity, dmg, opts = {}) {
   if (entity === game.player || !entity.renderCenter) return;
   const fresh = game._abHit && !game._abHit.used && !opts.aoe ? game._abHit : null;
   if (!motionOK(game)) { if (fresh) fresh.used = true; return; }
-  // The struck sprite's squash and wobble (strength by the size of the hit).
-  entity.squashK = Math.min(1, (opts.aoe ? 0.25 : 0.4) + share * 1.6 + (crit ? 0.3 : 0));
-  entity.squashDir = entity.knockDX < 0 ? -1 : 1;
+  // A blow landing while the sprite still reels from the last one (very fast
+  // attacks: game.js HURT_REPLAY_MS left its flash running) lets that reaction
+  // play on. A new squash and hit-stop for every blow had it shuddering and
+  // stalling mid-stride.
+  const reacts = entity.hurt >= HURT_MS;
+  if (!reacts && !fresh) return;
   const { b, lead } = leadFor(game, entity);
-  stopSprite(entity, opts.aoe ? 0 : hitStopFor(share, crit || opts.crit), game.playMs || 0, lead);
+  if (reacts) {
+    // The struck sprite's squash and wobble (strength by the size of the hit).
+    entity.squashK = Math.min(1, (opts.aoe ? 0.25 : 0.4) + share * 1.6 + (crit ? 0.3 : 0));
+    entity.squashDir = entity.knockDX < 0 ? -1 : 1;
+    stopSprite(entity, opts.aoe ? 0 : hitStopFor(share, crit || opts.crit), game.playMs || 0, lead);
+  }
   if (fresh) {
     fresh.used = true;
     abilityFlourish(game, b, fresh);

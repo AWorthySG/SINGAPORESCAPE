@@ -1,40 +1,52 @@
-/* The vitals (the owner's mock-up, December 2026): HP, Faith and Special are
-   three cream cards in a row. Each has its icon, name and value on top and a
-   bar under them that fills with what is left. hpbar.js sets the HP bar's
-   width, and blessingsui.js and ui.js renderSpec set --fill on Faith and
-   Special; each is written only when its value changes. This sheet loads after
-   the dock layouts (hud-desktop, hud-touch and hud-panels.css): they place the
-   boxes and this one dresses them, so its rules repeat their selectors' weight. */
+/* The vitals (the owner's mock-up, December 2026). HP is a wide pill with a
+   thick cream rim that fills mint with the life left, its heart, "HP" and the
+   amount centred inside. Faith and Special are round gauges: a gold or lilac
+   arc runs clockwise from 12 o'clock round a navy disc holding the cross or
+   the star, with the name and percentage beside it. hpbar.js sets the pill's
+   fill width, and blessingsui.js and ui.js renderSpec set --fill (0-1) on
+   Faith and Special, each only when its value changes; --pct below turns
+   --fill into the arc's length. This sheet loads after the dock layouts
+   (hud-desktop, hud-touch and hud-panels.css): they place the boxes and this
+   one dresses them, so its rules repeat their selectors' weight. */
+@property --pct { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
 #game-root {
   --vit-ink: #14202b;
-  --vit-card: #fbf0de;
-  --vit-track: #3e5b5e;
-  --vit-hp: #8fdcac;
-  --vit-faith: #f7cd3a;
-  --vit-spec: #a98bf2;
+  --vit-cream: #fff3df;
+  --vit-hp: #8ef0a6;
+  --vit-hp-track: #5f8a82;
+  --vit-faith: #f5b82e;
+  --vit-spec: #c9a6f2;
+  --vit-ring-track: #2e4651;
   /* The desktop dock's sizes; smaller layouts shrink them below. */
-  --vit-border: 3px;
-  --vit-radius: 20px;
-  --vit-pad: 7px 8px 9px;
-  --vit-icon: 22px;
-  --vit-label: 16px;
-  --vit-value: 19px;
-  --vit-bar: 14px;
-  --vit-rows: 6px;
+  --vit-h: 62px;        /* the HP pill's height */
+  --vit-rim: 5px;       /* its cream rim */
+  --vit-pad: 14px;      /* room inside the rim at each end */
+  --vit-heart: 32px;
+  --vit-label: 21px;    /* "HP" */
+  --vit-value: 31px;    /* "369 / 369", half the pill's height: the dock's largest text */
+  --vit-ring: 54px;     /* a gauge, about the pill's height across */
+  --vit-arc: 8px;       /* the arc's thickness */
+  --vit-icon: 28px;     /* the cross or star in its disc */
+  --vit-cap: 16px;      /* "Faith" */
+  --vit-pct: 22px;      /* "77%" */
+  /* A gauge with its words: the ring, the gap and room for "100%" (2.8em). */
+  --vit-orb-w: calc(var(--vit-ring) * 1.14 + var(--vit-pct) * 2.8);
 }
 
-/* ---------- The cards ---------- */
-#game-root #centre-hud #hp-bar,
-#game-root #centre-hud #combat-resources .orb {
-  display: grid;
+/* ---------- HP: the pill ---------- */
+#game-root #centre-hud #hp-bar {
+  isolation: isolate;   /* the fill (z-index -1) sits under the words, over the rim */
+  display: flex;
   align-items: center;
-  gap: var(--vit-rows) 0;
+  justify-content: safe center;
+  gap: 0;
   box-sizing: border-box;
-  height: auto;
+  height: var(--vit-h);
   min-height: 0;
-  padding: var(--vit-pad);
-  border: var(--vit-border) solid var(--vit-ink);
-  background: var(--vit-card);
+  padding: 0 calc(var(--vit-rim) + var(--vit-pad));
+  border: 2px solid var(--vit-ink);
+  background: var(--vit-cream);
   box-shadow: 0 2px 0 rgb(0 0 0 / 24%);
   color: var(--vit-ink);
   font: 900 var(--vit-value) / 1 var(--font);
@@ -44,15 +56,172 @@
 }
 /* Every state the dock layouts give their own corners. */
 #game-root #centre-hud #hp-bar,
-#game-root:is(.adr-empty, .life-active) #centre-hud #hp-bar,
-#game-root #centre-hud #combat-resources .orb { border-radius: var(--vit-radius); }
-/* Top line: icon, name (it gives way first when room is short), value at the
-   right edge; the bar spans the line below. HP has two more slots for a
-   Grace ward's "+N" and a fire's warmth tag (warmthchip.js). */
-#game-root #centre-hud #hp-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto; justify-content: stretch; }
-#game-root #centre-hud #combat-resources .orb { grid-template-columns: auto minmax(0, 1fr) auto; justify-content: stretch; }
-#game-root #centre-hud #hp-bar .hpb-label,
+#game-root:is(.adr-empty, .life-active) #centre-hud #hp-bar { border-radius: 999px; }
+/* The track and fill fill the rim's hollow; the pale trail is damage just taken. */
+#game-root #centre-hud #hp-bar .hpb-bar {
+  position: absolute;
+  inset: var(--vit-rim);
+  z-index: -1;
+  display: block;
+  border-radius: 999px;
+  background: var(--vit-hp-track);
+  box-shadow: inset 0 0 0 1.5px rgb(20 32 43 / 30%);
+  overflow: hidden;
+}
+#game-root #centre-hud #hp-bar .hpb-bar :is(.hpb-fill, .hpb-trail) {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  border-radius: 999px;
+  transform: none;
+}
+#game-root #centre-hud #hp-bar .hpb-fill { background: var(--vit-hp); box-shadow: inset 0 3px 0 rgb(255 255 255 / 35%); }
+#game-root #centre-hud #hp-bar.mid .hpb-fill { background: #f2b45d; }
+#game-root #centre-hud #hp-bar.low .hpb-fill { background: #ee6b6b; }
+body.cb-safe #game-root #centre-hud #hp-bar .hpb-fill { background: #70b9ec; }
+body.cb-safe #game-root #centre-hud #hp-bar.mid .hpb-fill { background: #ffd389; }
+body.cb-safe #game-root #centre-hud #hp-bar.low .hpb-fill { background: #f08b3e; }
+#game-root #centre-hud #hp-bar .hpb-trail { background: #f6e2c0; transition: width .36s ease-out .09s; }
+#game-root #centre-hud #hp-bar.heal .hpb-trail,
+body.reduce-motion #game-root #centre-hud #hp-bar .hpb-trail { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #game-root #centre-hud #hp-bar .hpb-trail { transition: none; }
+}
+/* Inside, centred: a mint heart with a navy edge (four hard shadows round its
+   shape), "HP", then the amount; the name gives way first when room is short.
+   A faint cream halo keeps the navy words clear over the darker track. */
+#game-root #centre-hud #hp-bar .hpb-heart {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--vit-heart);
+  height: calc(var(--vit-heart) * .9);
+  margin-inline-end: calc(var(--vit-heart) * .25);
+  filter: drop-shadow(2px 0 0 var(--vit-ink)) drop-shadow(-2px 0 0 var(--vit-ink))
+    drop-shadow(0 2px 0 var(--vit-ink)) drop-shadow(0 -2px 0 var(--vit-ink));
+}
+#game-root #centre-hud #hp-bar .hpb-track { inset: 1px; background: linear-gradient(160deg, #e6fcec, var(--vit-hp) 45%, #46c071); }
+#game-root #centre-hud #hp-bar .hpb-label {
+  flex: 0 1 auto;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  margin-inline-end: .3em;
+  color: var(--vit-ink);
+  font: 900 var(--vit-label) / 1 var(--font);
+  letter-spacing: .02em;
+}
+#game-root #centre-hud #hp-bar .hpb-num {
+  flex: none;
+  color: var(--vit-ink);
+  font: 900 var(--vit-value) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#game-root #centre-hud #hp-bar :is(.hpb-label, .hpb-num) { text-shadow: 0 0 3px rgb(255 243 223 / 55%); }
+/* Past ten characters ("369 / 369 +12") the pill is "tight" (hpbar.js): "HP"
+   steps aside and the amount eases down a little, so nothing spills past the rim. */
+#game-root #centre-hud #hp-bar.tight .hpb-label { display: none; }
+#game-root #centre-hud #hp-bar.tight .hpb-num { font-size: calc(var(--vit-value) * .88); }
+#game-root #centre-hud #hp-bar .hpb-ward {
+  flex: none;
+  margin-inline-start: .35em;
+  color: #8a5500;
+  font-size: calc(var(--vit-value) * .6);
+  text-shadow: 0 0 3px rgb(255 243 223 / 90%);
+}
+/* A fire's warmth tag (warmthchip.js) is pinned over the rim's top edge at the
+   right, so the centred words keep their room. */
+#game-root #centre-hud #hp-bar #warm-chip {
+  position: absolute;
+  top: calc(var(--vit-rim) * -1 - 4px);
+  right: calc(var(--vit-h) * .45);
+  margin: 0;
+}
+#game-root #centre-hud #hp-bar.warded { box-shadow: 0 0 0 3px #ffd98a, 0 2px 0 rgb(0 0 0 / 24%); }
+
+/* ---------- Faith and Special: the gauges ---------- */
+#game-root #centre-hud #combat-resources {
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#game-root #centre-hud #combat-resources .orb {
+  --pct: calc(var(--fill, 0) * 100%);
+  display: grid;
+  grid-template: "ring cap" 1fr "ring val" 1fr / var(--vit-ring) minmax(0, 1fr);
+  gap: 2px calc(var(--vit-ring) * .14);
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--vit-orb-w);
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--vit-ring) / 2);
+  background: none;
+  box-shadow: none;
+  color: var(--vit-cream);
+  font: 900 var(--vit-pct) / 1 var(--font);
+  text-shadow: none;
+  white-space: nowrap;
+  transition: --pct .3s ease-out;
+}
+#game-root #centre-hud #combat-resources #prayer-orb { --ring: var(--vit-faith); }
+#game-root #centre-hud #combat-resources #spec-orb { --ring: var(--vit-spec); }
+#game-root #centre-hud #combat-resources #spec-orb.disabled { display: none; }
+body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #game-root #centre-hud #combat-resources .orb { transition: none; }
+}
+/* The ring: the arc over a slate track, with a navy disc for the hole. */
+#game-root #centre-hud #combat-resources .orb .orb-ring {
+  grid-area: ring;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--vit-ring);
+  height: var(--vit-ring);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--vit-ink) calc(100% - var(--vit-arc) - 1px), transparent calc(100% - var(--vit-arc))),
+    conic-gradient(var(--ring) var(--pct), var(--vit-ring-track) 0);
+  box-shadow: 0 0 0 2px var(--vit-ink), 0 3px 0 1px rgb(0 0 0 / 22%);
+}
+#game-root #centre-hud #prayer-orb .hud-control-icon {
+  width: var(--vit-icon);
+  height: var(--vit-icon);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  color: var(--vit-faith);
+  font-size: calc(var(--vit-icon) * .85);
+}
+#game-root #centre-hud #prayer-orb .hud-control-icon .hud-control-art { width: var(--vit-icon); height: var(--vit-icon); }
+/* A lilac four-point star, its edge a shade deeper. */
+#game-root #centre-hud #spec-orb .orb-star {
+  position: relative;
+  display: block;
+  width: var(--vit-icon);
+  height: var(--vit-icon);
+  filter: drop-shadow(0 0 1px #7d5bd6) drop-shadow(0 0 1px #7d5bd6);
+}
+#game-root #centre-hud #spec-orb .orb-star::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: linear-gradient(160deg, #f1e6ff, var(--vit-spec) 50%, #a47fe8);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+/* Beside the ring: the name in cream, the percentage large under it. */
 #game-root #centre-hud #combat-resources :is(#prayer-orb, #spec-orb) .orb-cap {
+  grid-area: cap;
+  align-self: end;
   display: block;
   position: static;
   min-width: 0;
@@ -63,227 +232,360 @@
   transform: none;
   background: none;
   box-shadow: none;
-  color: var(--vit-ink);
-  font: 900 var(--vit-label) / 1 var(--font);
-  letter-spacing: 0;
+  opacity: 1;
+  color: var(--vit-cream);
+  font: 800 var(--vit-cap) / 1 var(--font);
+  letter-spacing: .01em;
   text-transform: none;
   text-shadow: none;
 }
-#game-root #centre-hud #hp-bar .hpb-num,
 #game-root #centre-hud #combat-resources .orb :is(#prayer-orb-value, #spec-orb-value) {
-  justify-self: end;
-  margin-inline-start: 5px;
-  color: var(--vit-ink);
-  font: 900 var(--vit-value) / 1 var(--font);
+  grid-area: val;
+  align-self: start;
+  color: #fffaf0;
+  font: 900 var(--vit-pct) / 1 var(--font);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-shadow: none;
 }
-#game-root #centre-hud #hp-bar .hpb-ward {
-  margin-inline-start: 4px;
-  color: #a86a00;
-  font-size: calc(var(--vit-value) * .7);
-  text-shadow: none;
-}
-#game-root #centre-hud #hp-bar #warm-chip { margin-inline-start: 6px; }
-
-/* Icons: a mint heart, the painted cross and a lilac four-point star, each
-   with a navy edge (drawn as four hard shadows round the shape). */
-#game-root #centre-hud #hp-bar .hpb-heart,
-#game-root #centre-hud #spec-orb .orb-star {
-  position: relative;
-  display: block;
-  flex: none;
-  width: var(--vit-icon);
-  height: calc(var(--vit-icon) * .9);
-  margin-inline-end: 5px;
-  filter: drop-shadow(1.5px 0 0 var(--vit-ink)) drop-shadow(-1.5px 0 0 var(--vit-ink))
-    drop-shadow(0 1.5px 0 var(--vit-ink)) drop-shadow(0 -1.5px 0 var(--vit-ink));
-}
-#game-root #centre-hud #hp-bar .hpb-track { inset: 1px; background: linear-gradient(160deg, #b5ecc8, var(--vit-hp) 55%, #6cc792); }
-#game-root #centre-hud #spec-orb .orb-star { height: var(--vit-icon); }
-#game-root #centre-hud #spec-orb .orb-star::before {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  background: linear-gradient(160deg, #cdb9ff, var(--vit-spec) 55%, #8d6ce6);
-  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-}
-#game-root #centre-hud #prayer-orb .hud-control-icon {
-  width: var(--vit-icon);
-  height: var(--vit-icon);
-  min-width: 0;
-  min-height: 0;
-  margin-inline-end: 5px;
-  color: #d9a400;
-  font-size: calc(var(--vit-icon) * .85);
-}
-#game-root #centre-hud #prayer-orb .hud-control-icon .hud-control-art { width: var(--vit-icon); height: var(--vit-icon); }
-
-/* ---------- The bars ---------- */
-#game-root #centre-hud #hp-bar .hpb-bar,
-#game-root #centre-hud #combat-resources .orb .orb-bar {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  height: var(--vit-bar);
-  border: 2px solid var(--vit-ink);
-  border-radius: 999px;
-  background: var(--vit-track);
-  overflow: hidden;
-}
-#game-root #centre-hud #hp-bar .hpb-bar :is(.hpb-fill, .hpb-trail),
-#game-root #centre-hud #combat-resources .orb .orb-bar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: block;
-  border-radius: 999px;
+/* Pressing tints the button; a Faith Burst ready (or running) and an armed
+   special make the ring glow in its colour. */
+#game-root #centre-hud #combat-resources .orb:is(:hover, :active, .ready, .armed, .active) {
   transform: none;
-}
-#game-root #centre-hud #hp-bar .hpb-fill { background: var(--vit-hp); box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%); }
-#game-root #centre-hud #hp-bar.mid .hpb-fill { background: #f2b45d; }
-#game-root #centre-hud #hp-bar.low .hpb-fill { background: #ee6b6b; }
-body.cb-safe #game-root #centre-hud #hp-bar .hpb-fill { background: #70b9ec; }
-body.cb-safe #game-root #centre-hud #hp-bar.mid .hpb-fill { background: #ffd389; }
-body.cb-safe #game-root #centre-hud #hp-bar.low .hpb-fill { background: #f08b3e; }
-/* The chunk just lost: pale, easing away after the fill drops. */
-#game-root #centre-hud #hp-bar .hpb-trail { background: #f3dcb6; transition: width .36s ease-out .09s; }
-#game-root #centre-hud #hp-bar.heal .hpb-trail,
-body.reduce-motion #game-root #centre-hud #hp-bar .hpb-trail { transition: none; }
-#game-root #centre-hud #combat-resources .orb .orb-bar i {
-  width: calc(var(--fill, 0) * 100%);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
-  transition: width .25s ease-out;
-}
-#game-root #centre-hud #prayer-orb .orb-bar i { background: var(--vit-faith); }
-#game-root #centre-hud #spec-orb .orb-bar i { background: var(--vit-spec); }
-body.reduce-motion #game-root #centre-hud #combat-resources .orb .orb-bar i { transition: none; }
-@media (prefers-reduced-motion: reduce) {
-  #game-root #centre-hud #hp-bar .hpb-trail,
-  #game-root #centre-hud #combat-resources .orb .orb-bar i { transition: none; }
-}
-
-/* ---------- Faith and Special as buttons ---------- */
-#game-root #centre-hud #combat-resources {
-  gap: 8px;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
+  color: var(--vit-cream);
   background: none;
   box-shadow: none;
 }
-#game-root #centre-hud #combat-resources .orb { margin: 0; }
-#game-root #centre-hud #combat-resources #spec-orb.disabled { display: none; }
-#game-root #centre-hud #combat-resources .orb:is(:hover, :active) { transform: none; background: #fff8ec; }
-/* A Faith Burst ready (or running) and an armed special glow in their colour;
-   a Grace ward rings the HP card in gold. */
-#game-root #centre-hud #combat-resources #prayer-orb:is(.ready, .active) {
-  background: #fff4cf;
-  box-shadow: 0 0 0 3px rgb(247 205 58 / 75%), 0 2px 0 rgb(0 0 0 / 24%);
+#game-root #centre-hud #combat-resources .orb:is(:hover, :active) { background: rgb(255 243 223 / 8%); }
+#game-root #centre-hud #combat-resources #prayer-orb:is(.ready, .active) .orb-ring {
+  box-shadow: 0 0 0 2px var(--vit-ink), 0 0 0 5px rgb(245 184 46 / 60%), 0 0 16px 5px rgb(245 184 46 / 55%);
 }
-#game-root #centre-hud #combat-resources #spec-orb.armed {
-  background: #f1e9ff;
-  box-shadow: 0 0 0 3px rgb(169 139 242 / 80%), 0 2px 0 rgb(0 0 0 / 24%);
+#game-root #centre-hud #combat-resources #spec-orb.armed .orb-ring {
+  box-shadow: 0 0 0 2px var(--vit-ink), 0 0 0 5px rgb(201 166 242 / 70%), 0 0 16px 5px rgb(201 166 242 / 60%);
 }
-#game-root #centre-hud #hp-bar.warded { box-shadow: 0 0 0 3px #ffd98a, 0 2px 0 rgb(0 0 0 / 24%); }
 
 /* ---------- Desktop: one row on the dock ---------- */
-/* HP takes about 40% of the row and Faith and Special about 28% each; with no
-   special, HP takes Special's room. A thin cream line divides them from the
-   food and ⋯ buttons. */
+/* HP takes about 40% of the row, then the two gauges, a thin cream line and
+   the food and ⋯ buttons; with no special, HP takes Special's room. */
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  #game-root #centre-hud #combat-resources { align-items: stretch; margin-left: 8px; }
-  #game-root #centre-hud #combat-resources .orb { flex: none; width: 166px; min-width: 0; }
+  #game-root #centre-hud > #hp-bar { align-self: center; }
+  #game-root #centre-hud #combat-resources { align-items: center; margin-left: 10px; }
   #game-root #centre-hud #combat-resources::after {
     content: "";
     flex: none;
+    align-self: stretch;
     width: 2px;
-    margin: 6px 0 6px 6px;
+    margin: 4px 0 4px 2px;
     border-radius: 1px;
-    background: rgb(251 240 222 / 55%);
+    background: rgb(255 243 223 / 55%);
   }
 }
 
-/* Smaller mouse windows stack Faith and Special beside the skills: the cards
-   shrink to fit that column. */
+/* Smaller mouse windows: the pill keeps the dock's top row and the gauges
+   stack beside the skills. */
 @media (min-width: 541px) and (max-width: 1279px) and (hover: hover) and (pointer: fine),
   (min-width: 541px) and (max-height: 600px) and (hover: hover) and (pointer: fine) {
   #game-root {
-    --vit-border: 2px;
-    --vit-radius: 12px;
-    --vit-pad: 4px 8px 5px;
-    --vit-icon: 16px;
-    --vit-label: 13px;
-    --vit-value: 15px;
-    --vit-bar: 9px;
-    --vit-rows: 4px;
+    --vit-h: 44px;
+    --vit-rim: 4px;
+    --vit-pad: 12px;
+    --vit-heart: 24px;
+    --vit-label: 16px;
+    --vit-value: 22px;
+    --vit-ring: 40px;
+    --vit-arc: 6px;
+    --vit-icon: 20px;
+    --vit-cap: 13px;
+    --vit-pct: 18px;
   }
-  #game-root #centre-hud > #hp-bar { min-width: min(220px, 100%); }
-  #game-root #centre-hud #combat-resources { gap: 4px; }
+  #game-root #centre-hud > #hp-bar { width: min(260px, 100%); }
+  #game-root #centre-hud #combat-resources { gap: 6px; }
 }
 
 /* A narrow mouse window keeps HP at the top left over a boss card 40px down
-   (hud-touch.css), so its cards are the slimmest. */
+   (hud-touch.css), so its pill is the slimmest. */
 @media (pointer: fine) and (max-width: 540px) {
   #game-root {
-    --vit-border: 2px;
-    --vit-radius: 10px;
-    --vit-pad: 3px 6px;
-    --vit-icon: 14px;
-    --vit-label: 11px;
-    --vit-value: 13px;
-    --vit-bar: 6px;
-    --vit-rows: 3px;
+    --vit-h: 30px;
+    --vit-rim: 3px;
+    --vit-pad: 8px;
+    --vit-heart: 17px;
+    --vit-label: 12px;
+    --vit-value: 15px;
+    --vit-ring: 32px;
+    --vit-arc: 5px;
+    --vit-icon: 16px;
+    --vit-cap: 11px;
+    --vit-pct: 14px;
   }
   #game-root #centre-hud #hp-bar { width: min(196px, var(--hud-strip-width)); }
 }
+/* Where the gauges float over the world rather than sit on the dock (a narrow
+   mouse window, turned phones and tablets) they get the dock's dark shell, so
+   their cream words stay readable. */
+@media (pointer: fine) and (max-width: 540px), (pointer: coarse) {
+  #game-root #centre-hud #combat-resources {
+    padding: 4px 12px 4px 4px;
+    border: 1px solid var(--hud-line);
+    border-radius: calc(var(--vit-ring) / 2 + 5px);
+    background: var(--hud-shell);
+    box-shadow: var(--hud-shadow);
+  }
+}
 
 /* ---------- Touch screens ---------- */
+/* Turned phones and tablets: the pill at the top left (the boss card and
+   objectives start under it) and the gauges under the ⋯ and Menu buttons
+   (hud-touch.css places them), each gauge a 44px-tall target. */
 @media (pointer: coarse) {
   #game-root {
-    --vit-border: 2.5px;
-    --vit-radius: 14px;
-    --vit-pad: 5px 8px 6px;
-    --vit-icon: 16px;
-    --vit-label: 13px;
-    --vit-value: 15px;
-    --vit-bar: 9px;
-    --vit-rows: 4px;
-    /* The HP card at the top left is taller than the old strip. */
-    --hud-boss-top: calc(var(--hud-top) + 50px);
+    --vit-h: 40px;
+    --vit-rim: 3px;
+    --vit-pad: 10px;
+    --vit-heart: 22px;
+    --vit-label: 14px;
+    --vit-value: 20px;
+    --vit-ring: 44px;
+    --vit-arc: 6px;
+    --vit-icon: 22px;
+    --vit-cap: 13px;
+    --vit-pct: 18px;
+    --hud-boss-top: calc(var(--hud-top) + var(--vit-h) + 8px);
   }
-  #game-root #centre-hud #hp-bar { width: min(196px, var(--hud-strip-width)); max-width: var(--hud-strip-width); }
-  #game-root #centre-hud #combat-resources { gap: 6px; }
-  #game-root #centre-hud #combat-resources .orb { flex: none; width: 134px; min-width: 0; }
+  #game-root #centre-hud #hp-bar { width: min(236px, var(--hud-strip-width)); max-width: var(--hud-strip-width); }
+  #game-root #centre-hud #combat-resources { align-items: center; gap: 8px; }
+  #game-root #centre-hud #combat-resources .orb { flex: none; min-height: 44px; }
 }
-/* Upright phones: the three cards share the bar's top row, HP about 40% of it. */
+/* Turned phones: the gauges stack in a column, so they stay clear of the
+   boss card however narrow the phone (the notice lane steers round them). */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #game-root {
+    --vit-ring: 42px;
+    --vit-icon: 21px;
+    --vit-cap: 12px;
+    --vit-pct: 17px;
+  }
+  #game-root #centre-hud #combat-resources { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 10px 4px 4px; }
+}
+/* Upright phones: one row on top of the bottom bar, the pill on the left and
+   the two gauges on the right; with no special the pill takes its room. */
 @media (pointer: coarse) and (orientation: portrait) {
   #game-root {
-    --pb-vit: 42px;
-    --vit-border: 2px;
-    --vit-radius: 12px;
-    --vit-pad: 4px 6px 5px;
-    --vit-icon: 14px;
-    --vit-label: 11px;
-    --vit-value: 13px;
-    --vit-bar: 8px;
-    --vit-rows: 4px;
+    --pb-vit: 44px;
+    --vit-h: var(--pb-vit);
+    --vit-pad: 9px;
+    --vit-heart: 21px;
+    --vit-label: 14px;
+    --vit-value: 20px;
+    --vit-ring: 40px;
+    --vit-icon: 20px;
+    --vit-cap: 12px;
+    --vit-pct: 16px;
+    --pb-res-w: calc(var(--vit-orb-w) * 2 + 6px);
     --hud-boss-top: var(--hud-top);
   }
+  #game-root:has(#spec-orb.disabled) { --pb-res-w: var(--vit-orb-w); }
   #game-root #centre-hud #hp-bar {
-    inset: auto calc(var(--hud-right) + 60vw + 6px) var(--pb-vit-b) var(--hud-left);
+    inset: auto calc(var(--hud-right) + var(--pb-res-w) + 8px) var(--pb-vit-b) var(--hud-left);
     width: auto;
     max-width: none;
-    height: var(--pb-vit);
   }
-  #game-root.life-active #centre-hud #hp-bar { right: var(--hud-right); }
-  #game-root #centre-hud #combat-resources { width: 60vw; height: var(--pb-vit); align-items: stretch; }
-  #game-root #centre-hud #combat-resources .orb { flex: 1 1 0; width: auto; height: 100%; }
-  #game-root #centre-hud #hp-bar .hpb-heart,
-  #game-root #centre-hud #spec-orb .orb-star,
-  #game-root #centre-hud #prayer-orb .hud-control-icon { margin-inline-end: 4px; }
-  #game-root #centre-hud #hp-bar .hpb-num,
-  #game-root #centre-hud #combat-resources .orb :is(#prayer-orb-value, #spec-orb-value) { margin-inline-start: 4px; }
+  #game-root #centre-hud #combat-resources {
+    width: var(--pb-res-w);
+    height: var(--pb-vit);
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* ---------- While gathering (the owner's second mock-up) ---------- */
+/* compacthud.js sets .life-active while you work a life skill out of a
+   fight: Faith and Special hide (hud.css), HP becomes a cream card with its
+   bar under the words, and the skills row gives way to three cream cards:
+   Auto (it reads "Gather" while Auto Gather runs), what you are doing (a mint
+   edge, the skill's icon, its name over the target and a status pill) and
+   Life skills. A fight brings the pill and gauges back. */
+#game-root {
+  --lc-h: 60px;         /* a card's height */
+  --lc-icon: 44px;      /* the mint circle round an icon */
+  --lc-skill: 14px;     /* "Woodcutting" */
+  --lc-target: 22px;    /* "Yew tree" */
+  --lc-status: 14px;    /* "Chopping…" */
+  --lc-name: 19px;      /* "Gather", "Life skills" */
+}
+/* HP as a card: heart and "HP" at the left, the amount at the right, the bar
+   under them; its sizes follow the pill's for each layout. */
+#game-root.life-active #centre-hud #hp-bar {
+  --card-v: calc(var(--vit-value) * .68);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: calc(var(--vit-h) * .08) 0;
+  padding: 0 calc(var(--vit-h) * .22);
+  border-radius: calc(var(--vit-h) * .3);
+  background: #fbf0de;
+}
+#game-root.life-active #centre-hud #hp-bar .hpb-heart {
+  width: calc(var(--card-v) * 1.15);
+  height: calc(var(--card-v) * 1.05);
+  margin-inline-end: calc(var(--card-v) * .3);
+  filter: drop-shadow(1.5px 0 0 var(--vit-ink)) drop-shadow(-1.5px 0 0 var(--vit-ink))
+    drop-shadow(0 1.5px 0 var(--vit-ink)) drop-shadow(0 -1.5px 0 var(--vit-ink));
+}
+#game-root.life-active #centre-hud #hp-bar .hpb-label { display: block; font-size: calc(var(--card-v) * .85); text-shadow: none; }
+#game-root.life-active #centre-hud #hp-bar .hpb-num { justify-self: end; font-size: var(--card-v); text-shadow: none; }
+#game-root.life-active #centre-hud #hp-bar.tight .hpb-label { display: none; }
+#game-root.life-active #centre-hud #hp-bar .hpb-ward { font-size: calc(var(--card-v) * .8); }
+#game-root.life-active #centre-hud #hp-bar .hpb-bar {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: calc(var(--vit-h) * .22);
+  border: 2px solid var(--vit-ink);
+  background: #3e5b5e;
+  box-shadow: none;
+}
+
+/* The three cards: cream, a navy edge and a soft shadow. */
+#game-root.life-active #ability-bar #auto-menu-btn,
+#game-root #life-actions :is(#life-current, #life-choose) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: auto;
+  height: var(--lc-h);
+  min-height: 0;
+  padding: 0 calc(var(--lc-h) * .24) 0 calc(var(--lc-h) * .1);
+  gap: calc(var(--lc-h) * .14);
+  border: 2px solid var(--vit-ink);
+  border-radius: calc(var(--lc-h) * .34);
+  background: #fbf0de;
+  color: var(--vit-ink);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 25%), 0 6px 14px rgb(0 0 0 / 16%);
+  font: 900 var(--lc-name) / 1.05 var(--font);
+  text-align: start;
+  text-shadow: none;
+  white-space: nowrap;
+}
+#game-root.life-active #ability-bar #auto-menu-btn:is(:hover, [aria-expanded="true"], .running),
+#game-root #life-actions :is(#life-current, #life-choose):hover { background: #fff8ec; }
+#game-root.life-active #ability-bar #auto-menu-btn[aria-expanded="true"] { border-color: var(--hud-gold); }
+/* Auto: its mode's art in a mint circle, the mode's name and the chevron. */
+#game-root.life-active #ability-bar #auto-menu-btn .am-mark {
+  width: var(--lc-icon);
+  height: var(--lc-icon);
+  border-radius: 50%;
+  background: #bdf0cc;
+}
+#game-root.life-active #ability-bar #auto-menu-btn .am-mark .hud-control-art { width: 76%; height: 76%; }
+#game-root.life-active #ability-bar #auto-menu-btn .am-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vit-ink); font: 900 var(--lc-name) / 1.05 var(--font); }
+#game-root.life-active #ability-bar #auto-menu-btn .am-chevron { width: 7px; height: 7px; margin-inline-start: 2px; border-width: 3px 3px 0 0; color: var(--vit-ink); }
+/* What you are doing: the widest card, with a mint edge. */
+#game-root #life-actions #life-current {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-color: #7fdc9f;
+  box-shadow: 0 3px 0 #62c487, 0 6px 14px rgb(0 0 0 / 16%);
+}
+#game-root #life-current .lc-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--lc-icon);
+  height: var(--lc-icon);
+  border-radius: 50%;
+  background: #bdf0cc;
+}
+#game-root #life-current .lc-ic :is(img, svg) { width: 86%; height: 86%; }
+#game-root #life-current .lc-txt { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+#game-root #life-current :is(.lc-skill, .lc-target) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#game-root #life-current .lc-skill { color: #23805f; font: 800 var(--lc-skill) / 1.1 var(--font); }
+#game-root #life-current .lc-target { color: var(--vit-ink); font: 900 var(--lc-target) / 1.1 var(--font); }
+#game-root #life-current .lc-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  padding: .45em .9em;
+  border-radius: 999px;
+  background: #a8ebbf;
+  color: #17563a;
+  font: 800 var(--lc-status) / 1 var(--font);
+}
+#game-root #life-current .lc-status i { flex: none; width: .65em; height: .65em; border-radius: 50%; background: #1f6e47; }
+/* Life skills: an open book, the words on two lines and a chevron. */
+#game-root #life-actions #life-choose { flex: none; }
+#game-root #life-choose .lch-ic { flex: none; font-size: calc(var(--lc-icon) * .72); line-height: 1; }
+#game-root #life-choose .lch-txt { width: min-content; white-space: normal; }
+#game-root #life-choose .lch-chev { flex: none; width: 7px; height: 7px; margin-inline: 0 2px; border: solid currentColor; border-width: 3px 3px 0 0; transform: rotate(45deg); }
+
+/* Desktop: Auto's column grows to fit its card, the cards in one row. */
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root.life-active #centre-hud,
+  #game-root.life-active:has(#sidepanel:not(.collapsed)) #centre-hud,
+  #game-root.life-active:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  #game-root.life-active #centre-hud #auto-menu-btn { align-self: center; height: var(--lc-h); min-height: 0; }
+  #game-root #centre-hud #life-actions:not([hidden]) { align-items: center; gap: 10px; }
+}
+/* Smaller mouse windows. */
+@media (min-width: 541px) and (max-width: 1279px) and (hover: hover) and (pointer: fine),
+  (min-width: 541px) and (max-height: 600px) and (hover: hover) and (pointer: fine) {
+  #game-root { --lc-h: 46px; --lc-icon: 34px; --lc-skill: 11px; --lc-target: 16px; --lc-status: 11px; --lc-name: 15px; }
+  #game-root.life-active #centre-hud > #ability-bar { grid-template-columns: auto minmax(0, 1fr) minmax(110px, max-content); }
+  #game-root #centre-hud #life-actions:not([hidden]) { align-items: center; gap: 6px; }
+}
+@media (pointer: fine) and (max-width: 540px) {
+  #game-root { --lc-h: 40px; --lc-icon: 30px; --lc-skill: 10px; --lc-target: 14px; --lc-status: 10px; --lc-name: 13px; }
+  #game-root #life-actions:not([hidden]) { align-items: center; gap: 5px; }
+}
+/* Touch: 44px cards. The activity card stacks the target over its status
+   (the skill's icon names the skill); Life skills shows its book alone where
+   room is short. */
+@media (pointer: coarse) {
+  #game-root { --lc-h: 44px; --lc-icon: 32px; --lc-target: 15px; --lc-status: 11px; --lc-name: 16px; }
+  #game-root #life-actions:not([hidden]) { z-index: 26; align-items: center; gap: 6px; max-width: min(420px, 60dvw); }
+  #game-root #life-actions #life-current {
+    display: grid;
+    grid-template: "ic txt" auto "ic st" auto / var(--lc-icon) minmax(0, 1fr);
+    align-content: center;
+    gap: 2px 6px;
+    padding-inline: 4px 10px;
+  }
+  #game-root #life-current .lc-ic { grid-area: ic; }
+  #game-root #life-current .lc-txt { grid-area: txt; }
+  #game-root #life-current .lc-skill { display: none; }
+  #game-root #life-current .lc-status { grid-area: st; justify-self: start; padding: 2px 7px; }
+}
+/* Turned phones: the cards join the top row between the HP card and the ⋯
+   button (hud-touch.css places those). */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #game-root { --lc-h: var(--vit-h); --lc-icon: 30px; }
+  #game-root #life-actions:not([hidden]) {
+    inset: var(--hud-top) calc(var(--hud-nav-member-r) + 110px) auto calc(var(--hud-left) + min(236px, var(--hud-strip-width)) + 8px);
+    max-width: none;
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) and (max-width: 739px) {
+  #game-root #life-choose :is(.lch-txt, .lch-chev) { display: none; }
+}
+/* Upright phones: the bottom bar's top row holds a narrow HP card, the
+   activity card and the book. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root { --lc-h: var(--pb-vit); --pb-life-hp: 128px; }
+  #game-root.life-active #centre-hud #hp-bar { right: auto; width: var(--pb-life-hp); }
+  #game-root #life-actions:not([hidden]) {
+    inset: auto var(--hud-right) var(--pb-vit-b) calc(var(--hud-left) + var(--pb-life-hp) + 6px);
+    height: var(--pb-vit);
+    max-width: none;
+  }
+  #game-root #life-actions #life-choose { justify-content: center; width: 48px; padding: 0; }
+  #game-root #life-choose :is(.lch-txt, .lch-chev) { display: none; }
 }

@@ -90,7 +90,11 @@ test('the HUD life bar empties from the right and retains the damage trail throu
   assert.ok(!classes.has('heal'), 'a ward alone does not cut the damage trail short');
   renderHpBar(ui, 75, 100, true, 5);
   assert.ok(classes.has('heal'), 'real healing catches both layers up immediately');
+  assert.ok(classes.has('tight') === false && classes.has('warded'), '"75 / 100" and its ward leave "HP" room');
+  renderHpBar(ui, 369, 369, true, 12);
+  assert.ok(classes.has('tight'), 'a long amount with a ward makes "HP" step aside');
   renderHpBar(ui, 100, 100);
+  assert.ok(!classes.has('tight'));
   assert.equal(fill.style.width, '100.0%', 'full life fills the whole bar');
   renderHpBar(ui, 0, 100, false);
   assert.equal(fill.style.width, '0.0%', 'no life leaves the bar empty');

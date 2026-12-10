@@ -766,16 +766,15 @@
         </div>
         <div id="combat-resources">
           <button type="button" id="prayer-orb" class="orb" title="Faith: full, it powers a Faith Burst (L)" aria-keyshortcuts="L">
-            <span class="hud-control-icon" aria-hidden="true"><img class="hud-control-art" src="assets/icons/ui-faith-cross.webp" width="22" height="22" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" /><span>&#10013;&#65038;</span></span>
+            <span class="orb-ring" aria-hidden="true"><span class="hud-control-icon"><img class="hud-control-art" src="assets/icons/ui-faith-cross.webp" width="22" height="22" alt="" draggable="false" onload="this.classList.add('paint-ready')" onerror="this.remove()" /><span>&#10013;&#65038;</span></span></span>
             <span class="orb-cap">Faith</span><span id="prayer-orb-value">0</span>
-            <span class="orb-bar" aria-hidden="true"><i></i></span>
           </button>
-          <button type="button" id="spec-orb" class="orb disabled" title="Special attack — click to arm" aria-keyshortcuts="Q" aria-pressed="false"><span class="orb-star" aria-hidden="true"></span><span class="orb-cap">Special</span><span id="spec-orb-value">100</span><span class="orb-bar" aria-hidden="true"><i></i></span></button>
+          <button type="button" id="spec-orb" class="orb disabled" title="Special attack — click to arm" aria-keyshortcuts="Q" aria-pressed="false"><span class="orb-ring" aria-hidden="true"><span class="orb-star"></span></span><span class="orb-cap">Special</span><span id="spec-orb-value">100</span></button>
         </div>
         <div id="ability-buttons"></div>
         <div id="life-actions" hidden>
           <button type="button" id="life-current"></button>
-          <button type="button" id="life-choose" title="Choose a life skill">Life skills</button>
+          <button type="button" id="life-choose" title="Choose a life skill" aria-label="Life skills"><span class="lch-ic" aria-hidden="true">&#128214;</span><span class="lch-txt" aria-hidden="true">Life skills</span><span class="lch-chev" aria-hidden="true"></span></button>
         </div>
       </div>
     </div>

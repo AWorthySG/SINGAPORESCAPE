@@ -1,6 +1,6 @@
-// The HUD's life card: a heart, "HP" and the exact amount, over a bar that
-// fills with your remaining life; the bar's pale trail shows damage just taken.
-// ui.js renderHp calls renderHpBar; headless (the tests) there is no element.
+// The HUD's life pill: a heart, "HP" and the exact amount centred inside a
+// bar that fills with your remaining life; its pale trail shows damage just
+// taken. ui.js renderHp calls renderHpBar; headless (the tests) there is no element.
 import { formatNumber } from '../core/utils.js';
 import { hpBand } from '../render/playerhp.js';
 
@@ -30,7 +30,7 @@ function barEl(ui) {
   return el;
 }
 
-/** Draw the HUD life card for `hp` of `max` (only what changed is written), and
+/** Draw the HUD life pill for `hp` of `max` (only what changed is written), and
  *  a Priest's Grace ward (`ward` life it will soak) as "+N" beside the number. */
 export function renderHpBar(ui, hp, max, alive = true, ward = 0) {
   const el = barEl(ui);
@@ -50,10 +50,13 @@ export function renderHpBar(ui, hp, max, alive = true, ward = 0) {
     fill.style.width = width;
     trail.style.width = width;
   }
-  num.textContent = hpText(hp, max);
-  const wd = ui._hpBarParts.ward;
-  wd.textContent = ward > 0 ? `+${formatNumber(Math.round(ward))}` : '';
+  const text = hpText(hp, max), wardText = ward > 0 ? `+${formatNumber(Math.round(ward))}` : '';
+  num.textContent = text;
+  ui._hpBarParts.ward.textContent = wardText;
   el.classList.toggle('warded', ward > 0);
+  // Past ten characters ("369 / 369 +12", "1,234 / 1,234") the words would crowd
+  // the pill, so "HP" steps aside (vitals.css).
+  el.classList.toggle('tight', text.length + wardText.length > 10);
   el.setAttribute('aria-valuemax', String(Math.round(max)));
   el.setAttribute('aria-valuenow', String(Math.max(0, Math.round(hp))));
   const band = BANDS[hpBand(frac)];
