@@ -188,12 +188,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
     if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + (rng2() - 0.5) * 0.2 < 1) set(x, y, T.WATER); } };
   pond(34, 140, 6, 4); pond(36, 178, 7, 5); pond(64, 125, 4, 3);
   pond(194, 178, 15, 9);   // Marina Bay
-  pond(178, 72, 6, 5);     // Pulau Ubin's quarry lake
-  // The quarry bank is already shared by rods and divers. Give the
-  // grunter its own shallow water without drawing from the terrain RNG.
-  for (let dy = -4; dy <= 4; dy++) for (let dx = -8; dx <= 8; dx++) {
-    if (dx * dx + 4 * dy * dy <= 64) set(204 + dx, 84 + dy, T.WATER);
-  }
+  pond(178, 72, 6, 5);     // Pulau Ubin's quarry lake (the grunter's water is dug at the end)
   pond(248, 140, 5, 4); pond(272, 176, 6, 4);   // Tekong's black pools
   pond(328, 36, 11, 7); pond(368, 72, 9, 6);    // Gardens by the Bay lakes
   pond(344, 160, 6, 5);                         // a Coney Island pond
@@ -1669,6 +1664,29 @@ export function buildWorld({ groves: withGroves = true } = {}) {
       for (const [i, [id]] of w.forms.entries()) {
         for (const side of [-1, 1]) placeWildlife(id, [w.site[0] + i * 6, w.site[1] + side * 4], w.zone, false);
       }
+    }
+  }
+
+  // Pulau Ubin's quarry bank is already shared by rods and divers, so the
+  // crescent grunter gets its own shallow water. It is dug after everything
+  // else is placed: dug with the other ponds, it moved every later random
+  // pick and so half the map's groves, spawns and nodes. The road along its
+  // west edge stays dry, and the few things that stood on it step out to the
+  // nearest dry, free ground.
+  {
+    const inPond = (x, y) => (x - 204) ** 2 + 4 * (y - 84) ** 2 <= 64 && get(x, y) !== T.PATH;
+    for (let y = 80; y <= 88; y++) for (let x = 196; x <= 212; x++) if (inPond(x, y)) set(x, y, T.WATER);
+    const used = new Set([...objects, ...npcSpawns].map((p) => key(p.x, p.y)));
+    for (const p of [...objects, ...npcSpawns]) {
+      if (!inPond(p.x, p.y)) continue;
+      let to = null;
+      for (let r = 1; r <= 12 && !to; r++) for (let dy = -r; dy <= r && !to; dy++) for (let dx = -r; dx <= r && !to; dx++) {
+        const x = p.x + dx, y = p.y + dy;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !inPond(x, y) && LANDABLE.includes(get(x, y)) && !used.has(key(x, y))) to = { x, y };
+      }
+      if (!to) continue;
+      used.add(key(to.x, to.y));
+      Object.assign(p, to);
     }
   }
 

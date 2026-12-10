@@ -26,6 +26,7 @@ import { TILE } from '../config.js';
 import { fireworksTonight } from '../game/festivals.js';
 import { motionOK } from './juice.js';
 import { INK, drawArt, drawGlow, wickOf } from './festivalart.js';
+import { FIREWORK_ART } from './fxart.js';
 
 const HANG = 32;        // how high (px above the tile's middle) a string is tied
 const SAG = 0.16;       // how far a string dips, as a share of its length
@@ -75,12 +76,12 @@ const MAX_SPARKS = 360;
 // The painted bursts (assets/fx/firework-1..6.webp, FX-3): one opens out and
 // fades where each shell breaks, behind its sparks. Loaded the first time a
 // show starts; until then (and headless) the sparks alone draw the show.
-const FW_PICS = 6, PIC_LIFE = 1.3;
+const FW_PICS = FIREWORK_ART.length, PIC_LIFE = 1.3;
 const _fwPics = [];
 function fireworkPic(i) {
   if (typeof Image === 'undefined') return null;
   let img = _fwPics[i];
-  if (!img) { img = _fwPics[i] = new Image(); img.src = `assets/fx/firework-${i + 1}.webp`; }
+  if (!img) { img = _fwPics[i] = new Image(); img.src = `assets/fx/${FIREWORK_ART[i]}.webp`; }
   return img.complete && img.naturalWidth ? img : null;
 }
 const FW_COLOURS = { bay: ['#ff4d4d', '#ffffff', '#ff8a8a', '#ffe08a'], sky: ['#ffd23f', '#ff5a8a', '#5ad1ff', '#9dff7a', '#ffffff', '#c58aff'] };

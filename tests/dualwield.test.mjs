@@ -16,6 +16,7 @@ import { gearComparison } from '../src/game/gearcomparison.js';
 import { captureLoadout } from '../src/game/loadouts.js';
 import { loadGame, saveGame } from '../src/game/save.js';
 
+import { BALANCE } from './balance-gate.mjs';
 /** A Corsair (or Pistoler) at level 80 holding `main` and `off`, next to a frozen huge-life dummy. */
 function duel(cls, main, off) {
   const g = freshGame(cls);
@@ -94,7 +95,7 @@ test('each hand counts only its own weapon; both weapons count for Defence and t
   assert.deepEqual(eq.bonuses('main'), eq.bonuses());
 });
 
-test('a better off-hand weapon hits harder, and the main hand is untouched by it', () => {
+test('a better off-hand weapon hits harder, and the main hand is untouched by it', BALANCE, () => {
   const runs = {};
   for (const off of ['iron_scimitar', 'rune_scimitar']) {
     const { g, t } = duel('corsair', 'rune_scimitar', off);
@@ -130,7 +131,7 @@ test('the off-hand rolls its own crits', () => {
   assert.ok(r.offCrits >= 20, `${r.offCrits} off-hand crits in 100 swings at 50%+ crit chance`);
 });
 
-test('dual pistols: each gun fires its own shot with its own stats', () => {
+test('dual pistols: each gun fires its own shot with its own stats', BALANCE, () => {
   const runs = {};
   for (const off of ['iron_pistol', 'rune_pistol']) {
     const { g, t } = duel('pistoler', 'rune_pistol', off);

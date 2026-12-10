@@ -215,7 +215,12 @@ test('Ranged & Magic skills + the spellbook exist', () => {
   assert.ok(ids.includes('ranged') && ids.includes('magic'));
   assert.ok(skillIconSVG('ranged', 20).includes('assets/icons/skill-ranged.webp') && skillIconSVG('magic', 20).includes('assets/icons/skill-magic.webp'));
   assert.equal(SPELLS.filter((s) => !s.cls).length, 7, "one spell per element: Wind, Water, Earth, Fire, Chaos, Dark and Blood");
-  assert.equal(SPELLS.filter((s) => s.cls).length, 12, 'four each for the Priest, Zealot and Tuition Teacher');
+  // Four each for the Priest, Zealot and Tuition Teacher, and for the job
+  // classes that came later with spellbooks of their own.
+  const books = {};
+  for (const s of SPELLS) if (s.cls) books[s.cls] = (books[s.cls] || 0) + 1;
+  assert.deepEqual(books, { priest: 4, zealot: 4, tuition_teacher: 4, staff_nurse: 4, florist: 4, financial_advisor: 4, middle_manager: 4 },
+    'four each for the Priest, Zealot, Tuition Teacher, Staff Nurse, Florist, Financial Advisor and Middle Manager');
   for (const sp of SPELLS) assert.ok(sp.maxHit > 0 && sp.runes && sp.level >= 1, `spell ${sp.id} well-formed`);
   // Every rune referenced by a spell must be a real item.
   for (const sp of SPELLS) for (const r of Object.keys(sp.runes)) assert.ok(ITEMS[r], `spell ${sp.id} uses real rune ${r}`);
@@ -275,30 +280,25 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('item sticker files match the registry, with tinted variants and Empyrean glyph vectors', () => {
-  const tintedVariants = [
-    'jelutong_logs', 'keruing_logs', 'empyrean_logs', 'empyrean_ash',
-    'ochre_clay', 'moonstone', 'moonstone_ring', 'empyrean_ore', 'empyrean_bar', 'empyrean_arrow', 'empyrean_rounds',
-    'lemon_myrtle_leaf', 'rattan_fibre', 'torch_lily_petal', 'rush_fibre', 'silverleaf', 'silverreed',
-    'cloud_ginger_root', 'star_sedge', 'dawnfern_frond', 'dawn_silk',
-    'lemon_myrtle_tea', 'finger_lime_tea', 'silverleaf_tea', 'sunfruit_tea', 'dawn_lily_tea',
-    'rattan_paper', 'rush_paper', 'silverreed_paper', 'star_sedge_paper', 'dawn_silk_paper',
-    'myrtle_quail_rice', 'red_rice_seed', 'red_rice', 'finger_lime_seed', 'finger_lime',
-    'sunfruit_seed', 'sunfruit', 'dawn_lily_seed', 'dawn_lily', 'civet_trail_tonic', 'sunbird_draught', 'empyrean_elixir',
-    'raw_quail', 'civet_fur', 'sunbird_feather', 'simurgh_pinions', 'prism_glass', 'empyrean_trowel',
-    'empyrean_axe', 'empyrean_pickaxe', 'empyrean_rod', 'empyrean_harpoon', 'empyrean_snare', 'empyrean_net', 'empyrean_lobster_pot',
-  ];
-  const constructionDonors = { empyrean_plank: 'arrow_shaft', empyrean_nails: 'barbed_hooks', empyrean_lantern_stand: 'lantern' };
-  const vectorItems = GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]);
-  const variants = new Set([...tintedVariants, ...Object.keys(constructionDonors), ...vectorItems]);
+test('item sticker files match the registry, with the Empyrean goods painted and one tinted variant', () => {
+  // The December art packs (IC-63/IC-64, ART-DEC3: "no more borrowed art")
+  // painted every item that used to borrow a tinted sticker or draw a vector,
+  // the Empyrean glyphs, charms and Construction goods included. Only the Rhu
+  // surf rod still borrows a sticker until its own is painted.
+  const tintedVariants = ['rhu_surf_rod'];
+  const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
+    'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
+  const variants = new Set(tintedVariants);
   const painted = Object.keys(ITEMS).filter((id) => !variants.has(id));
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
   assert.deepEqual(files, expected);
   for (const id of painted) {
-    assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, `${id} uses its own sticker`);
-    const art = readFileSync(new URL(`../${itemArtSrc(id)}`, import.meta.url));
+    // Repainted stickers load with a ?v= revision; the file is still their own.
+    const src = itemArtSrc(id).split('?')[0];
+    assert.equal(src, `assets/icons/item-${id}.webp`, `${id} uses its own sticker`);
+    const art = readFileSync(new URL(`../${src}`, import.meta.url));
     assert.equal(art.toString('ascii', 8, 12), 'WEBP', id);
     const format = art.toString('ascii', 12, 16);
     // Lossless WebP packs width, height and alpha into one word. Extended WebP stores them separately.
@@ -326,11 +326,9 @@ test('item sticker files match the registry, with tinted variants and Empyrean g
     checkDonor(id, donor);
     assert.ok(tint && itemIconSVG(id).includes(`filter:${tint}`), `${id} uses its declared tint`);
   }
-  for (const [id, donor] of Object.entries(constructionDonors)) checkDonor(id, donor);
-  for (const id of vectorItems) {
-    assert.ok(ITEMS[id] && hasIcon(id), `${id} has a vector icon`);
-    assert.equal(itemArtSrc(id), null);
-    assert.match(itemIconSVG(id), /^<svg /);
+  for (const id of empyrean) {
+    assert.ok(ITEMS[id] && hasIcon(id), `${id} keeps a vector fallback`);
+    assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   // Painted items still retain a vector fallback.
   assert.ok(hasIcon('logs') && hasIcon('raw_barramundi'));

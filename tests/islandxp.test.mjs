@@ -37,6 +37,7 @@ import {
 import { gatherHour, GATHER, textileHour } from '../tools/balance/productionxp.mjs';
 import { ISLAND, islandHour, islandPlayerAt, place, wait } from '../tools/balance/islandxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -74,7 +75,7 @@ const inPlay = () => { UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPO
 
 // ---------------- XP parity ----------------
 
-test('each island skill\'s best activity pays about the gathering average an hour, at levels 30, 99, 200 and 500', () => {
+test('each island skill\'s best activity pays about the gathering average an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
   inPlay();   // as tools/balance/productionxp.mjs measures the gathering hour, in play
   for (const L of [30, 99, 200, 500]) {
     seedRandom(SEED);
@@ -263,7 +264,7 @@ test('piano scores pay level with the stage\'s tunes and sets for their length, 
 
 // ---------------- Textile Arts: dyes ----------------
 
-test('Textile Arts, fed by Farming, pays about the gathering average an hour, and an hour\'s farm keeps a weaver going', () => {
+test('Textile Arts, fed by Farming, pays about the gathering average an hour, and an hour\'s farm keeps a weaver going', BALANCE, () => {
   inPlay();
   for (const L of [30, 99, 200, 500]) {
     seedRandom(SEED);

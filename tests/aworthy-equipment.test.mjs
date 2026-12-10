@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
-import { ITEMS, getItem } from '../src/data/items.js';
+import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
@@ -19,6 +19,7 @@ import { itemSources } from '../src/game/skillguide.js';
 import { resolveCraft } from '../src/game/skilling.js';
 import { hasIcon, itemArtSrc } from '../src/render/icons.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function hero(id) {
   const g = new Game({ wildTrees: false });
   g.chooseClass(id);
@@ -40,7 +41,8 @@ test('every class has both final-tier weapon types and five compatible armour pi
     assert.match(name, /^A-Worthy /);
     assert.ok(Object.values(equip.req).every((lvl) => lvl === AWORTHY_WEAR_LEVEL));
     assert.ok(hasIcon(id));
-    const art = itemArtSrc(id);
+    // Repainted stickers load with a ?v= revision; the file is still their own.
+    const art = itemArtSrc(id).split('?')[0];
     assert.equal(art, `assets/icons/item-${id}.webp`);
     assert.ok(existsSync(new URL(`../${art}`, import.meta.url)));
     const { base, group } = entry(id), old = getItem(base).equip;
@@ -56,7 +58,7 @@ test('every class has both final-tier weapon types and five compatible armour pi
   assert.equal(AWORTHY_SETS.length, 5);
 });
 
-test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in its slot', () => {
+test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in its slot', BALANCE, () => {
   const alternatives = Object.values(ITEMS).filter((item) => item.equip && !item.tool && !item.aworthy);
   const canUse = (cls, item) => canWear(cls.id, item.id) && canWield(cls.id, item.equip.weaponType) && !sigBarred(cls.id, item.id)
     && (!item.equip.style || item.equip.style === (cls.style === 'dance' ? 'melee' : cls.style));
@@ -82,7 +84,7 @@ test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in i
   }
 });
 
-test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', () => {
+test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', BALANCE, () => {
   const g = new Game({ wildTrees: false });
   g.newGame();
   for (const skill of ['attack', 'agility', 'ranged', 'magic', 'defence', 'hitpoints', 'prayer']) level(g, skill, AWORTHY_WEAR_LEVEL);
@@ -95,10 +97,17 @@ test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their we
       g.equipment.set('weapon', item.id);
       return { ...item, dps: currentDps(g) };
     });
-    const next = scored.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    const best = (list) => list.filter((item) => !item.aworthy).sort((a, b) => b.dps - a.dps)[0];
+    const next = best(scored);
     for (const item of scored.filter((item) => item.aworthy)) {
-      assert.ok(item.dps >= next.dps * 1.25,
-        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${next.dps.toFixed(1)} with ${next.id}`);
+      // A free-hand class's own weapon carries a grip in place of the off-hand
+      // it can't hold (#905), and its other weapon type has none (a Barber's
+      // kerambit is half a pair too), so that type has to lead its own kind,
+      // not the class's top signature weapons. Its own A-Worthy weapon leads all.
+      const type = item.equip.weaponType;
+      const rival = FREE_HAND_TYPES.has(cls.weapon) && type !== cls.weapon ? best(scored.filter((other) => other.equip.weaponType === type)) : next;
+      assert.ok(item.dps >= rival.dps * 1.25,
+        `${cls.name}: ${item.id} does ${item.dps.toFixed(1)} vs ${rival.dps.toFixed(1)} with ${rival.id}`);
     }
   }
 });

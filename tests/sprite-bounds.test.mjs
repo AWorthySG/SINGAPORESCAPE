@@ -59,6 +59,17 @@ globalThis.document = { createElement: () => fakeCanvas() };
 const S = await import('../src/render/sprites.js');
 const { NPCS } = await import('../src/data/npcs.js');
 const { bakeBudget } = await import('../src/render/governor.js');
+// Every monster and boss now moves on a parts rig (the December art). Until a
+// rig's parts have loaded, the creature draws as its painted sticker, and in
+// full graphics walks as a puppet cut from it. L is a second copy of
+// sprites.js for that moment: its part pictures, made while PartsLoading
+// stands in for Image, never finish loading.
+const L = await import('../src/render/sprites.js?parts-loading');
+const Painted = globalThis.Image;
+class PartsLoading extends Painted {
+  get complete() { return !/\/rig\//.test(this.src || ''); }
+  set complete(v) {}
+}
 
 const within = (b, o, slack = 1e-6) => b[0] >= o[0] - slack && b[1] >= o[1] - slack && b[2] <= o[2] + slack && b[3] <= o[3] + slack;
 
@@ -170,21 +181,22 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
     };
     return canvas;
   };
-  // An ordinary painted monster that has no parts rig, so it walks as a puppet cut from its
-  // still. The snakes that stood in here have since been rigged one by one, so it is
-  // picked from the data (a serpent first, as before) rather than named.
-  const painted = Object.values(NPCS).filter((d) => !d.boss && d.sprite && S.speciesArt().has(d.family)
-    && !S.rigIds().includes(d.family) && S.creaturePuppetKind(d.sprite, d.family));
+  // An ordinary painted monster whose parts are still loading, so it walks as a puppet cut
+  // from its still. Every species has since been rigged, so it is picked from the data
+  // (a serpent first, as before) and drawn by L.
+  const painted = Object.values(NPCS).filter((d) => !d.boss && d.sprite && L.speciesArt().has(d.family)
+    && L.creaturePuppetKind(d.sprite, d.family));
   const ex = painted.find((d) => d.sprite === 'serpent') || painted[0];
   const render = (extra = {}) => {
     const screen = recordingCtx(fakeCanvas());
-    S.drawCreature(screen, ex.family, 100, 120, {
+    L.drawCreature(screen, ex.family, 100, 120, {
       family: ex.family, sprite: ex.sprite, moving: true, walk: 0.3, ...extra,
     });
     return screen.ops.filter(({ op }) => op === 'drawImage').length;
   };
   try {
-    assert.ok(ex, 'a painted monster without a parts rig is left to draw as a puppet');
+    globalThis.Image = PartsLoading;
+    assert.ok(ex, 'a painted monster whose parts are loading is left to draw as a puppet');
     bakeBudget.ms = 1;
     bakeBudget.clock = () => ++now;
     bakeBudget.frame();
@@ -199,6 +211,7 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
     assert.ok(render() > 1, 'cached geometry is available after the allowance is spent');
     assert.equal(reads, 1);
   } finally {
+    globalThis.Image = Painted;
     document.createElement = createElement;
     bakeBudget.ms = ms;
     bakeBudget.clock = clock;
@@ -228,12 +241,16 @@ function scaledScreen(screenScale) {
   return screen;
 }
 
-function paintedDraws(id, screenScale, { alpha = 1, ...opts } = {}) {
+// `sprites` L draws the creature's sticker while its parts load (see above).
+function paintedDraws(id, screenScale, { alpha = 1, sprites = S, ...opts } = {}) {
   const screen = scaledScreen(screenScale);
   screen.globalAlpha = alpha;
   const { boss, family, sprite, scale, color } = NPCS[id];
   bakeBudget.frame();
-  S.drawCreature(screen, id, 100, 120, { boss, family, sprite, scale, color, calm: true, pet: true, ...opts });
+  if (sprites === L) globalThis.Image = PartsLoading;
+  try {
+    sprites.drawCreature(screen, id, 100, 120, { boss, family, sprite, scale, color, calm: true, pet: true, ...opts });
+  } finally { globalThis.Image = Painted; }
   return screen.ops.filter(({ op }) => op === 'drawImage');
 }
 
@@ -249,7 +266,7 @@ function readableCanvas() {
 
 test('painted creature stickers add resolution for close-ups without changing their footprint', () => {
   const still = (id, screenScale, opts) => {
-    const draws = paintedDraws(id, screenScale, { still: true, ...opts });
+    const draws = paintedDraws(id, screenScale, { still: true, sprites: L, ...opts });
     assert.equal(draws.length, 1);
     const [draw] = draws;
     assert.deepEqual(draw.args, [-40, -50, 80, 76], 'a denser sticker occupies the same local box');
@@ -274,8 +291,8 @@ test('animated painted boss strips and hit flashes sample the denser sticker at 
   try {
     bakeBudget.ms = Infinity;
     const boss = 'eclipse_archivist';
-    const baseline = paintedDraws(boss, 3, { hurt: 180, low: true });
-    const close = paintedDraws(boss, 3, { hurt: 180 });
+    const baseline = paintedDraws(boss, 3, { hurt: 180, low: true, sprites: L });
+    const close = paintedDraws(boss, 3, { hurt: 180, sprites: L });
     const strips = baseline.length / 2;
     assert.ok(Number.isInteger(strips) && strips > 1, 'the body and its flash each draw several animated strips');
     assert.equal(close.length, baseline.length);

@@ -43,6 +43,7 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { playerAt, gatherHour, GATHER } from '../tools/balance/productionxp.mjs';
 import { houseHour } from '../tools/balance/orchidxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -282,7 +283,7 @@ test('orchids feed Textile Arts (the dancing lady dye) and Photography (the hous
   for (const p of g.orchids.pots.botanic) assert.ok(Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= photo.range + 1, 'the photo spot frames the house');
 });
 
-test('XP an hour at the Botanic orchid house matches the gathering skills at levels 30, 99, 200 and 500', () => {
+test('XP an hour at the Botanic orchid house matches the gathering skills at levels 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
   for (const L of [30, 99, 200, 500]) {
     const g = playerAt(L, 20261112);

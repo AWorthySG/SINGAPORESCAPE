@@ -22,7 +22,7 @@ import { townPortrait, worldArtMax } from '../src/render/sprites.js';
 const knownStops = {
   kampong_glam: ['range', 62, 58],
   chinatown: ['range', 82, 58],
-  pulau_ubin: ['furnace', 193, 47],
+  pulau_ubin: ['furnace', 184, 35],   // moved up to the Boatbuilders' Yard with the anvil (townDistricts.js stationMoves)
   marina_bay: ['shrine', 192, 135],
   changi: ['sign', 266, 52],
   punggol: ['bank_booth', 435, 32],
@@ -49,6 +49,9 @@ const activityActions = {
   pottery_wheel: 'islandworkshop',
   furnace: 'smeltmenu',
   anvil: 'smithmenu',
+  // Pulau Ubin's Boatbuilders' Yard
+  sawmill: 'conmenu',
+  tinker_bench: 'tinkermenu',
 };
 
 function hasShortWalk(cfg, from, to, range = 0) {
@@ -106,8 +109,10 @@ for (const layout of ['legacy', 'singapore']) {
       }
 
       const locals = neighbours.filter((npc) => world.zoneAt(npc.spawnX, npc.spawnY)?.name === region);
-      assert.equal(locals.length, 5, `${name} keeps its three neighbours and gains two more residents`);
-      assert.equal(locals.filter(isEssential).length, 4, `${name} keeps both pairs of errand contacts at hand`);
+      // Pulau Ubin's kampong gained two more, Mak Aminah and Auntie Siew, for its third errand.
+      const more = id === 'pulau_ubin' ? 2 : 0;
+      assert.equal(locals.length, 5 + more, `${name} keeps its three neighbours and gains two more residents`);
+      assert.equal(locals.filter(isEssential).length, 4 + more, `${name} keeps every pair of errand contacts at hand`);
       game._placePlayer(arrival.x, arrival.y);
       const safeWalk = safeRouteCfg(game);
       for (const npc of locals) {

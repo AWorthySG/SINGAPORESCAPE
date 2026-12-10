@@ -46,7 +46,8 @@ test('active quest cards are rendered once above the optional Journal details', 
   game.quests[target] = { state: 'active', step: 1, n: 0 };
   game.zonesVisited.delete('Kampong Glam');
   const questPanel = { querySelector: () => null, querySelectorAll: () => [] };
-  const ui = { game, el: { questPanel }, _panelHidden: () => false };
+  // (The journal's search and filter bar is not part of this check.)
+  const ui = { game, el: { questPanel }, _panelHidden: () => false, _filterPanelList() {} };
   UI.prototype.renderQuestPanel.call(ui);
   const html = questPanel.innerHTML;
   assert.ok(html.indexOf('Active quests') >= 0);

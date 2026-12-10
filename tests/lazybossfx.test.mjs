@@ -17,8 +17,10 @@ test('boot preloading leaves the boss effects for later; preloadBossFx fetches t
   fx.preloadFx();
   const file = (k) => `assets/fx/${k}.webp`;
   for (const k of boss) assert.ok(!asked.includes(file(k)), `${k} not fetched at boot`);
+  // The firework bursts wait for their first show (festivalfx.js loads them).
+  for (const k of fx.FIREWORK_ART) assert.ok(fx.fxArt().has(k) && !asked.includes(file(k)), `${k} not fetched at boot`);
   assert.ok(asked.includes(file('critter-butterfly')), 'everything else still preloads');
-  assert.equal(asked.length, fx.fxArt().size - boss.length);
+  assert.equal(asked.length, fx.fxArt().size - boss.length - fx.FIREWORK_ART.length);
   assert.equal(fx.bossFxAsked(), false);
   assert.equal(fx.preloadBossFx(), true);
   for (const k of boss) assert.ok(asked.includes(file(k)), `${k} fetched once a boss is near`);

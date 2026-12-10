@@ -37,6 +37,7 @@ import { ALTAR_XP_MULT } from '../src/data/bones.js';
 import { itemIconSVG, skillIconSVG } from '../src/render/icons.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -173,7 +174,7 @@ test('sawing, firing and building: each make pays its boosted XP, and "Do all" w
 
 // ---------------- XP parity ----------------
 
-test('XP an hour: Construction pays what the other making skills do at levels 30, 99, 200 and 500', () => {
+test('XP an hour: Construction pays what the other making skills do at levels 30, 99, 200 and 500', BALANCE, () => {
   // Measured as tools/balance/productionxp.mjs does, with everything in play
   // (seed.mjs switches these off for the other tests; beforeEach puts that back).
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;

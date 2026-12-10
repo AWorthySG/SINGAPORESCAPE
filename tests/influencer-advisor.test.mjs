@@ -108,7 +108,7 @@ test('Sponsored Content shows #ad over the hero and cushions incoming blows', ()
   const g = fresh('social_influencer'), texts = splats(g);
   g.activateAbility('sponsored_content');
   assert.ok(texts.includes('#ad'));
-  assert.equal(g.buff?.id, 'sponsored_content');
+  assert.ok(g.abilityActive('sponsored_content'), 'the buff is up (every skill buff runs side by side now)');
   assert.ok(g.buffMod('reduce') >= 0.3);
 });
 

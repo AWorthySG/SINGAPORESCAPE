@@ -119,7 +119,8 @@ test('the signature badge shows only the bosses that drop a weapon for your clas
     const own = Object.keys(SIGNATURE_CLASS).find((id) => SIGNATURE_CLASS[id] === cls);
     const e = bossFinderList(game).find((x) => x.id === own);
     assert.match(bossCardHTML(game, e), /Signature drop/);
-    assert.ok(bossCardHTML(game, e).includes(getItem(e.sig).name.replaceAll("'", '&#39;')));
+    // (The card escapes & < > and ", so a name's apostrophe shows as itself.)
+    assert.ok(bossCardHTML(game, e).includes(getItem(e.sig).name));
     const other = bossFinderList(game).find((x) => !mine.includes(x.id));
     assert.doesNotMatch(bossCardHTML(game, other), /Signature drop/);
   }

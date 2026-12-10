@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
-import { drawFisherVest } from '../src/render/professionArt.js';
+import { drawFisherVest, FISHER_VEST_ART } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
@@ -94,13 +94,15 @@ test('updated item artwork replaces the previous cache on the first online visit
 
 test('the Civil Servant weapon and ability stickers load the new briefcase artwork', async () => {
   const { previous, revised, request, seed, setOffline } = artworkCache();
-  const revision = '?v=top-secret-briefcase';
+  // The December briefcase repaint (ART-DEC3) moved them to a fresh revision.
+  const revision = '?v=dec3-briefcases';
   const stickers = [
-    ...['bronze_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard'].map((id) => [itemArtSrc(id), itemIconSVG(id)]),
+    ...['bronze_clipboard', 'sig_sergeant_ketam', 'aworthy_clipboard'].map((id) => [`assets/icons/item-${id}.webp`, itemIconSVG(id), itemArtSrc(id)]),
     ...['log_case', 'case_closed', 'service_counter', 'final_approval'].map((id) => [`assets/icons/ability-${id}.webp`, abilityIconHTML(id)]),
   ];
-  for (const [path, html] of stickers) {
+  for (const [path, html, src] of stickers) {
     assert.ok(html.includes(`src="${path}${revision}"`));
+    if (src) assert.equal(src, path + revision);
     seed(path);
     setOffline(true);
     assert.equal(await request(path + revision), previous);
@@ -153,7 +155,7 @@ test('the Fisher’s vest keeps the official logo readable in both directions', 
     drawFisherVest(ctx, 0, 0, 181, 256, 1);
     drawFisherVest(ctx, 0, 0, 181, 256, -1);
     assert.deepEqual(faces, [1, -1]);
-    assert.deepEqual(logos, ['assets/logo.svg', 'assets/logo.svg']);
+    assert.deepEqual(logos, [FISHER_VEST_ART, FISHER_VEST_ART]);
   } finally { globalThis.Image = previous; }
 });
 
@@ -166,7 +168,8 @@ test('the ant badge bypasses the old spider cache and uses the ant fallback', ()
     naturalHeight = 160;
   };
   try {
-    assert.equal(raceBadgeImage('bug').src, 'assets/icons/race-bug.webp?v=ant');
+    // The black-ant repaint took a fresh revision past both older badges.
+    assert.equal(raceBadgeImage('bug').src, 'assets/icons/race-bug.webp?v=black-ant');
     assert.equal(raceBadgeImage('beast').src, 'assets/icons/race-beast.webp');
     assert.equal(RACES.bug.icon, '🐜');
   } finally {

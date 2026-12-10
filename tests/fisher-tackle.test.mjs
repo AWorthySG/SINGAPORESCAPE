@@ -47,8 +47,12 @@ test('the Fisher keeps tackle when switching weapons and Equip best picks a bett
   assert.equal(game.equipment.get('weapon'), 'iron_crossbow');
   assert.equal(equipped(), 'bronze_tackle_box');
   game.equipBest();
+  // Equip best weighs every weapon type the Fisher wields: its own rod hits
+  // harder than the iron crossbow, and the better box goes on beside it.
+  assert.equal(game.equipment.get('weapon'), 'bronze_casting_rod');
   assert.equal(equipped(), 'iron_tackle_box');
-  equip(game, 'bronze_casting_rod');
+  equip(game, 'iron_crossbow');
+  assert.equal(game.equipment.get('weapon'), 'iron_crossbow');
   assert.equal(equipped(), 'iron_tackle_box');
 });
 

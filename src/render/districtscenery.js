@@ -82,6 +82,12 @@ function sceneryFor(world) {
   return view;
 }
 
+/** The tiles the painted accents stand on, as { x, y } (game/trainingSites.js
+ *  keeps its new nodes off them, as an object there would hide the accent). */
+export function districtSceneryTiles(world) {
+  return sceneryFor(world).scenery.map(({ x, y }) => ({ x, y }));
+}
+
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
 export function visibleDistrictScenery(world, x0, y0, x1, y1, out = []) {
   out.length = 0;

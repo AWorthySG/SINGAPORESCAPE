@@ -208,6 +208,10 @@ const DEFINITIONS = {
 // A single source for each rule's activation and its player-facing wording.
 // Each profession's signature rewards its usual approach. Variation comes
 // from the curated progression order, so each weapon keeps its rule and title.
+// Professions that share an approach differ by a point of crit or pierce, so
+// no two signatures carry the same rules (several were copies of one another),
+// and an early boss's (level 70 or under) gives at most +9% damage, as the
+// authored ones do (`level` is the boss's level).
 const professionRules = {
   hawker: ['Stall Service', (i) => ['close', 1, 8, 3 + i % 4, 2 + Math.floor(i / 4)]],
   fisher: ['Line Control', (i) => ['far', 7 - i % 3, 13 - i, 2 + Math.floor(i / 3)]],
@@ -217,29 +221,30 @@ const professionRules = {
   civil_servant: ['On Duty', (i) => ['engaged', null, 11 - i, 3 + i % 2, 4]],
   policeman: ['Close Watch', (i) => ['close', 2, 12 - i, 2, 4 + i % 3]],
   ns_regular: ['Hold Position', (i) => ['far', 6 - i % 3, 12 - i, 3, 3]],
-  unemployed: ['Make Do', (i) => ['playerLow', 45 + i * 3, 15 - i, 3]],
-  firefighter: ['Containment', (i) => ['far', 6 - i % 3, 12 - i, 3]],
+  unemployed: ['Make Do', (i, level) => ['playerLow', 45 + i * 3, level <= 70 ? Math.min(9, 15 - i) : 15 - i, 3]],
+  firefighter: ['Containment', (i) => ['far', 6 - i % 3, 12 - i, 3, 1]],
   staff_nurse: ['On Call', (i) => ['playerLow', 52 + i * 3, 13 - i, 3]],
   estate_technician: ['Calibrated Grip', (i) => ['armoured', 34 - i * 2, 9 - Math.floor(i / 3), 1, 9 - i]],
-  bus_captain: ['Keep to the Route', (i) => ['engaged', null, 12 - i, 3, 4]],
+  bus_captain: ['Keep to the Route', (i) => ['engaged', null, 12 - i, 3, 5]],
   barber: ['Fine Cut', (i) => ['foeLow', 45 + i * 3, 13 - i, 3]],
   florist: ['Fresh Stems', (i) => ['foeHigh', 67 + i * 2, 12 - i, 3]],
-  wildlife_rescuer: ['Watchful Eye', (i) => ['far', 6 - i % 3, 12 - i, 3]],
-  social_influencer: ['Trending Now', (i) => ['foeHigh', 66 + i * 2, 12 - i, 3]],
-  financial_advisor: ['Long-Term Hold', (i) => ['engaged', null, 12 - i, 3, 4]],
-  property_agent: ['Hot Listing', (i) => ['foeHigh', 66 + i * 2, 12 - i, 3]],
-  middle_manager: ['Managing Remotely', (i) => ['far', 6 - i % 3, 12 - i, 3]],
+  wildlife_rescuer: ['Watchful Eye', (i) => ['far', 6 - i % 3, 12 - i, 3, 2]],
+  social_influencer: ['Trending Now', (i) => ['foeHigh', 66 + i * 2, 12 - i, 4]],
+  financial_advisor: ['Long-Term Hold', (i) => ['engaged', null, 12 - i, 3, 3]],
+  property_agent: ['Hot Listing', (i) => ['foeHigh', 66 + i * 2, 12 - i, 2]],
+  middle_manager: ['Managing Remotely', (i) => ['far', 6 - i % 3, 12 - i, 3, 4]],
   startup_founder: ['Product-Market Fit', (i) => ['far', 7 - i % 3, 11 - i, 4]],
   personal_trainer: ['Progressive Overload', (i) => ['armoured', 30 - i * 2, 10 - Math.floor(i / 2), 2, 8 - i]],
 };
 const bossNames = Object.fromEntries(SIG_BOSSES.map(([id, , name]) => [id, name]));
+const bossLevels = Object.fromEntries(SIG_BOSSES.map(([id, level]) => [id, level]));
 const ranks = {};
 for (const { id, boss, classId } of [...LATE_SIGS, ...EXPANDED_SIGS]) {
   // Authored starter passives leave the existing profession rank order intact.
   if (!PROFESSION_BY_ID[classId] || DEFINITIONS[id]) continue;
   const [name, rule] = professionRules[classId];
   const rank = ranks[classId] || 0;
-  DEFINITIONS[id] = [`${bossNames[boss]} ${name}`, rule(rank)];
+  DEFINITIONS[id] = [`${bossNames[boss]} ${name}`, rule(rank, bossLevels[boss])];
   ranks[classId] = rank + 1;
 }
 

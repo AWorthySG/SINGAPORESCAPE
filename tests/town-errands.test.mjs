@@ -65,14 +65,16 @@ function getSupplies(game, errand, step) {
 }
 
 for (const layout of ['legacy', 'singapore']) {
-  test(`all twenty ${layout} town errands are playable through the journal and local dialogue`, () => {
+  test(`all twenty-one ${layout} town errands are playable through the journal and local dialogue`, () => {
     const game = townGame(layout);
     game.checkAchievements = () => {}; // Isolate the errand payments from achievement rewards.
     const points = game.questPoints();
     assert.equal(new Set(TOWN_ERRANDS.map(({ region }) => region)).size, 10);
-    assert.equal(TOWN_ERRANDS.length, 20);
+    assert.equal(TOWN_ERRANDS.length, 21);
     for (const region of new Set(TOWN_ERRANDS.map((errand) => errand.region))) {
-      assert.equal(TOWN_ERRANDS.filter((errand) => errand.region === region).length, 2, `${region} has two local errands`);
+      // Pulau Ubin's kampong has a third: a waiting bench for the jetty.
+      const count = region === 'Pulau Ubin' ? 3 : 2;
+      assert.equal(TOWN_ERRANDS.filter((errand) => errand.region === region).length, count, `${region} has ${count} local errands`);
     }
     for (const errand of TOWN_ERRANDS) {
       const host = npcFor(game, errand.giver);

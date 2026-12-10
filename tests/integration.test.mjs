@@ -2711,23 +2711,23 @@ test('Auto Battle uses offensive skills on any foe and still answers heavy blows
   const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
   t.hp = t.maxHp = 1000; t.def = { ...t.def, aggressive: false };
   g.npcs = [t];
-  // Nothing to spend: the free basic (Riposte) is readied to build adrenaline.
+  // Every skill is free since adrenaline went (#929): with them all ready, the
+  // ultimate is readied first (one strike at a time: the others wait their turn).
   g.adrenaline = 0;
   g._autoSkills(t);
-  assert.equal(g.armedAbility, 'riposte', 'the basic skill is used whenever it is ready');
-  // Low-life enemies are eligible for an ultimate whenever it is affordable.
-  g.armedAbility = null; g.abilityCd = { riposte: 99 }; g.adrenaline = 100;
-  t.hp = 1;
-  g._autoSkills(t);
-  assert.equal(g.armedAbility, 'heroic_strike');
-  assert.ok(!g.abilityCd.battle_focus, 'the ultimate gets the shared adrenaline first');
+  assert.equal(g.armedAbility, 'heroic_strike', 'the ultimate goes first whenever it is ready');
+  assert.ok(!g.abilityCd.battle_focus, 'the threshold skill waits for the next strike');
 
-  // On the next attack, a threshold uses the half bar and provides bonus damage.
-  t.hp = 1000; g.armedAbility = null; g.adrenaline = 50;
+  // On the next attack, with the ultimate cooling down, the threshold buff goes up.
+  g.armedAbility = null; g.abilityCd = { heroic_strike: 99 };
   g.player.setAction({ type: 'attack', npc: t });
   g._combatBeat(0);
-  assert.equal(g.buff?.id, 'battle_focus');
+  assert.ok(g.abilityActive('battle_focus'));
   assert.ok(g.abilityCd.battle_focus > 0);
+  // And with both cooling down, the free basic (Riposte) is readied.
+  g.armedAbility = null; g._strikeAb = null; g.abilityCd = { heroic_strike: 99, battle_focus: 99 };
+  g._autoSkills(t);
+  assert.equal(g.armedAbility, 'riposte', 'the basic skill is used whenever it is ready');
   // A heavy blow winding up: the class's defensive move (Parry) answers it.
   g.armedAbility = null; g.abilityCd = {}; g.adrenaline = 0;
   t.target = g.player; t.windup = 2;
@@ -2739,7 +2739,8 @@ test('Auto Battle uses offensive skills on any foe and still answers heavy blows
   assert.equal(g.armedAbility, null);
 });
 
-for (const classId of ['dancer', 'delivery_rider']) {
+// (The Delivery Rider fought this way too until #858 moved its bags to melee: see below.)
+for (const classId of ['dancer']) {
   test(`${classId}: hits and kills train Agility and its level powers Dance combat`, async () => {
     const { xpForLevel } = await import('../src/data/xp.js');
     const { levelBonuses, playerDanceVsNpc } = await import('../src/game/combat.js');
@@ -2775,6 +2776,27 @@ for (const classId of ['dancer', 'delivery_rider']) {
     assert.equal(g.fightLevel(), Math.max(g.skills.combatLevel(), 500));
   });
 }
+
+test('delivery_rider: its bags fight in melee, so hits and kills train Melee, not Agility', async () => {
+  const { NPC } = await import('../src/game/npc.js');
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game(); g.start(); g.chooseClass('delivery_rider');
+  g.ui = new Proxy({}, { get: () => () => {} });
+  assert.equal(g.combatMode(), 'melee');
+  const foe = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
+  foe.hp = foe.maxHp = 1000000;
+  g.npcs = [foe];
+  const before = { ...g.skills.xp };
+  for (let i = 0; i < 10; i++) g.doPlayerAttack(foe);
+  assert.ok(g.skills.xp.attack > before.attack, 'hits train Melee');
+  assert.equal(g.skills.xp.agility, before.agility, 'and not Agility');
+  const afterHits = g.skills.xp.attack;
+  foe.hp = 0;
+  g.killNpc(foe);
+  assert.ok(g.skills.xp.attack > afterHits, 'the kill trains Melee');
+  assert.equal(g.skills.xp.agility, before.agility);
+  assert.ok(g.skills.xp.defence > before.defence && g.skills.xp.hitpoints > before.hitpoints);
+});
 
 test('Dance gear and class passives unlock with Agility', async () => {
   const { xpForLevel } = await import('../src/data/xp.js');
@@ -4728,6 +4750,9 @@ test('one spell per element: wind casts 1/0.6 as fast, water slows and casts 40%
   assert.deepEqual([IG.share, IG.secs, IG.max], [0.15, 5, 20]);
   const f = foe(2); g.npcs = [f];
   g._critHit = (d) => ({ dmg: d, crit: false }); g._aoeCrit = (d) => ({ dmg: d, critX: 0 });
+  // The burning goblin swings back, and a hero who hits back casts again (a fresh
+  // burn, and the old ones flaring): hold back, so only the clock runs while it waits.
+  p.autoRetaliate = false;
   const hp = f.hp;
   cast('fire_strike', f);
   const per = Math.max(1, Math.round((hp - f.hp) * IG.share));
@@ -5161,13 +5186,14 @@ test('Merchant throws money: a ranged class whose throws and skills cost coins',
   // Skills cost coins, not adrenaline.
   const ab = g.currentAbilities().find((a) => a.key === 'X');
   assert.ok(g.abilityCoinCost(ab) > 0 && /coins/.test(g.abilityCostText(ab)));
+  // (Every skill's buff runs alongside the others since #929, so it is looked up by its id.)
   g.adrenaline = 100;
   g.activateAbility(ab.id);
-  assert.ok(!g.buff, 'cannot afford it with adrenaline alone');
+  assert.ok(!g.abilityActive(ab.id), 'cannot afford it with adrenaline alone');
   g.inventory.add('coins', 100000);
   const before = g.inventory.count('coins');
   g.activateAbility(ab.id);
-  assert.ok(g.buff && g.inventory.count('coins') === before - g.abilityCoinCost(ab) && g.adrenaline === 100, 'paid in coins, adrenaline untouched');
+  assert.ok(g.abilityActive(ab.id) && g.inventory.count('coins') === before - g.abilityCoinCost(ab) && g.adrenaline === 100, 'paid in coins, adrenaline untouched');
 });
 
 test('mercenaries and A-Worthlings throw coins from range and give Ranged XP', async () => {
@@ -5196,6 +5222,7 @@ test('mercenaries and A-Worthlings throw coins from range and give Ranged XP', a
 
 test('A-Worthlings are capped at 6 and merging keeps the same total damage', async () => {
   const Mercs = await import('../src/game/mercenary.js');
+  const { NPCS } = await import('../src/data/npcs.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('merchant');
   g.ui = new Proxy({}, { get: () => () => {} });
@@ -5212,7 +5239,10 @@ test('A-Worthlings are capped at 6 and merging keeps the same total damage', asy
   const after = Mercs.activeFollowers(g);
   assert.equal(after.length, 2, 'merged down');
   assert.ok(Math.abs(power(after) - p0) < 1e-9, 'the same total damage share');
-  assert.ok(after.some((f) => f.share > Mercs.FOLLOWER_SHARE && f.def.scale > 1), 'merged ones hit harder and look bigger');
+  // Bigger than a fresh one (80% of the Merchant), but never as big as the Merchant (#927).
+  const fresh = NPCS.aworthling.scale;
+  assert.ok(after.some((f) => f.share > Mercs.FOLLOWER_SHARE && f.def.scale > fresh), 'merged ones hit harder and look bigger');
+  assert.ok(after.every((f) => f.def.scale < 1), 'but stay smaller than the Merchant');
   // The cap counts merged ones by their share: still 6 A-Worthlings' worth at most.
   for (let i = 0; i < 40; i++) { g.tickCount = 100 + i; Mercs.spawnFollower(g); g.doTick(); }
   assert.ok(power(Mercs.activeFollowers(g)) <= Mercs.MAX_FOLLOWERS * Mercs.FOLLOWER_SHARE + 1e-9, 'total power still capped');
@@ -5351,25 +5381,29 @@ test('auto battle walks a strong player past weak monsters to ones of their leve
   g.ui = new Proxy({}, { get: () => () => {} });
   g.skills.combatLevel = () => 600;   // monsters near the start are all far below this
   const p = g.player;
+  // Ticked as the game ticks it (inside _autoRun): a trip it plans is then its own,
+  // not one you chose with Go, which auto battle leaves you to walk (#850).
+  const tick = () => g._autoRun(() => g._autoBattleTick());
   const lo = g._autoBandLo(false);
   assert.equal(lo, 450, `band starts at 3/4 of your level (${lo})`);
   // Only weak monsters around (the starting town): auto battle sets off towards
   // monsters of your level instead of farming chickens.
   g.toggleAutoBattle(true);
   g.autoCfg.bosses = false; g.autoCfg.champions = false;   // bosses always come first; this is about ordinary monsters
-  g._autoBattleTick();
+  tick();
   assert.ok(g._autoTravel, 'heading somewhere');
   assert.ok(p.isMoving && p.path.length > 10, 'walking a long route');
   assert.ok(!(p.action?.type === 'attack' && g._autoIsWeak(p.action.npc)), 'not attacking a weak monster');
   // On the way it keeps walking rather than turning back to weak monsters...
   const pathLen = p.path.length;
-  g._autoBattleTick();
+  tick();
   assert.ok(p.path.length >= pathLen - 2 && g._autoTravel, 'the route is kept, not re-planned');
   // ...but a weak monster attacking you is still fought.
   const rat = g.spawnNpc('goblin', p.x + 1, p.y, { wander: 0 });
   rat.target = p;
+  rat.hp = rat.maxHp = 1e6;   // the first blow comes at once now (#873): it mustn't end the fight
   assert.equal(g._autoIsWeak(rat), false, 'an attacker always counts');
-  g._autoBattleTick();
+  tick();
   assert.equal(p.action?.npc, rat, 'turns to fight the attacker');
   // A low-level player has no band: every monster is fair game.
   g.skills.combatLevel = () => 3;
@@ -6781,12 +6815,12 @@ test('boss signature weapons: each loot roll gives a 19% chance, and weapons kee
   game._autoLoot = (loot) => { got = loot; };
   const chat = [];
   game.bus.on('chat', (m) => chat.push(m.text));
-  // The Stone Frog drops Brawler and Archer signatures, neither usable by a Corsair.
+  // The Stone Frog drops Brawler, Policeman and Archer signatures, none usable by a Corsair.
   const boss = game.npcs.find((n) => n.npcId === 'ubin_stone_frog');
   const signatures = sigDropsFor(boss.npcId);
-  assert.equal(signatures.length, 2);
+  assert.equal(signatures.length, 3);
   assert.ok(signatures.every(({ id }) => !canWield('corsair', ITEMS[id].equip.weaponType)));
-  // Force a drop of both signatures. Other classes' ordinary weapons would be converted.
+  // Force a drop of every signature. Other classes' ordinary weapons would be converted.
   const rnd = Math.random;
   try {
     Math.random = () => 0.001;

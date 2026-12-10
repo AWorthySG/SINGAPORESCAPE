@@ -132,13 +132,22 @@ export function correctQuery(game, query) {
     for (const v of V) {
       if (Math.abs(v.length - w.length) > max) continue;
       const d = editDistance(w, v, max);
-      if (d < bd || (d === bd && best && v.length < best.length)) { bd = d; best = v; }
+      if (d < bd || (d === bd && best && nearer(w, v, best))) { bd = d; best = v; }
     }
     if (!best) return w;
     changed = true;
     return best;
   });
   return changed ? out.join(' ') : null;
+}
+
+// Of two words as many slips away, the one that holds every typed letter in
+// order wins: "smlt" is "smelt" with a letter left out, not "salt" (from the
+// salt-glaze jar) with one changed. Then the shorter.
+function nearer(w, v, best) {
+  const holds = (word) => { let i = 0; for (const c of word) if (c === w[i]) i++; return i === w.length; };
+  const a = holds(v), b = holds(best);
+  return a !== b ? a : v.length < best.length;
 }
 
 // What each kind adds to a match, so the likelier look-ups come first when

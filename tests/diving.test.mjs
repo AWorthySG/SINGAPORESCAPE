@@ -31,6 +31,7 @@ import { chebyshev } from '../src/core/utils.js';
 import { TICK_MS } from '../src/config.js';
 import { breathShown, diveShoreAt, drawDiveRipples } from '../src/render/diveart.js';
 
+import { BALANCE } from './balance-gate.mjs';
 test('the breath bar refills steadily over the actual surface pause', () => {
   const action = { type: 'dive', maxBreath: 10, breath: 0, surface: SURFACE_TICKS };
   const g = { player: { action }, tickAcc: 0 };
@@ -371,7 +372,7 @@ const BEST = [
   { lvl: 500, mining: 'eternal_lode', woodcutting: 'keramat_tree', diving: 'sunken_palace' },
 ];
 
-test('Diving pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', () => {
+test('Diving pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
   for (const b of BEST) {
     const two = (s) => (rate(s, b[s], b.lvl, 800, SEED) + rate(s, b[s], b.lvl, 800, SEED + 7919)) / 2;
     const mining = two('mining'), wood = two('woodcutting');

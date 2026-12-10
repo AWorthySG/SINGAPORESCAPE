@@ -38,6 +38,7 @@ import { drawObjectSprite } from '../src/render/sprites.js';
 import { playerAt, gatherHour, GATHER } from '../tools/balance/productionxp.mjs';
 import { cornerHour } from '../tools/balance/songbirdxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -218,7 +219,7 @@ test('a full-song bird teaches the Merbok\'s Call for Music, and calls the wild 
   assert.ok(Math.max(Math.abs(g.songbirds.board.x - at.x), Math.abs(g.songbirds.board.y - at.y)) <= photo.range + 2, 'the photo spot frames the corner');
 });
 
-test('XP an hour at the bird corner matches the gathering skills at levels 30, 99, 200 and 500', () => {
+test('XP an hour at the bird corner matches the gathering skills at levels 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
   for (const L of [30, 99, 200, 500]) {
     const g = playerAt(L, 20261112);

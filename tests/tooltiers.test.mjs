@@ -18,6 +18,7 @@ import { bestTool, canUseTool, toolBonus, toolLadder } from '../src/game/tools.j
 import { resolveFish, resolveMine, resolveWoodcut } from '../src/game/skilling.js';
 import { nextJob } from '../src/game/autoprocess.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function newGame() {
   const m = new Map();
   globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -143,7 +144,7 @@ function rollsWith(id, type, tag, skill, ticks = 600) {
   return calls;
 }
 
-test('each tier gathers faster than the one below it, and the speed is what it says', () => {
+test('each tier gathers faster than the one below it, and the speed is what it says', BALANCE, () => {
   for (const [tag, type, skill] of [['axe', 'woodcut', 'woodcutting'], ['pickaxe', 'mine', 'mining'], ['rod', 'fish', 'fishing'],
     ['harpoon', 'fish', 'fishing'], ['net', 'fish', 'fishing'], ['lobster_pot', 'fish', 'fishing'], ['snare', 'hunt', 'hunter']]) {
     let prev = 0;
@@ -241,10 +242,11 @@ test('tiered tools use painted stickers and are held like the tier-1 tool', asyn
   const { fileURLToPath } = await import('node:url');
   for (const K of TOOL_KINDS) {
     for (const id of toolIds(K.tag).slice(1)) {
-      const art = ITEMS[id].toolMetal === 'empyrean' ? K.id('eternal') : id;
-      assert.equal(itemArtSrc(id), `assets/icons/item-${art}.webp`, id);
-      assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${art}.webp`, import.meta.url))), `item-${art}.webp`);
-      assert.equal(itemIconSVG(id, 24).includes('filter:'), art !== id, `${id} distinguishes its tier`);
+      // Every tier has its own painting: since the December art pack (ART-DEC3)
+      // the Empyrean tools no longer borrow a tinted Eternal sticker.
+      assert.equal(itemArtSrc(id).split('?')[0], `assets/icons/item-${id}.webp`, id);
+      assert.ok(existsSync(fileURLToPath(new URL(`../assets/icons/item-${id}.webp`, import.meta.url))), `item-${id}.webp`);
+      assert.ok(!itemIconSVG(id, 24).includes('filter:'), `${id} shows its tier in its own painting, not a tint`);
       // Held just like the tier-1 tool.
       assert.deepEqual(propPoint(id, 0.5, 0.5, 0), propPoint(K.base, 0.5, 0.5, 0), `${id} held like ${K.base}`);
     }

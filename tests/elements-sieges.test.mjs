@@ -146,10 +146,11 @@ test('the Mystic blessings count for spells, and combat tracks grant their style
   };
   const plain = hitWith([]), blessed = hitWith(['mystic_might']);
   assert.ok(blessed > plain * 1.4, `Mystic Might (+60%) lifts spells: ${blessed} vs ${plain}`);
-  // A full round of style perks grants damage and has no crit chance bonus.
+  // A full round of style perks grants damage and has no crit chance bonus, but
+  // for Battle Rhythm's +1% melee crit (it gave adrenaline until adrenaline went, #929).
   const sum = (tracks) => sumPerks(tracks, () => 200);
   const melee = sum(['attack', 'strength']), ranged = sum(['ranged']), magic = sum(['magic']);
-  assert.ok(Math.abs(melee.dmg - 0.235) < 1e-9 && !melee.crit);
+  assert.ok(Math.abs(melee.dmg - 0.235) < 1e-9 && Math.abs(melee.crit - 0.01) < 1e-9, JSON.stringify(melee));
   assert.ok(Math.abs(ranged.dmg - 0.10) < 1e-9 && !ranged.crit);
   assert.ok(Math.abs(magic.dmg - 0.225) < 1e-9 && !magic.crit);
   assert.ok(magic.extra >= melee.extra);

@@ -163,11 +163,18 @@ function prepareUbinTown(game, authored, npcTiles) {
     }
     return [type, tiles];
   }));
+  const sides = ({ x, y }) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+  const open = (at) => sides(at).filter(([x, y]) => !world.isBlocked(x, y)).length;
+  // ...and leave any worked node beside the pad two sides to stand on.
+  const spares = (at) => sides(at).every(([x, y]) => {
+    const o = world.objectAt(x, y);
+    return !o || !gatheringSource(o.def) || open(o) > 2;
+  });
+  // (Not into a grove or quarry either: each keeps to its one kind.)
+  const grove = (at) => world.groves.some((g) => gap(at.x, at.y, [g.x0, g.y0, g.x1, g.y1]) <= 0);
   for (const obj of world.objectsIn(...authoredRect(authored, ubin.grounds))) {
     if (!obj.def.blocking || obj.objId === 'essence_crystal' || !paths.some((rect) => gap(obj.x, obj.y, rect) <= 0)) continue;
-    const to = pads[obj.def.type]?.find((at) => room(at) && [
-      [at.x - 1, at.y], [at.x + 1, at.y], [at.x, at.y - 1], [at.x, at.y + 1],
-    ].filter(([x, y]) => !world.isBlocked(x, y)).length >= 3);
+    const to = pads[obj.def.type]?.find((at) => room(at) && open(at) >= 3 && spares(at) && !grove(at));
     if (to) moveUbinObject(world, obj, to);
   }
 }

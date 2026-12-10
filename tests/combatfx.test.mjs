@@ -206,6 +206,11 @@ test('drops bounce out of the body in an arc and settle', () => {
 test('monster and boss defeats skip the poof and keep their sound cues', () => {
   const game = freshGame('swordsman');
   const npc = game.spawnNpc('goblin', game.player.x + 1, game.player.y, { temporary: true, wander: 0 });
+  // A defeat keeps its hit sparks (#890 left spawnHitSparks in), and those carry
+  // the weapon's impact, as any blow's do: that much, and nothing more, is pooled.
+  game.cfx.clear();
+  game.spawnHitSparks(npc, '#ffd9b0', null);
+  const sparks = game.cfx.live;
   game.cfx.clear();
   const sounds = [];
   game.bus.on('sfx', (sound) => sounds.push(sound));
@@ -213,7 +218,8 @@ test('monster and boss defeats skip the poof and keep their sound cues', () => {
   game._deathBurst(npc);
   npc.def = { ...npc.def, boss: true };
   game._deathBurst(npc);
-  assert.equal(game.cfx.live, 0, 'defeats emit no pooled sticker effects');
+  assert.equal(game.cfx.live, 2 * sparks, 'defeats emit no pooled sticker effects past their hit sparks');
+  for (const k of [FX_KIND.STAR, FX_KIND.CONFETTI]) assert.ok(!kinds(game.cfx).has(k), 'none of the old poof\'s stars or confetti');
   assert.deepEqual(sounds, ['die', 'bossdie']);
 });
 

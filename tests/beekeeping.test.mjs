@@ -36,6 +36,7 @@ import { HOME_PRICE, HOME_W, HOME_H } from '../src/game/home.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { chebyshev } from '../src/core/utils.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -403,7 +404,7 @@ const BEST = [
   { lvl: 500, mining: 'eternal_lode', woodcutting: 'keramat_tree', bees: 'temasek' },
 ];
 
-test('an apiary pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', () => {
+test('an apiary pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
   // Each apiary was fitted at its own level to about 1.2x the best rock and
   // tree there (beekeeping.js), as Farming's crops are held a little above
   // them for having fewer extras. Measured with these runs the ratio came out

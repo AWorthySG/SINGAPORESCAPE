@@ -39,6 +39,7 @@ import { APIARIES, FRAME } from '../src/data/beekeeping.js';
 import { takeApartHTML, gadgetsHTML } from '../src/ui/tinkerui.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -264,7 +265,7 @@ test('a gadget really pays: mining copper with an ore sorter gives more doubles'
 
 // ---------------- XP parity ----------------
 
-test('XP an hour: Tinkering pays what the other making skills do at levels 30, 99, 200 and 500', () => {
+test('XP an hour: Tinkering pays what the other making skills do at levels 30, 99, 200 and 500', BALANCE, () => {
   const was = [UNLOCKS.on, GATHER_FUN.on, FISH_SCHOOL.on, NODE_JACKPOT.on, LEVEL_HAUL.on];
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;
   try {

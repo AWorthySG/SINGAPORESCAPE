@@ -15,8 +15,11 @@ export const ISLAND_TRADES = [
 export const TRADE_WORKSHOPS = {
   // The wheel sits at the east edge by the pond's clay banks.
   pottery: { objId: 'pottery_wheel', name: 'Pottery wheel', verb: 'Fire', x: 69, y: 62 },
-  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 65, y: 48 },
-  papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 53, y: 52 },
+  // The counter and the press stand two tiles clear of the hen runs and the
+  // enchanting circle (islandTrades.js spaces work sites), so they keep these
+  // exact tiles in both layouts rather than being nudged off them.
+  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 66, y: 49 },
+  papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 54, y: 52 },
 };
 
 export const ORIGINAL_FORAGE_PATCHES = [

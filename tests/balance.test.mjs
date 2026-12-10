@@ -10,6 +10,7 @@ import { setupClass, killDps, dummyDps, pickTargets, CLASS_IDS, CROWD } from '..
 import { freshGame } from '../tools/balance/common.mjs';
 import { equivalentWeapon } from '../src/data/classes.js';
 
+import { BALANCE } from './balance-gate.mjs';
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
 // Every class at level 100, each scenario 60 s (100 ticks) on the same character.
@@ -52,7 +53,7 @@ const merchant = rows.find((r) => r.cls === 'merchant');
 // The Brawler is left out too: its Open Wounds (+5% damage taken a stack, one a
 // second, up to 30) lift it above the other classes on one target and bosses in a long
 // fight, which the owner chose to keep (see the Brawler test below).
-test('every class but the Merchant, Brawler and Fire casters hits one target at 70-140% of the median class', () => {
+test('every class but the Merchant, Brawler and Fire casters hits one target at 70-140% of the median class', BALANCE, () => {
   for (const r of others.filter((r) => r.cls !== 'brawler' && !FIRE_CASTERS.includes(r.cls))) {
     for (const [name, x] of [['all classes', rel(r, 'single')], ['the other classes', relOthers(r, 'single')]]) {
       assert.ok(x >= 0.7 && x <= 1.4, `${r.cls}: ${Math.round(x * 100)}% of the median single-target damage of ${name}`);
@@ -69,7 +70,7 @@ test('every class but the Merchant, Brawler and Fire casters hits one target at 
 // (Raised to about 250% when the Brawler's Open Wounds made it a stronger boss
 // killer: the owner wants the Merchant on top of every class, the Brawler included.)
 // Compare the Merchant against the non-casters here.
-test('the Merchant is the strongest class but the Fire casters: 200-330% of the median of the other classes, and top', () => {
+test('the Merchant is the strongest class but the Fire casters: 200-330% of the median of the other classes, and top', BALANCE, () => {
   for (const m of ['single', 'boss']) {
     const x = relOthers(merchant, m);
     assert.ok(x >= 2 && x <= 3.3, `merchant: ${Math.round(x * 100)}% of the other classes' median ${m} damage`);
@@ -136,7 +137,7 @@ test('every class kills a level-matched monster at 25-400% of the median class',
   }
 });
 
-test('Merchants (A-Worthlings, mercenaries) and casters (Fire burns, splash) do not explode in a 60 s fight', () => {
+test('Merchants (A-Worthlings, mercenaries) and casters (Fire burns, splash) do not explode in a 60 s fight', BALANCE, () => {
   for (const cls of ['merchant', ...FIRE_CASTERS]) {
     const r = rows.find((x) => x.cls === cls);
     assert.ok(rel(r, 'boss') <= 5, `${cls}: ${Math.round(rel(r, 'boss') * 100)}% of the median boss damage`);
@@ -144,7 +145,7 @@ test('Merchants (A-Worthlings, mercenaries) and casters (Fire burns, splash) do 
   }
 });
 
-test('a fresh melee character on auto battle is nowhere near Melee 99 after ten minutes', () => {
+test('a fresh melee character on auto battle is nowhere near Melee 99 after ten minutes', BALANCE, () => {
   // At the old pace (full XP_RATE for combat, a x3 kill streak) a new Corsair
   // reached 99 in about 72 seconds; now it takes about an hour (see
   // tools/balance/xp.mjs), and is at about Melee 75 after ten minutes. A pace

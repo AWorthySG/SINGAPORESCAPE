@@ -210,7 +210,7 @@ test('Low-Hanging Fruit does more to a wounded foe; Out of Office shows its auto
   const g = manager(), texts = splats(g);
   g.activateAbility('out_of_office');
   assert.ok(texts.includes('Out of office'));
-  assert.equal(g.buff?.id, 'out_of_office');
+  assert.ok(g.abilityActive('out_of_office'), 'the buff is up (every skill buff runs side by side now)');
   assert.ok(g.buffMod('reduce') >= 0.3);
 });
 

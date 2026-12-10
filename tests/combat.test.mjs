@@ -1,4 +1,4 @@
-// Active-combat layer: adrenaline, abilities, the weakness triangle and
+// Active-combat layer: abilities (free since adrenaline went), the weakness triangle and
 // telegraphed heavy monster attacks.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { weaknessOf, rollGuaranteed, critChance } from '../src/game/combat.js';
 import { clearSave } from '../src/game/save.js';
+import { ABILITY_BY_ID } from '../src/data/abilities.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -35,30 +36,28 @@ test('rollGuaranteed always lands a meaningful hit', () => {
   }
 });
 
-test('landing a hit builds adrenaline, and each class builds it its own way', async () => {
-  const { ADREN_PER_HIT, CLASS_ADRENALINE } = await import('../src/data/abilities.js');
+// Adrenaline was taken out in December 2026 (the owner's call): skills run on
+// their cooldowns alone, so nothing builds it, spends it or is gated by it.
+test('landing a hit builds no adrenaline, whatever the class, and still fills Faith', () => {
   const g = boot();
   g.adrenaline = 0;
+  g.prayerPoints = 0;
   const npc = g.npcs.find((n) => n.attackable);
   g._applyPlayerHit(npc, 5);
-  assert.equal(g.adrenaline, ADREN_PER_HIT, 'a landed hit grants adrenaline');
-  g._applyPlayerHit(npc, 0);
-  assert.equal(g.adrenaline, ADREN_PER_HIT, 'a blocked hit grants none');
-  // A Rogue builds extra on a critical hit.
-  g.jobClass = 'rogue'; g.adrenaline = 0;
+  assert.equal(g.adrenaline, 0, 'a landed hit grants no adrenaline');
+  assert.ok(g.prayerPoints > 0, 'but fighting still fills Faith');
+  // Not even the classes that once built it their own way: a Rogue's crit, a Sniper's heavy round.
+  g.jobClass = 'rogue';
   g._pendingCrit = 2; g._applyPlayerHit(npc, 5);
-  assert.equal(g.adrenaline, ADREN_PER_HIT + CLASS_ADRENALINE.rogue.crit, 'a Rogue crit builds more');
-  // A Sniper's slow, heavy rounds build a lot each.
-  g.jobClass = 'sniper'; g.adrenaline = 0;
+  g.jobClass = 'sniper';
   g._applyPlayerHit(npc, 5);
-  assert.equal(g.adrenaline, ADREN_PER_HIT + CLASS_ADRENALINE.sniper.hit);
-  // Every class has a way to build it.
-  for (const [cls, t] of Object.entries(CLASS_ADRENALINE)) assert.ok(Object.values(t).some((v) => v > 0), cls);
+  assert.equal(g.adrenaline, 0, 'no class builds it');
 });
 
-test('Power Strike is a free basic skill: it arms, builds adrenaline and goes on cooldown when it fires', () => {
+test('Power Strike is a free basic skill: it arms, costs nothing and goes on cooldown when it fires', () => {
   const g = boot();
   g.adrenaline = 0;
+  assert.equal(g.abilityCostText(ABILITY_BY_ID.power_strike), 'free');
   g.activateAbility('power_strike');
   assert.equal(g.armedAbility, 'power_strike', 'ability armed');
   const npc = g.npcs.find((n) => n.attackable);
@@ -67,22 +66,24 @@ test('Power Strike is a free basic skill: it arms, builds adrenaline and goes on
   assert.ok(mods.guaranteed, 'Power Strike never misses');
   assert.ok(mods.dmgM > 1, 'and hits harder');
   assert.equal(g.armedAbility, null, 'disarmed after firing');
-  assert.equal(g.adrenaline, 12, 'adrenaline built, not spent');
+  assert.equal(g.adrenaline, 0, 'no adrenaline built or spent');
   assert.ok(g.abilityCd.power_strike > 0, 'on cooldown');
 });
 
-test('threshold and ultimate skills are gated by adrenaline', () => {
+test('threshold and ultimate skills need no adrenaline: only their cooldowns gate them', () => {
   const g = boot();
-  g.adrenaline = 49;
+  g.adrenaline = 0;
   g.activateAbility('battle_cry');
-  assert.ok(!g.buff, 'a threshold skill needs 50 adrenaline');
-  g.adrenaline = 50;
+  assert.ok(g.abilityActive('battle_cry'), 'a threshold skill goes up with an empty bar');
+  assert.equal(g.adrenaline, 0, 'and spends nothing');
+  assert.ok(g.abilityCd.battle_cry > 0, 'it goes on cooldown');
+  g.stackBuffs = {};
   g.activateAbility('battle_cry');
-  assert.ok(g.buff && g.adrenaline === 0, 'and spends it');
+  assert.ok(!g.abilityActive('battle_cry'), 'and cannot go up again until that runs out');
   g.abilityUnlocked = () => true;
-  g.adrenaline = 99;
   g.activateAbility('onslaught');
-  assert.equal(g.armedAbility, null, 'the ultimate needs a full bar');
+  assert.equal(g.armedAbility, 'onslaught', 'the ultimate needs no full bar');
+  assert.equal(g.adrenaline, 0);
 });
 
 test('Brace sets a damage-reduction window; Second Wind heals', () => {
@@ -114,18 +115,16 @@ test('the weakness triangle boosts matching-style damage', () => {
   assert.ok(matched.dmgM > mismatched.dmgM, 'matching the weakness hits harder');
 });
 
-test('ability cooldowns tick down and adrenaline decays out of combat', () => {
+test('ability cooldowns tick down out of combat, and adrenaline stays at 0', () => {
   const g = boot();
-  g.adrenaline = 100;
   g.activateAbility('brace');
   const cd0 = g.abilityCd.brace;
-  g.adrenaline = 60;
   g.player.clearAction();
   for (const n of g.npcs) n.target = null; // ensure out of combat
   g.player.x = g.player.tx = 85; g.player.y = g.player.ty = 55; // Chinatown: clear of the spawn-area chickens
   for (let i = 0; i < 3; i++) g.update(600);
   assert.ok(g.abilityCd.brace < cd0, 'cooldown ticked down');
-  assert.ok(g.adrenaline < 60, 'adrenaline ebbs away when not fighting');
+  assert.equal(g.adrenaline, 0, 'there is no adrenaline to build or ebb away');
 });
 
 test('a telegraphed heavy blow always connects', () => {
