@@ -1,16 +1,20 @@
 /* The quick actions and the Auto modes on the dock (the owner's ask, December
    2026: bring the buttons of the folded Quick actions menu into the main bar,
    together with Battle, Gather and Quest). Three pieces:
-   - the activity card: its caption (#auto-menu-btn: the mode, a pause, the ^
-     that opens the Auto menu) over three pills (#auto-seg: Battle, Gather and
-     Quest, each on or off at one tap; compacthud.js renderAutoPills);
+   - the Auto card (#auto-seg), the only Auto control (the owner's ask: no
+     collapsible Auto menu, just the three buttons): the Battle, Gather and
+     Quest pills, each on or off at one tap (compacthud.js renderAutoPills),
+     the Auto battle settings gear at the end of their row, and under them the
+     thin Focus bar with its Rested and Grave chips (playhud.js). While a mode
+     waits on the player (no tool, too low a level) a pause chip (#auto-pause)
+     sits by the card with the fix as its button;
    - the quick slots (#quickbar .qb-slots, quickbar.js): square buttons with
      their ⇧ key badges, the Auto slots left off (their pills are on the card);
    - the tools (#quickbar .qb-tools): search, Life skills, shortcuts and the
      pencil, small round buttons where the "⋯" button was.
    A wide desktop dock shows all three; a mid-sized window keeps the "⋯" for the
    tools only; narrow windows and touch screens keep Quick actions behind
-   "⋯" (with the slots inside it) and give the card its pills. Cream cards
+   "⋯" (with the slots inside it). Every layout has the Auto card. Cream cards
    with navy edges and mint for "on", as combatpanel.css. This sheet loads
    after the dock layouts and vitals.css and outweighs their selectors. */
 #game-root {
@@ -23,15 +27,28 @@
   --dk-pill-w: 32px;    /* a Battle / Gather / Quest pill */
   --dk-pill-h: 30px;
   --dk-pill-icon: 22px;
+  --dk-cfg: 26px;       /* the settings gear at the end of their row */
 }
 
-/* ---------- The pills (every layout that shows them) ---------- */
+/* ---------- The Auto card (every layout) ---------- */
+/* One row of pills and the gear; the Focus row spans under them (a grid, so
+   the bar takes the row's width and never widens the card). Cream with a
+   navy edge, as the activity card beside it. */
 #game-root #ability-bar #auto-seg {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
   align-items: center;
   justify-content: center;
   gap: 4px;
   box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 7px 6px;
+  border: 2px solid var(--dk-ink);
+  border-radius: 14px;
+  background: var(--dk-cream);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 25%);
   pointer-events: auto;
 }
 #game-root #auto-seg .auto-pill {
@@ -84,8 +101,116 @@
 #game-root #auto-seg .auto-pill:active { transform: translateY(1px); }
 #game-root #auto-seg .auto-pill:focus-visible { outline: 2px solid var(--hud-gold, #d6b47d); outline-offset: 2px; }
 @media (hover: hover) {
-  #game-root #auto-seg .auto-pill:not(.on):hover { background: linear-gradient(145deg, #fffaf0, #d6eee2); }
+  #game-root #auto-seg :is(.auto-pill:not(.on), #auto-battle-cfg):hover { background: linear-gradient(145deg, #fffaf0, #d6eee2); }
 }
+
+/* The gear: a smaller round button of the same make, after the pills. */
+#game-root #auto-seg #auto-battle-cfg {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--dk-cfg);
+  min-width: 0;
+  height: var(--dk-cfg);
+  min-height: 0;
+  margin: 0 0 0 2px;
+  padding: 0;
+  border: 2px solid var(--dk-ink);
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fffef8, #efe2c8);
+  color: var(--dk-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 22%);
+  font: inherit;
+  cursor: var(--cur-pointer);
+}
+#game-root #auto-seg #auto-battle-cfg .ui-ic { width: 72%; height: 72%; }
+#game-root #auto-seg #auto-battle-cfg .gl { font-size: calc(var(--dk-cfg) * .6); line-height: 1; }
+#game-root #auto-seg #auto-battle-cfg:active { transform: translateY(1px); }
+#game-root #auto-seg #auto-battle-cfg:focus-visible { outline: 2px solid var(--hud-gold, #d6b47d); outline-offset: 2px; }
+
+/* The Focus row: a thin bar the width of the card, with Rested (and the
+   Grave button) at its end only while they apply. Tapping Focus or Rested
+   explains it in the chat (playhud.js). Its zero width (grown back to the
+   row's) keeps the chips from widening the card: the Grave button wraps
+   under the bar instead. */
+#game-root #auto-seg #play-hud {
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  padding: 0 1px;
+  border: 0;
+}
+#game-root #auto-seg #play-hud .ph-focus { flex: 1 1 0; gap: 4px; min-width: 0; min-height: 0; padding: 0; }
+#game-root #auto-seg #play-hud .ph-focus .ui-ic { flex: none; width: 15px; height: 15px; }
+#game-root #auto-seg #play-hud .ph-label { color: var(--dk-ink); font: 800 12px / 1 var(--font); }
+#game-root #auto-seg #play-hud:has(:is(.ph-rested, .ph-grave):not(.hidden)) .ph-label { display: none; }
+#game-root #auto-seg #play-hud .ph-focus.tired .ph-label { color: #b4471f; }
+#game-root #auto-seg #play-hud .ph-bar { min-width: 24px; height: 7px; border: 1.5px solid var(--dk-ink); }
+#game-root #auto-seg #play-hud :is(.ph-rested, .ph-grave) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  min-height: 0;
+  padding: 0 6px 0 3px;
+  border: 1.5px solid var(--dk-ink);
+  font: 800 11px / 16px var(--font);
+}
+#game-root #auto-seg #play-hud :is(.ph-rested, .ph-grave) .ui-ic { width: 14px; height: 14px; }
+#game-root #auto-seg #play-hud .hidden { display: none; }
+
+/* ---------- The pause chip ---------- */
+/* Shown only while a mode waits on the player: the mode, the reason and the
+   fix ("Go to bank", "Find tool", "Open skill guide"); a tap anywhere on it
+   runs the fix. It floats just outside the dock (or above the pills on a
+   phone), so it never covers the HP card, the joystick or the skills. */
+#game-root #auto-pause:not([hidden]) {
+  position: absolute;
+  inset: auto auto calc(100% + 8px) 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  margin: 0;
+  padding: 3px 3px 3px 12px;
+  border: 2px solid var(--dk-ink);
+  border-radius: 999px;
+  background: var(--dk-cream);
+  color: var(--dk-ink);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 25%), 0 6px 14px rgb(0 0 0 / 16%);
+  font: 800 13px / 1.15 var(--font);
+  pointer-events: auto;
+  cursor: var(--cur-pointer);
+}
+#game-root #auto-pause .auto-pause-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game-root #auto-pause .auto-pause-mode { font-weight: 900; }
+#game-root #auto-pause .auto-pause-mode::after { content: " ·"; }
+#game-root #auto-pause > button {
+  flex: none;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--dk-mint-edge);
+  border-radius: 999px;
+  background: var(--dk-mint);
+  color: #17563a;
+  box-shadow: 0 2px 0 #62c487;
+  font: 900 13px / 1 var(--font);
+  cursor: inherit;
+}
+#game-root #auto-pause:hover > button { background: #bdf0cc; }
+#game-root #auto-pause > button:focus-visible { outline: 2px solid var(--hud-gold, #d6b47d); outline-offset: 2px; }
 
 /* ---------- Quick actions behind "⋯" (touch, narrow windows) ---------- */
 /* The two groups dissolve into the one grid: search, Life skills and
@@ -93,28 +218,40 @@
 #quickbar .qb-pop :is(.qb-tools, .qb-slots) { display: contents; }
 #quickbar .qb-pop .qb-edit { order: 1; }
 
-/* ---------- A narrow mouse window: the Auto menu as before ---------- */
-@media (pointer: fine) and (max-width: 540px) {
-  #game-root #ability-bar #auto-seg { display: none; }
+/* ---------- Mouse windows 541px and wider ---------- */
+/* The Auto card takes the dock's first column, "seg" (hud-desktop.css), and
+   the pause chip floats just above the dock's top-left corner: the ability
+   bar is unpositioned here, so the dock is the chip's frame. */
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root #ability-bar #auto-seg { grid-area: seg; align-self: center; }
 }
 
 /* ---------- Smaller mouse windows (the dock in two wrapped rows) ---------- */
-/* The pills sit beside Auto (up to 1023px wide) or under it (wider). */
+/* The card sits at the start of the top row (hud-desktop.css), the skills
+   under it (or, while gathering, the life cards beside it). */
 @media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
-  #game-root #centre-hud > #ability-bar,
-  #game-root.life-active #centre-hud > #ability-bar {
-    grid-template: "auto seg adr resources" auto "btns btns btns btns" auto / minmax(66px, auto) auto minmax(60px, 1fr) auto;
-  }
-  #game-root #ability-bar #auto-seg { grid-area: seg; }
+  /* The log stands just above the dock here (hud-desktop.css): it clears
+     the card's two rows (one more with the Grave button) and steps up over
+     the pause chip. */
+  #game-root { --dk-log-lift: 18px; }
+  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-log-lift: 42px; }
+  #game-root:has(#auto-pause:not([hidden])) { --dk-log-lift: 66px; }
+  #game-root:has(#play-hud .ph-grave:not(.hidden)):has(#auto-pause:not([hidden])) { --dk-log-lift: 90px; }
+}
+/* A narrow mouse window: the card at the foot of the screen with the life
+   cards (or the skills) beside it, the chip just above it. The quick
+   actions and the log stand at set heights over the bar: they step up for
+   the Grave button's row and over the chip. */
+@media (pointer: fine) and (max-width: 540px) {
+  #game-root { --dk-log-lift: 0px; }
+  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-log-lift: 24px; }
+  #game-root:has(#auto-pause:not([hidden])) { --dk-log-lift: 48px; }
+  #game-root:has(#play-hud .ph-grave:not(.hidden)):has(#auto-pause:not([hidden])) { --dk-log-lift: 72px; }
+  #game-root :is(#quickbar, #chatbox) { translate: 0 calc(-1 * var(--dk-log-lift)); }
+  #game-root #auto-pause:not([hidden]) { left: 6px; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) and (hover: hover) and (pointer: fine),
   (min-width: 1024px) and (max-height: 600px) and (hover: hover) and (pointer: fine) {
-  #game-root #centre-hud > #ability-bar,
-  #game-root.life-active #centre-hud > #ability-bar {
-    grid-template: "auto btns resources" auto "seg btns adr" auto / max-content minmax(0, 1fr) minmax(110px, max-content);
-  }
-  #game-root #ability-bar #auto-seg { grid-area: seg; align-self: start; }
-  #game-root #ability-bar #auto-menu-btn { align-self: end; }
   /* The slots join the top row beside the food (two rows would not fit
      here; HP gives up a little room), and "⋯" keeps the tools: search, Life
      skills, shortcuts and the pencil. */
@@ -139,9 +276,8 @@
 
 /* ---------- The wide desktop dock: everything on the bar ---------- */
 /* Top row: HP, Faith (and Special), the food and the four tools in a square.
-   Under it: the activity card, the quick slots in two rows, then the skills
-   (or, while gathering, the life cards). The Auto caption and its pills are
-   two rows of the dock's grid styled as one card. */
+   Under it: the Auto card, the quick slots in two rows, then the skills
+   (or, while gathering, the life cards). */
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root { --dk-cell: 40px; --dk-tool: 28px; }
   #game-root #centre-hud,
@@ -151,69 +287,22 @@
   #game-root.life-active:has(#sidepanel:not(.collapsed)) #centre-hud,
   #game-root.life-active:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
     grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
-      "v-hp   v-hp  v-hp   v-res  d-quick d-more"
-      "v-adr  v-adr v-adr  v-adr  d-quick d-more"
-      "d-auto d-qs  d-btns d-btns d-btns  d-btns"
-      "d-seg  d-qs  d-btns d-btns d-btns  d-btns";
+      "v-hp  v-hp v-hp   v-res  d-quick d-more"
+      "v-adr v-adr v-adr v-adr  d-quick d-more"
+      "d-seg d-qs d-btns d-btns d-btns  d-btns";
   }
 
-  /* The activity card's top: the mode's art in a mint circle, the caption
-     and the ^ that opens the Auto menu. */
-  #game-root #centre-hud #ability-bar #auto-menu-btn {
-    grid-area: d-auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    align-self: stretch;
-    box-sizing: border-box;
-    width: auto;
-    max-width: none;
-    height: auto;
-    min-height: 0;
-    margin: 10px 0 0;
-    padding: 5px 10px 3px;
-    border: 2px solid var(--dk-ink);
-    border-bottom: 0;
-    border-radius: 14px 14px 0 0;
-    background: var(--dk-cream);
-    color: var(--dk-ink);
-    box-shadow: none;
-    font: 900 16px / 1.05 var(--font);
-    text-shadow: none;
-  }
-  #game-root #centre-hud #ability-bar #auto-menu-btn:is(:hover, [aria-expanded="true"]) { background: var(--dk-cream-hi); }
-  #game-root #centre-hud #ability-bar #auto-menu-btn .am-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--dk-mint-ring);
-  }
-  #game-root #centre-hud #ability-bar #auto-menu-btn .am-mark .hud-control-art { width: 76%; height: 76%; }
-  #game-root #centre-hud #ability-bar #auto-menu-btn .am-text {
-    min-width: 0;
-    max-width: 7.5em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--dk-ink);
-    font: 900 16px / 1.05 var(--font);
-  }
-  #game-root #centre-hud #ability-bar #auto-menu-btn .am-chevron { width: 6px; height: 6px; margin: 2px 0 0 1px; border-width: 2.5px 2.5px 0 0; color: var(--dk-ink); }
-  #game-root #centre-hud #ability-bar #auto-menu-btn[aria-expanded="true"] .am-chevron { margin-top: -4px; }
-  /* Its bottom: the three pills on the same cream, a faint line between. */
+  /* The Auto card, level with the slots beside it. */
   #game-root #centre-hud #ability-bar #auto-seg {
     grid-area: d-seg;
-    align-self: stretch;
-    margin: 0;
-    padding: 4px 8px 7px;
-    border: 2px solid var(--dk-ink);
-    border-top: 0;
-    border-radius: 0 0 14px 14px;
-    background: var(--dk-cream);
-    box-shadow: 0 3px 0 rgb(0 0 0 / 25%), inset 0 1px 0 rgb(20 32 43 / 12%);
+    align-self: center;
+    margin: 10px 0 0;
+    padding: 7px 8px 8px;
   }
+  #game-root #auto-pause:not([hidden]) { padding-left: 14px; font-size: 15px; }
+  #game-root #auto-pause > button { min-height: 30px; font-size: 15px; }
 
   /* The quick slots and the tools: #quickbar and its folded menu dissolve,
      so their two groups take places of their own on the dock. */
@@ -276,30 +365,64 @@
 }
 
 /* ---------- Touch screens ---------- */
-/* The pills are finger-sized, on the dark shell the gauges wear, stacked over
-   the Auto button (the folded log steps up to make room, and the Auto menu
-   opens above both). A phone on its side has no height to spare: there they
-   sit beside the button, clear of the joystick and the skill arc. Quick
-   actions stay behind "⋯" by the minimap. */
+/* The card is finger-sized, on the dark shell the gauges wear, just above the
+   joystick (the folded log sits on top of it, and steps up while the pause
+   chip shows over the card). A phone on its side has no height to spare:
+   there the Focus row joins the pills' row and the chip sits to the card's
+   right, clear of the objectives. The gear is a little smaller than a pill.
+   Quick actions stay behind "⋯" by the minimap. */
 @media (pointer: coarse) {
-  #game-root { --dk-pill-w: 44px; --dk-pill-h: 44px; --dk-pill-icon: 26px; }
-  #game-root #centre-hud #ability-bar { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+  #game-root { --dk-pill-w: 44px; --dk-pill-h: 44px; --dk-pill-icon: 26px; --dk-cfg: 30px; }
+  #game-root #centre-hud #ability-bar { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; }
   #game-root #centre-hud #ability-bar #auto-seg {
-    gap: 5px;
-    padding: 3px 4px;
+    gap: 4px;
+    padding: 3px 3px 5px;
     border: 1px solid var(--hud-line);
-    border-radius: 26px;
+    border-radius: 25px;
     background: var(--hud-shell);
     box-shadow: var(--hud-shadow);
   }
-  #game-root #centre-hud #ability-bar #auto-menu-btn { max-width: none; justify-content: center; }
-  #game-root #centre-hud #ability-bar .auto-row { bottom: calc(100% + 8px); }
+  #game-root #auto-seg #auto-battle-cfg { margin: 0; }
+  /* On the shell the Focus row is the bar and its chips alone: its name is
+     in the tooltip, and a tap explains it in the chat. */
+  #game-root #auto-seg #play-hud { padding: 0 10px; }
+  #game-root #auto-seg #play-hud .ph-label { display: none; }
+  #game-root #auto-pause:not([hidden]) { min-height: 40px; padding-block: 3px; font-size: 14px; }
+  #game-root #auto-pause > button { min-height: 32px; font-size: 14px; }
 }
 @media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (min-height: 501px) {
-  #game-root { --hud-log-bottom: calc(var(--auto-b) + 110px); }
+  /* The log stands on the card, one step higher for the Grave button's row
+     and another over the pause chip. */
+  #game-root {
+    --dk-card-room: 82px;
+    --dk-grave-row: 0px;
+    --dk-chip-room: 0px;
+    --hud-log-bottom: calc(var(--auto-b) + var(--dk-card-room) + var(--dk-grave-row) + var(--dk-chip-room));
+  }
+  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-grave-row: 21px; }
+  #game-root:has(#auto-pause:not([hidden])) { --dk-chip-room: 48px; }
+}
+/* Narrower phones bring the food slot and the skill arc in closer. Up to
+   409px the pills are a touch smaller (42px) and the gear 28px, so the card
+   stays clear of the arc's upper-left skill in a fight (at 390px the card
+   ends at x=181, the skill starts at x=183). Under 390px even that is too
+   wide: there the gear moves to the end of the Focus row, the card keeps the
+   three pills' width, and Rested shows as its picture alone. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 409px) {
+  #game-root { --dk-pill-w: 42px; --dk-pill-h: 42px; --dk-pill-icon: 25px; --dk-cfg: 28px; --dk-card-room: 80px; }
+  #game-root #centre-hud #ability-bar #auto-seg { gap: 3px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 389px) {
+  #game-root { --dk-card-room: 91px; }
+  #game-root #centre-hud #ability-bar #auto-seg { grid-template-columns: repeat(3, max-content); }
+  #game-root #auto-seg #auto-battle-cfg { --dk-cfg: 26px; grid-area: 2 / 3; justify-self: end; }
+  #game-root #auto-seg #play-hud { grid-area: 2 / 1 / 3 / 3; padding: 0 0 0 8px; }
+  #game-root #auto-seg #play-hud .ph-rested { gap: 0; padding: 0 2px; font-size: 0; }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   #game-root #centre-hud #ability-bar { flex-direction: row; align-items: center; }
-  #game-root #centre-hud #ability-bar #auto-menu-btn { max-width: min(134px, 25dvw); }
-  #game-root #centre-hud #ability-bar .auto-row { left: 0; max-height: max(96px, calc(100dvh - var(--auto-b) - var(--hud-top) - 64px)); }
+  #game-root #centre-hud #ability-bar #auto-seg { grid-template-columns: repeat(4, max-content) auto; padding-bottom: 3px; }
+  #game-root #auto-seg #play-hud { grid-area: 1 / 5; width: auto; min-width: 88px; padding: 0 8px 0 4px; }
+  #game-root #auto-seg #play-hud .ph-focus { flex: 1 0 60px; }
+  #game-root #auto-pause:not([hidden]) { inset: 50% auto auto calc(100% + 8px); transform: translateY(-50%); }
 }

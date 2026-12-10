@@ -10,7 +10,7 @@ import { autoHudActivity, autoPauseAction, runAutoPauseAction, lootExcerpt, life
 const css = readFileSync(new URL('../styles/compact.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('the Auto button shows the current job when several modes are enabled', () => {
+test('Auto picks the current job when several modes are enabled', () => {
   const statuses = { battle: 'Fighting Slime', gather: 'Chopping oak', quest: 'A First Day in Kampong Glam' };
   assert.deepEqual(autoHudActivity({}), { mode: null, text: 'Auto' });
   assert.deepEqual(autoHudActivity({ grave: true }), { mode: null, text: 'Auto · Grave' });
@@ -34,45 +34,43 @@ test('Auto surfaces actionable pauses before idle or self-resolving status', () 
   assert.equal(autoPauseAction(restock), null);
 
   const calls = [];
-  const ui = { game: { goToNearest: (...args) => { calls.push(args); return true; } }, _closeAutoMenu: (focus) => calls.push(focus) };
+  const ui = { game: { goToNearest: (...args) => { calls.push(args); return true; } } };
   runAutoPauseAction(ui, autoPauseAction(full));
-  assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }], true]);
+  assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }]]);
 });
 
-test('the folded Auto button keeps a short label and exposes the full activity to assistive technology', () => {
-  const caption = { textContent: 'Auto' };
-  const icon = { dataset: { autoMode: 'gather' }, hidden: true };
-  const attributes = {};
-  const button = {
-    querySelector: () => caption,
-    querySelectorAll: () => [icon],
-    setAttribute(name, value) { attributes[name] = value; },
-    classList: { toggle() {} },
-  };
-  const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-menu-btn': button };
-  const game = { bus: { on() {} }, autoGather: true, play: { grave: {} } };
+test('the pause chip by the pills shows only a pause the player can fix, and a tap runs the fix', () => {
+  const texts = { '.auto-pause-mode': { textContent: '' }, '.auto-pause-why': { textContent: '' } };
+  const button = { textContent: '' };
+  const chip = { hidden: true, title: '', onclick: null, contains: () => false,
+    querySelector: (sel) => (sel === 'button' ? button : texts[sel]) };
+  const elements = { 'game-root': { classList: { toggle() {} } }, 'auto-pause': chip };
+  const calls = [];
+  const game = { bus: { on() {} }, autoGather: true, goToNearest: (...args) => { calls.push(args); return true; } };
   const hud = new CompactHud({ game, _autoStatuses: { gather: 'Chopping oak' } });
-  globalThis.document = { getElementById: (id) => elements[id] };
+  globalThis.document = { getElementById: (id) => elements[id], activeElement: null };
   try {
     hud.tick();
-    assert.equal(caption.textContent, 'Gather');
-    assert.equal(icon.hidden, false);
-    assert.match(attributes['aria-label'], /Chopping oak.*Gravestone waiting/);
+    assert.equal(chip.hidden, true, 'nothing paused: no chip');
     hud.ui._autoPauses = { gather: { code: 'capacity', message: 'Pack full' } };
     hud.tick();
-    assert.equal(caption.textContent, 'Paused');
-    assert.match(attributes['aria-label'], /Auto Gather · Pack full/);
-    hud.ui._autoPauses = null;
-    game.autoGather = false;
+    assert.equal(chip.hidden, false);
+    assert.equal(texts['.auto-pause-mode'].textContent, 'Gather');
+    assert.equal(texts['.auto-pause-why'].textContent, 'Pack full');
+    assert.equal(button.textContent, 'Go to bank');
+    assert.equal(chip.title, 'Auto Gather · Pack full · Go to bank');
+    chip.onclick();
+    assert.deepEqual(calls, [[['bank_booth'], null, { safe: true }]], 'a tap anywhere on the chip runs its fix');
+    hud.ui._autoPauses = { gather: { code: 'depleted', message: 'Waiting for regrowth' } };
     hud.tick();
-    assert.equal(caption.textContent, 'Grave');
-    assert.equal(icon.hidden, true);
+    assert.equal(chip.hidden, true, 'a wait that sorts itself out shows only as the pill\'s amber light');
+    assert.equal(chip.onclick, null);
   } finally {
     delete globalThis.document;
   }
 });
 
-test('the activity card\'s pills show each Auto mode and toggle it with one tap', () => {
+test('the Auto pills show each mode and toggle it with one tap', () => {
   const pills = ['battle', 'gather', 'quest'].map((auto) => {
     const attrs = {}, classes = new Set();
     return { dataset: { auto }, attrs, classes, getAttribute: (n) => attrs[n] ?? null, setAttribute: (n, v) => { attrs[n] = v; },
@@ -96,12 +94,12 @@ test('the activity card\'s pills show each Auto mode and toggle it with one tap'
     assert.equal(pills[2].attrs.title, 'Auto Quest (U) · Off');
     click({ target: { closest: () => pills[2] } });
     click({ target: { closest: () => null } });
-    assert.deepEqual(toggled, ['quest'], 'a tap toggles that mode, as its switch in the menu does');
+    assert.deepEqual(toggled, ['quest'], 'a tap toggles that mode, as its key does');
   } finally {
     delete globalThis.document;
   }
-  const bar = html.slice(html.indexOf('<div id="ability-bar">'), html.indexOf('class="auto-row"'));
-  assert.deepEqual([...bar.matchAll(/data-auto="(\w+)"/g)].map((m) => m[1]), ['battle', 'gather', 'quest'], 'the pills sit by the Auto button');
+  const bar = html.slice(html.indexOf('<div id="ability-bar">'), html.indexOf('<div id="adrenaline"'));
+  assert.deepEqual([...bar.matchAll(/data-auto="(\w+)"/g)].map((m) => m[1]), ['battle', 'gather', 'quest'], 'the three pills, and no other Auto control');
 });
 
 test('the folded log previews pickups and named drops', () => {
@@ -169,7 +167,6 @@ test('the gathering card names the skill, the target and what you are doing', ()
   assert.match(html, /<button type="button" id="life-choose" title="Choose a life skill" aria-label="Life skills">/);
   const vitals = readFileSync(new URL('../styles/vitals.css', import.meta.url), 'utf8');
   assert.match(vitals, /#game-root\.life-active #centre-hud #hp-bar \{[^}]*display: grid;/, 'HP is a card while gathering');
-  assert.match(vitals, /#game-root\.life-active #ability-bar #auto-menu-btn,/, 'Auto joins the cards only while gathering');
 });
 
 test('headless: the compact HUD subscribes and its tick is harmless without a DOM', () => {
@@ -196,7 +193,11 @@ test('the HUD information styles load after responsive layout and keep the base 
   for (const [, v] of phone.matchAll(/--(?:atk|sk): (\d+)px/g)) assert.ok(Number(v) >= 44, `${v}px stays a finger target`);
   assert.match(css, /#interact-btn\.idle \{ display: none; \}/);
   assert.match(css, /#game-root\.calm\.adr-empty #adrenaline \{ display: none; \}/);
-  // A mouse gets the Auto button too, and the card opens from it.
-  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\) \{[^]*#auto-menu-btn \{[^}]*display: flex;/);
-  assert.match(css, /#ability-bar\.auto-open \.auto-row \{ display: flex; \}/);
+  // Every layout shows the Auto card (dock.css): the pills and gear in one
+  // row, the Focus row under them, and the pause chip floating clear of it.
+  const dock = readFileSync(new URL('../styles/dock.css', import.meta.url), 'utf8');
+  assert.match(dock, /#game-root #ability-bar #auto-seg \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(4, max-content\);/);
+  assert.match(dock, /#game-root #auto-seg #play-hud \{[^}]*grid-column: 1 \/ -1;/);
+  assert.match(dock, /#game-root #auto-pause:not\(\[hidden\]\) \{[^}]*position: absolute;/);
+  assert.doesNotMatch(dock, /#auto-seg \{ display: none; \}/, 'no layout hides the pills');
 });

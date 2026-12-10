@@ -1,6 +1,6 @@
-// Small readouts that change with play: Auto activity, the folded log's
-// loot preview and whether an empty adrenaline bar can hide. The full log
-// opens on request and keeps the background chat.
+// Small readouts that change with play: the Auto pills and pause chip, the
+// folded log's loot preview and whether an empty adrenaline bar can hide.
+// The full log opens on request and keeps the background chat.
 import { setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
@@ -10,7 +10,8 @@ import { shortcutLabel } from '../data/keyboard.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
-/** Show the current activity when several Auto switches are on. */
+/** The Auto activity that matters most when several modes are on, and the
+ *  pause (if any) worth showing on the chip by the pills. */
 export function autoHudActivity({ battle, gather, quest, fighting, gathering, statuses = {}, pauses = {}, grave } = {}) {
   const active = battle && fighting && !pauses.battle ? 'battle' : gather && gathering && !pauses.gather ? 'gather' : null;
   const relevant = ['gather', 'refine', 'enchant', 'battle', 'quest']
@@ -35,12 +36,10 @@ export function autoPauseAction(reason) {
 
 export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
   if (action?.kind === 'bank') {
-    if (ui.game.goToNearest(['bank_booth'], null, { safe: true })) ui._closeAutoMenu?.(true);
+    ui.game.goToNearest(['bank_booth'], null, { safe: true });
   } else if (action?.kind === 'skill') {
-    ui._closeAutoMenu?.();
     ui.openSkillGuide(action.id);
   } else if (action?.kind === 'item') {
-    ui._closeAutoMenu?.();
     if (body) mountItemSourcePanel(ui, body, action.id, { backLabel: 'Improve', trigger });
     else openItemSourcePanel(ui, action.id);
   }
@@ -48,7 +47,7 @@ export function runAutoPauseAction(ui, action, { body, trigger } = {}) {
 
 const AUTO_LABELS = { battle: 'Battle', gather: 'Gather', quest: 'Quest', refine: 'Refine', enchant: 'Enchant' };
 const AUTO_TASKS = { battle: 'Auto Battle', gather: 'Auto Gather', quest: 'Auto Quest', refine: 'Auto Refine', enchant: 'Auto Enchant' };
-// The activity card's Battle / Gather / Quest pills (#auto-seg in index.html):
+// The Battle / Gather / Quest pills (#auto-seg in index.html), the only Auto control:
 // each mode's flag on the game, its switch and its key (T / Y / U).
 export const AUTO_PILLS = {
   battle: ['autoBattle', 'toggleAutoBattle', 'T'],
@@ -142,37 +141,26 @@ export class CompactHud {
     const activity = g.player?.alive && !fighting && g.lifeActivity?.();
     this.renderLifeActions(root, activity);
 
-    const btn = this._auto || (this._auto = document.getElementById('auto-menu-btn'));
-    if (btn) {
-      const { autoBattle: battle, autoGather: gather, autoQuest: quest } = g;
-      const grave = !!g.play?.grave;
-      const pauses = {
-        ...this.ui._autoPauses,
-        refine: autoUpgradeBlock(g, 'refine'),
-        enchant: autoUpgradeBlock(g, 'enchant'),
-      };
-      const { mode, text, pause } = autoHudActivity({
-        battle, gather, quest, grave,
-        fighting: fighting || g.player?.action?.type === 'attack',
-        gathering: !!activity && !!g.player?.action,
-        statuses: this.ui._autoStatuses, pauses,
-      });
-      const action = autoPauseAction(pause);
-      const key = `${mode}|${text}|${pause?.code}|${action?.kind}|${action?.id}|${+!!battle}${+!!gather}${+!!quest}${+grave}`;
-      if (key !== this._autoKey) {
-        this._autoKey = key;
-        const caption = btn.querySelector('.am-text');
-        const label = pause ? 'Paused' : AUTO_LABELS[mode] || (grave ? 'Grave' : 'Auto');
-        if (caption) setText(caption, label);
-        for (const icon of btn.querySelectorAll('.am-mark [data-auto-mode]')) icon.hidden = icon.dataset.autoMode !== (mode || '');
-        const status = mode && text !== 'Auto' ? `${AUTO_TASKS[mode]} · ${text}` : AUTO_TASKS[mode] || 'Auto modes';
-        btn.title = grave ? `${status} · Gravestone waiting` : status;
-        btn.setAttribute('aria-label', btn.title);
-        btn.classList.toggle('running', !!mode);
-        btn.classList.toggle('paused', !!pause);
-        btn.classList.toggle('grave', grave);
-        this.renderAutoPause(mode, pause, action);
-      }
+    // The pause worth a chip by the pills: the one autoHudActivity picks, and
+    // only when there is something to do about it (a tool to find, a level to
+    // reach). A wait that sorts itself out (a tree regrowing, a respawn) shows
+    // only as the amber light on its pill.
+    const pauses = {
+      ...this.ui._autoPauses,
+      refine: autoUpgradeBlock(g, 'refine'),
+      enchant: autoUpgradeBlock(g, 'enchant'),
+    };
+    const { mode, pause } = autoHudActivity({
+      battle: g.autoBattle, gather: g.autoGather, quest: g.autoQuest,
+      fighting: fighting || g.player?.action?.type === 'attack',
+      gathering: !!activity && !!g.player?.action,
+      statuses: this.ui._autoStatuses, pauses,
+    });
+    const action = autoPauseAction(pause);
+    const key = action ? `${mode}|${pause.code}|${pause.short || pause.message}|${action.kind}|${action.id}` : '';
+    if (key !== this._autoKey) {
+      this._autoKey = key;
+      this.renderAutoPause(mode, pause, action);
     }
     this.renderAutoPills();
 
@@ -187,9 +175,9 @@ export class CompactHud {
     }
   }
 
-  /** The Battle / Gather / Quest pills under the activity card's caption: one
-   *  tap toggles that Auto mode, as its switch in the card's menu does, and
-   *  each shows whether its mode is on (and, hovered, what it is doing). */
+  /** The Battle / Gather / Quest pills: one tap toggles that Auto mode (as
+   *  T / Y / U do), and each shows whether its mode is on, an amber light
+   *  while it is paused, and in its tooltip what it is doing. */
   renderAutoPills() {
     const seg = this._seg || (this._seg = document.getElementById('auto-seg'));
     if (!seg?.querySelectorAll) return;
@@ -214,16 +202,25 @@ export class CompactHud {
     }
   }
 
+  /** The pause chip by the pills: which mode waits, why, and the fix as its
+   *  button. A tap anywhere on the chip runs the fix (the button's own click
+   *  bubbles up to it), so it is one big target on a phone. */
   renderAutoPause(mode, pause, action) {
     const row = this._pauseRow || (this._pauseRow = document.getElementById('auto-pause'));
     if (!row) return;
-    const text = row.querySelector('.auto-pause-text'), button = row.querySelector('button');
-    if (!action && document.activeElement === button) this._auto?.focus({ preventScroll: true });
-    row.hidden = !pause;
-    button.hidden = !action;
-    button.onclick = action ? () => runAutoPauseAction(this.ui, action) : null;
-    setText(text, pause ? `${AUTO_TASKS[mode]} · ${pause.message}` : '');
+    const button = row.querySelector('button');
+    if (!action && row.contains(document.activeElement)) this._autoHome()?.focus({ preventScroll: true });
+    row.hidden = !action;
+    row.onclick = action ? () => runAutoPauseAction(this.ui, action) : null;
+    setText(row.querySelector('.auto-pause-mode'), action ? AUTO_LABELS[mode] || 'Auto' : '');
+    setText(row.querySelector('.auto-pause-why'), action ? pause.short || pause.message : '');
     setText(button, action?.label || '');
+    row.title = action ? `${AUTO_TASKS[mode] || 'Auto'} · ${pause.message} · ${action.label}` : '';
+  }
+
+  /** Where keyboard focus goes when the control it was on hides: the first pill. */
+  _autoHome() {
+    return document.getElementById('auto-seg')?.querySelector?.('.auto-pill') || null;
   }
 
   renderLifeActions(root, activity) {
@@ -238,9 +235,9 @@ export class CompactHud {
       bar.querySelector('#life-choose').onclick = () => this.ui.openLifeSkills?.();
     }
     // If the player starts fighting while focusing a skill action, return
-    // focus to the stable Auto button before that action is hidden.
-    if (!activity && !bar.hidden && bar.contains(document.activeElement)) this._auto?.focus({ preventScroll: true });
-    if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._auto?.focus({ preventScroll: true });
+    // focus to the stable Auto pills before that action is hidden.
+    if (!activity && !bar.hidden && bar.contains(document.activeElement)) this._autoHome()?.focus({ preventScroll: true });
+    if (activity && bar.hidden && document.activeElement?.closest('#ability-buttons, #combat-resources')) this._autoHome()?.focus({ preventScroll: true });
     setHidden(bar, !activity);
     root.classList.toggle('life-active', !!activity);
     if (!activity) return;

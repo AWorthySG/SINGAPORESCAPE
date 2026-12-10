@@ -143,7 +143,7 @@ import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from 
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
-import { applyAccessibility, playCloseGhost, inlineIcon, setText, setHidden, setAttr, setStyle } from './uifx.js';
+import { applyAccessibility, playCloseGhost, inlineIcon, setText, setHidden, setStyle } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
@@ -286,8 +286,7 @@ export class UI {
       b.title = `${b.title} (${key})`;
       showShortcutHint(b, this.game, key);
     });
-    for (const [id, key] of Object.entries({ 'map-btn': 'M', 'attack-btn': 'G', 'interact-btn': 'E',
-      'auto-battle-btn': 'T', 'auto-gather-btn': 'Y', 'auto-quest-btn': 'U' })) {
+    for (const [id, key] of Object.entries({ 'map-btn': 'M', 'attack-btn': 'G', 'interact-btn': 'E' })) {
       showShortcutHint(document.getElementById(id), this.game, key);
     }
     this.bus.on('shortcuts', () => {
@@ -331,14 +330,8 @@ export class UI {
       if (sig !== this._accessSig) { this._accessSig = sig; this._buildSettingsPanel(); }
     });
     this._buildAbilityBar();
-    document.getElementById('auto-battle-btn')?.addEventListener('click', () => this.game.toggleAutoBattle());
-    document.getElementById('auto-gather-btn')?.addEventListener('click', () => this.game.toggleAutoGather());
-    document.getElementById('auto-quest-btn')?.addEventListener('click', () => this.game.toggleAutoQuest());
-    document.getElementById('auto-battle-cfg')?.addEventListener('click', () => {
-      this._closeAutoMenu?.(true);
-      this.openAutoSettings();
-    });
-    this._initAutoMenu();
+    // The pills beside it toggle the modes (compacthud.js); the gear at their end opens these settings.
+    document.getElementById('auto-battle-cfg')?.addEventListener('click', () => this.openAutoSettings());
     this._initSheets();
     this._initPressHold();
     this._initWindowHotkeys();
@@ -738,8 +731,9 @@ export class UI {
     btn.setAttribute?.('aria-label', btn.title);
   }
 
-  // The three auto switches on the action bar (battle, gather, quest), each
-  // with its own on/off and a one-line status. Runs every tick.
+  // The three Auto modes' one-line statuses and pauses (battle, gather,
+  // quest), for the pills' tooltips and amber lights and the pause chip
+  // (compacthud.js). Runs every tick.
   renderAutoBattle() {
     const g = this.game;
     const gatherPause = g.autoGatherPause();
@@ -750,19 +744,8 @@ export class UI {
     const modes = [['battle', g.autoBattle, () => travelPause?.message || g.autoStatus()],
       ['gather', g.autoGather, () => g.autoGatherStatus(gatherPause)],
       ['quest', g.autoQuest, () => questPause?.message || g.autoQuestStatus()]];
-    this.el.autoBtns ||= {};
     this._autoStatuses ||= {};
-    for (const [mode, on, status] of modes) {
-      const text = on ? status() : 'Off';
-      this._autoStatuses[mode] = text;
-      const btn = this.el.autoBtns[mode] || (this.el.autoBtns[mode] = document.getElementById(`auto-${mode}-btn`));
-      if (!btn) continue;
-      btn.classList.toggle('active', on);
-      btn.classList.toggle('on', on);
-      setAttr(btn, 'aria-pressed', on ? 'true' : 'false');
-      btn.classList.toggle('auto-paused', !!this._autoPauses[mode]);
-      setText(btn.querySelector('.ab-status'), text);
-    }
+    for (const [mode, on, status] of modes) this._autoStatuses[mode] = on ? status() : 'Off';
   }
 
   openAutoSettings() {
@@ -1128,27 +1111,6 @@ export class UI {
     if (!!this._combatHud === active) return;
     this._combatHud = active;
     if (this._applyChatFold && !this._collapse.chatPinned) this._applyChatFold(active || !!this._collapse.chat);
-  }
-
-  // Fold the Battle / Gather / Quest switches into one "Auto" button
-  // (the CSS hides the card unless #ability-bar has .auto-open). A tap anywhere
-  // else folds it again, so the card never sits over the game for long.
-  _initAutoMenu() {
-    if (typeof document === 'undefined') return;
-    const bar = document.getElementById('ability-bar');
-    const btn = document.getElementById('auto-menu-btn');
-    if (!bar || !btn) return;
-    const set = (open) => { bar.classList.toggle('auto-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
-    this._closeAutoMenu = (restoreFocus = false) => {
-      if (!bar.classList.contains('auto-open')) return false;
-      set(false);
-      if (restoreFocus) btn.focus({ preventScroll: true });
-      return true;
-    };
-    btn.addEventListener('click', (e) => { e.stopPropagation(); set(!bar.classList.contains('auto-open')); });
-    document.addEventListener('pointerdown', (e) => {
-      if (!bar.contains(e.target)) this._closeAutoMenu();
-    }, true);
   }
 
   // While a finger (or the mouse) is down on a panel or window, its redraws

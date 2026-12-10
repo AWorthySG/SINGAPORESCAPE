@@ -133,7 +133,7 @@ const JOBS = [
     done: `!!SS.game.autoBattle`,
     ways: [
       { name: 'T key', needs: 'keyboard', run: async (h) => { await h.key('t'); } },
-      { name: 'Auto, Battle', run: async (h) => { await h.tap('#auto-menu-btn'); await h.tap('#auto-battle-btn'); } },
+      { name: 'Battle pill', run: async (h) => { await h.tap('#auto-seg [data-auto="battle"]'); } },
       { name: 'Quick bar Auto battle', run: async (h) => { await h.tap('#quickbar [data-action="battle"]'); } },
     ],
   },
@@ -190,7 +190,7 @@ const JOBS = [
     done: `!!SS.game.teleports.cast || J.dist(window.__start) > 10`,
     ways: [
       { name: 'K key', needs: 'keyboard', run: async (h) => { await h.key('k'); } },
-      { name: 'Auto, Town', run: async (h) => { await h.tap('#auto-menu-btn'); await h.tap('#tp-town'); } },
+      { name: 'Town button', run: async (h) => { await h.tap('#tp-town'); } },
       { name: 'Search "home"', run: async (h) => { await h.search('home'); } },
     ],
   },
@@ -347,7 +347,6 @@ async function reset(page, mode) {
     if (ui.compactHud) ui.compactHud._trkWoke = performance.now(); document.getElementById('quest-tracker')?.classList.remove('dozing');
     if (g.autoBattle) g.toggleAutoBattle(false); if (g.autoGather) g.toggleAutoGather(false); if (g.autoQuest) g.toggleAutoQuest(false);
     J.place(window.__origin.x, window.__origin.y); g.teleports.cast = null; g.player.hp = g.maxHp(); g.player.stopNow?.(); g.player.clearAction?.(); g.player.path = [];
-    document.getElementById('ability-bar')?.classList.remove('auto-open');
     ${mode === 'phone' ? "ui._collapseApply?.panel?.(true);" : "ui.showPanelView('inventory');"}
     const inv = g.inventory; inv.slots.forEach((s, i) => { if (s && !['coins', 'bronze_axe', 'bronze_pickaxe', 'small_net', 'fishing_rod', 'tinderbox', 'hammer', 'knife', 'iron_dagger', 'bronze_dagger'].includes(s.id) && !/axe|pickaxe|net|rod|knife|hammer|tinderbox|snare|chisel/.test(s.id)) inv.slots[i] = null; });
     g.bus.emit('inventory'); })()`);
