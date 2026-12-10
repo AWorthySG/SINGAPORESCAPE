@@ -18,6 +18,7 @@ import { bestTool, canUseTool, toolBonus, toolLadder } from '../src/game/tools.j
 import { resolveFish, resolveMine, resolveWoodcut } from '../src/game/skilling.js';
 import { nextJob } from '../src/game/autoprocess.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function newGame() {
   const m = new Map();
   globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -143,7 +144,7 @@ function rollsWith(id, type, tag, skill, ticks = 600) {
   return calls;
 }
 
-test('each tier gathers faster than the one below it, and the speed is what it says', () => {
+test('each tier gathers faster than the one below it, and the speed is what it says', BALANCE, () => {
   for (const [tag, type, skill] of [['axe', 'woodcut', 'woodcutting'], ['pickaxe', 'mine', 'mining'], ['rod', 'fish', 'fishing'],
     ['harpoon', 'fish', 'fishing'], ['net', 'fish', 'fishing'], ['lobster_pot', 'fish', 'fishing'], ['snare', 'hunt', 'hunter']]) {
     let prev = 0;

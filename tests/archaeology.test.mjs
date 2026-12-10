@@ -34,6 +34,7 @@ import { xpRate } from '../src/game/xprate.js';
 import { chebyshev } from '../src/core/utils.js';
 import { gatheringTrip } from '../src/game/whatnext.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -336,7 +337,7 @@ const BEST = [
   { lvl: 500, mining: 'empyrean_lode', woodcutting: 'empyrean_fig', archaeology: EMPYREAN_ARCHIVE },
 ];
 
-test('digging pays about what Mining and Woodcutting do an hour through Empyrean', () => {
+test('digging pays about what Mining and Woodcutting do an hour through Empyrean', BALANCE, () => {
   for (const b of BEST) {
     const two = (s) => (rate(s, b[s], b.lvl, 800, SEED, b.toolLevel) + rate(s, b[s], b.lvl, 800, SEED + 7919, b.toolLevel)) / 2;
     const mining = two('mining'), wood = two('woodcutting');

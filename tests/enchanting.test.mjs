@@ -48,6 +48,7 @@ import { bindHTML, glyphMark } from '../src/ui/enchantui.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 import { bigDps, hurtRate } from '../tools/balance/enchanting.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -488,7 +489,7 @@ test('glyphs show in the gear tooltip\'s data, the stat sheet and the gear compa
 
 // ---------------- XP parity ----------------
 
-test('XP an hour: Enchanting pays what the other making skills do at levels 30, 99, 200 and 500', () => {
+test('XP an hour: Enchanting pays what the other making skills do at levels 30, 99, 200 and 500', BALANCE, () => {
   // Measured as tools/balance/productionxp.mjs does, with everything in play.
   const was = [UNLOCKS.on, GATHER_FUN.on, FISH_SCHOOL.on, NODE_JACKPOT.on, LEVEL_HAUL.on];
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;
@@ -517,7 +518,7 @@ test('XP an hour: Enchanting pays what the other making skills do at levels 30, 
 
 // ---------------- Balance ----------------
 
-test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', () => {
+test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', BALANCE, () => {
   // A small slice of tools/balance/enchanting.mjs: one class, two levels.
   for (const L of [99, 300]) {
     const d0 = bigDps('swordsman', L, {}, 400), d1 = bigDps('swordsman', L, { glyphs: true }, 400);

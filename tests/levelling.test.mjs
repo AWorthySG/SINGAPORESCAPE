@@ -14,6 +14,7 @@ import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { chebyshev } from '../src/core/utils.js';
 import { feedXp, FEED_CAP } from '../src/game/materials.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -202,7 +203,7 @@ test('mining: granite < mithril < adamantite < runite < obsidian, an hour at lev
   }
 });
 
-test('hunter: crocodile < hornbill < qilin an hour', () => {
+test('hunter: crocodile < hornbill < qilin an hour', BALANCE, () => {
   let prev = 0;
   for (const id of ['crocodile_trap', 'hornbill_nest', 'qilin_trail']) {
     const r = gatherRate('hunter', id, 200, 3000);

@@ -12,6 +12,7 @@ import { saveGame } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { canWear, NO_SHIELD_MSG } from '../src/data/classes.js';
 
+import { BALANCE } from './balance-gate.mjs';
 const STAR = 'rune_shuriken';
 const slotOf = (g, id) => g.inventory.slots.findIndex((s) => s?.id === id);
 /** A level-80 character of `cls` with an empty pack, saying things into `said`. */
@@ -108,7 +109,7 @@ test('a saved Ninja holding a shield has it moved to the bank once; the off-hand
 // (WEAPON_DMG_MULT, combat.js): the Ninja stays level with the Pistoler, the
 // other dual-wielding ranged class (about 0.97 single target, 1.02 on bosses
 // at level 100 before the change).
-test('the dual-wielding Ninja stays level with the Pistoler on one target', () => {
+test('the dual-wielding Ninja stays level with the Pistoler on one target', BALANCE, () => {
   const L = 100, ticks = 100, ids = pickTargets(L);
   const dps = (cls, boss) => ids.reduce((s, id) => s + dummyDps(cls, L, [id], [[1, 0]], ticks, { boss }), 0) / ids.length;
   for (const boss of [false, true]) {

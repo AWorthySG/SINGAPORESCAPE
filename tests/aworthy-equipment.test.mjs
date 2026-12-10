@@ -19,6 +19,7 @@ import { itemSources } from '../src/game/skillguide.js';
 import { resolveCraft } from '../src/game/skilling.js';
 import { hasIcon, itemArtSrc } from '../src/render/icons.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function hero(id) {
   const g = new Game({ wildTrees: false });
   g.chooseClass(id);
@@ -57,7 +58,7 @@ test('every class has both final-tier weapon types and five compatible armour pi
   assert.equal(AWORTHY_SETS.length, 5);
 });
 
-test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in its slot', () => {
+test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in its slot', BALANCE, () => {
   const alternatives = Object.values(ITEMS).filter((item) => item.equip && !item.tool && !item.aworthy);
   const canUse = (cls, item) => canWear(cls.id, item.id) && canWield(cls.id, item.equip.weaponType) && !sigBarred(cls.id, item.id)
     && (!item.equip.style || item.equip.style === (cls.style === 'dance' ? 'melee' : cls.style));
@@ -83,7 +84,7 @@ test('all A-Worthy gear rates at least 25% above the best non-A-Worthy gear in i
   }
 });
 
-test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', () => {
+test('A-Worthy main-hand weapons lead the Equip Best damage estimate at their wear level', BALANCE, () => {
   const g = new Game({ wildTrees: false });
   g.newGame();
   for (const skill of ['attack', 'agility', 'ranged', 'magic', 'defence', 'hitpoints', 'prayer']) level(g, skill, AWORTHY_WEAR_LEVEL);

@@ -19,6 +19,7 @@ import {
 import { MASTERY_RANKS, rankFor } from '../src/game/mastery.js';
 import { salvageHour } from '../tools/balance/salvage.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -249,7 +250,7 @@ test('bulk picks: not my class, below my worn tier, below a quality; never upgra
   assert.equal(g.inventory.count('merlion_blade'), 1);
 });
 
-test('balance: dismantling an hour of ordinary loot adds 45–90% to material income and sacrificing reaches Master quickly', () => {
+test('balance: dismantling an hour of ordinary loot adds 45–90% to material income and sacrificing reaches Master quickly', BALANCE, () => {
   // Champion kills still supply their regular loot. The separate Champion
   // equipment roll is covered in champion gear tests, and bulk skips its items.
   // Use two seeds to reduce the effect of rare scroll rolls on the ratio.

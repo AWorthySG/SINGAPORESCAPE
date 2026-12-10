@@ -18,6 +18,7 @@ import { chebyshev } from '../src/core/utils.js';
 import { CROPS, CROP_BY_SEED } from '../src/data/trades.js';
 import { HOME_UPGRADES } from '../src/game/home.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -90,7 +91,7 @@ function rates() {
 }
 const show = (r) => [...OTHERS, 'fishing'].map((s) => `${s} ${Math.round(r[s] / 1e3)}k`).join(', ');
 
-test('Woodcutting, Mining and Hunter pay about the same XP an hour at each level', () => {
+test('Woodcutting, Mining and Hunter pay about the same XP an hour at each level', BALANCE, () => {
   // Nov 2026: Mining paid 2-4x Woodcutting and 3-11x Hunter, so the other two
   // were brought up to it (GATHER_XP_MULT and NODE_XP_TUNE, objects.js). Measured
   // over several 800-tick runs so a lucky rock or a slow route between trees
@@ -104,7 +105,7 @@ test('Woodcutting, Mining and Hunter pay about the same XP an hour at each level
   }
 });
 
-test('Fishing XP an hour sits about a quarter above the middle of Woodcutting, Mining and Hunter', () => {
+test('Fishing XP an hour sits about a quarter above the middle of Woodcutting, Mining and Hunter', BALANCE, () => {
   // Fishing is slower to engage with and levelled too slowly (the owner's call),
   // so it pays about 1.25x the others. Measured with 1000-tick runs the ratio came
   // out 1.19-1.23, 1.22-1.25, 1.23-1.25 and 1.19-1.21 at levels 10, 60, 99 and 250:
