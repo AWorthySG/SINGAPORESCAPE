@@ -180,7 +180,7 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   const last = codexListPage(game, ids, ids.length - 1);
   assert.equal(last.more, '', 'there is no Show more after the last row');
   assert.ok(codexListHTML(game, { ...st, shown: PAGE_SIZE * 2 }).match(/class="cx-row[ "]/g).length === PAGE_SIZE * 2);
-  assert.ok(codexProgressHTML(game).includes(`1 / ${CODEX_IDS.length}`));
+  assert.ok(codexProgressHTML(game).includes(`1 / ${CODEX_IDS.length.toLocaleString('en-US')}`));
   for (const id of CODEX_IDS) assert.doesNotThrow(() => codexEntryHTML(game, id), id);
   // The Go button has somewhere to go.
   const spot = nearestSpawn(game, 'chicken');
@@ -195,7 +195,7 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
 
 test('matted Codex thumbnails have a placeholder while native lazy loading starts', () => {
   const row = codexRowHTML(freshGame(), 'drowned_admiral');
-  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">\?<\/span>/);
+  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true"><img[^>]*src="assets\/icons\/ui-lock\.webp"/);
   assert.match(row, /data-cutout-src="[^"]*drowned_admiral\.webp[^"]*" src="[^"]*drowned_admiral\.webp[^"]*"/);
   assert.match(row, /alt="Unknown creature" loading="lazy"/);
 });

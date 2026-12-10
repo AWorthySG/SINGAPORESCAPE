@@ -10,11 +10,11 @@ import { setText } from './uifx.js';
 /** Each section's picture: painted art where there is some, else an emoji
  *  (the picture takes itself away if it can't load, and the emoji shows). */
 export const SETTINGS_SECTION_ART = {
-  Account: ['ui-account', '&#128100;'],    // not painted yet: a bust
+  Account: ['ui-account', '&#128100;'],
   Sound: ['skill-music', '&#127925;'],     // the Music skill's kompang drum
   Display: ['ui-photo', '&#128247;'],      // the postcard camera
-  Gameplay: ['ui-gameplay', '&#127918;'],  // not painted yet: a game pad
-  Help: ['ui-help', '&#10067;'],           // not painted yet: a question mark
+  Gameplay: ['ui-gameplay', '&#127918;'],
+  Help: ['ui-help', ''],
 };
 
 /** A short line under a setting, by its label. Rows without one show just

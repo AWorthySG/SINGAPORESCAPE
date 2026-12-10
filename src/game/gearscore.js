@@ -22,7 +22,7 @@
 // alike), sets, and the shield a two-handed weapon would put away.
 // Defence, bonus life and lifesteal only break a tie, as before. No DOM, no
 // Math.random.
-import { getItem } from '../data/items.js';
+import { gearSignature, getItem, ITEMS } from '../data/items.js';
 import { CLEAVE_SHARE } from '../data/classes.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import {
@@ -134,7 +134,7 @@ function weightedBlow(max, hand, context, lines) {
 function handStats(game, mode, hand, context) {
   const stats = { b: game.equipment.bonuses(hand), crit: critNow(game, mode, hand) };
   if (context.purpose === 'legacy') return stats;
-  const signature = getItem(game.equipment.get(hand === 'off' ? 'shield' : 'weapon')).signature;
+  const signature = gearSignature(ITEMS[game.equipment.get(hand === 'off' ? 'shield' : 'weapon')]);
   if (!signature?.passive || signature.classId !== game.jobClass) return stats;
   // The profile supplies armour and whether this is an elite. Conditions
   // requiring health, range or a particular species stay situational.

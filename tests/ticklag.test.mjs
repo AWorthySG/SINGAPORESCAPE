@@ -156,6 +156,9 @@ function withDom(fn) {
   return Promise.resolve().then(() => fn(dom)).finally(() => { if (saved) globalThis.document = saved; else delete globalThis.document; });
 }
 const CLASSES = ['game', 'combat', 'level', 'system', 'qual-fine', 'combat', 'combat'];
+// These two comparisons use the ordinary log rows. The activity headings
+// intentionally merge multiple lines and have their own coverage below.
+const PLAIN_ROW = { kind: null };
 
 test('a burst of chat lines is drawn once, at the end of the task, just as line by line', async () => {
   const g = freshGame();
@@ -170,7 +173,7 @@ test('a burst of chat lines is drawn once, at the end of the task, just as line 
       for (let i = 0; i < size; i++, n++) {
         const t = texts[n % texts.length], c = CLASSES[n % CLASSES.length];
         oldAddChat(old, t, c);
-        ui.addChat(t, c);
+        ui.addChat(t, c, PLAIN_ROW);
       }
       assert.equal(dom.log.children.length, round === 0 ? 0 : Math.min(CHAT_LINES, n - size), 'nothing drawn mid-task');
       await microtasks();
@@ -181,7 +184,7 @@ test('a burst of chat lines is drawn once, at the end of the task, just as line 
     assert.deepEqual(ui.chatMessages.map(({ text, cls }) => ({ text, cls })), old.chatMessages, 'the same lines kept');
     // A filter shows the new lines the same way.
     old.chatFilter = ui.chatFilter = 'combat';
-    for (let i = 0; i < 9; i++, n++) { oldAddChat(old, texts[n % texts.length], CLASSES[n % CLASSES.length]); ui.addChat(texts[n % texts.length], CLASSES[n % CLASSES.length]); }
+    for (let i = 0; i < 9; i++, n++) { oldAddChat(old, texts[n % texts.length], CLASSES[n % CLASSES.length]); ui.addChat(texts[n % texts.length], CLASSES[n % CLASSES.length], PLAIN_ROW); }
     await microtasks();
     assert.deepEqual(lines(dom.log), lines(ref));
   });
@@ -202,12 +205,12 @@ test('a folded chat draws nothing, and shows the very same lines when it opens',
     assert.equal(attrs.get('aria-expanded'), 'false');
     // Some lines while open first, then a long folded fight.
     ui._collapseApply.chat(false);
-    for (let i = 0; i < 30; i++) { oldAddChat(old, texts[i], CLASSES[i % CLASSES.length]); ui.addChat(texts[i], CLASSES[i % CLASSES.length]); }
+    for (let i = 0; i < 30; i++) { oldAddChat(old, texts[i], CLASSES[i % CLASSES.length]); ui.addChat(texts[i], CLASSES[i % CLASSES.length], PLAIN_ROW); }
     await microtasks();
     assert.deepEqual(lines(dom.log), lines(ref));
     ui._collapseApply.chat(true);
     const made = dom.made.elements, before = lines(dom.log);
-    for (let i = 30; i < 530; i++) { oldAddChat(old, texts[i % texts.length], CLASSES[i % CLASSES.length]); ui.addChat(texts[i % texts.length], CLASSES[i % CLASSES.length]); }
+    for (let i = 30; i < 530; i++) { oldAddChat(old, texts[i % texts.length], CLASSES[i % CLASSES.length]); ui.addChat(texts[i % texts.length], CLASSES[i % CLASSES.length], PLAIN_ROW); }
     await microtasks();
     assert.equal(dom.made.elements, made, 'no line is drawn while the chat is folded');
     assert.deepEqual(lines(dom.log), before);
@@ -225,7 +228,7 @@ test('a folded chat draws nothing, and shows the very same lines when it opens',
     ui._collapseApply.chat(false);
     assert.deepEqual(lines(dom.log), lines(ref));
     // And open, new lines follow at once.
-    ui.addChat('You have defeated the Elder Fiddler crab.', 'combat'); oldAddChat(old, 'You have defeated the Elder Fiddler crab.', 'combat');
+    ui.addChat('You have defeated the Elder Fiddler crab.', 'combat', PLAIN_ROW); oldAddChat(old, 'You have defeated the Elder Fiddler crab.', 'combat');
     await microtasks();
     assert.deepEqual(lines(dom.log), lines(ref));
     assert.equal(dom.log.scrollTop, dom.log.scrollHeight, 'kept to the bottom');

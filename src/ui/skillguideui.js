@@ -462,6 +462,12 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
   }
+  for (const s of by('fieldFind')) {
+    from += `<h4>Field find</h4><div class="sgx-drop"><span>Collected while gathering ${itemBtn(s.from, '', 20)}.</span></div>`;
+  }
+  for (const s of by('fieldwork')) {
+    from += `<h4>Fieldwork</h4><div class="sgx-drop"><span>Open the backpack actions for ${itemBtn(s.from, '', 20)} and choose Rework gear. Costs two matching field finds.</span></div>`;
+  }
   const made = by('recipe');
   if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true, sourceActions: true })).join('');
   const shops = by('shop');

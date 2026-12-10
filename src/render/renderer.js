@@ -654,7 +654,7 @@ export class Renderer {
           ctx.translate(-cx, -(cy + 11 * sc));
           drawCreature(ctx, n.artId || n.npcId, cx, cy - 2, {
             time: timeMs, facing: n.facing, fx: n.faceX, moving: false, hurt: n.hurt,
-            scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily,
+            scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
             // It falls as it stood: in low graphics or slow frames a pack monster was
             // its single sticker a moment ago, so it stays one rather than switching
             // to its parts rig (composed afresh, see-through, every frame of the fall).
@@ -746,7 +746,7 @@ export class Renderer {
         } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
-          scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily,
+          scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
           attackK: n.swingProgress ? n.swingProgress() : -1,
           hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour

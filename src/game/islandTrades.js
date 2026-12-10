@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
 import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS,
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES } from '../data/islandTrades.js';
@@ -112,6 +113,8 @@ export function resolveForage(game, { obj }) {
   try {
     game.inventory.add(def.gives, n);
     game.inventory.add(def.fibre, n);
+    awardFieldFind(game, def.gives);
+    awardFieldFind(game, def.fibre);
   } finally { if (held) game.inventory.release(); }
   game.skills.addXp('foraging', def.xp * n);
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();

@@ -71,7 +71,7 @@ export function regionListHTML(game) {
       const art = r.visited ? districtArtwork(r.name) : null;
       const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
       return `<button type="button" class="cx-row ency-place-card${r.visited ? '' : ' unseen'}" data-region="${esc(r.name)}"${palette}>` +
-        placePicture(art, r.visited ? '🗺️' : '?') +
+        placePicture(art, playIconHTML(r.visited ? 'ui-places' : 'ui-lock', 40)) +
         `<span class="ency-place-copy"><b>${r.visited ? esc(r.name) : '???'}</b>` +
         `<span class="cx-row-sub">${r.band ? `Monsters level ${esc(r.band)}` : 'Peaceful'}</span>` +
         `<span class="ency-place-status">${r.visited ? 'Visited' : 'Not visited'}</span></span></button>`;

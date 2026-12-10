@@ -12,6 +12,8 @@
 import { REGION_LINES, REGION_GIVERS, QUEST_LINES } from '../data/regionQuests.js';
 import { getDialogue } from '../data/dialogue.js';
 import { getNpc } from '../data/npcs.js';
+import { regionQuestPayout } from '../data/questRewards.js';
+import { awardQuestPayout } from './questRewards.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
@@ -24,9 +26,6 @@ const LINE_BY_GIVER = Object.fromEntries(QUEST_LINES.map((l) => [l.giver, l]));
 // life, harder hits and a bigger body. It never turns champion and never respawns.
 export const FOE_HP_MULT = 6;
 const FOE_HIT_MULT = 1.25, FOE_SCALE = 1.3;
-
-/** Coins for finishing a line: grows with the fight level it asks for. */
-export const lineCoins = (l) => l.coins ?? Math.round(100 + 30 * l.level);
 
 /** Fresh quest state for every line (spread into game.quests). */
 export function regionQuestState() {
@@ -222,11 +221,10 @@ function stepAtNpc(game, l, useAlternative = false) {
 function completeLine(game, l) {
   const q = game.quests[l.id];
   q.state = 'done';
-  const coins = lineCoins(l);
-  game.inventory.add('coins', coins);
+  const reward = awardQuestPayout(game, regionQuestPayout(l));
   if (l.unlock.type === 'spot') addSpots(game, l);
   const unlockText = l.unlock.text ? ` Unlocked: ${l.unlock.text}.` : '';
-  game.msg(`Quest complete — ${l.name}! ${coins.toLocaleString()} coins.${unlockText}`, 'level');
+  game.msg(`Quest complete — ${l.name}! ${reward}.${unlockText}`, 'level');
   game.banner?.(`<span class="big">Quest complete!</span>${l.name}`);
   if (game.player) game.spawnSparkle?.(game.player, '#ffd36b', 16);
   game.bus.emit('equipment');   // a perk shows in the gear totals

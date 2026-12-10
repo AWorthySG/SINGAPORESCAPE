@@ -108,6 +108,7 @@
   <link rel="stylesheet" href="styles/codexwindows.css" />
   <!-- The bank, shops, Coin purse, hawker stall, MRT list and crafting stations' look: after the window kit -->
   <link rel="stylesheet" href="styles/shopwindows.css" />
+  <link rel="stylesheet" href="styles/activitymenu.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -146,6 +147,8 @@
     'src/game/bosspractice.js',
     'src/ui/bosspracticeui.js',
     'src/game/resumetask.js',
+    'src/game/fieldwork.js',
+    'src/data/fieldMaterials.js',
     'src/game/lifespecialties.js',
     'src/data/objects.js',
     'src/data/gatheringLayout.js',
@@ -166,6 +169,7 @@
     'src/game/trainingSites.js',
     'src/game/townResidents.js',
     'src/game/regionalHunts.js',
+    'src/game/fieldEncounters.js',
     'src/game/gear.js',
     'src/game/carry.js',
     'src/game/bestpick.js',
@@ -267,6 +271,8 @@
     'src/game/lifeperks.js',
     'src/data/questions.js',
     'src/data/lifeskills.js',
+    'src/data/questRewards.js',
+    'src/game/questRewards.js',
     'src/data/quests.js',
     'src/data/clues.js',
     'src/game/regionquests.js',
@@ -453,10 +459,11 @@
     'src/game/encyclopedia.js',
     'src/ui/taskreturn.js',
     'src/game/quickbar.js',
+    'src/data/archaeology.js',
+    'src/data/orchids.js',
+    'src/data/beekeeping.js',
     'src/data/cooking.js',
     'src/data/diving.js',
-    'src/data/archaeology.js',
-    'src/data/beekeeping.js',
     'src/data/islandlife.js',
     'src/data/kampongkeeping.js',
     'src/data/islandTrades.js',
@@ -472,7 +479,6 @@
     'src/data/construction.js',
     'src/data/hawkering.js',
     'src/data/signatureActives.js',
-    'src/data/orchids.js',
     'src/data/enchanting.js',
     'src/data/tinkering.js',
     'src/data/wau.js',
@@ -486,6 +492,7 @@
     'src/game/groundmarks.js',
     'src/render/elementfx.js',
     'src/game/codex.js',
+    'src/data/neighbourhoodProfessions.js',
     'src/data/unlocks.js',
     'src/data/sailing.js',
     'src/data/islandmusic.js',
@@ -497,8 +504,9 @@
     'src/data/consequences.js',
     'src/data/songbirds.js',
     'src/data/regionQuests.js',
-    'src/data/bestiary.js',
     'src/data/bossMechanics.js',
+    'src/data/bestiary.js',
+    'src/data/fieldEncounters.js',
     'src/data/smithing.js',
     'src/data/crafting.js',
     'src/data/worldevents.js',
@@ -669,7 +677,7 @@
       <!-- Phones: drag handle of the bottom sheet (swipe down or tap to fold) -->
       <div class="sheet-handle" aria-hidden="true"></div>
       <button type="button" id="panel-menu" aria-expanded="false" aria-controls="panel-body panel-tabs">Menu</button>
-      <div id="panel-head"><span id="panel-title">Inventory</span><button type="button" id="panel-pin" aria-pressed="false" aria-label="Keep menu open" title="Keep the panel open while playing">Pin</button><button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?">?</button><button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button></div>
+      <div id="panel-head"><span id="panel-title">Inventory</span><button type="button" id="panel-pin" aria-pressed="false" aria-label="Keep menu open" title="Keep the panel open while playing">Pin</button><button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?"><img src="assets/icons/ui-help.webp" alt="" width="23" height="23"></button><button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button></div>
       <div id="panel-body">
         <div id="panel-subtabs" class="hidden" role="tablist"></div>
         <section class="panel-view" data-view="inventory">

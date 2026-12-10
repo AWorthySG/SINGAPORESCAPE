@@ -1,8 +1,10 @@
+import { gearSignature } from '../data/items.js';
+
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Describe a signature weapon's effects without including them in its base stats. */
 export function signatureAbilitiesHTML(item, { folded = false } = {}) {
-  const passive = item.signature?.passive;
+  const passive = gearSignature(item)?.passive;
   const special = item.spec?.signature && item.spec;
   if (!passive && !special) return '';
   const passiveHTML = passive ? `<div><b>Passive while wielded · ${esc(passive.name)}</b><div>${esc(passive.desc)}</div></div>` : '';

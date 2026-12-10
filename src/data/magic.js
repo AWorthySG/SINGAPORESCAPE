@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodSpellId } from './neighbourhoodProfessions.js';
 // Combat spells. Each needs a magic level, runes (item ids -> qty), gives a
 // base max hit + magic xp per cast. Elemental tint drives the projectile colour
 // (`critTint`, brighter, for a crit or a special: bolts used to turn purple on a
@@ -5,6 +6,27 @@
 // One spell per element. Its damage grows with Magic level instead of
 // unlocking stronger tiers: base max hit = 2 + Magic/4, up to 20 (the old Wave
 // spells' hit at Magic 72), then the Magic multiplier in combat.js on top.
+const neighbourhoodElements = NEIGHBOURHOOD_PROFESSIONS.filter(({ spells }) => spells).flatMap(({ id, spells, spellTints }) =>
+  spells.map((name, index) => {
+    const spellId = neighbourhoodSpellId(id, index), element = spellId.split('_')[0];
+    const colour = spellTints[index];
+    const levels = [1, 10, 25, 40];
+    const runes = [{}, { water_rune: 1 }, { earth_rune: 2 }, { nature_rune: 1 }];
+    const effects = [
+      { castSpeed: 0.86, effect: 'Casts 14% faster' },
+      { pierce: 16, effect: 'Adds 16 armour pierce' },
+      { siphon: 0.10, effect: 'Heals you for 10% of damage dealt' },
+      { dazzle: { ticks: 4, miss: 0.20 }, effect: 'Gives the target a 20% extra chance to miss for four ticks' },
+    ];
+    const weak = [['construct', 'undead'], ['bug', 'spirit'], ['demon', 'avian'], ['reptile', 'flora']];
+    const strong = [['beast', 'avian', 'humanoid'], ['construct', 'reptile', 'aquatic'], ['undead', 'spirit', 'flora'], ['demon', 'dragon', 'bug']];
+    return {
+      spell: { id: spellId, name, element, cls: id, level: levels[index], maxHit: 2, xp: [5.5, 9.5, 14.5, 17.5][index],
+        tint: colour, critTint: '#fff1d7', runes: { air_rune: index < 2 ? 1 : 2, mind_rune: 1, ...runes[index] } },
+      element: { name, icon: '✧', splat: colour, strong: strong[index], weak: weak[index], ...effects[index] },
+    };
+  }));
+
 export const SPELLS = [
   { id: 'wind_strike', name: 'Wind', level: 1, maxHit: 2, xp: 5.5, tint: '#bfe8d0', critTint: '#effff6', runes: { air_rune: 1, mind_rune: 1 } },
   { id: 'water_strike', name: 'Water', level: 5, maxHit: 2, xp: 7.5, tint: '#6fb6e0', critTint: '#b8e4ff', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 } },
@@ -55,6 +77,7 @@ export const SPELLS = [
   { id: 'lastemail_strike', name: 'Per My Last Email', level: 10, maxHit: 2, xp: 9.5, tint: '#5b8fd6', critTint: '#d4e4ff', runes: { water_rune: 1, air_rune: 1, mind_rune: 1 }, cls: 'middle_manager' },
   { id: 'circleback_strike', name: 'Let’s Circle Back', level: 25, maxHit: 2, xp: 14.5, tint: '#e6a03c', critTint: '#ffe2b0', runes: { earth_rune: 2, air_rune: 2, mind_rune: 1 }, cls: 'middle_manager' },
   { id: 'offline_strike', name: 'Let’s Take This Offline', level: 40, maxHit: 2, xp: 17.5, tint: '#8a7bd0', critTint: '#e2dcff', runes: { nature_rune: 1, air_rune: 2, mind_rune: 1 }, cls: 'middle_manager' },
+  ...neighbourhoodElements.map(({ spell }) => spell),
 ];
 export const SPELL_HIT_CAP = 20;
 /** A spell's base max hit at a Magic level (before the Magic multiplier and the element's damage). */
@@ -183,6 +206,7 @@ export const ELEMENTS = {
   offline: { name: 'Let’s Take This Offline', icon: '📵', splat: '#5a4b9e', strong: ['beast', 'reptile', 'dragon'], weak: ['bug', 'avian'],
     effect: 'In a Meeting: the foe is stunned for two ticks, then can’t be booked again for five seconds', offline: { ticks: 2, every: 8 } },
 };
+Object.assign(ELEMENTS, Object.fromEntries(neighbourhoodElements.map(({ spell, element }) => [spell.element, element])));
 for (const s of SPELLS) s.element = s.id.split('_')[0];
 // (Say so on each of the paths' elements, after its own effect.)
 for (const s of SPELLS) if (s.cls === 'priest' || s.cls === 'zealot') {

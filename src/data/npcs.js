@@ -1,8 +1,9 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
-import { accessoriesFor, PRAYER_GEAR } from './items.js';
+import { accessoriesFor, ITEMS, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
+import { BOSS_MECHANICS } from './bossMechanics.js';
 import { PROFESSIONS } from './professions.js';
 import { boneForTier, bossBoneQty } from './bones.js';
 import { REGION_GIVER_DEFS } from './regionQuests.js';
@@ -10,6 +11,7 @@ import { TOWN_RESIDENTS } from './townResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
+import { fieldMonster, fieldBoss } from './fieldEncounters.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
 import { AOrAn } from '../core/utils.js';
 // 169-strong bestiary (scaled stats + level-tiered drops), plus 15 hand-authored
@@ -922,6 +924,19 @@ for (const d of Object.values(NPCS)) {
 const ALL_MONSTER_IDS = [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...TRANSIT_MONSTERS.map(([id]) => id), ...WILDLIFE_MONSTER_IDS];
 // Each boss's armour type (bossTypes.js), carried into its scaled copies.
 for (const id of ALL_BOSS_IDS) NPCS[id].armourType = bossTypeFor(NPCS[id], id);
+export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPCS[id], id, i)).map((def) => {
+  if (NPCS[def.id]) throw new Error(`Encounter ID already exists: ${def.id}`);
+  NPCS[def.id] = def;
+  return def.id;
+});
+export const FIELD_BOSS_IDS = ALL_BOSS_IDS.map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
+  NPCS[def.id] = def;
+  BOSS_ABILITIES[def.id] = def.ability;
+  BOSS_MECHANICS[def.id] = def.fieldMechanic;
+  return def.id;
+});
+ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS);
+ALL_BOSS_IDS.push(...FIELD_BOSS_IDS);
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 

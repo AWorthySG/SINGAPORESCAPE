@@ -145,7 +145,7 @@ function classArmourAt(classId, slot, level) {
   if (!bossArmour.has(key)) {
     bossArmour.set(key, Object.keys(ITEMS).filter((id) => {
       const item = ITEMS[id];
-      return !item.bossReward && item.equip?.family === family && item.equip?.slot === slot;
+      return !item.fieldBase && !item.bossReward && item.equip?.family === family && item.equip?.slot === slot;
     }));
   }
   return bestClassGear(bossArmour.get(key), level);
@@ -186,7 +186,7 @@ export function equivalentArmour(id, family) {
 const _familyPieces = new Map();
 const familyPieces = (family) => {
   let list = _familyPieces.get(family);
-  if (!list) _familyPieces.set(family, (list = Object.keys(ITEMS).filter((x) => !ITEMS[x].bossReward && !ITEMS[x].aworthy && ITEMS[x].equip?.family === family)));
+  if (!list) _familyPieces.set(family, (list = Object.keys(ITEMS).filter((x) => !ITEMS[x].fieldBase && !ITEMS[x].bossReward && !ITEMS[x].aworthy && ITEMS[x].equip?.family === family)));
   return list;
 };
 function findEquivalentArmour(id, family) {
@@ -213,6 +213,7 @@ export const CLEAVE_SHARE = {
   open_house_sign: 0.45,   // the signboard swings wide
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
   kettlebell: 0.5,   // the Personal Trainer's: a heavy, slow swing through the crowd
+  queue_stanchion: 0.4, durian_crate: 0.46, salvage_sack: 0.42,
 };
 export const CLASS_FOR_WEAPON = Object.fromEntries(CLASSES.map((c) => [c.weapon, c]));
 export const WEAPON_TYPE_NAMES = {
@@ -258,4 +259,4 @@ export function equivalentWeapon(id, type) {
 }
 // Boss uniques and boss signature weapons (bossWeapons.js) only come from their own boss, never as stand-in loot.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang',
-  ...Object.keys(ITEMS).filter((id) => ITEMS[id].signature || ITEMS[id].bossReward || ITEMS[id].aworthy)]);
+  ...Object.keys(ITEMS).filter((id) => ITEMS[id].fieldBase || ITEMS[id].signature || ITEMS[id].bossReward || ITEMS[id].aworthy)]);

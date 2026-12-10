@@ -18,71 +18,16 @@ actions, painted icons), which sheet styles what, and a step-by-step recipe for
 restyling an area. Use `tools/ux/windowshots.mjs` for before-and-after
 screenshots.
 
-These areas still need work, roughly in order of how much players see them.
-Each one can be its own small PR.
+The Activity log, context menu, trophy exchange and Knowledge Codex use the
+December window colours. The shop Compare button sits beside the action on
+phones, the Objective card has a height cap in landscape fights, and the MRT
+list labels each route colour. The nine interface stickers in the previous
+queue are wired. The existing dock-layout draft #893 can still be reviewed on
+its own.
 
-1. **The activity log** (`#chatbox`, `#chat-tabs`; grouping in
-   `src/ui/activitylog.js`). It is the one big area not yet in the new look:
-   the tabs are white rectangles, and the chosen tab is navy underlined in
-   red. Codex's draft **#893** ("Balance the right-hand menu with the activity
-   log") also touches it. Ask the owner whether to finish or close #893 first.
-   Then restyle:
-   - the tabs as cream pills, with the chosen one petrol;
-   - the grouped rows as cream rows;
-   - Pin and Larger log as small cream pills.
-2. **The item right-click menu** (`#context-menu`, built in `ui.js`). It still
-   has the old dotted corners. Make it a cream card with a petrol head, mint-soft
-   hover rows and the window kit's focus ring.
-3. **The boss trophy exchange** (`src/ui/bossexchangeui.js`, inside a Collection
-   log page). It wasn't restyled because no test save reached it. Match
-   `styles/codexwindows.css`.
-4. **Knowledge Codex hooks** (`ui.js`, `openCodex`). It is styled with CSS
-   only. Three small markup hooks would finish it:
-   - a painted tile in `.codex-head`, like the other banners;
-   - a `codex-subject` class on the subject headings (today they are reached
-     with `.codex-head ~ .skill-group`);
-   - `role="switch"` and `aria-checked` on the Knowledge Strikes button.
-5. **Phone landscape in a fight.** The Objective card sits partly under the
-   joystick and the Quick actions row. This is the touch layout
-   (`hud-touch.css`, `dock.css`, `objectivecard.css`), not the card.
-6. **The shop's Compare pill on phones** sits on its own line under each item
-   card, which makes the list long. Fold it into the card's action row
-   (`styles/shopwindows.css`, `src/ui/tradeui.js`).
-7. **MRT line colours.** Every stop on the MRT list gets the same green line
-   pill, because stations carry no line data. Add a line id to each station,
-   then colour the pills by line (`styles/shopwindows.css`; the list is drawn
-   by `ui.js` `openTransport`).
-8. **The map's narrow side card** (desktop): "Ride MRT (30 coins)" and the
-   filter rows wrap to two lines (`styles/mapguides.css`).
-9. **Clean-up of dead styles: one PR, with before-and-after screenshots
-   showing nothing moved.**
-   - Remove the rules the redesign made dead:
-     - the old Auto menu (`#auto-menu-btn`, `.auto-row`, `#auto-battle-btn`) in
-       `main.css`, `compact.css`, `hud-touch.css`, `hud-panels.css` and
-       `vitals.css`;
-     - the first combat sheet, `styles/combat-panel.css`, now overridden by
-       `combatpanel.css`;
-     - the parts of `journal.css` that `journalpanel.css` overrides.
-   - Consider one shared token set (for example `--ui-*`) in place of the
-     per-sheet copies (`--wk-*`, `--oc-*`, `--jp-*`…).
-   - Remove the red `--aw-accent` outside windows, where it still colours a
-     few older controls.
-
-**Interface icons still to paint.** Each shows an emoji, or a borrowed
-painting, until its file arrives in `assets/icons/`. Add the file and it shows
-up, except where a step is noted. Prompts use the template in `docs/DESIGN.md`:
-
-| File | Where it shows | Subject for the prompt |
-|---|---|---|
-| `ui-account.webp` | Settings: Account section | a cute round mascot holding a little ID card with a heart on it |
-| `ui-gameplay.webp` | Settings: Gameplay section | a chunky pastel game pad with mint buttons and a small sparkle |
-| `ui-help.webp` | Settings: Help section | a friendly round question-mark bubble with a little smile |
-| `ui-perks.webp` | Combat tab: "Skills & perks" | an open storybook with a glowing star bookmark |
-| `ui-tip.webp` | Combat tab: tip line | a smiling light bulb with a tiny sparkle |
-| `ui-lock.webp` | Blessings: locked slots (today the open padlock, `ui-skill_unlock`) | a cute closed padlock with a tiny keyhole face. Point `blessingsui.js` at it. |
-| `ui-bounty.webp` | Objective card: bounty rows (today `ui-report`) | a little wanted poster with a paw print and a gold star. Point `ui.js` `renderTracker`'s bounty row at it. |
-| `ui-life-skills.webp` (replace) | Life skills buttons (today a trio composed from three skill mascots) | a cute round mascot with a little backpack holding an axe, a pickaxe and a fishing rod, a leaf and a small fish poking out of the pack |
-| `ui-quest-unknown.webp` | Journal and Objective card: quests in districts you haven't visited (today the scroll, `ui-auto-quest`) | a rolled quest scroll tied with a ribbon and a small question-mark wax seal. Point `questjournal.js` and `hudease.js` at it. |
+**Remaining design work:** remove the unused Auto menu selectors, the first
+combat sheet and the superseded Journal rules. Review shared design tokens
+at the same time; keep the rendered layout stable.
 
 ## 1. Art the owner has commissioned (wire it in when it arrives)
 
@@ -191,11 +136,11 @@ Known gaps, none urgent. Each should be its own small PR with a test.
    about real geography should build the Singapore map with
    `new Game({ layout: 'singapore' })` (see `tests/wildtrees.test.mjs`).
 
-## 3. Open pull requests to settle (ask the owner)
+## 3. Existing open pull requests
 
 - **#893 [Codex] Balance the right-hand menu with the activity log:** a draft
-  from early December. It touches the activity log, which is the next design
-  job (section 0, item 1). Ask the owner whether to finish or close it.
+  from early December. It changes dock layout and sizing. The Activity log
+  styling landed in the fieldwork expansion.
 - **#196 [Claude] Classes: weekly class raid and effort leaderboard (Vercel API):**
   a stale draft from October. Ask the owner whether to close it.
 

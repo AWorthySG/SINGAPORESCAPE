@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { SIG_BOSSES, sigDropsFor } from './bossWeapons.js';
 import { EXECUTE_BELOW, SUNDER_TICKS } from './abilities.js';
 import { TICK_MS } from '../config.js';
@@ -52,6 +53,8 @@ const SHAPES = {
   middle_manager: ['All-Hands Meeting', 44, 147, 1, { aoe: 1, execute: 0.12 }],
   startup_founder: ['Demo Day', 44, 152, 1, { pierce: 10 }],
   personal_trainer: ['Drop Set', 43, 86, 2, { stun: 1 }],
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, techniques }, index) =>
+    [id, [techniques[1], 42 + index % 4, 140 + index * 2, 1, { pierce: 6 + index }]])),
 };
 
 // [short boss motif, energy adjustment, damage adjustment in hundredths, boss rider]

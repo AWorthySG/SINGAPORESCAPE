@@ -17,7 +17,7 @@ export const STACK_LIMIT = Infinity;
 const SPARE = 4;
 
 export const CATEGORY_ORDER = ['coins', 'gear', 'food', 'materials', 'other'];
-const MATERIAL_TAGS = ['ore', 'bar', 'log', 'raw', 'herb', 'rune', 'ammo', 'gem', 'bait', 'seed', 'crop', 'hide'];
+const MATERIAL_TAGS = ['ore', 'bar', 'log', 'raw', 'herb', 'rune', 'ammo', 'gem', 'bait', 'seed', 'crop', 'hide', 'field_find'];
 /** Which inventory tab an item belongs to. */
 export function itemCategory(id) {
   if (id === 'coins') return 'coins';

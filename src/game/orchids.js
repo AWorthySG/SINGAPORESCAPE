@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 // Orchid Breeding (src/data/orchids.js): the orchid houses, their pots, and the
 // work done at them.
 //
@@ -256,6 +257,7 @@ export class OrchidHouse {
     let n = o.sprays[0] + Math.floor(Math.random() * (o.sprays[1] - o.sprays[0] + 1));
     if (fx.spray && Math.random() < fx.spray) n++;
     g.inventory.add(o.spray, n);
+    awardFieldFind(g, o.spray, 1);
     g.skills.addXp(SKILL, this.cutXp(o.id));
     this.cut++; this.today.cut++; this.today.sprays += n;
     pot.kind = null; pot.growLeft = 0; pot.growTotal = undefined;

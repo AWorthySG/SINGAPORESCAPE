@@ -17,6 +17,7 @@ import { OBJECTS } from '../src/data/objects.js';
 import { EventBus } from '../src/core/events.js';
 import { drawPlayer } from '../src/render/sprites.js';
 import { ITEMS } from '../src/data/items.js';
+import { heldMotion } from '../src/render/heldWeapons.js';
 import { dualType } from '../src/game/equipment.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
 
@@ -114,6 +115,27 @@ test('clips stay finite; attacks start and end at rest; loops close', () => {
     const moves = Array.from({ length: 21 }, (_, i) => sampleHeroClip(id, i / 20).ch)
       .some((c) => HERO_CHANNELS.some((ch) => ch !== 'trail' && Math.abs(c[ch]) > 0.3));
     assert.ok(moves, `${id} actually moves`);
+  }
+});
+
+test('Rogue daggers alternate level thrusts and close cuts, with a separate beat per blade', () => {
+  const frame = (id, u) => sampleHeroClip(id, u, { jobClass: 'rogue', weapon: 'dagger' });
+  const wrist = (id, u, hand) => {
+    const { turn, length } = heldMotion('bronze_dagger', { jobClass: 'rogue', anim: frame(id, u) }, hand);
+    return [Math.sin(turn) * length, Math.cos(turn) * length];
+  };
+  const stab = weaponClipId('dagger', false, 0), slash = weaponClipId('dagger', false, 1);
+  assert.equal(frame(stab, 0).trail.kind, 'line');
+  assert.equal(frame(slash, 0).trail.kind, 'arc');
+  const chamber = wrist(stab, 0.35, 'main'), contact = wrist(stab, frame(stab, 0).hits[0], 'main');
+  assert.ok(contact[0] - chamber[0] > 8);
+  assert.ok(Math.abs(contact[1] - chamber[1]) < 0.1);
+  for (const [index, pair] of [['line', 'arc'], ['arc', 'line']].entries()) {
+    const id = weaponClipId('dagger', true, index);
+    const { trail, trail2, hits } = frame(id, 0);
+    assert.deepEqual([trail.kind, trail2.kind], pair);
+    assert.ok(hits[0] < hits[1]);
+    assert.ok(wrist(id, hits[1], 'off')[0] > 10, 'the rear hand moves across the body');
   }
 });
 

@@ -29,7 +29,8 @@ export function speakerArt(who) {
   return p ? { src: p.src, filter: '', pos: p.pos } : null;
 }
 
-const rewardText = (r) => [r.coins ? `${r.coins.toLocaleString('en-GB')} coins` : '', r.item ? `${r.item[1]} ${getItem(r.item[0]).name}` : '', `title “${r.title}”`].filter(Boolean).join(' · ');
+const rewardText = (r) => [`${r.coins.toLocaleString('en-SG')} coins`, `${r.xp.combat.toLocaleString('en-SG')} class XP`,
+  ...r.items.map(([id, qty]) => `${qty} × ${getItem(id).name}`), `title “${r.title}”`].join(' · ');
 
 /** The Story view's HTML. */
 export function storyPanelHTML(game) {

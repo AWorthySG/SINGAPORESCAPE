@@ -62,7 +62,8 @@ function artSrc(id) {
 function artHTML(id, cls, seen) {
   const src = artSrc(id);
   const d = getNpc(id);
-  if (!src) return `<span class="${cls} cx-noart">${seen ? RACES[codexRaceId(id)]?.icon || '?' : '?'}</span>`;
+  const fallback = playIconHTML(seen ? 'ui-monster-journal' : 'ui-lock', 34);
+  if (!src) return `<span class="${cls} cx-noart" role="img" aria-label="${seen ? esc(d.name) : 'Unknown creature'}">${fallback}</span>`;
   // A borrowed picture wears its recolouring (not on a silhouette, which has its own filter).
   let tint = null;
   try { tint = seen ? portraitFor(id, d)?.tint : null; } catch { tint = null; }
@@ -71,7 +72,6 @@ function artHTML(id, cls, seen) {
   const source = matte ? `data-cutout-src="${esc(src)}"` : '';
   const image = `<img class="${cls}${seen ? '' : ' cx-silhouette'}" ${source}${!matte || deferred ? ` src="${esc(src)}"` : ''}${tint ? ` style="filter:${esc(tint)}"` : ''} alt="${seen ? esc(d.name) : 'Unknown creature'}" loading="lazy" decoding="async" />`;
   if (!deferred) return image;
-  const fallback = seen ? RACES[codexRaceId(id)]?.icon || '?' : '?';
   return `<span class="cx-thumb cx-lazy-thumb"><span aria-hidden="true">${fallback}</span>${image}</span>`;
 }
 const codexRaceId = (id) => raceOf(getNpc(id), id);

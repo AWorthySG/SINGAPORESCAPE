@@ -35,7 +35,7 @@ function withRandom(r, fn) {
   Math.random = () => r;
   try { return fn(); } finally { Math.random = seeded; }
 }
-const counts = (g) => { const m = new Map(); for (const s of g.inventory.slots) if (s) m.set(s.id, (m.get(s.id) || 0) + s.qty); return m; };
+const counts = (g) => { const m = new Map(); for (const s of g.inventory.slots) if (s && !s.id.startsWith('field_find_')) m.set(s.id, (m.get(s.id) || 0) + s.qty); return m; };
 const diff = (from, to) => Object.fromEntries([...to].filter(([id, n]) => n !== (from.get(id) || 0)).map(([id, n]) => [id, n - (from.get(id) || 0)]));
 
 /** One gather through the skill unlocks, the way the game runs it, with every

@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Effects use this paint on their edges and sparks. The bright centre keeps a
 // slash readable over scenery and leaves elemental spell colours recognisable.
 const COLOURS = {
@@ -33,6 +34,7 @@ const COLOURS = {
   social_influencer: '#e8569a', financial_advisor: '#2f7d5c',
   property_agent: '#e3a92b', middle_manager: '#6b7a99',
   startup_founder: '#5d7194', personal_trainer: '#f07c2a',
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, colour }) => [id, colour])),
 };
 
 function paint(colour) {

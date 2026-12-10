@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
 
 const FISHER_GATHERING_BONUS = 50;
@@ -61,6 +62,7 @@ export const PROFESSIONS = [
     weaponName: 'laptops', icon: '💻', starterNote: 'Stickers: 41. Customers: 0.', desc: 'Fire pitch-deck slides from a sticker-covered laptop to build Runway (always about 18 months), then spend it on growth that stays flat for ages and then goes straight up. Pre-revenue, post-hype.' },
   { id: 'personal_trainer', name: 'Personal Trainer', weapon: 'kettlebell', style: 'melee', armour: 'leather', secondary: 'toya',
     weaponName: 'kettlebells', icon: '🏋️', starterNote: 'One session: 120 coins. The ten-session package is much better value (it is 1,200 coins).', desc: 'Swing a heavy kettlebell to build Reps, then make the foe feel the burn. Protein shakes between sets, and never, ever skip leg day. One more rep. Okay, five more.' },
+  ...NEIGHBOURHOOD_PROFESSIONS,
 ];
 
 export const PROFESSION_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
@@ -72,6 +74,7 @@ const materials = {
   steering_wheel: ['wool', 2], flower_basket: ['reed_paper', 3], rescue_net: ['wool', 4],
   selfie_stick: ['wool', 2], calculator: ['reed_paper', 3],
   open_house_sign: ['reed_paper', 2], laser_pointer: ['wool', 2],
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, material }) => [weapon, [material, 3]])),
   laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);

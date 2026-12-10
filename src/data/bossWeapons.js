@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Each boss has a primary signature weapon made for one job class.
 // A fixed seeded deal keeps those weapons stable. Additional weapons give
 // classes more places to find a signature as they progress.
@@ -209,6 +210,7 @@ export const LATE_SIGS = [
   ['startup_founder', 'jembalang_lord'], ['startup_founder', 'sand_scorpion_king'], ['startup_founder', 'gagak_hawker_boss'],
   ['personal_trainer', 'spirit_of_badang'], ['personal_trainer', 'tuas_crane_colossus'], ['personal_trainer', 'abyssal_oarfish'],
   ['personal_trainer', 'krait_matriarch'], ['personal_trainer', 'kranji_buffalo_king'], ['personal_trainer', 'kenyalang_ubin'],
+  ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, bosses }) => bosses.slice(0, -1).map((boss) => [id, boss])),
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 // One additional signature weapon per class, from a boss in the early or
 // middle tiers. Keep these assignments stable because players can own them.
@@ -229,6 +231,7 @@ export const EXPANDED_SIGS = [
   ['social_influencer', 'kranji_bullfrog_emperor'], ['financial_advisor', 'bakau_mud_lobster'],
   ['property_agent', 'slag_titan'], ['middle_manager', 'hantu_tinggi'],
   ['startup_founder', 'bellroot_warden'], ['personal_trainer', 'kopitiam_roach_queen'],
+  ...NEIGHBOURHOOD_PROFESSIONS.map(({ id, bosses }) => [id, bosses.at(-1)]),
 ].map(([classId, boss]) => ({ boss, classId, id: `sig_${boss}_${classId}` }));
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
@@ -259,6 +262,7 @@ const NOUNS = {
   selfie_stick: ['Gold-plated Selfie Stick', 'Ring-lit Selfie Stick'], calculator: ['Premium Calculator', 'Executive Calculator'],
   open_house_sign: ['Open House Sign', 'Showflat Signboard'], laser_pointer: ['Laser Pointer', 'Presentation Pointer'],
   laptop: ['Unicorn Laptop', 'Stealth Laptop'], kettlebell: ['Kettlebell', 'Competition Kettlebell'],
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, aworthy }) => [weapon, [aworthy]])),
 };
 // How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
 export const SIGNATURE_MULT = 1.3;

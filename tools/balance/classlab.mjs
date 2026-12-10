@@ -29,11 +29,11 @@ import * as Mercs from '../../src/game/mercenary.js';
 
 export const CLASS_IDS = CLASSES.map((c) => c.id);
 
-// Baseline builds leave out gear that depends on specific boss victories.
+// Baseline builds leave out quest and boss exclusives and alternate fieldwork builds.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang']);
-const isBossGear = (id) => UNIQUES.has(id) || ITEMS[id].signature || ITEMS[id].aworthy;
+const isBossGear = (id) => UNIQUES.has(id) || ITEMS[id].signature || ITEMS[id].aworthy || ITEMS[id].fieldBase;
 
-const MONS = ALL_MONSTER_IDS.map((id) => ({ id, d: getNpc(id) })).filter((m) => m.d.attackable && !m.d.boss && !m.d.fixed);
+const MONS = ALL_MONSTER_IDS.map((id) => ({ id, d: getNpc(id) })).filter((m) => m.d.attackable && !m.d.boss && !m.d.fixed && !m.d.fieldParent);
 /** Three monsters near the level: one weak to melee, one to ranged, one to magic. */
 export function pickTargets(level) {
   const groups = [

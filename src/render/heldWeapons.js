@@ -1,5 +1,6 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { weaponTypeOf } from '../data/classes.js';
-import { TWO_HANDED_TYPES } from '../data/items.js';
+import { ITEMS, TWO_HANDED_TYPES } from '../data/items.js';
 import { itemIconImage } from './icons.js';
 import { drawGearFinish } from './gearFinish.js';
 import { heroCanvasPoint } from './actorlight.js';
@@ -61,6 +62,7 @@ const POSE = {
   open_house_sign: [34, .2, .82, -.06], laser_pointer: [24, .24, .78, .1],
   laptop: [24, .5, .86, 0], kettlebell: [24, .5, .2, 0],
 };
+for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] = POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
@@ -93,6 +95,7 @@ const AWORTHY_POSE = {
 };
 const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator', 'laser_pointer', 'laptop']);
+for (const { weapon, style } of NEIGHBOURHOOD_PROFESSIONS) if (style !== 'melee') CASTERS.add(weapon);
 const THROWN = new Set(['shuriken', 'chakram']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 'kettlebell']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
@@ -119,11 +122,17 @@ const AWORTHY_HIGHLIGHT = {
   selfie_stick: [.78, .24], calculator: [.5, .3],
   open_house_sign: [.68, .30], laser_pointer: [.76, .26],
   selfie_stick: [.78, .24], calculator: [.5, .3], laptop: [.5, .3], kettlebell: [.42, .6],
+  kopi_sock: [.70, .36], signal_paddle: [.56, .31], queue_stanchion: [.34, .23], durian_crate: [.52, .43],
+  emcee_microphone: [.59, .27], parking_coupon_book: [.63, .31], salvage_sack: [.47, .31],
+  flash_camera: [.52, .30], pearl_shaker: [.54, .30], karaoke_remote: [.52, .26],
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
 const aworthy = (id) => id?.startsWith('aworthy_');
-const paintPose = (id, type) => STICKER_POSE[id] || (aworthy(id) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+const paintPose = (id, type) => {
+  const base = ITEMS[id]?.fieldBase || id;
+  return STICKER_POSE[base] || (aworthy(base) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+};
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
 
@@ -228,6 +237,19 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
+    if (type === 'dagger') {
+      const aim = (off ? ch.strike2 : ch.strike) || 0;
+      const reach = (off ? ch.reach2 : ch.reach) || 0;
+      const trail = off ? opts.anim.trail2 : opts.anim.trail;
+      const jab = trail?.kind === 'line';
+      // Guard, extend and return at wrist height. The far hand crosses the
+      // body's centre before its point reaches the target.
+      const sweep = off ? -(ch.back || 0) : ch.sword || 0;
+      const x = side * 4.3 + aim * (off ? 13.5 : 2.7) + reach * (calm ? 0.58 : 0.8);
+      const y = 7.9 - aim * (jab ? 6.7 : 5.5) + (jab ? 0 : 2.9 * sweep);
+      const angle = jab ? aim * 0.63 : aim * 0.24 + 0.74 * sweep;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: aim, recoil: 0 };
+    }
     if (!off && type === 'barber_shears') {
       // Level the diagonal sticker before contact, then move the grip along
       // the thrust at one height until the shears start to lower again.

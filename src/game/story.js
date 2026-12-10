@@ -26,7 +26,7 @@ import { LORE_BY_ID, STORY_SET_REWARD } from '../data/lore.js';
 import { REGION_LINES, REGION_GIVERS } from '../data/regionQuests.js';
 import { QUESTS } from '../data/quests.js';
 import { getNpc } from '../data/npcs.js';
-import { getItem } from '../data/items.js';
+import { awardQuestPayout } from './questRewards.js';
 import { NPC } from './npc.js';
 import { Cutscene } from './cutscene.js';
 import * as Lore from './lore.js';
@@ -188,10 +188,9 @@ export class Story {
   _complete(c, silent) {
     const g = this.game, r = c.reward;
     this.done.add(c.id);
-    if (r.coins) g.inventory.add('coins', r.coins);
-    if (r.item) g.inventory.add(r.item[0], r.item[1]);
+    const payout = awardQuestPayout(g, r);
     const n = CHAPTERS.indexOf(c) + 1;
-    const what = [r.coins ? `${r.coins.toLocaleString('en-GB')} coins` : '', r.item ? `${r.item[1]} ${getItem(r.item[0]).name}` : '', `the title “${r.title}”`, `the ${r.badge} badge`].filter(Boolean).join(', ');
+    const what = `${payout}, the title “${r.title}” and the ${r.badge} badge`;
     if (!silent) {
       g.msg(`Chapter ${n} complete — ${c.title}! Reward: ${what}.`, 'level');
       g.banner?.(`<span class="big">${storyBadgeHTML(c, 20)} Chapter ${n} complete!</span>${c.title}`);

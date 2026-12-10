@@ -233,7 +233,7 @@ test('the Objective card tiles wear painted stickers, each over its old glyph', 
   // The painting, then the glyph that shows only if it can't load (compact.css: .gl-art + .gl).
   const art = (name, glyph) => new RegExp(`assets/icons/${name}\\.webp"[^>]*onerror="this\\.remove\\(\\)" /><span class="gl" aria-hidden="true">${glyph}</span>`);
   assert.match(row('slayer'), art('skill-slayer', '&#9760;'), 'the Slayer mascot');
-  assert.match(row('bounty'), art('ui-report', '&#9733;'), "the bounty board's job sheet");
+  assert.match(row('bounty'), art('ui-bounty', '&#9733;'), "the bounty board's job sheet");
   assert.match(row('craft'), art('skill-crafting', '&#9733;'), 'the Crafting mascot');
   // Next step (and a new player's "Your first quest" disc) points with the gold arrow.
   assert.match(row('next'), art('ui-aim-arrow', '&#10148;'), 'the gold arrow');
@@ -257,7 +257,7 @@ test('an objective row reads as name, step, a mint meter and its count (the Obje
   // A quest: its district's painting once visited, else the scroll; a hand-in marks it ready.
   const quest = { id: 'q', name: 'Pest Control', region: 'Kampong Glam' };
   const away = questTrackerRow({ zonesVisited: new Set() }, quest, '5/8 rats', { kind: 'npc', text: 'Kill rats' });
-  assert.match(away, /ui-auto-quest/);
+  assert.match(away, /ui-quest-unknown/);
   assert.doesNotMatch(away, /trk-ready/);
   const home = questTrackerRow({ zonesVisited: new Set(['Kampong Glam']) }, quest, '8/8 rats', { kind: 'npc', text: 'Hand in to Aziz' });
   assert.match(home, /assets\/world\//);

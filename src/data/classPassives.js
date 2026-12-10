@@ -1,3 +1,4 @@
+import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Class passives: every 100 levels of a class's fighting skill (Melee for the
 // melee classes, Ranged, Magic or Agility for Dance) unlocks one of the class's
 // own passive abilities. Each class has three, at levels 100, 200 and 300;
@@ -244,6 +245,11 @@ export const CLASS_PASSIVES = {
     { name: 'Rest Day (Never)', desc: '+4% damage, 3% chance of an extra swing. Rest days are for other people', mods: { dmg: 0.04, extra: 0.03 } },
     { name: 'Personal Best', desc: '+5% damage, +4% damage to bosses. A new PB every session, somehow', mods: { dmg: 0.05, boss: 0.04 } },
   ],
+  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, techniques, resource }) => [id, [
+    { name: `${resource} Practice`, desc: '+4% damage and +2% critical chance', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: `${techniques[2]} Training`, desc: '+3% damage and a 4% chance to splash a foe', mods: { dmg: 0.03, splash: 0.04 } },
+    { name: `${techniques[3]} Veteran`, desc: '+5% damage and +4% damage to bosses', mods: { dmg: 0.05, boss: 0.04 } },
+  ]])),
 };
 
 /** The class's passives with their rank at this skill level (0 = still locked)

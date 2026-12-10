@@ -61,7 +61,8 @@ test('Transit Road is a safe MRT stop with a town square, its own encounters and
   }
 
   const place = regionInfo(game, station.name);
-  assert.deepEqual(place.monsters, monsters);
+  assert.deepEqual(place.monsters.filter((id) => !id.startsWith('wildform_')), monsters);
+  assert.deepEqual(new Set(place.monsters.filter((id) => id.startsWith('wildform_'))), new Set(monsters.map((id) => `wildform_${id}`)));
   assert.ok(place.shops.some((s) => s.npcId === 'transit_hawker'));
   assert.ok(place.stations.some((s) => s.id === station.id));
 

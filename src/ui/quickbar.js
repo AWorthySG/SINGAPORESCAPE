@@ -137,7 +137,7 @@ export class QuickBar {
     html += `<button type="button" id="qb-search" class="qb-btn" title="Search windows, skills, places, quests, monsters and items (/ or Ctrl+K)" aria-label="Search">${playIconHTML('ui-search', 24)}${qbLabel('Search')}</button>`;
     const lifeKey = shortcutLabel(bindings, 'Shift+G');
     html += `<button type="button" id="qb-life" class="qb-btn" title="Life skills (${lifeKey})" aria-label="Life skills" aria-keyshortcuts="${lifeKey}">${playIconHTML('ui-life-skills', 24)}${qbLabel('Life skills')}</button>`;
-    html += `<button type="button" id="qb-shortcuts" class="qb-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-keyshortcuts="?"><span class="qb-shortcut-mark" aria-hidden="true">?</span>${qbLabel('Shortcuts')}</button>`;
+    html += `<button type="button" id="qb-shortcuts" class="qb-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-keyshortcuts="?">${playIconHTML('ui-help', 24)}${qbLabel('Shortcuts')}</button>`;
     html += `<button type="button" class="qb-btn qb-edit" title="Choose the quick bar's actions" aria-label="Edit quick bar">${glyphArtHTML('ui-edit', '&#9998;', 24)}${qbLabel('Edit')}</button>`;
     html += '</div>';
     let slots = '', shown = 0;

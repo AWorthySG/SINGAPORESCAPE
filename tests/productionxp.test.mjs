@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
+import { QUEST_PAYOUTS } from '../src/data/questRewards.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { COOKING, PRODUCTION_XP_MULT, makeXpMult, makeXp, resolveRecipe } from '../src/game/skilling.js';
@@ -143,17 +144,17 @@ test('For you\'s rough hour for a recipe uses the boosted XP; Herblore and quest
   let xp0 = g.skills.xp.herblore;
   resolveRecipe(g, { skill: 'herblore', recipe: { result: id, qty: 1, inputs: p.inputs, level: p.level, xp: p.xp } });
   near(g.skills.xp.herblore - xp0, p.xp * XP_RATE * LIFE_XP_BOOST, 'herblore: as listed');
-  // Quest rewards: Island Provisions' 1500 Cooking and A Smith's Apprentice's 1500 Smithing, as listed.
+  // Quest rewards use the listed XP without a production multiplier.
   g.quests.island_provisions.state = 'active';
   g.inventory.add('salmon', 10);
   xp0 = g.skills.xp.cooking;
   g.turnInProvisions();
   assert.equal(g.quests.island_provisions.state, 'done');
-  near(g.skills.xp.cooking - xp0, 1500 * XP_RATE * LIFE_XP_BOOST, 'Island Provisions: as listed');
+  near(g.skills.xp.cooking - xp0, QUEST_PAYOUTS.island_provisions.xp.cooking * XP_RATE * LIFE_XP_BOOST, 'Island Provisions: as listed');
   g.quests.smith_apprentice.state = 'active';
   g.inventory.add('steel_bar', 8);
   xp0 = g.skills.xp.smithing;
   g.turnInSmith();
   assert.equal(g.quests.smith_apprentice.state, 'done');
-  near(g.skills.xp.smithing - xp0, 1500 * XP_RATE * LIFE_XP_BOOST, 'A Smith\'s Apprentice: as listed');
+  near(g.skills.xp.smithing - xp0, QUEST_PAYOUTS.smith_apprentice.xp.smithing * XP_RATE * LIFE_XP_BOOST, 'A Smith\'s Apprentice: as listed');
 });

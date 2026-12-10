@@ -1,3 +1,4 @@
+import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } from '../data/fieldMaterials.js';
 // Skill guides: for each skill, what it's for, where it's done, and every
 // thing you can gather or make with the level it needs; and the Resources
 // index, which says for any item where it comes from and what it goes into.
@@ -186,6 +187,17 @@ export function gatherSources() {
     if (!n.thieving) continue;
     add({ key: `npc:${id}`, skill: 'thieving', name: n.name, npcId: id, level: n.thieving.level, xp: n.thieving.xp,
       gives: n.thieving.loot.map((l) => ({ id: l.id, min: l.min || 1, max: l.max || 1, chance: share(n.thieving.loot, l) })), note: 'Pickpocket' });
+  }
+  for (const s of out) {
+    if (s.skill === 'thieving' || s.skill === 'agility') continue;
+    const survey = s.gives.flatMap((g, i) => {
+      const find = FIELD_BY_HARVEST[g.id];
+      if (!find) return [];
+      const together = (g.rare && ['archaeology', 'diving', 'woodcutting'].includes(s.skill))
+        || s.skill === 'herblore' || (s.skill === 'hunter' && i > 0);
+      return [{ id: find.id, chance: (g.chance ?? 1) * (together ? 1 : FIELD_FIND_CHANCE), rare: true }];
+    });
+    s.gives.push(...survey);
   }
   _gather = out.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   return _gather;
@@ -476,7 +488,8 @@ function bossClassGear() {
     if (!def.boss) continue;
     const level = Math.max(1, def.tierLevel || def.level || 1), byItem = new Map();
     for (const cls of CLASSES) {
-      for (const id of classGearOptions(cls.id, level)) {
+      for (const base of classGearOptions(cls.id, level)) {
+        const id = def.fieldParent ? fieldGearId(base) : base;
         if (!byItem.has(id)) byItem.set(id, new Set());
         byItem.get(id).add(cls.id);
       }
@@ -508,12 +521,15 @@ function armourConversionSources(id, family) {
 
 /** Every way to get an item: [{ kind, ... }]. Kinds: node (a gathering source),
  *  recipe, drop (a monster), raredrop, shop, nest, casket, cull, token, textileOrder. */
+const FIELD_BY_ITEM = Object.fromEntries(FIELD_MATERIALS.map((find) => [find.id, find]));
 export function itemSources(id) {
   const out = [];
   for (const s of gatherSources()) {
     const g = s.gives.find((x) => x.id === id);
     if (g) out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare });
   }
+  if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
+  if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
   for (const r of allRecipes()) if (r.output?.id === id) out.push({ kind: 'recipe', recipe: r });
   for (const p of PATTERNS) if (p.reward === id) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
@@ -563,6 +579,7 @@ export function itemOtherUses(id) {
   if (!it) return [];
   const out = [];
   const add = (kind, text) => out.push({ kind, text });
+  if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);
   if (POTIONS[id]) add('drink', 'Drink: a boost in a fight for a few minutes');
@@ -629,7 +646,11 @@ export function itemEntry(id) {
   const other = itemOtherUses(id);
   const sources = itemSources(id);
   // Add ways to get gear to the entry without changing the Discovery checklist.
-  for (const q of QUESTS) if (q.rewardItems?.includes(id)) sources.push({ kind: 'quest', questId: q.id, name: q.name, detail: q.desc });
+  for (const q of QUESTS) {
+    if (q.classGearId === id || q.payout?.items?.some(([item]) => item === id)) {
+      sources.push({ kind: 'quest', questId: q.id, name: q.name, detail: q.desc });
+    }
+  }
   const equip = ITEMS[id]?.equip;
   if (equip && !ITEMS[id].tool) {
     const boss = bossClassGear().get(id);
@@ -643,6 +664,7 @@ export function itemEntry(id) {
 // ---------------- The Resources index ----------------
 
 export const RESOURCE_CATS = [
+  { id: 'fieldwork', name: 'Field finds' },
   { id: 'ore', name: 'Ores and stone' }, { id: 'bar', name: 'Bars' }, { id: 'gem', name: 'Gems' },
   { id: 'log', name: 'Logs' }, { id: 'raw', name: 'Raw fish and meat' }, { id: 'food', name: 'Food' },
   { id: 'herb', name: 'Herbs and crops' }, { id: 'seed', name: 'Seeds' }, { id: 'hide', name: 'Hides and trophies' },
@@ -653,6 +675,7 @@ export const RESOURCE_CATS = [
 export function resourceCat(id) {
   const it = ITEMS[id];
   if (!it) return 'other';
+  if (it.tags?.includes('field_find')) return 'fieldwork';
   const mk = materialKind(id);
   if (mk === 'feather') return 'hide';
   if (mk === 'ash') return 'bone';
@@ -677,7 +700,7 @@ export function resourceIndex() {
   for (const s of gatherSources()) for (const g of s.gives) ids.add(g.id);
   for (const r of allRecipes()) { for (const i of r.inputs) ids.add(i.id); if (r.output) ids.add(r.output.id); }
   for (const [id, it] of Object.entries(ITEMS)) {
-    if (it.signature || it.championGear || materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
+    if (it.fieldBase || it.tags?.includes('field_find') || it.signature || it.championGear || materialKind(id) || /_seed$/.test(id) || BONE_IDS.includes(id)) ids.add(id);
   }
   ids.delete('coins');
   _index = [...ids].filter((id) => ITEMS[id]).map((id) => ({ id, name: name(id), cat: resourceCat(id) })).sort((a, b) => a.name.localeCompare(b.name));

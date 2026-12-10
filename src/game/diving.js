@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 // Diving's rules (the tables are in src/data/diving.js): the breath meter, the
 // dive gear you carry, a dive's catch, pearls, the sunken chest and the whole
 // reef at once. Kept out of game.js: the game's tick runs resolveDive through
@@ -61,6 +62,7 @@ export function resolveDive(game, action) {
   // Moon shells glow by moonlight: more XP at night (a bonus, never a lock).
   const xpEach = def.night && game.isNight?.() ? c.xp * NIGHT_TREE_BONUS : c.xp;
   game.inventory.add(c.id, 1);
+  awardFieldFind(game, c.id);
   game.skills.addXp('diving', xpEach);
   // Better gear: now and then a second one (no XP for it, as a Hunter's second catch).
   let n = 1;
@@ -87,6 +89,7 @@ export function findPearl(game, pearl) {
   const id = weightedPick(table).id;
   if (game.inventory.canAdd(id, 1) <= 0) return null;
   game.inventory.add(id, 1);
+  awardFieldFind(game, id, 1);
   const grade = PEARL_GRADES.indexOf(id);
   game.spawnSparkle?.(game.player, grade >= 3 ? '#ffd24a' : '#ffffff', 8 + grade * 3);
   game.msg(`You prise open an oyster and find ${aOrAn(getItem(id).name.toLowerCase())}!`, grade >= 2 ? 'level' : 'game');

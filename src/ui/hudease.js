@@ -108,7 +108,7 @@ export function objectiveRowHTML({ ic = '', art = '', tile = '', name, progress 
  *  journal's rule), else the quest scroll; "ready" when only a hand-in is left. */
 export function questTrackerRow(game, quest, progress, guide) {
   const d = game.zonesVisited?.has?.(quest.region) ? districtArtwork(quest.region) : null;
-  const art = d ? `<img src="${esc(d.src)}" alt="" width="24" height="24" decoding="async">` : glyphArtHTML('ui-auto-quest', '!', 24);
+  const art = d ? `<img src="${esc(d.src)}" alt="" width="24" height="24" decoding="async">` : glyphArtHTML('ui-quest-unknown', '!', 24);
   const ready = guide?.kind === 'npc' && /^(Hand in|Report (back )?to)\b/i.test(guide.text || '');
   return objectiveRowHTML({ ic: 'trk-quest', art, tile: d ? ` style="--district-paper:${esc(d.paper)}"` : '', name: quest.name, progress, ready });
 }

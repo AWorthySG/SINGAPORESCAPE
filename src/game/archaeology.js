@@ -1,3 +1,4 @@
+import { awardFieldFind } from './fieldwork.js';
 // Archaeology's rules (the tables are in src/data/archaeology.js): a dig at a
 // site, the relics it turns up, the whole trench at once, and the museum.
 // Kept out of game.js: the game's tick runs resolveExcavate through
@@ -39,6 +40,7 @@ export function resolveExcavate(game, action) {
   if (game.inventory.canAdd(c.id, 1) <= 0) { game.msg('Your inventory is too full to hold any more.'); return false; }
   const tb = digBonus(game);
   game.inventory.add(c.id, 1);
+  awardFieldFind(game, c.id);
   const xpEach = c.xp * specialtyRate(game, 'excavate');
   game.skills.addXp('archaeology', xpEach);
   // A better trowel: now and then a second one (no XP for it, as a Hunter's second catch).
@@ -59,6 +61,7 @@ export function resolveExcavate(game, action) {
 export function findRelic(game, site, lvl = 1) {
   const r = weightedPick(site.relics);
   game.inventory.add(r.encrusted, 1);
+  awardFieldFind(game, r.encrusted, 1);
   const rare = r.weight <= 15;
   game.spawnSparkle?.(game.player, rare ? '#ffd24a' : '#e8d8b0', rare ? 14 : 8);
   game.msg(`Your trowel scrapes something: ${aOrAn(getItem(r.encrusted).name.toLowerCase())}! Restore it at a restoration bench.`, 'level');

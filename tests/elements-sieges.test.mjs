@@ -71,7 +71,7 @@ test('solo fights against level-matched bosses take minutes with their mechanics
   // couldn't break, before boss shields were taken out), 4-9 minutes above.
   const times = [];
   for (const [cls, L] of [['swordsman', 100], ['wizard', 100], ['swordsman', 300], ['wizard', 300], ['archer', 300], ['swordsman', 1000], ['wizard', 1000]]) {
-    const id = bossesNear(setupClass(cls, L).fightLevel())[0];
+    const id = bossesNear(setupClass(cls, L).fightLevel(), 1, { baseOnly: true })[0];
     const r = bossFight(cls, L, id, { maxTicks: 1000 });
     assert.ok(r.killed && !r.died, `${cls} ${L} beats ${id}`);
     const floor = cls === 'wizard' ? 30 : 75;

@@ -1028,7 +1028,7 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   const src = ['src/ui/playhud.js', 'src/ui/homeui.js', 'src/ui/collectionui.js', 'src/ui/worldeventsui.js', 'src/ui/ranksui.js', 'src/ui/ui.js',
     'src/ui/skillguideui.js', 'src/game/skillunlocks.js', 'src/render/icons.js',
     // The small controls (UI-5): drawn by these, or written into the page itself.
-    'src/ui/quickbar.js', 'src/ui/photomode.js', 'src/ui/noticelane.js', 'src/ui/accountui.js', 'src/ui/hudease.js', 'src/render/minimapart.js', 'index.html',
+    'src/ui/quickbar.js', 'src/ui/photomode.js', 'src/ui/noticelane.js', 'src/ui/accountui.js', 'src/ui/hudease.js', 'src/ui/settingsui.js', 'src/ui/blessingsui.js', 'src/ui/questjournal.js', 'src/render/minimapart.js', 'index.html',
   ].map((f) => readFileSync(fileURLToPath(new URL(`../${f}`, import.meta.url)), 'utf8')).join('\n');
   for (const n of PLAY_ICONS) {
     if (/^(event|mech|quality)-/.test(n) && n !== 'event-weekly_crate') continue;   // reached by EVENT_ICON, mechIcon and `quality-${q}`
@@ -1042,7 +1042,7 @@ test('final creature art: the last borrowing species and townsfolk wear their ow
     'hantu_air', 'fiddler_crab', 'sentosa_peafowl', 'sandcastle_golem', 'bajang'];
   for (const f of fams) {
     assert.ok(speciesArt().has(f), `${f} has its own species art`);
-    const ids = Object.keys(NPCS).filter((id) => NPCS[id].family === f && !NPCS[id].boss);
+    const ids = Object.keys(NPCS).filter((id) => NPCS[id].family === f && !NPCS[id].boss && !NPCS[id].fieldParent);
     assert.ok(ids.length >= 3, `${f} has its three forms`);
     for (const id of ids) {
       const p = portraitFor(id, NPCS[id]);
@@ -1558,7 +1558,8 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', a
   // December deliveries, so now every boss moves on a boss rig.
   for (const b of [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]) assert.equal(rigKind(b), 'boss', `${b} moves on its own parts`);
   const bare = ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
-  assert.deepEqual(bare, []);
+  const { FIELD_BOSS_ART } = await import('../src/data/fieldEncounters.js');
+  assert.deepEqual(new Set(bare), FIELD_BOSS_ART, 'the new painted bosses use whole-sticker animation');
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {

@@ -1,3 +1,4 @@
+import { addFieldworkItems } from './fieldMaterials.js';
 // Item registry. Every item the game knows about lives here.
 //
 // Fields:
@@ -1095,6 +1096,11 @@ for (const { k, n, ra, m, v } of _METALS) {
     // A kettlebell swings slowly, so each swing carries more weight.
     kettlebell: { attack: r(6.4 * m), strength: r(7.6 * m), speed: 6 },
   };
+  const jobStats = {
+    melee: { attack: r(6.3 * m), strength: r(7 * m), speed: 5 },
+    ranged: { ranged: r(10.6 * m), speed: 5 },
+    magic: { magic: r(4.6 * m + 2), magicStr: Math.floor(ra / 15), speed: 5 },
+  };
   for (const p of PROFESSIONS) {
     const skill = { melee: 'attack', ranged: 'ranged', magic: 'magic', dance: 'agility' }[p.style];
     const fishingWeapon = p.weapon === 'casting_rod';
@@ -1102,7 +1108,7 @@ for (const { k, n, ra, m, v } of _METALS) {
     RAW[`${k}_${p.weapon}`] = { name: `${n} ${label}`, icon: p.icon, value: r(34 * v),
       // A starter weapon can carry a line of its own (the Influencer's phone battery).
       examine: fishingWeapon ? 'A Fisher weapon that splashes nearby foes and reels regular enemies closer.' : k === 'bronze' && p.starterNote ? `${p.starterNote} ${p.desc}` : p.desc,
-      equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon],
+      equip: { slot: 'weapon', combatType: p.style, weaponType: p.weapon, req: { [skill]: ra }, bonuses: stats[p.weapon] || jobStats[p.style],
         range: p.weapon === 'service_carbine' ? 9 : p.weapon === 'folding_umbrella' ? 3 : p.style === 'melee' ? 2 : 8,
         ...(p.style === 'ranged' && { noAmmo: true }) } };
   }
@@ -1610,6 +1616,8 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
     equip: { ...equip, req, bonuses, ...(grip ? { grip } : {}), ...(group === 'tome' ? { style: 'magic' } : {}) } };
 }
 
+addFieldworkItems(RAW);
+
 export const ITEMS = Object.fromEntries(
   Object.entries(RAW).map(([id, def]) => [id, Object.freeze({ id, ...def })])
 );
@@ -1619,6 +1627,10 @@ export function getItem(id) {
   if (!item) throw new Error(`Unknown item id: ${id}`);
   return item;
 }
+
+// The fitting changes the stats and icon. A signature's class and effects
+// are properties of its underlying design.
+export const gearSignature = (item) => item?.signature || ITEMS[item?.fieldBase]?.signature;
 
 export function isStackable(id) {
   return !!ITEMS[id]?.stackable;
