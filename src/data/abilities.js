@@ -416,17 +416,17 @@ ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, 
   const guard = style === 'melee'
     ? { kind: 'guard', guardTicks: 5, reduce: 0.48, counter: 0.22, desc: 'Reduce damage by 48% for five ticks and return 22% of each blow.' }
     : style === 'ranged'
-      ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.2, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.2× damage and builds an extra ${resource}.` }
-      : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25× damage and builds an extra ${resource}.` };
+      ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.25x damage and builds an extra ${resource}.` }
+      : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25x damage and builds an extra ${resource}.` };
   const hits = style === 'ranged' ? 4 : style === 'melee' ? 2 : 1;
   const power = style === 'ranged' ? 0.84 : style === 'melee' ? 1.62 : 3.4;
   return [
-    { ...Z, ...data('Z', basic), dmgMul: 1.48, guaranteed: true, professionGain: 1, desc: `A 1.48× hit that builds an extra ${resource}.` },
+    { ...Z, ...data('Z', basic), dmgMul: 1.48, guaranteed: true, professionGain: 1, desc: `A 1.48x hit that builds an extra ${resource}.` },
     { ...FINISH, ...data('X', finish), dmgMul: 1.58, professionSpend: 0.10, ...neighbourhoodFinishers[index],
-      desc: `A 1.58× hit with 10% more damage per ${resource} spent. ${finisherEffects[index]}` },
-    { ...C, ...data('C', utility), cd: 12, build: 5, ...guard },
+      desc: `A 1.58x hit with 10% more damage per ${resource} spent. ${finisherEffects[index]}` },
+    { ...C, ...data('C', utility), build: 5, ...guard },
     { ...B, ...data('B', ultimate), hits, dmgMul: power, instant: true, guaranteed: true, professionSpend: 0.08,
-      desc: `Hit every foe in the area ${hits} times at ${power}× damage per hit. Each ${resource} spent adds 8% damage.` },
+      desc: `Hit every foe in the area ${hits} times at ${power}x damage per hit. Each ${resource} spent adds 8% damage.` },
   ];
 }));
 

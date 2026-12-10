@@ -219,8 +219,8 @@ test('Ranged & Magic skills + the spellbook exist', () => {
   // classes that came later with spellbooks of their own.
   const books = {};
   for (const s of SPELLS) if (s.cls) books[s.cls] = (books[s.cls] || 0) + 1;
-  assert.deepEqual(books, { priest: 4, zealot: 4, tuition_teacher: 4, staff_nurse: 4, florist: 4, financial_advisor: 4, middle_manager: 4 },
-    'four each for the Priest, Zealot, Tuition Teacher, Staff Nurse, Florist, Financial Advisor and Middle Manager');
+  assert.deepEqual(books, { priest: 4, zealot: 4, tuition_teacher: 4, staff_nurse: 4, florist: 4, financial_advisor: 4, middle_manager: 4,
+    kopitiam_barista: 4, wedding_emcee: 4, bubble_tea_barista: 4, karaoke_host: 4 }, 'four spells per dedicated spellbook');
   for (const sp of SPELLS) assert.ok(sp.maxHit > 0 && sp.runes && sp.level >= 1, `spell ${sp.id} well-formed`);
   // Every rune referenced by a spell must be a real item.
   for (const sp of SPELLS) for (const r of Object.keys(sp.runes)) assert.ok(ITEMS[r], `spell ${sp.id} uses real rune ${r}`);

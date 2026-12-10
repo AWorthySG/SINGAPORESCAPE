@@ -6,7 +6,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Remember the whole table’s kopi orders by ear. Build Tally, then pour one round for everyone. Who ordered the kosong?',
     techniques: ['Kopi Pull', 'Whole Table Order', 'Half-Boiled Break', 'Morning Rush'],
     gear: ['Kopitiam tasting cup', 'amulet', { magPct: 4, lifesteal: 2 }], aworthy: 'First Brew kopi sock',
-    bosses: ['eternal_wyrm', 'drowned_admiral', 'dragon_kiln_wyrm', 'molten_golem', 'chilli_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
+    bosses: ['eternal_wyrm', 'bunian_queen', 'dragon_kiln_wyrm', 'molten_golem', 'chilli_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
     spells: ['Kopi O', 'Kopi C', 'Kopi Gao', 'Kopi Tarik'], spellTints: ['#915d42', '#b99275', '#6c493d', '#d29b68'],
   },
   {
@@ -15,7 +15,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Dispatch by keeping the line moving. Spend it when everyone tries to board through the same door.',
     techniques: ['Platform Signal', 'Stand Clear', 'Mind the Gap', 'Last Train'],
     gear: ['Platform signal medallion', 'amulet', { haste: 4, pierce: 4 }], aworthy: 'Green Signal paddle',
-    bosses: ['jade_dragon', 'tuas_crane_colossus', 'rift_tyrant', 'timah_drake', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
+    bosses: ['singa_of_temasek', 'tuas_crane_colossus', 'coney_behemoth', 'timah_drake', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
   },
   {
     id: 'queue_marshal', name: 'Queue Marshal', style: 'melee', armour: 'plate', secondary: 'toya',
@@ -23,7 +23,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Hold the line to build Order. Deploy a retractable barrier when someone’s cousin says they were here first.',
     techniques: ['Barrier Tap', 'Back of the Queue', 'Hold the Line', 'One Straight Line'],
     gear: ['Queue lane wristband', 'ring', { defence: 7, atkPct: 3 }], aworthy: 'Priority Lane stanchion',
-    bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'harimau_jadian', 'kranji_buffalo_king', 'nian_beast', 'sergeant_ketam', 'sand_scorpion_king'],
+    bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'harimau_jadian', 'rune_golem', 'nian_beast', 'sergeant_ketam', 'sand_scorpion_king'],
   },
   {
     id: 'durian_seller', name: 'Durian Seller', style: 'melee', armour: 'leather', secondary: 'parang',
@@ -31,7 +31,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Ripeness by tapping for a good one. At closing time the price comes down and the whole crate goes flying.',
     techniques: ['Check Ripeness', 'Thorny Bargain', 'Shell Guard', 'Closing-Time Crate'],
     gear: ['Durian handling gloves', 'hands', { pierce: 5, crit: 3 }], aworthy: 'Mountain King durian crate',
-    bosses: ['jenglot_sovereign', 'monsoon_weaver', 'strangler_fig_mother', 'shadow_panther', 'kranji_buffalo_king', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
+    bosses: ['jenglot_sovereign', 'monsoon_weaver', 'strangler_fig_mother', 'kranji_buffalo_king', 'gagak_hawker_boss', 'kopitiam_roach_queen', 'shadow_panther'],
   },
   {
     id: 'wedding_emcee', name: 'Wedding Emcee', style: 'magic', armour: 'robes', secondary: 'orb',
@@ -39,7 +39,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Applause one table at a time. On the third yam seng, project all the way to the carpark.',
     techniques: ['Mic Check', 'Raise Your Glass', 'Fill the Silence', 'Three Yam Sengs'],
     gear: ['Banquet bow tie', 'amulet', { crit: 3, magPct: 4 }], aworthy: 'Grand Banquet microphone',
-    bosses: ['jade_moon_hare', 'bunian_queen', 'langsuir_matriarch', 'punggol_lantern_spirit', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
+    bosses: ['singa_of_temasek', 'bunian_queen', 'langsuir_matriarch', 'punggol_lantern_spirit', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
     spells: ['Welcome Toast', 'Table Dedication', 'Wedding March', 'Last Course'], spellTints: ['#c892bf', '#dcb06b', '#8c77c4', '#bc5a8c'],
   },
   {
@@ -48,7 +48,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Punch holes in a parking coupon book. Spend Coupons when that hazard-light promise turns into twenty minutes.',
     techniques: ['Punch Coupon', 'Overtime Charge', 'Grace Period', 'Full Enforcement'],
     gear: ['Patrol pass', 'amulet', { pierce: 6, crit: 2 }], aworthy: 'Day Pass coupon book',
-    bosses: ['eternal_wyrm', 'tuas_crane_colossus', 'rift_tyrant', 'molten_golem', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
+    bosses: ['eternal_wyrm', 'tuas_crane_colossus', 'orang_minyak', 'molten_golem', 'bedok_bandit_lord', 'sergeant_ketam', 'bellroot_warden'],
   },
   {
     id: 'karung_guni', name: 'Karung Guni Collector', style: 'melee', armour: 'leather', secondary: 'toya',
@@ -56,7 +56,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Bundles out of old newspapers and broken radios. Everything has a second life, including that thing you just threw.',
     techniques: ['Sack Swing', 'Weigh the Bundle', 'Claim Scrap', 'Whole Block Pickup'],
     gear: ['Salvager’s checked towel', 'cape', { lifesteal: 3, defence: 6 }], aworthy: 'Second Life salvage sack',
-    bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'jembalang_lord', 'molten_golem', 'bedok_bandit_lord', 'sergeant_ketam', 'bakau_mud_lobster'],
+    bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'jembalang_lord', 'abyssal_oarfish', 'bedok_bandit_lord', 'sergeant_ketam', 'bakau_mud_lobster'],
   },
   {
     id: 'event_photographer', name: 'Event Photographer', style: 'ranged', armour: 'hide', secondary: 'chakram',
@@ -64,7 +64,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Exposure while arranging the group shot. Spend it on one more photo. One more always means five.',
     techniques: ['Test Flash', 'Hold That Pose', 'Swap Batteries', 'Burst Mode'],
     gear: ['Quick-release camera strap', 'ring', { crit: 5, haste: 3 }], aworthy: 'Golden Hour flash camera',
-    bosses: ['jade_moon_hare', 'monsoon_weaver', 'atlas_moth_empress', 'punggol_lantern_spirit', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
+    bosses: ['spirit_of_badang', 'monsoon_weaver', 'atlas_moth_empress', 'orang_minyak', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
   },
   {
     id: 'bubble_tea_barista', name: 'Bubble Tea Barista', style: 'magic', armour: 'robes', secondary: 'wand',
@@ -72,7 +72,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Pearls with each shake. Ask for sweetness and ice levels before the lunch queue gets ideas.',
     techniques: ['Double Shake', 'Extra Pearls', 'Less Ice', 'Lunch Queue'],
     gear: ['Pearl order bracelet', 'ring', { haste: 4, magPct: 3 }], aworthy: 'Sealed Cup pearl shaker',
-    bosses: ['jade_dragon', 'bunian_queen', 'coral_leviathan', 'punggol_lantern_spirit', 'kelong_king_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
+    bosses: ['eternal_wyrm', 'bunian_queen', 'coral_leviathan', 'punggol_lantern_spirit', 'kelong_king_crab', 'gagak_hawker_boss', 'kopitiam_roach_queen'],
     spells: ['Jasmine Base', 'Brown Sugar', 'Grass Jelly', 'Taro Cloud'], spellTints: ['#a3c68a', '#aa7746', '#776559', '#bf95d5'],
   },
   {
@@ -81,7 +81,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
     desc: 'Build Encore while hunting for the next song. Invite a duet when somebody asks for just one last chorus.',
     techniques: ['Song Select', 'Key Change', 'Mute Button', 'Last Song Already'],
     gear: ['Karaoke chorus band', 'ring', { magPct: 5, bossDmg: 3 }], aworthy: 'Showtime karaoke remote',
-    bosses: ['jade_moon_hare', 'bunian_queen', 'langsuir_matriarch', 'hungry_ghost_king', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
+    bosses: ['singa_of_temasek', 'bunian_queen', 'langsuir_matriarch', 'hungry_ghost_king', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],
     spells: ['Sound Check', 'Power Ballad', 'Harmony', 'Final Chorus'], spellTints: ['#826cd6', '#e871a6', '#7db4dd', '#b4a9ec'],
   },
 ];

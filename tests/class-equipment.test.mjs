@@ -140,7 +140,7 @@ test('bosses roll one own-class piece, and the Codex and Collection Log agree', 
   } finally { Math.random = prevRandom; }
 });
 
-test('the Eclipse Archivist drops its staff and the six professions have starter signature bosses', () => {
+test('the Eclipse Archivist drops its staff and all professions have starter signature bosses', () => {
   const g = hero('wizard');
   let loot = [];
   g._autoLoot = (drops) => { loot = drops; };
@@ -157,7 +157,7 @@ test('the Eclipse Archivist drops its staff and the six professions have starter
     assert.ok(itemSources(staff).some((s) => s.signature && s.npcId === eclipse));
 
     const early = STARTER_BOSS_IDS.flatMap((boss) => sigDropsFor(boss).map((s) => ({ ...s, boss })));
-    assert.deepEqual(early.map(({ classId }) => classId).sort(), PROFESSIONS.map(({ id }) => id).sort());
+    assert.deepEqual([...new Set(early.map(({ classId }) => classId))].sort(), PROFESSIONS.map(({ id }) => id).sort());
     for (const { id, classId, boss } of early) {
       const npc = { npcId: boss, def: getNpc(boss), x: 0, y: 0 };
       g.jobClass = 'wizard';

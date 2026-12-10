@@ -720,7 +720,7 @@ Object.assign(CLIPS, {
   // The katana's draw-cut: a low, still coil, then one long horizontal cut and a lunge.
   iai: swingClip({ w: 0.43, h: 0.52, wind: 0.95, swing: 1.5, lunge: 10, hop: 1, hold: 0.08, over: 0.2, arc: { kind: 'arc', cx: 10, cy: -14, r: 30, a0: -1.6, a1: 1.3 } }),
   // The short blade stays level on the draw and drive, then flicks across on the next attack.
-  stab: thrustClip({ draw: 0.28, hit: 0.43, pull: 3.5, reach: 9, hold: 0.04, lunge: 5, drive: 'io',
+  stab: thrustClip({ draw: 0.35, hit: 0.45, pull: 3.5, reach: 9, hold: 0.04, lunge: 5, drive: 'io',
     trail: { kind: 'line', x0: 19, x1: 43, y: -10 } }),
   dagger_slash: swingClip({ w: 0.31, h: 0.39, wind: 0.88, swing: 1.62, reach: 3, lunge: 3, hop: 0, hold: 0.032, over: 0.17,
     arc: { kind: 'arc', cx: 19, cy: -12, r: 19, a0: -1.9, a1: 1.25 } }),
@@ -865,15 +865,15 @@ const impacts = (...hits) => T([[0, 0], ...hits.flatMap((h) => [[h - 0.015, 0, '
 Object.assign(CLIPS, {
   // The far hand winds up during the jab and cuts as the front blade retracts.
   stab_dual: dualClip(
-    [blow(0.08, 0.24, 0.39, 0.66, { wind: 0.21, swing: 0.6, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
+    [blow(0.08, 0.28, 0.39, 0.66, { wind: 0.21, swing: 0.6, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
     [blow(0.36, 0.55, 0.63, 0.94, { wind: 0.72, swing: 1.4, reach: 4, hold: 0.035 })],
     { ...lunges([0.39, 0.63], { push: 4, lean: 0.12 }), impact: impacts(0.39, 0.63) },
     { trail: { kind: 'line', x0: 18, x1: 43, y: -11 }, trail2: { kind: 'arc', cx: 16, cy: -11, r: 18, a0: 1.24, a1: -1.5 } }),
   // A shallow front cut opens a line for the second dagger to lunge through.
   cross_dual: dualClip(
-    [blow(0.08, 0.29, 0.37, 0.64, { wind: 0.83, swing: 1.56, reach: 4, hold: 0.032 })],
-    [blow(0.35, 0.51, 0.65, 0.95, { wind: 0.19, swing: 0.92, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
-    { ...lunges([0.37, 0.65], { push: 4, lean: 0.15 }), impact: impacts(0.37, 0.65) },
+    [blow(0.08, 0.34, 0.42, 0.72, { wind: 0.83, swing: 1.56, reach: 4, hold: 0.032 })],
+    [blow(0.15, 0.31, 0.44, 0.83, { wind: 0.19, swing: 0.92, reach: 9, hold: 0.04, over: 0.035, drive: 'io' })],
+    { ...lunges([0.42], { push: 4, lean: 0.15 }), impact: impacts(0.42) },
     { trail: { kind: 'arc', cx: 17, cy: -14, r: 20, a0: -1.7, a1: 1.2 }, trail2: { kind: 'line', x0: 16, x1: 42, y: -7 } }),
   // Scimitars, A: a two-blade flurry, a main-hand slash then an off-hand
   // backslash, the off hand coiling while the main hand cuts.

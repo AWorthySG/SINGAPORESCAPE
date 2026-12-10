@@ -109,6 +109,16 @@ export const WEAPON_VS_RACE = {
   laser_pointer: { strong: ['beast', 'avian'],           weak: [] },   // every cat chases the dot
   laptop: { strong: ['bug', 'construct'],                weak: [] },   // fixing bugs is most of the job
   kettlebell: { strong: ['beast', 'reptile'],            weak: [] },
+  kopi_sock: { strong: ['spirit', 'beast'], weak: [] },
+  signal_paddle: { strong: ['avian', 'humanoid'], weak: [] },
+  queue_stanchion: { strong: ['humanoid', 'reptile'], weak: [] },
+  durian_crate: { strong: ['beast', 'construct'], weak: [] },
+  emcee_microphone: { strong: ['spirit', 'undead'], weak: [] },
+  parking_coupon_book: { strong: ['construct', 'humanoid'], weak: [] },
+  salvage_sack: { strong: ['construct', 'undead'], weak: [] },
+  flash_camera: { strong: ['avian', 'spirit'], weak: [] },
+  pearl_shaker: { strong: ['aquatic', 'bug'], weak: [] },
+  karaoke_remote: { strong: ['demon', 'spirit'], weak: [] },
 };
 
 // Effective: harder hitting. A weapon is never WEAKER against a race (the

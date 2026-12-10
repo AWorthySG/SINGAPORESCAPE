@@ -646,7 +646,11 @@ export function itemEntry(id) {
   const other = itemOtherUses(id);
   const sources = itemSources(id);
   // Add ways to get gear to the entry without changing the Discovery checklist.
-  for (const q of QUESTS) if (q.rewardItems?.includes(id)) sources.push({ kind: 'quest', questId: q.id, name: q.name, detail: q.desc });
+  for (const q of QUESTS) {
+    if (q.classGearId === id || q.payout?.items?.some(([item]) => item === id)) {
+      sources.push({ kind: 'quest', questId: q.id, name: q.name, detail: q.desc });
+    }
+  }
   const equip = ITEMS[id]?.equip;
   if (equip && !ITEMS[id].tool) {
     const boss = bossClassGear().get(id);

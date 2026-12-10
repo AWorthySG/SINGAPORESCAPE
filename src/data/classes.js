@@ -213,6 +213,7 @@ export const CLEAVE_SHARE = {
   open_house_sign: 0.45,   // the signboard swings wide
   knuckles: 0.25, monk_gloves: 0.35,   // the Monk's: quick knuckle jabs sweep little, heavier palm strikes a bit more
   kettlebell: 0.5,   // the Personal Trainer's: a heavy, slow swing through the crowd
+  queue_stanchion: 0.4, durian_crate: 0.46, salvage_sack: 0.42,
 };
 export const CLASS_FOR_WEAPON = Object.fromEntries(CLASSES.map((c) => [c.weapon, c]));
 export const WEAPON_TYPE_NAMES = {

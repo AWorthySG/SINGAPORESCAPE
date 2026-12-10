@@ -120,9 +120,15 @@ for (const quest of QUESTS) {
   quest.payout = course ? { ...course, xp: Object.fromEntries(course.skills.map((skill) => [skill, course.xp])),
     items: course.item ? [...course.items, [course.item, 1]] : course.items } : QUEST_PAYOUTS[quest.id];
 }
-QUESTS.find(({ id }) => id === 'mystic_trial').classGear = 'Class weapon based on the Ancient staff';
-QUESTS.find(({ id }) => id === 'big_game_hunter').classGear = 'Class weapon based on the Magic shortbow';
-QUESTS.find(({ id }) => id === 'island_defender').classGear = 'Champion’s helm fitted to your class';
+const classRewards = {
+  mystic_trial: ['ancient_staff', 'Class weapon based on the Ancient staff'],
+  big_game_hunter: ['magic_shortbow', 'Class weapon based on the Magic shortbow'],
+  island_defender: ['champions_helm', 'Champion’s helm fitted to your class'],
+};
+for (const quest of QUESTS) {
+  const classReward = classRewards[quest.id];
+  if (classReward) [quest.classGearId, quest.classGear] = classReward;
+}
 
 // The region story quests, one line per region (regionQuests.js).
 QUESTS.push(...REGION_QUEST_META);

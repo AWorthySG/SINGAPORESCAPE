@@ -127,7 +127,7 @@ test('Rogue daggers alternate level thrusts and close cuts, with a separate beat
   const stab = weaponClipId('dagger', false, 0), slash = weaponClipId('dagger', false, 1);
   assert.equal(frame(stab, 0).trail.kind, 'line');
   assert.equal(frame(slash, 0).trail.kind, 'arc');
-  const chamber = wrist(stab, 0.28, 'main'), contact = wrist(stab, frame(stab, 0).hits[0], 'main');
+  const chamber = wrist(stab, 0.35, 'main'), contact = wrist(stab, frame(stab, 0).hits[0], 'main');
   assert.ok(contact[0] - chamber[0] > 8);
   assert.ok(Math.abs(contact[1] - chamber[1]) < 0.1);
   for (const [index, pair] of [['line', 'arc'], ['arc', 'line']].entries()) {
