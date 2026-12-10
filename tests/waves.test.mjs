@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { findPath } from '../src/engine/pathfinding.js';
-import { ARENA, GATE, START, NEXT_WAVE_TICKS, FIRST_WAVE_TICKS, MAX_ALIVE, BOSS_EVERY, MILESTONE_EVERY, inArena, wavePlan, waveCount, waveLevel,
+import { ARENA, GATE, START, EXIT, NEXT_WAVE_TICKS, FIRST_WAVE_TICKS, MAX_ALIVE, BOSS_EVERY, MILESTONE_EVERY, inArena, wavePlan, waveCount, waveLevel,
   waveKinds, waveMobDef, gateMobDef, waveBossDef, bossChest, waveBonus, waveLeader, waveCurve, waveMight, GATE_HP, GATE_HIT, GATE_ACC, WAVE_BOSS_LIFE, GATE_CHAMPION_LIFE,
   SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM, HORDE_LIFE, SHRINE, SHRINE_LIFE, SHRINE_MEND, SPAWN_POINTS, GATE_RESPAWN_TICKS, GATE_FORGET, MAX_WAVE_COUNT,
   COIN_CAP, shrineChip, GATE_LOOT, gateDodgeMult, GATE_DODGE_MAX, DODGE_CAP_WAVE } from '../src/game/waves.js';
@@ -587,10 +587,11 @@ test('the A-Worthy Shrine stands in the middle of the hall, wearing the monument
   const s = g.world.objects.find((o) => o.objId === 'gate_shrine');
   assert.ok(s && s.x === SHRINE.x && s.y === SHRINE.y && inArena(s.x, s.y), 'in the arena');
   assert.ok(g.world.isBlocked(s.x, s.y), 'solid');
-  assert.equal(s.def.art, 'obj-shrine', 'borrows the A-Worthy Monument art');
+  // Its own painting since the December artwork (it used to borrow the A-Worthy Monument's).
+  assert.equal(s.def.art, undefined, 'no borrowed art');
   assert.notEqual(s.def.type, 'shrine', 'not a place to pray (that would heal you mid-wave)');
   const { worldArt } = await import('../src/render/sprites.js');
-  assert.ok(worldArt().has(s.def.art));
+  assert.ok(worldArt().has('obj-gate_shrine'));
   // Every spawn point is on the floor, along an edge, and away from the shrine.
   for (const sp of SPAWN_POINTS) {
     assert.ok(sp.x >= ARENA.x0 && sp.x <= ARENA.x1 && sp.y >= ARENA.y0 && sp.y <= ARENA.y1 && !g.world.isBlocked(sp.x, sp.y));
@@ -603,8 +604,11 @@ test('monsters come from the edges, go for the shrine, turn on you when hit, and
   const g = newGame();
   placeAt(g, GATE.x - 1, GATE.y + 1);
   g.waves.enter();
-  // Out of their way in a corner by the way in.
-  placeAt(g, ARENA.x0 + 2, ARENA.y0);
+  // Out of their way, just inside the way out: more than GATE_AGGRO tiles from
+  // any tile they can come in on (2 round a spawn point) and from their
+  // shortest walks to the shrine. (A corner by the way in was within reach of
+  // a monster come in by the north-west gap, so it passed on lucky rolls only.)
+  placeAt(g, EXIT.x, EXIT.y + 1);
   firstWave(g);
   const mobs = waveMobs(g);
   assert.equal(mobs.length, waveCount(1) + 1);

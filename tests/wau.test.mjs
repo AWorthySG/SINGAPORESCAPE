@@ -40,6 +40,7 @@ import { WEATHER_SLOT_MS, slotWeather } from '../src/render/weather.js';
 import { playerAt, gatherHour, GATHER, bestMake, measureMake } from '../tools/balance/productionxp.mjs';
 import { flyHour } from '../tools/balance/wauxp.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -243,7 +244,7 @@ test('the kite pole: hang a kite beside your home, off the plot', () => {
   assert.ok(p.x < o.x || p.x >= o.x + HOME_W || p.y < o.y || p.y >= o.y + HOME_H, 'off the home plot');
 });
 
-test('XP an hour: making kites matches the making skills, and flying the gathering hour, at levels 30, 99, 200 and 500', () => {
+test('XP an hour: making kites matches the making skills, and flying the gathering hour, at levels 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
   for (const L of [30, 99, 200, 500]) {
     const g = playerAt(L, 20261112);

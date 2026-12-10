@@ -149,10 +149,20 @@ test('supplemental fisheries add safe shore spots without losing existing fishin
   g.chooseStartingStyle('melee');
   const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
   const current = g.world.objects.filter((o) => o.def.type === 'fishing');
-  const location = ({ objId, x, y }) => [objId, x, y];
   const added = new Set([...sites.keys(), 'tiger_barb_spot', 'sand_whiting_spot']);
-  // Training-site placement can rescue an old spot using its saved shoreline bookmark.
-  assert.deepEqual(current.filter((o) => !added.has(o.objId)).map((o) => location({ ...o, ...o.gatheringOrigin })), old.map(location));
+  // Training-site placement can rescue an old spot using its saved shoreline
+  // bookmark: every old spot is still on its tile, or its tile leads to it.
+  // (A spot's gatheringOrigin is where the world was first authored, before
+  // the Singapore layout moved it, so it can't stand for the tile here.)
+  const kept = current.filter((o) => !added.has(o.objId)), found = new Set();
+  assert.equal(kept.length, old.length);
+  for (const o of old) {
+    const there = g.world.objectAt(o.x, o.y);
+    const now = there?.objId === o.objId ? there : g.world.gatheringNodeAtOrigin(o.x, o.y);
+    assert.equal(now?.objId, o.objId, `${o.objId} at ${o.x},${o.y} is kept`);
+    found.add(now);
+  }
+  assert.equal(found.size, old.length, 'each old spot is a spot of its own');
   for (const [id, [region, count]] of sites) {
     const nodes = current.filter((o) => o.objId === id);
     assert.equal(nodes.length, count, id);

@@ -41,14 +41,14 @@ test('the title asks only for the heroes its screen shows', () => {
   t.splash = { querySelector: () => ({ getBoundingClientRect: () => ({ width: 560 }) }) };
   assert.deepEqual(t._cast(), TITLE_HEROES);
   // warm() (before the game is built, or from attach()) asks for the measured
-  // cast; attach() swings only theirs.
+  // cast. Since every class became a one-piece mascot (#861) there are no
+  // painted swing arms to fetch ahead, so attach() adds only the hero you play.
   const src = readFileSync(new URL('../src/ui/title.js', import.meta.url), 'utf8');
   const warm = src.slice(src.indexOf('  warm() {'), src.indexOf('  attach(game) {'));
   assert.match(warm, /for \(const id of this\._cast\(\)\) warmHero\(id\);/);
   assert.doesNotMatch(warm, /TITLE_HEROES/);
   const attach = src.slice(src.indexOf('  attach(game) {'), src.indexOf('  _cast() {'));
-  assert.match(attach, /const cast = this\._cast\(\);\n\s*this\.warm\(\);/);
-  assert.match(attach, /for \(const id of cast\) previewReady\(id\);/);
+  assert.match(attach, /\n\s*this\.warm\(\);\n\s*if \(game\.jobClass\) warmHero\(game\.jobClass\);/);
   assert.doesNotMatch(attach, /TITLE_HEROES/);
 });
 

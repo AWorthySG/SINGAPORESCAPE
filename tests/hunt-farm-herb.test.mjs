@@ -23,6 +23,7 @@ import { materialKind } from '../src/game/materials.js';
 import { itemIconSVG } from '../src/render/icons.js';
 import { worldArt } from '../src/render/sprites.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -169,7 +170,7 @@ test('endgame Hunter grounds: each tier earns well ahead of the one before (from
   }
 });
 
-test('endgame Hunter XP an hour: each tier well ahead of the older traps, at the same level', () => {
+test('endgame Hunter XP an hour: each tier well ahead of the older traps, at the same level', BALANCE, () => {
   // The older traps (crocodile, hornbill, qilin) lie far apart and reset fast,
   // so working them is mostly walking, and auto gather wanders off to other
   // traps nearby while they reset: only a real run can time that. A trap runs

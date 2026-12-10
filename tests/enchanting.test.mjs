@@ -48,6 +48,7 @@ import { bindHTML, glyphMark } from '../src/ui/enchantui.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 import { bigDps, hurtRate } from '../tools/balance/enchanting.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -488,7 +489,7 @@ test('glyphs show in the gear tooltip\'s data, the stat sheet and the gear compa
 
 // ---------------- XP parity ----------------
 
-test('XP an hour: Enchanting pays what the other making skills do at levels 30, 99, 200 and 500', () => {
+test('XP an hour: Enchanting pays what the other making skills do at levels 30, 99, 200 and 500', BALANCE, () => {
   // Measured as tools/balance/productionxp.mjs does, with everything in play.
   const was = [UNLOCKS.on, GATHER_FUN.on, FISH_SCHOOL.on, NODE_JACKPOT.on, LEVEL_HAUL.on];
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;
@@ -517,7 +518,7 @@ test('XP an hour: Enchanting pays what the other making skills do at levels 30, 
 
 // ---------------- Balance ----------------
 
-test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', () => {
+test('a full set of tier-appropriate glyphs is a clear but bounded gain (long-fight damage, and life lost in a pack)', BALANCE, () => {
   // A small slice of tools/balance/enchanting.mjs: one class, two levels.
   for (const L of [99, 300]) {
     const d0 = bigDps('swordsman', L, {}, 400), d1 = bigDps('swordsman', L, { glyphs: true }, 400);
@@ -620,12 +621,14 @@ test('the new kinds: each has a rune that exists, its own rune mix, plain words 
     mixes.add(mix);
     assert.ok(/^#[0-9a-f]{6}$/.test(K.color) && /^#[0-9a-f]{6}$/.test(K.hi) && K.what.length > 20);
     for (const T of GLYPH_TIERS) assert.ok(fxText(kind, T.power).length > 10, `${kind} ${T.n}: says what it does`);
-    for (const id of [...GLYPH_TIERS.slice(0, 6).map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.slice(0, 3).map((G) => charmId(kind, G.id))]) {
+    // Every tier and grade, the Empyrean glyph and charm too: they were vector
+    // stand-ins with their own rim until their stickers came (IC-63/IC-64, #921).
+    for (const id of [...GLYPH_TIERS.map((T) => glyphId(kind, T.t)), ...CHARM_GRADES.map((G) => charmId(kind, G.id))]) {
       assert.ok(existsSync(new URL(`../assets/icons/item-${id}.webp`, import.meta.url)), `${id}: its icon file`);
       assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`), `${id}: drawn from its sticker`);
     }
-    assert.match(itemIconSVG(glyphId(kind, 7)), /^<svg.*#a5dfe2/s, 'a distinct Empyrean glyph rim');
-    assert.match(itemIconSVG(charmId(kind, 'empyrean')), /^<svg.*#a5dfe2/s, 'a distinct Empyrean charm rim');
+    assert.notEqual(itemIconSVG(glyphId(kind, 7)), itemIconSVG(glyphId(kind, 6)), 'a distinct Empyrean glyph');
+    assert.notEqual(itemIconSVG(charmId(kind, 'empyrean')), itemIconSVG(charmId(kind, 'grand')), 'a distinct Empyrean charm');
   }
   // A two-rune kind takes half its runes (rounded up) of each.
   assert.deepEqual(kindRunes('gale', 25), [['air_rune', 13], ['water_rune', 13]]);

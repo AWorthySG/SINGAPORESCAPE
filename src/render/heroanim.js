@@ -721,16 +721,18 @@ Object.assign(CLIPS, {
   stab: swingClip({ w: 0.35, h: 0.43, wind: 0.3, swing: 1.2, reach: 5, lunge: 5, hop: 1, hold: 0.05, over: 0.06, arc: { kind: 'line', x0: 16, x1: 42, y: -12 } }),
   hook: swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, lunge: 4, hop: 1, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
-  briefcase_swing: smashClip({ w: 0.32, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
-  baton_swing: smashClip({ w: 0.27, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
-  spanner_swing: smashClip({ w: 0.36, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
-  wheel_turn: smashClip({ w: 0.33, h: 0.52, wind: 0.90, swing: 1.36, hold: 0.07 }),
+  // The everyday weapons hold their wind-up and strike in a flash like the rest:
+  // about 0.09 of the clip from the end of the wind-up (w) to the blow (h).
+  briefcase_swing: smashClip({ w: 0.46, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
+  baton_swing: smashClip({ w: 0.36, h: 0.45, wind: 0.7, swing: 1.3, hold: 0.06 }),
+  spanner_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.86, swing: 1.48, hold: 0.07 }),
+  wheel_turn: smashClip({ w: 0.43, h: 0.52, wind: 0.90, swing: 1.36, hold: 0.07 }),
   // The Property Agent: the signboard comes down like a gavel on a done deal.
-  sign_slam: smashClip({ w: 0.35, h: 0.53, wind: 0.88, swing: 1.42, hold: 0.07 }),
+  sign_slam: smashClip({ w: 0.44, h: 0.53, wind: 0.88, swing: 1.42, hold: 0.07 }),
   // The kettlebell: a deep hinge back, then a heavy swing that hangs at the top.
   kettlebell_swing: smashClip({ w: 0.42, h: 0.54, wind: 1.0, swing: 1.7, hold: 0.09 }),
-  shears_thrust: thrustClip({ draw: 0.27, hit: 0.43, reach: 10, hold: 0.04, lunge: 5, trail: { kind: 'line', x0: 26, x1: 54, y: -6 } }),
-  umbrella_sweep: swingClip({ w: 0.37, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
+  shears_thrust: thrustClip({ draw: 0.34, hit: 0.43, reach: 10, hold: 0.04, lunge: 5, trail: { kind: 'line', x0: 26, x1: 54, y: -6 } }),
+  umbrella_sweep: swingClip({ w: 0.44, h: 0.53, wind: 0.62, swing: 1.45, reach: 5, lunge: 3, arc: SLASH_ARC }),
   smash: smashClip({ w: 0.44, h: 0.54, wind: 1.1, swing: 2.0, hold: 0.08 }),
   smash_axe: smashClip({ w: 0.43, h: 0.53, wind: 1.0, swing: 1.8, reach: 3 }),
   // The two-handed sword: a big low wind-up, a wide sweep and the body turned right through it.

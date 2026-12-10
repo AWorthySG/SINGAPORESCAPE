@@ -160,6 +160,13 @@ import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
 import { bestTool, toolSpeed } from './tools.js';   // tiered gathering tools
+// Blows that reach past their target (volleys.js, shared with Equip best's estimate).
+import { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
+  SHORTBOW_FAN_SHARE, FISHER_SPLASH_TILES, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
+  LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes } from './volleys.js';
+export { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
+  SHORTBOW_FAN_SHARE, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
+  LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes };
 
 const GOLDEN_BANNER_GAP = 50;   // ticks (30s): golden hours opening within this share one banner
 const SAVE_SOON_GAP = 5;        // ticks (3s): the least time between two key-moment saves (see doTick)
@@ -268,13 +275,9 @@ export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 1000;
 const COIN_SKILL_MULT = 20;
 const PLAYER_STEP_MUL = 0.7;   // the player's base step time (see player.js)
 const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker than open ground
-export const DANCE_RICOCHET = 2;
 // Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
 const VOLLEY_MIN_BEATS = 0.05;
-export const RICOCHET_SHARE = 0.6;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
-// Thrown weapons that bounce on: extra foes and the share of the hit each takes.
-export const RICOCHET = { shuriken: { hits: 1, share: 0.6 }, chakram: { hits: 2, share: 0.45 } };
 // Sniper rifles fire only every 1.5s, but each round hits this many times as hard.
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
@@ -287,9 +290,6 @@ const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', '
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
-// Shortbows fire this many arrows a shot, each at this share of a full arrow's
-// damage: about half as much again as one arrow, for half the old reach.
-export const SHORTBOW_ARROWS = 3;
 // Wounds from blades: daggers poison, claws open bleeding wounds, and a censer's
 // spells set the foe they strike alight with holy fire. On a blow, `chance` to
 // add a stack dealing `share` of that hit on later attacks for `secs` seconds, up to
@@ -308,16 +308,6 @@ export const WOUNDS = {
 const woundDamage = (W, hit, share) => (W.exact ? hit * share : Math.max(1, Math.round(hit * share)));
 const WOUND_KINDS = Object.keys(WOUNDS);
 export const WOUND_BY_WEAPON = { dagger: 'poison', claws: 'bleed', censer: 'holyfire' };
-export const SHORTBOW_ARROW_DMG = 0.5;
-// Each spread also flings an extra arrow into up to SHORTBOW_FAN_FOES other foes
-// within SHORTBOW_FAN_TILES of the target, each at SHORTBOW_FAN_SHARE of a full
-// arrow; the target still takes the whole spread.
-export const SHORTBOW_FAN_TILES = 2;
-export const SHORTBOW_FAN_FOES = 2;
-export const SHORTBOW_FAN_SHARE = 0.3;
-const FISHER_SPLASH_TILES = 2;
-export const FISHER_SPLASH_FOES = 3;
-export const FISHER_SPLASH_SHARE = 0.4;
 // ...or this share of what killing the monster pays (3 XP per point of its
 // life), whichever is more, so dodging keeps pace with kill XP as you climb.
 export const DODGE_KILL_SHARE = 0.04;
@@ -349,18 +339,6 @@ const RIFLE_PIERCE_TILES = 10;
 // ...and the round's wake also catches anything within 1 tile to either side of
 // its path (and beside the target), not just monsters squarely on the line.
 const RIFLE_PIERCE_WIDTH = 1;
-// Longbow arrows pierce too (the owner: "give longbows some form of AoE in the
-// early game"): each shot carries on through its target into the monsters
-// lined up behind it (within LONGBOW_PIERCE_WIDTH tiles of the line, up to
-// LONGBOW_PIERCE_TILES past the target), each taking LONGBOW_PIERCE_SHARE of
-// the shot. 1 extra foe from the start, 2 from Ranged 40, 3 from Ranged 70.
-// Only other monsters are hit, so single-target and boss damage is unchanged.
-// Sized so a Ranger clears a pack noticeably quicker than it did, but no
-// quicker than a shortbow Archer (a half share made it the faster of the two).
-export const LONGBOW_PIERCE_SHARE = 0.3;
-export const LONGBOW_PIERCE_TILES = 3, LONGBOW_PIERCE_WIDTH = 1;
-export const LONGBOW_PIERCE_LEVELS = [1, 40, 70];
-export const longbowPierceFoes = (ranged) => LONGBOW_PIERCE_LEVELS.filter((l) => ranged >= l).length;
 const CHAMPION_STACK_MULT = 1;
 // Good and evil in combat (see karmaCombat). The bonus grows through the three
 // alignment tiers (Kind-hearted / Virtuous / Paragon, Mischievous / Wicked / Villain).
@@ -840,17 +818,19 @@ export class Game {
     installRegionalHunts(this);
     installTownAnnexes(this);
     installTownResidents(this, true);
-    // Natural trees fill the ground left by all the sites, including the
-    // expanded towns and their relocated neighbours and patrols.
-    if (isGeographic && wildTrees) growWildTrees(this);
-    installTrainingSites(this);
     moveRiverClayToBank(this.world);
-    // Finish new worksites on the settled map so saved wild trees keep their tiles.
+    placeSupplementalIslandTrades(this.world);
     placeEmpyreanArchive(this.world);
     placeSupplementalLandSites(this.world, this.npcs);
-    placeSupplementalIslandTrades(this.world);
     placeSupplementalWaterSites(this.world, TERRAIN.WATER);
     spaceGatheringNodes(this.world, this.npcs);
+    // The training sites search wide for their ground, so they come after the
+    // authored sites and keep their spacing from every one of them.
+    installTrainingSites(this);
+    // Natural trees fill the ground left by all the sites, including the
+    // expanded towns and their relocated neighbours and patrols. Last of all
+    // (wildtrees.js), so no site lands anywhere but where it would without them.
+    if (isGeographic && wildTrees) growWildTrees(this);
   }
 
   // ---------------- Lifecycle ----------------

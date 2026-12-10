@@ -81,30 +81,37 @@ test('holyfire: a rider sets a burn that ticks on later hits and pays Magic XP, 
   assert.equal(fire?.length, 1, 'one holy fire burning');
   assert.equal(fire[0].until, g.playMs + WOUNDS.holyfire.secs * 1000);
   const melee0 = g.skills.xp.attack + g.skills.xp.strength, magic0 = g.skills.xp.magic, hp0 = t.hp;   // (Defence and Hitpoints share in both)
+  // The struck foe swings back, and a hero who hits back would land a blow (and
+  // the burn with it): hold back, so only the clock runs.
+  g.player.autoRetaliate = false;
   g.update(1200);
-  assert.equal(t.hp, hp0);
+  assert.equal(t.hp, hp0, 'the clock alone burns nothing');
   g._damageFoeFromAttack(t, 1);
   assert.equal(hp0 - t.hp, 1 + Math.floor(fire[0].damage), 'burned once');
   assert.ok(g.skills.xp.magic > magic0, 'Magic XP');
   assert.equal(g.skills.xp.attack + g.skills.xp.strength, melee0, 'no Melee XP for holy fire');
 });
 
-test('lifeCost: paid in life on top of adrenaline, never at or under the floor (auto battle too)', () => withSkill({ id: 'test_oath', key: 'X', kind: 'buff', cost: 50, lifeCost: 0.15, buff: { dmg: 0.45 } }, (ab) => {
+// (Adrenaline went in December 2026: a life cost is now the skill's whole price.)
+test('lifeCost: paid in life, never at or under the floor (auto battle too)', () => withSkill({ id: 'test_oath', key: 'X', kind: 'buff', cost: 50, lifeCost: 0.15, buff: { dmg: 0.45 } }, (ab) => {
   const { g } = mk('wizard');
-  g.adrenaline = 100;
+  g.adrenaline = 0;
   g.player.hp = g.maxHp();
   const hp0 = g.player.hp;
-  assert.match(g.abilityCostText(ab), /50% adrenaline and 15% of your life/);
+  assert.equal(g.abilityCostText(ab), '15% of your life');
   g.activateAbility(ab.id);
   assert.equal(g.player.hp, hp0 - Math.floor(hp0 * 0.15), 'paid 15% of its life');
-  assert.equal(g.adrenaline, 50, 'and the adrenaline');
+  assert.ok(g.abilityActive(ab.id), 'with no adrenaline at all');
+  assert.equal(g.adrenaline, 0, 'and none spent');
   // At or under the floor it is refused, with a clear word why, and auto battle leaves it alone.
-  g.abilityCd = {}; g.adrenaline = 100; g.buff = null;
+  g.abilityCd = {}; g.stackBuffs = {};
   g.player.hp = Math.floor(g.maxHp() * LIFE_COST_FLOOR);
+  const hpLow = g.player.hp;
   assert.equal(g.canAffordAbility(ab), false);
   g.activateAbility(ab.id);
   assert.match(g.said.at(-1), /too hurt/);
-  assert.equal(g.adrenaline, 100, 'nothing paid');
+  assert.equal(g.player.hp, hpLow, 'nothing paid');
+  assert.ok(!g.abilityActive(ab.id), 'and no buff');
   g.currentAbilities = () => [ab];
   assert.equal(g._autoAbility(() => true), false, 'auto battle never pays life it can\'t spare');
   // A cost never kills: you keep 1 life.

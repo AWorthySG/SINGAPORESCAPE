@@ -19,6 +19,7 @@ import { MAX_REFINE } from '../src/game/refine.js';
 import { pickGain } from '../src/game/bestpick.js';
 import { xpForLevel } from '../src/data/xp.js';
 
+import { BALANCE } from './balance-gate.mjs';
 const FIGHT = ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance'];
 const power = (it) => FIGHT.reduce((t, k) => t + (it.equip.bonuses[k] || 0), 0);
 const eternalOf = (type) => Object.values(ITEMS).filter((it) => it.equip?.weaponType === type && !it.signature && !it.tool && /^eternal_/.test(it.id));
@@ -115,7 +116,7 @@ test('top signature weapons: their multiplier is built on the Mythic quality ste
   }
 });
 
-test('every class: a plain top signature weapon beats a Mythic eternal one, and keeps 15% at equal quality, at any upgrade', () => {
+test('every class: a plain top signature weapon beats a Mythic eternal one, and keeps 15% at equal quality, at any upgrade', BALANCE, () => {
   for (const c of CLASSES) {
     const sigs = topSigsOf(c.id), eternals = eternalFor(c.weapon);
     assert.ok(sigs.length, `${c.name} has a top signature weapon`);
@@ -145,6 +146,8 @@ test('Equip best swaps a Mythic eternal weapon for a plain top signature one, an
     const c = CLASSES.find((x) => x.id === cls), et = eternalFor(c.weapon)[0].id, sig = topSigsOf(cls)[0].id;
     g.equipment.set('weapon', et, 'mythic');
     g.inventory.add(sig, 1);
+    // Equip best plans for 'general', which only takes up a staff you can cast with.
+    if (cls === 'wizard') { g.inventory.add('air_rune', 100); g.inventory.add('mind_rune', 100); }
     const p = pickGain(g, g.inventory.slots.find((s) => s?.id === sig));
     assert.ok(p && p.rank > 0, `${cls}: the plain ${sig} is an upgrade on a Mythic ${et}`);
     g.equipBest();

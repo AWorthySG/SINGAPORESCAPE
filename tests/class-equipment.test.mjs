@@ -95,17 +95,19 @@ test('off-class gear is visible in Compare and skipped by automatic gear actions
 });
 
 test('Dance class equipment requires Agility in equipment checks and comparisons', () => {
-  for (const classId of ['dancer', 'delivery_rider']) {
+  // The Delivery Rider fights in melee now (#858), so its piece asks for Attack instead.
+  for (const [classId, skill] of [['dancer', 'agility'], ['delivery_rider', 'attack']]) {
     const g = hero(classId), id = `class_gear_${classId}`;
-    level(g, 'agility', 59);
+    level(g, skill, 59);
     level(g, 'ranged', 80);
     assert.ok(!g._canEquipNow(id));
     assert.ok(!gearComparison(g, id).ready);
-    level(g, 'agility', 60);
+    level(g, skill, 60);
     assert.ok(g._canEquipNow(id));
     assert.ok(gearComparison(g, id).ready);
-    assert.ok(getItem(id).equip.bonuses.dance > 0);
   }
+  assert.ok(getItem('class_gear_dancer').equip.bonuses.dance > 0);
+  assert.ok(!getItem('class_gear_delivery_rider').equip.bonuses.dance, 'no Dance bonus for a melee class');
 });
 
 test('bosses roll one own-class piece, and the Codex and Collection Log agree', () => {
@@ -165,7 +167,10 @@ test('the Eclipse Archivist drops its staff and the six professions have starter
       const entry = g.collection.entries(page).find((item) => item.id === id);
       assert.ok(entry && g.collection.has(page, entry), 'off-class signatures count in the Collection log');
       g.kills[boss] = 1;
-      assert.equal(codexEntry(g, boss).signature.classId, classId);
+      // A starter boss drops several professions' weapons now: the Codex shows
+      // its first as the signature and the rest beside it.
+      const codex = codexEntry(g, boss);
+      assert.ok([codex.signature, ...(codex.ascended || [])].some((s) => s.item === id && s.classId === classId), `${boss}: ${id}`);
       assert.ok(itemSources(id).some((s) => s.signature && s.npcId === boss && !s.classId));
     }
   } finally { Math.random = previous; }

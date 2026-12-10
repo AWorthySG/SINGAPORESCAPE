@@ -28,7 +28,7 @@ import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import {
   DANCE_RICOCHET, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, RICOCHET, RICOCHET_SHARE,
   SHORTBOW_ARROW_DMG, SHORTBOW_ARROWS, SHORTBOW_FAN_FOES, SHORTBOW_FAN_SHARE, longbowPierceFoes,
-} from './game.js';
+} from './volleys.js';
 import { Equipment, EQUIP_SLOTS, canDualPair, canDualWield, offhandBlocked } from './equipment.js';
 import { maxHitNow, critNow, currentSpell } from './statsheet.js';
 import { glyphMod } from './enchanting.js';

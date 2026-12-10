@@ -557,7 +557,7 @@ function quake(game, blow, power) {
     if (!n.alive || !n.attackable || n.ally || n.temporary || n.hp <= 0) continue;
     if (chebyshev(n.x, n.y, p.x, p.y) > F.tiles || game._aoeSpares?.(n)) continue;
     const d = Math.min(n.hp, Math.max(1, Math.round(blow * F.share * power / (n.def?.hpScale || 1))));
-    quietHit(n, d);
+    n.takeDamage(d);
     game.addHitsplat?.(n, d, { tint: col, aoe: true });
     if (!n.def?.boss) {
       n.windup = 0;

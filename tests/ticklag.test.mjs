@@ -234,7 +234,8 @@ test('a folded chat draws nothing, and shows the very same lines when it opens',
 
 test('consecutive identical log events share one counter, even across draws or a fold', async () => {
   await withDom(async ({ box, log, made }) => {
-    const ui = chatUi(null, log);
+    // Each event is stamped with the play clock (activitylog.js), the only thing asked of the game.
+    const ui = chatUi({ playMs: 0 }, log);
     const text = 'A big catch! You haul in two anchovy.';
     ui.addChat(text);
     ui.addChat(text);
@@ -261,7 +262,7 @@ test('consecutive identical log events share one counter, even across draws or a
 
 test('reading earlier log entries keeps the scroll position until Latest', async () => {
   await withDom(async ({ log }) => {
-    const ui = chatUi(null, log);
+    const ui = chatUi({ playMs: 0 }, log);
     ui._chatFollowing = false;
     log.scrollTop = 35;
     ui.addChat('A new entry');

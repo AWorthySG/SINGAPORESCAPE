@@ -57,6 +57,7 @@ test('in play, a high-level miner gets about the bonus share more ore from the s
   const ore = (lvl, on) => {
     LEVEL_HAUL.on = on; setHaulRand(mulberry32(11));
     const g = newGame();
+    g.jobClass = null;   // no class's gathering perk: a melee class's extra swings would thin the haul's share
     g.skills.xp.mining = xpForLevel(lvl);
     const rock = g.world.objects.find((o) => o.objId === 'copper_rock' && !o.depleted);
     for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const x = rock.x + dx, y = rock.y + dy; if (!g.world.isBlocked(x, y) && !g.world.objectAt(x, y)) { g.player.x = g.player.tx = x; g.player.y = g.player.ty = y; break; } }
@@ -64,7 +65,10 @@ test('in play, a high-level miner gets about the bonus share more ore from the s
     rock.oresLeft = 1e9;   // never runs dry, so only the haul counts
     const n0 = g.inventory.count('copper_ore');
     g.defaultObjectAction(rock);
-    for (let i = 0; i < 400; i++) { g.update(600); if (!g.player.action) g.defaultObjectAction(rock); }
+    // 2000 ticks: over 400 the share swung a couple of points either side of its
+    // mean (about 26% more, a rich seam's doubles thinning the haul's 40%), and
+    // an unrelated change to the dice once took it under the bar.
+    for (let i = 0; i < 2000; i++) { g.update(600); if (!g.player.action) g.defaultObjectAction(rock); }
     return g.inventory.count('copper_ore') - n0;
   };
   const off = ore(200, false), on = ore(200, true);

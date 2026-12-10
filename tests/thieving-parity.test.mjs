@@ -20,6 +20,7 @@ import { LANDMARKS, COLLECTOR_PIECES, MARKET_GOODS } from '../src/data/economy.j
 import { bestThieving, gatherAverage } from '../tools/balance/thieving.mjs';
 import { gatherCoins, hawkerCoins, SELL_SHARE } from '../tools/balance/coins.mjs';
 
+import { BALANCE } from './balance-gate.mjs';
 const inPlay = () => { UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true; };   // (seed.mjs puts them back)
 const TICKS = 1500;
 const hours = new Map();   // level -> Thieving's best source an hour, measured once for the tests below
@@ -28,7 +29,7 @@ function thievingHour(L) {
   return hours.get(L);
 }
 
-test('Thieving\'s best source pays about the gathering average an hour, at levels 1, 10, 30, 60, 99, 200 and 500', () => {
+test('Thieving\'s best source pays about the gathering average an hour, at levels 1, 10, 30, 60, 99, 200 and 500', BALANCE, () => {
   inPlay();
   for (const L of [1, 10, 30, 60, 99, 200, 500]) {
     const best = thievingHour(L), avg = gatherAverage(L, SEED);
@@ -38,7 +39,7 @@ test('Thieving\'s best source pays about the gathering average an hour, at level
   }
 });
 
-test('Thieving\'s coins an hour lead every other way of earning them, at levels 30, 99, 200 and 500', () => {
+test('Thieving\'s coins an hour lead every other way of earning them, at levels 30, 99, 200 and 500', BALANCE, () => {
   inPlay();
   for (const L of [30, 99, 200, 500]) {
     const th = thievingHour(L);

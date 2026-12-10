@@ -49,6 +49,9 @@ export const BOSS_CAST_ART = ['cast-glow', 'cast-glow_full', 'cast-interrupt', '
 // The Zealot's censer chain (censerSwing.js), at the rig's own 6 px a unit: a
 // face-on link, an edge-on link, a four-link segment and the swivel hook.
 export const CENSER_CHAIN_ART = ['censer-link', 'censer-link_edge', 'censer-chain', 'censer-hook'];
+// The painted firework bursts (FX-3), one opening where each shell breaks.
+// festivalfx.js loads them itself, the first time a show starts.
+export const FIREWORK_ART = [1, 2, 3, 4, 5, 6].map((i) => `firework-${i}`);
 
 /** Every file name (without .webp) in assets/fx/, for the lock-step test. */
 export const fxArt = () => new Set([
@@ -56,7 +59,7 @@ export const fxArt = () => new Set([
   ...CRITTER_LOOPS.flatMap((k) => [0, 1, 2, 3].map((i) => `critter-${k}-${i}`)), ...PARTICLE_LOOPS.flatMap((k) => [0, 1, 2, 3].map((i) => `particle-${k}-${i}`)),
   ...PIECES.flatMap((p) => [`banner-${p}`, `plaque-${p}`]), 'banner-crest', ...REGION_BADGES.map(badgeKey),
   ...EFFECT_ART.map((k) => `fx-${k}`), ...HAZARD_ART.map((k) => `fx-hazard-${k}`), ...BOSS_CAST_ART.map((k) => `fx-${k}`),
-  ...CENSER_CHAIN_ART,
+  ...CENSER_CHAIN_ART, ...FIREWORK_ART,
 ]);
 
 /**
@@ -117,9 +120,9 @@ export const BOSS_FX_RANGE = 18;
 
 /** Start loading every picture now, so the first title card or region banner
  *  doesn't fall back to its plain version while its art downloads. The boss
- *  effects are left for preloadBossFx. */
+ *  effects are left for preloadBossFx, and the fireworks for their first show. */
 export function preloadFx() {
-  const later = new Set(bossFxArt());
+  const later = new Set([...bossFxArt(), ...FIREWORK_ART]);
   for (const k of fxArt()) if (!later.has(k)) fxImage(k);
 }
 

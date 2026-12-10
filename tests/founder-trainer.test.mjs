@@ -2,7 +2,8 @@
 // signature weapons and life skills like the other professions, and the
 // mechanics behind the jokes (pitch-deck slides, Hockey-Stick Growth, Pivot,
 // Series A, Feel the Burn, Protein Shake, No Pain No Gain and the asides).
-import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { seedRandom } from './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { xpForLevel } from '../src/data/xp.js';
 // The game first: it settles an import cycle (salvage.js / compendium.js) that
 // otherwise trips when a data module is the first thing loaded.
 import { Game } from '../src/game/game.js';
@@ -126,7 +127,7 @@ test('Pivot: a sidestep the founder always meant to do, and Series A dilutes the
   side.target = g.player;
   g.player.action = { type: 'attack', npc: target };
   g.activateAbility('pivot');
-  assert.equal(g.buff?.id, 'pivot');
+  assert.ok(g.abilityActive('pivot'), 'the sidestep is up (every skill buff runs side by side now)');
   assert.ok(g.buffMod('dodge') >= 0.35);
   assert.ok(texts.includes('Totally planned'));
   assert.match(ABILITY_BY_ID.pivot.desc, /always meant to do this/);
@@ -197,14 +198,14 @@ test('No Pain, No Gain: more damage the more hurt the Trainer is, once it unlock
   assert.ok(!classPassiveMods('personal_trainer', 99).hurt);
   assert.ok(classPassiveMods('personal_trainer', 100).hurt > 0);
   const hit = (life) => {
+    seedRandom();   // the same dice for both hits, so only life differs
     const g = fresh('personal_trainer'), target = dummy(g);
     g.npcs = [target];
-    g.skills.xp.attack = 2e6;   // well past level 100
+    g.skills.xp.attack = xpForLevel(120);   // well past level 100 (2e6 XP is only level 80 on today's curve)
     g.player.hp = Math.max(1, Math.round(g.maxHp() * life));
     g.doPlayerAttack(target);
     return target.maxHp - target.hp;
   };
-  // The seeded rolls repeat between the two fresh games, so only life differs.
   assert.ok(hit(0.1) > hit(1), 'a hurt Trainer hits harder');
 });
 

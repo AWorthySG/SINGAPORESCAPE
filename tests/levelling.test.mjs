@@ -14,6 +14,7 @@ import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { chebyshev } from '../src/core/utils.js';
 import { feedXp, FEED_CAP } from '../src/game/materials.js';
 
+import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -103,7 +104,7 @@ test('agility: a lap run in the world walks from obstacle to obstacle, and 9999 
 
 test('thieving: townsfolk give more XP up to 99 and starting stalls out-earn pockets', () => {
   const g = newGame();
-  const npc = { def: { role: 'townsfolk' }, name: 'Uncle' };
+  const npc = { def: { role: 'townsfolk' }, name: 'Uncle', alive: true };   // (only the living have pockets to pick)
   for (const [lvl, base] of [[1, 11], [50, 73], [99, 134], [1000, 134]]) {
     setLevel(g, 'thieving', lvl);
     const want = base * XP_RATE * LIFE_XP_BOOST * pastCapXpMult(lvl) * thievingXpMult(lvl);   // (times Thieving's multiple: thieving.js)
@@ -202,7 +203,7 @@ test('mining: granite < mithril < adamantite < runite < obsidian, an hour at lev
   }
 });
 
-test('hunter: crocodile < hornbill < qilin an hour', () => {
+test('hunter: crocodile < hornbill < qilin an hour', BALANCE, () => {
   let prev = 0;
   for (const id of ['crocodile_trap', 'hornbill_nest', 'qilin_trail']) {
     const r = gatherRate('hunter', id, 200, 3000);

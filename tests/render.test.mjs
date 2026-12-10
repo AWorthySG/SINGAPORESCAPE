@@ -838,7 +838,8 @@ test('each additional signature weapon and champion accessory uses dedicated loo
   const fingerprints = new Set();
   for (const id of ids) {
     const path = `assets/icons/item-${id}.webp`;
-    assert.equal(itemArtSrc(id), path);
+    // Repainted stickers load with a ?v= revision; the file is still their own.
+    assert.equal(itemArtSrc(id).split('?')[0], path);
     assert.ok(itemIconSVG(id, 32).includes(path));
     const picture = readFileSync(new URL(`../${path}`, import.meta.url));
     assert.equal(picture.toString('ascii', 8, 12), 'WEBP');
@@ -877,7 +878,10 @@ test('rod icons distinguish fishing tools from combat gear without changing thei
       const html = lazyIcon(itemIconSVG(id));
       assert.deepEqual(html.match(/rod-role-\w+/g), [`rod-role-${role}`], id);
       assert.ok(html.includes('<img loading="lazy" decoding="async"'), id);
-      assert.equal(itemArtSrc(id), `assets/icons/item-${id}.webp`, id);
+      // Its own sticker, or the one it names to borrow until its own is painted (the Rhu surf rod).
+      const own = `assets/icons/item-${id}.webp`, borrowed = ITEMS[id].artFrom && `assets/icons/item-${ITEMS[id].artFrom[0]}.webp`;
+      assert.ok([own, borrowed].includes(itemArtSrc(id)), id);
+      assert.ok(html.includes(`src="${itemArtSrc(id)}"`), id);
     }
   }
   for (const id of ['harpoon', 'bronze_crossbow', 'bronze_tackle_box']) {
@@ -1550,9 +1554,11 @@ test('December batch 16 BR2: the Abyssal Oarfish boss moves on its own parts', a
   assert.equal(rig.parts.limb.alt, 'limb_strike', 'its fin strikes');
   assert.ok(rig.body && rig.ground > 0.9 && rig.ground < 1, 'the eel body bobs as a whole and stands on its foot line');
   assert.ok(rig.body(1000, {}).dy !== rig.body(1400, {}).dy, 'it bobs while it idles');
-  // The starter and wildlife bosses use animated paintings without bespoke parts.
+  // The starter (BS-02) and wildlife (BS-03) bosses got their own parts in the
+  // December deliveries, so now every boss moves on a boss rig.
+  for (const b of [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]) assert.equal(rigKind(b), 'boss', `${b} moves on its own parts`);
   const bare = ALL_BOSS_IDS.filter((b) => rigKind(b) !== 'boss');
-  assert.deepEqual(bare, [...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]);
+  assert.deepEqual(bare, []);
 });
 
 test('December batch 14 species rigs (RS251-RS260): every part ships, on the sheet canvas, standing on the still\'s foot line', async () => {

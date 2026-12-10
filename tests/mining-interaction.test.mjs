@@ -16,6 +16,8 @@ test('a depleted rock cannot hide a mineable rock from Interact', () => {
     playerTile: () => ({ x: 0, y: 0 }),
     attackRange: () => 1,
     nearbyNpcs: () => [],
+    // Nothing has been tapped, so Interact looks round the hero.
+    selectedWorldTarget: Game.prototype.selectedWorldTarget,
   };
   assert.equal(Game.prototype._findInteract.call(game).ref, next);
   rock.depleted = false;

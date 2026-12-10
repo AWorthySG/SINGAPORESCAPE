@@ -345,6 +345,11 @@ test('terrain chunks meet on a device pixel at a fractional ground scale', async
     game: { world: { width: 64, height: 64 } },
     terrainCanvas: { chunks: new Map() },
     _chunk: () => ({}),
+    // After drawing, the renderer warms chunks ahead (the MRT stop you are
+    // considering, the walk ahead, then the ring round the view).
+    _warmMrtTile: () => null,
+    _lookAhead: () => [],
+    _polishChunk: () => true,
   }, span - 55.27, span - 51.11, 200, 200);
   assert.equal(drawn.length, 4);
   const [[x, y, width, height], [right], [, bottom]] = drawn;

@@ -195,7 +195,8 @@ test('the phone sheet opens the Bag, worn gear and Skills at full height', () =>
   assert.match(css, /#sidepanel:not\(\.collapsed\) #panel-collapse \{ width: 44px; height: 44px; \}/, 'the sheet has a full-sized close button');
   assert.match(css, /#sidepanel\.sheet-full:not\(\.collapsed\):has\(\[data-view="inventory"\]:not\(\.hidden\)\) \{ height: auto; \}/, 'the Bag fits its contents');
   const html = read('index.html');
-  assert.match(html, /data-view="inventory">\s*<div id="inventory-bar">[\s\S]*?id="inv-search"[\s\S]*?id="inv-filter"/);
+  // (The bar shares the panels' search-bar styling, class "panel-tools".)
+  assert.match(html, /data-view="inventory">\s*<div id="inventory-bar"[^>]*>[\s\S]*?id="inv-search"[\s\S]*?id="inv-filter"/);
 });
 
 test('Bag search and categories compose while keeping the original slot actions', () => {

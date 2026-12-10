@@ -238,14 +238,16 @@ test('the quick bar works its Eat slot out once per burst of bag changes', () =>
 test('the folded log previews the latest loot in a burst, checked once', async () => {
   const on = {};
   const game = { bus: { on: (ev, fn) => { (on[ev] ||= []).push(fn); } } };
-  const hud = new CompactHud({ game, _coalesce: UI.prototype._coalesce });
+  // (A still clock: the burst all lands within one preview's time.)
+  const hud = new CompactHud({ game, _coalesce: UI.prototype._coalesce }, { clock: () => 0 });
   let ticks = 0;
   hud.tick = () => { ticks++; };
   on.chat[0]({ text: 'You loot: a Rune scimitar.', cls: 'level' });
   on.chat[0]({ text: 'You pick up 2 x Logs.', cls: 'game' });
   on.chat[0]({ text: 'You hit 12.', cls: 'combat' });
   on.chat[0]({ text: 'Kill streak 5!', cls: 'level' });
-  assert.equal(hud._lootText, 'Loot · 2 x Logs');
+  // Several pickups in one burst are previewed as a count (the HUD simplification, #837).
+  assert.equal(hud._lootText, 'Loot · 2 pickups');
   assert.equal(ticks, 0, 'the HUD waits until the burst is over');
   await microtasks();
   assert.equal(ticks, 1);
@@ -254,7 +256,8 @@ test('the folded log previews the latest loot in a burst, checked once', async (
 test('the region labels are rewritten only when the place changes', () => {
   let writes = 0;
   const label = { classList: { toggle() {} } };
-  Object.defineProperty(label, 'innerHTML', { set() { writes++; } });
+  // The label is plain text now (the HUD simplification, #837), so count its text writes.
+  Object.defineProperty(label, 'textContent', { set() { writes++; } });
   const ui = { el: { region: label, minimapRegion: { classList: { toggle() {} } } } };
   for (let i = 0; i < 5; i++) UI.prototype.setRegion.call(ui, 'Kampong Glam', 0);
   assert.equal(writes, 1, 'every tick asks; the first one writes');
