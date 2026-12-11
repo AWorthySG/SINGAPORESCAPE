@@ -65,7 +65,7 @@ import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
 import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
-import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
+import { hasMrtFareAndClearance, legalMrtDeparture, MAP_ROUTE_SEARCH_LIMIT, planTravel, travelFare } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
 import { bossLairs, bossTrackTick } from './bossfinder.js';
@@ -123,6 +123,7 @@ import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
+import { recordTrophyClear } from './bossexchange.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -2405,8 +2406,9 @@ export class Game {
     return planTravel(this, objects, { range: 1, walkLimit });
   }
 
-  travelToTile(tile, destination = null) {
-    return this.walkToFar(destination ? { ...tile, label: destination.label, boss: destination.boss } : tile);
+  travelToTile(tile, destination = null, confirmedFare) {
+    return this.walkToFar(destination ? { ...tile, label: destination.label, boss: destination.boss } : tile,
+      confirmedFare, confirmedFare !== undefined);
   }
 
   /** One-shot action: approach, then fire `onArrive` and clear. */
@@ -4964,6 +4966,7 @@ export class Game {
     if (this.killStreak > 1 && this.killStreak % 5 === 0) this.msg(`Kill streak ${this.killStreak}! Combat XP +${Math.round(Math.min(STREAK_MAX_BONUS, this.killStreak * STREAK_XP_PER_KILL) * 100)}%.`, 'level');
     this.bus.emit('xpbonus');
     this.kills[npc.npcId] = (this.kills[npc.npcId] || 0) + 1;
+    if (npc.def.boss) recordTrophyClear(this, npc);
     if (npc.npcId === 'rat') updateFirstJourney(this);
     if (!byAlly) { this._gainAdrenaline(this._adrenTrait('kill')); Bless.faithGain(this, 'kill'); }   // kill adrenaline (Gladiators, Berserkers, Sorcerers), and Faith
     // The Holy path: each of your kills heals you a little.
@@ -7633,15 +7636,23 @@ export class Game {
   }
 
   /** The world map snaps a blocked destination to a nearby dry tile. */
-  walkToFar(tile) {
+  walkToFar(tile, fareLimit = Infinity, confirming = false) {
     if (!this.player.alive) return false;
-    this._autoLife = null; this.autoGatherBest = null;
     const t = this._nearestFree(tile.x, tile.y);
-    const trip = t && planTravel(this, [t]);
+    const trip = t && planTravel(this, [t], { fare: fareLimit >= MRT_FARE, details: confirming,
+      maxNodes: Number.isFinite(fareLimit) && confirming ? MAP_ROUTE_SEARCH_LIMIT : undefined });
+    if (confirming && (!trip || travelFare(trip.legs) !== fareLimit)) {
+      this.msg('The route has changed. Preview it again before travelling.', 'system');
+      return false;
+    }
+    this._autoLife = null; this.autoGatherBest = null;
+    // Walking to a boarding tile does not spend the fare. A ride taken here
+    // uses the authorization, so later re-plans cannot add another paid leg.
+    const remainingFare = trip?.st && !trip.boarding ? fareLimit - MRT_FARE : fareLimit;
     const ok = this._followTravel(trip, (path) => {
       if (path.length) this.msg('You set off across the island.', 'system');
       return this._startWalk(path);
-    }, () => this.walkToFar(tile), { label: tile.label || tile.name, boss: tile.boss });
+    }, () => this.walkToFar(tile, remainingFare), { label: tile.label || tile.name, boss: tile.boss });
     if (ok && !this._autoTrip) {
       if (tile.label) rememberDestination(this, tile);
     }

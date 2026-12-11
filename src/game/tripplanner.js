@@ -1,5 +1,5 @@
 import { MRT_FARE } from '../data/transport.js';
-import { planTravel } from './travel.js';
+import { MAP_ROUTE_SEARCH_LIMIT, planTravel, travelFare } from './travel.js';
 
 export const TRIP_LIMIT = 8;
 
@@ -36,9 +36,26 @@ export function previewTrip(game) {
     const trip = target && planTravel(game, [target], { from, fare: coins >= MRT_FARE, details: true });
     if (!trip) { from = null; return null; }
     from = target;
-    coins -= trip.legs.filter(({ kind }) => kind === 'mrt').length * MRT_FARE;
+    coins -= travelFare(trip.legs);
     return trip.legs;
   });
+}
+
+/** Use the same itinerary as the trip planner, with a bounded map search. */
+export function previewMapTravel(game, point) {
+  if (!point || !game.player.alive) return [];
+  const target = game._nearestFree(point.x, point.y);
+  if (!target) return [];
+  const search = { details: true, maxNodes: MAP_ROUTE_SEARCH_LIMIT };
+  const trip = planTravel(game, [target], search);
+  if (!trip) return [];
+  const fare = travelFare(trip.legs);
+  const options = [{ legs: trip.legs, fare }];
+  if (fare) {
+    const free = planTravel(game, [target], { ...search, fare: false });
+    if (free) options.push({ legs: free.legs, fare: 0 });
+  }
+  return options;
 }
 
 export function goTripStop(game, index) {

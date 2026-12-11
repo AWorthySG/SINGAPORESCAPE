@@ -322,6 +322,33 @@
   white-space: normal;
 }
 #game-root #modal-body .wm-route-actions .wm-go[hidden] { display: none; }
+#game-root #modal-body .wm-travel-preview {
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 12px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+}
+#game-root #modal-body .wm-travel-preview:focus-visible {
+  outline: 3px solid var(--mg-petrol);
+  outline-offset: 2px;
+}
+#game-root #modal-body .wm-travel-option {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding-block: 8px;
+  border-top: 1px solid var(--mg-line);
+}
+#game-root #modal-body .wm-travel-option > p {
+  margin: 0;
+  color: var(--mg-muted);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .wm-route-actions .wm-preview-cancel { background: var(--mg-cream); }
 #game-root #modal-body .wm-route-actions .wm-go.ride::before {
   content: "";
   flex: none;

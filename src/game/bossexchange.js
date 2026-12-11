@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { EQUIP_SLOTS } from './equipment.js';
 
 export const TROPHY_COST = 3;
+export const TROPHY_CLEARS_PER_CREDIT = 15;
 
 let pools;
 export function trophyPool(boss) {
@@ -24,6 +25,8 @@ export function readTrophyExchange(data) {
     const credit = Number.isSafeInteger(state?.credit) ? Math.max(0, state.credit) : 0;
     const target = pool.includes(state?.target) ? state.target : pool[0];
     out[boss] = { credit, target };
+    const clears = state?.huntClears;
+    if (Number.isSafeInteger(clears) && clears > 0 && clears < TROPHY_CLEARS_PER_CREDIT) out[boss].huntClears = clears;
   }
   return out;
 }
@@ -33,6 +36,32 @@ export function trophyState(game, boss) {
   if (!pool.length || !(game.kills?.[boss] > 0)) return null;
   const all = game.trophyExchange ??= {};
   return all[boss] ??= { credit: 0, target: pool[0] };
+}
+
+export function trophyHuntProgress(state) {
+  const goal = TROPHY_COST * TROPHY_CLEARS_PER_CREDIT;
+  const clears = state.huntClears || 0;
+  const progress = Math.min(goal, state.credit * TROPHY_CLEARS_PER_CREDIT + clears);
+  return { goal, progress, remaining: goal - progress, nextCredit: TROPHY_CLEARS_PER_CREDIT - clears };
+}
+
+/** Only the real, persistent overworld spawn can move its own exchange forward. */
+export function recordTrophyClear(game, npc) {
+  if (!npc.alive || !npc.def?.boss || !npc.def.attackable || npc.ally
+    || npc.worldBoss || npc.def.worldBoss || npc.wave || npc.def.wave || npc.temporary || npc.rqFoe) return false;
+  const boss = npc.npcId;
+  if (!game.world.npcSpawns.some((spawn) => spawn.npcId === boss && spawn.x === npc.spawnX && spawn.y === npc.spawnY)) return false;
+  const state = trophyState(game, boss);
+  if (!state || state.credit >= Number.MAX_SAFE_INTEGER) return false;
+  state.huntClears = (state.huntClears || 0) + 1;
+  if (state.huntClears >= TROPHY_CLEARS_PER_CREDIT) {
+    delete state.huntClears;
+    state.credit++;
+    if (state.credit === TROPHY_COST) game.msg(`${getNpc(boss).name}: your chosen trophy is ready in the Collection log.`, 'level');
+  }
+  game.saveSoon = true;
+  game.bus.emit('trophyExchange', boss);
+  return true;
 }
 
 export function spareTrophies(game, id) {
@@ -52,19 +81,30 @@ export function selectTrophy(game, boss, id) {
 export function turnInTrophy(game, boss, id) {
   const state = trophyState(game, boss);
   if (!state || !trophyPool(boss).includes(id) || !spareTrophies(game, id) || state.credit >= Number.MAX_SAFE_INTEGER) return false;
-  if (game.inventory.remove(id, 1) !== 1) return false;
-  state.credit++;
-  game.saveSoon = true;
-  return true;
+  const bag = game.inventory, held = bag.hold();
+  try {
+    if (bag.remove(id, 1) !== 1) return false;
+    state.credit++;
+    game.saveSoon = true;
+    return true;
+  } finally {
+    if (held) bag.release();
+  }
 }
 
 export function claimTrophy(game, boss) {
   const state = trophyState(game, boss);
-  if (!state || state.credit < TROPHY_COST || !trophyPool(boss).includes(state.target)
-    || game.inventory.canAdd(state.target, 1) < 1) return false;
-  if (game.inventory.add(state.target, 1) !== 1) return false;
-  state.credit -= TROPHY_COST;
-  game.collection?.record(`boss:${boss}`, state.target, 1);
-  game.saveSoon = true;
-  return true;
+  if (!state || state.credit < TROPHY_COST) return false;
+  const target = state.target, bag = game.inventory;
+  if (!trophyPool(boss).includes(target) || bag.canAdd(target, 1) < 1) return false;
+  const held = bag.hold();
+  try {
+    if (bag.add(target, 1) !== 1) return false;
+    state.credit -= TROPHY_COST;
+    game.saveSoon = true;
+    game.collection?.record(`boss:${boss}`, target, 1);
+    return true;
+  } finally {
+    if (held) bag.release();
+  }
 }

@@ -1,11 +1,15 @@
 import { requestGameFrame } from '../core/loop-controller.js';
 import { destinationKey, setFavourite } from '../game/destinations.js';
+import { previewMapTravel } from '../game/tripplanner.js';
+import { MRT_FARE } from '../data/transport.js';
 
 const pendingRoutes = new WeakMap();
+const openPreviews = new WeakMap();
+const routeWindow = (status) => status.closest('#modal-body') || status.parentElement;
 
 /** Let the route status paint before running the existing synchronous search. */
-export function showRouteRequest(status, start) {
-  const windowBody = status.closest('#modal-body') || status.parentElement;
+function scheduleRoute(status, runSearch) {
+  const windowBody = routeWindow(status);
   const previous = pendingRoutes.get(windowBody);
   if (previous && previous.status !== status) previous.status.hidden = true;
   const request = { status };
@@ -16,12 +20,18 @@ export function showRouteRequest(status, start) {
     if (pendingRoutes.get(windowBody) !== request) return;
     pendingRoutes.delete(windowBody);
     if (!status.isConnected || status.hidden || status.closest('#modal-overlay.hidden')) return;
-    const started = start();
-    status.hidden = !!started;
-    status.textContent = started ? '' : 'Could not start travel. See the log for details.';
+    runSearch();
   };
   if (typeof requestAnimationFrame === 'function') requestGameFrame(() => requestGameFrame(run));
   else run();
+}
+
+export function showRouteRequest(status, start) {
+  scheduleRoute(status, () => {
+    const started = start();
+    status.hidden = !!started;
+    status.textContent = started ? '' : 'Could not start travel. See the log for details.';
+  });
 }
 
 function button(text, action) {
@@ -29,6 +39,86 @@ function button(text, action) {
   control.type = 'button'; control.textContent = text;
   control.className = 'wm-go'; control.onclick = action;
   return control;
+}
+
+const describeTravelLegs = (legs) => legs.map((leg) => leg.kind === 'walk'
+  ? `Walk ${leg.tiles} ${leg.tiles === 1 ? 'tile' : 'tiles'}`
+  : leg.kind === 'mrt' ? `MRT to ${leg.name} (${MRT_FARE} coins)` : `Ferry to ${leg.name}`).join(' → ') || 'Already here';
+
+export function clearMapTravelPreview(status) {
+  const windowBody = routeWindow(status);
+  const preview = openPreviews.get(windowBody);
+  if (preview) {
+    preview.panel.remove();
+    preview.status.hidden = true;
+    openPreviews.delete(windowBody);
+  }
+  const pending = pendingRoutes.get(windowBody);
+  if (pending) {
+    pending.status.hidden = true;
+    pendingRoutes.delete(windowBody);
+  }
+  status.hidden = true;
+  status.textContent = '';
+}
+
+export function showMapTravelPreview(status, game, target, confirm, trigger) {
+  clearMapTravelPreview(status);
+  scheduleRoute(status, () => {
+    const routes = previewMapTravel(game, target);
+    if (!routes.length) {
+      status.textContent = 'Could not find a route. Try a nearer map pin.';
+      return;
+    }
+    if (!routes[0].legs.length) {
+      status.textContent = 'You are already here.';
+      return;
+    }
+    status.hidden = true;
+    const panel = document.createElement('section');
+    panel.className = 'wm-travel-preview';
+    panel.tabIndex = -1;
+    panel.setAttribute('aria-label', `Travel to ${target.label || 'the selected point'}`);
+    const title = document.createElement('strong');
+    title.textContent = `Travel to ${target.label || 'selected point'}`;
+    panel.append(title);
+    for (const [i, route] of routes.entries()) {
+      const card = document.createElement('div');
+      card.className = 'wm-travel-option';
+      const header = document.createElement('strong');
+      const walk = route.legs.reduce((sum, leg) => sum + (leg.kind === 'walk' ? leg.tiles : 0), 0);
+      const fare = route.fare ? `${route.fare} ${route.fare === 1 ? 'coin' : 'coins'}` : 'Free';
+      const type = i === 0 ? 'Fastest route' : route.legs.some((leg) => leg.kind === 'ferry') ? 'Walk and ferry' : 'Walk only';
+      header.textContent = `${type} · ${fare} · ${walk} ${walk === 1 ? 'tile' : 'tiles'} on foot`;
+      const detail = document.createElement('p');
+      detail.textContent = describeTravelLegs(route.legs);
+      const actions = document.createElement('div');
+      actions.className = 'wm-route-actions';
+      actions.append(button(i === 0 ? `Start route · ${fare}` : `Start free route · ${type}`, () => {
+        scheduleRoute(status, () => {
+          if (confirm(route.fare)) return;
+          clearMapTravelPreview(status);
+          status.hidden = false;
+          status.textContent = 'The route could not start. Preview it again.';
+          trigger?.focus({ preventScroll: true });
+        });
+      }));
+      card.append(header, detail, actions);
+      panel.append(card);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'wm-route-actions';
+    const cancel = button('Cancel', () => {
+      clearMapTravelPreview(status);
+      trigger?.focus({ preventScroll: true });
+    });
+    cancel.classList.add('wm-preview-cancel');
+    actions.append(cancel);
+    panel.append(actions);
+    status.before(panel);
+    openPreviews.set(routeWindow(status), { panel, status });
+    panel.focus();
+  });
 }
 
 export function favouriteControl(game, point, changed) {
@@ -52,6 +142,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
   status.className = 'wm-warn'; status.setAttribute('role', 'status'); status.hidden = true;
   parent.append(section, status);
   function draw() {
+    clearMapTravelPreview(status);
     const { favourites = [], recents = [] } = game.destinations || {};
     section.replaceChildren();
     section.hidden = !favourites.length && !recents.length;
@@ -66,7 +157,7 @@ export function mountSavedDestinations(parent, game, travel, warning, onChange) 
         const row = document.createElement('div'); row.className = 'wm-saved-row';
         const name = document.createElement('span'); name.textContent = point.label;
         const caution = warning(point);
-        const go = button(caution ? 'Travel anyway' : 'Travel here', () => showRouteRequest(status, () => travel(point)));
+        const go = button('Travel here', () => showMapTravelPreview(status, game, point, (fare) => travel(point, false, fare), go));
         go.classList.add(caution ? 'wm-favourite-caution' : 'wm-favourite-go');
         go.setAttribute('aria-label', `Travel to ${point.label}${caution ? ` (${caution})` : ''}`);
         row.append(name, go);

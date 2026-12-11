@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
+import { EventBus } from '../src/core/events.js';
 import { findPath, findTravelRoute } from '../src/engine/pathfinding.js';
 import { equippedWeaponAppearance, readAppearance } from '../src/game/appearance.js';
-import { claimTrophy, selectTrophy, spareTrophies, trophyPool, trophyState, turnInTrophy } from '../src/game/bossexchange.js';
+import { claimTrophy, readTrophyExchange, recordTrophyClear, selectTrophy, spareTrophies, TROPHY_CLEARS_PER_CREDIT, trophyHuntProgress, trophyPool, trophyState, turnInTrophy } from '../src/game/bossexchange.js';
 import { hasFieldRecord, recordAgilityLap, recordFishHaul, toggleRecordDisplay } from '../src/game/fieldrecords.js';
 import { fieldForecast, gatherRaincaps, syncFieldSites } from '../src/game/fieldweather.js';
 import { Game } from '../src/game/game.js';
+import { Inventory } from '../src/game/inventory.js';
 import { loadGame, snapshot } from '../src/game/save.js';
 import { gatherSources } from '../src/game/skillguide.js';
 import { addTripStop, goTripStop, previewTrip, updateTripArrival } from '../src/game/tripplanner.js';
@@ -23,6 +25,34 @@ test('route details include the walk to MRT boarding and the walk after arriving
   assert.deepEqual(route.legs, [{ kind: 'walk', tiles: 1 }, { kind: 'mrt', name: station.name }, { kind: 'walk', tiles: 2 }]);
   assert.deepEqual(route.boarding, { x: 1, y: 0 });
   assert.equal(findTravelRoute(cfg, start, [end]).legs, undefined);
+});
+
+test('a chosen trophy is guaranteed through registered lair clears and can only be claimed once', () => {
+  const boss = 'lair_kelong_king_crab';
+  const [, target] = trophyPool(boss);
+  const bus = new EventBus();
+  const game = { bus, inventory: new Inventory(bus), kills: { [boss]: 1 },
+    world: { npcSpawns: [{ npcId: boss, x: 5, y: 8 }] }, msg() {} };
+  const lair = { npcId: boss, alive: true, spawnX: 5, spawnY: 8, def: { boss: true, fixed: true, attackable: true } };
+  assert.ok(selectTrophy(game, boss, target));
+  for (const other of [{ worldBoss: true }, { wave: true }, { temporary: true }, { rqFoe: 'quest' }, { spawnY: 9 }, { alive: false }]) {
+    assert.equal(recordTrophyClear(game, { ...lair, ...other }), false);
+  }
+  for (let i = 1; i < TROPHY_CLEARS_PER_CREDIT; i++) assert.ok(recordTrophyClear(game, lair));
+  game.trophyExchange = readTrophyExchange(game.trophyExchange);
+  const state = trophyState(game, boss);
+  assert.equal(state.huntClears, TROPHY_CLEARS_PER_CREDIT - 1);
+  assert.ok(recordTrophyClear(game, lair));
+  assert.equal(state.credit, 1);
+  const { remaining } = trophyHuntProgress(state);
+  for (let i = 0; i < remaining; i++) assert.ok(recordTrophyClear(game, lair));
+  assert.equal(game.inventory.count(target), 0, 'progress does not pay an extra drop');
+  let extraClaim;
+  bus.on('inventory', () => { extraClaim = claimTrophy(game, boss); });
+  assert.ok(claimTrophy(game, boss));
+  assert.equal(extraClaim, false, 'inventory listeners see the spent credits');
+  assert.equal(game.inventory.count(target), 1);
+  assert.equal(state.credit, 0);
 });
 
 test('visited stops, cosmetic gear, boss credits and personal records survive a save', () => {

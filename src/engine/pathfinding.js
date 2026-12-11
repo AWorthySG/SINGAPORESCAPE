@@ -258,7 +258,7 @@ function reconstruct(cameX, cameY, width, start, end) {
  *  Boarding costs one tile's worth of travel and MRT travel is instant.
  *  Equal lengths favour saving the fare, then taking fewer ferries.
  *  Return the first walking leg after any MRT ride. */
-export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false } = {}) {
+export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false, maxNodes = Infinity } = {}) {
   const { width: w, height: h, grid } = cfg;
   if (!isTile(start, w, h) || !goals.length) return null;
   const edges = cfg.edges && cfg.edges.length === w * h ? cfg.edges : null;   // the cliffs (see findPath)
@@ -306,13 +306,14 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
     hpush(x, y, cost);
   };
   offer(start.x, start.y, source, 0, -1);
-  let offerMrt = stations.length > 0;
+  let offerMrt = stations.length > 0, visited = 0;
 
-  while (HN) {
+  while (HN && visited < maxNodes) {
     hpop();
     const x = popX, y = popY, i = index(x, y);
     if (closed[i] === gen) continue;
     closed[i] = gen;
+    visited++;
     const goal = ends.get(i);
     if (goal) {
       const distance = Math.floor(g[i] / tieScale) / unit;

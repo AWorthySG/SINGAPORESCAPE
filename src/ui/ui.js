@@ -5824,13 +5824,13 @@ export class UI {
     button.setAttribute('aria-label', description);
   }
 
-  startMapTravel(target, ride = false) {
+  startMapTravel(target, ride = false, confirmedFare) {
     const game = this.game;
     if (!target || !game.player.alive || (ride && !target.station)) return false;
     const modal = this.modal;
     const started = target.eventId != null ? game.worldEvents.travel(target.eventId)
       : ride ? game.mrtFromMap(target.station.id) : target.boss ? goToBoss(game, target.boss)
-        : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target);
+        : target.obj ? game.goToObject(target.obj) : game.travelToTile({ x: target.x, y: target.y }, target, confirmedFare);
     if (started) {
       if (ride || target.obj) rememberDestination(game, target);
       if (this.modal === modal) this.closeModal();
@@ -5845,7 +5845,7 @@ export class UI {
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
     const showRoute = !view && !!game.travelDestination();
     let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
-    const onTravel = (target, ride) => this.startMapTravel(target, ride);
+    const onTravel = (target, ride, fare) => this.startMapTravel(target, ride, fare);
     const terrain = () => {
       this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
       return this._mapBase || this._minimapTerrain();
@@ -5928,7 +5928,7 @@ export class UI {
         const refreshSaved = mountSavedDestinations(body, game, onTravel, (target) => mapTravelWarning(game, target),
           () => this._mapViewport?.refreshFavourite?.());
         this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, {
-          onTravel, travelWarning: (target) => mapTravelWarning(game, target),
+          game, onTravel, travelWarning: (target) => mapTravelWarning(game, target),
           onSelect: (target) => game.previewMrt?.(target?.station),
           makeFavourite: (target) => favouriteControl(game, target, refreshSaved),
           resolveDestination: (place) => atlasDestination(place, world), still: () => motionOff(game, true),
