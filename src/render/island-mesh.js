@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN as T } from '../data/world.js';
 import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
+import { paintMeadowDetails } from './island-meadow.js';
 
 export const GROUND_CHUNK = 16;
 // Water is unwalkable here. The small drop makes banks read in silhouette and
@@ -41,6 +42,12 @@ const REGIONS = {
   'The Shadow Rift': { ...HAUNTED, [T.STONE]: 0xb9a7ac, [T.PATH]: 0xaa96a0 },
   'The Celestial Peaks': { [T.GRASS]: 0xaebdaf, [T.DARKGRASS]: 0x8fa79e, [T.WATER]: 0x8faec2,
     [T.PATH]: 0xbcc3bf, [T.SAND]: 0xcbd0cb, [T.STONE]: 0xc1cbd1 },
+};
+const GRASS_STYLE = {
+  'Bukit Timah': 'woodland', 'Mandai Rainforest': 'woodland', 'Jurong Forest': 'woodland',
+  'MacRitchie Reservoir': 'woodland', 'Sungei Buloh Wetlands': 'wetland', 'Punggol Waterway': 'wetland',
+  'Pulau Hantu': 'bleak', 'The Shadow Rift': 'bleak', 'Tekong Badlands': 'bleak', 'The Wilderness': 'bleak',
+  'The Celestial Peaks': 'alpine',
 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -103,6 +110,7 @@ function meadowCorner(x, z, neighbours) {
 
 function surface(world, x, z) {
   const terrain = world.terrainAt(x, z);
+  const isGrass = grassy(terrain);
   const covered = world.boardwalkAt?.(x, z);
   const ramp = covered ? 0 : rampAt(world.relief, x, z);
   const floor = terrain === T.WATER ? WATER_LIFT : (covered ? 0 : levelAt(world.relief, x, z)) * RELIEF_STEP;
@@ -110,8 +118,8 @@ function surface(world, x, z) {
   // ramp surface, including east/west ramps whose Canvas art is flattened.
   const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,
     ramp === RAMP.S || ramp === RAMP.E, ramp === RAMP.S || ramp === RAMP.W];
-  const zone = grassy(terrain) ? world.zoneAt?.(x, z) : undefined;
-  const grass = grassy(terrain) ? groundColour(zone, x, z, terrain) : null;
+  const zone = isGrass ? world.zoneAt?.(x, z) : undefined;
+  const grass = isGrass ? groundColour(zone, x, z, terrain) : null;
   return { terrain, ramp, floor, grass, zone, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
 }
 
@@ -176,14 +184,18 @@ function paintTop(out, world, x, z, tile, north, east, south, west, meadow) {
   } else if (terrain === T.WOOD) {
     const joint = tint(base, -.10);
     for (const a of [0, .33, .67]) solidRect(out, x, z, heights, 0, a, 1, a + .036, joint);
+  } else if (meadow) {
+    const field = (meadow[0].field + meadow[1].field + meadow[2].field + meadow[3].field) / 4;
+    const theme = GRASS_STYLE[zone?.name] || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
+    paintMeadowDetails(out, x, z, floor, base, theme, field);
   } else if (random > .74 && terrain !== T.WATER) {
-    // Small accents in grass, sand and dirt.
+    // Small chips in sand and dirt.
     const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
     const px = (x + u) * TILE, pz = (z + v) * TILE;
-    const fleck = tint(base, meadow ? .07 : -.053);
+    const fleck = tint(base, -.053);
     vertex(out, px - 2.4, pz + 1, floor + .24, fleck);
     vertex(out, px + 2.5, pz + 1, floor + .24, fleck);
-    vertex(out, px + 1.8, pz - (meadow ? 4.6 : 1.55), floor + .24, fleck);
+    vertex(out, px + 1.8, pz - 1.55, floor + .24, fleck);
   }
 }
 
@@ -230,14 +242,19 @@ export function buildGroundChunk(world, cx, cy) {
   const out = [];
   if (x0 >= x1 || z0 >= z1) return new Float32Array();
   const rows = [];
+  let hasGrass = false;
   for (let z = z0 - 1; z <= z1; z++) {
     const row = [];
-    for (let x = x0 - 1; x <= x1; x++) row.push(surface(world, x, z));
+    for (let x = x0 - 1; x <= x1; x++) {
+      const tile = surface(world, x, z);
+      hasGrass ||= !!tile.grass;
+      row.push(tile);
+    }
     rows.push(row);
   }
   const tileAt = (x, z) => rows[z - z0 + 1][x - x0 + 1];
   const meadow = [];
-  for (let z = z0; z <= z1; z++) {
+  for (let z = z0; hasGrass && z <= z1; z++) {
     const row = [];
     for (let x = x0; x <= x1; x++) {
       row.push(meadowCorner(x, z, [tileAt(x - 1, z - 1), tileAt(x, z - 1), tileAt(x - 1, z), tileAt(x, z)]));
