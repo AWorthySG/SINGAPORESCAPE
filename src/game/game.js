@@ -9518,26 +9518,34 @@ export class Game {
     const world = this.world, cam = this.camera, pj = cam.proj();
     const art = {};
     let picked, front = -Infinity, nearest = Infinity;
-    const hit = (kind, ref, cx, cy, row, depth, w, h, foot, rise = 0) => {
+    const hitDistance = (cx, cy, row, w, h, foot, rise = 0) => {
       const p = cam.worldToScreen(cx, row);
       const scale = cam.zoom * (pj ? rowScaleRel(pj, row - cam.cy) : 1);
       const bottom = p.y + (cy + foot - row) * scale * (1 + rise);
       const across = Math.abs(x - p.x);
-      if (across > w * scale / 2 || y < bottom - h * scale * (1 + rise) || y > bottom) return;
+      return across > w * scale / 2 || y < bottom - h * scale * (1 + rise) || y > bottom ? Infinity : across;
+    };
+    const hit = (kind, ref, cx, cy, row, depth, w, h, foot, rise = 0) => {
+      const across = hitDistance(cx, cy, row, w, h, foot, rise);
+      if (across === Infinity) return;
       if (depth < front || (depth === front && across >= nearest)) return;
       picked = { kind, ref }; front = depth; nearest = across;
     };
-    const objectHit = (o) => {
+    const objectHit = (o, outside = false) => {
       if (!o.def.verb || o.depleted) return;
       const fit = worldArtMax(o, this.playMs);
       if (!fit) return;
-      const [mw, mh, mf] = fit, box = worldArtBox(o, this.playMs, art, true);
+      const [mw, mh, mf] = fit;
       const columns = o.def.footprint?.[0] || 1;
       const cx = (o.x + columns / 2) * TILE;
       const lift = o.def.footprint ? 0 : tileLift(world.relief, o.x, o.y);
       const cy = (o.y + .5) * TILE - lift, depth = (o.y + (o.def.overhead ? .9 : .4)) * TILE;
       const rise = (o.def.footprint ? .08 : o.def.type === 'tree' ? .05 : 0) * (pj?.tilt || 0);
-      hit('obj', o, cx + (box?.offsetX || 0), cy, depth + 12 - lift, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
+      const row = depth + 12 - lift;
+      // Check maximum bounds before asking for art at an off-screen stop.
+      if (outside && hitDistance(cx, cy, row, mw, mh, mf, rise) === Infinity) return;
+      const box = worldArtBox(o, this.playMs, art, true);
+      hit('obj', o, cx + (box?.offsetX || 0), cy, row, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
     };
     const left = tx - 5, top = ty - 2, right = tx + 3, bottom = ty + 6;
     for (const o of world.objectsIn(left, top, right, bottom)) objectHit(o);
@@ -9545,6 +9553,11 @@ export class Game {
     // up only the few monuments out of the normal neighbourhood.
     for (const o of this.townMonuments || []) {
       if (o.x < left || o.x > right || o.y < top || o.y > bottom) objectHit(o);
+    }
+    for (const st of world.stations || []) {
+      if (st.x >= left && st.x <= right && st.y >= top && st.y <= bottom) continue;
+      const o = world.objectAt(st.x, st.y);
+      if (o?.def.type === 'transport') objectHit(o, true);
     }
     for (const n of near) {
       if (!n.alive || n.ally || n.temporaryAlly) continue;

@@ -3084,6 +3084,14 @@ const FARM_GENERIC_FRAMES = [0, 1, 2, 3, 4].map((stage) => `obj-farm_patch-${sta
 const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
   ...[2, 3, 4].map((stage) => `obj-farm_patch-${crop}-${stage}`)]]));
 const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
+const MRT_FALLBACK = 'obj-mrt_station';
+// Distance from the painted roof crown to each nameplate bracket's seat.
+const MRT_ROOF_MOUNTS = {
+  'obj-mrt-bugis': [14, 4], 'obj-mrt-changi': [7, 4], 'obj-mrt-chinatown': [13, 9],
+  'obj-mrt-elevated': [7, 3], 'obj-mrt-garden': [4, 6], 'obj-mrt-marina': [21, 11],
+  'obj-mrt-punggol': [4, 1], 'obj-mrt-sentosa': [5, 1], 'obj-mrt-stadium': [7, 3],
+  'obj-mrt-tropical': [5, 1],
+};
 const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
@@ -3092,7 +3100,12 @@ const WORLD_ART = {
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
-  'obj-shrine': MONUMENT_ART_BOX, 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
+  'obj-shrine': MONUMENT_ART_BOX, 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16],
+  [MRT_FALLBACK]: [96, 66, 16],
+  'obj-mrt-sentosa': [118, 76, 16], 'obj-mrt-chinatown': [110, 84, 16], 'obj-mrt-garden': [114, 82, 16],
+  'obj-mrt-marina': [118, 84, 16], 'obj-mrt-punggol': [112, 74, 16], 'obj-mrt-changi': [118, 78, 16],
+  'obj-mrt-bugis': [112, 86, 16], 'obj-mrt-elevated': [116, 84, 16], 'obj-mrt-tropical': [110, 78, 16],
+  'obj-mrt-stadium': [118, 80, 16],
   'obj-stall_food': [56, 50, 16], 'obj-stall_market': [56, 50, 16], 'obj-stall_gem': [56, 50, 16],
   'obj-stall_spice': [56, 50, 16], 'obj-stall_textile': [56, 50, 16], 'obj-stall_produce': [56, 50, 16],
   'obj-stall_seafood': [56, 50, 16], 'obj-stall_goldsmith': [56, 50, 16],
@@ -3266,9 +3279,10 @@ function worldImage(key) {
 }
 const readyArt = (img) => img?.complete && img.naturalWidth;
 
-/** Request a loop together and hold an earlier loaded frame while it decodes. */
+/** Use a loaded stand-in while the requested variant or frame decodes. */
 function readyWorldArtKey(obj, key) {
   const type = obj.def.type;
+  if (obj.objId === 'mrt_station' && key !== MRT_FALLBACK) return readyArt(worldImage(key)) ? key : MRT_FALLBACK;
   if (type === 'farm') {
     const frames = farmArtFrames(obj.crop);
     if (!_preloadedFarmArt.has(frames)) {
@@ -3311,6 +3325,7 @@ export function worldArtBox(obj, time = 0, out = {}, picking = false) {
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   const s = Math.min(mw / width, mh / height) * (look?.s ?? 1);
   out.img = img; out.w = width * s; out.h = height * s; out.foot = foot;
+  if (obj.def.type === 'transport') out.roofMounts = MRT_ROOF_MOUNTS[key];
   out.offsetX = 0;
   if (obj.def.type === 'orchid') {
     const anchor = width * ORCHID_ART_ANCHOR_X;
@@ -3784,7 +3799,15 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'rest': return mascotStatue(ctx, cx, cy);
     case 'agility': return agilityCourse(ctx, cx, cy);
     case 'stall': return stall(ctx, obj.objId, obj.depleted, cx, cy);
-    case 'transport': return mrtStation(ctx, cx, cy);
+    case 'transport': {
+      // While the generic sticker loads, keep the drawn station at the same ground anchor.
+      ctx.save();
+      ctx.translate(cx, cy + WORLD_ART[MRT_FALLBACK][2]);
+      ctx.scale(2.15, 2.15);
+      mrtStation(ctx, 0, -13);
+      ctx.restore();
+      return;
+    }
     case 'scenery':
       if (obj.objId === 'forest_tree') return tree(ctx, obj.art?.slice(5), false, cx, cy, time);
       return scenery(ctx, obj.objId, cx, cy, time);

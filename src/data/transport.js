@@ -40,4 +40,15 @@ export const BASE_STATIONS = [
 export const TRANSIT_ROAD_STATION = { id: 'transit_road', line: 'NS', name: 'Transit Road, Nee Soon Camp', x: 448, y: 152 };
 export const STATIONS = [...BASE_STATIONS, TRANSIT_ROAD_STATION];
 export const STATION_BY_ID = Object.fromEntries(STATIONS.map((s) => [s.id, s]));
+
+// Architectural families for the game entrances, named for their visual references.
+export const MRT_STATION_ART = {
+  kampong_glam: 'obj-mrt-bugis', chinatown: 'obj-mrt-chinatown', bukit_timah: 'obj-mrt-garden',
+  macritchie: 'obj-mrt-tropical', sentosa: 'obj-mrt-sentosa', sungei_buloh: 'obj-mrt-tropical',
+  jurong: 'obj-mrt-elevated', marina_bay: 'obj-mrt-marina', pulau_ubin: 'obj-mrt-sentosa',
+  changi: 'obj-mrt-changi', gardens: 'obj-mrt-garden', coney: 'obj-mrt-tropical',
+  southern_islands: 'obj-mrt-sentosa', rift_outpost: 'obj-mrt-stadium', punggol: 'obj-mrt-punggol',
+  kranji: 'obj-mrt-tropical', mandai: 'obj-mrt-garden', tuas: 'obj-mrt-elevated',
+  temasek: 'obj-mrt-stadium', celestial_peaks: 'obj-mrt-changi', transit_road: 'obj-mrt-punggol',
+};
 export const MRT_FARE = 30;

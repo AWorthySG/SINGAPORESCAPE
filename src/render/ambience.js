@@ -1,5 +1,7 @@
 import { isDepthShop } from './streetdepth.js';
+import { worldArtBox, worldArtMax } from './sprites.js';
 import { MONUMENT_ART_BOX, TILE } from '../config.js';
+import { tileLift } from '../game/relief.js';
 
 // Atmosphere for the renderer: each region's colour mood (blended as you
 // travel and folded into the day/night wash, so the whole grade is ONE
@@ -202,6 +204,7 @@ export class ObjectReactions {
     this.brush = new Map();   // object -> ms of sway left
     this.side = new Map();    // object -> which way it was pushed (+1 from the west, -1 from the east)
     this._near = new Set();   // reused each frame
+    this._stationArt = {};
   }
 
   /** Per frame: look at the few tiles around the player only. */
@@ -214,9 +217,25 @@ export class ObjectReactions {
       const tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE);
       for (let y = ty - 1; y <= ty + 3; y++) for (let x = tx - 1; x <= tx + 1; x++) {
         const o = w.objectAt(x, y);
-        if (!o) continue;
+        if (!o || (o.def.type === 'transport' && w.stations)) continue;
         if (hidesPoint(o, c.x, c.y)) { near.add(o); if (!this.fade.has(o)) this.fade.set(o, 1); }
         else if (BRUSHY.has(o.objId) && p.moving && Math.abs(o.x - p.x) <= 1 && Math.abs(o.y - p.y) <= 1) this._push(o, c.x);
+      }
+      // Stations extend beyond the reaction grid. Use their painted bounds
+      // for fading while keeping their one-tile interaction and arrival points.
+      const groundY = c.y + (c.lift || 0);
+      for (const st of w.stations || []) {
+        const cx = (st.x + .5) * TILE, cy = (st.y + .5) * TILE;
+        if (Math.abs(c.x - cx) > 2 * TILE || groundY >= cy - 4 || cy - groundY > 3 * TILE) continue;
+        const o = w.objectAt(st.x, st.y);
+        if (o?.def.type !== 'transport') continue;
+        const max = worldArtMax(o);
+        if (!max) continue;
+        const box = worldArtBox(o, 0, this._stationArt);
+        const top = cy - tileLift(w.relief, o.x, o.y) + (box?.foot ?? max[2]) - (box?.h ?? max[1]);
+        if (c.y + 12 <= top || Math.abs(c.x - cx - (box?.offsetX || 0)) >= (box?.w ?? max[0]) / 2) continue;
+        near.add(o);
+        if (!this.fade.has(o)) this.fade.set(o, 1);
       }
       // The monuments reach well beyond the small reaction grid.
       for (const o of game.townMonuments || []) {
