@@ -1,7 +1,7 @@
 import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { bulohBoardwalk } from '../data/boardwalk.js';
-import { STATIONS } from '../data/transport.js';
+import { MRT_STATION_ART, STATIONS } from '../data/transport.js';
 import { GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { uid } from '../core/utils.js';
 import { FIRE_LIFETIME_TICKS, GROUND_ITEM_LIFETIME_TICKS } from '../config.js';
@@ -52,15 +52,16 @@ export class World {
         if (this.terrain[this.idx(x, y)] === TERRAIN.WATER) this.baseBlocked[this.idx(x, y)] = 1;
       }
     }
-    const islandStops = new Map(stations.filter((station) => station.access).map((station) => [this.idx(station.x, station.y), station]));
+    const stopsByTile = new Map(stations.map((station) => [this.idx(station.x, station.y), station]));
     for (const o of data.objects) {
       const extra = {};
       if (o.sign) extra.sign = o.sign;
       if (o.art) extra.art = o.art;
       if (o.displayName) extra.def = { ...getObject(o.objId), name: o.displayName };
-      const island = o.objId === 'mrt_station' && islandStops.get(this.idx(o.x, o.y));
-      if (island) this.addObject('sign', o.x, o.y, { sign: island.name });
+      const station = o.objId === 'mrt_station' && stopsByTile.get(this.idx(o.x, o.y));
+      if (station?.access) this.addObject('sign', o.x, o.y, { sign: station.name });
       else {
+        if (station && !extra.art) extra.art = MRT_STATION_ART[station.id];
         if (o.miningOrigin) extra.miningOrigin = o.miningOrigin;
         if (o.gatheringOrigin) extra.gatheringOrigin = o.gatheringOrigin;
         if (o.canSpace) extra.canSpace = true;

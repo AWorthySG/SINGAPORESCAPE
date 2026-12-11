@@ -29,7 +29,7 @@ export function wayfindingInfo(world, obj) {
   } else if (type === 'transport') {
     const stop = world.stations?.find(s => s.x === obj.x && s.y === obj.y);
     const name = stop?.name || world.zoneAt?.(obj.x, obj.y)?.name || 'MRT station';
-    info = { kind: 'mrt', label: stop ? `${compactPlace(name)} MRT` : 'MRT', title: 'MRT station', rows: [{ name, bearing: '', kind: 'mrt' }] };
+    info = { kind: 'mrt', line: stop?.line, label: stop ? `${compactPlace(name)} MRT` : 'MRT', title: 'MRT station', rows: [{ name, bearing: '', kind: 'mrt' }] };
   } else if (obj.sign) {
     const rows = obj.sign.split(' · ').map(signRow);
     const warning = rows.find(row => /Wilderness/.test(row.name));

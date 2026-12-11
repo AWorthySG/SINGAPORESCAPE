@@ -59,7 +59,7 @@ const ARROW_LOOK = {
 };
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, playerSpriteOptions } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { fieldForecast } from '../game/fieldweather.js';
@@ -499,6 +499,13 @@ export class Renderer {
       if (o.x < x0 - wide || o.x > x1 + wide || o.y < y0 - 1 || o.y > y1 + tall) continue;
       if (o.x < x0 - 1 || o.x > x1 + 1 || o.y > y1 + 1) visObjs.push(o);
     }
+    // An MRT crest can still be in view several tiles above the entrance.
+    for (const { x, y } of W.stations || []) {
+      if (x < x0 - 2 || x > x1 + 2 || y < y0 - 1 || y > y1 + 3) continue;
+      if (x >= x0 - 1 && x <= x1 + 1 && y <= y1 + 1) continue;
+      const station = W.objectAt?.(x, y);
+      if (station?.def.type === 'transport') visObjs.push(station);
+    }
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
     this._drawGroundDecals(ox, oy, timeMs);
@@ -567,7 +574,7 @@ export class Renderer {
       drawables.push({ sortY, z: 1, rise: tree ? riseTree : 0, lift: lf, draw: () => {   // (a hanging lantern goes over your head)
         const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
         const row = sortY * TILE + 12 - oy - lf;
-        if (o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
+        if (type !== 'transport' && o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
         if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
         if (lit) {
           // A warm light pool blooms outward after dark — fires, furnaces,
@@ -584,7 +591,12 @@ export class Renderer {
         if (fade < 1 && !upper) ctx.restore();
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
-        if ((type === 'transport' || type === 'ferry') && route && !this._drawWayfindingSign(o, route, cx + 31, cy + 11, row)) {
+        if (type === 'transport' && route) {
+          const art = worldArtBox(o, timeMs, this._stationArtBox ||= {});
+          const fit = !art && worldArtMax(o, timeMs);
+          const roof = cy + (art?.foot ?? fit?.[2] ?? 13) - (art?.h ?? fit?.[1] ?? 30);
+          this._drawWayfindingSign(o, route, cx + (art?.offsetX || 0), cy, row, roof, art?.roofMounts);
+        } else if (type === 'ferry' && route && !this._drawWayfindingSign(o, route, cx + 31, cy + 11, row)) {
           drawTravelPost(ctx, route.kind, cx + 23, cy + 12, 25);
         }
         if (type === 'hawkstall') {
@@ -2582,12 +2594,23 @@ export class Renderer {
     }
   }
 
-  /** Paint a standing sign and keep its tap target aligned with its painted face. */
-  _drawWayfindingSign(obj, route, cx, cy, row) {
+  /** Paint a standing sign or rooftop crest and align its tap target. */
+  _drawWayfindingSign(obj, route, cx, cy, row, roof = null, roofMounts = null) {
     const { ctx, game } = this;
     const sign = wayfindingSign(ctx, obj, route);
     if (!sign) return false;
-    const top = cy + sign.foot - sign.h;
+    const crest = roof !== null;
+    // Seat the two mounting brackets just into the roof. The lettering remains above it.
+    const top = crest ? roof + 1.5 - sign.h : cy + sign.foot - sign.h;
+    if (roofMounts) {
+      ctx.save();
+      ctx.fillStyle = '#23383e';
+      ctx.fillRect(cx - 11.6, roof - 1, 3.2, roofMounts[0] + 2.5);
+      ctx.fillRect(cx + 7.4, roof, 3.2, roofMounts[1] + 1.5);
+      ctx.fillRect(cx - 13, roof + roofMounts[0], 6, 1.5);
+      ctx.fillRect(cx + 6, roof + roofMounts[1], 6, 1.5);
+      ctx.restore();
+    }
     ctx.drawImage(sign.img, cx - sign.w / 2, top, sign.w, sign.h);
     const m = ctx.getTransform?.();
     if (!m) return true;
@@ -2600,7 +2623,11 @@ export class Renderer {
     hit.x = (cx * m.a + y * m.c + m.e) / dpr;
     hit.y = (cx * m.b + y * m.d + m.f) / dpr;
     hit.half = Math.max(22, (sign.w * Math.abs(m.a) + faceH * Math.abs(m.c)) / (2 * dpr));
-    hit.depth = Math.max(22, (sign.w * Math.abs(m.b) + faceH * Math.abs(m.d)) / (2 * dpr));
+    const faceHalfHeight = (sign.w * Math.abs(m.b) + faceH * Math.abs(m.d)) / (2 * dpr);
+    const tapHeight = Math.max(44, faceHalfHeight * 2);
+    // Extra tap room goes above the crest so the roof and steps still respond to Travel.
+    hit.bottom = hit.y + (crest ? faceHalfHeight : tapHeight / 2);
+    hit.top = hit.bottom - tapHeight;
     hit.obj = obj;
     hit.cx = cx;
     hit.cy = y;
@@ -2614,7 +2641,7 @@ export class Renderer {
     let best = null, distance = Infinity;
     for (let i = 0; i < this._travelHitCount; i++) {
       const hit = this._travelHits[i], dx = x - hit.x, dy = y - hit.y;
-      if (Math.abs(dx) > hit.half || Math.abs(dy) > hit.depth) continue;
+      if (Math.abs(dx) > hit.half || y < hit.top || y > hit.bottom) continue;
       const d = dx * dx + dy * dy;
       if (d < distance) { best = hit.obj; distance = d; }
     }
