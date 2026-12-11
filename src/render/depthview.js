@@ -228,7 +228,7 @@ export class DepthView {
   begin(pj, D, bg, trim = false) {
     if (!this.ok) return null;
     if (!this.buf) {
-      try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d', { alpha: false }); } catch { this.g = null; }
+      try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
       if (!this.g) { this.ok = false; return null; }
     }
     const screens = pj.fw * pj.fh / Math.max(1, pj.vw * pj.vh);
@@ -239,12 +239,19 @@ export class DepthView {
     if (this._clip) { g.restore(); this._clip = false; }   // (a frame that failed mid-ground)
     g.setTransform(G, 0, 0, G, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    // WebGL paints the terrain below this layer. Clear last frame's decals
+    // before clipping so the reused canvas contains only this frame's effects.
+    if (bg === null) g.clearRect(0, 0, w / G, h / G);
     // Nothing outside the trapezoid is ever copied to the screen: don't paint it.
     const hb = pj.scx / pj.sBot + 4;
     g.save(); this._clip = true;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(pj.fw, 0); g.lineTo(pj.fcx + hb, pj.fh); g.lineTo(pj.fcx - hb, pj.fh); g.closePath(); g.clip();
-    g.fillStyle = bg; g.fillRect(0, 0, pj.fw, pj.fh);
+    if (bg !== null) { g.fillStyle = bg; g.fillRect(0, 0, pj.fw, pj.fh); }
     return g;
+  }
+
+  finish() {
+    if (this._clip) { this.g.restore(); this._clip = false; }
   }
 
   /**
@@ -256,7 +263,7 @@ export class DepthView {
   warp(ctx, pj, D, W, H) {
     const buf = this.buf, G = this.G || D;
     if (!buf) return;
-    if (this._clip) { this.g.restore(); this._clip = false; }
+    this.finish();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bw = buf.width, bh = buf.height;
     // From the projection: a vertical line at the screen's edge moves
