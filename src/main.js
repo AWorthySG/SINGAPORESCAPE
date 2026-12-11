@@ -184,13 +184,17 @@ input.onKey((e) => {
   handleGameShortcut(e, game, ui);
 });
 
+const governor = new FxGovernor();
+const wantsDepthView = () => !game.lowFx && game.depthView !== false && !game.depthPaused;
+game.fxTrim = governor.setDepthView(wantsDepthView());
+
 // Resize handling with device-pixel-ratio scaling for crisp rendering, within
 // a pixel budget (resolution.js). `autoScale` adapts if frames keep running
 // slow, and a phone or tablet also comes down a step while the decoration is
 // trimmed (`touchTrim`).
-let autoScale = 1, touchTrim = false;
-let sceneNeedsRedraw = true;
 const touchScreen = (() => { try { return !!window.matchMedia?.('(pointer: coarse)').matches; } catch { return false; } })();
+let autoScale = governor.scale, touchTrim = touchScreen && game.fxTrim;
+let sceneNeedsRedraw = true;
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, touch: touchScreen, trimmed: touchTrim, scale: autoScale });
@@ -209,7 +213,6 @@ resize();
 
 // Main loop.
 let last = now(), playFrom = -1;
-const governor = new FxGovernor();
 function frame() {
   const t = now();
   const elapsed = t - last;
@@ -224,6 +227,7 @@ function frame() {
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
   try {
+    game.fxTrim = governor.setDepthView(wantsDepthView());
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
     if (autoScale !== governor.scale || touchTrim !== (touchScreen && !!game.fxTrim)) {

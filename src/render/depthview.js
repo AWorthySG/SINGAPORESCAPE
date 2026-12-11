@@ -109,8 +109,9 @@ export class DepthGuard {
    * returns 'pause', 'resume' or null.
    */
   frame(game, tilted, dt) {
-    // Only while you play: the title's loading runs slow on any phone (its clock, playMs, stands still).
-    const playing = this._play !== null && game.playMs !== this._play;
+    // The world clock can advance behind the title, but its loading frames
+    // should not decide whether the player's depth view stays on.
+    const playing = !game.cine?.held && this._play !== null && game.playMs !== this._play;
     this._play = game.playMs;
     if (!playing || !(dt > 0)) return null;
     // Jumps (a teleport, an MRT or ferry ride, a respawn, a new region) and a boss's entrance.

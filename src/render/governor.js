@@ -43,6 +43,7 @@ const HOLD = { trim: TRIM_ON_HOLD, untrim: TRIM_OFF_HOLD, down: SCALE_DOWN_HOLD,
 export class FxGovernor {
   constructor() {
     this.trim = false;
+    this._depthView = false;
     this._step = 0;
     this._lastUpscale = -Infinity;
     this._retryAt = -Infinity;
@@ -50,6 +51,17 @@ export class FxGovernor {
   }
 
   get scale() { return SCALES[this._step]; }
+
+  /** Start an angled view with lighter decoration. Restore detail only from
+   *  timing measured while this view is active. Keep the current resolution. */
+  setDepthView(active) {
+    if (active !== this._depthView) {
+      this._depthView = active;
+      if (active) this.trim = true;
+      this.pause();
+    }
+    return this.trim;
+  }
 
   /** Drop timing evidence after a long gap, keeping the current quality. */
   pause() {
