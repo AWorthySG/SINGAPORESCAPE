@@ -12,7 +12,7 @@ import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/dat
 import { CLASSES } from '../src/data/classes.js';
 import { ELEMENTS, spellsFor } from '../src/data/magic.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
+import { activeStrikeDamage, rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
 
@@ -94,6 +94,20 @@ test('every class’s direct skills beat a max basic roll even at minimum damage
       }
     }
   }
+});
+
+test('the active hit bonus applies after the damage floor and applies once to a combined hit', () => {
+  const ability = ABILITY_BY_ID.riposte;
+  const spec = { signature: true };
+  const minimum = Math.ceil(100 / 2) + skillDamageBoost(100, 100, 1, true);
+  assert.equal(minimum, 101);
+  assert.equal(activeStrikeDamage(minimum, { ability }), 116);
+  assert.equal(activeStrikeDamage(minimum, { spec }), 116);
+  assert.equal(activeStrikeDamage(minimum, { ability, spec }), 116);
+  assert.equal(activeStrikeDamage(100, {}), 100, 'an ordinary hit stays at base damage');
+  assert.equal(activeStrikeDamage(100, { spec: { dmg: 1.5 } }), 100, 'an ordinary weapon special also stays at base damage');
+  assert.equal(activeStrikeDamage(1, { ability }), 2, 'a positive hit gains at least one damage');
+  assert.equal(activeStrikeDamage(0, { ability }), 0);
 });
 
 function mk(cls) {
@@ -185,7 +199,7 @@ test('a threshold skill strikes at once; a free one rides on the next hit', () =
   const hp0k = k.t.hp;
   k.g.activateAbility('shield_wall');
   assert.ok(k.t.hp < hp0k, 'Shield Wall hit the foe at once');
-  assert.equal(k.g.buffMod('thorns'), 0.5, 'and its thorns are up');
+  assert.equal(k.g.buffMod('thorns'), 0.58, 'and its thorns are up');
   assert.ok(k.g.abilityCd.shield_wall > 0 && k.g.adrenaline === 100, 'free (the old bar mk() filled is untouched: no adrenaline since #929) and on cooldown');
   // Rogue: Vanish deals nothing now, but the next stab is a critical.
   const r = mk('rogue');
@@ -227,7 +241,7 @@ test('riders: a bleed, an armour break, and guards and thorny buffs strike back'
   const w = mk('wizard');
   w.t.def = { ...w.t.def, maxHit: 200 };
   w.g.activateAbility('mana_shield');
-  assert.equal(w.g.buffMod('thorns'), 0.45);
+  assert.equal(w.g.buffMod('thorns'), 0.52);
   for (let i = 0; i < 30 && w.t.hp === 999999; i++) { w.g.player.hp = w.g.maxHp(); w.g.resolveNpcAttack(w.t, { heavy: true }); }
   assert.ok(w.t.hp < 999999, 'Mana Shield shocked the attacker');
 });

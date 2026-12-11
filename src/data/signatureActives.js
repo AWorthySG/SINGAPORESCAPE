@@ -1,6 +1,6 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { SIG_BOSSES, sigDropsFor } from './bossWeapons.js';
-import { EXECUTE_BELOW, SUNDER_TICKS } from './abilities.js';
+import { ACTIVE_STRIKE_NOTE, EXECUTE_BELOW, SUNDER_TICKS } from './abilities.js';
 import { TICK_MS } from '../config.js';
 
 // Class shapes set the attack cadence. The boss's motif sets the particular
@@ -171,6 +171,7 @@ function describe(spec, classId) {
   if (stun) lines.push(`Interrupts the target’s wind-up and delays its next attack for at least ${plural(stun * 2, 'tick')}.`);
   if (aoe) lines.push(`Splashes 45% damage within ${plural(aoe, 'tile')} of the target.`);
   if (execute) lines.push(`Deals ${pct(execute)} more damage to targets below ${pct(EXECUTE_BELOW)} life.`);
+  lines.push(ACTIVE_STRIKE_NOTE);
   return lines.join(' ');
 }
 

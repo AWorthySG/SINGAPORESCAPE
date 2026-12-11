@@ -93,8 +93,8 @@ test('Auto Battle sustains Ranger buffs and uses Deadeye on ordinary foes', () =
 });
 
 test('Ranger damage and armour pierce buffs use the increased values', () => {
-  assert.equal(ABILITY_BY_ID.aimed_shot.buff.dmg, 0.15);
-  assert.equal(ABILITY_BY_ID.steady_aim.buff.dmg, 0.4);
-  assert.equal(ABILITY_BY_ID.camouflage.buff.pierce, 18);
-  assert.equal(ABILITY_BY_ID.deadeye.buff.dmg, 0.45);
+  assert.equal(ABILITY_BY_ID.aimed_shot.buff.dmg, 0.17);
+  assert.equal(ABILITY_BY_ID.steady_aim.buff.dmg, 0.46);
+  assert.equal(ABILITY_BY_ID.camouflage.buff.pierce, 21);
+  assert.equal(ABILITY_BY_ID.deadeye.buff.dmg, 0.52);
 });

@@ -3,6 +3,7 @@
 import { randInt } from '../core/utils.js';
 import { spellBaseHit, ELEMENTS } from '../data/magic.js';
 import { BOSS_TYPES, BLUNT_TYPES } from '../data/bossTypes.js';
+import { ACTIVE_SKILL_DAMAGE_MULT } from '../config.js';
 
 // There are no combat stances to pick any more: every fighter uses one balanced
 // stance (a little accuracy, power and defence), and every hit trains your
@@ -100,6 +101,13 @@ export function skillDamageBoost(max, basicMax, hits, guaranteed, chaos) {
   const weakest = Math.max(1, Math.round(low * (chaos?.min ?? 1)));
   const strongestBasic = Math.round(basicMax * (chaos?.max ?? 1));
   return Math.max(Math.ceil(strongestBasic / (10 * hits)), Math.ceil((strongestBasic + 1) / hits) - weakest);
+}
+
+/** Class skills and Signature specials share one bonus after the damage floor.
+ * If both fire together, the hit gets the bonus once. */
+export function activeStrikeDamage(damage, { ability, spec }) {
+  if (damage <= 0 || (!ability && !spec?.signature)) return damage;
+  return Math.max(damage + 1, Math.round(damage * ACTIVE_SKILL_DAMAGE_MULT));
 }
 
 /** Damage multiplier applied on a critical hit. */
