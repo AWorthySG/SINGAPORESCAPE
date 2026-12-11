@@ -489,7 +489,7 @@ export const OBJECTS = {
   // ---------------- A-Worthy Monument (the A Worthy logo) ----------------
   shrine: {
     name: 'A-Worthy Monument', type: 'shrine', verb: 'Pray at', emoji: '✝️', blocking: true,
-    examine: 'A grand monument raised to those who proved worthy. Praying here mends your wounds.',
+    examine: 'A towering stone sculpture of the A-Worthy mark. Praying here mends your wounds.',
   },
 
   // ---------------- Offering Shrine (material donations, see shrine.js) ----------------

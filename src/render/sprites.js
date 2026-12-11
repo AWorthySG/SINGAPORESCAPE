@@ -57,8 +57,7 @@ const CROP_COLORS = Object.fromEntries(CROPS.map((c) => [c[0], c[9]]));
 
 const OUTLINE = 'rgba(34,48,74,0.6)';   // A-Worthy navy ink
 
-// Lazy-loaded brand logos so the real artwork can be embedded into the world
-// (on the A-Worthy Monument). Guarded for headless.
+// Lazy-loaded brand logo for the floating emblem above smaller shrines.
 const _logoCache = {};
 function logoImage(name) {
   if (_logoCache[name] !== undefined) return _logoCache[name];
@@ -3283,7 +3282,7 @@ function worldImage(key) {
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
   const img = new Image();
-  const version = key === 'obj-shrine' ? '?v=4' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  const version = key === 'obj-shrine' ? '?v=5' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;
   return img;
@@ -3806,7 +3805,8 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
     case 'restore': return drawRestoreBench(ctx, cx, cy);
     case 'bank': return bank(ctx, cx, cy);
-    case 'shrine': case 'offering': case 'gate_shrine': return shrine(ctx, cx, cy, time, obj.objId === 'shrine');
+    case 'shrine': return obj.objId === 'shrine' ? logoMonument(ctx, cx, cy) : shrine(ctx, cx, cy, time);
+    case 'offering': case 'gate_shrine': return shrine(ctx, cx, cy, time);
     case 'rest': return mascotStatue(ctx, cx, cy);
     case 'agility': return agilityCourse(ctx, cx, cy);
     case 'stall': return stall(ctx, obj.objId, obj.depleted, cx, cy);
@@ -4172,39 +4172,48 @@ function bank(ctx, cx, cy) {
   ctx.fillStyle = '#6b4524'; rr(ctx, cx - 12, cy - 16, 3, 16, 1); ctx.fill(); rr(ctx, cx + 9, cy - 16, 3, 16, 1); ctx.fill();
 }
 
-// The "A Worthy" logo as a town monument: a blue archway with a plus, on a stone plinth.
-function shrine(ctx, cx, cy, time, monument = false) {
+// Trace the logo mark while the painted sculpture loads.
+function logoMonument(ctx, cx, cy) {
   ctx.save();
-  if (monument) {
-    // Match the large painted monument's base while the picture loads.
-    const [w, h, foot] = MONUMENT_ART_BOX;
-    const scaleY = h / 63;
-    ctx.translate(cx, cy + foot - 15 * scaleY);
-    ctx.scale((w - 14) / 26, scaleY);
-  } else {
-    ctx.translate(cx, cy);
-    ctx.scale(1.85, 1.85);
-  }
-  shrineBody(ctx, 0, 0, monument);
-  // Embed the genuine Worthy logo as a floating, glowing emblem above the arch.
-  if (!monument) {
-    const bob = Math.sin(time * 0.0022) * 1.2;
-    glow(ctx, 0, -58 + bob, 13, 'rgba(200,206,214,0.30)');
-    drawLogo(ctx, 'logo', -7, -69 + bob, 14, 21);
-  }
+  const [, height, foot] = MONUMENT_ART_BOX;
+  const scale = height / 156;
+  ctx.translate(cx - 30 * scale, cy + foot - 160 * scale);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(8, 154); ctx.lineTo(8, 35);
+  ctx.arc(30, 35, 22, Math.PI, 0);
+  ctx.lineTo(52, 154);
+  fill(ctx, '#f8eddb');
+  line(ctx, '#737784', 11);
+  ctx.beginPath();
+  ctx.moveTo(14, 52); ctx.quadraticCurveTo(30, 62, 46, 52);
+  line(ctx, '#545866', 3.4);
+  rr(ctx, 21, 25, 16, 4.4, 2.2); fill(ctx, '#545866');
+  rr(ctx, 26.8, 19.2, 4.4, 16, 2.2); fill(ctx, '#545866');
   ctx.restore();
 }
-function shrineBody(ctx, cx, cy, monument) {
+
+function shrine(ctx, cx, cy, time) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1.85, 1.85);
+  shrineBody(ctx, 0, 0);
+  const bob = Math.sin(time * 0.0022) * 1.2;
+  glow(ctx, 0, -58 + bob, 13, 'rgba(200,206,214,0.30)');
+  drawLogo(ctx, 'logo', -7, -69 + bob, 14, 21);
+  ctx.restore();
+}
+
+function shrineBody(ctx, cx, cy) {
   drawShadow(ctx, cx, cy + 13, 17, 5);
   const ink = '#3f4650', inkDk = '#2c3138';
   // soft ambient aura, sized to wrap the whole (now much taller) arch
-  if (!monument) glow(ctx, cx, cy - 20, 36, 'rgba(180,190,200,0.22)');
+  glow(ctx, cx, cy - 20, 36, 'rgba(180,190,200,0.22)');
   // stone plinth
   ctx.fillStyle = '#8a8378'; rr(ctx, cx - 13, cy + 6, 26, 9, 2); ctx.fill(); line(ctx, OUTLINE, 1.5);
   ctx.fillStyle = '#9a948a'; rr(ctx, cx - 10, cy + 3, 20, 4, 2); ctx.fill();
-  // archway: the Worthy mark itself — two slender rounded legs joined by a
-  // tall dome (the logo's own silhouette is roughly 1:7 legs-to-height; this
-  // is a more moderate ~1:2.75 so the monument stays a sensible in-world size).
+  // Two slender rounded legs joined by a tall dome.
   const legTopY = cy - 24, peakY = cy - 44;
   const arch = () => {
     ctx.beginPath();

@@ -83,7 +83,7 @@ export const TOWN_DISTRICTS = {
   },
   changi: {
     name: 'Changi Village', region: 'Changi Coast', square: [257, 52, 259, 54],
-    monument: [247, 52], monumentPaving: true,
+    monument: [247, 52],
     annex: {
       ground: [252, 55, 262, 62, 'STONE'],
       activities: [['range', 255, 60], ['fletching_bench', 260, 61]],

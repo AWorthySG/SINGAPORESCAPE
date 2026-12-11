@@ -344,13 +344,5 @@ export function installTownMonuments({ world, npcs }) {
     if (!site || (previous && previous.x === site.x && previous.y === site.y)) continue;
     if (previous) world.removeObject(previous);
     world.addObject('shrine', site.x, site.y, { wasWalkable: true });
-
-    if (district.monumentPaving) {
-      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
-        const x = site.x + dx, y = site.y + dy;
-        // Pave the grass around the Changi plinth and keep its paths intact.
-        if ([TERRAIN.GRASS, TERRAIN.DARKGRASS].includes(world.terrainAt(x, y))) world.terrain[world.idx(x, y)] = TERRAIN.STONE;
-      }
-    }
   }
 }
