@@ -1,6 +1,6 @@
 // What one point of an offensive stat is worth to you (src/game/statworth.js):
 // its numbers must match the damage the real combat code would deal, so the
-// tooltips and the Stats tab's "What 1 point is worth" box can't mislead.
+// tooltips and the Stats tab's "What 1% of each stat is worth" box can't mislead.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -177,7 +177,7 @@ test('hold card and Codex: the base stats stay fixed when the copies are upgrade
   assert.equal(verdictOf(upgraded), { up: 'upgrade', down: 'downgrade' }[mark] || 'same', "the verdict is the corner badge's");
 });
 
-test('the Stats tab shows "What 1 point is worth" and picks out the best stat', () => {
+test('the Stats tab shows what 1% of each stat is worth and picks out the best stat', () => {
   const g = newGame('swordsman');
   const undo = withExtra(g, { crit: 70, critDmg: 10 });   // a crit-heavy build: crit damage beats Physical damage
   const w = worthTable(g);
@@ -185,17 +185,17 @@ test('the Stats tab shows "What 1 point is worth" and picks out the best stat', 
   assert.equal(w.best, best.key);
   assert.deepEqual(w.rows.map((r) => r.label), ['Physical damage bonus %', 'Crit damage %', 'Crit chance %', 'Attack speed %', 'Armour pierce %']);
   const html = statsPanelHTML(statSheet(g), new Set(), w);
-  assert.ok(html.includes('What 1 point is worth'));
+  assert.ok(html.includes('What 1% of each stat is worth'));
   assert.match(html, new RegExp(`class="st-row st-w best" data-worth="${w.best}"`));
   assert.equal((html.match(/st-w best/g) || []).length, 1, 'one best');
   assert.ok(html.includes('st-best'));
   assert.ok(!/NaN|undefined/.test(html));
-  assert.ok(html.indexOf('data-sec="worth"') > html.indexOf('data-sec="offence"'), 'under the Offence card');
+  assert.match(html, /<\/section><details class="st-sec" data-sec="worth"/, 'right after the combat overview');
   undo();
   // The UI's own render passes it in.
   const el = { innerHTML: '', closest: () => ({ classList: { contains: () => false } }), querySelectorAll: () => [] };
-  UI.prototype.renderStatsPanel.call({ game: g, el: { statsPanel: el } });
-  assert.ok(el.innerHTML.includes('What 1 point is worth'));
+  UI.prototype.renderStatsPanel.call({ game: g, el: { statsPanel: el }, _updateStats: UI.prototype._updateStats });
+  assert.ok(el.innerHTML.includes('What 1% of each stat is worth'));
   // Cached per gear change and tick: asking twice in a tick reuses the state.
   assert.equal(worthState(g), worthState(g));
 });
