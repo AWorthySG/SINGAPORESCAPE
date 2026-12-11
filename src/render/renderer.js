@@ -513,11 +513,14 @@ export class Renderer {
     // Tilted, trees and landmarks stand a touch taller than flat (see the drawables loop).
     const riseTree = pj ? 0.05 * pj.tilt : 0, riseMark = pj ? 0.08 * pj.tilt : 0;
     const scenery = this._districtScenery || (this._districtScenery = []);
-    for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery)) {
+    for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery, game.npcs)) {
       const p = game.player;
-      const near = Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
-      const lf = tileLift(W.relief, prop.x, prop.y);   // standing on raised ground (relief.js): drawn lifted
-      drawables.push({ sortY: prop.y + .18, z: 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
+      const near = prop.art
+        ? Math.abs(p.x - prop.x) <= prop.span + 1 && p.y >= prop.y - prop.above && p.y <= prop.y + 1
+        : Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
+      const lf = prop.offshore && island ? -ISLAND_WATER_DROP : tileLift(W.relief, prop.x, prop.y);
+      const sortY = prop.y + (prop.art ? (TILE / 2 + prop.foot - 12) / TILE : .18);
+      drawables.push({ sortY, z: 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);

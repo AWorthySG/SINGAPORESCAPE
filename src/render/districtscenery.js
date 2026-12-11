@@ -3,7 +3,7 @@
 import { TILE } from '../config.js';
 import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
-import { drawObjectSprite } from './sprites.js';
+import { drawObjectSprite, drawWorldPicture, worldArtMax } from './sprites.js';
 
 const VISTAS = [
   // Transit Road flats and the entrance to Rain-Tree Verge.
@@ -31,6 +31,90 @@ const VISTAS = [
 ];
 
 const byWorld = new WeakMap();
+
+// The authored tile identifies a particular view inside its region. On the
+// live map, a nearby opening on the same bank can take the art instead.
+const REGION_VISTAS = [
+  ['palawan', 'Sentosa Beach', 79, 101, 'offshore'],
+  ['changi-shade', 'Changi Coast', 276, 56, 'bank'],
+  ['coney', 'Coney Island', 381, 164, 'land'],
+  ['chek-jawa', 'Pulau Ubin', 220, 65, 'bank'],
+  ['st-johns', 'Southern Islands', 112, 253, 'offshore'],
+  ['hantu', 'Pulau Hantu', 137, 30, 'offshore'],
+  ['rail-cottage', 'Bukit Timah', 56, 28, 'land'],
+  ['macritchie', 'MacRitchie Reservoir', 33, 60, 'bank'],
+  ['buloh-pod', 'Sungei Buloh Wetlands', 35, 145, 'bank'],
+  ['jurong-rasau', 'Jurong Forest', 96, 193, 'bank'],
+  ['tuas-containers', 'Tuas Docklands', 119, 313, 'land'],
+  ['punggol-lookout', 'Punggol Waterway', 454, 61, 'bank'],
+];
+const SCENIC_DEF = { type: 'scenery' };
+const CARDINALS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const VISTA_SEARCH = 12;
+
+function nearShore(world, x, y, water) {
+  for (const [dx, dy] of CARDINALS) {
+    for (let step = 1; step <= 6; step++) {
+      const tx = x + dx * step, ty = y + dy * step;
+      if (!world.inBounds(tx, ty)) break;
+      if ((world.terrainAt(tx, ty) === TERRAIN.WATER) !== water) return true;
+    }
+  }
+  return false;
+}
+
+function openVistaTile(world, x, y, region, kind, halfWidth, reserved, stops) {
+  if (!world.inBounds(x, y) || world.zoneAt(x, y)?.name !== region) return false;
+  const offshore = kind === 'offshore';
+  if ((world.terrainAt(x, y) === TERRAIN.WATER) !== offshore) return false;
+  if (stops.some((stop) => Math.max(Math.abs(stop.x - x), Math.abs(stop.y - y)) <= halfWidth + 2)) return false;
+  for (let ty = y - 1; ty <= y + 1; ty++) {
+    for (let tx = x - halfWidth; tx <= x + halfWidth; tx++) {
+      const ground = world.terrainAt(tx, ty);
+      if (!world.inBounds(tx, ty) || ground === TERRAIN.PATH || ground === TERRAIN.WOOD || world.boardwalkAt?.(tx, ty)) return false;
+      if ((offshore && ground !== TERRAIN.WATER) || reserved.has(world.idx(tx, ty)) || world.objectAt?.(tx, ty)) return false;
+    }
+  }
+  return kind === 'land' || nearShore(world, x, y, offshore);
+}
+
+function nearestVistaTile(anchor, fits) {
+  for (let r = 0; r <= VISTA_SEARCH; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = anchor.x + dx, y = anchor.y + dy;
+        if (fits(x, y)) return { x, y };
+      }
+    }
+  }
+  return null;
+}
+
+function placeRegionVistas(world, existing, npcs) {
+  if (!world.zoneAt || !world.inBounds || !world.idx) return [];
+  const reserved = new Set(existing.map(({ x, y }) => world.idx(x, y)));
+  for (const { x, y } of world.npcSpawns || []) reserved.add(world.idx(x, y));
+  for (const { x, y, spawnX, spawnY } of npcs) {
+    if (world.inBounds(x, y)) reserved.add(world.idx(x, y));
+    if (world.inBounds(spawnX, spawnY)) reserved.add(world.idx(spawnX, spawnY));
+  }
+  const stops = [...(world.stations || []), ...(world.ferryLinks || []).flatMap(({ from, to }) => [from, to])];
+  const props = [];
+  for (const [id, region, x, y, kind] of REGION_VISTAS) {
+    const art = `obj-region-${id}`;
+    const size = worldArtMax({ art, def: SCENIC_DEF });
+    if (!size) continue;
+    const [width, height, foot] = size;
+    const span = Math.ceil((width - TILE) / (2 * TILE));
+    const anchor = world.authoredTile?.({ x, y }) || { x, y };
+    const at = nearestVistaTile(anchor, (tx, ty) => openVistaTile(world, tx, ty, region, kind, span, reserved, stops));
+    if (!at) continue;
+    for (let dx = -span; dx <= span; dx++) reserved.add(world.idx(at.x + dx, at.y));
+    props.push({ ...at, art, foot, span, above: Math.ceil((height - foot) / TILE), offshore: kind === 'offshore' });
+  }
+  return props;
+}
 
 const FLOOR_DETAILS = [
   // Five-foot ways under the mint and peach facades; the last branch reaches the dome.
@@ -89,14 +173,25 @@ export function districtSceneryTiles(world) {
 }
 
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
-export function visibleDistrictScenery(world, x0, y0, x1, y1, out = []) {
+export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = []) {
   out.length = 0;
   if (!world.terrainAt) return out;
-  for (const prop of sceneryFor(world).scenery) {
+  const view = sceneryFor(world);
+  // Resolve on the first render, after NPCs and training sites have settled.
+  // These pieces never reserve tiles during gameplay generation.
+  view.regional ??= placeRegionVistas(world, view.scenery, npcs);
+  for (const prop of view.scenery) {
     const { x, y } = prop;
     if (x < x0 || x > x1 || y < y0 || y > y1 || world.objectAt?.(x, y)) continue;
     const ground = world.terrainAt(x, y);
     if (ground === TERRAIN.PATH || ground === TERRAIN.WOOD || ground === TERRAIN.WATER) continue;
+    out.push(prop);
+  }
+  for (const prop of view.regional) {
+    const { x, y, span, above, offshore } = prop;
+    if (x < x0 - span || x > x1 + span || y < y0 || y > y1 + above || world.objectAt?.(x, y)) continue;
+    const ground = world.terrainAt(x, y);
+    if (ground === TERRAIN.PATH || ground === TERRAIN.WOOD || (ground === TERRAIN.WATER) !== offshore) continue;
     out.push(prop);
   }
   return out;
@@ -229,9 +324,12 @@ export function drawMarinaSkylineReflection(ctx, world, ox, oy, vw, vh) {
 export function drawDistrictScenery(ctx, prop, ox, oy, alpha) {
   const x = (prop.x + .5) * TILE - ox, y = (prop.y + .5) * TILE - oy;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(prop.scale, prop.scale);
   ctx.globalAlpha *= alpha;
-  drawObjectSprite(ctx, prop, 0, 0);
+  if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
+  else {
+    ctx.translate(x, y);
+    ctx.scale(prop.scale, prop.scale);
+    drawObjectSprite(ctx, prop, 0, 0);
+  }
   ctx.restore();
 }

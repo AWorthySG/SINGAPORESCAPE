@@ -3,8 +3,10 @@ import { TERRAIN } from '../data/world.js';
 import { GROUND_CHUNK } from './island-mesh.js';
 import { waterDetailPlan } from './terrainfx.js';
 import { shoreReflections } from './waterdepth.js';
+import { regionalShoreStyle } from './region-ground.js';
 
 const CHUNK_LIMIT = 32;
+const DEFAULT_FOAM = { foam: '#daf3e4', opacity: .34 };
 // Start corner and tangent of each clockwise tile edge. Its left-hand
 // perpendicular points to land, and its right-hand one points into the water.
 const SHORE_SIDES = [[0, 0, 1, 0], [1, 0, 0, 1], [1, 1, -1, 0], [0, 1, 0, -1]];
@@ -52,7 +54,9 @@ export class IslandWater {
         for (const [sx, sy, dx, dy] of SHORE_SIDES) {
           const lx = x + dy, ly = y - dx;
           if (lx < 0 || lx >= world.width || ly < 0 || ly >= world.height || world.terrainAt(lx, ly) === TERRAIN.WATER) continue;
-          foam.push({ x: (x + sx) * TILE, y: (y + sy) * TILE, dx, dy });
+          const style = regionalShoreStyle(world, world.zoneAt?.(lx, ly), lx, ly);
+          if (style?.opacity === 0) continue;
+          foam.push({ x: (x + sx) * TILE, y: (y + sy) * TILE, dx, dy, ...(style && { style }) });
         }
       }
     }
@@ -62,27 +66,39 @@ export class IslandWater {
     return { fx: { water, refl, shore: foam } };
   }
 
-  /** One foam stroke per visible coast, drawn when the water raster refreshes. */
+  /** One foam stroke per visible shore style when the water raster refreshes. */
   drawFoam(ctx, ox, oy, vw, vh, timeMs, still) {
-    let begun = false;
-    const time = still ? 0 : timeMs * .002;
+    const groups = new Map();
     for (const { fx } of this.inView) {
       for (const edge of fx.shore) {
-        const x = edge.x - ox, y = edge.y - oy, { dx, dy } = edge;
+        const x = edge.x - ox, y = edge.y - oy;
         if (x < -TILE || y < -TILE || x > vw + TILE || y > vh + TILE) continue;
-        if (!begun) { ctx.save(); ctx.beginPath(); begun = true; }
+        const style = edge.style || DEFAULT_FOAM;
+        const group = groups.get(style);
+        if (group) group.push(edge);
+        else groups.set(style, [edge]);
+      }
+    }
+    if (!groups.size) return;
+    const time = still ? 0 : timeMs * .002;
+    const alpha = ctx.globalAlpha ?? 1;
+    ctx.save();
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (const [style, edges] of groups) {
+      ctx.beginPath();
+      for (const edge of edges) {
+        const x = edge.x - ox, y = edge.y - oy, { dx, dy } = edge;
         const inset = 2.8, swell = 1.4 + Math.sin(time - edge.x * .037 - edge.y * .029) * 1.3;
         const sx = x - dy * inset, sy = y + dx * inset;
         ctx.moveTo(sx + dx * 1.5, sy + dy * 1.5);
         ctx.quadraticCurveTo(sx + dx * TILE / 2 - dy * swell, sy + dy * TILE / 2 + dx * swell,
           sx + dx * (TILE - 1.5), sy + dy * (TILE - 1.5));
       }
+      ctx.strokeStyle = style.foam;
+      ctx.globalAlpha = alpha * style.opacity;
+      ctx.stroke();
     }
-    if (!begun) return;
-    ctx.strokeStyle = 'rgba(218,243,228,.34)';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.stroke();
     ctx.restore();
   }
 }

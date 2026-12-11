@@ -45,7 +45,9 @@ test('natural ground takes its regional palette and fades toward the border', ()
   assert.equal(edge[0], coast[0]);
   assert.ok(edge[1] > 0 && edge[1] < coast[1]);
   assert.deepEqual(casts('Sentosa Beach', TERRAIN.WATER, 0), []);
-  assert.deepEqual(casts('Sentosa Beach', TERRAIN.STONE, 10), []);
+  const paving = casts('Sentosa Beach', TERRAIN.STONE, 10)[0];
+  assert.ok(paving[1] > 0);
+  assert.notEqual(paving[0], coast[0]);
 });
 
 test('district materials distinguish road, paving, forest, wetlands and beaches', () => {
