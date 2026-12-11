@@ -496,8 +496,9 @@
 #game-root #achievement-panel .ach-cell .ach-bar { height: 8px; margin-top: 6px; }
 
 /* ---------- Story ---------- */
-#game-root #story-panel .story-head:not(.story-lore-head) {
-  padding: 12px 14px;
+#game-root #story-panel .story-overview {
+  display: block;
+  overflow: hidden;
   border: 1.5px solid var(--jp-ink);
   border-radius: 16px;
   background: var(--jp-petrol);
@@ -505,10 +506,42 @@
   box-shadow: var(--jp-shadow);
   text-align: start;
 }
-#game-root #story-panel .story-head:not(.story-lore-head) b { color: var(--jp-cream); }
-#game-root #story-panel .story-head:not(.story-lore-head) span { color: #cfe5dd; }
-#game-root #story-panel .story-head:not(.story-lore-head) .journal-meter { height: 12px; background: var(--jp-track); }
-#game-root #story-panel .story-head:not(.story-lore-head) .journal-meter::-webkit-progress-bar { background: var(--jp-track); }
+#game-root #story-panel .story-cover {
+  position: relative;
+  display: flex;
+  align-items: end;
+  width: 100%;
+  aspect-ratio: 2.7;
+  max-height: 150px;
+  background: linear-gradient(150deg, #403962, var(--jp-petrol));
+}
+#game-root #story-panel .story-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#game-root #story-panel .story-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #12242c 1%, #12242c9e 29%, transparent 65%);
+  pointer-events: none;
+}
+#game-root #story-panel .story-cover h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--jp-cream-hi);
+  font: 900 var(--fs-title) / 1.06 var(--font);
+  text-shadow: 0 2px 4px #14202b;
+}
+#game-root #story-panel .story-progress { display: grid; padding: 7px 12px 9px; }
+#game-root #story-panel .story-progress span { color: #cfe5dd; }
+#game-root #story-panel .story-progress .journal-meter { height: 9px; background: var(--jp-track); }
+#game-root #story-panel .story-progress .journal-meter::-webkit-progress-bar { background: var(--jp-track); }
 #game-root #story-panel .story-lore-head { color: var(--jp-ink); }
 #game-root #story-panel .story-lore-head b { color: var(--jp-ink); font-weight: 900; }
 #game-root #story-panel .story-badge { border: 1.5px solid var(--jp-ink); background: var(--jp-cream-hi); }
@@ -521,22 +554,54 @@
   box-shadow: var(--jp-shadow);
 }
 #game-root #story-panel .story-ch.open { box-shadow: 0 0 0 3px var(--jp-mint), var(--jp-shadow); }
-#game-root #story-panel .story-ch.locked { background: var(--jp-cream-hi); }
-#game-root #story-panel .story-ch.locked .q-top b { color: var(--jp-muted); }
+#game-root #story-panel .story-ch.locked { background: var(--jp-cream-hi); opacity: 1; }
 #game-root #story-panel .quest-row .q-top b { color: var(--jp-ink); font-weight: 900; }
+#game-root #story-panel .story-ch.locked .q-top b { color: var(--jp-muted); }
 #game-root #story-panel .quest-row .q-desc { color: var(--jp-muted); }
+#game-root #story-panel .story-ch .q-top { align-items: center; }
+#game-root #story-panel .story-chapter-heading { display: flex; align-items: center; flex: 1; min-width: 0; gap: 9px; }
+#game-root #story-panel .story-chapter-mark { --story-badge-size: 32px; position: relative; flex: none; }
 #game-root #story-panel .story-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border: 1px solid var(--jp-line);
+  border-radius: 10px;
+  background: var(--jp-cream-hi);
+  font-size: 20px;
+}
+#game-root #story-panel .story-ch.locked .story-num { filter: grayscale(.83); opacity: .7; }
+#game-root #story-panel .story-chapter-number {
   display: inline-grid;
   place-items: center;
-  min-width: 1.4em;
-  height: 1.4em;
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -3px;
+  min-width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--jp-cream-hi);
   border-radius: 999px;
   background: var(--jp-petrol);
   color: var(--jp-cream);
-  font-size: .8em;
-  font-weight: 900;
+  font: 900 10px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
 }
-#game-root #story-panel .story-ch.done .story-num { background: none; }
+#game-root #story-panel .story-ch.locked .story-chapter-number { background: var(--jp-muted); }
+#game-root #story-panel .story-landscape {
+  overflow: hidden;
+  aspect-ratio: 2;
+  max-height: 164px;
+  margin: 8px 0;
+  border: 1px solid var(--jp-line);
+  border-radius: 9px;
+  background: var(--jp-petrol);
+}
+#game-root #story-panel .story-landscape img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#game-root #story-panel .story-page-icon { display: inline-flex; vertical-align: middle; margin-inline-end: 5px; }
 #game-root #story-panel .story-quests li.done { color: #2f6b4b; }
 #game-root #story-panel .story-quests li.active { color: var(--jp-ink); font-weight: 900; }
 #game-root #story-panel .quest-row .story-reward { color: var(--jp-gold-ink); font-weight: 800; }
@@ -546,6 +611,10 @@
   background: var(--jp-cream-hi);
   color: var(--jp-ink);
   font-weight: 900;
+}
+@media (max-height: 500px) {
+  #game-root #story-panel .story-cover { max-height: 96px; }
+  #game-root #story-panel .story-landscape { max-height: 108px; }
 }
 
 /* ---------- Regions ---------- */
