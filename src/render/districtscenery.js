@@ -182,26 +182,47 @@ function drawPlazaPavers(ctx, x, y, tx, ty) {
   }
 }
 
-/** Skyline paint across the open water. It never enters the object or path index. */
-export function drawMarinaSkyline(ctx, world, ox, oy, vw, vh) {
+const SKYLINE_WIDTH = 328, SKYLINE_HEIGHT = 82, SKYLINE_REFLECTION = 14;
+const SKYLINE_FRAME = [7, 128, 1043, 261];  // building paint without the transparent margin
+
+function marinaSkyline(world, ox, oy, vw, vh) {
   const { x, y } = sceneryFor(world).skyline;
   const px = (x + .5) * TILE - ox, py = (y + .25) * TILE - oy;
-  const width = 328, height = 82;
-  if (px + width / 2 < 0 || px - width / 2 > vw || py + 16 < 0 || py - height > vh) return;
+  const left = px - SKYLINE_WIDTH / 2;
+  if (left + SKYLINE_WIDTH < 0 || left > vw || py + SKYLINE_REFLECTION < 0 || py - SKYLINE_HEIGHT > vh) return;
   if (world.terrainAt(x, y) !== TERRAIN.WATER || typeof Image === 'undefined') return;
   if (!skylineImage) {
     skylineImage = new Image();
     skylineImage.src = 'assets/places/marina-bay-skyline.webp';
   }
   if (!skylineImage.complete || !skylineImage.naturalWidth) return;
-  const left = px - width / 2;
+  return { left, py, sortY: y + .25 - 12 / TILE };
+}
+
+/** The painted buildings stand upright over their row of water. */
+export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh) {
+  const skyline = marinaSkyline(world, ox, oy, vw, vh);
+  if (!skyline) return;
+  const { left, py, sortY } = skyline;
+  drawables.push({ sortY, z: 1, draw: () => {
+    const ctx = getCtx();
+    ctx.save();
+    ctx.globalAlpha *= .92;
+    ctx.drawImage(skylineImage, ...SKYLINE_FRAME, left, py - SKYLINE_HEIGHT, SKYLINE_WIDTH, SKYLINE_HEIGHT);
+    ctx.restore();
+  } });
+}
+
+/** Only the reflection follows the plane of the water. */
+export function drawMarinaSkylineReflection(ctx, world, ox, oy, vw, vh) {
+  const skyline = marinaSkyline(world, ox, oy, vw, vh);
+  if (!skyline) return;
+  const { left, py } = skyline;
   ctx.save();
-  ctx.globalAlpha *= .92;
-  ctx.drawImage(skylineImage, left, py - height, width, height);
   ctx.translate(0, py);
   ctx.scale(1, -1);
-  ctx.globalAlpha *= .16;
-  ctx.drawImage(skylineImage, left, -14, width, 14);
+  ctx.globalAlpha *= .15;
+  ctx.drawImage(skylineImage, ...SKYLINE_FRAME, left, -SKYLINE_REFLECTION, SKYLINE_WIDTH, SKYLINE_REFLECTION);
   ctx.restore();
 }
 

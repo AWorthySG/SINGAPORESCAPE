@@ -311,10 +311,12 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
     ctx.scale(-1, 1);
     if (motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
   }
+  if (image.tint) { ctx.save(); ctx.filter = image.tint; }
   if (type === 'casting_rod' && !off && (rodTip || anim?.kind === 'combat')) {
     const art = id === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
     drawCombatRod(ctx, image, art, size, gripX, gripY, (anim?.ch.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
   } else ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+  if (image.tint) ctx.restore();
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
     const beat = anim?.hits?.[off ? 1 : 0];

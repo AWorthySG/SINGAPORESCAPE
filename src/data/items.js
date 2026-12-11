@@ -12,7 +12,7 @@ import { addFieldworkItems } from './fieldMaterials.js';
 //   equip      { slot, req?, bonuses?: {attack,strength,defence,speed} }
 //   tags       misc tags (e.g. 'log' for firemaking, 'raw' for cooking)
 
-import { CROPS, CROP_ART, POTIONS } from './trades.js';
+import { CROPS, POTIONS } from './trades.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
@@ -960,12 +960,9 @@ Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
 RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
 RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
-  const artFrom = CROP_ART[id];
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],
-    ...(artFrom ? { artFrom: [`${artFrom[0]}_seed`, artFrom[1]] } : {}),
     examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Farming ${lvl})` };
   if (!RAW[id]) RAW[id] = { name, icon: heal ? '🍈' : '🌿', value, stackable: true, tags: heal ? ['crop'] : ['crop', 'herb'], ...(heal ? { heal } : {}),
-    ...(artFrom ? { artFrom } : {}),
     examine: heal ? `Fresh ${name.toLowerCase()} from the farm. Heals ${heal}.` : `A farmed herb, ready for Herblore.` };
 }
 RAW.red_rice.examine = 'Nutty red rice used to cook myrtle quail rice.';

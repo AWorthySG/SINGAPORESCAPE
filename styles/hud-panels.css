@@ -689,6 +689,13 @@
   #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 34px !important; height: 34px !important; }
   #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 18px; }
 }
+/* One shallow row leaves room for the first item in the landscape sheet. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root #sidepanel:not(.collapsed) #panel-tabs { padding-block: 2px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn { min-height: 48px; gap: 1px; padding-block: 2px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 24px !important; height: 24px !important; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 14px; }
+}
 /* The owner circled three more desktop spots as too small to read: the
    objective card (top left), the Auto menu that opens above the action bar,
    and the food button and ⋯ button beside the HP pill. Each is scaled whole

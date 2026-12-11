@@ -13,7 +13,7 @@ import { formatNumber } from '../core/utils.js';
 import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
 import { districtArtwork } from '../data/districtVisuals.js';
-import { playIconHTML } from '../render/icons.js';
+import { playIconHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pctOf = (a, b) => (b ? Math.floor((a / b) * 100) : 0);
@@ -79,6 +79,7 @@ export function regionListHTML(game) {
 }
 
 const goBtn = (x, y, label = 'Go') => `<button type="button" class="wm-go" data-goxy="${x},${y}">${label}</button>`;
+const placeLine = (place, icon, text) => `<div class="ency-line"><span class="ency-line-copy">${icon}<span>${text}</span></span>${goBtn(place.x, place.y)}</div>`;
 
 /** One region's page. Its name shows even before your first visit (you tapped it). */
 export function regionPageHTML(game, name) {
@@ -113,13 +114,13 @@ export function regionPageHTML(game, name) {
   }
   const note = regionFlavour(r.name);
   if (note) html += `<div class="cx-sec ency-dyk"><h4>Did you know?</h4><p>${esc(note)}</p></div>`;
-  if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => `<div class="ency-line"><span>🚇 <b>${esc(s.name)}</b></span>${goBtn(s.x, s.y)}</div>`).join('')}</div>`;
+  if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.givers.length) {
-    html += `<div class="cx-sec"><h4>Quest givers</h4>${r.givers.map((g) => `<div class="ency-line"><span>❗ <b>${esc(g.name)}</b>: ${esc(g.quest)} <small>(fight level ${formatNumber(g.level)})${g.done ? ' ✓ done' : ''}</small></span>${goBtn(g.x, g.y)}</div>`).join('')}</div>`;
+    html += `<div class="cx-sec"><h4>Quest givers</h4>${r.givers.map((g) => placeLine(g, tabIconSVG('quests', 22), `<b>${esc(g.name)}</b> · ${esc(g.quest)} <small>(fight level ${formatNumber(g.level)})${g.done ? ' ✓ done' : ''}</small>`)).join('')}</div>`;
   }
-  if (r.shops.length) html += `<div class="cx-sec"><h4>Shops</h4>${r.shops.map((s) => `<div class="ency-line"><span>🛒 <b>${esc(s.name)}</b></span>${goBtn(s.x, s.y)}</div>`).join('')}</div>`;
+  if (r.shops.length) html += `<div class="cx-sec"><h4>Shops</h4>${r.shops.map((s) => placeLine(s, playIconHTML('ui-hawker-stall', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.zones.length) {
-    html += `<div class="cx-sec"><h4>Resource zones</h4>${r.zones.map((q) => `<div class="ency-line"><span>⛏️ ${esc(q.summary)} <small>(<span class="ency-link" role="button" tabindex="0" data-ency="skill:${esc(q.skill)}">${esc(SKILL_BY_ID[q.skill]?.name || q.skill)} guide</span>)</small></span>${goBtn(q.x, q.y)}</div>`).join('')}</div>`;
+    html += `<div class="cx-sec"><h4>Resource zones</h4>${r.zones.map((q) => placeLine(q, skillIconSVG(q.skill, 22), `${esc(q.summary)} <small>(<span class="ency-link" role="button" tabindex="0" data-ency="skill:${esc(q.skill)}">${esc(SKILL_BY_ID[q.skill]?.name || q.skill)} guide</span>)</small>`)).join('')}</div>`;
   }
   if (r.bosses.length) html += `<div class="cx-sec"><h4>Bosses</h4><div class="cp-chips">${r.bosses.map(mon).join('')}</div></div>`;
   if (r.monsters.length) html += `<div class="cx-sec"><h4>Creatures <small>(${formatNumber(r.monsters.length)}, level shown)</small></h4><div class="cp-chips">${r.monsters.map(mon).join('')}</div></div>`;

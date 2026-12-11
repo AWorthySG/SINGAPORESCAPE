@@ -9,7 +9,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { inHazard, mechLabel } from '../game/bossmech.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
-import { portraitFor } from '../render/sprites.js';
+import { actorPortrait } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails, targetTagParts } from '../render/worldlabels.js';
@@ -251,7 +251,7 @@ function renderDebuffGroup(button, name, debuffs) {
 }
 
 function renderPortrait(button, foe, owner) {
-  const pr = portraitFor(foe.npcId, foe.def);
+  const pr = actorPortrait(foe);
   const kind = foeKind(foe);
   button.dataset.foeKind = kind;
   button.title = `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;

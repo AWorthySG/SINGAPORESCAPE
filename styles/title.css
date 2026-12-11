@@ -322,45 +322,96 @@ body.title-on > :not(#splash):not(#game-root):not(script) { visibility: hidden !
 .class-card[aria-pressed="true"] .class-preview-mark { display: grid; }
 .class-role-nav a:focus-visible, .class-card:focus-visible, .class-spot button:focus-visible { outline: 2px solid #1c5e53; outline-offset: 2px; }
 
+/* Keep the first choices visible on a phone. The preview and confirmation
+   stay together while browsing, with the character import on its own line. */
 @media (max-width: 590px), (max-height: 560px) {
-  .class-spot { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 6px; }
-  .class-spot-stage { width: 78px; height: 70px; grid-row: 1 / span 2; }
+  #game-root #modal-window #modal-body:has(.class-picker) {
+    --class-small: .875rem;
+    --class-reading: 1rem;
+    --class-heading: 1.25rem;
+    padding-block: 10px 12px;
+  }
+  body.menu-big #game-root #modal-window #modal-body:has(.class-picker) {
+    --class-small: 1rem;
+    --class-reading: 1.125rem;
+    --class-heading: 1.375rem;
+  }
+  #modal-body:has(.class-picker) > .path-intro {
+    margin: 0 0 4px;
+    font-size: var(--class-reading);
+    line-height: 1.35;
+  }
+  #modal-body:has(.class-picker) > .save-xfer-intro {
+    gap: 4px 8px;
+    margin: 0 0 6px;
+    font-size: var(--class-small);
+  }
+  #modal-body:has(.class-picker) > .save-xfer-intro .wm-go {
+    min-height: 44px;
+    padding: 4px 12px;
+    background: var(--wk-cream-hi);
+    font-size: var(--class-small);
+  }
+  .class-picker-shelf { top: -10px; padding: 3px 0 7px; }
+  .class-role-nav { gap: 5px; }
+  .class-role-nav a { font-size: clamp(14px, 3.9vw, 17px); padding-inline: 2px; }
+  #modal-body .class-spot {
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr) auto;
+    grid-template-areas: 'stage name name' 'stage signature signature' 'stage stats stats' 'choose choose more' 'all all all';
+    align-items: center;
+    gap: 3px 8px;
+    padding: 7px;
+  }
+  .class-spot-stage { grid-area: stage; align-self: start; width: 66px; height: 66px; }
   .class-spot-info { display: contents; }
-  .class-spot-name { grid-area: 1 / 2; }
-  .class-spot-name b { font-size: var(--fs-lg); }
-  .class-spot-sig { grid-area: 2 / 2; font-size: var(--fs-xs); margin: 0; }
-  .class-spot-perks { grid-area: 3 / 1 / auto / -1; align-self: center; padding-right: 66px; flex-wrap: nowrap; min-width: 0; }
-  .class-spot-perks li { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .class-spot-perks li.terse { flex-shrink: 0; }
+  .class-spot-name { grid-area: name; column-gap: 6px; line-height: 1.18; }
+  .class-spot-name b { font-size: var(--class-heading); }
+  .class-spot-name span { font-size: var(--class-small); }
+  .class-spot-sig { grid-area: signature; margin: 0; min-height: 0; font-size: var(--class-small); }
+  .class-spot-perks { grid-area: stats; flex-wrap: wrap; gap: 3px; min-width: 0; }
+  .class-spot-perks li { padding: 1px 4px; font-size: var(--class-small); }
   .class-spot-perks li.terse b span { display: none; }
-  #modal-body .class-spot-more { grid-area: 3 / 1 / auto / -1; justify-self: end; margin: 0; }
-  .class-spot-all, .class-spot-go { grid-column: 1 / -1; }
-  .class-spot-all { max-height: 17dvh; }
-  .class-spot-go { width: 100%; }
-  .class-picker .class-card { scroll-margin-top: 217px; }
+  #modal-body .class-spot-more { grid-area: more; justify-self: end; margin: 0; font-size: var(--class-small); }
+  .class-spot-all { grid-area: all; max-height: 24dvh; margin: 0; }
+  .class-spot-all li { font-size: var(--class-small); }
+  #modal-body .class-spot-go {
+    grid-area: choose;
+    width: 100%;
+    min-height: 44px;
+    padding: 5px 9px;
+    background: var(--wk-mint);
+    color: var(--wk-ink);
+    font-size: var(--class-reading);
+    line-height: 1.25;
+  }
+  #modal-body .class-spot-go:hover { background: var(--wk-mint-hi); }
+  .class-head { gap: 6px; }
+  .class-head h3 { font-size: var(--class-heading); }
+  .class-head span { font-size: var(--class-small); }
+  .class-picker .class-card { scroll-margin-top: 177px; }
+  .class-card .class-pic.has-stage { width: 50px; height: 50px; }
+  .class-card .class-text > b { font-size: var(--class-reading); }
+  .class-fact { font-size: var(--class-small); }
 }
+
 @media (max-width: 420px) {
   .class-spot-perks li:nth-child(3) { display: none; }
 }
-@media (max-width: 360px) {
-  .class-role-nav { gap: 4px; }
-  .class-role-nav a { font-size: var(--fs-sm); }
-}
 
-/* The class picker on 420-440px phones (iPhone Air, iPhone 18 Pro Max):
-   - "Intelligence" was wider than its third of the Strength / Intelligence /
-     Dexterity row and ran into "Dexterity": the three shrink with the screen;
-   - "All perks" sat over the end of the perks row and covered the reach chip:
-     it moves beside the Choose button, and the perks get the whole row. */
-@media (max-width: 590px) {
-  .class-role-nav a { font-size: clamp(14px, 3.9vw, var(--fs-md)); padding-inline: 2px; }
-}
-@media (max-width: 590px), (max-height: 560px) {
-  #modal-body .class-spot { grid-template-columns: 78px minmax(0, 1fr) auto; }
-  .class-spot .class-spot-name { grid-area: 1 / 2 / auto / -1; }
-  .class-spot .class-spot-sig { grid-area: 2 / 2 / auto / -1; }
-  .class-spot .class-spot-perks { grid-area: 3 / 1 / auto / -1; padding-right: 0; }
-  .class-spot .class-spot-all { grid-area: 4 / 1 / auto / -1; }
-  .class-spot .class-spot-go { grid-area: 5 / 1 / auto / 3; }
-  #modal-body .class-spot .class-spot-more { grid-area: 5 / 3; align-self: center; justify-self: end; margin: 0; }
+@media (min-width: 600px) and (max-height: 560px) {
+  #game-root #modal-window #modal-body:has(.class-picker) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: start;
+    gap: 4px 12px;
+  }
+  #modal-body:has(.class-picker) > :is(.path-intro, .save-xfer-intro) { margin: 0; }
+  .class-picker { grid-column: 1 / -1; }
+  #modal-body .class-spot {
+    grid-template-columns: 66px minmax(0, 1fr) minmax(112px, auto) auto;
+    grid-template-areas: 'stage name choose more' 'stage signature choose more' 'stage stats choose more' 'all all all all';
+  }
+  .class-picker .class-card { scroll-margin-top: 138px; }
 }

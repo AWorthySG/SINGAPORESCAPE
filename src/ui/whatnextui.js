@@ -19,9 +19,12 @@ const later = (fn, ms) => { if (typeof setTimeout !== 'function') return fn(); s
 const TRACKER_EVERY_TICKS = 5;
 
 /** The journal card (a string; '' when there is nothing to suggest). */
-export function whatNextHTML(game, goals = whatNext(game)) {
+export function whatNextHTML(game, goals = whatNext(game), { disclosure = false, open = false } = {}) {
   if (!goals.length) return '';
-  let html = '<div class="quest-head wn-head">What next?</div><div class="wn-card">';
+  let html = disclosure
+    ? `<details class="journal-recommendations"${open ? ' open' : ''}><summary data-journal-focus="recommendations">What next?</summary>`
+    : '<div class="quest-head wn-head">What next?</div>';
+  html += '<div class="wn-card">';
   goals.forEach((g, i) => {
     html += `<div class="quest-row can-go wn-row wn-${g.kind}" data-wn="${i}"><div class="q-foot">`
       + `<span class="wn-ic" aria-hidden="true">${g.icon}</span>`
@@ -30,7 +33,7 @@ export function whatNextHTML(game, goals = whatNext(game)) {
       + (g.kind === 'resume' ? '<button class="q-go" data-wn-dismiss>Dismiss</button>' : '')
       + (g.kind === 'journey' ? '<button class="q-go" data-wn-journey>Options</button>' : '') + '</div></div>';
   });
-  return html + '</div>';
+  return html + '</div>' + (disclosure ? '</details>' : '');
 }
 
 /** Hook up the card's rows (after the journal's HTML is in). */

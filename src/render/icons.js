@@ -890,7 +890,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     return DEC_STICKERS.has(file) || (file.startsWith('item-sig_') && DEC_JOBS.some((c) => file.endsWith(`_${c}`)))
       ? '?v=dec-repaint' : '';
   };
-  const itemArtRevision = (id) => ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : artQuery(`item-${id}`);
+  const repaintedFieldFinds = new Set([
+    'field_find_propolis', 'field_find_finger_lime', 'field_find_raw_hybrid_grouper',
+    'field_find_raw_swordfish', 'field_find_raw_dragon_arowana', 'field_find_raw_shark',
+  ]);
+  const itemArtRevision = (id) => {
+    if (repaintedFieldFinds.has(id)) return '?v=field-find-stickers';
+    return ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : artQuery(`item-${id}`);
+  };
   // Page-relative in a browser: the published site bundles this module into
   // js/ (tools/build-site.mjs), where a module-relative path would miss.
   // Headless (tests) there is no page, so it stays module-relative.
@@ -1223,7 +1230,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const source = ITEM_ART.has(id) ? id : borrowedArt(id)?.file;
     return source ? `assets/icons/item-${source}.webp${itemArtRevision(source)}` : null;
   }
-  const artImg = (file, size, cls, filter, revision = '') => `<img class="${cls || ''}" width="${size}" height="${size}" src="assets/icons/${file}.webp${revision || artQuery(file)}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
+  const artSrc = (file, revision = '') => `assets/icons/${file}.webp${revision || artQuery(file)}`;
+  const artImg = (file, size, cls, filter, revision) => `<img class="${cls || ''}" width="${size}" height="${size}" src="${artSrc(file, revision)}" alt="" style="display:block;object-fit:contain${filter ? `;filter:${filter}` : ''}" />`;
   /** An icon for a long grid (the bank's hundreds of slots): fetched only as its
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
@@ -1359,9 +1367,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
 
   // Both layers occupy the same box. Show the vector until the paint has
   // loaded, including when the request fails or is still decoding.
-  const hudArt = (file, fallback, size) => `<span class="hud-icon-plate" aria-hidden="true">${svg(fallback, size, 'hud-icon-fallback')}`
-    + `<img class="hud-icon-paint" width="${size}" height="${size}" src="assets/icons/${file}.webp" alt="" draggable="false" decoding="async"`
-    + ` onload="this.parentElement.classList.add('paint-ready')" onerror="this.remove()" /></span>`;
+  const hudArt = (file, fallback, size, revision, marker = '') => `<span class="hud-icon-plate" aria-hidden="true"${marker ? ' style="position:relative"' : ''}>${svg(fallback, size, 'hud-icon-fallback')}`
+    + `<img class="hud-icon-paint" width="${size}" height="${size}" src="${artSrc(file, revision)}" alt="" draggable="false" decoding="async"`
+    + ` onload="this.parentElement.classList.add('paint-ready')" onerror="this.remove()" />${marker}</span>`;
 
   export const hudSkillIcon = (id, size) => SKILL_ART.has(id)
     ? hudArt(`skill-${id}`, S[id] || T.skills, size) : skillIconSVG(id, size);
@@ -1377,16 +1385,29 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
    *  any ability still waiting on artwork (listed in ABILITY_SVG). */
   const ABILITY_SVG = {};
   // Each ability has its own icon; an ability may borrow another's with `art`.
+  function abilityPaint(id) {
+    const source = ABILITY_BY_ID[id]?.art || id;
+    const revision = ABILITY_BY_ID[source]?.cls === 'civil_servant' ? briefcaseArtRevision : '';
+    return { file: `ability-${source}`, revision };
+  }
+  // The paired arrows identify an alternate even when it borrows the same sticker.
+  function techniqueMark(size) {
+    const width = Math.max(8, Math.round(size * .39));
+    return `<svg class="technique-mark" aria-hidden="true" viewBox="0 0 16 16" style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:${width}px;height:${width}px;pointer-events:none">`
+      + '<circle cx="8" cy="8" r="7" fill="#a9e7c0" stroke="#22304a" stroke-width="1.4"/>'
+      + '<path d="M4.4 6.4h7.1L10 4.9m1.6 4.7H4.5L6 11.1" fill="none" stroke="#22304a" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
   export const abilityIconHTML = (id, size = 34, cls) => {
-    if (ABILITY_SVG[id]) return svg(ABILITY_SVG[id], size, cls);
-    const ability = ABILITY_BY_ID[id];
-    const revision = ability?.cls === 'civil_servant' ? briefcaseArtRevision : '';
-    return artImg(`ability-${ability?.art || id}`, size, cls, undefined, revision);
+    const { file, revision } = abilityPaint(id);
+    const icon = ABILITY_SVG[id] ? svg(ABILITY_SVG[id], size, cls) : artImg(file, size, cls, undefined, revision);
+    if (!ABILITY_BY_ID[id]?.alternate) return icon;
+    return `<span style="position:relative;display:inline-grid;vertical-align:middle">${icon}${techniqueMark(size)}</span>`;
   };
   export function hudAbilityIcon(id, size) {
     const ability = ABILITY_BY_ID[id];
+    const { file, revision } = abilityPaint(id);
     const fallback = { guard: S.defence, heal: S.hitpoints, buff: S.prayer }[ability?.kind] || S.attack;
-    return hudArt(`ability-${ability?.art || id}`, ABILITY_SVG[id] || fallback, size);
+    return hudArt(file, ABILITY_SVG[id] || fallback, size, revision, ability?.alternate ? techniqueMark(size) : '');
   }
   // Side-panel tabs that have a real A-Worthy mascot icon use the artwork;
   // the rest keep their stickered vector until artwork exists.

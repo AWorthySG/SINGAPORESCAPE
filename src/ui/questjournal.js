@@ -106,6 +106,10 @@ function activitiesHTML(game) {
 
 export function renderQuestJournal(ui, panel) {
   const { game } = ui;
+  if (!ui._journalViewport && typeof matchMedia === 'function') {
+    ui._journalViewport = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
+    ui._journalViewport.addEventListener?.('change', () => ui.renderQuestPanel());
+  }
   const lists = { active: [], notStarted: [], done: [] };
   for (const d of QUESTS) (lists[game.quests[d.id]?.state] || lists.notStarted).push(d);
   const view = VIEWS.find(([id]) => id === ui._journalView) || VIEWS[lists.active.length ? 0 : 1];
@@ -113,7 +117,10 @@ export function renderQuestJournal(ui, panel) {
   const done = lists.done.length, aq = game.autoQuestPick();
   const aqName = aq ? QUESTS.find((d) => d.id === aq)?.name : '';
   const goals = (ui._wnGoals = whatNext(game)).filter((g) => g.kind !== 'quest' || game.quests[g.quest]?.state !== 'active');
-  const advice = whatNextHTML(game, goals);
+  const advice = whatNextHTML(game, goals, {
+    disclosure: ui._journalViewport?.matches && !lists.active.length,
+    open: panel.querySelector('.journal-recommendations')?.open,
+  });
   const auto = `<button type="button" class="q-auto${game.autoQuest ? ' on' : ''}" aria-pressed="${game.autoQuest}" data-journal-focus="auto">
     <span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-auto-quest', '&#128220;', 28)}</span><span class="ab-switch" aria-hidden="true"><i></i></span><span class="ab-text"><b class="ab-label">Auto quest</b>
     <span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` · ${esc(aqName)}` : ''}</span></span></button>`;

@@ -33,7 +33,8 @@ import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
 import * as Mercs from '../game/mercenary.js';
 import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../data/perks.js';
-import { heroArtSrc, portraitFor } from '../render/sprites.js';
+import { actorPortrait, heroArtSrc, portraitFor } from '../render/sprites.js';
+import { hasWhiteMatte } from '../render/worldcutout.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { getItem } from '../data/items.js';
@@ -163,6 +164,7 @@ import { raceBadgeSrc } from '../render/raceart.js';
 /** Each attribute's picture on the Combat tab's Attributes page: the painted
  *  skill it powers (the flexing Strength, the wizard, the archer). */
 const ATTR_ART = { str: 'skill-strength', int: 'skill-magic', dex: 'skill-ranged' };
+const KNOWLEDGE_SUBJECT_ART = { econ: 'item-coins', math: 'spell-maths_strike', english: 'item-codex_quill' };
 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
@@ -3294,7 +3296,7 @@ export class UI {
       if (L.mistakes.length) {
         const mb = document.createElement('button');
         mb.className = 'wm-go bounty';
-        mb.textContent = `🎯 Mistake bounties (${L.mistakes.length}): double XP`;
+        mb.innerHTML = `${playIconHTML('ui-bounty', 18)} Mistake bounties (${L.mistakes.length}): double XP`;
         mb.addEventListener('click', () => this.openStudy({ mistakes: true }));
         habits.appendChild(mb);
       }
@@ -3343,7 +3345,7 @@ export class UI {
           const card = document.createElement('div');
           card.className = 'codex-card' + (done ? ' mastered' : '');
           card.style.setProperty('--sc', sb.color);
-          card.innerHTML = `<div class="cc-icon">${done ? t.icon : playIconHTML('ui-lock', 28)}</div><b>${t.name}</b>` +
+          card.innerHTML = `<div class="cc-icon">${playIconHTML(done ? KNOWLEDGE_SUBJECT_ART[sb.id] : 'ui-lock', 28)}</div><b>${t.name}</b>` +
             (done ? `<span class="cc-title">« ${t.title} »</span>` : `<div class="codex-bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`) +
             `<span class="cc-desc">${t.desc}</span>` +
             `<span class="cc-stat">${st ? `${st.correct} right · ${st.wrong} wrong` : 'Not started'}</span>`;
@@ -3525,7 +3527,7 @@ export class UI {
     const order = q.answers.map((_, i) => i).sort(() => Math.random() - 0.5);
     el.style.setProperty('--sc', sb.color);
     el.className = 'show';
-    el.innerHTML = `<div class="ks-head"><b>⚡ Knowledge Strike!</b><span>${npc.name} is charging · ${t.icon} ${t.name}</span></div>` +
+    el.innerHTML = `<div class="ks-head"><b>${playIconHTML('spell-radiance_strike', 20)} Knowledge Strike!</b><span>${npc.name} is charging · ${playIconHTML(KNOWLEDGE_SUBJECT_ART[sb.id], 18)} ${t.name}</span></div>` +
       `<div class="ks-q"></div><div class="ks-answers"></div><div class="ks-timer"><i style="animation-duration:${ms}ms"></i></div>`;
     el.querySelector('.ks-q').textContent = q.q;
     const list = el.querySelector('.ks-answers');
@@ -3592,7 +3594,7 @@ export class UI {
       top.className = 'study-top';
       top.style.setProperty('--sc', sb.color);
       const prog = Math.round(L.progress(t.id) * 100);
-      top.innerHTML = `<span class="study-topic">${t.icon} ${sb.name} · ${t.name}</span>` +
+      top.innerHTML = `<span class="study-topic">${playIconHTML(KNOWLEDGE_SUBJECT_ART[sb.id], 20)} ${sb.name} · ${t.name}</span>` +
         `<span class="study-meta">${opts.queue ? `Question ${idx} of ${opts.queue.length} · ` : ''}${L.isMastered(t.id) ? 'Mastered ✓' : `Mastery ${prog}%`} · ${right}/${answered} this session${streak >= 3 ? ` · 🔥 ${streak} in a row` : ''}</span>`;
       body.appendChild(top);
       const qe = document.createElement('div');
@@ -3626,7 +3628,7 @@ export class UI {
         fb.className = 'study-fb ' + (result.correct ? 'ok' : 'no');
         fb.innerHTML = `<b>${result.correct ? (result.bounty ? 'Bounty cleared! 🎯' : 'Correct!') : 'Not quite.'}</b> <span class="study-xp">+${result.xp} Wisdom xp${result.bounty ? ' · +40 coins' : ''}</span>` +
           (!result.correct ? '<div class="study-note">Added to your mistake bounties: get it right later for double XP.</div>' : '') +
-          (result.mastered ? `<div class="study-master">${t.icon} Topic mastered! Codex card and title “${t.title}” unlocked.</div>` : '');
+          (result.mastered ? `<div class="study-master">${playIconHTML(KNOWLEDGE_SUBJECT_ART[sb.id], 20)} Topic mastered! Codex card and title “${t.title}” unlocked.</div>` : '');
         const why = document.createElement('div');
         why.className = 'study-why'; why.textContent = q.why;
         fb.appendChild(why);
@@ -4928,9 +4930,9 @@ export class UI {
   }
 
   showCelebration({ title, name, itemId, boss, pet, detail }) {
-    const portrait = boss ? portraitFor(boss.npcId, boss.def) : pet ? portraitFor(pet, getNpc(pet)) : null;
+    const portrait = boss ? actorPortrait(boss) : pet ? portraitFor(pet, getNpc(pet)) : null;
     const paint = portrait
-      ? `<img src="${portrait.src}" style="${portrait.tint ? `filter:${portrait.tint}` : ''}" alt="" onerror="this.remove()" />`
+      ? `<img ${hasWhiteMatte(portrait.src) ? 'data-cutout-src' : 'src'}="${portrait.src}" style="${portrait.tint ? `filter:${portrait.tint}` : ''}" alt="" onerror="this.remove()" />`
       : itemId ? itemIconSVG(itemId, 52) : playIconHTML(pet ? 'ui-pets' : 'ui-monster-journal', 48);
     const html = `<span class="nl-award-art" aria-hidden="true">${paint}</span>`
       + `<span class="nl-award-copy"><span class="nl-award-title">${escapeHtml(title)}</span>`

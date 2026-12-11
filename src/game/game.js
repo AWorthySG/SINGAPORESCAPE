@@ -67,7 +67,7 @@ import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
-import { bossTrackTick } from './bossfinder.js';
+import { bossLairs, bossTrackTick } from './bossfinder.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
@@ -238,6 +238,8 @@ export const COIN_LOOT_MULT = 4;
 // far tougher than usual, and hunts you down. It leaves after 5 minutes unfought.
 const WORLD_BOSS_EVERY = 200;      // ticks (0.6s each): 2 minutes
 const WORLD_BOSS_STAY = 500;       // ticks it lingers without a fight: 5 minutes
+const WORLD_BOSS_MAX_RADIUS = 14;
+const WORLD_BOSS_LAIR_GAP = 2 * WORLD_BOSS_MAX_RADIUS;
 const WORLD_BOSS_MULT = { hp: 5, hit: 2, stats: 1.5 };
 const WORLD_BOSS_LOOT_ROLLS = 3;   // its loot, three times over
 // New players are left alone: none rise until you've finished a couple of
@@ -5895,20 +5897,28 @@ export class Game {
   }
 
   spawnWorldBoss() {
+    if (this._worldBoss) return null;
     const p = this.player, cl = this.fightLevel();
-    const ids = ALL_BOSS_IDS.filter((id) => { try { const d = getNpc(id); return d.boss && !d.fixed && d.attackable; } catch { return false; } });
-    if (!ids.length) return null;
+    const ids = ALL_BOSS_IDS.filter((id) => { const d = getNpc(id); return d.boss && !d.fixed && d.attackable; });
+    // Leave room for regular bosses and their field-lair variants to respawn.
+    const nearPlayer = (x, y) => chebyshev(x, y, p.x, p.y) <= WORLD_BOSS_LAIR_GAP;
+    const localBosses = new Set(bossLairs(this)
+      .filter((n) => nearPlayer(n.spawnX, n.spawnY) || (n.alive && nearPlayer(n.x, n.y)))
+      .map((n) => n.def.fieldParent || n.npcId));
     // One of the three bosses nearest your level: picking from everything at or
     // above it sent bosses thousands of levels too strong. Bosses you could beat
     // in their normal form come first (the auto battle check); the rest only if none.
     const lvl = (id) => getNpc(id).level || 1;
     const beatable = ids.filter((id) => { const d = getNpc(id); return this._autoCanBeat({ def: d, hp: d.maxHp || 1 }); });
-    const pool = (beatable.length ? beatable : ids).slice().sort((a, b) => Math.abs(lvl(a) - cl) - Math.abs(lvl(b) - cl)).slice(0, 3);
+    const nearest = (beatable.length ? beatable : ids).filter((id) => !localBosses.has(id))
+      .sort((a, b) => Math.abs(lvl(a) - cl) - Math.abs(lvl(b) - cl)).slice(0, 3);
+    if (!nearest.length) return null;
+    const pool = nearest.length > 1 ? nearest.filter((id) => id !== this._lastWorldBossId) : nearest;
     const id = pool[Math.floor(Math.random() * pool.length)];
     // A walkable tile 8-14 tiles from you, and not in or near a town.
     let spot = null;
     for (let tries = 0; tries < 60 && !spot; tries++) {
-      const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * 6;
+      const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * (WORLD_BOSS_MAX_RADIUS - 8);
       const x = Math.round(p.x + Math.cos(ang) * r), y = Math.round(p.y + Math.sin(ang) * r);
       if (this.world.inBounds(x, y) && !this.world.isBlocked(x, y) && !this._worldBossTooNearTown(x, y)) spot = { x, y };
     }
@@ -5922,6 +5932,7 @@ export class Game {
     n.worldBoss = true;
     n.worldBossUntil = this.tickCount + WORLD_BOSS_STAY;
     this._worldBoss = n;
+    this._lastWorldBossId = id;
     this.msg(`A World Boss has appeared: ${n.name}! It's coming for you.`, 'level');
     this.banner(`<span class="big">World Boss!</span>${n.name} rises nearby`);
     this.addShake(5, 400);
@@ -9486,13 +9497,13 @@ export class Game {
       if (!o.def.verb || o.depleted) return;
       const fit = worldArtMax(o, this.playMs);
       if (!fit) return;
-      const [mw, mh, mf] = fit, box = worldArtBox(o, this.playMs, art);
+      const [mw, mh, mf] = fit, box = worldArtBox(o, this.playMs, art, true);
       const columns = o.def.footprint?.[0] || 1;
       const cx = (o.x + columns / 2) * TILE;
       const lift = o.def.footprint ? 0 : tileLift(world.relief, o.x, o.y);
       const cy = (o.y + .5) * TILE - lift, depth = (o.y + (o.def.overhead ? .9 : .4)) * TILE;
       const rise = (o.def.footprint ? .08 : o.def.type === 'tree' ? .05 : 0) * (pj?.tilt || 0);
-      hit('obj', o, cx, cy, depth + 12 - lift, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
+      hit('obj', o, cx + (box?.offsetX || 0), cy, depth + 12 - lift, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
     };
     const left = tx - 5, top = ty - 2, right = tx + 3, bottom = ty + 6;
     for (const o of world.objectsIn(left, top, right, bottom)) objectHit(o);
