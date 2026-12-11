@@ -22,6 +22,7 @@
 // - On touch screens, a swipe down on the window's title closes it. (Phones
 //   in the sheet layout already have this in ui.js _initSheets; this covers
 //   tablets and the rest.)
+import { gameNow } from '../core/loop-controller.js';
 import { defaultCodexState } from './codexui.js';
 import { defaultCompendiumState } from './compendiumui.js';
 import { encyState } from './encyclopediaui.js';
@@ -35,7 +36,7 @@ export const SWIPE_CLOSE_PX = 60;
 // Windows that wait for an answer: an outside tap leaves them open (Esc and ✕ still work).
 const MUST_ANSWER = new Set(['dialogue', 'classpick', 'saveImport', 'saveReplaced', 'study', 'hawker', 'waveGate', 'gateFallen']);
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const now = () => (typeof performance !== 'undefined' ? gameNow() : Date.now());
 
 /** The plain values of `src` under `keys` (short strings, numbers, booleans,
  *  null): a save's copy is checked the same way before it is used. */

@@ -13,6 +13,7 @@
 // frame. Faded buttons still take taps: the touch wakes the HUD and the button
 // does its job as usual.
 
+import { gameNow } from '../core/loop-controller.js';
 export const CALM_AFTER_MS = 6000;   // this long quiet before the HUD fades
 export const LOW_HP_SHARE = 0.35;     // below this share of life the HUD stays up
 export const WALK_HOLD_MS = 1000;     // walking this long before it fades (again)
@@ -48,7 +49,7 @@ export function shouldCalm(state, now, wokeAt, { calm = false, walkingFor = Infi
   return calm ? stillFor < STILL_WAKE_MS : walkingFor >= WALK_HOLD_MS;
 }
 
-const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const clock = () => (typeof performance !== 'undefined' ? gameNow() : Date.now());
 
 export class ImmersiveHud {
   /** `now` and `root` are for the tests (a fake clock and element). */

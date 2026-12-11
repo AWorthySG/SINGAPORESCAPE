@@ -286,3 +286,35 @@ export function installTownAnnexes(game) {
     else world.towns[index] = expanded;
   }
 }
+
+export function installTownMonuments({ world, npcs }) {
+  const authored = (x, y) => world.authoredTile({ x, y });
+  const reserved = new Set([...npcs.map(({ spawnX, spawnY }) => world.idx(spawnX, spawnY)),
+    ...[world.spawnPoint, world.respawnPoint, ...world.stations].map(({ x, y }) => world.idx(x, y))]);
+  const open = (x, y) => !world.isBlocked(x, y) && !reserved.has(world.idx(x, y));
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+  for (const district of Object.values(TOWN_DISTRICTS)) {
+    const origin = authored(...district.monument);
+    if (world.objectAt(origin.x, origin.y)?.objId === 'shrine') continue;
+
+    const fits = ({ x, y }) => open(x, y) && !world.objectAt(x, y) && world.terrainAt(x, y) !== TERRAIN.PATH
+      && sides.filter(([dx, dy]) => open(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y)).length >= 3;
+    let site = fits(origin) ? origin : null;
+    if (!site) {
+      // Keep the shrine off the road and in the square, or its adjoining courtyard.
+      for (const rect of [district.square, district.annex.ground]) {
+        const [left, top, right, bottom] = authoredRect(authored, rect);
+        let nearest = Infinity;
+        for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+          const distance = Math.abs(x - origin.x) + Math.abs(y - origin.y);
+          if (distance >= nearest || !fits({ x, y })) continue;
+          site = { x, y };
+          nearest = distance;
+        }
+        if (site) break;
+      }
+    }
+    if (site) world.addObject('shrine', site.x, site.y, { wasWalkable: true });
+  }
+}

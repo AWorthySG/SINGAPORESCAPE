@@ -7,6 +7,7 @@
 // It is its own overlay above the title screen (z-index in styles/accounts.css),
 // and it keeps every key press to itself so typing a password never moves the
 // hero or enters the game. Browser only: main.js and ui.js load it, tests don't.
+import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { cloud, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { glyphArtHTML } from '../render/icons.js';
@@ -256,8 +257,8 @@ export function mountCloudToast() {
     t.textContent = c.statusText();
     t.dataset.s = c.status;
     t.classList.add('show');
-    clearTimeout(hide);
-    hide = setTimeout(() => t.classList.remove('show'), 3200);
+    clearGameTimer(hide);
+    hide = setGameTimeout(() => t.classList.remove('show'), 3200);
   });
 }
 

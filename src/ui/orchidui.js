@@ -8,6 +8,7 @@
 //   Nursery      seedlings of the hybrids you've registered, for coins.
 //   Shade-house  the next tier of the shade-house beside your home (Construction).
 // Redraws on the game's 'orchids' event. Does nothing without a DOM.
+import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import { ORCHID_BY_ID, HYBRIDS, SHADE_TIERS, CROSS_SEEDLINGS } from '../data/orchids.js';
@@ -124,6 +125,6 @@ export function installOrchidUI(ui) {
   ui.bus.on('orchids', () => {
     if (ui.modal?.kind !== 'orchids' || queued) return;
     queued = true;
-    setTimeout(() => { queued = false; if (ui.modal?.kind === 'orchids' && ui.el?.modalBody) { const b = ui.el.modalBody, sc = b.scrollTop; ui.modal.render(b); b.scrollTop = sc; } }, 150);
+    setGameTimeout(() => { queued = false; if (ui.modal?.kind === 'orchids' && ui.el?.modalBody) { const b = ui.el.modalBody, sc = b.scrollTop; ui.modal.render(b); b.scrollTop = sc; } }, 150);
   });
 }

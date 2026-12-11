@@ -5,6 +5,7 @@
 //
 // bossBarModel() is pure (tested headlessly); renderBossBar() writes it into
 // the DOM and is called by ui.js updateBossBar once a tick while a foe is up.
+import { gameNow } from '../core/loop-controller.js';
 import { inHazard, mechLabel } from '../game/bossmech.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
@@ -352,7 +353,7 @@ export function renderBossBar(ui, boss) {
     const fill = b.cast.firstElementChild;
     if (cast && fill) {
       const dur = warning.cast.dur;
-      const done = Math.max(0, Math.min(1, (performance.now() - warning.cast.start) / dur));
+      const done = Math.max(0, Math.min(1, (gameNow() - warning.cast.start) / dur));
       if (b.castFor !== cast) {
         // One CSS animation for the whole cast (no per-frame work); reduce
         // motion just steps it once a tick.

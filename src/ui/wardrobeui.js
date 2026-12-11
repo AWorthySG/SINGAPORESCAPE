@@ -1,3 +1,4 @@
+import { setGameTimeout } from '../core/loop-controller.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
@@ -33,7 +34,7 @@ export function openWardrobe(ui) {
     body.replaceChildren(wrap);
     draw();
     // Icons and body art can be loading the first time the preview opens.
-    if (context) for (const ms of [100, 400, 1000]) setTimeout(draw, ms);
+    if (context) for (const ms of [100, 400, 1000]) setGameTimeout(draw, ms);
   });
   ui.modal.kind = 'wardrobe';
 }

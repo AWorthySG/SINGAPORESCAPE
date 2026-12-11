@@ -4,19 +4,19 @@
 // ordinary world object wearing the A-Worthy Monument's picture.
 
 import { TILE } from '../config.js';
+import { gameNow } from '../core/loop-controller.js';
 
 const FLASH_MS = 200;   // as long as a struck monster's flash (addHitsplat sets `hurt`)
-let _last = 0;
+let _last;
 
 /** Draw the shrine's flash and bar. `ox`, `oy`: the camera's top-left in world pixels. */
-export function drawGateShrine(ctx, game, ox, oy, vw, vh) {
+export function drawGateShrine(ctx, game, ox, oy, vw, vh, now = gameNow()) {
   const w = game.waves, s = w?.active && w.shrine;
   if (!s) return;
   const cx = s.x * TILE + TILE / 2 - ox, cy = s.y * TILE + TILE / 2 - oy;
   if (cx < -80 || cx > vw + 80 || cy < -80 || cy > vh + 80) return;
   // The flash counts down here: the shrine isn't a character, so nothing else ticks it.
-  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const dt = Math.min(100, Math.max(0, now - (_last || now)));
+  const dt = Math.min(100, Math.max(0, now - (_last ?? now)));
   _last = now;
   if (s.hurt > 0) {
     const k = Math.min(1, s.hurt / FLASH_MS);

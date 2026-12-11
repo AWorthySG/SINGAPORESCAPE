@@ -3,6 +3,7 @@
 export const TOWN_DISTRICTS = {
   kampong_glam: {
     name: 'Kampong Glam', region: 'Kampong Glam', square: [46, 46, 70, 64],
+    monument: [58, 50],
     annex: {
       ground: [44, 44, 54, 50, 'STONE'],
       activities: [['range', 48, 45], ['farm_patch', 52, 45], ['farm_patch', 51, 45]],
@@ -16,6 +17,7 @@ export const TOWN_DISTRICTS = {
   },
   chinatown: {
     name: 'Chinatown', region: 'Chinatown', square: [75, 47, 92, 64],
+    monument: [83, 55],
     annex: {
       ground: [91, 49, 94, 70, 'STONE'],
       activities: [['paper_press', 94, 53], ['apothecary_table', 94, 58], ['mint_verge', 94, 61]],
@@ -28,6 +30,7 @@ export const TOWN_DISTRICTS = {
   },
   pulau_ubin: {
     name: 'Pulau Ubin kampong', region: 'Pulau Ubin', square: [182, 40, 198, 49],
+    monument: [188, 43],
     grounds: [170, 31, 208, 55],
     workSites: {
       tree: [172, 20, 194, 30],
@@ -66,6 +69,7 @@ export const TOWN_DISTRICTS = {
   },
   marina_bay: {
     name: 'Marina Bay', region: 'Marina Bay', square: [178, 128, 206, 147],
+    monument: [192, 135],
     annex: {
       ground: [169, 133, 175, 143, 'STONE'],
       activities: [['busker_stage', 169, 135], ['range', 170, 141]],
@@ -78,6 +82,7 @@ export const TOWN_DISTRICTS = {
   },
   changi: {
     name: 'Changi Village', region: 'Changi Coast', square: [257, 52, 259, 54],
+    monument: [257, 54],
     annex: {
       ground: [252, 55, 262, 62, 'STONE'],
       activities: [['range', 255, 60], ['fletching_bench', 260, 61]],
@@ -90,6 +95,7 @@ export const TOWN_DISTRICTS = {
   },
   punggol: {
     name: 'Punggol Point', region: 'Punggol Waterway', square: [430, 30, 452, 46],
+    monument: [443, 36],
     annex: {
       ground: [438, 49, 449, 55, 'WOOD'],
       activities: [['range', 443, 54], ['farm_patch', 446, 54], ['farm_patch', 447, 54]],
@@ -102,6 +108,7 @@ export const TOWN_DISTRICTS = {
   },
   kranji: {
     name: 'Kranji Village', region: 'Kranji Farmlands', square: [440, 120, 462, 138],
+    monument: [448, 127],
     annex: {
       ground: [453, 138, 460, 145, 'STONE'],
       activities: [['mint_verge', 456, 143], ['tea_counter', 459, 144], ['apothecary_table', 458, 140]],
@@ -114,6 +121,7 @@ export const TOWN_DISTRICTS = {
   },
   temasek: {
     name: 'Temasek Camp', region: 'Temasek Ruins', square: [250, 300, 272, 314],
+    monument: [262, 306],
     annex: {
       ground: [255, 288, 265, 296, 'STONE'],
       activities: [['restoration_bench', 262, 290], ['pottery_wheel', 257, 292]],
@@ -126,6 +134,7 @@ export const TOWN_DISTRICTS = {
   },
   rift_outpost: {
     name: 'Rift Outpost', region: 'The Shadow Rift', square: [250, 208, 274, 222],
+    monument: [263, 214],
     annex: {
       ground: [258, 204, 267, 211, 'STONE'],
       activities: [['furnace', 263, 205], ['anvil', 265, 205]],
@@ -138,6 +147,7 @@ export const TOWN_DISTRICTS = {
   },
   transit_road: {
     name: 'Transit Road, Nee Soon Camp', region: 'Transit Road, Nee Soon Camp', square: [434, 149, 454, 157],
+    monument: [447, 156],
     annex: {
       ground: [431, 157, 442, 163, 'STONE'],
       activities: [['mint_verge', 438, 160], ['range', 433, 160], ['crafting_table', 440, 159]],

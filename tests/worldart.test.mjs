@@ -150,6 +150,10 @@ test('every set piece has its picture; landmarks span their footprint and loops 
   drawObjectSprite(ctx, hall, 100, 100, 0);
   assert.equal(drawn[0].src, 'assets/world/obj-golden_dome_hall.webp');
   assert.ok(Math.abs(drawn[0].w - 4 * TILE * 1.1) < 1, 'drawn a little wider than its four tiles');
+  drawn.length = 0;
+  drawObjectSprite(ctx, hall, 100, 100, 0, false, false, 0.4);
+  assert.deepEqual(drawn.map(({ src }) => src), Array(2).fill('assets/world/obj-golden_dome_hall.webp'),
+    'upper facade and opaque base both use the painted building');
   // The laundry flaps through its four frames, a frame every frameMs.
   const pole = { objId: 'laundry_pole', def: OBJECTS.laundry_pole, x: 0, y: 0 };
   const frames = new Set();

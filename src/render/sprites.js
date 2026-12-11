@@ -1,7 +1,7 @@
 // Vector sprite library — cohesive hand-drawn art for creatures and world objects,
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
-import { drawBuildingSun, drawLayeredObject, isDepthShop } from './streetdepth.js';
+import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
@@ -3167,7 +3167,7 @@ const _worldImg = {};
 const _worldFrameSets = new Map();
 const _preloadedFarmArt = new Set();
 // Replaced art gets a new URL so the offline cache serves the current sprite.
-const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
+const revisedWorldArt = new Set(['obj-shrine', 'obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
   ...ROCK_IDS.map((id) => `rock-${id}`), 'rock-meteorite',
   ...[...DIVE_ART, ...DIG_ART, 'restoration_bench'].map((id) => `obj-${id}`)]);
 const restoredWorldArt = new Set([
@@ -3313,7 +3313,6 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   // A bonfire (more logs on one fire, bonfire.js) stands bigger, from its base, as the drawn one did.
   const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
-  const shopDepth = isDepthShop(obj);
   const plant = foliageKind(obj);
   const depth = rootWaterDepth(obj);
   const waterY = cy + foot - h * depth;
@@ -3342,11 +3341,11 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
     const bob = Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * 1.2;
     ctx.drawImage(img, cx - w / 2, cy + foot - h + bob, w, h);
   } else {
-    const x = cx - w / 2, y = cy + foot - h, alpha = shopDepth ? upperAlpha : 1;
-    if (alpha < 1) drawLayeredObject(ctx, img, x, y, w, h, alpha, 0.34);
+    const x = cx - w / 2, y = cy + foot - h;
+    if (upperAlpha < 1) drawLayeredObject(ctx, img, x, y, w, h, upperAlpha, 0.34);
     else ctx.drawImage(img, x, y, w, h);
     if (light && (obj.def.footprint || t === 'stall' || t === 'bank' || t === 'transport')) {
-      drawBuildingSun(ctx, img, x, y, w, h, light, alpha);
+      drawBuildingSun(ctx, img, x, y, w, h, light, upperAlpha);
     }
   }
   ctx.restore();

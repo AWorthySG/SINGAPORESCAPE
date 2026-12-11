@@ -13,8 +13,8 @@
      meters and Hunt pills, the Slayer Master, the Gravestone and the first
      quest's choices (dialogueui.js, cullingui.js, ui.js, playhud.js,
      journeyui.js);
-   - the boss and target card (bossbar.js): petrol, its portrait on a cream
-     tile, red kept for the life bar alone;
+   - the boss and target card (bossbar.js): petrol, shaded portrait tiles
+     with warm edges for higher ranks, red kept for the life bar alone;
    and keeps the first-quest Objective card whole beside the boss card.
    It loads after the sheets that styled these (main.css, compact.css,
    cosy.css, hud.css, hud-information.css, dialogue.css, objectivecard.css)
@@ -41,6 +41,19 @@
   --ho-muted: #56656b;
   --ho-shadow: 0 2px 0 rgb(20 32 43 / 22%), 0 6px 14px rgb(20 32 43 / 12%);
   --ho-shadow-sm: 0 2px 0 rgb(20 32 43 / 22%);
+}
+
+/* Shared by battle cards and the creature tiles in the Codex and Boss Finder. */
+#game-root {
+  --foe-portrait-bg: radial-gradient(ellipse at 48% 38%, #436e68, #223d42 68%, #162a32);
+  --foe-portrait-edge: #527670;
+  --foe-boss-bg: radial-gradient(ellipse at 47% 34%, rgb(202 146 94 / 35%), transparent 74%),
+    linear-gradient(150deg, #354a49, #1d2832);
+  --foe-boss-edge: #a5775a;
+  --foe-champion-bg: radial-gradient(ellipse at 47% 34%, rgb(242 195 104 / 36%), transparent 74%),
+    linear-gradient(150deg, #385148, #1b3030);
+  --foe-champion-edge: #c1a261;
+  --foe-silhouette-bg: radial-gradient(ellipse at 48% 38%, #8ea89a, #58716b 78%);
 }
 
 /* ==================== Notices (the lane under the region name) ==================== */
@@ -443,7 +456,7 @@ body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); ou
 #game-root #modal-body .slayer-buffs li b { color: var(--ho-petrol); }
 
 /* ==================== The boss and target card (bossbar.js) ==================== */
-/* Petrol, with an ink edge; the portrait on a cream tile; the level a small
+/* Petrol, with an ink edge; the portrait on a shaded tile; the level a small
    pill coloured by how hard the foe is for you (mint, gold, rose); the
    encounter instruction a cream, mint or gold pill. Red stays on the life
    bar alone. */
@@ -495,15 +508,22 @@ body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-po
 #game-root #boss-bar.threat-even #boss-bar-name .bb-lvl { background: var(--ho-gold); }
 #game-root #boss-bar.threat-danger #boss-bar-name .bb-lvl { background: var(--ho-rose-soft); color: var(--ho-rose); }
 
-/* The portrait (and a boss healer's beside it): a cream tile, the foe's
-   rank told by its crown badge rather than a coloured frame. */
+/* A soft highlight behind the cutout brings out its painted outline. */
 #game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) {
-  border: 2px solid var(--ho-ink);
+  border: 2px solid var(--foe-portrait-edge);
   border-radius: calc(10px * var(--boss-card-scale, 1));
-  background: var(--ho-cream-hi);
-  box-shadow: 0 2px 0 rgb(20 32 43 / 35%);
+  background: var(--foe-portrait-bg);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 2px 0 rgb(20 32 43 / 35%);
 }
-#game-root #boss-bar #boss-bar-portrait[data-foe-kind="champion"] { background: var(--ho-gold-soft); }
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-foe-kind="boss"] {
+  border-color: var(--foe-boss-edge);
+  background: var(--foe-boss-bg);
+}
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-foe-kind="champion"] {
+  border-color: var(--foe-champion-edge);
+  background: var(--foe-champion-bg);
+}
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) .bp-img:not(:empty) { color: var(--ho-cream); }
 #game-root #boss-bar [data-foe-kind]::after { content: none; }
 
 /* Life: an ink-edged track; the fill stays red for a boss (green for a

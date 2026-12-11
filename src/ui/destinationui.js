@@ -1,3 +1,4 @@
+import { requestGameFrame } from '../core/loop-controller.js';
 import { destinationKey, setFavourite } from '../game/destinations.js';
 
 const pendingRoutes = new WeakMap();
@@ -19,7 +20,7 @@ export function showRouteRequest(status, start) {
     status.hidden = !!started;
     status.textContent = started ? '' : 'Could not start travel. See the log for details.';
   };
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(run));
+  if (typeof requestAnimationFrame === 'function') requestGameFrame(() => requestGameFrame(run));
   else run();
 }
 

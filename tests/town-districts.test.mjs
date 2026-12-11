@@ -61,12 +61,13 @@ function hasShortWalk(cfg, from, to, range = 0) {
 }
 
 for (const layout of ['legacy', 'singapore']) {
-  test(`${layout} towns have connected new streets, working services and local residents`, () => {
+  test(`${layout} towns have connected streets, working services, monuments and local residents`, () => {
     assert.deepEqual(Object.keys(TOWN_DISTRICTS).sort(), Object.keys(knownStops).sort());
     const game = new Game({ layout }), { world } = game;
     assert.deepEqual(world.spawnPoint, onMap(world, 58, 55));
     const walk = game.pathCfg();
     const neighbours = game.npcs.filter((npc) => Object.hasOwn(TOWN_RESIDENTS, npc.npcId));
+    const monuments = world.objects.filter(({ objId }) => objId === 'shrine');
     assert.equal(neighbours.length, Object.keys(TOWN_RESIDENTS).length);
     assert.equal(new Set(neighbours.map((npc) => npc.npcId)).size, neighbours.length, 'every new person appears once');
     assert.equal(new Set(neighbours.map((npc) => world.idx(npc.spawnX, npc.spawnY))).size, neighbours.length, 'neighbours have separate posts');
@@ -83,6 +84,23 @@ for (const layout of ['legacy', 'singapore']) {
       const service = onMap(world, sx, sy);
       assert.equal(world.objectAt(service.x, service.y)?.objId, stop, `${name} keeps its existing ${stop}`);
       assert.ok(hasShortWalk(walk, arrival, service, 1), `${name} keeps its route to ${stop}`);
+
+      const local = monuments.filter((obj) => [square, annex.ground].some((rect) => within(world.legacyTile(obj), rect)));
+      assert.equal(local.length, 1, `${name} has one A-Worthy Monument`);
+      const [monument] = local;
+      const monumentPath = findPath(walk, arrival, monument, { range: 1, maxNodes: 3000 });
+      const approach = monumentPath.at(-1) || arrival;
+      assert.ok(distance(approach, monument) <= 1 && monumentPath.length <= 30, `${name} monument can be reached from the arrival point`);
+      game._placePlayer(approach.x, approach.y);
+      game.player.hp = 1;
+      game.prayerPoints = 0;
+      assert.ok(game.defaultObjectAction(monument), `${name} monument accepts prayers`);
+      assert.equal(game.player.hp, game.maxHp());
+      assert.equal(game.prayerPoints, game.maxPrayer());
+      if (monument.wasWalkable) {
+        const task = readResumeTask(game, { kind: 'walk', x: monument.x, y: monument.y });
+        assert.ok(task && !world.isBlocked(task.x, task.y), `${name} monument preserves old walking destinations`);
+      }
 
       const newStreet = new Map();
       for (const [x0, y0, x1, y1, floor] of lanes) {
@@ -150,6 +168,11 @@ for (const layout of ['legacy', 'singapore']) {
         assert.equal(obj?.objId, objId, `${name} has its new ${objId} scenery`);
         if (sign) assert.equal(obj.sign, sign);
       }
+    }
+
+    for (const [x, y] of [[58, 50], [192, 135], [262, 306], [40, 232]]) {
+      const site = onMap(world, x, y);
+      assert.equal(world.objectAt(site.x, site.y)?.objId, 'shrine', 'existing monuments keep their locations');
     }
 
     tickLife(game);

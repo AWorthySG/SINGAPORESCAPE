@@ -7,6 +7,7 @@
 //          how worn the one in hand is; fly a chosen one, or hang one at home.
 //   Make   to the nearest kite-maker's bench (the shared recipe menu there).
 // Redraws on the game's 'wau' event. Does nothing without a DOM.
+import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import { WAU_KITES, WAU_FIELDS, FLIGHT_TICKS, GUST_AT, KITE_FLIGHTS, FESTIVAL_EVERY } from '../data/wau.js';
@@ -92,6 +93,6 @@ export function installWauUI(ui) {
     if (what === 'gustin' || what === 'gust') { draw(); return; }   // the Tug button lights up at once
     if (queued) return;
     queued = true;
-    setTimeout(draw, 150);
+    setGameTimeout(draw, 150);
   });
 }

@@ -5,6 +5,7 @@
 //  - tracker lines for today's contracts and a gathering streak.
 // Kept out of ui.js, which only installs this and asks for the tracker lines.
 
+import { setGameTimeout } from '../core/loop-controller.js';
 import { Gathering, STREAK_XP_STEP, streakTier, contractStreakMult } from '../game/gathering.js';
 import { Teleports, TOWN_KEY, GRAVE_KEY, CAST_TICKS, TOWN_COOLDOWN_TICKS } from '../game/teleports.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -111,7 +112,7 @@ export function installLifeSkillUI(ui) {
   for (const ev of ['tick', 'teleport', 'play']) bus.on(ev, () => tp.render());
   tp.render();
   // The dialogue closes itself after its option runs, so open the board just after.
-  bus.on('skillcontractsopen', () => setTimeout(() => openSkillContracts(ui), 0));
+  bus.on('skillcontractsopen', () => setGameTimeout(() => openSkillContracts(ui), 0));
   const refresh = () => {
     if (ui.modal?.kind === 'skillcontracts' && ui.el?.modalBody) ui.modal.render(ui.el.modalBody);
     ui.renderTracker?.();

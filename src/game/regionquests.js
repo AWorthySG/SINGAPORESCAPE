@@ -10,6 +10,7 @@
 // kills report to onRegionKill, and finished lines' perks join outsideBonuses
 // through regionPerks. The UI asks regionDialogue for a giver's conversation.
 import { REGION_LINES, REGION_GIVERS, QUEST_LINES } from '../data/regionQuests.js';
+import { setGameTimeout } from '../core/loop-controller.js';
 import { getDialogue } from '../data/dialogue.js';
 import { getNpc } from '../data/npcs.js';
 import { regionQuestPayout } from '../data/questRewards.js';
@@ -325,7 +326,7 @@ export function regionAction(game, action) {
     case 'shop':
       if (q.state !== 'done' || l.unlock.type !== 'shop') return false;
       // After the dialogue box has closed (the option closes it as it runs).
-      setTimeout(() => {
+      setGameTimeout(() => {
         if (!game.ui?.openShop) return;
         game.ui.openShop(l.unlock.shop);
         game.bus.emit('sfx', 'interact:shop');

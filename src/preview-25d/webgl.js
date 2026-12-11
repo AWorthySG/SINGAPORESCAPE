@@ -1,3 +1,5 @@
+import { MAX_DPR, PIXEL_BUDGET } from '../render/resolution.js';
+
 // The preview keeps the game's tile axes. x and z run along the ground and y
 // measures height. Drawing and pointer picking share this orthographic camera.
 const yaw = 25 * Math.PI / 180;
@@ -206,9 +208,10 @@ export class PreviewRenderer {
     const { canvas, gl } = this;
     this.width = Math.max(1, canvas.clientWidth);
     this.height = Math.max(1, canvas.clientHeight);
-    const density = Math.min(globalThis.devicePixelRatio || 1, 1.6, Math.sqrt(2_400_000 / (this.width * this.height)));
-    const w = Math.max(1, Math.round(this.width * density));
-    const h = Math.max(1, Math.round(this.height * density));
+    const budget = Math.sqrt(PIXEL_BUDGET / (this.width * this.height));
+    const density = Math.min(globalThis.devicePixelRatio || 1, MAX_DPR, budget);
+    const w = Math.max(1, Math.floor(this.width * density));
+    const h = Math.max(1, Math.floor(this.height * density));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     gl.viewport(0, 0, w, h);
@@ -265,24 +268,25 @@ export class PreviewRenderer {
   }
 
   _texture(url) {
-    if (!this.textures.has(url)) {
+    let entry = this.textures.get(url);
+    if (!entry) {
       const image = new Image();
-      this.textures.set(url, null);
-      image.onload = () => {
-        const { gl } = this;
-        if (gl.isContextLost()) return;
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        this.textures.set(url, tex);
-      };
+      entry = { image, texture: null };
+      this.textures.set(url, entry);
       image.src = url;
     }
-    return this.textures.get(url);
+    const { image } = entry;
+    if (!image?.complete || !image.naturalWidth) return entry.texture;
+    // Upload during a draw, so a download finishing while asleep cannot wake the GPU.
+    const { gl } = this, texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    entry.image = null;
+    return entry.texture = texture;
   }
 
   _show(sprite) {

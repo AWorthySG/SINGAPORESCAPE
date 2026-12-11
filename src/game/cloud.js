@@ -140,6 +140,8 @@ export class CloudSync {
     this.game = null;
     this._listeners = new Set();
     this._lastTry = -Infinity; this._fails = 0; this._busy = false; this._timer = null;
+    this._paused = false;
+    this._leaveFlushed = false;
   }
 
   get signedIn() { return !!this.account; }
@@ -262,7 +264,9 @@ export class CloudSync {
     const rev = baseRev ?? this.last?.rev ?? 0;
     // The stored text goes out as it is, wrapped, rather than re-serialised.
     const body = `{"baseRev":${rev},"summary":${JSON.stringify(local.summary)},"save":${local.raw}}`;
-    if (keepalive && body.length > KEEPALIVE_MAX) return false;   // too big to send while leaving: the next visit catches up
+    // Larger saves stay on this device for the next regular upload.
+    if (keepalive && (body.length > KEEPALIVE_MAX ||
+      (typeof TextEncoder === 'function' && new TextEncoder().encode(body).byteLength > KEEPALIVE_MAX))) return false;
     this._busy = true; this._lastTry = this.now();
     if (!keepalive) this._set('pending');
     const r = await this.api.call('save', { method: 'PUT', body, token: this.account.token, keepalive });
@@ -298,7 +302,7 @@ export class CloudSync {
    *  one the cloud took, at most once a minute (sooner retries after a failure
    *  back off). Cheap: reads one string, no JSON parse unless uploading. */
   tick() {
-    if (!this.account || this._busy || this.choice || this.status === 'unavailable' || this.status === 'checking') return false;
+    if (this._paused || !this.account || this._busy || this.choice || this.status === 'unavailable' || this.status === 'checking') return false;
     const raw = storage()?.getItem(SAVE_KEY);
     if (!raw) return false;
     const last = this.last;
@@ -312,16 +316,35 @@ export class CloudSync {
   /** Start the background uploads once the game is running. */
   attach(game) {
     this.game = game;
-    if (typeof setInterval !== 'function' || typeof window === 'undefined') return;
-    if (!this._timer) this._timer = setInterval(() => this.tick(), CHECK_EVERY_MS);
-    // Leaving (or hiding) the page: main.js has just saved, so send that copy.
-    const leave = () => {
-      if (!this.account || this.choice || this._busy) return;
-      const raw = storage()?.getItem(SAVE_KEY);
-      if (raw && rawSavedAt(raw) !== this.last?.savedAt) this.uploadNow({ keepalive: true });
-    };
-    window.addEventListener('pagehide', leave);
-    document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
+    this._startPoll();
+  }
+
+  _startPoll() {
+    if (!this.game || this._paused || this._timer !== null || typeof setInterval !== 'function' || typeof window === 'undefined') return;
+    this._timer = setInterval(() => this.tick(), CHECK_EVERY_MS);
+  }
+
+  /** Stop polling while inactive. A save request already sent can finish. */
+  setPaused(paused) {
+    if (paused === this._paused) return;
+    this._paused = paused;
+    if (paused) {
+      if (this._timer !== null) clearInterval(this._timer);
+      this._timer = null;
+    } else {
+      this._leaveFlushed = false;
+      this._startPoll();
+    }
+  }
+
+  /** Main calls this after saving locally. The keepalive can finish if the
+   * page closes, and visibilitychange plus pagehide share a single attempt. */
+  async flushOnLeave() {
+    if (this._leaveFlushed || !this.account || this.choice || this._busy || this.status === 'checking' || this.status === 'unavailable') return false;
+    const raw = storage()?.getItem(SAVE_KEY);
+    if (!raw || rawSavedAt(raw) === this.last?.savedAt) return false;
+    this._leaveFlushed = true;
+    return this.uploadNow({ keepalive: true });
   }
 }
 

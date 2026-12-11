@@ -13,6 +13,7 @@
 // The bookkeeping is in game/xptrack.js (tested headlessly). DOM work happens
 // at most once a frame however many XP events a tick brings, and nothing runs
 // per frame while idle.
+import { clearGameTimer, gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { XpTracker, XP_IDLE_MS, xpDisplayMode } from '../game/xptrack.js';
 import { levelProgress, xpToNext, maxLevelFor, levelForXp } from '../data/xp.js';
 import { SKILLS } from '../data/skills.js';
@@ -41,7 +42,7 @@ export class XpDisplay {
     this._combatGains = new Map();
   }
 
-  _now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
+  _now() { return typeof performance !== 'undefined' ? gameNow() : Date.now(); }
 
   _root() {
     if (this.el || typeof document === 'undefined') return this.el;
@@ -70,7 +71,7 @@ export class XpDisplay {
       e.stopPropagation();
       if (e.detail && this._tapType === 'mouse') return;
       this._setTip(!this._tipOpen);
-      if (this._tipOpen && e.detail) this._tipTimer = setTimeout(() => this.closeTip(), 5000);
+      if (this._tipOpen && e.detail) this._tipTimer = setGameTimeout(() => this.closeTip(), 5000);
     });
     document.addEventListener('pointerdown', (e) => { if (!el.contains(e.target)) this.closeTip(); }, true);
     window.addEventListener('resize', () => this.closeTip());
@@ -91,7 +92,7 @@ export class XpDisplay {
     this.parts.ring.setAttribute('aria-expanded', String(on));
     this.parts.tip.classList.toggle('hidden', !on);
     this.el.classList.toggle('tip-open', on);
-    clearTimeout(this._tipTimer);
+    clearGameTimer(this._tipTimer);
     if (!on) return;
     this._renderTip();
     const panel = this.ui.el?.sidepanel;
@@ -141,10 +142,10 @@ export class XpDisplay {
     }
     this._renderRing();
     if (this._tipOpen) this._renderTip();
-    clearTimeout(this._idleTimer);
-    clearTimeout(this._ringTimer);
-    this._idleTimer = setTimeout(() => { el.classList.add('ring-only'); this._skillsSig = ''; }, XP_IDLE_MS);
-    this._ringTimer = setTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
+    clearGameTimer(this._idleTimer);
+    clearGameTimer(this._ringTimer);
+    this._idleTimer = setGameTimeout(() => { el.classList.add('ring-only'); this._skillsSig = ''; }, XP_IDLE_MS);
+    this._ringTimer = setGameTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
   }
 
   _renderRing(force = false) {
@@ -192,7 +193,7 @@ export class XpDisplay {
     this.parts.pills.appendChild(div);
     this._pills[skill] = { div, total: amount, t: now };
     while (this.parts.pills.children.length > 4) this.parts.pills.firstElementChild.remove();
-    setTimeout(() => div.remove(), 2300);
+    setGameTimeout(() => div.remove(), 2300);
   }
 
   /** A level-up (gathered by ui.js): a gold pulse on the last skill's ring. */
@@ -216,10 +217,10 @@ export class XpDisplay {
       if (cls === 'lvl' && r.classList.contains('lvl') && live.length) live.forEach((a) => { a.currentTime = 0; });
       else { r.classList.remove('lvl', 'lvl-still'); void r.offsetWidth; r.classList.add(cls); }
     } else r.classList.add(cls);
-    clearTimeout(this._lvlTimer);
-    this._lvlTimer = setTimeout(() => r.classList.remove('lvl', 'lvl-still'), 1600);
-    clearTimeout(this._ringTimer);
-    this._ringTimer = setTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
+    clearGameTimer(this._lvlTimer);
+    this._lvlTimer = setGameTimeout(() => r.classList.remove('lvl', 'lvl-still'), 1600);
+    clearGameTimer(this._ringTimer);
+    this._ringTimer = setGameTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
   }
 
   /** Settings changed the mode: tidy away what the new one doesn't show. */

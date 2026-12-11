@@ -274,6 +274,15 @@
   object-fit: contain;
 }
 #game-root #modal-body .cx-results .cx-row > .cx-thumb .cx-thumb { width: 44px; height: 44px; }
+#game-root #modal-body .cx-results .cx-row:not(.unseen) > .cx-thumb {
+  border-color: var(--foe-portrait-edge);
+  background: var(--foe-portrait-bg);
+  color: var(--cw-cream-hi);
+}
+#game-root #modal-body .cx-results .cx-row.is-boss:not(.unseen) > .cx-thumb {
+  border-color: var(--foe-boss-edge);
+  background: var(--foe-boss-bg);
+}
 #game-root #modal-body .cx-guide-links .cx-guide .ui-ic { width: 46px; height: 46px; padding: 3px; }
 #game-root #modal-body .ency-wrap .ency-hit-ic { width: 48px; height: 48px; }
 /* A search hit not yet found: the silhouette's filter moves from the tile to its icon. */
@@ -899,17 +908,19 @@
 #game-root #modal-body .bf-best .bf-lvl { background: var(--cw-mint); }
 /* Go and Map start under the words (bossfinder.css pushes a card's to the right). */
 #game-root #modal-body .bf-best .bf-acts { justify-content: flex-start; max-width: none; }
-/* The portrait in a cream tile, on the banner and on every card. */
+/* Boss cutouts use the same warm edge as the battle portrait. */
 #game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile {
   display: grid;
   flex: none;
   place-items: center;
   width: 68px;
   height: 68px;
-  border: 1.5px solid var(--cw-ink);
+  border: 1.5px solid var(--foe-boss-edge);
   border-radius: 14px;
-  background: var(--cw-cream-hi);
+  background: var(--foe-boss-bg);
+  color: var(--cw-cream-hi);
 }
+#game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile:has(.cx-silhouette) { background: var(--foe-silhouette-bg); }
 #game-root #modal-body :is(.bf-best, .bf-card) .bf-pic-tile .bf-pic { width: 58px; height: 58px; border-radius: 0; background: none; }
 #game-root #modal-body .bf-tools { gap: 8px; margin: 0 0 12px; }
 #game-root #modal-body .bf-tools .cx-filter-chip { min-height: 44px; }

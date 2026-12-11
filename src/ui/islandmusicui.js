@@ -1,3 +1,4 @@
+import { clearGameTimer, gameNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { ISLAND_BY_ID, STAGES, TUNES } from '../data/islandlife.js';
 import { MUSIC_PROJECTS, musicBeatMs, musicBeatWindow, musicChartByKey, musicChartNotes, musicProjectChart, musicTuneChart } from '../data/islandmusic.js';
 import { atIslandSite, islandBook, islandClaimed, islandMusicAvailable, islandPractised, islandReady, islandSiteTile, learnIslandTune, musicStage, performIslandMusic, RUSHED } from '../game/islandlife.js';
@@ -24,10 +25,10 @@ export function playMusicNote(attempt, note, now) {
 }
 
 export function previewIslandNotes(game, notes, { gap, isActive }) {
-  const timers = notes.map((note, i) => setTimeout(() => {
+  const timers = notes.map((note, i) => setGameTimeout(() => {
     if (isActive()) game.audio?.play?.(`island-note-${note}`);
   }, i * gap));
-  return () => timers.forEach(clearTimeout);
+  return () => timers.forEach(clearGameTimer);
 }
 
 function performanceBoard(attempt) {
@@ -73,9 +74,9 @@ function displayBeat(cue, attempt) {
       cue.textContent = label = next;
       cue.classList.toggle('on-beat', onBeat);
     }
-    requestAnimationFrame(draw);
+    requestGameFrame(draw);
   };
-  requestAnimationFrame(draw);
+  requestGameFrame(draw);
 }
 
 export function openIslandMusic(ui, openSkill, { back } = {}) {
@@ -159,7 +160,7 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     if (act === 'back') {
       cancelPreview(); focus = `play:${attempt.chart.key}`; attempt = null;
     }
-    if (act === 'beat') { attempt.beatStart = performance.now(); focus = `note:${attempt.score[attempt.notes.length]}`; }
+    if (act === 'beat') { attempt.beatStart = gameNow(); focus = `note:${attempt.score[attempt.notes.length]}`; }
     if (act === 'guided') { attempt.beatStart = null; attempt.timings = []; focus = `note:${attempt.score[attempt.notes.length]}`; }
     if (act === 'listen') {
       cancelPreview();
@@ -170,7 +171,7 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     }
     if (act === 'note' && attempt) {
       cancelPreview();
-      const note = Number(id), correct = playMusicNote(attempt, note, performance.now());
+      const note = Number(id), correct = playMusicNote(attempt, note, gameNow());
       if (!correct) message = `Try ${NOTE_NAMES[attempt.score[attempt.notes.length]]}. Your place is saved.`;
       else {
         game.audio?.play?.(`island-note-${note}`);

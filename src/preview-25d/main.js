@@ -1,6 +1,7 @@
 import { MAX_HEALTH, PreviewArea, START, TARGETS } from './area.js';
 import { buildScene } from './scene.js';
 import { MeshBuilder, PreviewRenderer } from './webgl.js';
+import { LoopController, useLoopController } from '../core/loop-controller.js';
 
 const byId = (id) => document.getElementById(id);
 const asset = (path) => `../assets/${path}.webp`;
@@ -33,6 +34,7 @@ const keySteps = {
   arrowdown: [0, 1], s: [0, 1],
 };
 let renderer, swingAt = -1000, swingTarget, frameTime = 0, lost = false;
+let resizePending = false;
 const CAMERA_LEAD = 1.8;
 let cameraX = START.x + .5, cameraZ = START.z + .5 - CAMERA_LEAD;
 const pins = {};
@@ -144,8 +146,7 @@ function installInput() {
     if (!event.repeat) moveWithKeys(true);
   });
   window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
-  window.addEventListener('blur', () => keys.clear());
-  window.addEventListener('resize', () => renderer.resize());
+  window.addEventListener('resize', () => { resizePending = true; loop.invalidate(); });
 }
 
 function moveWithKeys(interrupt = false) {
@@ -218,11 +219,17 @@ function animateSprites(time) {
   rainTree.height = game.treeBackAt ? .84 : 2.54;
 }
 
-let last = 0;
-function frame(time) {
-  if (lost) return;
-  const dt = Math.min(last ? time - last : 0, 60);
-  last = time;
+function frame(time, delta) {
+  if (!renderer) {
+    try { setupRenderer(); }
+    catch (cause) {
+      console.error(cause);
+      unavailable('The 3D preview couldn’t start. Try a browser with WebGL support.');
+      return;
+    }
+  }
+  if (resizePending) { renderer.resize(); resizePending = false; }
+  const dt = Math.min(delta, 60);
   frameTime = time;
   moveWithKeys();
   game.update(dt, time);
@@ -234,28 +241,27 @@ function frame(time) {
   showDestination &&= Boolean(game.step || game.path.length);
   renderer.render(game.chickenHealth ? spriteList : spritesWithoutChicken, time, showDestination ? destinationRing : undefined);
   positionOverlays(time);
-  requestAnimationFrame(frame);
 }
 
 function unavailable(message) {
   lost = true;
+  loop.stop();
   error.textContent = message;
   error.hidden = false;
 }
 
-try {
+function setupRenderer() {
   renderer = new PreviewRenderer(canvas);
   const mesh = new MeshBuilder();
   buildScene(mesh);
   renderer.setScene(mesh);
-  renderer.resize();
   renderer.setZoom(.9);
   renderer.setCamera(cameraX, cameraZ);
   canvas.addEventListener('webglcontextlost', () => unavailable('The 3D renderer was interrupted. Reload the page to resume.'));
   installInput();
   syncHud();
-  requestAnimationFrame(frame);
-} catch (cause) {
-  console.error(cause);
-  unavailable('The 3D preview couldn’t start. Try a browser with WebGL support.');
 }
+
+const loop = new LoopController({ onFrame: frame, wantsFrame: () => true, onPause: () => keys.clear() });
+useLoopController(loop);
+loop.start();

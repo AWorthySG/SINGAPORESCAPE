@@ -1,3 +1,4 @@
+import { clearGameTimer, gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { STAGES } from '../data/islandlife.js';
 import { PIANO_SCORES } from '../data/piano.js';
@@ -110,7 +111,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
 
     function stopPlayback() {
       if (!playback) return false;
-      clearTimeout(playback.timer);
+      clearGameTimer(playback.timer);
       playback = null;
       playbackIndex = null;
       const note = sounding;
@@ -121,7 +122,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
     }
 
     function hearScore() {
-      const run = { chart: score, started: performance.now(), beats: 0, timer: null };
+      const run = { chart: score, started: gameNow(), beats: 0, timer: null };
       playback = run;
       controls.listen.textContent = 'Stop playback';
       status.textContent = `Listening to ${run.chart.name}.`;
@@ -145,7 +146,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
         drawScore();
         run.beats += note.beats;
         const nextAt = run.started + run.beats * 60000 / run.chart.bpm;
-        run.timer = setTimeout(() => advance(index + 1), Math.max(0, nextAt - performance.now()));
+        run.timer = setGameTimeout(() => advance(index + 1), Math.max(0, nextAt - gameNow()));
       };
       advance(0);
     }
@@ -186,8 +187,8 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
     }
 
     function flash(midi) {
-      clearTimeout(flashes.get(midi));
-      flashes.set(midi, setTimeout(() => { flashes.delete(midi); syncKey(midi); }, 150));
+      clearGameTimer(flashes.get(midi));
+      flashes.set(midi, setGameTimeout(() => { flashes.delete(midi); syncKey(midi); }, 150));
       syncKey(midi);
     }
 

@@ -1,3 +1,4 @@
+import { requestGameFrame, cancelGameFrame, gameNow } from '../core/loop-controller.js';
 import { clamp } from '../core/utils.js';
 
 const MAX_ZOOM = 5;
@@ -179,14 +180,14 @@ export class MapViewport {
   }
 
   move(view, animate = true) {
-    cancelAnimationFrame(this.raf);
+    cancelGameFrame(this.raf);
     this.target = this.frame(view) ?? view;
     if (!animate || this.still()) {
       this.view = this.target;
       this.refresh();
       return;
     }
-    const from = this.frame() ?? this.view, to = this.target, start = performance.now();
+    const from = this.frame() ?? this.view, to = this.target, start = gameNow();
     const step = (now) => {
       if (!this.el.isConnected) return;
       const t = 1 - (1 - clamp((now - start) / MOVE_MS, 0, 1)) ** 3;
@@ -196,13 +197,13 @@ export class MapViewport {
       this.view = { zoom, x: (from.x * from.zoom * (1 - t) + to.x * to.zoom * t) / zoom,
         y: (from.y * from.zoom * (1 - t) + to.y * to.zoom * t) / zoom };
       this.refresh();
-      if (t < 1) this.raf = requestAnimationFrame(step);
+      if (t < 1) this.raf = requestGameFrame(step);
     };
-    this.raf = requestAnimationFrame(step);
+    this.raf = requestGameFrame(step);
   }
 
   destroy() {
-    cancelAnimationFrame(this.raf);
+    cancelGameFrame(this.raf);
     this.resize.disconnect();
     this.pointers.clear();
   }

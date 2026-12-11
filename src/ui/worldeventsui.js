@@ -3,6 +3,7 @@
 // with Go and Map buttons, and the week's three tasks), a row in the objectives
 // tracker, and the marker on the minimap. ui.js only calls in here; the
 // HTML builders return plain strings so the tests can render them headlessly.
+import { gameNow } from '../core/loop-controller.js';
 import { EVENT_KINDS } from '../data/worldevents.js';
 import { playIconHTML, EVENT_ICON } from '../render/icons.js';
 import { chebyshev } from '../core/utils.js';
@@ -148,7 +149,7 @@ export function drawEventMarker(ctx, game, W, H, px, py, radius, scale, rim = W 
   if (!ev) return;
   const col = EVENT_KINDS[ev.kind].colour;
   const dx = ev.x - px, dy = ev.y - py;
-  const pulse = game.reduceMotion ? 0.5 : (Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) / 220) + 1) / 2;
+  const pulse = game.reduceMotion ? 0.5 : (Math.sin((typeof performance !== 'undefined' ? gameNow() : 0) / 220) + 1) / 2;
   ctx.save();
   if (Math.hypot(dx, dy) <= radius - 2) {
     const x = W / 2 + dx * scale, y = H / 2 + dy * scale;

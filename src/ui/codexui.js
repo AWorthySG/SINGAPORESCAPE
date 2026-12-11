@@ -8,6 +8,7 @@
 // The list is drawn a page at a time ("Show more"), never all ~600 rows at
 // once, so it stays quick on phones. The page-building functions return plain
 // strings, so the tests can render them without a DOM.
+import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { knownBossMove } from '../game/bosspractice.js';
 import { goToBoss } from '../game/bossfinder.js';
 import { openBossPractice } from './bosspracticeui.js';
@@ -311,7 +312,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   }, start);
 
   const drawList = (ids = codexList(game, st)) => {
-    clearTimeout(searchTimer);
+    clearGameTimer(searchTimer);
     searchTimer = null;
     if (!listEl) return;
     listEl.innerHTML = codexListHTML(game, st, ids, true);
@@ -320,8 +321,8 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   };
 
   const queueList = () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
+    clearGameTimer(searchTimer);
+    searchTimer = setGameTimeout(() => {
       searchTimer = null;
       if (ui.modal?.render === render && listEl?.isConnected) drawList();
     }, 80);
@@ -502,7 +503,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
   // The Monsters | Compendium switch over the list (an entry has its Back button instead).
   const flip = (body, v) => { st.view = v; render(body); body.scrollTop = 0; };
   const render = (body) => {
-    clearTimeout(searchTimer);
+    clearGameTimer(searchTimer);
     searchTimer = null;
     const title = VIEW_TITLE[st.view] || 'Monster Codex';
     ui.setModalBack?.(back, backLabel);

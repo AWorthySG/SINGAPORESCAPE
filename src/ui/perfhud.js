@@ -16,6 +16,7 @@
 // main.js only loads this module once the setting is on, then calls frame()
 // once a frame. Off, it costs nothing; on, a few clock reads a frame, and the
 // words change at most twice a second. It only reads the game, never changes it.
+import { requestGameFrame } from '../core/loop-controller.js';
 import { TILE } from '../config.js';
 import { now } from '../core/utils.js';
 
@@ -147,7 +148,7 @@ export class PerfHud {
   menuOpen(name, visible, start = now()) {
     if (typeof requestAnimationFrame !== 'function') return;
     const version = ++this.menuVersion;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    requestGameFrame(() => requestGameFrame(() => {
       if (this.menuVersion !== version || globalThis.document?.hidden || !visible()) return;
       const duration = now() - start;
       if (duration < 0 || duration >= PAUSE_MS) return;
