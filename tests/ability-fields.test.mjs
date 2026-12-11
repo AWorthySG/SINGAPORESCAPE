@@ -73,6 +73,27 @@ test('unholy: a skill hits undead, spirits and demons harder', () => {
   assert.ok(Math.abs(ratio('goblin') - 1) < 1e-9, 'a goblin is not unholy');
 });
 
+test('cast armour pierce stacks with a signature on the main hand only', () => {
+  const { g, t } = mk('rogue');
+  g.equipment.set('weapon', 'bronze_dagger');
+  g.equipment.set('shield', 'bronze_dagger');
+  g._hand = 'main';
+  assert.ok(g.equipment.isDualWielding());
+  const basic = g._offensiveMods(t, 'melee');
+  const signature = { name: 'Test special', signature: true, dmg: 1, pierce: 10 };
+  g._takeSpec = () => signature;
+  const special = g._offensiveMods(t, 'melee');
+  g._strikeAb = { id: 'test_pierce', name: 'Test strike', kind: 'attack', dmgMul: 1, pierce: 12 };
+  const combined = g._offensiveMods(t, 'melee');
+  g._takeSpec = () => ({ ...signature, pierce: 22 });
+  const equivalent = g._offensiveMods(t, 'melee');
+
+  assert.ok(combined.dmgM > special.dmgM);
+  assert.equal(combined.dmgM, equivalent.dmgM);
+  assert.equal(combined.basicDmgM, basic.basicDmgM);
+  assert.equal(combined.off.dmgM, basic.off.dmgM);
+});
+
 test('holyfire: a rider sets a burn that ticks on later hits and pays Magic XP, not Melee', () => {
   const { g, t } = mk('paladin');
   g._strikeAb = { id: 't', name: 'T', kind: 'attack', dmgMul: 1, guaranteed: true, holyfire: 1 };   // (a whole burn: a new hero's blow is weak)

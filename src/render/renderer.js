@@ -58,10 +58,9 @@ const ARROW_LOOK = {
 };
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, playerSpriteOptions } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
-import { equippedWeaponAppearance } from '../game/appearance.js';
 import { fieldForecast } from '../game/fieldweather.js';
 import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart.js';
 import { petDrawable } from './petsprite.js';
@@ -90,7 +89,7 @@ import { actorLight } from './actorlight.js';
 import { dropArc, dropFx, spawnFx, pickupFx } from './combatfx.js';
 import { applySquash, splatMotion, drawCritBurst, drawMissPuff, drawLootGlow, drawCoinGlint, motionOK } from './juice.js';
 import { spawnPose, deathPose, windupAge, lionTell } from './creatureanim.js';
-import { smooth, seg, arc as arcUp, turnFacing } from './motionkit.js';
+import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
@@ -379,6 +378,7 @@ export class Renderer {
     } else {
       this._shieldGuard = 0;
     }
+    const heroSprite = game.player.alive ? playerSpriteOptions(game, heroAnim, timeMs, calm) : null;
 
     // WebGL supplies terrain in the depth view. The existing ground effects
     // still paint in flat coordinates on a transparent layer above it.
@@ -414,7 +414,7 @@ export class Renderer {
       } else this._drawTerrainChunks(ox, oy, vw, vh);
       if (!island || this._visChunks.length) {
         const wet = this._visChunks;
-        if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim);
+        if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite);
         // Brushstrokes, foam and water plants stay above the reflections.
         const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater);
         if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy, vw, vh, timeMs, stillWater, !foamDone);
@@ -798,25 +798,21 @@ export class Renderer {
       } });
     }
     if (this._rodTip) this._rodTip.x = undefined;
-    if (game.player.alive) {
+    if (heroSprite) {
       const player = game.player, c = player.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
       const al = game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
-      const look = anim?.look;
-      const faceX = look?.faceX ?? player.faceX;
-      const turn = look?.turn ?? player.turnT / TURN_MS;
-      const face = calm ? faceX : turnFacing(faceX, turn);
+      const { fx: faceX, gait: { turn }, weaponType: style, mascotView } = heroSprite;
+      const face = calm || anim?.calm ? faceX : turnFacing(faceX, turn);
+      const width = mascotView && mascotView.width < 1 ? Math.min(1, mascotView.width / turnWidth(turn)) : 1;
       const lift = Math.max(0, -(anim?.ch.by ?? 0));
       const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
-      const style = game.combatMode();
       const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
-      const cast = worldSun?.on && this.depth.castHeroShadow(ctx, game.jobClass, style, sx, sy, face, worldSun, sky, lift, posing);
+      const cast = worldSun?.on && this.depth.castHeroShadow(ctx, heroSprite, sx, sy, face * width, worldSun, sky, lift, posing);
       const squash = footfall(player.walkPhase, player.animMove > 0) * player.animMove * (player.running ? 0.8 : 0.5);
       drawSunShadow(ctx, sx, sy, 10, 4.5, trim || cast ? null : sun, squash, lift);
-      // Struck by a foe whose swing hasn't landed yet: no flinch until it does.
-      const heroHurt = game.player.strikeWait > 0 ? 0 : game.player.hurt;
       // Fishing gear out on the water (line, bobber, net, pot, harpoon, the
       // fish flipping in) goes over the hero and over the spot, whichever is nearer.
       if (anim?.fish) {
@@ -826,26 +822,21 @@ export class Renderer {
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
-        const sk = anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress();
+        const sk = heroSprite.swingK;
         const weapon = game.weaponType();
         const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit' || weapon === 'flower_basket' || weapon === 'calculator' || weapon === 'laser_pointer';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-          anim, calm, light: characterLight, low: game.lowFx,
+          ...heroSprite, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
           professionHand: professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' || weapon === 'selfie_stick' || weapon === 'laptop' ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
-          time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
-          moving: player.isMoving, swingK: sk,
-          ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: style,
-          shieldGuard: anim?.shieldGuard,
-          prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
-          gait: { phase: player.walkPhase, move: player.animMove, run: player.running, turn },
+          prayerActive: !!game.burstActive?.(),
         });
         if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, faceX);
-        if (heroHurt > 0 && !calm) this._hurtFlash(cx + off.x, cy - 2 + off.y, 1, heroHurt);
+        if (heroSprite.hurt > 0 && !calm) this._hurtFlash(cx + off.x, cy - 2 + off.y, 1, heroSprite.hurt);
         if (al?.halo || al?.eyes) this._auraFront(cx + off.x, cy + off.y, al, timeMs);
       } });
     }

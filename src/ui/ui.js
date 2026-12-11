@@ -105,7 +105,7 @@ import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice,
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor } from '../data/abilities.js';   // a class's skills, for its Skills & perks window
+import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
 import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE } from '../data/races.js';
@@ -610,7 +610,7 @@ export class UI {
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : '·'}</span>` +   // (no adrenaline: only a Merchant's coins show)
-        (ab.key === 'X' && ab.professionSpend ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
+        (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
       showShortcutHint(btn, this.game, ab.key.toUpperCase());
@@ -4119,6 +4119,15 @@ export class UI {
       finder?.addEventListener('click', () => this.openBossFinder?.({
         signatureOnly: true, back: this.rememberModal(finder), backLabel: 'Class skills and perks',
       }));
+      const pick = body.querySelector('.cb-technique');
+      pick?.addEventListener('click', () => {
+        if (!this.game.setClassTechnique(pick.dataset.technique || null)) {
+          body.querySelector('.cb-technique-status').textContent = 'You can change techniques once combat and any active or queued C skill have ended, and the skill is ready again.';
+          return;
+        }
+        this.modal?.render(body);
+        body.querySelector('.cb-technique')?.focus({ preventScroll: true });
+      });
     });
     this.modal.kind = 'classperks';
   }
@@ -4151,15 +4160,33 @@ export class UI {
    *  your hand, as the bar does; another class's show its own weapon's set. */
   _skillsSection(cls) {
     const g = this.game, own = cls.id === g.jobClass;
-    const set = own ? g.currentAbilities() : abilitiesFor(cls.style, cls.id);
-    const rows = set.map((ab) => {
+    const baseline = abilitiesFor(cls.style, cls.id);
+    const set = own ? g.currentAbilities() : baseline;
+    const standard = baseline.find((ab) => ab.key === 'C');
+    const alternate = CLASS_TECHNIQUES[cls.id];
+    const row = (ab, selection = '') => {
       const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'paid in coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your life` : 'free';
       const locked = own && !g.abilityUnlocked(ab);
-      const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`, ...(ab.unlock > 1 ? [`from combat level ${ab.unlock}`] : [])];
+      const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`];
+      if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
+      if (selection) bits.push(selection);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
         + `<span><b><kbd>${ab.key}</kbd> ${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}</span></div>`;
-    }).join('');
-    return `<div class="cp-head"><b>Skills</b> · ${own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`}</div><div class="cp-list">${rows}</div>`;
+    };
+    const active = set.find((ab) => ab.key === 'C');
+    const rows = set.filter((ab) => !alternate || (ab !== standard && ab !== alternate)).map((ab) => row(ab)).join('');
+    const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
+    const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
+    if (!alternate || !standard) return skills;
+
+    const chosen = own && g.classTechnique === alternate.id;
+    const selected = chosen ? alternate : standard;
+    const selection = (ab) => !own || ab !== selected ? '' : active === ab ? 'Equipped' : 'Selected for your class weapon';
+    const next = chosen ? standard : alternate;
+    const canEquip = own && g.abilityUnlocked(next);
+    const choose = own ? `<div class="dialogue-options"><button type="button" class="dialogue-option cb-technique" data-technique="${chosen ? '' : alternate.id}"${canEquip ? '' : ' disabled'}>${canEquip ? `Equip ${escapeHtml(next.name)}` : `Unlocks at combat level ${next.unlock}`}</button></div><div class="cb-technique-status" role="status"></div>` : '';
+    return skills + '<div class="cp-head"><b>C skill choice</b> · equip between fights</div>'
+      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}`;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */

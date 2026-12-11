@@ -12,12 +12,12 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
   },
   queue_marshal: {
     name: 'Single File', kind: 'attack', dmgMul: 1.28, slowTicks: 2, sunder: 0.08,
-    desc: 'Your next blow deals 1.28x base damage, slows the target for two ticks, and makes their armour take 8% more damage from you for six seconds.',
+    desc: 'Your next blow deals 1.28x base damage and slows the target for two ticks. You deal 8% more damage to it for six seconds.',
   },
   durian_seller: {
     name: 'Ripe and Ready', kind: 'buff', ticks: 7, buff: { lifesteal: 0.16 },
     strike: { dmgMul: 1.3, bleed: 0.04 },
-    desc: 'Heal for 16% of your damage for seven ticks. Your next strike deals 1.3x base damage and leaves a thorn wound for four seconds.',
+    desc: 'Recover life equal to 16% of direct damage for seven ticks. Your next strike deals 1.3x base damage and leaves a thorn wound for four seconds.',
   },
   wedding_emcee: {
     name: 'Call and Response', kind: 'attack', dmgMul: 1.34, aoe: 1, professionSpend: 0.06, cd: 14,
@@ -35,7 +35,7 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
   event_photographer: {
     name: 'Wide Angle', kind: 'buff', ticks: 5, buff: { dodge: 0.35 },
     strike: { dmgMul: 1.28, aoe: 1 },
-    desc: 'Dodge 35% of incoming attacks for five ticks. Your next shot deals 1.28x base damage and also hits foes within one tile of its target.',
+    desc: 'Gain 35 percentage points of dodge for five ticks. Your next shot deals 1.28x base damage and also hits foes within one tile of its target.',
   },
   bubble_tea_barista: {
     name: 'Ice Shake', kind: 'attack', dmgMul: 1.28, slowTicks: 3, professionGain: 1,

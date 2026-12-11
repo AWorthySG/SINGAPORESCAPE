@@ -4,18 +4,24 @@ import { DepthView, shadowVec } from '../src/render/depthview.js';
 import { BakeBudget } from '../src/render/governor.js';
 import { bossShadowPose, drawBoardwalkContact, drawCreatureContact, heroShadowPose, sunShadow } from '../src/render/shadows.js';
 import { STRIKE_AT, WIND_END } from '../src/render/motionkit.js';
+import { playerSpriteOptions } from '../src/render/sprites.js';
 
 test('a monster cast uses one reusable silhouette, follows facing and sun, and waits for the bake budget', () => {
   let canvases = 0;
+  const painted = [];
+  let pending = '';
   const doc = globalThis.document, prevImage = globalThis.Image;
   globalThis.document = {
     createElement() {
       canvases++;
-      return { getContext: () => ({ drawImage() {}, fillRect() {} }) };
+      return { getContext: () => ({
+        globalAlpha: 1, drawImage(image) { if (image.src) painted.push(image.src); }, fillRect() {},
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, ellipse() {}, fill() {}, stroke() {},
+      }) };
     },
   };
   globalThis.Image = class {
-    complete = true;
+    get complete() { return this.src !== pending; }
     naturalWidth = 256;
     naturalHeight = 256;
   };
@@ -58,11 +64,17 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
     assert.equal(depth.castCreatureShadow(ctx, 'banker', { attackable: false }, 80, 50, 1, -1, shadowVec(0.5)), true);
     const town = draws.at(-1);
     assert.deepEqual(town.matrix.slice(4), [80, 50]);
-    assert.equal(depth.castHeroShadow(ctx, 'rogue', 'melee', 100, 60, 1, shadowVec(0.5)), true);
+    const player = { facing: { dx: 1, dy: 0 }, faceX: 1, turnT: 0 };
+    const game = { jobClass: 'rogue', player, equipment: new Map([['weapon', 'bronze_dagger']]) };
+    const heroOpts = () => playerSpriteOptions(game, null, 1000, true);
+    const castHero = (opacity = 1, lift = 0, pose = null) => depth.castHeroShadow(ctx, heroOpts(), 100, 60, 1, shadowVec(0.5), opacity, lift, pose);
+    painted.length = 0;
+    assert.equal(castHero(), true);
+    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue.webp', 'assets/icons/item-bronze_dagger.webp']);
     const hero = draws.at(-1);
     assert.deepEqual(hero.matrix.slice(4), [100, 60]);
     assert.notEqual(hero.image, town.image, 'the hero and the townsperson each cast their own outline');
-    assert.equal(depth.castHeroShadow(ctx, 'rogue', 'melee', 100, 60, 1, shadowVec(0.5), 0.4, 4), true);
+    assert.equal(castHero(0.4, 4), true);
     const lifted = draws.at(-1);
     assert.equal(lifted.image, hero.image);
     assert.ok(lifted.matrix[5] < hero.matrix[5] && lifted.alpha < hero.alpha, 'an airborne hero has a shifted, softer cast');
@@ -70,7 +82,7 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
 
     depth.budget.spend(1);
     const pose = heroShadowPose({ lean: 0.2, squash: 0.1 }, {});
-    assert.equal(depth.castHeroShadow(ctx, 'rogue', 'melee', 100, 60, 1, shadowVec(0.5), 1, 0, pose), true);
+    assert.equal(castHero(1, 0, pose), true);
     const heroStrike = draws.at(-1);
     assert.equal(heroStrike.image, hero.image);
     assert.deepEqual(heroStrike.matrix, hero.matrix, 'the hero still stands on the same point');
@@ -96,6 +108,19 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
       assert.deepEqual(phase.matrix, bossRest.matrix, 'the boss stays on the same point');
     }
     assert.equal(canvases, 8, 'three phases use the same additional pair of canvases');
+
+    depth.budget.frame();
+    player.facing = { dx: 0, dy: -1 };
+    game.equipment.set('weapon', 'iron_dagger');
+    pending = 'assets/icons/item-iron_dagger.webp';
+    assert.equal(castHero(), false, 'use the contact patch while new equipment is loading');
+    assert.equal(canvases, 8);
+    pending = '';
+    painted.length = 0;
+    assert.equal(castHero(), true);
+    assert.deepEqual(painted, ['assets/creatures/hero/mascot/rogue-back.webp', 'assets/icons/item-iron_dagger.webp']);
+    assert.notEqual(draws.at(-1).image, hero.image);
+    assert.equal(canvases, 10, 'a changed rear stance bakes once');
   } finally {
     if (doc === undefined) delete globalThis.document; else globalThis.document = doc;
     if (prevImage === undefined) delete globalThis.Image; else globalThis.Image = prevImage;

@@ -41,10 +41,10 @@ export function footfall(walkPhase, moving) {
 
 /** The hero's body channels, applied about its feet to the cached silhouette. */
 export function heroShadowPose(ch, out) {
-  const lean = ch?.lean || 0, squash = ch?.squash || 0;
-  if (!lean && !squash) return null;
+  const lean = ch?.lean || 0, squash = ch?.squash || 0, spin = ch?.spin || 0;
+  if (!lean && !squash && !spin) return null;
   out.lean = lean;
-  out.sx = 1 + squash * 0.6;
+  out.sx = (1 + squash * 0.6) * Math.cos(spin * Math.PI * 2);
   out.sy = 1 - squash;
   return out;
 }

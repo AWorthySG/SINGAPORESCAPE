@@ -16,9 +16,7 @@
 
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
-import { TURN_MS } from '../game/character.js';
-import { equippedWeaponAppearance } from '../game/appearance.js';
-import { drawCreature, drawPlayer, worldArtBox } from './sprites.js';
+import { drawCreature, drawPlayer, playerSpriteOptions, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
 import { GroundTouch } from './groundtouch.js';
@@ -1446,7 +1444,7 @@ export class TerrainFx {
    * above it appear upside down below them, faded and gently rippling,
    * clipped to the water tiles. Skipped in low graphics.
    */
-  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null) {
+  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null, heroSprite = null) {
     if (game.lowFx || game.fxTrim || !ctx.clip) return;   // also left out while frames run slow (governor.js)
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
@@ -1492,16 +1490,17 @@ export class TerrainFx {
       const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round(c.y / TILE - 0.5));
       if (!tiles.length) continue;
       const sc = (p.def && p.def.scale) || 1;
-      this._reflect(ctx, tiles, ox, oy, cx, cy + 12 * sc, surfaceTime, p.x, () => {
-        if (hero) {
-          // The reflected hands must never overwrite the visible fishing and kite tethers.
-          const anim = heroAnim && { ...heroAnim, low: true, trail: null, trail2: null, kite: null,
-            fish: heroAnim.fish && { ...heroAnim.fish } };
-          drawPlayer(ctx, cx, cy - 2, { time: timeMs, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
-            anim, gait: { phase: p.walkPhase, move: p.animMove, run: p.running, turn: p.turnT / TURN_MS },
-            hurt: p.strikeWait > 0 ? 0 : p.hurt,
-            ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: game.combatMode?.() || 'melee',
-            shieldGuard: anim?.shieldGuard });
+      let reflection = null;
+      if (hero) {
+        const sprite = heroSprite || playerSpriteOptions(game, heroAnim, timeMs, still);
+        const anim = sprite.anim;
+        // Only the visible hands can publish fishing, kite or censer positions.
+        reflection = { ...sprite, entity: null, anim: anim && { ...anim, low: true,
+          fish: anim.fish && { ...anim.fish }, kite: anim.kite && { ...anim.kite } } };
+      }
+      this._reflect(ctx, tiles, ox, oy, cx, cy + (hero ? 13 : 12 * sc), surfaceTime, p.x, () => {
+        if (reflection) {
+          drawPlayer(ctx, cx, cy - 2, reflection);
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily, low: true });

@@ -2,10 +2,12 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawPlayer, heroArtSrc } from '../src/render/sprites.js';
+import { drawPlayer, heroArtSrc, playerSpriteOptions } from '../src/render/sprites.js';
 import { blendHeroFrame, sampleHeroClip } from '../src/render/heroanim.js';
+import { TerrainFx } from '../src/render/terrainfx.js';
 
 import { CLASSES } from '../src/data/classes.js';
+import { TERRAIN } from '../src/data/world.js';
 import { FISHER_FLIP_FLOP_ART, mascotBodySrc } from '../src/render/mascotHero.js';
 import { FISHER_VEST_ART } from '../src/render/professionArt.js';
 
@@ -65,6 +67,41 @@ test('every playable class draws its mascot on both facings and while using a to
         assert.ok(front.includes(FISHER_VEST_ART) && work.includes(FISHER_VEST_ART));
         assert.ok(!rear.includes(FISHER_VEST_ART));
       }
+    }
+  } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
+});
+
+test('the shore reflection uses the same locked facing and animated turn as the hero', () => {
+  const previous = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 100; naturalHeight = 100; };
+  try {
+    const player = {
+      alive: true, x: 1, y: 1, facing: { dx: 1, dy: 0 }, faceX: 1, turnT: 0,
+      walkPhase: 0, animMove: 0, renderCenter: () => ({ x: 48, y: 48 }),
+    };
+    const game = { player, jobClass: 'rogue', world: { terrainAt: (_x, y) => y === 2 ? TERRAIN.WATER : TERRAIN.GRASS } };
+    const shore = new TerrainFx();
+    shore._reflect = (_ctx, _tiles, _ox, _oy, _x, _y, _time, _seed, draw) => draw();
+    const draw = (paint) => {
+      const body = [], scales = [];
+      const ctx = new Proxy({ globalAlpha: 1,
+        scale(x) { scales.push(x); },
+        drawImage(img) { if (img.src?.includes('/mascot/')) body.push(img.src); },
+      }, { get: (o, k) => k in o ? o[k] : () => {} });
+      paint(ctx);
+      return { body, scales };
+    };
+    const anim = sampleHeroClip('stab', 0.35, { jobClass: 'rogue', kind: 'combat', low: true });
+    anim.look = { facing: { dx: 0, dy: -1 }, faceX: -1, turn: 0.25 };
+    playerSpriteOptions(game, null, 1000, false);
+    playerSpriteOptions(game, anim, 1016, false);
+    for (const [time, rear] of [[1056, false], [1116, true]]) {
+      const sprite = playerSpriteOptions(game, anim, time, false);
+      const visible = draw((ctx) => drawPlayer(ctx, 48, 46, sprite));
+      const reflected = draw((ctx) => shore.drawReflections(ctx, game, [], 0, 0, 128, 128, time, false, anim, sprite));
+      assert.deepEqual(visible.body, [mascotBodySrc('rogue', rear)]);
+      assert.ok(visible.scales[0] < 0, 'it faces the locked target during the swing');
+      assert.deepEqual(reflected, visible);
     }
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
 });

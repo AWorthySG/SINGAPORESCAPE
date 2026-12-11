@@ -1,4 +1,7 @@
 import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodTechniqueId } from './neighbourhoodProfessions.js';
+import { CLASSIC_TECHNIQUES } from './classicTechniques.js';
+import { PROFESSION_TECHNIQUES } from './professionTechniques.js';
+import { NEIGHBOURHOOD_TECHNIQUES } from './neighbourhoodTechniques.js';
 import { ACTIVE_SKILL_DAMAGE_MULT } from '../config.js';
 // Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
 // which once paid for them, was taken out in December 2026: skills are free
@@ -416,7 +419,7 @@ ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, 
   const [basic, finish, utility, ultimate] = techniques;
   const data = (key, name) => ({ id: neighbourhoodTechniqueId(id, key), cls: id, mode: style, name });
   const guard = style === 'melee'
-    ? { kind: 'guard', guardTicks: 5, reduce: 0.48, counter: 0.25, desc: 'Reduce damage by 48% for five ticks and return 25% of each blow.' }
+    ? { kind: 'guard', guardTicks: 5, counter: 0.25, desc: 'Halve damage for five ticks and return 25% of each blow.' }
     : style === 'ranged'
       ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.25x damage and builds an extra ${resource}.` }
       : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25x damage and builds an extra ${resource}.` };
@@ -445,7 +448,20 @@ for (const a of ABILITIES) {
   if (a.kind === 'attack' || a.strike) a.desc += ` ${ACTIVE_STRIKE_NOTE}`;
 }
 
-export const ABILITY_BY_ID = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
+export const CLASS_TECHNIQUE_LEVEL = 25;
+const baseUtility = new Map(ABILITIES.filter(({ key, cls }) => key === 'C' && cls).map((skill) => [skill.cls, skill]));
+const techniqueData = { ...CLASSIC_TECHNIQUES, ...PROFESSION_TECHNIQUES, ...NEIGHBOURHOOD_TECHNIQUES };
+export const CLASS_TECHNIQUES = Object.fromEntries(Object.entries(techniqueData).map(([cls, data]) => {
+  const base = baseUtility.get(cls);
+  const desc = data.kind === 'attack' || data.strike ? `${data.desc} ${ACTIVE_STRIKE_NOTE}` : data.desc;
+  const technique = {
+    cost: 0, cd: 12, ...data, desc, id: `${cls}_technique`, cls, key: 'C', tier: 'basic',
+    mode: base?.mode ?? (cls === 'dancer' ? 'dance' : null), art: data.art ?? base?.id ?? 'brace',
+    unlock: CLASS_TECHNIQUE_LEVEL, alternate: true,
+  };
+  return [cls, technique];
+}));
+export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES)].map((a) => [a.id, a]));
 
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];
 /** The five abilities on the bar, in hotkey order: your class's own where it

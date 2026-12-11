@@ -76,7 +76,7 @@ import {
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
-import { ABILITY_BY_ID, abilitiesFor, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor, CLASS_TECHNIQUES, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
@@ -712,6 +712,7 @@ export class Game {
     // Active-combat layer: skills run on cooldowns; brace mitigates heavy hits.
     // (Adrenaline was taken out in December 2026; it stays 0 for old readers.)
     this.adrenaline = 0;
+    this.classTechnique = null;  // an optional replacement for the class's C skill
     this.armedAbility = null;     // ability armed for the next attack
     this.queuedAbility = null;    // one near-ready manual ability
     this._queuedAbilityArm = null; // queued attack waiting for its normal hit
@@ -2786,8 +2787,68 @@ export class Game {
     return Math.max(this.skills.combatLevel(), lvl);
   }
 
-  /** The action-bar abilities for the weapon in hand (Z/X/B swap with the weapon). */
-  currentAbilities() { return abilitiesFor(this.combatMode(), this.jobClass); }
+  _equippedClassTechnique(mode = this.combatMode()) {
+    if (!this.classTechnique) return null;
+    const technique = CLASS_TECHNIQUES[this.jobClass];
+    return technique && this.classTechnique === technique.id && technique.mode === mode && this.abilityUnlocked(technique)
+      ? technique : null;
+  }
+
+  /** Change the C skill between fights, once both choices have settled. */
+  setClassTechnique(id) {
+    const technique = CLASS_TECHNIQUES[this.jobClass];
+    if (id !== null && (typeof id !== 'string' || id !== technique?.id)) {
+      this.msg('That technique is unavailable to your class.', 'system');
+      return false;
+    }
+    if (id !== null && !this.abilityUnlocked(technique)) {
+      this.msg(`${technique.name} unlocks at combat level ${technique.unlock}.`, 'system');
+      return false;
+    }
+    if (id === this.classTechnique) return true;
+    if (!this.player.alive || this.waves?.active || this._inCombat() || this.hasNpcAttacker()) {
+      this.msg('You can change techniques when you are alive and out of combat.', 'system');
+      return false;
+    }
+    const normal = abilitiesFor(technique?.mode || this.combatMode(), this.jobClass).find((ab) => ab.key === 'C');
+    const outgoing = this.classTechnique ? technique : normal;
+    const aimed = this._aimSpot && this.tickCount - this._aimSpot.tick <= 12 ? this._aimSpot.id : null;
+    const pending = [this.armedAbility, this.queuedAbility?.id, this._queuedAbilityArm?.id, aimed];
+    if (this._strikeAb?.id !== outgoing?.id) pending.push(this._strikeAb?.id);
+    for (const choice of [normal, technique]) {
+      if (!choice) continue;
+      if (this.aim || pending.includes(choice.id) || this.abilityActive(choice.id)) {
+        this.msg(`Finish or cancel ${choice.name} before changing techniques.`, 'system');
+        return false;
+      }
+      if (this.abilityCd[choice.id] > 0) {
+        this.msg(`Wait for ${choice.name} to finish cooling down before changing techniques.`, 'system');
+        return false;
+      }
+    }
+    // A paid strike can wait indefinitely for a foe. Once its cooldown and
+    // other effects are over, putting that skill away also puts its strike away.
+    if (outgoing && this._strikeAb?.id === outgoing.id) this._strikeAb = null;
+    this.classTechnique = id;
+    this.saveSoon = true;
+    this.bus.emit('ability');
+    return true;
+  }
+
+  /** The action bar follows the weapon in hand and the chosen C technique. */
+  currentAbilities() {
+    const mode = this.combatMode(), set = abilitiesFor(mode, this.jobClass);
+    const technique = this._equippedClassTechnique(mode);
+    return technique ? set.map((ab) => ab.key === 'C' ? technique : ab) : set;
+  }
+
+  _canUseTechniqueChoice(ab, tell = false) {
+    if (ab.key !== 'C' || (!ab.alternate && !this.classTechnique)) return true;
+    const equipped = this._equippedClassTechnique();
+    const matches = ab.alternate ? equipped?.id === ab.id : !equipped;
+    if (!matches && tell) this.msg('Choose which C technique to use in Skills & perks.', 'system');
+    return matches;
+  }
 
   /** Hotkey entry point: Z/X/C/V/B resolve against the current weapon's set. */
   activateAbilityKey(key) {
@@ -2828,7 +2889,7 @@ export class Game {
    *  the foe nearest the spot, and its area is centred on the spot itself. */
   aimSkillAt(id, spot) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab || !this.player.alive) return;
+    if (!ab || !this.player.alive || !this._canUseTechniqueChoice(ab, true)) return;
     const foe = this.foeNearSpot(spot, ab.aoe || 3);
     if (!foe) { this.msg('There is nothing there to hit.', 'system'); return; }
     this._aimSpot = { id, x: spot.x, y: spot.y, tick: this.tickCount };
@@ -2846,6 +2907,7 @@ export class Game {
   }
 
   requestAbility(ab) {
+    if (!this._canUseTechniqueChoice(ab, true)) return;
     if (this.queuedAbility?.id === ab.id || this._queuedAbilityArm?.id === ab.id) {
       this.cancelQueuedAbility();
       return;
@@ -2906,7 +2968,7 @@ export class Game {
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab) return;
+    if (!ab || !this._canUseTechniqueChoice(ab, true)) return;
     if (!this.abilityUnlocked(ab)) { this.msg(`${ab.name} unlocks at combat level ${ab.unlock}.`, 'system'); return; }
     if ((this.abilityCd[id] || 0) > 0) { this.msg(`${ab.name} is on cooldown.`, 'system'); return; }
     if (!this.canAffordAbility(ab)) {
@@ -2920,6 +2982,11 @@ export class Game {
       const own = ab.mode === 'magic' && SECONDARY_WEAPON[ab.cls] ? ` (${WEAPON_TYPE_NAMES[CLASS_BY_ID[ab.cls].weapon]} or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[ab.cls]]})` : '';
       const need = { melee: 'a melee weapon', ranged: 'a bow', magic: own ? 'a magic weapon' : 'a staff' }[ab.mode];
       this.msg(`${ab.name} needs ${need} equipped${own}.`, 'system');
+      return;
+    }
+    const waitingStrike = this._strikeAb;
+    if (ab.strike && waitingStrike && (ab.alternate || ABILITY_BY_ID[waitingStrike.id]?.alternate)) {
+      this.msg(`${waitingStrike.name} is ready for your next hit. Use it before ${ab.name}.`, 'system');
       return;
     }
     if (ab.kind === 'attack' && ab.instant) {
@@ -2964,7 +3031,11 @@ export class Game {
       const b = { id: ab.id, name: ab.name, ...ab.buff, until: this.tickCount + (ab.ticks || 10) };
       const fresh = !this.stackBuffUp(ab.id);   // topping up a running one is quiet
       this.stackBuffs[ab.id] = b;
-      if (ab.rhythm) { this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + ab.rhythm); this.bus.emit('rhythm'); }
+      if (ab.rhythm) {
+        this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + ab.rhythm);
+        this._danceHitTick = this.tickCount;
+        this.bus.emit('rhythm');
+      }
       if (ab.summon && this.jobClass === 'merchant') for (let k = 0; k < ab.summon; k++) Mercs.spawnFollower(this);
       if (fresh) {
         this.msg(`${ab.name}! ${ab.desc}`, 'system');
@@ -3074,7 +3145,11 @@ export class Game {
   /** Consume an armed offensive ability for the current hit (spends adrenaline). */
   _takeAbility(npc) {
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
-    if (this._strikeAb) { const s = this._strikeAb; this._strikeAb = null; return s; }
+    if (this._strikeAb) {
+      const s = this._strikeAb, ab = ABILITY_BY_ID[s.id];
+      this._strikeAb = null;
+      if (!ab || this._canUseTechniqueChoice(ab)) return s;
+    }
     if (!this.armedAbility) return null;
     const queued = this._queuedAbilityArm;
     if (queued?.id === this.armedAbility && (!this._canUseQueuedAbility(queued, true) || (queued.target && queued.target !== npc))) {
@@ -3083,7 +3158,7 @@ export class Game {
     }
     const ab = ABILITY_BY_ID[this.armedAbility];
     this.armedAbility = this._queuedAbilityArm = null;
-    if (!ab || ab.kind !== 'attack' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
+    if (!ab || ab.kind !== 'attack' || !this._canUseTechniqueChoice(ab) || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
         || (ab.mode && ab.mode !== this.combatMode()) || (ab.cls && ab.cls !== this.jobClass)) {
       this.bus.emit('ability');
       return null;
@@ -3177,7 +3252,8 @@ export class Game {
     const basicPierce = (mainPassive?.pierce || 0) + spellPierce;
     const mainGear = gearM(gb, basicPierce), mainPower = 1 + (mainPassive?.damage || 0);
     const basicDmgM = sharedM * (mainGear * mainPower);
-    dmgM *= abM * (signature?.pierce ? gearM(gb, basicPierce + signature.pierce) : mainGear) * mainPower;
+    const activePierce = (ab?.pierce || 0) + (signature?.pierce || 0);
+    dmgM *= abM * (activePierce ? gearM(gb, basicPierce + activePierce) : mainGear) * mainPower;
     const bonusHit = Math.random() < (perk.extra || 0) + (gb.extra || 0) / 100;   // Thieving's perk adds to the chance
     perk._echo = mode === 'magic' && bonusHit;
     const hits = Math.min(maxHits, Math.max(spec ? spec.hits || 1 : 1, ab ? ab.hits || 1 : 1)) + (bonusHit && mode !== 'magic' ? 1 : 0);
@@ -7050,13 +7126,16 @@ export class Game {
     };
 
     const c = ready('C');
+    const dangerGuard = c?.alternate && c.kind === 'guard' && c.strike;
     if (life < 0.35) {
       const v = ready('V');
       if (v) use(v);
     }
     // Keep low-life recovery and guards against incoming blows available. A
     // healthy fighter keeps a stronger non-stacking threshold buff in place.
-    if (c) {
+    if (dangerGuard) {
+      if (hurt || incoming()) use(c, true);
+    } else if (c) {
       const emergency = hurt && (c.healFrac || c.buff?.lifesteal || c.buff?.reduce || c.buff?.dodge);
       if (emergency || (c.kind === 'guard' && !c.strike && (hurt || incoming()))) use(c, emergency);
     }
@@ -7064,7 +7143,8 @@ export class Game {
 
     for (const key of ['B', 'X', 'C', 'Z']) {
       const ab = ready(key), b = ab?.buff;
-      if (!ab) continue;
+      // A defensive alternate with a strike rider still waits for danger.
+      if (!ab || (key === 'C' && dangerGuard)) continue;
       // A buff skill (any buff, attack or defence): up again as soon as it's
       // ready and the last one has run out (the owner's ask).
       if (ab.kind === 'buff') {
@@ -7082,8 +7162,12 @@ export class Game {
   }
 
   _autoAbility(filter, biggestFirst = false) {
-    if (this.queuedAbility || this._queuedAbilityArm) return false;
-    const ready = this.currentAbilities().filter((ab) => filter(ab) && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
+    const queued = this.queuedAbility || this._queuedAbilityArm;
+    if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
+    // A queued alternate can be waiting for a foe while Auto Battle rests.
+    // Healing without a strike leaves the player's queued attack intact.
+    const ready = this.currentAbilities().filter((ab) => filter(ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
+      && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     if (!ready.length) return false;
     if (biggestFirst) ready.sort((x, y) => y.cost - x.cost);
@@ -9328,7 +9412,7 @@ export class Game {
    *  current / nearest foe on a tap), then the skill is readied or fired. */
   useSkillAt(id, dir = null) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab) return;
+    if (!ab || !this._canUseTechniqueChoice(ab, true)) return;
     if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
     let switched = false;
     this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
