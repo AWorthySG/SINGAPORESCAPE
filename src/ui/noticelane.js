@@ -7,6 +7,7 @@
 import { requestGameFrame, setGameTimeout, clearGameTimer, gameNow } from '../core/loop-controller.js';
 import { NoticeQueue } from './notices.js';
 import { glyphArtHTML, playIconHTML } from '../render/icons.js';
+import { loadCutoutPortraits } from '../render/worldcutout.js';
 import { motionOff, bump } from './motion.js';
 
 // Compact lane: one line on screen at a time. While others wait behind it the
@@ -148,6 +149,7 @@ export class NoticeLane {
       const was = new Map([...el.querySelectorAll(':scope > .nl-card:not(.nl-leaving)')].map((c) => [c.dataset.id, c]));
       el.innerHTML = shown.map((x) => cardHTML(x, waiting)).join('')
         + (this.listOpen ? `<div class="nl-list">${queued.map((x) => cardHTML(x, 0, true)).join('')}</div>` : '');
+      loadCutoutPortraits(el);
       this._settle(el, was);
     }
     el.classList.toggle('listing', this.listOpen);

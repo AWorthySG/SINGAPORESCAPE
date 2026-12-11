@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { DISTRICT_VISUALS, districtArtwork } from '../src/data/districtVisuals.js';
 import { buildWorld } from '../src/data/world.js';
+import { geographicWorld } from '../src/data/worldlayout.js';
 import { UI } from '../src/ui/ui.js';
 import { drawDangerMark, drawSafeZone } from '../src/render/bossmechfx.js';
 
 test('every mapped district has its own palette and its guide artwork is shipped', () => {
-  const names = buildWorld().zones.filter((zone) => !zone.instance).map((zone) => zone.name);
+  const names = geographicWorld(buildWorld()).zones.filter((zone) => !zone.instance).map((zone) => zone.name);
   assert.deepEqual(Object.keys(DISTRICT_VISUALS).sort(), names.sort());
   const papers = new Set();
   for (const name of names) {

@@ -256,9 +256,10 @@ test('every region has a page with its level band and what lives there', () => {
   const unvisited = /<button[^>]*data-region="Pulau Ubin"[^>]*>(.*?)<\/button>/.exec(places)[1];
   assert.match(unvisited, /Not visited/);
   assert.match(unvisited, /ui-lock\.webp/);
-  assert.doesNotMatch(unvisited, /assets\/(?:places|world)\/|<b>Pulau Ubin/);
+  assert.doesNotMatch(unvisited, /assets\/(?:places|postcards|world)\/|<b>Pulau Ubin/);
   g.zonesVisited.add('Pulau Ubin');
-  assert.match(regionListHTML(g), /data-region="Pulau Ubin"[^>]*>.*assets\/world\/obj-stilt_house\.webp/);
+  assert.match(regionListHTML(g), /data-region="Pulau Ubin"[^>]*>.*assets\/postcards\/island-ubin\.webp/);
+  assert.match(regionPageHTML(g, 'Pulau Ubin'), /ui-mrt\.webp/);
   assert.match(regionPageHTML(g, 'Kampong Glam'), /ency-place-hero.*kampong-glam\.webp.*Golden-domed hall/);
 });
 

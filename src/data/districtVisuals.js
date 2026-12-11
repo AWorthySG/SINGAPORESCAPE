@@ -24,6 +24,7 @@ export const DISTRICT_VISUALS = {
   'Temasek Ruins': ['#825033', '#F2E7D6', 'Palace of Temasek', 'obj-temasek_palace_dig.webp'],
   'The Celestial Peaks': ['#565791', '#EBE8FA', 'Celestial pavilion', 'obj-celestial_pavilion.webp'],
   'Pulau Hantu': ['#685173', '#EEE6F1', 'Ghost lanterns', 'obj-ghost_lantern.webp'],
+  'Wraith Run, Pulau Hantu': ['#754C70', '#F2E6EE', 'Wraith Run ghost bridge', 'obj-wraith_run_ghost_bridge.webp'],
   'The Wilderness': ['#843F38', '#F5E4DC', 'Stone barricades', 'obj-wall.webp'],
 };
 
@@ -38,6 +39,8 @@ const DISTRICT_SCENERY = {
   'MacRitchie Reservoir': 'assets/places/macritchie.webp',
   'Marina Bay': 'assets/places/marina-bay.webp',
   'Transit Road, Nee Soon Camp': 'assets/places/transit-road.webp',
+  'Sungei Buloh Wetlands': 'assets/postcards/island-wetlands.webp',
+  'Pulau Ubin': 'assets/postcards/island-ubin.webp',
 };
 
 export function districtArtwork(name) {

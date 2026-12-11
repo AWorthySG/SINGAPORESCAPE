@@ -255,11 +255,12 @@ export function waveKinds(n, L) {
   const start = (n * 4) % pool.length;
   return [...new Set([0, 3, 6].map((k) => pool[(start + k) % pool.length]))];
 }
-/** The boss for boss wave n at level L: one of the three (non-story) bosses
- *  nearest that level, turn about. */
-export function waveBoss(n, L) {
+/** Rotate through the nearest three non-story bosses. A changing level can
+ *  reorder the pool, so a run also remembers its previous boss. */
+export function waveBoss(n, L, previousBoss = null) {
   const pool = ALL_BOSS_IDS.filter((id) => fightable(id) && getNpc(id).boss && !getNpc(id).fixed).sort(byNearness(L)).slice(0, 3);
-  return pool[(Math.floor(n / BOSS_EVERY) - 1) % pool.length];
+  const turn = (Math.floor(n / BOSS_EVERY) - 1) % pool.length;
+  return pool[turn] === previousBoss && pool.length > 1 ? pool[(turn + 1) % pool.length] : pool[turn];
 }
 
 /** A monster's stats rebuilt for wave n at level L: its own stats times
@@ -302,12 +303,12 @@ export function waveBossDef(id, n, L, mob = gateMobDef(waveKinds(n, L)[0], n, L)
  *  THIRD_CHAMPION_FROM). Leading the list, the leader is always out at once,
  *  whatever MAX_ALIVE holds back. The horde's life and normal-monster bonus
  *  apply only to its ordinary monsters. */
-export function wavePlan(n, base) {
+export function wavePlan(n, base, previousBoss = null) {
   const L = waveLevel(n, base), out = [];
   const kinds = waveKinds(n, L);
   let count = waveCount(n);
   if (n % BOSS_EVERY === 0) {
-    const id = waveBoss(n, L);
+    const id = waveBoss(n, L, previousBoss);
     out.push({ id, def: waveBossDef(id, n, L, gateMobDef(kinds[0], n, L)) });
     count = Math.min(12, 4 + Math.floor(n / 10));   // a boss brings an escort (was 2), not a full wave
   } else {
@@ -394,6 +395,7 @@ export class Waves {
     this.queue = [];        // ...and those still to come (beyond MAX_ALIVE)
     this.nextAt = 0;        // tick the next wave starts (0: a wave is being fought)
     this.leader = '';       // the name of the wave's boss or (first) champion
+    this._lastBossId = null;
     this.ret = null;        // where you came in from
     this.shrine = newShrine(this.arena.shrine);   // the A-Worthy Shrine's life this run
     this.run = { kills: 0, deaths: 0, got: new Map() };   // for the summary when the shrine falls
@@ -579,8 +581,10 @@ export class Waves {
 
   _startWave(n) {
     const g = this.game;
-    const plan = wavePlan(n, g.fightLevel());
+    const plan = wavePlan(n, g.fightLevel(), this._lastBossId);
     const count = plan.length;   // counted now: spawning empties the queue (the plan itself)
+    const boss = plan[0].def.boss ? plan[0] : null;
+    if (boss) this._lastBossId = boss.id;
     // Elite waves: tougher monsters (a fresh def each, so nothing shared is changed).
     if (this.fx.hp !== 1 || this.fx.hit !== 1) {
       for (const e of plan) e.def = { ...e.def, maxHp: Math.max(1, Math.round(e.def.maxHp * this.fx.hp)), maxHit: Math.max(1, Math.round(e.def.maxHit * this.fx.hit)) };
@@ -592,7 +596,6 @@ export class Waves {
     this.queue = plan;
     while (this.queue.length && this.mobs.length < MAX_ALIVE) this._spawn(this.queue.shift());
     if (n > this.best) { this.best = n; g.saveSoon = true; }
-    const boss = n % BOSS_EVERY === 0 ? plan.find((e) => e.def.boss) : null;
     const champs = this.mobs.filter((m) => m.champion).length;
     const leader = boss ? boss.def.name : this.mobs.find((m) => m.champion)?.name || '';
     this.leader = leader;

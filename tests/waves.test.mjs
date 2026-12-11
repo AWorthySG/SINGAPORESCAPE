@@ -196,6 +196,37 @@ test('a champion leads every wave and every 5th is a boss wave with its signatur
   assert.ok(g.inventory.count('upgrade_ward') >= wards + 1, 'a ward from the chest');
 });
 
+test('the Gate skips the previous boss when the next wave reorders its candidate pool', () => {
+  const g = newGame(), base = 5;
+  g.fightLevel = () => base;
+  const banners = [];
+  g.banner = (html, tag) => { if (tag === 'waves') banners.push(html); };
+  const firstBossWave = BOSS_EVERY, secondBossWave = 2 * BOSS_EVERY;
+  const planned = wavePlan(firstBossWave, base)[0].id;
+  assert.equal(wavePlan(secondBossWave, base)[0].id, planned, 'the two independent rotations choose the same boss at this level');
+
+  placeAt(g, GATE.x - 1, GATE.y + 1);
+  g.waves.enter();
+  g.waves.wave = firstBossWave - 1;
+  firstWave(g);
+  const first = waveMobs(g).find((n) => n.def.boss);
+  assert.equal(first.npcId, planned);
+  assert.equal(g.waves.leader, first.name);
+  assert.ok(banners.some((html) => html.includes(`Wave ${firstBossWave}: boss!`) && html.includes(first.name)));
+
+  for (let wave = firstBossWave; wave < secondBossWave; wave++) {
+    for (const n of waveMobs(g)) g.killNpc(n);
+    step(g, 1);
+    nextWave(g);
+  }
+  assert.equal(g.waves.wave, secondBossWave);
+  const next = waveMobs(g).find((n) => n.def.boss);
+  assert.notEqual(next.npcId, first.npcId);
+  assert.equal(next.npcId, wavePlan(secondBossWave, base, first.npcId)[0].id);
+  assert.equal(g.waves.leader, next.name);
+  assert.ok(banners.some((html) => html.includes(`Wave ${secondBossWave}: boss!`) && html.includes(next.name)));
+});
+
 test('your best wave is saved, loads back, and shows; a save made inside stores the way back', () => {
   const storage = fakeStorage();
   const g = newGame(storage);

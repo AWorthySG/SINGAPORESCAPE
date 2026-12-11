@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AmbientLife } from '../src/render/ambient.js';
+import { DepthView } from '../src/render/depthview.js';
+import { BakeBudget } from '../src/render/governor.js';
 import { drawObjectSprite } from '../src/render/sprites.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { hasWhiteMatte, removeWhiteMatte, worldCutout } from '../src/render/worldcutout.js';
@@ -82,6 +84,42 @@ test('cutouts target remaining backings and leave newly prepared wildlife and ri
   assert.equal(hasWhiteMatte('assets/creatures/bosses/rig/lion_of_light_head_roar.webp?v=3'), false);
   const img = { src: 'assets/creatures/species/house_crow.webp', complete: true, naturalWidth: 64, naturalHeight: 64 };
   assert.equal(worldCutout(img), img, 'no canvas required in a headless render');
+});
+
+test('a shadow bakes the same clean alpha as the painted body, once', () => {
+  const { p, w, h, pixel } = sample(['.....', '.www.', '.wiw.', '.www.', '.....']);
+  const img = { src: 'assets/creatures/bosses/drowned_admiral.webp', complete: true, naturalWidth: w, naturalHeight: h };
+  const documentBefore = globalThis.document;
+  const draws = [];
+  let cleaned, reads = 0;
+  globalThis.document = {
+    createElement() {
+      const canvas = { getContext: () => ({
+        drawImage(source) { draws.push({ canvas, source }); }, fillRect() {},
+        getImageData() { reads++; return { data: p }; },
+        putImageData() { cleaned = canvas; },
+      }) };
+      return canvas;
+    },
+  };
+  try {
+    const view = new DepthView();
+    view.budget = new BakeBudget(1, 250, () => 0);
+    view.budget.frame();
+    view.budget.spend(1);
+    assert.equal(view._silhouette(img), null);
+    assert.equal(reads, 0, 'cleanup waits for the same budget as the silhouette');
+    view.budget.frame();
+    const outline = view._silhouette(img);
+    assert.ok(outline && cleaned && draws.some(({ source }) => source === cleaned));
+    assert.equal(pixel(1, 1)[3], 0);
+    assert.deepEqual(pixel(2, 2), INK);
+    assert.equal(worldCutout(img), cleaned);
+    assert.equal(view._silhouette(img), outline);
+    assert.equal(reads, 1, 'the actor and repeated shadow share the cleanup');
+  } finally {
+    if (documentBefore === undefined) delete globalThis.document; else globalThis.document = documentBefore;
+  }
 });
 
 test('sitting and sleeping cats use navy strokes while their art loads', () => {

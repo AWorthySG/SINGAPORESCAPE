@@ -1,6 +1,6 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService, paintHeritageTiles } from './heritagewalk.js';
-import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
+import { collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
@@ -104,11 +104,12 @@ import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
 import { applyRow, applyScreen, projectFlat, rowBoxOff } from './projection.js';
-import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
+import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { IslandGround } from './island-ground.js';
 import { IslandWater } from './island-water.js';
+import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
@@ -414,10 +415,11 @@ export class Renderer {
       } else this._drawTerrainChunks(ox, oy, vw, vh);
       if (!island || this._visChunks.length) {
         const wet = this._visChunks;
-        if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite);
+        const waterDrop = island ? ISLAND_WATER_DROP : 0;
+        if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite, waterDrop);
         // Brushstrokes, foam and water plants stay above the reflections.
-        const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater);
-        if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy, vw, vh, timeMs, stillWater, !foamDone);
+        const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater, waterDrop);
+        if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy - waterDrop, vw, vh, timeMs, stillWater, !foamDone);
       }
     } else {
       this._drawTerrain(x0, y0, x1, y1, ox, oy, stillWater ? 0 : timeMs);
@@ -427,7 +429,7 @@ export class Renderer {
     this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim, calm);
     this.amb.drawWater(ctx, ox, oy, timeMs);
     drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
-    drawMarinaSkyline(ctx, W, ox, oy, vw, vh);
+    drawMarinaSkylineReflection(ctx, W, ox, oy, vw, vh);
     // Rain rings, tidal flats and footprints sit on the terrain and water.
     // The raised deck covers them but still receives the shadows below.
     this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
@@ -475,6 +477,7 @@ export class Renderer {
 
     // Depth-sorted drawables.
     const drawables = [];
+    collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh);
     this.critters.collectStanding(main, W, ox, oy, drawables);
     if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
@@ -2083,7 +2086,7 @@ export class Renderer {
     }
   }
 
-  _drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, still = false) {
+  _drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, still = false, waterDrop = 0) {
     const { ctx, game } = this;
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
@@ -2099,12 +2102,16 @@ export class Renderer {
       const adaptive = game.fxTrim && !game.lowFx;
       const dpr = adaptive ? Math.min(scale, 1) : scale;
       const refreshMs = adaptive ? 260 : 90;
-      const cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+      const cols = x1 - x0 + 1, rows = y1 - y0 + 1, layerWidth = cols * TILE, layerHeight = rows * TILE + waterDrop;
       const wc = this._waterCache || (this._waterCache = { cv: document.createElement('canvas'), t: -1e9 });
       const g = wc.cv.getContext && wc.cv.getContext('2d');
       if (g) {
-        if (wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows || wc.dpr !== dpr || wc.still !== still || timeMs - wc.t >= refreshMs || timeMs < wc.t) {
-          const W = Math.ceil(cols * TILE * dpr), H = Math.ceil(rows * TILE * dpr);
+        // The mesh's still shoreline is ready with its chunk. The Canvas
+        // path refreshes even while still so it picks up newly baked foam.
+        const expired = (!still || !waterDrop) && timeMs - wc.t >= refreshMs;
+        if (wc.terrain !== w.terrain || wc.waterDrop !== waterDrop || wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows
+          || wc.dpr !== dpr || wc.still !== still || expired || timeMs < wc.t) {
+          const W = Math.ceil(layerWidth * dpr), H = Math.ceil(layerHeight * dpr);
           // Only the box that holds water or foam is cleared, painted and
           // copied to the screen: away from the sea that is a shoreline's
           // strip, not a full-screen layer redrawn ~11 times a second.
@@ -2126,32 +2133,34 @@ export class Renderer {
             // left to build up, would show as a line at the screen's edge (the
             // copy's smoothing reads one pixel past its source) at the world's edge.
             g.setTransform(dpr, 0, 0, dpr, 0, 0);
-            g.clearRect(old.x0, old.y0, (old.x1 >= cols * TILE ? cv.width / dpr : old.x1) - old.x0, (old.y1 >= rows * TILE ? cv.height / dpr : old.y1) - old.y0);
+            g.clearRect(old.x0, old.y0, (old.x1 >= layerWidth ? cv.width / dpr : old.x1) - old.x0, (old.y1 >= layerHeight ? cv.height / dpr : old.y1) - old.y0);
           }
           g.setTransform(dpr, 0, 0, dpr, 0, 0);
           wc.any = false;
           for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
               if (w.terrainAt(x, y) !== TERRAIN.WATER) continue;
-              this._water(g, w, x, y, (x - x0) * TILE, (y - y0) * TILE, surfaceTime, true);
-              growBox(box, (x - x0) * TILE, (y - y0) * TILE, TILE + 1, TILE + 1);
+              const sx = (x - x0) * TILE, sy = (y - y0) * TILE + waterDrop;
+              this._water(g, w, x, y, sx, sy, surfaceTime, true);
+              growBox(box, sx, sy, TILE + 1, TILE + 1);
               wc.any = true;
             }
           }
-          if (this.tfx && this._visChunks && this.tfx.drawFoam(g, this._visChunks, x0 * TILE, y0 * TILE, cols * TILE, rows * TILE, surfaceTime, still, box)) wc.any = true;
+          if (waterDrop) this.islandWater.drawFoam(g, x0 * TILE, y0 * TILE - waterDrop, layerWidth, layerHeight, surfaceTime, still);
+          else if (this.tfx && this._visChunks && this.tfx.drawFoam(g, this._visChunks, x0 * TILE, y0 * TILE, layerWidth, layerHeight, surfaceTime, still, box)) wc.any = true;
           // A pixel of slack all round (the foam overlaps by one, smoothing
           // reaches a little further), kept inside the layer.
           if (wc.any) {
             box.x0 = Math.max(0, Math.floor(box.x0) - 2); box.y0 = Math.max(0, Math.floor(box.y0) - 2);
-            box.x1 = Math.min(cols * TILE, Math.ceil(box.x1) + 2); box.y1 = Math.min(rows * TILE, Math.ceil(box.y1) + 2);
+            box.x1 = Math.min(layerWidth, Math.ceil(box.x1) + 2); box.y1 = Math.min(layerHeight, Math.ceil(box.y1) + 2);
           }
-          Object.assign(wc, { x0, y0, cols, rows, dpr, t: timeMs, W, H, still });
+          Object.assign(wc, { terrain: w.terrain, waterDrop, x0, y0, cols, rows, dpr, t: timeMs, W, H, still });
         }
         const b = wc.box;
         if (wc.any && b && b.x1 > b.x0 && b.y1 > b.y0) {
-          // Same mapping as copying the whole layer (cols*TILE wide on screen), just a part of it
+          // Same mapping as copying the whole layer, just a part of it
           // (of the W x H corner that was painted: the canvas itself is a little roomier).
-          const kx = wc.W / (cols * TILE), ky = wc.H / (rows * TILE);
+          const kx = wc.W / layerWidth, ky = wc.H / layerHeight;
           ctx.drawImage(wc.cv, b.x0 * kx, b.y0 * ky, (b.x1 - b.x0) * kx, (b.y1 - b.y0) * ky,
             x0 * TILE - ox + b.x0, y0 * TILE - oy + b.y0, b.x1 - b.x0, b.y1 - b.y0);
         }
@@ -2161,9 +2170,12 @@ export class Renderer {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         if (w.terrainAt(x, y) !== TERRAIN.WATER) continue;
-        this._water(ctx, w, x, y, Math.round(x * TILE - ox), Math.round(y * TILE - oy), surfaceTime);
+        this._water(ctx, w, x, y, Math.round(x * TILE - ox), Math.round(y * TILE - oy + waterDrop), surfaceTime, !!waterDrop);
       }
     }
+    if (!waterDrop) return false;
+    this.islandWater.drawFoam(ctx, ox, oy - waterDrop, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE, surfaceTime, still);
+    return true;
   }
 
   // ---------------- Terrain ----------------
@@ -2315,7 +2327,8 @@ export class Renderer {
       drawBossShockwave(ctx, e, ox, oy, detail && e.primary !== false, calm);
     }
     // (Painted where the art has loaded; the badges stand back up in the depth view.)
-    if (game.hazards?.length) drawBossHazards(ctx, game.hazards, ox, oy, timeMs, detail, calm, this._pj ? 1 / this._pj.c : 1);
+    if (game.hazards?.length) drawBossHazards(ctx, game.hazards, ox, oy, timeMs, detail, calm,
+      this._pj ? 1 / this._pj.c : 1, game.world.relief, this._islandFrame);
   }
 
   /** A faint dashed ring under the foe auto battle will turn to next. */
@@ -2405,11 +2418,7 @@ export class Renderer {
     if (game.input && game.input.inside) {
       const tile = game.camera.screenToTile(game.input.mx, game.input.my, game.world?.relief);
       if (game.world.inBounds(tile.x, tile.y)) {
-        const sx = tile.x * TILE - ox, sy = tile.y * TILE - oy - tileLift(game.world?.relief, tile.x, tile.y);
-        ctx.fillStyle = 'rgba(255,240,150,0.12)';
-        ctx.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-        ctx.strokeStyle = 'rgba(255,235,130,0.9)'; ctx.lineWidth = 2;
-        ctx.strokeRect(sx + 1.5, sy + 1.5, TILE - 3, TILE - 3);
+        this._drawHoverTile(tile, ox, oy);
       }
     }
     // Briefly emphasise the chosen target, then retain its normal focus ring.
@@ -2446,7 +2455,8 @@ export class Renderer {
     const p = game.player;
     if (p.path.length) {   // a clicked route (joystick steering has no destination)
       const dest = p.path[p.path.length - 1];
-      const cx = dest.x * TILE + TILE / 2 - ox, cy = dest.y * TILE + TILE / 2 - oy;
+      const cx = dest.x * TILE + TILE / 2 - ox;
+      const cy = dest.y * TILE + TILE / 2 - oy - tileLift(game.world.relief, dest.x, dest.y);
       const pulse = 4 + Math.sin(timeMs * 0.012) * 1.5;
       if (!drawMarker(ctx, 'move-target', cx, cy, 26 + pulse * 2)) {
         ctx.strokeStyle = '#ffe66a'; ctx.lineWidth = 2.5;
@@ -2475,6 +2485,15 @@ export class Renderer {
         else this._drawLairLabel(text, cx, cy);
       }
     }
+  }
+
+  _drawHoverTile({ x, y }, ox, oy) {
+    const { ctx, game: { world } } = this;
+    const drop = this._islandFrame && world.terrainAt(x, y) === TERRAIN.WATER && !world.boardwalkAt?.(x, y) ? ISLAND_WATER_DROP : 0;
+    ctx.beginPath();
+    traceGroundTile(ctx, world.relief, x, y, ox, oy - drop, 1.5, this._islandFrame);
+    ctx.fillStyle = 'rgba(255,240,150,0.12)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,235,130,0.9)'; ctx.lineWidth = 2; ctx.stroke();
   }
 
   _drawLairLabel(text, cx, cy) {

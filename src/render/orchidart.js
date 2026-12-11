@@ -72,7 +72,10 @@ function bloomArt(img, o) {
 
 // The pot stands left of the picture's middle (the spike arches off to the
 // right), so the picture is placed by the pot, not by its own middle.
-const POT_X = 64.4 / 159;
+export const ORCHID_ART_ANCHOR_X = 64.4 / 159;
+// The four paintings share a canvas so the bench stays level as the orchid
+// grows. Use the painted area when selecting a pot, including when it's empty.
+export const ORCHID_PAINT_BOUNDS = [[1, 90, 129, 199], [1, 78, 129, 199], [1, 17, 131, 199], [1, 1, 158, 199]];
 /** A painted orchid pot (`img`, its stage's picture, fitted to `box`: [max w,
  *  max h, foot]) at tile centre (cx, cy). */
 function drawPaintedPot(ctx, obj, img, box, cx, cy) {
@@ -81,7 +84,7 @@ function drawPaintedPot(ctx, obj, img, box, cx, cy) {
   ctx.fillStyle = 'rgba(34,48,74,0.16)';
   ctx.beginPath(); ctx.ellipse(cx, cy + foot - 1, w * 0.4, 3.6, 0, 0, Math.PI * 2); ctx.fill();
   const o = orchidStage(obj) === 3 ? ORCHID_BY_ID[obj.kind] : null;
-  ctx.drawImage((o && bloomArt(img, o)) || img, cx - w * POT_X, cy + foot - h, w, h);
+  ctx.drawImage((o && bloomArt(img, o)) || img, cx - w * ORCHID_ART_ANCHOR_X, cy + foot - h, w, h);
 }
 
 const SCALE = 1.45;   // drawn small and scaled up round its foot: a pot reads at a glance beside the hero

@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
+import { abilityIconHTML, hudAbilityIcon, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
 import { loadMascotBody, mascotBodySrc } from '../src/render/mascotHero.js';
 import { drawFisherVest, FISHER_VEST_ART } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
+import { CLASS_TECHNIQUES } from '../src/data/abilities.js';
 import { NEIGHBOURHOOD_PROFESSIONS } from '../src/data/neighbourhoodProfessions.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
@@ -113,6 +114,24 @@ test('the Civil Servant weapon and ability stickers load the new briefcase artwo
   }
 });
 
+test('the HUD and class panel share revised artwork and mark alternate techniques', () => {
+  for (const [jobClass, original, revision] of [
+    ['civil_servant', 'service_counter', 'dec3-briefcases'],
+    ['social_influencer', 'sponsored_content', 'dec-repaint'],
+  ]) {
+    const alternate = CLASS_TECHNIQUES[jobClass].id;
+    const src = `src="assets/icons/ability-${original}.webp?v=${revision}"`;
+    for (const icon of [abilityIconHTML, hudAbilityIcon]) {
+      const originalIcon = icon(original, 30), alternateIcon = icon(alternate, 30);
+      assert.ok(originalIcon.includes(src));
+      assert.ok(alternateIcon.includes(src));
+      assert.doesNotMatch(originalIcon, /class="technique-mark"/);
+      assert.match(alternateIcon, /class="technique-mark"/);
+    }
+    assert.match(hudAbilityIcon(alternate, 30), /class="hud-icon-fallback"/);
+  }
+});
+
 test('re-exported life-skill art loads fresh and falls back to the last cached picture offline', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
   const seam = 'assets/world/rock-river_clay_bank.webp';
@@ -127,6 +146,23 @@ test('re-exported life-skill art loads fresh and falls back to the last cached p
   assert.equal(requests.at(-1)[1], 'reload');
   setOffline(true);
   assert.equal(await request(`${seam}?v=3`), revised);
+});
+
+test('repainted field finds share a fresh sticker URL in inventory and on the ground', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const finds = ['propolis', 'finger_lime', 'raw_hybrid_grouper', 'raw_swordfish', 'raw_dragon_arowana', 'raw_shark'];
+  for (const find of finds) {
+    const id = `field_find_${find}`, path = `assets/icons/item-${id}.webp`;
+    const src = `${path}?v=field-find-stickers`;
+    assert.equal(itemArtSrc(id), src);
+    assert.ok(itemIconSVG(id).includes(`src="${src}"`));
+    seed(path);
+    setOffline(true);
+    assert.equal(await request(src), previous);
+    setOffline(false);
+    assert.equal(await request(src), revised);
+    assert.equal(requests.at(-1)[1], 'reload');
+  }
 });
 
 test('all Baby A-Worthling portraits update for returning players', async () => {

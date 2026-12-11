@@ -6,7 +6,7 @@ import { DIVE_SPOTS } from '../src/data/diving.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { DIG_SITE_BOX, drawDigGround, drawDigSite } from '../src/render/digart.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from '../src/render/diveart.js';
-import { drawObjectSprite, worldArtBox } from '../src/render/sprites.js';
+import { drawObjectSprite, drawWorldPicture, worldArtBox } from '../src/render/sprites.js';
 
 function canvas() {
   const operations = [], stack = [];
@@ -78,6 +78,38 @@ test('repainted skill art has an exact versioned URL, including the separate tea
     drawObjectSprite(ctx, teaching, 100, 80);
     assert.equal(operations[0][1].src, `assets/world/${TEACHING_DIG_ART}.webp?v=2`);
     assert.equal(worldArtBox(teaching).foot, DIG_SITE_BOX[2]);
+  } finally {
+    if (previous === undefined) delete globalThis.Image;
+    else globalThis.Image = previous;
+  }
+});
+
+test('orchid picking follows the visible plant and the two fishing runs fill their world tile', () => {
+  const previous = globalThis.Image;
+  globalThis.Image = class {
+    complete = true;
+    get naturalWidth() { return this.src.includes('orchid') ? 159 : 116; }
+    get naturalHeight() { return this.src.includes('orchid') ? 200 : 155; }
+  };
+  try {
+    const pot = obj('orchid_pot');
+    const shade = worldArtBox(pot);
+    const pick = worldArtBox(pot, 0, {}, true);
+    assert.match(shade.img.src, /obj-orchid_pot-0\.webp$/);
+    assert.ok(shade.offsetX > 0, 'the image is centered on the pot rather than its full canvas');
+    assert.ok(pick.h < shade.h * 0.6, 'the empty pot is selectable only down near the bench');
+    const full = worldArtBox({ ...pot, kind: 'vanda', growLeft: 0 }, 0, {}, true);
+    assert.match(full.img.src, /obj-orchid_pot-3\.webp$/);
+    assert.ok(full.h > pick.h * 1.7, 'the bloom takes the taller painted selection box');
+
+    for (const id of ['ubin_grunter_run', 'changi_squid_run']) {
+      const { ctx, operations } = canvas();
+      const art = worldArtBox(obj(id));
+      assert.equal(art.w, 42);
+      assert.ok(art.h > 25 && art.h < 29);
+      assert.ok(drawWorldPicture(ctx, `obj-${id}`, 100, 80));
+      assert.deepEqual(operations[0].slice(-2), [art.w, art.h], 'the draw and lookup use the same cropped footprint');
+    }
   } finally {
     if (previous === undefined) delete globalThis.Image;
     else globalThis.Image = previous;

@@ -59,6 +59,28 @@ test('every A-Worthy weapon has a highlight tied to its painted grip', () => {
   assert.deepEqual(reflections, []);
 });
 
+test('the held Rhu surf rod keeps its tint at rest and through a cast', () => {
+  const draws = [], stack = [], noop = () => {};
+  const ctx = {
+    filter: 'none',
+    save() { stack.push(this.filter); }, restore() { this.filter = stack.pop(); },
+    translate: noop, scale: noop, rotate: noop, transform: noop, beginPath: noop,
+    rect: noop, clip: noop, moveTo: noop, lineTo: noop, closePath: noop,
+    drawImage(img) { draws.push([img.src, this.filter]); },
+  };
+  const expected = ['assets/icons/item-rune_casting_rod.webp', 'sepia(.7) hue-rotate(-13deg)'];
+  assert.ok(drawHeldItem(ctx, 'rhu_surf_rod', 0, 0));
+  assert.deepEqual(draws, [expected]);
+  assert.equal(ctx.filter, 'none');
+
+  draws.length = 0;
+  const anim = { kind: 'combat', ch: { bend: .4 } };
+  assert.ok(drawHeldItem(ctx, 'rhu_surf_rod', 0, 0, 0, { anim }));
+  assert.deepEqual(draws, [expected, expected], 'both clipped shaft pieces keep the tint');
+  assert.equal(ctx.filter, 'none');
+  assert.equal(stack.length, 0);
+});
+
 test('the held crossbow glints at release and keeps a steady highlight in quiet modes', () => {
   const opts = { jobClass: 'archer', hasWeapon: true, weaponType: 'ranged',
     weaponId: 'aworthy_crossbow', offhandWeaponId: null, calm: false };
@@ -361,21 +383,27 @@ test('the equipped censer swings on its chain in either caster class and an orb 
   }
 });
 
-test('Sniper’s side pose uses the modern unarmed plate with the exact weapon picture', () => {
-  const opts = { jobClass: 'sniper', hasWeapon: true, weaponId: 'bronze_crossbow', offhandWeaponId: null, weaponType: 'ranged' };
-  const front = filenames(actor(opts));
-  assert.ok(front.includes('assets/creatures/hero/mascot/sniper.webp'));
-  assert.ok(front.includes(icon('bronze_crossbow')));
-  assert.ok(!front.includes('assets/creatures/hero/sniper.webp'), 'the rifle baked into the preview cannot show');
-  const world = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
-  assert.ok(world.includes('assets/creatures/hero/mascot/sniper-back.webp'));
-  assert.ok(world.includes(icon('bronze_crossbow')));
-  blocked.add('assets/creatures/hero/mascot/sniper-back.webp');
-  try {
-    const fallback = filenames(actor({ ...opts, facing: { dx: 0, dy: -1 } }));
-    assert.ok(fallback.includes(icon('bronze_crossbow')));
-    assert.ok(fallback.includes('assets/creatures/hero/mascot/sniper.webp'));
-  } finally { blocked.clear(); }
+test('Sniper’s side, rear and loading fallback draw the exact equipped rifle or crossbow', () => {
+  const frontBody = 'assets/creatures/hero/mascot/sniper.webp';
+  const rearBody = 'assets/creatures/hero/mascot/sniper-back.webp';
+  for (const weaponId of ['bronze_rifle', 'bronze_crossbow']) {
+    const opts = { jobClass: 'sniper', hasWeapon: true, weaponId, offhandWeaponId: null, weaponType: 'ranged' };
+    const front = actor(opts);
+    assert.ok(filenames(front).includes(frontBody));
+    assert.deepEqual(filenames(items(front)), [icon(weaponId)]);
+    assert.ok(!filenames(front).includes('assets/creatures/hero/sniper.webp'), 'the preview has a weapon baked into it');
+    const rearOpts = { ...opts, facing: { dx: 0, dy: -1 } };
+    const rear = actor(rearOpts);
+    assert.ok(filenames(rear).includes(rearBody));
+    assert.deepEqual(filenames(items(rear)), [icon(weaponId)]);
+
+    blocked.add(rearBody);
+    try {
+      const fallback = actor(rearOpts);
+      assert.deepEqual(filenames(items(fallback)), [icon(weaponId)]);
+      assert.ok(filenames(fallback).includes(frontBody));
+    } finally { blocked.clear(); }
+  }
 });
 
 test('a temporarily missing body or weapon image never shows an old class weapon', () => {

@@ -501,6 +501,60 @@
   #game-root #modal-window .trade-offer > .gc-trigger { justify-self: end; margin-top: -2px; }
 }
 
+/* In a short bank window, the balance and closed kit menu share the first row. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-stats {
+    --sw-tile: 34px;
+    min-height: 48px;
+    gap: 0 8px;
+    margin-bottom: 6px;
+    padding: 4px 9px 4px 49px;
+    border-radius: 12px;
+  }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-stats::before {
+    inset-inline-start: 7px;
+    border-radius: 9px;
+    background-size: 28px;
+  }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-stats > div {
+    display: grid;
+    flex: 1 1 6em;
+    padding: 0;
+    border: 0;
+  }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-stats dt { font-size: min(var(--fs-xs), 15px); }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-stats dd { font-size: min(var(--fs-md), 22px); white-space: normal; overflow-wrap: anywhere; }
+  #game-root #modal-window .trade-view .bank-kits { margin-bottom: 6px; border-radius: 12px; }
+  #game-root #modal-window .bank-kits > summary { min-height: 44px; white-space: nowrap; }
+  #game-root #modal-window .trade-view .bank-kits button { min-width: 44px; min-height: 44px; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-tabs { padding-block: 2px 4px; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-tabs button { min-height: 44px; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-pane { gap: 6px; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-amounts .trade-chips button { min-width: 44px; min-height: 44px; }
+  #game-root #modal-window .trade-view .bank-search-clear { width: 44px; min-height: 44px; inset-block: 2px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (min-width: 620px) {
+  #game-root #modal-window .trade-view:has(> .bank-kits) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  #game-root #modal-window .trade-view:has(> .bank-kits):has(> .craft-plan-launch:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) > :is(.trade-tabs, .trade-columns, .bank-kits[open]) { grid-column: 1 / -1; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) > :is(.trade-stats, .craft-plan-launch, .bank-kits) { margin-bottom: 0; }
+  #game-root #modal-window .trade-view:has(> .bank-kits) .trade-tabs::before { inset-block-start: -5px; height: 5px; }
+  #game-root #modal-window .trade-view[data-pane="0"] #trade-pane-0:has(.bank-search) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+  }
+  #game-root #modal-window #trade-pane-0:has(.bank-search) :is(.trade-empty, .trade-list) { grid-column: 1 / -1; }
+  #game-root #modal-window .trade-view .bank-search {
+    font-size: 16px;
+    padding-inline-start: 37px;
+    background-position: 10px 50%;
+    background-size: 22px;
+  }
+  #game-root #modal-window #trade-pane-0:has(.bank-search) .trade-amounts b { font-size: min(var(--fs-xs), 14px); }
+}
+
 /* ---------- Crafting stations: the Batches bar ---------- */
 #game-root #modal-window .recipe-toolbar {
   align-items: center;

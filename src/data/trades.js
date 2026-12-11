@@ -50,13 +50,6 @@ export const CROPS = [
   ['eternal_lotus', 'Eternal lotus', 300, 600, 3230, 2584, [1, 3], 0, 4000, '#f5c84a'],
   ['dawn_lily', 'Dawn lily', EMPYREAN_LEVEL, 680, 5380, 4304, [1, 3], 0, 6200, '#ffcda8'],
 ];
-// Use the painted seed, harvest and growth frames of a crop with the same growth habit.
-export const CROP_ART = {
-  red_rice: ['pandan_leaves', 'hue-rotate(-88deg) saturate(.88)'],
-  finger_lime: ['calamansi', 'hue-rotate(35deg) saturate(.85)'],
-  sunfruit: ['golden_durian', 'hue-rotate(-24deg) brightness(1.13)'],
-  dawn_lily: ['eternal_lotus', 'hue-rotate(-57deg) saturate(1.25) brightness(1.08)'],
-};
 // Farming parity (Nov 2026): a farm worked by auto gather earned about a
 // hundredth of what Mining, Woodcutting or Fishing did an hour, so every crop
 // pays FARM_XP_MULT times its listed planting and harvest XP (as GATHER_XP_MULT

@@ -10,7 +10,7 @@ import { TURN_MS } from '../game/character.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
 import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
-import { CROPS, CROP_ART, farmProgress } from '../data/trades.js';
+import { CROPS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
 import { CLASSES } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
@@ -41,7 +41,7 @@ import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandT
 import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
-import { drawOrchidPot, orchidStage } from './orchidart.js';
+import { drawOrchidPot, orchidStage, ORCHID_ART_ANCHOR_X, ORCHID_PAINT_BOUNDS } from './orchidart.js';
 import { drawHive } from './hiveart.js';
 import { drawPen, drawPenAnimal, drawPenHeart } from './penart.js';
 import { FARMS, FARM_BY_ID, HOME_PEN } from '../data/kampongkeeping.js';
@@ -1033,6 +1033,16 @@ export function portraitFor(npcId, def) {
   const src = `assets/creatures/${key}.webp${monsterArtRevision(file)}`;
   const tint = artTint(npcId, def);
   return { src, ...portraitFrame(key, def), tint };
+}
+
+/** A live actor can wear a class portrait or borrow another NPC's painted art. */
+export function actorPortrait(npc) {
+  const hero = !npc._heroLookFailed && heroArtSrc(npc.heroLook?.jobClass);
+  if (hero) return { src: hero, tint: null };
+  const id = npc.artId || npc.npcId;
+  const town = townPortrait(id);
+  if (town) return { src: town.src, tint: town.filter || null };
+  return portraitFor(id, npc.def);
 }
 
 /** Where a round portrait looks on a creature picture, as CSS background
@@ -3066,11 +3076,13 @@ const FARM_BED_BOX = [42, 36, 15];
 // A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
 // same fit and ground line, so the bed stays put through planting and harvest.
 const FARM_TALL_BOX = [42, 36 * 180 / 155, 15];
-const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
+const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality', 'sunfruit']);
+const RUN_ART_FRAME = [0, 40, 116, 74];   // the painted water inside the tall source canvas
+const WORLD_ART_FRAMES = { 'obj-ubin_grunter_run': RUN_ART_FRAME, 'obj-changi_squid_run': RUN_ART_FRAME };
 const FARM_GENERIC_FRAMES = [0, 1, 2, 3, 4].map((stage) => `obj-farm_patch-${stage}`);
-const FARM_CROP_FRAMES = new Map(CROPS.filter(([crop]) => !CROP_ART[crop]).map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
+const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAMES[0], FARM_GENERIC_FRAMES[1],
   ...[2, 3, 4].map((stage) => `obj-farm_patch-${crop}-${stage}`)]]));
-const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(CROP_ART[crop]?.[0] ?? crop) ?? FARM_GENERIC_FRAMES;
+const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
 const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
@@ -3181,6 +3193,7 @@ function worldArtKey(obj, time = 0) {
   const t = obj.def.type;
   if (t === 'fire') return `obj-fire-${Math.floor(time / FIRE_FRAME_MS + obj.x * 3 + obj.y) % 4}`;   // each fire on its own beat
   if (t === 'farm') return farmArtFrames(obj.crop)[farmStage(obj)];
+  if (t === 'orchid') return ORCHID_POT_KEYS[orchidStage(obj)];
   if (t === 'hive') return `obj-${obj.objId}-${!obj.frame ? 0 : obj.fillLeft > 0 ? 1 : 2}`;   // empty, filling, full (as drawHive)
   if (t === 'pen') return `obj-${obj.objId}-${!obj.fed ? 0 : obj.readyLeft > 0 ? 1 : 2}`;     // hungry, content, ready (as drawKeepPen)
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
@@ -3288,14 +3301,27 @@ function readyWorldArtKey(obj, key) {
 export const worldArt = () => new Set(Object.keys(WORLD_ART));
 /** A world object's painted picture fitted to its box ({ img, w, h, foot }),
  *  for the depth view's cast shadows (depthview.js); null while it loads or headless. */
-export function worldArtBox(obj, time = 0, out = {}) {
+export function worldArtBox(obj, time = 0, out = {}, picking = false) {
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const img = key && worldImage(key);
   if (!readyArt(img)) return null;
-  const [mw, mh, foot] = WORLD_ART[key];
+  const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const look = obj.def.type === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;
-  const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look?.s ?? 1);
-  out.img = img; out.w = img.naturalWidth * s; out.h = img.naturalHeight * s; out.foot = foot;
+  const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
+  const s = Math.min(mw / width, mh / height) * (look?.s ?? 1);
+  out.img = img; out.w = width * s; out.h = height * s; out.foot = foot;
+  out.offsetX = 0;
+  if (obj.def.type === 'orchid') {
+    const anchor = width * ORCHID_ART_ANCHOR_X;
+    out.offsetX = (width / 2 - anchor) * s;
+    if (picking) {
+      const [left, top, right, bottom] = ORCHID_PAINT_BOUNDS[orchidStage(obj)];
+      out.w = (right - left) * s;
+      out.h = (bottom - top) * s;
+      out.foot -= (height - bottom) * s;
+      out.offsetX = ((left + right) / 2 - anchor) * s;
+    }
+  }
   out.flip = !!look?.flip;
   out.submerged = rootWaterDepth(obj);
   return out;
@@ -3312,9 +3338,12 @@ export function worldArtMax(obj, time = 0) {
 export function drawWorldPicture(ctx, key, cx, footY) {
   const img = worldImage(key);
   if (!img || !img.complete || !img.naturalWidth) return false;
-  const [mw, mh] = WORLD_ART[key], s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight);
-  const w = img.naturalWidth * s, h = img.naturalHeight * s;
-  ctx.drawImage(worldCutout(img), cx - w / 2, footY - h, w, h);
+  const [mw, mh] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
+  const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
+  const s = Math.min(mw / width, mh / height), w = width * s, h = height * s;
+  const cutout = worldCutout(img), x = cx - w / 2, y = footY - h;
+  if (frame) ctx.drawImage(cutout, ...frame, x, y, w, h);
+  else ctx.drawImage(cutout, x, y, w, h);
   return true;
 }
 // A borrowed world picture recoloured by its `tint` (a CSS filter), baked once
@@ -3371,12 +3400,13 @@ function drawRootWake(ctx, x, y, w) {
 }
 
 function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster) {
-  const [mw, mh, foot] = WORLD_ART[key];
+  const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const t = obj.def.type;
   const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
   // A bonfire (more logs on one fire, bonfire.js) stands bigger, from its base, as the drawn one did.
-  const s = Math.min(mw / img.naturalWidth, mh / img.naturalHeight) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
-  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
+  const s = Math.min(mw / width, mh / height) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
+  const w = width * s, h = height * s;
   const plant = foliageKind(obj);
   const depth = rootWaterDepth(obj);
   const waterY = cy + foot - h * depth;
@@ -3388,8 +3418,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
   if (obj.depleted && t !== 'tree' && t !== 'rock') ctx.globalAlpha = 0.5;
-  const cropTint = t === 'farm' && !FARM_GENERIC_FRAMES.includes(key) ? CROP_ART[obj.crop]?.[1] : null;
-  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint || cropTint;
+  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint;
   const fishing = t === 'fishing';
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
@@ -3403,7 +3432,9 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   } else if (t === 'fishing') {
     // Fishing spots bob on the swell.
     const bob = Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * 1.2;
-    ctx.drawImage(img, cx - w / 2, cy + foot - h + bob, w, h);
+    const x = cx - w / 2, y = cy + foot - h + bob;
+    if (frame) ctx.drawImage(img, ...frame, x, y, w, h);
+    else ctx.drawImage(img, x, y, w, h);
   } else {
     const x = cx - w / 2, y = cy + foot - h;
     if (upperAlpha < 1) drawLayeredObject(ctx, img, x, y, w, h, upperAlpha, 0.34);
@@ -3455,7 +3486,7 @@ const ORCHID_POT_KEYS = [0, 1, 2, 3].map((i) => `obj-orchid_pot-${i}`);
 /** Ask for the current painted picture. The visible sprite can request the rest of a loop. */
 export function warmObjectArt(obj) {
   const type = obj.def.type;
-  const key = type === 'orchid' ? ORCHID_POT_KEYS[orchidStage(obj)] : STANDS_IN[type] || worldArtKey(obj);
+  const key = STANDS_IN[type] || worldArtKey(obj);
   return !_worldImg[key] && !!worldImage(key);
 }
 

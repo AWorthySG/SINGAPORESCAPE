@@ -321,6 +321,7 @@
   text-align: center;
   white-space: normal;
 }
+#game-root #modal-body .wm-route-actions .wm-go[hidden] { display: none; }
 #game-root #modal-body .wm-route-actions .wm-go.ride::before {
   content: "";
   flex: none;
@@ -858,7 +859,7 @@ body.menu-big #game-root #modal-body :is(.wm-info strong, .wm-route-actions .wm-
 body.menu-big #game-root #modal-body .wm-chip { white-space: normal; overflow-wrap: anywhere; }
 
 #game-root #modal-body .wm-route-actions .wm-go.ride {
-  white-space: nowrap;
+  min-width: 0;
   padding-inline: 9px;
   gap: 4px;
 }

@@ -34,6 +34,7 @@ import { districtArtwork } from '../data/districtVisuals.js';
 import { watchListArt } from './slotgrid.js';
 
 export const PAGE_SIZE = 40;
+const ARMOUR_ART = { plated: 'item-iron_kiteshield', warded: 'item-arcane_shard', evasive: 'skill-agility', thick: 'item-leather_body' };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Stats in full ("2,700,000"), as the battle bar shows them, not shortened to "2.7M".
@@ -201,7 +202,7 @@ export function codexEntryHTML(game, id) {
     : move ? `<div class="cx-sec cx-mech"><h4>Ground attack</h4><div class="cx-ability"><b>${esc(move.name)}</b> · ${move.pattern === 'tracking'
       ? 'The red marker follows you once. Sidestep after it re-aims.' : 'Move out of the red marker before it lands.'}</div></div>` : '';
   const at = e.armourType;   // a boss's armour type and how to beat it
-  const typeHTML = at ? `<div class="cx-sec cx-armour-type"><h4>Armour type: ${esc(at.icon)} ${esc(at.name)}</h4><p>${esc(at.hint)}</p></div>` : '';
+  const typeHTML = at ? `<div class="cx-sec cx-armour-type"><h4>Armour type: ${playIconHTML(ARMOUR_ART[at.id] || 'skill-defence', 20)} ${esc(at.name)}</h4><p>${esc(at.hint)}</p></div>` : '';
   // A real animal's "Did you know?" (flavour.js), shown from the start.
   const dyk = creatureFlavour(getNpc(id), id);
   const dykHTML = dyk ? `<div class="cx-sec ency-dyk"><h4>Did you know?</h4><p>${esc(dyk)}</p></div>` : '';

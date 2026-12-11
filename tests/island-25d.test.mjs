@@ -7,8 +7,10 @@ import { TERRAIN } from '../src/data/world.js';
 import { RAMP, RELIEF_STEP } from '../src/game/relief.js';
 import { DepthView } from '../src/render/depthview.js';
 import { IslandGround } from '../src/render/island-ground.js';
-import { buildGroundChunk, GROUND_CHUNK } from '../src/render/island-mesh.js';
+import { IslandWater } from '../src/render/island-water.js';
+import { buildGroundChunk, GROUND_CHUNK, ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
 import { DEPTH_TILT, makeProjection } from '../src/render/projection.js';
+import { Renderer } from '../src/render/renderer.js';
 
 const VERTEX = 6;
 const TRIANGLE = 3 * VERTEX;
@@ -19,6 +21,7 @@ function smallWorld(width, height) {
     terrainAt(x, y) {
       return x >= 0 && x < width && y >= 0 && y < height ? this.terrain[y * width + x] : TERRAIN.WATER;
     },
+    objectAt() { return null; },
   };
 }
 
@@ -94,6 +97,29 @@ test('a land and water boundary stays closed when it falls between chunks', () =
   assert.ok(groundHeights(east, seam + TILE / 2, TILE / 2).some((height) => height < 0));
 });
 
+test('island foam keeps a shoreline chunk seam on the lowered water surface', () => {
+  const world = smallWorld(GROUND_CHUNK + 2, 1);
+  world.terrain[GROUND_CHUNK] = TERRAIN.WATER;
+  const water = new IslandWater();
+  const visible = () => water.visible(world, 0, 0, world.width - 1, 0);
+  const [wet] = visible();
+  assert.equal(visible().length, 1, 'the dry chunk contributes no water drawing');
+  assert.equal(visible()[0], wet, 'the shoreline plan is reused');
+  assert.deepEqual(wet.fx.shore, [
+    { x: (GROUND_CHUNK + 1) * TILE, y: 0, dx: 0, dy: 1 },
+    { x: GROUND_CHUNK * TILE, y: TILE, dx: 0, dy: -1 },
+  ]);
+
+  const moves = [];
+  let strokes = 0;
+  const ctx = { save() {}, restore() {}, beginPath() {}, quadraticCurveTo() {},
+    moveTo(x, y) { moves.push([x, y]); }, stroke() { strokes++; } };
+  water.drawFoam(ctx, GROUND_CHUNK * TILE, -ISLAND_WATER_DROP, TILE, TILE + ISLAND_WATER_DROP, 250, true);
+  assert.equal(strokes, 1, 'the shoreline shares a stroke');
+  assert.equal(moves.length, 2);
+  for (const [x, y] of moves) assert.ok(x > 0 && x < TILE && y > ISLAND_WATER_DROP && y < TILE + ISLAND_WATER_DROP);
+});
+
 // Interpolate the height of any triangle above a point on the world grid.
 // Vertical cliff faces have no area in this plane and are skipped.
 function groundHeights(mesh, x, z) {
@@ -133,6 +159,25 @@ test('ground chunks bake deterministically and follow the ramp and terrace heigh
   }
 });
 
+test('the Transit Road mesh carries lane dividers only along the authored flat road', () => {
+  const world = smallWorld(8, 10);
+  const zone = { name: 'Transit Road, Nee Soon Camp', x0: 0, y0: 0, x1: 7, y1: 9 };
+  world.zoneAt = () => zone;
+  for (const y of [3, 4, 7, 8]) world.terrain.fill(TERRAIN.PATH, y * world.width + 1, y * world.width + 7);
+  const hasDashCorner = (mesh, y) => {
+    for (let i = 0; i < mesh.length; i += VERTEX) {
+      if (mesh[i] === 4 * TILE + 5 && mesh[i + 1] === (y + 1) * TILE - 2) return true;
+    }
+    return false;
+  };
+  const mesh = buildGroundChunk(world, 0, 0);
+  assert.ok(hasDashCorner(mesh, 3), 'the north lane owns the divider');
+  assert.ok(!hasDashCorner(mesh, 4), 'the south lane does not repeat the divider');
+  assert.ok(!hasDashCorner(mesh, 7), 'the park path keeps its unmarked material');
+  world.terrain[3 * world.width + 5] = TERRAIN.STONE;
+  assert.ok(!hasDashCorner(buildGroundChunk(world, 0, 0), 3), 'the divider stops at a break in the road');
+});
+
 test('headless rendering can fall back to Canvas without creating a WebGL context', () => {
   const ground = new IslandGround();
   const projection = makeProjection(DEPTH_TILT, 800, 600);
@@ -151,6 +196,23 @@ test('ground clicks pick the visible east-facing ramp in the mesh view', () => {
   assert.equal(camera.screenToTile(pixel.x, pixel.y, relief).y, 0);
   camera.reliefSlopes = true;
   assert.deepEqual(camera.screenToTile(pixel.x, pixel.y, relief), { x: 1, y: 1 });
+});
+
+test('the hover outline follows the surface on both edges of an east-facing ramp', () => {
+  const world = smallWorld(3, 3);
+  world.relief = { w: 3, h: 3, x0: 0, y0: 0, x1: 2, y1: 2, level: new Uint8Array(9), ramp: new Uint8Array(9) };
+  world.relief.ramp[4] = RAMP.E;
+  const points = [];
+  const point = (x, y) => points.push([x, y]);
+  const ctx = { beginPath() {}, moveTo: point, lineTo: point, closePath() {}, fill() {}, stroke() {} };
+  const renderer = { ctx, game: { world }, _islandFrame: true };
+  Renderer.prototype._drawHoverTile.call(renderer, { x: 1, y: 1 }, TILE, TILE);
+
+  const [nw, ne, se, sw] = points;
+  const edgeRise = RELIEF_STEP * (ne[0] - nw[0]) / TILE;
+  assert.equal(nw[1] - ne[1], edgeRise);
+  assert.equal(sw[1] - se[1], edgeRise);
+  assert.equal(sw[1] - nw[1], TILE - 3);
 });
 
 test('the depth overlay clears its previous frame and lets the ground mesh show through', () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TERRAIN } from '../src/data/world.js';
 import { Game } from '../src/game/game.js';
-import { drawDistrictFloors, visibleDistrictScenery } from '../src/render/districtscenery.js';
+import { collectMarinaSkyline, drawDistrictFloors, drawMarinaSkylineReflection, visibleDistrictScenery } from '../src/render/districtscenery.js';
 import { wayfindingInfo } from '../src/game/wayfinding.js';
 import { servingPose, ticketPresence } from '../src/render/streetlife.js';
 
@@ -59,6 +59,34 @@ test('doorstep tiles reach the path and decorative paving leaves the terrain as 
   drawDistrictFloors(ctx, world, 191 * 32, 142 * 32, 32, 32);
   assert.ok(paints.length > n, 'worn paving is drawn at the hawker square');
   assert.deepEqual([...terrain], original);
+});
+
+test('Marina buildings use upright depth sorting and their reflection starts at the same waterline', () => {
+  const previous = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 1056; naturalHeight = 513; };
+  try {
+    const world = { terrainAt: () => TERRAIN.WATER };
+    const drawables = [], painted = [], flips = [];
+    const ctx = { globalAlpha: 1, save() {}, restore() {},
+      translate(x, y) { flips.push([x, y]); }, scale(x, y) { flips.push([x, y]); },
+      drawImage(image, ...rects) { painted.push([image.src, ...rects]); },
+    };
+    const view = [191 * 32 - 140, 173 * 32 - 100, 480, 300];
+    drawMarinaSkylineReflection(ctx, world, ...view);
+    collectMarinaSkyline(drawables, () => ctx, world, ...view);
+    assert.equal(painted.length, 1, 'only water paint belongs on the ground pass');
+    assert.equal(drawables.length, 1, 'the city joins the upright objects');
+    assert.deepEqual(flips, [[0, 108], [1, -1]]);
+    assert.equal(drawables[0].sortY * 32 + 12 - view[1], 108);
+    drawables[0].draw();
+    assert.equal(painted[0][0], 'assets/places/marina-bay-skyline.webp');
+    assert.deepEqual(painted[1].slice(0, 5), painted[0].slice(0, 5), 'both layers use the same cropped buildings');
+    assert.equal(painted[0][6] + painted[0][8], 0, 'the flipped reflection begins at the waterline');
+    assert.equal(painted[1][6] + painted[1][8], 108, 'the skyline reaches down to the waterline');
+  } finally {
+    if (previous === undefined) delete globalThis.Image;
+    else globalThis.Image = previous;
+  }
 });
 
 test('the ticket attendant approaches and the serving plate crosses the counter', () => {

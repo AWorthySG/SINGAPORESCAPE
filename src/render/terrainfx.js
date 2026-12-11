@@ -22,6 +22,7 @@ import { paintDiveShoreTiles } from './diveart.js';
 import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
+import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
 export function tileHash(x, y, s = 0) {
@@ -34,7 +35,6 @@ export function tileHash(x, y, s = 0) {
 // Water and banks carry the local palette even at noon, when the screen's
 // atmosphere is nearly clear. Washes tint the paper grain and painted ripples.
 const T = TERRAIN;
-const TRANSIT = 'Transit Road, Nee Soon Camp';
 const COAST = { [T.WATER]: ['#168f9b', 0.33], [T.SAND]: ['#ffebbb', 0.27] };
 const RESERVOIR = { [T.WATER]: ['#277577', 0.37], [T.SAND]: ['#aca67b', 0.34] };
 const WETLAND = { [T.WATER]: ['#47635c', 0.52], [T.SAND]: ['#766451', 0.67] };
@@ -72,17 +72,6 @@ const GROUND_WASHES = {
   'The Celestial Peaks': { ...MOUNTAIN, [T.PATH]: ['#a7b5b8', 0.43], [T.STONE]: ['#aabdc6', 0.24] },
 };
 
-function districtFade(z, x, y, span) {
-  if (z.x0 === undefined) return 1;
-  const edge = Math.min(x - z.x0, z.x1 - x, y - z.y0, z.y1 - y);
-  const f = Math.max(0, Math.min(1, edge / span));
-  return f * f * (3 - 2 * f);
-}
-
-// The two-lane strip across the top of the town is asphalt. Its southern
-// footpaths keep the warmer earth of the verge around the rain trees.
-const transitRoad = (z, t, y) => z.name === TRANSIT && t === T.PATH && y <= (z.y0 ?? y) + 5;
-
 function commonGround(g, t, x, y, sx, sy, strength) {
   if (t !== T.GRASS && t !== T.DARKGRASS) return;
   // Broad clumps are sampled in world coordinates so they join across chunk
@@ -99,7 +88,7 @@ function commonGround(g, t, x, y, sx, sy, strength) {
 export function paintGroundWash(g, world, t, x, y, sx, sy) {
   const zone = world.zoneAt?.(x, y);
   if (!zone) { commonGround(g, t, x, y, sx, sy, 1); return; }
-  const asphalt = transitRoad(zone, t, y);
+  const asphalt = isTransitRoad(zone, t, y);
   const wash = asphalt ? ['#384757', 0.83] : GROUND_WASHES[zone.name]?.[t];
   const f = districtFade(zone, x, y, asphalt ? 3 : 5);
   if (f < 1 || !wash) commonGround(g, t, x, y, sx, sy, wash ? 1 - f : 1);
@@ -195,7 +184,7 @@ export function districtGroundPlan(world, t, x, y) {
   if (!region) return null;
   const zone = region.name, earth = t === T.GRASS || t === T.DARKGRASS;
   let material;
-  if (transitRoad(region, t, y)) material = ASPHALT;
+  if (isTransitRoad(region, t, y)) material = ASPHALT;
   else if (t === T.STONE) material = PAVING[zone] || (zone === 'The Celestial Peaks' ? SCREE : null);
   else if (t === T.SAND) {
     material = BEACHES[zone];
@@ -232,14 +221,13 @@ function paintSlabs(g, y, sx, sy, p) {
   for (let row = 1; row < TILE; row += p.down) g.fillRect(sx, sy + row, TILE, 0.7);
 }
 
+const TRANSIT_DIVIDER_INK = `#${TRANSIT_DIVIDER.ink.toString(16)}`;
 function paintAsphalt(g, world, x, y, sx, sy, p, low) {
-  const path = (dx, dy) => world.terrainAt(x + dx, y + dy) === T.PATH;
-  // The lane dashes are painted on the shared edge of the two road tiles,
-  // and stop at a corner or gate instead of writing over it.
-  if (x % 3 === 1 && path(1, 0) && path(-1, 0) && path(0, 1) && !path(0, -1)) {
-    g.fillStyle = '#e0d5ac';
-    g.globalAlpha = 0.61 * p.strength;
-    g.fillRect(sx + 5, sy + TILE - 2, 22, 1.5);
+  if (hasTransitDivider(world, x, y)) {
+    const { dx, dy, width, height, opacity } = TRANSIT_DIVIDER;
+    g.fillStyle = TRANSIT_DIVIDER_INK;
+    g.globalAlpha = opacity * p.strength;
+    g.fillRect(sx + dx, sy + dy, width, height);
   }
   if (tileHash(x, y, 812) > (low ? 0.17 : 0.39)) return;
   const cx = sx + 10 + tileHash(x, y, 813) * 12, cy = sy + 9 + tileHash(x, y, 814) * 13;
@@ -1444,10 +1432,11 @@ export class TerrainFx {
    * above it appear upside down below them, faded and gently rippling,
    * clipped to the water tiles. Skipped in low graphics.
    */
-  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null, heroSprite = null) {
+  drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null, heroSprite = null, waterDrop = 0) {
     if (game.lowFx || game.fxTrim || !ctx.clip) return;   // also left out while frames run slow (governor.js)
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
+    const waterOy = oy - waterDrop;
     for (const ch of chunks) {
       const fx = ch && ch.fx;
       if (!fx || !fx.refl.length) continue;
@@ -1460,9 +1449,9 @@ export class TerrainFx {
         const art = worldArtBox(o, surfaceTime, this._reflectedArt);
         if (!art || art.h < 14) continue;
         ctx.save();
-        this._clipWater(ctx, tiles, ox, oy);
+        this._clipWater(ctx, tiles, ox, waterOy);
         ctx.globalAlpha *= 0.52;
-        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot, surfaceTime, o.x * 0.83 + o.y * 0.16);
+        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot + waterDrop, surfaceTime, o.x * 0.83 + o.y * 0.16);
         ctx.restore();
       }
     }
@@ -1487,7 +1476,7 @@ export class TerrainFx {
       const off = hero ? p.renderOffset?.() : null;
       const cx = c.x - ox + (off?.x || 0), cy = c.y - oy + (off?.y || 0);
       if (cx < -40 || cx > vw + 40 || cy < -40 || cy > vh + 80) continue;
-      const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round(c.y / TILE - 0.5));
+      const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round((c.y + (c.lift || 0)) / TILE - 0.5));
       if (!tiles.length) continue;
       const sc = (p.def && p.def.scale) || 1;
       let reflection = null;
@@ -1498,12 +1487,13 @@ export class TerrainFx {
         reflection = { ...sprite, entity: null, anim: anim && { ...anim, low: true,
           fish: anim.fish && { ...anim.fish }, kite: anim.kite && { ...anim.kite } } };
       }
-      this._reflect(ctx, tiles, ox, oy, cx, cy + (hero ? 13 : 12 * sc), surfaceTime, p.x, () => {
+      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, surfaceTime, p.x, () => {
         if (reflection) {
           drawPlayer(ctx, cx, cy - 2, reflection);
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
-            scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily, low: true });
+            scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily,
+            fieldTint: p.def.fieldTint, low: true });
         }
       });
     }

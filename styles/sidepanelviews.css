@@ -149,6 +149,20 @@
 #game-root #sidepanel #skills-jump button:active { translate: 0 2px; box-shadow: none; }
 #game-root #sidepanel #skills-jump button:focus-visible { outline: 3px solid var(--sv-mint); outline-offset: 2px; }
 
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root #sidepanel .panel-tools[data-list-controls="skills"] { margin-bottom: 5px; }
+  #game-root #sidepanel #skills-total { gap: 2px 8px; margin-bottom: 5px; padding: 4px 8px; border-radius: 12px; }
+  #game-root #skills-total .sk-art { grid-row: span 2; width: 36px; height: 36px; border-radius: 9px; }
+  #game-root #skills-total .sk-art :is(img, svg) { width: 30px; height: 30px; }
+  #game-root #skills-total .sk-main { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+  #game-root #skills-total .sk-count { font-size: var(--fs-md); }
+  #game-root #skills-total .sk-meter { grid-column: 2; height: 6px; }
+  #game-root #skills-total .sk-stats { grid-column: 3; grid-row: 1 / span 2; gap: 2px; }
+  #game-root #skills-total .sk-stats > span { padding: 0 7px; line-height: 1.2; }
+  #game-root #sidepanel #skills-jump { margin-bottom: 4px; padding-block: 3px 4px; }
+  #game-root #sidepanel #skills-jump button { min-width: 44px; }
+}
+
 /* ---------- Skills: bold navy group headings ---------- */
 #game-root #skills-grid { gap: 8px; }
 #game-root #skills-grid .skill-group {
@@ -290,6 +304,18 @@
   border-radius: inherit;
   background: var(--sv-mint);
   box-shadow: none;
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root #skills-grid .skill-group { font-size: min(var(--fs-md), 20px); }
+  #game-root #skills-grid .skill-cell { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 2px 8px; padding: 5px 8px; }
+  #game-root #skills-grid .skill-cell.has-guide { grid-template-columns: 42px minmax(0, 1fr) auto 12px; }
+  #game-root #skills-grid .skill-icon { width: 42px; height: 42px; border-radius: 10px; }
+  #game-root #skills-grid .skill-icon :is(img, svg) { width: 36px; height: 36px; }
+  #game-root #skills-grid .skill-name { font-size: min(var(--fs-sm), 18px); }
+  #game-root #skills-grid .skill-desc { font-size: min(var(--fs-xs), 15px); }
+  #game-root #skills-grid .skill-lvl .cur { font-size: min(var(--fs-sm), 16px); }
+  #game-root #skills-grid .skill-xp { height: 7px; margin-top: 1px; }
 }
 
 /* The perk and Resources links under the list: cream pills with a chevron. */

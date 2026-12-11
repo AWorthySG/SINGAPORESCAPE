@@ -1,11 +1,14 @@
 // Boss telegraphs and their aftermath share the same floor coordinates.
 import { TILE } from '../config.js';
+import { inHazard } from '../game/bossmech.js';
+import { levelAt, rampAt, tileLift } from '../game/relief.js';
 import { hazardIn, hazardPulse } from './creatureanim.js';
 import { fxFade, fxGlow, fxProgress, fxRing, fxWave } from './fxdepth.js';
 import { clamp01, easeOut, smooth } from './motionkit.js';
 import { applyScreen, projectFlat } from './projection.js';
 import { drawHazardArt, drawHealBeamArt, drawHealerBeacon, drawInterruptBadge, drawSafeArt } from './hazardart.js';
 import { fxImage } from './fxart.js';
+import { reliefTouches, traceGroundTile, RELIEF_SPILL } from './relief.js';
 
 const INK = '#22304A';
 const TAU = Math.PI * 2;
@@ -173,6 +176,64 @@ export function drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm) {
   ctx.restore();
 }
 
+function warningOnRelief(rel, h) {
+  const x0 = Math.max(0, h.cx - h.r), y0 = Math.max(0, h.cy - h.r);
+  const x1 = Math.min(rel.w - 1, h.cx + h.r), y1 = Math.min(rel.h - 1, h.cy + h.r);
+  const end = Math.min(rel.h - 1, y1 + RELIEF_SPILL);
+  if (!reliefTouches(rel, x0, y0, x1 + 1, end + 1) && !reliefTouches(rel.boardwalk, x0, y0, x1 + 1, end + 1)) return false;
+  for (let y = y0; y <= end; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (levelAt(rel, x, y) || rampAt(rel, x, y)) return true;
+    }
+  }
+  return false;
+}
+
+/** Use the gameplay footprint where one flat warning picture would straddle
+ * different heights. Draw danger and refuge as two paths on the ground. */
+function drawReliefTelegraph(ctx, h, ox, oy, timeMs, detail, calm, rel, slopes) {
+  const x0 = Math.max(0, h.cx - h.r), y0 = Math.max(0, h.cy - h.r);
+  const x1 = Math.min(rel.w - 1, h.cx + h.r), y1 = Math.min(rel.h - 1, h.cy + h.r);
+  const age = timeMs - h.start, k = clamp01(age / h.dur);
+  const pulse = calm ? 0.5 : hazardPulse(age, h.dur);
+  ctx.save();
+  ctx.globalAlpha = calm ? 1 : hazardIn(age);
+  ctx.beginPath();
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (inHazard(h, x, y)) traceGroundTile(ctx, rel, x, y, ox, oy, 1, slopes, true);
+    }
+  }
+  ctx.fillStyle = `rgba(213,35,65,${0.32 + k * 0.19 + pulse * 0.06})`;
+  ctx.fill();
+  if (detail || h.r === 0) {
+    ctx.strokeStyle = 'rgba(255,248,233,.62)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  if (h.safe) {
+    const s = h.safe;
+    ctx.beginPath();
+    for (let y = Math.max(y0, s.cy - s.r); y <= Math.min(y1, s.cy + s.r); y++) {
+      for (let x = Math.max(x0, s.cx - s.r); x <= Math.min(x1, s.cx + s.r); x++) {
+        traceGroundTile(ctx, rel, x, y, ox, oy, 1, slopes, true);
+      }
+    }
+    ctx.fillStyle = 'rgba(95,224,138,.70)'; ctx.fill();
+    ctx.strokeStyle = '#FFF8E9'; ctx.lineWidth = 1.5; ctx.stroke();
+    const cx = (s.cx + 0.5) * TILE - ox, cy = (s.cy + 0.5) * TILE - oy - tileLift(rel, s.cx, s.cy);
+    ctx.font = '900 12px Nunito,"Trebuchet MS",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#1f6a3a';
+    ctx.strokeText('SAFE', cx, cy); ctx.fillText('SAFE', cx, cy);
+  }
+  if (h.sign !== false && inHazard(h, h.cx, h.cy)) {
+    const cx = (h.cx + 0.5) * TILE - ox, cy = (h.cy + 0.5) * TILE - oy - tileLift(rel, h.cx, h.cy);
+    drawDangerMark(ctx, cx, cy, 8 + pulse);
+  }
+  ctx.restore();
+}
+
 /**
  * Every pending boss warning: each attack's pieces (pushed together, so they
  * sit side by side in the list, sharing boss, kind and start) painted as one
@@ -180,12 +241,16 @@ export function drawBossTelegraph(ctx, h, ox, oy, timeMs, detail, calm) {
  * circles and tiles), else square by square on the canvas. `up` stretches the
  * upright badges back up in the depth view (1 / the ground's squash).
  */
-export function drawBossHazards(ctx, list, ox, oy, timeMs, detail, calm, up = 1) {
+export function drawBossHazards(ctx, list, ox, oy, timeMs, detail, calm, up = 1, relief = null, slopes = false) {
   for (let i = 0; i < list.length;) {
     const h = list[i];
     let j = i + 1;
     while (j < list.length && list[j].npc === h.npc && list[j].kind === h.kind && list[j].start === h.start) j++;
-    if (drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up, detail)) {
+    let raised = false;
+    for (let q = i; relief && q < j && !raised; q++) raised = warningOnRelief(relief, list[q]);
+    if (raised) {
+      for (let q = i; q < j; q++) drawReliefTelegraph(ctx, list[q], ox, oy, timeMs, detail, calm, relief, slopes);
+    } else if (drawHazardArt(ctx, list, i, j, ox, oy, timeMs, calm, up, detail)) {
       for (let q = i; q < j; q++) if (list[q].safe) drawSafeZone(ctx, list[q], ox, oy, timeMs, TILE, detail, calm);
     } else for (let q = i; q < j; q++) drawBossTelegraph(ctx, list[q], ox, oy, timeMs, detail, calm);
     i = j;

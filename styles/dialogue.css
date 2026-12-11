@@ -184,3 +184,16 @@
 @media (pointer: coarse) {
   #modal-body .talk :is(.dlg-bye, .talk-search input) { min-block-size: 44px; }
 }
+
+/* Let replies use the full height of a short conversation window. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #modal-body .talk { gap: 6px; }
+  #modal-body .talk-line.has-portrait { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  .talk-line .dlg-words { padding: 7px 10px; }
+  .talk-line.has-portrait .dlg-words::before { inset-block-start: 15px; }
+  .talk-copy { font-size: clamp(16px, var(--fs-md), 20px); line-height: 1.4; }
+  .talk-search { padding-block: 2px; font-size: 16px; }
+  #modal-body .talk-search input { font-size: 16px; }
+  #modal-body .talk-options .dialogue-option { font-size: min(var(--fs-md), 19px); padding-block: 5px; }
+  .talk .dlg-foot { position: static; margin: 0; padding: 0; background: none; }
+}

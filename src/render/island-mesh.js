@@ -2,11 +2,12 @@ import { TILE } from '../config.js';
 import { TERRAIN as T } from '../data/world.js';
 import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
 import { paintMeadowDetails } from './island-meadow.js';
+import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT, TRANSIT_DIVIDER } from './district-ground.js';
 
 export const GROUND_CHUNK = 16;
 // Water is unwalkable here. The small drop makes banks read in silhouette and
 // keeps the existing foam and pier artwork close to the surface.
-const WATER_LIFT = -3;
+export const ISLAND_WATER_DROP = 3;
 const TOP = {
   [T.GRASS]: 0x9caf80, [T.DARKGRASS]: 0x819978, [T.PATH]: 0xd2b48a,
   [T.WATER]: 0x7baaa9, [T.SAND]: 0xe7cea1, [T.STONE]: 0xd5c2a7,
@@ -17,7 +18,7 @@ const RESERVOIR = { [T.WATER]: 0x719b96, [T.SAND]: 0xd4c093 };
 const COAST = { [T.WATER]: 0x76b3b7, [T.SAND]: 0xf0dbaf };
 const HAUNTED = { [T.WATER]: 0x757d9e, [T.GRASS]: 0x9c939f, [T.DARKGRASS]: 0x847a93, [T.SAND]: 0xbea5a3 };
 const REGIONS = {
-  'Transit Road, Nee Soon Camp': { [T.GRASS]: 0x869d7a, [T.DARKGRASS]: 0x708574, [T.STONE]: 0xaeb4af },
+  [TRANSIT_DISTRICT]: { [T.GRASS]: 0x869d7a, [T.DARKGRASS]: 0x708574, [T.STONE]: 0xaeb4af },
   'Kampong Glam': { [T.STONE]: 0xddc9af, [T.PATH]: 0xd4b698 },
   Chinatown: { [T.STONE]: 0xd9b09a, [T.PATH]: 0xc69f87 },
   'Marina Bay': { [T.STONE]: 0xe5dac6, [T.WATER]: 0x7ca5b6, [T.PATH]: 0xd9c7b1 },
@@ -76,7 +77,7 @@ function hash(x, z, salt = 0) {
 function groundColour(zone, x, z, terrain) {
   const base = colour(TOP[terrain] ?? TOP[T.GRASS]);
   if (!zone) return base;
-  const transit = terrain === T.PATH && zone.name === 'Transit Road, Nee Soon Camp' && z <= zone.y0 + 5;
+  const transit = isTransitRoad(zone, terrain, z);
   const local = transit ? 0x889292 : REGIONS[zone.name]?.[terrain];
   if (local === undefined) return base;
   const edge = zone.x0 === undefined ? 4 : Math.min(x - zone.x0, zone.x1 - x, z - zone.y0, zone.y1 - z);
@@ -113,7 +114,7 @@ function surface(world, x, z) {
   const isGrass = grassy(terrain);
   const covered = world.boardwalkAt?.(x, z);
   const ramp = covered ? 0 : rampAt(world.relief, x, z);
-  const floor = terrain === T.WATER ? WATER_LIFT : (covered ? 0 : levelAt(world.relief, x, z)) * RELIEF_STEP;
+  const floor = terrain === T.WATER ? -ISLAND_WATER_DROP : (covered ? 0 : levelAt(world.relief, x, z)) * RELIEF_STEP;
   // NW, NE, SE, SW. These are the exact four limits of the game's continuous
   // ramp surface, including east/west ramps whose Canvas art is flattened.
   const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,
@@ -196,6 +197,14 @@ function paintTop(out, world, x, z, tile, north, east, south, west, meadow) {
     vertex(out, px - 2.4, pz + 1, floor + .24, fleck);
     vertex(out, px + 2.5, pz + 1, floor + .24, fleck);
     vertex(out, px + 1.8, pz - 1.55, floor + .24, fleck);
+  }
+  if (!ramp && !floor && isTransitRoad(zone, terrain, z) && hasTransitDivider(world, x, z)) {
+    const strength = districtFade(zone, x, z, 3);
+    if (strength) {
+      const { dx, dy, width, height, ink, opacity } = TRANSIT_DIVIDER;
+      solidRect(out, x, z, heights, dx / TILE, dy / TILE, (dx + width) / TILE, (dy + height) / TILE,
+        blend(base, colour(ink), opacity * strength));
+    }
   }
 }
 

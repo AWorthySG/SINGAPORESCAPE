@@ -132,6 +132,9 @@
 .ency-line { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-height: 44px; padding: 2px 0; font-size: var(--fs-sm); border-bottom: 1px solid var(--aw-ink-faint); }
 .ency-line:last-child { border-bottom: 0; }
 .ency-line > span { min-width: 0; }
+.ency-line-copy { display: flex; align-items: center; gap: 7px; }
+.ency-line-copy > :is(img, svg) { flex: none; object-fit: contain; }
+.ency-line-copy > span { min-width: 0; overflow-wrap: anywhere; }
 .ency-line small { color: var(--aw-text-sec); }
 .ency-line .wm-go { flex: none; min-height: 40px; min-width: 52px; margin: 0; }
 .ency-dyk { padding: 8px 12px; border-radius: var(--r1); background: var(--aw-sun-bg); border: 2px solid var(--aw-ink); }

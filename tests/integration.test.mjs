@@ -9,10 +9,12 @@ import { saveGame, loadGame, clearSave, suppressSaves, BACKUP_KEY, IMPORT_BACKUP
 import { SAVE_KEY, XP_RATE, COMBAT_XP_RATE } from '../src/config.js';
 import { ITEMS } from '../src/data/items.js';
 import { getNpc, ALL_BOSS_IDS } from '../src/data/npcs.js';
+import { fieldBossId } from '../src/data/fieldEncounters.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { CROP_BY_SEED, cropFor } from '../src/data/trades.js';
 import { playerAttackVsNpc } from '../src/game/combat.js';
+import { bossLairs } from '../src/game/bossfinder.js';
 
 // In-memory localStorage so save.js has somewhere to write.
 function fakeStorage() {
@@ -5061,11 +5063,15 @@ test('world bosses leave new players alone: quests and level first, never in or 
   assert.equal(tryAt(60, 68), undefined, 'none just outside Kampong Glam');
   for (const [x, y] of [[72, 66], [204, 128], [462, 129]]) assert.ok(!g._bankSpots.some((b) => Math.hypot(b.x - x, b.y - y) <= 20), `${x},${y} is far from every bank`);
   // Out in the wilds it rises, away from any town, and close to your level.
+  g._autoCanBeat = () => true;    // the level shortlist can use every non-story boss
   const wb = tryAt(wild.x, wild.y);
   assert.ok(wb && wb.worldBoss, 'an established player in the wilds meets one');
   assert.ok(!g._worldBossTooNearTown(wb.x, wb.y), 'it rose away from every town');
-  // One of the three World Boss candidates nearest fight level 120.
-  const gaps = ALL_BOSS_IDS.map((id) => getNpc(id)).filter((d) => d.boss && !d.fixed && d.attackable)
+  // One of the three available candidates nearest fight level 120.
+  const near = (x, y) => chebyshev(x, y, wild.x, wild.y) <= 28;
+  const local = new Set(bossLairs(g).filter((n) => near(n.spawnX, n.spawnY) || (n.alive && near(n.x, n.y)))
+    .map((n) => n.def.fieldParent || n.npcId));
+  const gaps = ALL_BOSS_IDS.filter((id) => !local.has(id)).map((id) => getNpc(id)).filter((d) => d.boss && !d.fixed && d.attackable)
     .map((d) => Math.abs((d.level || 1) - 120)).sort((a, b) => a - b);
   const base = getNpc(wb.npcId).level;
   assert.ok(Math.abs(base - 120) <= gaps[2], `a boss near your level (level ${base} for fight level 120)`);
@@ -5079,6 +5085,28 @@ test('world bosses leave new players alone: quests and level first, never in or 
   g.player.x = g.player.tx = 60; g.player.y = g.player.ty = 60; g.tickCount = 2201;
   g._tickWorldBoss();
   assert.ok(!g._worldBoss && !g.npcs.includes(wb2), 'it gives up once you step into Kampong Glam');
+});
+
+test('roaming bosses avoid nearby lair variants and consecutive repeats', () => {
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game(); g.start();
+  const wild = wildSpot(g);
+  g._placePlayer(wild.x, wild.y);
+  g.npcs = [];
+  const nearby = 'jago_rooster_king', distant = ['boar_king', 'goblin_warchief'];
+  const lair = g.spawnNpc(fieldBossId(nearby), wild.x + 2, wild.y, { wander: 0 });
+  lair.alive = false; // Its lair still counts while it is waiting to respawn.
+  g._autoCanBeat = ({ def }) => def === getNpc(nearby);
+  assert.equal(g.spawnWorldBoss(), null, 'wait if the only suitable boss has a nearby lair');
+  const suitable = new Set([nearby, ...distant].map(getNpc));
+  g._autoCanBeat = ({ def }) => suitable.has(def);
+  const first = g.spawnWorldBoss();
+  assert.ok(first && distant.includes(first.npcId));
+  assert.equal(g.spawnWorldBoss(), null, 'only one roaming boss can be active');
+  g.npcs = g.npcs.filter((n) => n !== first);
+  g._worldBoss = null;
+  const next = g.spawnWorldBoss();
+  assert.equal(next?.npcId, distant.find((id) => id !== first.npcId));
 });
 
 test('a world boss rises every 2 minutes: much tougher, aggressive, triple loot, gone once slain', () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CombatFx, FX_KIND } from '../src/render/combatfx.js';
-import { drawBossBlastSparks, drawBossShockwave, drawBossTelegraph, drawHealerMark, drawHealingBeam } from '../src/render/bossmechfx.js';
+import { drawBossBlastSparks, drawBossHazards, drawBossShockwave, drawBossTelegraph, drawHealerMark, drawHealingBeam } from '../src/render/bossmechfx.js';
 import { drawSpellBolt, spellPose } from '../src/render/fxdepth.js';
 import { LightPass } from '../src/render/lighting.js';
 import { makeProjection, projectFlat } from '../src/render/projection.js';
@@ -85,6 +85,25 @@ test('boss warnings retain their tile bounds and the blast leaves the safe circl
   drawBossShockwave(ctx, { x: 144, y: 176, r: 80, life: 150, maxLife: 380, safe: h.safe }, 64, 64, true);
   assert.ok(calls.some(c => c[0] === 'clip' && c[1] === 'evenodd'));
   assert.ok(calls.some(c => c[0] === 'ellipse'));
+});
+
+test('danger and refuge are lifted to their own tiles where a boss warning crosses a terrace', () => {
+  const { ctx, calls } = recorder();
+  const rel = { w: 5, h: 5, x0: 0, y0: 0, x1: 4, y1: 4, level: new Uint8Array(25), ramp: new Uint8Array(25) };
+  rel.level.fill(1, 10);
+  const h = { cx: 2, cy: 2, r: 1, safe: { cx: 2, cy: 2, r: 0 }, start: 1000, dur: 1000, sign: false };
+  drawBossHazards(ctx, [h], 0, 0, 1500, false, true, 1, rel, true);
+
+  const firstFill = calls.findIndex(([name]) => name === 'fill');
+  const red = calls.slice(0, firstFill);
+  const green = calls.slice(firstFill + 1);
+  assert.equal(red.filter(([name]) => name === 'moveTo').length, 8, 'the refuge is left out of the danger path');
+  assert.deepEqual(red.filter(([name]) => name === 'moveTo').slice(0, 4), [
+    ['moveTo', 33, 33], ['moveTo', 65, 33], ['moveTo', 97, 33], ['moveTo', 33, 51],
+  ]);
+  assert.ok(red.some(([name, x, y]) => name === 'lineTo' && x === 33 && y === 50), 'the low warning stops behind the near terrace');
+  assert.deepEqual(green.filter(([name]) => name === 'moveTo'), [['moveTo', 65, 51]]);
+  assert.ok(green.some(([name, label, x, y]) => name === 'fillText' && label === 'SAFE' && x === 80 && y === 66));
 });
 
 test('the reduced-motion boss blast fades on its footprint with no flying fragments', () => {

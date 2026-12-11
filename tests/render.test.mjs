@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { Renderer, routeWarmPoints } from '../src/render/renderer.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawShadow } from '../src/render/sprites.js';
+import { actorPortrait, drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawShadow, heroArtSrc } from '../src/render/sprites.js';
 import { NPCS } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { classAccent } from '../src/data/classColours.js';
@@ -375,20 +375,18 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
 
 test('each farm crop has three detailed lossless growth stages on the same bed', async () => {
   const { readFileSync } = await import('node:fs');
-  const { CROPS, CROP_ART } = await import('../src/data/trades.js');
+  const { CROPS } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
-  const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality']);
+  const tall = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality', 'sunfruit']);
   const keys = worldArt();
   for (const [crop] of CROPS) {
-    const [art, tint] = CROP_ART[crop] || [crop];
-    if (art !== crop) assert.ok(tint, `${crop} distinguishes its painted frames`);
     for (const stage of [2, 3, 4]) {
-      const key = `obj-farm_patch-${art}-${stage}`;
+      const key = `obj-farm_patch-${crop}-${stage}`;
       assert.ok(keys.has(key), key);
       const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
       const painted = readFileSync(file);
       assert.equal(painted.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
-      assert.deepEqual(webpSize(painted), [360, tall.has(art) ? 360 : 310], `${key} keeps the bed's proportions`);
+      assert.deepEqual(webpSize(painted), [360, tall.has(crop) ? 360 : 310], `${key} keeps the bed's proportions`);
     }
   }
 });
@@ -418,7 +416,7 @@ test('farm patches preload their crop, keep an earlier picture during loading, a
     set src(url) { this.url = url; frames.set(url, this); }
     get src() { return this.url; }
     get naturalWidth() { return !this.complete ? 0 : this.url.endsWith('?v=3') ? 360 : 180; }
-    get naturalHeight() { return !this.url.endsWith('?v=3') ? 155 : this.url.includes('-durian-') ? 360 : 310; }
+    get naturalHeight() { return !this.url.endsWith('?v=3') ? 155 : /-(durian|sunfruit)-/.test(this.url) ? 360 : 310; }
   };
   const path = (suffix) => `assets/world/obj-farm_patch-${suffix}.webp${suffix.includes('-') ? '?v=3' : ''}`;
   const patch = { objId: 'farm_patch', def: OBJECTS.farm_patch, x: 1, y: 2, crop: 'chilli', growTotal: 100, growLeft: 100 };
@@ -451,6 +449,16 @@ test('farm patches preload their crop, keep an earlier picture during loading, a
     assert.ok(Math.abs(durian.w - planted.w) < 1e-9, 'the bed is the same width under a tall crop');
     assert.ok(durian.h > planted.h, 'the extra height is above the bed');
     assert.equal(durian.foot, planted.foot);
+
+    for (const crop of ['red_rice', 'finger_lime', 'sunfruit', 'dawn_lily']) {
+      patch.crop = crop;
+      worldArtBox(patch);
+      const own = path(`${crop}-4`);
+      frames.get(own).complete = true;
+      const ripe = worldArtBox(patch);
+      assert.equal(ripe.img.src, own, `${crop} draws its own growth art`);
+      assert.equal(ripe.foot, planted.foot, `${crop} keeps the shared ground contact`);
+    }
 
     patch.crop = null;
     assert.equal(worldArtBox(patch).img.src, path('0'), 'harvesting goes back to the shared empty bed');
@@ -1073,6 +1081,20 @@ test('final creature art: the last borrowing species and townsfolk wear their ow
     assert.equal(portrait.src.split('?')[0], `assets/creatures/townsfolk/${id}.webp`, `${id} draws its own art`);
     assert.equal(portrait.filter, '', `${id} is not recoloured`);
   }
+});
+
+test('live opponent portraits use the same alternate artwork as the world sprite', () => {
+  const guard = { npcId: 'town_guard', artId: 'mercenary_spear_guard', def: { attackable: true } };
+  assert.equal(actorPortrait(guard).src, 'assets/creatures/townsfolk/mercenary_spear_guard.webp');
+
+  const ghost = { npcId: 'arena_rival', artId: 'mercenary_duellist', def: NPCS.arena_rival, heroLook: { jobClass: 'swordsman' } };
+  assert.equal(actorPortrait(ghost).src, heroArtSrc('swordsman'));
+  assert.match(actorPortrait({ ...ghost, _heroLookFailed: true }).src, /\/mercenary_duellist\.webp/);
+
+  const field = NPCS.lair_merlion;
+  const portrait = actorPortrait({ npcId: 'lair_merlion', def: field });
+  assert.match(portrait.src, /\/merlion\.webp/);
+  assert.equal(portrait.tint, field.fieldTint);
 });
 
 test('Part E batch 3 species rigs ship every layer on one canvas, with joints inside their parts', async () => {

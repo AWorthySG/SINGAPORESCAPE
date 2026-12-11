@@ -5,6 +5,7 @@ import { clamp01, smooth } from './motionkit.js';
 import { bakeBudget } from './governor.js';
 import { foliageKind, foliageOffset } from './foliage.js';
 import { tileLift } from '../game/relief.js';
+import { worldCutout } from './worldcutout.js';
 
 // The depth view (Settings > Depth view, on by default): the flat world seen
 // by a camera leaning back a little, using the same 2D sticker art.
@@ -310,7 +311,7 @@ export class DepthView {
       const a = document.createElement('canvas'); a.width = w; a.height = h;
       const ga = a.getContext('2d');
       if (paint) paint(ga);
-      else ga.drawImage(img, 0, 0, w, h);
+      else ga.drawImage(worldCutout(img), 0, 0, w, h);
       ga.globalCompositeOperation = 'source-in';
       ga.fillStyle = `rgb(${SHADOW_RGB})`; ga.fillRect(0, 0, w, h);
       const b = document.createElement('canvas'); b.width = w + pad * 2; b.height = h + pad * 2;
@@ -400,6 +401,7 @@ export class DepthView {
       const b = worldArtBox(o, time, box);
       const plant = foliageKind(o);
       if (!b || b.h < (plant ? 20 : SHADOW_MIN_H)) return;
+      bx += b.offsetX;
       by += b.foot - sink;
       const kx = sv.kx + (plant && lean ? foliageOffset(lean(o), 1, 1) : 0);
       const dx = b.h * kx, dy = b.h * sv.ky, half = b.w / 2 + 12;

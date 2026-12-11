@@ -1,6 +1,6 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
-import { RAMP, RELIEF_STEP } from '../game/relief.js';
+import { edgeLift, RAMP, RELIEF_STEP } from '../game/relief.js';
 
 // Raised ground (game/relief.js), baked into the terrain chunks once.
 //
@@ -26,6 +26,42 @@ const RIM = 'rgba(255,253,236,0.55)';
 /** Does the relief touch tiles [tx0, tx1) x [ty0, ty1)? */
 export function reliefTouches(rel, tx0, ty0, tx1, ty1) {
   return !!rel && rel.x1 >= tx0 && rel.x0 < tx1 && rel.y1 >= ty0 && rel.y0 < ty1;
+}
+
+const leftEdge = {}, rightEdge = {}, frontEdge = {};
+
+/** Append a tile's lifted surface to the ground path. Warnings can stop at
+ * a nearer terrace that already hides part of the tile in the ground pass. */
+export function traceGroundTile(ctx, rel, x, y, ox, oy, pad, slopes, clipFront = false) {
+  const near = pad / TILE, far = 1 - near;
+  const left = edgeLift(rel, x, y, leftEdge, near, slopes);
+  const right = edgeLift(rel, x, y, rightEdge, far, slopes);
+  const lx = x * TILE - ox + pad, rx = lx + TILE - 2 * pad;
+  const north = y * TILE - oy + pad, south = north + TILE - 2 * pad;
+  const nw = north - (left.n * far + left.s * near), ne = north - (right.n * far + right.s * near);
+  let sw = south - (left.n * near + left.s * far), se = south - (right.n * near + right.s * far);
+  if (rel && clipFront) {
+    for (let row = y + 1; row <= y + RELIEF_SPILL && row < rel.h; row++) {
+      const py = row * TILE - oy;
+      sw = Math.min(sw, py - edgeLift(rel, x, row, frontEdge, near, slopes).n);
+      se = Math.min(se, py - edgeLift(rel, x, row, frontEdge, far, slopes).n);
+    }
+  }
+  const west = sw - nw, east = se - ne;
+  if (west <= 0 && east <= 0) return;
+  if (west < 0 || east < 0) {
+    const f = west / (west - east);
+    const cx = lx + (rx - lx) * f, cy = nw + (ne - nw) * f;
+    ctx.moveTo(west < 0 ? cx : lx, west < 0 ? cy : nw);
+    ctx.lineTo(west < 0 ? rx : cx, west < 0 ? ne : cy);
+    ctx.lineTo(west < 0 ? rx : lx, west < 0 ? se : sw);
+  } else {
+    ctx.moveTo(lx, nw);
+    ctx.lineTo(rx, ne);
+    ctx.lineTo(rx, se);
+    ctx.lineTo(lx, sw);
+  }
+  ctx.closePath();
 }
 
 // Face colours by the ground on top: [face, darker foot, strata, lip].
