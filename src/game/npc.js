@@ -140,6 +140,7 @@ export class NPC extends Character {
     this.eliteXpPaid = 0;
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
+    this._townWalk = null;
     if (!this.def.noDice) this.maybeChampion(false);
     this._strengthenNormalMonster();
   }
@@ -359,10 +360,13 @@ export class NPC extends Character {
     const ty = this.spawnY + randInt(-this.wander, this.wander);
     if (tx === this.x && ty === this.y) return;
     if (game.world.isBlocked(tx, ty)) return;
+    const walk = !this.def.attackable && this._townWalk;
+    if (walk && !walk.canStop(this, { x: tx, y: ty }, 1)) return;
     // A wander step stays inside a small box around home, so the search is
     // capped to about that box: an unreachable spot gives up quickly instead
     // of exploring 1500 tiles (the biggest per-tick cost with many monsters).
-    const path = findPath(game.pathCfg(), { x: this.x, y: this.y }, { x: tx, y: ty },
+    const base = game.pathCfg();
+    const path = findPath(walk ? walk.pathCfg(this, base) : base, { x: this.x, y: this.y }, { x: tx, y: ty },
       { maxNodes: Math.min(1500, 2 * (2 * this.wander + 3) ** 2) });
     // A path that detours round water or walls out of that box is dropped, so
     // an idle monster never strays further than `wander` from home (the MRT
@@ -371,6 +375,15 @@ export class NPC extends Character {
     const box = Math.max(this.wander, chebyshev(this.x, this.y, this.spawnX, this.spawnY));
     if (path.some((s) => chebyshev(s.x, s.y, this.spawnX, this.spawnY) > box)) return;
     if (path.length) this.setPath(path);
+  }
+
+  _beginStep() {
+    const next = this.path[0];
+    if (next && this._townWalk && !this.ally && !this.def.attackable && !this._townWalk.canStep(this, next.x, next.y)) {
+      this.stopNow();
+      return;
+    }
+    super._beginStep();
   }
 
   die() {

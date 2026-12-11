@@ -22,7 +22,7 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installTrainingSites } from './trainingSites.js';
-import { installTownResidents } from './townResidents.js';
+import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
@@ -853,6 +853,7 @@ export class Game {
     installTownMonuments(this);
     // Their tall sprites can reach the screen when their base tiles do not.
     this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
+    spaceTownResidents(this);
   }
 
   // ---------------- Lifecycle ----------------

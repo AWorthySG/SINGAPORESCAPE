@@ -159,6 +159,20 @@ for (const layout of ['legacy', 'singapore']) {
       }
 
       const locals = neighbours.filter((npc) => world.zoneAt(npc.spawnX, npc.spawnY)?.name === region);
+      const townNpcs = game.npcs.filter((n) => !n.attackable && !n.temporary && !n.ally && world.zoneAt(n.spawnX, n.spawnY)?.name === region);
+      for (const [i, n] of townNpcs.entries()) {
+        const { spawnX: x, spawnY: y } = n;
+        assert.ok(!world.isBlocked(x, y) && !world.objectAt(x, y), `${n.name} stands on a clear tile`);
+        for (const other of townNpcs.slice(i + 1)) {
+          assert.ok(distance({ x, y }, { x: other.spawnX, y: other.spawnY }) >= 3,
+            `${n.name} and ${other.name} have separate interaction space`);
+        }
+        const approach = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) =>
+          !world.isBlocked(x + dx, y + dy) && !world.objectAt(x + dx, y + dy) && world.stepOk(x, y, x + dx, y + dy));
+        assert.ok(approach.length >= 2, `${n.name} has multiple approaches`);
+        const scenery = [...world.landmarks, ...world.objectsIn(x - 2, y, x + 2, y + 10)];
+        assert.ok(!scenery.some((obj) => hidesPoint(obj, (x + .5) * TILE, (y + .5) * TILE)), `${n.name} is visible from the street`);
+      }
       // Pulau Ubin's kampong gained two more, Mak Aminah and Auntie Siew, for its third errand.
       const more = id === 'pulau_ubin' ? 2 : 0;
       assert.equal(locals.length, 5 + more, `${name} keeps its three neighbours and gains two more residents`);
@@ -168,7 +182,7 @@ for (const layout of ['legacy', 'singapore']) {
       for (const npc of locals) {
         const resident = TOWN_RESIDENTS[npc.npcId], post = { x: npc.spawnX, y: npc.spawnY };
         assert.equal(npc.name, resident.name);
-        assert.deepEqual(post, onMap(world, ...resident.at), `${npc.name} uses the same address in both layouts`);
+        assert.ok(distance(post, onMap(world, ...resident.at)) <= 8, `${npc.name} stays in the same neighbourhood`);
         assert.ok(!npc.attackable && !world.isBlocked(post.x, post.y) && !world.objectAt(post.x, post.y),
           `${npc.name} has a friendly post free of scenery`);
         if (spacedPosts.has(npc.npcId)) {
@@ -227,6 +241,12 @@ for (const layout of ['legacy', 'singapore']) {
     assert.ok(!world.isBlocked(dig.x, dig.y) && distance(dig, kampong) <= 2, 'the dig site is still at the monument court');
 
     tickLife(game);
+    const kim = game.npcs.find((npc) => npc.npcId === 'life_auntie_kim');
+    assert.ok(kim, 'Auntie Kim arrives through the resident system');
+    for (const npc of game.npcs.filter((n) => n !== kim && !n.attackable && !n.temporary && !n.ally)) {
+      assert.ok(distance({ x: kim.spawnX, y: kim.spawnY }, { x: npc.spawnX, y: npc.spawnY }) >= 3,
+        `a later arrival also leaves room beside ${npc.name}`);
+    }
     for (const npc of neighbours.filter((npc) => TOWN_RESIDENTS[npc.npcId].routine)) {
       const resident = TOWN_RESIDENTS[npc.npcId];
       assert.equal(npc.life?.kind, resident.routine, `${npc.name} joins the town's daily routines`);

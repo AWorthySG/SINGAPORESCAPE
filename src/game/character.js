@@ -220,6 +220,7 @@ export class Character {
       travelled += 1;
       if (this.path.length) {
         this._beginStep();
+        if (!this.moving) break;
         this.progress = leftover / this.moveDuration;
       } else {
         this.moving = false;
