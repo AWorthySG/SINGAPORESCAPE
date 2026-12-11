@@ -85,10 +85,21 @@ test('hysteresis: in between slow and quick the count holds; quick again starts 
   assert.ok(!g.depthPaused);
 });
 
-test('not on the title screen, whose loading runs slow on any phone (the play clock stands still)', () => {
+test('the depth view stays active while the play clock stands still', () => {
   const g = fakeGame(), guard = new DepthGuard();
   run(guard, g, GIVE_UP_MS * 3, 60, { title: true });
   assert.ok(!g.depthPaused);
+});
+
+test('slow title frames do not count towards pausing depth view even if the play clock advances', () => {
+  const g = fakeGame(), guard = new DepthGuard();
+  g.cine.held = true;
+  assert.deepEqual(run(guard, g, GIVE_UP_MS * 2, 60), []);
+  assert.ok(!g.depthPaused);
+
+  g.cine.held = false;
+  assert.deepEqual(run(guard, g, GIVE_UP_MS / 2, 60), [], 'loading did not build up slow time');
+  assert.deepEqual(run(guard, g, GIVE_UP_MS + GRACE_MS, 60), ['pause'], 'slow frames still count during play');
 });
 
 test('paused, it tries again once flat frames run quick, backing off each time, then waits for you', () => {
