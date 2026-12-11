@@ -1,6 +1,10 @@
 import { blowAt, impactKind, lowOf, juicePop, columnImage } from './combatfx.js';
 import { fxImage, fxTinted } from './fxart.js';
 import { classAccent } from '../data/classColours.js';
+import { classAttackArt } from '../data/classAttackArt.js';
+import { ABILITY_BY_ID } from '../data/abilities.js';
+import { TILE } from '../config.js';
+import { tileLift } from '../game/relief.js';
 
 // "Juice": the small touches that make a hit, a kill or a level feel good.
 //  - a screen shake on big hits and crits, scaled by the hit and capped, with
@@ -278,8 +282,47 @@ function leadFor(game, npc) {
 }
 
 /** Note the ability (if any) the player's next blows unleash (from _offensiveMods). */
-export function noteAbility(game, ab) {
-  game._abHit = ab ? { tier: ab.tier, name: ab.name, used: false } : null;
+export function noteAbility(game, ab, target = null, spot = null) {
+  const skill = target && ab && (ABILITY_BY_ID[ab.id] || ab);
+  game._abHit = ab ? { tier: skill?.tier || ab.tier, name: ab.name, used: false, skill, target, spot, area: !!(ab.aoe || ab.sweep) } : null;
+  if (skill) classSkillCue(game, skill, 'cast', target);
+}
+
+/** One readable cue per phase. Damage, aim and cooldowns resolve as before. */
+export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, wait, area = false } = {}) {
+  const p = game.player.renderCenter(), foe = target?.renderCenter?.() || p;
+  const aim = spot ? { x: (spot.x + .5) * TILE, y: (spot.y + .5) * TILE - tileLift(game.world.relief, spot.x, spot.y) } : foe;
+  const at = stage === 'hit' ? aim : p;
+  const style = classAttackArt(game.jobClass);
+  const ultimate = skill.tier === 'ultimate';
+  const variant = skill.alternate ? 'alternate' : skill.key === 'C' || stage === 'support' ? 'utility' : 'primary';
+  const motif = stage === 'support' && skill.kind === 'guard' ? 'seal'
+    : stage === 'support' && skill.kind === 'heal' ? 'petal' : style.motif;
+  let hue = 0;
+  for (const ch of skill.id || '') hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  const tierSize = ultimate ? 1.5 : skill.tier === 'threshold' ? 1.16 : .92;
+  const size = stage === 'hit' && area ? Math.max(1.25, tierSize) : tierSize;
+  const life = stage === 'cast' ? (ultimate ? 390 : 275) : ultimate ? 570 : 360;
+  game.effects.push({ type: 'classAttack', stage, motif, color: style.color, bright: style.bright, hue, variant, size,
+    x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),
+    area, ultimate, flight, wait, attackSerial: game.player.attackSerial, life, maxLife: life });
+}
+
+/** Mark the first real hit, including when its damage number is merged. */
+export function landClassSkill(game, target, damage) {
+  const cue = game._abHit;
+  if (!(damage > 0) || !cue?.skill || cue.used || cue.target !== target) return;
+  cue.used = true;
+  classSkillCue(game, cue.skill, 'hit', target, { spot: cue.spot, flight: cue.flight, area: cue.area });
+  // The class art replaces the generic ultimate flash. Keep the skill name.
+  if (cue.tier === 'ultimate' && game.cfx && motionOK(game)) {
+    const { b } = leadFor(game, target), fx = game.cfx;
+    fx.low = lowOf(game);
+    fx._begin();
+    fx.label(b.x, b.y - 38, `${cue.name}!`, '#C2185B', 1200, 1.1);
+    fx._end(b.melee ? 0 : b.delay, b.melee);
+    game.addShake(3.5, 260);
+  }
 }
 
 /** A hitsplat landed (from addHitsplat): shake, the struck sprite's hit-stop
