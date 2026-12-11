@@ -3,6 +3,7 @@
 // the page, and painted icons placed inline in a label. Everything here falls
 // back to doing nothing (or setting the final text) when there is no DOM, as
 // in the headless tests, or when the player has asked for less motion.
+import { requestGameFrame, setGameTimeout, gameNow } from '../core/loop-controller.js';
 
 
 /** True when the browser or Settings > Reduce motion asks for stillness. */
@@ -74,7 +75,7 @@ export function countUp(el, key, to, fmt = (n) => String(n), from) {
   const start = from ?? (shown.has(key) ? shown.get(key) : to);
   shown.set(key, to);
   if (start === to || motionReduced() || typeof requestAnimationFrame !== 'function') { setText(el, fmt(to)); return; }
-  const t0 = performance.now();
+  const t0 = gameNow();
   const dur = Math.min(700, 250 + Math.abs(to - start) * 4);
   el.classList.add('counting');
   const step = (now) => {
@@ -84,11 +85,11 @@ export function countUp(el, key, to, fmt = (n) => String(n), from) {
     const k = Math.max(0, Math.min(1, (now - t0) / dur));
     const eased = 1 - (1 - k) ** 3;
     setText(el, fmt(Math.round(start + (to - start) * eased)));
-    if (k < 1) requestAnimationFrame(step);
+    if (k < 1) requestGameFrame(step);
     else el.classList.remove('counting');
   };
   setText(el, fmt(start));
-  requestAnimationFrame(step);
+  requestGameFrame(step);
 }
 
 /** A copied element's canvases come out blank (cloneNode copies no pixels):
@@ -137,7 +138,7 @@ export function playCloseGhost(overlay) {
     if (copyBody) copyBody.scrollTop = scroll;
   }
   ghost.addEventListener('animationend', (e) => { if (e.target === ghost) ghost.remove(); });
-  setTimeout(() => ghost.remove(), 400);   // in case the animation never runs
+  setGameTimeout(() => ghost.remove(), 400);   // in case the animation never runs
 }
 
 // cloneNode keeps no scroll, so restore it before the first painted frame.

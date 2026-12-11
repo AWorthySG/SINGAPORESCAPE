@@ -7,6 +7,7 @@
 //   Keeper   the hand-reared fledglings for sale, by level.
 //   Contest  the Sunday singing contest: when it is, the prizes, your ribbons.
 // Redraws on the game's 'songbirds' event. Does nothing without a DOM.
+import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { birdIconSVG, skillIconSVG, itemIconSVG } from '../render/icons.js';
 import { SONGBIRDS, SESSION_TICKS, PAUSE_AT, PRIZES, CONTEST_EVERY } from '../data/songbirds.js';
@@ -104,6 +105,6 @@ export function installSongbirdUI(ui) {
     if (what === 'pause' || what === 'answer') { draw(); return; }   // the Whistle button lights up at once
     if (queued) return;
     queued = true;
-    setTimeout(draw, 150);
+    setGameTimeout(draw, 150);
   });
 }

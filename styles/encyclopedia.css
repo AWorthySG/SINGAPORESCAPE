@@ -150,8 +150,10 @@
 .cx-creature-stage {
   position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden;
   min-height: 116px; padding: 8px;
-  background: radial-gradient(ellipse, #fffdf6, transparent 74%), var(--district-paper, #e7e6d4);
+  background: var(--foe-portrait-bg);
 }
+.cx-creature-entry.is-boss .cx-creature-stage { background: var(--foe-boss-bg); }
+.cx-creature-entry .cx-creature-stage:has(.cx-silhouette) { background: var(--foe-silhouette-bg); }
 .cx-creature-stage .cx-art { position: relative; width: min(100%, 132px); height: clamp(98px, 21vw, 132px); }
 .cx-habitat-scene {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .60;

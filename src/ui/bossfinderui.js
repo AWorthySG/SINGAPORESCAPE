@@ -11,6 +11,7 @@
 import { getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { formatNumber } from '../core/utils.js';
+import { clearGameTimer, setGameInterval } from '../core/loop-controller.js';
 import { itemIconSVG } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
 import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
@@ -177,7 +178,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
   };
   // Once a second, only the moving parts: alive or back in Ns, and how far.
   const tick = () => {
-    if (ui.modal?.kind !== 'bossfinder' || !listEl?.isConnected) { clearInterval(timer); return; }
+    if (ui.modal?.kind !== 'bossfinder' || !listEl?.isConnected) { clearGameTimer(timer); return; }
     for (const e of list) {
       const located = e.x != null;
       refreshEntry(game, e);
@@ -230,7 +231,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
   };
 
   const render = (body) => {
-    clearInterval(timer);
+    clearGameTimer(timer);
     body.innerHTML = '';
     const intro = document.createElement('p');
     intro.className = 'modal-hint bf-intro';
@@ -278,12 +279,12 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     listEl.addEventListener('click', (ev) => { const b = ev.target.closest?.('button[data-act]'); if (b && !b.disabled) act(b); });
     body.appendChild(listEl);
     draw();
-    timer = setInterval(tick, 1000);
+    timer = setGameInterval(tick, 1000);
   };
   ui.openModal('Boss Finder', render, { back, backLabel });
   if (ui.modal) {
     ui.modal.kind = 'bossfinder';
-    ui.modal.resume = () => { clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
+    ui.modal.resume = () => { clearGameTimer(timer); tick(); timer = setGameInterval(tick, 1000); };
   }
 }
 

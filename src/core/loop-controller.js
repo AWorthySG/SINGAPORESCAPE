@@ -39,6 +39,8 @@ export class LoopController {
     };
     this._focus = () => { this._focused = true; this._sync(); };
     this._blur = () => { this._focused = false; this._sync(); };
+    this._leavePage = () => { this._pageHidden = true; this._sync(); };
+    this._showPage = () => { this._pageHidden = false; this._visibility(); };
     this._input = () => {
       if (!this._focused || this.doc?.hidden) return;
       this._idleAt = this._realNow() + IDLE_DELAY_MS;
@@ -57,6 +59,8 @@ export class LoopController {
     this.doc?.addEventListener('visibilitychange', this._visibility);
     this.win?.addEventListener('focus', this._focus);
     this.win?.addEventListener('blur', this._blur);
+    this.win?.addEventListener('pagehide', this._leavePage);
+    this.win?.addEventListener('pageshow', this._showPage);
     for (const event of INPUT_EVENTS) this.win?.addEventListener(event, this._input, { capture: true, passive: true });
     this._sync();
   }
@@ -67,6 +71,8 @@ export class LoopController {
     this.doc?.removeEventListener('visibilitychange', this._visibility);
     this.win?.removeEventListener('focus', this._focus);
     this.win?.removeEventListener('blur', this._blur);
+    this.win?.removeEventListener('pagehide', this._leavePage);
+    this.win?.removeEventListener('pageshow', this._showPage);
     for (const event of INPUT_EVENTS) this.win?.removeEventListener(event, this._input, true);
     this._sync();
   }
@@ -97,10 +103,13 @@ export class LoopController {
   }
 
   _sync() {
-    this.reason = !this._started ? 'stopped' : this.doc?.hidden ? 'hidden'
+    this.reason = !this._started ? 'stopped' : this.doc?.hidden || this._pageHidden ? 'hidden'
       : !this._focused ? 'blur' : this._idle ? 'idle' : null;
     const active = this.reason === null;
-    if (active === this._active) return;
+    if (active === this._active) {
+      if (!active && !this._pausedAnimations) this._freezeAnimations();
+      return;
+    }
     this._active = active;
     const now = this._realNow();
     this._lastFrame = this._nextFrame = null;

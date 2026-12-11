@@ -3,6 +3,7 @@
 // what you wear. The goals come from src/game/whatnext.js; ui.js only calls in
 // here. The HTML builders return plain strings so the tests can render them
 // headlessly.
+import { setGameTimeout } from '../core/loop-controller.js';
 import { finishResumeTask } from '../game/resumetask.js';
 import { firstJourneyGoal } from '../game/firstjourney.js';
 import { whatNext, runGoal, packUpgrades, firstPackUpgrade } from '../game/whatnext.js';
@@ -13,7 +14,7 @@ import { glyphArtHTML } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // A timer that never keeps Node (the headless tests) waiting; straight away without timers.
-const later = (fn, ms) => { if (typeof setTimeout !== 'function') return fn(); setTimeout(fn, ms)?.unref?.(); };
+const later = (fn, ms) => { if (typeof setTimeout !== 'function') return fn(); setGameTimeout(fn, ms)?.unref?.(); };
 // The tracker redraws every tick: work the goals out again at most this often.
 const TRACKER_EVERY_TICKS = 5;
 

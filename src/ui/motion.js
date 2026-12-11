@@ -11,6 +11,7 @@
 // (such as the sheet's slide away), in low graphics.
 //
 // The durations match the CSS motion tokens (--dur-1/2/3 in styles/compact.css).
+import { requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { motionReduced, copyCanvases } from './uifx.js';
 
 export const DUR = { fast: 120, med: 180, slow: 260 };
@@ -134,7 +135,7 @@ export function exitGhost(el, cls, { game, costly = false, prune } = {}) {
   el.after(ghost);
   const done = () => ghost.remove();
   ghost.addEventListener('animationend', (e) => { if (e.target === ghost) done(); });
-  setTimeout(done, DUR.slow + 200);   // in case the animation never runs
+  setGameTimeout(done, DUR.slow + 200);   // in case the animation never runs
   return ghost;
 }
 
@@ -162,7 +163,7 @@ export function sheetCloseGhost(panel, game, top = null) {
     // and setting scrollTop here made the browser lay out the page with the
     // copy in it, then again once the panel had folded.
     const st = top ?? body.scrollTop;
-    if (st && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { copy.scrollTop = st; });
+    if (st && typeof requestAnimationFrame === 'function') requestGameFrame(() => { copy.scrollTop = st; });
     else if (st) copy.scrollTop = st;
   }
   // Let go part-way down a drag: it carries on from there (the slide's start

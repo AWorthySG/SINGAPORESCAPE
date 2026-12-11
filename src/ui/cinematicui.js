@@ -12,6 +12,7 @@
 // take a tap (pointer-events: none), so play carries on through them. Headless
 // (the tests) there is no page and nothing is installed.
 import { BOSS_INTRO_MS } from '../game/cinematics.js';
+import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 
 const LETTERBOX_OUT_MS = 340;   // the bars start sliding away this long before the entrance ends
 
@@ -44,15 +45,15 @@ export function installCinematicUI(game, root = typeof document !== 'undefined' 
     card.classList.remove('show');
     void card.offsetWidth;
     card.classList.add('show');
-    clearTimeout(cardTimer);
-    cardTimer = setTimeout(() => card.classList.remove('show'), tc.dur);
+    clearGameTimer(cardTimer);
+    cardTimer = setGameTimeout(() => card.classList.remove('show'), tc.dur);
   });
   game.bus.on('bossIntro', () => {
     card.classList.remove('show');   // the boss takes the stage
     layer.classList.add('letterbox');
-    clearTimeout(barTimer);
-    barTimer = setTimeout(() => layer.classList.remove('letterbox'), BOSS_INTRO_MS - LETTERBOX_OUT_MS);
+    clearGameTimer(barTimer);
+    barTimer = setGameTimeout(() => layer.classList.remove('letterbox'), BOSS_INTRO_MS - LETTERBOX_OUT_MS);
   });
-  game.bus.on('bossIntroEnd', () => { clearTimeout(barTimer); layer.classList.remove('letterbox'); });
+  game.bus.on('bossIntroEnd', () => { clearGameTimer(barTimer); layer.classList.remove('letterbox'); });
   return layer;
 }

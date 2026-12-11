@@ -1,3 +1,4 @@
+import { requestGameFrame } from '../core/loop-controller.js';
 import { afterLayout } from './noticelane.js';
 
 const BLOCKERS = [
@@ -46,7 +47,7 @@ export function installOverheadHud(ui) {
     if (e) changed = true;   // a resize, a transition's end, a touch: look again
     if (pending || !changed) return;
     pending = true;
-    if (!afterLayout(measure)) requestAnimationFrame(measure);
+    if (!afterLayout(measure)) requestGameFrame(measure);
   };
 
   ui.game.bus.on('tick', () => schedule());

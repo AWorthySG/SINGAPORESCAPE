@@ -1,4 +1,5 @@
 import { TICK_MS } from '../config.js';
+import { gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { getNpc } from '../data/npcs.js';
 import { bossPracticeTip, knownBossMove, makePracticeDrill, practiceHit, practiceResponse, PRACTICE_BOSS, PRACTICE_RESPONSES, PRACTICE_SIZE, PRACTICE_START } from '../game/bosspractice.js';
 import { heroArtSrc, portraitFor } from '../render/sprites.js';
@@ -88,7 +89,7 @@ export function openBossPractice(ui, id) {
     function steer(x, y) {
       if (!running || x < 0 || y < 0 || x >= PRACTICE_SIZE || y >= PRACTICE_SIZE) return;
       const step = Math.max(Math.abs(position.x - x), Math.abs(position.y - y));
-      const now = performance.now();
+      const now = gameNow();
       if (step !== 1 || now - movedAt < 100) return;
       position = { x, y };
       movedAt = now;
@@ -115,7 +116,7 @@ export function openBossPractice(ui, id) {
       squares = squares.filter((s) => s.delay > elapsed);
       draw();
       if (squares.length) {
-        setTimeout(() => finish(elapsed + 1), TICK_MS);
+        setGameTimeout(() => finish(elapsed + 1), TICK_MS);
       } else {
         running = false;
         start.disabled = select.disabled = false;
@@ -134,7 +135,7 @@ export function openBossPractice(ui, id) {
       status.textContent = 'Move out of the marked tiles before the attack lands.';
       draw();
       board.focus();
-      setTimeout(() => finish(1), TICK_MS);
+      setGameTimeout(() => finish(1), TICK_MS);
     });
     status.textContent = bossPracticeTip(select.value);
     draw();

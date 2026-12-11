@@ -6,6 +6,7 @@ import { updateFirstJourney } from './firstjourney.js';
 import { agilityClipId, getObject, OBJECTS } from '../data/objects.js';   // quest guides read node levels
 import { gatheringSource } from '../data/gatheringLayout.js';
 import { EventBus } from '../core/events.js';
+import { gameNow } from '../core/loop-controller.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP, SKILL_HOURS } from '../data/skillhours.js';
 import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
@@ -19,7 +20,7 @@ import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
-import { installTownAnnexes, installTownDistricts } from './townDistricts.js';
+import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents } from './townResidents.js';
 import { installRegionalHunts } from './regionalHunts.js';
@@ -843,9 +844,9 @@ export class Game {
     installTrainingSites(this);
     installFieldEncounters(this);
     // Natural trees fill the ground left by all the sites, including the
-    // expanded towns and their relocated neighbours and patrols. Last of all
-    // (wildtrees.js), so no site lands anywhere but where it would without them.
+    // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
+    installTownMonuments(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -5360,7 +5361,7 @@ export class Game {
       if (recovered) gi.recovered = true;   // your own arrows, picked back up (_recoverArrows)
       const a = (i / Math.max(1, loot.length)) * Math.PI * 2 + Math.random();
       gi.ox = Math.cos(a) * 9; gi.oy = Math.sin(a) * 5;     // pixel scatter
-      gi.born = performance.now();
+      gi.born = gameNow();
       gi.fromKill = true;
       gi.rarity = rarity;
       gi.lootAt = this.tickCount + lootDelay(rarity);       // rare drops linger so you see the beam
@@ -6003,7 +6004,7 @@ export class Game {
     npc._hzi = ((npc._hzi ?? -1) + 1) % list.length;
     const pattern = list[npc._hzi];
     const squares = this._hazardSquares(pattern, npc, this.playerTile());
-    const now = performance.now();
+    const now = gameNow();
     squares.forEach((sq, i) => {
       const delay = sq.delay ?? (pattern === 'quake' ? 4 : 3);
       this.hazards.push({ ...sq, npc, kind: pattern, sign: i === 0 || sq.r > 0, fireTick: this.tickCount + delay, start: now, dur: delay * TICK_MS });
@@ -6019,7 +6020,7 @@ export class Game {
     const { x, y } = nova ? npc : at;
     this.hazards.push({ cx: x, cy: y, r: move.pattern === 'single' ? 0 : 1, npc, kind: nova ? 'nova' : 'blast',
       monsterMove: move, follow: move.pattern === 'tracking', fireTick: this.tickCount + move.delay,
-      start: performance.now(), dur: move.delay * TICK_MS });
+      start: gameNow(), dur: move.delay * TICK_MS });
     npc.castT = 650;
     npc.castCol = npc.def.color;
     this.bus.emit('sfx', 'ability:windup');
@@ -6199,7 +6200,7 @@ export class Game {
       if (chebyshev(p.x, p.y, h.cx, h.cy) > 15) continue;   // you've left (teleported away)
       // Follow-up blasts (the "chase" pattern) re-aim at you just before they land.
       if (h.follow && !h.aimed && this.tickCount >= h.fireTick - 2) {
-        const t0 = this.playerTile(); h.cx = t0.x; h.cy = t0.y; h.aimed = true; h.start = performance.now(); h.dur = 2 * TICK_MS;
+        const t0 = this.playerTile(); h.cx = t0.x; h.cy = t0.y; h.aimed = true; h.start = gameNow(); h.dur = 2 * TICK_MS;
       }
       if (this.tickCount < h.fireTick) { keep.push(h); continue; }
       this.effects.push({ type: 'blast', x: h.cx * TILE + TILE / 2, y: h.cy * TILE + TILE / 2, r: (h.r + 0.5) * TILE,

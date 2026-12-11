@@ -6,8 +6,9 @@ import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
 import { waveK } from '../game/townlife.js';
-import { buildingSun, isDepthShop } from './streetdepth.js';
+import { buildingSun } from './streetdepth.js';
 import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
+import { gameNow } from '../core/loop-controller.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
 import { TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
@@ -109,7 +110,6 @@ import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { IslandGround } from './island-ground.js';
 import { IslandWater } from './island-water.js';
-import { drawIslandProp } from './island-props.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
@@ -253,13 +253,13 @@ export class Renderer {
     this.depthGuard = new DepthGuard();   // pauses it on a device that truly can't keep up, and tries again later
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
     game.bus?.on('mealready', ({ id, station }) => {
-      this._meal = { img: itemIconImage(id), station, born: performance.now() };
+      this._meal = { img: itemIconImage(id), station, born: gameNow() };
     });
     game.bus?.on('skillpose', (worked) => {
       if (worked?.id !== 'serve' || !worked.target) return;
-      this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: performance.now() + SERVE_RELEASE_MS };
+      this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: gameNow() + SERVE_RELEASE_MS };
     });
-    game.bus?.on('warm-mrt', (tile) => { this._mrtWarm = tile ? { ...tile, until: performance.now() + WARM_MRT_MS } : null; });
+    game.bus?.on('warm-mrt', (tile) => { this._mrtWarm = tile ? { ...tile, until: gameNow() + WARM_MRT_MS } : null; });
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -308,7 +308,8 @@ export class Renderer {
     return true;
   }
 
-  render(timeMs) {
+  // Visual time stops during a pause. The warm-up budget uses actual work time.
+  render(timeMs, frameStart = performance.now()) {
     const { game } = this;
     const W = game.world;
     if (this._ctxMain && this.ctx === this.depth.g) this.ctx = this._ctxMain;   // a frame that failed mid-ground
@@ -481,7 +482,7 @@ export class Renderer {
     else { visObjs.length = 0; for (const o of W.objects) if (!(o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1)) visObjs.push(o); }
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
-    this._drawGroundDecals(ox, oy);
+    this._drawGroundDecals(ox, oy, timeMs);
     this._drawHazards(ox, oy, timeMs, vw, vh, !trim, calm);
     // Tilted, trees and landmarks stand a touch taller than flat (see the drawables loop).
     const riseTree = pj ? 0.05 * pj.tilt : 0, riseMark = pj ? 0.08 * pj.tilt : 0;
@@ -538,7 +539,7 @@ export class Renderer {
       const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy - lf;
       const lit = night > 0.12 && isLightSource(o);
       const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
-      const fade = this.react.alpha(o), upper = tree && !o.depleted;
+      const fade = this.react.alpha(o), upper = (tree && !o.depleted) || type === 'bank';
       const lean = trim || calm ? 0 : this.react.skew(o, timeMs) + this.amb.lean(o, timeMs);
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
@@ -553,24 +554,19 @@ export class Renderer {
           const r = (20 + night * 12) * flick;
           this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
         }
-        // Model stamps share the original art's anchor and draw order.
-        if (!(island && drawIslandProp(ctx, o, cx, cy, fade, buildingLight))) {
-          if (fade < 1) {
-            // See-through while you're behind it, with the tree trunk still in view.
-            ctx.save();
-            ctx.globalAlpha = upper ? 1 : fade;
-            drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
-            ctx.restore();
-          } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean, trim);
+        if (fade < 1 && !upper) {
+          ctx.save();
+          ctx.globalAlpha = fade;
         }
+        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
+        if (fade < 1 && !upper) ctx.restore();
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
         if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);
         if (type === 'hawkstall') {
-          const now = performance.now();
-          if (this._nextServe?.at <= now) { this._servedDish = this._nextServe; this._nextServe = null; }
+          if (this._nextServe?.at <= timeMs) { this._servedDish = this._nextServe; this._nextServe = null; }
           const tray = this._servedDish;
-          if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, now - tray.at, calm)) this._servedDish = null;
+          if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, timeMs - tray.at, calm)) this._servedDish = null;
         }
         if (o.objId === 'home_trophy') drawRecordTrophies(ctx, game, cx, cy);
         if (o.objId === 'bank_booth' && o.x === bank.x && o.y === bank.y) drawHeritageBank(ctx, cx, cy);
@@ -585,17 +581,12 @@ export class Renderer {
       const left = o.x * TILE - TILE, right = (o.x + fw + 1) * TILE, base = (o.y + 1) * TILE;
       if (right < ox || left > ox + vw || base < oy || base - fw * TILE * 1.6 - 2 * TILE > oy + vh) continue;
       const cx = o.x * TILE + fw * TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy, fade = this.react.alpha(o);
-      drawables.push({ sortY: o.y + 0.4, z: 1, rise: riseMark, draw: () => {
-        if (island && drawIslandProp(ctx, o, cx, cy, fade, buildingLight)) return;
-        const shop = isDepthShop(o);
-        if (!shop && fade < 1) { ctx.save(); ctx.globalAlpha = fade; }
-        drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, shop ? fade : 1, buildingLight);
-        if (!shop && fade < 1) ctx.restore();
-      } });
+      drawables.push({ sortY: o.y + 0.4, z: 1, rise: riseMark,
+        draw: () => drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, fade, buildingLight) });
     }
     const meal = this._meal;
     if (meal) {
-      const k = (performance.now() - meal.born) / 1120, { x, y } = meal.station;
+      const k = (timeMs - meal.born) / 1120, { x, y } = meal.station;
       if (k >= 1) this._meal = null;
       else if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
         drawables.push({ sortY: y + .68, z: 3, draw: () => {
@@ -617,15 +608,15 @@ export class Renderer {
       const lf = tileLift(W.relief, g.x, g.y);
       drawables.push({ sortY: g.y - 0.3, z: 0, lift: lf, draw: () => {
         // (Worked out at draw time, after the hero's clip has noted this frame's blow.)
-        if (g.born && !g._fx) {
+        if (g.born != null && !g._fx) {
           // First sight: a drop from a blow still being swung waits for the strike; coins sparkle as they land.
           g._fx = true;
           const clk = strikeClock(game);
           if (clk && Math.abs(g.born - clk.blowAt) < 80 && clk.hitTimes[0] > g.born) g.born = clk.hitTimes[0];
-          dropFx(game, g, g.x * TILE + TILE / 2 + (g.ox || 0), g.y * TILE + TILE * 0.62 + (g.oy || 0), g.born - performance.now());
+          dropFx(game, g, g.x * TILE + TILE / 2 + (g.ox || 0), g.y * TILE + TILE * 0.62 + (g.oy || 0), g.born - timeMs);
         }
         // Fresh drops bounce out of the body in an arc and settle (combatfx.js dropArc).
-        const ms = g.born ? performance.now() - g.born : 1e9;
+        const ms = g.born != null ? timeMs - g.born : 1e9;
         if (ms < 0) return;   // still waiting for the blow that dropped it to land
         const arc = dropArc(ms, this._arc || (this._arc = {}));
         const cx = g.x * TILE + TILE / 2 - ox + (g.ox || 0) * arc.k, cy = g.y * TILE + TILE * 0.62 - oy - lf + (g.oy || 0) * arc.k - arc.h;
@@ -920,16 +911,16 @@ export class Renderer {
     if (pj) applyScreen(ctx, pj);
     this._drawOverheads(ox, oy, visObjs, calm);
     if (pj) applyScreen(ctx, pj);
-    this._drawHurtFlash(svw, svh);
+    this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
-    if (island && !trim && performance.now() - timeMs < 12) {
+    if (island && !trim && performance.now() - frameStart < 12) {
       const action = game.player.action;
       const ferry = action?.type === 'ferry' && action.obj?.destination;
       const next = this._warmMrtTile() || ferry || this._lookAhead()[0];
       if (next) this.island.warm(W, next, vw, vh);
     }
-    this._warmRouteArt(vw, vh, timeMs);
+    this._warmRouteArt(vw, vh, frameStart);
   }
 
   // Fold the region light, sky and weather into one inexpensive flat wash.
@@ -1168,12 +1159,12 @@ export class Renderer {
   }
 
   // Red screen edges when the player takes a hit.
-  _drawHurtFlash(vw, vh) {
+  _drawHurtFlash(vw, vh, timeMs = gameNow()) {
     const { game } = this;
     const movingEffects = motionOK(game);
     // Low-health heartbeat: a soft red edge pulse while below a quarter HP.
     if (game.player.alive && game.player.hp / Math.max(1, game.maxHp()) <= 0.25) {
-      const a = movingEffects ? 0.10 + (Math.sin(performance.now() * 0.005) + 1) * 0.045 : 0.145;
+      const a = movingEffects ? 0.10 + (Math.sin(timeMs * 0.005) + 1) * 0.045 : 0.145;
       this._edgeGlow('beat', 0.38, 0.74, '180,0,0', '170,10,10', +a.toFixed(3), vw, vh);
     }
     const h = game.player.strikeWait > 0 ? 0 : game.player.hurt;   // the screen flash waits for the blow too
@@ -2047,7 +2038,7 @@ export class Renderer {
 
   _warmMrtTile() {
     if (!this._mrtWarm) return null;
-    if (this._mrtWarm.until > performance.now()) return this._mrtWarm;
+    if (this._mrtWarm.until > gameNow()) return this._mrtWarm;
     this._mrtWarm = null;
     return null;
   }
@@ -2059,10 +2050,10 @@ export class Renderer {
 
   /** Load a few painted bodies and objects per frame, through their draw caches.
    *  Inspect a bounded slice of the world population when previewing a far stop. */
-  _warmRouteArt(vw, vh, frameTime) {
+  _warmRouteArt(vw, vh, frameStart) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
-    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || performance.now() - frameTime > (trim ? 20 : 12)) return;
+    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || performance.now() - frameStart > (trim ? 20 : 12)) return;
     const destination = this._warmMrtTile(), points = this._lookAhead();
     const point = destination || points[1] || points[0];
     if (!point) { this._routeArt = null; return; }
@@ -2343,7 +2334,7 @@ export class Renderer {
     this.ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
   }
 
-  _drawGroundDecals(ox, oy) {
+  _drawGroundDecals(ox, oy, timeMs = gameNow()) {
     const { ctx, game } = this;
     // Aiming a skill (dragging off its button): an arrow on the ground the way
     // it's pointed, and a ring on the foe it will go for.
@@ -2426,7 +2417,7 @@ export class Renderer {
       const still = !motionOK(game);
       const emphasis = intent ? Math.max(0, 1 - (game.playMs - intent.at) / 460) : 0;
       const pulse = still ? 1 + (intent ? 0.2 : 0) : intent
-        ? 1.18 + emphasis * 0.24 : 1 + Math.sin(performance.now() * 0.008) * 0.12;
+        ? 1.18 + emphasis * 0.24 : 1 + Math.sin(timeMs * 0.008) * 0.12;
       let cx, cy, rx, col;
       if (hv.npc && hv.npc.alive) {
         const c = hv.npc.renderCenter();
@@ -2452,7 +2443,7 @@ export class Renderer {
     if (p.path.length) {   // a clicked route (joystick steering has no destination)
       const dest = p.path[p.path.length - 1];
       const cx = dest.x * TILE + TILE / 2 - ox, cy = dest.y * TILE + TILE / 2 - oy;
-      const pulse = 4 + Math.sin(performance.now() * 0.012) * 1.5;
+      const pulse = 4 + Math.sin(timeMs * 0.012) * 1.5;
       if (!drawMarker(ctx, 'move-target', cx, cy, 26 + pulse * 2)) {
         ctx.strokeStyle = '#ffe66a'; ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -2467,7 +2458,7 @@ export class Renderer {
     const bt = game.bossTrack && trackInfo(game);
     if (bt && Math.abs(bt.x - p.x) <= 14 && Math.abs(bt.y - p.y) <= 14) {
       const cx = bt.x * TILE + TILE / 2 - ox, cy = bt.y * TILE + TILE * 0.7 - oy - tileLift(game.world?.relief, bt.x, bt.y);
-      const rx = 30 + Math.sin(performance.now() * 0.006) * 3;
+      const rx = 30 + Math.sin(timeMs * 0.006) * 3;
       ctx.strokeStyle = 'rgba(34,48,74,0.55)'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -2649,12 +2640,13 @@ export class Renderer {
 
   _drawOverheads(ox, oy, objs, calm = !motionOK(this.game)) {
     const { ctx, game } = this;
+    const now = this._now ?? gameNow();
     this._pillRes = pillRes(game.camera);
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
     const layout = this._overhead ||= new OverheadLayout();
     layout.begin(pj, vw, vh, game.camera.zoom, game.photoMode ? null : game.overheadHud);
     if (pj) { const sh = game.waves?.active && game.waves.shrine; applyRow(ctx, pj, sh ? sh.y * TILE + 29 - oy : pj.fcy); }
-    drawGateShrine(ctx, game, ox, oy, vw, vh);   // the Endless Gate's shrine: its bar and hit flash
+    drawGateShrine(ctx, game, ox, oy, vw, vh, now);   // the Endless Gate's shrine: its bar and hit flash
     const mode = labelMode(game);
     // Hit numbers go down first, so the names, bars and tags drawn after them
     // always sit on top and stay readable in a crowded fight.
@@ -2729,7 +2721,7 @@ export class Renderer {
           this._place(x, y + yo - 17, 12);
           drawDangerMark(ctx, x, y + yo - 17);
         } else {
-          const py = y + yo - 8 + Math.sin(performance.now() * 0.005) * 1.5;
+          const py = y + yo - 8 + Math.sin(now * 0.005) * 1.5;
           this._place(x, py - 6, 6);
           ctx.font = '900 14px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
           ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3.5; ctx.strokeText('!', x, py);

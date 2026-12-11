@@ -1,6 +1,7 @@
 // Small readouts that change with play: the Auto pills and pause chip, the
 // folded log's loot preview and whether an empty adrenaline bar can hide.
 // The full log opens on request and keeps the background chat.
+import { gameNow } from '../core/loop-controller.js';
 import { setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
@@ -94,7 +95,7 @@ export function lootExcerpt(text, cls) {
   return NAMED_DROP.test(text) ? text : '';
 }
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const now = () => (typeof performance !== 'undefined' ? gameNow() : Date.now());
 
 export class CompactHud {
   constructor(ui, { clock = now } = {}) {

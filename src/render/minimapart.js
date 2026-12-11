@@ -4,6 +4,7 @@
 // terrain is painted once into a one-pixel-per-tile picture, so only these
 // colour lookups and the dots are per-refresh work.
 import { TERRAIN } from '../data/world.js';
+import { requestGameIdle } from '../core/loop-controller.js';
 import { questNpcIds } from './worldlabels.js';
 
 // Each terrain's colour: the average of its painted ground texture
@@ -355,8 +356,7 @@ export function startMapBake(world, W, H, R) {
 /** Run `bake` a band at a time when the page has a spare moment (or at the
  *  latest every so often), then hand the picture to `done`. */
 export function bakeInSpareTime(bake, done) {
-  const later = typeof requestIdleCallback === 'function'
-    ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 200);
+  const later = (fn) => requestGameIdle(fn, { timeout: 1500 });
   const go = () => {
     if (bake.done) return;
     if (bake.step()) done(bake.finish());

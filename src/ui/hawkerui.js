@@ -7,6 +7,7 @@
 //   Menu   what customers can order, level by level: the price, the XP a serve
 //          and the XP an hour with auto-serve.
 // Redraws on the game's 'hawker' event. Does nothing without a DOM.
+import { setGameTimeout } from '../core/loop-controller.js';
 import { getItem } from '../data/items.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
@@ -108,6 +109,6 @@ export function installHawkerUI(ui) {
   ui.bus.on('hawker', () => {
     if (ui.modal?.kind !== 'hawker' || queued) return;
     queued = true;
-    setTimeout(() => { queued = false; if (ui.modal?.kind === 'hawker' && ui.el?.modalBody) { const b = ui.el.modalBody, sc = b.scrollTop; ui.modal.render(b); b.scrollTop = sc; } }, 150);
+    setGameTimeout(() => { queued = false; if (ui.modal?.kind === 'hawker' && ui.el?.modalBody) { const b = ui.el.modalBody, sc = b.scrollTop; ui.modal.render(b); b.scrollTop = sc; } }, 150);
   });
 }

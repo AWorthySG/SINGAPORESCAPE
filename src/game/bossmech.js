@@ -8,6 +8,7 @@
 // Nothing here is saved: a mechanic only lives as long as the fight.
 import { BOSS_MECHANICS } from '../data/bossMechanics.js';
 import { chebyshev } from '../core/utils.js';
+import { gameNow } from '../core/loop-controller.js';
 import { TICK_MS } from '../config.js';
 import { findPath } from '../engine/pathfinding.js';
 import { staggerFoe } from './combat.js';
@@ -144,7 +145,7 @@ const START = {
     game.addHitsplat(n, 0, { text: `Casting ${md.name}!` });
     game.spawnSparkle(n, '#b48aff', 14);
     msg(game, `${n.name} begins casting ${md.name}! Use a skill or a special attack to interrupt it.`);
-    return { until: game.tickCount + ticks, start: performance.now(), dur: ticks * TICK_MS };
+    return { until: game.tickCount + ticks, start: gameNow(), dur: ticks * TICK_MS };
   },
 };
 
@@ -154,7 +155,7 @@ function circleWave(game, boss, previous, relay) {
   if (!safe) return null;
   const hz = { cx: at.x, cy: at.y, r: CIRCLE_R, npc: boss, kind: 'circle', sign: false, mech: true,
     safe: { cx: safe.x, cy: safe.y, r: CIRCLE_SAFE_R },
-    fireTick: game.tickCount + CIRCLE_TICKS, start: performance.now(), dur: CIRCLE_TICKS * TICK_MS };
+    fireTick: game.tickCount + CIRCLE_TICKS, start: gameNow(), dur: CIRCLE_TICKS * TICK_MS };
   game.hazards.push(hz);
   return hz;
 }

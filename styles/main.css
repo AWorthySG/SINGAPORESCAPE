@@ -2270,6 +2270,11 @@ body.boss-on #tip-toast { top: 132px; }
 }
 #wave-hud.hidden { display: none; }
 #game-root:has(#wave-hud:not(.hidden)) #quest-tracker { display: none; }
+
+/* Stop repeating CSS animations, including pseudo elements, alongside the game clock. */
+.game-loop-paused *, .game-loop-paused *::before, .game-loop-paused *::after {
+  animation-play-state: paused !important;
+}
 #wave-hud .wv-title { font-size: var(--fs-cap); font-weight: 900; letter-spacing: .4px; text-transform: uppercase; color: var(--aw-gate); }
 #wave-hud .wv-wave { font-size: var(--fs-lead); font-weight: 900; }
 #wave-hud .wv-tag { font-size: var(--fs-cap); font-weight: 900; color: var(--aw-white); background: var(--aw-accent); border-radius: 999px; padding: 0 6px; vertical-align: 2px; }

@@ -1,3 +1,4 @@
+import { clearGameTimer, gameNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, drawBossLairs } from './bossfinderui.js';
 import { goToBoss } from '../game/bossfinder.js';
@@ -53,7 +54,7 @@ import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/mo
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } from '../data/bossWeapons.js';
 import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
-import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn, now } from '../core/utils.js';
+import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
@@ -374,8 +375,8 @@ export class UI {
     this.el.minimap?.addEventListener('wheel', (e) => {
       if (!e.deltaY) return;
       e.preventDefault();
-      if (performance.now() - (this._mmLastWheel ?? -Infinity) < 175) return;
-      this._mmLastWheel = performance.now();
+      if (gameNow() - (this._mmLastWheel ?? -Infinity) < 175) return;
+      this._mmLastWheel = gameNow();
       const i = (this._mmZoomIndex ?? 1) - Math.sign(e.deltaY);
       this._setMinimapZoom(Math.max(0, Math.min(MINIMAP_ZOOMS.length - 1, i)));
     }, { passive: false });
@@ -603,7 +604,7 @@ export class UI {
       btn.dataset.tipHost = '';
       btn._tipGet = () => this._skillTipHTML(ab);
       btn.addEventListener('mouseenter', (e) => { if (!this._touchUsed) this.showTooltip(e, this._skillTipHTML(ab), btn); });
-      btn.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearTimeout(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
+      btn.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
       btn.addEventListener('mouseleave', () => this._lingerHide());
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
@@ -1135,12 +1136,12 @@ export class UI {
       this._unheld[name] = orig;
       this[name] = (...args) => {
         // A press held for seconds (a slow scroll) doesn't freeze the panel for good.
-        if (pressing && performance.now() - since < 3000) { held.set(name, args); return undefined; }
+        if (pressing && gameNow() - since < 3000) { held.set(name, args); return undefined; }
         return orig.apply(this, args);
       };
     }
     const flush = () => {
-      clearTimeout(timer); timer = 0;
+      clearGameTimer(timer); timer = 0;
       if (!pressing) return;
       pressing = false;
       const jobs = [...held]; held.clear();
@@ -1149,13 +1150,13 @@ export class UI {
     const AREAS = '#sidepanel, #modal-overlay, #chatbox, #tooltip';
     document.addEventListener('pointerdown', (e) => {
       if (!e.target?.closest?.(AREAS)) return;
-      pressing = true; since = performance.now(); clearTimeout(timer); timer = 0;
+      pressing = true; since = gameNow(); clearGameTimer(timer); timer = 0;
     }, true);
     // The click comes after the finger lifts: let it reach its button first
     // (bubble phase, after the button's own handler), then catch up.
-    document.addEventListener('click', () => { if (pressing) setTimeout(flush, 0); });
+    document.addEventListener('click', () => { if (pressing) setGameTimeout(flush, 0); });
     // A press that became a scroll, or a click that never came.
-    const later = () => { if (pressing && !timer) timer = setTimeout(flush, 350); };
+    const later = () => { if (pressing && !timer) timer = setGameTimeout(flush, 350); };
     document.addEventListener('pointerup', later, true);
     document.addEventListener('pointercancel', later, true);
   }
@@ -1295,7 +1296,7 @@ export class UI {
         const folded = panel?.classList.contains('collapsed');
         // A quick second tap (a double tap, or a tap the phone sent twice) on
         // the tab just chosen is not a request to fold the panel again.
-        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const now = typeof performance !== 'undefined' ? gameNow() : Date.now();
         const quick = this._tabTap?.btn === btn && now - this._tabTap.t < 450;
         this._tabTap = { btn, t: now };
         if (!folded && btn.classList.contains('active')) {
@@ -1525,20 +1526,20 @@ export class UI {
     // text is only kept; a check every couple of seconds (and any resize) puts
     // it back in, so it is right as soon as the line can show.
     if (this._hoverHidden) {
-      const wait = this._hoverCheckedAt + HOVER_RECHECK_MS - now();
-      if (wait > 0) { this._hoverTimer ||= setTimeout(() => this._hoverRecheck(), wait); return; }
+      const wait = this._hoverCheckedAt + HOVER_RECHECK_MS - gameNow();
+      if (wait > 0) { this._hoverTimer ||= setGameTimeout(() => this._hoverRecheck(), wait); return; }
     }
     this._hoverRecheck();
   }
 
   /** Draw the kept hover line now, and look again at whether it shows. */
   _hoverRecheck() {
-    clearTimeout(this._hoverTimer);
+    clearGameTimer(this._hoverTimer);
     this._hoverTimer = 0;
     const el = this.el.hover;
     const [verb, target, extra, rank] = this._hoverArgs || [''];
     if (!el) return;
-    this._hoverCheckedAt = now();
+    this._hoverCheckedAt = gameNow();
     if (!verb) { el.innerHTML = ''; return; }   // (an empty line can't tell: it is hidden either way)
     el.innerHTML = escapeHtml(verb) + (rank ? ` ${rankBadgeHTML(rank)}` : '') +
       (target ? ` <span class="target">${escapeHtml(target)}</span>` : '') +
@@ -1547,9 +1548,9 @@ export class UI {
     // check costs nothing), see whether the stylesheets hide the line.
     if (this._hoverCheck || typeof requestAnimationFrame !== 'function' || typeof getComputedStyle !== 'function') return;
     this._hoverCheck = true;
-    requestAnimationFrame(() => setTimeout(() => {
+    requestGameFrame(() => setGameTimeout(() => {
       this._hoverCheck = false;
-      if (el.firstChild) { this._hoverHidden = getComputedStyle(el).display === 'none'; this._hoverCheckedAt = now(); }
+      if (el.firstChild) { this._hoverHidden = getComputedStyle(el).display === 'none'; this._hoverCheckedAt = gameNow(); }
     }, 0));
   }
 
@@ -1671,11 +1672,11 @@ export class UI {
     q.fn = fn;
     if (q.pending) return;
     q.pending = true;
-    const run = () => { q.pending = false; q.last = performance.now(); q.fn(); };
+    const run = () => { q.pending = false; q.last = gameNow(); q.fn(); };
     if (typeof requestAnimationFrame === 'undefined') { run(); return; }
-    const wait = q.last + minMs - performance.now();
-    if (wait > 0) setTimeout(() => requestAnimationFrame(run), wait);
-    else requestAnimationFrame(run);
+    const wait = q.last + minMs - gameNow();
+    if (wait > 0) setGameTimeout(() => requestGameFrame(run), wait);
+    else requestGameFrame(run);
   }
 
   /** Run `fn` once at the end of the current task (a microtask), however many
@@ -1765,7 +1766,7 @@ export class UI {
       this._refreshEquipBestBar();
       this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
+    if (typeof requestAnimationFrame === 'function') requestGameFrame(run); else run();
   }
 
   // Cells are created once per slot (with listeners that read the slot live)
@@ -2237,7 +2238,7 @@ export class UI {
     this._updateEquipBestBar(bar);
     // It pins just under the Bag / Gear switch, which is pinned too: measured
     // after the browser's own layout (next frame), so this forces none.
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+    if (typeof requestAnimationFrame === 'function') requestGameFrame(() => {
       const pb = document.getElementById('panel-body'), st = document.getElementById('panel-subtabs');
       if (!pb || !bar.isConnected) return;
       const pad = parseFloat(getComputedStyle(pb).paddingTop) || 0;
@@ -2271,8 +2272,8 @@ export class UI {
     const result = this._eqBestBar?.querySelector('.eq-best-result');
     if (!result || this.modal || this._panelHidden(result)) return false;
     result.innerHTML = html;
-    clearTimeout(this._equipBestResultTimer);
-    this._equipBestResultTimer = setTimeout(() => { result.textContent = ''; }, 6000);
+    clearGameTimer(this._equipBestResultTimer);
+    this._equipBestResultTimer = setGameTimeout(() => { result.textContent = ''; }, 6000);
     return true;
   }
 
@@ -3228,7 +3229,7 @@ export class UI {
     panel?.addEventListener?.('scroll', () => {
       if (queued || !nav.offsetParent) return;   // only while the Skills list shows
       queued = true;
-      requestAnimationFrame(() => {
+      requestGameFrame(() => {
         queued = false;
         // The last heading above the row's foot; at the very end of the list,
         // the last one in sight (the final group may never reach the top).
@@ -3396,7 +3397,7 @@ export class UI {
         a.href = URL.createObjectURL(new Blob([rep.text], { type: 'text/plain' }));
         a.download = `a-worthy-adventure-report-${String(g.player.name).replace(/[^a-z0-9]+/gi, '_')}.txt`;
         a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        setGameTimeout(() => URL.revokeObjectURL(a.href), 2000);
       });
       btn('Print / PDF', async () => {
         const w = window.open('', '_blank');
@@ -3519,7 +3520,7 @@ export class UI {
     if (typeof document === 'undefined') return;
     let el = this.el.ks;
     if (!el) { el = this.el.ks = document.createElement('div'); el.id = 'ks-card'; document.body.appendChild(el); }
-    clearTimeout(this._ksHide);
+    clearGameTimer(this._ksHide);
     const t = TOPIC_BY_ID[q.topic], sb = SUBJECT_BY_ID[t.subject];
     const order = q.answers.map((_, i) => i).sort(() => Math.random() - 0.5);
     el.style.setProperty('--sc', sb.color);
@@ -3553,8 +3554,8 @@ export class UI {
     fb.innerHTML = `<b>${correct ? 'Interrupted!' : 'The special lands!'}</b> `;
     fb.appendChild(document.createTextNode(q.why));
     el.appendChild(fb);
-    clearTimeout(this._ksHide);
-    this._ksHide = setTimeout(() => { el.className = ''; }, correct ? 2200 : 3800);
+    clearGameTimer(this._ksHide);
+    this._ksHide = setGameTimeout(() => { el.className = ''; }, correct ? 2200 : 3800);
   }
 
   /** A study session: one multiple-choice question at a time from a topic (or
@@ -3928,10 +3929,10 @@ export class UI {
    *  Enter / Space add one each, as for any button. */
   _holdToRepeat(btn, fire) {
     let timer = 0, n = 0, press = null, lastPress = -1e9;
-    const end = () => { clearTimeout(timer); timer = 0; if (press) { press = null; lastPress = performance.now(); } };
+    const end = () => { clearGameTimer(timer); timer = 0; if (press) { press = null; lastPress = gameNow(); } };
     // Repeat only while the press is live and the button is still on screen and usable.
     const live = () => press && !btn.disabled && btn.isConnected && btn.offsetParent !== null;
-    const step = () => { timer = 0; if (!live()) return end(); press.spent = true; if (fire()) timer = setTimeout(step, holdRepeatDelay(n++)); };
+    const step = () => { timer = 0; if (!live()) return end(); press.spent = true; if (fire()) timer = setGameTimeout(step, holdRepeatDelay(n++)); };
     btn.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || btn.disabled) return;
       end(); n = 0;
@@ -3941,7 +3942,7 @@ export class UI {
         // finger could slide away and never leave it. Off-button moves are
         // caught below.
         if (btn.hasPointerCapture?.(e.pointerId)) btn.releasePointerCapture(e.pointerId);
-        timer = setTimeout(step, holdRepeatDelay(n++));
+        timer = setGameTimeout(step, holdRepeatDelay(n++));
       } else {
         e.preventDefault();        // no text selection or focus-scroll on a long press
         step();
@@ -3975,7 +3976,7 @@ export class UI {
     });
     // The click that follows a press is already counted; only a click with no
     // press just before it (a screen reader's, say) adds a point here.
-    btn.addEventListener('click', () => { if (!press && performance.now() - lastPress > 500) fire(); });
+    btn.addEventListener('click', () => { if (!press && gameNow() - lastPress > 500) fire(); });
   }
 
   renderCombatPanel() {
@@ -4246,7 +4247,7 @@ export class UI {
     this.bus.on('tick', () => this._minimalHudTick());
   }
 
-  _now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
+  _now() { return typeof performance !== 'undefined' ? gameNow() : Date.now(); }
 
   _minimalHudTick() {
     const root = this._hudRoot || (this._hudRoot = document.getElementById('game-root'));
@@ -4606,7 +4607,7 @@ export class UI {
         if (this.modal) this.modal.locked = true;   // nothing else to do now but reload
         // An imported character has played before: don't greet it with beginner tips.
         try { localStorage.setItem(TIPS_KEY, JSON.stringify(Object.keys(TIPS))); } catch { /* ignore */ }
-        setTimeout(() => location.reload(), 900);
+        setGameTimeout(() => location.reload(), 900);
       });
       ta.addEventListener('input', () => { msg.textContent = ''; msg.className = 'save-xfer-msg'; });
       const actions = body.querySelector('.save-xfer-actions');
@@ -4950,7 +4951,7 @@ export class UI {
     const t = this.el.tooltip;
     t.innerHTML = html;
     t.classList.remove('hidden');
-    clearTimeout(this._tipLinger);
+    clearGameTimer(this._tipLinger);
     this._tipOwner = owner;
     this.moveTooltip(e);
     if (!this._tipGuard) {
@@ -4972,11 +4973,11 @@ export class UI {
           this.hideTooltip(); return;
         }
         if (ev.type !== 'mousemove') { this.hideTooltip(); return; }
-        if (o && o.isConnected && o.contains(ev.target)) { clearTimeout(this._tipLinger); return; }
+        if (o && o.isConnected && o.contains(ev.target)) { clearGameTimer(this._tipLinger); return; }
         const host = ev.target?.closest?.('[data-tip-host]');
         if (host && o && !o.isConnected && host._tipGet) {   // the item was redrawn under the pointer
           const h = host._tipGet();
-          if (h) { t.innerHTML = h; this._tipOwner = host; clearTimeout(this._tipLinger); return; }
+          if (h) { t.innerHTML = h; this._tipOwner = host; clearGameTimer(this._tipLinger); return; }
         }
         if (host && host !== o) return;   // another item: its own hover shows its tip
         this._lingerHide();
@@ -5010,14 +5011,14 @@ export class UI {
    *  pointer comes back to the item or onto another. */
   _lingerHide() {
     if (this._tipLinger && this._tipLingerArmed) return;
-    clearTimeout(this._tipLinger);
+    clearGameTimer(this._tipLinger);
     this._tipLingerArmed = true;
-    this._tipLinger = setTimeout(() => { this._tipLingerArmed = false; this.hideTooltip(); }, TIP_LINGER_MS);
+    this._tipLinger = setGameTimeout(() => { this._tipLingerArmed = false; this.hideTooltip(); }, TIP_LINGER_MS);
   }
 
   hideTooltip() {
     if (this._cardOpen) return;            // a held-open touch card stays until you tap away
-    clearTimeout(this._tipLinger); this._tipLingerArmed = false;
+    clearGameTimer(this._tipLinger); this._tipLingerArmed = false;
     this._tipOwner = null;
     this.el.tooltip.classList.add('hidden');
   }
@@ -5029,12 +5030,12 @@ export class UI {
     el.dataset.tipHost = '';   // marks it for the tip guard (a redrawn copy keeps the tip)
     el._tipGet = get;
     el.addEventListener('mouseenter', (e) => { if (this._touchUsed) return; const h = get(); if (h) this.showTooltip(e, h, el); });
-    el.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearTimeout(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
+    el.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
     el.addEventListener('mouseleave', () => this._lingerHide());
     let timer = 0, sx = 0, sy = 0, fired = false, touching = false;
     const open = () => {
       if (fired || !el.isConnected) return;   // the item was redrawn away mid-press
-      fired = true; clearTimeout(timer);
+      fired = true; clearGameTimer(timer);
       const h = get();
       if (!h) return;                         // nothing to show (an empty slot)
       this.haptics?.play?.('press');   // (haptics.js: a no-op where phones can't buzz)
@@ -5043,15 +5044,15 @@ export class UI {
     el.addEventListener('touchstart', (e) => {
       this._touchUsed = true; touching = true; fired = false;
       const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
-      clearTimeout(timer);
-      timer = setTimeout(open, 420);
+      clearGameTimer(timer);
+      timer = setGameTimeout(open, 420);
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       const t = e.touches[0];
-      if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clearTimeout(timer);
+      if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clearGameTimer(timer);
     }, { passive: true });
-    el.addEventListener('touchend', (e) => { touching = false; clearTimeout(timer); if (fired) e.preventDefault(); });
-    el.addEventListener('touchcancel', () => { touching = false; clearTimeout(timer); });
+    el.addEventListener('touchend', (e) => { touching = false; clearGameTimer(timer); if (fired) e.preventDefault(); });
+    el.addEventListener('touchcancel', () => { touching = false; clearGameTimer(timer); });
     // Android turns a long press into a right-click: show our card instead of the menu.
     el.addEventListener('contextmenu', (e) => {
       if (!touching) return;
@@ -5131,6 +5132,7 @@ export class UI {
     // sections rise in one after another (motion.js; both only visual).
     if (swap) swapIn(this.el.modalBody, this.game);
     else staggerIn(this.el.modalBody, this.game);
+    this.onWorldViewChange?.();
   }
 
   setModalBack(back, backLabel = '') {
@@ -5211,7 +5213,7 @@ export class UI {
         this.renderCombatPanel();
         spot.show(id, true, true);
         const close = () => { if (this.modal?.kind === 'classpick') this.closeModal(); };
-        if (still) close(); else setTimeout(close, 900);
+        if (still) close(); else setGameTimeout(close, 900);
       };
       const spot = this._classSpotlight(shelf, still, choose);
       const preview = (c, swing = true) => {
@@ -5329,7 +5331,7 @@ export class UI {
         if (still) stage.draw(0);
       }
       if (picked) { go.disabled = true; go.textContent = `${c.name} chosen`; }
-      if (swing && !still) { swingActor(actor, performance.now()); next = performance.now() + 2300; }
+      if (swing && !still) { swingActor(actor, gameNow()); next = gameNow() + 2300; }
     };
     const go = el.querySelector('.class-spot-go');
     go.addEventListener('keydown', (event) => {
@@ -5341,6 +5343,7 @@ export class UI {
 
   closeModal() {
     if (this.modal?.locked) return; // e.g. the starting-style choice — must pick one
+    const wasOpen = !!this.modal;
     // Its scroll is noted first, while the page is still laid out as shown:
     // read after the closing copy went in, it made the browser lay it all out again.
     this.winMem?.leave();
@@ -5361,6 +5364,7 @@ export class UI {
     const opener = this._modalOpener;
     this._modalOpener = null;
     if (opener?.isConnected && !this.cmdSearch?.isOpen?.()) opener.focus({ preventScroll: true });
+    if (wasOpen) this.onWorldViewChange?.();
   }
 
   _refreshModalIfOpen(types) {
@@ -5821,7 +5825,7 @@ export class UI {
   _setMinimapZoom(index) {
     const current = this._mmZoomIndex ?? 1;
     if (index === current) return;
-    const now = performance.now();
+    const now = gameNow();
     const from = this._mmZoomChange ? minimapZoomAt(this._mmZoomChange, now) : MINIMAP_ZOOMS[current];
     const to = MINIMAP_ZOOMS[index];
     this._mmZoomIndex = index;
@@ -5836,7 +5840,7 @@ export class UI {
 
   renderMinimap() {
     // Run at ~7 fps normally. Briefly paint sooner during a zoom.
-    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const now = (typeof performance !== 'undefined' ? gameNow() : Date.now());
     const change = this._mmZoomChange;
     if (this._lastMinimap && now - this._lastMinimap < (change ? 32 : 140)) return;
     this._lastMinimap = now;

@@ -11,6 +11,7 @@
 //
 // Browser only (main.js calls initPhotoMode); the pure helpers below are what
 // the tests drive.
+import { gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { atIslandSite, islandSiteTile, recordIslandPhoto, RUSHED } from '../game/islandlife.js';
 import { activePhotoWalk, photoDusk, recordPhotoStop, rememberPhotoThumbnail } from '../game/photowalk.js';
 import { TILE } from '../config.js';
@@ -201,13 +202,13 @@ export class PhotoMode {
     const { player } = this.game;
     const showPose = this.poseProp && player?.alive && !player.isMoving && !player.target && !player.action
       && !this.game.playerStun && !motionOff(this.game);
-    const revealAt = showPose ? performance.now() + PHOTO_SHUTTER_MS + 75 : 0;
+    const revealAt = showPose ? gameNow() + PHOTO_SHUTTER_MS + 75 : 0;
     const flash = () => {
       if (this.capture !== cv) return;
       this.el.classList.remove('flashing'); void this.el.offsetWidth; this.el.classList.add('flashing');
       this.game.audio?.play?.('pickup');   // a little shutter click
     };
-    if (showPose) setTimeout(flash, PHOTO_SHUTTER_MS); else flash();
+    if (showPose) setGameTimeout(flash, PHOTO_SHUTTER_MS); else flash();
     const reveal = (blob) => {
       if (this.capture !== cv) return;
       this.capture = null;
@@ -232,8 +233,8 @@ export class PhotoMode {
     const done = (blob) => {
       if (this.capture !== cv) return;
       if (!blob) { this.capture = null; return; }
-      const wait = revealAt - performance.now();
-      if (wait > 0 && !motionOff(this.game)) setTimeout(() => reveal(blob), wait);
+      const wait = revealAt - gameNow();
+      if (wait > 0 && !motionOff(this.game)) setGameTimeout(() => reveal(blob), wait);
       else reveal(blob);
     };
     if (cv.toBlob) cv.toBlob(done, 'image/png'); else done(null);

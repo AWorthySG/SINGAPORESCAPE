@@ -13,6 +13,7 @@
 // The DOM side only runs in a browser (main.js and ui.js call it). Everything
 // else here (the camera path, the load counter, the tips, the art slots, the
 // hero drawing) is plain code the tests drive headlessly.
+import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-controller.js';
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
 import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
@@ -292,9 +293,9 @@ function runStages() {
       s._last = now;
       s.draw(s.still ? 0 : now);
     }
-    if (STAGES.size) requestAnimationFrame(tick); else _running = false;
+    if (STAGES.size) requestGameFrame(tick); else _running = false;
   };
-  requestAnimationFrame(tick);
+  requestGameFrame(tick);
 }
 
 /** Prefers reduced motion (the OS setting)? */
@@ -860,8 +861,8 @@ export class TitleScreen {
     const btn = this.splash.querySelector?.('#splash-enter');
     if (this.keyArtActive && !this.still && btn && typeof setTimeout === 'function') {
       this._popping = true;
-      const done = () => { if (!this._popping) return; this._popping = false; clearTimeout(timer); flush(); };
-      const timer = setTimeout(done, ENTER_POP_MS);
+      const done = () => { if (!this._popping) return; this._popping = false; clearGameTimer(timer); flush(); };
+      const timer = setGameTimeout(done, ENTER_POP_MS);
       btn.addEventListener('animationend', done, { once: true });
     } else flush();
   }
@@ -935,7 +936,7 @@ export class TitleScreen {
       // Fade over the preloaded canvas. Resuming the renderer or building the
       // class picker first can block the next paint for longer than the fade.
       const finish = () => {
-        clearTimeout(fallback);
+        clearGameTimer(fallback);
         s.removeEventListener('transitionend', faded);
         handBack();
         hide();
@@ -944,17 +945,17 @@ export class TitleScreen {
       const faded = (event) => {
         if (event.target === s && event.propertyName === 'opacity') finish();
       };
-      const fallback = setTimeout(finish, 550);
+      const fallback = setGameTimeout(finish, 550);
       s.addEventListener('transitionend', faded);
       s.classList.add('leaving');
       return;
     }
     if (this.el.fade) { this.el.fade.style.transition = 'opacity .26s ease'; this.el.fade.style.opacity = '1'; }
-    setTimeout(() => {
+    setGameTimeout(() => {
       handBack();
       enter();
       s.classList.add('leaving');
-      setTimeout(hide, 560);
+      setGameTimeout(hide, 560);
     }, 280);
   }
 }

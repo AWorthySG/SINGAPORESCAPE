@@ -1,3 +1,5 @@
+import { setGameTimeout } from '../core/loop-controller.js';
+
 // Mouse / touch / keyboard input. Reports screen-space coordinates; the game
 // translates those into world/UI interactions.
 export class Input {
@@ -79,15 +81,15 @@ export function guardPageShift(win = globalThis.window) {
       if (vv && vv.scale > 1.01 && meta) {
         const c = meta.getAttribute('content');
         meta.setAttribute('content', c.replace(/maximum-scale=[\d.]+/, 'maximum-scale=1.01'));
-        setTimeout(() => meta.setAttribute('content', c), 50);
+        setGameTimeout(() => meta.setAttribute('content', c), 50);
       }
     } finally { busy = false; }
   };
-  doc.addEventListener('focusout', () => setTimeout(reset, 80), true);   // the keyboard has closed (unless focus moved to another box)
+  doc.addEventListener('focusout', () => setGameTimeout(reset, 80), true);   // the keyboard has closed (unless focus moved to another box)
   win.addEventListener('scroll', reset, { passive: true });
-  win.visualViewport?.addEventListener?.('resize', () => setTimeout(reset, 80));
-  win.visualViewport?.addEventListener?.('scroll', () => setTimeout(reset, 80));
-  win.addEventListener('orientationchange', () => setTimeout(reset, 300));
+  win.visualViewport?.addEventListener?.('resize', () => setGameTimeout(reset, 80));
+  win.visualViewport?.addEventListener?.('scroll', () => setGameTimeout(reset, 80));
+  win.addEventListener('orientationchange', () => setGameTimeout(reset, 300));
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) reset(); });
   return reset;
 }

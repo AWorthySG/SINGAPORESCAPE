@@ -5,6 +5,7 @@
 // pill that shows your standing as you walk into a region. ui.js only calls
 // installReputationUI; regionsPanelHTML returns a plain string so the tests
 // can render it headlessly.
+import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { REP_REGIONS, repPoints, rankFor, repProgress, rankPerkText, repTitleText, setRepTitle } from '../game/reputation.js';
 import { consequencesIn } from '../game/consequences.js';
 import { badgeKey } from '../render/fxart.js';
@@ -106,7 +107,7 @@ export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
     pill.style.setProperty('--rk', r.colour);
     pill.innerHTML = `<img src="${badgeSrc(name)}" alt=""><span><b>${esc(name)}</b> &middot; ${esc(r.name)}</span>`;
     pill.classList.remove('hidden', 'out');
-    clearTimeout(timer);
-    timer = setTimeout(() => { pill.classList.add('out'); timer = setTimeout(() => pill.classList.add('hidden'), 400); }, 3600);
+    clearGameTimer(timer);
+    timer = setGameTimeout(() => { pill.classList.add('out'); timer = setGameTimeout(() => pill.classList.add('hidden'), 400); }, 3600);
   };
 }

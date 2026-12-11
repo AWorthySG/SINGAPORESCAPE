@@ -10,6 +10,7 @@ import { isUnderwater } from './audio/spatial.js';
 import { isTownZone } from './audio/ambience.js';
 import { bossBarOpponent } from './ui/bossbar.js';
 import { now } from './core/utils.js';
+import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
 import { saveGame, watchForImports } from './game/save.js';
 import { handsOn } from './game/playbalance.js';
@@ -28,6 +29,7 @@ import { clearNamePillCache } from './render/namepill.js';
 const VIEW_TILES = 15;        // tiles shown across the shorter side of the screen, at most
 const VIEW_TILES_LONG = 24;   // ...and along the longer side
 
+const MENU_UPDATE_MS = 50;    // keep simulation time moving behind quiet menus
 const canvas = document.getElementById('game-canvas');
 // Opaque context: the world covers the whole canvas, so the browser can skip
 // alpha-blending it against the page every frame.
@@ -42,6 +44,11 @@ if (forwardToNewHome()) await new Promise(() => {});
 // Installable as an app, and playable offline once loaded (see pwa.js, sw.js).
 initPwa();
 
+const loop = new LoopController();
+useLoopController(loop);
+loop.start();
+if (!loop.active) await loop.whenActive();
+
 // The title screen and its loading bar (title.js): it counts every picture the
 // game asks for from here on, so it has to start before the game is built.
 let lowGfx = false;
@@ -53,6 +60,7 @@ title.warm();
 // Signed in: settle the cloud save first (a newer one from another device loads
 // straight in). Gives up after a couple of seconds offline (see cloud.js).
 await cloud().boot();
+if (!loop.active) await loop.whenActive();
 
 const game = new Game({ layout: 'singapore' });
 // Graphics quality: "low" renders at 1x and trims particles, for older phones.
@@ -105,8 +113,8 @@ game.audio.moodSource = (out) => {
 };
 // Web Audio needs a user gesture to start; unlock on the first interaction.
 const unlockAudio = () => game.audio.unlock();
-window.addEventListener('pointerdown', unlockAudio, { once: true });
-window.addEventListener('keydown', unlockAudio, { once: true });
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
 
 // Settings > Show performance (ui/perfhud.js): a small readout of frame times
 // and what fills each frame, for a screenshot of what is slow on a phone. Off
@@ -136,10 +144,10 @@ ui.init();
 // Let play start on time and repaint the cached labels once Nunito is ready.
 const hudFont = '900 12px Nunito';
 if (document.fonts && !document.fonts.check(hudFont)) {
-  document.fonts.load(hudFont).then(() => {
+  document.fonts.load(hudFont).then(() => requestGameFrame(() => {
     clearNamePillCache();
     ui.refreshCanvasFonts();
-  }).catch(() => {});
+  })).catch(() => {});
 }
 game.start();
 ui.startStarterHud();
@@ -151,7 +159,9 @@ title.later(preloadFx);
 // near or to make its entrance; the frame loop looks once a tick until then.
 let bossFxTick = -1;
 // Accounts: background cloud uploads, the Account button on the title, the cloud toast.
-cloud().attach(game);
+const cloudSync = cloud();
+cloudSync.setPaused(!loop.active);
+cloudSync.attach(game);
 import('./ui/accountui.js').then((m) => m.initAccountUi(document.getElementById('splash'))).catch(() => {});
 // Postcard mode: the camera button that frames the view as a shareable postcard.
 import('./ui/photomode.js').then((m) => m.initPhotoMode(game, canvas)).catch(() => {});
@@ -189,59 +199,91 @@ const wantsDepthView = () => !game.lowFx && game.depthView !== false && !game.de
 game.fxTrim = governor.setDepthView(wantsDepthView());
 
 // Resize handling with device-pixel-ratio scaling for crisp rendering, within
-// a pixel budget (resolution.js). `autoScale` adapts if frames keep running
-// slow, and a phone or tablet also comes down a step while the decoration is
-// trimmed (`touchTrim`).
-const touchScreen = (() => { try { return !!window.matchMedia?.('(pointer: coarse)').matches; } catch { return false; } })();
-let autoScale = governor.scale, touchTrim = touchScreen && game.fxTrim;
+// a pixel budget (resolution.js). `autoScale` adapts if frames keep running slow.
+let autoScale = governor.scale;
 let sceneNeedsRedraw = true;
+let viewportChanged = false;
+function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
 function resize() {
+  viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, touch: touchScreen, trimmed: touchTrim, scale: autoScale });
+  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  sceneNeedsRedraw = true;
+  redraw();
   // Zoom the world in so it never looks far away: at most VIEW_TILES tiles across
   // the shorter side and VIEW_TILES_LONG along the longer one.
   const zoom = Math.max(1, Math.min(2.2, Math.max(Math.min(w, h) / (VIEW_TILES * TILE), Math.max(w, h) / (VIEW_TILES_LONG * TILE))));
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
   game.camera.resize(w, h, zoom, dpr);
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { viewportChanged = true; redraw(); });
 resize();
 
-// Main loop.
-let last = now(), playFrom = -1;
-function frame() {
+// An open menu can show a still backdrop unless an action, fight or route
+// is still in progress. Its controls and previews have their own demand frames.
+function wantsWorldFrame() {
+  if (title.active) return !title.ready || !title.worldHidden || title.enterPopping || title.leaving;
+  if (game.story.scene?.paused) return false;
+  if (!ui.modal || game.photoMode) return true;
+  const player = game.player;
+  return !!(player.action || player.isMoving || player.path?.length || player.stick ||
+    game.autoBattle || game.autoQuest || game._autoLife || game.waves.active || game.story.scene || game._inCombat());
+}
+
+let lastUpdate = null;
+let menuUpdate = null;
+function updateWorld(time) {
+  const dt = lastUpdate == null ? 0 : Math.min(MAX_FRAME_DELTA_MS, Math.max(0, time - lastUpdate));
+  lastUpdate = time;
+  game.update(dt);
+  if (!title.active) game.playMs = (game.playMs || 0) + dt;
+}
+ui.onWorldViewChange = () => {
+  if (ui.modal && menuUpdate == null) {
+    menuUpdate = setGameInterval(() => {
+      if (title.active || game.story.scene?.paused || wantsWorldFrame()) return;
+      updateWorld(gameNow());
+      if (wantsWorldFrame()) redraw();
+    }, MENU_UPDATE_MS);
+  } else if (!ui.modal && menuUpdate != null) {
+    clearGameTimer(menuUpdate);
+    menuUpdate = null;
+  }
+  redraw();
+};
+game.bus.on('storyscene', redraw);
+
+let playFrom = -1;
+function frame(gameTime, dt, elapsed) {
   const t = now();
-  const elapsed = t - last;
-  last = t;
-  const dt = Math.min(elapsed, 250); // avoid huge catch-up after a tab switch
+  const animated = wantsWorldFrame();
   // Only frames of play count toward the trim and the resolution, and not the
   // first few seconds of it (governor.js judgeFrames): the title's loading and
   // the first area being made ready run slow on any phone, and a phone judged
   // by them started play at a lower resolution it didn't need.
-  if (title.active) playFrom = -1; else if (playFrom < 0) playFrom = t;
-  const judge = !document.hidden && judgeFrames(playFrom >= 0, t - playFrom);
+  if (title.active || !animated) playFrom = -1; else if (playFrom < 0) playFrom = gameTime;
+  const judge = judgeFrames(playFrom >= 0, gameTime - playFrom);
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
   try {
     game.fxTrim = governor.setDepthView(wantsDepthView());
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
-    if (autoScale !== governor.scale || touchTrim !== (touchScreen && !!game.fxTrim)) {
-      autoScale = governor.scale; touchTrim = touchScreen && !!game.fxTrim; resize();
+    if (viewportChanged || autoScale !== governor.scale) {
+      autoScale = governor.scale;
+      resize();
     }
     // Settings > Show performance times the update and the drawing (perfhud.js);
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
-    game.update(dt);
+    if (animated) updateWorld(gameTime);
+    else if (title.active || game.story.scene?.paused) lastUpdate = null;
     const p1 = ph ? now() : 0;
-    if (!title.active) game.playMs = (game.playMs || 0) + dt;   // time played (saved; shown when choosing a cloud save)
     const loadingTitle = title.active && !title.ready;
-    title.frame(dt);   // on the title: tours the camera, runs the loading bar
+    if (animated) title.frame(dt);   // on the title: tours the camera, runs the loading bar
     const p2 = ph ? now() : 0;
     // The frame the loading ends shows the Enter button: when the painted
     // title covers the world, the last loading view is drawn once the button
@@ -255,7 +297,7 @@ function frame() {
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
     else if (!holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
-      renderer.render(t);
+      renderer.render(gameTime, t);
       sceneNeedsRedraw = false;
     }
     const p3 = ph ? now() : 0;
@@ -266,20 +308,31 @@ function frame() {
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
     if (judge) game.fxTrim = governor.frame(now() - t, t, elapsed);
-    ph?.frame(t, p1 - p0, p3 - p2);   // last, so the readout's own work isn't timed as the frame's
+    if (animated) ph?.frame(t, p1 - p0, p3 - p2);   // last, so the readout's own work isn't timed as the frame's
   } catch (err) {
     if (!frameErrorLogged) { frameErrorLogged = true; console.error('Frame error (the game keeps running):', err); }
   }
-  requestAnimationFrame(frame);
 }
 let frameErrorLogged = false;
-requestAnimationFrame(frame);
-
-// Save when the tab is hidden or closed, so nothing since the last autosave
-// (up to ~30s) is lost. Phones often kill a background tab without warning.
-const saveOnLeave = () => { if (!game.pendingStyleChoice) saveGame(game); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { governor.pause(); saveOnLeave(); } });
-window.addEventListener('pagehide', saveOnLeave);
+// Flush progress once on sleep, local first so the cloud upload reads the
+// current save. Simulation and audio wake from the same lifecycle event.
+loop.onPause = () => {
+  game.audio.setPaused(true);
+  cloudSync.setPaused(true);
+  governor.pause();
+  if (!game.pendingStyleChoice) { saveGame(game); cloudSync.flushOnLeave(); }
+};
+loop.onResume = () => {
+  game.audio.setPaused(false);
+  cloudSync.setPaused(false);
+  playFrom = -1;
+  lastUpdate = null;
+  renderer._lastT = 0;
+  redraw();
+};
+loop.onFrame = frame;
+loop.wantsFrame = wantsWorldFrame;
+loop.invalidate();
 // A save imported in another tab: this tab's game would autosave the old
 // character back over it, so it stops saving and asks for a reload.
 watchForImports(() => ui.showSaveReplacedElsewhere());
@@ -295,9 +348,10 @@ function hideSplash() {
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
     else showResumeNotice(ui);
   });
+  redraw();
 }
 splashEnter && splashEnter.addEventListener('click', hideSplash);
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
 // Expose for debugging in the console.
-window.SS = { game, ui, renderer, movepad, title };
+window.SS = { game, ui, renderer, movepad, title, loop };

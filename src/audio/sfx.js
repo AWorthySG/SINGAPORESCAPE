@@ -71,6 +71,8 @@ export class Sfx {
   constructor(bus) {
     this.bus = bus;
     this.ctx = null;
+    this._paused = false;
+    this._musicTimer = this._ambTimer = null;
     this.master = null;
     this.musicGain = null;
     this.sfxGain = null;           // every sound effect goes through this, so its own slider sets them all
@@ -107,6 +109,7 @@ export class Sfx {
     // and on auto battle, where a new hero levels up almost every second, the
     // chime comes at most once every LEVEL_GAP_AUTO seconds so it stays a treat.
     bus.on('levelup', () => {
+      if (this._paused) return;
       const now = this.ctx?.currentTime ?? 0;
       const gap = this.autoSource?.() ? LEVEL_GAP_AUTO : 0.25;
       if (this.ctx && now - (this._lastLevel ?? -1) < gap) return;
@@ -120,9 +123,9 @@ export class Sfx {
     // The music's moments (adaptiveMusic.js): a blow starts the fight layers
     // at once, a boss falling ends a boss fight with a sting, and a finished
     // quest gets a short sting of its own with the tune dipped beneath it.
-    bus.on('hit', () => { if (this.mood) noteFight(this.mood.state, this.ctx.currentTime); });
+    bus.on('hit', () => { if (!this._paused && this.mood) noteFight(this.mood.state, this.ctx.currentTime); });
     bus.on('kill', (k) => {
-      if (k?.boss && this.mood && noteBossDown(this.mood.state, this.ctx.currentTime)) this._sting('victory', 2.2);
+      if (!this._paused && k?.boss && this.mood && noteBossDown(this.mood.state, this.ctx.currentTime)) this._sting('victory', 2.2);
     });
     bus.on('chat', (m) => { if (this.mood && /^Quest complete\b/.test(m?.text || '')) this._sting('quest', 1.6); });
     // A boss's entrance (game/cinematics.js) gets a sting of its own under the
@@ -143,7 +146,8 @@ export class Sfx {
 
   /** Create / resume the AudioContext — must be called from a user gesture. */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+    if (this._paused) return;
+    if (this.ctx) return this._resumeAudio();
     const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
     if (!AC) return;
     try {
@@ -160,7 +164,47 @@ export class Sfx {
       this._buildSpace();
       this._startMusic();
       this._startAmbience();
+      this._resumeAudio();
     } catch { this.ctx = null; }
+  }
+
+  /** Pause the sound graph and its schedulers until the page is active again. */
+  setPaused(paused) {
+    if (paused === this._paused) return;
+    this._paused = paused;
+    // Queue the resume even if the browser has not yet reported the suspend.
+    // Visibility can change twice before the audio thread sees either request.
+    if (!paused) return this._resumeAudio(true);
+    if (this._musicTimer !== null) clearInterval(this._musicTimer);
+    if (this._ambTimer !== null) clearInterval(this._ambTimer);
+    this._musicTimer = this._ambTimer = null;
+    if (this.ctx?.state === 'closed') return;
+    const suspension = this.ctx?.suspend?.();
+    return suspension?.catch(() => {});
+  }
+
+  _resumeAudio(force = false) {
+    const ctx = this.ctx;
+    if (!ctx || this._paused || ctx.state === 'closed') return;
+    if (!force && ctx.state === 'running') { this._startAudioTimers(); return; }
+    const resume = ctx.resume?.();
+    if (!resume) { this._startAudioTimers(); return; }
+    return resume.then(() => {
+      if (this.ctx === ctx) this._startAudioTimers();
+    }).catch(() => {});   // a later user gesture can retry if the browser requires one
+  }
+
+  _startAudioTimers() {
+    if (this._paused || !this.ctx) return;
+    if (this.music && this._musicTimer === null) {
+      this._musicTick();
+      this._musicTimer = setInterval(() => this._musicTick(), MUSIC_UPDATE_MS);
+    }
+    if (this.amb && this._ambTimer === null) {
+      // The beds glide between levels on their own.
+      this._ambTick();
+      this._ambTimer = setInterval(() => this._ambTick(), 1000);
+    }
   }
 
   // ---------------- A sense of place (see spatial.js) ----------------
@@ -262,12 +306,10 @@ export class Sfx {
   _startAmbience() {
     if (!this.ctx || this.amb) return;
     try { this.amb = new AmbienceBed(this.ctx, this.ambIn || this.master, () => this._random()); } catch { this.amb = null; return; }
-    // Once a second is plenty: the beds glide between levels on their own.
-    this._ambTick();
-    setInterval(() => this._ambTick(), 1000);
   }
 
   _ambTick() {
+    if (this._paused) return;
     const src = this.amb && this.ambienceSource && this.ambienceSource();
     if (!src) return;
     this.amb.set(ambienceMix(src.zone, src.night), this.ambienceOn ? 1 : 0);
@@ -286,13 +328,12 @@ export class Sfx {
     if (!this.ctx || this.music) return;
     try { this.mood = new MoodLayers(this.ctx, this.musicGain, () => this._random()); } catch { this.mood = null; }
     this.music = new RegionMusic(this.ctx, this.mood?.input || this.musicGain, musicTheme);
-    this._musicTick();
-    setInterval(() => this._musicTick(), MUSIC_UPDATE_MS);
   }
 
   _musicTick() {
+    if (this._paused || this.ctx?.state !== 'running') return;
     this._spaceTick();   // the echo and muffle follow you at the music's pace
-    if (this.ctx?.state !== 'running' || !this.musicSource) return;
+    if (!this.musicSource) return;
     const audible = this.musicOn && !this.muted && this.volume > 0 && this.musicVolume > 0;
     this.music.update(this.musicSource(), audible);
     if (!this.mood || !this.moodSource) return;
@@ -305,7 +346,7 @@ export class Sfx {
 
   /** A short sting in the current tune's key, with the tune dipped beneath it. */
   _sting(kind, duck) {
-    if (!this.mood || this.muted || !this.musicOn || this.ctx?.state !== 'running') return;
+    if (this._paused || !this.mood || this.muted || !this.musicOn || this.ctx?.state !== 'running') return;
     noteDuck(this.mood.state, this.ctx.currentTime, duck);
     try { this.mood.sting(kind, this.music?.active?.score, 0.12); } catch { /* no sting */ }
   }
@@ -354,7 +395,7 @@ export class Sfx {
 
   /** Strike a key on the existing, gesture-unlocked audio context. */
   playPiano(midi, durationSeconds) {
-    if (!isPianoKey(midi) || !this.ctx || !this.sfxGain || this.muted || this.volume <= 0 || this.sfxVolume <= 0) return false;
+    if (this._paused || !isPianoKey(midi) || !this.ctx || !this.sfxGain || this.muted || this.volume <= 0 || this.sfxVolume <= 0) return false;
     if (this.ctx.state !== 'running') {
       if (this.ctx.state !== 'suspended' || typeof navigator === 'undefined' || !navigator.userActivation?.isActive) return false;
       this.unlock(); // A real key or tap can resume the context and schedule its first note together.
@@ -489,7 +530,8 @@ export class Sfx {
   /** Make a sound. `at` (optional) is where in the world it comes from (tile
    *  x and y, e.g. the monster struck): it then pans and fades with distance. */
   play(name, at = null) {
-    if (!this.ctx || this.muted || typeof name !== 'string') return;
+    if (this._paused || !this.ctx || this.muted || typeof name !== 'string') return;
+    if (this.ctx.state && this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const [family, detail, element] = name.split(':');
     let kind = family;

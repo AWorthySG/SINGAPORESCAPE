@@ -4,6 +4,7 @@
 // phone it sits top-left under the objectives, beside the minimap. The queue
 // itself is in notices.js; this draws it. Headless (the tests) it keeps the
 // queue and draws nothing.
+import { requestGameFrame, setGameTimeout, clearGameTimer, gameNow } from '../core/loop-controller.js';
 import { NoticeQueue } from './notices.js';
 import { glyphArtHTML, playIconHTML } from '../render/icons.js';
 import { motionOff, bump } from './motion.js';
@@ -23,8 +24,6 @@ export function laneTtl(item, waiting) {
   return Math.min(item.ttl, item.kind === 'celebration' || item.kind === 'boss-warning' ? 4300 : LANE_CYCLE_MS);
 }
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-
 // A ResizeObserver reports a newly observed element once, at the browser's
 // next rendering step: after style and layout, before paint, the one moment
 // reading boxes costs nothing. Observing the root element (always laid out,
@@ -32,7 +31,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 let layoutRO = null, layoutJobs = [], layoutRunning = false, layoutTimer = 0;
 function runLayoutJobs() {
   layoutRO.disconnect();
-  clearTimeout(layoutTimer);
+  clearGameTimer(layoutTimer);
   const jobs = layoutJobs;
   layoutJobs = [];
   layoutRunning = true;
@@ -40,14 +39,14 @@ function runLayoutJobs() {
   layoutRunning = false;
   // Asked again meanwhile: wait for the next frame (observing inside the
   // observer's own callback would only be reported as a loop it can't finish).
-  if (layoutJobs.length) requestAnimationFrame(armLayout);
+  if (layoutJobs.length) requestGameFrame(armLayout);
 }
 function armLayout() {
   layoutRO.observe(document.documentElement);
   // A browser that never answered would leave the lane where it was for good:
   // after a second the jobs run anyway, as they used to (measuring there and then).
-  clearTimeout(layoutTimer);
-  layoutTimer = setTimeout(() => { if (layoutJobs.length && !layoutRunning) runLayoutJobs(); }, 1000);
+  clearGameTimer(layoutTimer);
+  layoutTimer = setGameTimeout(() => { if (layoutJobs.length && !layoutRunning) runLayoutJobs(); }, 1000);
   layoutTimer?.unref?.();   // (headless, the tests: never keeps Node waiting)
 }
 /** Run `fn` after the browser's next layout. False when there is no
@@ -92,14 +91,14 @@ export class NoticeLane {
     if (typeof requestAnimationFrame !== 'function') { this.render(); return; }
     if (this._renderQueued) return;
     this._renderQueued = true;
-    requestAnimationFrame(() => { this._renderQueued = false; this.render(); });
+    requestGameFrame(() => { this._renderQueued = false; this.render(); });
   }
 
   has(kind) { return this.queue.has(kind); }
   setWarning(active) {
     if (this.queue.setWarning(active, this.clock())) this.renderSoon();
   }
-  clock() { return this._pausedAt ?? now(); }
+  clock() { return this._pausedAt ?? gameNow(); }
   dismiss(id) { if (this.queue.dismiss(id, this.clock())) this.render(); }
   dismissTag(tag) { if (this.queue.dismissTag(tag, this.clock())) this.render(); }
   dismissKind(kind) { if (this.queue.dismissKind(kind, this.clock())) this.render(); }
@@ -112,7 +111,7 @@ export class NoticeLane {
     // A tap on a card puts it away; the tip's own buttons do their own thing.
     el.addEventListener('click', (e) => {
       if (e.target.closest?.('.nl-more')) {   // "+N": open or fold the waiting list
-        this.listOpen = !this.listOpen; this._listAt = now(); this._sig = ''; this.render();
+        this.listOpen = !this.listOpen; this._listAt = gameNow(); this._sig = ''; this.render();
         return;
       }
       const card = e.target.closest?.('.nl-card');
@@ -129,7 +128,7 @@ export class NoticeLane {
   }
 
   render() {
-    clearTimeout(this._timer);
+    clearGameTimer(this._timer);
     this._timer = 0;
     const t = this.clock();
     this.queue.tick(t);
@@ -158,7 +157,7 @@ export class NoticeLane {
     if (this.listOpen) next = Math.min(next ?? Infinity, this._listAt + LANE_LIST_MS + 10);
     if (next === Infinity) next = null;
     if (this._pausedAt == null && next != null && typeof setTimeout === 'function') {
-      this._timer = setTimeout(() => this.render(), Math.max(50, next - t + 20));
+      this._timer = setGameTimeout(() => this.render(), Math.max(50, next - t + 20));
     }
   }
 
@@ -181,7 +180,7 @@ export class NoticeLane {
       el.appendChild(old);
       const done = () => old.remove();
       old.addEventListener('animationend', done, { once: true });
-      setTimeout(done, 400);
+      setGameTimeout(done, 400);
     }
   }
 
@@ -196,7 +195,7 @@ export class NoticeLane {
     if (afterLayout(() => { this._placeQueued = false; this.place(); })) { this._placeQueued = true; return; }
     if (typeof requestAnimationFrame !== 'function') { this.place(); return; }
     this._placeQueued = true;
-    requestAnimationFrame(() => { this._placeQueued = false; this.place(); });
+    requestGameFrame(() => { this._placeQueued = false; this.place(); });
   }
 
   /** Keep the lane in its spot as the strip above it changes. */
@@ -212,13 +211,13 @@ export class NoticeLane {
     const at = fitLane(b, vw, vh, preferred, Math.max(42, el.offsetHeight));
     if (!at) {
       if (this.listOpen) { this.listOpen = false; this.render(); }
-      if (this._pausedAt == null) this._pausedAt = now();
-      clearTimeout(this._timer);
+      if (this._pausedAt == null) this._pausedAt = gameNow();
+      clearGameTimer(this._timer);
       el.classList.add('covered');
       return;
     }
     if (this._pausedAt != null) {
-      const elapsed = now() - this._pausedAt;
+      const elapsed = gameNow() - this._pausedAt;
       for (const item of this.queue.visible()) item.shownAt += elapsed;
       this._pausedAt = null;
       el.classList.remove('covered');
