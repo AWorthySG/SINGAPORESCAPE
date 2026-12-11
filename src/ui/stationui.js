@@ -201,6 +201,12 @@ function openStation(ui, object, options, restore) {
     const openSource = (id, trigger) => mountItemSourcePanel(ui, body, id, { backLabel: title, trigger, returnTask: recipeReturn(trigger) });
     const toolbar = document.createElement('div');
     toolbar.className = 'recipe-toolbar';
+    if (mode === 'craft' || mode === 'smith') {
+      const quality = document.createElement('p');
+      quality.className = 'modal-hint';
+      quality.textContent = 'Levels above a recipe’s requirement improve your gear quality rolls. Use Improve quality in the pack menu to raise a piece one tier with materials.';
+      root.append(quality);
+    }
     const list = document.createElement('div');
     list.className = 'recipe-groups';
     const message = document.createElement('p');

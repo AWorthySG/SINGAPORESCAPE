@@ -4,6 +4,7 @@ import { TILE } from '../config.js';
 import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { drawObjectSprite, drawWorldPicture, worldArtMax } from './sprites.js';
+import { drawTownErrandScene } from './townerrand-art.js';
 
 const VISTAS = [
   // Transit Road flats and the entrance to Rain-Tree Verge.
@@ -31,6 +32,40 @@ const VISTAS = [
 ];
 
 const byWorld = new WeakMap();
+
+// Keep the little repairs beside the existing courtyard furnishings. Alternate
+// tiles cover legacy layouts or an authored prop omitted by town placement.
+const ERRAND_SCENES = [
+  { scene: 'jetty-chest', quest: 'town_ubin_jetty_hinge', region: 'Pulau Ubin',
+    spots: [[201, 52], [198, 54], [203, 53]], art: 'obj-home_chest', before: true },
+  { scene: 'garden-tea', quest: 'town_transit_garden_break', region: 'Transit Road, Nee Soon Camp',
+    spots: [[434, 158], [432, 158], [435, 162]], art: 'obj-bay_bench', mount: 'bay_bench' },
+  { scene: 'jetty-bench', quest: 'town_ubin_jetty_bench', region: 'Pulau Ubin',
+    spots: [[206, 50], [207, 53], [204, 54]], art: 'obj-bay_bench', mount: 'bay_bench' },
+];
+
+function placeErrandScenes(world, npcs) {
+  const props = [];
+  for (const spec of ERRAND_SCENES) {
+    for (const [x, y] of spec.spots) {
+      const at = world.authoredTile?.({ x, y }) || { x, y };
+      if (world.zoneAt?.(at.x, at.y)?.name !== spec.region) continue;
+      const mount = world.objectAt?.(at.x, at.y) || null;
+      if (mount) {
+        if (mount.objId !== spec.mount) continue;
+      } else {
+        const ground = world.terrainAt(at.x, at.y);
+        if (ground === TERRAIN.WATER || ground === TERRAIN.PATH || world.isBlocked?.(at.x, at.y)) continue;
+        if (npcs.some((n) => (n.spawnX === at.x && n.spawnY === at.y) || (n.x === at.x && n.y === at.y))) continue;
+        if (world.stations?.some((s) => Math.max(Math.abs(at.x - s.x), Math.abs(at.y - s.y)) < 2)) continue;
+      }
+      const prop = { ...at, scene: spec.scene, art: spec.art, foot: 15, span: 1, above: 1, mounted: mount };
+      props.push({ quest: spec.quest, mount, before: spec.before ? prop : null, after: { ...prop, complete: true } });
+      break;
+    }
+  }
+  return props;
+}
 
 // The authored tile identifies a particular view inside its region. On the
 // live map, a nearby opening on the same bank can take the art instead.
@@ -173,7 +208,7 @@ export function districtSceneryTiles(world) {
 }
 
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
-export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = []) {
+export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [], quests = null) {
   out.length = 0;
   if (!world.terrainAt) return out;
   const view = sceneryFor(world);
@@ -193,6 +228,16 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
     const ground = world.terrainAt(x, y);
     if (ground === TERRAIN.PATH || ground === TERRAIN.WOOD || (ground === TERRAIN.WATER) !== offshore) continue;
     out.push(prop);
+  }
+  if (quests) {
+    view.errands ??= placeErrandScenes(world, npcs);
+    for (const { quest, mount, before, after } of view.errands) {
+      const prop = quests[quest]?.state === 'done' ? after : before;
+      if (!prop) continue;
+      const { x, y } = prop;
+      if (x < x0 || x > x1 || y < y0 || y > y1 || (world.objectAt?.(x, y) || null) !== mount) continue;
+      out.push(prop);
+    }
   }
   return out;
 }
@@ -325,7 +370,8 @@ export function drawDistrictScenery(ctx, prop, ox, oy, alpha) {
   const x = (prop.x + .5) * TILE - ox, y = (prop.y + .5) * TILE - oy;
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
+  if (prop.scene) drawTownErrandScene(ctx, prop, x, y);
+  else if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
   else {
     ctx.translate(x, y);
     ctx.scale(prop.scale, prop.scale);

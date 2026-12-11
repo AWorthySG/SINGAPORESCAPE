@@ -8,7 +8,7 @@ import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import {
   activeContracts, ensureContracts, handInContracts, huntContract, buyTokenReward, stewardship,
-  TOKEN_SHOP, FULL_BOARD_TOKENS, STEWARD_RANKS, LAMP_SKILLS, lampXp, rubLamp, readQuill, plural,
+  TOKEN_SHOP, FULL_BOARD_TOKENS, STEWARDSHIP_WORK, LAMP_SKILLS, lampXp, rubLamp, readQuill, plural,
 } from '../game/culling.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,13 +40,13 @@ export function stewardHTML(game) {
   return `<div class="pc-steward${s.active ? ' active' : ''}"><b>Stewardship:</b> ${s.rank ? `${esc(s.name)} (rank ${s.rank})` : 'no rank yet'} · ${next}` +
     `<span class="pc-bar"><i style="width:${s.next ? pctOf(s.points, s.next) : 100}%"></i></span>` +
     `<div class="pc-perks">Perks: ${perks}. ${s.active ? '<b>Active</b> while you stay Neutral.' : s.rank ? 'Resting: they only work while you are Neutral.' : ''}</div>` +
-    '<div class="pc-perks">While Neutral, every harmless creature you cull adds a point. Gentle perks only: nothing for combat.</div></div>';
+    `<div class="pc-perks">While Neutral, earn ${STEWARDSHIP_WORK.release} points for releasing a catch or planting a seed, ${STEWARDSHIP_WORK.hive} for stocking a hive, and ${STEWARDSHIP_WORK.conservation} from a conservation errand. Catch and release is in the Fishing guide.</div></div>`;
 }
 
 /** The one-line Stewardship note under the alignment readout. */
 export function stewardLineHTML(game) {
   const s = stewardship(game);
-  if (!s.points) return '<div class="align-steward">Stay Neutral and cull harmless creatures to build Stewardship.</div>';
+  if (!s.points) return '<div class="align-steward">Build Stewardship while Neutral by planting seeds, stocking hives, releasing fish or helping with conservation errands.</div>';
   return `<div class="align-steward${s.active ? ' active' : ''}">Stewardship: <b>${s.rank ? esc(s.name) : 'no rank yet'}</b> (${n(s.points)}${s.next ? ` / ${n(s.next)}` : ''})` +
     (s.rank ? ` · ${s.active ? `+${Math.round(s.perkYield * 100)}% yield, +${Math.round(s.perkFood * 100)}% food, +${Math.round(s.perkHunter * 100)}% Hunter XP` : 'perks rest while you aren\'t Neutral'}` : '') + '</div>';
 }

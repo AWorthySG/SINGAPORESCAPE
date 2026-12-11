@@ -858,7 +858,7 @@ for (const d of Object.values(NPCS)) {
 // gear keeps adding power, so a level-matched fighter killed high-level monsters
 // in ~8 hits against ~30-40 low down. Monster HP above level 40 is scaled up to
 // keep kills around 30 hits all the way: x1 at level 40 rising to x4 by level 350
-// (bosses scale to the player themselves, so they're left alone).
+// (bosses have their own authored fight-length tuning below).
 export const HP_SCALE_FROM = 40, HP_SCALE_TO = 350, HP_SCALE_MAX = 4;
 export const monsterHpScale = (lvl) => 1 + (HP_SCALE_MAX - 1) * Math.min(1, Math.max(0, (lvl - HP_SCALE_FROM) / (HP_SCALE_TO - HP_SCALE_FROM)));
 for (const d of Object.values(NPCS)) {

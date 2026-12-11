@@ -122,7 +122,7 @@ export const CRAFT = [
 // 100 that needs no rare Hunter trophy: one make is a tick whatever it is, so
 // that is also ~35% more XP an hour. (The casque ward, 900 at level 120, sits
 // above the 100 tier; its hornbill casques are too rare to train on.)
-// Crafted gear is always plain: quality is only rolled for monster drops.
+// Finished equipment can roll quality, with better odds above the recipe's level.
 // Robes, hide and dancewear stay drop-only: the game has no cloth, silk or
 // endgame hide to make them from.
 const _CRAFT_TIERS = [

@@ -37,9 +37,12 @@ import { actorPortrait, heroArtSrc, portraitFor } from '../render/sprites.js';
 import { hasWhiteMatte } from '../render/worldcutout.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
+import { mountClassTrial } from './classtrial.js';
 import { getItem } from '../data/items.js';
 import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { reworkGear } from '../game/fieldwork.js';
+import { canImproveQuality } from '../game/gearquality.js';
+import { openGearQuality } from './gearqualityui.js';
 import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
@@ -1955,6 +1958,8 @@ export class UI {
       } else opts.push({ label: item.equip.slot === 'weapon' ? 'Wield' : 'Wear', target: item.name, fn: () => this.game.equipItem(i) });
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
       if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
+      if (canImproveQuality(s.id, s.q)) opts.push({ label: 'Improve quality…', target: item.name,
+        fn: () => openGearQuality(this, s.id, s.q ?? null) });
       opts.push({ label: item.fieldBase ? 'Restore original…' : 'Rework gear…', target: item.name,
         fn: () => this.openFieldwork(s.id, s.q ?? null) });
       if (item.equip.bonuses && !item.tool) {
@@ -4975,13 +4980,25 @@ export class UI {
 
   openBestiary(id = null) { openCodex(this, id); }
 
-  /** Right-click on the game screen: over a monster, offer to look it up in the codex. */
+  /** Right-click a monster to examine it or a fishing spot to release a catch. */
   worldRightClick(x, y) {
-    const n = monsterAtScreen(this.game, x, y, TILE);
-    if (!n) return;
-    const r = this.game.input?.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
+    const game = this.game;
+    if (this.modal) return;
+    const n = monsterAtScreen(game, x, y, TILE);
+    const r = game.input?.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
+    if (!n) {
+      const tile = game.camera.screenToTile(x, y, game.world.relief);
+      if (!game.world.inBounds(tile.x, tile.y)) return;
+      const direct = game.world.objectAt(tile.x, tile.y);
+      const spot = direct?.def.type === 'fishing' ? direct : game._projectedWorldTarget(x, y, tile.x, tile.y, [])?.ref;
+      if (spot?.def.type !== 'fishing') return;
+      this.showContextMenu(r.left + x, r.top + y, [
+        { label: 'Catch and release', fn: () => game.catchAndRelease(spot) },
+      ], spot.def.name);
+      return;
+    }
     this.showContextMenu(r.left + x, r.top + y, [
-      { label: 'Examine', target: n.name, fn: () => { this.game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId); } },
+      { label: 'Examine', target: n.name, fn: () => { game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId); } },
     ]);
   }
 
@@ -5317,7 +5334,7 @@ export class UI {
       { id: 'dex', blurb: 'Deal more ranged damage. Dancer also scales with Agility.' },
     ];
     const render = (body) => {
-      body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Card previews show your new class. You keep your gear and can only wield your class weapons.' : 'Preview any class before choosing.'} <b>Your choice is permanent.</b></div>`;
+      body.innerHTML = `<div class="dialogue path-intro">${g.pendingClassChoice ? 'Try any class first. You keep your gear and can only wield your class weapons.' : 'Try any class before choosing.'} <b>Your choice is permanent.</b></div>`;
       // A returning player on a new web address or device: bring the old
       // character in straight away, instead of first starting a throwaway one.
       if (g.pendingStyleChoice) {
@@ -5355,7 +5372,9 @@ export class UI {
         const close = () => { if (this.modal?.kind === 'classpick') this.closeModal(); };
         if (still) close(); else setGameTimeout(close, 900);
       };
-      const spot = this._classSpotlight(shelf, still, choose);
+      const spot = this._classSpotlight(shelf, still, choose, (id) => {
+        if (!chosen) mountClassTrial(body, id, { still, onBack: () => spot.tryClass.focus({ preventScroll: true }) });
+      });
       const preview = (c, swing = true) => {
         if (chosen) return;
         if (current) {
@@ -5428,13 +5447,13 @@ export class UI {
 
 
   /** The class picker's spotlight: a bigger stage where the class shown swings
-   *  its weapon every couple of seconds, with its signature, perks, and the
-   *  one button that confirms the choice. */
-  _classSpotlight(parent, still, onChoose) {
+   *  its weapon every couple of seconds, with its signature, perks and actions. */
+  _classSpotlight(parent, still, onChoose, onTry) {
     const el = document.createElement('div');
     el.className = 'class-spot';
     el.innerHTML = '<canvas class="class-spot-stage" aria-hidden="true"></canvas><div class="class-spot-info"><div class="class-spot-name" aria-live="polite"><b></b><span></span></div>'
-      + '<p class="class-spot-sig"></p><ul class="class-spot-perks"></ul><button class="class-spot-more" type="button" aria-controls="class-picker-perks" aria-expanded="false"></button><ul class="class-spot-all" id="class-picker-perks"></ul></div><button class="class-spot-go" type="button"></button>';
+      + '<p class="class-spot-sig"></p><ul class="class-spot-perks"></ul><button class="class-spot-more" type="button" aria-controls="class-picker-perks" aria-expanded="false"></button><ul class="class-spot-all" id="class-picker-perks"></ul></div>'
+      + '<div class="class-spot-actions"><button class="class-spot-try" type="button">Try class</button><button class="class-spot-go" type="button"></button></div>';
     parent.appendChild(el);
     // Keep the full list open while previewing other classes for comparison.
     const more = el.querySelector('.class-spot-more');
@@ -5467,10 +5486,11 @@ export class UI {
         // The full list also gives readers the complete signature description.
         el.querySelector('.class-spot-all').innerHTML = perks.map((p, i) => `<li${i ? '' : ' class="sig"'}><b>${p.icon} ${p.label}</b> ${p.text}</li>`).join('');
         go.textContent = `Choose ${c.name}`;
+        tryClass.setAttribute('aria-label', `Try ${c.name}`);
         if (!still) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
         if (still) stage.draw(0);
       }
-      if (picked) { go.disabled = true; go.textContent = `${c.name} chosen`; }
+      if (picked) { go.disabled = true; go.textContent = `${c.name} chosen`; tryClass.disabled = true; }
       if (swing && !still) { swingActor(actor, gameNow()); next = gameNow() + 2300; }
     };
     const go = el.querySelector('.class-spot-go');
@@ -5478,7 +5498,9 @@ export class UI {
       if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
     });
     go.addEventListener('click', () => onChoose(actor.classId));
-    return { go, show };
+    const tryClass = el.querySelector('.class-spot-try');
+    tryClass.addEventListener('click', () => onTry(actor.classId));
+    return { go, show, tryClass };
   }
 
   closeModal() {

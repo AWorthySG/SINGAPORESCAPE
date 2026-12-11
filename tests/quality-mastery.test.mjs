@@ -11,8 +11,10 @@ import assert from 'node:assert/strict';
 import { freshGame } from '../tools/balance/common.mjs';
 import { xpForLevel } from '../src/data/xp.js';
 import { Equipment } from '../src/game/equipment.js';
+import { Inventory } from '../src/game/inventory.js';
 import { masteryType, masteryTypeName, MASTERY_RANKS, qualityBonuses } from '../src/game/mastery.js';
-import { QUALITY, qualityName } from '../src/game/loot.js';
+import { QUALITY, qualityName, rollCraftQuality } from '../src/game/loot.js';
+import { improveQuality } from '../src/game/gearquality.js';
 import { sacrificeXp, sacrificeGear } from '../src/game/salvage.js';
 import { dpsWith } from '../src/game/gearscore.js';
 import { saveGame, loadGame } from '../src/game/save.js';
@@ -30,6 +32,33 @@ function hero(cls = 'swordsman') {
 }
 const slotOf = (g, id, q = null) => g.inventory.slots.findIndex((s) => s?.id === id && (s.q || null) === q);
 const reload = (g) => { saveGame(g); const g2 = new Game(); g2.start(); loadGame(g2); g2.ui = new Proxy({}, { get: () => () => {} }); return g2; };
+
+test('the same craft roll improves with levels above this recipe', () => {
+  const roll = (level, recipeLevel) => {
+    const draws = [0.1, 0.62, 0.8];
+    return rollCraftQuality(level, recipeLevel, () => draws.shift());
+  };
+  assert.equal(roll(100, 100), 'fine');
+  assert.equal(roll(100, 1), 'superior');
+});
+
+test('guaranteed quality improvement spends materials and upgrades only the chosen quality', () => {
+  let level = 4;
+  const inventory = new Inventory();
+  const game = { inventory, skills: { level: () => level }, hasTool: () => true, msg() {} };
+  inventory.add('bronze_sword');
+  inventory.add('bronze_sword', 1, 'fine');
+  inventory.add('bronze_bar', 2);
+  assert.equal(improveQuality(game, 'bronze_sword', 'fine'), null);
+  assert.equal(inventory.count('bronze_bar'), 2);
+  level = 14;
+  assert.equal(improveQuality(game, 'bronze_sword', 'fine'), null, 'requires an upgrade stone');
+  inventory.add('upgrade_stone');
+  assert.equal(improveQuality(game, 'bronze_sword', 'fine'), 'superior');
+  assert.deepEqual(inventory.qualities('bronze_sword'), [null, 'superior']);
+  assert.equal(inventory.count('bronze_bar'), 1);
+  assert.equal(inventory.count('upgrade_stone'), 0);
+});
 
 test('mastery belongs to the gear type: weapon type, slot and armour family, or the slot alone', () => {
   assert.equal(masteryType('iron_sword'), masteryType('rune_sword'));

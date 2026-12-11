@@ -686,6 +686,7 @@ export const CHAPTERS = [
         body: [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
+            'Lair bosses have a set difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
             'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three different pieces of gear for your class, Superior quality or better.',
             'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons and field kits for your class.',
             `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. Field bosses have a ${pct(SIGNATURE_DROP_CHANCE)} combined chance to drop one signature kit from their pool. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
@@ -881,7 +882,8 @@ export const CHAPTERS = [
         id: 'quality', title: 'Quality',
         summary: 'Fine to Mythic: one copy\'s stats, multiplied.',
         body: [
-          'Dropped and player-made gear can come with a **quality**, from Fine through Mythic. Quality belongs to the individual copy and multiplies its stats, including mastery bonuses. Crafting, Smithing and Fletching roll each finished piece separately. The odds on a drop depend on what you defeated:',
+          'Dropped and player-made gear can come with a **quality**, from Fine through Mythic. Quality belongs to the individual copy and multiplies its stats, including mastery bonuses. Crafting, Smithing and Fletching roll each finished piece separately. Crafting and Smithing improve those odds as your skill rises above the recipe’s level.',
+          'For gear with a Crafting or Smithing recipe, choose **Improve quality** from the item’s pack menu to spend materials on a guaranteed next tier.',
           () => ({ table: { head: ['Quality', 'Stats', 'Monster', 'Champion', 'Boss'], rows: qualityRows() } }),
           'The chances are for each piece of gear that drops. Bosses always drop Superior or better.',
         ],
@@ -1249,7 +1251,8 @@ export const CHAPTERS = [
         summary: 'Daily culling contracts from Officer Aziz.',
         body: [
           `Pest Control Officer Aziz in Kampong Glam hands out ${CONTRACT_COUNT} **culling contracts** a day ("Cull 25 rats in Bukit Timah"), paid in Pest Control tokens and coins. Tokens buy food, Hunter bait, a mosquito-net cape, gathering lamps and Codex quills.`,
-          'Clearing harmless creatures also gives a trickle of Hunter XP, counts towards [[codex-mastery]], and (while you are Neutral) builds Stewardship, whose ranks bring gentle gathering and food perks.',
+          'Clearing harmless creatures also gives a trickle of Hunter XP and counts towards [[codex-mastery]].',
+          '**Stewardship** ranks improve gathering yield, food healing and Hunter XP while you are Neutral. Earn points by planting seeds, stocking hives, using **Catch and release** in the Fishing guide, or doing conservation errands for residents.',
         ],
         see: ['codex-mastery', 'bounties'],
       },

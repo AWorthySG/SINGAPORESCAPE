@@ -45,25 +45,30 @@ function portraitHTML(id, seen) {
 
 const statusClass = (s) => (s?.state === 'roaming' ? 'roam' : s?.state === 'alive' ? 'up' : 'down');
 const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tiles away` : 'Lair unknown');
+const rematchText = (r) => r?.armed ? `Scaled rematch · combat level ${formatNumber(r.level)}` : '';
+const rematchTip = (r) => r?.reason || (r?.armed ? 'Return to the standard lair fight.' : 'Scale the next fight to your current combat level.');
 
 /** One boss's card (a plain string, so the tests render it headlessly). */
 export function bossCardHTML(game, e) {
   const diff = DIFFICULTY[e.diff];
   const practise = e.discovered && knownBossMove(e.id)?.hazards?.length;
+  const rematch = game.bossRematchState?.(e.lair);
   const item = e.sig && getItem(e.sig);
   const sig = item ? `<span class="bf-tag bf-sig">${itemIconSVG(item.id, 16)} ${item.fieldBase ? 'Signature kit' : 'Signature drop'} · ${esc(item.name)}</span>` : '';
   const kc = e.kills ? `${formatNumber(e.kills)} kill${e.kills === 1 ? '' : 's'}` : 'Not yet beaten';
   return `<div class="bf-card bf-${diff.tone}${e.roaming ? ' bf-roaming' : ''}" data-id="${esc(e.id)}">` +
     `<div class="bf-row">${portraitHTML(e.id, e.discovered)}<div class="bf-main">` +
     `<div class="bf-name"><b>${e.discovered ? esc(e.name) : '???'}</b> <span class="bf-lvl">Lvl ${formatNumber(e.level)}</span></div>` +
-    `<div class="bf-sub">${esc(e.region)} · <span class="bf-dist">${distText(e)}</span></div>` +
+    `<div class="bf-sub"><span class="bf-region">${esc(e.region)}</span> · <span class="bf-dist">${distText(e)}</span></div>` +
     `<div class="bf-tags"><span class="bf-tag bf-status ${statusClass(e.status)}">${esc(statusText(e.status))}</span>` +
-    `<span class="bf-tag bf-diff ${diff.tone}">${diff.label}</span><span class="bf-tag bf-kc">${kc}</span>${sig}</div>` +
+    `<span class="bf-tag bf-diff ${diff.tone}">${diff.label}</span><span class="bf-tag bf-kc">${kc}</span>${sig}` +
+    `<span class="bf-tag bf-rematch-status${rematch?.armed ? '' : ' hidden'}">${esc(rematchText(rematch))}</span></div>` +
     '</div></div><div class="bf-acts">' +
     `<button type="button" class="wm-go bf-go${e.diff === 'hard' ? ' danger' : ''}" data-act="go"${e.x == null ? ' disabled' : ''}>Go</button>` +
     `<button type="button" class="wm-go bf-alt" data-act="map"${e.x == null ? ' disabled' : ''}>Map</button>` +
     '<button type="button" class="wm-go bf-alt" data-act="codex">Codex</button>' +
     (practise ? '<button type="button" class="wm-go bf-alt" data-act="practise">Practise</button>' : '') +
+    (e.lair ? `<button type="button" class="wm-go bf-alt${rematch ? '' : ' hidden'}" data-act="rematch" aria-pressed="${!!rematch?.armed}" title="${esc(rematchTip(rematch))}"${!rematch || rematch.reason ? ' disabled' : ''}>Scaled rematch</button>` : '') +
     '<span class="bf-travel-status" role="status"></span>' +
     '</div></div>';
 }
@@ -190,6 +195,19 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
       if (s && s.textContent !== txt) { s.textContent = txt; s.className = `bf-tag bf-status ${statusClass(e.status)}`; }
       const d = card.querySelector('.bf-dist');
       if (d) d.textContent = distText(e);
+      const region = card.querySelector('.bf-region');
+      if (region && region.textContent !== e.region) region.textContent = e.region;
+      const rematch = card.querySelector('[data-act="rematch"]');
+      if (rematch) {
+        const state = game.bossRematchState?.(e.lair);
+        rematch.classList.toggle('hidden', !state);
+        rematch.disabled = !state || !!state.reason;
+        rematch.setAttribute('aria-pressed', String(!!state?.armed));
+        rematch.title = rematchTip(state);
+        const tag = card.querySelector('.bf-rematch-status');
+        tag.classList.toggle('hidden', !state?.armed);
+        tag.textContent = rematchText(state);
+      }
       if (located !== (e.x != null)) {
         for (const btn of card.querySelectorAll('[data-act="go"], [data-act="map"]')) btn.disabled = e.x == null;
       }
@@ -220,6 +238,13 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
         }
         return;
       }
+      case 'rematch': {
+        const state = game.bossRematchState?.(e.lair);
+        if (!state || !game.setBossRematch(e.lair, !state.armed)) return;
+        btn.parentElement.querySelector('.bf-travel-status').textContent = '';
+        tick();
+        return;
+      }
       case 'map': {
         refreshEntry(game, e);
         if (e.x != null) return ui.openWorldMap({ x: e.x, y: e.y, label }, { back: ui.rememberModal?.(btn) });
@@ -236,7 +261,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     body.innerHTML = '';
     const intro = document.createElement('p');
     intro.className = 'modal-hint bf-intro';
-    intro.textContent = 'Every boss, where it lives and how it suits you. Go takes you there.';
+    intro.textContent = 'Lair bosses have a set difficulty. Choose Scaled rematch on a defeated boss to raise the difficulty of your next fight.';
     body.appendChild(intro);
     // One tap to the boss that suits you best (or, for a new hero, the first
     // one and the level it becomes a fair fight at).

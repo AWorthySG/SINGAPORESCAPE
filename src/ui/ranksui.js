@@ -50,8 +50,8 @@ export function ranksCardHTML({ rank = -1 } = {}) {
     + `<div class="rk-col"><div class="rk-head">${playIconHTML('ui-mastery', 20)} Mastery <small>per gear type · earned</small></div><ol class="rk-ladder">${m}</ol>`
     + `<p class="rk-how">Every sword shares Sword mastery, every plate body Plate body mastery, so it stays when you move up a tier. It gains XP with every kill while you wear that type (${KILL_XP} for a level 1 monster, +10 every 100 levels, so stronger monsters count for more; x${KILL_MULT.champion} a champion, x${KILL_MULT.worldBoss} a world boss), and from feeding materials or sacrificing spare gear of the same type. `
     + `The last two ranks are <b>${WORLD_BOSS_NOTE.toLowerCase()}</b>: past ${MASTERY_RANKS[BATTLE_CAP_RANK].name}, only XP from bosses in the open world counts (not the Endless Gate's).</p></div>`
-    + `<div class="rk-col"><div class="rk-head">Quality <small>per item copy · found</small></div><ol class="rk-ladder">${q}</ol>`
-    + `<p class="rk-how">Each dropped piece rolls its own quality: champions and bosses roll higher. It shows as the colour of the item's name and a coloured edge on its icon, and stacks with mastery.</p></div>`
+    + `<div class="rk-col"><div class="rk-head">Quality <small>per item copy</small></div><ol class="rk-ladder">${q}</ol>`
+    + `<p class="rk-how">Champions and bosses roll higher on dropped gear. Crafting and Smithing roll higher as your skill rises above the recipe’s level. Open a craftable piece’s pack menu and choose <b>Improve quality</b> to spend materials on a guaranteed next tier.</p></div>`
     + `</div>`;
 }
 

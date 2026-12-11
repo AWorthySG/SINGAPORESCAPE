@@ -22,6 +22,7 @@ import { APIARIES, APIARY_BY_ID, HOME_HIVE, FRAME, SMOKER, STOCK_TICKS, HARVEST_
 import { getItem } from '../data/items.js';
 import { unlockFx, unlockRand } from './skillunlocks.js';
 import { honeyFlow } from './jackpot.js';
+import { awardStewardship } from './culling.js';
 import { HOME_W, HOME_H } from './home.js';
 import { TICK_MS } from '../config.js';
 import { chebyshev, randInt } from '../core/utils.js';
@@ -199,6 +200,7 @@ export class Beekeeping {
     o.frame = true; o.honey = a.id;
     o.fillTotal = o.fillLeft = this.fillTicks(a);
     g.skills.addXp('beekeeping', a.stockXp);
+    awardStewardship(g, 'hive');
     g.msg(`You slide a frame into the hive. The bees set to work on ${a.honeyName.toLowerCase()}: about ${Math.ceil(o.fillLeft * TICK_MS / 1000)}s.`);
     g.bus.emit('sfx', 'interact:plant');
     g.saveSoon = true;

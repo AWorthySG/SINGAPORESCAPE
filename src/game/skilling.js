@@ -6,12 +6,12 @@ import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { pastSure } from '../data/xp.js';
-import { yieldBonus, huntExtras } from './culling.js';
+import { awardStewardship, yieldBonus, huntExtras } from './culling.js';
 import { toolBonus, toolTooHighMsg } from './tools.js';
 import { batched, makeCap } from './autoprocess.js';
 import { nodeJackpot, rockPick, SEAM_MULT, huntJackpot } from './jackpot.js';
 import { rockImpactPoint } from '../render/miningRock.js';
-import { rollQuality } from './loot.js';
+import { canCraftQuality, rollCraftQuality } from './loot.js';
 import { burnAll } from './bonfire.js';   // every log at once, onto one bonfire   // now and then the whole tree or seam at once   // an instant batch's news told once (smeltBatch)
 
 const objCenter = (obj) => ({ x: obj.x * TILE + TILE / 2, y: obj.y * TILE + TILE / 2 - 6 });
@@ -309,14 +309,24 @@ export function resolveFish(game, action) {
   const def = obj.def;
   const tool = def.tool || 'net';
   if (!game.hasTool(tool)) { game.msg(toolTooHighMsg(game, tool) || `You need ${aOrAn(FISH_TOOL_NAME[tool] || tool)} to fish here.`); return false; }
-  const tb = toolBonus(game, tool);   // a better rod or harpoon: more big and trophy catches (tooltiers.js)
-
   const lvl = game.skills.level('fishing');
   const eligible = def.catches.filter((c) => lvl >= c.level);
   if (!eligible.length) { game.msg('You need a higher Fishing level to catch anything here.'); return false; }
+  if (action.releaseCatch) {
+    if (--action.releaseTicks > 0) return true;
+    const pick = weightedPick(eligible);
+    const fish = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
+    const at = objCenter(obj), points = awardStewardship(game, 'release');
+    game.skills.addXp('fishing', pick.xp);
+    game.spawnPoof(at.x, at.y, '#bfe3ff');
+    game.bus.emit('sfx', 'gather:fishing');
+    game.msg(`You release ${aOrAn(fish)} back into the water.${points ? ` +${points} Stewardship.` : ''}`);
+    return false;
+  }
   if (!eligible.some((c) => game.inventory.canAdd(c.id, 1) > 0)) {
     game.msg('Your inventory is too full to hold any more fish.'); return false;
   }
+  const tb = toolBonus(game, tool);   // a better rod or harpoon: more big and trophy catches (tooltiers.js)
   // Now and then you snag something else as well (never instead of a fish).
   if (Math.random() < 0.03) fishOddity(game, obj);
 
@@ -554,11 +564,11 @@ export function resolveDish(game, action) {
 
 /** Each finished piece has its own quality. Stackable supplies and tools are
  *  still added together, and a batch summarises the qualifying pieces once. */
-function addMadeEquipment(game, action, id, qty) {
+function addMadeEquipment(game, action, id, qty, level) {
   const item = getItem(id);
-  if (!item.equip || item.stackable || item.tool) return game.inventory.add(id, qty);
+  if (!canCraftQuality(item)) return game.inventory.add(id, qty);
   for (let i = 0; i < qty; i++) {
-    const q = rollQuality('crafted');
+    const q = rollCraftQuality(level, action.recipe.level);
     if (!game.inventory.add(id, 1, q) || !q) continue;
     if (action.tally) {
       const counts = action.tally.qualities ||= {};
@@ -570,7 +580,8 @@ function addMadeEquipment(game, action, id, qty) {
 export function resolveCraft(game, action) {
   const r = action.recipe;
   if (r.tool && !game.hasTool(r.tool)) { game.msg(`You need ${aOrAn(getItem(r.tool).name.toLowerCase())} to craft this.`); return false; }
-  if (game.skills.level('crafting') < r.level) {
+  const lvl = game.skills.level('crafting');
+  if (lvl < r.level) {
     game.msg(`You need a Crafting level of ${r.level} to make this.`); return false;
   }
   for (const inp of r.inputs) {
@@ -579,7 +590,7 @@ export function resolveCraft(game, action) {
   const n = r.qty || 1;   // refine scrolls and wards come several to a craft
   if (game.inventory.canAdd(r.result, n) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
-  addMadeEquipment(game, action, r.result, n);
+  addMadeEquipment(game, action, r.result, n, lvl);
   game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp, r.result));
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   game.spawnSparkle(game.player, '#caa15a', 6);
@@ -591,11 +602,12 @@ export function resolveSmith(game, action) {
   const r = action.recipe;
   if (!game.hasTool('hammer')) { game.msg('You need a hammer to work the metal.'); return false; }
   if (!game.inventory.has(r.bar, r.barCount)) { game.msg(`You need ${r.barCount} ${getItem(r.bar).name.toLowerCase()}s.`); return false; }
-  if (game.skills.level('smithing') < r.level) {
+  const makerLevel = game.skills.level('smithing');
+  if (makerLevel < r.level) {
     game.msg(`You need a Smithing level of ${r.level} to make this.`); return false;
   }
   game.inventory.remove(r.bar, r.barCount);
-  addMadeEquipment(game, action, r.result, r.qty || 1);   // upgrade stones come several to a bar
+  addMadeEquipment(game, action, r.result, r.qty || 1, makerLevel);   // upgrade stones come several to a bar
   game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp, r.result));
   const t = action.tally;   // a batch (makeBatch) counts the extras and says it once
   if (!t) game.bus.emit('sfx', 'make:smithing');
@@ -604,10 +616,10 @@ export function resolveSmith(game, action) {
   // Flawless work: a chance to forge an extra piece for free, and once that is
   // certain (level 970) now and then a second one (EXTRA_AT_TOP).
   if (Math.random() < smithExtraChance(lvl) && game.inventory.canAdd(r.result, 1) > 0) {
-    addMadeEquipment(game, action, r.result, 1);
+    addMadeEquipment(game, action, r.result, 1, makerLevel);
     const more = extraChance(smithExtraChance, lvl);   // 0 until it is certain (level 970)
     const two = more > 0 && Math.random() < more && game.inventory.canAdd(r.result, 1) > 0;
-    if (two) addMadeEquipment(game, action, r.result, 1);
+    if (two) addMadeEquipment(game, action, r.result, 1, makerLevel);
     if (t) t.bonus += two ? 2 : 1;
     else {
       game.spawnSparkle(game.player, '#ffd24a', 6);
@@ -709,7 +721,7 @@ export function resolveRecipe(game, action) {
   if (!r.inputs.every(([id, n]) => game.inventory.has(id, n))) { game.msg('You have run out of materials.'); return false; }
   if (game.inventory.canAdd(r.result, r.qty || 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const [id, n] of r.inputs) game.inventory.remove(id, n);
-  addMadeEquipment(game, action, r.result, r.qty || 1);
+  addMadeEquipment(game, action, r.result, r.qty || 1, r.level);
   game.skills.addXp(skill, makeXp(game, skill, r.xp, r.result));
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
   if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });

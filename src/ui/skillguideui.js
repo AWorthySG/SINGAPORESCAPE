@@ -763,6 +763,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
+    if (sk === 'fishing') body.insertAdjacentHTML('beforeend',
+      '<div class="modal-hint">Release one fish at a spot you can use. While Neutral, you earn Stewardship points as well as Fishing XP. <button type="button" class="wm-go" data-release-fish="1">Catch and release</button></div>');
     if (sk === 'firemaking') body.insertAdjacentHTML('beforeend', fireStartHTML(game));
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
@@ -840,6 +842,13 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     else if (d.start) {
       const modal = ui.modal;
       if (game.startGatheringFromGuide(v.skill) && ui.modal === modal) ui.closeModal();
+    }
+    else if (d.releaseFish) {
+      const level = game.skills.level('fishing');
+      const ids = fishSpotList(game).filter(({ objId, level: needed }) =>
+        level >= needed && game.hasTool(OBJECTS[objId].tool || 'net')).map(({ objId }) => objId);
+      if (ids.length) game.goToNearest(ids, (obj) => game.catchAndRelease(obj), { safe: true });
+      else game.msg('Bring a fishing tool you can use at your level to catch and release.', 'system');
     }
     else if (d.fire) { ui.closeModal(); ui.askFireLogs ? ui.askFireLogs(null) : game.startFiremaking(); }
     else if (d.purse) ui.openCoinPurse?.(d.purse);
