@@ -627,6 +627,14 @@ test('monsters come from the edges, go for the shrine, turn on you when hit, and
   const at = waveMobs(g).filter((n) => g.waves.besieging(n));
   assert.ok(at.length >= 1, 'monsters stand at the shrine striking it');
   assert.ok(waveMobs(g).every((n) => n.target !== g.player), 'none came for you, standing well off');
+  const striker = at.find((n) => n.swing > 0);
+  assert.ok(striker, 'the shrine hit starts a swing');
+  striker.update(16);
+  const during = striker.renderOffset();
+  assert.ok(Number.isFinite(during.x) && Number.isFinite(during.y), 'the attacker can be drawn during the swing');
+  striker.update(striker.swingDur);
+  const after = striker.renderOffset();
+  assert.ok(Number.isFinite(after.x) && Number.isFinite(after.y), 'the attacker stays visible after the swing');
   // Hit one: it turns on you...
   const m = at[0];
   placeAt(g, m.x + (m.x <= SHRINE.x ? -1 : 1), m.y);
