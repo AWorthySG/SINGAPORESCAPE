@@ -13,7 +13,7 @@ import { homecomingAnchor } from '../game/homecoming.js';
 import { riftOutpostStatus, RIFT_OUTPOST_ESME, RIFT_OUTPOST_LAMPS } from '../game/riftoutpost.js';
 import { temasekManifest } from '../game/sealCargo.js';
 import { townPortrait, portraitFor } from '../render/sprites.js';
-import { storyBadgeHTML } from '../render/icons.js';
+import { glyphArtHTML, storyBadgeHTML } from '../render/icons.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // each chapter's Good / Evil choice
 import { keepTabInDialog } from './windowease.js';
@@ -69,8 +69,10 @@ export function storyPanelHTML(game) {
   if (!s) return '';
   const done = s.done.size, total = CHAPTERS.length;
   const pc = pageCount(s);
-  let html = `<div class="story-head"><b>${esc(STORY_NAME)}</b><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span>
-    <progress class="journal-meter" aria-label="Chapters completed" value="${done}" max="${total}"></progress></div>`;
+  let html = `<div class="story-head story-overview">
+    <div class="story-cover"><img src="assets/story/shadow-rift.webp" alt="" width="1152" height="443" decoding="async" onerror="this.remove()"><h2>${esc(STORY_NAME)}</h2></div>
+    <div class="story-progress"><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span>
+    <progress class="journal-meter" aria-label="Chapters completed" value="${done}" max="${total}"></progress></div></div>`;
   if (s.done.has('ch12')) {
     html += '<div class="quest-row story-ch done"><div class="q-top"><b>Homecoming in Kampong Glam</b></div>'
       + townFoot('Visit the A-Worthy Monument to see who has come to welcome you home.', 'data-homecoming', 'Go to Monument') + '</div>';
@@ -91,9 +93,13 @@ export function storyPanelHTML(game) {
     const town = open || isDone ? townStoryFoot(game, c.id) : '';
     const replay = ['intro', 'outro'].filter((p) => s.seen.has(`${c.id}:${p}`))
       .map((p) => `<button class="story-replay" type="button" data-replay="${c.id}:${p}" title="Replay the ${p}">${p === 'intro' ? '▶ Intro' : '▶ Ending'}</button>`).join('');
+    const heading = `<span class="story-chapter-heading"><span class="story-chapter-mark">
+      <span class="story-num">${storyBadgeHTML(c, 32)}</span><span class="story-chapter-number">${i + 1}</span></span>
+      <b>${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b></span>`;
     if (open) {
       const next = s.nextStep();
-      html += `<div class="quest-row story-ch open"><div class="q-top"><b><span class="story-num">${i + 1}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('active', `${pr.have}/${pr.need}`)}</div>`
+      html += `<div class="quest-row story-ch open"><div class="q-top">${heading}${chip('active', `${pr.have}/${pr.need}`)}</div>`
+        + `<div class="story-landscape" aria-hidden="true"><img src="assets/story/${c.id}.webp" alt="" width="504" height="252" loading="lazy" decoding="async" onerror="this.parentElement.remove()"></div>`
         + `<span class="q-desc">${esc(c.summary)}</span>${choiceLineHTML(game, c.id)}`
         + `<ul class="story-quests">${pr.quests.map((q) => `<li class="${q.state}">${q.state === 'done' ? '✔' : q.state === 'active' ? '➤' : '○'} ${esc(q.name)}${q.region ? ` <small>${esc(q.region)}</small>` : ''}</li>`).join('')}</ul>`
         + (next ? `<div class="q-foot"><span class="q-next">${next.canGo ? '&#10148; ' : ''}${esc(next.text || next.name)}</span>`
@@ -101,10 +107,10 @@ export function storyPanelHTML(game) {
         + town + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
         + (replay ? `<div class="story-replays">${replay}</div>` : '') + '</div>';
     } else if (isDone) {
-      html += `<div class="quest-row story-ch done"><div class="q-top"><b><span class="story-num">${storyBadgeHTML(c, 20)}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('done', 'Done')}</div>`
+      html += `<div class="quest-row story-ch done"><div class="q-top">${heading}${chip('done', 'Done')}</div>`
         + `<span class="q-desc">${esc(c.summary)}</span>${choiceLineHTML(game, c.id)}${town}${replay ? `<div class="story-replays">${replay}</div>` : ''}</div>`;
     } else {
-      html += `<div class="quest-row story-ch locked"><div class="q-top"><b><span class="story-num">${i + 1}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('todo', 'Later')}</div>`
+      html += `<div class="quest-row story-ch locked"><div class="q-top">${heading}${chip('todo', 'Later')}</div>`
         + `<span class="q-desc">${esc(c.regions.join(', '))}</span></div>`;
     }
   });
@@ -125,7 +131,7 @@ export function storyPanelHTML(game) {
     html += `<details class="quest-row story-set${full ? ' full' : ''}"><summary class="q-top"><b>${esc(set.region)}</b>${chip(full ? 'done' : n.have ? 'active' : 'todo', `${n.have}/${n.total}`)}</summary>`;
     for (const p of set.pages) {
       html += s.pages.has(p.id)
-        ? `<details class="lore-page"><summary>📜 ${esc(p.title)}</summary><p>${esc(p.text)}</p></details>`
+        ? `<details class="lore-page"><summary><span class="story-page-icon" aria-hidden="true">${glyphArtHTML('item-clue_scroll_easy', '📜', 20)}</span>${esc(p.title)}</summary><p>${esc(p.text)}</p></details>`
         : `<div class="lore-page missing">??? <small>Found by ${esc(HOW[p.from])}.</small></div>`;
     }
     html += `${foot}</details>`;
