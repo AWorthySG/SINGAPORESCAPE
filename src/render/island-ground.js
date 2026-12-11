@@ -1,0 +1,300 @@
+import { TILE } from '../config.js';
+import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
+import { GROUND_CHUNK, buildGroundChunk } from './island-mesh.js';
+
+const CHUNK_PX = GROUND_CHUNK * TILE;
+const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
+const CHUNK_CACHE_CAP = 48;
+const FLOATS_PER_VERTEX = 6;
+
+// projection.js works in screen pixels. Its scale is 1 / q, so give the GPU
+// q as the clip-space w and undo the divide in x and y before clipping. Nearer
+// tiles win at the same projected row, even when a cliff lifts them over the
+// ground behind them. Use actual z for depth and lifted z for the picture.
+const terrainVertex = `
+  attribute vec3 aPosition, aColour;
+  uniform vec2 uWorldCentre, uScreenCentre, uToClip;
+  uniform vec2 uPerspective;
+  uniform float uDepthRange;
+  varying mediump vec3 vColour;
+  void main() {
+    vec2 world = aPosition.xy - uWorldCentre;
+    float v = world.y - aPosition.z;
+    float q = max(0.2, 1.0 - uPerspective.x * v);
+    vec2 screen = uScreenCentre * q + vec2(world.x, uPerspective.y * v);
+    gl_Position = vec4(screen * uToClip + vec2(-q, q), -world.y * q / uDepthRange, q);
+    vColour = aColour;
+  }
+`;
+
+const terrainFragment = `
+  precision mediump float;
+  varying mediump vec3 vColour;
+  void main() { gl_FragColor = vec4(vColour, 1.0); }
+`;
+
+const overlayVertex = `
+  attribute vec2 aCorner;
+  void main() { gl_Position = vec4(aCorner, 0.0, 1.0); }
+`;
+
+// Invert the same projection for the existing effects painted onto the flat
+// canvas: water strokes, shadows, paths and combat telegraphs. The texture's
+// first row is the top of that canvas; gl_FragCoord starts at the bottom.
+const overlayFragment = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
+  precision mediump float;
+  #endif
+  uniform vec2 uScreenCentre, uFlatCentre, uPerspective, uToUV;
+  uniform float uDeviceScale, uHeight;
+  uniform sampler2D uDecals;
+  void main() {
+    vec2 screen = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uDeviceScale;
+    vec2 offset = screen - uScreenCentre;
+    float v = offset.y / (uPerspective.y + uPerspective.x * offset.y);
+    float q = max(0.2, 1.0 - uPerspective.x * v);
+    vec2 uv = (uFlatCentre + vec2(offset.x * q, v)) * uToUV;
+    if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard;
+    gl_FragColor = texture2D(uDecals, uv);
+  }
+`;
+
+function shader(gl, type, source) {
+  const value = gl.createShader(type);
+  gl.shaderSource(value, source);
+  gl.compileShader(value);
+  if (gl.getShaderParameter(value, gl.COMPILE_STATUS)) return value;
+  gl.deleteShader(value);
+  return null;
+}
+
+function program(gl, vertex, fragment, attributes, uniforms) {
+  const vs = shader(gl, gl.VERTEX_SHADER, vertex), fs = shader(gl, gl.FRAGMENT_SHADER, fragment);
+  const value = vs && fs ? gl.createProgram() : null;
+  if (value) {
+    gl.attachShader(value, vs);
+    gl.attachShader(value, fs);
+    gl.linkProgram(value);
+  }
+  if (vs) gl.deleteShader(vs);
+  if (fs) gl.deleteShader(fs);
+  if (!value) return null;
+  if (!gl.getProgramParameter(value, gl.LINK_STATUS)) { gl.deleteProgram(value); return null; }
+  const info = { program: value };
+  for (const name of attributes) info[name] = gl.getAttribLocation(value, `a${name}`);
+  for (const name of uniforms) info[name] = gl.getUniformLocation(value, `u${name}`);
+  return info;
+}
+
+export class IslandGround {
+  constructor() {
+    this.canvas = null;
+    this.gl = null;
+    this.attempted = false;
+    this.chunks = new Map();
+    this.world = this.terrain = this.relief = null;
+    this.textureWidth = this.textureHeight = 0;
+  }
+
+  get ready() {
+    if (!this.attempted) this._open();
+    return !!this.gl && !this.gl.isContextLost();
+  }
+
+  _open() {
+    this.attempted = true;
+    if (typeof document === 'undefined') return;
+    try {
+      if (!this.canvas) {
+        const canvas = this.canvas = document.createElement('canvas');
+        canvas.addEventListener('webglcontextlost', (event) => {
+          event.preventDefault();
+          this.gl = null;
+          this.chunks.clear();
+        });
+        canvas.addEventListener('webglcontextrestored', () => this._open());
+      }
+      const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: true });
+      if (!gl || gl.isContextLost()) return;
+      const ground = program(gl, terrainVertex, terrainFragment, ['Position', 'Colour'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'DepthRange']);
+      const overlay = program(gl, overlayVertex, overlayFragment, ['Corner'], ['ScreenCentre', 'FlatCentre', 'Perspective', 'ToUV', 'DeviceScale', 'Height', 'Decals']);
+      if (!ground || !overlay) {
+        if (ground) gl.deleteProgram(ground.program);
+        if (overlay) gl.deleteProgram(overlay.program);
+        return;
+      }
+      const corners = gl.createBuffer();
+      const texture = gl.createTexture();
+      if (!corners || !texture) {
+        if (corners) gl.deleteBuffer(corners);
+        if (texture) gl.deleteTexture(texture);
+        gl.deleteProgram(ground.program);
+        gl.deleteProgram(overlay.program);
+        return;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(22 / 255, 36 / 255, 26 / 255, 1);
+      this.ground = ground;
+      this.overlay = overlay;
+      this.corners = corners;
+      this.texture = texture;
+      this.textureWidth = this.textureHeight = 0;
+      this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      this.gl = gl;
+    } catch {
+      this.gl = null;
+    }
+  }
+
+  _chunk(world, cx, cy) {
+    const { gl, chunks } = this;
+    const key = `${cx},${cy}`;
+    let chunk = chunks.get(key);
+    if (chunk) {
+      chunks.delete(key);
+    } else {
+      const mesh = buildGroundChunk(world, cx, cy);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+      chunk = { buffer, count: mesh.length / FLOATS_PER_VERTEX };
+    }
+    chunks.set(key, chunk);
+    return chunk;
+  }
+
+  _drawGround(pj, D, W, H, world, ox, oy) {
+    const { gl, ground, chunks } = this;
+    if (this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) {
+      for (const chunk of chunks.values()) gl.deleteBuffer(chunk.buffer);
+      chunks.clear();
+      this.world = world;
+      this.terrain = world.terrain;
+      this.relief = world.relief;
+    }
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(ground.program);
+    gl.uniform2f(ground.WorldCentre, ox + pj.fcx, oy + pj.fcy);
+    gl.uniform2f(ground.ScreenCentre, pj.scx, pj.scy);
+    gl.uniform2f(ground.ToClip, 2 * D / W, -2 * D / H);
+    gl.uniform2f(ground.Perspective, pj.k, pj.c);
+    gl.uniform1f(ground.DepthRange, pj.fh + MAX_LIFT + 2 * CHUNK_PX);
+    gl.enableVertexAttribArray(ground.Position);
+    gl.enableVertexAttribArray(ground.Colour);
+    const x0 = Math.max(0, Math.floor((ox - TILE) / CHUNK_PX));
+    const y0 = Math.max(0, Math.floor((oy - TILE) / CHUNK_PX));
+    const x1 = Math.min(Math.ceil(world.width / GROUND_CHUNK) - 1, Math.floor((ox + pj.fw + TILE) / CHUNK_PX));
+    const y1 = Math.min(Math.ceil(world.height / GROUND_CHUNK) - 1, Math.floor((oy + pj.fh + MAX_LIFT + TILE) / CHUNK_PX));
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const chunk = this._chunk(world, cx, cy);
+        gl.bindBuffer(gl.ARRAY_BUFFER, chunk.buffer);
+        gl.vertexAttribPointer(ground.Position, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 0);
+        gl.vertexAttribPointer(ground.Colour, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 12);
+        gl.drawArrays(gl.TRIANGLES, 0, chunk.count);
+      }
+    }
+    gl.disableVertexAttribArray(ground.Position);
+    gl.disableVertexAttribArray(ground.Colour);
+    gl.disable(gl.DEPTH_TEST);
+    this._prune();
+  }
+
+  _prune() {
+    const { gl, chunks } = this;
+    for (const [key, chunk] of chunks) {
+      if (chunks.size <= CHUNK_CACHE_CAP) break;
+      gl.deleteBuffer(chunk.buffer);
+      chunks.delete(key);
+    }
+  }
+
+  /** Build one missing GPU chunk at a known destination after the current
+   * frame has drawn. The closest chunk helps even when the journey is short. */
+  warm(world, tile, vw, vh) {
+    if (!tile || !this.gl || this.gl.isContextLost() || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) return;
+    const tx = Math.floor(tile.x / GROUND_CHUNK), ty = Math.floor(tile.y / GROUND_CHUNK);
+    const rx = Math.min(2, Math.ceil(vw / (2 * CHUNK_PX))), ry = Math.min(2, Math.ceil(vh / CHUNK_PX));
+    const maxX = Math.ceil(world.width / GROUND_CHUNK), maxY = Math.ceil(world.height / GROUND_CHUNK);
+    for (let distance = 0; distance <= rx + ry; distance++) {
+      for (let dy = -ry; dy <= ry; dy++) {
+        for (let dx = -rx; dx <= rx; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) !== distance) continue;
+          const cx = tx + dx, cy = ty + dy;
+          if (cx < 0 || cy < 0 || cx >= maxX || cy >= maxY || this.chunks.has(`${cx},${cy}`)) continue;
+          this._chunk(world, cx, cy);
+          this._prune();
+          return;
+        }
+      }
+    }
+  }
+
+  _drawOverlay(pj, D, H, canvas, G) {
+    const { gl, overlay } = this;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    if (this.textureWidth !== canvas.width || this.textureHeight !== canvas.height) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      this.textureWidth = canvas.width;
+      this.textureHeight = canvas.height;
+    } else {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    }
+    gl.useProgram(overlay.program);
+    gl.uniform1i(overlay.Decals, 0);
+    gl.uniform1f(overlay.DeviceScale, D);
+    gl.uniform1f(overlay.Height, H);
+    gl.uniform2f(overlay.ScreenCentre, pj.scx, pj.scy);
+    gl.uniform2f(overlay.FlatCentre, pj.fcx, pj.fcy);
+    gl.uniform2f(overlay.Perspective, pj.k, pj.c);
+    gl.uniform2f(overlay.ToUV, G / canvas.width, G / canvas.height);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+    gl.enableVertexAttribArray(overlay.Corner);
+    gl.vertexAttribPointer(overlay.Corner, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+    gl.disableVertexAttribArray(overlay.Corner);
+  }
+
+  /** Draw visible terrain and flat decals into one offscreen frame. The
+   * renderer can use the regular Canvas path when this returns false. */
+  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G) {
+    if (!this.ready || !W || !H) return false;
+    const { canvas, gl } = this;
+    if (overlayCanvas && (overlayCanvas.width > this.maxTextureSize || overlayCanvas.height > this.maxTextureSize)) return false;
+    try {
+      if (canvas.width !== W) canvas.width = W;
+      if (canvas.height !== H) canvas.height = H;
+      if (gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H) return false;
+      gl.viewport(0, 0, W, H);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      this._drawGround(pj, D, W, H, world, ox, oy);
+      if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, H, overlayCanvas, G || D);
+      if (gl.isContextLost()) return false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(canvas, 0, 0);
+      return true;
+    } catch {
+      for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);
+      this.chunks.clear();
+      gl.deleteBuffer(this.corners);
+      gl.deleteTexture(this.texture);
+      gl.deleteProgram(this.ground.program);
+      gl.deleteProgram(this.overlay.program);
+      this.gl = null;
+      return false;
+    }
+  }
+}

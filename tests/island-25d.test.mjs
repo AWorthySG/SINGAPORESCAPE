@@ -1,0 +1,152 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { TILE } from '../src/config.js';
+import { Camera } from '../src/engine/camera.js';
+import { TERRAIN } from '../src/data/world.js';
+import { RAMP, RELIEF_STEP } from '../src/game/relief.js';
+import { DepthView } from '../src/render/depthview.js';
+import { IslandGround } from '../src/render/island-ground.js';
+import { buildGroundChunk, GROUND_CHUNK } from '../src/render/island-mesh.js';
+import { DEPTH_TILT, makeProjection } from '../src/render/projection.js';
+
+const VERTEX = 6;
+const TRIANGLE = 3 * VERTEX;
+
+function smallWorld(width, height) {
+  return {
+    width, height, terrain: new Uint8Array(width * height).fill(TERRAIN.GRASS), relief: null,
+    terrainAt(x, y) {
+      return x >= 0 && x < width && y >= 0 && y < height ? this.terrain[y * width + x] : TERRAIN.WATER;
+    },
+  };
+}
+
+test('adjacent ground chunks meet at their boundary and stop at the island edge', () => {
+  const world = smallWorld(GROUND_CHUNK + 2, GROUND_CHUNK + 1);
+  world.terrain[world.width - 1] = TERRAIN.WATER;
+  world.terrain[world.terrain.length - 1] = TERRAIN.STONE;
+
+  for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const mesh = buildGroundChunk(world, cx, cy);
+    assert.ok(mesh instanceof Float32Array);
+    assert.ok(mesh.length > 0);
+    assert.equal(mesh.length % TRIANGLE, 0);
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (let i = 0; i < mesh.length; i += VERTEX) {
+      const x = mesh[i], z = mesh[i + 1];
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, z);
+      bottom = Math.max(bottom, z);
+    }
+    assert.deepEqual([left, right, top, bottom], [
+      cx * GROUND_CHUNK * TILE, Math.min((cx + 1) * GROUND_CHUNK, world.width) * TILE,
+      cy * GROUND_CHUNK * TILE, Math.min((cy + 1) * GROUND_CHUNK, world.height) * TILE,
+    ]);
+  }
+  assert.equal(buildGroundChunk(world, 2, 0).length, 0);
+  assert.equal(buildGroundChunk(world, 0, 2).length, 0);
+});
+
+test('a land and water boundary stays closed when it falls between chunks', () => {
+  const world = smallWorld(GROUND_CHUNK + 1, 1);
+  world.terrain[GROUND_CHUNK] = TERRAIN.WATER;
+  const west = buildGroundChunk(world, 0, 0);
+  const east = buildGroundChunk(world, 1, 0);
+  const seam = GROUND_CHUNK * TILE;
+  function hasWall(mesh) {
+    for (let i = 0; i < mesh.length; i += TRIANGLE) {
+      if (mesh[i] !== seam || mesh[i + VERTEX] !== seam || mesh[i + 2 * VERTEX] !== seam) continue;
+      const depths = [mesh[i + 2], mesh[i + VERTEX + 2], mesh[i + 2 * VERTEX + 2]];
+      if (Math.min(...depths) < Math.max(...depths)) return true;
+    }
+    return false;
+  }
+
+  assert.ok(hasWall(west) || hasWall(east), 'the surface step has a wall at the chunk seam');
+  assert.ok(groundHeights(west, seam - TILE / 2, TILE / 2).some((height) => height === 0));
+  assert.ok(groundHeights(east, seam + TILE / 2, TILE / 2).some((height) => height < 0));
+});
+
+// Interpolate the height of any triangle above a point on the world grid.
+// Vertical cliff faces have no area in this plane and are skipped.
+function groundHeights(mesh, x, z) {
+  const heights = [];
+  for (let i = 0; i < mesh.length; i += TRIANGLE) {
+    const [ax, az, ah] = mesh.subarray(i, i + 3);
+    const [bx, bz, bh] = mesh.subarray(i + VERTEX, i + VERTEX + 3);
+    const [cx, cz, ch] = mesh.subarray(i + 2 * VERTEX, i + 2 * VERTEX + 3);
+    const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    if (area === 0) continue;
+    const b = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / area;
+    const c = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / area;
+    const a = 1 - b - c;
+    if (a >= 0 && b >= 0 && c >= 0) heights.push(a * ah + b * bh + c * ch);
+  }
+  return heights;
+}
+
+test('ground chunks bake deterministically and follow the ramp and terrace heights', () => {
+  const world = smallWorld(GROUND_CHUNK + 1, 3);
+  const { width, height } = world;
+  const level = new Uint8Array(width * height);
+  const ramp = new Uint8Array(width * height);
+  level.fill(1);
+  level[width] = 0;
+  level[width + 1] = 0;
+  ramp[width + 1] = RAMP.E;
+  world.relief = { w: width, h: height, x0: 0, y0: 0, x1: width - 1, y1: height - 1, level, ramp };
+
+  const mesh = buildGroundChunk(world, 0, 0);
+  buildGroundChunk(world, 1, 0);
+  assert.deepEqual(buildGroundChunk(world, 0, 0), mesh);
+
+  for (const [x, expected] of [[0.5, 0], [1.25, RELIEF_STEP / 4], [1.75, 3 * RELIEF_STEP / 4], [2.5, RELIEF_STEP]]) {
+    const heights = groundHeights(mesh, x * TILE, 1.5 * TILE);
+    assert.ok(heights.some((height) => Math.abs(height - expected) < 1e-4), `ground at tile x = ${x} should lift ${expected} px`);
+  }
+});
+
+test('headless rendering can fall back to Canvas without creating a WebGL context', () => {
+  const ground = new IslandGround();
+  const projection = makeProjection(DEPTH_TILT, 800, 600);
+  assert.equal(ground.ready, false);
+  assert.equal(ground.warp(null, projection, 1, 800, 600, smallWorld(1, 1), 0, 0, null, 1), false);
+  assert.equal(ground.canvas, null);
+});
+
+test('ground clicks pick the visible east-facing ramp in the mesh view', () => {
+  const camera = new Camera();
+  camera.resize(800, 600);
+  camera.tilt = DEPTH_TILT;
+  const relief = { w: 3, h: 3, x0: 0, y0: 0, x1: 2, y1: 2, level: new Uint8Array(9), ramp: new Uint8Array(9) };
+  relief.ramp[4] = RAMP.E;
+  const pixel = camera.worldToScreen(1.95 * TILE, TILE - .8 * RELIEF_STEP);
+  assert.equal(camera.screenToTile(pixel.x, pixel.y, relief).y, 0);
+  camera.reliefSlopes = true;
+  assert.deepEqual(camera.screenToTile(pixel.x, pixel.y, relief), { x: 1, y: 1 });
+});
+
+test('the depth overlay clears its previous frame and lets the ground mesh show through', () => {
+  const calls = [];
+  const context = new Proxy({}, {
+    get: (target, key) => target[key] ?? (() => calls.push(key)),
+  });
+  const view = new DepthView();
+  view.ok = true;
+  view.buf = { width: 0, height: 0 };
+  view.g = context;
+  const projection = makeProjection(DEPTH_TILT, 800, 600);
+
+  view.begin(projection, 1, '#16241a');
+  view.finish();
+  assert.ok(calls.includes('fillRect'));
+
+  calls.length = 0;
+  view.begin(projection, 1, null);
+  view.finish();
+  assert.ok(calls.includes('clearRect'));
+  assert.ok(calls.indexOf('clearRect') < calls.indexOf('clip'));
+  assert.ok(!calls.includes('fillRect'));
+});

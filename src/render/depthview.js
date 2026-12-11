@@ -9,10 +9,9 @@ import { tileLift } from '../game/relief.js';
 // The depth view (Settings > Depth view, on by default): the flat world seen
 // by a camera leaning back a little, using the same 2D sticker art.
 //
-//  - The ground (terrain, water, decals, puddles, cast shadows) is drawn flat
-//    into one offscreen canvas a little bigger than the screen, then copied to
-//    the screen in thin rows, each at its own scale (warp): far rows smaller,
-//    near rows larger. One extra full-screen copy a frame.
+//  - WebGL draws terrain from nearby meshes and projects the flat ground
+//    effects above it. Without WebGL, terrain and effects go into a shared
+//    offscreen canvas and warp onto the screen in rows at their own scale.
 //  - Sprites, labels and effects are drawn straight to the screen, each at its
 //    row's scale about its feet (projection.js applyRow), so they stay upright.
 //  - Trees, buildings and landmarks cast a soft copy of their outline across
@@ -223,12 +222,13 @@ export class DepthView {
 
   /** The offscreen ground canvas for this frame, sized to the projection's
    *  flat rectangle at GROUND_RES of `D` device px per world px; its context
-   *  is returned scaled, cleared to `bg` and clipped to the part the screen
-   *  shows (a trapezoid: the near rows are narrower). Null when it can't be made. */
+   *  is returned scaled and clipped to the visible trapezoid, filled with
+   *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
+   *  when there is no 2D context. */
   begin(pj, D, bg, trim = false) {
     if (!this.ok) return null;
     if (!this.buf) {
-      try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d', { alpha: false }); } catch { this.g = null; }
+      try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
       if (!this.g) { this.ok = false; return null; }
     }
     const screens = pj.fw * pj.fh / Math.max(1, pj.vw * pj.vh);
@@ -239,12 +239,19 @@ export class DepthView {
     if (this._clip) { g.restore(); this._clip = false; }   // (a frame that failed mid-ground)
     g.setTransform(G, 0, 0, G, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    // WebGL paints the terrain below this layer. Clear last frame's decals
+    // before clipping so the reused canvas contains only this frame's effects.
+    if (bg === null) g.clearRect(0, 0, w / G, h / G);
     // Nothing outside the trapezoid is ever copied to the screen: don't paint it.
     const hb = pj.scx / pj.sBot + 4;
     g.save(); this._clip = true;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(pj.fw, 0); g.lineTo(pj.fcx + hb, pj.fh); g.lineTo(pj.fcx - hb, pj.fh); g.closePath(); g.clip();
-    g.fillStyle = bg; g.fillRect(0, 0, pj.fw, pj.fh);
+    if (bg !== null) { g.fillStyle = bg; g.fillRect(0, 0, pj.fw, pj.fh); }
     return g;
+  }
+
+  finish() {
+    if (this._clip) { this.g.restore(); this._clip = false; }
   }
 
   /**
@@ -256,7 +263,7 @@ export class DepthView {
   warp(ctx, pj, D, W, H) {
     const buf = this.buf, G = this.G || D;
     if (!buf) return;
-    if (this._clip) { this.g.restore(); this._clip = false; }
+    this.finish();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bw = buf.width, bh = buf.height;
     // From the projection: a vertical line at the screen's edge moves
