@@ -22,6 +22,7 @@ import { cloud } from './game/cloud.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
+import { depthRequested } from './render/depthview.js';
 import { canvasDpr } from './render/resolution.js';
 import { preloadFx, bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
@@ -52,8 +53,9 @@ if (!loop.active) await loop.whenActive();
 
 // The title screen and its loading bar (title.js): it counts every picture the
 // game asks for from here on, so it has to start before the game is built.
-let lowGfx = false;
-try { lowGfx = localStorage.getItem('singaporescape:gfx') === 'low'; } catch { /* ignore */ }
+let graphics = 'high';
+try { graphics = localStorage.getItem('singaporescape:gfx') || graphics; } catch { /* ignore */ }
+const lowGfx = graphics === 'low';
 const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx });
 title.trackImages();
 // Its own pictures are asked for at once: the connection is free while the world is built.
@@ -64,8 +66,8 @@ await cloud().boot();
 if (!loop.active) await loop.whenActive();
 
 const game = new Game({ layout: 'singapore' });
-// Graphics quality: "low" renders at 1x and trims particles, for older phones.
 game.lowFx = lowGfx;
+game.performanceDepth = graphics === 'performance';
 const ui = new UI(game);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
@@ -197,8 +199,9 @@ input.onKey((e) => {
 });
 
 const governor = new FxGovernor();
-const wantsDepthView = () => !game.lowFx && game.depthView !== false && !game.depthPaused;
-game.fxTrim = governor.setDepthView(wantsDepthView());
+const wantsDepthView = () => depthRequested(game) && !game.depthPaused;
+function setTrim(adaptive) { game.fxTrim = game.performanceDepth || adaptive; }
+setTrim(governor.setDepthView(wantsDepthView()));
 
 // Resize handling with device-pixel-ratio scaling for crisp rendering, within
 // a pixel budget (resolution.js). `autoScale` adapts if frames keep running slow.
@@ -222,6 +225,11 @@ function resize() {
 }
 window.addEventListener('resize', () => { viewportChanged = true; redraw(); });
 resize();
+game.bus.on('travel-arrived', () => {
+  const arrival = game.player.renderCenter();
+  game.camera.follow(arrival.x, arrival.y, 1, game.world);
+  redraw();
+});
 
 // An open menu can show a still backdrop unless an action, fight or route
 // is still in progress. Its controls and previews have their own demand frames.
@@ -248,6 +256,7 @@ ui.onWorldViewChange = () => {
       if (title.active || game.story.scene?.paused || wantsWorldFrame()) return;
       updateWorld(gameNow());
       if (wantsWorldFrame()) redraw();
+      else renderer.warmTravelPreview();
     }, MENU_UPDATE_MS);
   } else if (!ui.modal && menuUpdate != null) {
     clearGameTimer(menuUpdate);
@@ -270,7 +279,7 @@ function frame(gameTime, dt, elapsed) {
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
   try {
-    game.fxTrim = governor.setDepthView(wantsDepthView());
+    setTrim(governor.setDepthView(wantsDepthView()));
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
     if (viewportChanged || autoScale !== governor.scale) {
@@ -309,7 +318,7 @@ function frame(gameTime, dt, elapsed) {
     if (game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge) game.fxTrim = governor.frame(now() - t, t, elapsed);
+    if (judge) setTrim(governor.frame(now() - t, t, elapsed));
     if (animated) ph?.frame(t, p1 - p0, p3 - p2);   // last, so the readout's own work isn't timed as the frame's
   } catch (err) {
     if (!frameErrorLogged) { frameErrorLogged = true; console.error('Frame error (the game keeps running):', err); }

@@ -17,13 +17,20 @@ export const SETTINGS_SECTION_ART = {
   Help: ['ui-help', ''],
 };
 
+export const GRAPHICS_PRESET_NAMES = { high: 'High', performance: 'Performance 2.5D', low: 'Low' };
+
+export function graphicsPreset(game) {
+  if (game.lowFx) return 'low';
+  return game.performanceDepth ? 'performance' : 'high';
+}
+
 /** A short line under a setting, by its label. Rows without one show just
  *  the label (Vibration keeps its own small print, .set-hint). */
 export const SETTING_NOTES = {
   Sound: 'Every sound in the game',
   Music: 'Background music',
   Ambience: 'The sounds of the world around you',
-  Graphics: 'High looks its best; Low runs faster',
+  Graphics: 'Performance 2.5D uses lighter effects. Low uses a flat view.',
   'Depth view': 'A tilted, 2.5D camera',
   'Camera angle': 'How far the depth view leans back',
   'Minimal HUD': 'Panels tuck away while you explore',
@@ -83,11 +90,11 @@ export function settingsBanner(game, panel) {
     + '<span class="sb-pills"><span class="sb-pill sb-sound"></span><span class="sb-pill sb-gfx"></span></span>';
   const sound = el.querySelector('.sb-sound'), gfx = el.querySelector('.sb-gfx');
   el.refresh = () => {
-    const on = !(game.audio && game.audio.muted), high = !game.lowFx;
+    const on = !(game.audio && game.audio.muted), preset = graphicsPreset(game);
     setText(sound, on ? 'Sound on' : 'Muted');
     sound.classList.toggle('on', on);
-    setText(gfx, high ? 'Graphics: High' : 'Graphics: Low');
-    gfx.classList.toggle('on', high);
+    setText(gfx, `Graphics: ${GRAPHICS_PRESET_NAMES[preset]}`);
+    gfx.classList.toggle('on', preset !== 'low');
   };
   el.refresh();
   // The panel outlives its contents (rebuilt on an accessibility change), so

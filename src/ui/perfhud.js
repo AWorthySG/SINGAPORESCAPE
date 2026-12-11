@@ -105,7 +105,8 @@ export function perfText(f) {
     lines.push(`slowest upd ${ms(f.updMax)} · draw ${ms(f.renMax)}`);
   } else lines.push('measuring…');
   lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
-  lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · low gfx ${f.low ? 'on' : 'off'}`);
+  const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
+  lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}`);
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
   if (f.menus?.length) lines.push('Menu opening (ms, p50 / p95)', ...f.menus.map(({ name, count, p50, p95 }) =>
@@ -203,7 +204,7 @@ export class PerfHud {
       ...(frameFigures(g.subarray(0, n), u.subarray(0, n), r.subarray(0, n), w.subarray(0, n)) || { frames: 0 }),
       canvasW: c?.width || 0, canvasH: c?.height || 0, dpr: cam?.dpr || 1,
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
-      trim: !!game.fxTrim, low: !!game.lowFx, drawn: counts.drawn, alive: counts.alive,
+      trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
       menus: menuFigures(this.menuSamples),
     };
