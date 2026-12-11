@@ -517,9 +517,12 @@ export class Sfx {
       case 'flower_basket': N(0.11, 0.07); T(940, 0.12, 'sine', 0.025, 0.08, 1420); break;
       case 'rescue_net': N(0.13, 0.12); T(460, 0.10, 'triangle', 0.03, 0.055, 265); break;
       case 'selfie_stick': T(1320, 0.05, 'square', 0, 0.06, 1800); N(0.03, 0.08); break;   // a shutter click
+      case 'flash_camera': N(0.018, 0.15); N(0.026, 0.11, 0.033); T(1480, 0.037, 'triangle', 0.011, 0.055, 1000); break;
       case 'calculator': T(1560, 0.035, 'square', 0, 0.05); T(1760, 0.035, 'square', 0.05, 0.05); break;   // two key beeps
       case 'open_house_sign': T(290, 0.09, 'triangle', 0, 0.17, 130); N(0.05, 0.12, 0.01); break;   // a board's hollow thwack
       case 'laser_pointer': T(1900, 0.03, 'sine', 0, 0.05, 2500); T(900, 0.07, 'sine', 0.03, 0.04, 1300); break;   // a click and a hum
+      case 'signal_paddle': N(0.024, 0.067); T(660, 0.07, 'triangle', 0.015, 0.084); T(880, 0.09, 'sine', 0.058, 0.06); break;
+      case 'parking_coupon_book': N(0.022, 0.095); N(0.055, 0.13, 0.019); T(355, 0.055, 'triangle', 0.035, 0.064, 210); break;
       case 'laptop': N(0.025, 0.06); T(1180, 0.03, 'square', 0, 0.04); T(990, 0.05, 'sine', 0.035, 0.06, 1500); break;   // a key clack and a slide whoosh
       case 'kettlebell': N(0.07, 0.17); T(130, 0.12, 'triangle', 0.02, 0.2, 70); break;   // a heavy thud
       case 'unarmed': N(0.04, 0.18); T(200, 0.05, 'square', 0, 0.1, 100); break;

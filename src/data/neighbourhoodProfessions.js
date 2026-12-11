@@ -11,7 +11,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'mrt_controller', name: 'MRT Station Controller', style: 'ranged', armour: 'hide', secondary: 'chakram',
-    weapon: 'signal_paddle', weaponName: 'signal paddles', material: 'reed_paper', clip: 'pointer_flick', grip: 'laser_pointer', resource: 'Dispatch', colour: '#31a788',
+    weapon: 'signal_paddle', weaponName: 'signal paddles', material: 'reed_paper', clip: 'signal_paddle', grip: 'signal_paddle', resource: 'Dispatch', colour: '#31a788',
     desc: 'Build Dispatch by keeping the line moving. Spend it when everyone tries to board through the same door.',
     techniques: ['Platform Signal', 'Stand Clear', 'Mind the Gap', 'Last Train'],
     gear: ['Platform signal medallion', 'amulet', { haste: 4, pierce: 4 }], aworthy: 'Green Signal paddle',
@@ -44,7 +44,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'carpark_attendant', name: 'Carpark Attendant', style: 'ranged', armour: 'hide', secondary: 'crossbow',
-    weapon: 'parking_coupon_book', weaponName: 'parking coupon books', material: 'reed_paper', clip: 'workbook_cast', grip: 'workbook', resource: 'Coupons', colour: '#ca7144',
+    weapon: 'parking_coupon_book', weaponName: 'parking coupon books', material: 'reed_paper', clip: 'parking_coupon_book', grip: 'parking_coupon_book', resource: 'Coupons', colour: '#ca7144',
     desc: 'Punch holes in a parking coupon book. Spend Coupons when that hazard-light promise turns into twenty minutes.',
     techniques: ['Punch Coupon', 'Overtime Charge', 'Grace Period', 'Full Enforcement'],
     gear: ['Patrol pass', 'amulet', { pierce: 6, crit: 2 }], aworthy: 'Day Pass coupon book',
@@ -60,7 +60,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'event_photographer', name: 'Event Photographer', style: 'ranged', armour: 'hide', secondary: 'chakram',
-    weapon: 'flash_camera', weaponName: 'flash cameras', material: 'reed_paper', clip: 'selfie_snap', grip: 'calculator', resource: 'Exposure', colour: '#6683b7',
+    weapon: 'flash_camera', weaponName: 'flash cameras', material: 'reed_paper', clip: 'flash_camera', grip: 'flash_camera', resource: 'Exposure', colour: '#6683b7',
     desc: 'Build Exposure while arranging the group shot. Spend it on one more photo. One more always means five.',
     techniques: ['Test Flash', 'Hold That Pose', 'Swap Batteries', 'Burst Mode'],
     gear: ['Quick-release camera strap', 'ring', { crit: 5, haste: 3 }], aworthy: 'Golden Hour flash camera',

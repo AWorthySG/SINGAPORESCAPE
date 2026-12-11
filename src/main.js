@@ -25,6 +25,7 @@ import { FxGovernor, judgeFrames } from './render/governor.js';
 import { canvasDpr } from './render/resolution.js';
 import { preloadFx, bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
+import { clearWayfindingArtCache } from './render/wayfindingArt.js';
 
 const VIEW_TILES = 15;        // tiles shown across the shorter side of the screen, at most
 const VIEW_TILES_LONG = 24;   // ...and along the longer side
@@ -146,6 +147,7 @@ const hudFont = '900 12px Nunito';
 if (document.fonts && !document.fonts.check(hudFont)) {
   document.fonts.load(hudFont).then(() => requestGameFrame(() => {
     clearNamePillCache();
+    clearWayfindingArtCache();
     ui.refreshCanvasFonts();
   })).catch(() => {});
 }
