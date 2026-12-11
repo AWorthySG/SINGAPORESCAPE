@@ -2,7 +2,8 @@ import { TILE } from '../config.js';
 import { TERRAIN as T } from '../data/world.js';
 import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
 import { paintMeadowDetails } from './island-meadow.js';
-import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT, TRANSIT_DIVIDER } from './district-ground.js';
+import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DIVIDER } from './district-ground.js';
+import { regionalGroundProfile, TRANSIT_ASPHALT } from './region-ground.js';
 
 export const GROUND_CHUNK = 16;
 // Water is unwalkable here. The small drop makes banks read in silhouette and
@@ -13,43 +14,20 @@ const TOP = {
   [T.WATER]: 0x7baaa9, [T.SAND]: 0xe7cea1, [T.STONE]: 0xd5c2a7,
   [T.WOOD]: 0xc19574,
 };
-const FOREST = { [T.GRASS]: 0x91a57a, [T.DARKGRASS]: 0x748969, [T.PATH]: 0xc0a783 };
-const RESERVOIR = { [T.WATER]: 0x719b96, [T.SAND]: 0xd4c093 };
-const COAST = { [T.WATER]: 0x76b3b7, [T.SAND]: 0xf0dbaf };
-const HAUNTED = { [T.WATER]: 0x757d9e, [T.GRASS]: 0x9c939f, [T.DARKGRASS]: 0x847a93, [T.SAND]: 0xbea5a3 };
-const REGIONS = {
-  [TRANSIT_DISTRICT]: { [T.GRASS]: 0x869d7a, [T.DARKGRASS]: 0x708574, [T.STONE]: 0xaeb4af },
-  'Kampong Glam': { [T.STONE]: 0xddc9af, [T.PATH]: 0xd4b698 },
-  Chinatown: { [T.STONE]: 0xd9b09a, [T.PATH]: 0xc69f87 },
-  'Marina Bay': { [T.STONE]: 0xe5dac6, [T.WATER]: 0x7ca5b6, [T.PATH]: 0xd9c7b1 },
-  'Gardens by the Bay': { ...RESERVOIR, [T.STONE]: 0xcbceb3, [T.GRASS]: 0xa6b883 },
-  'Bukit Timah': { ...FOREST, [T.DARKGRASS]: 0x778e71 },
-  'MacRitchie Reservoir': { ...FOREST, ...RESERVOIR, [T.PATH]: 0xbaad89 },
-  'Jurong Forest': { ...FOREST, ...RESERVOIR },
-  'Mandai Rainforest': { ...FOREST, ...RESERVOIR, [T.DARKGRASS]: 0x76816a, [T.SAND]: 0xd0bb91 },
-  'Sungei Buloh Wetlands': { ...FOREST, [T.WATER]: 0x809990, [T.SAND]: 0xbaaa8e, [T.WOOD]: 0xb19278 },
-  'Punggol Waterway': { ...RESERVOIR, [T.STONE]: 0xbecbc2, [T.PATH]: 0xcab79e },
-  'Kranji Farmlands': { [T.GRASS]: 0xa7ae79, [T.PATH]: 0xc3a47f, [T.STONE]: 0xc9b391 },
-  'Sentosa Beach': COAST,
-  'Changi Coast': { ...COAST, [T.WATER]: 0x7aa6b2, [T.SAND]: 0xdec4a0 },
-  'Southern Islands': COAST,
-  'Pulau Ubin': { ...COAST, [T.SAND]: 0xdcc8a4, [T.PATH]: 0xbea486 },
-  'Coney Island': { ...FOREST, ...COAST },
-  'Tuas Docklands': { [T.STONE]: 0xb6bfba, [T.WATER]: 0x7a9bb0, [T.SAND]: 0xc2b8a6 },
-  'Temasek Ruins': { [T.STONE]: 0xd2c1a7, [T.DARKGRASS]: 0x92927a, [T.PATH]: 0xc2ab83 },
-  'Tekong Badlands': { [T.DARKGRASS]: 0x8c8d72, [T.SAND]: 0xc9b495, [T.PATH]: 0xb7a18a },
-  'The Wilderness': { [T.GRASS]: 0xa19e79, [T.DARKGRASS]: 0x858670, [T.SAND]: 0xc8bd98 },
-  'Pulau Hantu': { ...HAUNTED, [T.PATH]: 0xb5a09e },
-  'The Shadow Rift': { ...HAUNTED, [T.STONE]: 0xb9a7ac, [T.PATH]: 0xaa96a0 },
-  'The Celestial Peaks': { [T.GRASS]: 0xaebdaf, [T.DARKGRASS]: 0x8fa79e, [T.WATER]: 0x8faec2,
-    [T.PATH]: 0xbcc3bf, [T.SAND]: 0xcbd0cb, [T.STONE]: 0xc1cbd1 },
+const STANDARD_SEAMS = { vertical: .035, horizontal: .032, tone: -.07, split: .56 };
+const PAVING_SEAMS = {
+  clay: { vertical: .028, horizontal: .045, tone: -.09, split: .46, stagger: true },
+  quay: { vertical: .024, horizontal: .027, tone: -.056, split: .5 },
+  granite: { vertical: .031, horizontal: .031, tone: -.078, split: .4, stagger: true },
+  ruin: { vertical: .042, horizontal: .04, tone: -.105, split: .32, stagger: true },
 };
-const GRASS_STYLE = {
-  'Bukit Timah': 'woodland', 'Mandai Rainforest': 'woodland', 'Jurong Forest': 'woodland',
-  'MacRitchie Reservoir': 'woodland', 'Sungei Buloh Wetlands': 'wetland', 'Punggol Waterway': 'wetland',
-  'Pulau Hantu': 'bleak', 'The Shadow Rift': 'bleak', 'Tekong Badlands': 'bleak', 'The Wilderness': 'bleak',
-  'The Celestial Peaks': 'alpine',
+const SAND_MARKS = {
+  ripple: { half: 3.4, point: -1.05, tint: .042 },
+  shingle: { half: 1.75, point: -2, tint: -.075 },
+  duff: { half: 2.15, point: -1.9, tint: -.09 },
+  silt: { half: 3.1, point: -1.5, tint: -.065 },
 };
+const STANDARD_MARK = { half: 2.4, point: -1.55, tint: -.053 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -74,11 +52,11 @@ function hash(x, z, salt = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function groundColour(zone, x, z, terrain) {
+function groundColour(zone, profile, x, z, terrain) {
   const base = colour(TOP[terrain] ?? TOP[T.GRASS]);
   if (!zone) return base;
   const transit = isTransitRoad(zone, terrain, z);
-  const local = transit ? 0x889292 : REGIONS[zone.name]?.[terrain];
+  const local = transit ? TRANSIT_ASPHALT : profile?.colour[terrain];
   if (local === undefined) return base;
   const edge = zone.x0 === undefined ? 4 : Math.min(x - zone.x0, zone.x1 - x, z - zone.y0, zone.y1 - z);
   const strength = 0.4 + Math.max(0, Math.min(1, edge / 4)) * 0.6;
@@ -119,9 +97,10 @@ function surface(world, x, z) {
   // ramp surface, including east/west ramps whose Canvas art is flattened.
   const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,
     ramp === RAMP.S || ramp === RAMP.E, ramp === RAMP.S || ramp === RAMP.W];
-  const zone = isGrass ? world.zoneAt?.(x, z) : undefined;
-  const grass = isGrass ? groundColour(zone, x, z, terrain) : null;
-  return { terrain, ramp, floor, grass, zone, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
+  const zone = world.zoneAt?.(x, z);
+  const profile = zone ? regionalGroundProfile(world, zone, x, z) : undefined;
+  const grass = isGrass ? groundColour(zone, profile, x, z, terrain) : null;
+  return { terrain, ramp, floor, grass, zone, profile, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
 }
 
 function vertex(out, x, z, lift, rgb) {
@@ -152,21 +131,23 @@ function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
 }
 
 function paintTop(out, world, x, z, tile, north, east, south, west, meadow) {
-  const { terrain, heights, floor, ramp } = tile;
-  const zone = tile.grass ? tile.zone : world.zoneAt?.(x, z);
-  const base = tile.grass || groundColour(zone, x, z, terrain);
+  const { terrain, heights, floor, ramp, zone, profile } = tile;
+  const base = tile.grass || groundColour(zone, profile, x, z, terrain);
   const random = hash(x, z);
   const paved = terrain === T.STONE || terrain === T.WOOD;
-  const ridge = zone?.name === 'The Celestial Peaks';
+  const ridge = profile?.paving === 'natural';
   const light = Math.max(0, floor) * .0007;
   const shades = meadow ? meadow.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
     return tint(base, (random - .5) * (paved ? .072 : .033) + (corner - .5) * .027 + light);
   });
   if (terrain === T.WATER) {
-    const near = [north.terrain !== T.WATER, east.terrain !== T.WATER, south.terrain !== T.WATER, west.terrain !== T.WATER];
+    const neighbours = [north, east, south, west];
     for (let i = 0; i < shades.length; i++) {
-      if (near[i] || near[(i + 3) % 4]) shades[i] = blend(shades[i], colour(0xb4c7ad), .42);
+      const a = neighbours[i], b = neighbours[(i + 3) % 4];
+      if (a.terrain === T.WATER && b.terrain === T.WATER) continue;
+      const shore = profile?.shore || (a.terrain !== T.WATER && a.profile?.shore) || (b.terrain !== T.WATER && b.profile?.shore);
+      shades[i] = blend(shades[i], colour(shore?.shallows ?? 0xb4c7ad), .42);
     }
   }
   rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
@@ -178,25 +159,30 @@ function paintTop(out, world, x, z, tile, north, east, south, west, meadow) {
       else solidRect(out, x, z, heights, 0, a, 1, a + .038, seam);
     }
   } else if (terrain === T.STONE && !ridge) {
-    const joint = tint(base, -.07);
-    solidRect(out, x, z, heights, 0, 0, .035, 1, joint);
-    solidRect(out, x, z, heights, 0, 0, 1, .032, joint);
-    if (random < .32) solidRect(out, x, z, heights, .56, .06, .578, .99, tint(base, -.045));
+    const seams = PAVING_SEAMS[profile?.paving] || STANDARD_SEAMS;
+    const joint = tint(base, seams.tone);
+    solidRect(out, x, z, heights, 0, 0, seams.vertical, 1, joint);
+    solidRect(out, x, z, heights, 0, 0, 1, seams.horizontal, joint);
+    if (random < .32) {
+      const split = seams.stagger && z % 2 ? 1 - seams.split : seams.split;
+      solidRect(out, x, z, heights, split, .06, split + .018, .99, tint(base, seams.tone * .64));
+    }
   } else if (terrain === T.WOOD) {
     const joint = tint(base, -.10);
     for (const a of [0, .33, .67]) solidRect(out, x, z, heights, 0, a, 1, a + .036, joint);
   } else if (meadow) {
     const field = (meadow[0].field + meadow[1].field + meadow[2].field + meadow[3].field) / 4;
-    const theme = GRASS_STYLE[zone?.name] || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
+    const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
     paintMeadowDetails(out, x, z, floor, base, theme, field);
   } else if (random > .74 && terrain !== T.WATER) {
-    // Small chips in sand and dirt.
+    // Sand ripples and shingle reuse the existing small ground mark.
     const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
     const px = (x + u) * TILE, pz = (z + v) * TILE;
-    const fleck = tint(base, -.053);
-    vertex(out, px - 2.4, pz + 1, floor + .24, fleck);
-    vertex(out, px + 2.5, pz + 1, floor + .24, fleck);
-    vertex(out, px + 1.8, pz - 1.55, floor + .24, fleck);
+    const mark = (terrain === T.SAND && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
+    const fleck = tint(base, mark.tint);
+    vertex(out, px - mark.half, pz + 1, floor + .24, fleck);
+    vertex(out, px + mark.half + .1, pz + 1, floor + .24, fleck);
+    vertex(out, px + 1.8, pz + mark.point, floor + .24, fleck);
   }
   if (!ramp && !floor && isTransitRoad(zone, terrain, z) && hasTransitDivider(world, x, z)) {
     const strength = districtFade(zone, x, z, 3);

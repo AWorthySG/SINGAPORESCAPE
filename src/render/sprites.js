@@ -3106,6 +3106,13 @@ const WORLD_ART = {
   'obj-mrt-marina': [118, 84, 16], 'obj-mrt-punggol': [112, 74, 16], 'obj-mrt-changi': [118, 78, 16],
   'obj-mrt-bugis': [112, 86, 16], 'obj-mrt-elevated': [116, 84, 16], 'obj-mrt-tropical': [110, 78, 16],
   'obj-mrt-stadium': [118, 80, 16],
+  // Render-only district vistas (districtscenery.js), each fitted to its local ground or waterline.
+  'obj-region-palawan': [160, 103, 4], 'obj-region-changi-shade': [116, 83, 15],
+  'obj-region-coney': [114, 101, 15], 'obj-region-chek-jawa': [92, 128, 14],
+  'obj-region-st-johns': [110, 75, 4], 'obj-region-hantu': [126, 57, 3],
+  'obj-region-rail-cottage': [115, 84, 15], 'obj-region-macritchie': [126, 81, 15],
+  'obj-region-buloh-pod': [95, 72, 14], 'obj-region-jurong-rasau': [124, 72, 14],
+  'obj-region-tuas-containers': [129, 95, 15], 'obj-region-punggol-lookout': [116, 78, 13],
   'obj-stall_food': [56, 50, 16], 'obj-stall_market': [56, 50, 16], 'obj-stall_gem': [56, 50, 16],
   'obj-stall_spice': [56, 50, 16], 'obj-stall_textile': [56, 50, 16], 'obj-stall_produce': [56, 50, 16],
   'obj-stall_seafood': [56, 50, 16], 'obj-stall_goldsmith': [56, 50, 16],

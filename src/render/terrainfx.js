@@ -23,6 +23,7 @@ import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
 import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
+import { regionalGroundColour, regionalShoreStyle } from './region-ground.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
 export function tileHash(x, y, s = 0) {
@@ -35,6 +36,7 @@ export function tileHash(x, y, s = 0) {
 // Water and banks carry the local palette even at noon, when the screen's
 // atmosphere is nearly clear. Washes tint the paper grain and painted ripples.
 const T = TERRAIN;
+const washColours = new Map();
 const COAST = { [T.WATER]: ['#168f9b', 0.33], [T.SAND]: ['#ffebbb', 0.27] };
 const RESERVOIR = { [T.WATER]: ['#277577', 0.37], [T.SAND]: ['#aca67b', 0.34] };
 const WETLAND = { [T.WATER]: ['#47635c', 0.52], [T.SAND]: ['#766451', 0.67] };
@@ -87,15 +89,23 @@ function commonGround(g, t, x, y, sx, sy, strength) {
  * Fade into the neighbouring palette across the region's last five tiles. */
 export function paintGroundWash(g, world, t, x, y, sx, sy) {
   const zone = world.zoneAt?.(x, y);
-  if (!zone) { commonGround(g, t, x, y, sx, sy, 1); return; }
   const asphalt = isTransitRoad(zone, t, y);
-  const wash = asphalt ? ['#384757', 0.83] : GROUND_WASHES[zone.name]?.[t];
-  const f = districtFade(zone, x, y, asphalt ? 3 : 5);
-  if (f < 1 || !wash) commonGround(g, t, x, y, sx, sy, wash ? 1 - f : 1);
-  if (!wash) return;
-  if (!f) return;
-  g.fillStyle = wash[0];
-  g.globalAlpha = wash[1] * f;
+  const wash = asphalt ? ['#384757', 0.83] : GROUND_WASHES[zone?.name]?.[t];
+  const local = asphalt ? undefined : regionalGroundColour(world, zone, x, y, t);
+  const opacity = wash?.[1] ?? (local === undefined ? 0 : 0.5);
+  const f = zone ? districtFade(zone, x, y, asphalt ? 3 : 5) : 1;
+  if (f < 1 || !opacity) commonGround(g, t, x, y, sx, sy, opacity ? 1 - f : 1);
+  if (!opacity || !f) return;
+  let ink = wash?.[0];
+  if (local !== undefined) {
+    ink = washColours.get(local);
+    if (!ink) {
+      ink = `#${local.toString(16).padStart(6, '0')}`;
+      washColours.set(local, ink);
+    }
+  }
+  g.fillStyle = ink;
+  g.globalAlpha = opacity * f;
   g.fillRect(sx, sy, TILE, TILE);
   g.globalAlpha = 1;
 }
@@ -775,8 +785,7 @@ function freshWater(world, x, y) {
   return !!z && FRESH.has(z.name);
 }
 
-function shoreFoam(world, x, y) {
-  const zone = world.zoneAt?.(x, y)?.name;
+function shoreFoam(zone) {
   if (zone === 'Sungei Buloh Wetlands') return 0.24;
   if (zone === 'Sentosa Beach') return 0.93;
   if (zone === 'Changi Coast') return 0.66;
@@ -1052,8 +1061,8 @@ export class TerrainFx {
   /** Changes whenever the bake would come out differently (low graphics, new art). */
   signature(low) { return (low ? 'L' : 'H') + this.artVersion; }
 
-  _mask(bits, v, kind) {
-    const key = kind + bits + '|' + v;
+  _mask(bits, v, kind, ink) {
+    const key = kind + bits + '|' + v + (ink || '');
     let m = this._masks.get(key);
     if (m !== undefined) return m;
     m = null;
@@ -1061,6 +1070,8 @@ export class TerrainFx {
     if (cv && cv.g.createImageData) {
       const a = blendMask(bits, v);
       const img = cv.g.createImageData(TILE, TILE);
+      const rgb = ink ? parseInt(ink.slice(1), 16) : 0xffffff;
+      const red = rgb >> 16, green = (rgb >> 8) & 255, blue = rgb & 255;
       for (let i = 0; i < a.length; i++) {
         const j = i * 4;
         if (kind === 'd' || kind === 'q') {
@@ -1077,9 +1088,9 @@ export class TerrainFx {
         }
         const k = kind === 'b' ? a[i] : kind === 'r' ? bankRelief(a[i]) : foamAlpha(a[i], kind === 'f0' ? 0 : 1);
         const shade = kind === 'r' && k > 0;
-        img.data[j] = shade ? 44 : 255;
-        img.data[j + 1] = shade ? 66 : (k < 0 ? 244 : 255);
-        img.data[j + 2] = shade ? 73 : (k < 0 ? 190 : 255);
+        img.data[j] = shade ? 44 : red;
+        img.data[j + 1] = shade ? 66 : (k < 0 ? 244 : green);
+        img.data[j + 2] = shade ? 73 : (k < 0 ? 190 : blue);
         img.data[j + 3] = Math.round(Math.abs(k) * 255);
       }
       cv.g.putImageData(img, 0, 0);
@@ -1252,14 +1263,17 @@ export class TerrainFx {
             const sx = x * TILE - ox;
             if (m) mrow.g.drawImage(m, sx, 0);
             if (t === TERRAIN.WATER) {
+              const zone = world.zoneAt?.(x, y);
+              const style = regionalShoreStyle(world, zone, x, y);
+              const strength = style?.opacity ?? shoreFoam(zone?.name);
+              if (!strength) continue;
               // Foam goes on its own half-resolution layers (it's soft anyway), two frames to cross-fade.
               if (!foam) {
                 const FW = Math.ceil(W / 2), FH = Math.ceil((ty1 - ty0) * TILE / 2);
                 foam = [makeCanvas(FW, FH, this.factory), opts.low ? null : makeCanvas(FW, FH, this.factory)];
               }
-              const strength = shoreFoam(world, x, y);
               for (let f = 0; f < 2; f++) {
-                const fm = foam[f] && this._mask(p.bits, p.v, 'f' + f);
+                const fm = foam[f] && this._mask(p.bits, p.v, 'f' + f, style?.foam);
                 if (!fm) continue;
                 foam[f].g.globalAlpha = strength;
                 foam[f].g.drawImage(fm, sx / 2, sy / 2, TILE / 2, TILE / 2);
