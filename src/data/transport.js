@@ -3,11 +3,12 @@
 // zones (Wilderness, Pulau Hantu) are deliberately not on the network — they
 // must be reached on foot.
 export const MRT_LINES = {
-  DT: { name: 'Downtown', colour: '#255984' },
-  EW: { name: 'East–West', colour: '#247351' },
-  NS: { name: 'North–South', colour: '#a54146' },
-  CC: { name: 'Circle', colour: '#8c5f11' },
-  NE: { name: 'North East', colour: '#754483' },
+  DT: { name: 'Downtown Line', colour: '#005eb8' },
+  EW: { name: 'East–West Line', colour: '#007c43' },
+  NS: { name: 'North–South Line', colour: '#c8232a' },
+  CC: { name: 'Circle Line', colour: '#f9a51b', text: '#26201b' },
+  NE: { name: 'North East Line', colour: '#8b159b' },
+  TE: { name: 'Thomson–East Coast Line', colour: '#925a2c' },
   IL: { name: 'Island link', colour: '#336a72' },
 };
 export const BASE_STATIONS = [
@@ -40,6 +41,38 @@ export const BASE_STATIONS = [
 export const TRANSIT_ROAD_STATION = { id: 'transit_road', line: 'NS', name: 'Transit Road, Nee Soon Camp', x: 448, y: 152 };
 export const STATIONS = [...BASE_STATIONS, TRANSIT_ROAD_STATION];
 export const STATION_BY_ID = Object.fromEntries(STATIONS.map((s) => [s.id, s]));
+
+// Real stations and visitor rail connections, for the signs only. The game’s
+// destination names and routes still refer to the neighbourhoods they serve.
+// https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network.html
+const STATION_SIGN_CODES = {
+  kampong_glam: ['Bugis', 'EW12', 'DT14'],
+  chinatown: ['Chinatown', 'NE4', 'DT19'],
+  bukit_timah: ['Beauty World', 'DT5'],
+  macritchie: ['Caldecott', 'CC17', 'TE9'],
+  sungei_buloh: ['Kranji', 'NS7'],
+  jurong: ['Lakeside', 'EW26'],
+  marina_bay: ['Marina Bay', 'NS27', 'CC33', 'TE20'],
+  changi: ['Tampines East', 'DT33'],
+  gardens: ['Gardens by the Bay', 'TE22'],
+  punggol: ['Punggol Coast', 'NE18'],
+  kranji: ['Kranji', 'NS7'],
+  mandai: ['Khatib', 'NS14'],
+  tuas: ['Tuas Link', 'EW33'],
+  temasek: ['Fort Canning', 'DT20'],
+  transit_road: ['Springleaf', 'TE4'],
+};
+
+export const MRT_STATION_SIGNS = {
+  ...Object.fromEntries(Object.entries(STATION_SIGN_CODES).map(([id, [name, ...codes]]) => {
+    const badges = codes.map(code => {
+      const { name: lineName, colour, text = '#fff' } = MRT_LINES[code.slice(0, 2)];
+      return { code, colour, text, lineName };
+    });
+    return [id, { name, badges }];
+  })),
+  sentosa: { name: 'Beach Station', badges: [], service: 'Sentosa Express' },
+};
 
 // Architectural families for the game entrances, named for their visual references.
 export const MRT_STATION_ART = {

@@ -1085,12 +1085,27 @@
 #game-root #modal-window .feature-intro:has(~ .mrt-list) > .feature-intro-art { max-width: none; height: var(--sw-tile); }
 #game-root #modal-window .feature-intro:has(~ .mrt-list) b { display: block; color: var(--sw-paper); font: 900 var(--fs-lg) / 1.2 var(--font); }
 
-/* Each stop a cream row: a line-colour pill with the stop's white dot, the bold
-   name and the Combat tab's chevron. Where you are: mint, and a "You are
-   here" pill in place of the chevron. */
+/* Match the real station codes on the world sign and its inspection sheet. */
+.mrt-sign-name, .mrt-badges { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.mrt-sign-name { gap: 5px 8px; }
+.mrt-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6em;
+  min-height: 20px;
+  padding: 2px 5px;
+  border: 1px solid #233641;
+  border-radius: 6px;
+  background: var(--mrt-code-background);
+  color: var(--mrt-code-text);
+  font: 900 11px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A cream row with the game destination and, where different, its real station. */
 #game-root #modal-window .mrt-list { gap: 8px; }
 #game-root #modal-window .mrt-list .mrt-row {
-  --mrt-line: #1f9a5a;
   gap: 12px;
   min-height: 56px;
   margin: 0;
@@ -1105,13 +1120,29 @@
 }
 /* The name keeps room for a few words; on a narrow screen "You are here" drops under it. */
 #game-root #modal-window .mrt-list .mrt-row { flex-wrap: wrap; row-gap: 4px; }
-#game-root #modal-window .mrt-list .mrt-row > b { flex: 1 1 7em; min-width: 0; font-weight: 900; overflow-wrap: break-word; }
-#game-root #modal-window .mrt-list .mrt-row .mrt-dot {
-  width: 34px;
-  height: 20px;
+#game-root #modal-window .mrt-list .mrt-destination { flex: 1 1 7em; min-width: 0; overflow-wrap: break-word; }
+#game-root #modal-window .mrt-list .mrt-destination small {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--sw-muted);
+  font: 700 var(--fs-xs) / 1.2 var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game-root #modal-window .mrt-list .mrt-row :is(.mrt-dot, .mrt-service) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 34px;
+  min-height: 20px;
+  padding: 2px 5px;
   border: 1.5px solid var(--sw-ink);
   border-radius: 999px;
-  background: radial-gradient(circle, #fff 0 4.5px, var(--sw-ink) 5px 6px, #0000 6.5px), var(--mrt-line);
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  font: 900 11px / 1 var(--font);
+  white-space: nowrap;
   box-shadow: 0 1.5px 0 rgb(20 32 43 / 30%);
 }
 #game-root #modal-window .mrt-list .mrt-row::after {
@@ -1132,7 +1163,6 @@
   box-shadow: 0 0 0 3px var(--sw-mint), var(--sw-lift);
   opacity: 1;
 }
-#game-root #modal-window .mrt-list .mrt-row.current .mrt-dot { --mrt-line: var(--sw-mint); }
 #game-root #modal-window .mrt-list .mrt-row.current::after { content: none; }
 /* "(you are here)" reads as a small petrol pill; the words stay in the page for a screen reader. */
 #game-root #modal-window .mrt-list .mrt-here {
@@ -1178,13 +1208,6 @@ body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-tool
   #game-root #modal-window .feature-intro:has(~ .mrt-list) b { font-size: var(--fs-md); }
 }
 
-#game-root #modal-window .mrt-list .mrt-dot {
-  display: grid;
-  place-items: center;
-  background: var(--mrt-line);
-  color: #fff;
-  font: 900 11px / 1 var(--font);
-}
 #game-root #modal-window .mrt-list button.mrt-row { width: 100%; text-align: start; }
 
 @media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {

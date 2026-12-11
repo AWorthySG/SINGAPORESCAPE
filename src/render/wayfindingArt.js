@@ -1,9 +1,8 @@
-import { MRT_LINES } from '../data/transport.js';
-
 const FONT = '900 12px Nunito,"Trebuchet MS",sans-serif';
-const STATION_FONT = '900 11.5px Nunito,"Trebuchet MS",sans-serif';
-const STATION_CHIP_FONT = '900 7px Nunito,"Trebuchet MS",sans-serif';
-const STATION_WIDTH = 122, STATION_LEAD = 23, STATION_END = 6;
+const STATION_FONT = '700 12px Arial,sans-serif';
+const STATION_CHIP_FONT = '700 9px Arial,sans-serif';
+const STATION_WIDTH = 122, STATION_INSET = 6, STATION_GAP = 4;
+const STATION_CHIP_H = 12, STATION_LINE_H = 12;
 const MAX_WIDTH = 140, MAX_LINES = 3;
 const INSET = 8, ICON_WIDTH = 16, ARROW_WIDTH = 15, LINE_HEIGHT = 13;
 const BEARINGS = ['East', 'South-east', 'South', 'South-west', 'West', 'North-west', 'North', 'North-east'];
@@ -68,25 +67,19 @@ function layoutSign(ctx, obj, info, motif) {
   return { w, boardH, h: boardH + 7, lead, lines };
 }
 
-function layoutStation(ctx, label) {
-  const available = STATION_WIDTH - STATION_LEAD - STATION_END;
-  const width = (s) => ctx.measureText(s).width;
-  let lines = [label];
-  if (width(label) > available * 1.1) {
-    const words = label.split(' ');
-    let best = Infinity;
-    for (let i = 1; i < words.length; i++) {
-      const top = words.slice(0, i).join(' ');
-      const bottom = words.slice(i).join(' ');
-      const size = Math.max(width(top), width(bottom));
-      if (size >= best) continue;
-      best = size;
-      lines = [top, bottom];
-    }
-  }
-  const w = Math.min(STATION_WIDTH, Math.max(60, Math.ceil(Math.max(...lines.map(width)) + STATION_LEAD + STATION_END)));
-  const boardH = 18 + (lines.length - 1) * 11;
-  return { w, boardH, h: boardH + 6, lines };
+function layoutStation(ctx, label, badges = []) {
+  ctx.font = STATION_CHIP_FONT;
+  const chips = badges.map(badge => ({ ...badge, width: Math.ceil(ctx.measureText(badge.code).width) + 8 }));
+  const chipsWidth = chips.length ? chips.reduce((width, chip) => width + chip.width, 0) + (chips.length - 1) * STATION_GAP : 12;
+  ctx.font = STATION_FONT;
+  const innerWidth = STATION_WIDTH - 2 * STATION_INSET;
+  const stacked = chips.length > 0 && chipsWidth + STATION_GAP + ctx.measureText(label).width > innerWidth;
+  const lead = STATION_INSET + (stacked ? 0 : chipsWidth + STATION_GAP);
+  const lines = wrap(ctx, label, STATION_WIDTH - lead - STATION_INSET, 2);
+  const textWidth = Math.ceil(Math.max(...lines.map(text => ctx.measureText(text).width)));
+  const w = Math.max(60, lead + textWidth + STATION_INSET, chipsWidth + 2 * STATION_INSET);
+  const boardH = 8 + lines.length * STATION_LINE_H + (stacked ? STATION_CHIP_H + 2 : 0);
+  return { w, boardH, h: boardH + 6, chips, stacked, lead, lines };
 }
 
 function polygon(ctx, points) {
@@ -208,7 +201,7 @@ function paintSign(ctx, { w, h, boardH, lead, lines }, palette, motif) {
   }
 }
 
-function paintStation(ctx, { w, h, boardH, lines }, line) {
+function paintStation(ctx, { w, h, boardH, chips, stacked, lead, lines }) {
   // The station's glass roof slopes down from left to right. Keep the two
   // metal brackets close to its crown, with a longer foot on the right.
   for (const [x, foot] of [[w / 2 - 10, h - 2], [w / 2 + 9, h]]) {
@@ -221,28 +214,31 @@ function paintStation(ctx, { w, h, boardH, lines }, line) {
   polygon(ctx, [[4, 1], [w - 4, 1], [w - 1.25, 3.5], [w - 1.25, boardH - 3.5],
     [w - 4, boardH - 1], [4, boardH - 1], [1.25, boardH - 3.5], [1.25, 3.5]]);
   const glaze = ctx.createLinearGradient(0, 1, 0, boardH - 1);
-  glaze.addColorStop(0, '#3d7380');
-  glaze.addColorStop(.38, '#2c5462');
-  glaze.addColorStop(1, '#223d4a');
+  glaze.addColorStop(0, '#333e48');
+  glaze.addColorStop(1, '#1e2831');
   ctx.fillStyle = glaze; ctx.fill();
   ctx.lineWidth = 1.1; ctx.strokeStyle = '#253640'; ctx.stroke();
-  ctx.fillStyle = '#aac2bb'; ctx.fillRect(4, 2.5, w - 8, .75);
-  ctx.fillStyle = '#7d9e99'; ctx.fillRect(4, boardH - 3.15, w - 8, .65);
+  ctx.fillStyle = '#9eaeb7'; ctx.fillRect(4, 2.5, w - 8, .75);
+  ctx.fillStyle = '#667b87'; ctx.fillRect(4, boardH - 3.15, w - 8, .65);
 
-  const y = boardH / 2, route = MRT_LINES[line];
-  if (route) {
-    ctx.fillStyle = route.colour; ctx.fillRect(5, y - 5, 14, 10);
-    ctx.strokeStyle = '#b4cecb'; ctx.lineWidth = .7; ctx.strokeRect(5, y - 5, 14, 10);
+  const chipY = stacked ? 10 : boardH / 2;
+  if (chips.length) {
     ctx.font = STATION_CHIP_FONT;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff9e7'; ctx.fillText(line, 12, y + .25);
-  } else paintMotif(ctx, 'mrt', 12, y, STYLES.mrt);
+    let x = STATION_INSET;
+    for (const { code, colour, text, width } of chips) {
+      ctx.fillStyle = colour; ctx.fillRect(x, chipY - STATION_CHIP_H / 2, width, STATION_CHIP_H);
+      ctx.strokeStyle = '#c5d1d9'; ctx.lineWidth = .6; ctx.strokeRect(x, chipY - STATION_CHIP_H / 2, width, STATION_CHIP_H);
+      ctx.fillStyle = text; ctx.fillText(code, x + width / 2, chipY + .35);
+      x += width + STATION_GAP;
+    }
+  } else paintMotif(ctx, 'mrt', STATION_INSET + 6, chipY, STYLES.mrt);
 
   ctx.font = STATION_FONT;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  ctx.fillStyle = '#fffbec';
-  const first = y - (lines.length - 1) * 5.5 + .25;
-  for (const [i, text] of lines.entries()) ctx.fillText(text, STATION_LEAD, first + 11 * i, w - STATION_LEAD - STATION_END);
+  ctx.fillStyle = '#fff';
+  const first = 4 + STATION_LINE_H / 2 + (stacked ? STATION_CHIP_H + 2 : 0);
+  for (const [i, text] of lines.entries()) ctx.fillText(text, lead, first + STATION_LINE_H * i);
 }
 
 /** Cached painted sign in world pixels; boardH excludes the supports. */
@@ -258,12 +254,12 @@ export function wayfindingSign(ctx, obj, info) {
   if (!paint) return null;
   const station = obj.def?.type === 'transport';
   const style = station ? null : signStyle(obj, info);
-  paint.font = station ? STATION_FONT : FONT;
-  const box = station ? layoutStation(paint, info.label) : layoutSign(paint, obj, info, style.motif);
+  paint.font = FONT;
+  const box = station ? layoutStation(paint, info.label, info.station?.badges) : layoutSign(paint, obj, info, style.motif);
   img.width = box.w * scale;
   img.height = box.h * scale;
   paint.scale(scale, scale);
-  if (station) paintStation(paint, box, info.line);
+  if (station) paintStation(paint, box);
   else paintSign(paint, box, style.palette, style.motif);
   const { w, h, boardH } = box;
   const art = { img, w, h, boardH, foot: 13 };
