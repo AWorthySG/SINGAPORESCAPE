@@ -5,6 +5,7 @@ import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { drawObjectSprite, drawWorldPicture, worldArtMax } from './sprites.js';
 import { drawTownErrandScene } from './townerrand-art.js';
+import { drawRiftOutpostFixture, riftOutpostFixtures } from './riftoutpost-art.js';
 
 const VISTAS = [
   // Transit Road flats and the entrance to Rain-Tree Verge.
@@ -36,6 +37,8 @@ const byWorld = new WeakMap();
 // Keep the little repairs beside the existing courtyard furnishings. Alternate
 // tiles cover legacy layouts or an authored prop omitted by town placement.
 const ERRAND_SCENES = [
+  { scene: 'pagoda-gathering', quest: 'rq_chinatown', region: 'Chinatown',
+    spots: [[93, 51], [93, 54], [91, 51]], art: 'obj-lantern_post' },
   { scene: 'jetty-chest', quest: 'town_ubin_jetty_hinge', region: 'Pulau Ubin',
     spots: [[201, 52], [198, 54], [203, 53]], art: 'obj-home_chest', before: true },
   { scene: 'garden-tea', quest: 'town_transit_garden_break', region: 'Transit Road, Nee Soon Camp',
@@ -238,6 +241,9 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
       if (x < x0 || x > x1 || y < y0 || y > y1 || (world.objectAt?.(x, y) || null) !== mount) continue;
       out.push(prop);
     }
+    for (const prop of riftOutpostFixtures(world, quests)) {
+      if (prop.x >= x0 && prop.x <= x1 && prop.y >= y0 && prop.y <= y1 + 1) out.push(prop);
+    }
   }
   return out;
 }
@@ -370,7 +376,8 @@ export function drawDistrictScenery(ctx, prop, ox, oy, alpha) {
   const x = (prop.x + .5) * TILE - ox, y = (prop.y + .5) * TILE - oy;
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (prop.scene) drawTownErrandScene(ctx, prop, x, y);
+  if (prop.scene === 'rift-fixture') drawRiftOutpostFixture(ctx, prop, x, y);
+  else if (prop.scene) drawTownErrandScene(ctx, prop, x, y);
   else if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
   else {
     ctx.translate(x, y);

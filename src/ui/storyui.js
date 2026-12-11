@@ -8,6 +8,10 @@ import { LORE_SETS, STORY_SET, STORY_SET_REWARD } from '../data/lore.js';
 import { getNpc, NPCS } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { pageCount, spotTile, guardianKind } from '../game/lore.js';
+import { canUseBukitTimahShortcut } from '../game/consequences.js';
+import { homecomingAnchor } from '../game/homecoming.js';
+import { riftOutpostStatus, RIFT_OUTPOST_ESME, RIFT_OUTPOST_LAMPS } from '../game/riftoutpost.js';
+import { temasekManifest } from '../game/sealCargo.js';
 import { townPortrait, portraitFor } from '../render/sprites.js';
 import { storyBadgeHTML } from '../render/icons.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
@@ -32,6 +36,33 @@ export function speakerArt(who) {
 const rewardText = (r) => [`${r.coins.toLocaleString('en-SG')} coins`, `${r.xp.combat.toLocaleString('en-SG')} class XP`,
   ...r.items.map(([id, qty]) => `${qty} × ${getItem(id).name}`), `title “${r.title}”`].join(' · ');
 
+function townFoot(text, action = '', label = '') {
+  return `<div class="q-foot"><span class="q-next">${esc(text)}</span>`
+    + (action ? `<button type="button" class="q-go" ${action}>${esc(label)}</button>` : '') + '</div>';
+}
+
+function townStoryFoot(game, chapter) {
+  if (chapter === 'ch2' && canUseBukitTimahShortcut(game)) {
+    return townFoot('The scout in Lantern Court knows a shortcut to Bukit Timah.', 'data-story-npc="life_pagoda_scout"', 'Visit scout');
+  }
+  if (chapter === 'ch9') {
+    const outpost = riftOutpostStatus(game);
+    if (!outpost.unlocked) return townFoot('Help Esme repair the approach lamps to open a place to rest and resupply.', `data-quest="${RIFT_OUTPOST_LAMPS}"`, 'Help Esme');
+    const text = outpost.ward ? 'The Rift Outpost is open and Esme’s ward is lit.'
+      : outpost.wardRoute ? 'The Rift Outpost is open. Esme is ready to restore the ward.'
+        : 'You can rest and resupply at the Rift Outpost.';
+    return townFoot(text, `data-story-npc="${RIFT_OUTPOST_ESME}"`, 'Visit Esme');
+  }
+  if (chapter === 'ch11') {
+    const manifest = temasekManifest(game);
+    if (!manifest || !manifest.shipped) return '';
+    const reconciled = game.quests?.rq_temasek?.sealCargo === 'recovered';
+    return townFoot(reconciled ? 'Temasek has all twelve crates. The missing one has been recovered.'
+      : `Temasek’s shipment arrived with ${manifest.shipped} of ${manifest.total} crates.`);
+  }
+  return '';
+}
+
 /** The Story view's HTML. */
 export function storyPanelHTML(game) {
   const s = game.story;
@@ -40,6 +71,10 @@ export function storyPanelHTML(game) {
   const pc = pageCount(s);
   let html = `<div class="story-head"><b>${esc(STORY_NAME)}</b><span>Chapter ${Math.min(s.ch + 1, total)} of ${total} · ${done} done · ${pc.have}/${pc.total} lore pages</span>
     <progress class="journal-meter" aria-label="Chapters completed" value="${done}" max="${total}"></progress></div>`;
+  if (s.done.has('ch12')) {
+    html += '<div class="quest-row story-ch done"><div class="q-top"><b>Homecoming in Kampong Glam</b></div>'
+      + townFoot('Visit the A-Worthy Monument to see who has come to welcome you home.', 'data-homecoming', 'Go to Monument') + '</div>';
+  }
   const badges = CHAPTERS.map((c) => {
     const earned = s.done.has(c.id), title = esc(c.reward.title);
     return `<span class="story-badge${earned ? ' got' : ''}" role="img" aria-label="${title} badge ${earned ? 'earned' : 'locked'}" title="${title}">${earned ? storyBadgeHTML(c, 20) : '·'}</span>`;
@@ -53,6 +88,7 @@ export function storyPanelHTML(game) {
   CHAPTERS.forEach((c, i) => {
     const isDone = s.done.has(c.id), open = i === s.ch;
     const pr = s.progress(c);
+    const town = open || isDone ? townStoryFoot(game, c.id) : '';
     const replay = ['intro', 'outro'].filter((p) => s.seen.has(`${c.id}:${p}`))
       .map((p) => `<button class="story-replay" type="button" data-replay="${c.id}:${p}" title="Replay the ${p}">${p === 'intro' ? '▶ Intro' : '▶ Ending'}</button>`).join('');
     if (open) {
@@ -62,11 +98,11 @@ export function storyPanelHTML(game) {
         + `<ul class="story-quests">${pr.quests.map((q) => `<li class="${q.state}">${q.state === 'done' ? '✔' : q.state === 'active' ? '➤' : '○'} ${esc(q.name)}${q.region ? ` <small>${esc(q.region)}</small>` : ''}</li>`).join('')}</ul>`
         + (next ? `<div class="q-foot"><span class="q-next">${next.canGo ? '&#10148; ' : ''}${esc(next.text || next.name)}</span>`
           + (next.canGo ? `<button class="q-go" type="button" data-quest="${next.quest}" title="Walk there and start on it">Go</button>` : '') + '</div>' : '')
-        + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
+        + town + `<span class="q-desc story-reward">Reward: ${esc(rewardText(c.reward))} · ${storyBadgeHTML(c, 16)} badge</span>`
         + (replay ? `<div class="story-replays">${replay}</div>` : '') + '</div>';
     } else if (isDone) {
       html += `<div class="quest-row story-ch done"><div class="q-top"><b><span class="story-num">${storyBadgeHTML(c, 20)}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('done', 'Done')}</div>`
-        + `<span class="q-desc">${esc(c.summary)}</span>${choiceLineHTML(game, c.id)}${replay ? `<div class="story-replays">${replay}</div>` : ''}</div>`;
+        + `<span class="q-desc">${esc(c.summary)}</span>${choiceLineHTML(game, c.id)}${town}${replay ? `<div class="story-replays">${replay}</div>` : ''}</div>`;
     } else {
       html += `<div class="quest-row story-ch locked"><div class="q-top"><b><span class="story-num">${i + 1}</span> ${esc(c.title)}${choiceBadgeHTML(game, c.id)}</b>${chip('todo', 'Later')}</div>`
         + `<span class="q-desc">${esc(c.regions.join(', '))}</span></div>`;
@@ -118,6 +154,18 @@ export function installStoryUI(ui) {
   panel?.addEventListener('click', (e) => {
     const go = e.target.closest?.('.q-go');
     if (go?.dataset.quest) { game.questTravel(go.dataset.quest); ui.renderStoryPanel(); return; }
+    if (go?.dataset.storyNpc) {
+      const npc = game.npcs.find((n) => n.alive && n.npcId === go.dataset.storyNpc);
+      if (npc) game.goToNpc(npc);
+      else game.msg('That resident is away from their post just now.', 'system');
+      return;
+    }
+    if (go?.hasAttribute('data-homecoming')) {
+      const tile = homecomingAnchor(game);
+      if (tile) game.travelToTile(tile, { label: 'Kampong Glam homecoming' });
+      else game.msg('The Monument approach is unavailable on this map.', 'system');
+      return;
+    }
     if (go?.dataset.tile) {
       const [x, y] = go.dataset.tile.split(',').map(Number);
       if (game.travelToTile({ x, y })) game.msg('You set off to find the guardian.', 'system');

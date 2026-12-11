@@ -18,6 +18,10 @@ import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from 
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 
 export const OBJECTS = {
+  seal_cargo_crate: {
+    name: 'Twelfth crate', label: 'Twelfth crate', type: 'storyobj', verb: 'Recover', emoji: '📦', blocking: false,
+    examine: 'A wooden crate with the chalk shipping mark in Farah’s notes.',
+  },
   // ---------------- Trees ----------------
   tree: {
     name: 'Tree', label: 'Tree', type: 'tree', verb: 'Chop down', emoji: '🌳', blocking: true,

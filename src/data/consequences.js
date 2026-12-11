@@ -6,7 +6,7 @@
 //
 // Fields:
 //   id, region   the change and the region it shows in (the Regions journal lists it there)
-//   when         { moral: id, side: 'good'|'evil' } or { quest: id } (that quest done)
+//   when         completed quest and/or a saved moral or story choice
 //   text         one line for the Regions journal: what is different now
 //   announce     said in the chat when it first happens
 //   mood         +1 the region's light is a touch warmer and brighter, -1 a touch gloomier
@@ -22,6 +22,16 @@
 import { SHOPS } from './shops.js';
 
 export const RESIDENTS = {
+  life_pagoda_keeper: {
+    name: 'Lantern Court keeper', art: 'villager', region: 'Chinatown', at: [93, 65], routine: 'rover',
+    examine: 'The keeper sets out stools in Lantern Court before lighting the evening lanterns.',
+    lines: ['Take a stool when the lanterns are lit.', 'It is good to hear the lane busy again.'],
+  },
+  life_pagoda_scout: {
+    name: 'Goblin scout', art: 'goblin', artId: 'goblin', region: 'Chinatown', at: [91, 53], routine: 'rover',
+    examine: 'A young hill scout who comes down to Lantern Court to visit the neighbours.',
+    lines: ['Your old lantern is still lit up on the hill.', 'I know the paths the big people walk past.'],
+  },
   life_faridah: {
     name: 'Mak Cik Faridah', art: 'villager', region: 'Kampong Glam', at: [66, 58], routine: 'stall',
     examine: 'The mother of the little boy you walked home. She keeps an eye out for you now.',
@@ -111,18 +121,18 @@ export const CONSEQUENCES = [
   { id: 'lucky_stays', region: 'MacRitchie Reservoir', when: { moral: 'stray_dog', side: 'good' }, npc: 'life_lucky',
     text: 'Lucky, the stray you helped, lives by the ranger station now.',
     announce: 'The stray you helped has a name now, Lucky, and a home by the MacRitchie ranger station.' },
-  { id: 'chinatown_lanterns', region: 'Chinatown', when: { quest: 'rq_chinatown' }, mood: 1,
-    text: 'Madam Tan’s lanterns are back: Pagoda Street glows a little warmer.',
-    announce: 'Pagoda Street’s lanterns are lit again: Chinatown glows a little warmer.' },
+  { id: 'chinatown_lanterns', region: 'Chinatown', when: { quest: 'rq_chinatown' }, mood: 1, npc: 'life_pagoda_keeper',
+    text: 'Madam Tan’s lanterns are back. The keeper sets out seats in Lantern Court for neighbours to meet at dusk.',
+    announce: 'Pagoda Street’s lanterns are lit again. Neighbours meet in Lantern Court at dusk.' },
   { id: 'ubin_family', region: 'Pulau Ubin', when: { quest: 'rq_pulau_ubin' }, npc: ['life_ubin_mum', 'life_ubin_dad'],
     text: 'A family has moved back into the kampong houses you patched.',
     announce: 'A family has moved back into the kampong on Pulau Ubin.' },
   { id: 'macritchie_hikers', region: 'MacRitchie Reservoir', when: { quest: 'rq_macritchie' }, npc: 'life_hiker',
     text: 'With the macaques calmed, hikers are back on the TreeTop Walk.',
     announce: 'Hikers are back on the MacRitchie trails now the macaques behave.' },
-  { id: 'pagoda_shared_light', region: 'Chinatown', when: { choice: 'rq_chinatown', side: 'good' }, mood: 1,
-    text: 'The lantern you shared with the goblins makes the lane glow warmer.',
-    announce: 'Madam Tan lights an extra lantern for neighbours who need it.' },
+  { id: 'pagoda_shared_light', region: 'Chinatown', when: { quest: 'rq_chinatown', choice: 'rq_chinatown', side: 'good' }, mood: 1, npc: 'life_pagoda_scout',
+    text: 'A friendly goblin scout visits Lantern Court. From Chapter 2, the scout can guide you through Hill Passage to Bukit Timah.',
+    announce: 'A goblin scout has come down to Lantern Court to thank you for sharing the lantern.' },
   { id: 'pagoda_dim_light', region: 'Chinatown', when: { choice: 'rq_chinatown', side: 'evil' }, mood: -2,
     text: 'With the stolen coins gone, the lane keeps fewer lamps lit.',
     announce: 'Pagoda Street dims. The neighbours are still counting their losses.' },

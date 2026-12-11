@@ -31,6 +31,7 @@ import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
+import { townConsequenceDialogue } from '../game/consequences.js';
 import * as Mercs from '../game/mercenary.js';
 import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../data/perks.js';
 import { actorPortrait, heroArtSrc, portraitFor } from '../render/sprites.js';
@@ -5717,7 +5718,9 @@ export class UI {
     if (npc.def.dialogue === 'pest') return openPestOfficer(this, npc);   // Pest Control contracts (cullingui.js)
     if (npc.def.dialogue === 'museum') return openMuseum(this, npc);   // Archaeology's museum (museumui.js)
     if (npc.def.dialogue === 'story') return this.game.story?.talkTo(npc);   // a story messenger (story.js)
-    const tree = given || personalise(this.game, npc, npc.def.moral ? this._moralTree(npc.def.moral) : npc.def.dialogue === 'region' ? regionDialogue(this.game, npc) : getDialogue(npc.def.dialogue));   // memory.js
+    if (npc.homecoming && !given) return openConversation(this, npc, npc.homecoming);
+    const town = !given && townConsequenceDialogue(this.game, npc);
+    const tree = given || personalise(this.game, npc, town || (npc.def.moral ? this._moralTree(npc.def.moral) : npc.def.dialogue === 'region' ? regionDialogue(this.game, npc) : getDialogue(npc.def.dialogue)));   // memory.js
     if (!tree) { this.game.msg(`${npc.name} has nothing to say.`); return false; }
     openConversation(this, npc, tree);
   }
