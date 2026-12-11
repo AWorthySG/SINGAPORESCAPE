@@ -102,7 +102,8 @@ import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a
 import { drawProfessionShot } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
-import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
+import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
+import { wayfindingSign } from './wayfindingArt.js';
 import { OverheadLayout } from './overheadlayout.js';
 import { applyRow, applyScreen, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
@@ -478,12 +479,13 @@ export class Renderer {
 
     // Depth-sorted drawables.
     const drawables = [];
+    this._travelHitCount = 0;
     collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh);
     this.critters.collectStanding(main, W, ox, oy, drawables);
     if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
       (o.def.type === 'scenery' && o.objId === 'lamp');
-    // The objects in view, kept for the node labels and signposts drawn later
+    // The objects in view, kept for the node labels drawn later
     // this frame (the world holds thousands: its spatial index finds the few in view).
     const visObjs = this._visObjs || (this._visObjs = []);
     const { bank, market } = heritageLocations(W);
@@ -561,8 +563,11 @@ export class Renderer {
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
       if (W.relief) this._rimOcclude(drawables, o.x, o.y, ox, oy);
-      drawables.push({ sortY: o.y + (o.def.overhead ? 0.9 : 0.4), z: 1, rise: tree ? riseTree : 0, lift: lf, draw: () => {   // (a hanging lantern goes over your head)
+      const sortY = o.y + (o.def.overhead ? 0.9 : 0.4);
+      drawables.push({ sortY, z: 1, rise: tree ? riseTree : 0, lift: lf, draw: () => {   // (a hanging lantern goes over your head)
         const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
+        const row = sortY * TILE + 12 - oy - lf;
+        if (o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
         if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
         if (lit) {
           // A warm light pool blooms outward after dark — fires, furnaces,
@@ -579,7 +584,9 @@ export class Renderer {
         if (fade < 1 && !upper) ctx.restore();
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
-        if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);
+        if ((type === 'transport' || type === 'ferry') && route && !this._drawWayfindingSign(o, route, cx + 31, cy + 11, row)) {
+          drawTravelPost(ctx, route.kind, cx + 23, cy + 12, 25);
+        }
         if (type === 'hawkstall') {
           if (this._nextServe?.at <= timeMs) { this._servedDish = this._nextServe; this._nextServe = null; }
           const tray = this._servedDish;
@@ -829,13 +836,15 @@ export class Renderer {
         const sk = heroSprite.swingK;
         const weapon = game.weaponType();
         const professionCast = weapon === 'thread_spool' || weapon === 'workbook' || weapon === 'first_aid_kit' || weapon === 'flower_basket' || weapon === 'calculator' || weapon === 'laser_pointer';
+        const professionHand = professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' || weapon === 'selfie_stick' || weapon === 'laptop'
+          || weapon === 'flash_camera' || weapon === 'signal_paddle' || weapon === 'parking_coupon_book';
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           ...heroSprite, light: characterLight, low: game.lowFx,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
-          professionHand: professionCast || weapon === 'rescue_hose' || weapon === 'rescue_net' || weapon === 'selfie_stick' || weapon === 'laptop' ? (this._professionHand ||= {}) : null,
+          professionHand: professionHand ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           prayerActive: !!game.burstActive?.(),
         });
@@ -2546,7 +2555,6 @@ export class Renderer {
   _drawNodeLabels(ox, oy, objs = this.game.world.objects) {
     const { ctx, game } = this;
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH;
-    this._drawWayfindingLabels(ox, oy, objs, vw, vh);
     // Settings > World labels: in Smart mode only the hovered, worked and
     // nearest workable nodes get a pill (see worldlabels.js); Off draws none.
     const mode = labelMode(game);
@@ -2574,47 +2582,39 @@ export class Renderer {
     }
   }
 
-  /** Keep street names clear of combat and quest labels. The tappable bounds
-   *  move with the pill so they stay aligned through tilt, zoom and crowding. */
-  _drawWayfindingLabels(ox, oy, objs, vw, vh) {
+  /** Paint a standing sign and keep its tap target aligned with its painted face. */
+  _drawWayfindingSign(obj, route, cx, cy, row) {
     const { ctx, game } = this;
+    const sign = wayfindingSign(ctx, obj, route);
+    if (!sign) return false;
+    const top = cy + sign.foot - sign.h;
+    ctx.drawImage(sign.img, cx - sign.w / 2, top, sign.w, sign.h);
+    const m = ctx.getTransform?.();
+    if (!m) return true;
+    const dpr = game.camera.dpr || 1;
+    const faceH = sign.boardH ?? sign.h;
+    const y = top + faceH / 2;
     const hits = this._travelHits || (this._travelHits = []);
-    this._travelHitCount = 0;
-    for (const o of objs) {
-      const info = wayfindingInfo(game.world, o);
-      if (!info) continue;
-      const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - tileLift(game.world?.relief, o.x, o.y);
-      if (cx < -40 || cx > vw + 40 || cy < -20 || cy > vh + 20) continue;
-      this._overheadRow(cy + 13);
-      const station = !o.sign;
-      let left = station ? cx + 16 : cx;
-      const top = cy - (info.kind ? 23 : 20);
-      const pill = namePill(ctx, info.label, info.warning ? 'warningSign' : info.kind || 'sign', this._pillRes);
-      const m = ctx.getTransform?.(), dpr = game.camera.dpr || 1;
-      // A place name by the side of the screen slides in to stay whole (a phone
-      // showed "utcrop" for Kampong Outcrop), by at most half its width.
-      if (m?.a > 0) left = pillInView(left, pill.w, m.a, m.e, ctx.canvas?.width || vw * dpr, 4 * dpr);
-      const hw = pill.w / 2 + 1, hh = pill.h / 2 + 1;
-      const y = this._openLabelY(left, top, hw, hh, -1, 1) ?? this._openLabelY(left, top + PILL_ROW, hw, hh, 1, 0);
-      if (y == null) continue;
-      this._place(left, y, hw, hh);
-      drawPill(ctx, pill, left, y);
-      if (!m) continue;
-      const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
-      this._travelHitCount++;
-      hit.x = (left * m.a + y * m.c + m.e) / dpr;
-      hit.y = (left * m.b + y * m.d + m.f) / dpr;
-      hit.half = Math.max(22, pill.w * m.a / dpr / 2 + 3);
-      hit.depth = Math.max(22, 30 * m.d / dpr);
-      hit.obj = o;
-    }
+    const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
+    this._travelHitCount++;
+    hit.x = (cx * m.a + y * m.c + m.e) / dpr;
+    hit.y = (cx * m.b + y * m.d + m.f) / dpr;
+    hit.half = Math.max(22, (sign.w * Math.abs(m.a) + faceH * Math.abs(m.c)) / (2 * dpr));
+    hit.depth = Math.max(22, (sign.w * Math.abs(m.b) + faceH * Math.abs(m.d)) / (2 * dpr));
+    hit.obj = obj;
+    hit.cx = cx;
+    hit.cy = y;
+    hit.row = row;
+    hit.faceW = sign.w;
+    hit.faceH = faceH;
+    return true;
   }
 
   wayfindingAt(x, y) {
     let best = null, distance = Infinity;
     for (let i = 0; i < this._travelHitCount; i++) {
       const hit = this._travelHits[i], dx = x - hit.x, dy = y - hit.y;
-      if (Math.abs(dx) > hit.half || dy < -16 || dy > hit.depth) continue;
+      if (Math.abs(dx) > hit.half || Math.abs(dy) > hit.depth) continue;
       const d = dx * dx + dy * dy;
       if (d < distance) { best = hit.obj; distance = d; }
     }
@@ -2684,6 +2684,11 @@ export class Renderer {
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
     const layout = this._overhead ||= new OverheadLayout();
     layout.begin(pj, vw, vh, game.camera.zoom, game.photoMode ? null : game.overheadHud);
+    for (let i = 0; i < this._travelHitCount; i++) {
+      const hit = this._travelHits[i];
+      layout.at(hit.row);
+      layout.reserve(hit.cx, hit.cy, hit.faceW / 2, hit.faceH / 2);
+    }
     if (pj) { const sh = game.waves?.active && game.waves.shrine; applyRow(ctx, pj, sh ? sh.y * TILE + 29 - oy : pj.fcy); }
     drawGateShrine(ctx, game, ox, oy, vw, vh, now);   // the Endless Gate's shrine: its bar and hit flash
     const mode = labelMode(game);

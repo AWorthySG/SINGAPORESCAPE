@@ -807,6 +807,26 @@ Object.assign(CLIPS, {
   workbook_example: handCast(0.39, false),
   workbook_quiz: handCast(0.49, false, true),
   workbook_marks: handCast(0.53, false, true),
+  // Raise and brace the camera, keeping it level until the shutter fires.
+  flash_camera: { shot: true, hits: [.42], tracks: {
+    charge: [[0, 0], [.32, 1, 'out'], [.53, 1], [.65, .88], [1, 0]],
+    cast: [[0, 0], [.34, 0], [.42, 1, 'snap'], [.59, 0], [1, 0]],
+    strike2: [[0, 0], [.32, 1, 'out'], [.52, 1], [.74, .52], [1, 0]],
+    lean: [[0, 0], [.32, -.05], [.53, -.05], [1, 0]],
+  } },
+  // Raise the paddle vertically, signal forward, then ease it back to guard.
+  signal_paddle: { shot: true, hits: [.40], tracks: {
+    charge: [[0, 0], [.29, 1, 'out'], [.40, .78], [.69, .53], [1, 0]],
+    cast: [[0, 0], [.31, 0], [.40, 1, 'snap'], [.58, .88], [1, 0]],
+    lean: [[0, 0], [.29, -.07], [.40, .07, 'snap'], [1, 0]],
+  } },
+  // Hold the book steady in one hand, then tear along its perforation.
+  parking_coupon_book: { shot: true, hits: [.46], tracks: {
+    charge: [[0, 0], [.30, 1, 'out'], [.50, 1], [.72, .68], [1, 0]],
+    cast: [[0, 0], [.39, 0], [.46, 1, 'snap'], [.61, 1], [1, 0]],
+    strike2: [[0, 0], [.35, 1, 'out'], [.52, 1], [.78, 0], [1, 0]],
+    lean: [[0, 0], [.35, .04], [.48, .07], [1, 0]],
+  } },
 });
 const PROFESSION_ATTACK_CLIPS = {
   casting_rod: { flick_cast: 'rod_flick', reel_in: 'rod_reel', prize_catch: 'rod_prize' },

@@ -2,6 +2,7 @@
 // Teacher's worksheet. The marking pen keeps its red enamel.
 import { clamp01, easeOut, easeOutBack, seg, smooth } from './motionkit.js';
 import { drawRodHook, fxRing } from './fxdepth.js';
+import { shotLift } from './airdepth.js';
 
 const INK = '#22304a';
 const PAPER = '#fff0cf';
@@ -76,6 +77,17 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     drawRescueMesh(ctx, shot, t, progress, contact);
   } else if (shot.kind === 'ring_flash') {
     drawRingFlash(ctx, shot, t, progress, contact, calm);
+  } else if (shot.kind === 'camera_flash') {
+    drawCameraFlash(ctx, shot, dx, dy, t, progress, contact, calm, accents);
+  } else if (shot.kind === 'platform_signal') {
+    ctx.rotate(Math.atan2(dy, dx));
+    drawPlatformSignal(ctx, shot, progress, contact, calm, accents);
+  } else if (shot.kind === 'parking_coupon') {
+    if (!contact) {
+      ctx.translate(0, -shotLift(shot, t));
+      if (!calm) ctx.rotate(Math.atan2(dy, Math.abs(dx)) * 0.3 + Math.sin(t * 6) * 0.42);
+    }
+    drawParkingCoupon(ctx, shot, progress, contact, calm, accents);
   } else if (shot.kind === 'pitch_slip' && PITCHES[shot.el]) {
     PITCHES[shot.el](ctx, shot, { t, age, progress, contact, dx, dy, bx: shot.castX - ox - x, by: shot.castY - oy - y,
       k: shot.ability === 'past_performance' ? 1.3 : shot.ability ? 1.15 : 1, calm, accents,
@@ -203,6 +215,75 @@ function drawRingFlash(ctx, shot, t, progress, contact, calm) {
   ctx.moveTo(0, -s); ctx.lineTo(s * 0.3, -s * 0.3); ctx.lineTo(s, 0); ctx.lineTo(s * 0.3, s * 0.3);
   ctx.lineTo(0, s); ctx.lineTo(-s * 0.3, s * 0.3); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.3, -s * 0.3);
   ctx.closePath(); ctx.fill();
+}
+
+// The camera frame stays upright while a short lens flare travels into it.
+function drawCameraFlash(ctx, shot, dx, dy, t, progress, contact, calm, accents) {
+  const radius = contact ? 8 + (calm ? 2 : 8 * easeOut(progress)) : 6;
+  const pale = '#e5faff';
+  if (contact) {
+    ctx.fillStyle = '#a8d9ff58';
+    ctx.beginPath(); ctx.rect(-radius, -radius * 0.7, radius * 2, radius * 1.4); ctx.fill();
+  } else if (!calm && accents) {
+    const distance = Math.hypot(dx, dy) || 1;
+    const tail = Math.min(17, t * distance) / distance;
+    ctx.strokeStyle = '#9fd9ff85'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-dx * tail, -dy * tail); ctx.lineTo(0, 0); ctx.stroke();
+  }
+  const x = radius, y = radius * 0.73, end = radius * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(-x + end, -y); ctx.lineTo(-x, -y); ctx.lineTo(-x, -y + end);
+  ctx.moveTo(x - end, -y); ctx.lineTo(x, -y); ctx.lineTo(x, -y + end);
+  ctx.moveTo(-x + end, y); ctx.lineTo(-x, y); ctx.lineTo(-x, y - end);
+  ctx.moveTo(x - end, y); ctx.lineTo(x, y); ctx.lineTo(x, y - end);
+  ctx.strokeStyle = '#334a76'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.strokeStyle = shot.crit ? '#bce7ff' : pale; ctx.lineWidth = 1.2; ctx.stroke();
+  const gleam = contact ? (calm ? 4 : 7 - 4 * progress) : 3.5;
+  twinkle(ctx, 0, 0, gleam);
+  if (contact && accents && !calm) twinkle(ctx, radius * 0.77, -radius * 0.72, 2.3 * (1 - progress));
+}
+
+// A green paddle makes a directional sweep, then fans open at the hit.
+function drawPlatformSignal(ctx, shot, progress, contact, calm, accents) {
+  const size = (shot.ability ? 5.5 : 4.5) + (contact ? (calm ? 3 : 10 * easeOut(progress)) : 0);
+  const tail = contact ? size * 0.9 : 9;
+  ctx.fillStyle = contact ? '#75efb696' : '#75efb6';
+  ctx.strokeStyle = '#245a53'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-tail, -size);
+  ctx.quadraticCurveTo(size * 1.65, -size * 0.8, size * 1.25, 0);
+  ctx.quadraticCurveTo(size * 1.65, size * 0.8, -tail, size);
+  ctx.quadraticCurveTo(size * 0.38, 0, -tail, -size);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = shot.crit ? '#fff2af' : '#d8ffe9'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(size * 0.12, -size * 0.55);
+  ctx.quadraticCurveTo(size * 1.2, 0, size * 0.12, size * 0.55); ctx.stroke();
+  if (accents && !calm && contact) {
+    ctx.beginPath(); ctx.moveTo(-tail, -size * 0.58);
+    ctx.quadraticCurveTo(size * 0.14, 0, -tail, size * 0.58); ctx.stroke();
+  }
+}
+
+// The little numbered coupon has holes cut out of its paper silhouette.
+function drawParkingCoupon(ctx, shot, progress, contact, calm, accents) {
+  const size = shot.ability ? 9 : 8;
+  if (contact) {
+    if (!calm && accents) fxRing(ctx, 0, 2, 8 + progress * 9, 5 + progress * 6, '#ffc49d', 1.5, 0.8, false);
+    if (!calm) ctx.translate(0, -3 * easeOut(progress));
+  }
+  ctx.fillStyle = '#ffd4aa'; ctx.strokeStyle = '#6f4444'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-size + 1, -5); ctx.lineTo(size - 1, -5); ctx.lineTo(size, -4);
+  ctx.lineTo(size, -1.5); ctx.quadraticCurveTo(size - 3.5, 0, size, 1.5);
+  ctx.lineTo(size, 4); ctx.lineTo(size - 1, 5); ctx.lineTo(-size + 1, 5); ctx.lineTo(-size, 4);
+  ctx.lineTo(-size, 1.5); ctx.quadraticCurveTo(-size + 3.5, 0, -size, -1.5);
+  ctx.lineTo(-size, -4); ctx.closePath();
+  ctx.moveTo(-3.1, -1.8); ctx.arc(-4, -1.8, 0.9, 0, TAU);
+  ctx.moveTo(0.9, -1.8); ctx.arc(0, -1.8, 0.9, 0, TAU);
+  ctx.moveTo(4.9, -1.8); ctx.arc(4, -1.8, 0.9, 0, TAU);
+  ctx.fill('evenodd'); ctx.stroke();
+  ctx.fillStyle = contact ? '#a84746' : '#cf7561';
+  ctx.fillRect(-4, 1, 8, 1.3); ctx.fillRect(-2.5, 3, 5, 0.85);
+  if (shot.crit && accents && !calm && contact) twinkle(ctx, size * 0.75, -4, 2.8 * (1 - progress));
 }
 
 // The Financial Advisor's pitch: the spell's painted medallion when it has

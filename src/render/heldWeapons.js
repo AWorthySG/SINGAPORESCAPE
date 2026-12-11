@@ -61,6 +61,7 @@ const POSE = {
   selfie_stick: [33, .2, .82, -.06], calculator: [22, .5, .86, 0],
   open_house_sign: [34, .2, .82, -.06], laser_pointer: [24, .24, .78, .1],
   laptop: [24, .5, .86, 0], kettlebell: [24, .5, .2, 0],
+  flash_camera: [26, .22, .70, 0], signal_paddle: [28, .49, .85, .07], parking_coupon_book: [24, .19, .75, -.12],
 };
 for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] = POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
@@ -169,6 +170,14 @@ export function supportPoint(id, hx, hy, motion) {
   return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
 }
 
+// Free-hand contact on the front of the camera or the perforated page.
+// These poses use the free hand only during their action, without making the items two-handed.
+export function professionSupportPoint(id, hx, hy, motion) {
+  if (weaponTypeOf(id) !== 'parking_coupon_book') return heldArtPoint(id, hx, hy, motion.angle, .82, .79);
+  const [x, y] = heldArtPoint(id, hx, hy, motion.angle, .73, .43);
+  return [x + motion.pull * 7, y - motion.pull * 2];
+}
+
 /** Guard is zero, the fully raised blade is -1, and contact is +1. */
 export function swordsmanBladePhase(u, hit) {
   const wind = hit - .21;
@@ -258,8 +267,20 @@ export function heldMotion(id, opts, hand = 'main') {
       const y = 7.9 - 6.8 * aim;
       return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: .95 * aim, raised: aim, recoil: 0 };
     }
+    const charge = ch.charge || 0, forward = ch.cast || 0;
+    if (!off && type === 'flash_camera') {
+      return { turn: .54 + charge * 2.18 + forward * .08 + carry * (1 - charge),
+        length: 9 + charge * 2.2, angle: charge * .10 - forward * .15, raised: charge, support: ch.strike2, recoil: 0 };
+    }
+    if (!off && type === 'signal_paddle') {
+      return { turn: .54 + charge * .50 + forward * .83 + carry * (1 - charge),
+        length: 9 + charge * 1.5 + forward * 2.1, angle: charge * -.17 + forward * .57, raised: forward, recoil: 0 };
+    }
+    if (!off && type === 'parking_coupon_book') {
+      return { turn: .54 - charge * 1.58 - forward * .08 + carry * (1 - charge),
+        length: 9 + charge * 2.2, angle: charge * .12 - forward * .27, raised: charge, support: ch.strike2, pull: forward, recoil: 0 };
+    }
     if (!off && (type === 'thread_spool' || type === 'workbook')) {
-      const charge = ch.charge || 0, forward = ch.cast || 0;
       return { turn: 0.48 + charge * 0.48 + forward * 0.16, length: 9 + charge * 1.3,
         angle: charge * -0.26 + forward * 0.18, raised: forward, recoil: 0 };
     }

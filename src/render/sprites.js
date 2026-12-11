@@ -12,7 +12,7 @@ import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazi
 import { itemIconImage } from './icons.js';
 import { CROPS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, weaponTypeOf } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
@@ -2562,7 +2562,7 @@ function heroPuppet(c, img, w, h, g = {}, t, calm, rear, drawPose) {
 const easeOut = (x) => 1 - (1 - x) * (1 - x);
 const easeIn = (x) => x * x;
 const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
-function heroAttackPose(style, k, accent, beats) {
+function heroAttackPose(style, k, accent, beats, weapon) {
   const P = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, flash: 0, behind: null, front: null };
   const tint = (fallback, alpha) => `rgba(${accent?.rgb || fallback},${alpha.toFixed(3)})`;
   if (style === 'melee') {
@@ -2609,6 +2609,7 @@ function heroAttackPose(style, k, accent, beats) {
     P.sy = k < 0.5 ? 1 - draw * 0.06 : 1 + Math.sin(seg(k, 0.5, 0.8) * Math.PI) * 0.08;
     P.sx = 2 - P.sy;
     P.flash = Math.sin(seg(k, 0.5, 0.7) * Math.PI);
+    if (weapon !== 'shortbow' && weapon !== 'longbow') return P;
     const first = beats?.length ? Math.min(...beats) : 0.5;
     P.behind = (c) => {   // a tightening focus ring while drawing
       if (k > first) return;
@@ -2617,7 +2618,6 @@ function heroAttackPose(style, k, accent, beats) {
       c.setLineDash([3, 3]); c.beginPath(); c.arc(0, -14, 26 - focus * 10, 0, Math.PI * 2); c.stroke(); c.restore();
     };
     P.front = (c) => {
-      // The second pistol uses its own beat, even when it fires first.
       let shot = beats?.length ? -1 : 0.5;
       for (const beat of beats || []) if (beat <= k && beat > shot) shot = beat;
       if (shot < 0) return;
@@ -2790,7 +2790,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       // Each attack moves the whole hero through a wind-up, strike and recovery.
       const clip = accent && anim?.kind === 'combat' && Number.isFinite(anim.u) ? anim : null;
       const k = clip?.u ?? opts.swingK ?? -1;
-      const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits) : null;
+      const weapon = k >= 0 && style === 'ranged' ? anim?.weapon ?? weaponTypeOf(opts.weaponId) : null;
+      const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits, weapon) : null;
       const t = opts.time || 0;
       if (fancy && pose?.behind) pose.behind(c, k, t);
       const screen = c;

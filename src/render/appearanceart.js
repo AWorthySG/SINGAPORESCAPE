@@ -1,7 +1,7 @@
 import { drawGripHand, drawPictureTool, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, hoseNozzlePoint, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
@@ -10,6 +10,7 @@ import { clamp01 } from './motionkit.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
 const SUPPORT_FOREARM_LENGTH = 12;
+const TOOL_RELEASE = { flash_camera: [.55, .18], signal_paddle: [.49, .35] };
 
 function shieldGrip(opts, bx, by) {
   const { anim, gait, mascotRear: rear } = opts;
@@ -67,8 +68,14 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     opts.professionHand.serial = opts.anim.attackSerial;
   };
   recordCast(hx, hy);
-  const support = !off && !keepShield && supportPoint(main, hx, hy, motion);
+  let support = !off && !keepShield && supportPoint(main, hx, hy, motion);
   const shield = !off && !support && !keepShield ? opts.shieldId : null;
+  if (!off && !shield && !keepShield && !work && motion.support > 0) {
+    const free = handMotion(null, 'off', 'off');
+    const restX = bx + Math.sin(free.turn) * free.length, restY = by + Math.cos(free.turn) * free.length;
+    const [gripX, gripY] = professionSupportPoint(main, hx, hy, motion);
+    support = [restX + (gripX - restX) * motion.support, restY + (gripY - restY) * motion.support];
+  }
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const arm = (part, x, y, px, py, supporting = false) => {
@@ -105,8 +112,11 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
       { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
     if (shown) {
       drawHeldCue(ctx, id, px, py, m);
-      if (mascot && opts.professionHand && type === 'rescue_hose') {
-        recordCast(...hoseNozzlePoint(id, px, py, m.angle));
+      if (!offhand && opts.professionHand) {
+        const anchor = TOOL_RELEASE[type];
+        if (anchor) recordCast(...heldArtPoint(id, px, py, m.angle, ...anchor));
+        else if (type === 'parking_coupon_book') recordCast(...professionSupportPoint(id, px, py, m));
+        else if (mascot && type === 'rescue_hose') recordCast(...hoseNozzlePoint(id, px, py, m.angle));
       }
     }
     ctx.globalAlpha = prev;

@@ -30,9 +30,9 @@ const SHADE = '#22304a';   // the sticker ink, as every shadow in the game
 export const SHOT_BASE = 19;
 // Shots that never arc: bullets streak flat, and these spells are beams, a
 // blade falling from above, or a circle on the ground (fxdepth.js spellPose).
-const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'bullet']);
+const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'bullet', 'camera_flash', 'platform_signal']);
 const GROUNDED_SPELLS = new Set(['grace', 'holyfire', 'wrath', 'ash', 'bloodprice', 'judgement', 'sanctuary', 'radiance']);
-const PLAIN = new Set(['arrow', 'coin', 'shuriken']);
+const PLAIN = new Set(['arrow', 'coin', 'shuriken', 'parking_coupon']);
 
 /** How high a thrown shot's arc peaks over a flight of `dist` world px: a
  *  shallow lob for a short throw, a little higher for a long one. */
@@ -43,6 +43,7 @@ export function throwArc(dist) {
 /** Whether a game effect is a shot that should cast a shadow while it flies. */
 export function airborne(e) {
   if (!e || e.type !== 'projectile' || FLAT_SHOTS.has(e.kind)) return false;
+  if (e.kind === 'parking_coupon') return e.life > (e.contact || 0);
   if (PLAIN.has(e.kind)) return true;
   // The bolt waits in the censer before it flies: no shadow to get ahead of it.
   if (e.kind === 'bolt' && e.censer) return false;
@@ -58,6 +59,7 @@ export function airborne(e) {
 export function shotLift(e, t, spellLift = 0) {
   const k = Math.sin(clamp01(t) * Math.PI);
   if (e.kind === 'arrow') return (e.arc || 0) * (e.crossbow ? 0.45 : 1) * k;
+  if (e.kind === 'parking_coupon') return 7 * k;
   if (e.kind === 'shuriken' || e.kind === 'coin') return throwArc(Math.hypot(e.ex - e.x, e.ey - e.y)) * k;
   return spellLift;
 }
@@ -144,10 +146,12 @@ export class AirDepth {
     ctx.fillStyle = SHADE;
     for (const e of game.effects) {
       if (e._showAt > now || !airborne(e)) continue;
-      const t = clamp01(1 - e.life / e.maxLife);
+      const flight = e.kind === 'parking_coupon' ? e.maxLife - (e.contact || 0) : e.maxLife;
+      const t = clamp01((e.maxLife - e.life) / flight);
       let lift = 0, gx, gy;
       if (PLAIN.has(e.kind)) {
-        gx = e.x + (e.ex - e.x) * t; gy = e.y + (e.ey - e.y) * t;
+        const fromX = e.castX ?? e.x, fromY = e.castY ?? e.y;
+        gx = fromX + (e.ex - fromX) * t; gy = fromY + (e.ey - fromY) * t;
         lift = shotLift(e, t);
       } else {
         const p = spellPose(e, t, this._pose);

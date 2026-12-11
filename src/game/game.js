@@ -39,7 +39,7 @@ import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
-import { getItem, ITEMS, MELEE_REACH, accessoriesFor, gearSignature } from '../data/items.js';
+import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature } from '../data/items.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
@@ -288,6 +288,15 @@ const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker
 // Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
 const VOLLEY_MIN_BEATS = 0.05;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
+const RANGED_TOOL_SHOTS = {
+  rescue_hose: { kind: 'water_jet', tint: '#91ddff' },
+  rescue_net: { kind: 'rescue_mesh', tint: '#94d3b9' },
+  selfie_stick: { kind: 'ring_flash', tint: '#fff3b0' },
+  laptop: { kind: 'pitch_deck', tint: '#9fd3ff' },
+  flash_camera: { kind: 'camera_flash', tint: '#a4c7ff', travel: { start: 70, speed: 3.4, max: 170 } },
+  signal_paddle: { kind: 'platform_signal', tint: '#75edb6', travel: { start: 90, speed: 1.8, max: 275 } },
+  parking_coupon_book: { kind: 'parking_coupon', tint: '#ffc891', travel: { start: 120, speed: 0.9, max: 425 } },
+};
 // Sniper rifles fire only every 1.5s, but each round hits this many times as hard.
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
@@ -2980,7 +2989,7 @@ export class Game {
     if (ab.mode && ab.mode !== this.combatMode()) {
       // A class's magic skills name its own weapons (a Priest casts through an orb or a censer, not a staff).
       const own = ab.mode === 'magic' && SECONDARY_WEAPON[ab.cls] ? ` (${WEAPON_TYPE_NAMES[CLASS_BY_ID[ab.cls].weapon]} or ${WEAPON_TYPE_NAMES[SECONDARY_WEAPON[ab.cls]]})` : '';
-      const need = { melee: 'a melee weapon', ranged: 'a bow', magic: own ? 'a magic weapon' : 'a staff' }[ab.mode];
+      const need = { melee: 'a melee weapon', ranged: 'a ranged weapon', magic: own ? 'a magic weapon' : 'a staff' }[ab.mode];
       this.msg(`${ab.name} needs ${need} equipped${own}.`, 'system');
       return;
     }
@@ -3981,7 +3990,7 @@ export class Game {
   _bestAmmoIdx() { return Rounds.bestAmmoIdx(this.inventory, 'arrow'); }   // rounds are for guns (rounds.js)
 
   _rangedAttack(npc) {
-    // Pistols and shurikens need no ammo; their power comes from the weapon itself.
+    // Guns, thrown weapons and profession tools do not use arrows.
     const wpn = getItem(this.equipment.get('weapon')).equip;
     const noAmmo = !!wpn.noAmmo;
     // A bow fires the arrows in the ammo slot; an empty slot (or one holding
@@ -4003,9 +4012,10 @@ export class Game {
     }
     // A Merchant's every throw may call up an A-Worthling (a mirror image).
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
+    const toolShot = RANGED_TOOL_SHOTS[wpn.weaponType];
     const shot = this._shotKind(wpn);
     this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);   // a twang, a crack, a pop, a whirr...
-    const tint = shot === 'water_jet' ? '#91ddff' : shot === 'rescue_mesh' ? '#94d3b9' : shot === 'ring_flash' ? '#fff3b0' : shot === 'pitch_deck' ? '#9fd3ff' : wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : wpn.weaponType === 'shuriken' || wpn.weaponType === 'chakram' ? '#cfd8e6' : '#d9c45a';
+    const tint = toolShot?.tint || (wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : shot === 'shuriken' ? '#cfd8e6' : '#d9c45a');
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
     const { max } = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, arrowStr, 'main', arrowM);
@@ -4017,7 +4027,7 @@ export class Game {
     const fisherRod = this.jobClass === 'fisher' && wpn.weaponType === 'casting_rod';
     // Single-target skills keep the rod's splash. Area skills use their own.
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
-    const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh' || shot === 'ring_flash' || shot === 'pitch_deck';
+    const professionShot = fisherRod || !!toolShot;
     this._swingToward(this.player, npc, mods.ability?.id);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
@@ -4062,12 +4072,16 @@ export class Game {
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
       const flight = this._projectile(npc, shotCrit ? '#ffd24a' : tint, shot, offset, shotCrit,
-        professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc } : null);
+        professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel } : null);
       firstFlight ??= flight;
       if (dmg > 0 && mods.ability && !this._abHit.used) this._abHit.flight = flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
-      if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0'); for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
+      if (dmg > 0) {
+        // Profession shots paint their own impact when they reach the target.
+        if (!professionShot) this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0');
+        for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
+      }
       total += dmg;
     }
     // After the target's arrows (so its own rolls are just as before), each
@@ -4497,19 +4511,20 @@ export class Game {
     victim.knockDX = dx / m; victim.knockDY = dy / m; victim.knock = 160;
   }
 
-  /** What a ranged weapon fires: bow arrows and crossbow bolts share a flight
-   *  clock, while bullets and thrown weapons have their own effects. */
+  /** Ranged projectiles follow the equipped weapon. Only quiver weapons get arrow art. */
   _shotKind(wpn) {
-    if (wpn?.weaponType === 'casting_rod') return 'rod_hook';
-    if (wpn?.weaponType === 'rescue_hose') return 'water_jet';
-    if (wpn?.weaponType === 'rescue_net') return 'rescue_mesh';
-    if (wpn?.weaponType === 'selfie_stick') return 'ring_flash';
-    if (wpn?.weaponType === 'laptop') return 'pitch_deck';
-    return wpn?.coins ? 'coin' : Rounds.GUN_TYPES.has(wpn?.weaponType) ? 'bullet' : wpn?.weaponType === 'shuriken' || wpn?.weaponType === 'chakram' ? 'shuriken' : 'arrow';
+    const type = wpn?.weaponType;
+    const toolShot = RANGED_TOOL_SHOTS[type];
+    if (toolShot) return toolShot.kind;
+    if (QUIVER_BOW_TYPES.has(type)) return 'arrow';
+    if (wpn?.coins) return 'coin';
+    if (Rounds.GUN_TYPES.has(type)) return 'bullet';
+    if (type === 'shuriken' || type === 'chakram') return 'shuriken';
+    return type === 'casting_rod' ? 'rod_hook' : 'bolt';
   }
 
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = color === '#ffd24a', extra = null) {
-    const { origin, ...appearance } = extra || {};
+    const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();
     // `spread` fans a volley (Snapshot, Arrow Storm) so each arrow is visible.
@@ -4520,7 +4535,8 @@ export class Game {
     const dist = Math.hypot(to.x - fx, to.y - from.y);
     const thrown = kind === 'shuriken' ? this.equipment.get(this._hand === 'off' ? 'shield' : 'weapon') : null;
     // Bullets are the quickest of all; shurikens spin across a little slower than arrows.
-    const life = kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
+    const life = travel ? Math.min(travel.max, travel.start + dist / travel.speed) + Math.abs(spread) * 16
+      : kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
       : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
@@ -4530,7 +4546,7 @@ export class Game {
                   : kind === 'ring_flash' ? Math.min(260, 110 + dist / 2)
                     : kind === 'laser_dot' ? Math.min(240, 100 + dist / 2)
                       : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
-    const hasContact = kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
+    const hasContact = !!travel || kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
       || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
     // A Financial Advisor's pitch lands with a little show (a ring, a chart, a
     // contract, a payout: professionShots.js), so it stays a moment longer.
