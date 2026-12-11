@@ -64,7 +64,7 @@ export function trackerHTML(rows, folded, { selected = 0, starter = false } = {}
   if (folded) return head;
   // data-more: how many others wait behind Switch, shown as a "+N" badge.
   const more = rows.length > 1 ? `<button type="button" class="trk-more" data-more="${rows.length - 1}" aria-haspopup="dialog" aria-label="Switch tracked objective">Switch</button>` : '';
-  return `${head}${more}<div id="tracked-objectives" class="trk-rows">${rows[selected] || rows[0]}</div>`;
+  return `<div class="trk-header">${head}${more}</div><div id="tracked-objectives" class="trk-rows">${rows[selected] || rows[0]}</div>`;
 }
 
 /** A progress line split for the objective card: the step it is on, and the
