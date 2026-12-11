@@ -1500,7 +1500,8 @@ export class TerrainFx {
           drawPlayer(ctx, cx, cy - 2, { time: timeMs, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving, jobClass: game.jobClass,
             anim, gait: { phase: p.walkPhase, move: p.animMove, run: p.running, turn: p.turnT / TURN_MS },
             hurt: p.strikeWait > 0 ? 0 : p.hurt,
-            ...equippedWeaponAppearance(game.equipment), weaponType: game.combatMode?.() || 'melee' });
+            ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: game.combatMode?.() || 'melee',
+            shieldGuard: anim?.shieldGuard });
         } else {
           drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily, low: true });

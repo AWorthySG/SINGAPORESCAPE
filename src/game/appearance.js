@@ -1,5 +1,7 @@
 import { PATTERNS } from '../data/islandlife.js';
 import { ITEMS } from '../data/items.js';
+import { shieldBarred } from '../data/classes.js';
+import { offhandBlocked } from './equipment.js';
 
 const dyeIds = new Set(PATTERNS.map((pattern) => pattern.id));
 
@@ -14,10 +16,14 @@ export function readAppearance(data) {
   return look;
 }
 
-/** The equipped weapons to draw with the class art, including a lone off-hand weapon. */
-export function equippedWeaponAppearance(equipment) {
+/** The exact items held alongside the class art. Each hand has its own item. */
+export function equippedWeaponAppearance(equipment, classId) {
   const weaponId = equipment?.get?.('weapon') ?? null;
   const offhand = equipment?.get?.('shield');
-  const offhandWeaponId = ITEMS[offhand]?.equip?.weaponType ? offhand : null;
-  return { weaponId, offhandWeaponId, hasWeapon: !!weaponId, dualWield: equipment?.isDualWielding?.() ?? false };
+  const item = ITEMS[offhand];
+  const offhandWeaponId = item?.equip?.weaponType ? offhand : null;
+  // Quivers, tomes, and tackle boxes also occupy this equipment slot.
+  const physicalShield = item?.equip?.slot === 'shield' && /(?:shield|buckler|aegis)$/.test(item.fieldBase || offhand);
+  const shieldId = physicalShield && !shieldBarred(classId, offhand) && !offhandBlocked(weaponId, offhand, classId) ? offhand : null;
+  return { weaponId, offhandWeaponId, shieldId, hasWeapon: !!weaponId, dualWield: equipment?.isDualWielding?.() ?? false };
 }

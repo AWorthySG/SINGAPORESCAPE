@@ -5,7 +5,7 @@ import { Equipment } from '../src/game/equipment.js';
 
 test('the class portrait receives the exact weapon and ignores armour and accessories', () => {
   const equipment = new Equipment();
-  const empty = { weaponId: null, offhandWeaponId: null, hasWeapon: false, dualWield: false };
+  const empty = { weaponId: null, offhandWeaponId: null, shieldId: null, hasWeapon: false, dualWield: false };
   assert.deepEqual(equippedWeaponAppearance(), empty);
   assert.deepEqual(equippedWeaponAppearance(equipment), empty);
 
@@ -22,16 +22,30 @@ test('the class portrait receives the exact weapon and ignores armour and access
   assert.deepEqual(equippedWeaponAppearance(equipment), { ...crossbow, weaponId: 'bronze_crossbow' });
 });
 
+test('the held shield follows the selected piece and the class and weapon restrictions', () => {
+  const equipment = new Equipment();
+  equipment.set('weapon', 'bronze_sword');
+  for (const id of ['wooden_shield', 'island_aegis', 'fieldwork_steel_buckler_kit']) {
+    equipment.set('shield', id);
+    assert.equal(equippedWeaponAppearance(equipment, 'swordsman').shieldId, id);
+    assert.equal(equippedWeaponAppearance(equipment, 'ninja').shieldId, null);
+  }
+  equipment.set('shield', 'novice_tome');
+  assert.equal(equippedWeaponAppearance(equipment, 'swordsman').shieldId, null);
+  equipment.clearSlot('shield');
+  assert.equal(equippedWeaponAppearance(equipment, 'swordsman').shieldId, null);
+});
+
 test('a lone off-hand weapon and both members of a dual pair are shown', () => {
   const equipment = new Equipment();
   equipment.set('weapon', 'bronze_dagger');
   equipment.set('shield', 'iron_dagger');
   assert.deepEqual(equippedWeaponAppearance(equipment), {
-    weaponId: 'bronze_dagger', offhandWeaponId: 'iron_dagger', hasWeapon: true, dualWield: true,
+    weaponId: 'bronze_dagger', offhandWeaponId: 'iron_dagger', shieldId: null, hasWeapon: true, dualWield: true,
   });
   equipment.clearSlot('weapon');
   assert.deepEqual(equippedWeaponAppearance(equipment), {
-    weaponId: null, offhandWeaponId: 'iron_dagger', hasWeapon: false, dualWield: false,
+    weaponId: null, offhandWeaponId: 'iron_dagger', shieldId: null, hasWeapon: false, dualWield: false,
   });
 });
 

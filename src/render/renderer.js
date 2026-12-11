@@ -363,6 +363,16 @@ export class Renderer {
     const stillWater = trim || calm;
     // Sample once so the hero and the reflection act on the same clock.
     const heroAnim = game.player.alive ? heroAnimFrame(game, timeMs) : null;
+    if (heroAnim) {
+      // An active Brace lifts the shield, then lets the off hand settle.
+      // The same pose reaches the reflection so it moves with the actor.
+      const raised = Number(game.braceTicks > 0);
+      const previous = this._shieldGuard ?? 0;
+      this._shieldGuard = raised + (previous - raised) * Math.exp(-fdt / (raised ? 58 : 105));
+      heroAnim.shieldGuard = this._shieldGuard;
+    } else {
+      this._shieldGuard = 0;
+    }
 
     // Opaque canvas: paint, don't clear (one fill: a second, paler one under it was never seen).
     // Tilted, the ground is drawn flat into the depth view's canvas first (warped on below).
@@ -802,7 +812,8 @@ export class Renderer {
           finish: { time: timeMs, still: trim || calm },
           time: timeMs, facing: look?.facing ?? player.facing, fx: faceX, entity: player, hurt: heroHurt,
           moving: player.isMoving, swingK: sk,
-          ...equippedWeaponAppearance(game.equipment), weaponType: style,
+          ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: style,
+          shieldGuard: anim?.shieldGuard,
           prayerActive: !!game.burstActive?.(), jobClass: game.jobClass,
           gait: { phase: player.walkPhase, move: player.animMove, run: player.running, turn },
         });

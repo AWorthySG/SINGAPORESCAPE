@@ -14,9 +14,9 @@ export function openWardrobe(ui) {
     const context = canvas.getContext('2d');
     const draw = () => {
       if (!canvas.isConnected) return;
-      const weapons = equippedWeaponAppearance(game.equipment);
+      const weapons = equippedWeaponAppearance(game.equipment, game.jobClass);
       const role = CLASS_BY_ID[game.jobClass]?.name || 'Character';
-      const items = [weapons.weaponId, weapons.offhandWeaponId].filter(Boolean).map((id) => getItem(id).name);
+      const items = [weapons.weaponId, weapons.offhandWeaponId, weapons.shieldId].filter(Boolean).map((id) => getItem(id).name);
       canvas.setAttribute('aria-label', items.length ? `${role} wielding ${items.join(' and ')}` : `${role}, unarmed`);
       if (!context) return;
       context.clearRect(0, 0, 240, 240);
