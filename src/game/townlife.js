@@ -32,7 +32,7 @@ import { weatherAt } from '../render/weather.js';
 import {
   TOWN_PHASES, SHUTTER, PHASE_LINES, HEAVY_RAIN_LINES, STORM_LINES, FEAT_LINES, BIG_FEAT_LINES, GEAR_LINES,
 } from '../data/townlife.js';
-import { slotAt } from './npclife.js';
+import { slotAt, walkToTownStop } from './npclife.js';
 import { DAY_CYCLE_MS } from '../config.js';
 
 const UPDATE_BOX = 46;          // the same box npclife and doTick work in
@@ -179,12 +179,9 @@ function stepLunch(game, hour) {
     if (!spots) {
       if (r.lunching) {
         // Lunch is over: stroll back home, then potter about as usual.
-        r.lunching = false;
         const post = n.life.post;
-        if (!n.isMoving && chebyshev(n.x, n.y, post.x, post.y) > (n.life.baseWander || 3)) {
-          const path = findPath(game.pathCfg(), n.stepTile(), post, { maxNodes: 1500 });
-          if (path.length) n.setPath(path);
-        }
+        if (chebyshev(n.x, n.y, post.x, post.y) <= (n.life.baseWander || 3)) r.lunching = false;
+        else if (!n.isMoving) walkToTownStop(game, n, post);
       }
       continue;
     }
@@ -193,11 +190,13 @@ function stepLunch(game, hour) {
     if (r.lunchCd > 0) { r.lunchCd--; continue; }
     // Another tile by the food: a seeded pick, so the game's own rolls are left alone.
     const k = hash01(game.tickCount * 31 + idHash(n.npcId) + n.x * 7 + n.y);
-    const to = spots[Math.floor(k * spots.length)];
     r.lunchCd = 1 + Math.floor(hash01(game.tickCount + n.x * 13) * 3);   // 3-9s between moves
-    if (to.x === n.x && to.y === n.y) continue;
-    const path = findPath(game.pathCfg(), n.stepTile(), to, { maxNodes: 1500 });
-    if (path.length) n.setPath(path); else r.lunchCd = 6;
+    const start = Math.floor(k * spots.length);
+    for (let i = 0; i < spots.length; i++) {
+      const to = spots[(start + i) % spots.length];
+      if (to.x === n.x && to.y === n.y) break;
+      if (walkToTownStop(game, n, to, 1)) break;
+    }
   }
 }
 

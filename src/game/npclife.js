@@ -36,6 +36,7 @@ const PATH_NODES = 1500;
 const QUEST_REGION = Object.fromEntries(REGION_LINES.map((l) => [l.id, l.region]));
 // The eight directions, for picking spots around someone's post.
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const CHAT_OFFSETS = [[2, 0], [-2, 0], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
 const SPOT_DIST = { home: 5, a: 4, b: 4, stroll: 5 };
 const SPOT_TURN = { home: 0, a: 2, b: 5, stroll: 3 };   // each spot heads off a different way
 
@@ -65,6 +66,7 @@ function setup(game) {
   const L = game._life = {
     list: [], pairs: [], held: new Set(), first: true,
     done: new Set(), moral: {}, weDone: 0, we: null, bounties: new WeakSet(),
+    townWalk: new TownWalk(game.world),
   };
   // Residents and the consequences already in force, quietly.
   game._lifeSeen = new Set();
@@ -86,6 +88,73 @@ function setup(game) {
   for (const b of game.bounties?.list || []) if (b.done) L.bounties.add(b);
   seedRep(game);
   return L;
+}
+
+/** Town paths use live tiles from the nearby roster, including the step each person has begun. */
+class TownWalk {
+  constructor(world) {
+    this.world = world;
+    this.people = [];
+  }
+
+  update(nearby) {
+    this.people.length = 0;
+    for (const n of nearby) {
+      const d = n.def;
+      if (!n.alive || n.ally || !d || d.attackable || !(d.role || d.shop || d.dialogue || n.life)) continue;
+      this.people.push(n);
+      if (!n.worldEvent && Object.hasOwn(n, '_townWalk')) n._townWalk = this;
+    }
+  }
+
+  canStep(n, x, y) {
+    return !this.people.some((o) => o !== n && o.alive &&
+      ((o.x === x && o.y === y) || (o.moving && o.tx === x && o.ty === y)));
+  }
+
+  canClaim(n, x, y) {
+    return !this.people.some((o) => {
+      if (o === n || !o.alive || o.temporary) return false;
+      const life = o.life, post = life?.post || { x: o.spawnX, y: o.spawnY };
+      const pair = life?.pair;
+      const seat = pair?.spots?.[pair.a === o ? 0 : 1];
+      const close = (p) => p && chebyshev(x, y, p.x, p.y) <= 1;
+      return close(post) || close(seat) || (life?.spots && Object.values(life.spots).some(close));
+    });
+  }
+
+  canStop(n, { x, y }, gap = 0) {
+    if (this.world.objectAt(x, y) || !this.canStep(n, x, y)) return false;
+    return !this.people.some((o) => {
+      if (o === n || !o.alive) return false;
+      const goal = o.path?.at(-1) || (o.moving ? { x: o.tx, y: o.ty } : o);
+      const post = o.life?.post || { x: o.spawnX, y: o.spawnY };
+      return chebyshev(x, y, goal.x, goal.y) <= gap || (!o.temporary && chebyshev(x, y, post.x, post.y) <= gap);
+    });
+  }
+
+  pathCfg(n, base) {
+    const occupied = new Set(), width = base.width;
+    for (const other of this.people) {
+      if (other === n || !other.alive) continue;
+      occupied.add(other.y * width + other.x);
+      if (other.moving) occupied.add(other.ty * width + other.tx);
+    }
+    if (!occupied.size) return base;
+    return { width, height: base.height, edges: base.edges,
+      isBlocked: (x, y) => occupied.has(y * width + x) || base.isBlocked(x, y) };
+  }
+}
+
+/** Start a resident's route if its stopping point and approach are still free. */
+export function walkToTownStop(game, n, to, gap = 0) {
+  const walk = n._townWalk;
+  if (walk && !walk.canStop(n, to, gap)) return false;
+  const base = game.pathCfg();
+  const path = findPath(walk ? walk.pathCfg(n, base) : base, n.stepTile(), to, { maxNodes: PATH_NODES });
+  if (!path.length) return false;
+  n.setPath(path);
+  return n.isMoving;
 }
 
 // Neighbours who share a chat slot pair up, nearest first (posts within 12
@@ -132,7 +201,9 @@ export function spotFor(game, n, at) {
     const [dx, dy] = DIRS[(life.seed + SPOT_TURN[at] + k) % 8];
     for (const r of [dist, dist - 1, dist + 1, dist - 2]) {
       const x = post.x + dx * r, y = post.y + dy * r;
-      if (open(game, x, y, life.zone) && reach(game, post, { x, y }, r * 2 + 6)) { found = { x, y }; break; }
+      if (open(game, x, y, life.zone) && (!n._townWalk || n._townWalk.canClaim(n, x, y)) && reach(game, post, { x, y }, r * 2 + 6)) {
+        found = { x, y }; break;
+      }
     }
   }
   life.spots[at] = found;
@@ -145,14 +216,14 @@ function meetingSpots(game, pair) {
   const A = pair.a.life.post, B = pair.b.life.post, zone = pair.a.life.zone;
   const mx = Math.round((A.x + B.x) / 2), my = Math.round((A.y + B.y) / 2);
   pair.spots = false;
-  for (let r = 0; r <= 3 && !pair.spots; r++) {
+  for (let r = 0; r <= 4 && !pair.spots; r++) {
     for (let dy = -r; dy <= r && !pair.spots; dy++) for (let dx = -r; dx <= r && !pair.spots; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = mx + dx, y = my + dy;
-      if (!open(game, x, y, zone)) continue;
-      for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!open(game, x, y, zone) || (pair.a._townWalk && !pair.a._townWalk.canClaim(pair.a, x, y))) continue;
+      for (const [ex, ey] of CHAT_OFFSETS) {
         const x2 = x + ex, y2 = y + ey;
-        if (!open(game, x2, y2, zone)) continue;
+        if (!open(game, x2, y2, zone) || (pair.b._townWalk && !pair.b._townWalk.canClaim(pair.b, x2, y2))) continue;
         if (reach(game, A, { x, y }, 30) && reach(game, B, { x: x2, y: y2 }, 30)) { pair.spots = [{ x, y }, { x: x2, y: y2 }]; break; }
       }
     }
@@ -199,8 +270,7 @@ function stepRoutine(game, n, hour) {
   }
   if (n.isMoving) return;
   if (life.cd > 0) { life.cd--; return; }
-  const path = findPath(game.pathCfg(), n.stepTile(), to, { maxNodes: PATH_NODES });
-  if (path.length) { n.setPath(path); life.cd = 2; } else life.cd = 30;   // unreachable for now: try again later
+  life.cd = walkToTownStop(game, n, to) ? 2 : 5;
 }
 
 // Two neighbours at their meeting tiles take turns to talk.
@@ -307,6 +377,7 @@ export function lifeOnKill(game, npc, onTask) {
 /** Once a game tick (from doTick). */
 export function tickLife(game) {
   const L = game._life || setup(game);
+  L.townWalk.update(game.nearbyNpcs?.() || game.npcs);
   if (game._heldEarly) { for (const n of game._heldEarly) L.held.add(n); game._heldEarly = null; }
   const p = game.player, hour = game.gameHour();
   stepHeld(game, L);
@@ -317,7 +388,11 @@ export function tickLife(game) {
   for (const pair of L.pairs) {
     if (Math.abs(pair.a.x - p.x) <= CHAT_HEAR && Math.abs(pair.a.y - p.y) <= CHAT_HEAR) stepChat(game, pair, hour);
   }
-  if (game.tickCount % POLL_EVERY === 0) pollDeeds(game, L);
+  if (game.tickCount % POLL_EVERY === 0) {
+    const roster = game.npcs, count = roster.length;
+    pollDeeds(game, L);
+    if (game.npcs !== roster || roster.length !== count) L.townWalk.update(game.nearbyNpcs?.() || game.npcs);
+  }
   tickTown(game);   // lunch at the food stalls, and townsfolk who turn and wave (townlife.js)
   tickMemory(game);
 }

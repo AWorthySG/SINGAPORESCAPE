@@ -152,7 +152,14 @@ const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 
   offering: [44, 27], rest: [42, 24], furnace: [38, 25], range: [34, 25] };
 const [monumentWidth, monumentHeight, monumentFoot] = MONUMENT_ART_BOX;
 const monumentOcclusion = [monumentHeight - monumentFoot, monumentWidth / 2];
-const TALL_SCENERY = { forest_tree: TALL.tree, palm: [54, 25], ruin: [32, 22], wall: [24, 20] };
+const TALL_SCENERY = {
+  forest_tree: TALL.tree, palm: [54, 25], ruin: [32, 22], wall: [24, 20],
+  sign: [34, 18], signboard: [42, 20], fish_stall: [48, 25],
+  heritage_lamp: [54, 15], lantern_post: [52, 22], lantern_tree: [64, 20],
+  five_foot_lantern: [46, 15], kopitiam_parasol: [60, 26],
+  hawker_stall_noodle: [52, 25], hawker_stall_satay: [52, 25],
+  hawker_stall_drinks: [52, 25], hawker_stall_fruit: [50, 25],
+};
 const BRUSHY = new Set(['bush', 'flower']);   // what sways as you push through it
 export const SEE_THROUGH_ALPHA = 0.45;
 const FADE_RATE = 0.008;      // per ms: ~0.15s to fade either way

@@ -9,11 +9,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { DAY_CYCLE_MS } from '../src/config.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { weatherAt } from '../src/render/weather.js';
-import { routineTarget } from '../src/game/npclife.js';
+import { routineTarget, tickLife } from '../src/game/npclife.js';
 import { memoryLines, remarkFor } from '../src/game/memory.js';
 import {
   townPhase, shutterAt, isEssential, lunchSpots, lunchTime, tickTown, townLines, setFestivalLines, isWaving, waveK,
@@ -161,6 +162,36 @@ test('at lunch the villager goes to the food stall and mills about, then wanders
   run(g, 40, 14.5);
   const post = v.life.post;
   assert.ok(Math.max(Math.abs(v.x - post.x), Math.abs(v.y - post.y)) <= Math.max(5, v.wander + 1), 'back near home');
+});
+
+test('two residents cannot claim the same step, or walk onto a service post', () => {
+  const g = newGame();
+  standAt(g, 58, 55);
+  setHour(g, 8);
+  const { x, y } = g.player, shared = { x, y: y + 4 };
+  const a = new NPC('villager', x - 1, shared.y, 0, {});
+  const b = new NPC('villager', x + 1, shared.y, 0, {});
+  const bank = new NPC('banker', x, shared.y + 2, 0);
+  g.npcs = [a, b, bank];
+  tickLife(g);
+
+  a.setPath([shared]);
+  assert.equal(a.isMoving, true);
+  b.setPath([shared]);
+  assert.equal(b.isMoving, false, 'a moving resident has reserved the tile');
+
+  a.update(1200);
+  assert.deepEqual(a.tile(), shared);
+  b.setPath([shared]);
+  assert.equal(b.isMoving, false, 'an occupied tile is still reserved after arrival');
+
+  const next = { x: b.x, y: b.y + 1 };
+  b.setPath([next, bank.tile()]);
+  b.update(2400);
+  assert.deepEqual(b.tile(), next, 'recheck occupancy when the second step starts');
+  assert.equal(b.isMoving, false);
+  assert.equal(b.progress, 0);
+  assert.deepEqual(bank.tile(), { x, y: shared.y + 2 }, 'the banker keeps the service post');
 });
 
 test('townsfolk turn to face you as you pass, and waves are rate-limited', () => {
