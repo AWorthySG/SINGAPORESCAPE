@@ -84,6 +84,7 @@
   <link rel="stylesheet" href="styles/combat-panel.css" />
   <link rel="stylesheet" href="styles/combat-stats.css" />
   <link rel="stylesheet" href="styles/combatpanel.css" />
+  <link rel="stylesheet" href="styles/combat-guide.css" />
   <link rel="stylesheet" href="styles/maps.css" />
   <link rel="stylesheet" href="styles/journal.css" />
   <link rel="stylesheet" href="styles/journalpanel.css" />
@@ -331,6 +332,7 @@
     'src/game/report.js',
     'src/data/dialogue.js',
     'src/data/bossWeapons.js',
+    'src/ui/classpassivesguide.js',
     'src/ui/blessingsui.js',
     'src/ui/atlas.js',
     'src/ui/terrainmap.js',
@@ -349,6 +351,7 @@
     'src/render/maproute.js',
     'src/game/statsheet.js',
     'src/ui/statspanel.js',
+    'src/ui/combatstatguide.js',
     'src/game/statworth.js',
     'src/ui/codexui.js',
     'src/ui/encyclopediaui.js',
@@ -748,6 +751,9 @@
         </section>
         <section class="panel-view hidden" data-view="stats" id="panel-view-stats" role="tabpanel" aria-labelledby="combat-tab-stats">
           <div id="stats-panel"></div>
+        </section>
+        <section class="panel-view hidden" data-view="passives" id="panel-view-passives" role="tabpanel" aria-labelledby="combat-tab-passives">
+          <div id="passives-panel"><div data-combat-passives></div></div>
         </section>
         <section class="panel-view hidden" data-view="achievements">
           <div id="achievement-panel"></div>

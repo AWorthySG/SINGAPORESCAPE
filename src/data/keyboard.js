@@ -1,9 +1,9 @@
 // The keyboard guide and Compendium share these labels and keycaps.
 const panels = [
-  ['1', 'inventory', 'Bag'], ['2', 'skills', 'Skills'], ['3', 'combat', 'Combat'],
+  ['1', 'inventory', 'Bag'], ['2', 'skills', 'Skills'], ['3', 'combat', 'Active skills'],
   ['4', 'quests', 'Quest Journal'], ['5', 'settings', 'Settings'],
   ['6', 'equipment', 'Worn Equipment'], ['7', 'prayer', 'Blessings'],
-  ['8', 'stats', 'Final Stats'], ['9', 'story', 'Story'], ['0', 'achievements', 'Achievements'],
+  ['8', 'stats', 'Combat stats'], ['9', 'story', 'Story'], ['0', 'achievements', 'Achievements'],
 ];
 
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
