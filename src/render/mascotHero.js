@@ -19,7 +19,7 @@ export function mascotBodySrc(classId, rear = false) {
 
 // Repainted portraits and bodies share a fresh URL revision.
 const neighbourhoodIds = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
-export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'profession-mascots' : null;
+export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'baby-aworthling-outfits' : null;
 const MASCOT_REVISIONS = { startup_founder: 'grey-hoodie', dancer: 'long-hair' };
 // Long hair painted past the egg's sides widens a picture by this many pixels
 // each side (the Dancer's, December 2026). Hands and feet still go where the
