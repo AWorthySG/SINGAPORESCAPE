@@ -6,7 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { CHAMPION_HP_MULT, NORMAL_MONSTER_HP_MULT } from '../src/game/npc.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
+import { waveMobDef } from '../src/game/waves.js';
 import { chebyshev } from '../src/core/utils.js';
 import { TERRAIN } from '../src/data/world.js';
 import { EVENT_IDS, EVENT_GAP, FIRST_GAP, GATHER_GOAL, WEEKLY_TASKS, isoWeekKey, eventReward, weeklyCrate } from '../src/data/worldevents.js';
@@ -70,7 +72,13 @@ test('an invasion storms a town; defeating enough invaders wins and pays out', (
   assert.ok(ev, 'started');
   assert.equal(ev.place, 'Kampong Glam');
   assert.ok(ev.mobs.length > 0 && ev.mobs.length <= 6, 'a first wave of invaders, a few at a time');
-  for (const n of ev.mobs) assert.ok(n.def.aggressive && n.temporary && n.worldEvent && !n.wave);
+  for (const n of ev.mobs) {
+    assert.ok(n.def.aggressive && n.temporary && n.worldEvent && !n.wave);
+    const base = waveMobDef(n.npcId, 1, ev.level);
+    assert.equal(n.maxHp, Math.round(base.maxHp * NORMAL_MONSTER_HP_MULT));
+    assert.equal(n.hp, n.maxHp);
+    assert.equal(n.def.maxHit, base.maxHit);
+  }
   const coins = g.inventory.count('coins');
   for (let guard = 0; guard < 60 && g.worldEvents.active; guard++) {
     for (const n of [...g.worldEvents.active.mobs]) if (n.alive) kill(g, n);
@@ -89,6 +97,10 @@ test('a rampaging champion is one tough monster; killing it ends the event well'
   assert.ok(ev);
   const [n] = ev.mobs;
   assert.ok(n.champion && /^Rampaging /.test(n.name), n.name);
+  const base = waveMobDef(n.npcId, 1, ev.level);
+  assert.equal(n.maxHp, Math.round(base.maxHp * CHAMPION_HP_MULT));
+  assert.equal(n.hp, n.maxHp);
+  assert.equal(n.def.maxHit, Math.max(2, Math.round(base.maxHit * 1.5)));
   kill(g, n);
   step(g, 1);
   assert.equal(g.worldEvents.active, null);
@@ -185,7 +197,14 @@ test('a lost merchant walks home while you stay near; ambushes stop him until be
   for (let i = 0; i < 1200 && g.worldEvents.active; i++) {
     // Keep beside him (as a player escorting him would), and beat each ambush.
     if (g.worldEvents.active) placeAt(g, m.x, m.y);
-    for (const n of g.worldEvents.active?.mobs || []) if (n !== m && n.alive) { ambushes++; kill(g, n); }
+    for (const n of g.worldEvents.active?.mobs || []) {
+      if (n === m || !n.alive) continue;
+      const base = waveMobDef(n.npcId, 1, ev.level);
+      assert.equal(n.maxHp, Math.round(base.maxHp * NORMAL_MONSTER_HP_MULT));
+      assert.equal(n.def.maxHit, base.maxHit);
+      ambushes++;
+      kill(g, n);
+    }
     step(g, 1);
   }
   assert.equal(g.worldEvents.active, null, 'he got home');

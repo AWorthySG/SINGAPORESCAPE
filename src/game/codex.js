@@ -16,7 +16,7 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { combatDropChance } from '../data/combatDrops.js';
-import { CHAMPION_HP_MULT, overworldMonsterDef } from './npc.js';
+import { CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
 import { NORMAL_GEAR_SKIP } from './loot.js';
 import { chebyshev } from '../core/utils.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../data/bossMechanics.js';
@@ -237,7 +237,7 @@ export function codexEntry(game, id) {
   // that is the reason to go and fight it. Other creatures keep theirs for a kill.
   if (d.boss || seen) Object.assign(e, creatureLoot(game, id, d));
   if (!seen) return e;
-  const overworld = overworldMonsterDef(d);
+  const overworld = normalMonsterDef(d, true);
   Object.assign(e, {
     examine: d.examine || '',
     strongWeapons: weaponsFor(rid).strong.map(weaponTypeName),

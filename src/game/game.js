@@ -414,10 +414,8 @@ export const CLEAVE_STYLE = {
 // Two-handed swords' great upward sweep reaches further than other cleaves:
 // every foe within 3 tiles of the target or of you, with no limit on how many.
 const CLEAVE_WIDE = { '2h_sword': { around: 3, max: Infinity } };   // (was 10; champions now roll a normal kill's loot many times instead)
-// A champion has CHAMPION_HP_MULT (30) times a normal monster's life, so it drops
-// what that many normal kills of its kind would: it rolls the monster's own loot
-// (table, rare table, upgrade stones) this many times, as a normal kill would,
-// on top of its champion extras (champion bones, a 50% accessory, a 20% ward).
+// A champion rolls its monster's ordinary loot this many times, alongside
+// its champion bones and its chances at accessories and wards.
 const CHAMPION_LOOT_KILLS = 30;
 // Monsters with a rank in their name (every form above the plain species, from
 // Wild up to Divine) are worth more loot: their drop table, rare-table chances

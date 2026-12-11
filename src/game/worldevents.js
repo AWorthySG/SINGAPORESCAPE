@@ -18,7 +18,7 @@
 // Weekly challenges: each ISO week features one region (seeded by the week, from
 // the regions that suit your level) with three tasks there: defeat creatures,
 // gather resources and finish a world event. All three open a reward crate.
-import { NPC } from './npc.js';
+import { NPC, normalMonsterDef } from './npc.js';
 import { getNpc } from '../data/npcs.js';
 import { OBJECTS } from '../data/objects.js';
 import { getItem } from '../data/items.js';
@@ -219,7 +219,7 @@ export class WorldEvents {
       if (inside || !w.inBounds(x, y) || w.isBlocked(x, y) || chebyshev(x, y, g.player.x, g.player.y) < 4) continue;
       const id = ev.kinds[ev.mobs.length % ev.kinds.length];
       const def = { ...waveMobDef(id, 1, ev.level), wave: false, name: `Invading ${getNpc(id).name.toLowerCase()}`, aggroRange: 10 };
-      const n = this._spawnMob(id, def, x, y, ev);
+      const n = this._spawnMob(id, normalMonsterDef(def), x, y, ev);
       n.spawnX = ev.x; n.spawnY = ev.y; n.wander = Math.max(6, Math.round(Math.max(c - a, d - b) / 2));
       ev.queue--;
       return n;
@@ -250,8 +250,9 @@ export class WorldEvents {
     if (!spot) return false;
     ev.level = Math.max(1, Math.round(g.fightLevel() * 1.05));
     const id = waveKinds(1 + Math.floor(Math.random() * 6), ev.level)[0];
-    const n = this._spawnMob(id, { ...waveMobDef(id, 1, ev.level), wave: false, aggroRange: 8 }, spot.x, spot.y, ev);
-    n.makeChampion();
+    const def = { ...waveMobDef(id, 1, ev.level), wave: false, aggroRange: 8 };
+    const n = this._spawnMob(id, def, spot.x, spot.y, ev);
+    n.makeChampion(def);
     n.def = { ...n.def, name: `Rampaging ${n.def.name.replace(/^Champion /, '')}` };
     n.wander = 10;
     Object.assign(ev, { x: spot.x, y: spot.y, foe: getNpc(id).name.toLowerCase(), need: 1 });
@@ -434,7 +435,8 @@ export class WorldEvents {
       const x = m.x - 5 + Math.floor(Math.random() * 11), y = m.y - 5 + Math.floor(Math.random() * 11);
       if (!w.inBounds(x, y) || w.isBlocked(x, y) || chebyshev(x, y, m.x, m.y) < 3) continue;
       const id = ev.kinds[made % ev.kinds.length];
-      const n = this._spawnMob(id, { ...waveMobDef(id, 1, ev.level), wave: false, name: `Bandit ${getNpc(id).name.toLowerCase()}`, aggroRange: 12 }, x, y, ev);
+      const def = { ...waveMobDef(id, 1, ev.level), wave: false, name: `Bandit ${getNpc(id).name.toLowerCase()}`, aggroRange: 12 };
+      const n = this._spawnMob(id, normalMonsterDef(def), x, y, ev);
       n.spawnX = m.x; n.spawnY = m.y; n.wander = 6;
       // Straight for the merchant.
       const path = findPath(g.pathCfg(), { x, y }, { x: m.x, y: m.y }, { reachAdjacent: true, maxNodes: 600 });

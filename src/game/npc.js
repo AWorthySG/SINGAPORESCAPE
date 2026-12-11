@@ -34,15 +34,22 @@ function applySpawnOpts(base, opts) {
 // (Doubled from 4% at the owner's request once levelling was slowed, so
 // champions turn up about twice as often.)
 export const CHAMPION_CHANCE = 0.08;
-// A champion has 30x a normal monster's life (10x the old 3x): a mini-boss of a
-// few minutes, not the ~20-minute slog the old 150x made it. Its loot is unchanged.
-export const CHAMPION_HP_MULT = 12;
+// Champions scale from the species' base life before ordinary monsters get
+// their own combat bonuses.
+export const CHAMPION_HP_MULT = 13.2;
 export const CHAMPION_XP_MULT = 1.5;
+export const NORMAL_MONSTER_HP_MULT = 1.5;
 const OVERWORLD_MONSTER_HP = 1.08;
 const OVERWORLD_MONSTER_MAX_HIT = 1.05;
-export function overworldMonsterDef(def) {
-  if (!def.attackable || def.level <= 5 || def.boss || def.champion) return def;
-  return { ...def, maxHp: Math.round(def.maxHp * OVERWORLD_MONSTER_HP), maxHit: Math.round(def.maxHit * OVERWORLD_MONSTER_MAX_HIT) };
+/** Adjust an ordinary encounter's base definition once. */
+export function normalMonsterDef(def, overworld = false) {
+  if (!def.attackable || def.boss || def.champion) return def;
+  const overworldBonus = overworld && def.level > 5;
+  const baseHp = def.maxHp || 1;
+  const life = overworldBonus ? Math.round(baseHp * OVERWORLD_MONSTER_HP) : baseHp;
+  const stronger = { ...def, maxHp: Math.round(life * NORMAL_MONSTER_HP_MULT) };
+  if (overworldBonus) stronger.maxHit = Math.round(def.maxHit * OVERWORLD_MONSTER_MAX_HIT);
+  return stronger;
 }
 
 // Boss heals: at most this share of the damage taken lately, which fades by
@@ -134,7 +141,7 @@ export class NPC extends Character {
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
     if (!this.def.noDice) this.maybeChampion(false);
-    this._strengthenOverworldMonster();
+    this._strengthenNormalMonster();
   }
 
   /** Roll whether this spawn is a champion with harder hits and better loot. */
@@ -147,8 +154,7 @@ export class NPC extends Character {
     return true;
   }
 
-  makeChampion() {
-    const d = this._normalMonsterBase || this.def;
+  makeChampion(d = this._normalMonsterBase || this.def) {
     this._normalMonsterBase = null;
     this.champion = true;
     this.def = { ...d, name: `Champion ${d.name}`, maxHp: Math.round((d.maxHp || 1) * CHAMPION_HP_MULT),
@@ -158,11 +164,10 @@ export class NPC extends Character {
     this.hp = this.maxHp;
   }
 
-  _strengthenOverworldMonster() {
-    if (!this._overworld || this.champion) return;
-    const stronger = overworldMonsterDef(this.def);
+  _strengthenNormalMonster() {
+    const stronger = normalMonsterDef(this.def, this._overworld);
     if (stronger === this.def) return;
-    // Keep the ordinary definition available for a Champion roll on respawn.
+    // Use the original spawn stats if this monster becomes a champion.
     this._normalMonsterBase = this.def;
     this.def = stronger;
     this.maxHp = this.hp = stronger.maxHp;
@@ -432,6 +437,6 @@ export class NPC extends Character {
     this.chatTimer = 0;
     this.chatCooldown = randInt(2, 6);
     this.champion = false;
-    this._strengthenOverworldMonster();
+    this._strengthenNormalMonster();
   }
 }

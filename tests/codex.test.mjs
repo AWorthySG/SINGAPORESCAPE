@@ -12,7 +12,7 @@ import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { EXPANDED_SIGS, SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { getItem } from '../src/data/items.js';
-import { overworldMonsterDef } from '../src/game/npc.js';
+import { CHAMPION_HP_MULT, normalMonsterDef } from '../src/game/npc.js';
 import {
   CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
 } from '../src/game/codex.js';
@@ -138,8 +138,9 @@ test('stats shown match the definition, in the scaled numbers the game uses', ()
   const boss = ALL_BOSS_IDS.find((id) => BOSS_ABILITIES[id] && SIGNATURE_CLASS[id]);
   for (const id of ['chicken', big, boss]) {
     game.kills[id] = 1;
-    const d = overworldMonsterDef(getNpc(id)), e = codexEntry(game, id);
+    const base = getNpc(id), d = normalMonsterDef(base, true), e = codexEntry(game, id);
     assert.equal(e.life, d.maxHp, `${id} life is the on-screen life`);
+    if (id === big) assert.equal(e.championLife, Math.round(base.maxHp * CHAMPION_HP_MULT));
     assert.equal(e.attack, d.attack);
     assert.equal(e.defence, d.defence);
     assert.equal(e.maxHit, d.maxHit);
