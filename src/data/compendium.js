@@ -554,7 +554,8 @@ export const CHAPTERS = [
         summary: 'Hits always land; damage is what changes.',
         body: [
           'Your hits always land: what changes is how hard they hit. A weapon\'s speed is the number of 0.3-second beats between attacks, so lower is faster. Melee weapons swing twice as fast as their number says, quick weapons (scimitars, claws, kerambits, war fans, monk knuckles) faster still, and pistols, shurikens and shortbows are the quickest ranged weapons.',
-          'Damage grows with your fighting skill, your gear and every bonus on top. The **Stats** view in the Combat tab adds everything up.',
+          'Damage grows with your fighting skill, your gear and every bonus on top. Open **Combat stats** for your totals, then choose **How stats are calculated** to see how your levels, equipment and bonuses contribute.',
+          'Open **Class passives** to browse the standing bonuses, combat mechanics and unlock levels for any class. **Active skills** shows abilities you trigger during a fight.',
           'Only aggressive monsters attack you on sight, and only one wandering monster at a time attacks you unprovoked. A monster you attack always fights back.',
           'Eat food to heal (F eats the first food in your bag); better food heals more. Your life also creeps back on its own.',
         ],
@@ -618,7 +619,7 @@ export const CHAPTERS = [
           () => `**Crit chance %** adds crits: with no other bonuses each point is worth about ${avgCrit() - 1}% damage (more with crit damage), until every hit crits.`,
           '**Armour pierce %** cancels a monster\'s armour first, and only what is left over adds damage. Until your pierce matches the armour, each point gives back more than 1% damage (it takes back a share of the hit the armour stopped); past that, each extra point adds a little less than 1%.',
           '**Attack speed %** gives more attacks: damage per second grows by (100 + attack speed) / 100.',
-          { tip: 'The **Stats** view shows "What 1 point is worth" for you right now, and every gear tooltip notes what its stats add for you (≈ +X% dmg).' },
+          { tip: '**Combat stats** shows "What 1 point is worth" for you right now, and every gear tooltip notes what its stats add for you (≈ +X% dmg).' },
         ],
         see: ['crits', 'monster-armour', 'enchanting'],
       },

@@ -94,7 +94,7 @@ function perkSplit(game, mode) {
   const boosted = !!game.meal || Object.keys(game.potions || {}).length > 0;
   const pot = boosted ? game.potionMods(mode === 'defence' ? game.combatMode() : mode) : {};
   const cls = game.jobClass && CLASS_BY_ID[game.jobClass];
-  const cm = cls && mode !== 'defence' ? classPassiveMods(cls.id, game.skills.level(CLASS_SKILL[cls.style] || 'attack')) : {};
+  const cm = cls ? classPassiveMods(cls.id, game.skills.level(CLASS_SKILL[cls.style] || 'attack')) : {};
   const get = (k) => {
     const total = all[k] || 0, potion = pot[k] || 0, base = total - potion;
     const klass = Math.min(base, cm[k] || 0);
@@ -249,6 +249,16 @@ export function speedNow(game) {
   return { beats, secs, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
 }
 
+/** Normal incoming hit reduction before rounding, on-hit glyphs or life wards. */
+export function hitReductionNow(game, boss = false) {
+  const mods = game.perkMods();
+  const protect = game.protectFactor();
+  const brace = game.braceTicks > 0 ? 0.5 : 0;
+  const buff = Math.min(0.9, game.buffMod('reduce'));
+  const perks = Math.min(0.6, (mods.reduce || 0) + (boss ? mods.bossReduce || 0 : 0));
+  return { protect, brace, buff, perks, total: 1 - (1 - protect) * (1 - brace) * (1 - buff) * (1 - perks) };
+}
+
 /** Hits a second on your target. "Attacks per second" is the swing rate; each
  *  swing lands one blow (a shortbow's spread of arrows), more on average with
  *  an extra-strike or spell-echo chance, plus a dual wielder's off-hand blow.
@@ -278,8 +288,9 @@ function avgBlow(max, ch, critDmg) {
  *  splash, cleaves and the elements' extras are left out. */
 export function dpsNow(game) {
   const r = hitRateNow(game), mode = r.mh.mode, eq = game.equipment;
-  const main = avgBlow(r.mh.max, critNow(game, mode).total, eq.bonuses('main').critDmg || 0);
-  const off = r.off ? avgBlow(r.mh.off, critNow(game, mode, 'off').total, eq.bonuses('off').critDmg || 0) : 0;
+  const bonus = game.buffMod('critDmg');
+  const main = avgBlow(r.mh.max, critNow(game, mode).total, (eq.bonuses('main').critDmg || 0) + bonus);
+  const off = r.off ? avgBlow(r.mh.off, critNow(game, mode, 'off').total, (eq.bonuses('off').critDmg || 0) + bonus) : 0;
   return { perSec: r.sp.perSec * (main * r.main + off * r.off), main, off, rate: r };
 }
 
@@ -348,9 +359,10 @@ export function statSheet(game) {
     ['Class buff', fracPct(crit.buff)], ['Intelligence', fracPct(crit.int)], ['Wind: Gale', fracPct(crit.gale)],
     ['Precision glyphs', fracPct(crit.glyph)],
   ].filter(([, v]) => v !== '0%'), Math.max(crit.total, critOff.total) >= 1 ? 'Crit chance caps at 100% per hand.' : '', (v) => pct(v, false)));
-  const cd = part('critDmg', 'main');
-  offence.push(handRow('critdmg', 'Crit damage bonus %', cd.total, part('critDmg', 'off').total,
-    [['A crit', `×${CRIT_MULT} (one in ${Math.round(1 / MEGA_CRIT_CHANCE)} ×${MEGA_CRIT_MULT})`], ...bonusParts(cd)], 'Added to the crit multiplier.'));
+  const cd = part('critDmg', 'main'), cdBuff = game.buffMod('critDmg');
+  offence.push(handRow('critdmg', 'Crit damage bonus %', cd.total + cdBuff, part('critDmg', 'off').total + cdBuff,
+    [['A crit', `×${CRIT_MULT} (one in ${Math.round(1 / MEGA_CRIT_CHANCE)} ×${MEGA_CRIT_MULT})`], ...bonusParts(cd),
+      ...(cdBuff ? [['Class buff', pct(cdBuff)]] : [])], 'Added to the crit multiplier.'));
   const gp = (k, id, label) => {
     const main = part(k, 'main'), off = part(k, 'off');
     if (main.total || off.total) offence.push(handRow(id, label, main.total, off.total, bonusParts(main)));
@@ -418,23 +430,22 @@ export function statSheet(game) {
       'Makes monsters miss more often.'));
   }
   {
-    const prot = game.protectFactor(), buff = Math.min(0.9, game.buffMod('reduce')), pr = defPerks.get('reduce');
-    const perkCut = Math.min(0.6, pr.total);
-    const tot = 1 - (1 - prot) * (1 - buff) * (1 - perkCut);
-    const parts = [...(prot ? [[game.burstWard > 0 ? 'Burst ward' : 'Protect blessing', fracPct(prot)]] : []), ...(buff ? [['Class buff', fracPct(buff)]] : []), ...perkLines(pr)];
-    if (game.braceTicks > 0) parts.push(['Bracing now', '×0.5']);
-    defence.push(row('reduce', 'Damage reduction %', fracPct(tot, false), parts, 'The sources multiply; perks and potions stop at 60%.'));
-    const br = defPerks.get('bossReduce');
-    if (br.total) defence.push(row('bossreduce', 'Damage reduction vs bosses %', fracPct(1 - (1 - prot) * (1 - buff) * (1 - Math.min(0.6, pr.total + br.total)), false), perkLines(br)));
+    const { protect, brace, buff, total } = hitReductionNow(game), pr = perks.get('reduce');
+    const parts = [...(protect ? [[game.burstWard > 0 ? 'Burst ward' : 'Protect blessing', fracPct(protect)]] : []),
+      ...(brace ? [['Bracing now', fracPct(brace)]] : []), ...(buff ? [['Class buff', fracPct(buff)]] : []), ...perkLines(pr)];
+    defence.push(row('reduce', 'Damage reduction %', fracPct(total, false), parts, 'Each source reduces the damage that is left. Perks and potions stop at 60%.'));
+    const br = perks.get('bossReduce');
+    if (br.total) defence.push(row('bossreduce', 'Damage reduction vs bosses %', fracPct(hitReductionNow(game, true).total, false),
+      [...parts, ...perkLines(br).map(([label, value]) => [`${label} against bosses`, value])]));
   }
   {
     const dance = mode === 'dance' ? danceEvade(sk.agility, game.player.danceStyle) : 0;
-    const pd = defPerks.get('dodge'), buff = game.buffMod('dodge'), monk = Monk.dodge(game);
-    const tot = 1 - (1 - dance) * (1 - (pd.total + buff + monk));
+    const pd = perks.get('dodge'), buff = game.buffMod('dodge'), monk = Monk.dodge(game);
+    const tot = 1 - (1 - dance) * (1 - Math.min(1, pd.total + buff + monk));
     if (tot > 0) defence.push(row('dodge', 'Dodge chance %', fracPct(tot, false),
       [...(dance ? [['Dance evasion (Agility)', fracPct(dance)]] : []), ...perkLines(pd), ...(buff ? [['Class buff', fracPct(buff)]] : []),
         ...(monk ? [['Light on your feet (Monk)', fracPct(monk)]] : [])],
-      'Halved against heavy, telegraphed blows.'));
+      'Each dodge chance is halved against heavy, telegraphed blows.'));
   }
   {
     const rg = defPerks.get('regen');

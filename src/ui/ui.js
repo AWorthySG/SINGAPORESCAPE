@@ -59,7 +59,7 @@ import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn } from '../cor
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
-import { classPassives, CLASS_SKILL } from '../data/classPassives.js';
+import { classPassivesGuideHTML } from './classpassivesguide.js';
 import { AOE_RADIUS, ELEMENTS, ELEMENT_MATCHUP, spellsFor, classSpell } from '../data/magic.js';
 import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './blessingsui.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -96,6 +96,7 @@ import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
+import { combatStatGuideHTML } from './combatstatguide.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
 import { setLinkedText } from './links.js';   // names that open their encyclopedia entry
@@ -188,18 +189,18 @@ export { farewellSplit } from './dialogueui.js';
 // Everything a finger means to press rather than drag. A phone sheet's drag
 // (see _initSheets) never starts on one of these, so it never captures the
 // pointer away from a tab, slot, row or button and eats its tap.
-// The side panel's tabs, each named by its first view (the tab button's
-// data-view), and the views it holds. A tab with more than one view shows a
+// The side panel's tabs (the tab buttons' data-view) and the views they hold.
+// A tab with more than one view shows a
 // row of sub-tabs at the top of the panel body to switch between them.
 export const PANEL_TABS = {
   inventory: ['inventory'],
   equipment: ['equipment'],
   skills: ['skills'],
-  combat: ['combat', 'prayer', 'stats'],
+  combat: ['stats', 'passives', 'combat', 'prayer'],
   quests: ['quests', 'achievements', 'story'],
   settings: ['settings'],
 };
-const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Combat', prayer: 'Blessings', stats: 'Stats', quests: 'Quests', achievements: 'Awards', story: 'Story' };
+const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Active skills', prayer: 'Blessings', stats: 'Combat stats', passives: 'Class passives', quests: 'Quests', achievements: 'Awards', story: 'Story' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
 const PANEL_VIEW_ORDER = Object.values(PANEL_TABS).flat();
@@ -247,6 +248,7 @@ export class UI {
       questPanel: id('quest-panel'),
       achievementPanel: id('achievement-panel'),
       statsPanel: id('stats-panel'),
+      passivesPanel: id('passives-panel'),
       settings: id('settings-panel'),
       contextMenu: id('context-menu'),
       tooltip: id('tooltip'),
@@ -470,7 +472,12 @@ export class UI {
     this.bus.on('inventory', () => this.scheduleInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
-    this.bus.on('equipment', () => { this._soon('equipment', () => this.renderEquipment()); this._soon('combat', () => this.renderCombatPanel()); this.scheduleInventory(); });
+    this.bus.on('equipment', () => {
+      this._soon('equipment', () => this.renderEquipment());
+      this._soon('combat', () => this.renderCombatPanel());
+      this._refreshShownClassPassives();
+      this.scheduleInventory();
+    });
     // A bow spends an arrow every shot: only the ammo slot's count is redrawn.
     this.bus.on('ammo', () => this._soon('ammo', () => this._ammoCount()));
     // Busy events (every hit gives XP, adrenaline, rhythm) only mark a panel to
@@ -491,7 +498,10 @@ export class UI {
     // A stat spend only changes the stats box (and max life, via 'hp'): update
     // it in place rather than rebuilding the whole Combat panel per point.
     this.bus.on('stats', () => this._updateStats());
-    this.bus.on('levelup', () => this._soon('combatStats', () => this.renderCombatPanel(), 400));
+    this.bus.on('levelup', () => {
+      this._soon('combatStats', () => this.renderCombatPanel(), 400);
+      this._refreshShownClassPassives();
+    });
     this.bus.on('chat', (p) => this.addChat(p.text, p.cls, p.activity));
     this.bus.on('damage-log', ({ dmg, taken, name, hits }) => {
       const amount = formatNumber(dmg);
@@ -1011,7 +1021,7 @@ export class UI {
     if (!el) return;
     // Short titles, as the tabs name them: at the menus' larger text a narrow panel cut
     // "Worn Equipment" and "Quest Journal" short (and a phone's grab bar crossed them).
-    const titles = { inventory: 'Inventory', equipment: 'Gear', skills: 'Skills', combat: 'Combat', prayer: 'Blessings', quests: 'Journal', stats: 'Final Stats', achievements: 'Achievements', story: 'Story', settings: 'Settings' };
+    const titles = { inventory: 'Inventory', equipment: 'Gear', skills: 'Skills', combat: 'Active skills', prayer: 'Blessings', quests: 'Journal', stats: 'Combat stats', passives: 'Class passives', achievements: 'Achievements', story: 'Story', settings: 'Settings' };
     el.textContent = titles[view] || '';
   }
 
@@ -1341,6 +1351,7 @@ export class UI {
     this._renderSubtabs(tab, view);
     this._catchUpPanels();   // before the view's scroll is put back, so it lands on what will show
     if (view === 'stats') this.renderStatsPanel();   // it only redraws while showing, so bring it up to date
+    if (view === 'passives') this._renderClassPassives();
     if (view === 'inventory' && this._invStale) this.renderInventory();   // likewise
     if (view === 'story') this.renderStoryPanel?.();  // (storyui.js) likewise
     // The skills list carries a name + description per row, so it gets more room.
@@ -1395,13 +1406,15 @@ export class UI {
       if (combat) row.setAttribute('aria-label', 'Combat views');
       else row.removeAttribute('aria-label');
       row.innerHTML = views.length < 2 ? '' : views.map((v) => {
-        const icon = combat ? `<span class="combat-tab-icon" aria-hidden="true">${tabIconSVG(v, 18)}</span>` : '';
+        const art = v === 'passives' ? glyphArtHTML('ui-perks', '&#128214;', 18) : combat ? tabIconSVG(v, 18) : '';
+        const icon = art ? `<span class="combat-tab-icon" aria-hidden="true">${art}</span>` : '';
         const target = combat ? ` id="combat-tab-${v}" aria-controls="panel-view-${v}"` : '';
         const key = PANEL_SHORTCUTS[v];
         const shortcut = key ? ` aria-keyshortcuts="${key}"` : '';
         const badge = key ? `<kbd class="panel-key" aria-hidden="true">${key}</kbd>` : '';
+        const label = SUBTAB_LABELS[v] || v;
         return `<button type="button" class="subtab-btn" role="tab" data-view="${v}"${shortcut}${target}>`
-          + icon + (SUBTAB_LABELS[v] || v) + badge + '</button>';
+          + icon + (combat ? `<span class="subtab-label">${label}</span>` : label) + badge + '</button>';
       }).join('');
       const select = (next) => {
         this._dropTips();
@@ -3757,11 +3770,6 @@ export class UI {
   // ---------------- Combat panel ----------------
   _buildCombatPanel() {
     const panel = this.el.combat;
-    // The overview (the owner's mock-up, December 2026): the class banner, the
-    // weapon card, Auto retaliate, then one row each for Skills & perks,
-    // Attributes (its own page, so the tab needs no long scroll) and the debuff
-    // guide. A picture not yet painted (the perks book, the tip's lightbulb)
-    // shows its glyph until the file arrives.
     panel.innerHTML = `<section class="cb-hero cb-level combat-card">
       <div class="cb-hero-main">
         <span class="cb-class-icon" aria-hidden="true"></span>
@@ -3769,6 +3777,7 @@ export class UI {
         <div class="cb-combat-level"><b></b><span>Combat level</span></div>
       </div>
     </section>
+    <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
       <div class="cb-metric cb-reach"><dt>Reach</dt><dd></dd></div>
@@ -3776,16 +3785,11 @@ export class UI {
     </dl>
     <section class="cb-utility" aria-label="Combat controls">
       <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
-      <button class="cb-nav cb-perks" type="button"><span class="cb-nav-ic" aria-hidden="true">${glyphArtHTML('ui-perks', '&#128214;', 40)}</span>Skills &amp; perks</button>
-      <button class="cb-nav cb-attributes-jump" type="button" aria-controls="combat-attributes"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML(ATTR_ART.str, 40)}</span>Attributes<span class="cb-nav-count" hidden></span></button>
-      <button class="cb-nav cb-debuff-guide" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('debuff-hex', 40)}</span>Combat debuffs</button>
-      <p class="style-note cb-tip"><span class="cb-tip-ic" aria-hidden="true">${glyphArtHTML('ui-tip', '&#128161;', 28)}</span><span class="cb-tip-text"></span></p>
     </section>
     <section class="cb-specials combat-card" hidden aria-labelledby="combat-specials-title">
       <div class="cb-card-head"><h3 id="combat-specials-title">Weapon specials</h3><span class="cb-spec-energy"></span></div>
       <div class="cb-spec-list"></div>
     </section>
-    <section class="cb-matchups race-hint combat-card"></section>
     <section class="cb-spellbook combat-card" hidden aria-labelledby="combat-spellbook-title">
       <div class="cb-card-head"><h3 id="combat-spellbook-title">Spellbook</h3></div>
       <div class="style-row spells cb-spell-list"></div>
@@ -3795,7 +3799,10 @@ export class UI {
       <p class="cb-contract-note"></p>
       <button type="button" class="wm-go merc-hire" aria-describedby="combat-contract-status"></button>
       <p class="cb-contract-status" id="combat-contract-status"></p>
-    </section>`;
+    </section>
+    <section class="cb-matchups race-hint combat-card"></section>
+    <button class="cb-nav cb-signature-finder" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-attack', 40)}</span>Find my signature drops</button>
+    <button class="cb-nav cb-debuff-guide" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('debuff-hex', 40)}</span>Combat debuffs</button>`;
     this._styleRow = panel.querySelector('.style-row');
     this._raceHint = panel.querySelector('.race-hint');
     this._specialPanel = panel.querySelector('.cb-specials');
@@ -3807,9 +3814,8 @@ export class UI {
     });
     const cb = panel.querySelector('#auto-retal-cb');
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
-    panel.querySelector('.cb-perks').addEventListener('click', () => this.openClassPerks());
+    panel.querySelector('.cb-signature-finder').addEventListener('click', () => this.openBossFinder?.({ signatureOnly: true }));
     panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
-    panel.querySelector('.cb-attributes-jump').addEventListener('click', () => this._showCombatPage('attributes'));
     panel.querySelector('.merc-hire').addEventListener('click', () => { this.game.hireMercenary(); this.renderCombatPanel(); });
     this._styleRow.addEventListener('click', (e) => {
       const button = e.target.closest('[data-spell]');
@@ -3820,18 +3826,45 @@ export class UI {
       if (!p.spellAuto) p.spell = id;
       this.bus.emit('spell');
     });
+    this._buildCombatStatsNav();
+    this._bindClassPassivePicker(this.el.passivesPanel, (classId) => {
+      this._browsedPassiveClass = classId;
+      this._renderClassPassives();
+    });
   }
 
-  /** The Combat tab's two pages: 'main' (the overview) or 'attributes'.
-   *  Either starts at the top, and focus goes to the page's heading or back
-   *  to the row that opened it. */
+  _buildCombatStatsNav() {
+    const stats = this.el.statsPanel;
+    const nav = stats.ownerDocument.createElement('div');
+    nav.className = 'cb-stat-actions';
+    nav.innerHTML = `<button type="button" class="cb-stat-action cb-guide-open">${glyphArtHTML('ui-perks', '&#128214;', 24)}<span>How stats are calculated</span></button>
+      <button type="button" class="cb-stat-action cb-attributes-jump" aria-controls="combat-attributes">${playIconHTML(ATTR_ART.str, 24)}<span>Attributes</span><span class="cb-nav-count" hidden></span></button>`;
+    stats.before(nav);
+    this._combatStatsNav = nav;
+    nav.querySelector('.cb-guide-open').addEventListener('click', () => this.openCombatStatGuide());
+    nav.querySelector('.cb-attributes-jump').addEventListener('click', () => this._showCombatPage('attributes'));
+  }
+
+  openCombatStatGuide() {
+    this.openModal('How combat stats are calculated', (body) => {
+      body.innerHTML = `<div class="cb-combat-guide">${combatStatGuideHTML(this.game)}</div>`;
+    });
+    this.modal.kind = 'combat-guide';
+  }
+
+  /** Open attribute allocation within Combat stats and keep its controls mounted. */
   _showCombatPage(page) {
-    const panel = this.el.combat;
-    if (page === 'attributes') this._renderStats(this.game.combatMode());
-    panel.dataset.page = page;
-    const body = panel.closest('#panel-body');
+    const attributes = page === 'attributes';
+    if (attributes) this._renderStats(this.game.combatMode());
+    const stats = this.el.statsPanel;
+    stats.hidden = attributes;
+    this._combatStatsNav.hidden = attributes;
+    this._stats.box.hidden = !attributes;
+    if (!attributes) this.renderStatsPanel();
+    const body = stats.closest('#panel-body');
     if (body) body.scrollTop = 0;
-    panel.querySelector(page === 'attributes' ? '#combat-attributes-title' : '.cb-attributes-jump')?.focus({ preventScroll: true });
+    const focus = attributes ? this._stats.box.querySelector('#combat-attributes-title') : this._combatStatsNav.querySelector('.cb-attributes-jump');
+    focus?.focus({ preventScroll: true });
   }
 
   // Combat panel adapts to the wielded weapon: melee styles, ranged styles, or spellbook.
@@ -3841,16 +3874,17 @@ export class UI {
    *  button is never swapped out from under the finger pressing it. */
   _renderStats(mode) {
     const g = this.game;
-    let box = this.el.combat.querySelector('.cb-stats');
+    let box = this._stats?.box;
     if (!box) {
       box = document.createElement('section');
       box.className = 'cb-stats combat-card';
       box.id = 'combat-attributes';
+      box.hidden = true;
       box.setAttribute('aria-labelledby', 'combat-attributes-title');
-      this.el.combat.appendChild(box);
+      this.el.statsPanel.after(box);
       // Its own page of the Combat tab: a back arrow, the points earned over a
       // bar, then a card per attribute with its painted skill picture.
-      box.innerHTML = `<div class="st-head cb-card-head"><button type="button" class="cb-back" aria-label="Back to Combat"></button><h3 id="combat-attributes-title" tabindex="-1">Attributes</h3><span class="st-free"></span></div>`
+      box.innerHTML = `<div class="st-head cb-card-head"><button type="button" class="cb-back" aria-label="Back to Combat stats"></button><h3 id="combat-attributes-title" tabindex="-1">Attributes</h3><span class="st-free"></span></div>`
         + `<div class="st-meter" aria-hidden="true"><span></span></div>`
         + `<button type="button" class="st-all">Spend all on <span></span></button>`
         + ATTRS.map((k) => `<div class="st-row" data-k="${k}"><span class="st-ic" aria-hidden="true">${playIconHTML(ATTR_ART[k], 56)}</span><span class="st-name">${ATTR_NAMES[k]} <b class="st-val"></b><span class="cb-attribute-role" hidden>Primary damage stat</span></span>`
@@ -3887,8 +3921,8 @@ export class UI {
     s.free.classList.toggle('has', free > 0);
     s.meter.style.setProperty('--fill', String(Math.min(1, g.statPoints() / MAX_STAT_POINTS)));
     // The overview's Attributes row counts the points waiting to be spent.
-    const count = this.el.combat.querySelector('.cb-nav-count');
-    if (count) { count.hidden = !free; set(count, free ? formatNumber(free) : ''); }
+    const count = this._combatStatsNav?.querySelector('.cb-nav-count');
+    if (count) { count.hidden = !free; set(count, free ? `${formatNumber(free)} unspent` : ''); }
     for (const k of ATTRS) {
       const r = s.rows[k];
       r.row.classList.toggle('main', k === main);
@@ -3995,7 +4029,6 @@ export class UI {
     const resource = profession ? `${profession} ${professionPoints(g)}/${PROFESSION_MAX}`
       : mode === 'dance' ? `Rhythm ${g.danceRhythm}/${RHYTHM_MAX}`
       : cls?.id === 'monk' ? `Chi ${chiStacks(g)}/${CHI.max}` : '';
-    const training = mode === 'dance' ? 'Agility' : style;
     const icon = panel.querySelector('.cb-class-icon');
     const iconHtml = classPortraitHTML(cls?.id, 120) || itemIconSVG(weapon || 'bronze_sword', 72);
     if (this._combatIcon !== iconHtml) { this._combatIcon = iconHtml; icon.innerHTML = iconHtml; }
@@ -4011,10 +4044,7 @@ export class UI {
     panel.querySelector('.cb-weapon-name').textContent = weapon ? getItem(weapon).name : 'Unarmed';
     const reach = g.attackRange();
     panel.querySelector('.cb-reach dd').textContent = `${reach} tile${reach === 1 ? '' : 's'}`;
-    panel.querySelector('.cb-perks').hidden = !cls;
-    const mainStat = ATTR_NAMES[attrForMode(mode)];
-    const scaling = mode === 'dance' ? `Damage scales with Agility and ${mainStat}.` : `${mainStat} increases damage.`;
-    panel.querySelector('.cb-tip-text').textContent = `${scaling} Trains ${training}, Defence and Hitpoints.`;
+    this._renderActiveSkills(cls, weapon, mode);
     panel.querySelector('#auto-retal-cb').checked = p.autoRetaliate;
     const spellbook = panel.querySelector('.cb-spellbook');
     spellbook.hidden = mode !== 'magic';
@@ -4096,39 +4126,108 @@ export class UI {
     box.querySelector('.cb-contract-status').textContent = status;
   }
 
+  _bindClassPassivePicker(panel, selected) {
+    panel?.addEventListener('change', (event) => {
+      if (event.target.matches('[data-combat-passive-class]')) selected(event.target.value);
+    });
+  }
+
+  _renderClassPassives(panel = this.el.passivesPanel, classId = this._browsedPassiveClass) {
+    const mount = panel?.querySelector('[data-combat-passives]');
+    if (!mount) return;
+    const html = classPassivesGuideHTML(this.game, classId);
+    if (mount._passivesHTML === html) return;
+    const active = mount.ownerDocument.activeElement;
+    const focused = mount.contains(active) && active.matches('[data-combat-passive-class]');
+    const sameClass = mount._passivesClass === classId;
+    const opened = new Set(sameClass ? [...mount.querySelectorAll('details[open] > summary')].map((el) => el.textContent) : []);
+    mount._passivesHTML = html;
+    mount._passivesClass = classId;
+    mount.innerHTML = html;
+    for (const summary of mount.querySelectorAll('details > summary')) {
+      if (opened.has(summary.textContent)) summary.parentElement.open = true;
+    }
+    if (focused) mount.querySelector('[data-combat-passive-class]')?.focus({ preventScroll: true });
+  }
+
+  _refreshShownClassPassives() {
+    const panel = this.el.passivesPanel;
+    if (!panel || this._panelHidden(panel)) return;
+    this._soon('classPassives', () => { if (!this._panelHidden(panel)) this._renderClassPassives(); }, 150);
+  }
+
+  _bindClassTechnique(panel, refresh) {
+    const pick = panel.querySelector('.cb-technique');
+    pick?.addEventListener('click', () => {
+      if (!this.game.setClassTechnique(pick.dataset.technique || null)) {
+        panel.querySelector('.cb-technique-status').textContent = 'You can change techniques once combat and any active or queued C skill have ended, and the skill is ready again.';
+        return;
+      }
+      refresh();
+      panel.querySelector('.cb-technique')?.focus({ preventScroll: true });
+    });
+  }
+
+  _renderActiveSkills(cls, weapon, mode) {
+    const panel = this.el.combat.querySelector('.cb-active-skills');
+    panel.hidden = !cls;
+    if (!cls) return;
+    const g = this.game;
+    const key = [cls.id, weapon, mode, g.classTechnique, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0].join('|');
+    if (panel._skillsKey === key) return;
+    panel._skillsKey = key;
+    panel.innerHTML = this._skillsSection(cls);
+    this._bindClassTechnique(panel, () => this._renderActiveSkills(cls, weapon, mode));
+  }
+
   /** Your class's perks in full: its signature, weapon speed, reach, cleave,
    *  dual wielding, crit, strong and weak matchups and passive perk tracks. */
   openClassPerks(classId = this.game.jobClass) {
     const cls = CLASS_BY_ID[classId];
     if (!cls) return;
-    this.openModal(`${cls.name}: skills and perks`, (body) => {
+    let page = 'skills', passiveClass = classId;
+    this.openModal(`${cls.name}: skills and passives`, (body) => {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
-        + this._skillsSection(cls)
+        + '<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">Active skills</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>'
+        + `<div id="class-detail-skills-panel" role="tabpanel" aria-labelledby="class-detail-skills" data-class-details="skills">${this._skillsSection(cls)}</div>`
+        + '<div id="class-detail-passives-panel" role="tabpanel" aria-labelledby="class-detail-passives" data-class-details="passives"><div data-combat-passives></div></div>'
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
-        + `<div class="cp-head"><b>Perks</b></div><div class="cp-list">${classPerks(cls.id).map((p) => `<div class="cp-row"><span class="cp-ic">${p.icon}</span><span><b>${p.label}</b> ${p.text}</span></div>`).join('')}</div>`
-        // Class passives: one every 100 levels of the class's fighting skill.
-        + (() => {
-          const skill = CLASS_SKILL[cls.style] || 'attack';
-          const lvl = classId === this.game.jobClass ? this.game.skills.level(skill) : 0;
-          const skName = { attack: 'Melee', ranged: 'Ranged', magic: 'Magic', agility: 'Agility' }[skill];
-          return `<div class="cp-head"><b>Class passives</b> · one every 100 ${skName} levels${lvl ? ` (you: ${lvl})` : ''}</div><div class="cp-list">`
-            + classPassives(cls.id, lvl).map((p) => `<div class="cp-row${p.rank ? '' : ' locked'}"><span class="cp-ic">${p.rank ? tabIconSVG('achievements', 20) : '🔒'}</span><span><b>${escapeHtml(p.name)}${p.rank > 1 ? ` (Rank ${p.rank})` : ''}</b> ${escapeHtml(p.desc)} · <i>${skName} ${p.unlockAt}${p.rank ? '' : ' to unlock'}, ranks up every 300 levels after</i></span></div>`).join('')
-            + '</div>';
-        })()
-        + '<div class="modal-hint">Tools and Knowledge Codex learning perks are open to every class.</div></div>';
+        + '</div>';
+      const tabs = [...body.querySelectorAll('[data-class-page]')];
+      const select = (next) => {
+        page = next;
+        for (const tab of tabs) {
+          const on = tab.dataset.classPage === page;
+          tab.setAttribute('aria-selected', String(on));
+          tab.tabIndex = on ? 0 : -1;
+        }
+        for (const details of body.querySelectorAll('[data-class-details]')) details.hidden = details.dataset.classDetails !== page;
+        if (page === 'passives') this._renderClassPassives(body, passiveClass);
+      };
+      for (const [index, tab] of tabs.entries()) {
+        tab.addEventListener('click', () => select(tab.dataset.classPage));
+        tab.addEventListener('keydown', (event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const next = tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : 1 - index];
+          select(next.dataset.classPage);
+          next.focus({ preventScroll: true });
+        });
+      }
+      this._bindClassPassivePicker(body.querySelector('[data-class-details="passives"]'), (id) => {
+        passiveClass = id;
+        this._renderClassPassives(body, passiveClass);
+      });
+      select(page);
       const finder = body.querySelector('.cb-signature-finder');
       finder?.addEventListener('click', () => this.openBossFinder?.({
-        signatureOnly: true, back: this.rememberModal(finder), backLabel: 'Class skills and perks',
+        signatureOnly: true, back: this.rememberModal(finder), backLabel: 'Class skills and passives',
       }));
-      const pick = body.querySelector('.cb-technique');
-      pick?.addEventListener('click', () => {
-        if (!this.game.setClassTechnique(pick.dataset.technique || null)) {
-          body.querySelector('.cb-technique-status').textContent = 'You can change techniques once combat and any active or queued C skill have ended, and the skill is ready again.';
-          return;
-        }
+      this._bindClassTechnique(body, () => {
         this.modal?.render(body);
-        body.querySelector('.cb-technique')?.focus({ preventScroll: true });
+        this.renderCombatPanel();
       });
     });
     this.modal.kind = 'classperks';
@@ -4802,6 +4901,8 @@ export class UI {
   renderStatsPanel() {
     const el = this.el.statsPanel;
     if (!el || el.closest('.panel-view')?.classList.contains('hidden')) return;
+    this._updateStats();
+    if (el.hidden) return;
     try {
       this._statsHTML = refreshStatsPanel(el, statSheet(this.game), worthTable(this.game), this._statsHTML);
     } catch (e) { console.warn('Stats tab:', e); }

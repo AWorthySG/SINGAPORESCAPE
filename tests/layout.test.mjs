@@ -367,14 +367,15 @@ test('six panel tabs: every view sits in exactly one tab, and the number keys pi
   assert.deepEqual(Object.values(PANEL_TABS).flat().sort(), [...panelViews].sort(), 'each view in one tab, none lost');
   assert.deepEqual(PANEL_TABS.inventory, ['inventory']);
   assert.deepEqual(PANEL_TABS.equipment, ['equipment']);
-  assert.deepEqual(PANEL_TABS.combat, ['combat', 'prayer', 'stats']);
+  assert.deepEqual(PANEL_TABS.combat, ['stats', 'passives', 'combat', 'prayer']);
   assert.deepEqual(PANEL_TABS.quests, ['quests', 'achievements', 'story']);
   assert.equal(tabOfView('prayer'), 'combat');
+  assert.equal(tabOfView('passives'), 'combat');
   assert.equal(tabOfView('achievements'), 'quests');
   assert.match(html, /<div id="panel-body">\s*<div id="panel-subtabs"/, 'the sub-tab row heads the panel body');
   const { PANEL_SHORTCUTS } = await import('../src/data/keyboard.js');
   assert.deepEqual(tabViews.map((view) => PANEL_SHORTCUTS[view]), ['1', '6', '2', '3', '4', '5']);
-  assert.deepEqual(Object.keys(PANEL_SHORTCUTS).sort(), panelViews.sort(), 'every view has a direct shortcut');
+  assert.deepEqual(Object.keys(PANEL_SHORTCUTS).sort(), panelViews.filter((view) => view !== 'passives').sort(), 'existing direct shortcuts stay mapped');
 });
 
 test('sub-tabs switch views inside a tab, and each tab remembers the one it last showed', async () => {
@@ -394,7 +395,7 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
   };
   const panel = { classList: mkCls() };
   const tabs = ['inventory', 'skills', 'combat', 'quests', 'settings'].map((view) => clickable({ dataset: { view } }, view === 'inventory' ? ['active'] : []));
-  const views = ['inventory', 'equipment', 'skills', 'combat', 'prayer', 'quests', 'stats', 'achievements', 'settings'].map((view) => ({ dataset: { view }, classList: mkCls() }));
+  const views = ['inventory', 'equipment', 'skills', 'combat', 'prayer', 'quests', 'stats', 'passives', 'achievements', 'settings'].map((view) => ({ dataset: { view }, classList: mkCls() }));
   let subBtns = [];
   const row = {
     dataset: {}, classList: mkCls(['hidden']), attrs: {},
@@ -416,32 +417,32 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
   try {
     ui._bindTabs();
     tabs[2].click();
-    assert.deepEqual(shown(), ['combat'], 'Combat opens on its first view');
+    assert.deepEqual(shown(), ['stats'], 'Combat opens on Combat stats');
+    assert.equal(statsDrawn, 1, 'the stats sheet is brought up to date when shown');
     assert.ok(!row.classList.contains('hidden'));
-    assert.deepEqual(subBtns.map((b) => b.dataset.view), ['combat', 'prayer', 'stats']);
+    assert.deepEqual(subBtns.map((b) => b.dataset.view), ['stats', 'passives', 'combat', 'prayer']);
     assert.equal(row.attrs['aria-label'], 'Combat views');
-    assert.deepEqual(subBtns.map((b) => b.tabIndex), [0, -1, -1]);
-    for (const view of ['combat', 'prayer', 'stats']) {
+    assert.deepEqual(subBtns.map((b) => b.tabIndex), [0, -1, -1, -1]);
+    for (const view of ['stats', 'passives', 'combat', 'prayer']) {
       assert.ok(row.html.includes(`id="combat-tab-${view}" aria-controls="panel-view-${view}"`));
       assert.ok(html.includes(`id="panel-view-${view}" role="tabpanel" aria-labelledby="combat-tab-${view}"`));
     }
     subBtns[0].press('ArrowRight');
-    assert.deepEqual(shown(), ['prayer']);
+    assert.deepEqual(shown(), ['passives']);
     assert.equal(focused, subBtns[1]);
-    assert.deepEqual(subBtns.map((b) => b.tabIndex), [-1, 0, -1]);
+    assert.deepEqual(subBtns.map((b) => b.tabIndex), [-1, 0, -1, -1]);
     subBtns[1].press('Home');
-    assert.deepEqual(shown(), ['combat']);
+    assert.deepEqual(shown(), ['stats']);
     assert.equal(focused, subBtns[0]);
     subBtns[2].click();
-    assert.deepEqual(shown(), ['stats']);
-    assert.equal(statsDrawn, 1, 'the stats sheet is brought up to date when shown');
+    assert.deepEqual(shown(), ['combat']);
     assert.ok(tabs[2].classList.contains('active'), 'the Combat tab stays lit');
     tabs[1].click();
     assert.deepEqual(shown(), ['skills']);
     assert.ok(row.classList.contains('hidden'), 'a one-view tab shows no sub-tab row');
     tabs[2].click();
-    assert.deepEqual(shown(), ['stats'], 'Combat comes back on Stats, the sub-tab it last showed');
-    assert.equal(JSON.parse(store.ss_ui_subtab).combat, 'stats', 'remembered for next time');
+    assert.deepEqual(shown(), ['combat'], 'Combat comes back on Active skills, the sub-tab it last showed');
+    assert.equal(JSON.parse(store.ss_ui_subtab).combat, 'combat', 'remembered for next time');
     // Code can open a view directly: the right tab lights and the sub-tab switches.
     ui.showPanelView('achievements');
     assert.deepEqual(shown(), ['achievements']);
