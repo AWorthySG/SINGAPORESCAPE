@@ -52,7 +52,7 @@ test('Corsairs equip an owned second parang and put their shield away', () => {
   g.inventory.add('iron_parang', 1);
   g.equipItem(indexOf('rune_parang'));
   assert.deepEqual(equippedWeaponAppearance(g.equipment), {
-    weaponId: 'rune_parang', offhandWeaponId: 'iron_parang', hasWeapon: true, dualWield: true,
+    weaponId: 'rune_parang', offhandWeaponId: 'iron_parang', shieldId: null, hasWeapon: true, dualWield: true,
   });
   assert.equal(g.inventory.countQ('bronze_kiteshield', 'fine'), 1);
   assert.equal(gearComparison(g, 'iron_parang', null, 'shield').slot, 'shield');

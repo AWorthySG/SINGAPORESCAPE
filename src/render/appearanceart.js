@@ -4,9 +4,47 @@ import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, hoseNozzlePoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { weaponTypeOf } from '../data/classes.js';
+import { ITEMS } from '../data/items.js';
+import { itemIconImage } from './icons.js';
+import { clamp01 } from './motionkit.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
 const SUPPORT_FOREARM_LENGTH = 12;
+
+function shieldGrip(opts, bx, by) {
+  const { anim, gait, mascotRear: rear } = opts;
+  const calm = opts.calm || anim?.calm || opts.low;
+  const step = Math.sin((gait?.phase || 0) * Math.PI) * (gait?.move || 0);
+  const sway = step * (calm ? .35 : gait?.run ? 1.25 : 1);
+  const swing = opts.swingK >= 0 ? Math.sin(clamp01(opts.swingK) * Math.PI) : 0;
+  const ch = anim?.ch;
+  const tuck = anim ? .55 * (ch?.back || 0) + .34 * (ch?.strike || 0)
+    + .26 * (ch?.release || 0) + .22 * (ch?.cast || 0) : swing * .45;
+  const guard = clamp01(opts.shieldGuard || 0);
+  // The shield rides on the far forearm, then lifts and turns toward a hit.
+  // The reverse view keeps it outside the back of the body and exposes less of its face.
+  return {
+    x: bx - (rear ? 7.4 : 4.8) + sway * 1.3 + tuck * 2.3 + guard * (rear ? 1.1 : 3.8),
+    y: by + (rear ? 6.9 : 8.1) - sway * .95 - tuck * 1.8 - guard * 8.4,
+    angle: (rear ? .24 : -.12) + sway * .14 - tuck * .3 + guard * .16,
+    width: rear ? .66 : .94 + guard * .06,
+  };
+}
+
+function drawShield(ctx, id, { x, y, angle, width }) {
+  const image = itemIconImage(id);
+  if (!image?.complete || !image.naturalWidth) return;
+  const base = ITEMS[id]?.fieldBase || id;
+  // Bucklers are compact, while the long kites need more room below the grip.
+  const size = base.endsWith('buckler') ? 19 : base.endsWith('kiteshield') ? 26 : base === 'wooden_shield' ? 21 : 23;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(width, 1);
+  if (image.tint) ctx.filter = image.tint;
+  ctx.drawImage(image, -size * .54, -size * .53, size, size);
+  ctx.restore();
+}
 
 /** Exact weapons layer onto the body's near and far sleeves. Old class
  *  paintings never appear in either hand while the actual IDs are known. */
@@ -30,6 +68,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   };
   recordCast(hx, hy);
   const support = !off && !keepShield && supportPoint(main, hx, hy, motion);
+  const shield = !off && !support && !keepShield ? opts.shieldId : null;
   const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const arm = (part, x, y, px, py, supporting = false) => {
@@ -77,7 +116,24 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   ctx.globalAlpha *= alpha;
   const bracing = support && !work;
   const paintedSupport = bracing && arm('arm', bx, by, support[0], support[1], true);
-  if (!bracing && (!keepShield || off)) {
+  if (shield) {
+    const grip = shieldGrip(opts, bx, by);
+    let px = grip.x, py = grip.y;
+    if (work) {
+      // Work clips still need the off hand free. Tuck the shield against
+      // the hip while the hand follows the tool, then reverse on recovery.
+      const m = handMotion(null, 'off', 'off');
+      px = px * (1 - work) + (bx + Math.sin(m.turn) * m.length) * work;
+      py = py * (1 - work) + (by + Math.cos(m.turn) * m.length) * work;
+      grip.x += (bx - 3 - grip.x) * work;
+      grip.y += (by + 13 - grip.y) * work;
+      grip.width += (.62 - grip.width) * work;
+      grip.angle += .22 * work;
+    }
+    const painted = arm('arm', bx, by, px, py);
+    closeGrip(false, null, painted, bx, by, px, py);
+    drawShield(ctx, shield, grip);
+  } else if (!bracing && (!keepShield || off)) {
     const m = handMotion(off, 'off', 'off');
     let px = bx + Math.sin(m.turn) * m.length, py = by + Math.cos(m.turn) * m.length;
     if (support) {

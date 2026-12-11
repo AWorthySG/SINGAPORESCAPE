@@ -18,7 +18,7 @@ import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
-import { drawMascotHero, mascotBodyImage, mascotBodySrc } from './mascotHero.js';
+import { drawMascotHero, mascotBodyImage, mascotBodySrc, neighbourhoodArtRevision } from './mascotHero.js';
 import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
@@ -2427,7 +2427,7 @@ export const HERO_STYLES = ['melee', 'ranged', 'magic'];
 export const CLASS_HERO_ART = new Set(CLASSES.map(({ id }) => id));
 export function heroArtSrc(classId) {
   if (!CLASS_HERO_ART.has(classId)) return null;
-  const revision = classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling';
+  const revision = neighbourhoodArtRevision(classId) || (classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling');
   return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
 const _heroImg = {};

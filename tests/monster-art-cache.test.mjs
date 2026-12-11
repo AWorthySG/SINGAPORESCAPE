@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
 import { heroArtSrc } from '../src/render/sprites.js';
+import { loadMascotBody, mascotBodySrc } from '../src/render/mascotHero.js';
 import { drawFisherVest, FISHER_VEST_ART } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
+import { NEIGHBOURHOOD_PROFESSIONS } from '../src/data/neighbourhoodProfessions.js';
 import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
 
@@ -129,16 +131,42 @@ test('re-exported life-skill art loads fresh and falls back to the last cached p
 
 test('all Baby A-Worthling portraits update for returning players', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const updated = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
   for (const { id } of CLASSES) {
     const path = `assets/creatures/hero/${id}.webp`;
     const portrait = heroArtSrc(id);
-    assert.equal(portrait, path + `?v=${{ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling'}`);
+    const version = updated.has(id) ? 'profession-outfits' : ({ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling');
+    assert.equal(portrait, `${path}?v=${version}`);
     seed(path);
     setOffline(true);
     assert.equal(await request(portrait), previous);
     setOffline(false);
     assert.equal(await request(portrait), revised);
     assert.equal(requests.at(-1)[1], 'reload');
+  }
+});
+
+test('the repainted professions reload both mascot facings and retain offline fallbacks', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  const previousImage = globalThis.Image;
+  globalThis.Image = class {};
+  try {
+    for (const { id } of NEIGHBOURHOOD_PROFESSIONS) {
+      for (const rear of [false, true]) {
+        const path = mascotBodySrc(id, rear);
+        const src = loadMascotBody(id, rear).src;
+        assert.equal(src, `${path}?v=profession-outfits`);
+        seed(path);
+        setOffline(true);
+        assert.equal(await request(src), previous);
+        setOffline(false);
+        assert.equal(await request(src), revised);
+        assert.equal(requests.at(-1)[1], 'reload');
+      }
+    }
+  } finally {
+    if (previousImage === undefined) delete globalThis.Image;
+    else globalThis.Image = previousImage;
   }
 });
 

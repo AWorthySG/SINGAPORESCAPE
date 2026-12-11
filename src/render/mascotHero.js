@@ -1,4 +1,5 @@
 import { CLASS_BY_ID } from '../data/classes.js';
+import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { heroLit } from './herolight.js';
 import { heroCarry, heroWalk } from './motionkit.js';
@@ -16,9 +17,10 @@ export function mascotBodySrc(classId, rear = false) {
   return Object.hasOwn(CLASS_BY_ID, classId) ? `assets/creatures/hero/mascot/${classId}${rear ? '-back' : ''}.webp` : null;
 }
 
-// Repainted mascots load from a fresh URL, so returning players don't keep
-// the cached outfit (the Founder's grey hoodie, December 2026).
-const MASCOT_REVISIONS = { startup_founder: '?v=grey-hoodie', dancer: '?v=long-hair' };
+// Repainted portraits and bodies share a fresh URL revision.
+const neighbourhoodIds = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
+export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'profession-outfits' : null;
+const MASCOT_REVISIONS = { startup_founder: 'grey-hoodie', dancer: 'long-hair' };
 // Long hair painted past the egg's sides widens a picture by this many pixels
 // each side (the Dancer's, December 2026). Hands and feet still go where the
 // egg itself puts them.
@@ -29,7 +31,8 @@ function loadMascotImage(src) {
   if (!images.has(src)) {
     const img = new Image();
     const id = src.match(/mascot\/([a-z_]+?)(-back)?\.webp$/)?.[1];
-    img.src = src + (MASCOT_REVISIONS[id] || '');
+    const revision = neighbourhoodArtRevision(id) || MASCOT_REVISIONS[id];
+    img.src = revision ? `${src}?v=${revision}` : src;
     images.set(src, img);
   }
   return images.get(src);
@@ -89,6 +92,6 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const gripX = Math.min(egg * .38, h * .25), gripY = bottom - h * .37;
   // At the start of a work turn, keep the rear grip until the front comes into view.
   const hands = rear && (anim?.kind === 'skill' || anim?.ch?.mix > .01) ? null : anim;
-  drawEquippedArms(ctx, { ...opts, anim: hands, mascot: true, mascotFace: rear ? -face : face }, gripX, gripY, -gripX, gripY);
+  drawEquippedArms(ctx, { ...opts, anim: hands, mascot: true, mascotFace: rear ? -face : face, mascotRear: rear }, gripX, gripY, -gripX, gripY);
   ctx.restore();
 }

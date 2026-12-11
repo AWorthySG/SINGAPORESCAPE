@@ -80,7 +80,7 @@ export function ghostLook(card) {
   return {
     jobClass: card.cls,
     style: ['melee', 'ranged', 'magic', 'dance'].includes(card.style) ? card.style : 'melee',
-    weapon: equippedWeaponAppearance({ get: (slot) => gear[slot] || null, isDualWielding: () => false }),
+    weapon: equippedWeaponAppearance({ get: (slot) => gear[slot] || null, isDualWielding: () => false }, card.cls),
   };
 }
 

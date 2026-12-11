@@ -193,7 +193,7 @@ const filenames = (draws) => draws.map((d) => d.src);
 
 test('armour and accessories leave original front and rear class paintings unchanged', () => {
   const set = { head: 'aworthy_full_helm', body: 'aworthy_platebody', legs: 'aworthy_platelegs', feet: 'aworthy_boots',
-    hands: 'aworthy_gauntlets', cape: 'aworthy_cape', shield: 'aworthy_kiteshield', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
+    hands: 'aworthy_gauntlets', cape: 'aworthy_cape', amulet: 'aworthy_amulet', ring: 'aworthy_ring' };
   for (const [jobClass, weaponId, weaponType] of [
     ['swordsman', 'aworthy_sword', 'melee'], ['archer', 'aworthy_crossbow', 'ranged'], ['ninja', 'aworthy_chakram', 'ranged'],
   ]) {
@@ -209,6 +209,63 @@ test('armour and accessories leave original front and rear class paintings uncha
       assert.deepEqual(render(), original, `${jobClass} keeps its own painted face, clothes and boots`);
     }
   }
+});
+
+test('equipping, swapping and clearing a shield updates the exact front and rear shield art', () => {
+  const equipment = new Equipment();
+  equipment.set('weapon', 'bronze_sword');
+  const poses = [{ dx: 1, dy: 0 }, { dx: 0, dy: -1 }];
+  const render = (facing) => actor({ jobClass: 'swordsman', weaponType: 'melee', facing, ...equippedWeaponAppearance(equipment) });
+
+  equipment.set('shield', 'wooden_shield');
+  const versions = poses.map((facing, index) => {
+    const draws = render(facing);
+    const body = `assets/creatures/hero/mascot/swordsman${index ? '-back' : ''}.webp`;
+    assert.ok(filenames(draws).includes(body));
+    assert.deepEqual(filenames(items(draws)).sort(), [icon('bronze_sword'), icon('wooden_shield')]);
+    return draws.find(({ src }) => src === icon('wooden_shield'));
+  });
+  assert.notDeepEqual(versions[0], versions[1], 'the shield changes posture as the hero turns');
+
+  equipment.set('shield', 'fieldwork_aworthy_kiteshield_kit');
+  for (const facing of poses) assert.deepEqual(filenames(items(render(facing))).sort(),
+    [icon('bronze_sword'), icon('fieldwork_aworthy_kiteshield_kit')]);
+
+  equipment.clearSlot('shield');
+  for (const facing of poses) assert.deepEqual(filenames(items(render(facing))), [icon('bronze_sword')]);
+});
+
+test('an equipped shield moves with the walk and swing and lifts when guarding', () => {
+  const equipment = new Equipment();
+  equipment.set('weapon', 'bronze_sword');
+  equipment.set('shield', 'bronze_kiteshield');
+  const opts = { jobClass: 'swordsman', weaponType: 'melee', ...equippedWeaponAppearance(equipment) };
+  const shield = (pose) => {
+    const draws = actor({ ...opts, ...pose });
+    const worn = draws.find(({ src }) => src === icon('bronze_kiteshield'));
+    assert.ok(worn, 'the shield stays visible through each pose');
+    return worn;
+  };
+  const rest = shield({ shieldGuard: 0 });
+  assert.ok(shield({ shieldGuard: 1 }).y < rest.y, 'guard lifts the shield toward the chest');
+  const stride = (phase) => shield({ calm: false, gait: { phase, move: 1, run: false, turn: 0 } });
+  assert.notDeepEqual(stride(0.25), stride(1.25), 'the shield follows the steps');
+  const attack = (u) => shield({ anim: sampleHeroClip('slash', u, { kind: 'combat', jobClass: 'swordsman', weapon: 'sword' }) });
+  assert.notDeepEqual(attack(0.37), attack(0.47), 'the off-hand shield moves through the swing');
+});
+
+test('an off-hand weapon or a two-handed grip takes precedence over a shield', () => {
+  const shieldId = 'bronze_kiteshield';
+  const equipment = new Equipment();
+  equipment.set('weapon', 'bronze_dagger');
+  equipment.set('shield', 'steel_dagger');
+  const pair = equippedWeaponAppearance(equipment);
+  assert.equal(pair.offhandWeaponId, 'steel_dagger');
+  assert.ok(!pair.shieldId);
+  assert.deepEqual(filenames(items(actor({ jobClass: 'rogue', weaponType: 'melee', ...pair, shieldId }))),
+    [icon('steel_dagger'), icon('bronze_dagger')]);
+  const crossbow = actor({ jobClass: 'archer', weaponType: 'ranged', weaponId: 'bronze_crossbow', offhandWeaponId: null, shieldId });
+  assert.deepEqual(filenames(items(crossbow)), [icon('bronze_crossbow')]);
 });
 
 test('equipping a quiver or vambraces does not change an Archer’s crossbow release artwork', () => {
