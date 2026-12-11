@@ -40,7 +40,7 @@ import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
 import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature } from '../data/items.js';
-import { chebyshev, randInt, weightedPick, capitalize, damageNumber, aOrAn, AOrAn } from '../core/utils.js';
+import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
   XP_RATE, COMBAT_XP_RATE, LEARNING_ENABLED, AGGRO_FORGET_TILES,
@@ -301,8 +301,7 @@ const RANGED_TOOL_SHOTS = {
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
 // monster up to this many tiles past the target (each takes the full hit).
-// Bosses scale up to the player's combat level (see _scaleBoss), up to this
-// many times their own level.
+// Roaming World Bosses and opted-in rematches can scale up by this factor.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
 const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
@@ -1516,18 +1515,15 @@ export class Game {
     this._aggroAttackers = index.attackerCount(this.player, true);
     const npcs = this.npcs, len0 = npcs.length;
     const ticking = this._npcsAround(index).filter((n) => n.ally || (Math.abs(n.x - px) <= 46 && Math.abs(n.y - py) <= 46));
-    const cl = this.skills.squashedCombatLevel();   // bosses' scaling was tuned on the squashed level
     for (const n of ticking) {
       if (n.ignite || n.wounds) this._expireAttackDots(n);
-      if (n.def.boss && !n.wave) this._scaleBoss(n, cl);   // a wave boss is already scaled to its wave
-      n.tick(this);
+      this._tickWorldNpc(n);
     }
     // Anyone added during those ticks (a boss's adds) ticks straight away, as before.
     for (let i = len0; i < npcs.length; i++) {
       const n = npcs[i];
       if (!n.ally && (Math.abs(n.x - px) > 46 || Math.abs(n.y - py) > 46)) continue;
-      if (n.def.boss && !n.wave) this._scaleBoss(n, cl);
-      n.tick(this);
+      this._tickWorldNpc(n);
     }
     Mercs.flushAllies(this);
     // Copy the roster only when a temporary actually needs removing.
@@ -1842,13 +1838,13 @@ export class Game {
     }
     this.player.stop();
     // Count the bag before and after so every item gathered pops up over you.
-    const gather = GATHER_ACTIONS.has(a.type);
+    const gather = GATHER_ACTIONS.has(a.type) && !a.releaseCatch;
     const before = gather ? this._bagCounts() : null;
     const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
     const foraging = a.type === 'forage';
-    const canSpeedUp = (GATHER_FAST.has(a.type) || foraging) && !(a.type === 'dive' && a.surface > 0);
+    const canSpeedUp = (GATHER_FAST.has(a.type) || foraging) && !a.releaseCatch && !(a.type === 'dive' && a.surface > 0);
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
-    let going = MAKE_FAST.has(a.type) ? resolver() : runSkillAction(this, a, resolver);
+    let going = MAKE_FAST.has(a.type) || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
     if (going && canSpeedUp) {
@@ -5920,15 +5916,39 @@ export class Game {
     });
   }
 
-  /** Bosses grow with you: once your combat level passes a boss's level, the
-   *  boss is rebuilt from its own stats scaled by f = your level / its level,
-   *  with f x attack, strength, defence and max hit, and f^2 x life. It only
-   *  happens while the boss is untouched (full life), so a fight in progress
-   *  never shifts; a boss that has respawned scales again from its fresh stats. */
+  _tickWorldNpc(n) {
+    if (n.worldBoss && !n.target && !n.mech) this._scaleBoss(n, this.skills.squashedCombatLevel());
+    const waitingForRematch = !n.alive && n._bossRematchLevel > 0;
+    n.tick(this);
+    if (waitingForRematch && n.alive) this._scaleBoss(n, n._bossRematchLevel);
+  }
+
+  bossRematchState(n) {
+    if (!n?.def?.boss || !n.def.attackable || n.def.fixed || n.worldBoss || n.wave || n.temporary || !this.kills[n.npcId]) return null;
+    const level = n._bossRematchLevel || this.skills.squashedCombatLevel();
+    const armed = !!n._bossRematchLevel;
+    const inFight = n.alive && (n.target || n.mech || n.hp < n.maxHp || this.player.action?.npc === n);
+    const reason = !this.player.alive ? 'Available after you respawn.'
+      : inFight ? 'Available between fights.'
+        : !n.alive && !(n.respawnTimer > 0) ? 'This boss cannot respawn.'
+          : !armed && level <= n.def.level ? `Available above combat level ${formatNumber(n.def.level)}.` : '';
+    return { level, armed, reason };
+  }
+
+  setBossRematch(n, enabled) {
+    const state = this.bossRematchState(n);
+    if (!state || state.reason || state.armed === enabled || !this.hasNpc(n)) return false;
+    n._bossRematchLevel = enabled ? state.level : 0;
+    if (n.alive) this._scaleBoss(n, n._bossRematchLevel);
+    return true;
+  }
+
+  /** Scale an untouched boss from its own definition. The authored level and
+   *  drop tier stay in place. A rematch calls this once at selection or respawn. */
   _scaleBoss(n, cl) {
     if (!n.alive || n.hp < n.maxHp) return;
-    if (n.def !== n._bossScaledDef) n._bossBase = n.def;     // fresh def (spawn, respawn): new base
-    const base = n._bossBase, lvl = Math.max(1, base.level || 1);
+    const base = n._bossBase ??= n.def;
+    const lvl = Math.max(1, base.level || 1);
     const f = Math.min(BOSS_SCALE_MAX, Math.max(1, cl / lvl));
     if (n._bossScaledDef && n._bossScale === f) return;
     const r = (v, m) => Math.max(1, Math.round((v || 1) * m));
@@ -7655,6 +7675,11 @@ export class Game {
     return this.beginAction({ type: 'talk', npc, target: at }, at, true);
   }
 
+  catchAndRelease(obj) {
+    if (!this.player.alive || obj?.def?.type !== 'fishing' || obj.depleted) return false;
+    return this.beginAction({ type: 'fish', obj, releaseCatch: true, releaseTicks: 2 }, obj, true);
+  }
+
   defaultObjectAction(obj) {
     const t = obj.def.type;
     const tgt = { x: obj.x, y: obj.y };
@@ -8433,6 +8458,7 @@ export class Game {
     this.inventory.remove(seedId, 1);
     obj.crop = c.id; obj.growTotal = obj.growLeft = growTicks(this, c.grow);   // Farming unlocks grow it faster
     this.skills.addXp('farming', c.plantXp);
+    Culling.awardStewardship(this, 'plant');
     this.spawnPoof(obj.x * TILE + TILE / 2, obj.y * TILE + TILE / 2, '#8a6a3a');
     this.msg(`You plant the ${c.name.toLowerCase()} seed. It will be ready in about ${Math.ceil(obj.growLeft * TICK_MS / 1000)}s.`);
     this.bus.emit('sfx', 'interact:plant');

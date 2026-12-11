@@ -85,8 +85,7 @@ for (const M of _SMETALS) {
 // above (no cap at 99 here). `xp` is per bar, each tier about 35% more than the
 // last, starting from rune's 75: one piece is forged a tick whatever its size,
 // so the best piece (a 5-bar platebody) out-earns the tier before's by 35% too.
-// Smithed gear is always plain: the quality ladder (loot.js) is only rolled
-// for monster drops, which stay the way to a head start on mastery.
+// Finished equipment can roll quality, with better odds above the recipe's level.
 const _ENDGAME = [
   { k: 'obsidian', base: 100, xp: 102 }, { k: 'orichalcum', base: 130, xp: 138 }, { k: 'jade', base: 160, xp: 187 },
   { k: 'starmetal', base: 200, xp: 253 }, { k: 'celestial', base: 250, xp: 342 }, { k: 'eternal', base: 300, xp: 462 },

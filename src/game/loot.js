@@ -25,7 +25,7 @@ export function dropRarity(id, source = 'table', { boss = false } = {}) {
 /** Ticks a drop sits on the ground before flying into the pack: rarer = longer, so you see it. */
 export function lootDelay(rarity) { return [1, 2, 3, 4][RARITY[rarity]?.rank ?? 0]; }
 
-// Gear quality: a dropped piece of gear can come out Fine, Superior, Epic,
+// Gear quality: a new piece of gear can come out Fine, Superior, Epic,
 // Legendary or Mythic. Quality belongs to that one copy (it is kept on the
 // pack, bank and worn slot that holds it, see Inventory and Equipment) and
 // multiplies the copy's stats: Fine +8%, Superior +16%, Epic +25%, Legendary
@@ -73,12 +73,15 @@ export function qualityNameHTML(id, q, esc = (s) => s) {
 }
 
 /** How far up the quality ladder a drop climbs (0 = plain, up to 15). */
-export function rollQualityStep(source = 'normal', rand = Math.random) {
-  const r = QUALITY_RULES[source] || QUALITY_RULES.normal;
-  if (rand() >= r.start) return 0;
-  let lvl = r.from;
-  while (lvl < 15 && rand() < r.step) lvl++;
+function qualityStep(start, lvl, step, rand) {
+  if (rand() >= start) return 0;
+  while (lvl < 15 && rand() < step) lvl++;
   return lvl;
+}
+
+export function rollQualityStep(source = 'normal', rand = Math.random) {
+  const { start, from, step } = QUALITY_RULES[source] || QUALITY_RULES.normal;
+  return qualityStep(start, from, step, rand);
 }
 /** The quality tier key for a ladder step ('fine' .. 'mythic'), or null. */
 export function qualityKey(step) {
@@ -88,6 +91,15 @@ export function qualityKey(step) {
 /** Roll the quality of a new copy: a QUALITY key, or null for a plain copy. */
 export function rollQuality(source = 'normal', rand = Math.random) {
   return qualityKey(rollQualityStep(source, rand));
+}
+
+export const canCraftQuality = (item) => !!item?.equip && !item.stackable && !item.tool;
+
+/** Older recipes become easier to make well, up to 100 levels above their requirement. */
+export function rollCraftQuality(level, recipeLevel, rand = Math.random) {
+  const { start, from, step } = QUALITY_RULES.crafted;
+  const mastery = Math.min(1, Math.max(0, (level - recipeLevel) / 100));
+  return qualityKey(qualityStep(start + 0.45 * mastery, from, step + 0.06 * mastery, rand));
 }
 
 // Normal monsters drop gear much less often than before (bosses and champions

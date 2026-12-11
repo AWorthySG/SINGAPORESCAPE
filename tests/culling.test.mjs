@@ -243,23 +243,23 @@ test('the token shop sells the cape, bait, lamps, quills and food for tokens', (
 });
 
 // ---------------- Stewardship ----------------
-test('Stewardship builds only while Neutral, from harmless kills only, and its perks rest otherwise', () => {
+test('Stewardship comes from conservation work while Neutral and its perks rest otherwise', () => {
   const g = newGame();
-  // (Harmless kills are karma-neutral on the owner's branch; here the karma
-  // is held at Neutral so this test reads the same on either.)
   const hold = () => { g.karma.good = 0; g.karma.evil = 0; };
   hold();
-  for (let i = 0; i < 5; i++) { g.killNpc(harmless(g)); hold(); }
-  assert.equal(g.culling.steward, 5);
-  const wolf = ALL_MONSTER_IDS.find((id) => getNpc(id).aggressive && !getNpc(id).boss && getNpc(id).attackable);
-  g.killNpc(harmless(g, wolf)); hold();
-  assert.equal(g.culling.steward, 5, 'an aggressive kill adds nothing');
+  g.killNpc(harmless(g));
+  assert.equal(g.culling.steward, 0, 'kills add nothing');
+  assert.equal(C.awardStewardship(g, 'plant'), 3);
+  assert.equal(C.awardStewardship(g, 'hive'), 5);
+  assert.equal(C.awardStewardship(g, 'release'), 3);
+  C.awardConservationQuest(g, 'rq_sungei_buloh');
+  C.awardConservationQuest(g, 'not_a_quest');
+  assert.equal(g.culling.steward, 51);
   g.karma.good = 30;   // the Holy path
-  g.killNpc(harmless(g));
-  assert.equal(g.culling.steward, 5, 'nothing while Holy');
+  assert.equal(C.awardStewardship(g, 'plant'), 0);
   g.karma.good = 0; g.karma.evil = 30;   // the Dark path
-  g.killNpc(harmless(g));
-  assert.equal(g.culling.steward, 5, 'nothing while Dark');
+  assert.equal(C.awardStewardship(g, 'release'), 0);
+  assert.equal(g.culling.steward, 51);
   // Rank 2's perks: on while Neutral, resting otherwise.
   g.culling.steward = 400;
   assert.equal(C.stewardship(g).active, false);
@@ -282,6 +282,24 @@ test('Stewardship builds only while Neutral, from harmless kills only, and its p
   assert.ok(statSheet(g).sections.find((x) => x.id === 'utility').rows.some((r) => r.id === 'steward' && /Warden/.test(r.text)));
   assert.match(stewardLineHTML(g), /Warden/);
   assert.match(stewardHTML(g), /Active/);
+});
+
+test('catch and release trains Fishing once and adds Stewardship without keeping the fish', () => {
+  const g = newGame();
+  g.inventory.add('net', 1);
+  const spot = g.world.objects.find((o) => o.objId === 'fishing_spot');
+  const p = g.player;
+  p.stopNow();
+  p.x = p.tx = spot.x;
+  p.y = p.ty = spot.y + 1;
+  const before = g.skills.xp.fishing;
+  assert.ok(g.catchAndRelease(spot));
+  g.resolvePlayerAction();
+  g.resolvePlayerAction();
+  assert.ok(g.skills.xp.fishing > before);
+  assert.equal(g.culling.steward, C.STEWARDSHIP_WORK.release);
+  assert.ok(spot.def.catches.every(({ id }) => !g.inventory.count(id)));
+  assert.equal(p.action, null);
 });
 
 // ---------------- Hunter ----------------

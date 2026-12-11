@@ -15,8 +15,8 @@
 //     date like the daily bounties, paid in Pest Control tokens and coins.
 //     Tokens buy food, Hunter bait, a mosquito-net cape, gathering lamps and
 //     Codex quills.
-//  3. Stewardship. While you are Neutral (no Holy or Dark tier), culling
-//     harmless creatures builds Stewardship, whose ranks give gentle utility
+//  3. Stewardship. While you are Neutral (no Holy or Dark tier), caring for
+//     the island builds Stewardship, whose ranks give gentle utility
 //     perks only: more gathering yield, more healing from food, more Hunter
 //     XP. They never touch combat power, so they can't compete with the Holy
 //     and Dark paths, and they rest while you walk either path.
@@ -162,7 +162,7 @@ export function masterySummary(game) {
 }
 
 // ---------------- 3. Stewardship ----------------
-// One point per harmless kill while Neutral. Each rank's perks replace the
+// Points are earned from habitat care and conservation while Neutral. Each rank's perks replace the
 // last's (fractions): more gathering yield (a chance of a second log, ore or
 // fish), more healing from food, and more Hunter XP.
 export const STEWARD_RANKS = [
@@ -173,6 +173,31 @@ export const STEWARD_RANKS = [
   { rank: 5, points: 8000, name: 'Keeper of the Isle', yield: 0.10, food: 0.25, hunter: 0.25 },
 ];
 const isNeutral = (game) => (game.karmaCombat?.().side || 'neutral') === 'neutral';
+export const STEWARDSHIP_WORK = Object.freeze({ release: 3, plant: 3, hive: 5, conservation: 40 });
+const CONSERVATION_QUESTS = new Set([
+  'rq_sungei_buloh', 'rq_gardens', 'town_transit_garden_break', 'town_punggol_picnic',
+]);
+
+/** Award points after the work has succeeded. Existing ranks and progress stay on the same track. */
+export function awardStewardship(game, work) {
+  const c = game.culling;
+  if (!Object.hasOwn(STEWARDSHIP_WORK, work) || !c || !isNeutral(game)) return 0;
+  const points = Math.min(STEWARDSHIP_WORK[work], STEWARD_RANKS.at(-1).points - c.steward);
+  if (points <= 0) return 0;
+  const previous = stewardship(game).rank;
+  c.steward += points;
+  const next = stewardship(game);
+  if (next.rank > previous) game.msg(`Stewardship rank ${next.rank}: ${next.name}. Your gathering, food and Hunter perks grow.`, 'level');
+  game.saveSoon = true;
+  game.bus.emit('culling');
+  return points;
+}
+
+export function awardConservationQuest(game, id) {
+  if (!CONSERVATION_QUESTS.has(id)) return;
+  const points = awardStewardship(game, 'conservation');
+  if (points) game.msg(`Your conservation work earns ${points} Stewardship points.`, 'level');
+}
 
 /** Your Stewardship: { points, rank, name, next, yield, food, hunter, active }.
  *  The perks only work while you are Neutral (active); they rest otherwise. */
@@ -456,14 +481,6 @@ export function onKill(game, npc) {
     }
   }
   if (isHarmless(npc)) {
-    // Stewardship, while Neutral.
-    if (isNeutral(game)) {
-      const r0 = stewardship(game).rank;
-      c.steward++;
-      const s = stewardship(game);
-      if (s.rank > r0) game.msg(`Stewardship rank ${s.rank}: ${s.name}. Gathering, food and Hunter perks grow (while you stay Neutral).`, 'level');
-      changed = true;
-    }
     // Hunter: a trickle of XP, and now and then a hide, feather or meat.
     game.skills.addXp('hunter', Math.max(0.5, (npc.def.level || 1) * CULL_HUNTER_XP_PER_LEVEL) * hunterXpMult(game));
     const goods = CULL_GOODS.family[npc.def.family] || CULL_GOODS.race[raceOf(npc.def, id)] || [];

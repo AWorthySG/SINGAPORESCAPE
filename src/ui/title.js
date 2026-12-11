@@ -217,11 +217,11 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
     actor.attackAt = now; actor.swingWant = null;
   }
   const dual = startsDual(actor.classId);
-  const held = { jobClass: actor.classId, weapon: cls.weapon, offhand: dual ? starterOffhand(actor.classId) : null, calm };
+  const held = { jobClass: actor.classId, weapon: cls.weapon, offhand: dual ? starterOffhand(actor.classId) : null, calm: calm || actor.calm };
   let frame = null;
   if (actor.attackAt != null) {
     const clip = actor.clip || attackClipFor(actor.classId, actor.swings || 0);
-    const u = (now - actor.attackAt) / previewAttackMs(clip);
+    const u = (now - actor.attackAt) / (actor.attackMs ?? previewAttackMs(clip));
     if (u >= 0 && u < 1) frame = sampleHeroClip(clip, u, { kind: 'combat', ...held });
     else if (u >= 1) actor.attackAt = null;
   }
@@ -232,7 +232,7 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   // The renderer draws the hero 15px above its shadow (HERO_ART_FEET).
   drawPlayer(ctx, x, y - 15, {
     anim: frame, time: now, jobClass: actor.classId, hasWeapon: true, weaponType: cls.style,
-    weaponId: starterWeapon(actor.classId), offhandWeaponId: held.offhand, dualWield: dual, fx: actor.fx || 1,
+    weaponId: starterWeapon(actor.classId), offhandWeaponId: held.offhand, dualWield: dual, fx: actor.fx || 1, gait: actor.gait,
   });
   return true;
 }

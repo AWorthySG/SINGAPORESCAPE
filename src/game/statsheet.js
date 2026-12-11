@@ -489,7 +489,7 @@ export function statSheet(game) {
     if (st.points > 0) utility.push(row('steward', 'Stewardship', st.rank ? `${st.name} (rank ${st.rank})` : `${num(st.points)} points`,
       [['Points', `${num(st.points)}${st.next ? ` / ${num(st.next)}` : ''}`], ['Gathering double yield', fracPct(st.perkYield)],
         ['Food healing', fracPct(st.perkFood)], ['Hunter XP', fracPct(st.perkHunter)]],
-      st.active ? 'Active: you are Neutral.' : st.rank ? 'Resting: the perks only work while you are Neutral.' : 'Cull harmless creatures while Neutral to reach rank 1.'));
+      st.active ? 'Active while you are Neutral.' : st.rank ? 'The perks rest outside Neutral alignment.' : 'Plant seeds, stock hives, release fish or help with conservation while Neutral.'));
   }
   if (kc.side !== 'neutral') utility.push(row('karma', 'Alignment', `${kc.side === 'holy' ? 'Holy' : 'Dark'} path, tier ${kc.tier}`,
     kc.side === 'holy' ? [['Damage vs undead, spirits & demons', fracPct(kc.holyDmg)]] : [['Crit damage', pct(kc.critDmg)], ['Lifesteal', pct(kc.lifesteal)]]));

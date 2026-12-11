@@ -1,0 +1,127 @@
+import { COMBAT_BEAT_MS } from '../config.js';
+import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { getItem, MELEE_REACH } from '../data/items.js';
+import { classSpell, ELEMENTS } from '../data/magic.js';
+import { HERO_CLIPS } from '../render/heroanim.js';
+import { swingBeats } from '../game/gear.js';
+import { HeroStage, heroReady, swingActor } from './title.js';
+import { gameNow } from '../core/loop-controller.js';
+
+const LANE_TILES = 17;
+const DUMMY_TILE = 14;
+const START_TILE = 5;
+const SPEED = 8;
+const DEFAULT_REACH = { melee: MELEE_REACH, ranged: 12, dance: 3 };
+const MOVEMENT_KEYS = { arrowleft: -1, a: -1, arrowright: 1, d: 1 };
+const limit = (x) => Math.max(1, Math.min(LANE_TILES - 1, x));
+
+/** A practice lane with its own actor and input, kept outside the live character. */
+export function mountClassTrial(body, classId, { still, onBack }) {
+  const cls = CLASS_BY_ID[classId];
+  const weapon = starterWeapon(classId), item = getItem(weapon);
+  const spell = cls.style === 'magic' ? classSpell(classId) : null;
+  const reach = spell ? 8 : item.equip?.range || DEFAULT_REACH[cls.style];
+  const castScale = spell ? 0.5 * (ELEMENTS[spell.element]?.castSpeed || 1) : 1;
+  const interval = swingBeats(weapon) * COMBAT_BEAT_MS * castScale;
+
+  const picker = [...body.children];
+  const pickerScroll = body.scrollTop;
+  for (const el of picker) el.classList.add('class-trial-hidden');
+  const trial = body.ownerDocument.createElement('section');
+  trial.className = 'class-trial';
+  trial.setAttribute('aria-labelledby', 'class-trial-title');
+  trial.innerHTML = `<header class="class-trial-head"><button type="button" class="class-trial-back">Back to classes</button>
+    <h3 id="class-trial-title"></h3><p class="class-trial-weapon"></p></header>
+    <div class="class-trial-field" tabindex="0" aria-label="Practice lane" aria-describedby="class-trial-controls">
+      <div class="class-trial-range" aria-hidden="true"></div>
+      <img class="class-trial-dummy" src="assets/creatures/species/scarecrow.webp" width="256" height="256" alt="Straw training dummy" draggable="false">
+      <canvas aria-hidden="true"></canvas>
+    </div>
+    <p class="class-trial-status" role="status">Move within reach of the dummy and attack.</p>
+    <div class="class-trial-buttons"><button type="button" data-move="-1" aria-label="Move left">←</button>
+      <button type="button" data-move="1" aria-label="Move right">→</button>
+      <button type="button" class="class-trial-attack">Attack</button></div>
+    <p id="class-trial-controls">Tap the lane or use ← / → to move. Tap Attack, or press Space with the lane focused.</p>`;
+  body.appendChild(trial);
+  trial.querySelector('h3').textContent = `Try ${cls.name}`;
+  const pace = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 3 }).format(interval / 1000);
+  trial.querySelector('.class-trial-weapon').textContent = `${item.name} · ${reach} ${reach === 1 ? 'tile' : 'tiles'} of reach · ${pace} s per attack`;
+  const field = trial.querySelector('.class-trial-field');
+  const dummy = trial.querySelector('.class-trial-dummy');
+  const status = trial.querySelector('.class-trial-status');
+  const percent = (x) => `${x / LANE_TILES * 100}%`;
+  field.style.setProperty('--dummy-x', percent(DUMMY_TILE));
+  field.style.setProperty('--range-left', percent(Math.max(0, DUMMY_TILE - reach)));
+  field.style.setProperty('--range-right', percent(Math.max(0, LANE_TILES - DUMMY_TILE - reach)));
+  const actor = { classId, fx: 1, calm: still, gait: { phase: 0, move: 0, run: false }, attackMs: Math.max(120, Math.min(380, interval * .9)) };
+  let x = START_TILE, destination = x, previousTime = gameNow();
+  let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
+  const say = (words) => { if (status.textContent !== words) status.textContent = words; };
+  const inReach = () => Math.abs(x - DUMMY_TILE) <= reach;
+
+  const attack = (now = gameNow()) => {
+    if (now < nextAttack || hitAt) { attackQueued = true; return; }
+    if (!heroReady(classId)) { say('Loading this class…'); attackQueued = true; return; }
+    attackQueued = false;
+    actor.fx = x <= DUMMY_TILE ? 1 : -1;
+    destination = x;
+    swingActor(actor, now);
+    const contact = (HERO_CLIPS[actor.clip]?.hits?.[0] ?? .5) * actor.attackMs;
+    nextAttack = now + Math.max(interval, contact);
+    if (inReach()) hitAt = now + contact;
+    else say('Out of reach. Move closer to the dummy.');
+  };
+  const stage = new HeroStage(trial.querySelector('canvas'), (w, h, now) => {
+    const dt = Math.max(0, Math.min(80, now - previousTime));
+    previousTime = now;
+    const step = Math.sign(destination - x) * Math.min(Math.abs(destination - x), dt * SPEED / 1000);
+    x += step;
+    if (step) actor.fx = Math.sign(step);
+    actor.gait.phase += Math.abs(step);
+    actor.gait.move = Number(!!step);
+    if (hitAt && now >= hitAt) {
+      hitAt = 0;
+      lastHit = now;
+      hits++;
+      say(`${hits} ${hits === 1 ? 'attack' : 'attacks'} landed.`);
+    }
+    if (attackQueued && now >= nextAttack) attack(now);
+    dummy.classList.toggle('hit', !still && lastHit > 0 && now - lastHit < 140);
+    return [{ actor, x: x / LANE_TILES * w, y: h * .83, scale: Math.min(w / 324, h / 107, 1.3) }];
+  }, { fps: 40 });
+
+  const move = (direction, repeat = false) => {
+    attackQueued = false;
+    destination = limit((repeat ? x : destination) + direction * (repeat ? 0.8 : 2.5));
+  };
+  field.addEventListener('click', (event) => {
+    const box = field.getBoundingClientRect();
+    if (!(box.width > 0)) return;
+    attackQueued = false;
+    destination = limit((event.clientX - box.left) / box.width * LANE_TILES);
+    field.focus({ preventScroll: true });
+  });
+  for (const button of trial.querySelectorAll('[data-move]')) button.addEventListener('click', () => move(Number(button.dataset.move)));
+  trial.querySelector('.class-trial-attack').addEventListener('click', () => attack());
+  const back = () => {
+    stage.stop();
+    trial.remove();
+    for (const el of picker) el.classList.remove('class-trial-hidden');
+    body.scrollTop = pickerScroll;
+    onBack();
+  };
+  trial.querySelector('.class-trial-back').addEventListener('click', back);
+  trial.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
+    if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (direction) move(direction, event.repeat);
+    else if (key === 'escape') back();
+    else attack();
+  });
+  body.scrollTop = 0;
+  field.focus({ preventScroll: true });
+}

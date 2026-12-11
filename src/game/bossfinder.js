@@ -103,17 +103,17 @@ export function mySigDrop(game, id) {
 /** One boss's card: everything the finder shows and acts on. */
 export function bossEntry(game, id, lairs = bossLairs(game)) {
   const d = getNpc(id), p = game.player;
-  let near = null, nd = Infinity, up = null, ud = Infinity;
+  let near = null, nd = Infinity, up = null, ud = Infinity, rematch = null, rd = Infinity;
   for (const n of lairs) {
     if (n.npcId !== id) continue;
     const t = lairTile(n), dd = chebyshev(p.x, p.y, t.x, t.y);
     if (dd < nd) { nd = dd; near = n; }
     if (n.alive && dd < ud) { ud = dd; up = n; }
+    if (n._bossRematchLevel && dd < rd) { rd = dd; rematch = n; }
   }
-  // The nearest lair, unless another one has the boss up right now.
-  const lair = up || near;
+  const lair = rematch || up || near;
   const wb = worldBossOf(game);
-  const roaming = wb && wb.npcId === id ? wb : null;
+  const roaming = !rematch && wb && wb.npcId === id ? wb : null;
   const tile = roaming ? { x: roaming.x, y: roaming.y } : lair ? lairTile(lair) : null;
   const zone = tile ? game.world?.zoneAt?.(tile.x, tile.y)?.name : null;
   return {
@@ -132,12 +132,15 @@ export function bossEntry(game, id, lairs = bossLairs(game)) {
 export function refreshEntry(game, e) {
   const p = game.player;
   const wb = worldBossOf(game);
-  e.roaming = wb && wb.npcId === e.id ? wb : null;
+  const rematch = e.lair?._bossRematchLevel;
+  e.roaming = !rematch && wb && wb.npcId === e.id ? wb : null;
   const tile = e.roaming || (e.lair && lairTile(e.lair));
   e.x = tile?.x ?? null;
   e.y = tile?.y ?? null;
   e.dist = e.x == null ? Infinity : chebyshev(p.x, p.y, e.x, e.y);
   e.status = e.roaming ? { state: 'roaming' } : e.lair ? lairStatus(game, e.lair) : null;
+  const zone = tile && game.world?.zoneAt?.(tile.x, tile.y);
+  if (zone) e.region = zone.name;
   return e;
 }
 
@@ -182,8 +185,6 @@ export function sortBosses(game, list, by = 'suggested') {
 /** Where Go takes you for a boss: a roaming World Boss's tile, else the
  *  nearest lair (as the Codex's Go). Null if it has none. */
 export function bossTarget(game, id) {
-  const wb = worldBossOf(game);
-  if (wb && wb.npcId === id) return { x: wb.x, y: wb.y };
   const e = bossEntry(game, id);
   return e.x == null ? null : { x: e.x, y: e.y };
 }
@@ -192,10 +193,11 @@ export function bossTarget(game, id) {
  *  until you get there (see "Tracking" below). */
 export function goToBoss(game, id) {
   if (!game.player?.alive) return false;
-  const t = bossTarget(game, id);
-  if (!t) { game.msg?.("I can't find that boss's lair anywhere.", 'system'); return false; }
-  if (!game.travelToTile(t, { boss: id, label: getNpc(id).name })) return false;
-  trackBoss(game, id, t);
+  const e = bossEntry(game, id);
+  if (e.x == null) { game.msg?.("I can't find that boss's lair anywhere.", 'system'); return false; }
+  const t = { x: e.x, y: e.y };
+  if (!game.travelToTile(t, { boss: id, label: e.name })) return false;
+  trackBoss(game, id, t, Boolean(e.lair?._bossRematchLevel));
   return true;
 }
 
@@ -214,9 +216,9 @@ export const ARRIVED_KEEP = 300; // ticks (3 min) the lair stays marked once you
 /** Start tracking a boss (Go does this). game.bossTrack is
  *  { id, x, y, auto, fought, idle, resumes }; auto is cleared when you take
  *  the joystick yourself, so the trip never fights your own steering. */
-export function trackBoss(game, id, at = bossTarget(game, id)) {
+export function trackBoss(game, id, at = bossTarget(game, id), stayAtLair = false) {
   if (!at) return null;
-  return (game.bossTrack = { id, x: at.x, y: at.y, auto: true, fought: false, idle: 0, resumes: 0 });
+  return (game.bossTrack = { id, x: at.x, y: at.y, stayAtLair, auto: true, fought: false, idle: 0, resumes: 0 });
 }
 
 export function stopTracking(game) { game.bossTrack = null; }
@@ -233,7 +235,7 @@ export function trackInfo(game) {
   const d = getNpc(t.id);
   let status = null, x = t.x, y = t.y;
   const wb = worldBossOf(game);
-  if (wb && wb.npcId === t.id) status = { state: 'roaming' };
+  if (!t.stayAtLair && wb && wb.npcId === t.id) status = { state: 'roaming' };
   else {
     // The lair at the tracked tile (cheap: there are only ~80 lairs).
     const lair = bossLairs(game).find((n) => n.npcId === t.id && lairTile(n).x === t.x && lairTile(n).y === t.y);
@@ -257,7 +259,7 @@ export function bossTrackTick(game) {
   if (!p?.alive) { game.bossTrack = null; return null; }
   // A roaming World Boss moves: follow it.
   const wb = worldBossOf(game);
-  if (wb && wb.npcId === t.id) { t.x = wb.x; t.y = wb.y; }
+  if (!t.stayAtLair && wb && wb.npcId === t.id) { t.x = wb.x; t.y = wb.y; }
   const dist = chebyshev(p.x, p.y, t.x, t.y), tick = game.tickCount || 0;
   if (t.arrived != null) {
     if (p.target?.npcId === t.id || dist > ARRIVE * 4 || tick - t.arrived > ARRIVED_KEEP) game.bossTrack = null;

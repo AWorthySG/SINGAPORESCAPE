@@ -134,6 +134,7 @@ export class NPC extends Character {
     this.wounds = undefined; this.slowTicks = undefined; this._baseStepMul = undefined; this._runesSpent = undefined;
     this.arrowsIn = undefined;    // arrows shot into it, by kind: half come back when it dies (game.js _recoverArrows)
     this._bossBase = undefined; this._bossScaledDef = undefined; this._bossScale = undefined;
+    this._bossRematchLevel = 0;
     this.mech = undefined; this.mechHealer = undefined; this._mechCd = undefined; this._mechN = undefined;
     this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
     this.eliteLowestHp = undefined;
@@ -394,6 +395,7 @@ export class NPC extends Character {
     this.target = null;
     this.stopNow();
     this.respawnTimer = this.def.respawn || 15;
+    this._bossRematchLevel = 0;
     this.deathT = 420; // ms of fall-over + fade-out animation
     this.ignite = null;   // effects go out with it and stay off after respawn
     this.wounds = null;
@@ -424,6 +426,7 @@ export class NPC extends Character {
     // Restore any enrage-mutated stats, re-applying this spawn's overrides so
     // tamed/weakened monsters stay tamed after they come back.
     this._normalMonsterBase = null;
+    this._bossBase = this._bossScaledDef = this._bossScale = undefined;
     this.def = this._spawnOpts ? applySpawnOpts(getNpc(this.npcId), this._spawnOpts) : getNpc(this.npcId);
     this.maxHp = this.def.maxHp || 1;
     this.hp = this.maxHp;

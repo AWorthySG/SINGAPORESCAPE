@@ -15,6 +15,7 @@ import { getDialogue } from '../data/dialogue.js';
 import { getNpc } from '../data/npcs.js';
 import { regionQuestPayout } from '../data/questRewards.js';
 import { awardQuestPayout } from './questRewards.js';
+import { awardConservationQuest } from './culling.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
@@ -223,6 +224,7 @@ function completeLine(game, l) {
   const q = game.quests[l.id];
   q.state = 'done';
   const reward = awardQuestPayout(game, regionQuestPayout(l));
+  awardConservationQuest(game, l.id);
   if (l.unlock.type === 'spot') addSpots(game, l);
   const unlockText = l.unlock.text ? ` Unlocked: ${l.unlock.text}.` : '';
   game.msg(`Quest complete — ${l.name}! ${reward}.${unlockText}`, 'level');
