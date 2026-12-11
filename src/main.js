@@ -242,12 +242,29 @@ function wantsWorldFrame() {
     game.autoBattle || game.autoQuest || game._autoLife || game.waves.active || game.story.scene || game._inCombat());
 }
 
+function hasGameplayActivity(ticked) {
+  if (title.active) return !title.ready || title.enterPopping || title.leaving;
+  if (game.story.scene) return !game.story.scene.paused;
+  const player = game.player;
+  if (player.action || player.isMoving || player.path?.length || game.waves.active ||
+      (!player.alive && player.respawnTimer > 0)) return true;
+  // Check incoming aggression and a confirmed resource restock on game ticks.
+  // Ambient animation and enabled automation without work leave the idle clock alone.
+  if (!ticked) return false;
+  if (game._inCombat()) return true;
+  const wait = game._gatherWaitingNode;
+  return wait?.job && wait.job === game._autoLife && wait.node.respawnTimer > 0 &&
+    game.autoGatherPause()?.code === 'depleted';
+}
+
 let lastUpdate = null;
 let menuUpdate = null;
 function updateWorld(time) {
   const dt = lastUpdate == null ? 0 : Math.min(MAX_FRAME_DELTA_MS, Math.max(0, time - lastUpdate));
   lastUpdate = time;
+  const tick = game.tickCount;
   game.update(dt);
+  if (hasGameplayActivity(game.tickCount !== tick)) loop.noteActivity();
   if (!title.active) game.playMs = (game.playMs || 0) + dt;
 }
 ui.onWorldViewChange = () => {
