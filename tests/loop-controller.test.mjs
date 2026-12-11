@@ -128,6 +128,48 @@ test('activity resets the one-minute idle deadline and wakes an idle game', () =
   assert.equal(drawn.length, before + 1);
 });
 
+test('ongoing gameplay defers idle sleep until a minute after its last activity', () => {
+  const { loop, drawn, advance, frame } = harness();
+  let ticks = 0;
+  loop.start();
+  loop.setInterval(() => ticks++, IDLE_DELAY_MS / 2);
+  for (let i = 0; i < 5; i++) {
+    frame(IDLE_DELAY_MS / 2);
+    loop.noteActivity();
+  }
+  assert.equal(drawn.length, 5);
+  assert.equal(ticks, 5);
+  assert.equal(loop.active, true);
+
+  advance(IDLE_DELAY_MS - 1);
+  assert.equal(loop.active, true);
+  advance(1);
+  assert.equal(loop.reason, 'idle');
+  loop.noteActivity();
+  assert.equal(loop.active, false);
+});
+
+test('gameplay activity cannot wake a hidden or unfocused game', () => {
+  const { loop, drawn, frame, show, focus } = harness();
+  loop.start();
+  frame();
+  loop.noteActivity();
+  focus(false);
+  assert.equal(loop.reason, 'blur');
+  loop.noteActivity();
+  show(false);
+  focus(true);
+  loop.noteActivity();
+  frame(IDLE_DELAY_MS);
+  assert.equal(loop.reason, 'hidden');
+  assert.equal(drawn.length, 1);
+
+  show(true);
+  frame();
+  assert.equal(loop.active, true);
+  assert.equal(drawn.at(-1)[1], 0);
+});
+
 test('the game clock excludes time spent away and frame delta is bounded on return', () => {
   const { loop, drawn, frame, show, advance } = harness();
   loop.start();

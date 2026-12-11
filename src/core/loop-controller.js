@@ -43,7 +43,7 @@ export class LoopController {
     this._showPage = () => { this._pageHidden = false; this._visibility(); };
     this._input = () => {
       if (!this._focused || this.doc?.hidden) return;
-      this._idleAt = this._realNow() + IDLE_DELAY_MS;
+      this.noteActivity();
       if (this._idle) { this._idle = false; this._sync(); }
     };
     this._onFrame = (stamp) => this._frame(stamp);
@@ -51,6 +51,11 @@ export class LoopController {
 
   get active() { return this._active; }
   now() { return (this._pausedAt ?? this._realNow()) - this._pausedTotal; }
+
+  /** Keep ongoing play awake without restarting a paused loop or its timer. */
+  noteActivity() {
+    if (this._active) this._idleAt = this._realNow() + IDLE_DELAY_MS;
+  }
 
   start() {
     if (this._started) return;
