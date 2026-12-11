@@ -25,16 +25,19 @@ test('the Singapore atlas is north-up and places its islands on the right sides 
   }
 });
 
-test('the painted atlas relief retains the base map size and the landmark insets use existing art', () => {
+test('the painted atlas relief retains the base map size and every destination has art', () => {
   const relief = readFileSync(new URL('../assets/maps/singapore-atlas-relief.webp', import.meta.url));
   assert.equal(relief.toString('ascii', 12, 16), 'VP8X');
   assert.ok(relief[20] & 0x10, 'the relief layer has transparency');
   assert.deepEqual([relief.readUIntLE(24, 3) + 1, relief.readUIntLE(27, 3) + 1], [1200, 800]);
-  for (const [id, { art, caption }] of Object.entries(ATLAS_INSETS)) {
-    assert.ok(ATLAS_PLACES.some((p) => p.id === id), `${id} has a geographic pin`);
-    assert.ok(existsSync(new URL(`../assets/${art}`, import.meta.url)), art);
+  for (const { id } of GEOGRAPHIC_PLACES) {
+    assert.ok(ATLAS_INSETS[id], `${id} has an atlas inset`);
+    const { art, caption } = ATLAS_INSETS[id];
+    assert.ok(existsSync(new URL(`../${art}`, import.meta.url)), art);
     assert.ok(caption);
   }
+  const islands = GEOGRAPHIC_PLACES.filter((p) => p.zone === 'Southern Islands');
+  assert.equal(new Set(islands.map((p) => ATLAS_INSETS[p.id].art)).size, islands.length, 'each island shows its own artwork');
 });
 
 test('the atlas resolves station destinations through the runtime terrain and keeps walking destinations', () => {

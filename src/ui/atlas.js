@@ -1,4 +1,5 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
+import { districtArtwork } from '../data/districtVisuals.js';
 import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { showRouteRequest } from './destinationui.js';
@@ -9,18 +10,26 @@ const accessOf = (place) => place.access || (place.stationId ? 'mrt' : 'walk');
 const ATLAS_WIDTH = 1200, ATLAS_HEIGHT = 800;
 const labelledFirst = new Set(['kampong_glam', 'marina_bay', 'chinatown', 'macritchie', 'sungei_buloh', 'pulau_ubin', 'sentosa', 'changi']);
 
-// A closer look at a landmark in the game, drawn from the existing place and world art.
-export const ATLAS_INSETS = {
-  kampong_glam: { art: 'world/obj-golden_dome_hall.webp', caption: 'Golden-domed hall' },
-  chinatown: { art: 'world/obj-chinese_temple.webp', caption: 'Chinatown temple' },
-  marina_bay: { art: 'world/obj-observation_wheel.webp', caption: 'Observation wheel' },
-  gardens: { art: 'world/obj-flower_dome.webp', caption: 'Flower Dome' },
-  macritchie: { art: 'places/macritchie.webp', caption: 'Reservoir canopy', scene: true },
-  sungei_buloh: { art: 'postcards/island-wetlands.webp', caption: 'Wetland boardwalk', scene: true },
-  transit_road: { art: 'places/transit-road.webp', caption: 'Transit Road at dusk', scene: true },
-  punggol: { art: 'world/obj-punggol_footbridge.webp', caption: 'Waterway footbridge' },
-  pulau_ubin: { art: 'postcards/island-ubin.webp', caption: 'Pulau Ubin landing', scene: true },
+// Each small island gets its own view, since they share one district in the game.
+const INSET_OVERRIDES = {
+  gardens: { art: 'assets/world/obj-flower_dome.webp', caption: 'Flower Dome' },
+  macritchie: { art: 'assets/places/macritchie.webp', caption: 'Reservoir canopy', scene: true },
+  sungei_buloh: { art: 'assets/postcards/island-wetlands.webp', caption: 'Wetland boardwalk', scene: true },
+  transit_road: { art: 'assets/places/transit-road.webp', caption: 'Transit Road at dusk', scene: true },
+  pulau_ubin: { art: 'assets/postcards/island-ubin.webp', caption: 'Pulau Ubin landing', scene: true },
+  southern_islands: { art: 'assets/places/st-johns-island.webp', caption: 'St John’s Island jetty', scene: true },
+  lazarus_island: { art: 'assets/places/lazarus-island.webp', caption: 'Lazarus Island beach', scene: true },
+  kusu_island: { art: 'assets/world/obj-kusu_turtle_temple.webp', caption: 'Kusu Island turtle temple' },
+  sisters_islands: { art: 'assets/places/sisters-islands.webp', caption: 'Reef shallows at Sisters’ Islands', scene: true },
+  pulau_semakau: { art: 'assets/places/pulau-semakau.webp', caption: 'Pulau Semakau seawall', scene: true },
 };
+
+export const ATLAS_INSETS = Object.fromEntries(GEOGRAPHIC_PLACES.flatMap(({ id, zone }) => {
+  const own = INSET_OVERRIDES[id];
+  if (own) return [[id, own]];
+  const district = districtArtwork(zone);
+  return district ? [[id, { art: district.scenery || district.src, caption: district.landmark, scene: !!district.scenery }]] : [];
+}));
 
 // Matches the north-up, 1200 × 800 atlas image in assets/maps.
 export function atlasPoint({ lon, lat }) {
@@ -73,7 +82,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
       <p class="wm-warn atlas-status" role="status" hidden></p>
       <p class="atlas-access" aria-live="polite"></p>
       <figure class="atlas-inset" hidden>
-        <img alt="" width="144" height="72" />
+        <img alt="" width="144" height="72" decoding="async" />
         <figcaption></figcaption>
       </figure>
     </div>
@@ -144,7 +153,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
     const detail = ATLAS_INSETS[place.id];
     inset.hidden = !detail;
     if (detail) {
-      insetArt.src = `assets/${detail.art}`;
+      insetArt.src = detail.art;
       insetCaption.textContent = detail.caption;
       inset.classList.toggle('atlas-inset--scene', Boolean(detail.scene));
     }

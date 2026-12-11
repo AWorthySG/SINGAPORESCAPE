@@ -38,6 +38,8 @@ const DISTRICT_SCENERY = {
   'MacRitchie Reservoir': 'assets/places/macritchie.webp',
   'Marina Bay': 'assets/places/marina-bay.webp',
   'Transit Road, Nee Soon Camp': 'assets/places/transit-road.webp',
+  'Sungei Buloh Wetlands': 'assets/postcards/island-wetlands.webp',
+  'Pulau Ubin': 'assets/postcards/island-ubin.webp',
 };
 
 export function districtArtwork(name) {
