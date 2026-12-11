@@ -450,11 +450,12 @@ export function tileLift(rel, x, y) {
 }
 
 /** How far up a tile's north and south edges are drawn, in px (o.n, o.s): projection.js liftedTile's `edgeLift`. */
-export function edgeLift(rel, x, y, o, fractionX = 0.5) {
+export function edgeLift(rel, x, y, o, fractionX = 0.5, slopeSides = false) {
   const L = levelAt(rel, x, y), r = rampAt(rel, x, y);
   const boardwalkRamp = rel?.boardwalk?.ramp;
-  const side = r === RAMP.E && boardwalkRamp?.x === x && boardwalkRamp.y === y ? fractionX
-    : r === RAMP.E || r === RAMP.W ? 0.5 : 0;
+  const deck = r === RAMP.E && boardwalkRamp?.x === x && boardwalkRamp.y === y;
+  const side = r === RAMP.E ? (slopeSides || deck ? fractionX : 0.5)
+    : r === RAMP.W ? (slopeSides ? 1 - fractionX : 0.5) : 0;
   o.n = (L + (r === RAMP.N ? 1 : side)) * RELIEF_STEP;
   o.s = (L + (r === RAMP.S ? 1 : side)) * RELIEF_STEP;
   return o;

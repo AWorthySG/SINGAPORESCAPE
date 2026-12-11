@@ -1,5 +1,5 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
-import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService } from './heritagewalk.js';
+import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService, paintHeritageTiles } from './heritagewalk.js';
 import { drawDistrictFloors, drawDistrictScenery, drawMarinaSkyline, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { trackInfo } from '../game/bossfinder.js';
@@ -93,7 +93,7 @@ import { smooth, seg, arc as arcUp, turnFacing } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
-import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker } from './diveart.js';
+import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
@@ -103,10 +103,13 @@ import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfession
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, pillInView, PILL_ROW } from './namepill.js';
 import { OverheadLayout } from './overheadlayout.js';
-import { applyRow, applyScreen, rowBoxOff } from './projection.js';
+import { applyRow, applyScreen, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
+import { IslandGround } from './island-ground.js';
+import { IslandWater } from './island-water.js';
+import { drawIslandProp } from './island-props.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
@@ -243,8 +246,10 @@ export class Renderer {
     this.weather = new Weather();    // rain, snow, mist, embers (weather.js)
     this._critEnv = { world: null, zone: '', night: 0, px: 0, py: 0, low: false };
     this._lastT = 0;
-    this.groundTex = this._loadGroundTextures();
+    this.groundTex = undefined;   // painted terrain only loads when the Canvas path needs it
     this.depth = new DepthView();    // the depth view: tilted ground, cast shadows, haze (depthview.js)
+    this.island = new IslandGround();
+    this.islandWater = new IslandWater();
     this.depthGuard = new DepthGuard();   // pauses it on a device that truly can't keep up, and tries again later
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
     game.bus?.on('mealready', ({ id, station }) => {
@@ -374,11 +379,17 @@ export class Renderer {
       this._shieldGuard = 0;
     }
 
-    // Opaque canvas: paint, don't clear (one fill: a second, paler one under it was never seen).
-    // Tilted, the ground is drawn flat into the depth view's canvas first (warped on below).
-    const ground = pj ? this.depth.begin(pj, dpr, '#16241a', !!game.fxTrim) : null;
+    // WebGL supplies terrain in the depth view. The existing ground effects
+    // still paint in flat coordinates on a transparent layer above it.
+    let island = !!(pj && this.island.ready);
+    const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
+    island &&= !!ground;
+    cam.reliefSlopes = island;
+    if (this._islandFrame !== island && this._waterCache) this._waterCache.t = -Infinity;
+    this._islandFrame = island;
+    if (!island && this.groundTex === undefined) this.groundTex = this._loadGroundTextures();
     if (!ground) {
       ctx.fillStyle = '#16241a';
       ctx.fillRect(0, 0, vw, vh);
@@ -389,16 +400,24 @@ export class Renderer {
     const x1 = Math.min(game.world.width - 1, Math.ceil((ox + vw) / TILE) + 1);
     const y1 = Math.min(game.world.height - 1, Math.ceil((oy + vh) / TILE) + 1);
 
-    if (this.terrainCanvas) {
+    if (island || this.terrainCanvas) {
       // Blit the cached static terrain chunks for the visible slice, then animate water.
-      this._drawTerrainChunks(ox, oy, vw, vh);
-      // (The animated water layer carries the shoreline foam when it can.)
-      if (this.tfx && this._visChunks) {
-        this.tfx.drawReflections(ctx, game, this._visChunks, ox, oy, vw, vh, timeMs, stillWater, heroAnim);
+      if (island) {
+        this.tfx ||= new TerrainFx();
+        this._visChunks = this.islandWater.visible(W, x0, y0, x1, y1);
+        ctx.save();
+        ctx.translate(x0 * TILE - ox, y0 * TILE - oy);
+        paintHeritageTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
+        paintDiveShoreTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
+        ctx.restore();
+      } else this._drawTerrainChunks(ox, oy, vw, vh);
+      if (!island || this._visChunks.length) {
+        const wet = this._visChunks;
+        if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim);
+        // Brushstrokes, foam and water plants stay above the reflections.
+        const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater);
+        if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy, vw, vh, timeMs, stillWater, !foamDone);
       }
-      // Brushstrokes, foam and water plants stay above the reflections.
-      const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater);
-      if (this.tfx && this._visChunks) this.tfx.drawWater(ctx, this._visChunks, ox, oy, vw, vh, timeMs, stillWater, !foamDone);
     } else {
       this._drawTerrain(x0, y0, x1, y1, ox, oy, stillWater ? 0 : timeMs);
     }
@@ -534,13 +553,16 @@ export class Renderer {
           const r = (20 + night * 12) * flick;
           this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
         }
-        if (fade < 1) {
-          // See-through while you're behind it, with the tree trunk still in view.
-          ctx.save();
-          ctx.globalAlpha = upper ? 1 : fade;
-          drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
-          ctx.restore();
-        } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean, trim);
+        // Model stamps share the original art's anchor and draw order.
+        if (!(island && drawIslandProp(ctx, o, cx, cy, fade, buildingLight))) {
+          if (fade < 1) {
+            // See-through while you're behind it, with the tree trunk still in view.
+            ctx.save();
+            ctx.globalAlpha = upper ? 1 : fade;
+            drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
+            ctx.restore();
+          } else drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, 1, buildingLight, lean, trim);
+        }
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
         if (type === 'transport' || type === 'ferry') drawTravelPost(ctx, route?.kind, cx + 23, cy + 12, 25);
@@ -564,6 +586,7 @@ export class Renderer {
       if (right < ox || left > ox + vw || base < oy || base - fw * TILE * 1.6 - 2 * TILE > oy + vh) continue;
       const cx = o.x * TILE + fw * TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy, fade = this.react.alpha(o);
       drawables.push({ sortY: o.y + 0.4, z: 1, rise: riseMark, draw: () => {
+        if (island && drawIslandProp(ctx, o, cx, cy, fade, buildingLight)) return;
         const shop = isDepthShop(o);
         if (!shop && fade < 1) { ctx.save(); ctx.globalAlpha = fade; }
         drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, shop ? fade : 1, buildingLight);
@@ -829,9 +852,23 @@ export class Renderer {
     this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // flock shadows, cats, town birds (ambient.js)
     this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
     if (ground) {
-      // The flat ground onto the screen, row by row at each row's distance (depthview.js).
       ctx = this.ctx = main;
-      this.depth.warp(main, pj, dpr, this.canvas.width, this.canvas.height);
+      this.depth.finish();
+      const { width, height } = this.canvas;
+      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G)) {
+        // Losing WebGL mid-frame should still leave a complete Canvas frame.
+        island = this._islandFrame = cam.reliefSlopes = false;
+        this.ctx = ground;
+        ground.save();
+        ground.globalCompositeOperation = 'destination-over';
+        this._drawTerrainChunks(ox, oy, vw, vh);
+        ground.fillStyle = '#16241a';
+        ground.fillRect(0, 0, vw, vh);
+        ground.restore();
+        this.ctx = main;
+      }
+      if (island) this.depth.strips = 0;
+      else this.depth.warp(main, pj, dpr, width, height);
       applyScreen(main, pj);
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
@@ -886,6 +923,12 @@ export class Renderer {
     this._drawHurtFlash(svw, svh);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
+    if (island && !trim && performance.now() - timeMs < 12) {
+      const action = game.player.action;
+      const ferry = action?.type === 'ferry' && action.obj?.destination;
+      const next = this._warmMrtTile() || ferry || this._lookAhead()[0];
+      if (next) this.island.warm(W, next, vw, vh);
+    }
     this._warmRouteArt(vw, vh, timeMs);
   }
 
@@ -1768,6 +1811,28 @@ export class Renderer {
 
   /** Copy a tile-wide strip of baked ground (flat px X.., top..bot) back over the scene. */
   _drawRimStrip(X, top, bot, ox, oy) {
+    if (this._islandFrame) {
+      const { ctx, _pj: pj } = this;
+      const canvas = this.island.canvas;
+      const D = pj.D;
+      const point = this._rimPoint ||= {};
+      const x = X - ox;
+      const y0 = Math.max(0, Math.round(projectFlat(pj, x, top - oy, point).y * D));
+      const y1 = Math.min(canvas.height, Math.round(projectFlat(pj, x, bot - oy, point).y * D));
+      if (y1 <= y0) return;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (let y = y0; y < y1; y += 3) {
+        const height = Math.min(3, y1 - y);
+        const row = projectFlat(pj, x, top - oy + ((y + height / 2 - y0) / (y1 - y0)) * (bot - top), point);
+        const left = Math.max(0, Math.round(row.x * D));
+        const right = Math.min(canvas.width, Math.round((row.x + TILE * row.s) * D));
+        const width = right - left;
+        if (width > 0) ctx.drawImage(canvas, left, y, width, height, left, y, width, height);
+      }
+      ctx.restore();
+      return;
+    }
     const span = TERRAIN_CHUNK * TILE, cx = Math.floor(X / span), chunks = this.terrainCanvas?.chunks;
     if (!chunks) return;
     for (let y = top; y < bot;) {

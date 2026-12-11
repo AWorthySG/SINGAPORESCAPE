@@ -27,6 +27,7 @@ export class Camera {
     // The depth view's tilt (0 flat; the renderer eases it, see depthview.js).
     // Taps and the hover tile go through the same projection the world is drawn with.
     this.tilt = 0;
+    this.reliefSlopes = false;   // WebGL shows the full east/west slope of raised ground
     this._pj = { tilt: -1 };
   }
 
@@ -137,7 +138,7 @@ export class Camera {
     const w = this.screenToWorld(sx, sy);
     if (relief) {
       const column = w.x / TILE, fractionX = column - Math.floor(column);
-      return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o, fractionX), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
+      return liftedTile(w.x, w.y, (x, y, o) => edgeLift(relief, x, y, o, fractionX, this.reliefSlopes), MAX_LEVEL * RELIEF_STEP + RELIEF_STEP, {}, TILE);
     }
     return { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
   }

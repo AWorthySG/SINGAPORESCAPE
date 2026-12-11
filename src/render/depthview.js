@@ -9,10 +9,9 @@ import { tileLift } from '../game/relief.js';
 // The depth view (Settings > Depth view, on by default): the flat world seen
 // by a camera leaning back a little, using the same 2D sticker art.
 //
-//  - The ground (terrain, water, decals, puddles, cast shadows) is drawn flat
-//    into one offscreen canvas a little bigger than the screen, then copied to
-//    the screen in thin rows, each at its own scale (warp): far rows smaller,
-//    near rows larger. One extra full-screen copy a frame.
+//  - WebGL draws terrain from nearby meshes and projects the flat ground
+//    effects above it. Without WebGL, terrain and effects go into a shared
+//    offscreen canvas and warp onto the screen in rows at their own scale.
 //  - Sprites, labels and effects are drawn straight to the screen, each at its
 //    row's scale about its feet (projection.js applyRow), so they stay upright.
 //  - Trees, buildings and landmarks cast a soft copy of their outline across
@@ -223,8 +222,9 @@ export class DepthView {
 
   /** The offscreen ground canvas for this frame, sized to the projection's
    *  flat rectangle at GROUND_RES of `D` device px per world px; its context
-   *  is returned scaled, cleared to `bg` and clipped to the part the screen
-   *  shows (a trapezoid: the near rows are narrower). Null when it can't be made. */
+   *  is returned scaled and clipped to the visible trapezoid, filled with
+   *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
+   *  when there is no 2D context. */
   begin(pj, D, bg, trim = false) {
     if (!this.ok) return null;
     if (!this.buf) {

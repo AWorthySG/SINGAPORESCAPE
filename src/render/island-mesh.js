@@ -1,0 +1,242 @@
+import { TILE } from '../config.js';
+import { TERRAIN as T } from '../data/world.js';
+import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
+
+export const GROUND_CHUNK = 16;
+// Water is unwalkable here. The small drop makes banks read in silhouette and
+// keeps the existing foam and pier artwork close to the surface.
+const WATER_LIFT = -3;
+const TOP = {
+  [T.GRASS]: 0x9caf80, [T.DARKGRASS]: 0x819978, [T.PATH]: 0xd2b48a,
+  [T.WATER]: 0x7baaa9, [T.SAND]: 0xe7cea1, [T.STONE]: 0xd5c2a7,
+  [T.WOOD]: 0xc19574,
+};
+const FOREST = { [T.GRASS]: 0x91a57a, [T.DARKGRASS]: 0x748969, [T.PATH]: 0xc0a783 };
+const RESERVOIR = { [T.WATER]: 0x719b96, [T.SAND]: 0xd4c093 };
+const COAST = { [T.WATER]: 0x76b3b7, [T.SAND]: 0xf0dbaf };
+const HAUNTED = { [T.WATER]: 0x757d9e, [T.GRASS]: 0x9c939f, [T.DARKGRASS]: 0x847a93, [T.SAND]: 0xbea5a3 };
+const REGIONS = {
+  'Transit Road, Nee Soon Camp': { [T.GRASS]: 0x869d7a, [T.DARKGRASS]: 0x708574, [T.STONE]: 0xaeb4af },
+  'Kampong Glam': { [T.STONE]: 0xddc9af, [T.PATH]: 0xd4b698 },
+  Chinatown: { [T.STONE]: 0xd9b09a, [T.PATH]: 0xc69f87 },
+  'Marina Bay': { [T.STONE]: 0xe5dac6, [T.WATER]: 0x7ca5b6, [T.PATH]: 0xd9c7b1 },
+  'Gardens by the Bay': { ...RESERVOIR, [T.STONE]: 0xcbceb3, [T.GRASS]: 0xa6b883 },
+  'Bukit Timah': { ...FOREST, [T.DARKGRASS]: 0x778e71 },
+  'MacRitchie Reservoir': { ...FOREST, ...RESERVOIR, [T.PATH]: 0xbaad89 },
+  'Jurong Forest': { ...FOREST, ...RESERVOIR },
+  'Mandai Rainforest': { ...FOREST, ...RESERVOIR, [T.DARKGRASS]: 0x76816a, [T.SAND]: 0xd0bb91 },
+  'Sungei Buloh Wetlands': { ...FOREST, [T.WATER]: 0x809990, [T.SAND]: 0xbaaa8e, [T.WOOD]: 0xb19278 },
+  'Punggol Waterway': { ...RESERVOIR, [T.STONE]: 0xbecbc2, [T.PATH]: 0xcab79e },
+  'Kranji Farmlands': { [T.GRASS]: 0xa7ae79, [T.PATH]: 0xc3a47f, [T.STONE]: 0xc9b391 },
+  'Sentosa Beach': COAST,
+  'Changi Coast': { ...COAST, [T.WATER]: 0x7aa6b2, [T.SAND]: 0xdec4a0 },
+  'Southern Islands': COAST,
+  'Pulau Ubin': { ...COAST, [T.SAND]: 0xdcc8a4, [T.PATH]: 0xbea486 },
+  'Coney Island': { ...FOREST, ...COAST },
+  'Tuas Docklands': { [T.STONE]: 0xb6bfba, [T.WATER]: 0x7a9bb0, [T.SAND]: 0xc2b8a6 },
+  'Temasek Ruins': { [T.STONE]: 0xd2c1a7, [T.DARKGRASS]: 0x92927a, [T.PATH]: 0xc2ab83 },
+  'Tekong Badlands': { [T.DARKGRASS]: 0x8c8d72, [T.SAND]: 0xc9b495, [T.PATH]: 0xb7a18a },
+  'The Wilderness': { [T.GRASS]: 0xa19e79, [T.DARKGRASS]: 0x858670, [T.SAND]: 0xc8bd98 },
+  'Pulau Hantu': { ...HAUNTED, [T.PATH]: 0xb5a09e },
+  'The Shadow Rift': { ...HAUNTED, [T.STONE]: 0xb9a7ac, [T.PATH]: 0xaa96a0 },
+  'The Celestial Peaks': { [T.GRASS]: 0xaebdaf, [T.DARKGRASS]: 0x8fa79e, [T.WATER]: 0x8faec2,
+    [T.PATH]: 0xbcc3bf, [T.SAND]: 0xcbd0cb, [T.STONE]: 0xc1cbd1 },
+};
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const RGB = new Map();
+function colour(hex) {
+  if (!RGB.has(hex)) RGB.set(hex, [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]);
+  return RGB.get(hex);
+}
+
+function tint(rgb, offset) {
+  return rgb.map((channel) => Math.max(0, Math.min(1, channel + offset)));
+}
+
+function blend(a, b, strength) {
+  return a.map((channel, k) => lerp(channel, b[k], strength));
+}
+
+function hash(x, z, salt = 0) {
+  let h = Math.imul(x + 7, 374761393) ^ Math.imul(z + 37, 668265263) ^ Math.imul(salt + 1, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function groundColour(zone, x, z, terrain) {
+  const base = colour(TOP[terrain] ?? TOP[T.GRASS]);
+  if (!zone) return base;
+  const transit = terrain === T.PATH && zone.name === 'Transit Road, Nee Soon Camp' && z <= zone.y0 + 5;
+  const local = transit ? 0x889292 : REGIONS[zone.name]?.[terrain];
+  if (local === undefined) return base;
+  const edge = zone.x0 === undefined ? 4 : Math.min(x - zone.x0, zone.x1 - x, z - zone.y0, zone.y1 - z);
+  const strength = 0.4 + Math.max(0, Math.min(1, edge / 4)) * 0.6;
+  return blend(base, colour(local), strength);
+}
+
+function surface(world, x, z) {
+  const terrain = world.terrainAt(x, z);
+  const covered = world.boardwalkAt?.(x, z);
+  const ramp = covered ? 0 : rampAt(world.relief, x, z);
+  const floor = terrain === T.WATER ? WATER_LIFT : (covered ? 0 : levelAt(world.relief, x, z)) * RELIEF_STEP;
+  // NW, NE, SE, SW. These are the exact four limits of the game's continuous
+  // ramp surface, including east/west ramps whose Canvas art is flattened.
+  const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,
+    ramp === RAMP.S || ramp === RAMP.E, ramp === RAMP.S || ramp === RAMP.W];
+  return { terrain, ramp, floor, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
+}
+
+function vertex(out, x, z, lift, rgb) {
+  out.push(x, z, lift, ...rgb);
+}
+
+function quad(out, a, b, c, d, colours, alternate = false) {
+  const [i, j, k, l] = colours;
+  if (alternate) {
+    vertex(out, ...a, i); vertex(out, ...b, j); vertex(out, ...d, l);
+    vertex(out, ...b, j); vertex(out, ...c, k); vertex(out, ...d, l);
+  } else {
+    vertex(out, ...a, i); vertex(out, ...b, j); vertex(out, ...c, k);
+    vertex(out, ...a, i); vertex(out, ...c, k); vertex(out, ...d, l);
+  }
+}
+
+function rect(out, x, z, heights, left, top, right, bottom, colours, raise = 0, alternate = false) {
+  const point = (u, v) => {
+    const h = lerp(lerp(heights[0], heights[1], u), lerp(heights[3], heights[2], u), v);
+    return [(x + u) * TILE, (z + v) * TILE, h + raise];
+  };
+  quad(out, point(left, top), point(right, top), point(right, bottom), point(left, bottom), colours, alternate);
+}
+
+function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
+  rect(out, x, z, heights, left, top, right, bottom, [rgb, rgb, rgb, rgb], .24);
+}
+
+function paintTop(out, world, x, z, tile, north, east, south, west) {
+  const { terrain, heights, floor, ramp } = tile;
+  const zone = world.zoneAt?.(x, z);
+  const base = groundColour(zone, x, z, terrain);
+  const random = hash(x, z);
+  const paved = terrain === T.STONE || terrain === T.WOOD;
+  const grass = terrain === T.GRASS || terrain === T.DARKGRASS;
+  const ridge = zone?.name === 'The Celestial Peaks';
+  const patch = grass ? Math.sin(x * .14 + Math.sin(z * .11)) * .022 : 0;
+  const light = Math.max(0, floor) * .0007;
+  const shades = [0, 1, 2, 3].map((i) => {
+    const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
+    return tint(base, (random - .5) * (paved ? .072 : .033) + (corner - .5) * .027 + light + patch);
+  });
+  if (terrain === T.WATER) {
+    const near = [north.terrain !== T.WATER, east.terrain !== T.WATER, south.terrain !== T.WATER, west.terrain !== T.WATER];
+    for (let i = 0; i < shades.length; i++) {
+      if (near[i] || near[(i + 3) % 4]) shades[i] = blend(shades[i], colour(0xb4c7ad), .42);
+    }
+  }
+  rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
+
+  if (ramp) {
+    const seam = blend(base, colour(0x887761), .31);
+    for (const a of [.24, .49, .74]) {
+      if (ramp === RAMP.E || ramp === RAMP.W) solidRect(out, x, z, heights, a, 0, a + .038, 1, seam);
+      else solidRect(out, x, z, heights, 0, a, 1, a + .038, seam);
+    }
+  } else if (terrain === T.STONE && !ridge) {
+    const joint = tint(base, -.07);
+    solidRect(out, x, z, heights, 0, 0, .035, 1, joint);
+    solidRect(out, x, z, heights, 0, 0, 1, .032, joint);
+    if (random < .32) solidRect(out, x, z, heights, .56, .06, .578, .99, tint(base, -.045));
+  } else if (terrain === T.WOOD) {
+    const joint = tint(base, -.10);
+    for (const a of [0, .33, .67]) solidRect(out, x, z, heights, 0, a, 1, a + .036, joint);
+  } else if (random > .74 && terrain !== T.WATER) {
+    // Small brush-sized accents: a blade in grass or a chip in sand and dirt.
+    const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
+    const px = (x + u) * TILE, pz = (z + v) * TILE;
+    const fleck = tint(base, grass ? .07 : -.053);
+    vertex(out, px - 2.4, pz + 1, floor + .24, fleck);
+    vertex(out, px + 2.5, pz + 1, floor + .24, fleck);
+    vertex(out, px + 1.8, pz - (grass ? 4.6 : 1.55), floor + .24, fleck);
+  }
+}
+
+function cliffTint(type) {
+  if (type === T.STONE) return colour(0xab9d8d);
+  if (type === T.SAND) return colour(0xc6a77e);
+  if (type === T.DARKGRASS) return colour(0xa18b70);
+  return colour(0xb19a7c);
+}
+
+function cliffSegment(out, p, q, topA, topB, footA, footB, type, side, lip) {
+  const base = tint(cliffTint(type), side === 1 ? -.055 : -.01);
+  const foot = tint(base, -.12);
+  const bandA = lerp(topA, footA, .15), bandB = lerp(topB, footB, .15);
+  const pt = [p[0], p[1], topA], qt = [q[0], q[1], topB];
+  const pb = [p[0], p[1], bandA], qb = [q[0], q[1], bandB];
+  const a = [p[0], p[1], footA], b = [q[0], q[1], footB];
+  quad(out, pt, qt, qb, pb, [lip, lip, base, base]);
+  quad(out, pb, qb, b, a, [base, base, foot, foot]);
+}
+
+function cliff(out, p, q, a, b, typeA, typeB, side, lipA, lipB) {
+  const da = a[0] - b[0], db = a[1] - b[1];
+  if (!da && !db) return;
+  if (da * db < 0) {
+    // Opposing ramps can cross halfway along their shared edge.
+    const t = da / (da - db);
+    const middle = [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+    const h = lerp(a[0], a[1], t);
+    cliff(out, p, middle, [a[0], h], [b[0], h], typeA, typeB, side, lipA, lipB);
+    cliff(out, middle, q, [h, a[1]], [h, b[1]], typeA, typeB, side, lipA, lipB);
+  } else if (da + db > 0) {
+    cliffSegment(out, p, q, a[0], a[1], b[0], b[1], typeA, side, lipA);
+  } else {
+    cliffSegment(out, p, q, b[0], b[1], a[0], a[1], typeB, side, lipB);
+  }
+}
+
+/** Static world-pixel x, z, lift and RGB vertices. Bake adjacent heights with
+ * each chunk to close cliffs and ramps along chunk borders without seams. */
+export function buildGroundChunk(world, cx, cy) {
+  const x0 = Math.max(0, cx * GROUND_CHUNK), z0 = Math.max(0, cy * GROUND_CHUNK);
+  const x1 = Math.min(world.width, (cx + 1) * GROUND_CHUNK), z1 = Math.min(world.height, (cy + 1) * GROUND_CHUNK);
+  const out = [];
+  if (x0 >= x1 || z0 >= z1) return new Float32Array();
+  const rows = [];
+  for (let z = z0 - 1; z <= z1; z++) {
+    const row = [];
+    for (let x = x0 - 1; x <= x1; x++) row.push(surface(world, x, z));
+    rows.push(row);
+  }
+  const tileAt = (x, z) => rows[z - z0 + 1][x - x0 + 1];
+  const lip = (tile) => tint(colour(TOP[tile.terrain] ?? TOP[T.GRASS]), -.1);
+  for (let z = z0; z < z1; z++) {
+    for (let x = x0; x < x1; x++) {
+      const tile = tileAt(x, z), north = tileAt(x, z - 1), east = tileAt(x + 1, z);
+      const south = tileAt(x, z + 1), west = tileAt(x - 1, z);
+      paintTop(out, world, x, z, tile, north, east, south, west);
+      const [a, b, c, d] = tile.heights;
+      const left = x * TILE, right = left + TILE, top = z * TILE, bottom = top + TILE;
+      // Each boundary belongs to its northwest tile, even at chunk seams.
+      if (b !== east.heights[0] || c !== east.heights[3]) {
+        cliff(out, [right, top], [right, bottom], [b, c], [east.heights[0], east.heights[3]],
+          tile.terrain, east.terrain, 1, lip(tile), lip(east));
+      }
+      if (d !== south.heights[0] || c !== south.heights[1]) {
+        cliff(out, [left, bottom], [right, bottom], [d, c], [south.heights[0], south.heights[1]],
+          tile.terrain, south.terrain, 0, lip(tile), lip(south));
+      }
+      // At the map's outer edge there is no northwest tile to own the face.
+      if (!x && (a !== west.heights[1] || d !== west.heights[2])) {
+        cliff(out, [left, top], [left, bottom], [a, d], [west.heights[1], west.heights[2]],
+          tile.terrain, west.terrain, 1, lip(tile), lip(west));
+      }
+      if (!z && (a !== north.heights[3] || b !== north.heights[2])) {
+        cliff(out, [left, top], [right, top], [a, b], [north.heights[3], north.heights[2]],
+          tile.terrain, north.terrain, 0, lip(tile), lip(north));
+      }
+    }
+  }
+  return new Float32Array(out);
+}
