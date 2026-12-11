@@ -19,6 +19,7 @@ import { TURN_MS } from '../game/character.js';
 import { TERRAIN } from '../data/world.js';
 import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
+import { drawClassAttack } from './classAttackFx.js';
 
 // How each kind of arrow looks in flight: its metal head, fletching, the trail
 // it leaves and, for the better arrows, a glow (and a larger, barbed head at the top).
@@ -66,7 +67,7 @@ import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart
 import { petDrawable } from './petsprite.js';
 import { RARITY } from '../game/loot.js';
 // The effects a melee blow spawns that wait for its strike (see _holdForStrike).
-const HELD_FX = new Set(['slash', 'cleave', 'swipe']);
+const HELD_FX = new Set(['slash', 'cleave', 'swipe', 'lash']);
 import { itemIconImage } from './icons.js';
 import { composeWashes, buildVignette, vignetteKey, drawScreenPic, ObjectReactions } from './ambience.js';
 import { worldMood } from '../game/consequences.js';
@@ -1358,7 +1359,14 @@ export class Renderer {
       if (e._showAt === undefined) {
         e._showAt = 0;
         const shot = e.type === 'projectile' && projectileRelease(game, e);
-        if (shot) {
+        if (e.type === 'classAttack' && e.stage === 'hit') {
+          // Store one deadline at creation so a fast follow-up cannot steal it.
+          const ownSwing = clock && e.attackSerial >= clock.blowFrom && e.attackSerial <= clock.blowSerial;
+          e._showAt = e.wait !== undefined ? now + e.wait
+            : e.flight !== undefined ? (projectileRelease(game, e)?.time ?? now) + e.flight
+              : ownSwing ? clock.firstHitAt : now;
+          e._life0 = e.maxLife;
+        } else if (shot) {
           e._showAt = shot.time + (e.shotDelay || 0);
           e._life0 = e.maxLife;
           e._launchSerial = shot.serial;
@@ -1369,7 +1377,10 @@ export class Renderer {
         } else if (foeAt && e.entity === pl) { e._showAt = foeAt; e._life0 = e.life; }
       }
       if (e._showAt > now) e.life = e._life0;   // held: it doesn't age until shown
-      else if (e._launchSerial && !e._launched) { e._launched = true; e.life = e._life0; }
+      else if ((e._launchSerial || (e.type === 'classAttack' && e._life0)) && !e._launched) {
+        e._launched = true;
+        e.life = e._life0;
+      }
       // A blow folded into a number already up (game.js addHitsplat) pops it
       // again on its own strike: otherwise the swing showed no number of its
       // own, which read as a miss.
@@ -1400,6 +1411,11 @@ export class Renderer {
     const accents = !game.lowFx && !game.fxTrim;
     for (const e of game.effects) {
       if (e._showAt > this._now) continue;   // waiting for the weapon to land
+      if (e.type === 'classAttack') {
+        if (pj) applyRow(ctx, pj, e.y + 20 - oy);
+        drawClassAttack(ctx, e, e.x - ox, e.y - oy, fxProgress(e), !accents, calm);
+        continue;
+      }
       const spell = e.type === 'projectile' && isSpellShot(e);
       if (pj && !spell) applyRow(ctx, pj, this._fxRow(e, oy, pj));   // tilted: at the row it is over
       const accent = accents && e.jobClass ? classAccent(e.jobClass) : null;

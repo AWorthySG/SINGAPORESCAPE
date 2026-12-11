@@ -62,7 +62,7 @@ import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js'
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
-import { juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
+import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, planTravel } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
@@ -2524,10 +2524,9 @@ export class Game {
     const { max } = playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'main');
     const pm = this.prayerMult();
     const baseMax = Math.round(max * pm.str);
-    this._swingToward(this.player, npc);
-
     // Fold together special attack + armed ability + style-weakness bonuses.
     const mods = this._offensiveMods(npc, 'melee');
+    this._swingToward(this.player, npc, mods.ability?.id);
     const fancy = mods.spec || mods.ability;
     this._slash(npc, fancy ? '#ffd24a' : '#eef2f6');
     this.bus.emit('sfx', `atk:${this.weaponType() || 'unarmed'}`);   // each weapon kind has its own swing sound
@@ -3015,6 +3014,7 @@ export class Game {
     // Immediate abilities (guard / heal) resolve right away.
     this._payAbility(ab);
     this.abilityCd[id] = ab.cd;
+    classSkillCue(this, ab, 'support');
     mechAbilityUsed(this);
     this._abilityGains(ab);
     if (ab.kind === 'guard') {
@@ -3279,8 +3279,6 @@ export class Game {
     }
     if (ab) {
       this.msg(`Ability: ${ab.name}!`, 'combat');
-      this.spawnSparkle(this.player, '#ff9a3a', 10);
-      abilityAccent(this);
       this.bus.emit('sfx', ab.tier === 'ultimate' ? 'ability:ultimate' : 'ability:attack');
     }
     if (weak) this.spawnSparkle(npc, '#9affd0', 6);
@@ -3304,7 +3302,7 @@ export class Game {
     this._abAoeAt = spot;
     if (ab) this._aimSpot = null;
     this._sigAoe = signature?.aoe || 0;
-    noteAbility(this, ab || signature);   // a flourish over the first foe it hits (juice.js)
+    noteAbility(this, ab || signature, ab ? npc : null, spot);
     // A dual wielder's off-hand blow: its own weapon's damage stats and crit
     // chance, everything shared, but none of the special attack's or ability's boosts.
     let off = null;
@@ -3451,6 +3449,7 @@ export class Game {
     // blows, which read as a miss (the owner's call: attacks never miss).
     const slip = dmg > 0 && !opts.aoe ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
+    if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
       const now = this.playMs || 0, had = openWoundStacks(npc, this.tickCount);
@@ -3616,7 +3615,7 @@ export class Game {
     const pm = this.prayerMult();
     const mods = this._offensiveMods(npc, 'dance');
     const fancy = mods.spec || mods.ability;
-    this._swingToward(p, npc);
+    this._swingToward(p, npc, mods.ability?.id);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'whip'}`);
     const range = this.attackRange();
     const targets = mods.ability?.sweep
@@ -4019,7 +4018,7 @@ export class Game {
     // Single-target skills keep the rod's splash. Area skills use their own.
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || shot === 'water_jet' || shot === 'rescue_mesh' || shot === 'ring_flash' || shot === 'pitch_deck';
-    this._swingToward(this.player, npc, professionShot || wpn.weaponType === 'service_carbine' ? mods.ability?.id : null);
+    this._swingToward(this.player, npc, mods.ability?.id);
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
     // of a full arrow (half its old reach is the trade, see items.js).
@@ -4065,6 +4064,7 @@ export class Game {
       const flight = this._projectile(npc, shotCrit ? '#ffd24a' : tint, shot, offset, shotCrit,
         professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc } : null);
       firstFlight ??= flight;
+      if (dmg > 0 && mods.ability && !this._abHit.used) this._abHit.flight = flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0'); for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
@@ -4194,6 +4194,7 @@ export class Game {
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
       { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 });
+    if (dmg > 0 && mods.ability) this._abHit.flight = flight;
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -4621,6 +4622,11 @@ export class Game {
     dmg = Ench.onPlayerHurt(this, npc, dmg, blow);   // Ward and Thorns glyphs (enchanting.js)
     if ((dmg > 0 && perk.thorns || blow > 0 && skillThorns) && npc.alive) {           // Spiked Armour perk, thorny skills
       const back = Math.max(1, Math.round((dmg * (perk.thorns || 0) + blow * skillThorns) / (npc.def?.hpScale || 1)));
+      if (blow > 0 && skillThorns) {
+        const thorns = Object.values(this.stackBuffs).find((buff) => buff.thorns && buff.until > this.tickCount);
+        const source = ABILITY_BY_ID[(this.braceTicks > 0 && this.braceCounter ? this.braceAbility : null) || thorns?.id || this.buff?.id];
+        if (source) classSkillCue(this, source, 'hit', npc, { wait: p.strikeWait });
+      }
       npc.takeDamage(back); this.addHitsplat(npc, back, { tint: '#9aa6b2' });
       if (npc.hp <= 0) { this.killNpc(npc); }
     }

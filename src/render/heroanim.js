@@ -37,6 +37,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // has a clip and that every clip draws.
 import { TICK_MS, TILE, COMBAT_BEAT_MS } from '../config.js';
 import { heroCanvasPoint } from './actorlight.js';
+import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { agilityClipId } from '../data/objects.js';
@@ -812,6 +813,63 @@ const PROFESSION_ATTACK_CLIPS = {
   thread_spool: { running_stitch: 'spool_stitch', unpick_seam: 'spool_unpick', seam_ripper: 'spool_unpick' },
   workbook: { worked_example: 'workbook_example', pop_quiz: 'workbook_quiz', full_marks: 'workbook_marks' },
 };
+const NAMED_ATTACK_CLIPS = new Set(Object.values(PROFESSION_ATTACK_CLIPS).flatMap(Object.values));
+
+// Named attacks with the same weapon keep the same contact and release keys.
+// These accents act on the preparation and recovery of the existing rig.
+const COMBAT_STANCES = {
+  brace: { ready: { crouch: 1.7, lean: .08, back: .24 }, finish: { crouch: 1.15, lean: -.06 } },
+  feint: { ready: { crouch: 2, bx: -1.4, lean: -.1 }, finish: { bx: -1.9, liftF: 1, back: -.16 } },
+  thrust: { ready: { bx: -1.4, crouch: 1.1, reach: -1 }, finish: { bx: 1.7, reach: 1.8, liftB: .7 } },
+  sweep: { ready: { bx: -1.1, lean: -.12, sword: -.23 }, finish: { lean: .13, sword: .26, whip: .12, liftB: .8 } },
+  slam: { ready: { crouch: 2, squash: .045, back: -.14 }, finish: { bx: 1.2, crouch: 1.35, squash: .035 } },
+  recoil: { ready: { bx: -.8, crouch: 1.1 }, finish: { bx: -1.9, lean: -.085, whip: -.07 } },
+  cast: { ready: { by: -1.35, lean: -.07, back: .12 }, finish: { by: -1.5, lean: .085, back: .15 } },
+  toss: { ready: { bx: -.85, back: .14, liftF: .8 }, finish: { bx: 1.3, lean: .08, back: -.17 } },
+};
+
+const SIGNATURE_STANCES = {
+  shadow_step: 'feint', shield_wall: 'brace', set_spear: 'brace', arena_sweep: 'sweep',
+  iaijutsu: 'thrust', umbrella_jab: 'thrust', quick_snip: 'thrust',
+  brake_check: 'brace', never_skip_leg_day: 'slam',
+};
+
+function combatStance(ability, clip) {
+  const hit = ability.strike || ability;
+  const signature = SIGNATURE_STANCES[ability.id];
+  if (signature) return COMBAT_STANCES[signature];
+  if (ability.buff?.dodge >= .25) return COMBAT_STANCES.feint;
+  if (ability.kind === 'guard' || (ability.key === 'C' && ability.buff?.reduce)) return COMBAT_STANCES.brace;
+  if (clip.shot) {
+    if (clip.tracks.flash || (clip.tracks.draw && !clip.trail)) return COMBAT_STANCES.recoil;
+    return clip.tracks.charge ? COMBAT_STANCES.cast : COMBAT_STANCES.toss;
+  }
+  if (hit.cleave || hit.aoe || hit.chain || clip.tracks.spin) return COMBAT_STANCES.sweep;
+  if (clip.dust || hit.stun >= 2) return COMBAT_STANCES.slam;
+  return COMBAT_STANCES.thrust;
+}
+
+function stanceWeight(u, peak) {
+  if (u <= 0 || u >= 1) return 0;
+  return EASE.io(u <= peak ? u / peak : (1 - u) / (1 - peak));
+}
+
+function addCombatStance(ch, clip, u, id) {
+  const ability = ABILITY_BY_ID[id];
+  if (!ability?.id || !clip.hits?.length) return;
+  const { ready, finish } = combatStance(ability, clip);
+  // A dual weapon can release the off hand first. Use the outer limits of
+  // both hands' markers, leaving the pose at either release untouched.
+  const first = Math.min(...clip.hits), last = Math.max(...clip.hits);
+  const strong = ability.tier === 'ultimate';
+  const scale = strong ? 1.45 : ability.tier === 'threshold' ? 1.1 : ability.key === 'C' ? .75 : .6;
+  const winding = u <= first;
+  const pose = winding ? ready : finish;
+  const phase = winding ? u / first : (u - last) / (1 - last);
+  const weight = scale * stanceWeight(phase, winding ? .66 : strong ? .45 : .27);
+  if (!weight) return;
+  for (const name in pose) ch[name] += pose[name] * weight;
+}
 
 // ---------------- Dual wielding: both hands strike ----------------
 // The main hand acts on sword/strike/reach/arc, the off hand on back (the back
@@ -1165,6 +1223,7 @@ export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
   for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u, clip.hands && name !== 'impact');
+  if (info.ability && !info.calm && !NAMED_ATTACK_CLIPS.has(id)) addCombatStance(ch, clip, u, info.ability);
   if (info.jobClass === 'swordsman' && (id === 'slash' || id === 'chop')) {
     ch.blade = swordsmanBladePhase(u, clip.hits[0]);
   }
@@ -1433,7 +1492,7 @@ export function heroAnimFrame(game, now) {
   if (!framing) st.photoStarted = null;
   let frame;
   if (attacking) {
-    frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held });
+    frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held, ability: st.blowAbility });
     frame.attackSerial = st.blowSerial;
     st.one = null;
   } else if (crossing) {
