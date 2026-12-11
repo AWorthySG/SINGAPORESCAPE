@@ -176,6 +176,30 @@ test('the governor trims the extras only after frames stay slow, and brings them
   assert.equal(g2.avg, 0);
 });
 
+test('entering depth view trims decorations at full scale until frames stay quiet', () => {
+  const gov = new FxGovernor();
+  assert.equal(gov.setDepthView(false), false, 'a flat start keeps full detail');
+  assert.equal(gov.setDepthView(true), true, 'depth starts with fewer decorations');
+  assert.equal(gov.scale, 1, 'the resolution has not stepped down');
+
+  let t = 0;
+  const run = (work, duration) => {
+    for (const end = t + duration; t < end; t += 16) {
+      gov.setDepthView(true);   // observing the same mode each frame must not restart recovery
+      gov.frame(work, t, 16);
+    }
+    return gov.trim;
+  };
+  assert.equal(run(5, TRIM_OFF_HOLD / 2), true);
+  assert.equal(run(13, 1000), true, 'work rose above the threshold for restoring detail');
+  assert.equal(run(5, TRIM_OFF_HOLD / 2 + 500), true, 'quiet time before the busy frames does not count');
+  assert.equal(run(5, TRIM_OFF_HOLD), false, 'sustained quiet brings back the decorations');
+  assert.equal(gov.scale, 1);
+  assert.equal(gov.setDepthView(true), false, 'staying in depth view leaves recovered detail alone');
+  gov.setDepthView(false);
+  assert.equal(gov.setDepthView(true), true, 'entering depth view again starts trimmed');
+});
+
 test('adaptive resolution steps down after trim and restores sharpness before the extras', () => {
   const gov = new FxGovernor();
   let t = 0;
