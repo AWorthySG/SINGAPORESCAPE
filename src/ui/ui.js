@@ -143,10 +143,10 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
-import { SETTING_NOTES, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { SETTING_NOTES, GRAPHICS_PRESET_NAMES, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
-import { keepDepth } from '../render/depthview.js';
+import { depthRequested, keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
 import { applyAccessibility, playCloseGhost, inlineIcon, setText, setHidden, setStyle } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
@@ -1354,6 +1354,7 @@ export class UI {
     if (view === 'passives') this._renderClassPassives();
     if (view === 'inventory' && this._invStale) this.renderInventory();   // likewise
     if (view === 'story') this.renderStoryPanel?.();  // (storyui.js) likewise
+    if (view === 'settings') this._refreshDisplaySettings?.();
     // The skills list carries a name + description per row, so it gets more room.
     document.getElementById('sidepanel')?.classList.toggle('wide', view === 'skills');
     this.winMem?.panelShown(tab, view, previousScroll);   // restore after the new content has a height
@@ -4530,25 +4531,34 @@ export class UI {
 
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
-    // Low graphics is flat by design (no depth view): the chip says so.
+    // Low graphics draws flat and keeps the selected camera angle for later.
     let angleRow = null, depthRow = null;
-    cycle('Graphics', () => (this.game.lowFx ? 'Low (faster, flat view)' : 'High'), () => {
-      this.game.lowFx = !this.game.lowFx;
-      try { localStorage.setItem('singaporescape:gfx', this.game.lowFx ? 'low' : 'high'); } catch {}
+    const depthEnabled = () => this.game.depthView !== false;
+    cycle('Graphics', () => GRAPHICS_PRESET_NAMES[graphicsPreset(this.game)], () => {
+      const game = this.game;
+      const preset = { high: 'performance', performance: 'low', low: 'high' }[graphicsPreset(game)];
+      game.lowFx = preset === 'low';
+      game.performanceDepth = preset === 'performance';
+      if (game.performanceDepth) {
+        if (!depthEnabled()) { game.depthView = true; game.saveSoon = true; }
+        game.depthPaused = false;
+      }
+      try { localStorage.setItem('singaporescape:gfx', preset); } catch {}
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
-      depthRow?.refresh(); angleRow?.refresh();
+      this._refreshDisplaySettings?.();
     });
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
-    depthRow = row('Depth view', () => this.game.depthView !== false && !this.game.depthPaused, () => {
-      if (this.game.depthView !== false && this.game.depthPaused) keepDepth(this.game);
+    depthRow = row('Depth view', () => depthEnabled() && !this.game.depthPaused, () => {
+      const game = this.game;
+      if (depthEnabled() && game.depthPaused) keepDepth(game);
       else {
-        this.game.depthView = this.game.depthView === false;
-        if (this.game.depthView) keepDepth(this.game);
+        game.depthView = !depthEnabled();
+        if (game.depthView) keepDepth(game);
       }
-      this.game.saveSoon = true;
-      if (this.game.depthView && this.game.lowFx) this.game.msg('Depth view shows with Graphics on High.', 'system');
+      game.saveSoon = true;
+      if (game.depthView && game.lowFx) game.msg('Choose High or Performance 2.5D to use Depth view.', 'system');
       angleRow?.refresh();
     });
     {
@@ -4556,11 +4566,10 @@ export class UI {
       depthRow.refresh = () => {
         plain();
         const g = this.game;
-        lbl.textContent = g.depthView === false ? 'Depth view'
+        lbl.textContent = !depthEnabled() ? 'Depth view'
           : g.lowFx ? 'Depth view (flat on Low graphics)'
             : g.depthPaused ? 'Depth view (paused to keep things smooth)' : 'Depth view';
       };
-      depthRow.refresh();
     }
     // How far the depth view's camera leans back (render/projection.js): three
     // choices side by side, the current one lit; faded while Depth view is off.
@@ -4584,9 +4593,10 @@ export class UI {
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       }
-      angleRow.classList.toggle('off', this.game.depthView === false);
+      angleRow.classList.toggle('off', !depthRequested(this.game));
     };
-    angleRow.refresh();
+    this._refreshDisplaySettings = () => { depthRow.refresh(); angleRow.refresh(); p.setBanner?.refresh(); };
+    this._refreshDisplaySettings();
     row('Minimal HUD', () => !!this.game.minimalHud, () => {
       this.game.minimalHud = !this.game.minimalHud;
       this.game.saveSoon = true;
@@ -5629,11 +5639,12 @@ export class UI {
   openWayfinding(obj) {
     const sign = wayfindingInfo(this.game.world, obj);
     if (!sign) return;
+    const type = obj.def.type;
+    if (type === 'ferry' && obj.destination) this.game.previewFerry?.(obj);
     this.openModal(sign.title, (body) => {
       const rows = sign.rows.map(({ name, bearing, kind }) => '<li class="wayfinding-row">'
         + (kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '')
         + `<span><b>${escapeHtml(name)}</b>${bearing ? `<small>${bearing}</small>` : ''}</span></li>`).join('');
-      const type = obj.def.type;
       const action = type === 'ferry' ? 'Board ferry' : type === 'transport' ? 'MRT destinations' : '';
       body.innerHTML = `<ul class="wayfinding-list">${rows}</ul>`
         + (action ? `<button class="wm-go wayfinding-go" type="button">${action}</button>` : '');
@@ -5658,6 +5669,7 @@ export class UI {
           const warm = () => this.game.previewMrt(st);
           row.addEventListener('pointerenter', warm);
           row.addEventListener('pointerdown', warm);
+          row.addEventListener('focus', warm);
           row.addEventListener('click', () => this.game.travelTo(st.id));
         }
         list.appendChild(row);

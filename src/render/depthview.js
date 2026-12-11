@@ -37,11 +37,18 @@ const GROUND_RES = 0.85, GROUND_RES_TRIM = 0.7;   // (the second while frames ru
 // past this many screens of it, the canvas's resolution drops to keep its
 // pixel count (and the cost of painting it) about the same.
 const GROUND_SCREENS = 2.4;
+// Performance reduces the transparent effects layer before its WebGL upload.
+const GROUND_FX_RES = 0.68;
+const GROUND_FX_PIXELS = 900_000;
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
 const SIL_MAX = 112;       // px: outlines are baked at most this tall (they are soft anyway)
 const SIL_PAD = 8;         // px of blur margin round a baked outline
 const ART_AHEAD = 12 * TILE;   // world px: a landmark's picture is asked for this far ahead of its shadow reaching the screen
+
+export function depthRequested(game) {
+  return !!game && !game.lowFx && game.depthView !== false;
+}
 
 /** The tilt the view should have now: 0 (flat) when the setting is off, in
  *  low graphics or without a screen to draw on; else the camera angle's
@@ -50,7 +57,7 @@ const ART_AHEAD = 12 * TILE;   // world px: a landmark's picture is asked for th
  *  same at every angle (added, not multiplied), so the deeper angles don't
  *  swing further in a fight. */
 export function depthTarget(game, cam = game?.camera, canDraw = typeof document !== 'undefined') {
-  if (!game || !canDraw || game.depthView === false || game.lowFx || game.depthPaused) return 0;
+  if (!canDraw || !depthRequested(game) || game.depthPaused) return 0;
   const base = angleTilt(game.cameraAngle);
   if (game.reduceMotion) return base;
   const lean = Math.max(0, Math.min(LEAN_MAX, ((cam?.zoomMul || 1) - 1) * LEAN_K));
@@ -123,6 +130,10 @@ export class DepthGuard {
     this._px = p ? p.x : null; this._py = p ? p.y : null; this._zone = zone; this._intro = intro;
     if (dt > HITCH_MS) return null;   // a hitch (a picture arriving, a bake): no verdict from it
     if (this.grace > 0) { this.grace -= dt; return null; }
+    if (!depthRequested(game)) {
+      this.slowMs = 0; this.avg = 0; this.quickMs = 0; this.flatAvg = 0;
+      return null;
+    }
     if (game.depthPaused) return this._whilePaused(game, dt);
     if (!tilted || game.depthKeep) { this.slowMs = 0; this.avg = 0; return null; }
     this.avg = this.avg ? this.avg * 0.95 + dt * 0.05 : dt;
@@ -228,14 +239,18 @@ export class DepthView {
    *  is returned scaled and clipped to the visible trapezoid, filled with
    *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
    *  when there is no 2D context. */
-  begin(pj, D, bg, trim = false) {
+  begin(pj, D, bg, trim = false, performanceDepth = false) {
     if (!this.ok) return null;
     if (!this.buf) {
       try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
       if (!this.g) { this.ok = false; return null; }
     }
-    const screens = pj.fw * pj.fh / Math.max(1, pj.vw * pj.vh);
-    const G = this.G = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
+    const area = Math.max(1, pj.fw * pj.fh);
+    const screens = area / Math.max(1, pj.vw * pj.vh);
+    const baseScale = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
+    const G = this.G = performanceDepth && bg === null
+      ? Math.min(baseScale * GROUND_FX_RES, Math.sqrt(GROUND_FX_PIXELS / area))
+      : baseScale;
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
     if (this.buf.width !== w || this.buf.height !== h) { this.buf.width = w; this.buf.height = h; }
     const g = this.g;

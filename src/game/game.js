@@ -347,6 +347,8 @@ const UPDATE_RADIUS = 48;
 const NEAR_SLACK = 8;
 // ...and that list is made afresh at least this often (ticks), whatever happens.
 const AROUND_REFRESH_TICKS = 10;
+const AUTO_ROUTE_PROBES_PER_FRAME = 1;
+const AUTO_TARGET_ROUTE_LIMIT = 4;
 const SPLAT_MERGE_MS = 200;   // hits on one foe this close together share one damage number (crits merge with crits)
 const SPLAT_MAX_PER = 3;      // damage numbers shown at once over one foe (more fold into the newest)
 // Tiny hits (a sliver of the target's life, like poison and burn ticks or a
@@ -1307,6 +1309,10 @@ export class Game {
 
   // ---------------- Frame update (called from RAF) ----------------
   update(dt) {
+    // Ticks and on-kill retargeting share the same search budget for this frame.
+    this._autoRouteBudget = AUTO_ROUTE_PROBES_PER_FRAME;
+    const retryAutoPick = this._autoPickRetry;
+    this._autoPickRetry = null;
     if (this.playerRoot > 0 && this.player.path?.length) this.player.path = [];   // rooted: no walking off
     this._driveMovement();
     // Hit-stop: on big hits and kills, animation all but freezes for a few
@@ -1338,6 +1344,8 @@ export class Game {
     }
     this._combatBeat(0);
     if (this._autoRetarget) { this._autoRetarget = false; if (this.autoBattle && this.player.alive) this._autoRun(() => this._autoBattleTick()); }
+    else if (!guard && retryAutoPick) this._resumeAutoPick(retryAutoPick);
+    this._autoRouteBudget = null;
     this._holdAttack();
 
     // The camera follows a little ahead of you (and toward a boss making its entrance).
@@ -2415,7 +2423,7 @@ export class Game {
     if (cue && result !== false) this.bus.emit('sfx', cue);
   }
 
-  _tickAttack(a) {
+  _tickAttack(a, approach) {
     const p = this.player;
     const npc = a.npc;
     if (!npc || !npc.alive) { p.stop(); p.clearAction(); return; }
@@ -2433,7 +2441,7 @@ export class Game {
       const stillInReach = chebyshev(end.x, end.y, npc.x, npc.y) <= range;
       if (p.isMoving && a.lastNpcTile && !pathUnsafe && (sameTile || stillInReach)) return;
       const cfg = this.pathCfg(), opts = { range, maxNodes: 4000 };
-      let path = this._plannedWalk(npc, range) ?? findPath(cfg, from, npc, opts);
+      let path = this._plannedWalk(npc, range) ?? approach ?? findPath(cfg, from, npc, opts);
       a.waitingForHazard = false;
       if (avoid && (unsafe(from) || path.some(unsafe))) {
         // If the only way into reach crosses a pending strike, hold the safe
@@ -6476,6 +6484,8 @@ export class Game {
   toggleAutoBattle(on = !this.autoBattle) {
     this.autoBattle = !!on;
     this._autoSkip.clear();
+    this._autoPickRetry = null;
+    this._autoRoutes = null;
     this._autoLast = null;
     this.autoNextFoe = null;
     if (this.autoBattle) this._autoRetarget = true;   // start at once, not on the next tick
@@ -6493,10 +6503,10 @@ export class Game {
   // Runs each world tick while auto battle is on: keep yourself fed, counter a
   // telegraphed blow, use your skills, and pick the next fight.
   _autoBattleTick() {
+    this._autoPickRetry = null;
     const p = this.player;
     if (!this.autoBattle || !p.alive || this._driving) return;
     const bossTrip = this._followingBossTrip();
-    const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     // 0. Out of ammunition: stop rather than walking at targets it can't hit.
     const mode = this.combatMode();
     const wpnNoAmmo = !!getItem(this.equipment.get('weapon') || 'coins').equip?.noAmmo;   // pistols and shurikens
@@ -6590,50 +6600,13 @@ export class Game {
       // A boss mechanic: interrupt its cast, turn on its healers (bossmech.js).
       const heal = mechAutoFight(this, tgt, f);
       if (heal) { this._autoFight = null; this._autoLast = heal; this.attackNpc(heal); return; }
-      // In the Endless Gate, a monster striking the shrine draws you off one that
-      // isn't (one fighting you near the shrine is fought out: you're defending it).
-      if (!bossTrip && this.waves.active && this.tickCount % 3 === 0 && !this.waves.besieging(tgt) && !tgt.mech
-        && (tgt.target !== p || this.waves.shrineDist(p) > Math.max(4, this.attackRange())) && this.nearbyNpcs().some((n) => this.waves.besieging(n))) {
-        const up = this._autoPickTarget();
-        if (up && up !== tgt && this.waves.besieging(up)) { this._autoFight = null; this._autoLast = up; this.attackNpc(up); return; }
-      }
-      // "Bosses & champions first" holds mid-fight too: when one you'd take on
-      // turns up within reach of an ordinary fight, switch to it (checked every
-      // few ticks, and only when one is actually near).
-      // (One already half beaten in reach is finished first: dropping it for the
-      // champion beside it only left it to chase you through that fight.)
-      if (!bossTrip && !normalFirst && this.autoCfg.priority !== false && !tgt.def.boss && !tgt.champion && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
-        && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && (n.def.boss || n.champion)
-          && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(12, this.attackRange() + 2))) {
-        const up = this._autoPickTarget();
-        if (up && up !== tgt && (up.def.boss || up.champion) && chebyshev(p.x, p.y, up.x, up.y) <= Math.max(12, this.attackRange() + 2)) {
-          this._autoFight = null; this._autoLast = up; this.attackNpc(up); return;
-        }
-      }
-      // Still chasing a target that isn't fighting back while something else is
-      // already hitting you from within reach: turn and deal with that first.
-      // (A boss or champion picked first is only left for one that must be
-      // answered: the same call the pick makes, see autoflow.js, so the two
-      // never flip-flop.)
-      if (!bossTrip && !inRange && tgt.target !== p) {
-        const chosen = !normalFirst && this.autoCfg.priority !== false && (tgt.def.boss || tgt.champion);
-        const att = this.nearbyNpcs().find((n) => n !== tgt && n.alive && n.attackable && !n.ally && n.target === p
-          && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(1, this.attackRange()) && (!chosen || mustAnswer(this, n)));
-        if (att) { this._autoFight = null; this._autoLast = att; this.attackNpc(att); return; }
-      }
-      // When a normal target wanders off, check for an eligible foe in reach.
-      if (!bossTrip && !inRange && !tgt.def.boss && !tgt.champion && !this.waves.active && this.tickCount % 2 === 0) {
-        const up = this._autoPickTarget();
-        if (up && up !== tgt && chebyshev(p.x, p.y, up.x, up.y) <= this.attackRange()) {
-          this._autoFight = null; this._autoLast = up; this.attackNpc(up); return;
-        }
-      }
+      if (!bossTrip && this._autoSwitchFight(tgt)) return;
       // Casters always throw the strongest spell they can afford.
       // Casters on 'Auto' get the element that suits the target; a chosen element is kept.
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
       // 2-3. Use defensive and offensive skills (see _autoSkills).
       this._autoSkills(tgt);
-      if (!bossTrip) lineUpNext(this, tgt);   // the foe to turn to when this one falls (autoflow.js)
+      if (!bossTrip && !this._autoPickRetry) this._autoLineUp(tgt);
       return;
     }
     // 4. Find the next fight. A monster well below your level is only fought
@@ -6645,11 +6618,7 @@ export class Game {
     // you, and never wanders off to "monsters of your level" or to bosses.
     // In the Endless Gate: fight the wave, and nothing else. There is no way out
     // on foot, so no trips to quests, bosses or monsters of your level elsewhere.
-    if (this.waves.active) {
-      const t = this._autoPickTarget();
-      if (t) { this._autoLast = t; this._autoIdleSaid = false; this.attackNpc(t); }
-      return;
-    }
+    if (this.waves.active) return this._engageAutoPick();
     if (this.autoQuest && !this._autoQuestFight) {
       const att = this.nearbyNpcs().find((n) => n.alive && n.attackable && !n.ally && n.target === p
         && chebyshev(p.x, p.y, n.x, n.y) <= Math.max(2, this.attackRange() + 1));
@@ -6668,7 +6637,66 @@ export class Game {
       if (this._autoAbility((ab) => ab.kind === 'heal')) return;
       if (this.currentAbilities().some((ab) => ab.kind === 'heal' && this.abilityUnlocked(ab))) return;   // wait for it
     }
+    this._engageAutoPick();
+  }
+
+  _autoSwitchFight(tgt) {
+    const p = this.player;
+    const range = this.attackRange();
+    const distance = (n) => chebyshev(p.x, p.y, n.x, n.y);
+    const inRange = distance(tgt) <= range;
+    const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
+    const elite = (n) => n.def.boss || n.champion;
+    const eliteReach = Math.max(12, range + 2);
+    const eliteFirst = !normalFirst && this.autoCfg.priority !== false;
+    const switchTo = (n, picked = true) => {
+      this._autoFight = null;
+      this._autoLast = n;
+      if (picked) this._attackAutoPick(n);
+      else this.attackNpc(n);
+      return true;
+    };
+    // An active siege draws you to the shrine unless you are already fighting
+    // one of its attackers or interrupting a boss mechanic.
+    if (this.waves.active && this.tickCount % 3 === 0 && !this.waves.besieging(tgt) && !tgt.mech
+      && (tgt.target !== p || this.waves.shrineDist(p) > Math.max(4, range)) && this.nearbyNpcs().some((n) => this.waves.besieging(n))) {
+      const up = this._autoPickTarget();
+      if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
+      if (up && up !== tgt && this.waves.besieging(up)) return switchTo(up);
+    }
+    // Bosses and champions can interrupt a normal fight, unless the current
+    // foe is already in reach and half beaten.
+    if (eliteFirst && !elite(tgt) && !tgt.mechHealer && this.tickCount % 3 === 0 && !finishFirst(tgt, inRange)
+      && this.nearbyNpcs().some((n) => n !== tgt && n.alive && n.attackable && elite(n) && distance(n) <= eliteReach)) {
+      const up = this._autoPickTarget();
+      if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
+      if (up && up !== tgt && elite(up) && distance(up) <= eliteReach) return switchTo(up);
+    }
+    // Answer an attacker that's already hitting you before chasing another.
+    if (!inRange && tgt.target !== p) {
+      const chosen = eliteFirst && elite(tgt);
+      const att = this.nearbyNpcs().find((n) => n !== tgt && n.alive && n.attackable && !n.ally && n.target === p
+        && distance(n) <= Math.max(1, range) && (!chosen || mustAnswer(this, n)));
+      if (att) return switchTo(att, false);
+    }
+    if (!inRange && !elite(tgt) && !this.waves.active && this.tickCount % 2 === 0) {
+      const up = this._autoPickTarget();
+      if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
+      if (up && up !== tgt && distance(up) <= range) return switchTo(up);
+    }
+    return false;
+  }
+
+  _engageAutoPick() {
+    const p = this.player;
+    const waves = this.waves.active;
     let target = this._autoPickTarget();
+    if (this._autoPickPending) { this._deferAutoPick(); return; }
+    if (waves) {
+      if (target) { this._autoLast = target; this._autoIdleSaid = false; this._attackAutoPick(target); }
+      return;
+    }
+    const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     this.autoNextFoe = null;   // (the pick has had it: see NEXT_STICK)
     // On a trip to a boss: only stop for the boss, a champion or something
     // attacking you, not every monster along the way.
@@ -6692,11 +6720,47 @@ export class Game {
         : !this.autoQuest && this.autoCfg.priority !== 'only' && this._autoHeadToLevel()) return;   // (auto quest's boss trips find their own way; "only" doesn't wander to ordinary monsters)
       this._autoHeadNext = this.tickCount + 10;   // no route found: look again in a few seconds, not every tick
     }
-    if (target) { this._autoLast = target; this._autoIdleSaid = false; this.attackNpc(target); }
+    if (target) { this._autoLast = target; this._autoIdleSaid = false; this._attackAutoPick(target); }
     else if (!this._autoIdleSaid) {
       this._autoIdleSaid = true;
       this.msg(this.autoCfg.priority === 'only' ? 'Auto battle: no champions or bosses you can take on nearby. It waits here and picks up when one appears.'
         : 'Auto battle: nothing to fight nearby. Walk somewhere wilder and it will pick up again.', 'system');
+    }
+  }
+
+  _autoLineUp(target) {
+    const next = this.autoNextFoe;
+    this._autoPickPending = false;
+    lineUpNext(this, target);
+    if (this._autoPickPending) {
+      this.autoNextFoe = next?.alive && next !== target ? next : null;
+      this._autoNextAt = this.tickCount;
+      this._deferAutoPick(target, true);
+    }
+  }
+
+  _deferAutoPick(target = null, lineUp = false) {
+    const p = this.player;
+    this._autoPickRetry = { action: p.action, path: p.path, selection: this.worldSelection,
+      zone: this.currentZoneName, waves: this.waves.active, weapon: this.equipment.get('weapon'), target, lineUp };
+  }
+
+  _resumeAutoPick(retry) {
+    const p = this.player;
+    if (!this.autoBattle || !p.alive || this._driving || this._dodging || this.playerStun > 0 || this.playerRoot > 0
+      || p.action !== retry.action || p.path !== retry.path || this.worldSelection !== retry.selection
+      || this.currentZoneName !== retry.zone || this.waves.active !== retry.waves
+      || this.equipment.get('weapon') !== retry.weapon || this._followingBossTrip()) return;
+    const { target, lineUp } = retry;
+    if (target) {
+      if (target.alive && (!this.autoQuest || target.target === p || this._questWants(target))) {
+        this._autoRun(() => {
+          if (lineUp) this._autoLineUp(target);
+          else if (!this._autoSwitchFight(target) && !this._autoPickRetry) this._autoLineUp(target);
+        });
+      }
+    } else if (!this.routeInfo()?.manualTravel && (retry.waves || !this.autoQuest || this._autoQuestFight)) {
+      this._autoRun(() => this._engageAutoPick());
     }
   }
 
@@ -7222,6 +7286,8 @@ export class Game {
   // 40 tiles for a monster near your level, never straying into the Wilderness
   // from safe ground.
   _autoPickTarget() {
+    this._autoPickPending = false;
+    this._autoPickedRoute = null;
     // Nothing a fight-time estimate reads changes while a pick weighs its
     // candidates, so each monster's is worked out once per pick (see
     // _autoFightTimes): weighing a dozen champions asked for every attacker's
@@ -7343,27 +7409,89 @@ export class Game {
     favourAttackersInReach(this, cands, range);
     // With normal monsters first, try idle elites only after ordinary monsters
     // and incoming attackers. A shorter walk to an elite can't beat that order.
+    const origin = this.playerTile();
+    const reach = Math.max(1, range);
+    const tried = [];
+    const finished = (target, path) => {
+      for (const n of tried) this._autoSkip.set(n.entityId, this.tickCount + 40);
+      if (path) this._autoPickedRoute = { target, path, origin, range, x: target.x, y: target.y };
+      return target;
+    };
     for (const candidates of normalFirst ? [cands, eliteCands] : [cands]) {
-      let best = null, bestScore = Infinity;
+      let best = null, bestPath = null, bestScore = Infinity, bestOrder = Infinity;
       for (const c of candidates) if (c.n === this.autoNextFoe) c.score -= NEXT_STICK;
       candidates.sort((a, b) => a.score - b.score);
-      // Check the best few routes and temporarily skip those we couldn't reach.
-      const routeLimit = 4;
-      const reach = Math.max(1, range);
-      for (const { n, score, tier } of candidates.slice(0, routeLimit)) {
+      const limit = Math.min(AUTO_TARGET_ROUTE_LIMIT, candidates.length);
+      const wins = (score, order) => score < bestScore || (score === bestScore && order < bestOrder);
+      // In-range candidates need no route. Use them to rule out walks that
+      // cannot win, even if every step of the walk went toward the target.
+      for (let i = 0; i < limit; i++) {
+        const { n, score } = candidates[i];
         if (chebyshev(p.x, p.y, n.x, n.y) <= reach) {
-          if (score < bestScore) { bestScore = score; best = n; }
+          best = n; bestScore = score; bestOrder = i;
+          break;
+        }
+      }
+      let pendingScore = Infinity, pendingOrder = Infinity;
+      for (let i = 0; i < limit; i++) {
+        const { n, tier } = candidates[i];
+        if (chebyshev(p.x, p.y, n.x, n.y) <= reach) continue;
+        const rank = tier - (n === this.autoNextFoe ? NEXT_STICK : 0);
+        const lower = Math.max(0, chebyshev(origin.x, origin.y, n.x, n.y) - reach) + rank;
+        if (!wins(lower, i)) continue;
+        const path = this._probeAutoRoute(origin, n, reach);
+        if (!path) {
+          if (lower < pendingScore) { pendingScore = lower; pendingOrder = i; }
           continue;
         }
-        const route = findPath(this.pathCfg(), this.playerTile(), n, { range: reach, maxNodes: 8000 });
-        if (!route.length) { this._autoSkip.set(n.entityId, this.tickCount + 40); continue; }
-        const real = route.length + tier - (n === this.autoNextFoe ? NEXT_STICK : 0);
-        if (real < bestScore) { bestScore = real; best = n; }
+        if (!path.length) { tried.push(n); continue; }
+        const real = path.length + rank;
+        if (wins(real, i)) { best = n; bestPath = path; bestScore = real; bestOrder = i; }
+      }
+      if (pendingOrder !== Infinity && wins(pendingScore, pendingOrder)) {
+        this._autoPickPending = true;
+        return null;
       }
       // If a group has untested foes, check them on the next pick before falling back.
-      if (best || candidates.length > routeLimit) return best;
+      if (best || candidates.length > limit) return finished(best, bestPath);
     }
-    return null;
+    return finished(null);
+  }
+
+  _probeAutoRoute(origin, npc, range) {
+    const cfg = this.pathCfg();
+    const opts = { range, maxNodes: 8000 };
+    if (this._autoRouteBudget == null) return findPath(cfg, origin, npc, opts);
+    const world = this.world;
+    const grid = cfg.grid, edges = cfg.edges, tide = world.tidalRoute?.open;
+    const p = this.player;
+    // A later frame may finish the comparison using the probes already run
+    // from this tile, as long as neither the player action nor the walls changed.
+    let cache = this._autoRoutes;
+    if (!cache || cache.x !== origin.x || cache.y !== origin.y || cache.range !== range
+      || cache.cfg !== cfg || cache.world !== world || cache.grid !== grid || cache.edges !== edges
+      || cache.walls !== world._objRev || cache.tide !== tide || cache.blocker !== world.isBlocked
+      || cache.action !== p.action || cache.walk !== p.path || cache.zone !== this.currentZoneName) {
+      cache = this._autoRoutes = { ...origin, range, cfg, world, grid, edges, tide, walls: world._objRev,
+        blocker: world.isBlocked, action: p.action, walk: p.path, zone: this.currentZoneName, routes: new Map() };
+    }
+    const known = cache.routes.get(npc);
+    if (known && known.x === npc.x && known.y === npc.y) return known.path;
+    if (this._autoRouteBudget === 0) return null;
+    this._autoRouteBudget--;
+    const path = findPath(cfg, origin, npc, opts);
+    if (cache.routes.size >= 32) cache.routes.delete(cache.routes.keys().next().value);
+    cache.routes.set(npc, { x: npc.x, y: npc.y, path });
+    return path;
+  }
+
+  _attackAutoPick(target) {
+    const plan = this._autoPickedRoute;
+    this._autoPickedRoute = null;
+    const at = this.playerTile();
+    const valid = plan?.target === target && plan.x === target.x && plan.y === target.y
+      && plan.origin.x === at.x && plan.origin.y === at.y && this.attackRange() === plan.range;
+    return this.attackNpc(target, { approach: valid ? plan.path : undefined });
   }
 
   /** Joystick / WASD: the held direction as an analogue vector (screen axes). */
@@ -7499,7 +7627,7 @@ export class Game {
     return !!ok;
   }
 
-  attackNpc(npc, { swingNow = true } = {}) {
+  attackNpc(npc, { swingNow = true, approach } = {}) {
     if (!this.player.alive || !npc?.alive || !npc.attackable) { this.msg("You can't attack that."); return false; }
     if (this._followingBossTrip()) {
       // A one-hit encounter can finish before the tracker sees an attack target.
@@ -7509,7 +7637,7 @@ export class Game {
     const p = this.player;
     p.attackCooldown = Math.max(0, p.attackCooldown);
     p.setAction({ type: 'attack', npc });
-    this._tickAttack(p.action);   // walk only as far as weapon reach
+    this._tickAttack(p.action, approach);   // walk only as far as weapon reach
     if (p.action?.npc !== npc) return false;
     const queued = this.queuedAbility;
     const armedTarget = this._queuedAbilityArm?.target;
@@ -9228,6 +9356,12 @@ export class Game {
     this.bus.emit('warm-mrt', canPreview ? this._nearestFree(station.x, station.y) : null);
   }
 
+  previewFerry(landing) {
+    const destination = landing?.destination;
+    const canPreview = landing?.def?.type === 'ferry' && destination && this.player.alive;
+    this.bus.emit('warm-ferry', canPreview ? this._nearestFree(destination.x, destination.y) : null);
+  }
+
   _nearestFree(x, y) {
     if (this.world.inBounds(x, y) && !this.world.isBlocked(x, y)) return { x, y };
     for (let r = 1; r <= 5; r++) {
@@ -9256,6 +9390,7 @@ export class Game {
     const p = this.player;
     p.stopNow(); p.clearAction();
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
+    this.bus.emit('travel-arrived');
     this.spawnSparkle(this.player, '#8fd6ff', 14);
     this.msg(`You take the MRT to ${st.name}.`, 'system');
     this.bus.emit('sfx', 'travel:mrt');
@@ -9268,9 +9403,11 @@ export class Game {
     if (!this.player.alive || !landing?.destination || chebyshev(this.player.x, this.player.y, landing.x, landing.y) > 1) return false;
     const tile = this._nearestFree(landing.destination.x, landing.destination.y);
     if (!tile) { this.msg('This ferry landing is closed.'); return false; }
+    this.bus.emit('warm-ferry', tile);
     const p = this.player;
     p.stopNow(); p.clearAction();
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
+    this.bus.emit('travel-arrived');
     this.msg(`You take the ferry to ${landing.destination.name}.`, 'system');
     this.bus.emit('sfx', 'travel:ferry');
     this.updateRegion();

@@ -5,7 +5,22 @@ import { GROUND_CHUNK, buildGroundChunk } from './island-mesh.js';
 const CHUNK_PX = GROUND_CHUNK * TILE;
 const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
 const CHUNK_CACHE_CAP = 48;
+const WARM_CHUNK_CAP = 24;
+const WARM_CHUNK_RADIUS = 4;
 const FLOATS_PER_VERTEX = 6;
+
+function groundChunkBounds(world, ox, oy, width, height, out) {
+  out.x0 = Math.max(0, Math.floor((ox - TILE) / CHUNK_PX));
+  out.y0 = Math.max(0, Math.floor((oy - TILE) / CHUNK_PX));
+  out.x1 = Math.min(Math.ceil(world.width / GROUND_CHUNK) - 1, Math.floor((ox + width + TILE) / CHUNK_PX));
+  out.y1 = Math.min(Math.ceil(world.height / GROUND_CHUNK) - 1, Math.floor((oy + height + MAX_LIFT + TILE) / CHUNK_PX));
+  return out;
+}
+
+function arrivalOrigin(centre, flatCentre, view, span) {
+  const origin = centre - flatCentre;
+  return span > view ? Math.max(0, Math.min(span - view, origin)) : origin;
+}
 
 // projection.js works in screen pixels. Its scale is 1 / q, so give the GPU
 // q as the clip-space w and undo the divide in x and y before clipping. Nearer
@@ -181,6 +196,7 @@ export class IslandGround {
       this.world = world;
       this.terrain = world.terrain;
       this.relief = world.relief;
+      this._warmJob = null;
     }
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(ground.program);
@@ -191,10 +207,8 @@ export class IslandGround {
     gl.uniform1f(ground.DepthRange, pj.fh + MAX_LIFT + 2 * CHUNK_PX);
     gl.enableVertexAttribArray(ground.Position);
     gl.enableVertexAttribArray(ground.Colour);
-    const x0 = Math.max(0, Math.floor((ox - TILE) / CHUNK_PX));
-    const y0 = Math.max(0, Math.floor((oy - TILE) / CHUNK_PX));
-    const x1 = Math.min(Math.ceil(world.width / GROUND_CHUNK) - 1, Math.floor((ox + pj.fw + TILE) / CHUNK_PX));
-    const y1 = Math.min(Math.ceil(world.height / GROUND_CHUNK) - 1, Math.floor((oy + pj.fh + MAX_LIFT + TILE) / CHUNK_PX));
+    const { x0, y0, x1, y1 } = groundChunkBounds(world, ox, oy, pj.fw, pj.fh, this._groundBounds ||= {});
+    this._visibleChunks = Math.max(0, x1 - x0 + 1) * Math.max(0, y1 - y0 + 1);
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
         const chunk = this._chunk(world, cx, cy);
@@ -219,25 +233,38 @@ export class IslandGround {
     }
   }
 
-  /** Build one missing GPU chunk at a known destination after the current
-   * frame has drawn. The closest chunk helps even when the journey is short. */
-  warm(world, tile, vw, vh) {
-    if (!tile || !this.gl || this.gl.isContextLost() || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) return;
+  /** Spend one frame's spare time on the closest missing chunk of an arrival
+   * view. Use the same projection, edge clamp and relief margin as the draw. */
+  warm(world, tile, pj) {
+    if (!tile || !pj?.fw || !pj.fh || !world.inBounds(tile.x, tile.y) || !this.gl || this.gl.isContextLost()
+        || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) return false;
+    const limit = Math.min(WARM_CHUNK_CAP, CHUNK_CACHE_CAP - this._visibleChunks);
+    if (limit <= 0) return false;
+    const px = (tile.x + 0.5) * TILE, py = (tile.y + 0.5) * TILE;
+    const ox = arrivalOrigin(px, pj.fcx, pj.fw, world.width * TILE);
+    const oy = arrivalOrigin(py, pj.fcy, pj.fh, world.height * TILE);
     const tx = Math.floor(tile.x / GROUND_CHUNK), ty = Math.floor(tile.y / GROUND_CHUNK);
-    const rx = Math.min(2, Math.ceil(vw / (2 * CHUNK_PX))), ry = Math.min(2, Math.ceil(vh / CHUNK_PX));
-    const maxX = Math.ceil(world.width / GROUND_CHUNK), maxY = Math.ceil(world.height / GROUND_CHUNK);
-    for (let distance = 0; distance <= rx + ry; distance++) {
-      for (let dy = -ry; dy <= ry; dy++) {
-        for (let dx = -rx; dx <= rx; dx++) {
-          if (Math.abs(dx) + Math.abs(dy) !== distance) continue;
-          const cx = tx + dx, cy = ty + dy;
-          if (cx < 0 || cy < 0 || cx >= maxX || cy >= maxY || this.chunks.has(`${cx},${cy}`)) continue;
-          this._chunk(world, cx, cy);
-          this._prune();
-          return;
+    const { x0, y0, x1, y1 } = groundChunkBounds(world, ox, oy, pj.fw, pj.fh, this._warmBounds ||= {});
+    let job = this._warmJob;
+    if (!job || job.tx !== tx || job.ty !== ty || job.x0 !== x0 || job.y0 !== y0 || job.x1 !== x1 || job.y1 !== y1) {
+      const candidates = [];
+      for (let cy = Math.max(y0, ty - WARM_CHUNK_RADIUS); cy <= Math.min(y1, ty + WARM_CHUNK_RADIUS); cy++) {
+        for (let cx = Math.max(x0, tx - WARM_CHUNK_RADIUS); cx <= Math.min(x1, tx + WARM_CHUNK_RADIUS); cx++) {
+          candidates.push({ cx, cy, key: `${cx},${cy}`, distance: Math.abs(cx - tx) + Math.abs(cy - ty) });
         }
       }
+      candidates.sort((a, b) => a.distance - b.distance);
+      this._warmJob = job = { tx, ty, x0, y0, x1, y1, candidates };
     }
+    for (let i = 0; i < Math.min(limit, job.candidates.length); i++) {
+      const next = job.candidates[i];
+      if (!this.chunks.has(next.key)) {
+        this._chunk(world, next.cx, next.cy);
+        this._prune();
+        return true;
+      }
+    }
+    return false;
   }
 
   _drawOverlay(pj, D, H, canvas, G) {

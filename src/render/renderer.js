@@ -120,6 +120,7 @@ import { bakeBudget } from './governor.js';
 const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt: '#d08a3a' };
 const GROUND_NODE_RINGS = new Set(['rock', 'dive', 'dig']);
 const TRIM_PARTICLE_LIMIT = 36;    // keep the latest sparks and dust when busy
+const PERFORMANCE_PARTICLE_LIMIT = 24;
 // The pill over your head while a boss's signature move holds you: [words, colour].
 const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
 const ROOTED_STATUS = ['Rooted', '#6a4a2a'], STUNNED_STATUS = ['Stunned', '#7a5a9a'];
@@ -169,7 +170,7 @@ function strokeAccent(ctx, accent, width, alpha) {
 const TERRAIN_CHUNK = 32;
 const TERRAIN_CHUNK_CAP = 24;
 const WARM_ROUTE_TILES = 24, WARM_ROUTE_STRIDE = 8;
-const WARM_MRT_MS = 6000;
+const WARM_TRAVEL_MS = 6000;
 
 /** A few views along the next walking leg, in the order the player will see them. */
 export function routeWarmPoints(path, out = []) {
@@ -261,7 +262,12 @@ export class Renderer {
       if (worked?.id !== 'serve' || !worked.target) return;
       this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: gameNow() + SERVE_RELEASE_MS };
     });
-    game.bus?.on('warm-mrt', (tile) => { this._mrtWarm = tile ? { ...tile, until: gameNow() + WARM_MRT_MS } : null; });
+    const preview = (kind, tile) => {
+      if (tile) this._travelPreview = { ...tile, kind, until: gameNow() + WARM_TRAVEL_MS };
+      else if (this._travelPreview?.kind === kind) this._travelPreview = null;
+    };
+    game.bus?.on('warm-mrt', (tile) => preview('mrt', tile));
+    game.bus?.on('warm-ferry', (tile) => preview('ferry', tile));
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -386,7 +392,7 @@ export class Renderer {
     // WebGL supplies terrain in the depth view. The existing ground effects
     // still paint in flat coordinates on a transparent layer above it.
     let island = !!(pj && this.island.ready);
-    const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim) : null;
+    const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
     island &&= !!ground;
@@ -421,7 +427,7 @@ export class Renderer {
         if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite, waterDrop);
         // Brushstrokes, foam and water plants stay above the reflections.
         const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater, waterDrop);
-        if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy - waterDrop, vw, vh, timeMs, stillWater, !foamDone);
+        if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy - waterDrop, vw, vh, timeMs, stillWater, !foamDone, trim);
       }
     } else {
       this._drawTerrain(x0, y0, x1, y1, ox, oy, stillWater ? 0 : timeMs);
@@ -946,13 +952,12 @@ export class Renderer {
     this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
-    if (island && !trim && performance.now() - frameStart < 12) {
-      const action = game.player.action;
-      const ferry = action?.type === 'ferry' && action.obj?.destination;
-      const next = this._warmMrtTile() || ferry || this._lookAhead()[0];
-      if (next) this.island.warm(W, next, vw, vh);
+    const destination = this._warmTravelTile();
+    if (island && performance.now() - frameStart < 12) {
+      const next = destination || (!trim && this._lookAhead()[0]);
+      if (next) this.island.warm(W, next, pj);
     }
-    this._warmRouteArt(vw, vh, frameStart);
+    this._warmRouteArt(vw, vh, frameStart, destination);
   }
 
   // Fold the region light, sky and weather into one inexpensive flat wash.
@@ -1777,13 +1782,17 @@ export class Renderer {
     const particles = game.particles;
     if (!particles?.length) return;
     const pj = this._pj;
+    const width = this._vw || game.camera.viewW, height = this._vh || game.camera.viewH;
     // Ambient dust and extra sparks can crowd the frame. Combat impacts,
     // projectile cues and status effects are drawn in their own passes.
-    const first = game.fxTrim && !game.lowFx ? Math.max(0, particles.length - TRIM_PARTICLE_LIMIT) : 0;
+    const limit = game.performanceDepth ? PERFORMANCE_PARTICLE_LIMIT : game.fxTrim && !game.lowFx ? TRIM_PARTICLE_LIMIT : particles.length;
+    const first = Math.max(0, particles.length - limit);
     for (let i = first; i < particles.length; i++) {
       const p = particles[i];
       if (p._showAt > this._now) continue;   // waiting for the weapon to land
-      if (pj) applyRow(ctx, pj, p.y - oy);
+      const x = p.x - ox, y = p.y - oy, margin = 16 + p.size * 4;
+      if (x < -margin || y < -margin || x > width + margin || y > height + margin) continue;
+      if (pj) applyRow(ctx, pj, y);
       const a = Math.max(0, Math.min(1, p.life / p.maxLife));
       ctx.globalAlpha = a;
       if (p.add) ctx.globalCompositeOperation = 'lighter';
@@ -1792,7 +1801,7 @@ export class Renderer {
       const art = p.art && (p.art.startsWith('dust') ? fxTinted(`particle-${p.art}`, p.color) : fxImage(`particle-${p.art}`));
       if (art) {
         if (p.add) ctx.globalCompositeOperation = 'source-over';   // the sticker carries its own glow
-        ctx.save(); ctx.translate(p.x - ox, p.y - oy);
+        ctx.save(); ctx.translate(x, y);
         if (p.shape === 'leaf') {
           // Tumbling: turn with the spin and squash one axis to fake a flip.
           ctx.rotate(p.rot || 0);
@@ -1806,7 +1815,7 @@ export class Renderer {
         continue;
       }
       if (p.shape === 'ore-chip') {
-        ctx.save(); ctx.translate(p.x - ox, p.y - oy); ctx.rotate(p.rot);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot);
         const s = p.size;
         ctx.beginPath(); ctx.moveTo(-s, .4 * s); ctx.lineTo(-.36 * s, -.86 * s);
         ctx.lineTo(.86 * s, -.52 * s); ctx.lineTo(.55 * s, .82 * s); ctx.closePath();
@@ -1816,14 +1825,14 @@ export class Renderer {
         ctx.restore();
       } else if (p.shape === 'confetti' || p.shape === 'leaf') {
         // Flat pieces that tumble: squash one axis with the spin to fake a flip.
-        ctx.save(); ctx.translate(p.x - ox, p.y - oy); ctx.rotate(p.rot || 0);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot || 0);
         ctx.scale(1, Math.abs(Math.cos((p.rot || 0) * 1.7)) * 0.8 + 0.2);
         if (p.shape === 'leaf') { ctx.beginPath(); ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.7, 0, 0, Math.PI * 2); ctx.fill(); }
         else ctx.fillRect(-p.size, -p.size * 0.6, p.size * 2, p.size * 1.2);
         ctx.restore();
       } else {
         ctx.beginPath();
-        ctx.arc(p.x - ox, p.y - oy, p.size, 0, Math.PI * 2);
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
         ctx.fill();
       }
       if (p.add) ctx.globalCompositeOperation = 'source-over';
@@ -2054,40 +2063,59 @@ export class Renderer {
     const end = performance.now() + (game.lowFx || game.fxTrim ? 3 : 5);
     for (const cv of vis) if (cv.fxJob && !this._polishChunk(cv, end - performance.now())) return;
     if (performance.now() >= end) return;
-    const warm = (cx, cy) => {
-      if (cx < 0 || cy < 0 || cx > maxCx || cy > maxCy) return false;
-      const cv = this.terrainCanvas.chunks.get(`${cx},${cy}`);
-      if (cv && !cv.fxJob) return false;
-      const next = cv || this._chunk(cx, cy, true);
-      if (next) this._polishChunk(next, end - performance.now());
-      return true;   // at most one background chunk per frame
-    };
-    const around = ({ x, y }) => {
-      const px = (x + 0.5) * TILE, py = (y + 0.5) * TILE;
-      if (warm(Math.floor(px / span), Math.floor(py / span))) return true;
-      for (let cy = Math.floor((py - vh / 2) / span); cy <= Math.floor((py + vh / 2) / span); cy++) {
-        for (let cx = Math.floor((px - vw / 2) / span); cx <= Math.floor((px + vw / 2) / span); cx++) {
-          if (warm(cx, cy)) return true;
-        }
-      }
-      return false;
-    };
-    const destination = this._warmMrtTile();
-    if (destination && around(destination)) return;
-    for (const point of this._lookAhead()) if (around(point)) return;
+    const destination = this._warmTravelTile();
+    if (destination && this._warmCanvasAround(destination, vw, vh, end)) return;
+    for (const point of this._lookAhead()) if (this._warmCanvasAround(point, vw, vh, end)) return;
     // With no new terrain along the route, prepare the usual surrounding ring.
     for (let cy = c0y - 1; cy <= c1y + 1; cy++) {
       for (let cx = c0x - 1; cx <= c1x + 1; cx++) {
-        if (warm(cx, cy)) return;
+        if (this._warmCanvasChunk(cx, cy, end)) return;
       }
     }
   }
 
-  _warmMrtTile() {
-    if (!this._mrtWarm) return null;
-    if (this._mrtWarm.until > gameNow()) return this._mrtWarm;
-    this._mrtWarm = null;
+  _warmCanvasChunk(cx, cy, end) {
+    const { width, height } = this.game.world;
+    if (!this.terrainCanvas || cx < 0 || cy < 0 || cx * TERRAIN_CHUNK >= width || cy * TERRAIN_CHUNK >= height) return false;
+    const cached = this.terrainCanvas.chunks.get(`${cx},${cy}`);
+    if (cached && !cached.fxJob) return false;
+    const next = cached || this._chunk(cx, cy, true);
+    if (next) this._polishChunk(next, end - performance.now());
+    return true;
+  }
+
+  _warmCanvasAround(point, vw, vh, end) {
+    const span = TERRAIN_CHUNK * TILE;
+    const px = (point.x + 0.5) * TILE, py = (point.y + 0.5) * TILE;
+    if (this._warmCanvasChunk(Math.floor(px / span), Math.floor(py / span), end)) return true;
+    for (let cy = Math.floor((py - vh / 2) / span); cy <= Math.floor((py + vh / 2) / span); cy++) {
+      for (let cx = Math.floor((px - vw / 2) / span); cx <= Math.floor((px + vw / 2) / span); cx++) {
+        if (this._warmCanvasChunk(cx, cy, end)) return true;
+      }
+    }
+    return false;
+  }
+
+  _warmTravelTile() {
+    const { player } = this.game;
+    const ferry = player.action?.type === 'ferry' && player.action.obj?.destination;
+    if (ferry) return this.game._nearestFree(ferry.x, ferry.y);
+    if (this._travelPreview?.until > gameNow()) return this._travelPreview;
+    this._travelPreview = null;
     return null;
+  }
+
+  /** Quiet travel menus can prepare a destination without repainting the world. */
+  warmTravelPreview() {
+    const destination = this._warmTravelTile();
+    if (!destination) return;
+    const { world, camera } = this.game;
+    const pj = this._pj;
+    const vw = pj?.fw ?? camera.viewW, vh = pj?.fh ?? camera.viewH;
+    const start = performance.now();
+    if (this._islandFrame && pj) this.island.warm(world, destination, pj);
+    else this._warmCanvasAround(destination, vw, vh, start + 2);
+    this._warmRouteArt(vw, vh, start, destination);
   }
 
   _lookAhead() {
@@ -2097,11 +2125,11 @@ export class Renderer {
 
   /** Load a few painted bodies and objects per frame, through their draw caches.
    *  Inspect a bounded slice of the world population when previewing a far stop. */
-  _warmRouteArt(vw, vh, frameStart) {
+  _warmRouteArt(vw, vh, frameStart, destination) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
     if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || performance.now() - frameStart > (trim ? 20 : 12)) return;
-    const destination = this._warmMrtTile(), points = this._lookAhead();
+    const points = destination ? [] : this._lookAhead();
     const point = destination || points[1] || points[0];
     if (!point) { this._routeArt = null; return; }
     const snap = destination ? 1 : 4;

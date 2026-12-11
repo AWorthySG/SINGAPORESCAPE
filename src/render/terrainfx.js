@@ -1005,6 +1005,9 @@ function drawDetail(g, id) {
 // ---------------- The baker ----------------
 
 const DETAIL_SCALE = 2;   // details are drawn at twice size and shrunk, for smooth edges
+const REDUCED_WATER_DETAILS = 36;
+const PERFORMANCE_REFLECTIONS = { landmarks: 6, props: 2, bosses: 3 };
+const TRIMMED_REFLECTIONS = { landmarks: 3, props: 0, bosses: 1 };
 
 // Foam is tracked in blocks of FOAM_CELL x FOAM_CELL tiles, so the water layer
 // copies the few blocks along a shore instead of the whole 1024px chunk.
@@ -1379,19 +1382,28 @@ export class TerrainFx {
   /**
    * Draw the water's per-frame extras for the visible chunks (each chunk
    * canvas carries its `fx` from bake()): the lapping foam, then lily pads and
-   * reeds bobbing gently. Then reflections, unless graphics are low.
+   * reeds. A reduced frame uses a bounded set of still plants.
    * `foam` false leaves the foam out (the renderer's water layer carries it).
    */
-  drawWater(ctx, chunks, ox, oy, vw, vh, timeMs, low, foam = true) {
-    if (foam) this.drawFoam(ctx, chunks, ox, oy, vw, vh, timeMs, low);
+  drawWater(ctx, chunks, ox, oy, vw, vh, timeMs, low, foam = true, reduced = false) {
+    const still = low || reduced;
+    if (foam) this.drawFoam(ctx, chunks, ox, oy, vw, vh, timeMs, still);
+    let left = REDUCED_WATER_DETAILS;
     for (const ch of chunks) {
       const fx = ch && ch.fx;
       if (!fx || !fx.water.length) continue;
       for (const d of fx.water) {
         const x = d.px - ox, y = d.py - oy;
         if (x < -20 || y < -24 || x > vw + 20 || y > vh + 24) continue;
-        const swell = low ? 0 : Math.sin(timeMs * 0.0018 - d.px * 0.04 - d.py * 0.06);
-        const drift = low ? 0 : Math.sin(timeMs * 0.0026 + d.ph);
+        if (reduced) {
+          // Use the same subset as the camera moves, with a ceiling even on wide views.
+          if (d.ph % 2 >= 1) continue;
+          this._stamp(ctx, d, x, y);
+          if (--left === 0) return;
+          continue;
+        }
+        const swell = still ? 0 : Math.sin(timeMs * 0.0018 - d.px * 0.04 - d.py * 0.06);
+        const drift = still ? 0 : Math.sin(timeMs * 0.0026 + d.ph);
         if (d.id === 'reed') {
           const lean = drift * 0.055 + swell * 0.042;
           if (lean) {
@@ -1447,15 +1459,22 @@ export class TerrainFx {
    * clipped to the water tiles. Skipped in low graphics.
    */
   drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null, heroSprite = null, waterDrop = 0) {
-    if (game.lowFx || game.fxTrim || !ctx.clip) return;   // also left out while frames run slow (governor.js)
+    const reduced = !!game.performanceDepth;
+    if (game.lowFx || (game.fxTrim && !reduced) || !ctx.clip) return;
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
+    const rippleTime = reduced ? 0 : surfaceTime;
+    const limits = game.fxTrim ? TRIMMED_REFLECTIONS : PERFORMANCE_REFLECTIONS;
+    let landmarks = limits.landmarks, props = limits.props;
     const waterOy = oy - waterDrop;
     for (const ch of chunks) {
       const fx = ch && ch.fx;
       if (!fx || !fx.refl.length) continue;
+      if (reduced && (fx.x + fx.w <= ox || fx.x >= ox + vw || fx.y + fx.h <= waterOy || fx.y >= waterOy + vh)) continue;
       for (const r of fx.refl) {
         const { o, width, tiles } = r;
+        const landmark = o.def.footprint || o.def.type === 'transport';
+        if (reduced && !(landmark ? landmarks : props)) continue;
         if (o.depleted || w.objectAt(o.x, o.y) !== o) continue;
         const cx = (o.x + width / 2) * TILE - ox, cy = (o.y + 0.5) * TILE - oy;
         const margin = width * TILE * 0.7 + TILE;
@@ -1465,33 +1484,23 @@ export class TerrainFx {
         ctx.save();
         this._clipWater(ctx, tiles, ox, waterOy);
         ctx.globalAlpha *= 0.52;
-        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot + waterDrop, surfaceTime, o.x * 0.83 + o.y * 0.16);
+        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot + waterDrop, rippleTime, o.x * 0.83 + o.y * 0.16);
         ctx.restore();
+        if (reduced) {
+          if (landmark) landmarks--;
+          else props--;
+          if (!landmarks && !props) break;
+        }
       }
+      if (reduced && !landmarks && !props) break;
     }
-    // Characters: the hero and anyone nearby standing on the bank.
-    const people = [];
-    if (game.player && game.player.alive) people.push(game.player);
-    const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
-    // (Those well off screen are ruled out by their tiles first: a busy region
-    // has over a thousand nearby, and each turn of the loop below costs memory,
-    // as does renderCenter. A body is drawn between its tile and the next, and
-    // the margin is wider than the check below, so nothing in view is lost.)
-    const m = 80 + TILE;
-    for (const n of npcs) {
-      if (!n.alive) continue;
-      if (Math.max(n.x, n.tx) * TILE + TILE / 2 - ox < -m || Math.min(n.x, n.tx) * TILE + TILE / 2 - ox > vw + m
-        || Math.max(n.y, n.ty) * TILE + TILE / 2 - oy < -m || Math.min(n.y, n.ty) * TILE + TILE / 2 - oy > vh + m) continue;
-      people.push(n);
-    }
-    for (const p of people) {
+    const reflectPerson = (p, hero) => {
       const c = p.renderCenter();
-      const hero = p === game.player;
       const off = hero ? p.renderOffset?.() : null;
       const cx = c.x - ox + (off?.x || 0), cy = c.y - oy + (off?.y || 0);
-      if (cx < -40 || cx > vw + 40 || cy < -40 || cy > vh + 80) continue;
+      if (cx < -40 || cx > vw + 40 || cy < -40 || cy > vh + 80) return false;
       const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round((c.y + (c.lift || 0)) / TILE - 0.5));
-      if (!tiles.length) continue;
+      if (!tiles.length) return false;
       const sc = (p.def && p.def.scale) || 1;
       let reflection = null;
       if (hero) {
@@ -1501,7 +1510,7 @@ export class TerrainFx {
         reflection = { ...sprite, entity: null, anim: anim && { ...anim, low: true,
           fish: anim.fish && { ...anim.fish }, kite: anim.kite && { ...anim.kite } } };
       }
-      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, surfaceTime, p.x, () => {
+      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, rippleTime, p.x, () => {
         if (reflection) {
           drawPlayer(ctx, cx, cy - 2, reflection);
         } else {
@@ -1510,6 +1519,21 @@ export class TerrainFx {
             fieldTint: p.def.fieldTint, low: true });
         }
       });
+      return true;
+    };
+    const player = game.player;
+    if (player?.alive) reflectPerson(player, true);
+    const target = reduced ? player?.target : null;
+    if (target?.alive && target !== player) reflectPerson(target, false);
+    let bosses = limits.bosses;
+    // In performance mode ordinary actors get no second render on the bank.
+    // For all modes, rule out off-screen tiles before allocating a render pose.
+    const m = 80 + TILE;
+    for (const n of game.nearbyNpcs?.() || []) {
+      if (!n.alive || (reduced && (n === target || !n.def?.boss))) continue;
+      if (Math.max(n.x, n.tx) * TILE + TILE / 2 - ox < -m || Math.min(n.x, n.tx) * TILE + TILE / 2 - ox > vw + m
+        || Math.max(n.y, n.ty) * TILE + TILE / 2 - oy < -m || Math.min(n.y, n.ty) * TILE + TILE / 2 - oy > vh + m) continue;
+      if (reflectPerson(n, false) && reduced && --bosses === 0) break;
     }
   }
 
