@@ -45,10 +45,10 @@ function sectionHTML(id, title, content, { open = false, meta = '' } = {}) {
 /** The effect of +1 point on expected damage against the comparison target. */
 export function worthBoxHTML(w) {
   const rows = w.rows.map((r) => `<div class="st-row st-w${r.key === w.best ? ' best' : ''}" data-worth="${r.key}">`
-    + `<dt class="st-label">+1 ${esc(r.label)}${r.key === w.best ? ' <b class="st-best">Best</b>' : ''}</dt><dd class="st-val">${fmtWorth(r.worth)}</dd></div>`).join('');
+    + `<dt class="st-label">${esc(r.label.replace(/ %$/, ''))}${r.key === w.best ? ' <b class="st-best">Best</b>' : ''}</dt><dd class="st-val">${fmtWorth(r.worth)}</dd></div>`).join('');
   const tiers = w.tiers.map((t) => `<div class="st-part"><dt>${esc(t.tier)} (${Math.round(t.armour * 100)}%)</dt><dd>${fmtWorth(t.worth)}</dd></div>`).join('');
-  return sectionHTML('worth', 'What 1 point is worth', `
-    <p class="st-guide">Estimated damage gain for your current build.</p>
+  return sectionHTML('worth', 'What 1% of each stat is worth', `
+    <p class="st-guide">Estimated gain in damage per second for your current build when you add one percentage point to a stat.</p>
     <dl class="st-worth">${rows}</dl>
     <p class="st-note">${esc(w.why)}</p>
     <div class="st-parts"><p class="st-guide">Armour pierce against a boss your level (${Math.round(w.armour * 100)}% armour)</p><dl>${tiers}</dl></div>`);
@@ -72,13 +72,14 @@ function effectsHTML(effects) {
 /** Stats and their sources stay in native disclosures for touch and keyboard. */
 export function statsPanelHTML(sheet, open = new Set(), worth = null) {
   let html = overviewHTML(sheet);
+  if (worth) html += worthBoxHTML(worth);
   for (const section of sheet.sections) {
     if (!section.rows.length) continue;
     html += sectionHTML(section.id, section.title, section.rows.map((row) => rowHTML(row, open)).join(''), {
       open: section.rows.some((row) => open.has(row.id)),
     });
   }
-  return html + effectsHTML(sheet.effects) + (worth ? worthBoxHTML(worth) : '');
+  return html + effectsHTML(sheet.effects);
 }
 
 export function refreshStatsPanel(el, sheet, worth, previous) {
