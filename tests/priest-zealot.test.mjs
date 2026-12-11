@@ -122,18 +122,18 @@ test('Uplift: every blessing counts half as much again, a quarter of the Faith b
   g.activateAbility('uplift');
   assert.ok(near(g.prayerMult().magic, 1.525), `Mystic Lore lifted to ${g.prayerMult().magic}`);
   assert.ok(near(g.prayerPoints, g.maxPrayer() * 0.25), `Faith ${g.prayerPoints} of ${g.maxPrayer()}`);
-  assert.equal(g.buffMod('dmg'), 0.3);
+  assert.equal(g.buffMod('dmg'), 0.35);
   assert.equal(g.adrenaline, 0, 'free: adrenaline was taken out (#929), so it neither needs nor spends any');
   assert.ok(g.abilityCd.uplift > 0, 'only its cooldown holds it back');
 });
 
-test('Sanctuary: halves blows for 5 ticks, restores 12% of your life and burns back 30%', () => {
+test('Sanctuary: halves blows for 5 ticks, restores 12% of your life and burns back 35%', () => {
   const { g } = mk('priest');
   g.player.hp = Math.round(g.maxHp() / 2);
   const hp0 = g.player.hp;
   g.activateAbility('sanctuary');
   assert.equal(g.braceTicks, 5);
-  assert.equal(g.braceCounter, 0.3);
+  assert.equal(g.braceCounter, 0.35);
   assert.equal(g.player.hp, Math.min(g.maxHp(), hp0 + Math.max(1, Math.round(g.maxHp() * 0.12))));
 });
 
@@ -201,7 +201,7 @@ test('Burning Oath: 15% of the life you have, never at or under the 1% floor, an
   const hp0 = g.player.hp;
   g.activateAbility('burning_oath');
   assert.equal(g.player.hp, hp0 - Math.floor(hp0 * 0.15), 'paid 15% of its life');
-  assert.equal(g.buffMod('dmg'), 0.45);
+  assert.equal(g.buffMod('dmg'), 0.52);
   // At the floor: refused, with a word why.
   g.abilityCd = {}; g.buff = null; g.adrenaline = 100;
   g.player.hp = Math.floor(g.maxHp() * LIFE_COST_FLOOR);

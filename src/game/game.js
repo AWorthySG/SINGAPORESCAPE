@@ -69,7 +69,7 @@ import { bossTrackTick } from './bossfinder.js';
 import { agilityLapKey, recordAgilityLap, recordFishHaul } from './fieldrecords.js';
 import { gatherRaincaps, installFieldSites, syncFieldSites } from './fieldweather.js';
 import {
-  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
+  playerAttackVsNpc, npcAttackVsPlayer, OFFHAND_SHARE, rollAttack, rollGuaranteed, rollHit, hitRollMin, skillDamageBoost, activeStrikeDamage, combatXp, magicXp, killXp, DAMAGE_XP_SHARE, KILL_XP_SHARE,
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
@@ -2530,7 +2530,7 @@ export class Game {
     const boost = this._skillDamageBoost(mods, baseMax, effMax, { offGap: offMax ? offMax - hitRollMin(offMax) : 0 });
     let total = 0, raw = 0;   // raw: before crits, so each cleaved foe rolls its own
     for (let i = 0; i < mods.hits && npc.hp > 0; i++) {
-      let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
+      let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
@@ -3548,7 +3548,7 @@ export class Game {
       const effMax = Math.max(1, Math.round(baseMax * mods.dmgM));
       const boost = this._skillDamageBoost(mods, baseMax, effMax);
       for (let i = 0; i < mods.hits && t.hp > 0; i++) {
-        let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
+        let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
         if (t === npc) raw += dmg;
         const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
         this._applyPlayerHit(t, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
@@ -3671,12 +3671,13 @@ export class Game {
   /** A shortbow's fanned arrows: for each of `spreads` spreads, every foe in
    *  `fan` takes one extra arrow of SHORTBOW_FAN_SHARE of a full arrow (`fullMax`),
    *  rolling its own hit and crit, at least 1, with Ranged XP. */
-  _fanArrows(target, fan, spreads, fullMax, tint, shot, style) {
+  _fanArrows(target, fan, spreads, fullMax, tint, shot, style, mods) {
     const p = this.player, m = this.combatXpMult();
     for (let k = 0; k < spreads; k++) {
       for (const o of fan) {
         if (!o.alive || o.hp <= 0) continue;
-        const c = this._aoeCrit(this._aoeShare(Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE)), target, o));
+        const raw = Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE));
+        const c = this._aoeCrit(this._aoeShare(activeStrikeDamage(raw, mods), target, o));
         const d = Math.min(o.hp, c.dmg);
         this._projectile(o, c.critX ? '#ffd24a' : tint, shot, 0);
         this._damageFoeFromAttack(o, d);
@@ -3974,7 +3975,7 @@ export class Game {
       if (i % spread === 0) spreads++;
       if (gun) Rounds.spendRound(this, wpn.weaponType);
       this._shotAmmo = noAmmo ? null : this._loadedArrow() || this._shotAmmo;   // the arrow being drawn
-      let dmg = (mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost;
+      let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
@@ -3989,7 +3990,7 @@ export class Game {
     }
     // After the target's arrows (so its own rolls are just as before), each
     // spread loosed flings its extra arrows into the foes around it.
-    if (fan.length && spreads) this._fanArrows(npc, fan, spreads, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style);
+    if (fan.length && spreads) this._fanArrows(npc, fan, spreads, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style, mods);
     if (splashAt && raw > 0) this._fisherSplash(npc, splashAt, raw, style);
     // Dual pistols (and shurikens): the off-hand one fires its own shot, with its own power.
     let offRaw = 0;
@@ -4095,7 +4096,7 @@ export class Game {
     let dmg = mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax);
     // Chaos's Wild Surge: anywhere from half to double the roll (splash and burns too).
     if (el.chaos) dmg = Math.max(1, Math.round(dmg * (el.chaos.min + Math.random() * (el.chaos.max - el.chaos.min))));
-    dmg += this._skillDamageBoost(mods, baseMax, effMax, { chaos: el.chaos });
+    dmg = activeStrikeDamage(dmg + this._skillDamageBoost(mods, baseMax, effMax, { chaos: el.chaos }), mods);
     const raw = dmg;   // the splash rolls its own crits
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
     const weapon = this.weaponType();

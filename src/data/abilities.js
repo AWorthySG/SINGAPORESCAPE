@@ -1,4 +1,5 @@
 import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodTechniqueId } from './neighbourhoodProfessions.js';
+import { ACTIVE_SKILL_DAMAGE_MULT } from '../config.js';
 // Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
 // which once paid for them, was taken out in December 2026: skills are free
 // apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
@@ -105,7 +106,8 @@ export const LIFE_COST_FLOOR = 0.01;
 // The Ranger's skills are all damage buffs (see the Ranger's entries below):
 // Focused Draw's and Steady Aim's +damage, Camouflage's armour pierce (in %)
 // and Deadeye's +damage on top of sure crits.
-export const RANGER_BUFF = { draw: 0.15, aim: 0.4, pierce: 18, deadeye: 0.45 };
+export const RANGER_BUFF = { draw: 0.17, aim: 0.46, pierce: 21, deadeye: 0.52 };
+export const ACTIVE_STRIKE_NOTE = `Hits gain ${Math.round((ACTIVE_SKILL_DAMAGE_MULT - 1) * 100)}% damage after the roll.`;
 // Tiers: Z basic attack, X threshold skill, C basic utility, B ultimate.
 // The listed modifier is per hit. The combat damage floor applies after it,
 // so the full skill beats the best basic roll before crits and passive procs.
@@ -118,18 +120,18 @@ const B = { key: 'B', cost: ULTIMATE_COST, cd: 24, kind: 'attack', unlock: 45, t
 export const ABILITIES = [
   // ---- Melee (swords, scimitars, maces, axes…) ----
   { ...Z, id: 'power_strike', name: 'Power Strike', icon: '💥', mode: 'melee', dmgMul: 1.8, guaranteed: true, desc: 'A heavy blow (~1.8x damage).' },
-  { ...BF, id: 'battle_cry', name: 'Battle Cry', icon: '📣', mode: 'melee', buff: { dmg: 0.35 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'A rousing cry and a heavy blow (~1.73x) at once: +35% damage for 9s.' },
+  { ...BF, id: 'battle_cry', name: 'Battle Cry', icon: '📣', mode: 'melee', buff: { dmg: 0.4 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'A rousing cry and a heavy blow (~1.73x) at once: +40% damage for 9s.' },
   // ---- Ranged (bows) ----
   { ...Z, id: 'snapshot', name: 'Snapshot', icon: '🏹', mode: 'ranged', hits: 2, dmgMul: 0.9, desc: 'Your next shot looses two arrows at once (~0.9x each).' },
   { ...BF, id: 'focus', name: 'Focus', icon: '🧘', mode: 'ranged', buff: { haste: 60 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Steady breathing and a heavy shot (~1.73x) at once: +60% attack speed for 9s.' },
   // ---- Magic (staves) ----
   { ...Z, id: 'arcane_surge', name: 'Arcane Surge', icon: '✨', mode: 'magic', dmgMul: 1.8, guaranteed: true, desc: 'Your next spell surges: heavy, ~1.8x damage.' },
-  { ...BF, id: 'mana_flow', name: 'Mana Flow', icon: '💠', mode: 'magic', buff: { dmg: 0.35 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Mana surges through you and out in a heavy blast (~1.73x) at once: +35% spell damage for 9s.' },
+  { ...BF, id: 'mana_flow', name: 'Mana Flow', icon: '💠', mode: 'magic', buff: { dmg: 0.4 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Mana surges through you and out in a heavy blast (~1.73x) at once: +40% spell damage for 9s.' },
   // ---- Dance (whips) ----
   { ...Z, id: 'crack', name: 'Chain Crack', icon: '💫', mode: 'dance', cd: 3, dmgMul: 1.56, guaranteed: true, stun: 1, chain: 3, desc: 'A crack (~1.56x) that ricochets through up to 3 more monsters, stunning every one.' },
-  { ...BF, id: 'tempo', name: 'Tempo', icon: '🎶', mode: 'dance', buff: { haste: 60, dmg: 0.2 }, rhythm: 5, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Find the beat with a heavy lash (~1.61x) at once: full Rhythm, +60% attack speed and +20% damage for 9s.' },
+  { ...BF, id: 'tempo', name: 'Tempo', icon: '🎶', mode: 'dance', buff: { haste: 60, dmg: 0.23 }, rhythm: 5, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Find the beat with a heavy lash (~1.61x) at once: full Rhythm, +60% attack speed and +23% damage for 9s.' },
   // ---- Shared ----
-  { ...C, id: 'brace', name: 'Brace', icon: '🛡️', cd: 6, kind: 'guard', guardTicks: 4, reduce: 0.5, counter: 0.45, desc: 'Halve incoming damage for 4 ticks and strike back 45% of every blow — counter heavy blows.' },
+  { ...C, id: 'brace', name: 'Brace', icon: '🛡️', cd: 6, kind: 'guard', guardTicks: 4, reduce: 0.5, counter: 0.52, desc: 'Halve incoming damage for 4 ticks and strike back 52% of every blow — counter heavy blows.' },
   { id: 'second_wind', name: 'Second Wind', key: 'V', icon: '💚', cost: 0, cd: 60, kind: 'heal', tier: 'basic',
     unlock: 1, healFrac: 0.3, desc: 'Recover 30% of your life in an instant.' },
   // ---- Ultimates ----
@@ -166,8 +168,8 @@ const CLASS_ABILITIES = [
   { ...B, id: 'assassinate', cls: 'rogue', mode: 'melee', name: 'Assassinate', icon: '☠️', hits: 3, dmgMul: 1.31, guaranteed: true, crit: true, execute: 1, bleed: 0.06, desc: 'Ultimate: three critical stabs (~1.31x each), doubled on a foe under 35% life, that leave it bleeding.' },
   // Swordsman: swords. The all-rounder: builds when struck, counters, parries.
   { ...Z, id: 'riposte', cls: 'swordsman', mode: 'melee', name: 'Riposte', icon: '⚔️', dmgMul: 1.68, guaranteed: true, guard: 2, desc: 'A counter-cut (~1.68x) that leaves you braced for 2 ticks.' },
-  { ...BF, id: 'battle_focus', cls: 'swordsman', mode: 'melee', name: 'Battle Focus', icon: '🎯', buff: { dmg: 0.35, reduce: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Steady your blade and cut (~1.73x) at once: +35% damage and 20% less damage taken for 9s.' },
-  { ...C, id: 'parry', cls: 'swordsman', mode: 'melee', name: 'Parry', icon: '🤺', cd: 9, kind: 'guard', guardTicks: 4, build: 10, counter: 0.6, desc: 'Turn blows aside: halve damage for 4 ticks and cut back 60% of every blow.' },
+  { ...BF, id: 'battle_focus', cls: 'swordsman', mode: 'melee', name: 'Battle Focus', icon: '🎯', buff: { dmg: 0.4, reduce: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Steady your blade and cut (~1.73x) at once: +40% damage and 20% less damage taken for 9s.' },
+  { ...C, id: 'parry', cls: 'swordsman', mode: 'melee', name: 'Parry', icon: '🤺', cd: 9, kind: 'guard', guardTicks: 4, build: 10, counter: 0.69, desc: 'Turn blows aside: halve damage for 4 ticks and cut back 69% of every blow.' },
   { ...B, id: 'heroic_strike', cls: 'swordsman', mode: 'melee', name: 'Heroic Strike', icon: '🦸', dmgMul: 4, guaranteed: true, cleave: 2, desc: 'Ultimate: a heavy hero\'s blow (~4x) that cleaves twice as wide.' },
   // Corsair: dual scimitars. Many quick hits, each building a little.
   { ...Z, id: 'cutlass_flurry', cls: 'corsair', mode: 'melee', name: 'Cutlass Flurry', icon: '🏴‍☠️', build: 8, hits: 3, dmgMul: 0.72, desc: 'Three lightning slashes from both blades (~0.72x each).' },
@@ -176,32 +178,32 @@ const CLASS_ABILITIES = [
   { ...B, id: 'broadside', cls: 'corsair', mode: 'melee', name: 'Broadside', icon: '💣', hits: 6, dmgMul: 0.81, guaranteed: true, stun: 1, desc: 'Ultimate: six heavy slashes (~0.81x each), a full broadside that leaves the foe reeling.' },
   // Paladin: maces. Holy sustain: builds when struck, heals as it smites.
   { ...Z, id: 'smite', cls: 'paladin', mode: 'melee', name: 'Smite', icon: '✝️', dmgMul: 1.68, guaranteed: true, lifesteal: 0.2, desc: 'A holy blow (~1.68x) that heals a fifth of the damage.' },
-  { ...BF, id: 'holy_aura', cls: 'paladin', mode: 'melee', name: 'Holy Aura', icon: '😇', buff: { lifesteal: 0.15, reduce: 0.25, thorns: 0.38, dmg: 0.1 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.2 }, desc: 'A radiant smite (~1.73x) and a holy glow: +10% damage, heal 15% of the damage you deal, take 25% less and burn back 38% of every blow for 9s.' },
+  { ...BF, id: 'holy_aura', cls: 'paladin', mode: 'melee', name: 'Holy Aura', icon: '😇', buff: { lifesteal: 0.15, reduce: 0.25, thorns: 0.44, dmg: 0.12 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.2 }, desc: 'A radiant smite (~1.73x) and a holy glow: +12% damage, heal 15% of the damage you deal, take 25% less and burn back 44% of every blow for 9s.' },
   { ...C, id: 'lay_on_hands', cls: 'paladin', mode: 'melee', name: 'Lay on Hands', icon: '🙌', cd: 30, kind: 'heal', healFrac: 0.3, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Heal yourself for 30% of your life; your next blow is blessed (~1.61x).' },
   { ...B, id: 'divine_hammer', cls: 'paladin', mode: 'melee', name: 'Divine Hammer', icon: '🔨', dmgMul: 4, guaranteed: true, lifesteal: 0.5, stun: 2, desc: 'Ultimate: a heavy heavenly strike (~4x) that stuns and heals half of it.' },
   // Knight: longswords. The wall: builds most when struck.
   { ...Z, id: 'lance_thrust', cls: 'knight', mode: 'melee', name: 'Lance Thrust', icon: '🛡️', dmgMul: 1.68, guaranteed: true, desc: 'A heavy thrust (~1.68x) through a gap in their guard.' },
-  { ...BF, id: 'shield_wall', cls: 'knight', mode: 'melee', name: 'Shield Wall', icon: '🛡️', buff: { reduce: 0.4, dmg: 0.2, thorns: 0.5 }, strike: { dmgMul: 1.5, guaranteed: true, stun: 2 }, desc: 'Shield-bash (~1.5x, stuns) and raise your guard: take 40% less damage, deal 20% more and strike back 50% of every blow for 9s.' },
-  { ...C, id: 'hold_fast', cls: 'knight', mode: 'melee', name: 'Hold Fast', icon: '🏰', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.45, desc: 'Plant your feet: halve damage for 6 ticks and strike back 45% of every blow.' },
+  { ...BF, id: 'shield_wall', cls: 'knight', mode: 'melee', name: 'Shield Wall', icon: '🛡️', buff: { reduce: 0.4, dmg: 0.23, thorns: 0.58 }, strike: { dmgMul: 1.5, guaranteed: true, stun: 2 }, desc: 'Shield-bash (~1.5x, stuns) and raise your guard: take 40% less damage, deal 23% more and strike back 58% of every blow for 9s.' },
+  { ...C, id: 'hold_fast', cls: 'knight', mode: 'melee', name: 'Hold Fast', icon: '🏰', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.52, desc: 'Plant your feet: halve damage for 6 ticks and strike back 52% of every blow.' },
   { ...B, id: 'dragonbane', cls: 'knight', mode: 'melee', name: 'Dragonbane', icon: '🐉', dmgMul: 4.38, guaranteed: true, sunder: 0.15, desc: 'Ultimate: a heavy knightly blow (~4.38x) fit to fell a dragon, cracking its armour (+15% damage taken for 6s).' },
   // Berserker: battleaxes. Rage: builds faster when hurt and on every kill.
   { ...Z, id: 'axe_cleave', cls: 'berserker', mode: 'melee', name: 'Great Cleave', icon: '🪓', dmgMul: 1.56, cleave: 2, bleed: 0.05, desc: 'A huge chop (~1.56x) that cleaves twice as hard into the pack and leaves the foe bleeding.' },
-  { ...BF, id: 'berserk_rage', cls: 'berserker', mode: 'melee', name: 'Berserk Rage', icon: '😡', buff: { dmg: 0.45, haste: 40 }, strike: { hits: 2, dmgMul: 0.81, cleave: 2 }, desc: 'Lose yourself in rage with a frenzied double chop (~0.81x each, cleaving) at once: +45% damage and +40% attack speed for 9s.' },
-  { ...C, id: 'blood_frenzy', cls: 'berserker', mode: 'melee', name: 'Blood Frenzy', icon: '🩸', kind: 'buff', ticks: 8, buff: { lifesteal: 0.25, dmg: 0.3 }, desc: 'Drink deep: heal 25% of the damage you deal and +30% damage for 5s.' },
+  { ...BF, id: 'berserk_rage', cls: 'berserker', mode: 'melee', name: 'Berserk Rage', icon: '😡', buff: { dmg: 0.52, haste: 40 }, strike: { hits: 2, dmgMul: 0.81, cleave: 2 }, desc: 'Lose yourself in rage with a frenzied double chop (~0.81x each, cleaving) at once: +52% damage and +40% attack speed for 9s.' },
+  { ...C, id: 'blood_frenzy', cls: 'berserker', mode: 'melee', name: 'Blood Frenzy', icon: '🩸', kind: 'buff', ticks: 8, buff: { lifesteal: 0.25, dmg: 0.35 }, desc: 'Drink deep: heal 25% of the damage you deal and +35% damage for 5s.' },
   { ...B, id: 'rampage', cls: 'berserker', mode: 'melee', name: 'Rampage', icon: '😡', hits: 4, dmgMul: 1.19, guaranteed: true, cleave: 2, bleed: 0.06, desc: 'Ultimate: four heavy chops (~1.19x each), each cleaving twice as hard, that leave the foe bleeding.' },
   // Juggernaut: warhammers. Stuns and soaks: builds when struck.
   { ...Z, id: 'earthshaker', cls: 'juggernaut', mode: 'melee', name: 'Earthshaker', icon: '🌋', cd: 3, dmgMul: 1.56, stun: 1, cleave: 1.5, desc: 'Slam the ground (~1.56x): stuns the foe and cleaves wider.' },
-  { ...BF, id: 'iron_skin', cls: 'juggernaut', mode: 'melee', name: 'Iron Skin', icon: '🪨', buff: { reduce: 0.35, dmg: 0.25, thorns: 0.44 }, strike: { dmgMul: 1.73, guaranteed: true, stun: 2, cleave: 1.5 }, desc: 'An iron-fisted slam (~1.73x, stuns, cleaves) and skin like iron: take 35% less damage, deal 25% more and strike back 44% of every blow for 9s.' },
-  { ...C, id: 'unbreakable', cls: 'juggernaut', mode: 'melee', name: 'Unbreakable', icon: '🗿', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.45, desc: 'Nothing moves you: halve damage for 6 ticks and strike back 45% of every blow.' },
+  { ...BF, id: 'iron_skin', cls: 'juggernaut', mode: 'melee', name: 'Iron Skin', icon: '🪨', buff: { reduce: 0.35, dmg: 0.29, thorns: 0.51 }, strike: { dmgMul: 1.73, guaranteed: true, stun: 2, cleave: 1.5 }, desc: 'An iron-fisted slam (~1.73x, stuns, cleaves) and skin like iron: take 35% less damage, deal 29% more and strike back 51% of every blow for 9s.' },
+  { ...C, id: 'unbreakable', cls: 'juggernaut', mode: 'melee', name: 'Unbreakable', icon: '🗿', cd: 11, kind: 'guard', guardTicks: 6, build: 5, counter: 0.52, desc: 'Nothing moves you: halve damage for 6 ticks and strike back 52% of every blow.' },
   { ...B, id: 'cataclysm', cls: 'juggernaut', mode: 'melee', name: 'Cataclysm', icon: '💥', dmgMul: 4.63, guaranteed: true, stun: 3, cleave: 2, desc: 'Ultimate: a heavy quake (~4.63x) that stuns and cleaves twice as hard.' },
   // Gladiator: two-handed swords. Plays to the crowd: every kill builds big.
   { ...Z, id: 'arena_sweep', cls: 'gladiator', mode: 'melee', name: 'Arena Sweep', icon: '🏟️', dmgMul: 1.5, cleave: 2, desc: 'A wide sweep (~1.5x) that cleaves twice as hard.' },
-  { ...BF, id: 'crowd_roar', cls: 'gladiator', mode: 'melee', name: 'Crowd\'s Roar', icon: '🏟️', buff: { dmg: 0.35, crit: 0.15 }, strike: { dmgMul: 1.5, guaranteed: true, cleave: 2 }, desc: 'A showman\'s sweep (~1.5x, cleaving) and the crowd roars: +35% damage and +15% crit chance for 9s.' },
+  { ...BF, id: 'crowd_roar', cls: 'gladiator', mode: 'melee', name: 'Crowd\'s Roar', icon: '🏟️', buff: { dmg: 0.4, crit: 0.15 }, strike: { dmgMul: 1.5, guaranteed: true, cleave: 2 }, desc: 'A showman\'s sweep (~1.5x, cleaving) and the crowd roars: +40% damage and +15% crit chance for 9s.' },
   { ...C, id: 'victory_rush', cls: 'gladiator', mode: 'melee', name: 'Victory Rush', icon: '🏅', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Feed on the cheers: restore 20% of your life and make your next blow heavy (~1.61x).' },
   { ...B, id: 'champions_wrath', cls: 'gladiator', mode: 'melee', name: 'Champion\'s Wrath', icon: '🏆', hits: 3, dmgMul: 1.56, guaranteed: true, cleave: 2, sunder: 0.05, desc: 'Ultimate: three heavy great-sword blows (~1.56x each), cleaving twice as hard and cracking armour (+5% damage taken for 6s).' },
   // Lancer: spears. Reach and a set spear against charges.
   { ...Z, id: 'impale', cls: 'lancer', mode: 'melee', name: 'Impale', icon: '🔱', dmgMul: 1.68, guaranteed: true, bleed: 0.03, desc: 'A heavy thrust (~1.68x) that skewers them and leaves them bleeding.' },
-  { ...BF, id: 'phalanx_stance', cls: 'lancer', mode: 'melee', name: 'Phalanx Stance', icon: '🔱', buff: { dmg: 0.3, reduce: 0.25, thorns: 0.38 }, strike: { dmgMul: 1.61, guaranteed: true, stun: 1 }, desc: 'Drive your spear home (~1.61x, stuns) and plant it: +30% damage, 25% less damage taken and 38% of every blow struck back for 9s.' },
+  { ...BF, id: 'phalanx_stance', cls: 'lancer', mode: 'melee', name: 'Phalanx Stance', icon: '🔱', buff: { dmg: 0.35, reduce: 0.25, thorns: 0.44 }, strike: { dmgMul: 1.61, guaranteed: true, stun: 1 }, desc: 'Drive your spear home (~1.61x, stuns) and plant it: +35% damage, 25% less damage taken and 44% of every blow struck back for 9s.' },
   { ...C, id: 'set_spear', cls: 'lancer', mode: 'melee', name: 'Set Spear', icon: '📍', cd: 8, kind: 'attack', dmgMul: 1.25, stun: 2, build: 8, desc: 'Brace your spear against the charge (~1.25x): the foe is stunned for 2 ticks.' },
   { ...B, id: 'phalanx', cls: 'lancer', mode: 'melee', name: 'Phalanx', icon: '🛡️', hits: 4, dmgMul: 1.19, guaranteed: true, sunder: 0.1, desc: 'Ultimate: four heavy spear thrusts (~1.19x each) in a wall of steel that cracks armour (+10% damage taken for 6s).' },
   // Brawler: claws. Crit-hungry and fast.
@@ -211,26 +213,26 @@ const CLASS_ABILITIES = [
   { ...B, id: 'feral_frenzy', cls: 'brawler', mode: 'melee', name: 'Feral Frenzy', icon: '😼', hits: 8, dmgMul: 0.56, guaranteed: true, desc: 'Ultimate: eight heavy claw strikes (~0.56x each) in a blur.' },
   // Samurai: katanas. Precision: crits build, the draw-cut finishes.
   { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Draw and cut in one motion: a critical (~1.45x, then x2 or x4).' },
-  { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.2 }, strike: { dmgMul: 1.5, crit: true }, desc: 'The warrior\'s way: a critical drawing cut (~1.5x) at once, then +30% crit chance and +20% damage for 9s.' },
+  { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.23 }, strike: { dmgMul: 1.5, crit: true }, desc: 'The warrior\'s way: a critical drawing cut (~1.5x) at once, then +30% crit chance and +23% damage for 9s.' },
   { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'A breath of stillness: restore 20% of your life and make your next cut a critical (~1.25x).' },
   { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, execute: 0.5, bleed: 0.06, desc: 'Ultimate: six heavy katana cuts (~0.78x each), +50% on a foe under 35% life, that leave it bleeding.' },
   // Halberdier: halberds. Holds the line against a crowd.
   { ...Z, id: 'reaping_arc', cls: 'halberdier', mode: 'melee', name: 'Reaping Arc', icon: '🌙', dmgMul: 1.56, cleave: 2, desc: 'A long reaping swing (~1.56x) that cleaves twice as hard.' },
-  { ...BF, id: 'hold_the_line', cls: 'halberdier', mode: 'melee', name: 'Hold the Line', icon: '🚩', buff: { reduce: 0.3, dmg: 0.25, thorns: 0.38 }, strike: { dmgMul: 1.61, guaranteed: true, cleave: 2, stun: 1 }, desc: 'Sweep the front rank back (~1.61x, cleaving, stuns) and stand firm: take 30% less damage, deal 25% more and strike back 38% of every blow for 9s.' },
-  { ...C, id: 'stand_firm', cls: 'halberdier', mode: 'melee', name: 'Stand Firm', icon: '⚓', cd: 11, kind: 'guard', guardTicks: 5, build: 5, counter: 0.45, desc: 'Brace the halberd: halve damage for 5 ticks and strike back 45% of every blow.' },
+  { ...BF, id: 'hold_the_line', cls: 'halberdier', mode: 'melee', name: 'Hold the Line', icon: '🚩', buff: { reduce: 0.3, dmg: 0.29, thorns: 0.44 }, strike: { dmgMul: 1.61, guaranteed: true, cleave: 2, stun: 1 }, desc: 'Sweep the front rank back (~1.61x, cleaving, stuns) and stand firm: take 30% less damage, deal 29% more and strike back 44% of every blow for 9s.' },
+  { ...C, id: 'stand_firm', cls: 'halberdier', mode: 'melee', name: 'Stand Firm', icon: '⚓', cd: 11, kind: 'guard', guardTicks: 5, build: 5, counter: 0.52, desc: 'Brace the halberd: halve damage for 5 ticks and strike back 52% of every blow.' },
   { ...B, id: 'iron_tempest', cls: 'halberdier', mode: 'melee', name: 'Iron Tempest', icon: '🌪️', hits: 3, dmgMul: 1.44, guaranteed: true, cleave: 2, stun: 1, desc: 'Ultimate: three heavy sweeps (~1.44x each), cleaving twice as hard, that leave the foe reeling.' },
   // Monk: monk knuckles and gloves. Every blow builds Chi (monk.js); these stir it too.
   { ...Z, id: 'twin_fists', cls: 'monk', mode: 'melee', name: 'Twin Fists', icon: '👊', build: 10, hits: 2, dmgMul: 0.84, chi: 1, desc: 'A quick one-two (~0.84x each) that stirs your Chi.' },
-  { ...BF, id: 'inner_focus', cls: 'monk', mode: 'melee', name: 'Inner Focus', icon: '🧘', chi: 10, buff: { haste: 50, dmg: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Drive a palm home (~1.73x) and let your Chi overflow (a small heal) at once, then +50% attack speed and +20% damage for 9s.' },
-  { ...C, id: 'deflecting_palms', cls: 'monk', mode: 'melee', name: 'Deflecting Palms', icon: '🖐️', cd: 9, kind: 'guard', guardTicks: 4, build: 8, counter: 0.6, chi: 2, desc: 'Turn blows aside with open palms: halve damage for 4 ticks, strike back 60% of every blow and gain 2 Chi.' },
+  { ...BF, id: 'inner_focus', cls: 'monk', mode: 'melee', name: 'Inner Focus', icon: '🧘', chi: 10, buff: { haste: 50, dmg: 0.23 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Drive a palm home (~1.73x) and let your Chi overflow (a small heal) at once, then +50% attack speed and +23% damage for 9s.' },
+  { ...C, id: 'deflecting_palms', cls: 'monk', mode: 'melee', name: 'Deflecting Palms', icon: '🖐️', cd: 9, kind: 'guard', guardTicks: 4, build: 8, counter: 0.69, chi: 2, desc: 'Turn blows aside with open palms: halve damage for 4 ticks, strike back 69% of every blow and gain 2 Chi.' },
   { ...B, id: 'hundred_fists', cls: 'monk', mode: 'melee', name: 'Hundred Fists', icon: '🤜', hits: 7, dmgMul: 0.65, guaranteed: true, stun: 2, chi: 10, desc: 'Ultimate: a blur of fists, seven heavy blows (~0.65x each) that leave the foe reeling, and your Chi overflows.' },
   // Merchant: canes and A-Worthlings. Pays for skills in coins.
   // (December rework, the owner's ask: every skill a little stronger, and Pay
   // Them Off an attack buff. The Merchant's active buffs reach its A-Worthlings
   // and mercenaries too, see mercenary.js merchantMax.)
   { ...Z, id: 'golden_cane', cls: 'merchant', mode: 'ranged', name: 'Gold Rush', icon: '🪙', hits: 2, dmgMul: 1.05, lifesteal: 0.12, desc: 'Fling two fistfuls of gold at once (~1.05x each), healing 12% of the damage.' },
-  { ...BF, id: 'hire_bodyguards', cls: 'merchant', mode: 'ranged', name: 'Hire Bodyguards', icon: '🤝', summon: 3, buff: { dmg: 0.3 }, strike: { hits: 2, dmgMul: 1.05 }, desc: 'A signing bonus of coins in their face (two ~1.05x throws) at once, three A-Worthlings called in and +30% damage for 9s, for you and your whole crew.' },
-  { ...C, id: 'pay_off', cls: 'merchant', mode: 'ranged', name: 'Pay Them Off', icon: '💰', kind: 'buff', ticks: 10, buff: { dmg: 0.35, critDmg: 30, haste: 30 }, strike: { dmgMul: 1.4, stun: 2 }, desc: 'Pay the whole crew a bonus: you, your A-Worthlings and your mercenaries deal +35% damage with +30% crit damage and +30% attack speed for 6s, and your next throw (~1.4x) leaves the foe counting coins (stunned).' },
+  { ...BF, id: 'hire_bodyguards', cls: 'merchant', mode: 'ranged', name: 'Hire Bodyguards', icon: '🤝', summon: 3, buff: { dmg: 0.35 }, strike: { hits: 2, dmgMul: 1.05 }, desc: 'A signing bonus of coins in their face (two ~1.05x throws) at once, three A-Worthlings called in and +35% damage for 9s, for you and your whole crew.' },
+  { ...C, id: 'pay_off', cls: 'merchant', mode: 'ranged', name: 'Pay Them Off', icon: '💰', kind: 'buff', ticks: 10, buff: { dmg: 0.4, critDmg: 35, haste: 30 }, strike: { dmgMul: 1.4, stun: 2 }, desc: 'Pay the whole crew a bonus: you, your A-Worthlings and your mercenaries deal +40% damage with +35% crit damage and +30% attack speed for 6s, and your next throw (~1.4x) leaves the foe counting coins (stunned).' },
   // (The id stays hostile_takeover, its old name, so saves and bars keep it.)
   { ...B, id: 'hostile_takeover', cls: 'merchant', mode: 'ranged', name: 'More Money More Money', icon: '📈', dmgMul: 4.6, guaranteed: true, instant: true, summon: 4, groundAim: true, desc: 'Ultimate: make it rain where you choose (drag the button to aim, or point with the mouse and press the key): a heavy shower of coins (~4.6x) on the foe nearest that spot, and four A-Worthlings join the fight.' },
   // Archer: shortbows. Builds a little with every arrow.
@@ -253,7 +255,7 @@ const CLASS_ABILITIES = [
   { ...B, id: 'bullet_hell', cls: 'pistoler', mode: 'ranged', name: 'Bullet Hell', icon: '💥', hits: 8, dmgMul: 0.65, guaranteed: true, instant: true, desc: 'Ultimate: empty both pistols, eight heavy shots (~0.65x each) at once.' },
   // Sniper: rifles. Slow, huge rounds: each one builds a lot.
   { ...Z, id: 'deadshot', cls: 'sniper', mode: 'ranged', name: 'Deadshot', icon: '🎯', build: 15, dmgMul: 1.56, guaranteed: true, desc: 'A heavy round (~1.56x) that lands with crushing force.' },
-  { ...BF, id: 'hold_breath', cls: 'sniper', mode: 'ranged', name: 'Hold Your Breath', icon: '🫁', buff: { crit: 0.3, dmg: 0.3 }, strike: { dmgMul: 1.5, crit: true }, desc: 'Steady the scope: a critical round (~1.5x) at once, then +30% crit chance and +30% damage for 9s.' },
+  { ...BF, id: 'hold_breath', cls: 'sniper', mode: 'ranged', name: 'Hold Your Breath', icon: '🫁', buff: { crit: 0.3, dmg: 0.35 }, strike: { dmgMul: 1.5, crit: true }, desc: 'Steady the scope: a critical round (~1.5x) at once, then +30% crit chance and +35% damage for 9s.' },
   { ...C, id: 'ghillie', cls: 'sniper', mode: 'ranged', name: 'Ghillie Suit', icon: '🌾', kind: 'buff', ticks: 8, buff: { dodge: 0.4, reduce: 0.2 }, strike: { dmgMul: 1.5, guaranteed: true }, desc: 'Go to ground: +40% dodge and 20% less damage taken for 5s, and your next round from hiding lands heavy (~1.5x).' },
   { ...B, id: 'collateral', cls: 'sniper', mode: 'ranged', name: 'Collateral', icon: '💥', dmgMul: 4.5, guaranteed: true, instant: true, desc: 'Ultimate: one round (~4.5x) that punches through everything in its path.' },
   // Ninja: shurikens. Out of the shadows: crits build.
@@ -263,8 +265,8 @@ const CLASS_ABILITIES = [
   { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, instant: true, desc: 'Ultimate: seven heavy shurikens (~0.73x each) in a storm of steel.' },
   // Wizard: staves. Every spell builds a little more.
   { ...Z, id: 'elemental_bolt', cls: 'wizard', mode: 'magic', name: 'Elemental Bolt', icon: '✨', dmgMul: 1.8, guaranteed: true, desc: 'Your next spell surges: heavy, ~1.8x damage.' },
-  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.4 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Arcane power floods in and out as a heavy missile (~1.84x) at once: +40% spell damage for 9s.' },
-  { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.45 }, desc: 'A crackling shield: take 40% less damage and shock back 45% of every blow for 6s.' },
+  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Arcane power floods in and out as a heavy missile (~1.84x) at once: +46% spell damage for 9s.' },
+  { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.52 }, desc: 'A crackling shield: take 40% less damage and shock back 52% of every blow for 6s.' },
   { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Ultimate: call down a heavy meteor (~4.25x damage) that leaves the foe reeling.' },
   // Sorcerer: wands. Curses and life-drain; kills feed the dark.
   { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'A curse (~1.5x) that leaves the foe reeling.' },
@@ -273,12 +275,12 @@ const CLASS_ABILITIES = [
   { ...B, id: 'chaos_storm', cls: 'sorcerer', mode: 'magic', name: 'Chaos Storm', icon: '🌩️', dmgMul: 3.88, guaranteed: true, instant: true, crit: true, desc: 'Ultimate: an instant critical storm (~3.88x, then x2 or x4).' },
   // Priest: holy orbs. Every spell heals a little (priest.js); these heal more, shield and lift its blessings.
   { ...Z, id: 'holy_light', cls: 'priest', mode: 'magic', name: 'Holy Light', icon: '🌟', dmgMul: 1.68, guaranteed: true, lifesteal: 0.25, desc: 'A bolt of holy light (~1.68x) that heals you a quarter of its damage.' },
-  { ...BF, id: 'uplift', cls: 'priest', mode: 'magic', name: 'Uplift', icon: '✨', faith: 0.25, buff: { bless: 0.5, dmg: 0.3 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'A radiant blast (~1.73x, heals 30% of it) and a quarter of your Faith at once, then every blessing counts 50% more and spells deal +30% damage for 9s.' },
-  { ...C, id: 'sanctuary', cls: 'priest', mode: 'magic', name: 'Sanctuary', icon: '🔆', cd: 11, kind: 'guard', guardTicks: 5, build: 5, counter: 0.3, healFrac: 0.12, desc: 'A dome of light: halve damage for 5 ticks, restore 12% of your life and burn back 30% of every blow.' },
+  { ...BF, id: 'uplift', cls: 'priest', mode: 'magic', name: 'Uplift', icon: '✨', faith: 0.25, buff: { bless: 0.5, dmg: 0.35 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'A radiant blast (~1.73x, heals 30% of it) and a quarter of your Faith at once, then every blessing counts 50% more and spells deal +35% damage for 9s.' },
+  { ...C, id: 'sanctuary', cls: 'priest', mode: 'magic', name: 'Sanctuary', icon: '🔆', cd: 11, kind: 'guard', guardTicks: 5, build: 5, counter: 0.35, healFrac: 0.12, desc: 'A dome of light: halve damage for 5 ticks, restore 12% of your life and burn back 35% of every blow.' },
   { ...B, id: 'judgement', cls: 'priest', mode: 'magic', name: 'Judgement', icon: '☀️', dmgMul: 4, guaranteed: true, instant: true, lifesteal: 0.4, unholy: 0.5, desc: 'Ultimate: a pillar of light (~4x, +50% on undead, spirits and demons) that heals you 40% of it.' },
   // Zealot: a burning censer. Holy fire on every spell (zealot.js); these burn hotter, and two are paid for in life.
   { ...Z, id: 'searing_swing', cls: 'zealot', mode: 'magic', name: 'Searing Swing', icon: '⛓️', dmgMul: 1.56, guaranteed: true, holyfire: 0.05, desc: 'Swing the censer hard (~1.56x): the blow sets a fierce holy fire burning (5% of it on later hits for 5s).' },
-  { ...BF, id: 'burning_oath', cls: 'zealot', mode: 'magic', name: 'Burning Oath', icon: '❤️‍🔥', lifeCost: 0.15, buff: { dmg: 0.45, haste: 30 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Trade 15% of your life for a blazing swing (~1.84x) at once, then +45% spell damage and +30% cast speed for 9s.' },
+  { ...BF, id: 'burning_oath', cls: 'zealot', mode: 'magic', name: 'Burning Oath', icon: '❤️‍🔥', lifeCost: 0.15, buff: { dmg: 0.52, haste: 30 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Trade 15% of your life for a blazing swing (~1.84x) at once, then +52% spell damage and +30% cast speed for 9s.' },
   { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Breathe in the censer\'s smoke: restore 20% of your life, and your next swing sears (~1.5x, a fresh holy fire).' },
   { ...B, id: 'pillar_of_flame', cls: 'zealot', mode: 'magic', name: 'Pillar of Flame', icon: '🔥', lifeCost: 0.2, dmgMul: 4.75, guaranteed: true, instant: true, holyfire: 0.06, desc: 'Ultimate: trade a fifth of your life for a pillar of holy fire (~4.75x) that leaves the foe burning.' },
 ];
@@ -290,11 +292,11 @@ const FINISH = { ...BF, kind: 'attack', instant: true, guaranteed: true };
 const professionSkills = [
   { ...Z, cls: 'hawker', mode: 'melee', id: 'spatula_tap', name: 'Spatula Tap', icon: '🍳', dmgMul: 1.45, professionGain: 1, desc: 'A quick spatula tap builds an extra Heat. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'hawker', mode: 'melee', id: 'wok_sweep', name: 'Wok Sweep', icon: '🍳', dmgMul: 1.5, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes, spending Heat for 10% more damage per point. Reach increases from one to two tiles at three Heat. Base damage is ~1.5x.' },
-  { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.19, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 19% of each blow. Your next tap builds an extra Heat. Base damage is ~1.26x.' },
+  { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 22% of each blow. Your next tap builds an extra Heat. Base damage is ~1.26x.' },
   { ...B, cls: 'hawker', mode: 'melee', id: 'dinner_rush', name: 'Dinner Rush', icon: '🔥', instant: true, hits: 3, dmgMul: 1.06, guaranteed: true, professionSpend: 0.08, desc: 'Three fast swings gain 8% more damage per Heat spent. Base damage is ~1.06x per hit.' },
   { ...Z, cls: 'fisher', mode: 'ranged', id: 'flick_cast', name: 'Flick Cast', icon: '🎣', dmgMul: 1.45, professionGain: 1, desc: 'Cast at the target to build an extra Tension. Switching targets releases the line. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'fisher', mode: 'ranged', id: 'reel_in', name: 'Reel In', icon: '🎣', dmgMul: 1.67, professionSpend: 0.12, professionPull: true, desc: 'Spend Tension for 12% more damage per point. At two points you can pull a regular foe one step closer along open ground. Base damage is ~1.67x.' },
-  { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.15, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 15% of each blow. Your next hit tightens the line. Base damage is ~1.26x.' },
+  { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.17, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 17% of each blow. Your next hit tightens the line. Base damage is ~1.26x.' },
   { ...B, cls: 'fisher', mode: 'ranged', id: 'prize_catch', name: 'Prize Catch', icon: '🐟', instant: true, dmgMul: 3.25, guaranteed: true, professionSpend: 0.08, professionPull: true, desc: 'A heavy cast, gaining 8% more damage per Tension spent. At two points you can reel a regular foe closer. Base damage is ~3.25x.' },
   { ...Z, cls: 'tailor', mode: 'magic', id: 'running_stitch', name: 'Running Stitch', icon: '🧵', dmgMul: 1.45, professionGain: 1, desc: 'Sew an extra Stitch into the target. Stitches stay with that foe. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'tailor', mode: 'magic', id: 'unpick_seam', name: 'Unpick Seam', icon: '🧵', dmgMul: 1.61, sunder: 0.04, professionSpend: 0.06, professionSunder: 0.024, desc: 'Break the target’s armour for six seconds. Spend Stitches for 6% more strike damage and 2.4 percentage points of armour break per point. Base damage is ~1.61x.' },
@@ -310,7 +312,7 @@ const professionSkills = [
   { ...B, cls: 'tuition_teacher', mode: 'magic', id: 'full_marks', name: 'Full Marks', icon: '⭐', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.10, desc: 'Hand back the final paper for 10% more damage per Revision spent. Base damage is ~3.06x.' },
   { ...Z, cls: 'civil_servant', mode: 'melee', id: 'log_case', name: 'Log Case', icon: '💼', dmgMul: 1.45, professionGain: 1, desc: 'Record the case with a briefcase strike that builds one Resolve. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'civil_servant', mode: 'melee', id: 'case_closed', name: 'Case Closed', icon: '💼', dmgMul: 1.67, guard: 2, professionSpend: 0.12, desc: 'Close the case for 12% more damage per Resolve spent, then halve incoming blows for two ticks. Base damage is ~1.67x.' },
-  { ...C, cls: 'civil_servant', mode: 'melee', id: 'service_counter', name: 'Service Counter', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 5, counter: 0.36, desc: 'Halve incoming blows for five ticks and strike back 36% of each blow. A guarded blow builds one Resolve, or two for a heavy blow.' },
+  { ...C, cls: 'civil_servant', mode: 'melee', id: 'service_counter', name: 'Service Counter', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 5, counter: 0.41, desc: 'Halve incoming blows for five ticks and strike back 41% of each blow. A guarded blow builds one Resolve, or two for a heavy blow.' },
   { ...B, cls: 'civil_servant', mode: 'melee', id: 'final_approval', name: 'Final Approval', icon: '✔️', instant: true, dmgMul: 3.25, guaranteed: true, guard: 3, professionSpend: 0.08, desc: 'Stamp the final approval for 8% more damage per Resolve spent and halve incoming blows for three ticks. Base damage is ~3.25x.' },
   { ...Z, cls: 'policeman', mode: 'melee', id: 'baton_check', name: 'Baton Check', icon: '🛡️', dmgMul: 1.45, professionGain: 1, desc: 'A quick baton strike that builds extra Composure. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'policeman', mode: 'melee', id: 'apprehend', name: 'Apprehend', icon: '🔗', dmgMul: 1.55, stun: 2, professionSpend: 0.10, desc: 'Stun your target for two ticks and deal 10% more damage per Composure spent. Base damage is ~1.55x.' },
@@ -338,7 +340,7 @@ const professionSkills = [
   { ...B, cls: 'estate_technician', mode: 'melee', id: 'overtime', name: 'Overtime', icon: '🛠️', instant: true, hits: 2, dmgMul: 1.48, guaranteed: true, guard: 2, professionSpend: 0.10, desc: 'Strike twice for 10% more damage per Torque spent. Halve incoming blows for two ticks. Base damage is ~1.48x per hit.' },
   { ...Z, cls: 'bus_captain', mode: 'melee', id: 'smooth_turn', name: 'Smooth Turn', icon: '🚌', dmgMul: 1.45, professionGain: 1, desc: 'Strike with the rim to build extra Control. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'bus_captain', mode: 'melee', id: 'u_turn', name: 'U-turn', icon: '↪️', dmgMul: 1.52, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Sweep nearby foes for 10% more damage per Control spent. At three points, the sweep reaches two tiles. Base damage is ~1.52x.' },
-  { ...C, cls: 'bus_captain', mode: 'melee', id: 'brake_check', name: 'Brake Check', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, counter: 0.19, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and counter for 19% of the hit. The next strike builds extra Control. Base damage is ~1.26x.' },
+  { ...C, cls: 'bus_captain', mode: 'melee', id: 'brake_check', name: 'Brake Check', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and counter for 22% of the hit. The next strike builds extra Control. Base damage is ~1.26x.' },
   { ...B, cls: 'bus_captain', mode: 'melee', id: 'last_bus', name: 'Last Bus', icon: '🚍', instant: true, dmgMul: 3, guaranteed: true, guard: 2, professionSpend: 0.09, desc: 'Drive the wheel through your target for 9% more damage per Control spent, then halve incoming blows for two ticks. Base damage is ~3x.' },
   { ...Z, cls: 'barber', mode: 'melee', id: 'quick_snip', name: 'Quick Snip', icon: '✂️', dmgMul: 1.46, professionGain: 1, desc: 'Close the shears to build extra Precision. Base damage is ~1.46x.' },
   { ...FINISH, cls: 'barber', mode: 'melee', id: 'close_shave', name: 'Close Shave', icon: '✂️', dmgMul: 1.5, bleed: 0.08, professionSpend: 0.11, desc: 'Open a wound. The initial strike gains 11% damage per Precision spent. Base damage is ~1.5x.' },
@@ -414,7 +416,7 @@ ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, 
   const [basic, finish, utility, ultimate] = techniques;
   const data = (key, name) => ({ id: neighbourhoodTechniqueId(id, key), cls: id, mode: style, name });
   const guard = style === 'melee'
-    ? { kind: 'guard', guardTicks: 5, reduce: 0.48, counter: 0.22, desc: 'Reduce damage by 48% for five ticks and return 22% of each blow.' }
+    ? { kind: 'guard', guardTicks: 5, reduce: 0.48, counter: 0.25, desc: 'Reduce damage by 48% for five ticks and return 25% of each blow.' }
     : style === 'ranged'
       ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.25x damage and builds an extra ${resource}.` }
       : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25x damage and builds an extra ${resource}.` };
@@ -440,6 +442,7 @@ for (const a of ABILITIES) {
   const previous = Math.min(a.cd - 1, Math.round(a.cd * 0.8));
   a.cd = Math.max(1, Math.min(previous - 1, Math.round(previous * 0.75)));
   if (a.key === 'B' && a.kind === 'attack' && !a.sweep) { a.aoe = AOE_TILES; a.desc += ` Hits every monster within ${AOE_TILES} tiles of ${a.groundAim ? 'that spot' : 'the target'} too.`; }
+  if (a.kind === 'attack' || a.strike) a.desc += ` ${ACTIVE_STRIKE_NOTE}`;
 }
 
 export const ABILITY_BY_ID = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
