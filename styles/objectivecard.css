@@ -24,7 +24,8 @@
   --oc-rose-soft: #fbe1da;
   --oc-muted: #56656b;
   --oc-line: rgb(20 32 43 / 16%);
-  gap: 0 6px;
+  grid-template: "title" auto "rows" minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0;
   padding: 0 0 7px;
   border: 2px solid var(--oc-ink);
   border-radius: 14px;
@@ -32,6 +33,7 @@
   box-shadow: 0 2px 0 rgb(20 32 43 / 22%), 0 6px 14px rgb(20 32 43 / 12%);
   color: var(--oc-ink);
 }
+#game-root #quest-tracker:not(.folded, .starter-objective) { width: 208px; }
 
 /* ---------- The header strip: map, "Objective", Switch and the chevron ---------- */
 /* The strip is the card's own ::before, laid in the header row under the
@@ -44,6 +46,15 @@
   background: var(--oc-strip);
 }
 #game-root #quest-tracker:is(.folded, .starter-objective)::before { content: none; }
+#game-root #quest-tracker .trk-header {
+  grid-area: title;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+#game-root #quest-tracker .trk-header .trk-fold { flex: 1 1 9.5em; min-width: 0; }
+#game-root #quest-tracker .trk-header .trk-more { flex: none; margin-block: 2px; margin-inline-start: auto; }
 #game-root #quest-tracker .trk-fold {
   min-height: 26px;
   gap: 6px;
@@ -58,6 +69,7 @@
   filter: drop-shadow(0 1px 0 rgb(20 32 43 / 45%));
   rotate: none;   /* compact.css turns a folded control's pictures; the map stays upright */
 }
+#game-root #quest-tracker .trk-header .trk-head-ic { flex: 0 1 20px; min-width: 0; object-fit: contain; }
 /* The chevron in a soft round button of its own. */
 #game-root #quest-tracker .trk-chev {
   display: grid;
@@ -302,7 +314,9 @@
 #game-root #quest-tracker .trk-event-status { color: var(--oc-muted); opacity: 1; }
 
 /* ---------- Go: the Journal's mint pill ---------- */
-#game-root #quest-tracker .trk-direct { gap: 8px; }
+#game-root #quest-tracker .trk-direct { flex-wrap: wrap; gap: 5px 8px; }
+#game-root #quest-tracker .trk-direct > .trk-row { flex: 1 1 8.75em; }
+#game-root #quest-tracker .trk-direct-go { margin-inline-start: auto; }
 #game-root #quest-tracker .trk-go {
   min-height: 22px;
   padding: 1px 10px;
@@ -346,41 +360,11 @@
 #game-root #quest-tracker.starter-objective .trk-next .trk-ic > .gl-art { width: 19px; height: 19px; }
 
 /* ---------- Beside a boss or target card ---------- */
-/* The card is narrow there (hud-desktop.css caps it to the room left of the
-   boss card), so Switch keeps to the header as its arrows and "+N" only, and
-   the row's tile and Go pill tighten. */
-body.boss-on #game-root #quest-tracker {
-  grid-template: "title more" auto "rows rows" minmax(0, 1fr) / minmax(0, 1fr) auto;
-  column-gap: 0;
-}
-/* The header measures itself (a container), so where even that is too tight
-   (the card's width cap is divided by the HUD's zoom, which grows on big
-   screens) the map gives way first, then the word, never cut to "Objecti". */
+/* When the target card takes some of the available width, let the header
+   controls wrap. Keep the title readable and the Switch button compact. */
 body.boss-on #game-root #quest-tracker .trk-fold { gap: 4px; padding-inline: 6px 3px; }
-/* Not a folded pill on a touch screen: that takes its width from its words. */
-body.boss-on #game-root #quest-tracker:not(.folded) .trk-fold { container: trk-head / inline-size; }
 body.boss-on #game-root #quest-tracker .trk-head { gap: 4px; }
 body.boss-on #game-root #quest-tracker .trk-chev { width: 16px; height: 16px; }
-@container trk-head (max-width: 98px) {
-  #game-root #quest-tracker .trk-head .trk-head-ic { display: none; }
-}
-@container trk-head (max-width: 74px) {
-  #game-root #quest-tracker .trk-head { font-size: 0; }
-  #game-root #quest-tracker .trk-head .trk-head-ic { display: inline-block; }
-}
-/* On a desktop the card's cap shrinks as the HUD zooms (a 2560px screen
-   leaves it about 110px), so there it takes its whole cap, folded or not
-   (folding doesn't change its width), and its rows measure themselves too:
-   too narrow, the tile goes and the name keeps whole words ("Pest Control",
-   not "Pest Cont rol"). */
-@media (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  body.boss-on #game-root #quest-tracker:not(.starter-objective) { width: 100vw; }
-  body.boss-on #game-root #quest-tracker .trk-fold { container: trk-head / inline-size; }
-  body.boss-on #game-root #quest-tracker:not(.starter-objective) .trk-rows { container: trk-rows / inline-size; }
-}
-@container trk-rows (max-width: 110px) {
-  #game-root #quest-tracker .trk-card > .trk-ic { display: none; }
-}
 body.boss-on #game-root #quest-tracker .trk-more { gap: 0; padding-inline: 17px 2px; font-size: 0; }
 body.boss-on #game-root #quest-tracker .trk-more:not([data-more]) { padding-inline-end: 0; }
 body.boss-on #game-root #quest-tracker .trk-rows { margin-inline: 6px; }
