@@ -10,6 +10,7 @@ const KITCHEN = 'town_kampong_kitchen_chillies';
 const LANTERNS = 'rq_chinatown';
 const SIDES = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const COURT_RADIUS = 8;
+const DECORATION_CLEARANCE = 4;
 const scenes = new WeakMap();
 const noProps = [];
 
@@ -19,9 +20,9 @@ const GROUPS = [
       greeting: 'Welcome home, Champion. When the light came back, we could see all the way to the strait again.',
       question: 'How did everyone hear?', answer: 'The jetty crew saw it first. By the time I put the kettle on, the whole neighbourhood was outside.' },
     { art: 'villager', name: 'Iskandar', dx: 3, dy: 2,
-      greeting: 'I used to count the stars from these steps. Tonight I can see the whole lot again.',
+      greeting: 'I used to count the stars beside the Monument. Tonight I can see the whole lot again.',
       question: 'What will the kampong do now?', answer: 'Open the shutters, let the kids stay up a little and get on with tomorrow. A good, ordinary tomorrow.' },
-  ], props: [{ kind: 'mat' }] },
+  ], props: [] },
   { quest: KITCHEN, guests: [
     { art: 'town_kampong_salma', dx: -3, dy: 5,
       greeting: 'The first pot we cooked in that kitchen barely fed two tables. Look at everyone it’s feeding now.',
@@ -76,14 +77,14 @@ function courtTiles(world, monument, entry) {
   return court;
 }
 
-function courtPost(game, scene, posts, { dx, dy }) {
+function courtPost(game, scene, posts, { dx, dy }, clearance = 2) {
   const { world } = game, { monument, court } = scene;
   const tx = monument.x + dx, ty = monument.y + dy;
   let best = null, bestDistance = Infinity;
   for (const tile of court) {
     const { x, y } = tile;
     const distance = (x - tx) ** 2 + (y - ty) ** 2;
-    if (distance >= bestDistance || chebyshev(x, y, monument.x, monument.y) <= 1
+    if (distance >= bestDistance || chebyshev(x, y, monument.x, monument.y) < clearance
       || (x === monument.x && y > monument.y) || !openSquare(world, x, y)
       || posts.some((p) => chebyshev(x, y, p.x, p.y) < 2)) continue;
     const openSides = SIDES.filter(([sx, sy]) => openSquare(world, x + sx, y + sy) && world.stepOk(x, y, x + sx, y + sy));
@@ -142,7 +143,7 @@ function syncHomecoming(game) {
       if (spot) scene.guests.push(addGuest(game, spot, guest));
     }
     for (const prop of props) {
-      const spot = prop.kind === 'mat' ? scene.anchor : courtPost(game, scene, posts, prop);
+      const spot = courtPost(game, scene, posts, prop, DECORATION_CLEARANCE);
       if (spot) scene.props.push({ ...spot, kind: prop.kind });
     }
     scene.groups.add(quest);

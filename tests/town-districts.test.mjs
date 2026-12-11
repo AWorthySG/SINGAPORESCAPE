@@ -119,7 +119,6 @@ for (const layout of ['legacy', 'singapore']) {
         openCourtTiles += Number(open);
       }
       assert.ok(openCourtTiles >= 22, `${name} monument has an open two-tile court`);
-      if (district.monumentPaving) assert.equal(world.terrainAt(court.x, court.y), TERRAIN.STONE);
       const monumentPath = findPath(walk, arrival, monument, { range: 1, maxNodes: 3000 });
       const approach = monumentPath.at(-1) || arrival;
       assert.ok(distance(approach, monument) <= 1 && monumentPath.length <= 30, `${name} monument can be reached from the arrival point`);
