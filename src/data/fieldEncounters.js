@@ -1,4 +1,5 @@
 import { SIGNATURE_DROP_CHANCE, sigDropsFor } from './bossWeapons.js';
+import { classEquipmentFrom } from './classEquipment.js';
 import { fieldGearId } from './fieldMaterials.js';
 
 // Field forms occupy a second habitat within their home district. Their
@@ -13,7 +14,30 @@ const FORMS = [
 ];
 
 export const fieldMonsterId = (id) => `wildform_${id}`;
-export const fieldBossId = (id) => `lair_${id}`;
+const LAIR_PREFIX = 'lair_';
+export const fieldBossId = (id) => `${LAIR_PREFIX}${id}`;
+const parentBossId = (id) => id.startsWith(LAIR_PREFIX) ? id.slice(LAIR_PREFIX.length) : null;
+
+const signatureLoot = new Map();
+/** Regular bosses roll each design. Field lairs share one roll across the
+ * same designs, fitted as fieldwork equipment. */
+export function encounterSignatureDrops(bossId, fieldParent = null) {
+  if (!signatureLoot.has(bossId)) {
+    fieldParent ||= parentBossId(bossId);
+    const routes = sigDropsFor(fieldParent || bossId);
+    signatureLoot.set(bossId, routes.map(({ id, classId }) => ({
+      id: fieldParent ? fieldGearId(id) : id, classId,
+      chance: fieldParent ? SIGNATURE_DROP_CHANCE / routes.length : SIGNATURE_DROP_CHANCE,
+    })));
+  }
+  return signatureLoot.get(bossId);
+}
+
+export function encounterClassEquipment(bossId, fieldParent = null, classId) {
+  fieldParent ||= parentBossId(bossId);
+  const gear = classEquipmentFrom(fieldParent || bossId, classId);
+  return fieldParent ? gear.map((piece) => ({ ...piece, id: fieldGearId(piece.id) })) : gear;
+}
 
 // FIELD-04 and FIELD-05 were painted using the supplied character-art
 // reference. The other forms keep their species silhouette and rig.
@@ -67,9 +91,7 @@ export function fieldBoss(base, id, index, items) {
   const look = FORMS[index % FORMS.length];
   const moveName = `${MOVE_PREFIX[Math.floor(index / SPECIALS.length) % MOVE_PREFIX.length]} ${special.name}`;
   const name = `${base.name.replace(/^The /, '')} of the ${REALM[base.zone] || 'Outer Lair'}`;
-  const signatures = sigDropsFor(id);
   const trophies = (base.trophyDrops || []).map((drop) => items[drop.id]?.equip ? { ...drop, id: fieldGearId(drop.id) } : drop);
-  for (const signature of signatures) trophies.push({ id: fieldGearId(signature.id), chance: SIGNATURE_DROP_CHANCE / signatures.length });
   const variant = fieldBossId(id);
   return { ...base, id: variant, name, fieldParent: id, fieldTint: FIELD_BOSS_ART.has(variant) ? null : look.tint, color: look.color,
     noDice: true, fixed: true, aggressive: false, aggroRange: 0, wander: 0, starter: false, lair: undefined,

@@ -55,20 +55,36 @@ const designs = [
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);
+// Each class gets two fights for each rank, one near its unlock and one at a
+// later loot tier. The pools use each boss's original loot level rather than
+// its displayed combat level. Each pair sends the class to different regions.
+const baseBossPools = [
+  ['bellroot_warden', 'ubin_quarry_python', 'toman_tyrant', 'macaque_alpha', 'ubin_stone_frog', 'kopitiam_roach_queen',
+    'breakwater_terrapin', 'bakau_mud_lobster', 'nian_beast', 'strangler_fig_mother', 'durian_behemoth', 'boar_king'],
+  ['spider_queen', 'kranji_bullfrog_emperor', 'buaya_putih', 'sea_eagle_sovereign', 'reservoir_serpent', 'chilli_crab',
+    'bedok_bandit_lord', 'lion_of_light', 'hantu_tinggi', 'slag_titan', 'kelong_king_crab', 'sand_scorpion_king',
+    'kranji_buffalo_king', 'bandit_kingpin'],
+];
+const gildedBossPools = [
+  ['rune_golem', 'porcelain_tide_queen', 'supertree_guardian', 'langsuir_matriarch', 'sentosa_megalodon', 'dragon_kiln_wyrm',
+    'shadow_panther', 'duyung_queen', 'coney_behemoth', 'orang_minyak', 'great_argus_monarch', 'kusu_tortoise'],
+  ['abyssal_oarfish', 'canopy_lantern', 'monsoon_weaver', 'harimau_jadian', 'bunian_queen', 'typhoon_mother',
+    'void_eel_leviathan', 'rift_tyrant', 'tuas_crane_colossus', 'drowned_admiral', 'jenglot_sovereign', 'eternal_wyrm'],
+];
 const tiers = [
-  { prefix: '', wear: 60, craft: 55, gem: 'emerald', bar: 'mithril_bar', barQty: 3, xp: 180, value: 18000, bosses: ['bellroot_warden'] },
-  { prefix: 'gilded_', wear: 165, craft: 155, gem: 'diamond', bar: 'orichalcum_bar', barQty: 4, xp: 660, value: 440000, bosses: ['porcelain_tide_queen', 'monsoon_weaver'] },
+  { prefix: '', wear: 60, craft: 55, gem: 'emerald', bar: 'mithril_bar', barQty: 3, xp: 180, value: 18000, bossPools: baseBossPools },
+  { prefix: 'gilded_', wear: 165, craft: 155, gem: 'diamond', bar: 'orichalcum_bar', barQty: 4, xp: 660, value: 440000, bossPools: gildedBossPools },
 ];
 const bases = {
   hands: [7, 19], feet: [6, 16], amulet: [15, 33], cape: [8, 18], ring: [7, 15],
 };
 
-export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits, examine]) => {
+export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([classId, name, slot, style, traits, examine], classIndex) => {
   return {
     id: `${tier.prefix}class_gear_${classId}`, name: index ? `Gilded ${name.toLowerCase()}` : name, classId, slot, style, ...(examine && { examine }),
     power: bases[slot][index], defence: ['hands', 'feet'].includes(slot) ? (index ? 23 : 11) : (index ? 7 : 3),
     traits: Object.fromEntries(Object.entries(traits).map(([stat, value]) => [stat, Math.round(value * (index ? 1.8 : 1))])),
-    wear: tier.wear, value: tier.value, bosses: tier.bosses,
+    wear: tier.wear, value: tier.value, bosses: tier.bossPools.map((pool) => pool[classIndex % pool.length]),
     recipe: {
       level: tier.craft, xp: tier.xp,
       inputs: [{ id: tier.bar, qty: tier.barQty }, { id: tier.gem, qty: index ? 2 : 1 }, { id: 'wool', qty: slot === 'cape' ? 3 : 1 }],

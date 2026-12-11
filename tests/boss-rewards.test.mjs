@@ -6,9 +6,11 @@ import { BOSS_REWARDS, rollBossReward } from '../src/data/bossRewards.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { restoreRecipes } from '../src/data/archaeology.js';
 import { classGearFor, equivalentArmour, equivalentWeapon } from '../src/data/classes.js';
-import { ITEMS } from '../src/data/items.js';
+import { gearSignature, ITEMS } from '../src/data/items.js';
+import { encounterClassEquipment, encounterSignatureDrops, fieldBossId } from '../src/data/fieldEncounters.js';
+import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { LOOMS, PATTERNS } from '../src/data/islandlife.js';
-import { getNpc } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { dropChances } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
@@ -37,6 +39,28 @@ function nearStation(g, type) {
   }
   throw new Error(`No room beside ${type}`);
 }
+
+test('ordinary boss equipment tables have similar variety in the world and field lairs', () => {
+  for (const boss of ALL_BOSS_IDS) {
+    const def = getNpc(boss);
+    const gear = def.dropTable.map(({ id }) => ITEMS[id]).filter((item) => item?.equip && !item.stackable && !gearSignature(item));
+    assert.ok(gear.length >= 58 && gear.length <= 62, `${boss} offers ${gear.length} regular equipment types`);
+    assert.equal(new Set(gear.map((item) => item.id)).size, gear.length, `${boss} has unique equipment rows`);
+    if (def.fieldParent) assert.ok(gear.every((item) => item.fieldBase), `${boss} drops fieldwork variants`);
+    const special = [...encounterSignatureDrops(boss, def.fieldParent), ...encounterClassEquipment(boss, def.fieldParent), ...(def.trophyDrops || [])];
+    const types = new Set([...gear.map((item) => item.id), ...special.filter((drop) => ITEMS[drop.id]?.equip).map((drop) => drop.id)]);
+    assert.ok(types.size >= 66 && types.size <= 71, `${boss} offers ${types.size} combined equipment types`);
+  }
+});
+
+test('each field lair has the same signature designs as its parent with a shared kit roll', () => {
+  for (const id of ALL_BOSS_IDS.filter((boss) => !getNpc(boss).fieldParent)) {
+    const field = encounterSignatureDrops(fieldBossId(id), id);
+    assert.deepEqual(field.map((drop) => drop.id), encounterSignatureDrops(id).map((drop) => fieldGearId(drop.id)));
+    assert.ok(Math.abs(field.reduce((chance, drop) => chance + drop.chance, 0) - .19) < 1e-9);
+    assert.equal(rollBossReward(field, () => .19 + 1e-6), null);
+  }
+});
 
 test('boss trophies use their own rare roll, keep their identity, and appear in both guides', () => {
   const g = fresh();

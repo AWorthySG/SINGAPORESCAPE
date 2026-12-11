@@ -1,4 +1,5 @@
 import { BOSS_REWARDS } from './bossRewards.js';
+import { balanceBossEquipment } from './bossEquipment.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { accessoriesFor, ITEMS, PRAYER_GEAR } from './items.js';
@@ -11,7 +12,7 @@ import { TOWN_RESIDENTS } from './townResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
-import { fieldMonster, fieldBoss } from './fieldEncounters.js';
+import { fieldMonster, fieldBoss, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
 import { AOrAn } from '../core/utils.js';
 // 169-strong bestiary (scaled stats + level-tiered drops), plus 15 hand-authored
@@ -758,36 +759,40 @@ for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MO
   def.dropTable.push(drop);
   NPCS[id] = def;
 }
-// Every boss also drops archery loot: a bow a tier above its level, a big
-// bundle of good arrows, and dragonhide.
-for (const id of ALL_BOSS_IDS) {
+// Complete the authored tables with equipment for each fighting style.
+for (const [index, id] of ALL_BOSS_IDS.entries()) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
   const crests = AWORTHY_CREST_REWARDS[id];
   if (crests) b.victoryDrops = [{ id: AWORTHY_CREST, qty: crests }];
   const lvl = b.level || 1;
+  const metal = metalFor(lvl);
+  const gearLevel = b.starter ? lvl : lvl + 20;
+  const rangedArmour = b.starter && lvl < 20 ? ['coif', 'leather_chaps', 'hide_vest']
+    : rangedArmourFor(b.starter ? lvl : Math.max(40, lvl));
   const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
-  b.dropTable = [...(b.dropTable || []),
-    { id: bowFor(lvl + 25), weight: 20 },
-    { id: bowFor(lvl + 50), weight: 8 },
+  const specialCount = (b.trophyDrops?.length || 0) + encounterClassEquipment(id).length + encounterSignatureDrops(id).length;
+  b.dropTable = balanceBossEquipment(b.dropTable || [], [
+    { id: bowFor(b.starter ? lvl : lvl + 25), weight: 20 },
+    { id: bowFor(b.starter ? lvl + 5 : lvl + 50), weight: 8 },
     { id: arrow, min: 60, max: 200, weight: 8 },
-    ...rangedArmourFor(Math.max(40, lvl)).map((a) => ({ id: a, weight: 3 })),
+    ...rangedArmour.map((a) => ({ id: a, weight: 3 })),
     // A pair-worthy dagger for dual wielders.
-    { id: lvl < 60 ? 'adamant_dagger' : lvl < 100 ? 'rune_dagger' : `${metalFor(lvl)}_dagger`, weight: 12 },
-    // Dancer loot: a whip a tier or two up, and dancer outfit pieces.
-    { id: whipFor(lvl + 20), weight: 14 }, { id: whipFor(lvl + 45), weight: 5 },
+    { id: !b.starter && lvl < 100 ? (lvl < 60 ? 'adamant_dagger' : 'rune_dagger') : `${metal}_dagger`, weight: 12 },
+    // Dancer loot: a whip and outfit pieces.
+    { id: whipFor(gearLevel), weight: 14 }, { id: whipFor(b.starter ? lvl + 5 : lvl + 45), weight: 5 },
     ...dancerFor(Math.max(30, lvl)).map((a) => ({ id: a, weight: 2 })),
-    { id: longbowFor(lvl + 20), weight: 8 }, { id: wandFor(lvl + 20), weight: 6 }, { id: tomeFor(lvl + 20), weight: 4 },
-    // Magic loot: a staff a tier above, mystic robes and big bundles of strong runes.
-    ...stavesFor(lvl + 20).map((st) => ({ id: st, weight: 20 / 2 })),
-    ...robesFor(Math.max(30, lvl)).map((a) => ({ id: a, weight: 3 })),
+    { id: longbowFor(gearLevel), weight: 8 }, { id: wandFor(gearLevel), weight: 6 }, { id: tomeFor(gearLevel), weight: 4 },
+    // Magic loot: staves, robes and big bundles of strong runes.
+    ...stavesFor(gearLevel).map((st) => ({ id: st, weight: 10 })),
+    ...robesFor(b.starter ? lvl : Math.max(30, lvl)).map((a) => ({ id: a, weight: 3 })),
     { id: lvl < 60 ? 'death_rune' : 'blood_rune', min: 40, max: 150, weight: 8 },
     { id: 'chaos_rune', min: 60, max: 200, weight: 6 },
     { id: 'nature_rune', min: 20, max: 80, weight: 5 },
-    ...PROFESSION_GEAR.map((w) => ({ id: `${metalFor(lvl)}_${w}`, weight: 2, collection: false })),
+    ...PROFESSION_GEAR.map((w) => ({ id: `${metal}_${w}`, weight: 2, collection: false })),
     // Farming: rare seeds, and the high-level herbs' seeds from the strongest.
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
-  ];
+  ], metal, index, specialCount);
 }
 for (const id of ALL_BOSS_IDS) NPCS[id] = BOSS_DEFS[id];
 Object.assign(NPCS, TOWNSFOLK);

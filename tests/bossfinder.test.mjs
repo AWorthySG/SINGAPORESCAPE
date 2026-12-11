@@ -10,7 +10,8 @@ import { Game } from '../src/game/game.js';
 import { clearSave, snapshot, saveGame, loadGame } from '../src/game/save.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
-import { SIGNATURE_CLASS, sigDropsFor } from '../src/data/bossWeapons.js';
+import { SIGNATURE_CLASS } from '../src/data/bossWeapons.js';
+import { encounterSignatureDrops, fieldBossId } from '../src/data/fieldEncounters.js';
 import { TICK_MS, SAVE_KEY } from '../src/config.js';
 import { nearestSpawn } from '../src/game/codex.js';
 import { QB_ACTIONS } from '../src/game/quickbar.js';
@@ -110,17 +111,20 @@ test('the signature badge shows only the bosses that drop a weapon for your clas
   assert.equal(mySigDrop(game, BOSS_FINDER_IDS[0]), null, 'no class, no badge');
   for (const cls of ['rogue', 'archer']) {
     game.jobClass = cls;
-    const mine = BOSS_FINDER_IDS.filter((id) => sigDropsFor(id).some((s) => s.classId === cls));
+    const mine = BOSS_FINDER_IDS.filter((id) => encounterSignatureDrops(id).some((s) => s.classId === cls));
     assert.ok(mine.length > 0, `${cls} has signature bosses`);
     const list = bossFinderList(game, { sig: true });
     assert.deepEqual(new Set(list.map((e) => e.id)), new Set(mine));
-    for (const e of list) assert.equal(e.sig, sigDropsFor(e.id).find((s) => s.classId === cls).id);
+    for (const e of list) assert.equal(e.sig, encounterSignatureDrops(e.id).find((s) => s.classId === cls).id);
     // The plain signature boss of this class carries its own weapon's badge on the card.
     const own = Object.keys(SIGNATURE_CLASS).find((id) => SIGNATURE_CLASS[id] === cls);
     const e = bossFinderList(game).find((x) => x.id === own);
     assert.match(bossCardHTML(game, e), /Signature drop/);
     // (The card escapes & < > and ", so a name's apostrophe shows as itself.)
     assert.ok(bossCardHTML(game, e).includes(getItem(e.sig).name));
+    const field = list.find((x) => x.id === fieldBossId(own));
+    assert.equal(getItem(field.sig).fieldBase, e.sig);
+    assert.match(bossCardHTML(game, field), /Signature kit/);
     const other = bossFinderList(game).find((x) => !mine.includes(x.id));
     assert.doesNotMatch(bossCardHTML(game, other), /Signature drop/);
   }

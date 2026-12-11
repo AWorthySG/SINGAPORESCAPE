@@ -1,4 +1,4 @@
-import { sigDropsFor } from '../data/bossWeapons.js';
+import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { EQUIP_SLOTS } from './equipment.js';
@@ -7,9 +7,11 @@ export const TROPHY_COST = 3;
 
 let pools;
 export function trophyPool(boss) {
-  if (!pools) pools = new Map(ALL_BOSS_IDS.map((id) => [id, [...new Set([
-    ...(getNpc(id).trophyDrops || []).map((r) => r.id), ...sigDropsFor(id).map((r) => r.id),
-  ])].filter((item) => ITEMS[item]?.equip)]));
+  if (!pools) pools = new Map(ALL_BOSS_IDS.map((id) => {
+    const def = getNpc(id);
+    const drops = [...(def.trophyDrops || []), ...encounterSignatureDrops(id, def.fieldParent)];
+    return [id, [...new Set(drops.map((drop) => drop.id))].filter((item) => ITEMS[item]?.equip)];
+  }));
   const pool = pools.get(boss);
   return pool?.length >= 2 ? pool : [];
 }

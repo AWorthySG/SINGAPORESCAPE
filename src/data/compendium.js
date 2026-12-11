@@ -39,7 +39,7 @@ import { SLAYER_REWARDS, SLAYER_DMG, SLAYER_LOOT, SLAYER_HELM_DMG, SLAYER_FULL_L
 import { EVENT_KINDS, EVENT_GAP, WEEKLY_TASKS } from './worldevents.js';
 import { BOSS_MECHANICS, MECH_KINDS } from './bossMechanics.js';
 import { BOSS_TYPES } from './bossTypes.js';
-import { SIGNATURE_DROP_CHANCE, ASCENDED, ASCENDED_LEVEL, LATE_SIGS, EXPANDED_SIGS } from './bossWeapons.js';
+import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
@@ -685,13 +685,9 @@ export const CHAPTERS = [
         body: [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
-            'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three pieces of gear for your class, Superior quality or better.',
-            `Every boss has a **signature weapon** for a class, based on equipment of the boss's tier. Some bosses carry more than one.`,
-            `So every class has one stronger than its eternal weapon, the bosses of level ${ASCENDED_LEVEL} and up also carry an **ascended** signature weapon for a class none of them serve (${ASCENDED.map((a) => `${getNpc(a.boss).name}: ${CLASS_BY_ID[a.classId].name}`).join(', ')}), which drops just as often.`,
-            // Classes added after the weapons were dealt keep the deal as it was and carry extra weapons of their own.
-            ...(LATE_SIGS.length ? [`Later classes also have signature weapons carried as extra drops by bosses (${LATE_SIGS.map((a) => `${getNpc(a.boss).name} for ${CLASS_BY_ID[a.classId].name}`).join(', ')}). The one from a boss of level ${ASCENDED_LEVEL} or more is ascended.`] : []),
-            ...(EXPANDED_SIGS.length ? ["Every class has an additional signature weapon from an early- or middle-tier boss. Boss Finder's **Drops my signature weapon** filter shows which bosses have yours."] : []),
-            `Each signature weapon has an independent ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot roll. Profession signatures roll for the matching class.`,
+            'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three different pieces of gear for your class, Superior quality or better.',
+            'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons and field kits for your class.',
+            `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. Field bosses have a ${pct(SIGNATURE_DROP_CHANCE)} combined chance to drop one signature kit from their pool. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
             'With **Auto Battle** on, your hero uses equipped weapon Specials on attacks when enough Special energy is available.',
             'It also leaves upgrade stones and upgrade wards, more the longer its fight: a handful of stones and a ward from the first bosses, hundreds of stones and many wards from the late ones.',
@@ -742,7 +738,7 @@ export const CHAPTERS = [
         body: [
           `The island's wild side keeps growing: **${BESTIARY_SPECIES.length} newer species**, each in ${BESTIARY_FORMS.length} forms (${BESTIARY_FORMS.map((f) => f.p || 'plain').join(', ')}), and **${BESTIARY_BOSSES.length} newer bosses**, spread over every region and level band. Many are real Singapore wildlife (plantain squirrels, junglefowl, toman snakeheads, fiddler crabs); others come from old kampong stories.`,
           () => ({ table: { head: ['Region', 'New species', 'New bosses'], rows: bestiaryRows() } }),
-          'Each new species has a themed extra drop on top of its level\'s usual loot, and its own Slayer task name. Each new boss has a signature move, a [[boss-mechanics|mechanic]] and a signature weapon, like the older bosses.',
+          'Each new species has a themed extra drop on top of its level\'s usual loot, and its own Slayer task name. Each new boss has a signature move and a [[boss-mechanics|mechanic]]. Its Codex entry lists its current rewards.',
           { tip: 'Look them up in the Monster Codex: an undiscovered one shows as a silhouette with its level and where it lives, so you can go hunting.' },
         ],
         see: ['monster-ranks', 'codex-mastery', 'discoveries'],
@@ -863,7 +859,7 @@ export const CHAPTERS = [
           'Weapons and armour come in metal tiers. Each needs a level in the skill it uses (Defence for armour, your fighting skill for weapons):',
           () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ badge in your bag marks gear **Equip best** would wear in place of yours, and a red ▼ gear it would leave in the bag.',
-          'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table. Bellroot Warden can drop your first piece, and Porcelain Tide Queen or Monsoon Weaver can drop its Gilded version.',
+          'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
           `The **A-Worthy** tier requires level ${AWORTHY_WEAR_LEVEL} in the relevant skill. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. At Crafting level ${AWORTHY_CRAFT_LEVEL}, bring the crests and the listed materials to the **A-Worthy equipment** section of a crafting table.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],

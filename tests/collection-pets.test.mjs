@@ -9,6 +9,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
+import { SIG_BOSSES, authoredSigDropsFor, sigDropsFor } from '../src/data/bossWeapons.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { PAGES, PAGE_BY_ID, RARE_FINDS } from '../src/game/collection.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID, LIFE_SKILL_IDS, bossPetChance, skillPetChance, rollPet, BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE, PET_SEED } from '../src/game/pets.js';
@@ -80,6 +81,21 @@ test('a boss drop is ticked off on its page, with a count, when it really drops'
   assert.equal(g.collection.record('clue:easy', 'sapphire', 1), true);
   assert.equal(g.collection.record('clue:easy', 'sapphire', 1), false, 'only the first is new');
   assert.equal(g.collection.log['clue:easy'].sapphire, 2);
+});
+
+test('a signature found before the loot rebalance stays recorded under its original boss', () => {
+  const moved = SIG_BOSSES.flatMap(([boss]) => {
+    const current = new Set(sigDropsFor(boss).map((drop) => drop.id));
+    return authoredSigDropsFor(boss).filter((drop) => !current.has(drop.id)).map(({ id }) => ({ boss, id }));
+  })[0];
+  assert.ok(moved);
+  const page = `boss:${moved.boss}`, { collection } = newGame();
+  collection.load({ log: { [page]: { [moved.id]: 2 } }, done: [page], title: page });
+  const entry = collection.entries(page).find((e) => e.id === moved.id);
+  assert.ok(entry);
+  assert.equal(collection.count(page, entry), 2);
+  assert.equal(collection.record(page, moved.id), false, 'new drops follow the revised table');
+  assert.equal(collection.serialize().title, page);
 });
 
 test('casket loot, slayer rewards and life-skill rare finds land on their pages', () => {

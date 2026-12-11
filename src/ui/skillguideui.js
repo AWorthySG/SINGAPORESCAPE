@@ -500,7 +500,8 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId), 'allBoss', 4);
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;
-  from += dropList('Boss signature drops', signatures, 'allSignatures', 4, signatureClass ? `per boss loot roll for ${signatureClass}` : 'per boss loot roll');
+  const signatureTitle = it.fieldBase ? 'Field signature kit drops' : 'Boss signature drops';
+  from += dropList(signatureTitle, signatures, 'allSignatures', 4, `per boss loot payout${signatureClass ? ` · for ${signatureClass}` : ''}`);
   const classDrops = drops.filter((d) => d.classId && !d.signature && d.boss);
   if (classDrops.length) {
     from += dropList('Class equipment drops', classDrops, 'allClassDrops', 4, `per defeat for the ${CLASS_BY_ID[classDrops[0].classId].name} class`);

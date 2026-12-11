@@ -13,6 +13,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { combatDropChance } from './combatDrops.js';
 import { PROFESSIONS } from './professions.js';
 import { WILDLIFE_BOSSES } from './wildlife.js';
+import { signatureDistribution } from './signatureDistribution.js';
 
 /** Chance of a signature weapon per boss loot roll. */
 export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
@@ -236,11 +237,18 @@ export const EXPANDED_SIGS = [
 
 const EXTRA_SIGS = [...ASCENDED, ...LATE_SIGS, ...EXPANDED_SIGS];
 
-/** Every signature weapon a boss drops: [{ id, classId }], with its primary weapon first. */
-export function sigDropsFor(bossId) {
-  if (!SIGNATURE_CLASS[bossId]) return [];
+/** The permanent item origins used for weapon names, art and combat effects. */
+export function authoredSigDropsFor(bossId) {
+  if (!Object.hasOwn(SIGNATURE_CLASS, bossId)) return [];
   return [{ id: sigIdFor(bossId), classId: SIGNATURE_CLASS[bossId] },
     ...EXTRA_SIGS.filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
+}
+
+const DROP_SOURCES = signatureDistribution(SIG_BOSSES, SIG_CLASSES, authoredSigDropsFor);
+
+/** Live loot routes in primary-first order. An existing weapon can have multiple sources. */
+export function sigDropsFor(bossId) {
+  return DROP_SOURCES.get(bossId)?.map(({ id, classId }) => ({ id, classId })) || [];
 }
 
 // A noun for each weapon type: "Nian's Fang", "Kelong King's Longbow".

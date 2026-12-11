@@ -124,7 +124,8 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
     const shop = s && SHOPS[getNpc(s.npcId).shop];
     if (s) cands.push({ kind: 'shop', label: shop ? `${shop.name} (${getNpc(s.npcId).name})` : getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
   }
-  const drops = new Map(srcs.filter((s) => s.kind === 'drop' && (!s.classId || s.classId === game.jobClass)
+  // A signature's class restriction applies to equipping it. Any class can find one.
+  const drops = new Map(srcs.filter((s) => s.kind === 'drop' && (s.signature || !s.classId || s.classId === game.jobClass)
     && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => [s.npcId, s]));
   if (drops.size) {
     const s = nearestNpcOf(game, (n) => {
