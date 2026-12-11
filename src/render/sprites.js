@@ -6,6 +6,8 @@ import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
+import { TURN_MS } from '../game/character.js';
+import { equippedWeaponAppearance } from '../game/appearance.js';
 import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
 import { CROPS, CROP_ART, farmProgress } from '../data/trades.js';
@@ -19,8 +21,8 @@ import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
-import { drawMascotHero, mascotBodyImage, mascotBodySrc, neighbourhoodArtRevision } from './mascotHero.js';
-import { equippedOffhand, exactWeapons, supportsGrip } from './heldWeapons.js';
+import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, neighbourhoodArtRevision } from './mascotHero.js';
+import { equippedOffhand, exactWeapons, releasedItem, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
@@ -2443,12 +2445,37 @@ function heroImage(style) {
 const HERO_ART_H = 56, HERO_ART_W = 60, HERO_ART_FEET = 15;
 const heroBodyImage = (jobClass, style) => CLASS_HERO_ART.has(jobClass) ? heroImage(jobClass) : HERO_STYLES.includes(style) ? heroImage(style) : null;
 const heroArtScale = (img) => Math.min(HERO_ART_H / img.naturalHeight, HERO_ART_W / img.naturalWidth);
-export function heroCastArt(jobClass, style, out) {
-  const img = heroBodyImage(jobClass, style);
-  if (!img?.complete || !img.naturalWidth) return null;
-  out.img = img;
-  out.fit = heroArtScale(img);
-  return out;
+export function heroCastArt(opts, cache) {
+  const view = opts.mascotView;
+  // In a work pose the held items are actively trading places with a tool.
+  // Keep the contact shadow until the regular stance returns.
+  if (!view || opts.anim?.ch?.mix > 0.01) return null;
+  const { jobClass, shieldId } = opts;
+  const main = opts.weaponId, off = equippedOffhand(opts, main);
+  const weaponId = releasedItem(main, opts) ? null : main;
+  const offhandWeaponId = releasedItem(off, opts, 'off') ? null : off;
+  const key = `${jobClass}:${view.rear}:${weaponId}:${offhandWeaponId}:${shieldId}`;
+  if (cache.has(key)) return cache.get(key);
+  const footwear = mascotFootImage(jobClass);
+  if (footwear && (!footwear.complete || !footwear.naturalWidth)) return null;
+  for (const id of [weaponId, offhandWeaponId, shieldId]) {
+    if (!id) continue;
+    const image = itemIconImage(id);
+    if (!image?.complete || !image.naturalWidth) return null;
+  }
+  // Draw the same body, two feet and actual equipment into a reusable outline.
+  // The bottom centre is the point from which the sun projects the shadow.
+  const img = { width: 112, height: 72 };
+  const paint = (ctx) => {
+    ctx.save();
+    ctx.translate(img.width / 2, img.height);
+    drawMascotHero(ctx, view.body, { jobClass, weaponId, offhandWeaponId, shieldId, calm: true, shadow: true }, 0, 1, view.rear);
+    ctx.restore();
+  };
+  const art = { img, fit: 1, paint };
+  if (cache.size >= 8) cache.delete(cache.keys().next().value);
+  cache.set(key, art);
+  return art;
 }
 // These heroes have complete paintings. Live equipment uses the unarmed
 // plates from the same outfit, with the actual items attached at the hands.
@@ -2680,6 +2707,48 @@ export function heroFlinch(hurt) {
 }
 const smoothstep01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
+function heroLooksNorth(opts, working) {
+  return opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
+}
+
+function heroTurn(opts, rear, workMix, working) {
+  const { anim } = opts;
+  // A work pose already in progress and tethered props need their front hand now.
+  const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
+  return heroView(opts.gait ? opts.entity : null, rear, opts.time || 0, opts.calm || anim?.calm || frontNow);
+}
+
+function heroMascotView(opts) {
+  const body = mascotBodyImage(opts.jobClass);
+  if (!body) return null;
+  const workMix = Math.min(1, opts.anim?.ch?.mix || 0);
+  const working = opts.anim?.kind === 'skill' || workMix > 0.01;
+  const north = heroLooksNorth(opts, working);
+  // Wait for the back before turning, keeping the dressed front while it loads.
+  const back = north || (opts.entity && opts.gait) ? mascotBodyImage(opts.jobClass, true) : null;
+  const view = heroTurn(opts, north && !!back, workMix, working);
+  view.rear &&= !!back;
+  view.body = view.rear ? back : body;
+  return view;
+}
+
+/** A single visual sample for the hero and the copies painted on the ground. */
+export function playerSpriteOptions(game, anim, time, calm) {
+  const player = game.player, look = anim?.look;
+  const opts = {
+    anim, time, calm, entity: player, jobClass: game.jobClass,
+    facing: look?.facing ?? player.facing, fx: look?.faceX ?? player.faceX,
+    // Wait until the foe's swing has landed to show the hero's recoil.
+    moving: player.isMoving, hurt: player.strikeWait > 0 ? 0 : player.hurt,
+    swingK: anim ? anim.kind === 'combat' ? anim.u : -1 : player.swingProgress?.() ?? -1,
+    ...equippedWeaponAppearance(game.equipment, game.jobClass), weaponType: game.combatMode?.() || 'melee',
+    shieldGuard: anim?.shieldGuard,
+    gait: { phase: player.walkPhase, move: player.animMove, run: player.running, turn: look?.turn ?? player.turnT / TURN_MS },
+  };
+  opts.mascotView = heroMascotView(opts);
+  return opts;
+}
+
 export function drawPlayer(ctx, cx, cy, opts = {}) {
   const style = opts.hasWeapon && (opts.weaponType === 'ranged' || opts.weaponType === 'magic' || opts.weaponType === 'dance') ? opts.weaponType : 'melee';
   const anim = opts.anim, calm = opts.calm || anim?.calm;
@@ -2688,9 +2757,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const fancy = !opts.low && !anim?.low && !calm;
   const profession = PROFESSION_RIG_CLASSES.includes(opts.jobClass);
   const hasMascot = !!mascotBodySrc(opts.jobClass);
-  const mascotFront = hasMascot ? mascotBodyImage(opts.jobClass) : null;
+  const mascot = hasMascot ? opts.mascotView ?? heroMascotView(opts) : null;
   const himg = hasMascot || (exact && !profession) ? null : heroBodyImage(opts.jobClass, style);
-  const canPaint = hasMascot ? !!mascotFront : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
+  const canPaint = hasMascot ? !!mascot : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
     : himg?.complete && himg.naturalWidth;
   staged(ctx, cx, cy, opts, (c, face) => {
     // A soft golden halo while any prayer is active — the only in-world sign
@@ -2739,18 +2808,12 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const puppet = !hasMascot && PUPPET_HEROES.has(opts.jobClass);
       const workMix = Math.min(1, anim?.ch?.mix || 0);
       const working = anim?.kind === 'skill' || workMix > 0.01;
-      const north = opts.facing?.dx === 0 && opts.facing.dy < 0 && !working;
+      const north = heroLooksNorth(opts, working);
       const back = puppet && (exact || g || north) ? heroImage(`puppet/${opts.jobClass}-${exact ? 'unarmed-back' : 'back'}`) : null;
       const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
       const backReady = back?.complete && back.naturalWidth > 0;
       const workReady = work?.complete && work.naturalWidth > 0;
-      // Wait for the back view before the turn, keeping the dressed front in place while it loads.
-      const mascotBack = hasMascot && (north || (opts.entity && g)) ? mascotBodyImage(opts.jobClass, true) : null;
-      const ready = north && (hasMascot ? !!mascotBack : puppet ? backReady : heroBackReady(opts.jobClass, opts));
-      // Turn through the edge before showing the side-on work pose. A work
-      // pose already in progress and tethered props need their front hand now.
-      const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
-      const view = heroView(g ? opts.entity : null, ready, t, calm || frontNow);
+      const view = mascot || heroTurn(opts, north && (puppet ? backReady : heroBackReady(opts.jobClass, opts)), workMix, working);
       const rear = view.rear;
       if (view.width < 1) {
         const turn = g?.turn ?? opts.turn;
@@ -2759,11 +2822,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
-      const mascotRear = rear && !!mascotBack;
+      const mascotRear = mascot?.rear;
       const layered = hasMascot || (!puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face))));
       if (hasMascot) {
-        drawMascotHero(c, mascotRear ? mascotBack : mascotFront, opts, HERO_ART_FEET, face, mascotRear);
+        drawMascotHero(c, mascot.body, opts, HERO_ART_FEET, face, mascotRear);
       } else if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;

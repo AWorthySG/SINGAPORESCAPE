@@ -135,7 +135,7 @@ test('all Baby A-Worthling portraits update for returning players', async () => 
   for (const { id } of CLASSES) {
     const path = `assets/creatures/hero/${id}.webp`;
     const portrait = heroArtSrc(id);
-    const version = updated.has(id) ? 'profession-outfits' : ({ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling');
+    const version = updated.has(id) ? 'profession-mascots' : ({ fisher: 'fishing-vest', dancer: 'long-hair' }[id] || 'baby-aworthling');
     assert.equal(portrait, `${path}?v=${version}`);
     seed(path);
     setOffline(true);
@@ -155,7 +155,7 @@ test('the repainted professions reload both mascot facings and retain offline fa
       for (const rear of [false, true]) {
         const path = mascotBodySrc(id, rear);
         const src = loadMascotBody(id, rear).src;
-        assert.equal(src, `${path}?v=profession-outfits`);
+        assert.equal(src, `${path}?v=profession-mascots`);
         seed(path);
         setOffline(true);
         assert.equal(await request(src), previous);

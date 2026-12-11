@@ -212,6 +212,7 @@ export class DepthView {
     this.budget = bakeBudget;   // shared with the monsters' ink outlines (governor.js)
     this._box = {};
     this._actorArt = {};
+    this._heroArt = new Map();
     this._sv = {};
     this._hz = [0, 0, 0];
     this._hazePic = null; this._hazeKey = '';
@@ -293,7 +294,7 @@ export class DepthView {
   }
 
   /** A navy outline of a picture, soft-edged, baked once per picture. */
-  _silhouette(img, maxH = SIL_MAX) {
+  _silhouette(img, maxH = SIL_MAX, paint = null) {
     let s = this._sil.get(img);
     if (s !== undefined) return s;
     // A few a frame (governor.js BakeBudget): entering an area asked for every
@@ -303,11 +304,13 @@ export class DepthView {
     const t0 = this.budget.clock();
     s = null;
     try {
-      const r = Math.min(1, maxH / img.naturalHeight), w = Math.max(2, Math.round(img.naturalWidth * r)), h = Math.max(2, Math.round(img.naturalHeight * r));
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      const r = Math.min(1, maxH / ih), w = Math.max(2, Math.round(iw * r)), h = Math.max(2, Math.round(ih * r));
       const pad = SIL_PAD;
       const a = document.createElement('canvas'); a.width = w; a.height = h;
       const ga = a.getContext('2d');
-      ga.drawImage(img, 0, 0, w, h);
+      if (paint) paint(ga);
+      else ga.drawImage(img, 0, 0, w, h);
       ga.globalCompositeOperation = 'source-in';
       ga.fillStyle = `rgb(${SHADOW_RGB})`; ga.fillRect(0, 0, w, h);
       const b = document.createElement('canvas'); b.width = w + pad * 2; b.height = h + pad * 2;
@@ -341,14 +344,14 @@ export class DepthView {
     return this._castActor(g, art, x, y, scale, face, sv, opacity * (floats ? 0.6 : 1), floats ? 4 * scale : 0, def.boss ? 96 : 64, pose);
   }
 
-  castHeroShadow(g, jobClass, style, x, y, face, sv, opacity = 1, lift = 0, pose = null) {
+  castHeroShadow(g, opts, x, y, face, sv, opacity = 1, lift = 0, pose = null) {
     if (!this.ok || !sv?.on || opacity <= 0) return false;
-    const art = heroCastArt(jobClass, style, this._actorArt);
+    const art = heroCastArt(opts, this._heroArt);
     return art ? this._castActor(g, art, x, y, 1, face, sv, opacity, lift, 96, pose) : false;
   }
 
-  _castActor(g, { img, fit }, x, y, scale, face, sv, opacity, lift, maxH, pose) {
-    const sil = this._silhouette(img, maxH);
+  _castActor(g, { img, fit, paint }, x, y, scale, face, sv, opacity, lift, maxH, pose) {
+    const sil = this._silhouette(img, maxH, paint);
     if (!sil) return false;
     g.save();
     g.globalAlpha *= sv.alpha * opacity * 0.95;
@@ -358,7 +361,7 @@ export class DepthView {
     // Change the silhouette in its own plane before laying it down. Only its
     // matrix changes, so an entire attack reuses the same baked shadow.
     if (pose) { g.rotate(pose.lean); g.scale(pose.sx, pose.sy); }
-    this._drawSilhouette(g, sil, img.naturalWidth * fit * scale, img.naturalHeight * fit * scale);
+    this._drawSilhouette(g, sil, (img.naturalWidth || img.width) * fit * scale, (img.naturalHeight || img.height) * fit * scale);
     g.restore();
     return true;
   }

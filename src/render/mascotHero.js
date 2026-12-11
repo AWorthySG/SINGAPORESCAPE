@@ -19,7 +19,7 @@ export function mascotBodySrc(classId, rear = false) {
 
 // Repainted portraits and bodies share a fresh URL revision.
 const neighbourhoodIds = new Set(NEIGHBOURHOOD_PROFESSIONS.map(({ id }) => id));
-export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'profession-outfits' : null;
+export const neighbourhoodArtRevision = (classId) => neighbourhoodIds.has(classId) ? 'profession-mascots' : null;
 const MASCOT_REVISIONS = { startup_founder: 'grey-hoodie', dancer: 'long-hair' };
 // Long hair painted past the egg's sides widens a picture by this many pixels
 // each side (the Dancer's, December 2026). Hands and feet still go where the
@@ -47,13 +47,17 @@ export function mascotBodyImage(classId, rear = false) {
   return body?.complete && body.naturalWidth ? body : null;
 }
 
-function paintFoot(ctx, x, y, angle, flipFlop) {
+export function mascotFootImage(classId) {
+  return classId === 'fisher' ? loadMascotImage(FISHER_FLIP_FLOP_ART) : null;
+}
+
+function paintFoot(ctx, x, y, angle, flipFlop, shadow) {
   if (flipFlop?.complete && flipFlop.naturalWidth) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
     if (angle > 0) ctx.scale(-1, 1);
-    ctx.drawImage(heroLit(flipFlop), -4.8, -3.2, 9.6, 5.6);
+    ctx.drawImage(shadow ? flipFlop : heroLit(flipFlop), -4.8, -3.2, 9.6, 5.6);
     ctx.restore();
     return;
   }
@@ -68,6 +72,7 @@ function paintFoot(ctx, x, y, angle, flipFlop) {
 
 export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const anim = opts.anim;
+  const shadow = opts.shadow;
   const calm = opts.calm || anim?.calm;
   const time = opts.time || 0;
   const gait = opts.gait ?? (opts.moving ? { phase: time * .007, move: 1 } : undefined);
@@ -78,16 +83,16 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const bottom = feet - 3.9, x = -w / 2, y = bottom - h;
   const stride = calm ? 0.5 : 0.85;
   const footX = Math.min(egg * .17, h * .11);
-  const flipFlop = opts.jobClass === 'fisher' ? loadMascotImage(FISHER_FLIP_FLOP_ART) : null;
-  paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, flipFlop);
-  paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, flipFlop);
+  const flipFlop = mascotFootImage(opts.jobClass);
+  paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, flipFlop, shadow);
+  paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, flipFlop, shadow);
   ctx.save();
   heroCarry(ctx, walk, rear);
   const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0));
   ctx.translate(0, breath - walk.rise);
-  ctx.drawImage(heroLit(body), x, y, w, h);
-  if (!rear && opts.jobClass === 'fisher') drawFisherVest(ctx, x, y, w, h, face, FISHER_PATCH);
-  if (!rear && opts.jobClass === 'civil_servant') drawCivilServantShirt(ctx, x, y, w, h, face, CIVIL_POCKET);
+  ctx.drawImage(shadow ? body : heroLit(body), x, y, w, h);
+  if (!shadow && !rear && opts.jobClass === 'fisher') drawFisherVest(ctx, x, y, w, h, face, FISHER_PATCH);
+  if (!shadow && !rear && opts.jobClass === 'civil_servant') drawCivilServantShirt(ctx, x, y, w, h, face, CIVIL_POCKET);
   if (rear) ctx.scale(-1, 1);
   const gripX = Math.min(egg * .38, h * .25), gripY = bottom - h * .37;
   // At the start of a work turn, keep the rear grip until the front comes into view.

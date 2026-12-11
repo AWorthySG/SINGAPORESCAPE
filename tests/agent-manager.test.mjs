@@ -81,7 +81,7 @@ for (const [id, type, armour, stat, clip, specialty, resource] of [
     for (const it of [...sigs.map((s) => s.id), `bronze_${type}`, `eternal_${type}`, `aworthy_${type}`, ...gear.map((g) => g.id)]) {
       assert.ok(art(`assets/icons/item-${it}.webp`), it);
     }
-    for (const ab of Object.values(ABILITY_BY_ID).filter((a) => a.cls === id)) assert.ok(art(`assets/icons/ability-${ab.id}.webp`), ab.id);
+    for (const ab of Object.values(ABILITY_BY_ID).filter((a) => a.cls === id)) assert.ok(art(`assets/icons/ability-${ab.art || ab.id}.webp`), ab.id);
     for (const path of [`creatures/hero/${id}`, `creatures/hero/mascot/${id}`, `creatures/hero/mascot/${id}-back`]) assert.ok(art(`assets/${path}.webp`), path);
   });
 }
