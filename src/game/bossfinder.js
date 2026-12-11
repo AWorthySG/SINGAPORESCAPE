@@ -9,12 +9,12 @@
 // save.js): the list is worked out when the window opens, from the world's own
 // boss spawns, which never move (a boss respawns on its own spawn tile).
 import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
-import { sigDropsFor } from '../data/bossWeapons.js';
+import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { TICK_MS } from '../config.js';
 import { chebyshev } from '../core/utils.js';
 import { killsOf, isDiscovered, codexHabitats } from './codex.js';
 
-/** Every boss, each once (77 of them). */
+/** Every attackable boss, each once. */
 export const BOSS_FINDER_IDS = [...new Set(ALL_BOSS_IDS)].filter((id) => getNpc(id).attackable);
 
 // Monsters further than this (in tiles, either way) from you don't tick
@@ -93,11 +93,11 @@ export function bossDifficulty(game, id, n = null) {
   return ok ? 'good' : 'tough';
 }
 
-/** The signature weapon this boss drops for your class, or null. */
+/** The signature weapon or field kit this boss can drop for your class. */
 export function mySigDrop(game, id) {
   const cls = game?.jobClass;
   if (!cls) return null;
-  return sigDropsFor(id).find((s) => s.classId === cls)?.id || null;
+  return encounterSignatureDrops(id).find((s) => s.classId === cls)?.id || null;
 }
 
 /** One boss's card: everything the finder shows and acts on. */

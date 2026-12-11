@@ -48,12 +48,12 @@ test('ascended weapons: only for classes without one, from bosses of the eternal
     assert.equal(it.signature.classId, a.classId);
     assert.match(it.name, /Ascended/);
     assert.deepEqual(sigDropsFor(a.boss)[0], { id: sigIdFor(a.boss), classId: SIGNATURE_CLASS[a.boss] }, 'the boss\'s own weapon first');
-    assert.ok(sigDropsFor(a.boss).some((s) => s.id === a.id));
+    assert.ok(SIG_BOSSES.some(([id]) => sigDropsFor(id).some((s) => s.id === a.id)), `${a.id} has a boss source`);
   }
   // The bosses' first weapons are untouched (names and picks known before).
   assert.equal(ITEMS.sig_jade_dragon.signature.classId, 'wizard');
   assert.ok(!ITEMS.sig_jade_dragon.signature.ascended);
-  assert.equal(sigDropsFor('goblin_warchief').length, 1);
+  assert.equal(sigDropsFor('goblin_warchief')[0]?.id, sigIdFor('goblin_warchief'));
 });
 
 test('the Sniper\'s ascended rifle drops from its boss, and the Codex lists it', () => {
@@ -66,14 +66,15 @@ test('the Sniper\'s ascended rifle drops from its boss, and the Codex lists it',
   g.ui = new Proxy({}, { get: () => () => {} });
   let got = [];
   g._autoLoot = (loot) => { got = loot; };
-  const boss = g.npcs.find((n) => n.npcId === a.boss);
-  assert.ok(boss, `${a.boss} is in the world`);
+  const [bossId] = SIG_BOSSES.find(([id]) => sigDropsFor(id).some((s) => s.id === a.id));
+  const boss = g.npcs.find((n) => n.npcId === bossId);
+  assert.ok(boss, `${bossId} is in the world`);
   const rnd = Math.random;
   try { Math.random = () => 0.001; g.rollDrops(boss); } finally { Math.random = rnd; }
   assert.ok(got.some((l) => l[0] === a.id), `drops ${a.id} (${got.map((l) => l[0]).join(', ')})`);
-  assert.ok(got.some((l) => l[0] === sigIdFor(a.boss)), 'and its own weapon still');
-  g.kills = { ...(g.kills || {}), [a.boss]: 1 };
-  const e = codexEntry(g, a.boss);
+  assert.ok(got.some((l) => l[0] === sigIdFor(bossId)), 'and its own weapon still');
+  g.kills = { ...(g.kills || {}), [bossId]: 1 };
+  const e = codexEntry(g, bossId);
   assert.ok(e.ascended?.some((x) => x.item === a.id && x.className === 'Sniper'), 'the Codex shows the ascended weapon');
 });
 

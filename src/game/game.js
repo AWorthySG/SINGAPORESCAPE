@@ -80,7 +80,7 @@ import { ABILITY_BY_ID, abilitiesFor, CLASS_TECHNIQUES, ADREN_PER_HIT, ADREN_PER
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
-import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
+import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { xpForLevel, pastCapXpMult } from '../data/xp.js';
@@ -117,10 +117,10 @@ import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../da
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
 import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, leaveDeadly } from './autoflow.js';
-import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
+import { encounterSignatureDrops, encounterClassEquipment } from '../data/fieldEncounters.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
-import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../data/classEquipment.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
@@ -5249,21 +5249,32 @@ export class Game {
       const acc = accessoriesFor(Math.max(1, def.tierLevel || def.level || 1), mode);
       if (acc.length) loot.push([acc[Math.floor(Math.random() * acc.length)], 1, 'epic']);
     }
-    // Bosses always drop three pieces of gear for your class, of Superior quality or better.
+    // Fill the class-gear payout with different pieces when the tier has room.
     if (def.boss && this.jobClass) {
+      const level = Math.max(1, def.tierLevel || def.level || 1);
+      const awarded = new Set();
       for (let k = 0; k < 3; k++) {
-        const g = classGearFor(this.jobClass, Math.max(1, def.tierLevel || def.level || 1));
-        if (g) loot.push([def.fieldParent ? fieldGearId(g) : g, 1, 'epic', 'boss']);
+        let gear = classGearFor(this.jobClass, level);
+        if (awarded.has(gear)) {
+          const alternatives = classGearOptions(this.jobClass, level).filter((id) => !awarded.has(id));
+          if (alternatives.length) gear = alternatives[Math.floor(Math.random() * alternatives.length)];
+        }
+        if (!gear) continue;
+        awarded.add(gear);
+        loot.push([def.fieldParent ? fieldGearId(gear) : gear, 1, 'epic', 'boss']);
       }
     }
-    // Each signature weapon rolls separately, whoever lands the kill.
-    if (def.boss) for (const { id: sid, classId } of sigDropsFor(npc.npcId)) {
-      if (Math.random() >= SIGNATURE_DROP_CHANCE) continue;
-      const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
-      const drop = [sid, 1, 'legendary', 'sig'];
-      loot.push(drop);
-      this.msg(`Signature drop! ${nm} (for ${who})`, 'level');
-      consider(drop, 'Signature drop', 60, who ? `For ${who}` : '');
+    if (def.boss) {
+      const signatures = encounterSignatureDrops(npc.npcId, def.fieldParent);
+      const fieldKit = def.fieldParent ? rollBossReward(signatures) : null;
+      for (const { id: sid, classId, chance } of signatures) {
+        if (def.fieldParent ? sid !== fieldKit : Math.random() >= chance) continue;
+        const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
+        const drop = [sid, 1, 'legendary', 'sig'];
+        loot.push(drop);
+        this.msg(`Signature drop! ${nm}${who ? ` (for ${who})` : ''}`, 'level');
+        consider(drop, 'Signature drop', 60, who ? `For ${who}` : '');
+      }
     }
     // A world boss now and then leaves an upgraded gathering tool of its level (bosstools.js).
     const tool = bossToolDrop(npc);
@@ -5346,7 +5357,7 @@ export class Game {
         consider(drop, 'Victory reward', 53);
       }
       if (this.jobClass) {
-        const [gear] = classEquipmentFrom(npc.npcId, this.jobClass);
+        const [gear] = encounterClassEquipment(npc.npcId, def.fieldParent, this.jobClass);
         if (gear && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
           classDrop = [gear.id, 1, 'epic'];
           loot.push(classDrop);

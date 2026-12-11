@@ -232,7 +232,7 @@ export function itemWhere(id, game = null) {
   const drops = srcs.filter((s) => s.kind === 'drop');
   const drop = drops.filter((s) => s.chance >= 0.01).sort((a, b) => a.level - b.level)[0] || drops[0];
   const dropLabel = drop?.championStyle || drop?.champion ? 'Champion drop' : 'Drop';
-  const dropCondition = drop?.championStyle ? ` with ${CHAMPION_STYLE_NAME[drop.championStyle]}` : drop?.signature ? ' per boss loot roll' : '';
+  const dropCondition = drop?.championStyle ? ` with ${CHAMPION_STYLE_NAME[drop.championStyle]}` : drop?.signature ? ' per boss loot payout' : '';
   const describeChance = drop?.signature ? dropPercent : chanceText;
   // `gap`: how many levels short you are (0 when you can now).
   const ways = [

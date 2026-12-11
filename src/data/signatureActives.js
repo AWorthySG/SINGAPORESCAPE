@@ -1,5 +1,5 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
-import { SIG_BOSSES, sigDropsFor } from './bossWeapons.js';
+import { SIG_BOSSES, authoredSigDropsFor } from './bossWeapons.js';
 import { ACTIVE_STRIKE_NOTE, EXECUTE_BELOW, SUNDER_TICKS } from './abilities.js';
 import { TICK_MS } from '../config.js';
 
@@ -191,7 +191,7 @@ function buildActive(classId, level, motif) {
   return Object.freeze({ ...spec, desc: describe(spec, classId) });
 }
 
-const actives = new Map(SIG_BOSSES.flatMap(([boss, level]) => sigDropsFor(boss).map(({ id, classId }) =>
+const actives = new Map(SIG_BOSSES.flatMap(([boss, level]) => authoredSigDropsFor(boss).map(({ id, classId }) =>
   [id, buildActive(classId, level, MOTIFS[boss])])));
 
 export const signatureActiveFor = (weaponId) => actives.get(weaponId) ?? null;

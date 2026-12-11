@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIG_BOSSES, sigDropsFor } from '../src/data/bossWeapons.js';
+import { SIG_BOSSES, authoredSigDropsFor } from '../src/data/bossWeapons.js';
 import { ITEMS } from '../src/data/items.js';
 import { NPCS } from '../src/data/npcs.js';
 import { raceOf } from '../src/data/races.js';
@@ -9,7 +9,7 @@ import { signaturePassiveFor, signaturePassiveBonus } from '../src/data/signatur
 import { armourOf } from '../src/game/combat.js';
 import { Game } from '../src/game/game.js';
 
-const signatures = SIG_BOSSES.flatMap(([boss, level]) => sigDropsFor(boss).map(({ id }) => ({ id, level })));
+const signatures = SIG_BOSSES.flatMap(([boss, level]) => authoredSigDropsFor(boss).map(({ id }) => ({ id, level })));
 const hostiles = Object.entries(NPCS).filter(([, npc]) => npc.attack > 0);
 const races = new Set(hostiles.map(([id, npc]) => raceOf(npc, id)));
 const maxArmour = Math.max(...hostiles.map(([, npc]) => armourOf(npc)));

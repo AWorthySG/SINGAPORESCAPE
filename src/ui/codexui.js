@@ -15,7 +15,7 @@ import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { getNpc, rankOf } from '../data/npcs.js';
-import { getItem } from '../data/items.js';
+import { gearSignature, getItem } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
@@ -236,17 +236,25 @@ export function codexEntryHTML(game, id) {
   return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + classHTML + dropsHTML + championHTML;
 }
 
-/** A boss's signature weapons (and any ascended ones), each with its compare button. */
+/** One named weapon or field kit, with its actual chance and compare button. */
+function signatureCardHTML(game, signature) {
+  const it = getItem(signature.item);
+  const mine = signature.classId === game?.jobClass, asc = gearSignature(it)?.ascended;
+  const title = `${asc ? 'Ascended signature' : 'Signature'} ${it.fieldBase ? 'kit' : 'weapon'}`;
+  return `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${title}</h4>${itemIconSVG(it.id, 28)}` +
+    `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc && !it.fieldBase ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot payout</span>` +
+    gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
+}
+
 function signaturesHTML(game, e) {
-  let html = '';
-  for (const signature of [e.signature, ...(e.ascended || [])].filter(Boolean)) {
-    const it = getItem(signature.item);
-    const mine = signature.classId === game?.jobClass, asc = it.signature?.ascended;
-    html += `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${asc ? 'Ascended signature weapon' : 'Signature weapon'}</h4>${itemIconSVG(it.id, 28)}` +
-      `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot roll</span>` +
-      gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
-  }
-  return html;
+  const drops = e.signature ? [e.signature, ...(e.ascended || [])] : [];
+  if (!e.fieldParent || !drops.length) return drops.map((s) => signatureCardHTML(game, s)).join('');
+  const chance = drops.reduce((total, drop) => total + drop.chance, 0);
+  const yours = drops.filter((s) => s.classId === game?.jobClass);
+  const other = drops.filter((s) => s.classId !== game?.jobClass);
+  return `<div class="cx-sec"><h4>Field signature kits</h4><p>${dropPercent(chance)} chance to receive one kit from this pool per boss loot payout.</p></div>` +
+    yours.map((s) => signatureCardHTML(game, s)).join('') +
+    (other.length ? `<details class="cx-sec"><summary>${yours.length ? 'Other class kits' : 'Available kits'} (${other.length})</summary>${other.map((s) => signatureCardHTML(game, s)).join('')}</details>` : '');
 }
 
 /** One drop: its icon, amount and chance (and a compare button for gear). */

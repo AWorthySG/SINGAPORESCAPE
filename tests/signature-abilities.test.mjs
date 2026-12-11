@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIG_BOSSES, sigDropsFor } from '../src/data/bossWeapons.js';
+import { SIG_BOSSES, authoredSigDropsFor } from '../src/data/bossWeapons.js';
 import { CLASS_BY_ID } from '../src/data/classes.js';
 import { ITEMS, getItem } from '../src/data/items.js';
 import { signatureActiveFor } from '../src/data/signatureActives.js';
 import { signaturePassiveFor } from '../src/data/signaturePassives.js';
 
 test('every boss signature has two distinct abilities on the exact wieldable item', () => {
-  const drops = SIG_BOSSES.flatMap(([boss]) => sigDropsFor(boss));
+  const drops = SIG_BOSSES.flatMap(([boss]) => authoredSigDropsFor(boss));
   const names = { active: new Set(), passive: new Set() }, attacks = new Set();
   const signatures = Object.values(ITEMS).filter((item) => item.signature);
   assert.equal(signatures.length, drops.length);

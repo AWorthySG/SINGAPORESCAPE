@@ -11,9 +11,9 @@ import { getItem } from '../data/items.js';
 import { RACES, raceOf, weaponsFor, weaponTypeName } from '../data/races.js';
 import { armourTierOf, ARMOUR_TIERS, bossTypeOf } from './combat.js';
 import { ELEMENTS, elementMatchup, ELEMENT_MATCHUP, spellsFor } from '../data/magic.js';
-import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor, sigDropsFor } from '../data/bossWeapons.js';
+import { encounterClassEquipment, encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
-import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../data/classEquipment.js';
+import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
@@ -72,7 +72,7 @@ export function championGearDrops(def) {
   }));
 }
 
-export const classEquipmentDrops = (bossId, classId) => classEquipmentFrom(bossId, classId)
+export const classEquipmentDrops = (bossId, classId) => encounterClassEquipment(bossId, null, classId)
   .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CLASS_EQUIPMENT_DROP_CHANCE }));
 
 export function championClassEquipmentDrops(def, classId) {
@@ -201,11 +201,13 @@ function creatureLoot(game, id, d) {
     classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
     championDrops: championGearDrops(d),
   };
-  const sigCls = SIGNATURE_CLASS[id] && CLASS_BY_ID[SIGNATURE_CLASS[id]];
-  if (sigCls) loot.signature = { item: sigIdFor(id), className: sigCls.name, classId: sigCls.id, chance: SIGNATURE_DROP_CHANCE };
-  // Extra weapons for other classes allow more bosses to offer gear for each class.
-  const asc = sigDropsFor(id).slice(1);
-  if (asc.length) loot.ascended = asc.map((s) => ({ item: s.id, className: CLASS_BY_ID[s.classId].name, classId: s.classId, chance: SIGNATURE_DROP_CHANCE }));
+  if (d.boss) {
+    const [first, ...more] = encounterSignatureDrops(id, d.fieldParent).map(({ id: item, classId, chance }) => ({
+      item, classId, chance, className: CLASS_BY_ID[classId].name,
+    }));
+    if (first) loot.signature = first;
+    if (more.length) loot.ascended = more;
+  }
   return loot;
 }
 
@@ -219,7 +221,7 @@ export function codexEntry(game, id) {
   const tier = armourTierOf(d);
   const scale = d.hpScale || 1;
   const e = {
-    id, name: d.name, level: d.level, boss: !!d.boss, kills, discovered: seen,
+    id, name: d.name, level: d.level, boss: !!d.boss, fieldParent: d.fieldParent, kills, discovered: seen,
     zones: codexHabitats(game).get(id) || [],
     race: { id: rid, name: race.name, icon: race.icon, desc: race.desc },
     championCapable: championCapable(d),

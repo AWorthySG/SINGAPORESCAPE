@@ -21,9 +21,9 @@ import { APIARIES } from '../data/beekeeping.js';
 import { OBJECTS } from '../data/objects.js';
 import { FARMS } from '../data/kampongkeeping.js';
 import { RARE_BOSS_BONES } from '../data/bones.js';
-import { sigDropsFor } from '../data/bossWeapons.js';
+import { encounterSignatureDrops, encounterClassEquipment } from '../data/fieldEncounters.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
-import { CLASS_EQUIPMENT, classEquipmentFrom } from '../data/classEquipment.js';
+import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
 import { GATE_LOOT } from './waves.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID } from './pets.js';
@@ -48,7 +48,7 @@ function bossItems(id) {
   const top = [...gear].sort((a, b) => (getItem(b).value || 0) - (getItem(a).value || 0)).slice(0, 3);
   const def = getNpc(id);
   const out = uniq([...(def.trophyDrops || []).map((r) => r.id), ...(def.victoryDrops || []).map((r) => r.id), ...own, ...top]);
-  for (const s of sigDropsFor(id)) if (real(s.id)) out.push(s.id);   // its signature weapon(s)
+  for (const s of encounterSignatureDrops(id, def.fieldParent)) if (real(s.id)) out.push(s.id);
   if (RARE_BOSS_BONES[id]) out.push(RARE_BOSS_BONES[id]);
   return out;
 }
@@ -90,7 +90,7 @@ for (const id of ALL_BOSS_IDS) {
   const d = getNpc(id);
   if (!d.attackable || !d.boss) continue;
   PAGES.push({ id: `boss:${id}`, npcId: id, name: d.name, group: 'Bosses', title: `Bane of ${lowerThe(d.name)}`,
-    entries: [...bossItems(id).map(item), ...classEquipmentFrom(id).map((g) => ({ ...item(g.id), classId: g.classId })),
+    entries: [...bossItems(id).map(item), ...encounterClassEquipment(id, d.fieldParent).map((g) => ({ ...item(g.id), classId: g.classId })),
       ...(BOSS_PETS[id] ? [pet(BOSS_PETS[id].id)] : [])] });
 }
 const rareTable = uniq(RARE_DROP_TABLE.map((e) => e.id).filter((x) => x !== 'coins'));
@@ -126,6 +126,7 @@ PAGES.push({ id: 'apiaries', name: 'Honeys of the island', group: 'Life skills',
 export const PAGE_BY_ID = Object.fromEntries(PAGES.map((p) => [p.id, p]));
 // Quick "is this item on that page?" lookups.
 const PAGE_ITEMS = new Map(PAGES.map((p) => [p.id, new Set(p.entries.filter((e) => e.kind === 'item').map((e) => e.id))]));
+const formerBossGear = (pageId, id) => pageId.startsWith('boss:') && ITEMS[id]?.equip;
 
 export class Collection {
   constructor(game) {
@@ -142,7 +143,13 @@ export class Collection {
   }
   count(pageId, e) { return e.kind === 'pet' ? (this.game.pets?.owned[e.id] || 0) : (this.log[pageId]?.[e.id] || 0); }
   entries(pageId) {
-    return (PAGE_BY_ID[pageId]?.entries || []).filter((e) => !e.classId || e.classId === this.game.jobClass);
+    const current = PAGE_BY_ID[pageId]?.entries || [];
+    // Keep finds earned under earlier drop tables on the boss that paid them.
+    // Only the current table can add new entries through record().
+    const past = Object.keys(this.log[pageId] || {}).filter((id) =>
+      formerBossGear(pageId, id) && !PAGE_ITEMS.get(pageId)?.has(id));
+    const historical = past.map((id) => ({ ...item(id), classId: ITEMS[id].classEquipment ? ITEMS[id].equip.classId : undefined }));
+    return [...current, ...historical].filter((e) => !e.classId || e.classId === this.game.jobClass);
   }
   /** { got, total } for a page. */
   progress(pageId) {
@@ -226,7 +233,9 @@ export class Collection {
     if (d.log && typeof d.log === 'object') {
       for (const [pg, items] of Object.entries(d.log)) {
         if (!PAGE_ITEMS.has(pg) || !items || typeof items !== 'object') continue;
-        for (const [id, n] of Object.entries(items)) if (PAGE_ITEMS.get(pg).has(id) && typeof n === 'number' && n > 0) (this.log[pg] ||= {})[id] = Math.floor(n);
+        for (const [id, n] of Object.entries(items)) {
+          if ((PAGE_ITEMS.get(pg).has(id) || formerBossGear(pg, id)) && Number.isFinite(n) && n >= 1) (this.log[pg] ||= {})[id] = Math.floor(n);
+        }
       }
     }
     if (Array.isArray(d.done)) for (const pg of d.done) if (PAGE_BY_ID[pg]) this.done.add(pg);

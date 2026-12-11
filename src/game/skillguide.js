@@ -9,7 +9,7 @@ import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } fro
 import { OBJECTS } from '../data/objects.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
-import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../data/bossWeapons.js';
+import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, classGearOptions, equivalentArmour } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
@@ -463,7 +463,7 @@ function dropIndex() {
   _drops = new Map();
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
-    const signatures = sigDropsFor(npcId).map(({ id }) => ({ id, chance: SIGNATURE_DROP_CHANCE, min: 1, max: 1, signature: true }));
+    const signatures = def.boss ? encounterSignatureDrops(npcId, def.fieldParent).map((drop) => ({ ...drop, min: 1, max: 1, signature: true })) : [];
     for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
       if (!_drops.has(d.id)) _drops.set(d.id, []);
       const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };

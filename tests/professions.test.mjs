@@ -12,7 +12,7 @@ import { SMITH } from '../src/data/smithing.js';
 import { recipeSpecialtyRate, specialtyRate } from '../src/game/lifespecialties.js';
 import { ORCHIDS } from '../src/data/orchids.js';
 import { ITEMS } from '../src/data/items.js';
-import { SIGNATURE_DROP_CHANCE, sigDropsFor } from '../src/data/bossWeapons.js';
+import { ASCENDED_LEVEL, SIG_BOSSES, SIGNATURE_DROP_CHANCE, authoredSigDropsFor, sigDropsFor } from '../src/data/bossWeapons.js';
 import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { buildWorld } from '../src/data/world.js';
 import { WILDLIFE } from '../src/data/wildlife.js';
@@ -395,8 +395,11 @@ test('saves keep the profession and its gear without saving temporary points', (
 });
 
 
+const liveSignatureSources = (id) => SIG_BOSSES.filter(([boss]) => sigDropsFor(boss).some((drop) => drop.id === id));
+
 test('profession signatures drop for any class and stay available through the Trophy Exchange', () => {
-  const boss = 'chilli_crab', item = 'sig_chilli_crab_hawker';
+  const item = 'sig_chilli_crab_hawker';
+  const [[boss]] = liveSignatureSources(item);
   const g = fresh('hawker'), foe = dummy(g, boss);
   let loot = [];
   g._autoLoot = (items) => { loot = items; };
@@ -410,25 +413,32 @@ test('profession signatures drop for any class and stay available through the Tr
     assert.ok(loot.some(([id]) => id === item));
     assert.ok(sigBarred(g.jobClass, item), 'the off-class weapon can be collected and traded');
   } finally { Math.random = rng; }
-  assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && !s.classId));
+  assert.ok(itemSources(item).some((s) => s.signature && s.npcId === boss && s.classId === 'hawker'));
   assert.ok(trophyPool(boss).includes(item));
 });
 
-test('every profession has six or more signature bosses on the map, including starter and endgame sources', () => {
+test('every profession has eight signature bosses on the map, from early encounters to endgame', () => {
   const bosses = new Set(buildWorld().npcSpawns.map(({ npcId }) => npcId).filter((id) => getNpc(id).boss));
   for (const { id, weapon } of PROFESSIONS) {
     const gear = Object.values(ITEMS).filter((item) => item.signature?.classId === id);
-    assert.ok(new Set(gear.map(({ signature }) => signature.boss)).size >= 6, id);
-    assert.ok(gear.some(({ signature }) => getNpc(signature.boss).starter), id);
+    const routes = SIG_BOSSES.filter(([boss]) => sigDropsFor(boss).some((drop) => drop.classId === id));
+    assert.equal(routes.length, 8, id);
+    assert.ok(routes.some(([, level]) => level < 70), id);
+    assert.ok(routes.some(([, level]) => level >= ASCENDED_LEVEL), id);
     assert.ok(gear.some(({ signature }) => signature.ascended), id);
     for (const item of gear) {
-      const boss = item.signature.boss;
-      assert.ok(bosses.has(boss), boss);
+      const origin = item.signature.boss;
       assert.equal(item.equip.weaponType, weapon, item.id);
       assert.ok(item.signature.passive && item.spec?.signature, item.id);
-      assert.ok(sigDropsFor(boss).some((drop) => drop.id === item.id && drop.classId === id), item.id);
-      assert.ok(itemSources(item.id).some((s) => s.signature && s.npcId === boss && s.chance === SIGNATURE_DROP_CHANCE), item.id);
-      assert.ok(trophyPool(boss).includes(item.id), item.id);
+      assert.ok(authoredSigDropsFor(origin).some((drop) => drop.id === item.id && drop.classId === id), item.id);
+      const sources = liveSignatureSources(item.id);
+      assert.ok(sources.length, `${item.id} still drops`);
+      const listed = itemSources(item.id);
+      for (const [boss] of sources) {
+        assert.ok(bosses.has(boss), boss);
+        assert.ok(listed.some((s) => s.signature && s.npcId === boss && s.chance === SIGNATURE_DROP_CHANCE), item.id);
+        assert.ok(trophyPool(boss).includes(item.id), item.id);
+      }
     }
   }
 });
@@ -438,14 +448,16 @@ test('the new starter signatures keep their identity when another class defeats 
   let loot = [];
   game._autoLoot = (drops) => { loot = drops; };
   t.mock.method(Math, 'random', () => 0.01);
-  for (const [boss, cls] of [
+  for (const [origin, cls] of [
     ['sergeant_ketam', 'ns_regular'], ['datin_berang', 'firefighter'],
     ['gagak_hawker_boss', 'estate_technician'], ['jago_rooster_king', 'florist'],
     ['kenyalang_ubin', 'wildlife_rescuer'],
   ]) {
-    const id = `sig_${boss}_${cls}`;
+    const id = `sig_${origin}_${cls}`;
+    const [[boss]] = liveSignatureSources(id);
     game.rollDrops(dummy(game, boss));
     assert.ok(loot.some(([item]) => item === id), id);
+    assert.equal(ITEMS[id].signature.boss, origin);
     assert.equal(ITEMS[id].signature.classId, cls);
     assert.ok(sigBarred(game.jobClass, id));
   }

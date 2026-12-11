@@ -50,7 +50,8 @@ const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tile
 export function bossCardHTML(game, e) {
   const diff = DIFFICULTY[e.diff];
   const practise = e.discovered && knownBossMove(e.id)?.hazards?.length;
-  const sig = e.sig ? `<span class="bf-tag bf-sig">${itemIconSVG(e.sig, 16)} Signature drop · ${esc(getItem(e.sig).name)}</span>` : '';
+  const item = e.sig && getItem(e.sig);
+  const sig = item ? `<span class="bf-tag bf-sig">${itemIconSVG(item.id, 16)} ${item.fieldBase ? 'Signature kit' : 'Signature drop'} · ${esc(item.name)}</span>` : '';
   const kc = e.kills ? `${formatNumber(e.kills)} kill${e.kills === 1 ? '' : 's'}` : 'Not yet beaten';
   return `<div class="bf-card bf-${diff.tone}${e.roaming ? ' bf-roaming' : ''}" data-id="${esc(e.id)}">` +
     `<div class="bf-row">${portraitHTML(e.id, e.discovered)}<div class="bf-main">` +

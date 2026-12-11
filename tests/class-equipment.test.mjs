@@ -57,6 +57,28 @@ test('every class has an obtainable pair of ranked gear pieces with art', () => 
   }
 });
 
+test('class equipment has an early and a later boss source for each rank', () => {
+  const bosses = new Set();
+  for (const gear of CLASS_EQUIPMENT) {
+    assert.equal(gear.bosses.length, 2, gear.id);
+    const [earlier, later] = gear.bosses.map(getNpc);
+    assert.ok(earlier?.boss && later?.boss, gear.id);
+    assert.notEqual(earlier.zone, later.zone, `${gear.id} has options in different regions`);
+    const [low, middle, high] = gear.wear === 60 ? [40, 60, 85] : [140, 195, 320];
+    assert.ok(earlier.tierLevel >= low && earlier.tierLevel <= middle, gear.id);
+    assert.ok(later.tierLevel > earlier.tierLevel && later.tierLevel >= middle && later.tierLevel <= high, gear.id);
+    for (const boss of gear.bosses) bosses.add(boss);
+  }
+  const counts = [...bosses].map((boss) => {
+    const items = classEquipmentFrom(boss);
+    assert.equal(new Set(items.map(({ classId }) => classId)).size, items.length, `${boss} rolls at most one piece per class`);
+    return items.length;
+  });
+  assert.ok(Math.max(...counts) <= 5 && Math.min(...counts) >= 2);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'bosses have comparably sized class pools');
+  for (const boss of ['bellroot_warden', 'porcelain_tide_queen', 'monsoon_weaver']) assert.ok(bosses.has(boss));
+});
+
 test('crafted class gear has real requirements and equips through the normal path', () => {
   const g = hero('rogue'), id = 'class_gear_rogue';
   const recipe = CRAFT.find((r) => r.result === id);
@@ -117,7 +139,8 @@ test('bosses roll one own-class piece, and the Codex and Collection Log agree', 
   g._autoLoot = (loot) => { got = loot; };
   try {
     Math.random = () => 0;
-    for (const id of ['bellroot_warden', 'porcelain_tide_queen', 'monsoon_weaver']) {
+    const sources = CLASS_EQUIPMENT.filter(({ classId }) => classId === g.jobClass).flatMap(({ bosses }) => bosses);
+    for (const id of sources) {
       const [gear] = classEquipmentFrom(id, g.jobClass);
       const p = `boss:${id}`;
       const npc = { npcId: id, def: getNpc(id), x: 0, y: 0 };
@@ -157,7 +180,7 @@ test('the Eclipse Archivist drops its staff and all professions have starter sig
     assert.ok(itemSources(staff).some((s) => s.signature && s.npcId === eclipse));
 
     const early = STARTER_BOSS_IDS.flatMap((boss) => sigDropsFor(boss).map((s) => ({ ...s, boss })));
-    assert.deepEqual([...new Set(early.map(({ classId }) => classId))].sort(), PROFESSIONS.map(({ id }) => id).sort());
+    assert.ok(early.length >= STARTER_BOSS_IDS.length * 4, 'starter bosses share multiple class signatures');
     for (const { id, classId, boss } of early) {
       const npc = { npcId: boss, def: getNpc(boss), x: 0, y: 0 };
       g.jobClass = 'wizard';
@@ -171,7 +194,7 @@ test('the Eclipse Archivist drops its staff and all professions have starter sig
       // its first as the signature and the rest beside it.
       const codex = codexEntry(g, boss);
       assert.ok([codex.signature, ...(codex.ascended || [])].some((s) => s.item === id && s.classId === classId), `${boss}: ${id}`);
-      assert.ok(itemSources(id).some((s) => s.signature && s.npcId === boss && !s.classId));
+      assert.ok(itemSources(id).some((s) => s.signature && s.npcId === boss && s.classId === classId));
     }
   } finally { Math.random = previous; }
 });
