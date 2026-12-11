@@ -2,7 +2,7 @@ import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js'
 import { districtArtwork } from '../data/districtVisuals.js';
 import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
-import { showRouteRequest } from './destinationui.js';
+import { clearMapTravelPreview, showMapTravelPreview, showRouteRequest } from './destinationui.js';
 
 export const ATLAS_PLACES = GEOGRAPHIC_PLACES.filter((place) => place.kind !== 'fictional');
 const fantasyPlaces = GEOGRAPHIC_PLACES.filter((place) => place.kind === 'fictional');
@@ -56,7 +56,7 @@ export function atlasDestination(place, world) {
   return destination;
 }
 
-export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel, onSelect, travelWarning, resolveDestination, still, makeFavourite }) {
+export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onTravel, onSelect, travelWarning, resolveDestination, still, makeFavourite }) {
   const atlas = document.createElement('div');
   atlas.className = 'atlas';
   atlas.innerHTML = `
@@ -143,8 +143,7 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
     ride.classList.toggle('danger', !!caution);
     warning.textContent = caution;
     warning.hidden = !caution;
-    status.hidden = true;
-    status.textContent = '';
+    clearMapTravelPreview(status);
     const origin = destination?.ferry?.from.name || GEOGRAPHIC_PLACE_BY_ID[place.ferryFrom]?.label;
     const route = accessOf(place) === 'ferry' ? (origin ? `In-game ferry from ${origin}` : 'In-game ferry crossing')
       : accessOf(place) === 'mrt' ? 'In-game MRT and walking' : 'Walking route';
@@ -170,12 +169,16 @@ export function renderSingaporeAtlas(parent, currentZone, { onTerrain, onTravel,
   choose(place);
   select.addEventListener('change', () => choose(GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
-  const travel = (byMrt) => {
+  go.addEventListener('click', () => {
     const target = destination;
-    showRouteRequest(status, () => onTravel(target, byMrt));
-  };
-  go.addEventListener('click', () => travel(false));
-  ride.addEventListener('click', () => travel(true));
+    if (game) showMapTravelPreview(status, game, target, (fare) => onTravel(target, false, fare), go);
+    else showRouteRequest(status, () => onTravel(target, false));
+  });
+  ride.addEventListener('click', () => {
+    const target = destination;
+    clearMapTravelPreview(status);
+    showRouteRequest(status, () => onTravel(target, true));
+  });
   parent.appendChild(atlas);
   view = new MapViewport(map, ATLAS_WIDTH, ATLAS_HEIGHT, {
     still, focusLabel: 'Centre destination', focus: () => pins.get(place.id),

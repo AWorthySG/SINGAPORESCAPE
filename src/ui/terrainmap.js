@@ -4,7 +4,7 @@ import { SKILLS } from '../data/skills.js';
 import { drawTravelDestination, drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
-import { showRouteRequest } from './destinationui.js';
+import { clearMapTravelPreview, showMapTravelPreview, showRouteRequest } from './destinationui.js';
 import { motionOff } from './motion.js';
 import { eventDestination } from './worldeventsui.js';
 import { bossLairs, lairStatus, statusText, worldBossOf, bossDifficulty, DIFFICULTY } from '../game/bossfinder.js';
@@ -123,6 +123,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   const eventKey = (point) => point ? `${point.eventId}:${goalKey(point)}` : '';
 
   function showSelection() {
+    const previousStatus = info.querySelector('[data-map-route-status]');
+    if (previousStatus) clearMapTravelPreview(previousStatus);
     info.replaceChildren();
     if (!sel) {
       info.textContent = 'Choose a landmark or tap the map to plan a route.';
@@ -150,14 +152,22 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const actions = document.createElement('div');
     actions.className = 'wm-route-actions';
     const status = document.createElement('p');
+    status.dataset.mapRouteStatus = '';
     status.className = 'wm-warn'; status.setAttribute('role', 'status'); status.hidden = true;
+    let travelButton;
     const go = (ride = false) => {
       const target = sel;
-      showRouteRequest(status, () => onTravel(target, ride));
+      if (ride || target.obj || target.boss || target.eventId != null) {
+        clearMapTravelPreview(status);
+        showRouteRequest(status, () => onTravel(target, ride));
+      }
+      else showMapTravelPreview(status, game, { ...target, label: heading.textContent },
+        (fare) => onTravel(target, false, fare), travelButton);
     };
     const button = (text, action, extra = '') => {
       const b = document.createElement('button'); b.type = 'button'; b.className = `wm-go ${extra}`;
       b.textContent = text; b.addEventListener('click', action); actions.appendChild(b);
+      return b;
     };
     if (sel.station && !sel.station.access) button(`Ride MRT${caution ? ' anyway' : ''} (${MRT_FARE} coins)`,
       () => go(true), caution ? 'ride danger' : 'ride');
@@ -166,7 +176,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       info.querySelector('button')?.focus({ preventScroll: true });
     });
     const temporary = sel.eventId != null;
-    button(sel.obj || sel.boss || temporary ? 'Go' : sel.crossing ? 'Go to landing' : 'Travel here', () => go(),
+    travelButton = button(sel.obj || sel.boss || temporary ? 'Go' : sel.crossing ? 'Go to landing' : 'Travel here', () => go(),
       sel.boss && sel.fit === 'hard' ? 'danger' : '');
     if (onAddStop && !temporary) {
       const at = sel;
