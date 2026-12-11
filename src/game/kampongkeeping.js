@@ -56,7 +56,7 @@ export class KampongKeeping {
       if (!at) continue;
       const pens = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-        pens.push(w.addObject(f.pen, at.x + 2 * i, at.y + 2 * j, { penKey: `${f.id}:${pens.length}`, fed: false, readyLeft: 0 }));
+        pens.push(w.addObject(f.pen, at.x + 2 * i, at.y + 2 * j, { penKey: `${f.id}:${pens.length}`, fed: false, readyLeft: 0, wasWalkable: true }));
       }
       this.farms.push({ id: f.id, x: at.x, y: at.y, pens });
     }

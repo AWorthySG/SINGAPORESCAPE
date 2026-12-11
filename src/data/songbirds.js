@@ -83,5 +83,5 @@ export const rivalsFor = (kind) => [0.85, 0.7, 0.55].map((f) => Math.round(kind.
 
 // ---------------- Links ----------------
 export const HUNTER_CALL = 0.05;   // a full-song bird on your roster: this much more chance of a second catch at a trap
-export const CORNER_ANCHOR = { x: 52, y: 58 };   // the bird corner: near the birdcage pole in Kampong Glam
+export const CORNER_ANCHOR = { x: 45, y: 58 };   // the west court, beside the birdcage pole
 export const CORNER_HOOKS = 4;

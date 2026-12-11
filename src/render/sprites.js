@@ -1,6 +1,7 @@
 // Vector sprite library — cohesive hand-drawn art for creatures and world objects,
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
+import { MONUMENT_ART_BOX } from '../config.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { rasterDensity } from './raster.js';
@@ -3015,7 +3016,7 @@ const WORLD_ART = {
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
-  'obj-shrine': [76, 84, 16], 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
+  'obj-shrine': MONUMENT_ART_BOX, 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
   'obj-stall_food': [56, 50, 16], 'obj-stall_market': [56, 50, 16], 'obj-stall_gem': [56, 50, 16],
   'obj-stall_spice': [56, 50, 16], 'obj-stall_textile': [56, 50, 16], 'obj-stall_produce': [56, 50, 16],
   'obj-stall_seafood': [56, 50, 16], 'obj-stall_goldsmith': [56, 50, 16],
@@ -3181,7 +3182,7 @@ function worldImage(key) {
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
   const img = new Image();
-  const version = key === 'obj-shrine' || restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  const version = key === 'obj-shrine' ? '?v=4' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;
   return img;
@@ -4047,13 +4048,15 @@ function shrine(ctx, cx, cy, time, monument = false) {
   ctx.save();
   if (monument) {
     // Match the large painted monument's base while the picture loads.
-    ctx.translate(cx, cy - 3.5);
-    ctx.scale(2.55, 1.3);
+    const [w, h, foot] = MONUMENT_ART_BOX;
+    const scaleY = h / 63;
+    ctx.translate(cx, cy + foot - 15 * scaleY);
+    ctx.scale((w - 14) / 26, scaleY);
   } else {
     ctx.translate(cx, cy);
     ctx.scale(1.85, 1.85);
   }
-  shrineBody(ctx, 0, 0, time);
+  shrineBody(ctx, 0, 0, monument);
   // Embed the genuine Worthy logo as a floating, glowing emblem above the arch.
   if (!monument) {
     const bob = Math.sin(time * 0.0022) * 1.2;
@@ -4062,11 +4065,11 @@ function shrine(ctx, cx, cy, time, monument = false) {
   }
   ctx.restore();
 }
-function shrineBody(ctx, cx, cy, time) {
+function shrineBody(ctx, cx, cy, monument) {
   drawShadow(ctx, cx, cy + 13, 17, 5);
   const ink = '#3f4650', inkDk = '#2c3138';
   // soft ambient aura, sized to wrap the whole (now much taller) arch
-  glow(ctx, cx, cy - 20, 36, 'rgba(180,190,200,0.22)');
+  if (!monument) glow(ctx, cx, cy - 20, 36, 'rgba(180,190,200,0.22)');
   // stone plinth
   ctx.fillStyle = '#8a8378'; rr(ctx, cx - 13, cy + 6, 26, 9, 2); ctx.fill(); line(ctx, OUTLINE, 1.5);
   ctx.fillStyle = '#9a948a'; rr(ctx, cx - 10, cy + 3, 20, 4, 2); ctx.fill();

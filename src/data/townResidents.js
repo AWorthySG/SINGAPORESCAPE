@@ -16,7 +16,7 @@ const ORIGINAL_RESIDENTS = {
     question: 'What do you look after?', answer: 'The benches, the planters and whichever loose paving tile everyone has been stepping over.',
   },
   town_kampong_rani: {
-    name: 'Rani', at: [60, 51], art: 'rq_priya', tint: 'hue-rotate(28deg) saturate(0.78)', routine: 'rover',
+    name: 'Rani', at: [61, 54], art: 'rq_priya', tint: 'hue-rotate(28deg) saturate(0.78)', routine: 'rover',
     examine: 'Rani is carrying the little recipes she swaps with her neighbours.',
     remark: 'A bit more pandan next time.',
     greeting: 'The smell of breakfast drifts across the plaza before anyone’s ready to admit they’re hungry.',
@@ -31,7 +31,7 @@ const ORIGINAL_RESIDENTS = {
     question: 'Where will it hang?', answer: 'Over the market walk. You should see the whole row at dusk, just after the shop lights come on.',
   },
   town_chinatown_hock: {
-    name: 'Uncle Hock', at: [78, 66], art: 'rq_uncle_seng', tint: 'hue-rotate(47deg) saturate(0.74)', contact: true,
+    name: 'Uncle Hock', at: [81, 65], art: 'rq_uncle_seng', tint: 'hue-rotate(47deg) saturate(0.74)', contact: true,
     examine: 'An herbalist sorting little paper packets by scent.',
     greeting: 'Ah, another customer who can smell the ginger before reaching the counter.',
     question: 'What are the packets for?', answer: 'Some are for the kitchen and some are for tea. I started tying them with different strings after my brother put the wrong bundle in his soup.',
@@ -231,13 +231,13 @@ export const TOWN_EXPANSION_RESIDENTS = {
 
   // Chinatown’s Lantern Court
   town_chinatown_xiu: {
-    name: 'Xiu Lan', at: [93, 54], art: 'rq_mei_ling', tint: 'hue-rotate(58deg) saturate(0.79)', contact: true,
+    name: 'Xiu Lan', at: [93, 56], art: 'rq_mei_ling', tint: 'hue-rotate(58deg) saturate(0.79)', contact: true,
     examine: 'Xiu Lan trims the edges of a red paper lantern.',
     greeting: 'Pick up a sheet by two corners. The paper from this press is stronger along the reed fibres.',
     question: 'What are you making today?', answer: 'Lanterns with cut-out windows. When you light them, the flowers fall across the wall.',
   },
   town_chinatown_beng: {
-    name: 'Ah Beng', at: [93, 59], art: 'rq_uncle_seng', tint: 'hue-rotate(-49deg) saturate(0.84)', contact: true,
+    name: 'Ah Beng', at: [92, 60], art: 'rq_uncle_seng', tint: 'hue-rotate(-49deg) saturate(0.84)', contact: true,
     examine: 'Ah Beng repairs the drawers of a travelling medicine chest.',
     greeting: 'I put the tray of clean vials to the left of the mortar. Help yourself to a corner of the table if you’re brewing.',
     question: 'Why is the chest so small?', answer: 'My grandfather carried it on foot. He packed the heaviest jars on the bottom so it wouldn’t tip when he set it down.',
@@ -245,7 +245,7 @@ export const TOWN_EXPANSION_RESIDENTS = {
 
   // Pulau Ubin’s Boatbuilders’ Yard
   town_ubin_hassan: {
-    name: 'Pak Hassan', at: [193, 35], art: 'life_ubin_dad', tint: 'hue-rotate(-42deg) saturate(0.86)', contact: true,
+    name: 'Pak Hassan', at: [186, 34], art: 'life_ubin_dad', tint: 'hue-rotate(-42deg) saturate(0.86)', contact: true,
     examine: 'Hassan tests a length of wood against a straightedge.',
     greeting: 'The workbench is for everyone. Hang the tools on their hooks when you’re done, or we’ll be looking in the shavings all afternoon.',
     question: 'Do you still build boats here?', answer: 'Mostly we keep the old ones afloat. A good repair lets a boat keep the parts that were sound to begin with.',
@@ -271,7 +271,7 @@ export const TOWN_EXPANSION_RESIDENTS = {
 
   // Marina Bay’s Evening Gardens
   town_marina_imran: {
-    name: 'Imran Low', at: [171, 135], art: 'rq_wei_jie', tint: 'hue-rotate(-52deg) saturate(0.86)', contact: true,
+    name: 'Imran Low', at: [173, 136], art: 'rq_wei_jie', tint: 'hue-rotate(-52deg) saturate(0.86)', contact: true,
     examine: 'Imran has a hand-written programme tucked behind his music stand.',
     greeting: 'You can practise here even if you’ve only just learnt your first tune. I’ll hold the page down if the breeze picks up.',
     question: 'What’s on tonight?', answer: 'A short set by the fountain. I leave the last slot open for someone who puts their hand up on the day.',
@@ -285,13 +285,13 @@ export const TOWN_EXPANSION_RESIDENTS = {
 
   // Changi Village’s Fishers’ Court
   town_changi_suresh: {
-    name: 'Suresh', at: [256, 60], art: 'rq_osman', tint: 'hue-rotate(43deg) saturate(0.79)', contact: true,
+    name: 'Suresh', at: [257, 60], art: 'rq_osman', tint: 'hue-rotate(43deg) saturate(0.79)', contact: true,
     examine: 'Suresh fans the grill with a plaited palm leaf.',
     greeting: 'Come over to the dry side of the court. The fishers share this grill once the morning catch has been sorted.',
     question: 'How do you know the grill is ready?', answer: 'Wait until the roar dies down and the coals go white. That’s when you can cook without charring everything.',
   },
   town_changi_adeline: {
-    name: 'Adeline Goh', at: [260, 60], art: 'rq_keeper_hui', tint: 'hue-rotate(47deg) saturate(0.76)', contact: true,
+    name: 'Adeline Goh', at: [259, 59], art: 'rq_keeper_hui', tint: 'hue-rotate(47deg) saturate(0.76)', contact: true,
     examine: 'Adeline keeps a row of finished wooden floats beside the bench.',
     greeting: 'The long bench is for shaping wood. Leave the other end clear so people can carry their baskets past.',
     question: 'Why are the floats painted?', answer: 'A bright stripe is easy to pick out in the chop. Mine are orange, like the lamps along the court.',

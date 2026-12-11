@@ -7,7 +7,7 @@ import { drawObjectSprite } from './sprites.js';
 
 const VISTAS = [
   // Transit Road flats and the entrance to Rain-Tree Verge.
-  ['tiled_planter', 447, 149, .84], ['bougainvillea_pot', 444, 154, .82],
+  ['tiled_planter', 449, 149, .84], ['bougainvillea_pot', 444, 154, .82],
   ['tiled_planter', 452, 154, .84], ['planter_box', 448, 157, .74],
   ['bush', 446, 159, .92], ['bush', 441, 160, .78],
   // Mandai's trail opens onto the station in a break in the canopy.

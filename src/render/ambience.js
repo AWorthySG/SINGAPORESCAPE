@@ -1,5 +1,5 @@
 import { isDepthShop } from './streetdepth.js';
-import { TILE } from '../config.js';
+import { MONUMENT_ART_BOX, TILE } from '../config.js';
 
 // Atmosphere for the renderer: each region's colour mood (blended as you
 // travel and folded into the day/night wash, so the whole grade is ONE
@@ -148,8 +148,10 @@ function makeCanvas() {
 // ---------------- Object reactions ----------------
 // Tall things that can hide you when you walk behind them, with roughly how
 // far their picture reaches above and to each side of the tile centre.
-const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 28], shrine: [66, 38],
+const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 28],
   offering: [44, 27], rest: [42, 24], furnace: [38, 25], range: [34, 25] };
+const [monumentWidth, monumentHeight, monumentFoot] = MONUMENT_ART_BOX;
+const monumentOcclusion = [monumentHeight - monumentFoot, monumentWidth / 2];
 const TALL_SCENERY = { forest_tree: TALL.tree, palm: [54, 25], ruin: [32, 22], wall: [24, 20] };
 const BRUSHY = new Set(['bush', 'flower']);   // what sways as you push through it
 export const SEE_THROUGH_ALPHA = 0.45;
@@ -179,7 +181,7 @@ export function hidesPoint(o, px, py) {
     const [w, d] = o.def.footprint, back = (o.y + 1 - d) * TILE, tall = w * TILE * (o.def.artScale || 1.1) * 1.05;
     return py < back + 4 && py + 12 > (o.y + 1) * TILE - tall && Math.abs(px - (o.x + w / 2) * TILE) < w * TILE / 2;
   }
-  const box = TALL[t] || (t === 'scenery' && TALL_SCENERY[o.objId]);
+  const box = o.objId === 'shrine' ? monumentOcclusion : TALL[t] || (t === 'scenery' && TALL_SCENERY[o.objId]);
   if (!box) return false;
   const cx = o.x * TILE + TILE / 2, cy = o.y * TILE + TILE / 2;
   // Behind (north of) the base, within the picture's height and width.
@@ -208,6 +210,12 @@ export class ObjectReactions {
         if (!o) continue;
         if (hidesPoint(o, c.x, c.y)) { near.add(o); if (!this.fade.has(o)) this.fade.set(o, 1); }
         else if (BRUSHY.has(o.objId) && p.moving && Math.abs(o.x - p.x) <= 1 && Math.abs(o.y - p.y) <= 1) this._push(o, c.x);
+      }
+      // The monuments reach well beyond the small reaction grid.
+      for (const o of game.townMonuments || []) {
+        if (!hidesPoint(o, c.x, c.y)) continue;
+        near.add(o);
+        if (!this.fade.has(o)) this.fade.set(o, 1);
       }
       // Big monsters close by part the bushes they push through too.
       const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];

@@ -76,9 +76,9 @@ export class Songbirds {
     this.origin = w?.addObject ? findOpen(w, w.authoredTile?.(CORNER_ANCHOR) ?? CORNER_ANCHOR, CORNER_HOOKS * 2, 2) : null;
     if (this.origin) {
       const o = this.origin;
-      this.board = w.addObject('bird_corner', o.x, o.y, {});
+      this.board = w.addObject('bird_corner', o.x, o.y, { wasWalkable: true });
       for (let i = 0; i < CORNER_HOOKS - 1; i++) {
-        const hook = w.addObject('bird_hook', o.x + 2 + i * 2, o.y, { slot: i });
+        const hook = w.addObject('bird_hook', o.x + 2 + i * 2, o.y, { slot: i, wasWalkable: true });
         // The cage empties as soon as the player switches or stops training.
         Object.defineProperty(hook, 'bird', { get: () => {
           const a = game.player.action;
