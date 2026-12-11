@@ -7,6 +7,8 @@ import { YARD } from './construction.js';
 import { CIRCLE } from './enchanting.js';
 
 const KAMPONG = TOWN_DISTRICTS.kampong_glam.region;
+const MONUMENT_COURT_RADIUS = 2;
+const MIN_OPEN_COURT_TILES = 22;
 const STARTER_BENCHES = {
   furnace: [48, 58],
   anvil: [50, 59],
@@ -289,32 +291,65 @@ export function installTownAnnexes(game) {
 
 export function installTownMonuments({ world, npcs }) {
   const authored = (x, y) => world.authoredTile({ x, y });
-  const reserved = new Set([...npcs.map(({ spawnX, spawnY }) => world.idx(spawnX, spawnY)),
-    ...[world.spawnPoint, world.respawnPoint, ...world.stations].map(({ x, y }) => world.idx(x, y))]);
-  const open = (x, y) => !world.isBlocked(x, y) && !reserved.has(world.idx(x, y));
-  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const arrivals = [world.spawnPoint, world.respawnPoint, ...world.stations,
+    ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+  const stationary = new Set([...arrivals.map(({ x, y }) => world.idx(x, y)),
+    ...npcs.filter((npc) => !npc.wander).map(({ spawnX, spawnY }) => world.idx(spawnX, spawnY))]);
+  const npcSpawns = new Set(npcs.map(({ spawnX, spawnY }) => world.idx(spawnX, spawnY)));
+  const existing = new Map(world.objects.filter(({ objId }) => objId === 'shrine')
+    .map((obj) => [world.zoneAt(obj.x, obj.y)?.name, obj]));
+  const radius = MONUMENT_COURT_RADIUS;
 
   for (const district of Object.values(TOWN_DISTRICTS)) {
     const origin = authored(...district.monument);
-    if (world.objectAt(origin.x, origin.y)?.objId === 'shrine') continue;
-
-    const fits = ({ x, y }) => open(x, y) && !world.objectAt(x, y) && world.terrainAt(x, y) !== TERRAIN.PATH
-      && sides.filter(([dx, dy]) => open(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y)).length >= 3;
-    let site = fits(origin) ? origin : null;
+    const previous = existing.get(district.region);
+    const empty = (x, y) => {
+      if (!world.inBounds(x, y) || stationary.has(world.idx(x, y))) return false;
+      const obj = world.objectAt(x, y);
+      if (previous && obj === previous) return true;
+      return !obj && !world.isBlocked(x, y);
+    };
+    const clearance = ({ x, y }) => {
+      if (!empty(x, y) || npcSpawns.has(world.idx(x, y)) || world.terrainAt(x, y) === TERRAIN.PATH) return -1;
+      const height = world.heightAt(x, y);
+      let space = 0;
+      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        if (!dx && !dy) continue;
+        if (empty(x + dx, y + dy) && world.heightAt(x + dx, y + dy) === height) space++;
+        else if (Math.max(Math.abs(dx), Math.abs(dy)) === 1) return -1;
+      }
+      return space;
+    };
+    const preferred = clearance(origin);
+    let site = preferred >= MIN_OPEN_COURT_TILES ? origin : null;
     if (!site) {
-      // Keep the shrine off the road and in the square, or its adjoining courtyard.
+      // Keep the shrine in its district. If the preferred court is obstructed,
+      // use the most open nearby tile after protecting all eight close approaches.
+      let bestSpace = preferred;
+      let nearest = preferred < 0 ? Infinity : 0;
+      if (preferred >= 0) site = origin;
       for (const rect of [district.square, district.annex.ground]) {
         const [left, top, right, bottom] = authoredRect(authored, rect);
-        let nearest = Infinity;
         for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+          const space = clearance({ x, y });
           const distance = Math.abs(x - origin.x) + Math.abs(y - origin.y);
-          if (distance >= nearest || !fits({ x, y })) continue;
+          if (space < 0 || space < bestSpace || (space === bestSpace && distance >= nearest)) continue;
           site = { x, y };
+          bestSpace = space;
           nearest = distance;
         }
-        if (site) break;
       }
     }
-    if (site) world.addObject('shrine', site.x, site.y, { wasWalkable: true });
+    if (!site || (previous && previous.x === site.x && previous.y === site.y)) continue;
+    if (previous) world.removeObject(previous);
+    world.addObject('shrine', site.x, site.y, { wasWalkable: true });
+
+    if (district.monumentPaving) {
+      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        const x = site.x + dx, y = site.y + dy;
+        // Pave the grass around the Changi plinth and keep its paths intact.
+        if ([TERRAIN.GRASS, TERRAIN.DARKGRASS].includes(world.terrainAt(x, y))) world.terrain[world.idx(x, y)] = TERRAIN.STONE;
+      }
+    }
   }
 }

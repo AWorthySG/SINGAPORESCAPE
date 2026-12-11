@@ -646,6 +646,23 @@ function webpSize(buf) {
   return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)];
 }
 
+test('the A-Worthy Monument is taller than every painted building', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { worldArtMax } = await import('../src/render/sprites.js');
+  const heightOf = (objId) => {
+    const box = worldArtMax({ objId, def: OBJECTS[objId], x: 0, y: 0 });
+    if (!box) return null;
+    const [w, h] = webpSize(readFileSync(new URL(`../assets/world/obj-${objId}.webp`, import.meta.url)));
+    return h * Math.min(box[0] / w, box[1] / h);
+  };
+  const monument = heightOf('shrine');
+  for (const [id, def] of Object.entries(OBJECTS)) {
+    if (!def.footprint) continue;
+    const building = heightOf(id);
+    if (building != null) assert.ok(monument > building, `${id} stands below the monument`);
+  }
+});
+
 test('the regional hunt art ships at source detail in the current lossless portraits', async () => {
   const { WILDLIFE, WILDLIFE_BOSSES } = await import('../src/data/wildlife.js');
   const { getNpc } = await import('../src/data/npcs.js');

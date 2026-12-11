@@ -323,6 +323,9 @@ test('tall things you walk behind turn see-through; bushes sway as you brush pas
   assert.ok(!hidesPoint(tree, cx + TILE * 2, cy - TILE), 'nor off to the side');
   assert.ok(!hidesPoint({ ...tree, depleted: true }, cx, cy - TILE), 'a stump hides nothing');
   assert.ok(!hidesPoint({ x: 10, y: 10, objId: 'bush', def: { type: 'scenery' } }, cx, cy - TILE), 'nor does a bush');
+  const shrine = { x: tree.x, y: tree.y, objId: 'shrine', def: { type: 'shrine' } };
+  assert.ok(hidesPoint(shrine, cx + TILE, cy - TILE * 5), 'the monument fades well behind its base');
+  assert.ok(!hidesPoint(shrine, cx + TILE * 2, cy - TILE * 5), 'the monument stays opaque to the side');
   const bush = { x: 11, y: 9, objId: 'bush', def: { type: 'scenery' } };
   const objs = new Map([['10,10', tree], ['11,9', bush]]);
   const player = { x: 10, y: 9, alive: true, moving: true, renderCenter: () => ({ x: cx, y: cy - TILE }) };

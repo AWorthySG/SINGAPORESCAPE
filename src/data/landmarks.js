@@ -36,6 +36,8 @@ export const LANDMARK_PLAN = [
       ['heritage_lamp', 2], ['signboard', 1], ['trishaw', 1], ['bougainvillea_pot', 2], ['letterbox_bank', 1], ['laundry_pole', 1], ['five_foot_lantern', 2, 'eaves']] },
   { region: 'Chinatown', at: [85, 56], reach: 14,
     lm: ['chinese_temple', 'shophouse_row_butter', 'shophouse_row_lilac', 'wet_market'],
+    // Keep the station-to-shops walk and the approach to the museum counters open.
+    propKeepOut: [[75, 49, 92, 53], [81, 57, 87, 66]],
     props: [['hawker_stall_fruit', 1], ['dragon_jar', 1], ['incense_urn', 1], ['roadside_shrine', 1], ['stone_lion', 2], ['lantern_post', 2],
       ['fish_stall', 1], ['rice_sacks', 1], ['dried_goods', 1], ['laundry_pole', 1], ['five_foot_lantern', 2, 'eaves']] },
   { region: 'Marina Bay', at: [192, 138], reach: 16,
@@ -259,8 +261,10 @@ export function placeLandmarks(ctx) {
       let i = from[where] || 0;
       for (; left && i < spots.length; i++) {
         const [x, y] = at(spots[i]);
+        if (plan.propKeepOut?.some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b)) continue;
         if (!propFits(objId, x, y, where)) continue;
-        take(objId, x, y, [[x, y]]);
+        const prop = take(objId, x, y, [[x, y]]);
+        if (plan.propKeepOut) prop.wasWalkable = true;
         // Keep the tiles round a prop free of other props, so they never wall each other in.
         for (const [dx, dy] of ring8) if (inB(x + dx, y + dy)) reserved[K(x + dx, y + dy)] = 1;
         left--;

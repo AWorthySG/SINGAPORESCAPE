@@ -396,7 +396,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeNpc('slayer_master', 54, 58);
   placeNpc('guide', 56, 53);
   placeNpc('skills_tutor', 58, 53);
-  placeNpc('light_priestess', 60, 49); // by the Monument — the path of redemption
+  placeNpc('light_priestess', 61, 49); // near the Monument, with its steps free
   placeNpc('shadow_broker', 48, 47);   // lurking near the bank — the path of corruption
   placeNpc('villager', 60, 54, 3);
   placeNpc('pest_officer', 58, 56);   // Pest Control: daily culling contracts (culling.js), by the town's chickens
@@ -405,7 +405,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   const CHATTY_CHICKEN = { statMul: 0.5, aggressive: false, chatter: ['Cluck cluck!', 'Bawk bawk!', 'Cluck!'] };
   placeNpc('chicken', 59, 57, 3, CHATTY_CHICKEN);
   placeNpc('chicken', 61, 58, 3, CHATTY_CHICKEN);
-  placeNpc('chicken', 58, 60, 3, CHATTY_CHICKEN);
+  placeNpc('chicken', 60, 57, 3, CHATTY_CHICKEN);
   placeObj('lamp', 46, 46); placeObj('lamp', 70, 46); placeObj('lamp', 46, 64); placeObj('lamp', 70, 64);
   placeObj('flower', 54, 47); placeObj('flower', 62, 47); placeObj('bush', 48, 51); placeObj('bush', 68, 60);
   placeObj('agility_course', 66, 62); // beginner Agility spot in town
@@ -417,18 +417,19 @@ export function buildWorld({ groves: withGroves = true } = {}) {
   placeObj('agility_zip', 47, 63);
   // A hawker stall to practise Thieving in the kampung.
   placeObj('stall_food', 64, 62);
-  // Set dressing on the plaza itself: a fountain, shade, lanterns, flowers, a
-  // mural and the songbirds, on free tiles clear of the four entrances, the
-  // stations, the townsfolk and the dig spots. A trishaw waits by the MRT.
-  placeObj('peranakan_fountain', 62, 52); placeObj('kopitiam_parasol', 65, 60);
-  placeObj('lantern_tree', 54, 53); placeObj('tiled_planter', 50, 53);
-  placeObj('mural_board', 64, 47); placeObj('birdcage_pole', 50, 56);
-  placeObj('trishaw', 66, 53); placeObj('lantern_post', 55, 47); placeObj('lantern_post', 60, 47);
+  // Keep the taller plaza decorations by the edges so the shopkeepers, steps
+  // and MRT are easy to see from the central walk.
+  const plazaProp = (id, x, y) => placeObj(id, x, y, { wasWalkable: true });
+  plazaProp('peranakan_fountain', 69, 57); plazaProp('kopitiam_parasol', 62, 63);
+  plazaProp('lantern_tree', 47, 52); placeObj('tiled_planter', 50, 53);
+  placeObj('mural_board', 64, 47); plazaProp('birdcage_pole', 48, 56);
+  plazaProp('trishaw', 69, 59); placeObj('lantern_post', 55, 47); placeObj('lantern_post', 60, 47);
   // A garden border round the plaza: flower beds with a bush every third tile,
   // leaving the four path entrances open, and palms framing the corners.
   for (const [px, py] of [[48, 48], [68, 48], [68, 63], [52, 63]]) placeObj('palm', px, py);
   {
-    const entrance = (x, y) => (y === 46 || y === 64 ? x === 57 || x === 58 : y === 54 || y === 55);
+    const entrance = (x, y) => (y === 46 || y === 64 ? x === 57 || x === 58
+      : y === 54 || y === 55 || (x === 46 && (y === 58 || y === 59)));
     const border = [];
     for (let x = 47; x <= 69; x++) border.push([x, 46], [x, 64]);
     for (let y = 47; y <= 63; y++) border.push([46, y], [70, y]);
@@ -494,7 +495,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
 
   // ================= Chinatown =================
   placeObj('bank_booth', 88, 48); placeObj('bank_booth', 89, 48);
-  placeNpc('shopkeeper', 78, 50);
+  placeNpc('shopkeeper', 77, 49);
   placeNpc('hawker', 84, 60);
   placeNpc('mage', 88, 52);
   placeNpc('fletcher', 80, 52);
@@ -1617,7 +1618,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
 
   // Set up on the existing paved plazas after the landmarks have found their spots.
   placeObj('stall_spice', 84, 51);       // Chinatown
-  placeObj('stall_textile', 87, 50);     // Chinatown
+  placeObj('stall_textile', 92, 50, { wasWalkable: true }); // end of Chinatown's market row
   placeObj('stall_produce', 454, 134);   // Kranji Village
   placeObj('stall_seafood', 434, 44);    // Punggol Point
   placeObj('stall_goldsmith', 194, 143); // Marina Bay

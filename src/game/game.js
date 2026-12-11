@@ -11,7 +11,7 @@ import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP, SKILL_HOURS } from '../data/skillhours.js';
 import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
-import { buildRelief, setActiveRelief } from './relief.js';
+import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeEmpyreanArchive } from '../data/digsites.js';
 import { placeSupplementalLandSites } from './landResourceSites.js';
@@ -57,6 +57,8 @@ import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
+import { rowScaleRel } from '../render/projection.js';
+import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js';
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
@@ -658,9 +660,7 @@ export class Game {
     this.orchids = new OrchidHouse(this);   // the orchid houses and their pots: Orchid Breeding (orchids.js)
     this.economy = new Economy(this);   // the coin purse: Pasar malam, landmarks, fortune teller (economy.js)
     this.bees = new Beekeeping(this);   // the apiaries' hives and the home's: Beekeeping (beekeeping.js)
-    this.keeping = new KampongKeeping(this);   // the farms' animal pens and the home's: Kampong Keeping (kampongkeeping.js)
     this.wau = new WauKites(this);   // the kite fields and their benches: Wau Kite-making (wau.js)
-    this.songbirds = new Songbirds(this);   // your songbirds and the Kampong Glam bird corner: Songbird Keeping (songbirds.js)
     this.festivals = new Festivals(this);   // Singapore's festivals on the real calendar: greetings and a treat (festivals.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
@@ -829,6 +829,9 @@ export class Game {
     placeIslandTrades(this.world);
     // The town additions use free tiles after gathering and scenery generation.
     installTownDistricts(this);
+    // The courts use space vacated when the original workshops move out.
+    this.keeping = new KampongKeeping(this);
+    this.songbirds = new Songbirds(this);
     installTownResidents(this);
     installRegionalHunts(this);
     installTownAnnexes(this);
@@ -847,6 +850,8 @@ export class Game {
     // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
     installTownMonuments(this);
+    // Their tall sprites can reach the screen when their base tiles do not.
+    this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
   }
 
   // ---------------- Lifecycle ----------------
@@ -9380,6 +9385,54 @@ export class Game {
   }
 
   // ---------------- Input entrypoints ----------------
+  /** Match the upright picture on either side of its tile, or above where the
+   *  old one-row allowance ends. Closer pictures cover the ones behind them. */
+  _projectedWorldTarget(x, y, tx, ty, near) {
+    const world = this.world, cam = this.camera, pj = cam.proj();
+    const art = {};
+    let picked, front = -Infinity, nearest = Infinity;
+    const hit = (kind, ref, cx, cy, row, depth, w, h, foot, rise = 0) => {
+      const p = cam.worldToScreen(cx, row);
+      const scale = cam.zoom * (pj ? rowScaleRel(pj, row - cam.cy) : 1);
+      const bottom = p.y + (cy + foot - row) * scale * (1 + rise);
+      const across = Math.abs(x - p.x);
+      if (across > w * scale / 2 || y < bottom - h * scale * (1 + rise) || y > bottom) return;
+      if (depth < front || (depth === front && across >= nearest)) return;
+      picked = { kind, ref }; front = depth; nearest = across;
+    };
+    const objectHit = (o) => {
+      if (!o.def.verb || o.depleted) return;
+      const fit = worldArtMax(o, this.playMs);
+      if (!fit) return;
+      const [mw, mh, mf] = fit, box = worldArtBox(o, this.playMs, art);
+      const columns = o.def.footprint?.[0] || 1;
+      const cx = (o.x + columns / 2) * TILE;
+      const lift = o.def.footprint ? 0 : tileLift(world.relief, o.x, o.y);
+      const cy = (o.y + .5) * TILE - lift, depth = (o.y + (o.def.overhead ? .9 : .4)) * TILE;
+      const rise = (o.def.footprint ? .08 : o.def.type === 'tree' ? .05 : 0) * (pj?.tilt || 0);
+      hit('obj', o, cx, cy, depth + 12 - lift, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
+    };
+    const left = tx - 5, top = ty - 2, right = tx + 3, bottom = ty + 6;
+    for (const o of world.objectsIn(left, top, right, bottom)) objectHit(o);
+    // Perspective can put the crown over a ground row many tiles away. Look
+    // up only the few monuments out of the normal neighbourhood.
+    for (const o of this.townMonuments || []) {
+      if (o.x < left || o.x > right || o.y < top || o.y > bottom) objectHit(o);
+    }
+    for (const n of near) {
+      if (!n.alive || n.ally || n.temporaryAlly) continue;
+      const size = n.def?.scale || 1;
+      if (Math.abs(n.x - tx) > 2 + size * 2 || Math.abs(n.y - ty) > 2 + size * 2) continue;
+      const c = n.renderCenter(), off = n.renderOffset?.();
+      const pose = creatureCastArt(n.artId || n.npcId, n.def, art);
+      const w = pose ? pose.img.naturalWidth * pose.fit : n.attackable ? 44 : 36;
+      const h = pose ? pose.img.naturalHeight * pose.fit : n.attackable ? 34 : 40;
+      hit('npc', n, c.x + (off?.x || 0), c.y - 2 + (off?.y || 0), c.y + 12, c.y + (c.lift || 0),
+        w * size, h * size, (n.attackable ? 13.5 : 15) * size);
+    }
+    return picked;
+  }
+
   // Tapping a landmark can read its sign. Other taps select actors or
   // resources for the action controls. Steering stays on the joystick/WASD.
   onLeftClick(x, y) {
@@ -9392,14 +9445,17 @@ export class Game {
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
     if (!this.world.inBounds(tx, ty)) return;
     const near = this.nearbyNpcs();
-    // The painted head and canopy can reach into the tile north of the feet.
-    for (const row of [ty, ty + 1]) {
-      if (!this.world.inBounds(tx, row)) break;
+    const at = (row) => {
+      if (!this.world.inBounds(tx, row)) return null;
       const npc = near.find((n) => n.alive && !n.ally && !n.temporaryAlly && n.x === tx && n.y === row);
-      if (npc) { this.worldSelection = { kind: 'npc', ref: npc, at: this.playMs }; break; }
+      if (npc) return { kind: 'npc', ref: npc };
       const obj = this.world.objectAt(tx, row);
-      if (obj?.def.verb && !obj.depleted) { this.worldSelection = { kind: 'obj', ref: obj, at: this.playMs }; break; }
-    }
+      return obj?.def.verb && !obj.depleted ? { kind: 'obj', ref: obj } : null;
+    };
+    // Give occupied tiles the direct tap. Painted overlap (and the old
+    // neighbouring-row allowance for procedural art) also counts on open tiles.
+    const picked = at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1);
+    if (picked) this.worldSelection = { ...picked, at: this.playMs };
   }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }

@@ -38,6 +38,7 @@ const HOME_SPOTS = [[1, HOME_H + 1], [3, HOME_H + 1], [5, HOME_H + 1], [7, HOME_
  *  round it its hives (south) and Kampong Keeping's pens (north) use; or null.
  *  Kampong Keeping's farms are the same shape and use it too (kampongkeeping.js). */
 export function findApiarySpot(world, anchor, zone, plot, tight = false) {
+  const posts = new Set((world.npcSpawns || []).map(({ x, y }) => world.idx(x, y)));
   const clearOfHome = (x0, y0) => !plot || x0 + PATCH_W < plot.x - 1 || x0 > plot.x + HOME_W || y0 + PATCH_H < plot.y - 6 || y0 > plot.y + HOME_H + 4;
   const free = (x0, y0) => {
     if (!clearOfHome(x0, y0)) return false;
@@ -45,6 +46,7 @@ export function findApiarySpot(world, anchor, zone, plot, tight = false) {
     for (let y = y0 - m; y < y0 + PATCH_H + m; y++) for (let x = x0 - m; x < x0 + PATCH_W + m; x++) {
       if (!world.inBounds(x, y) || world.isBlocked(x, y) || world.objectAt(x, y)) return false;
       if (zone != null && (world.zoneAt?.(x, y)?.name ?? '') !== zone) return false;
+      if (posts.size && posts.has(world.idx(x, y))) return false;
     }
     return true;
   };
@@ -85,7 +87,7 @@ export class Beekeeping {
       if (!at) continue;
       const hives = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-        hives.push(w.addObject(a.hive, at.x + 2 * i, at.y + 2 * j, { hiveKey: `${a.id}:${hives.length}`, frame: false, fillLeft: 0 }));
+        hives.push(w.addObject(a.hive, at.x + 2 * i, at.y + 2 * j, { hiveKey: `${a.id}:${hives.length}`, frame: false, fillLeft: 0, wasWalkable: true }));
       }
       this.apiaries.push({ id: a.id, x: at.x, y: at.y, hives });
     }

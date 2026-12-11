@@ -33,8 +33,8 @@ export const HOME_PEN = 'home_pen';
 //  null: drawn), produce id, produce name, value, colour, a second gift and its
 //  chance (or null), the treat it loves (a Farming crop), MRT station, [dx, dy]
 //  from it (or { spot: [x, y], tight }, a spot of its own on the authored map,
-//  as Beekeeping's kampong apiary: the hen run stands just north of the
-//  Kampong Glam plaza, off the row new players walk from the spawn), cycle ticks, feed xp, collect xp each, region, examine]
+//  as Beekeeping's kampong apiary: the hen run stands in the south court of
+//  Kampong Glam), cycle ticks, feed xp, collect xp each, region, examine]
 // XP is fitted, as Beekeeping's: each farm's six pens, tended by auto gather at
 // the farm's own level with the extras off (and plain feed, no treats), pay
 // about 1.2 times what the best rock and tree there do an hour, as Farming's
@@ -44,13 +44,13 @@ export const HOME_PEN = 'home_pen';
 // the eternal lode does. Checked at levels 30, 99, 200 and 500
 // (tests/kampongkeeping.test.mjs).
 const TABLE = [
-  ['hens', 'Kampong hen run', 'Kampong hens', 1, 'chicken', 'egg', 'Egg', 4, '#f3e6c8', ['feather', 0.5], 'kangkong', 'kampong_glam', { spot: [59, 48], tight: true }, 90, 526, 395,
+  ['hens', 'Kampong hen run', 'Kampong hens', 1, 'chicken', 'egg', 'Egg', 4, '#f3e6c8', ['feather', 0.5], 'kangkong', 'kampong_glam', { spot: [56, 59], tight: true }, 90, 526, 395,
     'Kampong Glam', 'A shady run of kampong hens, scratching about and clucking to each other.'],
   ['ducks', 'Duck pond', 'Kampong ducks', 15, null, 'duck_egg', 'Duck egg', 10, '#c8dce8', ['feather', 0.4], 'kangkong', 'sungei_buloh', [-8, 6], 100, 1200, 899,
     'Sungei Buloh Wetlands', 'A muddy pond where a family of ducks paddles and quacks all day.'],
   ['goats', 'Goat shed', 'Dairy goats', 30, 'dairy_goat', 'goat_milk', 'Goat milk', 20, '#f0ead8', null, 'sweet_potato', 'jurong', [8, -6], 110, 1917, 1437,
     'Jurong Forest', 'A wooden shed of friendly dairy goats, always nibbling something.'],
-  ['koi', 'Koi pond', 'Koi', 45, 'cloud_koi', 'koi', 'Koi', 60, '#f08a4a', null, 'bread', 'chinatown', [-6, 8], 120, 5493, 3967,
+  ['koi', 'Koi pond', 'Koi', 45, 'cloud_koi', 'koi', 'Koi', 60, '#f08a4a', null, 'bread', 'chinatown', { spot: [73, 61], tight: true }, 120, 5493, 3967,
     'Chinatown', 'A stone koi pond under a willow. The koi come up to say hello.'],
   ['sheep', 'Sheep fold', 'Sheep', 60, null, 'wool', 'Wool', 50, '#f4f0e8', null, 'sweet_potato', 'pulau_ubin', [-8, -6], 130, 6353, 4644,
     'Pulau Ubin', 'A grassy fold of woolly sheep, a long way from anywhere cold.'],

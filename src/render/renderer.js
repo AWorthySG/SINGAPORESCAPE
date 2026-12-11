@@ -10,7 +10,7 @@ import { buildingSun } from './streetdepth.js';
 import { collectBoardwalkRails, drawBoardwalkSurface } from './boardwalk.js';
 import { gameNow } from '../core/loop-controller.js';
 import { damageNumber as splatNum } from '../core/utils.js';   // hitsplats: 54000 -> "54K"
-import { TILE, TICK_MS } from '../config.js';
+import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
 import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
@@ -447,6 +447,11 @@ export class Renderer {
     if (worldSun?.on) {
       // A tall object can still cast into the view when its base is off-screen.
       const casters = W.objectsIn ? W.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, this._casters || (this._casters = [])) : W.objects;
+      if (W.objectsIn) {
+        for (const o of game.townMonuments || []) {
+          if (o.x < x0 - 2 || o.x > x1 + 2 || o.y < y0 - 1 || o.y > y1 + 2) casters.push(o);
+        }
+      }
       const lean = calm ? null : (o) => swayLean(o, timeMs, this.amb.wind) + this.react.skew(o, timeMs);
       this.depth.relief = W.relief;   // things on raised ground cast from where they stand (relief.js)
       this.depth.castShadows(ctx, casters, W.landmarks, ox, oy, vw, vh, dayPhase, timeMs, ground ? this.depth.G : dpr, sky, lean);
@@ -480,6 +485,14 @@ export class Renderer {
     const { bank, market } = heritageLocations(W);
     if (W.objectsIn) W.objectsIn(x0 - 1, y0 - 1, x1 + 1, y1 + 1, visObjs);
     else { visObjs.length = 0; for (const o of W.objects) if (!(o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1)) visObjs.push(o); }
+    // Keep a monument's crown in view when its plaza and the base are off-screen.
+    const [monumentWidth, monumentHeight] = MONUMENT_ART_BOX;
+    const wide = Math.ceil(monumentWidth / (TILE * 2));
+    const tall = Math.ceil(monumentHeight / TILE);
+    for (const o of game.townMonuments || []) {
+      if (o.x < x0 - wide || o.x > x1 + wide || o.y < y0 - 1 || o.y > y1 + tall) continue;
+      if (o.x < x0 - 1 || o.x > x1 + 1 || o.y > y1 + 1) visObjs.push(o);
+    }
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
     this._drawGroundDecals(ox, oy, timeMs);
