@@ -49,6 +49,31 @@ test('adjacent ground chunks meet at their boundary and stop at the island edge'
   assert.equal(buildGroundChunk(world, 0, 2).length, 0);
 });
 
+test('grass keeps the same surface colours across a chunk edge between grass types', () => {
+  const world = smallWorld(GROUND_CHUNK + 2, 6);
+  for (let row = 0; row < world.height; row++) {
+    const start = row * world.width;
+    world.terrain.fill(TERRAIN.DARKGRASS, start, start + GROUND_CHUNK);
+  }
+  const seam = GROUND_CHUNK * TILE;
+  function coloursOnEdge(mesh) {
+    const colours = new Map();
+    for (let i = 0; i < mesh.length; i += VERTEX) {
+      const x = mesh[i], z = mesh[i + 1], lift = mesh[i + 2];
+      if (x !== seam || lift !== 0 || z <= 0 || z >= world.height * TILE) continue;
+      const rgb = mesh.slice(i + 3, i + VERTEX);
+      if (colours.has(z)) assert.deepEqual(rgb, colours.get(z), `shared colour at row ${z / TILE}`);
+      else colours.set(z, rgb);
+    }
+    return colours;
+  }
+
+  const west = coloursOnEdge(buildGroundChunk(world, 0, 0));
+  const east = coloursOnEdge(buildGroundChunk(world, 1, 0));
+  for (let row = 1; row < world.height; row++) assert.ok(west.has(row * TILE), `base surface at row ${row}`);
+  assert.deepEqual(west, east);
+});
+
 test('a land and water boundary stays closed when it falls between chunks', () => {
   const world = smallWorld(GROUND_CHUNK + 1, 1);
   world.terrain[GROUND_CHUNK] = TERRAIN.WATER;
