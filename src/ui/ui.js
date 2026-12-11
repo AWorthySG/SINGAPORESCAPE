@@ -69,7 +69,7 @@ import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './ble
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
-import { MRT_LINES, MRT_FARE } from '../data/transport.js';
+import { MRT_FARE, MRT_STATION_SIGNS } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { mapTravelWarning, renderTerrainMap } from './terrainmap.js';
 import { openTripPlanner } from './tripui.js';
@@ -174,6 +174,16 @@ const KNOWLEDGE_SUBJECT_ART = { econ: 'item-coins', math: 'spell-maths_strike', 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
   return src ? `<img src="${src}" alt="" width="${size}" height="${size}">` : '';
+}
+
+function mrtBadgesHTML(badges) {
+  if (!badges?.length) return '';
+  const codes = badges.map(({ code, colour, text, lineName }) => {
+    const label = escapeHtml(`${code}, ${lineName}`);
+    return `<span class="mrt-code" role="img" aria-label="${label}" title="${label}"`
+      + ` style="--mrt-code-background:${escapeHtml(colour)};--mrt-code-text:${escapeHtml(text)}">${escapeHtml(code)}</span>`;
+  });
+  return `<span class="mrt-badges">${codes.join('')}</span>`;
 }
 
 const EQUIP_LAYOUT = [
@@ -5665,9 +5675,14 @@ export class UI {
     const type = obj.def.type;
     if (type === 'ferry' && obj.destination) this.game.previewFerry?.(obj);
     this.openModal(sign.title, (body) => {
-      const rows = sign.rows.map(({ name, bearing, kind }) => '<li class="wayfinding-row">'
-        + (kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '')
-        + `<span><b>${escapeHtml(name)}</b>${bearing ? `<small>${bearing}</small>` : ''}</span></li>`).join('');
+      const badges = mrtBadgesHTML(sign.station?.badges);
+      const rows = sign.rows.map(({ name, bearing, kind }) => {
+        const icon = kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '';
+        const heading = `<b>${escapeHtml(name)}</b>`;
+        const title = badges ? `<span class="mrt-sign-name">${heading}${badges}</span>` : heading;
+        const detail = bearing || sign.station?.service;
+        return `<li class="wayfinding-row">${icon}<span>${title}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span></li>`;
+      }).join('');
       const action = type === 'ferry' ? 'Board ferry' : type === 'transport' ? 'MRT destinations' : '';
       body.innerHTML = `<ul class="wayfinding-list">${rows}</ul>`
         + (action ? `<button class="wm-go wayfinding-go" type="button">${action}</button>` : '');
@@ -5683,10 +5698,15 @@ export class UI {
       const list = document.createElement('div');
       list.className = 'mrt-list';
       for (const st of this.game.world.stations) {
-        const current = st.id === here, line = MRT_LINES[st.line];
+        const current = st.id === here, station = MRT_STATION_SIGNS[st.id];
+        const realName = station && station.name !== st.name ? station.name : '';
+        const reference = realName ? `<small title="${escapeHtml(realName)}">${escapeHtml(realName)}</small>` : '';
+        const transit = station?.service ? `<span class="mrt-service">${escapeHtml(station.service)}</span>`
+          : '<span class="mrt-dot" role="img" aria-label="In-game station" title="In-game station">MRT</span>';
         const row = document.createElement(current ? 'div' : 'button');
         row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
-        row.innerHTML = `<span class="mrt-dot" title="${line.name}" style="--mrt-line:${line.colour}">${st.line}</span><b>${escapeHtml(st.name)}</b>${current ? ' <span class="mrt-here">You are here</span>' : ''}`;
+        row.innerHTML = (mrtBadgesHTML(station?.badges) || transit) + `<span class="mrt-destination"><b>${escapeHtml(st.name)}</b>${reference}</span>`
+          + (current ? '<span class="mrt-here">You are here</span>' : '');
         if (!current) {
           row.type = 'button';
           const warm = () => this.game.previewMrt(st);

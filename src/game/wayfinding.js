@@ -1,3 +1,5 @@
+import { MRT_STATION_SIGNS } from '../data/transport.js';
+
 // One set of place names for the short street labels and the directions sheet.
 const DIRECTIONS = {
   N: 'North', NE: 'North-east', E: 'East', SE: 'South-east', S: 'South', SW: 'South-west', W: 'West', NW: 'North-west',
@@ -28,8 +30,10 @@ export function wayfindingInfo(world, obj) {
     info = { kind: 'ferry', label: `${compactPlace(name)} ferry`, title: 'Ferry departure', rows: [{ name, bearing: '', kind: 'ferry' }] };
   } else if (type === 'transport') {
     const stop = world.stations?.find(s => s.x === obj.x && s.y === obj.y);
-    const name = stop?.name || world.zoneAt?.(obj.x, obj.y)?.name || 'MRT station';
-    info = { kind: 'mrt', line: stop?.line, label: stop ? `${compactPlace(name)} MRT` : 'MRT', title: 'MRT station', rows: [{ name, bearing: '', kind: 'mrt' }] };
+    const station = MRT_STATION_SIGNS[stop?.id];
+    const name = station?.name || stop?.name || world.zoneAt?.(obj.x, obj.y)?.name || 'MRT station';
+    const label = station?.name || (stop ? `${compactPlace(name)} MRT` : 'MRT');
+    info = { kind: 'mrt', station, label, title: 'MRT station', rows: [{ name, bearing: '', kind: 'mrt' }] };
   } else if (obj.sign) {
     const rows = obj.sign.split(' · ').map(signRow);
     const warning = rows.find(row => /Wilderness/.test(row.name));
