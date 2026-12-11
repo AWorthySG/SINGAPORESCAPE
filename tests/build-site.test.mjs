@@ -48,6 +48,12 @@ test('the site build makes one entry bundle and leaves no src/ modules in the pa
     assert.ok(sw.includes(`'${built.entry}'`) && sw.includes(`'${built.css}'`));
     assert.doesNotMatch(sw.match(/const CORE = \[[\s\S]*?\];/)[0], /src\/|styles\/(?!site-)/);
     assert.ok(existsSync(join(out, 'manifest.webmanifest')));
+    const previewDir = join(out, 'preview-25d');
+    const preview = readFileSync(join(previewDir, 'index.html'), 'utf8');
+    const previewEntry = preview.match(/<script type="module" src="(preview-[a-f0-9]{8}\.js)">/);
+    assert.ok(previewEntry && existsSync(join(previewDir, previewEntry[1])));
+    assert.ok(existsSync(join(previewDir, 'preview.css')));
+    assert.doesNotMatch(html + sw, /preview-25d\//, 'the main game does not load the preview');
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
