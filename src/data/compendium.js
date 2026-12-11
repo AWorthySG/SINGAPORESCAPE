@@ -69,7 +69,7 @@ import { PRIEST } from '../game/priest.js';
 import { ZEALOT, HOLY_FIRE } from '../game/zealot.js';
 import { BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE } from '../game/pets.js';
 import { MASTERY_TIERS, CONTRACT_COUNT } from '../game/culling.js';
-import { CHAMPION_CHANCE, CHAMPION_HP_MULT } from '../game/npc.js';
+import { CHAMPION_CHANCE } from '../game/npc.js';
 import {
   CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, WEAKNESS_BONUS, ARMOUR_TIERS, ARMOUR_CAP, OFFHAND_SHARE,
 } from '../game/combat.js';
@@ -670,10 +670,10 @@ export const CHAPTERS = [
       },
       {
         id: 'champions', title: 'Champions',
-        summary: `A gold-ringed mini-boss with ${CHAMPION_HP_MULT}x the life and far better loot.`,
+        summary: 'A gold-ringed mini-boss with much more life and better loot.',
         body: [
-          `Ordinary monsters from level 3 can turn up as **champions** in the open world (${pct(CHAMPION_CHANCE)} of spawns). They're bigger, ringed in gold, with **${CHAMPION_HP_MULT}x their life**, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
-          `A champion drops what ${CHAMPION_HP_MULT} ordinary kills of its kind would, plus champion bones, a ${pct(CHAMPION_ACCESSORY_DROP_CHANCE, 1)} chance of an accessory for your style, a ${pct(CHAMPION_WARD_CHANCE)} chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
+          `Ordinary monsters from level 3 can turn up as **champions** in the open world (${pct(CHAMPION_CHANCE)} of spawns). They're bigger and ringed in gold, with much more life, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
+          `A champion gets many more loot rolls than an ordinary monster, plus champion bones, a ${pct(CHAMPION_ACCESSORY_DROP_CHANCE, 1)} chance of an accessory for your style, a ${pct(CHAMPION_WARD_CHANCE)} chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
           `Each world champion you defeat also has a **${pct(CHAMPION_GEAR_DROP_CHANCE, 1)}** chance to drop one piece of **champion gear**. The monster's tier decides the slot, and your current combat style decides the item. Melee and Dance share a reward. The Monster Codex lists each creature's champion gear.`,
           `A champion kill is worth ${KILL_MULT.champion}x an ordinary kill's [[mastery|gear mastery]] XP to every piece you wear.`,
         ],

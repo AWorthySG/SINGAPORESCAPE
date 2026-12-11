@@ -22,8 +22,8 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g
 // Toughness: how much longer monsters and bosses take to bring down than the
 // base formulas, through extra health and a sturdier defence (fewer of your
 // hits land). Champions, ranks and special spawns all scale from these.
-export const MONSTER_TOUGHNESS = { hp: 22.4, defence: 1.25 };  // hp raised 1.5x twice (was 2.5, then 3.75, then 5.6), then 4x (owner's call)
-export const BOSS_TOUGHNESS = { hp: 5400, defence: 1.2 };       // hp 100x the old 9, then 4x again, then 1.5x again (owner's call, with signature weapons to win): bosses are huge sieges, best fought with help
+export const MONSTER_TOUGHNESS = { hp: 22.4, defence: 1.25 };  // the shared base for regular monsters and champions
+export const BOSS_TOUGHNESS = { hp: 5940, defence: 1.2 };      // 10% more life than the previous boss curve
 // The first town monsters (level 5 and under: chickens, rats, goblins) stay
 // quick to beat so new players can find their feet; toughness then ramps in to
 // its full amount by level 15.
