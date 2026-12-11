@@ -3282,7 +3282,7 @@ function worldImage(key) {
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
   const img = new Image();
-  const version = key === 'obj-shrine' ? '?v=5' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;
   return img;
@@ -4172,25 +4172,38 @@ function bank(ctx, cx, cy) {
   ctx.fillStyle = '#6b4524'; rr(ctx, cx - 12, cy - 16, 3, 16, 1); ctx.fill(); rr(ctx, cx + 9, cy - 16, 3, 16, 1); ctx.fill();
 }
 
-// Trace the logo mark while the painted sculpture loads.
+// Outline the recessed shrine and its stone flank while the painting loads.
 function logoMonument(ctx, cx, cy) {
   ctx.save();
-  const [, height, foot] = MONUMENT_ART_BOX;
-  const scale = height / 156;
-  ctx.translate(cx - 30 * scale, cy + foot - 160 * scale);
-  ctx.scale(scale, scale);
+  const [width, height, foot] = MONUMENT_ART_BOX;
+  ctx.translate(cx - width / 2, cy + foot - height);
+  ctx.scale(width / 76, height / 196);
+  ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(8, 154); ctx.lineTo(8, 35);
-  ctx.arc(30, 35, 22, Math.PI, 0);
-  ctx.lineTo(52, 154);
-  fill(ctx, '#f8eddb');
-  line(ctx, '#737784', 11);
+  ctx.moveTo(2, 188); ctx.lineTo(2, 46);
+  ctx.bezierCurveTo(2, 25, 20, 4, 41, 2);
+  ctx.bezierCurveTo(58, 0, 74, 17, 74, 40);
+  ctx.lineTo(74, 183); ctx.lineTo(60, 194); ctx.closePath();
+  fill(ctx, '#585e70'); line(ctx, '#3e444f', 1.5);
   ctx.beginPath();
-  ctx.moveTo(14, 52); ctx.quadraticCurveTo(30, 62, 46, 52);
-  line(ctx, '#545866', 3.4);
-  rr(ctx, 21, 25, 16, 4.4, 2.2); fill(ctx, '#545866');
-  rr(ctx, 26.8, 19.2, 4.4, 16, 2.2); fill(ctx, '#545866');
+  ctx.moveTo(2, 188); ctx.lineTo(2, 46);
+  ctx.bezierCurveTo(2, 24, 17, 10, 32, 10);
+  ctx.bezierCurveTo(49, 10, 60, 29, 60, 50);
+  ctx.lineTo(60, 194); ctx.closePath();
+  fill(ctx, '#95929a'); line(ctx, '#696873', 1.5);
+  ctx.beginPath();
+  ctx.moveTo(10, 181); ctx.lineTo(10, 46);
+  ctx.bezierCurveTo(10, 29, 20, 19, 32, 19);
+  ctx.bezierCurveTo(45, 19, 52, 32, 52, 50);
+  ctx.lineTo(52, 186); ctx.closePath();
+  fill(ctx, '#f8eddb');
+  line(ctx, '#77706a', 2.5);
+  ctx.beginPath();
+  ctx.moveTo(14, 55); ctx.quadraticCurveTo(30, 69, 48, 58);
+  line(ctx, '#545866', 4);
+  rr(ctx, 23, 34, 18, 5, 2.5); fill(ctx, '#545866');
+  rr(ctx, 29.5, 27.5, 5, 18, 2.5); fill(ctx, '#545866');
   ctx.restore();
 }
 
