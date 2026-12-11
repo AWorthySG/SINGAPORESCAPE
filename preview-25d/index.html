@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f4a4f">
+  <title>Kampong Glam · SingaporeScape 2.5D preview</title>
+  <link rel="icon" href="../assets/logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <main class="preview" aria-label="SingaporeScape Kampong Glam preview">
+    <canvas id="world" aria-label="Kampong Glam game world" aria-describedby="controls"></canvas>
+    <div id="markers"></div>
+
+    <header class="preview-heading">
+      <img class="place-badge" src="../assets/fx/badge-kampong_glam.webp" alt="" width="56" height="56">
+      <div>
+        <p>SingaporeScape · 2.5D preview</p>
+        <h1>Kampong Glam</h1>
+      </div>
+    </header>
+
+    <a class="return-link" href="../"><span aria-hidden="true">←</span> Main game</a>
+
+    <section id="journal" class="journal" aria-labelledby="journal-title">
+      <h2 id="journal-title"><img src="../assets/icons/tab-quests.webp" alt="" width="24" height="24"> Field journal</h2>
+      <ul>
+        <li><button id="objective-guide" type="button">Talk to the guide<span class="done-text"> (completed)</span></button></li>
+        <li><button id="objective-fight" type="button">Defeat a kampung chicken<span class="done-text"> (completed)</span></button></li>
+        <li><button id="objective-gather" type="button">Gather a log<span class="done-text"> (completed)</span></button></li>
+        <li><button id="objective-bank" type="button">Bank your loot<span class="done-text"> (completed)</span></button></li>
+      </ul>
+    </section>
+
+    <section class="player" aria-label="Player and bag">
+      <div class="vitals">
+        <span class="health-label">Health</span>
+        <span class="health-track" aria-hidden="true"><span id="health-fill"></span></span>
+        <span id="health-value" class="health-value">12/12</span>
+      </div>
+      <ul class="bag" aria-label="Bag items">
+        <li title="Coins"><img src="../assets/icons/item-coins.webp" alt="Coins" width="29" height="29"><span id="count-coins">0</span></li>
+        <li title="Logs"><img src="../assets/icons/item-logs.webp" alt="Logs" width="29" height="29"><span id="count-logs">0</span></li>
+        <li title="Feathers"><img src="../assets/icons/item-feather.webp" alt="Feathers" width="29" height="29"><span id="count-feathers">0</span></li>
+      </ul>
+    </section>
+
+    <p id="notice" role="status" aria-live="polite">Talk to the guide to start exploring.</p>
+    <div class="controls">
+      <p id="controls"><span class="pointer-hint">Click the ground or use WASD to walk.</span><span class="touch-hint">Tap the ground to walk.</span> Select a label to interact.</p>
+    </div>
+
+    <dialog id="panel" aria-labelledby="panel-title" aria-describedby="panel-text">
+      <header class="panel-heading">
+        <h2 id="panel-title"></h2>
+        <form method="dialog"><button id="panel-close" type="submit" aria-label="Close">×</button></form>
+      </header>
+      <div class="panel-body">
+        <p id="panel-text"></p>
+        <div id="panel-actions"></div>
+      </div>
+    </dialog>
+    <p id="render-error" role="alert" hidden>WebGL is unavailable. Enable hardware acceleration in your browser or <a href="../">return to the main game</a>.</p>
+    <noscript><p class="browser-message">Enable JavaScript to play this preview.</p></noscript>
+  </main>
+  <script type="module" src="../src/preview-25d/main.js"></script>
+</body>
+</html>

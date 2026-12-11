@@ -35,6 +35,7 @@ const PRELOAD_START = '<!-- modulepreload: the whole static import graph (node t
 const PRELOAD_END = '<!-- /modulepreload -->';
 const ENTRY_TAG = '<script type="module" src="src/main.js"></script>';
 const STYLE_LINK = /^[ \t]*<link rel="stylesheet" href="(styles\/[\w.-]+\.css)" \/>\r?\n/gm;
+const PREVIEW_TAG = '<script type="module" src="../src/preview-25d/main.js"></script>';
 
 /** The command (and leading arguments) that runs esbuild. */
 function esbuildCommand() {
@@ -57,6 +58,19 @@ function esbuild(args, input) {
 }
 
 const hash8 = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+
+function buildPreview(out) {
+  const dir = 'preview-25d';
+  const html = readFileSync(join(ROOT, dir, 'index.html'), 'utf8');
+  if (!html.includes(PREVIEW_TAG)) throw new Error(`preview-25d/index.html has no ${PREVIEW_TAG}`);
+  const script = esbuild(['src/preview-25d/main.js', '--bundle', '--format=esm', '--minify',
+    '--legal-comments=none', '--log-level=warning']);
+  const file = `preview-${hash8(script)}.js`;
+  mkdirSync(join(out, dir));
+  cpSync(join(ROOT, dir, 'preview.css'), join(out, dir, 'preview.css'));
+  writeFileSync(join(out, dir, file), script);
+  writeFileSync(join(out, dir, 'index.html'), html.replace(PREVIEW_TAG, `<script type="module" src="${file}"></script>`));
+}
 
 /** Builds the site into `out` and returns what it wrote (paths relative to `out`). */
 export function buildSite({ out = join(ROOT, '_site'), assets = true, log = console.log } = {}) {
@@ -126,6 +140,7 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   // 5. Everything else the site serves, unchanged.
   cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
   if (assets) cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true });
+  buildPreview(out);
 
   const size = (f) => readFileSync(join(out, f)).length;
   const kb = (n) => `${(n / 1024).toFixed(0)} KB`;

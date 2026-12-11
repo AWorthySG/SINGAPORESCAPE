@@ -1,5 +1,5 @@
 import { findPath } from '../engine/pathfinding.js';
-import { isSceneryBlocked } from './scene.js';
+import { AREA, isSceneryBlocked } from './scene.js';
 
 export const START = { x: 58, z: 55 };
 export const MAX_HEALTH = 12;
@@ -10,14 +10,14 @@ export const TARGETS = {
   bank: { name: 'Bank of Singapore', x: 52, z: 51 },
 };
 
-const MIN_X = 47, MAX_X = 69, MIN_Z = 46, MAX_Z = 64;
+const targetTiles = Object.values(TARGETS);
 const GRID = {
-  width: MAX_X + 1,
-  height: MAX_Z + 1,
+  width: AREA.x1 + 1,
+  height: AREA.z1 + 1,
   isBlocked(x, z) {
-    return x < MIN_X || x > MAX_X || z < MIN_Z || z > MAX_Z
+    return x < AREA.x0 || x > AREA.x1 || z < AREA.z0 || z > AREA.z1
       || isSceneryBlocked(x, z)
-      || Object.values(TARGETS).some((target) => target.x === x && target.z === z);
+      || targetTiles.some((target) => target.x === x && target.z === z);
   },
 };
 const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -96,9 +96,8 @@ export class PreviewArea {
     const player = this.player;
     player.flip = target.x + .5 - player.x - (target.z + .5 - player.z) * .46 < 0;
     if (kind === 'guide') {
-      this.complete(kind);
       this.health = MAX_HEALTH;
-      this.emit('change');
+      this.complete(kind);
       this.emit('dialog', kind);
     } else if (kind === 'bank') {
       this.emit('dialog', kind);
@@ -117,9 +116,9 @@ export class PreviewArea {
       this.action = null;
       this.treeBackAt = time + 5000;
       this.inventory.logs += 1;
-      this.complete('gather');
       this.emit('hit', { kind: 'gather', text: '+1 log' });
       this.say('You gathered a log.');
+      this.complete('gather');
       return;
     }
     this.chickenHealth -= 2;
@@ -130,8 +129,8 @@ export class PreviewArea {
       this.inventory.coins += 3;
       this.inventory.feathers += 2;
       this.action = null;
-      this.complete('fight');
       this.say('Chicken defeated. You picked up 3 coins and 2 feathers.');
+      this.complete('fight');
     } else {
       this.health -= 1;
       this.action.at = time + 550;
@@ -157,16 +156,16 @@ export class PreviewArea {
       to[item] += from[item];
       from[item] = 0;
     }
+    this.say(deposit ? 'Your items are safe in the bank.' : 'You moved your items back to your satchel.');
     if (deposit) this.complete('bank');
     else this.emit('change');
-    this.say(deposit ? 'Your items are safe in the bank.' : 'You moved your items back to your satchel.');
   }
 
   complete(kind) {
-    const wasComplete = this.done.size === Object.keys(TARGETS).length;
+    const wasComplete = this.done.size === targetTiles.length;
     this.done.add(kind);
     this.emit('change');
-    if (!wasComplete && this.done.size === Object.keys(TARGETS).length) this.emit('complete');
+    if (!wasComplete && this.done.size === targetTiles.length) this.emit('complete');
   }
 
   say(text) { this.emit('notice', text); }
