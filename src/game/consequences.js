@@ -8,16 +8,18 @@ import { CONSEQUENCES, RESIDENTS } from '../data/consequences.js';
 import { moodFor } from '../render/ambience.js';
 import { NPC } from './npc.js';
 import { findResidentPost } from './townResidents.js';
+import { findPath } from '../engine/pathfinding.js';
+import { chebyshev } from '../core/utils.js';
 
 const RESIDENT_IDS = new Set(Object.keys(RESIDENTS));
 
 /** Has this consequence's condition been met? */
 export function consequenceMet(game, c) {
   const w = c.when || {};
+  if (w.quest && game.quests?.[w.quest]?.state !== 'done') return false;
   if (w.moral) return game.moral?.choices?.[w.moral] === w.side;
   if (w.choice) return game.story?.picks?.[w.choice] === w.side;
-  if (w.quest) return game.quests?.[w.quest]?.state === 'done';
-  return false;
+  return !!w.quest;
 }
 /** Every consequence in force now. */
 export const activeConsequences = (game) => CONSEQUENCES.filter((c) => consequenceMet(game, c));
@@ -87,7 +89,7 @@ export function spawnResident(game, id) {
   let n;
   try { n = new NPC(r.art, spot.x, spot.y, 0, { aggressive: false }); } finally { Math.random = roll; }
   n.npcId = id;
-  n.artId = id;   // drawn by their own townsfolk picture (sprites.js TOWN_ART), else the one they borrow
+  n.artId = r.artId || id;   // town portrait by default, or the resident's borrowed species art
   n.wander = 0;
   n.chatter = null;
   n.def = { ...n.def, name: r.name, attackable: false, aggressive: false, aggroRange: 0, role: r.role || 'dialogue',
@@ -147,4 +149,84 @@ export function syncConsequences(game, quiet = false, onSpawn = null) {
     if (fresh.length) { game.bus?.emit('rep'); game.saveSoon = true; }
   }
   return fresh;
+}
+
+// ---------------- Chinatown's Hill Passage ----------------
+export const PAGODA_SHORTCUT_ACTION = 'pagoda:hill-passage';
+const SCOUT = 'life_pagoda_scout';
+const CHINATOWN = 'Chinatown';
+const BUKIT_TIMAH = 'Bukit Timah';
+const PASSAGE_ENTRANCES = [[91, 56], [92, 56], [91, 57], [93, 57]];
+const PASSAGE_EXITS = [[57, 25], [58, 26], [56, 24], [59, 24]];
+const TRAIL_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+export function canUseBukitTimahShortcut(game) {
+  return game.quests?.rq_chinatown?.state === 'done' && game.story?.picks?.rq_chinatown === 'good'
+    && !!game.story?.done?.has('ch1');
+}
+
+export function townConsequenceDialogue(game, npc) {
+  if (npc.npcId === 'life_pagoda_keeper') {
+    const hour = game.gameHour();
+    const evening = hour >= 18 || hour < 2;
+    return { start: {
+      text: evening ? 'Come sit under the lanterns. There’s always room for another stool.'
+        : 'We put the stools out when the lanterns go on. Come by after supper if you like.',
+      options: [{ label: 'See you around.' }],
+    } };
+  }
+  if (npc.npcId !== SCOUT) return null;
+  const ready = canUseBukitTimahShortcut(game);
+  const text = ready ? 'That lantern you gave us still lights our cave. I can show you Hill Passage. It comes out on the lower Bukit Timah trail, and it won’t cost a fare.'
+    : 'That lantern you gave us still lights our cave. After the Guide has heard from the two pillars, come back. I have a hill path to show you.';
+  const options = ready ? [{ label: 'Take Hill Passage to Bukit Timah', action: PAGODA_SHORTCUT_ACTION }] : [];
+  options.push({ label: 'See you in Lantern Court.' });
+  return { start: { text, options } };
+}
+
+function passageTiles(world, points, region) {
+  return points.map(([x, y]) => world.authoredTile({ x, y })).filter((tile) => {
+    const { x, y } = tile;
+    return world.zoneAt(x, y)?.name === region && !world.isBlocked(x, y) && !world.objectAt(x, y);
+  });
+}
+
+export function followBukitTimahShortcut(game) {
+  if (!game.player.alive || !canUseBukitTimahShortcut(game)) return false;
+  const start = game.playerTile(), { world } = game;
+  const nearby = game.nearbyNpcs?.() || game.npcs;
+  const scout = nearby.some((n) => n.npcId === SCOUT && n.alive && chebyshev(start.x, start.y, n.x, n.y) <= 2);
+  if (!scout || world.zoneAt(start.x, start.y)?.name !== CHINATOWN) return false;
+  if (game.hasNpcAttacker()) {
+    game.msg('The scout waits for the fighting to stop before opening Hill Passage.', 'system');
+    return false;
+  }
+  const exitTile = () => passageTiles(world, PASSAGE_EXITS, BUKIT_TIMAH).find(({ x, y }) =>
+    TRAIL_STEPS.some(([dx, dy]) => !world.isBlocked(x + dx, y + dy) && world.stepOk(x, y, x + dx, y + dy))
+    && !game.npcs.some((n) => n.alive && ((n.x === x && n.y === y) || (n.isMoving && n.tx === x && n.ty === y))));
+  if (!exitTile()) { game.msg('The hill exit is blocked. Try again in a moment.', 'system'); return false; }
+  for (const target of passageTiles(world, PASSAGE_ENTRANCES, CHINATOWN)) {
+    const path = findPath(game.pathCfg(), start, target, { maxNodes: 900 });
+    if (!path.length && (start.x !== target.x || start.y !== target.y)) continue;
+    const resume = () => {
+      if (!canUseBukitTimahShortcut(game) || !game.player.alive) return;
+      if (game.hasNpcAttacker()) { game.msg('The scout closes the passage until the fighting stops.', 'system'); return; }
+      const exit = exitTile();
+      if (!exit) { game.msg('The hill exit is blocked. Try again in a moment.', 'system'); return; }
+      game._placePlayer(exit.x, exit.y);
+      game.activeRoute = null;
+      game.updateRegion();
+      game.bus.emit('travel-arrived');
+      game.msg('You follow the lanterns through Hill Passage and emerge on the Bukit Timah trail.', 'system');
+    };
+    if (game.beginAction({ type: 'travelboard', target, resume, manualTravel: true }, target, false, path)) {
+      game._autoLife = null;
+      game.autoGatherBest = null;
+      game.activeRoute = null;
+      game.msg('The scout points you to the entrance beside Lantern Court.', 'system');
+      return true;
+    }
+  }
+  game.msg('The way to Hill Passage is blocked.', 'system');
+  return false;
 }

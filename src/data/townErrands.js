@@ -275,9 +275,10 @@ export const TOWN_ERRANDS = [
   {
     id: 'town_rift_ward_lamps', region: 'The Shadow Rift', name: 'Lamps Along the Wall', giver: 'town_rift_esme', coins: 95,
     desc: 'Coordinate repairs to the outpost’s lamps before the next patrol.',
+    unlock: { type: 'service', text: 'Esme’s rest and resupply service at Rift Outpost' },
     intro: 'The glass is sound. Two of the brackets have rusted through, and I don’t want the wind taking the lamps off the wall again.',
     offer: 'See if Idris has finished the new brackets at the forge. We need the tall one by the steps and the small one here.',
-    thanks: 'Both lights stayed on through the wind. The patrol could see the steps all the way from the crossing.',
+    thanks: 'Both lamps held through the wind. The patrol could see the steps from the crossing. Come back any time you need a bed or a patrol pack.',
     steps: [
       { kind: 'talk', to: 'town_rift_idris', text: 'Check the lamp brackets at the forge', reply: 'Are the new brackets ready for Esme?',
         say: 'Yes. The tall one’s on the rack by the furnace. Tell her I left washers with it so the bolts won’t loosen.' },
@@ -299,4 +300,4 @@ export const TOWN_ERRANDS = [
         say: 'Then I’ll stop labelling things for five minutes. You’re welcome to sit with us.' },
     ],
   },
-].map((errand) => ({ ...errand, coins: 500 + errand.coins * 4, level: 1, townErrand: true, unlock: { type: 'coins' } }));
+].map((errand) => ({ ...errand, coins: 500 + errand.coins * 4, level: 1, townErrand: true, unlock: errand.unlock || { type: 'coins' } }));

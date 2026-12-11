@@ -23,6 +23,7 @@ import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
+import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
@@ -155,7 +156,7 @@ import { Story } from './story.js';   // the main story, lore pages, story event
 import { payMoral, chooseQuest } from './questchoices.js';   // Good / Evil choices in the quest lines
 import * as Life from './npclife.js';   // living NPCs, region reputation, consequences (npclife.js)
 import { repPriceMult, repTitleText } from './reputation.js';
-import { consequencePriceMult } from './consequences.js';
+import { consequencePriceMult, followBukitTimahShortcut, PAGODA_SHORTCUT_ACTION } from './consequences.js';
 import { Gathering } from './gathering.js';   // gathering streaks, lucky finds, skilling contracts
 import { FishSchools } from './fishschool.js';   // schools of fish visiting the spots
 import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering tools of their level
@@ -864,6 +865,7 @@ export class Game {
     // Their tall sprites can reach the screen when their base tiles do not.
     this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
     spaceTownResidents(this);
+    installHomecoming(this);
   }
 
   // ---------------- Lifecycle ----------------
@@ -8606,6 +8608,7 @@ export class Game {
     else if (action === 'corruptionStart') this.startCorruption();
     else if (action === 'corruptionTurnIn') this.turnInCorruption();
     else if (action === 'corruptionRemind') this.remindCorruption();
+    else if (action === PAGODA_SHORTCUT_ACTION) followBukitTimahShortcut(this);
     else if (action.startsWith('rq:')) RQ.regionAction(this, action);
     else if (action.startsWith('moral:')) { const [, id, side] = action.split(':'); this.moralChoose(id, side); }
     else if (action.startsWith('qc:')) { const [, key, side] = action.split(':'); chooseQuest(this, key, side); }   // a quest line's Good / Evil choice
@@ -9099,7 +9102,7 @@ export class Game {
         const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
         this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
       } else {
-        if (this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or drop something and switch it back on.'); return; }
+        if (g.needsBagSpace !== false && this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or drop something and switch it back on.'); return; }
         this._travelAction(trip, () => this.defaultObjectAction(o), resume);
       }
     } else if (g.kind === 'light') {
@@ -9121,6 +9124,7 @@ export class Game {
     if (!q || !acts) return;
     // A lesson step that sends you shopping (a vial, a knife, seeds): buy it.
     const g = this.questGuide(id);
+    if (id === 'rq_temasek' && g.npcId !== npc.npcId) return;
     if (g.buy && npc.def.role === 'shop') {
       const missing = g.buy.qty - this.inventory.count(g.buy.item);
       if (missing > 0) this.buyItem(npc.def.shop, g.buy.item, g.zone ? missing : g.buy.qty);

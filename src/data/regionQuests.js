@@ -419,6 +419,40 @@ export const REGION_LINES = [
   },
 ];
 
+// These hand-offs share Temasek's final step so saved step numbers stay valid.
+export const TEMASEK_CARGO_STEPS = {
+  catalogue: {
+    kind: 'talk', to: 'town_temasek_farah', sealCargoNext: 'catalogued',
+    text: 'Catalogue the twelve crates with Farah at the Temasek dig camp',
+    opening: 'Goh sent all twelve crates. Could you help me check the dock stamps against Nadia’s reconstruction notes?',
+    reply: 'Let’s catalogue the full shipment.',
+    say: 'Twelve stamps, twelve crates. I’ve marked the glass from each section. Tell Nadia she can start rebuilding.',
+  },
+  trace: {
+    kind: 'talk', to: 'town_temasek_farah', sealCargoNext: 'seeking',
+    text: 'Ask Farah at the Temasek dig camp to trace the missing crate',
+    opening: 'Only eleven crates came in. I checked the dock copy against my field notes and found a second freight mark.',
+    reply: 'Where was the twelfth crate taken?',
+    say: 'The wrong boat put it ashore again at Tuas. Look for a wooden crate with a chalk shipping mark in the storeyard near Goh.',
+  },
+  recover: {
+    kind: 'object', text: 'Recover the twelfth crate from the Tuas storeyard',
+  },
+  retrieveFromGoh: {
+    kind: 'talk', to: 'rq_goh', sealCargoNext: 'recovered',
+    text: 'Collect the twelfth crate from Harbourmaster Goh in Tuas',
+    opening: 'Farah sent word. I’ve had the stray crate brought back from the yard.',
+    reply: 'I’ll take the missing seal glass to Nadia.',
+    say: 'You have all twelve now. I’ll update the tally.',
+  },
+  rebuild: {
+    kind: 'talk', text: 'Help Dr Nadia rebuild the Night Seal with all twelve crates',
+    opening: 'All the seal glass is accounted for. Here, match these pieces to the grooves in the stone.',
+    reply: 'Let’s rebuild the seal.',
+    say: 'The last piece fits. The seal is whole again, and that’s down to your work.',
+  },
+};
+
 // The quest givers: new townsfolk, one per region. Each borrows an existing
 // townsperson's painted picture, recoloured (`art`, `tint`, read by sprites.js),
 // until they get their own. `at` is where they stand; the nearest free tile is used.

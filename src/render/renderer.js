@@ -1,6 +1,7 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService, paintHeritageTiles } from './heritagewalk.js';
 import { collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
+import { collectHomecomingArt } from './homecoming-art.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
@@ -528,6 +529,7 @@ export class Renderer {
       const sortY = prop.y + (prop.mounted ? .4 : prop.art ? (TILE / 2 + prop.foot - 12) / TILE : .18);
       drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
+    collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
     for (const o of visObjs) {

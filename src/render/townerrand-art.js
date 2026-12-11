@@ -43,6 +43,13 @@ function teaTray(ctx, cloth) {
 /** Visible quest results sit on existing scenery or at a render-only anchor. */
 export function drawTownErrandScene(ctx, prop, x, y) {
   ctx.translate(x, y);
+  if (prop.scene === 'pagoda-gathering') {
+    drawWorldPicture(ctx, 'obj-lantern_post', 6, 15);
+    ctx.translate(-11, 15);
+    ctx.scale(.7, .7);
+    drawWorldPicture(ctx, 'obj-kopitiam_stool', 0, 0);
+    return;
+  }
   if (prop.scene === 'jetty-chest') return chestHardware(ctx, prop.complete);
   if (prop.mounted ? !worldArtBox(prop.mounted, 0, benchFit) : !drawWorldPicture(ctx, 'obj-bay_bench', 0, 15)) return;
   if (prop.scene === 'garden-tea') {

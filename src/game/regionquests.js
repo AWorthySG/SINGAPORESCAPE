@@ -19,6 +19,8 @@ import { awardConservationQuest } from './culling.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
+import { TEMASEK_QUEST, setTemasekCargo, temasekCargoStep } from './sealCargo.js';
+import { RIFT_OUTPOST_ESME, riftLampsActive, riftOutpostAction, riftOutpostDialogue } from './riftoutpost.js';
 
 export const LINE_BY_ID = Object.fromEntries(QUEST_LINES.map((l) => [l.id, l]));
 export const isRegionQuest = (id) => !!LINE_BY_ID[id];
@@ -70,6 +72,7 @@ export function placeRegionGivers(game) {
 }
 
 const giverNpc = (game, id) => game._rqGivers?.[id] || game.npcs.find((n) => n.npcId === id) || null;
+const currentStep = (game, line, quest) => (line.id === TEMASEK_QUEST ? temasekCargoStep(game) : null) || line.steps[quest.step];
 
 /** After a new game or a load: put back the gathering spots of finished lines,
  *  and the foe of any line that was waiting on one. */
@@ -145,13 +148,14 @@ export function regionGuide(game, id) {
     if (game.fightLevel() < l.level) return { text: `Reach fight level ${l.level} to start`, kind: 'none' };
     return talk(l.giver, `Start it with ${getNpc(l.giver).name}`);
   }
-  const st = l.steps[q.step];
+  const st = currentStep(game, l, q);
   if (!st) return talk(l.giver, `Talk to ${getNpc(l.giver).name}`);
   const inv = (item) => game.inventory.count(item);
   switch (st.kind) {
     case 'kill': return { kind: 'hunt', target: st.npc, text: `${st.text} (${Math.min(q.n || 0, st.qty)}/${st.qty})` };
     case 'foe': return { kind: 'hunt', target: st.npc, npc: ensureFoe(game, l, st), text: st.text };
     case 'talk': return talk(st.to || l.giver, st.text);
+    case 'object': return { kind: 'obj', objId: st.objId, zone: st.zone, needsBagSpace: false, text: st.text };
     case 'give': {
       const have = inv(st.item), left = st.qty - have;
       const recipient = st.to || l.giver;
@@ -201,7 +205,7 @@ function advance(game, l) {
 /** Do the talk or hand-in the line is waiting on. True if it moved on. */
 function stepAtNpc(game, l, useAlternative = false) {
   const q = game.quests[l.id];
-  const st = q.state === 'active' && l.steps[q.step];
+  const st = q.state === 'active' && currentStep(game, l, q);
   if (!st || (st.kind !== 'talk' && st.kind !== 'give')) return false;
   const alt = st.alternative;
   if (useAlternative && (st.kind !== 'give' || !alternativeReady(game, alt))) return false;
@@ -215,7 +219,8 @@ function stepAtNpc(game, l, useAlternative = false) {
   }
   game._rqSaid = handIn.say || '';
   if (handIn.say) game.msg(`${getNpc(st.to || l.giver).name}: ${handIn.say}`, 'system');
-  advance(game, l);
+  if (st.sealCargoNext) setTemasekCargo(game, st.sealCargoNext);
+  else advance(game, l);
   game.bus.emit('sfx', 'interact:quest');
   return true;
 }
@@ -310,6 +315,7 @@ export function regionTeleport(game, id) {
 /** The dialogue options' and auto quest's actions: 'rq:<verb>:<line id>'. */
 export function regionAction(game, action) {
   const [, verb, id] = action.split(':');
+  if (verb === 'rift') return riftOutpostAction(game, id);
   const l = LINE_BY_ID[id];
   if (!l) return false;
   const q = game.quests[id];
@@ -357,10 +363,10 @@ export function regionDialogue(game, npc) {
     // A step from any line that is waiting on this person comes first.
     for (const l of QUEST_LINES) {
       const q = game.quests[l.id];
-      const st = q?.state === 'active' && l.steps[q.step];
+      const st = q?.state === 'active' && currentStep(game, l, q);
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
       if (st.kind === 'talk') {
-        const opening = l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || local?.start.text || 'Yes?');
+        const opening = st.opening || (l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || local?.start.text || 'Yes?'));
         return node(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }]);
       }
       const what = getItem(st.item).name.toLowerCase();
@@ -378,6 +384,7 @@ export function regionDialogue(game, npc) {
     if (q.state === 'done' && QC.choicePending(game, l.id)) return QC.choiceTree(game, l.id).start;
     if (q.state === 'done') {
       const opts = [];
+      if (id === RIFT_OUTPOST_ESME) opts.push({ label: 'Rest, resupply or tend the ward', next: 'riftOutpost' });
       if (l.unlock.type === 'shop') opts.push({ label: 'Let me see what you sell.', action: `rq:shop:${l.id}`, next: 'end' });
       if (l.unlock.type === 'ferry') opts.push({ label: `${l.unlock.label}.`, action: `rq:ferry:${l.id}`, next: 'end' });
       return node(QC.choiceAfter(game, l.id) || l.thanks, opts);   // once chosen, they remember which way you went
@@ -394,6 +401,7 @@ export function regionDialogue(game, npc) {
       return { speaker, text: l?.offer || '', options: [{ label: "I'll help.", action: `rq:start:${l?.id}`, next: 'start' }, { label: 'Maybe later.', next: 'end' }] };
     },
     get said() { return { speaker, text: game._rqSaid || 'Thank you.', options: [{ label: 'Okay.', next: 'start' }] }; },
+    get riftOutpost() { return id === RIFT_OUTPOST_ESME && riftLampsActive(game.quests) ? riftOutpostDialogue(game, speaker) : null; },
   };
   // The choice's outcome and reply nodes.
   for (const k of QC.CHOICE_NODES) Object.defineProperty(tree, k, { get: () => QC.choiceTree(game, LINE_BY_GIVER[id]?.id)?.[k] });

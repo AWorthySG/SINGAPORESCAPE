@@ -455,3 +455,17 @@ test('the Story view renders headlessly: chapters, next step with Go, lore sets'
   assert.equal(speakerArt('guide')?.src, 'assets/creatures/townsfolk/guide.webp?v=3');
   assert.deepEqual(speakerArt('rq_zainab'), { src: 'assets/creatures/townsfolk/rq_zainab.webp', filter: '' }, 'a quest giver wears her own picture, untinted');
 });
+
+test('the story journal points to a saved shortcut and the homecoming', () => {
+  const g = newGame();
+  finish(g, ['rq_kampong_glam', 'rq_chinatown', 'pillars']);
+  g.story.ch = 1;
+  g.story.done.add('ch1');
+  assert.doesNotMatch(storyPanelHTML(g), /Visit scout/);
+  g.story.picks.rq_chinatown = 'good';
+  assert.match(storyPanelHTML(g), /Visit scout/);
+  assert.match(g.story.sceneLines(CHAPTERS[1], 'intro').at(-1).text, /Lantern Court/);
+  g.story.done.add('ch12');
+  g.bus.emit('story');
+  assert.match(storyPanelHTML(g), /Homecoming in Kampong Glam/);
+});

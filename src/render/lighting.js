@@ -6,6 +6,7 @@ import { motionOK } from './juice.js';
 import { smooth } from './motionkit.js';
 import { censerBolt } from './censerSwing.js';
 import { fxFade, fxProgress, isSpellShot, spellPose } from './fxdepth.js';
+import { riftFixtureLight, riftOutpostFixtures } from './riftoutpost-art.js';
 
 // The light pass: after dark the scene is covered by a darkness layer with
 // soft pools of light cut out of it around lamps, fires, furnaces, glowing
@@ -268,6 +269,10 @@ export class LightPass {
       if (L.pulse) k -= L.pulse * (movingLight ? 0.5 + 0.5 * Math.sin(t * 0.0023 + o.x + o.y * 1.7) : 0.5);
       const tint = this._tint.get(o);
       add(x, y, L.r, tint || L.rgb, k, 0.69, groundY, !!(tint || L.bloom));
+    }
+    for (const prop of riftOutpostFixtures(game.world, game.quests)) {
+      const { x, y, row } = riftFixtureLight(prop, ox, oy);
+      if (inView(x, y, prop.radius)) add(x, y, prop.radius, prop.rgb, 0.94, 0.69, row, true);
     }
     const p = game.player;
     if (p && p.alive) {

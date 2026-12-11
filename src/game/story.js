@@ -35,6 +35,7 @@ import * as QC from './questchoices.js';   // the Good / Evil choice at each cha
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { storyBadgeHTML } from '../render/icons.js';
+import { recoverSealCrate, sealCargoSceneLines, syncSealCargo } from './sealCargo.js';
 
 const QUEST_NAME = Object.fromEntries(QUESTS.map((q) => [q.id, q.name]));
 const LINE_BY_ID = Object.fromEntries(REGION_LINES.map((l) => [l.id, l]));
@@ -70,6 +71,7 @@ export class Story {
     this._ready = false;         // set by sync(), once the game has started
     game.bus.on('tick', () => this.tick());
     game.bus.on('karma', () => QC.karmaFeedback(game));   // "☀️ +10 Good" over you, and a new tier's notice
+    game.bus.on('story', () => syncSealCargo(game));
   }
 
   // ---------------- Odds and ends ----------------
@@ -246,6 +248,19 @@ export class Story {
    *  line from the first speaker who has one for you. */
   sceneLines(c, part) {
     const raw = [...(c[part] || [])];
+    if (c.id === 'ch2' && part === 'intro' && QC.choicePick(this.game, 'rq_chinatown') === 'good') {
+      raw.push({ who: 'rq_ranger_siti', text: 'The goblin you helped is waiting in Lantern Court. He knows a passage to Mr Rajoo that I never found.' });
+    }
+    if (c.id === 'ch9' && part === 'intro') {
+      const lamps = this.game.quests?.town_rift_ward_lamps?.state === 'done';
+      raw.push({ who: 'rq_kamal', text: lamps
+        ? 'Esme’s lamps are holding. Stop at her post to rest and pick up supplies before you go further.'
+        : 'Esme could use help with the patrol lamps. With that approach lit, she can open a place to rest and stock up.' });
+    }
+    if (c.id === 'ch12' && part === 'outro') {
+      raw.push({ who: 'guide', text: 'Come home to the A-Worthy Monument in Kampong Glam. Some of the people you helped are waiting there to see you.' });
+    }
+    sealCargoSceneLines(this.game, c.id, part, raw);
     const reply = part === 'outro' && QC.choiceReply(this.game, c.id);
     if (reply) raw.unshift(reply);
     const at = raw.findIndex((l) => QC.tierLine(this.game, l.who));
@@ -500,6 +515,7 @@ export class Story {
   /** A story object was used (Interact): a hidden lore note, or a ransacked stall. */
   useObject(obj) {
     const g = this.game;
+    if (recoverSealCrate(g, obj)) return true;
     if (obj?.loreId) return Lore.readSpot(this, obj);
     if (obj?.storyKind === 'ransack' && this.event?.objs.includes(obj)) {
       const l = LINE_BY_ID[this.event.line], coins = Math.round(20 + 4 * (l?.level || 1));
