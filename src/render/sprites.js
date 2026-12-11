@@ -3015,7 +3015,7 @@ const WORLD_ART = {
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
-  'obj-shrine': [54, 56, 16], 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
+  'obj-shrine': [76, 84, 16], 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16], 'obj-mrt_station': [66, 50, 16],
   'obj-stall_food': [56, 50, 16], 'obj-stall_market': [56, 50, 16], 'obj-stall_gem': [56, 50, 16],
   'obj-stall_spice': [56, 50, 16], 'obj-stall_textile': [56, 50, 16], 'obj-stall_produce': [56, 50, 16],
   'obj-stall_seafood': [56, 50, 16], 'obj-stall_goldsmith': [56, 50, 16],
@@ -3167,7 +3167,7 @@ const _worldImg = {};
 const _worldFrameSets = new Map();
 const _preloadedFarmArt = new Set();
 // Replaced art gets a new URL so the offline cache serves the current sprite.
-const revisedWorldArt = new Set(['obj-shrine', 'obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
+const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-fishing_spot', 'obj-rod_spot', 'obj-harpoon_spot', 'obj-hawker_counter',
   ...ROCK_IDS.map((id) => `rock-${id}`), 'rock-meteorite',
   ...[...DIVE_ART, ...DIG_ART, 'restoration_bench'].map((id) => `obj-${id}`)]);
 const restoredWorldArt = new Set([
@@ -3181,7 +3181,7 @@ function worldImage(key) {
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
   const img = new Image();
-  const version = restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  const version = key === 'obj-shrine' || restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;
   return img;
@@ -3684,7 +3684,7 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
     case 'restore': return drawRestoreBench(ctx, cx, cy);
     case 'bank': return bank(ctx, cx, cy);
-    case 'shrine': case 'offering': case 'gate_shrine': return shrine(ctx, cx, cy, time);
+    case 'shrine': case 'offering': case 'gate_shrine': return shrine(ctx, cx, cy, time, obj.objId === 'shrine');
     case 'rest': return mascotStatue(ctx, cx, cy);
     case 'agility': return agilityCourse(ctx, cx, cy);
     case 'stall': return stall(ctx, obj.objId, obj.depleted, cx, cy);
@@ -4043,16 +4043,23 @@ function bank(ctx, cx, cy) {
 }
 
 // The "A Worthy" logo as a town monument: a blue archway with a plus, on a stone plinth.
-function shrine(ctx, cx, cy, time) {
-  // The Worthy Monument is a landmark — render it large.
+function shrine(ctx, cx, cy, time, monument = false) {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(1.85, 1.85);
+  if (monument) {
+    // Match the large painted monument's base while the picture loads.
+    ctx.translate(cx, cy - 3.5);
+    ctx.scale(2.55, 1.3);
+  } else {
+    ctx.translate(cx, cy);
+    ctx.scale(1.85, 1.85);
+  }
   shrineBody(ctx, 0, 0, time);
   // Embed the genuine Worthy logo as a floating, glowing emblem above the arch.
-  const bob = Math.sin(time * 0.0022) * 1.2;
-  glow(ctx, 0, -58 + bob, 13, 'rgba(200,206,214,0.30)');
-  drawLogo(ctx, 'logo', -7, -69 + bob, 14, 21);
+  if (!monument) {
+    const bob = Math.sin(time * 0.0022) * 1.2;
+    glow(ctx, 0, -58 + bob, 13, 'rgba(200,206,214,0.30)');
+    drawLogo(ctx, 'logo', -7, -69 + bob, 14, 21);
+  }
   ctx.restore();
 }
 function shrineBody(ctx, cx, cy, time) {

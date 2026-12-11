@@ -148,7 +148,7 @@ function makeCanvas() {
 // ---------------- Object reactions ----------------
 // Tall things that can hide you when you walk behind them, with roughly how
 // far their picture reaches above and to each side of the tile centre.
-const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 28], shrine: [44, 27],
+const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 28], shrine: [66, 38],
   offering: [44, 27], rest: [42, 24], furnace: [38, 25], range: [34, 25] };
 const TALL_SCENERY = { forest_tree: TALL.tree, palm: [54, 25], ruin: [32, 22], wall: [24, 20] };
 const BRUSHY = new Set(['bush', 'flower']);   // what sways as you push through it
