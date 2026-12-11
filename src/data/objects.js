@@ -917,7 +917,7 @@ const LANDMARKS = {
   hdb_block: [[4, 2], 'HDB block', 'A cheerful block of flats, laundry poles sticking out of every window.'],
   dragon_playground: [[3, 2], 'Dragon playground', 'A mosaic dragon with a slide for a tongue. Every kid in town has climbed it.'],
   hawker_centre: [[4, 3], 'Hawker centre', 'Fans whirring, woks clanging and the smell of a hundred dinners.'],
-  chinese_temple: [[3, 3], 'Clan temple', 'Green roof tiles, little ceramic dragons and the drift of incense.'],
+  chinese_temple: [[3, 3], 'Clan temple', 'Tiered tiled roofs, vermilion pillars and the drift of incense.'],
   wet_market: [[4, 3], 'Wet market', 'Fish on ice, greens in baskets and a floor that is never quite dry.'],
   lionfish_fountain: [[3, 3], 'Lion-fish fountain', 'Half lion, half fish, and very pleased to spout water at the bay.', 1.05],
   spiky_dome_theatre: [[4, 3], 'Spiky-domed theatre', 'A theatre under two spiky domes. Locals argue about which fruit it looks like.'],

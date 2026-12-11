@@ -64,7 +64,8 @@ export const TOWN_DISTRICTS = {
     ],
     lanes: [[190, 42, 194, 53, 'STONE'], [171, 44, 190, 46, 'STONE'],
       [181, 36, 187, 43, 'WOOD'], [195, 47, 207, 51, 'WOOD']],
-    props: [['stilt_house', 202, 35], ['stilt_house', 177, 36], ['laundry_pole', 199, 44],
+    props: [['stilt_house', 202, 35, { art: 'obj-ubin_kampong_house' }],
+      ['stilt_house', 177, 36, { art: 'obj-ubin_kampong_house' }], ['laundry_pole', 199, 44],
       ['bicycle', 199, 42], ['kelong_net', 208, 48], ['heritage_lamp', 201, 41]],
   },
   marina_bay: {
@@ -90,7 +91,8 @@ export const TOWN_DISTRICTS = {
         ['fish_stall', 258, 62], ['buoy_pile', 254, 62]],
     },
     lanes: [[250, 51, 260, 56, 'STONE']],
-    props: [['stilt_house', 250, 53], ['fish_stall', 255, 52], ['kelong_net', 253, 56], ['sign', 254, 55, 'Changi Village'],
+    props: [['stilt_house', 250, 53, { art: 'obj-changi_hawker_front' }],
+      ['fish_stall', 255, 52], ['kelong_net', 253, 56], ['sign', 254, 55, 'Changi Village'],
       ['hawker_stall_noodle', 258, 55], ['bollard_light', 251, 54], ['buoy_pile', 256, 56]],
   },
   punggol: {
@@ -129,7 +131,7 @@ export const TOWN_DISTRICTS = {
         ['rice_sacks', 265, 290], ['heritage_lamp', 255, 293]],
     },
     lanes: [[255, 295, 265, 302, 'STONE']],
-    props: [['stilt_house', 256, 298], ['sandbag_wall', 255, 301], ['rusty_tank', 264, 299],
+    props: [['stilt_house', 256, 298, { art: 'obj-temasek_conservation_house' }], ['sandbag_wall', 255, 301], ['rusty_tank', 264, 299],
       ['offering_table', 262, 296], ['heritage_lamp', 261, 301], ['rice_sacks', 263, 300]],
   },
   rift_outpost: {
@@ -155,7 +157,7 @@ export const TOWN_DISTRICTS = {
         ['bay_bench', 434, 158], ['letterbox_bank', 440, 163]],
     },
     lanes: [[445, 155, 453, 160, 'STONE'], [453, 153, 456, 154, 'STONE']],
-    props: [['hdb_block', 449, 160], ['letterbox_bank', 447, 159], ['void_deck_bench', 452, 158],
+    props: [['hdb_block', 449, 160, { art: 'obj-transit_road_flats' }], ['letterbox_bank', 447, 159], ['void_deck_bench', 452, 158],
       ['bicycle', 445, 157], ['planter_box', 449, 158], ['bollard_light', 453, 157]],
   },
 };

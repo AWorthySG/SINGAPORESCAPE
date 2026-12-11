@@ -95,12 +95,13 @@ export function installTownDistricts(game) {
       }
     }
 
-    for (const [objId, x, y, sign] of props) {
+    for (const [objId, x, y, details] of props) {
       const at = authored(x, y), def = getObject(objId);
       const room = world.footprint({ ...at, def }).every(([tx, ty]) =>
         !world.isBlocked(tx, ty) && !world.objectAt(tx, ty) && !npcTiles.has(world.idx(tx, ty)));
+      const extra = typeof details === 'string' ? { sign: details } : details;
       // A saved position on a new building's footprint resumes beside it.
-      if (room) world.addObject(objId, at.x, at.y, { wasWalkable: true, ...(sign && { sign }) });
+      if (room) world.addObject(objId, at.x, at.y, { wasWalkable: true, ...extra });
     }
 
     // The starter towns already have zone-level protection. Keep the other
