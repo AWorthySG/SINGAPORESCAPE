@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
 
 function mk(cls) {
@@ -26,6 +27,8 @@ function mk(cls) {
 /** One attack carrying a skill strike with this lifesteal, from 1 life: [dealt, healed]. */
 function strike(cls, lifesteal) {
   const { g, t } = mk(cls);
+  // Leave room to measure the full heal even on a strong skill hit.
+  g.skills.xp.hitpoints = xpForLevel(100);
   g.player.hp = 1;
   const hp0 = t.hp;
   g._strikeAb = { id: 'test', name: 'Test', kind: 'attack', dmgMul: 1, lifesteal };
