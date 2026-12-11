@@ -27,7 +27,7 @@ import { SKILLING_GROUND } from './bestiaryPlace.js';
 export const STATION_GAP = 4;   // tiles kept clear round every MRT station
 
 // Each region's set pieces, placed near its heart (`at`, a tile) in order.
-// `lm`: landmarks (an id, or [id, where]); `props`: [id, how many, where]. Where is 'land' (the
+// `lm`: landmarks (an id, or [id, where, optional art key]); `props`: [id, how many, where]. Where is 'land' (the
 // default), 'sand', 'shore' (land beside the water), 'water', or 'eaves' (hung off a shophouse row).
 export const LANDMARK_PLAN = [
   { region: 'Kampong Glam', at: [58, 70], reach: 16, outskirts: true, keepOut: [46, 46, 70, 64],   // out of the south gate, not on the plaza
@@ -62,7 +62,7 @@ export const LANDMARK_PLAN = [
   { region: 'Southern Islands', at: [40, 236], reach: 24,
     lm: ['kusu_turtle_temple'] },
   { region: 'Pulau Ubin', at: [190, 44], reach: 18,
-    lm: ['stilt_house'],
+    lm: [['stilt_house', 'land', 'obj-ubin_kampong_house']],
     props: [['rattan_chair', 1], ['bicycle', 1], ['durian_cart', 1], ['laundry_pole', 1]] },
   { region: 'MacRitchie Reservoir', at: [36, 52], reach: 18,
     props: [['boardwalk', 2, 'water'], ['boardwalk_corner', 1, 'water']] },
@@ -225,7 +225,7 @@ export function placeLandmarks(ctx) {
     const spots = Float64Array.from(keys).sort().map((k) => k % (MW * MH));
     const at = (k) => [k % MW, Math.floor(k / MW)];
     for (const entry of plan.lm || []) {
-      const [objId, where = 'land'] = Array.isArray(entry) ? entry : [entry];
+      const [objId, where = 'land', art] = Array.isArray(entry) ? entry : [entry];
       const [w, d] = OBJECTS[objId].footprint;
       for (const k of spots) {
         const [x, y] = at(k);
@@ -235,7 +235,8 @@ export function placeLandmarks(ctx) {
         if (plan.keepOut && ax + w > plan.keepOut[0] - 1 && ax <= plan.keepOut[2] + 1 && ay >= plan.keepOut[1] - 1 && ay - d < plan.keepOut[3] + 1) continue;
         const fit = landmarkFits(objId, ax, ay, where);
         if (!fit) continue;
-        take(objId, ax, ay, fit.tiles);
+        const landmark = take(objId, ax, ay, fit.tiles);
+        if (art) landmark.art = art;
         for (const [rx, ry] of fit.ring) reserved[K(rx, ry)] = 1;
         placed.push({ objId, x: ax, y: ay, region: plan.region });
         break;

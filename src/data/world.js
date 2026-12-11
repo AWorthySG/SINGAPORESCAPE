@@ -1590,7 +1590,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
     for (const [x, y] of [[436, 151], [440, 151]]) {
       const objId = 'hdb_block';
       const [w, d] = getObject(objId).footprint;
-      placeObj(objId, x, y, { displayName: 'Transit Road Flats' });
+      placeObj(objId, x, y, { displayName: 'Transit Road Flats', art: 'obj-transit_road_flats' });
       for (let dy = 0; dy < d; dy++) for (let dx = 0; dx < w; dx++) occupied.add(key(x + dx, y - dy));
       landmarks.push({ objId, x, y, region: name });
     }

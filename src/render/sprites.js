@@ -3166,7 +3166,11 @@ const WORLD_ART = {
   // The raincap trail (fieldweather.js), bare and sprouted after rain: the renderer picks the state.
   ...Object.fromEntries([0, 1].map((i) => [`obj-raincap_patch-${i}`, [36, 24, 13]])),
   // Landmarks (landmarks.js): drawn across their footprint, a little wider than it.
-  ...Object.fromEntries(Object.entries(OBJECTS).filter(([id, d]) => d.footprint && !GENERATION_ONLY_SCENERY.has(id)).map(([id, d]) => [`obj-${id}`, [d.footprint[0] * 32 * (d.artScale || 1.1), 999, 16]])),
+  ...Object.fromEntries([
+    ...Object.entries(OBJECTS).filter(([id, d]) => d.footprint && !GENERATION_ONLY_SCENERY.has(id)),
+    ['ubin_kampong_house', OBJECTS.stilt_house], ['changi_hawker_front', OBJECTS.stilt_house],
+    ['temasek_conservation_house', OBJECTS.stilt_house], ['transit_road_flats', OBJECTS.hdb_block],
+  ].map(([id, d]) => [`obj-${id}`, [d.footprint[0] * 32 * (d.artScale || 1.1), 999, 16]])),
   // Set dressing: one-tile props, most fitted in a 40 px box, a few taller or smaller.
   ...Object.fromEntries(Object.entries(OBJECTS).filter(([, d]) => d.prop).map(([id]) => [`obj-${id}`, [40, 40, 15]])),
   ...Object.fromEntries(Object.entries({
