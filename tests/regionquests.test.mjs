@@ -9,6 +9,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { NPCS } from '../src/data/npcs.js';
+import { normalMonsterDef } from '../src/game/npc.js';
 import { SHOPS } from '../src/data/shops.js';
 import { QUESTS } from '../src/data/quests.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -157,7 +158,8 @@ function playLine(g, l) {
       assert.equal(foe.def.name, st.name);
       assert.equal(foe.npcId, st.npc, 'the foe is drawn as its kind');
       assert.ok(!foe.champion);
-      assert.equal(foe.maxHp, Math.round(NPCS[st.npc].maxHp * FOE_HP_MULT), 'tougher than its kind');
+      const normal = normalMonsterDef(NPCS[st.npc]);
+      assert.equal(foe.maxHp, Math.round(normal.maxHp * FOE_HP_MULT), 'tougher than its kind');
       assert.equal(g.world.zoneAt(foe.x, foe.y)?.name, st.where || l.region, `${st.name} turns up where it should`);
       killFor(g, foe);
       g.update(600);

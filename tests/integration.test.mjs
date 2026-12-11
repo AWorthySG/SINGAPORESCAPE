@@ -2146,10 +2146,11 @@ test('champion monsters: tougher, gold-ringed, and drop much more', async () => 
   const game = new Game();
   game.start();
   const n = game.npcs.find((x) => x.def.attackable && !x.def.boss && !x.champion && (x.def.level || 1) >= 3);
-  const hp0 = n._normalMonsterBase?.maxHp ?? n.maxHp;
+  const baseHp = n._normalMonsterBase?.maxHp ?? getNpc(n.npcId).maxHp;
+  const normalHp = n.maxHp;
   n.makeChampion();
   assert.ok(n.champion && n.name.startsWith('Champion '));
-  assert.equal(n.maxHp, hp0 * CHAMPION_HP_MULT);
+  assert.equal(n.maxHp, Math.round(baseHp * CHAMPION_HP_MULT));
   assert.ok((n.def.scale || 1) > 1);
   // Champions roll their drop table three times (plus bones).
   let ground = 0;
@@ -2160,7 +2161,7 @@ test('champion monsters: tougher, gold-ringed, and drop much more', async () => 
   game._autoLoot = orig;
   // Respawning clears champion status.
   n.respawn();
-  assert.ok(!n.champion && n.maxHp === hp0);
+  assert.ok(!n.champion && n.maxHp === normalHp);
 });
 
 test('night hunt boosts combat XP; big hits and kills trigger hit-stop', () => {
@@ -4599,13 +4600,13 @@ test('a Brawler rakes claw swipe marks across the monster on every critical hit'
   assert.ok(!mk('swordsman'), 'nor other classes');
 });
 
-test('champion monsters have twelve times their base life', async () => {
+test('champions get 13.2 times the species base life', async () => {
   const { NPC, CHAMPION_HP_MULT } = await import('../src/game/npc.js');
   const n = new NPC('goblin', 10, 10, 0, {});
-  const hp0 = n.maxHp;
+  const baseHp = getNpc(n.npcId).maxHp;
   n.makeChampion();
-  assert.equal(CHAMPION_HP_MULT, 12);
-  assert.equal(n.maxHp, Math.round(hp0 * CHAMPION_HP_MULT));
+  assert.equal(CHAMPION_HP_MULT, 13.2);
+  assert.equal(n.maxHp, Math.round(baseHp * CHAMPION_HP_MULT));
   assert.equal(n.hp, n.maxHp);
 });
 

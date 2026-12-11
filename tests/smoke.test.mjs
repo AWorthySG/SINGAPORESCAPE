@@ -418,16 +418,16 @@ test('monsters and bosses are tougher, but the first town monsters stay easy', a
   // High-level monster HP keeps pace with player damage: x1 up to level 40, x4 from 350.
   assert.equal(monsterHpScale(40), 1); assert.equal(monsterHpScale(350), 4); assert.equal(monsterHpScale(5000), 4);
   assert.ok(monsterHpScale(200) > 2 && monsterHpScale(200) < 3);
-  // Bosses: 5400x the base health and a sturdier defence.
+  // Bosses: 5940x the base health and a sturdier defence.
   const chief = getNpc('goblin_warchief');
   // (Level 81: below the number scale; then its fight-length factor, npcs.js bossSiegeScale.)
-  assert.equal(chief.maxHp, Math.round(Math.round(Math.round((35 * 4.5 + 30) * 5400) * chief.level / 35) * chief.siege));
+  assert.equal(chief.maxHp, Math.round(Math.round(Math.round((35 * 4.5 + 30) * 5940) * chief.level / 35) * chief.siege));
   assert.ok(chief.defence > Math.round(35 * 0.95), 'boss defence raised');
   // Bosses hit 1.8x harder (1.3x to match the reworked skills, raised again by the owner).
   const { BOSS_DAMAGE_MULT } = await import('../src/data/npcs.js');
   assert.equal(BOSS_DAMAGE_MULT, 1.8);
   assert.ok(Object.values(NPCS).filter((d) => d.boss && d.attackable && d.maxHit).every((d) => d.bossDamageScaled), 'every boss is scaled once');
-  // Level 5 and under: unchanged.
+  // The level-5 species entry stays at its base; NPC instances apply the live boost.
   assert.equal(getNpc('goblin').maxHp, Math.round(5 * 1.7 + 2));
 });
 

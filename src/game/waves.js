@@ -10,7 +10,7 @@
 // Appending rows keeps every existing tile index where it was, and the seeded
 // world is built first and left untouched, so no tree, rock or monster moves.
 
-import { NPC, CHAMPION_HP_MULT } from './npc.js';
+import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
 import { TERRAIN } from '../data/world.js';
 import { chebyshev, weightedPick, randInt } from '../core/utils.js';
@@ -70,7 +70,7 @@ const more = (n) => Math.ceil(n * 1.5);
 // monsters: WAVE_BOSS_LIFE of them. Its own life (f^2 x a boss's) made a wave
 // 10 boss a 20-minute siege for a level 30 Archer, and it would move with every
 // change to boss life out in the world.
-export const WAVE_BOSS_LIFE = 10;
+export const WAVE_BOSS_LIFE = 11;
 // ...and it hits a little softer than the same boss outside: it comes every 5th
 // wave now, with its mechanics and an escort, and at full strength it stopped
 // every level 150 melee build at wave 5 (see tools/balance/gate.mjs).
@@ -85,6 +85,7 @@ export const GATE_ACC = 1.3;   // x attack (they land more of those hits)
 // A champion in the gate leads every wave, so it has only this share of a
 // world champion's life. Its harder hits, armour and loot are kept.
 export const GATE_CHAMPION_LIFE = 0.2;
+const gateChampionHp = (maxHp) => Math.max(1, Math.round(maxHp * GATE_CHAMPION_LIFE));
 // From wave 20 a second champion comes along, and from wave 50 a third.
 export const SECOND_CHAMPION_FROM = 20;
 export const THIRD_CHAMPION_FROM = 50;
@@ -106,9 +107,8 @@ export const gateDodgeMult = (n) => Math.min(GATE_DODGE_MAX, 1 + GATE_DODGE_PER_
 // million a dodge at wave 500 for a level 60 fighter). Past DODGE_CAP_WAVE a
 // dodge pays at most what the same monster would at that wave (see dodgeRef).
 export const DODGE_CAP_WAVE = 20;
-// Waves are about twice the size they were (the owner asked for more monsters),
-// so each ordinary monster in one has HORDE_LIFE of a gate monster's life: a
-// wave takes about as long to clear as before. Champions and bosses keep theirs.
+// The larger waves give ordinary monsters this share of the Gate baseline
+// before applying the normal-monster life bonus.
 export const HORDE_LIFE = 0.6;
 export const MAX_WAVE_COUNT = 60;   // ordinary monsters in one wave, at most
 // At most this many wave monsters at once. The owner asked for every monster
@@ -154,9 +154,8 @@ export const waveLevel = (n, base) => Math.max(1, Math.round(Math.max(1, base) *
  *  more every wave (about twice what it was: 3, then one every second wave), up
  *  to MAX_WAVE_COUNT. Only MAX_ALIVE are out at once; the rest follow. */
 export const waveCount = (n) => Math.min(MAX_WAVE_COUNT, 5 + Math.max(1, n));
-/** On top of the level, later waves hit harder and last longer: +6% life and
- *  +3% hits a wave, steepening (was +4% and +2%). Wave 1 is x1, so world events
- *  that borrow waveMobDef(id, 1, L) are unchanged. */
+/** Later waves hit harder and last longer: +6% life and +3% hits a wave, then
+ *  steepening. World events use the wave-1 baseline without these increases. */
 export const waveMight = (n) => ({ hp: 1 + 0.06 * (n - 1) + 0.003 * sq(n - 1), hit: 1 + 0.03 * (n - 1) + 0.0015 * sq(n - 1) });
 
 /** The bonus for clearing wave n (monsters of `level`): coins growing with the
@@ -271,8 +270,8 @@ export function waveMobDef(id, n, L) {
   return { ...base, level: L, maxHp: s(base.maxHp, m.hp), attack: s(base.attack), strength: s(base.strength), defence: s(base.defence),
     maxHit: s(base.maxHit, m.hit), aggressive: true, aggroRange: 30, ignoreLevelGate: true, wave: true };
 }
-/** A monster made a gate monster: GATE_HP x life, GATE_HIT x max hit and
- *  GATE_ACC x attack on top of waveMobDef (which world events borrow as is).
+/** The Gate's shared baseline: GATE_HP x life, GATE_HIT x max hit and
+ *  GATE_ACC x attack on top of waveMobDef.
  *  It only turns on you close up (GATE_AGGRO): the shrine is what it is after. */
 export function gateMobDef(id, n, L) {
   const d = waveMobDef(id, n, L);
@@ -287,7 +286,7 @@ const realLife = (d) => d.maxHp * (d.hpScale || 1);
  *  wave's extra might (not GATE_HIT: bosses already hit 1.8x as hard, see
  *  BOSS_DAMAGE_MULT, and with both a wave 5 boss took a level 100 Swordsman
  *  from full life with 20 sharks in a minute); its life is WAVE_BOSS_LIFE
- *  times a gate monster's of the wave (`mob`, real life). Signature moves and
+ *  times the wave's rank-neutral Gate life (`mob`, real life). Signature moves and
  *  ground markers come with it: they're worked out from its max hit as usual. */
 export function waveBossDef(id, n, L, mob = gateMobDef(waveKinds(n, L)[0], n, L)) {
   const base = getNpc(id), f = L / Math.max(1, base.level), m = waveMight(n);
@@ -301,7 +300,8 @@ export function waveBossDef(id, n, L, mob = gateMobDef(waveKinds(n, L)[0], n, L)
  *  { id, def, champion? }, its leader first: a boss on every BOSS_EVERY-th
  *  wave, otherwise a champion (two from SECOND_CHAMPION_FROM, three from
  *  THIRD_CHAMPION_FROM). Leading the list, the leader is always out at once,
- *  whatever MAX_ALIVE holds back. Ordinary monsters have HORDE_LIFE x life. */
+ *  whatever MAX_ALIVE holds back. The horde's life and normal-monster bonus
+ *  apply only to its ordinary monsters. */
 export function wavePlan(n, base) {
   const L = waveLevel(n, base), out = [];
   const kinds = waveKinds(n, L);
@@ -315,8 +315,9 @@ export function wavePlan(n, base) {
     for (let i = 0; i < champs; i++) out.push({ id: kinds[i % kinds.length], def: gateMobDef(kinds[i % kinds.length], n, L), champion: true });
   }
   for (let i = 0; i < count; i++) {
-    const d = gateMobDef(kinds[i % kinds.length], n, L);
-    out.push({ id: kinds[i % kinds.length], def: { ...d, maxHp: Math.max(1, Math.round(d.maxHp * HORDE_LIFE)) } });
+    const id = kinds[i % kinds.length], d = gateMobDef(id, n, L);
+    const horde = { ...d, maxHp: Math.max(1, Math.round(d.maxHp * HORDE_LIFE)) };
+    out.push({ id, def: normalMonsterDef(horde) });
   }
   return out;
 }
@@ -371,7 +372,7 @@ export class Waves {
       const mob = at.find((e) => !e.def.boss && !e.champion).def, boss = at.find((e) => e.def.boss) || at[0];
       // The champion as _spawn makes it: makeChampion's harder hits, GATE_CHAMPION_LIFE of its life.
       const c = before[0].def;
-      const champ = { ...c, maxHp: Math.max(1, Math.round(c.maxHp * CHAMPION_HP_MULT * GATE_CHAMPION_LIFE)), maxHit: Math.max(2, Math.round(c.maxHit * 1.5)), attack: Math.round(c.attack * 1.25) };
+      const champ = { ...c, maxHp: gateChampionHp(Math.round(c.maxHp * CHAMPION_HP_MULT)), maxHit: Math.max(2, Math.round(c.maxHit * 1.5)), attack: Math.round(c.attack * 1.25) };
       this._dodgeRefs = { F, mob: { def: mob, maxHp: mob.maxHp }, champion: { def: champ, maxHp: champ.maxHp }, boss: { def: boss.def, maxHp: boss.def.maxHp } };
     }
     return this._dodgeRefs[npc.def.boss ? 'boss' : npc.champion ? 'champion' : 'mob'];
@@ -633,9 +634,9 @@ export class Waves {
     n.def = entry.def;
     n.maxHp = n.hp = n.def.maxHp;
     if (entry.champion) {
-      n.makeChampion();
+      n.makeChampion(entry.def);
       // One leads every wave: a fifth of a world champion's life (GATE_CHAMPION_LIFE).
-      n.def = { ...n.def, maxHp: Math.max(1, Math.round(n.def.maxHp * GATE_CHAMPION_LIFE)) };
+      n.def = { ...n.def, maxHp: gateChampionHp(n.def.maxHp) };
       n.maxHp = n.hp = n.def.maxHp;
     }
     if (this.fx.speed !== 1) n.stepMul /= this.fx.speed;   // Swift foes

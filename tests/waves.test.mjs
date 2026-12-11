@@ -15,7 +15,7 @@ import { killXp, npcAttackVsPlayer } from '../src/game/combat.js';
 import { HAZARD_DODGE_MULT, DODGE_AGILITY_XP, DODGE_BOSS_SHARE, DODGE_KILL_SHARE } from '../src/game/game.js';
 import { damageNumber } from '../src/core/utils.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../src/data/npcs.js';
-import { CHAMPION_HP_MULT } from '../src/game/npc.js';
+import { CHAMPION_HP_MULT, NORMAL_MONSTER_HP_MULT } from '../src/game/npc.js';
 import { RESPAWN_TICKS } from '../src/config.js';
 import { ITEMS } from '../src/data/items.js';
 
@@ -358,7 +358,7 @@ test('every wave is led by a champion or a boss, and bosses come every 5th wave'
   }
 });
 
-test('gate monsters are tougher than the same monster at the same level outside, by a pinned factor', () => {
+test('the Gate applies its existing life and damage factors to the shared monster baseline', () => {
   // Pinned so a change to them is a choice: life x1.5, max hit x1.8, attack x1.3.
   assert.deepEqual([GATE_HP, GATE_HIT, GATE_ACC], [1.5, 1.8, 1.3]);
   const near = (a, b) => Math.abs(a - b) <= 1;
@@ -366,7 +366,7 @@ test('gate monsters are tougher than the same monster at the same level outside,
   for (const id of ALL_MONSTER_IDS) {
     const d = getNpc(id);
     if (!d.attackable || d.boss || !(d.level > 0) || d.maxHit < 5) continue;
-    // Wave 1 at the monster's own level is the monster as it is in the world...
+    // Wave 1 at the monster's own level starts from its registry stats.
     const g = gateMobDef(id, 1, d.level);
     assert.ok(near(g.maxHp, d.maxHp * GATE_HP), `${id}: life x${GATE_HP}`);
     assert.ok(near(g.maxHit, d.maxHit * GATE_HIT), `${id}: max hit x${GATE_HIT}`);
@@ -375,7 +375,7 @@ test('gate monsters are tougher than the same monster at the same level outside,
     if (++checked >= 40) break;
   }
   assert.ok(checked >= 20);
-  // ...and world events, which borrow waveMobDef at wave 1, are left as they were.
+  // A wave-1 copy keeps the species baseline until its encounter chooses a rank.
   const d = getNpc(waveKinds(1, 50)[0]);
   assert.equal(waveMobDef(waveKinds(1, 50)[0], 1, d.level).maxHp, d.maxHp);
   // Later waves pile more on top, faster than before (+6% life and +3% hits a wave, steepening).
@@ -383,7 +383,7 @@ test('gate monsters are tougher than the same monster at the same level outside,
   assert.ok(b.maxHp / a.maxHp > 1.85 && b.maxHit / a.maxHit > 1.4, 'wave 11 at the same level: ~x1.9 life, ~x1.45 hits');
 });
 
-test('a gate champion has a fifth of a world champion\'s life; a gate boss is WAVE_BOSS_LIFE gate monsters', () => {
+test('Gate hordes, champions and bosses scale their life independently', () => {
   const g = newGame();
   placeAt(g, GATE.x - 1, GATE.y + 1);
   g.waves.enter();
@@ -392,12 +392,15 @@ test('a gate champion has a fifth of a world champion\'s life; a gate boss is WA
   const champ = waveMobs(g).find((n) => n.champion);
   const plain = waveMobs(g).find((n) => !n.champion && n.npcId === champ.npcId);
   assert.ok(champ && plain);
-  // x6 a gate monster; the wave's ordinary monsters have HORDE_LIFE of that
-  // now (waves are twice the size), so x10 the ones beside it.
-  assert.ok(Math.abs(champ.maxHp / plain.maxHp - CHAMPION_HP_MULT * GATE_CHAMPION_LIFE / HORDE_LIFE) < 0.1, 'x10 a horde monster');
+  const base = gateMobDef(champ.npcId, g.waves.wave, champ.def.level);
+  const hordeHp = Math.max(1, Math.round(base.maxHp * HORDE_LIFE));
+  assert.equal(plain.maxHp, Math.round(hordeHp * NORMAL_MONSTER_HP_MULT));
+  assert.equal(plain.def.maxHit, base.maxHit);
+  assert.equal(champ.maxHp, Math.max(1, Math.round(Math.round(base.maxHp * CHAMPION_HP_MULT) * GATE_CHAMPION_LIFE)));
   assert.equal(champ.hp, champ.maxHp);
   assert.ok(champ.def.maxHit > plain.def.maxHit && /^Champion /.test(champ.name), 'still a champion: harder hits and the label');
-  // The boss's life is set by the wave, not by its own: two bosses at one wave last as long.
+  // Each boss at the same wave uses the same rank-neutral monster life.
+  assert.equal(WAVE_BOSS_LIFE, 11);
   const L = 120, mob = gateMobDef(waveKinds(15, L)[0], 15, L), real = (d) => d.maxHp * (d.hpScale || 1);
   const bosses = ALL_BOSS_IDS.filter((id) => getNpc(id).attackable && !getNpc(id).fixed).slice(0, 4);
   for (const id of bosses) {
@@ -576,6 +579,9 @@ test('with endless waves, a dodge deep in the gate pays no more than one at wave
     if (n % BOSS_EVERY === 0) assert.ok(Math.abs(pay(n, 'boss') - boss20) < 1e-6 * boss20, `wave ${n}: a boss marker pays wave 20's`);
   }
   assert.equal(g.waves.dodgeRef({ def: {}, wave: true }) !== null, true);
+  const championBase = wavePlan(DODGE_CAP_WAVE - 1, g.fightLevel())[0].def;
+  const championRef = g.waves.dodgeRef({ def: {}, wave: true, champion: true });
+  assert.equal(championRef.maxHp, Math.max(1, Math.round(Math.round(championBase.maxHp * CHAMPION_HP_MULT) * GATE_CHAMPION_LIFE)));
   g.waves.wave = 20;
   assert.equal(g.waves.dodgeRef({ def: {}, wave: true }), null, 'no cap up to wave 20');
 });
@@ -738,9 +744,10 @@ test('waves are about twice the size, with up to three champions, and still the 
   for (const n of [21, 49, 51, 99]) assert.equal(wavePlan(n, 60).filter((e) => e.champion).length, n >= THIRD_CHAMPION_FROM ? 3 : 2);
   const boss = wavePlan(30, 60);
   assert.ok(boss[0].def.boss && boss.length - 1 >= 4, 'a boss brings a bigger escort than the 2 it had');
-  // Ordinary monsters have HORDE_LIFE of a gate monster's life; leaders keep theirs.
+  // Ordinary monsters apply both horde pacing and the ordinary life bonus.
   const p = wavePlan(12, 60), plain = p.find((e) => !e.champion), g0 = gateMobDef(plain.id, 12, plain.def.level);
-  assert.equal(plain.def.maxHp, Math.max(1, Math.round(g0.maxHp * HORDE_LIFE)));
+  const hordeHp = Math.max(1, Math.round(g0.maxHp * HORDE_LIFE));
+  assert.equal(plain.def.maxHp, Math.round(hordeHp * NORMAL_MONSTER_HP_MULT));
   assert.equal(p[0].def.maxHp, gateMobDef(p[0].id, 12, p[0].def.level).maxHp);
 });
 
