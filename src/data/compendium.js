@@ -619,7 +619,7 @@ export const CHAPTERS = [
           () => `**Crit chance %** adds crits: with no other bonuses each point is worth about ${avgCrit() - 1}% damage (more with crit damage), until every hit crits.`,
           '**Armour pierce %** cancels a monster\'s armour first, and only what is left over adds damage. Until your pierce matches the armour, each point gives back more than 1% damage (it takes back a share of the hit the armour stopped); past that, each extra point adds a little less than 1%.',
           '**Attack speed %** gives more attacks: damage per second grows by (100 + attack speed) / 100.',
-          { tip: '**Combat stats** shows "What 1 point is worth" for you right now, and every gear tooltip notes what its stats add for you (≈ +X% dmg).' },
+          { tip: 'Open **What 1% of each stat is worth** just below Combat overview in **Combat stats** to compare the bonuses for your build. Gear tooltips show what each item adds (≈ +X% dmg).' },
         ],
         see: ['crits', 'monster-armour', 'enchanting'],
       },
