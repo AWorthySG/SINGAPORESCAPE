@@ -497,7 +497,7 @@ export class Waves {
     const kind = n.def.boss ? 'boss' : n.champion ? 'champion' : 'mob';
     const dmg = Math.max(1, Math.round(shrineChip(this.wave, kind) * this.fx.hit));   // Elite waves hit it harder too
     const before = this.shrinePct();
-    g._swingToward?.(n, s.x, s.y);
+    g._swingToward?.(n, s);
     s.hp = Math.max(0, s.hp - dmg);
     s.hitAt = g.tickCount;
     g.addHitsplat(s, dmg, { tint: '#c2185b' });   // raspberry, apart from the hits on you
