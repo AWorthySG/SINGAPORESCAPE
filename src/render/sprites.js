@@ -172,10 +172,11 @@ const RESTORED_ART_V6 = new Set([
   'bellroot_warden', 'monsoon_weaver', 'porcelain_tide_queen',
   'mangrove_fiddler_shrimp', 'scarlet_darter', 'mosaic_shield_bug', 'copperback_horseshoe', 'rainwindow_spirit', 'banded_palm_civet',
 ]);
-const SHOWCASE_ART = new Set(['rat', 'goblin', 'mud_crab', 'swamp_slime', 'smooth_otter', 'tiger_cub',
-  'chilli_crab', 'merlion', 'eternal_wyrm']);
+const PAINTED_SPECIES_V9 = new Set(['rat', 'goblin', 'mud_crab', 'swamp_slime', 'smooth_otter', 'tiger_cub']);
+const SHOWCASE_BOSSES_V8 = new Set(['chilli_crab', 'merlion', 'eternal_wyrm']);
 function monsterArtRevision(id) {
-  if (SHOWCASE_ART.has(id)) return '?v=8';
+  if (PAINTED_SPECIES_V9.has(id)) return '?v=9';
+  if (SHOWCASE_BOSSES_V8.has(id)) return '?v=8';
   if (id === 'eclipse_archivist') return '?v=7';
   if (RESTORED_ART_V6.has(id)) return '?v=6';
   if (REGIONAL_ART_V5.has(id)) return '?v=5';
@@ -521,12 +522,12 @@ const RIGS = {
     kind: 'species', fit: 1,
     order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
     parts: {
-      tail: { piv: [0.2852, 0.8242], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012)) * (.10 + .06 * (o.move ?? (o.moving ? 1 : 0))) + followThrough(o, .20) },
-      back_far: { piv: [0.4258, 0.8242], swing: leg(1) },
-      front_far: { piv: [0.6641, 0.8125], swing: leg(0) },
-      back_near: { piv: [0.3398, 0.8008], swing: leg(0) },
-      front_near: { piv: [0.5273, 0.8242], swing: leg(1) },
-      head: { piv: [0.5703, 0.6719], swing: (t, o) => {
+      tail: { piv: [0.2333, 0.8444], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012)) * (.10 + .06 * (o.move ?? (o.moving ? 1 : 0))) + followThrough(o, .20) },
+      back_far: { piv: [0.4389, 0.775], swing: leg(1) },
+      front_far: { piv: [0.6889, 0.7833], swing: leg(0) },
+      back_near: { piv: [0.325, 0.7778], swing: leg(0) },
+      front_near: { piv: [0.5111, 0.7861], swing: leg(1) },
+      head: { piv: [0.5611, 0.7], swing: (t, o) => {
         const m = o.move ?? (o.moving ? 1 : 0);   // a sniffing nod, in step when walking; a snap forward to bite
         const rest = Math.sin(gaitPhase(t, o, 0.022)) * 0.05 * m + Math.sin(t * 0.004) * 0.035 * (1 - m);
         return strikeFrom(atkPhase(o.attackK ?? -1), rest, 0.12, -0.16);

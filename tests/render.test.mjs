@@ -584,9 +584,11 @@ test('the six redrawn species share the same scale in stills and moving poses', 
   const { readFileSync } = await import('node:fs');
   for (const id of ['rat', 'goblin', 'swamp_slime', 'mud_crab', 'tiger_cub', 'smooth_otter']) {
     const rig = rigInfo(id);
-    assert.equal(rig.fit * rigSize(id), 1, id);
+    // Separately painted walking poses have a little more or less air at the edges.
+    const fit = { smooth_otter: 0.992, tiger_cub: 1.005 };
+    assert.equal(rig.fit * rigSize(id), fit[id] ?? 1, id);
     const { src } = portraitFor(id, { family: id });
-    assert.equal(src, `assets/creatures/species/${id}.webp?v=8`);
+    assert.equal(src, `assets/creatures/species/${id}.webp?v=9`);
     const sizes = new Set();
     for (const n of rigParts(id)) {
       const file = new URL(`../assets/creatures/species/rig/${id}_${n}.webp`, import.meta.url);
@@ -1168,7 +1170,7 @@ test('Part E batch 3 species rigs ship every layer on one canvas, with joints in
     bunian: { arm_far: [0.622, 0.457, 0.838, 0.642], lower: [0.034, 0.438, 0.912, 0.974], body: [0.028, 0.026, 0.972, 0.895], face: [0.7, 0.272, 0.856, 0.454], arm_near: [0.478, 0.505, 0.716, 0.748], face_attack: [0.716, 0.294, 0.859, 0.45] },
     clouded_leopard: { tail: [0.028, 0.135, 0.347, 0.661], back_far: [0.078, 0.72, 0.294, 0.927], front_far: [0.547, 0.637, 0.756, 0.969], back_near: [0.078, 0.505, 0.369, 0.927], front_near: [0.422, 0.567, 0.65, 0.924], body: [0.088, 0.405, 0.803, 0.893], head: [0.381, 0.028, 0.972, 0.599], head_open: [0.384, 0.031, 0.969, 0.606] },
     sambar_deer: { tail: [0.032, 0.481, 0.208, 0.688], back_far: [0.272, 0.85, 0.391, 0.962], front_far: [0.573, 0.8, 0.71, 0.975], back_near: [0.093, 0.522, 0.419, 0.95], front_near: [0.444, 0.684, 0.62, 0.969], body: [0.122, 0.494, 0.81, 0.897], head: [0.24, 0.028, 0.964, 0.634], head_open: [0.247, 0.031, 0.957, 0.634] },
-    mud_crab: { body: [0.0719, 0.3312, 0.8, 0.8156], claw: [0.6281, 0.1719, 0.9656, 0.6687], claw_far: [0.1406, 0.6375, 0.4437, 0.9156], claw_open: [0.6281, 0.1062, 0.9719, 0.6687], legs_far: [0.0312, 0.6375, 0.375, 0.9437], legs_near: [0.6094, 0.6375, 0.9531, 0.9437] },
+    mud_crab: { body: [0.0531, 0.3344, 0.7375, 0.8063], claw: [0.625, 0.2375, 0.9781, 0.725], claw_far: [0.1812, 0.6844, 0.475, 0.9313], claw_open: [0.6031, 0.2156, 0.9781, 0.725], legs_far: [0.0313, 0.6594, 0.3875, 0.9281], legs_near: [0.5531, 0.6625, 0.9031, 0.9219] },
     kelong_crab: { legs_far: [0.028, 0.557, 0.334, 0.926], claw_far: [0.712, 0.533, 0.972, 0.939], legs_near: [0.538, 0.578, 0.828, 0.824], body: [0.05, 0.037, 0.947, 0.684], claw: [0.281, 0.619, 0.634, 0.963], claw_open: [0.281, 0.598, 0.65, 0.963] },
   };
   for (const [id, plan] of Object.entries(PLAN)) {
