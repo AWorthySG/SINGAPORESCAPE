@@ -83,23 +83,31 @@ function fieldNoise(x, z, span, seed) {
 /** Grass, sand and exposed rock meet in the same world-space colour sample.
  *  Matching corner colours let open ground blend across tile and chunk edges. */
 function naturalCorner(x, z, neighbours) {
-  let r = 0, g = 0, b = 0, count = 0, grass = 0, rock = 0;
+  let r = 0, g = 0, b = 0, count = 0, grass = 0, rock = 0, sand = 0, water = 0;
   for (const tile of neighbours) {
-    if (!tile.natural) continue;
+    if (!tile.natural) { if (tile.water) water++; continue; }
     r += tile.base[0]; g += tile.base[1]; b += tile.base[2]; count++;
     if (grassy(tile.terrain)) grass++;
-    if (tile.terrain === T.STONE) rock++;
+    else if (tile.terrain === T.STONE) rock++;
+    else if (tile.terrain === T.SAND) sand++;
   }
   if (!count) return null;
-  const field = .62 * fieldNoise(x, z, 9, 51) + .38 * fieldNoise(x, z, 4, 79);
+  const swathe = fieldNoise(x, z, 11, 51), grain = fieldNoise(x, z, 3, 79);
+  const field = .66 * swathe + .34 * grain;
   const growth = grass / count;
-  const sun = (field - .5) * lerp(.15, .27, growth);
-  let rgb = [clamp01(r / count + sun), clamp01(g / count + sun * .84), clamp01(b / count + sun * lerp(1, .32, growth))];
+  const sun = (field - .5) * lerp(.15, .31, growth);
+  const shade = (swathe - .5) * .055 * growth;
+  // Damp sand cools and darkens at the tide line, sharing the same corner
+  // sample on both sides of a chunk boundary.
+  const wet = water * sand / count / 3;
+  let rgb = [clamp01(r / count + sun + shade - wet * .115),
+    clamp01(g / count + sun * .81 - wet * .085),
+    clamp01(b / count + sun * lerp(1, .28, growth) - shade - wet * .043)];
   if (rock) {
     const frost = clamp01((fieldNoise(x, z, 6, 91) - .42) / .36);
     rgb = blend(rgb, FROST_RGB, frost * frost * (3 - 2 * frost) * .57 * rock / count);
   }
-  return { field, rgb };
+  return { field, rgb, wet };
 }
 
 /** The water surface shares a colour at each corner, including across chunks.
@@ -168,7 +176,7 @@ function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
   rect(out, x, z, heights, left, top, right, bottom, [rgb, rgb, rgb, rgb], .24);
 }
 
-function paintTop(out, world, x, z, tile, natural, water) {
+function paintTop(out, world, x, z, tile, natural, water, north, east, south, west) {
   const { terrain, heights, floor, ramp, zone, profile, base } = tile;
   const random = hash(x, z);
   if (water) {
@@ -176,11 +184,18 @@ function paintTop(out, world, x, z, tile, natural, water) {
     return;
   }
   const paved = terrain === T.STONE || terrain === T.WOOD;
+  const asphalt = isTransitRoad(zone, terrain, z);
+  const path = terrain === T.PATH && !asphalt ? [north, east, south, west] : null;
   const light = Math.max(0, floor) * .0007;
   const shades = natural ? natural.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
-    const variation = profile?.paving === 'gate' ? .027 : paved ? .072 : .033;
-    return tint(base, (random - .5) * variation + (corner - .5) * .027 + light);
+    const variation = profile?.paving === 'gate' ? .027 : paved ? .056 : .033;
+    const surface = tint(base, (random - .5) * variation + (corner - .5) * .027 + light);
+    if (!path) return surface;
+    // Dust picks up a little of the verge colour at the roadside corners.
+    const before = path[(i + 3) % 4], after = path[i];
+    const verge = after.natural ? after : before.natural ? before : null;
+    return verge ? blend(surface, verge.base, .13) : surface;
   });
   rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
 
@@ -192,12 +207,14 @@ function paintTop(out, world, x, z, tile, natural, water) {
     }
   } else if (terrain === T.STONE && !natural) {
     const seams = PAVING_SEAMS[profile?.paving] || STANDARD_SEAMS;
-    const joint = tint(base, seams.tone);
-    solidRect(out, x, z, heights, 0, 0, seams.vertical, 1, joint);
-    solidRect(out, x, z, heights, 0, 0, 1, seams.horizontal, joint);
+    const joint = tint(base, seams.tone * .94), lip = tint(base, -seams.tone * .22);
+    // Let the existing seam quads grade into the lit stone so the blocks
+    // look bevelled instead of having an even grid drawn over them.
+    rect(out, x, z, heights, 0, 0, seams.vertical, 1, [joint, lip, lip, joint], .24);
+    rect(out, x, z, heights, 0, 0, 1, seams.horizontal, [joint, joint, lip, lip], .24);
     if (random < .32) {
       const split = seams.stagger && z % 2 ? 1 - seams.split : seams.split;
-      solidRect(out, x, z, heights, split, .06, split + .018, .99, tint(base, seams.tone * .64));
+      rect(out, x, z, heights, split, .06, split + .025, .99, [joint, lip, lip, joint], .24);
     }
   } else if (terrain === T.WOOD) {
     const joint = tint(base, -.10);
@@ -207,16 +224,23 @@ function paintTop(out, world, x, z, tile, natural, water) {
     const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
     paintMeadowDetails(out, x, z, floor, base, theme, field);
   } else if (random > (terrain === T.STONE ? .87 : .74)) {
-    // Sand ripples and sparse flecks of scree follow the blended surface colour.
+    // Ripples follow the shore rather than repeating a single orientation.
+    // Scatter uses the same one triangle per mark as the other ground.
     const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
     const px = (x + u) * TILE, pz = (z + v) * TILE;
-    const mark = terrain === T.STONE ? ROCK_MARK : (terrain === T.SAND && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
-    const fleck = tint(natural ? blend(blend(shades[0], shades[1], u), blend(shades[3], shades[2], u), v) : base, mark.tint);
-    vertex(out, px - mark.half, pz + 1, floor + .24, fleck);
-    vertex(out, px + mark.half + .1, pz + 1, floor + .24, fleck);
-    vertex(out, px + 1.8, pz + mark.point, floor + .24, fleck);
+    const sand = terrain === T.SAND;
+    const mark = terrain === T.STONE ? ROCK_MARK : (sand && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
+    const y = floor + .24;
+    const surface = natural ? blend(blend(shades[0], shades[1], u), blend(shades[3], shades[2], u), v) : base;
+    const fleck = tint(surface, mark.tint), lightEdge = tint(fleck, .029);
+    const turn = sand && Math.abs(natural[0].wet + natural[3].wet - natural[1].wet - natural[2].wet)
+      > Math.abs(natural[0].wet + natural[1].wet - natural[3].wet - natural[2].wet);
+    const spread = mark.half * (.83 + u * .42), bend = (u - .4) * 5;
+    vertex(out, turn ? px + 1 : px - spread, turn ? pz - spread : pz + 1, y, surface);
+    vertex(out, turn ? px + 1 : px + spread, turn ? pz + spread : pz + 1, y, lightEdge);
+    vertex(out, turn ? px + mark.point : px + bend, turn ? pz + bend : pz + mark.point, y, fleck);
   }
-  if (!ramp && !floor && isTransitRoad(zone, terrain, z) && hasTransitDivider(world, x, z)) {
+  if (!ramp && !floor && asphalt && hasTransitDivider(world, x, z)) {
     const strength = districtFade(zone, x, z, 3);
     if (strength) {
       const { dx, dy, width, height, ink, opacity } = TRANSIT_DIVIDER;
@@ -300,7 +324,7 @@ export function buildGroundChunk(world, cx, cy) {
       const i = x - x0, j = z - z0;
       const naturalCorners = tile.natural ? [natural[j][i], natural[j][i + 1], natural[j + 1][i + 1], natural[j + 1][i]] : null;
       const waterCorners = tile.water ? [water[j][i], water[j][i + 1], water[j + 1][i + 1], water[j + 1][i]] : null;
-      paintTop(out, world, x, z, tile, naturalCorners, waterCorners);
+      paintTop(out, world, x, z, tile, naturalCorners, waterCorners, north, east, south, west);
       const [a, b, c, d] = tile.heights;
       const left = x * TILE, right = left + TILE, top = z * TILE, bottom = top + TILE;
       // Each boundary belongs to its northwest tile, even at chunk seams.

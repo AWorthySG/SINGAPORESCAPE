@@ -75,13 +75,13 @@ const GROUND_WASHES = {
   'The Celestial Peaks': { ...MOUNTAIN, [T.PATH]: ['#a7b5b8', 0.43], [T.STONE]: ['#aabdc6', 0.24] },
 };
 
-function commonGround(g, t, x, y, sx, sy, strength) {
-  if (t !== T.GRASS && t !== T.DARKGRASS) return;
-  // Broad clumps are sampled in world coordinates so they join across chunk
-  // lines. Their slow colour changes keep the long mainland gaps readable.
-  const h = 0.56 * Math.sin(x * 0.13 + Math.sin(y * 0.15)) + 0.44 * Math.sin(y * 0.16 - x * 0.068);
-  g.fillStyle = h > 0 ? '#b2b478' : '#3b7061';
-  g.globalAlpha = Math.abs(h) * 0.27 * strength;
+// Sample across world coordinates so the warm and cool clumps agree at
+// chunk borders, including under a region's own colour wash.
+const grassDapple = (x, y) => 0.64 * Math.sin(x * 0.15 + Math.sin(y * 0.19)) + 0.36 * Math.sin(y * 0.41 - x * 0.29);
+
+function commonGround(g, h, sx, sy, strength) {
+  g.fillStyle = h > 0 ? '#c6bf78' : '#427861';
+  g.globalAlpha = Math.abs(h) * 0.3 * strength;
   g.fillRect(sx, sy, TILE, TILE);
   g.globalAlpha = 1;
 }
@@ -95,7 +95,9 @@ export function paintGroundWash(g, world, t, x, y, sx, sy) {
   const local = asphalt ? undefined : regionalGroundColour(world, zone, x, y, t);
   const opacity = wash?.[1] ?? (local === undefined ? 0 : 0.5);
   const f = zone ? districtFade(zone, x, y, asphalt ? 3 : 5) : 1;
-  if (f < 1 || !opacity) commonGround(g, t, x, y, sx, sy, opacity ? 1 - f : 1);
+  const grass = t === T.GRASS || t === T.DARKGRASS;
+  const dapple = grass ? grassDapple(x, y) : 0;
+  if (grass && (f < 1 || !opacity)) commonGround(g, dapple, sx, sy, opacity ? 1 - f : 1);
   if (!opacity || !f) return;
   let ink = wash?.[0];
   if (local !== undefined) {
@@ -106,7 +108,7 @@ export function paintGroundWash(g, world, t, x, y, sx, sy) {
     }
   }
   g.fillStyle = ink;
-  g.globalAlpha = opacity * f;
+  g.globalAlpha = opacity * f * (1 - dapple * .22);
   g.fillRect(sx, sy, TILE, TILE);
   g.globalAlpha = 1;
 }
@@ -187,6 +189,12 @@ const RESERVOIR_SHORE = ['silt', '#687457', '#c7c4a1'];
 const GRAVEL = ['shingle', '#655947', '#cdc7af'];
 const SCREE = ['shingle', '#647984', '#d2dde3'];
 const FIELD = ['furrows', '#7c6a43', '#c8b681'];
+const TRACKS = {
+  'Kampong Glam': ['track', '#987a5f', '#eedab4'],
+  Chinatown: ['track', '#927264', '#ead1ad'],
+  'Marina Bay': ['track', '#a18f7b', '#f2e5c7'],
+  'Kranji Farmlands': ['track', '#93805d', '#e1c89b'],
+};
 
 /** A tile's stamped material, independent of canvas and lighting. */
 export function districtGroundPlan(world, t, x, y) {
@@ -208,7 +216,7 @@ export function districtGroundPlan(world, t, x, y) {
     if (zone === 'Sungei Buloh Wetlands' && t === T.DARKGRASS) material = SILT;
     if (zone === 'Kranji Farmlands') material = FIELD;
     if (zone === 'Tekong Badlands' || zone === 'Temasek Ruins' || zone === 'The Wilderness') material = GRAVEL;
-  } else if (t === T.PATH && zone === 'Mandai Rainforest') material = ROOTS[zone];
+  } else if (t === T.PATH) material = TRACKS[zone] || (zone === 'Mandai Rainforest' ? ROOTS[zone] : null);
   if (!material) return null;
   const strength = districtFade(region, x, y, 3);
   if (!strength) return null;
@@ -218,18 +226,18 @@ export function districtGroundPlan(world, t, x, y) {
 
 function paintSlabs(g, y, sx, sy, p) {
   g.fillStyle = p.ink;
-  g.globalAlpha = 0.23 * p.strength;
+  g.globalAlpha = 0.27 * p.strength;
   // Offset successive courses like laid brick. World coordinates keep a
   // course lined up when it crosses a chunk or tile boundary.
   for (let row = 0; row < TILE; row += p.down) {
     const h = (y * TILE + row) / p.down;
     const offset = (h % 2) * p.across / 2;
-    g.fillRect(sx, sy + row, TILE, 0.85);
-    for (let col = offset; col < TILE; col += p.across) g.fillRect(sx + col, sy + row, 0.85, p.down);
+    g.fillRect(sx, sy + row, TILE, 0.75);
+    for (let col = offset; col < TILE; col += p.across) g.fillRect(sx + col, sy + row + .75, .8, p.down - 1);
   }
   g.fillStyle = p.light;
-  g.globalAlpha = 0.27 * p.strength;
-  for (let row = 1; row < TILE; row += p.down) g.fillRect(sx, sy + row, TILE, 0.7);
+  g.globalAlpha = 0.31 * p.strength;
+  for (let row = 1; row < TILE; row += p.down) g.fillRect(sx, sy + row, TILE, 0.85);
 }
 
 const TRANSIT_DIVIDER_INK = `#${TRANSIT_DIVIDER.ink.toString(16)}`;
@@ -256,7 +264,7 @@ function paintAsphalt(g, world, x, y, sx, sy, p, low) {
   g.beginPath(); g.moveTo(cx - width * 0.58, cy); g.quadraticCurveTo(cx + 1, cy - 1.8, cx + width * 0.65, cy - 1.4); g.stroke();
 }
 
-function paintNaturalGround(g, x, y, sx, sy, p, low) {
+function paintNaturalGround(g, x, y, sx, sy, p, low, turn) {
   const h = tileHash(x, y, 803);
   if (h > (low ? 0.21 : 0.43)) return;
   const cx = sx + 10 + tileHash(x, y, 804) * 12, cy = sy + 11 + tileHash(x, y, 805) * 9;
@@ -276,26 +284,45 @@ function paintNaturalGround(g, x, y, sx, sy, p, low) {
     g.beginPath();
     g.ellipse(cx - 3, cy, 2.3, 1.2, flip * 0.35, 0, Math.PI * 2);
     g.moveTo(cx + 7, cy + 4); g.ellipse(cx + 5, cy + 4, 1.6, 1.05, flip * 0.3, 0, Math.PI * 2); g.fill();
+  } else if (p.kind === 'track') {
+    // A short discoloured scuff set into the earth, below path-side scatter.
+    g.globalAlpha = .20 * p.strength;
+    g.beginPath(); g.moveTo(cx - 8, cy);
+    g.quadraticCurveTo(cx - 3, cy - 3, cx + 7, cy - 1 + flip);
+    g.quadraticCurveTo(cx + 7, cy + 1, cx - 7, cy + 2); g.fill();
+    g.strokeStyle = p.light; g.lineWidth = .7;
+    g.beginPath(); g.moveTo(cx - 4, cy + 1); g.quadraticCurveTo(cx, cy + 1.7, cx + 5, cy + .2 + flip); g.stroke();
   } else {
     const slope = p.kind === 'furrows' ? 5 : flip * 1.5;
+    let bx = cx, by = cy;
+    if (turn) {
+      g.save(); g.transform(0, 1, 1, 0, cx, cy);
+      bx = by = 0;
+    }
     for (let i = -1; i <= 1; i++) {
-      const py = cy + i * 4;
-      g.beginPath(); g.moveTo(cx - 9, py);
-      g.quadraticCurveTo(cx - 2, py - 3, cx + 8, py - slope); g.stroke();
+      const py = by + i * 4;
+      g.beginPath(); g.moveTo(bx - 9, py);
+      g.quadraticCurveTo(bx - 2, py - 3, bx + 8, py - slope); g.stroke();
       g.strokeStyle = p.light;
-      g.beginPath(); g.moveTo(cx - 6, py + 1);
-      g.quadraticCurveTo(cx + 1, py - 1, cx + 7, py + 1 - slope); g.stroke();
+      g.beginPath(); g.moveTo(bx - 6, py + 1);
+      g.quadraticCurveTo(bx + 1, py - 1, bx + 7, py + 1 - slope); g.stroke();
       g.strokeStyle = p.ink;
     }
+    if (turn) g.restore();
   }
 }
 
 function paintDistrictGround(g, world, x, y, sx, sy, low) {
-  const p = districtGroundPlan(world, world.terrainAt(x, y), x, y);
+  const ground = world.terrainAt(x, y);
+  const p = districtGroundPlan(world, ground, x, y);
   if (!p) return;
   if (p.kind === 'slabs') paintSlabs(g, y, sx, sy, p);
   else if (p.kind === 'asphalt') paintAsphalt(g, world, x, y, sx, sy, p, low);
-  else paintNaturalGround(g, x, y, sx, sy, p, low);
+  else {
+    const turn = ground === T.SAND && (p.kind === 'ripple' || p.kind === 'silt')
+      && (world.terrainAt(x - 1, y) === T.WATER || world.terrainAt(x + 1, y) === T.WATER);
+    paintNaturalGround(g, x, y, sx, sy, p, low, turn);
+  }
   g.globalAlpha = 1;
 }
 

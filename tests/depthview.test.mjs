@@ -219,6 +219,23 @@ test('camera angles: Gentle is the original look, Deep and Deeper lean further, 
   }
 });
 
+test('small projection changes reuse the transparent ground canvas', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const view = new DepthView();
+    const pj = makeProjection(angleTilt('gentle'), 640, 480);
+    view.begin(pj, 1, null);
+    const size = [view.buf.width, view.buf.height];
+    const next = { ...pj, fw: pj.fw - 1, fh: pj.fh - 1 };
+    view.begin(next, 1, null);
+    assert.deepEqual([view.buf.width, view.buf.height], size);
+
+    view.begin(next, 1, '#000');
+    assert.equal(view.buf.width, Math.ceil(next.fw * view.G));
+    assert.equal(view.buf.height, Math.ceil(next.fh * view.G));
+  } finally { delete globalThis.document; }
+});
+
 test('cast shadows follow the clock: west in the morning, short at noon, east at dusk, none at night', () => {
   const morning = shadowVec(0.3), noon = shadowVec(0.5), evening = shadowVec(0.7), night = shadowVec(0.02);
   assert.ok(morning.on && noon.on && evening.on);

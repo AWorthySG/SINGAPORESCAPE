@@ -16,21 +16,44 @@ export class IslandWater {
   constructor() {
     this.cache = new Map();
     this.inView = [];
+    this.visibleCount = 0;
   }
 
-  visible(world, x0, y0, x1, y1) {
+  _reset(world) {
     if (this.world !== world || this.terrain !== world.terrain) {
       this.cache.clear();
       this.world = world;
       this.terrain = world.terrain;
+      this.columns = Math.ceil(world.width / GROUND_CHUNK);
+      this.visibleCount = 0;
     }
+  }
 
+  _prune() {
+    while (this.cache.size > CHUNK_LIMIT) this.cache.delete(this.cache.keys().next().value);
+  }
+
+  warm(world, cx, cy, index) {
+    this._reset(world);
+    if (index >= CHUNK_LIMIT - this.visibleCount) return false;
+    const key = cy * this.columns + cx;
+    if (this.cache.has(key)) return false;
+    this.cache.set(key, this.build(world, cx * GROUND_CHUNK, cy * GROUND_CHUNK));
+    this._prune();
+    return true;
+  }
+
+  visible(world, x0, y0, x1, y1) {
+    this._reset(world);
     const out = this.inView;
     out.length = 0;
     const span = GROUND_CHUNK;
-    for (let cy = Math.floor(y0 / span); cy <= Math.floor(y1 / span); cy++) {
-      for (let cx = Math.floor(x0 / span); cx <= Math.floor(x1 / span); cx++) {
-        const key = cy * Math.ceil(world.width / span) + cx;
+    const cx0 = Math.floor(x0 / span), cx1 = Math.floor(x1 / span);
+    const cy0 = Math.floor(y0 / span), cy1 = Math.floor(y1 / span);
+    this.visibleCount = Math.max(0, cx1 - cx0 + 1) * Math.max(0, cy1 - cy0 + 1);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = cy * this.columns + cx;
         let chunk = this.cache.get(key);
         if (chunk === undefined) chunk = this.build(world, cx * span, cy * span);
         else this.cache.delete(key);
@@ -38,7 +61,7 @@ export class IslandWater {
         if (chunk) out.push(chunk);
       }
     }
-    while (this.cache.size > CHUNK_LIMIT) this.cache.delete(this.cache.keys().next().value);
+    this._prune();
     return out;
   }
 

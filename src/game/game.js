@@ -76,7 +76,7 @@ import {
   playerRangedVsNpc, arrowShot, combatXpRanged, playerMagicVsNpc, RANGED_STYLES,
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
-  bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
+  bossTypeOf, bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
 import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
@@ -117,7 +117,7 @@ import { RARE_DROP_TABLE, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } 
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
-import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, leaveDeadly } from './autoflow.js';
+import { favourAttackersInReach, lineUpNext, finishFirst, mustAnswer, NEXT_STICK, deadlyAt, deadlyZone, leaveDeadly } from './autoflow.js';
 import { encounterSignatureDrops, encounterClassEquipment } from '../data/fieldEncounters.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
@@ -2356,7 +2356,8 @@ export class Game {
     let started;
     if (trip.boarding) {
       const target = trip.boarding;
-      started = this.beginAction({ type: 'travelboard', target, resume: next, manualTravel }, target, false, trip.path);
+      const warmArrival = trip.st && this._nearestFree(trip.st.x, trip.st.y);
+      started = this.beginAction({ type: 'travelboard', target, resume: next, manualTravel, warmArrival }, target, false, trip.path);
     } else {
       if (trip.st && (!this._mrtCanHop() || !this.travelTo(trip.st.id, true))) return false;
       const landing = trip.ferry;
@@ -2738,6 +2739,12 @@ export class Game {
     index.watchNearby(px, py, NEAR_RADIUS);
     this._near = { tick: this.tickCount, rev: index.nearRevision, px, py, list };
     return list;
+  }
+
+  /** A destination's NPCs without changing the player's nearby cache. */
+  npcsNearTile(x, y, radius) {
+    return this._npcIndex.sync().around(x, y, radius, false)
+      .filter((n) => Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius);
   }
 
   /** Bucket candidates around the player, plus all allies. Read exact live
@@ -3226,8 +3233,9 @@ export class Game {
     // Equipment.bonuses), so the gear-driven part is worked out per hand.
     const armour = armourOf(npc.def, { champion: npc.champion, fightLevel: this.fightLevel() });
     const cracks = shatterPierce(npc, this.tickCount) * bossBreakMult(npc.def);   // Earth's Shatter: cracked armour, for every style (deeper on a thick hide)
+    const study = this.learning.perks();
     const gearM = (g, pierce = 0) => armourMult(armour, g.pierce + cracks + this.buffMod('pierce') + Ench.glyphMod(this, 'sunder') + pierce, weak)
-      * (1 + (perk.dmg || 0) + this.learning.perks().dmg +   // English mastery: Eloquence
+      * (1 + (perk.dmg || 0) + study.dmg +   // English mastery: Eloquence
         ((npc.def.boss || npc.champion) ? (perk.boss || 0) + g.bossDmg / 100 : (g.mobDmg || 0) / 100))   // Cooking's perk: normal monsters
       // Physical damage bonus % (atkPct) boosts melee, ranged and whips; Magic bonus % boosts spells.
       * (1 + (mode === 'magic' ? g.magPct : g.atkPct) / 100);
@@ -3245,7 +3253,11 @@ export class Game {
     dmgM *= 1 + hexStacks(npc, this.tickCount) * ELEMENTS.dark.hex.per / 100;   // Dark's Hex on the foe (every style)
     if (npc.sunderUntil > this.tickCount) dmgM *= 1 + (npc.sunder || 0) * bossBreakMult(npc.def);   // armour broken by a skill
     // A boss's armour type: blunt weapons crack plate, wards soak spells, light blows glance off a thick hide.
-    dmgM *= bossTypeDmgMult(npc.def, { mode, weaponType: this.weaponType(), interval: this.attackInterval() });
+    const armourType = bossTypeOf(npc.def);
+    if (armourType) dmgM *= bossTypeDmgMult(npc.def, { mode,
+      weaponType: armourType.blunt && mode === 'melee' ? this.weaponType() : null,
+      interval: armourType.glance ? this.attackInterval() : 0,
+    });
     dmgM *= CLASS_POWER;   // every class 20% stronger
     const sharedM = dmgM;   // what both hands share
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
@@ -3291,7 +3303,7 @@ export class Game {
     }
     const lvl = mode === 'ranged' ? this.skills.ranged : mode === 'magic' ? this.skills.magic : mode === 'dance' ? this.skills.agility : this.skills.attack;
     // A `crit` ability makes every one of its hits a critical.
-    const critRest = (perk.crit || 0) + this.learning.perks().crit + this.buffMod('crit') + this.prayerCrit() + Ench.glyphMod(this, 'precision')   // Precision glyphs
+    const critRest = (perk.crit || 0) + study.crit + this.buffMod('crit') + this.prayerCrit() + Ench.glyphMod(this, 'precision')   // Precision glyphs
       + (mode === 'magic' ? (this.attrs.int || 0) * CRIT_PER_INT : 0)   // Intelligence
       + (this._castElement ? ELEMENTS[this._castElement].crit || 0 : 0);   // Wind's Gale
     const critCh = ab?.crit || signature?.crit ? 1 : critChance(lvl, gb.crit) + critRest + (mainPassive?.crit || 0);
@@ -3447,7 +3459,7 @@ export class Game {
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
     // with no roll and no "Grazed" label: it used to roll a graze on 15-45% of
     // blows, which read as a miss (the owner's call: attacks never miss).
-    const slip = dmg > 0 && !opts.aoe ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
+    const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
     if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
@@ -7369,8 +7381,8 @@ export class Game {
     const holds = this._holdsGround();
     const p = this.player;
     const cl = this.fightLevel();
-    const wildZone = (x, y) => !!this.world.zoneAt(x, y)?.wilderness;
-    const inWild = wildZone(p.x, p.y);
+    const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
+    const dangerous = new Map();
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     const cands = [];
     const eliteCands = normalFirst ? [] : cands;
@@ -7414,7 +7426,13 @@ export class Game {
       }
       if (n.temporary) continue;
       if (this._autoNearDanger(n.x, n.y)) continue;   // beside something it ran from
-      if (deadlyAt(this, n.x, n.y)) continue;          // in a region far above you (autoflow.js)
+      const zone = this.world.zoneAt(n.x, n.y);
+      let unsafe = dangerous.get(zone);
+      if (unsafe === undefined) {
+        unsafe = deadlyZone(this, zone);
+        dangerous.set(zone, unsafe);
+      }
+      if (unsafe) continue;                          // in a region far above you (autoflow.js)
       if (n.def.boss && !this.autoCfg.bosses && !this._questBoss && !only && !normalFirst) continue;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;   // only the chosen monster type
       if (this._questTarget && n.npcId !== this._questTarget) continue;       // a quest hunt (e.g. rats for Pest Control)
@@ -7424,7 +7442,7 @@ export class Game {
       // for you are left for you to take on yourself.
       if (n.def.boss) {
         if (n.def.fixed) continue;   // story bosses are yours to start
-        if (!inWild && wildZone(n.x, n.y)) continue;
+        if (!inWild && zone?.wilderness) continue;
         if (!this._autoCanBeat(n)) { this._autoSaySkip(n); continue; }
         // "Bosses & champions first": a boss outranks everything, even monsters already in reach.
         { const tier = first ? -3000 : 0; eliteCands.push({ n, score: d + tier, tier }); }
@@ -7436,7 +7454,7 @@ export class Game {
         // Auto quest leads: a champion fight would stall the quest, so one
         // that isn't attacking you is left alone while a quest is being followed.
         if (this.autoQuest) continue;
-        if (!inWild && wildZone(n.x, n.y)) continue;
+        if (!inWild && zone?.wilderness) continue;
         if (!this._autoChampionOk(n)) continue;   // a slog you'd likely lose: leave it until you're stronger
         { const tier = !first ? 0 : holds && !shootable(n, d) ? -500 : -2000; eliteCands.push({ n, score: d + tier, tier }); }
         continue;
@@ -7450,7 +7468,7 @@ export class Game {
       // Monsters well below your level rank behind any in your level band
       // (the band worked out once per pick, not once per monster).
       const weak = !this.autoCfg.target && !this._questTarget && !this._questFamily && lvl < (bandLo ??= this._autoBandLo(inWild));
-      if (!inWild && wildZone(n.x, n.y)) continue;
+      if (!inWild && zone?.wilderness) continue;
       // "Nearest" really is the nearest: no ranking by level band, pack or wounds.
       if (!first) { cands.push({ n, score: d, tier: 0 }); continue; }
       // Anything within 8 tiles first, then the rest. Among those, a monster in
@@ -7462,7 +7480,10 @@ export class Game {
         for (const o of near) if (o.alive && o.attackable && !o.ally && !o.temporary) { const k = o.x * 4096 + o.y; packAt.set(k, (packAt.get(k) || 0) + 1); }
       }
       let pack = -1;   // not counting itself
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) pack += packAt.get((n.x + dx) * 4096 + n.y + dy) || 0;
+      neighbours: for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        pack += packAt.get((n.x + dx) * 4096 + n.y + dy) || 0;
+        if (pack >= 3) break neighbours;   // any more neighbours have no effect on the score
+      }
       const hurt = n.maxHp ? 1 - n.hp / n.maxHp : 0;
       const tier = (d > 8 ? 50 : 0) - (shootable(n, d) ? 1000 : d <= range ? 6 : 0) - Math.min(3, pack) * 1.5 - hurt * 3 + (weak ? 2000 : 0);
       cands.push({ n, score: d + tier, tier });

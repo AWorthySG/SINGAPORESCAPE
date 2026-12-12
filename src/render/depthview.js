@@ -40,11 +40,17 @@ const GROUND_SCREENS = 2.4;
 // Performance reduces the transparent effects layer before its WebGL upload.
 const GROUND_FX_RES = 0.68;
 const GROUND_FX_PIXELS = 900_000;
+const GROUND_FX_SIZE_STEP = 32;
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
 const SIL_MAX = 112;       // px: outlines are baked at most this tall (they are soft anyway)
 const SIL_PAD = 8;         // px of blur margin round a baked outline
 const ART_AHEAD = 12 * TILE;   // world px: a landmark's picture is asked for this far ahead of its shadow reaching the screen
+
+function groundFxSize(need, have, max) {
+  if (have >= need && have <= Math.min(max, need + GROUND_FX_SIZE_STEP * 2)) return have;
+  return Math.min(max, Math.ceil(need / GROUND_FX_SIZE_STEP) * GROUND_FX_SIZE_STEP);
+}
 
 export function depthRequested(game) {
   return !!game && !game.lowFx && game.depthView !== false;
@@ -253,14 +259,21 @@ export class DepthView {
       : baseScale;
     const G = this.G = Math.min(scale, (maxTextureSize - 1) / Math.max(1, pj.fw, pj.fh));
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
-    if (this.buf.width !== w || this.buf.height !== h) { this.buf.width = w; this.buf.height = h; }
+    // Camera easing changes the projected dimensions a little each frame.
+    // Keep a small margin in the transparent canvas so WebGL can update its
+    // existing texture instead of reallocating it whenever the camera moves.
+    const transparent = bg === null;
+    const width = transparent ? groundFxSize(w, this.buf.width, maxTextureSize) : w;
+    const height = transparent ? groundFxSize(h, this.buf.height, maxTextureSize) : h;
+    if (this.buf.width !== width) this.buf.width = width;
+    if (this.buf.height !== height) this.buf.height = height;
     const g = this.g;
     if (this._clip) { g.restore(); this._clip = false; }   // (a frame that failed mid-ground)
     g.setTransform(G, 0, 0, G, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // WebGL paints the terrain below this layer. Clear last frame's decals
     // before clipping so the reused canvas contains only this frame's effects.
-    if (bg === null) g.clearRect(0, 0, w / G, h / G);
+    if (transparent) g.clearRect(0, 0, width / G, height / G);
     // Nothing outside the trapezoid is ever copied to the screen: don't paint it.
     const hb = pj.scx / pj.sBot + 4;
     g.save(); this._clip = true;
@@ -284,7 +297,7 @@ export class DepthView {
     if (!buf) return;
     this.finish();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const bw = buf.width, bh = buf.height;
+    const bw = Math.min(buf.width, Math.ceil(pj.fw * G)), bh = Math.min(buf.height, Math.ceil(pj.fh * G));
     // From the projection: a vertical line at the screen's edge moves
     // (vw/2)(k/c)/s device px per device px of row, so rows are kept to
     // STRIP_JUMP over that (thinner for the nearer, bigger rows).

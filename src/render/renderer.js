@@ -100,7 +100,7 @@ import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from '.
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
-import { IslandGround } from './island-ground.js';
+import { arrivalGroundOrigin, IslandGround } from './island-ground.js';
 import { IslandWater } from './island-water.js';
 import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
@@ -112,6 +112,18 @@ const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt
 const GROUND_NODE_RINGS = new Set(['rock', 'dive', 'dig']);
 const TRIM_PARTICLE_LIMIT = 36;    // keep the latest sparks and dust when busy
 const PERFORMANCE_PARTICLE_LIMIT = 24;
+const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile']);
+const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
+
+function combatBoxOff(pj, row, vw, vh, x0, y0, x1, y1) {
+  return pj ? rowBoxOff(pj, row, x0, y0, x1, y1)
+    : vw > 0 && vh > 0 && (x1 < 0 || x0 > vw || y1 < 0 || y0 > vh);
+}
+
+function overheadInView(x, y, tx, ty, vw, vh) {
+  return !((x < -90 && tx < -90) || (x > vw + 90 && tx > vw + 90)
+    || (y < -90 && ty < -90) || (y > vh + 60 && ty > vh + 60));
+}
 // The pill over your head while a boss's signature move holds you: [words, colour].
 const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
 const ROOTED_STATUS = ['Rooted', '#6a4a2a'], STUNNED_STATUS = ['Stunned', '#7a5a9a'];
@@ -153,6 +165,8 @@ const TERRAIN_CHUNK = 32;
 const TERRAIN_CHUNK_CAP = 24;
 const WARM_ROUTE_TILES = 24, WARM_ROUTE_STRIDE = 8;
 const WARM_TRAVEL_MS = 6000;
+const WARM_ARRIVAL_MARGIN = 3;
+const WARM_ARRIVAL_RADIUS = 32;
 
 /** A few views along the next walking leg, in the order the player will see them. */
 export function routeWarmPoints(path, out = []) {
@@ -707,16 +721,20 @@ export class Renderer {
     // body is drawn. A body is drawn between the tile it stands on and the one
     // it's stepping to, and the margin is wider than either check below, so
     // nothing that could show is left out.
-    const near = this._npcsInView || (this._npcsInView = []);
+    const near = this._npcsInView ||= [], overhead = this._npcsForOverheads ||= [];
     const focus = game.player.target?.mechHealer || game.player.target;
     const town = CLEARANCE_TOWNS.has(game.currentZoneName);
     near.length = 0;
+    overhead.length = 0;
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
       if (!n.alive && !(n.deathT > 0)) continue;
+      const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
+      const tx = n.tx * TILE + TILE / 2 - ox, ty = n.ty * TILE + TILE / 2 - oy;
+      // Labels have their own margins. Keep them independent of body size.
+      if (n.alive && overheadInView(x, y, n.moving ? tx : x, n.moving ? ty : y, vw, vh)) overhead.push(n);
       const m = Math.max(40, 48 * (n.def.scale || 1)) + TILE;
-      if (Math.max(n.x, n.tx) * TILE + TILE / 2 - ox < -m || Math.min(n.x, n.tx) * TILE + TILE / 2 - ox > vw + m
-        || Math.max(n.y, n.ty) * TILE + TILE / 2 - oy < -m || Math.min(n.y, n.ty) * TILE + TILE / 2 - oy > vh + m) continue;
+      if (Math.max(x, tx) < -m || Math.min(x, tx) > vw + m || Math.max(y, ty) < -m || Math.min(y, ty) > vh + m) continue;
       near.push(n);
     }
     for (const n of near) {
@@ -906,7 +924,7 @@ export class Renderer {
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
     { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.firstHitAt - timeMs : this._foeWait); }
     this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // flock shadows, cats, town birds (ambient.js)
-    this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose);   // shadows under arrows and thrown spells
+    this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose, vw, vh);   // shadows under arrows and thrown spells
     if (ground) {
       ctx = this.ctx = main;
       this.depth.finish();
@@ -978,17 +996,17 @@ export class Renderer {
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
     game.cfx.draw(ctx, ox, oy, pj, !trim, calm);
     if (pj) applyScreen(ctx, pj);
-    this._drawOverheads(ox, oy, visObjs, calm, gateMonument);
+    this._drawOverheads(ox, oy, visObjs, calm, gateMonument, overhead, near);
     if (pj) applyScreen(ctx, pj);
     this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
     const destination = this._warmTravelTile();
+    this._warmRouteArt(vw, vh, frameStart, destination);
     if (island && performance.now() - frameStart < 12) {
       const next = destination || (!trim && this._lookAhead()[0]);
-      if (next) this.island.warm(W, next, terrainProjection);
+      if (next) this.island.warm(W, next, terrainProjection, destination && this._warmWaterDetail());
     }
-    this._warmRouteArt(vw, vh, frameStart, destination);
   }
 
   // Fold the region light, sky and weather into one inexpensive flat wash.
@@ -1467,11 +1485,18 @@ export class Renderer {
 
   _drawProjectiles(ox, oy, calm = !motionOK(this.game)) {
     const { ctx, game } = this;
-    const pj = this._pj;
+    const pj = this._pj, vw = this._vw, vh = this._vh;
     const accents = !game.lowFx && !game.fxTrim;
     for (const e of game.effects) {
-      if (e._showAt > this._now) continue;   // waiting for the weapon to land
-      if (e.type === 'classAttack') {
+      const type = e.type;
+      // Hitsplats, ground effects and other passes share this list. Only the
+      // effects painted here need a projection and a class accent.
+      if (!PAINTED_COMBAT_EFFECTS.has(type) || e._showAt > this._now) continue;
+      if (type === 'blast') {
+        if (accents && e.primary !== false) drawBossBlastSparks(ctx, e, ox, oy, pj, calm);
+        continue;
+      }
+      if (type === 'classAttack') {
         // A guard or cast belongs to the hero even when they keep walking.
         // The impact stays at the place the skill reached.
         const caster = e.stage !== 'hit' ? game.player?.renderCenter?.() : null;
@@ -1480,17 +1505,30 @@ export class Renderer {
           e.y = e.shot.ey;
           e.shot = null;
         }
-        const x = caster?.x ?? e.x;
-        const y = caster ? caster.y - (e.stage === 'support' ? 2 : 9) : e.y;
-        if (pj) applyRow(ctx, pj, y + 20 - oy);
-        drawClassAttack(ctx, e, x - ox, y - oy, fxProgress(e), !accents, calm);
+        const x = (caster?.x ?? e.x) - ox;
+        const y = (caster ? caster.y - (e.stage === 'support' ? 2 : 9) : e.y) - oy;
+        if (!caster && combatBoxOff(pj, y + 20, vw, vh, x - 96, y - 96, x + 96, y + 96)) continue;
+        if (pj) applyRow(ctx, pj, y + 20);
+        drawClassAttack(ctx, e, x, y, fxProgress(e), !accents, calm);
         continue;
       }
-      const projectile = e.type === 'projectile';
+      const projectile = type === 'projectile';
       const profession = projectile && isProfessionShot(e);
       if (profession) trackProfessionShotTarget(e);
       const spell = projectile && isSpellShot(e);
-      if (pj && !spell) applyRow(ctx, pj, this._fxRow(e, oy, pj));   // tilted: at the row it is over
+      const row = pj && !spell && type !== 'swipe' ? this._fxRow(e, oy, pj) : 0;
+      if (projectile && BALLISTIC_SHOTS.has(e.kind)) {
+        // Include the complete path, its lift, the body and the trail. A shot
+        // can cross the view even when both ends sit outside it.
+        const pad = 40;
+        if (combatBoxOff(pj, row, vw, vh, Math.min(e.x, e.ex) - ox - pad,
+          Math.min(e.y, e.ey) - oy - pad - (e.arc || 0), Math.max(e.x, e.ex) - ox + pad, Math.max(e.y, e.ey) - oy + pad)) continue;
+      } else if (type === 'slash' || type === 'ring') {
+        const x = e.x - ox, y = e.y - oy;
+        const pad = type === 'ring' ? Math.max(e.r0, e.r1) + 5 : 36;
+        if (combatBoxOff(pj, row, vw, vh, x - pad, y - pad, x + pad, y + pad)) continue;
+      }
+      if (pj && !spell && type !== 'swipe') applyRow(ctx, pj, row);
       const accent = accents && e.jobClass ? classAccent(e.jobClass) : null;
       if (e.type === 'classfx') { drawClassEffect(ctx, e, ox, oy, accents); continue; }
       if (e.type === 'slash' && e.thrust) {
@@ -1553,10 +1591,14 @@ export class Renderer {
         // Brawler crit: three claw-like swipe marks raked across the monster,
         // drawn in quickly one after another, then fading.
         const c = e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
+        const x = c.x - ox, y = c.y - oy - 8;
+        const swipeRow = e.entity.renderCenter ? y + 20 : pj?.fcy;
+        if (combatBoxOff(pj, swipeRow, vw, vh, x - 28, y - 28, x + 28, y + 28)) continue;
+        if (pj) applyRow(ctx, pj, swipeRow);
         const t = 1 - e.life / e.maxLife;
         const size = e.mega ? 0.95 : 0.75;   // the Brawler's crit swipe marks, kept small too
         ctx.save();
-        ctx.translate(c.x - ox, c.y - oy - 8);
+        ctx.translate(x, y);
         ctx.rotate(-0.75 + e.ang);
         ctx.scale(size, size);
         ctx.lineCap = 'round';
@@ -1575,10 +1617,6 @@ export class Renderer {
         }
         ctx.restore();
         ctx.globalAlpha = 1;
-        continue;
-      }
-      if (e.type === 'blast') {
-        if (accents && e.primary !== false) drawBossBlastSparks(ctx, e, ox, oy, pj, calm);
         continue;
       }
       if (e.type === 'lash') {
@@ -1652,7 +1690,7 @@ export class Renderer {
         }
         continue;
       }
-      if (e.type !== 'projectile') continue;
+      if (!projectile) continue;
       if (profession) {
         drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents, targetTracked: true });
         continue;
@@ -2094,11 +2132,14 @@ export class Renderer {
   }
 
   _warmCanvasAround(point, vw, vh, end) {
+    const { world } = this.game;
     const span = TERRAIN_CHUNK * TILE;
-    const px = (point.x + 0.5) * TILE, py = (point.y + 0.5) * TILE;
-    if (this._warmCanvasChunk(Math.floor(px / span), Math.floor(py / span), end)) return true;
-    for (let cy = Math.floor((py - vh / 2) / span); cy <= Math.floor((py + vh / 2) / span); cy++) {
-      for (let cx = Math.floor((px - vw / 2) / span); cx <= Math.floor((px + vw / 2) / span); cx++) {
+    const pj = this._arrivalProjection(vw, vh);
+    const centreX = Math.floor(point.x / TERRAIN_CHUNK), centreY = Math.floor(point.y / TERRAIN_CHUNK);
+    if (this._warmCanvasChunk(centreX, centreY, end)) return true;
+    const { x, y } = arrivalGroundOrigin(world, point, pj, this._warmGroundOrigin ||= {});
+    for (let cy = Math.floor(y / span); cy <= Math.floor((y + pj.fh) / span); cy++) {
+      for (let cx = Math.floor(x / span); cx <= Math.floor((x + pj.fw) / span); cx++) {
         if (this._warmCanvasChunk(cx, cy, end)) return true;
       }
     }
@@ -2107,24 +2148,33 @@ export class Renderer {
 
   _warmTravelTile() {
     const { player } = this.game;
-    const ferry = player.action?.type === 'ferry' && player.action.obj?.destination;
+    const action = player.action;
+    if (action?.type === 'travelboard' && action.warmArrival) return action.warmArrival;
+    const ferry = action?.type === 'ferry' && action.obj?.destination;
     if (ferry) return this.game._nearestFree(ferry.x, ferry.y);
     if (this._travelPreview?.until > gameNow()) return this._travelPreview;
     this._travelPreview = null;
     return null;
   }
 
+  _arrivalProjection(vw, vh) {
+    return this._terrainPj || this._pj || makeProjection(0, vw, vh, this._warmFlatProjection ||= {});
+  }
+
+  _warmWaterDetail() { return this._warmShore ||= this.islandWater.warm.bind(this.islandWater); }
+
   /** Quiet travel menus can prepare a destination without repainting the world. */
   warmTravelPreview() {
     const destination = this._warmTravelTile();
     if (!destination) return;
     const { world, camera } = this.game;
-    const pj = this._terrainPj || this._pj;
-    const vw = pj?.fw ?? camera.viewW, vh = pj?.fh ?? camera.viewH;
+    const pj = this._arrivalProjection(camera.viewW, camera.viewH);
+    const { fw: vw, fh: vh } = pj;
     const start = performance.now();
-    if (this._islandFrame && pj) this.island.warm(world, destination, pj);
-    else this._warmCanvasAround(destination, vw, vh, start + 2);
     this._warmRouteArt(vw, vh, start, destination);
+    if (performance.now() - start >= 2) return;
+    if (this._islandFrame) this.island.warm(world, destination, pj, this._warmWaterDetail());
+    else this._warmCanvasAround(destination, vw, vh, start + 2);
   }
 
   _lookAhead() {
@@ -2133,7 +2183,7 @@ export class Renderer {
   }
 
   /** Load a few painted bodies and objects per frame, through their draw caches.
-   *  Inspect a bounded slice of the world population when previewing a far stop. */
+   *  Give the landing and its nearest surroundings first use of the budget. */
   _warmRouteArt(vw, vh, frameStart, destination) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
@@ -2143,13 +2193,29 @@ export class Renderer {
     if (!point) { this._routeArt = null; return; }
     const snap = destination ? 1 : 4;
     const x = Math.floor(point.x / snap) * snap, y = Math.floor(point.y / snap) * snap;
-    const dx = Math.min(32, Math.ceil(vw / (2 * TILE)) + 3), dy = Math.min(32, Math.ceil(vh / (2 * TILE)) + 3);
-    const id = `${!!destination}:${x},${y}:${dx},${dy}`;
+    const radius = WARM_ARRIVAL_RADIUS, margin = WARM_ARRIVAL_MARGIN;
+    let left = x - Math.min(radius, Math.ceil(vw / (2 * TILE)) + margin), right = 2 * x - left;
+    let top = y - Math.min(radius, Math.ceil(vh / (2 * TILE)) + margin), bottom = 2 * y - top;
+    if (destination) {
+      const pj = this._arrivalProjection(vw, vh);
+      const { x: ox, y: oy } = arrivalGroundOrigin(world, point, pj, this._warmArtOrigin ||= {});
+      left = Math.max(x - radius, Math.floor(ox / TILE) - margin);
+      right = Math.min(x + radius, Math.ceil((ox + pj.fw) / TILE) + margin);
+      top = Math.max(y - radius, Math.floor(oy / TILE) - margin);
+      bottom = Math.min(y + radius, Math.ceil((oy + pj.fh) / TILE) + margin);
+    }
+    const id = `${!!destination}:${x},${y}:${left},${top},${right},${bottom}`;
     let job = this._routeArt;
-    if (!job || job.id !== id) {
-      const objects = world.objectsIn(x - dx, y - dy, x + dx, y + dy, this._warmObjects ||= []);
-      const npcs = (destination ? game.npcs : game.nearbyNpcs?.()) || [];
-      this._routeArt = job = { id, objects, npcs, obj: 0, npc: 0 };
+    if (!job || job.world !== world || job.id !== id) {
+      const objects = world.objectsIn(left, top, right, bottom, this._warmObjects ||= []);
+      const npcs = (destination ? game.npcsNearTile(x, y, radius) : game.nearbyNpcs?.()) || [];
+      if (destination) {
+        const distance = (o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y));
+        const priority = (o) => distance(o) - (o.def.type === 'transport' || o.def.type === 'ferry' ? 4 : o.def.footprint ? 2 : 0);
+        objects.sort((a, b) => priority(a) - priority(b));
+        npcs.sort((a, b) => distance(a) - distance(b));
+      }
+      this._routeArt = job = { id, world, objects, npcs, obj: 0, npc: 0 };
     }
     if (job.obj >= job.objects.length && job.npc >= job.npcs.length) return;
     let requests = trim ? 1 : 2;
@@ -2158,7 +2224,7 @@ export class Renderer {
       const o = job.objects[job.obj++];
       if (o && warmObjectArt(o)) requests--;
       const n = requests && job.npcs[job.npc++];
-      if (n?.alive && Math.abs(n.x - x) <= dx && Math.abs(n.y - y) <= dy && warmCreatureArt(n.npcId, n.def)) requests--;
+      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.npcId, n.def)) requests--;
       if (job.obj >= job.objects.length && job.npc >= job.npcs.length) break;
     }
   }
@@ -2747,11 +2813,22 @@ export class Renderer {
     }
   }
 
-  _drawOverheads(ox, oy, objs, calm = !motionOK(this.game), gateMonument = null) {
+  _drawOverheads(ox, oy, objs, calm = !motionOK(this.game), gateMonument = null, npcs, visible) {
     const { ctx, game } = this;
     const now = this._now ?? gameNow();
     this._pillRes = pillRes(game.camera);
     const vw = this._vw || game.camera.viewW, vh = this._vh || game.camera.viewH, pj = this._pj;
+    if (!npcs) {
+      const near = game.nearbyNpcs?.() || game.npcs;
+      visible ??= this._npcsInView || near;
+      npcs = near.filter((n) => {
+        if (!n.alive) return false;
+        const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
+        const tx = n.moving ? n.tx * TILE + TILE / 2 - ox : x;
+        const ty = n.moving ? n.ty * TILE + TILE / 2 - oy : y;
+        return overheadInView(x, y, tx, ty, vw, vh);
+      });
+    }
     const layout = this._overhead ||= new OverheadLayout();
     layout.begin(pj, vw, vh, game.camera.zoom, game.photoMode ? null : game.overheadHud);
     for (let i = 0; i < this._travelHitCount; i++) {
@@ -2776,8 +2853,6 @@ export class Renderer {
     const pc = game.player.alive ? game.player.renderCenter() : null;
     const smart = mode === 'smart';
     const target = game.player.target;
-    const npcs = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
-    const visible = this._npcsInView || npcs;
     const fight = smart && pc && !game.photoMode ? engagedBoss(game.player, visible) : null;
     const showPlayerBar = pc && playerBarVisible(game);
     let ambientBubbles = 0;
@@ -2794,12 +2869,6 @@ export class Renderer {
     let count = 0;
     for (const n of npcs) {
       if (!n.alive) continue;
-      // Most of the crowd near you (sixty tiles each way) is off screen: skip
-      // it before working anything out. A walker is drawn between its tile and
-      // the next, so it is off screen when both are (the same test as below).
-      const lx = n.x * TILE + TILE / 2 - ox, ly = n.y * TILE + TILE / 2 - oy;
-      const mx = n.moving ? n.tx * TILE + TILE / 2 - ox : lx, my = n.moving ? n.ty * TILE + TILE / 2 - oy : ly;
-      if ((lx < -90 && mx < -90) || (lx > vw + 90 && mx > vw + 90) || (ly < -90 && my < -90) || (ly > vh + 60 && my > vh + 60)) continue;
       const boss = n.def.boss;
       const targeted = n === target;
       const inBattleStrip = foeInBattleStrip(game, n, mode);

@@ -145,12 +145,13 @@ export class NpcIndex {
 
   /** The buckets touching a box, and allies anywhere, in roster order.
    *  A caller checks live coordinates to get an exact distance or tile. */
-  around(x, y, radius) {
+  around(x, y, radius, remember = true) {
     const x0 = Math.floor((x - radius) / CELL), x1 = Math.floor((x + radius) / CELL);
     const y0 = Math.floor((y - radius) / CELL), y1 = Math.floor((y + radius) / CELL);
-    this.candidateBox = { x0, y0, x1, y1 };
+    const box = { x0, y0, x1, y1 };
+    if (remember) this.candidateBox = box;
     if (this.duplicates) return this.raw.filter((npc) => npc && (npc.ally
-      || cellInBox(Math.floor(npc.x / CELL), Math.floor(npc.y / CELL), this.candidateBox)));
+      || cellInBox(Math.floor(npc.x / CELL), Math.floor(npc.y / CELL), box)));
     // Stand-in records without observable fields are checked live. They are
     // uncommon and do not require reading the indexed roster again.
     const found = [...this.foreign, ...this.allies];

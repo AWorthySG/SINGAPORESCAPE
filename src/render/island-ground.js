@@ -22,6 +22,13 @@ function arrivalOrigin(centre, flatCentre, view, span) {
   return span > view ? Math.max(0, Math.min(span - view, origin)) : origin;
 }
 
+/** The first ground rectangle the snapped camera can see at a landing. */
+export function arrivalGroundOrigin(world, tile, pj, out) {
+  out.x = arrivalOrigin((tile.x + .5) * TILE, pj.fcx, pj.fw, world.width * TILE);
+  out.y = arrivalOrigin((tile.y + .5) * TILE, pj.fcy, pj.fh, world.height * TILE);
+  return out;
+}
+
 // projection.js works in screen pixels. Its scale is 1 / q, so give the GPU
 // q as the clip-space w and undo the divide in x and y before clipping. Nearer
 // tiles win at the same projected row, even when a cliff lifts them over the
@@ -242,14 +249,12 @@ export class IslandGround {
 
   /** Spend one frame's spare time on the closest missing chunk of an arrival
    * view. Use the same projection, edge clamp and relief margin as the draw. */
-  warm(world, tile, pj) {
+  warm(world, tile, pj, warmDetail) {
     if (!tile || !pj?.fw || !pj.fh || !world.inBounds(tile.x, tile.y) || !this.gl || this.gl.isContextLost()
         || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) return false;
     const limit = Math.min(WARM_CHUNK_CAP, CHUNK_CACHE_CAP - this._visibleChunks);
     if (limit <= 0) return false;
-    const px = (tile.x + 0.5) * TILE, py = (tile.y + 0.5) * TILE;
-    const ox = arrivalOrigin(px, pj.fcx, pj.fw, world.width * TILE);
-    const oy = arrivalOrigin(py, pj.fcy, pj.fh, world.height * TILE);
+    const { x: ox, y: oy } = arrivalGroundOrigin(world, tile, pj, this._arrivalOrigin ||= {});
     const tx = Math.floor(tile.x / GROUND_CHUNK), ty = Math.floor(tile.y / GROUND_CHUNK);
     const { x0, y0, x1, y1 } = groundChunkBounds(world, ox, oy, pj.fw, pj.fh, this._warmBounds ||= {});
     let job = this._warmJob;
@@ -263,13 +268,20 @@ export class IslandGround {
       candidates.sort((a, b) => a.distance - b.distance);
       this._warmJob = job = { tx, ty, x0, y0, x1, y1, candidates };
     }
-    for (let i = 0; i < Math.min(limit, job.candidates.length); i++) {
+    const count = Math.min(limit, job.candidates.length);
+    for (let i = 0; i < count; i++) {
       const next = job.candidates[i];
       if (!this.chunks.has(next.key)) {
         this._chunk(world, next.cx, next.cy);
         this._prune();
         return true;
       }
+    }
+    // The shore's reflection and foam plan is cached separately. Give it the
+    // same spare turn only after the landing's terrain buffers are ready.
+    if (warmDetail) for (let i = 0; i < count; i++) {
+      const { cx, cy } = job.candidates[i];
+      if (warmDetail(world, cx, cy, i)) return true;
     }
     return false;
   }
