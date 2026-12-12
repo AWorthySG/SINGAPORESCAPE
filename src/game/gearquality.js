@@ -37,7 +37,8 @@ export function qualityUpgradeOptions(game, id, quality = null) {
     const level = recipe.level + finish.levels;
     const costs = new Map();
     for (const input of recipe.inputs) {
-      if (input.id === AWORTHY_CREST) continue;   // the crest was spent when the piece was made
+      // Crests and tier materials were spent when the piece was made.
+      if (input.id === AWORTHY_CREST || ITEMS[input.id]?.highTier) continue;
       costs.set(input.id, (costs.get(input.id) || 0) + input.qty * finish.materials);
     }
     if (finish.stones) costs.set('upgrade_stone', (costs.get('upgrade_stone') || 0) + finish.stones);

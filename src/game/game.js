@@ -7937,7 +7937,7 @@ export class Game {
     const owns = (id) => this.inventory.has(id) || this.bank?.count?.(id) > 0;
     if (Object.keys(ITEMS).some((id) => /_quiver$/.test(id) && owns(id))) return;
     const tier = getItem(w).equip.grip?.tier || 'bronze';
-    if (tier === 'aworthy') return;   // The pinnacle quiver is crafted with a boss crest.
+    if (tier === 'aworthy' || getItem(w).highTier) return;   // Workshop quivers are crafted separately.
     const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
     this.equipment.set('shield', q);
     this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');
@@ -7959,7 +7959,8 @@ export class Game {
     const owns = (id) => this.equipment.get('shield') === id || this.inventory.has(id) || this.bank?.count?.(id) > 0;
     if (!Object.values(ITEMS).some((it) => it.equip?.tackleBox && owns(it.id))) {
       const matching = old?.replace(/_quiver$/, '_tackle_box');
-      const id = matching && ITEMS[matching]?.equip?.tackleBox && this._canEquipNow(matching) ? matching : 'bronze_tackle_box';
+      const id = matching && ITEMS[matching]?.equip?.tackleBox && !ITEMS[matching].highTier && !ITEMS[matching].aworthy
+        && this._canEquipNow(matching) ? matching : 'bronze_tackle_box';
       if (offhandBlocked(this.equipment.get('weapon'), id)) this.inventory.add(id, 1);
       else this.equipment.set('shield', id);
     }

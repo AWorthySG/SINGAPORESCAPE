@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
@@ -48,7 +49,7 @@ test('purpose gear can switch class weapon, keeping a compatible tackle box, and
   const g = newGame('fisher'), eq = g.equipment;
   for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
   g.inventory.clear();
-  g.skills.xp.ranged = xpForLevel(450);
+  g.skills.xp.ranged = xpForLevel(AWORTHY_WEAR_LEVEL);
   eq.set('weapon', 'bronze_casting_rod');
   eq.set('shield', 'bronze_tackle_box');
   const lines = [{ stat: 'pierce', value: 1 }];

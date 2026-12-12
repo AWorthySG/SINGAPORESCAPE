@@ -22,7 +22,7 @@ import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
-import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL } from './aworthyEquipment.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL, HIGH_TIERS } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
 import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
@@ -142,7 +142,10 @@ export function classRows() {
 export function gearTierRows() {
   return Object.entries(ITEMS)
     .filter(([id, it]) => /^[a-z]+_platebody$/.test(id) && it.equip?.family === 'plate')
-    .map(([, it]) => ({ name: it.aworthy ? 'A-Worthy' : it.name.replace(/ platebody$/, ''), lvl: Math.max(1, ...Object.values(it.equip.req || {})) }))
+    .map(([, it]) => ({
+      name: it.aworthy ? 'A-Worthy' : HIGH_TIERS.find((tier) => tier.key === it.highTier)?.name || it.name.replace(/ platebody$/, ''),
+      lvl: Math.max(1, ...Object.values(it.equip.req || {})),
+    }))
     .sort((a, b) => a.lvl - b.lvl)
     .map((t) => [t.name, num(t.lvl)]);
 }
@@ -868,7 +871,9 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ badge in your bag marks gear **Equip best** would wear in place of yours, and a red ▼ gear it would leave in the bag.',
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
-          `The **A-Worthy** tier requires level ${AWORTHY_WEAR_LEVEL} in the relevant skill. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. At Crafting level ${AWORTHY_CRAFT_LEVEL}, bring the crests and the listed materials to the **A-Worthy equipment** section of a crafting table.`,
+          `At a crafting table, open a tier from **${HIGH_TIERS[0].name}** to **${HIGH_TIERS.at(-1).name}** to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,
+          'Wear the head, body and leg pieces from the same workshop set to earn its stat bonus. Fieldwork fittings count towards the set.',
+          `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(AWORTHY_CRAFT_LEVEL)}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
           `Wear the matching head, body and leg pieces of an A-Worthy set to unlock **${AWORTHY_RESOLVE.name}** on the action bar (${AWORTHY_RESOLVE.key} by default). ${AWORTHY_RESOLVE.desc} All five sets share a 60-second cooldown.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],
@@ -1081,8 +1086,13 @@ export const CHAPTERS = [
           `At **level ${EMPYREAN_LEVEL}** in the relevant skill, you can work Empyrean deposits, trees, fishing spots, reefs and dig sites. Forage for dawnfern, grow dawn lilies or hunt for simurgh pinions. Open a Skill Guide and use **Go** on a source to find a route.`,
           'Smelt Empyrean ore into bars for gathering tools. Cook voidfin into fillets or brew Empyrean elixir from dawn lilies, simurgh pinions and Empyrean ash.',
           'Mine ore, dive for nacre and turn dawn silk into paper to make tier VII glyphs. Prism glass and simurgh pinions go into Empyrean charms.',
+          { heading: 'Equipment materials' },
+          'Bring a **chisel** and the ingredients below to a crafting table, or defeat the listed boss for the same material. Open the matching tier at the table to see how many you need for each piece of gear.',
+          () => ({ table: { head: ['Material (Crafting level)', 'Ingredients', 'Boss'], rows: HIGH_TIERS.map(({ level, material, inputs, boss }) => [
+            `${itemName(material)} (${num(level)})`, inputs.map(([id, qty]) => `${qty} × ${itemName(id)}`).join(', '), getNpc(boss).name,
+          ]) } }),
         ],
-        see: ['skill-chains', 'glyphs'],
+        see: ['skill-chains', 'glyphs', 'gear-tiers'],
       },
       ...SKILLS.filter((s) => SKILL_UNLOCKS[s.id]).map((s) => ({
         id: `skill-${s.id}`, title: s.name,

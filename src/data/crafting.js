@@ -6,10 +6,18 @@ import { CRAFTED_ACCESSORIES } from './accessories.js';
 import { KEEP_CRAFT } from './kampongkeeping.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { PROFESSION_CRAFT } from './professions.js';
-import { AWORTHY_CRAFT_LEVEL, AWORTHY_EQUIPMENT } from './aworthyEquipment.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADE_RECIPES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADE_RECIPES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADE_RECIPES } from './accessorySidegrades.js';
+
+// Keep the original level 425 XP rate for finished gear. Making one of the
+// two or three materials it needs gives half the XP of a non-weapon piece.
+function tierCraft(result, inputs, level, group, replacements = {}) {
+  const baseXp = group === 'weapon' ? 2600 : group === 'material' ? 950 : 1900;
+  return { result, inputs: inputs.map(([id, qty]) => ({ id: replacements[id] ?? id, qty })),
+    level, xp: Math.round(baseXp * level / 425), tool: 'chisel', upgrade: true };
+}
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
@@ -20,10 +28,7 @@ export const CRAFT = [
   // Dragon equipment has no smeltable bar tier. Reinforce this tackle box with hide and rune fittings.
   { result: 'dragon_tackle_box', inputs: [{ id: 'rune_bar', qty: 2 }, { id: 'croc_hide', qty: 2 }],
     level: 85, xp: 185, tool: 'chisel', upgrade: true },
-  ...AWORTHY_EQUIPMENT.map(({ id, group, inputs }) => ({
-    result: id, inputs: inputs.map(([id, qty]) => ({ id, qty })),
-    level: AWORTHY_CRAFT_LEVEL, xp: group === 'weapon' ? 2600 : 1900, tool: 'chisel', upgrade: true,
-  })),
+  ...AWORTHY_EQUIPMENT.map(({ id, group, inputs }) => tierCraft(id, inputs, AWORTHY_CRAFT_LEVEL, group)),
   { result: 'pot', inputs: [{ id: 'clay', qty: 1 }], level: 1, xp: 6 },
   { result: 'bowl', inputs: [{ id: 'clay', qty: 1 }], level: 5, xp: 9 },
   { result: 'gold_ring', inputs: [{ id: 'gold_bar', qty: 1 }], level: 5, xp: 18 },
@@ -144,4 +149,18 @@ for (const T of _CRAFT_TIERS) {
   CRAFT.push({ result: T.jewel, inputs: [{ id: T.from[0], qty: T.from[1] }], level: T.base, xp: T.xp, tool: 'chisel' });
   CRAFT.push({ result: `${T.k}_fan`, inputs: [{ id: bar, qty: 1 }, { id: 'feather', qty: 20 }], level: T.base + 4, xp: Math.round(T.xp * 0.75) });
   if (T.whip) CRAFT.push({ result: T.whip, inputs: [{ id: bar, qty: 2 }, { id: 'croc_hide', qty: 2 }], level: T.base + 8, xp: T.xp });
+}
+
+// A boss victory or a chisel supplies the same material. Each design keeps
+// its original quantities, with Empyrean fittings in place of Eternal ones.
+for (const tier of HIGH_TIERS) {
+  const materials = {
+    [AWORTHY_CREST]: tier.material, eternal_bar: 'empyrean_bar', eternal_heartwood: 'empyrean_logs',
+    gilt_paper: 'dawn_silk_paper', wool: 'dawn_silk', naga_scale: 'simurgh_pinions',
+    diamond: 'empyrean_nacre', celestial_crystal: 'prism_glass',
+  };
+  CRAFT.push(tierCraft(tier.material, tier.inputs, tier.level, 'material'));
+  for (const { id, inputs, group } of AWORTHY_EQUIPMENT) {
+    CRAFT.push(tierCraft(highGearId(tier, id), inputs, tier.level, group, materials));
+  }
 }

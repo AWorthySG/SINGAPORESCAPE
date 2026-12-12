@@ -1,4 +1,4 @@
-import { AWORTHY_SETS } from './aworthyEquipment.js';
+import { AWORTHY_SETS, HIGH_TIER_SETS } from './aworthyEquipment.js';
 
 // Armour set bonuses. Wearing every listed piece grants the bonus (added on top
 // of each piece's own stats), rewarding committing to a full matched set.
@@ -18,5 +18,5 @@ export const ARMOUR_SETS = [
   { id: 'jade_plate', name: 'Jade', pieces: ['jade_full_helm', 'jade_platebody', 'jade_platelegs'], bonus: { defence: 30, strength: 15 } },
   { id: 'eternal_plate', name: 'Eternal', pieces: ['eternal_full_helm', 'eternal_platebody', 'eternal_platelegs'], bonus: { defence: 80, strength: 40, attack: 30 } },
   { id: 'golden_dancer', name: 'Golden Dancer', pieces: ['golden_headdress', 'golden_dancer_top', 'golden_dancer_skirt'], bonus: { dance: 18, defence: 6 } },
-  ...AWORTHY_SETS,
+  ...HIGH_TIER_SETS, ...AWORTHY_SETS,
 ];

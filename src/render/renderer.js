@@ -1711,9 +1711,11 @@ export class Renderer {
           ctx.restore();
         }
         if (img && img.complete && img.naturalWidth) {
+          ctx.save();
           ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
+          if (img.tint) ctx.filter = img.tint;
           ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
-          ctx.globalAlpha = 1;
+          ctx.restore();
         } else {
           ctx.fillStyle = '#F5B82E'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.3); ctx.fill();
         }
@@ -1795,8 +1797,10 @@ export class Renderer {
         ctx.closePath();
         if (accent) strokeAccent(ctx, accent, 3.2, 0.52);
         ctx.globalAlpha = 1;
-        if (img?.complete && img.naturalWidth) ctx.drawImage(img, -9, -9, 18, 18);
-        else {
+        if (img?.complete && img.naturalWidth) {
+          if (img.tint) ctx.filter = img.tint;
+          ctx.drawImage(img, -9, -9, 18, 18);
+        } else {
           ctx.fillStyle = e.color; ctx.fill();
           ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();
           if (!ring) { ctx.fillStyle = '#22304A'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill(); }

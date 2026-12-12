@@ -4,7 +4,7 @@ import { SMELT, SMITH, smithToolRows } from '../data/smithing.js';
 import { CRAFT } from '../data/crafting.js';
 import { conRecipes } from '../data/construction.js';
 import { DISHES } from '../data/cooking.js';
-import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST } from '../data/aworthyEquipment.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { COOKING, makeXp } from '../game/skilling.js';
 import { makeCap, nextJob, tradeRecipes } from '../game/autoprocess.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
@@ -214,12 +214,17 @@ function openStation(ui, object, options, restore) {
     message.setAttribute('role', 'status');
 
     const sections = groups.filter((group) => group.recipes.length).map((group) => {
-      const section = document.createElement('section');
-      section.className = 'recipe-group';
+      const fold = group.level != null;
+      const section = document.createElement(fold ? 'details' : 'section');
+      section.className = fold ? 'recipe-tier' : 'recipe-group';
       if (group.name) {
-        const title = document.createElement('h3');
-        title.textContent = group.name;
-        if (group.brand) {
+        const title = document.createElement(fold ? 'summary' : 'h3');
+        title.textContent = fold ? `${group.name} · Crafting ${format(group.level)}` : group.name;
+        if (group.material) {
+          const mark = document.createElement('span');
+          mark.innerHTML = lazyIcon(itemIconSVG(group.material, 28));
+          title.prepend(mark);
+        } else if (group.brand) {
           const mark = document.createElement('img');
           mark.src = 'assets/logo-mark.svg';
           mark.alt = '';
@@ -229,18 +234,45 @@ function openStation(ui, object, options, restore) {
         }
         section.append(title);
       }
-      const cards = group.recipes.map((recipe) => {
-        return renderCard(ui, recipeDetails(game, skill, group.kind || mode, recipe), skill, verb, () => {
-          group.make(recipe);
-          ui.closeModal();
-        }, openSource);
-      });
+      if (fold) {
+        section.open = group.expanded;
+        section.addEventListener('toggle', () => {
+          if (group.expanded === section.open) return;
+          group.expanded = section.open;   // keep the fold when returning from a material or the tracker
+          if (section.open) redrawGroup();
+        });
+      }
       const grid = document.createElement('div');
       grid.className = 'recipe-list';
-      grid.append(...cards.map(({ card }) => card));
       section.append(grid);
       list.append(section);
-      return { section, cards };
+      // Leave the cards and their artwork unbuilt until the tier is opened.
+      const details = (recipe) => recipeDetails(game, skill, group.kind || mode, recipe);
+      let cards;
+      function redrawGroup() {
+        if (fold && !section.open) {
+          section.hidden = readyOnly && !group.recipes.some((r) => details(r).ready);
+          return section.hidden ? 0 : 1;
+        }
+        if (!cards) {
+          cards = group.recipes.map((recipe) => renderCard(ui, details(recipe), skill, verb, () => {
+            group.make(recipe);
+            ui.closeModal();
+          }, openSource));
+          grid.append(...cards.map(({ card }) => card));
+        }
+        let visible = 0;
+        for (const item of cards) {
+          item.update(game);
+          const key = item.card.dataset.recipeKey;
+          item.card.hidden = readyOnly && !item.ready && key !== revealKey;
+          if (restore?.recipeKey && key === restore.recipeKey) restoredCard = item.card;
+          if (!item.card.hidden) visible++;
+        }
+        section.hidden = visible === 0;
+        return visible;
+      }
+      return redrawGroup;
     });
 
     const all = action(`${verb} all here`, () => {
@@ -259,18 +291,7 @@ function openStation(ui, object, options, restore) {
 
     function redraw() {
       let shown = 0;
-      for (const { section, cards } of sections) {
-        let visible = 0;
-        for (const item of cards) {
-          item.update(game);
-          const key = item.card.dataset.recipeKey;
-          item.card.hidden = readyOnly && !item.ready && key !== revealKey;
-          if (restore?.recipeKey && key === restore.recipeKey) restoredCard = item.card;
-          if (!item.card.hidden) visible++;
-        }
-        section.hidden = visible === 0;
-        shown += visible;
-      }
+      for (const redrawGroup of sections) shown += redrawGroup();
       message.hidden = shown > 0;
       message.textContent = readyOnly ? 'No recipes ready. Clear the filter to see requirements.' : empty;
     }
@@ -318,14 +339,29 @@ export function openSmelting(ui, object) {
 export function openCrafting(ui, object) {
   const game = ui.game;
   const make = (r) => game.startCraft(r, object);
-  const pinnacle = { name: 'A-Worthy equipment', brand: true,
-    recipes: CRAFT.filter((r) => getItem(r.result).aworthy && !game.unrelatedToClass(r.result)), make };
-  const groups = [
-    { name: 'Class equipment', recipes: CRAFT.filter((r) => getItem(r.result).equip?.classId === game.jobClass && getItem(r.result).classEquipment), make },
-    { name: 'Other recipes', recipes: CRAFT.filter((r) => !getItem(r.result).classEquipment && !getItem(r.result).aworthy), make },
-  ];
-  if (game.skills.level('crafting') >= AWORTHY_CRAFT_LEVEL || game.inventory.has(AWORTHY_CREST)) groups.unshift(pinnacle);
+  const level = game.skills.level('crafting');
+  const showPinnacle = level >= AWORTHY_CRAFT_LEVEL || game.inventory.has(AWORTHY_CREST);
+  const current = HIGH_TIERS.findLast((tier) => level >= tier.level);
+  const tiers = new Map(HIGH_TIERS.map((tier) => [tier.key, {
+    name: tier.name, level: tier.level, material: tier.material, expanded: !showPinnacle && tier === current, recipes: [], make,
+  }]));
+  const pinnacle = { name: 'A-Worthy equipment', level: AWORTHY_CRAFT_LEVEL, brand: true, expanded: showPinnacle, recipes: [], make };
+  const classGear = { name: 'Class equipment', recipes: [], make };
+  const other = { name: 'Other recipes', recipes: [], make };
+  for (const recipe of CRAFT) {
+    const item = getItem(recipe.result);
+    if (item.highTier || item.aworthy) {
+      if (item.equip && game.unrelatedToClass(recipe.result)) continue;
+      const group = item.aworthy ? pinnacle : tiers.get(item.highTier);
+      group.recipes.push(recipe);
+    } else if (item.classEquipment) {
+      if (item.equip?.classId === game.jobClass) classGear.recipes.push(recipe);
+    } else other.recipes.push(recipe);
+  }
+  const groups = [classGear, ...tiers.values()];
+  if (showPinnacle) groups.unshift(pinnacle);
   else groups.push(pinnacle);
+  groups.push(other);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups,

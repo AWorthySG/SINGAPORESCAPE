@@ -27,6 +27,7 @@ import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
+import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
 import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { maxXpFor, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
@@ -530,12 +531,33 @@ function migrateDeliveryRider(game, data) {
   if (converted.size) game.msg('Your replaced equipment is in the bank. Your current outfit has matching melee gear.', 'system');
 }
 
+// Fitted gear inherits the A-Worthy flag and requirements. Move only worn
+// copies, leaving mastery, glyphs and both hands' upgrade records in place.
+function bankLockedAWorthy(game) {
+  const { equipment, skills } = game;
+  const slots = new Set();
+  for (const slot of EQUIP_SLOTS) {
+    const id = equipment.get(slot);
+    if (ITEMS[id]?.aworthy && !meetsReq(id, skills).ok) slots.add(slot);
+  }
+  if (!slots.size) return;
+  // A second weapon needs a matching main hand. Ordinary shields can stay.
+  if (slots.has('weapon') && ITEMS[equipment.get('shield')]?.equip?.slot === 'weapon') slots.add('shield');
+  for (const slot of slots) {
+    game.bank.deposit(equipment.get(slot), 1, equipment.qualityIn(slot));
+    equipment.clearSlot(slot);
+  }
+  game.saveSoon = true;
+  game.msg(`A-Worthy gear now requires level ${AWORTHY_WEAR_LEVEL} in its listed skills. Your unequipped gear is in the bank with its upgrades intact.`, 'system');
+}
+
 function loadFields(game, data) {
   game.skills.loadSave(data);
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);
   assignLegacyQuality(game);   // old saves' per-item quality tally goes onto the copies you own
+  bankLockedAWorthy(game);     // before calculating max HP or fitting class-specific off-hands
 
   let p = data.player || {};
   // A revised gathering site can have an object on a player's former standing

@@ -1291,10 +1291,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['codex_quill', 'feather'], ['mosquito_net_cape', 'pilgrim_cape']]) I[id] = I[from] || I.coins;
   // Gun rounds' vector fallback: their metal's bar (steel for the special rounds).
   for (const r of ROUNDS) I[`${r}_rounds`] ||= I[`${r}_bar`] || I.steel_bar || I.coins;
-  // Workshop equipment and field variants now have individual paintings.
+  // High-tier variants borrow tinted paintings in the artFrom pass below.
   // Keep the original vector as a fallback when the picture cannot load.
   for (const [id, it] of Object.entries(ITEMS)) if (it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) {
-    ITEM_ART.add(id);
+    if (!it.highTier) ITEM_ART.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;
   }
   for (const [id, it] of Object.entries(ITEMS)) if (it.artFrom) {
