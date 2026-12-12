@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { starterWeapon } from '../src/data/classes.js';
+import { ITEMS } from '../src/data/items.js';
 import { airborne, shotLift } from '../src/render/airdepth.js';
 import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
 import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
@@ -12,14 +13,45 @@ import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer } from '../src/render/renderer.js';
 import { drawProfessionShot } from '../src/render/professionShots.js';
 
-function paintArrow(shot, life = shot.life) {
-  const fills = [], positions = [], noop = () => {};
-  const ctx = { globalAlpha: 1, save: noop, restore: noop, translate: (...xy) => positions.push(xy), rotate: noop, scale: noop,
-    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, quadraticCurveTo: noop, arc: noop, stroke: noop,
-    fill() { fills.push(this.fillStyle); } };
-  Renderer.prototype._drawProjectiles.call({ ctx, game: { effects: [{ ...shot, life }] } }, 0, 0, true);
-  return { fills, positions };
+function paintArrow(shot, life = shot.life, { calm = true, ...quality } = {}) {
+  const fills = [], strokes = [], positions = [], paths = [], noop = () => {};
+  const record = (name) => (...args) => paths.push([name, ...args]);
+  const ctx = { globalAlpha: 1, save: noop, restore: noop, clip: noop, fillRect: noop,
+    translate: (...xy) => positions.push(xy), rotate: noop, scale: noop,
+    beginPath: record('begin'), closePath: record('close'), moveTo: record('move'), lineTo: record('line'),
+    quadraticCurveTo: record('curve'), bezierCurveTo: record('bezier'), arc: record('arc'), ellipse: record('ellipse'),
+    fill() { fills.push(this.fillStyle); }, stroke() { strokes.push(this.strokeStyle); } };
+  Renderer.prototype._drawProjectiles.call({ ctx, game: { effects: [{ ...shot, life }], ...quality } }, 0, 0, calm);
+  return { fills, strokes, positions, paths };
 }
+
+test('each kind of arrow draws its own tip silhouette in flight', () => {
+  const shot = { type: 'projectile', kind: 'arrow', x: 100, y: 20, ex: 240, ey: 50, life: 110, maxLife: 220 };
+  const tip = (effect) => {
+    const { paths } = paintArrow(effect);
+    const start = paths.findIndex(([cmd, x, y]) => cmd === 'move' && x === 0 && y === 0);
+    const end = paths.findIndex(([cmd], index) => cmd === 'close' && index > start);
+    assert.ok(start >= 0 && end > start, `${effect.ammo} draws a closed point at the flight anchor`);
+    return paths.slice(start, end);
+  };
+  const ammoIds = Object.keys(ITEMS).filter((id) => ITEMS[id].arrowStr != null);
+  const silhouettes = new Set(ammoIds.map((ammo) => JSON.stringify(tip({ ...shot, ammo }))));
+  assert.equal(silhouettes.size, ammoIds.length, 'the ammo tips differ in shape as well as colour');
+  assert.notDeepEqual(tip({ ...shot, ammo: 'iron_arrow', crossbow: true }), tip({ ...shot, ammo: 'iron_arrow' }),
+    'the same ammunition has a compact bolt head in a crossbow');
+});
+
+test('arrows leave a short wake behind the tip after release', () => {
+  const shot = { type: 'projectile', kind: 'arrow', jobClass: 'archer', ammo: 'rune_arrow',
+    x: 120, y: 40, ex: 320, ey: 40, arc: 12, maxLife: 480 };
+  const active = { calm: false };
+  const wakeStart = ({ paths }) => paths.find(([cmd, x]) => cmd === 'move' && x >= shot.x)?.[1];
+  const high = wakeStart(paintArrow(shot, 240, active));
+  const low = wakeStart(paintArrow(shot, 240, { ...active, lowFx: true }));
+  assert.ok(high >= shot.x && high < low && low < 220, 'the wake trails the point and shortens on Low graphics');
+  assert.equal(wakeStart(paintArrow(shot, 480, active)), undefined, 'the wake does not appear before flight');
+  assert.equal(wakeStart(paintArrow(shot, 240)), undefined, 'reduced motion keeps the projectile without a wake');
+});
 
 test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', () => {
   const game = new Game();
@@ -53,6 +85,11 @@ test('an arrow arrives before its impact fades at the end of the shot', () => {
   assert.deepEqual(contact.positions, [[100, 80]], 'the impact begins at the target as soon as flight ends');
   assert.deepEqual(paintArrow(shot, 30).positions, contact.positions, 'the fading impact stays at the target');
   assert.ok(contact.fills.includes('#4ec3e0'), 'the impact keeps the rune arrow palette');
+  const impactPaint = (effect) => {
+    const { fills, strokes } = paintArrow(effect, effect.contact - 25, { calm: false });
+    return { fills, strokes };
+  };
+  assert.deepEqual(impactPaint({ ...shot, crit: true }), impactPaint(shot), 'critical impacts keep the same ammo colours');
 });
 
 test('critical ranged shots keep their weapon and ammunition colours', () => {
