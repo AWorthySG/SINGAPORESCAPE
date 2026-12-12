@@ -62,7 +62,7 @@ test('workshop materials come from crafting or one guaranteed reward per native 
   g._autoLoot = (drops) => { loot = drops; };
   for (const { key, material, level, inputs, boss } of HIGH_TIERS) {
     assert.equal(ITEMS[material].highTier, key);
-    assert.ok(ITEMS[ITEMS[material].artFrom?.[0]], material);
+    assert.equal(ITEMS[material].artFrom, undefined, material);
     assert.deepEqual(workshopRecipe(material, level).inputs.map((i) => [i.id, i.qty]), inputs);
     const sources = itemSources(material);
     assert.deepEqual(sources.map((s) => s.kind).sort(), ['drop', 'recipe'], material);

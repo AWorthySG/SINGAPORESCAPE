@@ -20,7 +20,7 @@ import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
-import { AWORTHY_CREST, AWORTHY_EQUIPMENT } from '../data/aworthyEquipment.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1144,6 +1144,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
   ITEM_ART.add(AWORTHY_CREST);
   I[AWORTHY_CREST] = I.merdeka_medallion;
+  for (const { material, art } of HIGH_TIERS) {
+    ITEM_ART.add(material);
+    I[material] = I[art] || I.ruby;
+  }
   for (const { id, base } of AWORTHY_EQUIPMENT) {
     ITEM_ART.add(id);
     I[id] = I[base] || I.coins;

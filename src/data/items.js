@@ -1609,7 +1609,7 @@ RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stac
   examine: 'Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment.' };
 for (const tier of HIGH_TIERS) {
   RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
-    highTier: tier.key, artFrom: [tier.art, tier.tint],
+    highTier: tier.key,
     examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear.` };
 }
 const workshopNames = {
