@@ -79,5 +79,5 @@ export function installFieldEncounters(game) {
   for (const site of HUNTER_SITES) {
     for (const [x, y] of site[world.layout] || []) mark(protectedGround, x, y, 1);
   }
-  settleHabitats(game, { pools, taken, protectedGround, beginnerGround });
+  settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround });
 }

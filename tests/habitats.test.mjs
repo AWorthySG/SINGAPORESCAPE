@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, NPCS } from '../src/data/npcs.js';
+import { reachableFrom } from '../src/data/gatheringLayout.js';
 import { habitatOf } from '../src/data/habitats.js';
 import { TERRAIN } from '../src/data/world.js';
 import { canInhabit, waterRange } from '../src/game/habitats.js';
@@ -25,7 +26,11 @@ for (const layout of ['singapore', 'legacy']) {
     const roster = new Set([...ALL_MONSTER_IDS, ...ALL_BOSS_IDS]);
     const anchors = new Set(world.npcSpawns.map((s) => s.npcId + ':' + world.idx(s.x, s.y)));
     const misplaced = [], missing = new Set(roster);
-    const other = new Map();
+    const { width: w, mapHeight: h } = world;
+    const arrivals = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+    const land = reachableFrom(w, h, arrivals, (i) => !world.isBlocked(i % w, Math.floor(i / w)),
+      (a, b) => world.stepOk(a % w, Math.floor(a / w), b % w, Math.floor(b / w)));
+    const other = new Map(), isolated = [];
     let total = 0, aquatic = 0, sharks = 0, lairs = 0;
     for (const n of npcs) {
       if (!roster.has(n.npcId)) continue;
@@ -37,7 +42,11 @@ for (const layout of ['singapore', 'legacy']) {
       const zone = world.zoneAt(x, y)?.name;
       const label = id + ' at ' + x + ',' + y + ' in ' + zone;
       assert.ok(anchors.has(id + ':' + world.idx(x, y)), label);
+      if (!land[world.idx(x, y)]) isolated.push(label);
       if (!r) {
+        // The starter chickens live on the paved plaza, and the two story
+        // guardians are placed by hand beside their quest landmarks.
+        if (id === 'chicken' && zone === 'Kampong Glam') continue;
         if (!n.def.fixed && !canInhabit(world, id, x, y)) {
           const group = (n.def.boss ? id : habitatOf(id)) + ' in ' + zone;
           other.set(group, 1 + (other.get(group) || 0));
@@ -57,9 +66,11 @@ for (const layout of ['singapore', 'legacy']) {
         assert.ok(!['Mandai Rainforest', 'Jurong Forest', 'Bukit Timah', 'Kranji Farmlands'].includes(zone), label);
       }
     }
-    console.log('habitat audit', layout, JSON.stringify({ total, aquatic, sharks, lairs, missing: missing.size, misplaced: misplaced.length, other: Object.fromEntries(other) }));
+    console.log('habitat audit', layout, JSON.stringify({ total, aquatic, sharks, lairs, missing: missing.size, misplaced: misplaced.length, isolated: isolated.length, other: Object.fromEntries(other) }));
     assert.deepEqual(misplaced.slice(0, 20), []);
     assert.deepEqual([...missing], []);
+    assert.deepEqual(isolated.slice(0, 15), []);
+    assert.deepEqual([...other], []);
     assert.ok(sharks > 0 && lairs >= ALL_BOSS_IDS.length);
   });
 }

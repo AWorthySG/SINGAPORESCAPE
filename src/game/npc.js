@@ -6,6 +6,7 @@ import { AGGRO_FORGET_TILES, MAX_AGGRO_ATTACKERS } from '../config.js';
 import { mercTick } from './mercenary.js';
 import { creatureRestDue, creatureTick } from './creaturelife.js';
 import { nearWater, waterRange } from './habitats.js';
+import { MECH_LEAVE, MECH_RANGE } from './bossmech.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -35,6 +36,9 @@ function applySpawnOpts(base, opts) {
 // (Doubled from 4% at the owner's request once levelling was slowed, so
 // champions turn up about twice as often.)
 export const CHAMPION_CHANCE = 0.08;
+// Settling an ordinary spawn beside a protected fishing route only changes
+// who starts the fight. Scripted, tamed and weakened encounters stay exempt.
+export const naturalSpawn = (npc) => !npc._spawnOpts || !!npc._spawnOpts.habitatOnly;
 // Champions scale from the species' base life before ordinary monsters get
 // their own combat bonuses.
 export const CHAMPION_HP_MULT = 13.2;
@@ -62,6 +66,18 @@ export const WANDER_VIEW = 26;
 // Spread off-screen idle decisions over four ticks without replaying missed ticks.
 export const DISTANT_IDLE_TICKS = 4;
 export const NIGHT_FAMILIES = new Set(['ghost', 'undead', 'wisp', 'bat']);
+
+// Roaming bosses must be able to take the same route before they spawn.
+export function npcMovementCfg(game, spawnX, spawnY, shore, leash = Infinity) {
+  const base = game.pathCfg?.();
+  if (!shore || !base) return base;
+  // A raw grid bypasses isBlocked. Read it here instead so even detours
+  // stay on the bank, keeping the world's cliff edges and shared walls.
+  const { width, height, edges, grid } = base;
+  return { width, height, edges, isBlocked: (x, y) =>
+    (grid ? grid[y * width + x] === 1 : base.isBlocked(x, y))
+    || chebyshev(spawnX, spawnY, x, y) > leash || !nearWater(game.world, x, y, shore) };
+}
 
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
 export class NPC extends Character {
@@ -154,7 +170,7 @@ export class NPC extends Character {
   /** Roll whether this spawn is a champion with harder hits and better loot. */
   maybeChampion(night) {
     // Hand-placed spawns (tamed starter monsters etc.) never turn champion.
-    if (!this.def.attackable || this.def.boss || this.temporary || this._spawnOpts || (this.def.level || 1) < 3) return false;
+    if (!this.def.attackable || this.def.boss || this.temporary || !naturalSpawn(this) || (this.def.level || 1) < 3) return false;
     const chance = CHAMPION_CHANCE * (night && NIGHT_FAMILIES.has(this.def.sprite) ? 3 : 1);
     if (Math.random() >= chance) return false;
     this.makeChampion();
@@ -263,14 +279,7 @@ export class NPC extends Character {
   }
 
   movementCfg(game, shore = this._shoreRange(game), leash = Infinity) {
-    const base = game.pathCfg?.();
-    if (!shore || !base) return base;
-    // A raw grid bypasses isBlocked. Read it here instead so even detours
-    // stay on the bank, keeping the world's cliff edges and shared walls.
-    const { width, height, edges, grid } = base;
-    return { width, height, edges, isBlocked: (x, y) =>
-      (grid ? grid[y * width + x] === 1 : base.isBlocked(x, y))
-      || chebyshev(this.spawnX, this.spawnY, x, y) > leash || !nearWater(game.world, x, y, shore) };
+    return npcMovementCfg(game, this.spawnX, this.spawnY, shore, leash);
   }
 
   _combatAI(game) {
@@ -311,12 +320,23 @@ export class NPC extends Character {
         return;
       }
       const t = this.target;
-      if (shore && !nearWater(game.world, t.x, t.y, shore + 1)) return this._abandonChase(game);
+      // A provoked boss can still cast from the bank. Walking inland alone
+      // should neither pull it off the shore nor cancel an active mechanic.
+      const holdBank = shore && this.def.boss && t === player && (this.combatLatch || player.target === this || this.mech)
+        && chebyshev(this.x, this.y, t.x, t.y) <= (this.mech ? MECH_LEAVE : MECH_RANGE)
+        && chebyshev(this.spawnX, this.spawnY, t.x, t.y) <= leash + 1;
+      const inland = shore && !nearWater(game.world, t.x, t.y, shore + 1);
+      if (inland && !holdBank) return this._abandonChase(game);
       if (this.groundMoveUntil > game.tickCount) return;
       if (this.def.boss && this.aoeCooldown <= 0 && chebyshev(this.x, this.y, t.x, t.y) <= 8) {
         game.bossHazard(this);
         this.aoeCooldown = this.def.aoeEvery || 8;
         this.attackCooldown = Math.max(this.attackCooldown, 2);   // it pauses to cast
+      }
+      if (inland) {
+        this.lastTargetTile = null;
+        if (this.isMoving) this.stop();
+        return;
       }
       if (this.isAdjacentTo(t)) {
         this.stop();
@@ -356,7 +376,7 @@ export class NPC extends Character {
         // Chase: path to a tile adjacent to the target. Plan from the tile we're
         // stepping onto (not the stale one) so a mid-step repath continues
         // smoothly instead of jittering backwards.
-        const stranded = !this.isMoving && (shore || (!this.def.boss && !this.def.fixed && !this.wave && !this.temporary));
+        const stranded = !this.isMoving && !holdBank && (shore || (!this.def.boss && !this.def.fixed && !this.wave && !this.temporary));
         if (stranded || !this.lastTargetTile || this.lastTargetTile.x !== t.x || this.lastTargetTile.y !== t.y) {
           if (shore && this.isMoving && chebyshev(this.tx, this.ty, t.x, t.y) <= 1) return this.stop();
           // No adjacent tile inside the leash can reach a player this far from home.
@@ -364,6 +384,7 @@ export class NPC extends Character {
           const path = outsideLeash ? [] : findPath(this.movementCfg(game, shore, leash), this.stepTile(), { x: t.x, y: t.y },
             { reachAdjacent: true, maxNodes: 2000 });
           if (path.length) this.setPath(path);
+          else if (holdBank) this.stop();
           else if (stranded || shore) return this._abandonChase(game);
           this.lastTargetTile = { x: t.x, y: t.y };
           this.repathCooldown = 1;

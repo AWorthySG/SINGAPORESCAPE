@@ -60,7 +60,7 @@ function districtFits(kind, name) {
 
 // Encounters need a walkable anchor so a melee character can reach them.
 // Water creatures use the very edge of the water, crabs can climb the beach.
-function fits(kind, t, zone, distance, x, y) {
+function fits(kind, t, zone, distance, x, y, cover) {
   if (t === T.WATER || t === T.WOOD || t === T.PATH) return false;
   const name = zone?.name;
   // These districts have inland lakes as well as a ragged outer coast
@@ -68,7 +68,7 @@ function fits(kind, t, zone, distance, x, y) {
   if (kind === 'marine') {
     if (distance !== 1 || !COAST.has(name)) return false;
     if (name === 'Punggol Waterway') return y <= zone.y0 + 15 || x >= zone.x1 - 15;
-    if (name === 'Pulau Ubin') return y <= zone.y0 + 15;
+    if (name === 'Pulau Ubin') return y <= zone.y0 + 15 || x <= zone.x0 + 5;
     if (name === 'Temasek Ruins') return y >= zone.y1 - 15;
     if (name === 'The Celestial Peaks') return y >= zone.y1 - 15 || x >= zone.x1 - 15;
     if (name === 'The Shadow Rift' || name === 'Tekong Badlands' || name === 'Coney Island') {
@@ -81,19 +81,38 @@ function fits(kind, t, zone, distance, x, y) {
     case 'forest': return t === T.GRASS || t === T.DARKGRASS;
     case 'meadow': return t === T.GRASS || t === T.DARKGRASS || t === T.SAND;
     case 'sand': return t === T.SAND;
-    case 'stone': return t === T.STONE || ROCK.has(name);
-    case 'wilds': return t === T.DARKGRASS || WILDS.has(name);
+    case 'stone': return t === T.STONE || ROCK.has(name) || !!(cover & OUTCROP);
+    case 'wilds': return t === T.DARKGRASS || WILDS.has(name) || !!(cover & SHADE);
     case 'settlement': return t !== T.DARKGRASS || WILDS.has(name);
     case 'sky': return true;
     default: return false;
   }
 }
 
+// Quarry floors are sand on the original map. Use the actual seams and
+// boulders as well as stone terrain, and the shade of the existing canopy.
+const OUTCROP = 1, SHADE = 2;
+const coverMaps = new WeakMap();
+function naturalCover(world) {
+  if (coverMaps.has(world)) return coverMaps.get(world);
+  const w = world.width, h = world.mapHeight, cover = new Uint8Array(w * h);
+  for (const o of world.objects || []) {
+    const bit = o.def.type === 'rock' ? OUTCROP : o.def.type === 'tree' || o.objId === 'forest_tree' ? SHADE : 0;
+    if (!bit || o.wild) continue;
+    const r = bit === OUTCROP ? 5 : 3;
+    for (let y = Math.max(0, o.y - r); y <= Math.min(h - 1, o.y + r); y++) {
+      for (let x = Math.max(0, o.x - r); x <= Math.min(w - 1, o.x + r); x++) cover[y * w + x] |= bit;
+    }
+  }
+  coverMaps.set(world, cover);
+  return cover;
+}
+
 export function canInhabit(world, id, x, y) {
   const kind = habitatOf(id);
   if (!kind || !world.inBounds(x, y)) return false;
   const distance = WATER_RANGE[kind] && nearWater(world, x, y, WATER_RANGE[kind]) ? 1 : Infinity;
-  return fits(kind, world.terrainAt(x, y), world.zoneAt(x, y), distance, x, y);
+  return fits(kind, world.terrainAt(x, y), world.zoneAt(x, y), distance, x, y, naturalCover(world)[y * world.width + x]);
 }
 
 // Preserve the protected routes chosen by gatheringLayout and trainingSites.
@@ -118,9 +137,9 @@ function protectedApproaches(world) {
 
 // The field encounter pass has already flood-filled from the player, MRT and
 // ferry landings, accounting for cliffs, towns, objects and the training sites.
-export function settleHabitats(game, { pools, taken, protectedGround, beginnerGround }) {
+export function settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround }) {
   const { world } = game, { width: w, mapHeight: h, terrain, spawnPoint: start } = world;
-  const distance = waterDistances(world);
+  const distance = waterDistances(world), cover = naturalCover(world);
   const protectedAt = protectedApproaches(world);
   const homes = new Map();
   const lairs = new Uint8Array(w * h);
@@ -142,7 +161,7 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     const key = zone.name + ':' + kind;
     if (!candidates.has(key)) {
       const allowed = (pools.get(zone.name) || []).filter((i) => !taken[i] && !protectedGround[i]
-        && i < w * h && fits(kind, terrain[i], zone, distance[i], i % w, Math.floor(i / w)));
+        && i < w * h && fits(kind, terrain[i], zone, distance[i], i % w, Math.floor(i / w), cover[i]));
       candidates.set(key, allowed);
     }
     return candidates.get(key);
@@ -153,7 +172,7 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     const i = world.idx(s.x, s.y), npc = homes.get(i);
     if (!npc || npc.npcId !== s.npcId || npc.def.fixed) continue;
     const kind = habitatOf(s.npcId), zone = world.zoneAt(s.x, s.y);
-    if (!kind || !zone || (fits(kind, terrain[i], zone, distance[i], s.x, s.y) && !world.isBlocked(s.x, s.y))) continue;
+    if (!kind || !zone || (reachable[i] && fits(kind, terrain[i], zone, distance[i], s.x, s.y, cover[i]))) continue;
     // Preserve the scripted training pens and town encounters.
     if (!WATER_RANGE[kind] && (s.opts?.statMul || zone.name === 'Kampong Glam' || zone.name === 'Chinatown')) continue;
     const priority = npc.def.boss ? 0 : npc.def.fieldParent ? 1 : npc.def.zone === zone.name ? 2 : 3;
@@ -193,7 +212,7 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     // Unrestricted level-band visitors used to put sharks in Jurong and
     // Mandai. Move these packs to coasts of the same difficulty, never into
     // the starter district or across the Wilderness boundary by level alone.
-    if (!best && !def.boss && !def.fieldParent && (WATER_RANGE[kind] || kind === 'sand')) {
+    if (!best && !def.boss && !def.fieldParent && (WATER_RANGE[kind] || kind === 'sand' || kind === 'stone')) {
       const tier = def.tierLevel ?? def.level;
       for (const z of world.zones) {
         if (z !== zone && z.lo && tier >= z.lo && tier <= z.hi) search(z);
@@ -202,12 +221,22 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
         const home = world.zones.find((z) => z.name === def.zone);
         if (home && home !== zone) search(home);
       }
+      // A low-tier visitor can run out of shoreline on a small island.
+      // Move it up to the nearest safe coast, never a stronger monster down.
+      if (!best && WATER_RANGE[kind]) {
+        const higher = world.zones.filter((z) => z.lo > tier && !z.instance && !z.wilderness)
+          .sort((a, b) => a.lo - b.lo);
+        for (const z of higher) {
+          search(z);
+          if (best) break;
+        }
+      }
     }
     if (!best) continue;
     const { x, y, guarded } = best;
     if (guarded) {
       // Keep the species' original alignment and bounty eligibility.
-      s.opts = { ...s.opts, aggressive: false, tamed: true };
+      s.opts = { ...s.opts, aggressive: false, tamed: true, habitatOnly: !s.opts };
       npc._spawnOpts = s.opts;
       npc.def = { ...npc.def, aggressive: false, aggroRange: 0 };
       if (npc._normalMonsterBase) npc._normalMonsterBase = { ...npc._normalMonsterBase, aggressive: false, aggroRange: 0 };

@@ -54,7 +54,7 @@ import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
-import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW } from './npc.js';
+import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW, naturalSpawn, npcMovementCfg } from './npc.js';
 import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
@@ -5404,7 +5404,7 @@ export class Game {
     // World champions roll their own equipment once per defeat, after class
     // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
     let championDrop = null;
-    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts) {
+    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && naturalSpawn(npc)) {
       const level = def.tierLevel || def.level || 1;
       if (Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
         const [id] = championGearFor(level, this.combatMode());
@@ -6026,7 +6026,7 @@ export class Game {
     const order = [...pool.slice(first), ...pool.slice(0, first)];
     // Try the same shortlist on reachable ground 8-14 tiles away. A land boss
     // can roam beyond its home district, but sea creatures need a real shore.
-    const island = this.world._walkComponent(p);
+    const island = this.world._walkComponent(p), wander = 6;
     let id, spot, fallback;
     for (let tries = 0; tries < 60 && !spot; tries++) {
       const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * (WORLD_BOSS_MAX_RADIUS - 8);
@@ -6035,7 +6035,14 @@ export class Game {
       if (ground === TERRAIN.WATER || ground === TERRAIN.WOOD || ground === TERRAIN.PATH
         || this.world.isBlocked(x, y) || this._worldBossTooNearTown(x, y)
         || this.world.zoneAt(x, y)?.instance || this.world._walkComponent({ x, y }) !== island) continue;
-      id = order.find((kind) => canInhabit(this.world, kind, x, y));
+      id = order.find((kind) => {
+        if (!canInhabit(this.world, kind, x, y)) return false;
+        const shore = waterRange(kind);
+        if (!shore) return true;
+        // One walk component can include banks divided by a cliff or a dry stretch.
+        const cfg = npcMovementCfg(this, x, y, shore, wander + AGGRO_FORGET_TILES);
+        return findPath(cfg, { x, y }, p, { reachAdjacent: true, maxNodes: 2000 }).length > 0;
+      });
       if (id) spot = { x, y };
       else fallback ??= { x, y };
     }
@@ -6044,7 +6051,7 @@ export class Game {
       if (!id || !fallback) return null;
       spot = fallback;
     }
-    const n = this.spawnNpc(id, spot.x, spot.y, { wander: 6 });
+    const n = this.spawnNpc(id, spot.x, spot.y, { wander });
     const d = n.def;
     n.def = { ...d, name: `World Boss ${d.name}`,
       aggressive: true, aggroRange: 16, ignoreLevelGate: true, scale: (d.scale || 1) * 1.3, worldBoss: true };

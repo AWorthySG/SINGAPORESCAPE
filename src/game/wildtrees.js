@@ -30,6 +30,7 @@
 // stands is stood beside it on load (`wasWalkable`, save.js).
 import { getObject } from '../data/objects.js';
 import { TOWN_DISTRICTS } from '../data/townDistricts.js';
+import { HUNTER_SITES } from './landResourceSites.js';
 import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
@@ -100,6 +101,11 @@ export function growWildTrees(game) {
   }
   const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
   for (const p of [...origins, world.respawnPoint].filter(Boolean)) rect(crowd, p.x - 4, p.y - 4, p.x + 4, p.y + 4);
+  // These surveyed traps and both approaches must stay clear after the
+  // shoreline creatures have moved. The traps themselves go in after growth.
+  for (const site of HUNTER_SITES) {
+    for (const [x, y] of site[world.layout] || []) rect(crowd, x - 1, y - 1, x + 1, y + 1);
+  }
   const home = game.home?.origin;   // the house, its pens, hives and kite pole go up here later
   if (home) rect(crowd, home.x - 8, home.y - 8, home.x + HOME_W + 8, home.y + HOME_H + 8);
   for (const a of [...world.groves, ...world.resourceZones]) rect(crowd, a.x0 - 2, a.y0 - 2, a.x1 + 2, a.y1 + 2);

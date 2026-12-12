@@ -16,7 +16,7 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { combatDropChance } from '../data/combatDrops.js';
-import { CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
+import { CHAMPION_HP_MULT, naturalSpawn, normalMonsterDef } from './npc.js';
 import { NORMAL_GEAR_SKIP } from './loot.js';
 import { chebyshev } from '../core/utils.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../data/bossMechanics.js';
@@ -60,7 +60,7 @@ export const isDiscovered = (game, id) => killsOf(game, id) > 0;
 export const championCapable = (def) => !!def.attackable && !def.boss && (def.level || 1) >= 3;
 
 /** The world spawns to hunt for champion gear, whether champion this time or on a later respawn. */
-export const championSpawn = (npc) => !npc.temporary && !npc.wave && !npc._spawnOpts && championCapable(npc.def || getNpc(npc.npcId));
+export const championSpawn = (npc) => !npc.temporary && !npc.wave && naturalSpawn(npc) && championCapable(npc.def || getNpc(npc.npcId));
 
 export const CHAMPION_STYLE_NAME = { melee: 'Melee or Dance', ranged: 'Ranged', magic: 'Magic' };
 
