@@ -14,7 +14,7 @@ import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeEmpyreanArchive } from '../data/digsites.js';
-import { placeSupplementalLandSites } from './landResourceSites.js';
+import { placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
 import { spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
@@ -201,7 +201,7 @@ const QUEST_FOR_DIALOGUE = new Map(Object.entries({
 // Stations whose menu auto quest runs with "make everything" (autoprocess.js kinds).
 const AUTO_QUEST_STATION = { furnace: 'smelt', range: 'cook', fire: 'cook', anvil: 'smith', craft: 'craft', fletch: 'fletching', herblore: 'herblore',
   saw: 'saw', kiln: 'kiln', build: 'build', homebench: 'homebench', papermaking: 'papermaking' };
-const TOWN_ERRAND_WALK_LIMIT = 30;   // Walk across town before paying for a shortcut.
+const TOWN_ERRAND_WALK_LIMIT = 30;   // Try the local streets when there is no MRT route to compare.
 
 // The hunting snare joined the kit late: traps did nothing without one, and new
 // players took the trap for broken. (Anyone without one gets it from the Kampong Guide.)
@@ -873,6 +873,7 @@ export class Game {
     this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
     spaceTownResidents(this);
     installHomecoming(this);
+    placeSupplementalHunterSites(this.world, this.npcs);
   }
 
   // ---------------- Lifecycle ----------------
@@ -2280,13 +2281,13 @@ export class Game {
       if (!trip) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
       return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip, { safe });
     }
-    const walk = this._kampongWorkshopWalk(goals);
-    if (!walk && this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
+    const local = this._kampongWorkshopTrip(goals);
+    if (!local && this.world.layout === 'singapore' && objIds.some((id) => gatheringSource(OBJECTS[id]))) {
       const found = gatheringPickFor(this, objIds);
       if (!found) { this.msg("I can't find a safe route to one of those.", 'system'); return false; }
       return this.goToObject(found.obj, start && (() => start(found.obj)), found.trip);
     }
-    const trip = walk ?? planTravel(this, goals, { range: 1 });
+    const trip = local ?? planTravel(this, goals, { range: 1 });
     if (!trip) { this.msg("I can't find the way to one of those.", 'system'); return false; }
     return this.goToObject(trip.goal, start && (() => start(trip.goal)), trip);
   }
@@ -2295,7 +2296,7 @@ export class Game {
   goToObject(obj, start = null, trip = null, { safe: safeRequested = false } = {}) {
     if (!this.player.alive) return false;
     const safe = safeRequested || (this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj));
-    trip ??= (safeRequested ? null : this._kampongWorkshopWalk([obj])) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
+    trip ??= (safeRequested ? null : this._kampongWorkshopTrip([obj])) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
     const modal = this.ui?.modal;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start, null, { safe: safeRequested }));
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
@@ -2399,22 +2400,24 @@ export class Game {
     if (chebyshev(end.x, end.y, target.x, target.y) <= range) return plan.path;
   }
 
-  // A guide, quest or direct visit to a local workshop can use the town streets.
-  _kampongWorkshopWalk(objects) {
+  // Prefer the local workshops and use their safe approach routes from town.
+  _kampongWorkshopTrip(objects, preferFastTravel = !!this._autoTrip) {
     const local = objects.filter((o) => o.kampongWorkshop);
     if (!local.length) return null;
     const from = this.playerTile();
     if (this.world.zoneAt(from.x, from.y)?.name !== 'Kampong Glam') return null;
-    return findTravelRoute(safeRouteCfg(this), from, local, { range: 1 });
+    const cfg = safeRouteCfg(this);
+    return preferFastTravel ? planTravel(this, local, { range: 1, cfg, from })
+      : findTravelRoute(cfg, from, local, { range: 1 });
   }
 
-  _objectTravel(objects, { walkLimit = 0 } = {}) {
-    const walk = this._kampongWorkshopWalk(objects);
-    if (walk) return walk;
+  _objectTravel(objects, { walkLimit = 0, preferFastTravel = !!this._autoTrip } = {}) {
+    const local = this._kampongWorkshopTrip(objects, preferFastTravel);
+    if (local) return local;
     if (this.world.layout === 'singapore' && objects.some((o) => gatheringSource(o.def) && !specialNode(o))) {
-      return gatheringTravel(this, objects, { walkLimit });
+      return gatheringTravel(this, objects, { walkLimit, preferFastTravel });
     }
-    return planTravel(this, objects, { range: 1, walkLimit });
+    return planTravel(this, objects, { range: 1, walkLimit, preferFastTravel });
   }
 
   travelToTile(tile, destination = null, confirmedFare) {
@@ -9020,7 +9023,7 @@ export class Game {
       const questId = RQ.isRegionQuest(id) && this.quests[id]?.state === 'active' ? id : null;
       ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc, questId), resume);
     } else if (g.kind === 'obj') {
-      const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
+      const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0, preferFastTravel: true });
       ok = this._travelAction(trip, () => this.defaultObjectAction(trip.goal), resume);
     } else if (g.kind === 'light') {
       if (this.burnableLogs().length) ok = this.startFiremaking() !== false;
@@ -9062,7 +9065,7 @@ export class Game {
       && (!zone || this.world.zoneAt(n.spawnX, n.spawnY)?.name === zone)).map((npc) => ({
       npc, x: npc.isMoving ? npc.tx : npc.x, y: npc.isMoving ? npc.ty : npc.y,
     }));
-    return planTravel(this, targets, { range: 1, walkLimit: zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
+    return planTravel(this, targets, { range: 1, walkLimit: zone ? TOWN_ERRAND_WALK_LIMIT : 0, preferFastTravel: true });
   }
 
   _questObjects(guide) {
@@ -9216,7 +9219,7 @@ export class Game {
       // A farm patch has to be one you can use now: ripe, or empty with a seed to plant.
       const seed = this.inventory.slots.some((sl) => sl && CROP_BY_SEED[sl.id]);
       const objects = this._questObjects(g).filter((o) => o.def.type !== 'farm' || (o.crop ? !(o.growLeft > 0) : seed));
-      const trip = this._objectTravel(objects, { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
+      const trip = this._objectTravel(objects, { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0, preferFastTravel: true });
       if (!trip) { this.toggleAutoQuest(false, `I can't find anywhere reachable to "${g.text}".`); return; }
       const o = trip.goal, make = AUTO_QUEST_STATION[o.def.type === 'islandworkshop' ? o.def.skill : o.def.type];
       if (make) {

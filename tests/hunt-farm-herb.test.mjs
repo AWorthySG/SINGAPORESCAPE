@@ -12,6 +12,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { NPCS } from '../src/data/npcs.js';
+import { reachableFrom, spawnDanger } from '../src/data/gatheringLayout.js';
 import { HUNT, CROPS, POTIONS, cropFor, greenFingersChance } from '../src/data/trades.js';
 import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel, pastCapXpMult } from '../src/data/xp.js';
@@ -78,6 +79,28 @@ const TIERS = [
   { lvl: 300, trap: 'phoenix_roost', catch: 'phoenix_ember', zone: 'The Shadow Rift', crop: 'eternal_lotus', brew: 'phoenix_elixir', ash: 'eternal_ash' },
 ];
 const OLD_TRAPS = Object.keys(HUNT).filter((id) => HUNT[id].level < 100 || ['hornbill_nest', 'qilin_trail'].includes(id));
+
+test('crocodile traps add safe shore approaches and preserve the original work sites', () => {
+  const layouts = [
+    { layout: 'singapore', count: 10, preserved: [[221, 87], [256, 119], [630, 152], [668, 165], [484, 198]] },
+    { layout: 'legacy', count: 8, preserved: [[13, 158], [48, 190], [430, 62], [470, 75], [510, 230]] },
+  ];
+  for (const { layout, count, preserved } of layouts) {
+    const { world } = new Game({ layout });
+    const { width, mapHeight } = world;
+    const danger = spawnDanger(width, mapHeight, world.npcSpawns);
+    const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+    const reach = reachableFrom(width, mapHeight, origins, i => !danger[i] && !world.baseBlocked[i]);
+    const traps = world.objects.filter(o => o.objId === 'crocodile_trap');
+    assert.equal(traps.length, count, layout);
+    assert.deepEqual(traps.slice(0, preserved.length).map(({ x, y }) => [x, y]), preserved);
+    for (const { x, y } of traps.slice(preserved.length)) {
+      assert.ok(reach[world.idx(x, y)], `a safe route reaches ${layout} trap ${x},${y}`);
+      assert.ok(ADJ.slice(0, 4).filter(([dx, dy]) => reach[world.idx(x + dx, y + dy)]
+        && !world.objectAt(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y)).length >= 2);
+    }
+  }
+});
 
 test('endgame hunting grounds: five traps each in their region, reachable, clear of the older traps', () => {
   const g = newGame();

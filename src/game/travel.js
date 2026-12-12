@@ -17,7 +17,8 @@ export function legalMrtDeparture(world, x, y) {
 
 /** Build the network from the current map. Transit uses its real arrival
  *  tiles, including the dry fallback if an entrance has become blocked. */
-export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true, details = false, walkLimit = 0, maxNodes } = {}) {
+export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from = game.playerTile(), fare = true,
+  details = false, walkLimit = 0, preferFastTravel = !!game._autoTrip, maxNodes } = {}) {
   // Auto battle and auto quest's own trips never go to, or ride into, a region
   // far above you (autoflow.js deadlyZone); one you tap for yourself still can.
   const guard = game._autoTrip && (game.autoBattle || game.autoQuest);
@@ -38,16 +39,21 @@ export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from 
     }
   }
   if (!goals.length) return null;
-  if (walkLimit > 0) {
+  const { world } = game;
+  const arrivalAt = ({ x, y }) => game._nearestFree(x, y);
+  const mrtStations = () => fare && hasMrtFareAndClearance(game)
+    ? world.stations.map((station) => ({ station, arrival: arrivalAt(station) }))
+      .filter(({ arrival }) => arrival && (!guard || !deadlyAt(game, arrival.x, arrival.y)))
+    : [];
+  // Explicit short-walk preferences still apply when there is no rail option.
+  // With rail available, automated trips compare it against the whole walk.
+  const fastStations = preferFastTravel && walkLimit > 0 ? mrtStations() : null;
+  if (walkLimit > 0 && !fastStations?.length) {
     const nearby = goals.filter((o) => Math.max(Math.abs(o.x - from.x), Math.abs(o.y - from.y)) <= walkLimit + range);
     const walk = findTravelRoute(cfg, from, nearby, { range, details, maxNodes });
     if (walk && walk.path.length <= walkLimit) return walk;
   }
-  const { world } = game;
-  const arrivalAt = ({ x, y }) => game._nearestFree(x, y);
-  const stations = fare && hasMrtFareAndClearance(game)
-    ? world.stations.map((station) => ({ station, arrival: arrivalAt(station) })).filter((s) => !guard || !s.arrival || !deadlyAt(game, s.arrival.x, s.arrival.y))
-    : [];
+  const stations = fastStations ?? mrtStations();
   const ferries = [];
   for (const { from, to } of world.ferryLinks || []) for (const side of [from, to]) {
     const landing = world.objectAt(side.x, side.y);

@@ -24,6 +24,19 @@ const SITES = [
 ];
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
+// Additional traps on surveyed approaches. Each layout keeps its original
+// traps and uses the banks and footpaths on its own terrain.
+const HUNTER_SITES = [
+  { objId: 'crocodile_trap', region: 'Sungei Buloh Wetlands',
+    legacy: [[40, 139], [21, 115], [45, 115]], singapore: [[237, 66], [259, 71]] },
+  { objId: 'crocodile_trap', region: 'Punggol Waterway', singapore: [[654, 148], [676, 147]] },
+  { objId: 'crocodile_trap', region: 'Mandai Rainforest', singapore: [[416, 186]] },
+  { objId: 'python_trap', region: 'Sungei Buloh Wetlands', legacy: [[51, 142]], singapore: [[242, 76]] },
+  { objId: 'python_trap', region: 'Punggol Waterway', singapore: [[648, 154]] },
+  { objId: 'hornbill_nest', region: 'Mandai Rainforest', singapore: [[414, 189]] },
+  { objId: 'qilin_trail', region: 'The Celestial Peaks', legacy: [[476, 336]], singapore: [[55, 201]] },
+];
+
 // Surveyed beside established routes. Add these after the old sites, wild
 // growth and residents so existing tiles and save coordinates are kept.
 export function placeSupplementalLandSites(world, npcs) {
@@ -65,5 +78,21 @@ export function placeSupplementalLandSites(world, npcs) {
     const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
     world.groves.push({ id, name, objId, kind: quarry ? 'quarry' : 'grove', region,
       cx: Math.round((x0 + x1) / 2), cy: Math.round((y0 + y1) / 2), x0, y0, x1, y1, count: accessible.length });
+  }
+}
+
+/** Append non-blocking Hunter nodes after existing sites and spawns settle. */
+export function placeSupplementalHunterSites(world, npcs) {
+  const residents = new Set(npcs.map(n => world.idx(n.spawnX, n.spawnY)));
+  const threats = world.npcSpawns.map(s => ({ x: s.x, y: s.y, reach: spawnReach(s) })).filter(s => s.reach);
+  const open = (x, y) => world.inBounds(x, y) && !world.isBlocked(x, y) && !world.objectAt(x, y)
+    && !residents.has(world.idx(x, y)) && !threats.some(s => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) <= s.reach);
+
+  for (const site of HUNTER_SITES) for (const [x, y] of site[world.layout] || []) {
+    const ground = world.terrainAt(x, y);
+    if (ground === TERRAIN.WATER || ground === TERRAIN.PATH || ground === TERRAIN.WOOD || !open(x, y)
+      || world.zoneAt(x, y)?.name !== site.region || world.gatheringNodeAtOrigin(x, y)) continue;
+    const approaches = SIDES.filter(([dx, dy]) => open(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y));
+    if (approaches.length >= 2) world.addObject(site.objId, x, y);
   }
 }

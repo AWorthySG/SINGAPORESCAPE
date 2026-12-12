@@ -344,9 +344,9 @@ export function gatheringTrip(game, node) {
   return gatheringTravel(game, [node]);
 }
 
-export function gatheringTravel(game, candidates, { walkLimit = 0 } = {}) {
+export function gatheringTravel(game, candidates, { walkLimit = 0, preferFastTravel } = {}) {
   const safe = safeNodes(game);
-  return planTravel(game, candidates.filter(safe), { range: 1, cfg: safeRouteCfg(game), walkLimit });
+  return planTravel(game, candidates.filter(safe), { range: 1, cfg: safeRouteCfg(game), walkLimit, preferFastTravel });
 }
 
 /** Keep the recommended source near where you are, then compare routes to it. */

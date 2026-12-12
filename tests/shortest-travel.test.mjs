@@ -64,6 +64,31 @@ test('walking out of a restricted area can make an MRT leg available', () => {
   assert.deepEqual(route.path, [tile(2, 2), tile(3, 2), tile(4, 2)]);
 });
 
+test('fast quest routes consider an MRT saving even within the local walk limit', () => {
+  const start = tile(2, 1), goal = tile(19, 1);
+  const station = { id: 'east', name: 'East', ...tile(16, 1) };
+  const cfg = { width: 23, height: 3, isBlocked: () => false };
+  const game = {
+    player: { alive: true },
+    world: { stations: [station], zoneAt: () => null },
+    inventory: { count: () => MRT_FARE },
+    hasNpcAttacker: () => false,
+    pathCfg: () => cfg,
+    playerTile: () => start,
+    _nearestFree: tile,
+  };
+  const local = { walkLimit: 30 };
+  assert.equal(planTravel(game, [goal], local).distance, 17);
+  assert.equal(planTravel(game, [goal], { ...local, preferFastTravel: true }).st, station);
+
+  game._autoTrip = game.autoQuest = true;
+  const fast = planTravel(game, [goal], local);
+  assert.equal(fast.st, station);
+  assert.equal(fast.distance, 3);
+  assert.equal(planTravel(game, [goal], { ...local, fare: false }).distance, 17);
+  assert.equal(planTravel(game, [tile(9, 1)], local).st, undefined, 'an equal-time ride saves the fare by walking');
+});
+
 test('the map takes an affordable MRT saving and falls back to the shortest legal walk', () => {
   const game = new Game({ layout: 'singapore' }), { world } = game;
   game.npcs = [];

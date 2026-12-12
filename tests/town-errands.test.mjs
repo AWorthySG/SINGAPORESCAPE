@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUESTS } from '../src/data/quests.js';
 import { TOWN_ERRANDS } from '../src/data/townErrands.js';
+import { MRT_FARE } from '../src/data/transport.js';
+import { findTravelRoute } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
 import { questNeeds } from '../src/game/offerings.js';
 import { regionDialogue } from '../src/game/regionquests.js';
@@ -131,7 +133,39 @@ test('a town errand can resume after saving, and auto quest accepts the Kranji c
   assert.ok(regionDialogue(resumed, contact).start.text, 'the contact still offers ordinary conversation');
 });
 
-test('auto quest walks between local errands, and makes only the requested batches', () => {
+test('Auto Quest uses a quicker MRT route to a nearby contact and still completes the errand', () => {
+  const game = townGame('legacy');
+  game.checkAchievements = () => {};
+  const errand = TOWN_ERRANDS.find(({ id }) => id === 'town_tea_under_the_verandah');
+  accept(game, errand);
+  game.quests[errand.id].step = 1;
+
+  // Put the final contact at the station to control the last part of the trip.
+  const contact = npcFor(game, errand.giver);
+  const start = game.world.station('kampong_glam');
+  const stop = game.world.station('chinatown');
+  const landing = game._nearestFree(stop.x, stop.y);
+  contact.x = contact.tx = landing.x;
+  contact.y = contact.ty = landing.y;
+  game.npcs = [contact];
+  game._placePlayer(start.x, start.y);
+  const walk = findTravelRoute(game.pathCfg(), game.playerTile(), [landing], { range: 1 });
+  assert.ok(walk && walk.path.length > 0 && walk.path.length <= 30, 'the contact is within the old walking preference');
+
+  const coins = game.inventory.count('coins');
+  game.autoQuestId = errand.id;
+  game.toggleAutoQuest(true);
+  game._autoRun(() => game._autoQuestTick());
+
+  assert.deepEqual(game.playerTile(), landing);
+  assert.equal(game.inventory.count('coins'), coins - MRT_FARE);
+  assert.equal(game.player.action?.type, 'questtalk');
+  assert.equal(game.player.action.npc, contact);
+  game.resolvePlayerAction();
+  assert.equal(game.quests[errand.id].state, 'done');
+});
+
+test('auto quest completes local errands and makes only the requested batches', () => {
   const game = townGame('singapore');
   game.checkAchievements = () => {};
   game.inventory.add('knife', 1);
@@ -147,6 +181,10 @@ test('auto quest walks between local errands, and makes only the requested batch
     accept(game, errand);
     for (const [item, qty] of ingredients) game.inventory.add(item, qty);
     const coins = game.inventory.count('coins');
+    let rides = 0;
+    const offChat = game.bus.on('chat', ({ text }) => {
+      if (text.startsWith('You take the MRT to ')) rides++;
+    });
     const off = game.bus.on('quest', () => {
       if (game.quests[id].state === 'done') game.toggleAutoQuest(false);
     });
@@ -154,8 +192,9 @@ test('auto quest walks between local errands, and makes only the requested batch
     game.toggleAutoQuest(true);
     for (let n = 0; game.quests[id].state !== 'done' && n < 220; n++) game.update(600);
     off();
+    offChat();
     assert.equal(game.quests[id].state, 'done', `${errand.name} finishes without opening a crafting menu`);
-    assert.equal(game.inventory.count('coins'), coins + errand.coins, `${errand.name} does not charge for nearby travel`);
+    assert.equal(game.inventory.count('coins'), coins + errand.coins - rides * MRT_FARE, `${errand.name} pays its reward and charges only for MRT rides`);
     for (const [item, , left] of ingredients) assert.ok(game.inventory.count(item) >= left, `keep spare ${item}`);
   }
 });
