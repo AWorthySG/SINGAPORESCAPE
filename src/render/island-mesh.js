@@ -116,9 +116,8 @@ function surface(world, x, z) {
   const terrain = world.terrainAt(x, z);
   const isGrass = grassy(terrain);
   const isWater = terrain === T.WATER;
-  const covered = world.boardwalkAt?.(x, z);
-  const ramp = covered || isWater ? 0 : rampAt(world.relief, x, z);
-  const floor = isWater ? -ISLAND_WATER_DROP : (covered ? 0 : levelAt(world.relief, x, z)) * RELIEF_STEP;
+  const ramp = isWater ? 0 : rampAt(world.relief, x, z);
+  const floor = isWater ? -ISLAND_WATER_DROP : levelAt(world.relief, x, z) * RELIEF_STEP;
   // NW, NE, SE, SW. These are the exact four limits of the game's continuous
   // ramp surface, including east/west ramps whose Canvas art is flattened.
   const rise = [ramp === RAMP.N || ramp === RAMP.W, ramp === RAMP.N || ramp === RAMP.E,

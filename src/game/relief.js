@@ -105,8 +105,7 @@ export function reliefStepOk(rel, ax, ay, bx, by) {
   return !(edges[i] & (bxBit | byBit)) && !(edges[i + dx] & byBit) && !(edges[i + dy * w] & bxBit);
 }
 
-const inBounds = (box, x, y) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
-const inBox = (rel, x, y) => inBounds(rel, x, y) || (!!rel.boardwalk && inBounds(rel.boardwalk, x, y));
+const inBox = (box, x, y) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
 
 /** The level of tile (x, y) (0 off the hills). */
 export function levelAt(rel, x, y) {
@@ -151,6 +150,7 @@ export function activeRelief() { return active; }
  * when no region here has height. `regions` defaults to RELIEF_REGIONS.
  */
 export function buildRelief(world, regions = RELIEF_REGIONS) {
+  if (!regions.length) return null;
   const w = world.width, h = world.height;
   const rel = {
     w, h, x0: w, y0: h, x1: -1, y1: -1,
@@ -163,16 +163,7 @@ export function buildRelief(world, regions = RELIEF_REGIONS) {
     const box = raiseRegion(world, rel, zone, spec);
     if (box) rel.regions.push({ zone: spec.zone, ...box });
   }
-  // Boardwalks have the same walkable height as land, with their own drawn
-  // surfaces. Keep the terrain bake bounds around the hills only.
-  const boardwalk = world.boardwalk;
-  if (boardwalk) {
-    rel.boardwalk = boardwalk;
-    rel.ramp[world.idx(boardwalk.ramp.x, boardwalk.ramp.y)] = RAMP.E;
-    for (const { x, y } of boardwalk.deck) rel.level[world.idx(x, y)] = 1;
-    fillEdges(rel, boardwalk.x0 - 1, boardwalk.y0 - 1, boardwalk.x1 + 1, boardwalk.y1 + 1);
-  }
-  if (!rel.regions.length && !boardwalk) return null;
+  if (!rel.regions.length) return null;
   for (const b of rel.regions) {
     rel.x0 = Math.min(rel.x0, b.x0); rel.y0 = Math.min(rel.y0, b.y0);
     rel.x1 = Math.max(rel.x1, b.x1); rel.y1 = Math.max(rel.y1, b.y1);
@@ -436,8 +427,6 @@ function joinUp(rel, box, walk, pt) {
 export function refreshEdges(rel) {
   if (!rel) return;
   fillEdges(rel, rel.x0, rel.y0, rel.x1, rel.y1);
-  const b = rel.boardwalk;
-  if (b) fillEdges(rel, b.x0 - 1, b.y0 - 1, b.x1 + 1, b.y1 + 1);
 }
 
 /** How many px a thing standing on tile (x, y) (at its middle) is drawn lifted. */
@@ -448,9 +437,7 @@ export function tileLift(rel, x, y) {
 /** How far up a tile's north and south edges are drawn, in px (o.n, o.s): projection.js liftedTile's `edgeLift`. */
 export function edgeLift(rel, x, y, o, fractionX = 0.5, slopeSides = false) {
   const L = levelAt(rel, x, y), r = rampAt(rel, x, y);
-  const boardwalkRamp = rel?.boardwalk?.ramp;
-  const deck = r === RAMP.E && boardwalkRamp?.x === x && boardwalkRamp.y === y;
-  const side = r === RAMP.E ? (slopeSides || deck ? fractionX : 0.5)
+  const side = r === RAMP.E ? (slopeSides ? fractionX : 0.5)
     : r === RAMP.W ? (slopeSides ? 1 - fractionX : 0.5) : 0;
   o.n = (L + (r === RAMP.N ? 1 : side)) * RELIEF_STEP;
   o.s = (L + (r === RAMP.S ? 1 : side)) * RELIEF_STEP;
